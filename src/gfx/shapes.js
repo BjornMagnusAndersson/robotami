@@ -23,13 +23,19 @@ function mesh(geometry, material, x = 0, y = 0, z = 0) {
   return m;
 }
 
-/** A rounded box: the main shape of bodies, heads and panels. Bevel = how round the edges are. */
-export const roundBox = (w, h, d, material, bevel = 0.18) =>
-  mesh(geo(`rb:${w}:${h}:${d}:${bevel}`, () => new RoundedBoxGeometry(w, h, d, 4, Math.min(bevel, w / 2, h / 2, d / 2))), material);
+/**
+ * A rounded box: the main shape of bodies, heads and panels. Bevel = how round the edges are.
+ * Segments = how smooth the bevel is: 4 for robot parts seen up close, 2 for room props (a third of the triangles).
+ */
+export const roundBox = (w, h, d, material, bevel = 0.18, segments = 4) =>
+  mesh(geo(`rb:${w}:${h}:${d}:${bevel}:${segments}`, () => new RoundedBoxGeometry(w, h, d, segments, Math.min(bevel, w / 2, h / 2, d / 2))), material);
 
 /** A cylinder standing on the Y axis (axles, servo disks, rods). */
 export const cylinder = (r, h, material, sides = 40) =>
   mesh(geo(`cy:${r}:${h}:${sides}`, () => new CylinderGeometry(r, r, h, sides)), material);
+
+/** Put a mesh (or group) at a position, with an optional rotation, and return it: one line per part. */
+export const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
 
 const UP = new Vector3(0, 1, 0);
 
@@ -42,9 +48,12 @@ export function rod(a, b, r, material) {
   return m;
 }
 
-/** A lathe: spin a side profile ([[radius, height], …] from bottom to top) around the Y axis. Tyres, lamp shades. */
-export const lathe = (profile, material) =>
-  mesh(geo(`la:${profile.join(';')}`, () => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 48)), material);
+/**
+ * A lathe: spin a side profile ([[radius, height], …] from bottom to top) around the Y axis. Tyres, lamp shades.
+ * Sides = how many steps around (fewer for small things far away).
+ */
+export const lathe = (profile, material, sides = 48) =>
+  mesh(geo(`la:${sides}:${profile.join(';')}`, () => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides)), material);
 
 /** A ball. */
 export const ball = (r, material) => mesh(geo(`ba:${r}`, () => new SphereGeometry(r, 32, 20)), material);
@@ -54,16 +63,17 @@ export const capsule = (r, len, material) => mesh(geo(`ca:${r}:${len}`, () => ne
 
 /**
  * A chunky tyre around the Y axis, made by spinning a rounded profile (a lathe):
- * radius r, width w, with soft rounded shoulders like a toy tyre.
+ * radius r, width w, with soft rounded shoulders like a toy tyre. Also used for rings (spanner ends, coils).
+ * Sides = smoothness around; small rings in the room use fewer (the rounded edge gets fewer steps too).
  */
-export function tyre(r, w, material) {
-  const shoulder = w * 0.32, profile = [[r * 0.62, -w / 2]];
-  for (let i = 0; i <= 12; i++) {                       // round the outer edge in a half circle, bottom to top
-    const a = -Math.PI / 2 + (i / 12) * Math.PI;
+export function tyre(r, w, material, sides = 48) {
+  const shoulder = w * 0.32, profile = [[r * 0.62, -w / 2]], steps = Math.max(4, Math.round(sides / 4));
+  for (let i = 0; i <= steps; i++) {                    // round the outer edge in a half circle, bottom to top
+    const a = -Math.PI / 2 + (i / steps) * Math.PI;
     profile.push([r - shoulder + Math.cos(a) * shoulder, Math.sin(a) * (w / 2)]);
   }
   profile.push([r * 0.62, w / 2]);
-  return lathe(profile, material);
+  return lathe(profile, material, sides);
 }
 
 /**
