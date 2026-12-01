@@ -4,6 +4,7 @@
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
 import { at, roundBox, cylinder, roundCylinder, ball, tyre, arch, bolts } from '../gfx/shapes.js';
+import { stripes } from '../gfx/stripes.js';
 import { rubber, glow } from '../gfx/paint.js';
 import { PARTS, linkGroup } from './registry.js';
 
@@ -35,8 +36,9 @@ function wheelMeshes(look, side) {
  * The ready 3-wheeler (Þriggja hjóla bíll): a chunky deck on a metal tray, two driven wheels at the back under
  * rounded mudguards, and a metal ball caster in front that slides (low friction) so the car turns on the spot.
  * Origin = the floor under it. Paint: main = deck, mudguards and wheel rims; metal = tray, bumper, caps, caster
- * and bolts; two warm headlights glow on the front; stripe = a racing stripe along the deck top.
+ * and bolts; two warm headlights glow on the front; stripe = over the deck from front to back.
  */
+const DECK = { size: [3.4, 0.5, 3.9], bevel: 0.22, run: 'z', face: 'y' };
 const CAR3 = {
   wheelL: wheel([2.15, 1, -0.7]),
   wheelR: wheel([-2.15, 1, -0.7]),
@@ -68,14 +70,14 @@ PARTS.add({
   build(look) {
     const g = new Group();
     g.add(at(roundBox(3.1, 0.45, 3.6, look.metal, 0.18, 1), 0, 0.85, 0));            // tray
-    g.add(at(roundBox(3.4, 0.5, 3.9, look.main, 0.22, 2), 0, 1.25, 0));              // deck
+    g.add(at(roundBox(...DECK.size, look.main, DECK.bevel, 2), 0, 1.25, 0));              // deck
     g.add(at(roundBox(2.4, 0.36, 0.34, look.metal, 0.15, 1), 0, 0.9, 1.83));         // front bumper
     for (const side of [1, -1]) g.add(at(arch(1.08, 1.28, 0.95, look.main, 12), side * 2.15, 1, -0.7));
     for (const x of [1.1, -1.1]) g.add(at(cylinder(0.2, 0.1, glow(0xfff0c8, 4), 16), x, 1.25, 1.96, QUARTER, 0, 0));   // headlights
     g.add(at(roundCylinder(0.36, 0.42, look.metal, 0.1, 20), 0, 0.72, 1.35));                  // caster housing and ball
     g.add(at(ball(0.42, look.metal, 16), 0, 0.42, 1.35));
     g.add(bolts([[1.4, 1.5, 1.68], [-1.4, 1.5, 1.68], [1.4, 1.5, -1.68], [-1.4, 1.5, -1.68]], look.metal, 0.13));
-    if (look.stripe) g.add(at(roundBox(0.8, 0.05, 3.7, look.stripe, 0.02, 1), 0, 1.5, 0));
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, DECK), 0, 1.25, 0));
     for (const [name, side] of [['wheelL', 1], ['wheelR', -1]]) g.add(linkGroup(name, CAR3[name]).add(wheelMeshes(look, side)));
     return g;
   },

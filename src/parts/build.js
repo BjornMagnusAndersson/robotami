@@ -12,11 +12,15 @@ import { Group, Matrix4, Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { gem, metal, GEMS } from '../gfx/paint.js';
 import { cleanRobot, placeParts } from './robot.js';
 
-/** The materials a part paints itself with: main (gem coat or bare metal), metal (joints, trim), stripe. */
+/**
+ * The materials a part paints itself with: main (gem coat or bare metal), metal (joints, trim), stripe (the
+ * stripes' gem, or null for none) – and `pattern`, the stripes' pattern key (see src/gfx/stripes.js).
+ */
 export const lookOf = paint => ({
   main: Object.hasOwn(GEMS, paint.main) ? gem(paint.main) : metal(paint.main),
   metal: metal(paint.metal),
   stripe: paint.stripe ? gem(paint.stripe.color) : null,
+  pattern: paint.stripe?.pattern ?? null,
 });
 
 /** The matrix of a collider shape's own position and turn. */

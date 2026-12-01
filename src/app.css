@@ -2,6 +2,7 @@
    Fonts are self-hosted: the build copies these files next to the stylesheet (with a fingerprint in the name). */
 @import './ui/hannes.css';
 @import './ui/drive.css';
+@import './ui/paint.css';
 @font-face { font-family: 'Oxanium'; font-weight: 700; font-display: block; src: url(@fontsource/oxanium/files/oxanium-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Nunito'; font-weight: 800; font-display: block; src: url(@fontsource/nunito/files/nunito-latin-800-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Andika'; font-weight: 700; font-display: block; src: url(@fontsource/andika/files/andika-latin-700-normal.woff2) format('woff2'); }

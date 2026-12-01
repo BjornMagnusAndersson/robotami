@@ -24,6 +24,7 @@ export const ICONS = {
   plug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/>',
   wheel: `<circle class="thick" cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="5"/>${around('<path d="M24 19v-8.5"/>', 5)}`,
   gear: `<circle cx="24" cy="24" r="12.5"/><circle cx="24" cy="24" r="4.5"/>${around('<path class="thick" d="M24 11.5V6"/>', 8)}`,
+  brush: '<path d="M41 7a4.2 4.2 0 0 1 0 6L26 28l-6-6L35 7a4.2 4.2 0 0 1 6 0Z"/><path class="f" d="M17.5 24.5l6 6C23 37 17.5 41.5 7 41.5c4.5-4 3.5-10 10.5-17Z"/>',
   star: '<path class="f" d="M24 6l4.4 12.6 13.3.4-10.6 8.1 3.8 12.8L24 32.3l-10.9 7.6 3.8-12.8L6.3 19l13.3-.4Z"/>',
   // drive buttons
   up: arrow(0), right: arrow(90), down: arrow(180), left: arrow(270),
@@ -37,6 +38,13 @@ export const ICONS = {
   reset: '<path class="thick" d="M38.5 26A14.5 14.5 0 1 1 33 12.6"/><path class="f" d="M36.5 3.5l1.5 14-14-1.5Z"/><circle class="f" cx="24" cy="26" r="4"/>',
   // the workshop: a house with a gear in it
   shop: '<path class="thick" d="M5 22L24 7l19 15"/><path d="M10 18.5V42h28V18.5"/><circle cx="24" cy="30" r="5.5"/><path d="M24 21v3M24 36v3M15 30h3M30 30h3"/>',
+  // the paint screen: done, the whole robot, its three tabs (gem coat, metal, stripes) and a lock on colours earned later
+  done: '<path class="thick" d="M9 25l10 10 20-23"/>',
+  robot: '<rect x="9" y="15" width="30" height="24" rx="7"/><circle class="f" cx="18" cy="27" r="3.2"/><circle class="f" cx="30" cy="27" r="3.2"/><path d="M24 15V8M3.5 24v8M44.5 24v8"/><circle class="f" cx="24" cy="6.5" r="3"/>',
+  main: '<path d="M14 8h20l9 11-19 22L5 19Z"/><path d="M5 19h38M14 8l5 11 5 22 5-22 5-11M19 19l5-11 5 11"/>',
+  metal: '<path d="M24 5l16.5 9.5v19L24 43 7.5 33.5v-19Z"/><circle cx="24" cy="24" r="7"/>',
+  stripe: '<rect x="7" y="7" width="34" height="34" rx="8"/><path class="thick" d="M18.5 8v32M29.5 8v32"/>',
+  lock: '<rect class="f" x="10" y="21" width="28" height="21" rx="5"/><path class="thick" d="M16 21v-6a8 8 0 0 1 16 0v6"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

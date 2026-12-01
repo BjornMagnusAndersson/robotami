@@ -236,14 +236,21 @@ export async function createShop(renderer) {
   turntable.rotation.y = -0.5;
   let eyes = null, antennaTip = null;                // the robot's eyes and antenna tip, if it has a brain
 
-  /** Put a robot (saved robot data) on the turntable, replacing the one there; problems go to the error log. */
+  /**
+   * Put a robot (saved robot data) on the turntable, replacing the one there; problems go to the error log.
+   * Returns what buildRobot() made: { robot (the cleaned data), group, parts, bodies }.
+   */
   function showRobot(data) {
-    for (const old of [...turntable.children]) turntable.remove(old);
-    const { group } = buildRobot(data, RA.report);
-    group.position.y = 0.3;                           // the turntable's top
-    turntable.add(group);
-    eyes = group.getObjectByName('eyes') ?? null;
-    antennaTip = group.getObjectByName('antennaTip') ?? null;
+    for (const old of [...turntable.children]) {
+      turntable.remove(old);
+      old.traverse(o => { if (o.isInstancedMesh) o.dispose(); });   // bolts: each robot has its own instance lists
+    }
+    const built = buildRobot(data, RA.report);
+    built.group.position.y = 0.3;                     // the turntable's top
+    turntable.add(built.group);
+    eyes = built.group.getObjectByName('eyes') ?? null;
+    antennaTip = built.group.getObjectByName('antennaTip') ?? null;
+    return built;
   }
   scene.add(turntable, helpers.arms);
 

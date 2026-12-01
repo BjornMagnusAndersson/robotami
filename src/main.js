@@ -29,6 +29,7 @@ import { play, unlock } from './core/sound.js';
 import { applySettings } from './core/feel.js';
 import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
+import { createPaint } from './ui/paint.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
@@ -116,6 +117,7 @@ async function boot() {
   const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
   let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
+  const paint = createPaint({ game, place: shop, camera, orbit: places.shop.orbit, hannes });
 
   const quality = createQuality(tier => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
@@ -163,6 +165,7 @@ async function boot() {
     const next = places[name];
     if (next) {
       here.drive?.leave();
+      paint.close();                         // leaving the shop: the paint panel closes
       here = next;
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
       pipeline.dispose();
@@ -204,7 +207,7 @@ async function boot() {
     document.body.dataset.place = 'shop';
     // iPad Safari only lets sound start inside a tap; Hannes says hello once it can be heard
     unlock().then(() => hannes.say('info', 'hello'));
-    setTimeout(() => { if (here === places.shop) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+    setTimeout(() => { if (here === places.shop && !paint.isOpen) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
   });
   $('test').addEventListener('click', () => go('hall'));
   document.body.classList.add('ready');

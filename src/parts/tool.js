@@ -3,14 +3,17 @@
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
 import { at, roundBox, cylinder, roundCylinder, bolts } from '../gfx/shapes.js';
+import { stripes } from '../gfx/stripes.js';
 import { PARTS, linkGroup } from './registry.js';
 
 const QUARTER = Math.PI / 2;
 
 /*
  * Stuttur armur (short arm): a stiff, chunky arm segment with round metal collars at both ends and a socket at
- * its far end. Paint: main = the arm; metal = collars and bolts; stripe = a band round the middle.
+ * its far end. Paint: main = the arm; metal = collars and bolts; stripe = along the arm, front and back (bands
+ * go round it).
  */
+const ARM = { size: [0.72, 1.3, 0.72], bevel: 0.3, run: 'y', face: 'z', loop: true };
 PARTS.add({
   id: 'arm-short', family: 'tool', mass: 0.25, power: 'none',
   paint: { main: 'emerald', metal: 'steel', stripe: null },
@@ -22,8 +25,8 @@ PARTS.add({
   build(look) {
     const g = new Group();
     for (const y of [0.1, 1.5]) g.add(at(roundCylinder(0.45, 0.2, look.metal, 0.07, 24), 0, y, 0));   // collars
-    g.add(at(roundBox(0.72, 1.3, 0.72, look.main, 0.3, 3), 0, 0.8, 0));
-    if (look.stripe) g.add(at(roundBox(0.76, 0.18, 0.76, look.stripe, 0.08, 1), 0, 0.8, 0));
+    g.add(at(roundBox(...ARM.size, look.main, ARM.bevel, 3), 0, 0.8, 0));
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, ARM), 0, 0.8, 0));
     g.add(bolts([[0.36, 0.48, 0, 'x'], [-0.36, 0.48, 0, 'x'], [0.36, 1.12, 0, 'x'], [-0.36, 1.12, 0, 'x']], look.metal, 0.11));
     return g;
   },

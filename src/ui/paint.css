@@ -1,0 +1,106 @@
+/* The paint screen (built by ui/paint.js): the "Mála" button, the panel of gems, metals and stripes, the sparkles.
+   --sw is the size of one colour button (a touch target): 80 px, 96 px on a big screen. */
+:root { --sw: 80px; }
+@media (min-width: 1300px) and (min-height: 1000px) { :root { --sw: 96px; } }
+
+/* The row at the bottom left: Mála / Búið, then (while painting) Allt and the name of the chosen part */
+#paintBar {
+  display: none; position: fixed; left: var(--edge); bottom: max(24px, env(safe-area-inset-bottom)); align-items: center; gap: 14px;
+}
+body[data-place=shop] #paintBar { display: flex; }      /* only in the shop, like the Prófa button */
+#paintBar button {
+  display: flex; align-items: center; gap: 10px; min-height: 96px; padding: 0 26px 0 16px; background-color: var(--panel);
+  font: 700 30px var(--title);
+}
+#paintOpen, #paintAll[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .28); }
+#paintPart {
+  padding: 12px 22px; background: var(--panel); border: 1.5px solid rgba(63, 216, 255, .5); border-radius: 6px;
+  font: 800 27px/1.2 var(--read); color: var(--cyan-hi);
+}
+.p-ico { flex: none; width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.p-ico .f { fill: currentColor; stroke: none; }
+.p-ico .thick { stroke-width: 5; }
+/* stripes in the pattern pictures: the stripe colour, with a pale edge so dark colours show too */
+.p-ico .s { fill: var(--stripe); stroke: rgba(232, 251, 255, .6); stroke-width: 1.2; }
+.p-ico .sl { stroke: var(--stripe); stroke-width: 4.5; filter: drop-shadow(0 0 1px rgba(232, 251, 255, .8)); }
+
+/* The panel: on the right in landscape (under the gear), along the bottom (above the button row) in portrait */
+#paint {
+  inset: calc(max(24px, env(safe-area-inset-top)) + 86px) var(--edge) auto auto; display: grid; gap: 8px; overflow: visible;
+  width: calc(4 * var(--sw) + 55px); padding: 14px;
+}
+@media (orientation: portrait) {
+  #paint { inset: auto var(--edge) calc(max(24px, env(safe-area-inset-bottom)) + 110px) var(--edge); width: auto; }
+}
+.p-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.p-tabs button {
+  display: grid; justify-items: center; align-content: center; min-width: 0; min-height: var(--sw); padding: 2px 0 0;
+  font: 700 20px/1.1 var(--title);
+}
+.p-tabs .p-ico { width: 42px; height: 42px; }
+.p-tabs button[aria-pressed="true"], .p-pat[aria-pressed="true"] {
+  color: var(--gold); border-color: var(--gold); background: rgba(255, 194, 71, .16); box-shadow: 0 0 16px rgba(255, 194, 71, .3);
+}
+#paintName { margin: 0; height: 30px; overflow: hidden; font: 800 24px/30px var(--read); color: var(--cyan-hi); text-align: center; white-space: nowrap; }
+/* the three pages lie on top of each other (only one shows), so the panel keeps its size from page to page */
+.p-pages { display: grid; }
+.p-page { grid-area: 1 / 1; display: grid; gap: 8px; align-content: start; }
+.p-page:not(.on) { visibility: hidden; }
+.p-grid { display: grid; grid-template-columns: repeat(auto-fill, var(--sw)); gap: 8px; justify-content: center; }
+
+/* A colour button: the whole square is the touch target, the jewel or metal disc sits inside it (::before),
+   and the chosen one gets a gold ring (::after). --c is its colour (set by paint.js). */
+.p-sw {
+  --c: #888; position: relative; width: var(--sw); height: var(--sw); min-width: 0; min-height: 0; padding: 0;
+  border: 0; border-radius: 50%; background: none;
+}
+.p-sw:active { background: none; }
+.p-sw::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; box-shadow: 0 3px 9px rgba(0, 0, 0, .6), inset 0 0 0 1.5px rgba(255, 255, 255, .2); }
+.p-sw[aria-pressed="true"]::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; border: 4px solid var(--gold); box-shadow: 0 0 14px rgba(255, 194, 71, .75);
+}
+/* a gem: a ball of candy paint – the lamp's hot spot, the window's soft light above, a glow from below */
+.p-gem::before {
+  background:
+    radial-gradient(circle at 33% 25%, #fff 0, rgba(255, 255, 255, .55) 6%, transparent 17%),
+    radial-gradient(ellipse 62% 30% at 50% 13%, rgba(255, 255, 255, .5), transparent 72%),
+    radial-gradient(ellipse 50% 24% at 58% 90%, color-mix(in srgb, var(--c) 45%, white), transparent 75%),
+    repeating-conic-gradient(from 11deg at 50% 46%, rgba(255, 255, 255, .09) 0 30deg, rgba(0, 0, 0, .07) 0 60deg),
+    radial-gradient(circle at 44% 38%, color-mix(in srgb, var(--c) 80%, white) 0, var(--c) 40%, color-mix(in srgb, var(--c) 34%, black) 100%);
+}
+/* a metal: a turned disc – light and dark sweeps round a small hub, with fine rings */
+.p-metal::before {
+  --hi: color-mix(in srgb, var(--c) 45%, white); --lo: color-mix(in srgb, var(--c) 48%, black);
+  background:
+    radial-gradient(circle, var(--lo) 0 9%, var(--hi) 10% 13%, transparent 14%),
+    repeating-radial-gradient(circle, rgba(0, 0, 0, .13) 0 1px, transparent 1px 4px),
+    conic-gradient(from -35deg, var(--hi), var(--c) 12%, var(--lo) 25%, var(--c) 38%, var(--hi) 50%, var(--c) 62%, var(--lo) 75%, var(--c) 88%, var(--hi));
+}
+/* locked (earned later): dimmed, with a lock on top */
+.p-sw.locked::before { filter: grayscale(.45) brightness(.55); }
+.locked { position: relative; border-color: rgba(63, 216, 255, .35); }
+.locked .p-ico:first-child:not(:last-child) { opacity: .35; }
+.locked .p-ico:last-child { position: absolute; inset: 26%; width: 48%; height: 48%; color: var(--text); }
+
+/* A stripe pattern button: a little picture of the stripes in the chosen stripe colour (--stripe, set by paint.js) */
+.p-pat { width: var(--sw); height: var(--sw); min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; background-color: rgba(6, 24, 38, .6); }
+.p-pat .p-ico { width: 62px; height: 62px; }
+
+/* A colour being dragged: it floats above the finger (paint.js moves it) */
+.p-ghost { position: fixed; z-index: 5; margin: calc(var(--sw) / -2) 0 0 calc(var(--sw) / -2); pointer-events: none; transform: scale(1.15); }
+
+/* Sparkles on freshly painted parts: four-point stars that pop and fade (paint.js places them) */
+#paintSparks { position: fixed; inset: 0; pointer-events: none; }
+#paintSparks i { position: absolute; width: 60px; height: 60px; margin: -30px; opacity: 0; filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px var(--gold)); }
+#paintSparks b {
+  display: block; width: 100%; height: 100%; background: radial-gradient(#fff 25%, var(--gold));
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+}
+#paintSparks i.pop { animation: p-spark .75s ease-out backwards; }
+#paintSparks i:nth-child(3n + 2) { animation-delay: .09s; width: 44px; height: 44px; margin: -22px; }
+#paintSparks i:nth-child(3n) { animation-delay: .18s; }
+@keyframes p-spark {
+  0% { opacity: 0; transform: scale(.2) rotate(0deg); }
+  35% { opacity: 1; transform: scale(1) rotate(40deg); }
+  100% { opacity: 0; transform: scale(.3) rotate(90deg); }
+}

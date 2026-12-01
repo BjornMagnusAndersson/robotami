@@ -5,7 +5,7 @@
    so each colour exists once on the GPU however many parts use it.
    --------------------------------------------------------------- */
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
-import { normalView, normalViewGeometry, positionLocal, hash, vec3, float, floor, dot, mx_noise_float } from 'three/tsl';
+import { normalView, normalViewGeometry, positionLocal, hash, vec3, float, floor, dot, color, time, mx_noise_float } from 'three/tsl';
 
 /** Gem colours: candy paint over metal. */
 export const GEMS = {
@@ -60,6 +60,13 @@ export const metal = key => cached('metal:' + key, () => {
 /** Glowing parts (eyes, lights, the tip of an antenna). Strength > 1 makes them bloom. */
 export const glow = (hex, strength = 4) => cached(`glow:${hex}:${strength}`, () =>
   new MeshStandardNodeMaterial({ color: 0x000000, emissive: hex, emissiveIntensity: strength, roughness: 0.4 }));
+
+/** A glow that breathes: brighter and dimmer about every 1.5 seconds (the marker round a chosen part). */
+export const pulse = hex => cached('pulse:' + hex, () => {
+  const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.4 });
+  m.emissiveNode = color(hex).mul(time.mul(4).sin().mul(1.5).add(4));
+  return m;
+});
 
 /** Black rubber for tyres. */
 export const rubber = () => cached('rubber', () => new MeshStandardNodeMaterial({ color: 0x141416, roughness: 0.85 }));

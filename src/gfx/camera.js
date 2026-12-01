@@ -11,6 +11,8 @@
    When the robot drives (the test hall), follow() gives the camera a
    new point to look at, and it glides after it, keeping its angle
    and distance.
+   When a panel covers part of the screen (the paint panel), makeRoom()
+   slides the picture so the robot stands in the middle of what is left.
    --------------------------------------------------------------- */
 import { Box3, Ray, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -36,6 +38,8 @@ export function createOrbit(camera, element, view) {
   const inside = new Box3(view.bounds.min.clone().addScalar(MARGIN), view.bounds.max.clone().subScalar(MARGIN));
   const ray = new Ray(), exit = new Vector3(), dir = new Vector3(), flat = new Vector3();
   const highest = Math.PI / 2 - controls.minPolarAngle;      // the steepest the camera may look down (radians)
+  const aim = new Vector3();                                 // the point the camera looks at: the goal, lowered for a panel
+  let roomRight = 0, roomBottom = 0;                         // the parts of the screen (0–1) a panel covers
 
   /** How far the camera can go from the robot in direction d before it leaves the room. */
   function room(d) {
@@ -65,10 +69,25 @@ export function createOrbit(camera, element, view) {
     controls,
     /** Look at a new point from now on (the robot as it drives); the camera glides after it. */
     follow(point) { goal.copy(point); },
+    /**
+     * A panel covers this much of the screen (fractions 0–1 of its width on the right, of its height at the
+     * bottom): the picture glides sideways and up, so the robot is in the middle of the free part. (0, 0) = no panel.
+     */
+    makeRoom(right, bottom) { roomRight = right; roomBottom = bottom; },
     /** Call once per frame (dt = seconds since the last one): follow, apply the finger's movement, stay inside the room. */
     update(dt) {
       camera.position.copy(wanted);
-      move.subVectors(goal, controls.target).multiplyScalar(1 - Math.exp(-FOLLOW * dt));
+      const ease = 1 - Math.exp(-FOLLOW * dt), tan = Math.tan((camera.fov * Math.PI) / 360);
+      // a panel on the right: shift the lens sideways (the camera still turns round the robot)
+      const skew = (roomRight / 2) * camera.getFilmWidth() * camera.aspect * 2 * tan;
+      if (Math.abs(skew - camera.filmOffset) > 1e-4) {
+        camera.filmOffset += Math.abs(skew - camera.filmOffset) < 0.01 ? skew - camera.filmOffset : (skew - camera.filmOffset) * ease;
+        camera.updateProjectionMatrix();
+      }
+      // a panel at the bottom: look at a point under the robot, so the robot stands higher on the screen
+      aim.copy(goal);
+      aim.y -= roomBottom * tan * camera.position.distanceTo(controls.target);
+      move.subVectors(aim, controls.target).multiplyScalar(ease);
       controls.target.add(move);
       camera.position.add(move);
       controls.update();

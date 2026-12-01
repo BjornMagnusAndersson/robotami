@@ -8,13 +8,15 @@ import { Vector3, Quaternion, Euler } from 'three/webgpu';
 import { PARTS } from '../../src/parts/index.js';
 import { partProblems } from '../../src/parts/registry.js';
 import { buildRobot, lookOf } from '../../src/parts/build.js';
+import { STRIPES } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { T } from '../../src/text/is.js';
 import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
 
-const STRIPED = { main: 'ruby', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'amber' } };
+// every stripe pattern, on ruby and dark steel
+const STRIPED = STRIPES.map(pattern => ({ main: 'ruby', metal: 'gunmetal', stripe: { pattern, color: 'amber' } }));
 const parts = PARTS.all();
 
 /** How many triangles an object draws (instanced meshes count every copy). */
@@ -41,10 +43,10 @@ test('every part follows the part standard and has an Icelandic name', () => {
 });
 test('every part builds within its triangle budget, with a child for each moving piece, striped or not', () => {
   for (const def of parts) {
-    for (const paint of [def.paint, STRIPED]) {
+    for (const paint of [def.paint, ...STRIPED]) {
       const g = def.build(lookOf({ ...def.paint, ...paint }));
       const budget = ['chassis', 'brain'].includes(def.family) ? 4000 : 2000;
-      assert.ok(triangles(g) <= budget, `${def.id}: ${triangles(g)} triangles (budget ${budget})`);
+      assert.ok(triangles(g) <= budget, `${def.id} ${paint.stripe?.pattern ?? 'plain'}: ${triangles(g)} triangles (budget ${budget})`);
       for (const name of Object.keys(def.links)) assert.ok(g.getObjectByName(name), `${def.id}: a child named ${name}`);
     }
   }

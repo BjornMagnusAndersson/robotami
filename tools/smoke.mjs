@@ -6,8 +6,9 @@
    short tap vs. hold, the sound, vibration and
    font settings (kept across a reload), every sound rendered offline (no clipping, not silent, the right length), a
    damaged save (RA-S02, backup used), a bad backup file (RA-S04), a good backup file (replaces the state), a game
-   file that can't be downloaded (RA-A06), and starting offline with every game file stored (also chunks that load
-   later: the test hall opens offline too).
+   file that can't be downloaded (RA-A06), starting offline with every game file stored (also chunks that load
+   later: the test hall opens offline too), and the paint screen (paint the whole robot, stripes on and off, one
+   tapped part, a dragged colour, saved and shown again after a reload).
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure.
 
    Gotcha: the game saves when the page is hidden, so seeding localStorage while the game is open gets
@@ -257,6 +258,84 @@ try {
   await page.click('#test');
   await settled(page, 'hall');
   ok((await codes(page)).length === 0, `the test hall opens offline (${await codes(page)})`);
+  await page.context().close();
+
+  // 14. the paint screen: Byrja → Mála → a gem paints the whole robot and saves it under its own id
+  page = await newPage(browser);
+  await seed(page, url, {});
+  /** The paints of the saved robot's parts (after the game's short save delay), and the robot's id. */
+  const savedPaint = async () => {
+    await page.waitForTimeout(500);
+    return page.evaluate(k => { const r = JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0]; return r ? { id: r.id, parts: r.parts.map(p => ({ n: p.n, ...p.paint })) } : null; }, KEY);
+  };
+  /** Tap a colour (slot main / metal / stripe) or, with slot 'pattern', a stripe pattern ('' = none) in the paint panel. */
+  const tapPaint = (slot, key) => page.click(slot === 'pattern' ? `#paint [data-pattern="${key}"]` : `#paint [data-slot="${slot}"][data-key="${key}"]`);
+  ok(await page.locator('#paintBar').isHidden(), 'the paint button is hidden behind the title');
+  await page.click('#start');
+  await page.click('#paintOpen');
+  ok(await page.locator('#paint').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.paintTip, 'Mála opens the paint panel and Hannes gives the tip');
+  ok(await savedPaint() === null, 'nothing is saved before he paints');
+  await tapPaint('main', 'ruby');
+  let robot = await savedPaint();
+  ok(robot.parts.length === 6 && robot.parts.every(p => p.main === 'ruby') && robot.id !== 'starter' && robot.id.length > 4,
+    `a gem paints the whole robot and saves it under its own id (${robot.id}: ${robot.parts.map(p => p.main)})`);
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.paintNice, 'Hannes cheers after the first paint');
+  ok(await page.locator('#paintName').textContent() === T.gems.ruby && await page.locator('#paint [data-slot="main"][aria-pressed="true"]').getAttribute('data-key') === 'ruby',
+    'the panel names the colour and marks it');
+  await page.click('#paint [data-tab="metal"]');
+  await tapPaint('metal', 'copper');
+  ok((await savedPaint()).parts.every(p => p.metal === 'copper' && p.main === 'ruby'), 'a metal disc changes the metal and leaves the gem coat');
+  ok(await page.locator('#paint .locked').count() === 3 && await page.locator('#paint .locked:not([disabled])').count() === 0, 'chrome, gold and checker are shown locked');
+
+  // stripes off, a pattern on, another stripe colour
+  await page.click('#paint [data-tab="stripe"]');
+  await tapPaint('pattern', '');
+  ok((await savedPaint()).parts.every(p => p.stripe === null), 'the empty pattern takes the stripes off');
+  await tapPaint('pattern', 'chevron');
+  ok((await savedPaint()).parts.every(p => p.stripe.pattern === 'chevron' && p.stripe.color === 'amber'), 'a pattern puts stripes on');
+  await tapPaint('stripe', 'pearl');
+  ok((await savedPaint()).parts.every(p => p.stripe.pattern === 'chevron' && p.stripe.color === 'pearl'), 'a stripe colour recolours the stripes');
+
+  // a tap on the robot chooses one part: the next paint changes only that part
+  await page.waitForTimeout(1200);                       // the picture has slid aside for the panel
+  const free = await page.evaluate(() => document.getElementById('paint').getBoundingClientRect().left);
+  await page.mouse.click(free / 2, 430);
+  const n = Number(await page.locator('#paintPart').getAttribute('data-n'));
+  ok(n > 0 && await page.locator('#paintPart').isVisible() && await page.locator('#paintAll').getAttribute('aria-pressed') === 'false',
+    `a tap on the robot chooses a part (${n}: ${await page.locator('#paintPart').textContent()})`);
+  await page.click('#paint [data-tab="main"]');
+  await tapPaint('main', 'sapphire');
+  robot = await savedPaint();
+  ok(robot.parts.every(p => (p.main === 'sapphire') === (p.n === n)), `only the chosen part is repainted (${robot.parts.map(p => p.main)})`);
+  await page.click('#paintAll');
+  ok(await page.locator('#paintPart').isHidden() && await page.locator('#paintAll').getAttribute('aria-pressed') === 'true', '"Allt" goes back to the whole robot');
+
+  // a colour dragged onto the robot paints the part it is dropped on (it floats above the pointer)
+  const gem = await page.locator('#paint [data-slot="main"][data-key="amethyst"]').boundingBox();
+  await page.mouse.move(gem.x + gem.width / 2, gem.y + gem.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(free / 2, 430 + 64, { steps: 12 });
+  ok(await page.locator('.p-ghost').count() === 1, 'a dragged colour floats along');
+  await page.mouse.up();
+  robot = await savedPaint();
+  const dropped = robot.parts.filter(p => p.main === 'amethyst');
+  ok(dropped.length === 1 && await page.locator('.p-ghost').count() === 0 && Number(await page.locator('#paintPart').getAttribute('data-n')) === dropped[0].n,
+    `a colour dropped on the robot paints that part (${robot.parts.map(p => p.main)})`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `painting causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+
+  // after a reload the robot is built from the save: the panel shows the same paint
+  await page.reload();
+  await waitReady(page);
+  ok(JSON.stringify(await savedPaint()) === JSON.stringify(robot), 'the painted robot is still saved after a reload');
+  await page.click('#start');
+  await page.click('#paintOpen');
+  ok(await page.locator('#paint [data-slot="main"][aria-pressed="true"]').getAttribute('data-key') === robot.parts[0].main
+    && await page.locator('#paint [data-slot="metal"][aria-pressed="true"]').getAttribute('data-key') === 'copper'
+    && await page.locator('#paintPatterns [aria-pressed="true"]').getAttribute('data-pattern') === 'chevron',
+    'after a reload the robot on the turntable wears the saved paint');
+  await page.click('#paintOpen');
+  ok(await page.locator('#paint').isHidden(), '"Búið" closes the panel');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded painted robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 } finally { await chrome.close(); }
 
