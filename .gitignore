@@ -1,0 +1,27 @@
+# Tooling
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# Local-only notes and scratch output (screenshots, previews)
+.claude/
+IDEAS.md
+tools/*.png
+tools/*.html
+
+# Private reference material (e.g. photos of his drawings) - never published
+private/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Our own notes stay private: every markdown file except the public README, and the research folder
+*.md
+!README.md
+research/
+
+# Private notes repo (robotami-notes) lives here
+notes/
