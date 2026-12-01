@@ -21,6 +21,7 @@ import { setupMenu } from './ui/menu.js';
 import { play, unlock } from './core/sound.js';
 import { applySettings } from './core/feel.js';
 import { createHannes } from './ui/hannes.js';
+import { starterRobot } from './parts/starter.js';
 import { applyFont } from './core/fonts.js';
 
 // the sound Hannes makes with each kind of message
@@ -72,6 +73,7 @@ async function boot() {
   camera.position.set(8, 8.5, 17);
   const place = HALL ? await createHall(renderer) : await createShop(renderer);
   if (HALL) standShowbot(place);
+  else place.showRobot(game.state.robots[0] ?? starterRobot());       // his robot (the ready car until he has one)
   const pipeline = createPipeline(renderer, place.scene, camera, place.sun, LOOK[HALL ? 'hall' : 'shop']);
 
   const orbit = createOrbit(camera, renderer.domElement, place.view);

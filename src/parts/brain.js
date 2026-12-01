@@ -41,7 +41,11 @@ PARTS.add({
     g.add(at(cylinder(1.0, 0.1, core, 32), 0, 0.3, 0));                             // glowing core ring
     g.add(at(roundBox(2.6, 2.1, 2.3, look.main, 0.45, 3), 0, 1.4, 0));             // head
     g.add(at(roundBox(2.1, 1.0, 0.3, glass(), 0.14, 2), 0, 1.62, 1.08));           // visor
-    for (const x of [-0.47, 0.47]) g.add(at(capsule(0.15, 0.34, eye, 12), x, 1.62, 1.2, 0, 0, QUARTER));
+    // the eyes sit in a group centred on them (named 'eyes'), so a place can blink them by squashing it in place
+    const eyes = at(new Group(), 0, 1.62, 1.2);
+    eyes.name = 'eyes';
+    for (const x of [-0.47, 0.47]) eyes.add(at(capsule(0.15, 0.34, eye, 12), x, 0, 0, 0, 0, QUARTER));
+    g.add(eyes);
     g.add(at(roundBox(1.0, 0.24, 0.12, look.metal, 0.06, 1), 0, 0.88, 1.17));      // mouth grille
     for (const side of [1, -1]) g.add(at(roundCylinder(0.52, 0.24, look.metal, 0.08, 24), side * 1.42, 1.45, 0, 0, 0, QUARTER));
     g.add(bolts([
@@ -53,7 +57,9 @@ PARTS.add({
     ], look.metal, 0.1));
     g.add(at(cylinder(0.17, 0.16, look.metal, 16), 0.72, 2.45, -0.55));             // antenna
     g.add(rod([0.72, 2.45, -0.55], [0.9, 3.35, -0.55], 0.06, look.metal));
-    g.add(at(ball(0.17, core, 12), 0.91, 3.42, -0.55));
+    const tip = at(ball(0.17, core, 12), 0.91, 3.42, -0.55);
+    tip.name = 'antennaTip';                                                        // a place may make it pulse
+    g.add(tip);
     if (look.stripe) g.add(at(roundBox(0.7, 0.05, 1.4, look.stripe, 0.02, 1), 0, 2.45, 0));
     return g;
   },

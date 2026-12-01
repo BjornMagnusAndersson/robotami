@@ -27,7 +27,8 @@ import { bake } from '../gfx/merge.js';
 import { drawBlueprints } from '../gfx/blueprint.js';
 import { createDust } from '../gfx/dust.js';
 import { createSmoke } from '../gfx/smoke.js';
-import { showbot } from './showbot.js';
+import { buildRobot } from '../parts/build.js';
+import '../parts/index.js';
 import { shopProps, screwdriver } from './shop-props.js';
 import { helperArms } from './helper-arms.js';
 
@@ -232,10 +233,18 @@ export async function createShop(renderer) {
   pmrem.dispose();
 
   const turntable = new Group();
-  const { bot, eyes, antennaTip } = showbot();
-  bot.position.y = 0.3;
-  turntable.add(bot);
   turntable.rotation.y = -0.5;
+  let eyes = null, antennaTip = null;                // the robot's eyes and antenna tip, if it has a brain
+
+  /** Put a robot (saved robot data) on the turntable, replacing the one there; problems go to the error log. */
+  function showRobot(data) {
+    for (const old of [...turntable.children]) turntable.remove(old);
+    const { group } = buildRobot(data, RA.report);
+    group.position.y = 0.3;                           // the turntable's top
+    turntable.add(group);
+    eyes = group.getObjectByName('eyes') ?? null;
+    antennaTip = group.getObjectByName('antennaTip') ?? null;
+  }
   scene.add(turntable, helpers.arms);
 
   scene.add(createDust({
@@ -245,7 +254,7 @@ export async function createShop(renderer) {
 
   let blinkAt = 3;
   return {
-    scene, sun, arms: helpers.joints,
+    scene, sun, arms: helpers.joints, showRobot,
     // the camera: aims at the robot, stays in the room, swings at most ~95° to either side of straight ahead
     view: { target: new Vector3(0, 3.6, 0), arc: 1.65, bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1, ROOM.y1, ROOM.z1) } },
     /**
@@ -257,9 +266,9 @@ export async function createShop(renderer) {
       helpers.update(t, reduced);
       if (!reduced) turntable.rotation.y += dt * 0.12;
       const blink = t > blinkAt && t < blinkAt + 0.14;
-      eyes.scale.y = blink ? 0.15 : 1;
+      if (eyes) eyes.scale.y = blink ? 0.15 : 1;
       if (t > blinkAt + 0.14) blinkAt = t + 2.5 + (Math.sin(t * 12.9898) * 0.5 + 0.5) * 3;
-      antennaTip.scale.setScalar(1 + Math.sin(t * 2.4) * 0.08);
+      antennaTip?.scale.setScalar(1 + Math.sin(t * 2.4) * 0.08);
     },
   };
 }
