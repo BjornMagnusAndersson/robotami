@@ -65,6 +65,25 @@ h1 {
 .panel h2 { margin: 0 0 8px; font: 700 32px 'Exo 2', sans-serif; color: var(--gold); }
 .panel h3 { margin: 22px 0 8px; font: 700 24px 'Exo 2', sans-serif; color: var(--cyan-hi); }
 .row { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; }
+
+/* Settings: a label, then a row of big choice buttons; the chosen one glows gold */
+.setting { display: grid; grid-template-columns: 230px 1fr; align-items: center; gap: 8px 16px; margin: 12px 0; }
+@media (max-width: 1000px) { .setting { grid-template-columns: 1fr; margin: 18px 0; } }
+.seg { display: flex; flex-wrap: wrap; gap: 12px; transition: opacity .3s ease; }
+.seg button[aria-pressed="true"] {
+  color: var(--gold); border-color: var(--gold); background: rgba(255, 194, 71, .18); box-shadow: 0 0 16px rgba(255, 194, 71, .3);
+}
+.seg.off { opacity: .4; }
+/* Volume: five bars getting taller; every bar up to the chosen one is lit */
+.meter button { display: flex; align-items: flex-end; justify-content: center; padding: 12px 0; }
+.meter i { width: 16px; border-radius: 3px; background: rgba(63, 216, 255, .3); }
+.meter button:nth-child(1) i { height: 10px; }
+.meter button:nth-child(2) i { height: 18px; }
+.meter button:nth-child(3) i { height: 27px; }
+.meter button:nth-child(4) i { height: 37px; }
+.meter button:nth-child(5) i { height: 46px; }
+.meter button.lit i { background: var(--cyan-hi); box-shadow: 0 0 10px rgba(63, 216, 255, .6); }
+.meter button[aria-pressed="true"] i { background: var(--gold); box-shadow: 0 0 12px rgba(255, 194, 71, .7); }
 .small { font-size: 18px; opacity: .85; }
 pre { white-space: pre-wrap; font: 15px/1.4 ui-monospace, Menlo, monospace; max-height: 30vh; overflow: auto; margin: 0;
   padding: 12px; background: rgba(0, 0, 0, .3); border-radius: 6px; -webkit-user-select: text; user-select: text; }

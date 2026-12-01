@@ -1,13 +1,17 @@
 /* End-to-end checks of the built web app (docs/) in real Chrome. Run after npm run build (npm test runs it).
 
-   Covers: a clean start (no errors, something drawn), a damaged save (RA-S02, backup used), a bad backup file
-   (RA-S04), a good backup file (replaces the state), the gear's short tap vs. hold, a game file that can't be
-   downloaded (RA-A06), and starting offline with every game file stored (also chunks that load later).
+   Covers: a clean start (no errors, something drawn), pressing "Byrja" with sound on, the gear's short tap vs. hold,
+   the sound and vibration settings (kept across a reload), every sound rendered offline (no clipping, not silent,
+   the right length), a damaged save (RA-S02, backup used), a bad backup file (RA-S04), a good backup file
+   (replaces the state), a game file that can't be downloaded (RA-A06), and starting offline with every game file
+   stored (also chunks that load later).
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure.
 
    Gotcha: the game saves when the page is hidden, so seeding localStorage while the game is open gets
    overwritten. Seed from another page of the site (manifest.webmanifest), then open the game. */
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { openChrome, newPage, waitReady } from './browser.mjs';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 
@@ -17,6 +21,35 @@ function ok(cond, msg) { fails += cond ? 0 : 1; console.log((cond ? 'PASS ' : 'F
 
 /** True once the physics chunk (a separate file, loaded in the background after the start) has been fetched. */
 const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/assets/chunk-')));
+
+/** Console errors, leaving out /favicon.ico (Chrome asks for it on the manifest page we seed from: a test artefact). */
+const consoleErrors = page => page.errors.filter(e => !e.endsWith('/favicon.ico'));
+
+/** Tap the button with value v in a settings group of the grown-up menu. */
+const pick = (page, setting, v) => page.locator(`.seg[data-setting="${setting}"] button[data-v="${v}"]`).click();
+
+/** The value of the chosen (gold) button in a settings group. */
+const chosen = (page, setting) => page.locator(`.seg[data-setting="${setting}"] button[aria-pressed="true"]`).getAttribute('data-v');
+
+/**
+ * Render every sound recipe (src/core/sound.js, bundled here on its own) into an OfflineAudioContext inside the page.
+ * Returns { name: { peak, end, len } }: the loudest sample, when the sound fades below 0.001, and its stated length.
+ */
+async function renderSounds(page) {
+  const entry = fileURLToPath(new URL('../src/core/sound.js', import.meta.url));
+  const code = (await build({ entryPoints: [entry], bundle: true, format: 'iife', globalName: 'soundTest', write: false })).outputFiles[0].text;
+  await page.evaluate(code);
+  return page.evaluate(async () => {
+    const out = {};
+    for (const name of [...Object.keys(soundTest.SOUNDS), 'hum']) {
+      const buf = await soundTest.renderSound(name), d = buf.getChannelData(0);
+      let peak = 0, end = 0;
+      for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; if (a > 0.001) end = i / buf.sampleRate; }
+      out[name] = { peak, end, len: name === 'hum' ? buf.duration : soundTest.SOUNDS[name].len };
+    }
+    return out;
+  });
+}
 
 /** Error codes the game has logged (newest first). */
 const codes = page => page.evaluate(() => RA.list().map(e => e.code));
@@ -42,29 +75,67 @@ try {
 
   // 1. a clean start
   let page = await newPage(browser);
+  // note every AudioContext the game makes, to see that sound really starts on "Byrja"
+  await page.addInitScript(() => {
+    window.audioContexts = [];
+    window.AudioContext = class extends AudioContext {
+      /** The same as the browser's, but remembered in window.audioContexts. */
+      constructor(options) { super(options); window.audioContexts.push(this); }
+    };
+  });
   await seed(page, url, {});
   await page.waitForTimeout(2500);
   ok(await page.evaluate(() => document.body.classList.contains('ready')), 'the game starts and shows the start button');
   ok((await codes(page)).length === 0, `no error codes on a clean start (${await codes(page)})`);
-  // (Chrome asks for /favicon.ico while showing the manifest page we seed from: a test artefact, not the game)
-  const consoleErrors = page.errors.filter(e => !e.endsWith('/favicon.ico'));
-  ok(consoleErrors.length === 0, `no console errors (${consoleErrors.slice(0, 2)})`);
+  ok(consoleErrors(page).length === 0, `no console errors (${consoleErrors(page).slice(0, 2)})`);
   ok(await physicsLoaded(page), 'the physics engine loads in the background (its own file)');
   const shot = await page.screenshot();
   ok(shot.length > 100000, `the 3D scene is drawn (screenshot ${Math.round(shot.length / 1024)} KB)`);
 
-  // 2. the gear: a short tap only shows "Haltu inni", a hold opens the menu
+  // 2. "Byrja" starts the sound (sound is on by default) and plays a chime: no errors
+  ok(await page.evaluate(() => audioContexts.length) === 0, 'no sound is started before a tap');
+  await page.click('#start');
+  await page.waitForTimeout(800);
+  ok(await page.evaluate(() => audioContexts.length === 1 && audioContexts[0].state === 'running'), 'tapping "Byrja" starts the sound');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
+    `starting with sound on: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+
+  // 3. the gear: a short tap only shows "Haltu inni", a hold opens the menu
   await page.locator('#gear').click();
   ok(await page.locator('#menu').isHidden(), 'a short tap on the gear does not open the menu');
   await openMenu(page);
   ok(await page.locator('#menu').isVisible(), 'holding the gear opens the grown-up menu');
 
-  // 3. a bad backup file is refused and logged
+  // 4. sound and vibration settings: each tap plays a sample and saves; the choices are still there after a reload
+  ok(await chosen(page, 'sound') === '1' && await chosen(page, 'volume') === '1' && await chosen(page, 'vibration') === '0',
+    'the menu shows the default settings (sound on, full volume, vibration off)');
+  await pick(page, 'volume', '0.4');
+  await pick(page, 'vibration', '2');
+  await pick(page, 'sound', '0');
+  await page.waitForTimeout(400);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
+    `changing settings plays samples without errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.reload();
+  await waitReady(page);
+  const settings = await page.evaluate(k => JSON.parse(localStorage.getItem(k)).settings, KEY);
+  ok(settings.volume === 0.4 && settings.vibration === 2 && settings.sound === false, `the settings are saved (${JSON.stringify(settings)})`);
+  await openMenu(page);
+  ok(await chosen(page, 'sound') === '0' && await chosen(page, 'volume') === '0.4' && await chosen(page, 'vibration') === '2',
+    'after a reload the menu shows the saved settings');
+
+  // 5. every sound, rendered offline: below the limiter's knee (0.6, so a single sound never leans on it), loud enough
+  //    to hear, and fading out within its stated length (the hum keeps going to the end)
+  for (const [name, s] of Object.entries(await renderSounds(page))) {
+    ok(s.peak < 0.6 && s.peak > 0.05 && s.end <= s.len && s.end >= s.len * 0.6,
+      `sound ${name}: peak ${s.peak.toFixed(2)}, ends at ${s.end.toFixed(2)} s of ${s.len.toFixed(2)} s`);
+  }
+
+  // 6. a bad backup file is refused and logged
   await page.locator('#importFile').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
   await page.waitForTimeout(300);
   ok((await codes(page))[0] === 'RA-S04', 'a bad backup file logs RA-S04');
 
-  // 4. a good backup file replaces the state (the page reloads with it)
+  // 7. a good backup file replaces the state (the page reloads with it)
   const good = freshState(); good.settings.mathLevel = 3;
   await Promise.all([
     page.waitForEvent('load'),
@@ -73,7 +144,7 @@ try {
   ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).settings.mathLevel, KEY) === 3, 'a good backup file replaces the saved state');
   await page.context().close();
 
-  // 5. a damaged save: parked in .broken, the backup copy is used, RA-S02 logged
+  // 8. a damaged save: parked in .broken, the backup copy is used, RA-S02 logged
   page = await newPage(browser);
   const backup = JSON.stringify({ ...freshState(), lastBackup: '2026-11-30T12:00:00.000Z' });
   await seed(page, url, { [KEY]: '{oops', [KEY + '.backup']: backup });
@@ -83,14 +154,14 @@ try {
   ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).lastBackup, KEY) === '2026-11-30T12:00:00.000Z', 'the backup copy was loaded and saved');
   await page.context().close();
 
-  // 6. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)
+  // 9. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)
   page = await newPage(browser);
   await page.route('**/assets/app-*.css', route => route.abort());
   await seed(page, url, {});
   ok((await codes(page)).includes('RA-A06'), 'a game file that fails to download logs RA-A06');
   await page.context().close();
 
-  // 7. offline: once loaded, every file of the build is stored and the game starts again without internet
+  // 10. offline: once loaded, every file of the build is stored and the game starts again without internet
   page = await newPage(browser);
   await page.goto(url);
   await waitReady(page);

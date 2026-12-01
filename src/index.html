@@ -13,6 +13,35 @@
 <section id="menu" class="panel" hidden>
   <h2 data-t="menuTitle"></h2>
   <p id="menuInfo" class="small"></p>
+  <h3 data-t="soundTitle"></h3>
+  <div class="setting">
+    <span data-t="sound"></span>
+    <div class="seg" data-setting="sound">
+      <button data-v="1" data-t="on"></button>
+      <button data-v="0" data-t="off"></button>
+    </div>
+  </div>
+  <div class="setting">
+    <span data-t="volume"></span>
+    <div class="seg meter" data-setting="volume">
+      <button data-v="0.2" aria-label="20%"><i></i></button>
+      <button data-v="0.4" aria-label="40%"><i></i></button>
+      <button data-v="0.6" aria-label="60%"><i></i></button>
+      <button data-v="0.8" aria-label="80%"><i></i></button>
+      <button data-v="1" aria-label="100%"><i></i></button>
+    </div>
+  </div>
+  <div class="setting">
+    <span data-t="vibration"></span>
+    <div class="seg" data-setting="vibration">
+      <button data-v="0" data-t="off"></button>
+      <button data-v="1">1</button>
+      <button data-v="2">2</button>
+      <button data-v="3">3</button>
+    </div>
+  </div>
+  <p id="vibrationNote" class="small" data-t="vibrationNone" hidden></p>
+  <h3 data-t="backup"></h3>
   <div class="row">
     <button id="backupExport" data-t="backupExport"></button>
     <button id="backupImport" data-t="backupImport"></button>

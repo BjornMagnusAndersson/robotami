@@ -1,11 +1,14 @@
 /* ---------------------------------------------------------------
    The grown-up menu ("Fyrir fullorðna"): hold the gear for 1 second.
    A short tap only shows "Haltu inni", so the player doesn't open it by
-   accident. Inside: version and graphics info, backup export/import,
-   the error log (copy / clear) and how to install on the iPad.
+   accident. Inside: version and graphics info, sound, volume and
+   vibration, backup export/import, the error log (copy / clear) and
+   how to install on the iPad.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { backupText, readBackup } from '../core/save.js';
+import { play, unlock } from '../core/sound.js';
+import { applySettings, canVibrate, feel } from '../core/feel.js';
 
 const HOLD_MS = 1000;
 
@@ -36,10 +39,13 @@ export function setupMenu(game) {
   gear.addEventListener('pointerleave', cancel);
   $('menuClose').addEventListener('click', () => { menu.hidden = true; });
 
+  const showSettings = setupSettings(game);
+
   /** Fill in the menu's live parts and show it. */
   function open() {
     const i = game.info();
     $('menuInfo').textContent = `${T.version} ${RA.version} · ${RA.build} · ${i.backend} · ${T.quality}: ${i.tier} · ${i.fps || '–'} fps`;
+    showSettings();
     showErrors();
     menu.hidden = false;
   }
@@ -74,6 +80,50 @@ export function setupMenu(game) {
     game.replaceState(state);
     toast(T.backupLoaded);
   });
+}
+
+/** What each setting button group stores, and the sample the grown-up hears after changing it. */
+const SETTINGS = {
+  sound: { read: v => v === 1, sample: () => play('chime') },
+  volume: { read: v => v, sample: () => play('beep') },
+  vibration: { read: v => v, sample: () => feel('clunk') },
+};
+
+/**
+ * Wire up the sound and vibration buttons (each group: .seg[data-setting], one button per value in data-v).
+ * A tap stores the value, applies it, plays a sample and saves. Returns show(), which marks the current choices.
+ */
+function setupSettings(game) {
+  const groups = document.querySelectorAll('.seg[data-setting]');
+
+  /** Mark the chosen button in every group (the nearest value), light the volume bars below it, dim volume when muted. */
+  function show() {
+    const s = game.state.settings;
+    for (const g of groups) {
+      const value = Number(s[g.dataset.setting]), buttons = [...g.children];
+      const chosen = buttons.reduce((a, b) => (Math.abs(b.dataset.v - value) < Math.abs(a.dataset.v - value) ? b : a));
+      for (const b of buttons) {
+        b.setAttribute('aria-pressed', b === chosen);
+        b.classList.toggle('lit', +b.dataset.v <= +chosen.dataset.v);
+      }
+    }
+    $('vibrationNote').hidden = canVibrate();
+    document.querySelector('.seg[data-setting="volume"]').classList.toggle('off', !s.sound);
+  }
+
+  for (const g of groups) {
+    const setting = SETTINGS[g.dataset.setting];
+    g.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      game.state.settings[g.dataset.setting] = setting.read(Number(b.dataset.v));
+      applySettings(game.state.settings);
+      unlock().then(setting.sample);    // a tap: the moment iPad Safari allows sound to start
+      game.persist();
+      show();
+    });
+  }
+  return show;
 }
 
 /** A short message that fades away by itself. */

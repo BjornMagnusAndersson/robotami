@@ -63,3 +63,13 @@ test('a backup file round-trips, and other files are refused', () => {
   assert.equal(readBackup('{"game":"other","state":{}}'), null);
   assert.equal(readBackup('not json'), null);
 });
+
+test('vibration: off by default, kept when valid, clamped to a whole number 0–3 otherwise', () => {
+  assert.equal(freshState().settings.vibration, 0);
+  assert.equal(upgrade({ settings: { vibration: 2 } }).settings.vibration, 2);
+  assert.equal(upgrade({ settings: { vibration: 9 } }).settings.vibration, 3);
+  assert.equal(upgrade({ settings: { vibration: -1 } }).settings.vibration, 0);
+  assert.equal(upgrade({ settings: { vibration: 1.6 } }).settings.vibration, 2);
+  assert.equal(upgrade({ settings: { vibration: 'lots' } }).settings.vibration, 0);
+  assert.equal(upgrade({ settings: { sound: true } }).settings.vibration, 0);   // an older save without it
+});
