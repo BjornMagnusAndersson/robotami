@@ -1,7 +1,7 @@
 /* RobotAmI – page and HUD styles. Blue-and-gold hologram look (see DESIGN.md "Look and sound").
-   Fonts are embedded by tools/build.mjs (FONT_EXO2 / FONT_NUNITO become data URLs). */
-@font-face { font-family: 'Exo 2'; font-weight: 700; font-display: block; src: url(FONT_EXO2) format('woff2'); }
-@font-face { font-family: 'Nunito'; font-weight: 800; font-display: block; src: url(FONT_NUNITO) format('woff2'); }
+   Fonts are self-hosted: the build copies these files next to the stylesheet (with a fingerprint in the name). */
+@font-face { font-family: 'Exo 2'; font-weight: 700; font-display: block; src: url(@fontsource/exo-2/files/exo-2-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-weight: 800; font-display: block; src: url(@fontsource/nunito/files/nunito-latin-800-normal.woff2) format('woff2'); }
 
 :root {
   --panel: rgba(6, 24, 38, .82); --cyan: #3fd8ff; --cyan-hi: #9ff0ff; --cyan-deep: #0a7fa8;

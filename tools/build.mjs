@@ -2,93 +2,94 @@
 
      npm run build
 
-   Writes:
-     docs/               the installable web app GitHub Pages serves: index.html, sw.js, manifest, icons
-     dist/robotami.html  everything in one file (open it directly, no server needed)
+   Writes docs/, the installable web app GitHub Pages serves:
+     index.html     the small page: the error log (inline, runs first) and links to the game files
+     assets/        the game as ES modules split into chunks, the stylesheet and the fonts – every name carries a
+                    fingerprint of its content, so a file never changes once published (safe to cache forever)
+     sw.js          the offline copy: knows every file of this build and stores them all when installed
+     manifest, icons
 
-   The page is one HTML file: CSS with embedded fonts, errors.js, and the bundled game (src/main.js + three.js).
+   Code splitting: anything the game loads with import() (the physics engine, later the ring) becomes its own chunk,
+   downloaded only when first needed – but the service worker still stores it up front, so it works offline.
    The build id is a fingerprint of the page; it names the offline cache and is stamped on every logged error.
-   A Content-Security-Policy lets only the page's own scripts run (by sha256). */
+   A Content-Security-Policy lets only the game's own files and the page's two inline scripts (by sha256) run;
+   'wasm-unsafe-eval' lets the physics engine (WebAssembly) start – our own code is never turned into scripts. */
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, copyFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const path = f => fileURLToPath(new URL('../' + f, import.meta.url));
 const read = f => readFileSync(path(f), 'utf8');
 const write = (f, text) => writeFileSync(path(f), text);
+const sha = (algo, text) => createHash(algo).update(text);
 const pkg = JSON.parse(read('package.json'));
 const WEB_FILES = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
-/** A font file as a data URL, so the page works offline and needs no font server. */
-const font = f => 'data:font/woff2;base64,' + readFileSync(path('node_modules/' + f)).toString('base64');
-
-// the game code: src/main.js and everything it imports (three.js included), minified into one script
-const { outputFiles } = await build({
-  entryPoints: [path('src/main.js')], bundle: true, format: 'iife', minify: true, write: false,
+// the game code (src/main.js and everything it imports, three.js included) and the stylesheet with its fonts
+rmSync(path('docs/assets'), { recursive: true, force: true });       // old fingerprinted files go away
+const { metafile } = await build({
+  entryPoints: { game: path('src/main.js'), app: path('src/app.css') },
+  outdir: path('docs/assets'), entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', assetNames: '[name]-[hash]',
+  bundle: true, format: 'esm', splitting: true, minify: true, metafile: true, loader: { '.woff2': 'file' },
   target: ['safari17', 'chrome120'], legalComments: 'eof', charset: 'utf8',
 });
-const game = outputFiles[0].text.replace(/<\/script/gi, '<\\/script');     // can't end the <script> tag early
 
-const css = read('src/app.css')
-  .replace('url(FONT_EXO2)', `url(${font('@fontsource/exo-2/files/exo-2-latin-700-normal.woff2')})`)
-  .replace('url(FONT_NUNITO)', `url(${font('@fontsource/nunito/files/nunito-latin-800-normal.woff2')})`);
+/** The published name of an output file (docs/assets/x.js → assets/x.js). */
+const published = out => out.slice(out.indexOf('assets/'));
+const outputs = Object.entries(metafile.outputs).map(([out, info]) => ({ file: published(out), ...info }));
+const entry = src => outputs.find(o => o.entryPoint?.endsWith(src));
+const game = entry('src/main.js'), css = entry('src/app.css');
+// chunks the game needs at once (shared code it imports statically): fetched in parallel with the game itself
+const preload = game.imports.filter(i => i.kind === 'import-statement').map(i => published(i.path));
+
 const errors = read('src/errors.js').replace("version: 'VERSION'", `version: '${pkg.version}'`);
+const REGISTER = `// offline copy of the game; if it can't be set up, note it in the error log (RA-A04)
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => RA.report('RA-A04', '', e)));`;
 
-const WEB_HEAD = `<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="RobotAmI">
-`;
-const REGISTER = `<script>
-// offline copy of the game; if it can't be set up, note it in the error log (RA-A04)
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => RA.report('RA-A04', '', e)));
-</script>
-`;
-
-/** The whole page. web = the GitHub Pages version (manifest, icons, offline service worker). */
-function page(web) {
-  return `<!doctype html>
+/** The page: errors.js runs first (it catches problems while the game starts), then the game module. */
+const page = `<!doctype html>
 <html lang="is">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080d">
 <title>RobotAmI</title>
-${web ? WEB_HEAD : ''}<style>${css}</style>
-</head>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RobotAmI">
+<link rel="stylesheet" href="${css.file}">
+${preload.map(f => `<link rel="modulepreload" href="${f}">\n`).join('')}</head>
 <body>
 ${read('src/index.html')}
 <script>${errors}</script>
-<script>${game}</script>
-${web ? REGISTER : ''}</body>
+<script type="module" src="${game.file}"></script>
+<script>${REGISTER}</script>
+</body>
 </html>
 `;
-}
 
-/** The security rules: only these exact scripts may run; nothing is loaded from other websites. */
+/** The security rules: the game's own files, plus exactly these inline scripts; nothing from other websites. */
 function withSecurityPolicy(html) {
-  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-    .map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
-  const rules = ["default-src 'self'", `script-src ${hashes}`, "style-src 'self' 'unsafe-inline'", 'font-src data:',
+  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${sha('sha256', m[1]).digest('base64')}'`);
+  const rules = ["default-src 'self'", `script-src 'self' 'wasm-unsafe-eval' ${hashes.join(' ')}`, "style-src 'self'", "font-src 'self'",
     "img-src 'self' data: blob:", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'",
     "base-uri 'none'", "form-action 'none'"];
   return html.replace('<meta charset="utf-8">\n', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${rules.join('; ')}">\n`);
 }
 
-// the build id: a fingerprint of the web page, then stamped into it (and into the single file)
-const id = createHash('sha1').update(page(true)).digest('hex').slice(0, 10);
-const stamp = html => withSecurityPolicy(html.replace("build: 'BUILD_ID'", `build: '${id}'`));
-
-mkdirSync(path('docs'), { recursive: true });
-mkdirSync(path('dist'), { recursive: true });
-write('docs/index.html', stamp(page(true)));
-write('docs/sw.js', read('src/web/sw.js').replace('BUILD', id));
+// the build id: a fingerprint of the page (it names every game file by its own fingerprint, so any change shows)
+const id = sha('sha1', page).digest('hex').slice(0, 10);
+write('docs/index.html', withSecurityPolicy(page.replace("build: 'BUILD_ID'", `build: '${id}'`)));
+const files = ['./', 'index.html', ...WEB_FILES, ...outputs.map(o => o.file)];
+write('docs/sw.js', read('src/web/sw.js').replace('BUILD', id).replace('const FILES = [];', `const FILES = ${JSON.stringify(files)};`));
 write('docs/.nojekyll', '');
 for (const f of WEB_FILES) copyFileSync(path('src/web/' + f), path('docs/' + f));
-const single = stamp(page(false));
-write('dist/robotami.html', single);
-console.log(`RobotAmI ${pkg.version}  build ${id}  page ${Math.round(single.length / 1024)} KB (game code ${Math.round(game.length / 1024)} KB)`);
+
+const kb = n => Math.round(n / 1024) + ' KB';
+console.log(`RobotAmI ${pkg.version}  build ${id}`);
+for (const o of outputs) console.log(`  ${o.file.padEnd(48)} ${kb(o.bytes).padStart(8)}${o === game ? '  (game)' : ''}`);

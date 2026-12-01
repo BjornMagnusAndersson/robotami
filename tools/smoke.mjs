@@ -1,17 +1,22 @@
 /* End-to-end checks of the built web app (docs/) in real Chrome. Run after npm run build (npm test runs it).
 
    Covers: a clean start (no errors, something drawn), a damaged save (RA-S02, backup used), a bad backup file
-   (RA-S04), a good backup file (replaces the state), the gear's short tap vs. hold, and starting offline.
+   (RA-S04), a good backup file (replaces the state), the gear's short tap vs. hold, a game file that can't be
+   downloaded (RA-A06), and starting offline with every game file stored (also chunks that load later).
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure.
 
    Gotcha: the game saves when the page is hidden, so seeding localStorage while the game is open gets
    overwritten. Seed from another page of the site (manifest.webmanifest), then open the game. */
+import { readFileSync } from 'node:fs';
 import { openChrome, newPage, waitReady } from './browser.mjs';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 
 let fails = 0;
 /** Print one check's result. */
 function ok(cond, msg) { fails += cond ? 0 : 1; console.log((cond ? 'PASS ' : 'FAIL ') + msg); }
+
+/** True once the physics chunk (a separate file, loaded in the background after the start) has been fetched. */
+const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/assets/chunk-')));
 
 /** Error codes the game has logged (newest first). */
 const codes = page => page.evaluate(() => RA.list().map(e => e.code));
@@ -44,6 +49,7 @@ try {
   // (Chrome asks for /favicon.ico while showing the manifest page we seed from: a test artefact, not the game)
   const consoleErrors = page.errors.filter(e => !e.endsWith('/favicon.ico'));
   ok(consoleErrors.length === 0, `no console errors (${consoleErrors.slice(0, 2)})`);
+  ok(await physicsLoaded(page), 'the physics engine loads in the background (its own file)');
   const shot = await page.screenshot();
   ok(shot.length > 100000, `the 3D scene is drawn (screenshot ${Math.round(shot.length / 1024)} KB)`);
 
@@ -77,15 +83,27 @@ try {
   ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).lastBackup, KEY) === '2026-11-30T12:00:00.000Z', 'the backup copy was loaded and saved');
   await page.context().close();
 
-  // 6. offline: once loaded, the game starts again without internet (service worker)
+  // 6. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)
+  page = await newPage(browser);
+  await page.route('**/assets/app-*.css', route => route.abort());
+  await seed(page, url, {});
+  ok((await codes(page)).includes('RA-A06'), 'a game file that fails to download logs RA-A06');
+  await page.context().close();
+
+  // 7. offline: once loaded, every file of the build is stored and the game starts again without internet
   page = await newPage(browser);
   await page.goto(url);
   await waitReady(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
+  const files = JSON.parse(readFileSync(new URL('../docs/sw.js', import.meta.url), 'utf8').match(/const FILES = (\[.*\]);/)[1]);
+  const stored = await page.evaluate(async () => (await caches.open((await caches.keys())[0])).keys().then(k => k.length));
+  ok(stored === files.length, `the offline copy holds every game file (${stored} of ${files.length})`);
   await page.context().setOffline(true);
   await page.reload();
   await waitReady(page);
   ok(await page.evaluate(() => document.body.classList.contains('ready')), 'the game starts offline');
+  await page.waitForTimeout(2000);
+  ok(await physicsLoaded(page) && !(await codes(page)).includes('RA-F01'), 'the physics engine starts offline too');
   await page.context().close();
 } finally { await chrome.close(); }
 

@@ -48,6 +48,7 @@
     'RA-A03': ['Hljóð fór ekki í gang', 'The sound system (Web Audio) could not start. src/core/sound.js.'],
     'RA-A04': ['Ónettengd útgáfa virkar ekki', 'The service worker (offline copy) could not be registered. The register script added by tools/build.mjs.'],
     'RA-A05': ['Leikurinn hlóðst ekki', 'The game script threw while starting. Detail = the message.'],
+    'RA-A06': ['Leikjaskrá vantaði', 'A game file (assets/…) could not be downloaded: offline before it was stored, or a half-arrived update. Detail = the file. tools/build.mjs, src/web/sw.js.'],
   };
 
   let starting = true;          // true until the game says it has started (RA.started())
@@ -106,6 +107,8 @@
     else report('RA-A01', `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}`, e.error || e.message);
   });
   root.addEventListener('unhandledrejection', e => report('RA-A02', '', e.reason));
+  // A game file that could not be downloaded (load errors don't bubble, so listen while they travel down: capture).
+  root.addEventListener('error', e => { if (e.target && /^(SCRIPT|LINK)$/.test(e.target.tagName)) report('RA-A06', e.target.src || e.target.href); }, true);
 
   const RA = {
     build: 'BUILD_ID',         // filled in by tools/build.mjs: a fingerprint of the built page

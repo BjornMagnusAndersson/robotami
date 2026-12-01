@@ -88,6 +88,18 @@ async function boot() {
   $('start').addEventListener('click', () => $('title').classList.add('gone'));
   document.body.classList.add('ready');
   RA.started();
+  loadPhysics();
+}
+
+/**
+ * Download and start the physics engine in the background (a separate file, not needed for the shop), so the test
+ * hall opens at once later. Returns a promise of the physics module (src/sim/world.js), or of null if it failed (RA-F01).
+ */
+function loadPhysics() {
+  game.physics ??= import('./sim/world.js')
+    .then(async physics => { await physics.startPhysics(); return physics; })
+    .catch(e => { RA.report('RA-F01', '', e); game.physics = null; return null; });
+  return game.physics;
 }
 
 /** Testing aid (add ?fps to the address): renderer, quality tier and frames per second, updated every second. */

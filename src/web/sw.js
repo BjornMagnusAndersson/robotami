@@ -1,12 +1,13 @@
 /* Service worker: lets the installed game start without internet.
-   The game is one HTML file (fonts and code inside), so there is very little to cache.
-   tools/build.mjs replaces BUILD with the build id, so every new build gets a fresh cache
-   and old ones are removed. Saved robots are NOT here: they live in localStorage. */
+   tools/build.mjs replaces BUILD with the build id and fills FILES with every file of that build (the page, the
+   icons, and the fingerprinted game files in assets/ – including chunks loaded only later, like the physics engine).
+   Installing stores them all, so the whole game works offline from the first visit. Every new build gets a fresh
+   cache and old ones are removed. Saved robots are NOT here: they live in localStorage. */
 const CACHE = 'robotami-BUILD';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
+const FILES = [];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -21,14 +22,11 @@ self.addEventListener('fetch', e => {
   // The page: network first (so updates arrive), the cached copy when offline.
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(res => {
-      const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy));
+      const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy));
       return res;
-    }).catch(() => caches.match('./index.html')));
+    }).catch(() => caches.match('index.html')));
     return;
   }
-  // Icons and the manifest: cached copy first, remembered the first time.
-  e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-    return res;
-  })));
+  // Everything else: the stored copy first (game files never change under the same name), the network otherwise.
+  e.respondWith(caches.match(req).then(hit => hit || fetch(req)));
 });
