@@ -13,7 +13,7 @@
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
    taps that element, @x,y taps that point of the screen (e.g. a part of the robot).
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
-import { openChrome, newPage, waitReady, settled } from './browser.mjs';
+import { openChrome, newPage, waitReady, settled, holdDrive, holdGear, orbit, zoom } from './browser.mjs';
 
 const arg = (name, fallback) => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').slice(name.length + 3) || fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -32,11 +32,7 @@ try {
     await settled(page, 'hall');
   }
   if (arg('unplug')) await page.click(`#drive .plug[data-wire="${arg('unplug')}"]`);
-  for (const [key, ms] of (arg('hold', '') ? arg('hold').split(',') : []).map(h => h.split(':'))) {
-    const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down(); await page.waitForTimeout(Number(ms)); await page.mouse.up();
-  }
+  for (const [key, ms] of (arg('hold', '') ? arg('hold').split(',') : []).map(h => h.split(':'))) await holdDrive(page, key, Number(ms));
   if (arg('dance')) {
     await page.click('#dance');
     await page.waitForTimeout(Number(arg('dance')));
@@ -47,18 +43,10 @@ try {
     await page.waitForTimeout(500);
   }
   const [dx, dy] = arg('drag', '0,0').split(',').map(Number);
-  if (dx || dy) {
-    await page.mouse.move(width / 2, height / 3); await page.mouse.down();
-    await page.mouse.move(width / 2 + dx, height / 3 + dy, { steps: 25 }); await page.mouse.up();
-  }
-  const zoom = Number(arg('zoom', 0));
-  await page.mouse.move(width / 2, height / 3);
-  for (let i = 0; i < Math.abs(zoom); i++) await page.mouse.wheel(0, zoom > 0 ? -200 : 200);
+  if (dx || dy) await orbit(page, dx, dy);
+  await zoom(page, Number(arg('zoom', 0)));
   await page.waitForTimeout(Number(arg('wait', 4000)));
-  if (flag('menu')) {
-    await page.evaluate(() => document.getElementById('gear').dispatchEvent(new PointerEvent('pointerdown')));
-    await page.waitForTimeout(1200);
-  }
+  if (flag('menu')) await holdGear(page);
   await page.screenshot({ path: out });
   const info = await page.evaluate(() => ({ menu: document.getElementById('menuInfo').textContent, errors: RA.list().map(e => `${e.code} ${e.detail} ${e.msg}`) }));
   console.log(out, '|', await page.evaluate(() => document.getElementById('status').textContent) || 'ready', flag('menu') ? '| ' + info.menu : '');

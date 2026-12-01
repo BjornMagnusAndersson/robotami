@@ -38,8 +38,30 @@ function colliderDesc(RAPIER, c) {
     .setFriction(c.friction ?? 0.8).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
 }
 
+/** The height of the lowest point of a collider shape placed by matrix m. */
+export function lowPoint(c, m) {
+  const e = m.elements, up = Math.abs(e[5]);                 // up: how much the shape's own +Y points along the world's
+  const reach = c.type === 'box' ? (Math.abs(e[1]) * c.size[0] + up * c.size[1] + Math.abs(e[9]) * c.size[2]) / 2
+    : c.type === 'ball' ? c.r
+      : up * c.h / 2 + c.r * (c.type === 'capsule' ? 1 : Math.sqrt(Math.max(0, 1 - up * up)));
+  return e[13] - reach;
+}
+
 /**
- * Put a built robot into a physics world `w` (from createWorld) at pos [x, y, z] turned by yaw (radians).
+ * How far a built robot reaches below its own origin (0 for a robot that stands on its origin, like every ready
+ * chassis). A weird build can: an arm pointing down past the wheels, or a root that isn't a chassis.
+ */
+export function reachBelow(built) {
+  let lowest = 0;
+  const m = new Matrix4();
+  for (const b of built.bodies) for (const c of b.colliders) lowest = Math.min(lowest, lowPoint(c, m.multiplyMatrices(b.frame, c.matrix)));
+  return lowest < -1e-6 ? -lowest : 0;                       // rounding dust is not a reach (and keeps old replays the same)
+}
+
+/**
+ * Put a built robot into a physics world `w` (from createWorld) at pos [x, y, z] turned by yaw (radians): pos is the
+ * floor spot it stands on. A robot that reaches below its origin is lifted by that much, so it starts standing on
+ * its lowest point instead of stuck in the floor (which would throw it across the hall).
  * team (0–14) keeps its pieces from hitting each other but lets them hit other robots.
  */
 export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) {
@@ -47,7 +69,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const bit = 1 << (team + 1);
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
   const list = built.bodies.map(b => ({ b, body: null }));
-  const byKey = new Map(list.map(e => [e.b.key, e]));
+  const byKey = new Map(list.map(e => [e.b.key, e])), lift = reachBelow(built);
   let wheels = [], servos = new Map(), place = { pos, yaw }, powered = null;   // powered: part numbers with power (null = all)
   // the last drive order, so an unchanged one isn't given again: every motor change wakes the robot, and a robot that is
   // woken every step never falls asleep (then the physics and the picture never get to rest)
@@ -58,7 +80,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
    * again after removing the old bodies, so a robot whose physics broke (NaN) always comes back whole.
    */
   function create() {
-    const at = new Matrix4().compose(new Vector3(...place.pos), new Quaternion().setFromAxisAngle(UP, place.yaw), ONE);
+    const at = new Matrix4().compose(new Vector3(place.pos[0], place.pos[1] + lift, place.pos[2]), new Quaternion().setFromAxisAngle(UP, place.yaw), ONE);
     const t = new Vector3(), q = new Quaternion(), s = new Vector3();
     for (const e of list) {
       at.clone().multiply(e.b.frame).decompose(t, q, s);
@@ -80,7 +102,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
         joint.configureMotorPosition(0, SERVO_STIFF, SERVO_DAMP);
-        servos.set(b.key, { joint, n: b.joint.n, target: 0 });
+        servos.set(b.key, { joint, n: b.joint.n, target: 0, limits: link.limits ?? [-Infinity, Infinity] });
       }
     }
   }
@@ -112,6 +134,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
      * Wheels on odd places (a wheel on the head) just spin – weird is allowed.
      */
     drive(forward, turn, firm = false) {
+      forward ||= 0; turn ||= 0;                               // "not a number" drives nothing
       if (lastDrive && lastDrive.forward === forward && lastDrive.turn === turn && lastDrive.firm === firm) return;
       lastDrive = { forward, turn, firm };
       for (const wh of wheels) {
@@ -121,12 +144,17 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       if (forward || turn) for (const e of list) e.body.wakeUp();
     },
 
-    /** Turn the servo or claw finger of body `key` ('n:link') to an angle in radians (if its part has power). */
+    /**
+     * Turn the servo or claw finger of body `key` ('n:link') to an angle in radians (if its part has power). An angle
+     * past its limits means "as far as it goes": a servo pulled towards a place it can't reach would tear its joint apart.
+     */
     aim(key, angle) {
       const servo = servos.get(key);
-      if (!servo || !on(servo.n) || servo.target === angle) return;     // the same order again changes nothing
-      servo.target = angle;
-      servo.joint.configureMotorPosition(angle, SERVO_STIFF, SERVO_DAMP);
+      if (!servo || !on(servo.n) || Number.isNaN(angle)) return;
+      const to = Math.max(servo.limits[0], Math.min(servo.limits[1], angle));
+      if (servo.target === to) return;                                  // the same order again changes nothing
+      servo.target = to;
+      servo.joint.configureMotorPosition(to, SERVO_STIFF, SERVO_DAMP);
       list[0].body.wakeUp();
     },
 

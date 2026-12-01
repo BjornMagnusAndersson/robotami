@@ -2,7 +2,7 @@
 <html lang="is">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-3vsVxpi9gYyzJiIrdIxb8lppFxg/S3xn7gzBTmfV2x8=' 'sha256-IXmbdrpaSgFdhzGAOe7lSirJSFeFCeKXnXAFFipNfZY='; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-rHNcQAE4ybongSLpF9EdUf2nSclUfy4GT5Q1sElLYyE=' 'sha256-IXmbdrpaSgFdhzGAOe7lSirJSFeFCeKXnXAFFipNfZY='; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080d">
 <title>RobotAmI</title>
@@ -123,7 +123,7 @@
     'RA-S03': ['Vafrinn leyfir ekki að lesa vistun', 'Reading browser storage was refused (private mode or blocked site data). readJSON in src/core/save.js.'],
     'RA-S04': ['Afritsskráin var ekki rétt', 'An imported backup file was not a backup from this game. importBackup in src/core/save.js.'],
     'RA-S05': ['Gat ekki búið til afrit', 'Exporting the backup file failed. exportBackup in src/ui/menu.js.'],
-    'RA-S06': ['Hlutur er ekki lengur til', 'A saved id (part, socket, colour, block) no longer exists and was skipped. Ids must never be renamed.'],
+    'RA-S06': ['Hlutur er ekki lengur til', 'A saved id (part, socket, colour, stripe pattern, block) no longer exists and was skipped. Ids must never be renamed.'],
     'RA-S07': ['Vélmennakóðinn virkaði ekki', 'A robot share code could not be read (cut off, damaged or from a newer version). src/core/share.js.'],
     // G: graphics (src/gfx/)
     'RA-G01': ['Þrívíddin fór ekki í gang', '3D could not start (neither WebGPU nor WebGL2). startRenderer in src/gfx/renderer.js.'],
@@ -207,7 +207,7 @@
   root.addEventListener('error', e => { if (e.target && /^(SCRIPT|LINK)$/.test(e.target.tagName)) report('RA-A06', e.target.src || e.target.href); }, true);
 
   const RA = {
-    build: '6f4f951bac',         // filled in by tools/build.mjs: a fingerprint of the built page
+    build: 'd2fc02b11e',         // filled in by tools/build.mjs: a fingerprint of the built page
     version: '0.1.2',        // filled in by tools/build.mjs from package.json
     codes: CODES, report, guard, list, asText,
     /** Remove every entry (the "Hreinsa" button in the grown-up menu). */
@@ -218,7 +218,7 @@
   root.RA = RA;
 })(window);
 </script>
-<script type="module" src="assets/game-IGLAKC6F.js"></script>
+<script type="module" src="assets/game-DX4PEN26.js"></script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg =>
   reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'redundant') RA.report('RA-A04', 'install'); }); })
 ).catch(e => RA.report('RA-A04', '', e)));</script>

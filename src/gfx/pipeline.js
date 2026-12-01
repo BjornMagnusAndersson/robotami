@@ -14,6 +14,8 @@
    graphics memory (well over 100 MB on an iPad), so the game keeps only
    one pipeline: going to another place disposes it and builds that
    place's own (three.js keeps the compiled shaders, so it is quick).
+   Disposing also releases the drawing data three.js kept per mesh
+   and pass – it would pile up with every visit otherwise.
    --------------------------------------------------------------- */
 import { RenderPipeline, UnsignedByteType } from 'three/webgpu';
 import {
@@ -27,6 +29,7 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js';
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js';
 import { depthAwareBlend } from 'three/addons/tsl/display/depthAwareBlend.js';
+import { release } from './shapes.js';
 
 /**
  * Build the pipeline for a scene. `sun` is the light the shafts come from (it must cast shadows);
@@ -88,10 +91,14 @@ export function createPipeline(renderer, scene, camera, sun, look) {
       reflections.resolutionScale = effects;
       if (shafts) shafts.resolutionScale = effects;
     },
-    /** Free every picture and shader material this pipeline made (before another place builds its own). */
+    /**
+     * Free every picture and shader material this pipeline made (before another place builds its own), and what the
+     * renderer kept for drawing the scene's things through this pipeline's passes (see release in gfx/shapes.js).
+     */
     dispose() {
       for (const node of [pre, beauty, occlusion, reflections, glow, shafts, blur, smooth.beautyNode, smooth]) node?.dispose();
       pipeline.dispose();
+      release(scene);
     },
   };
 }

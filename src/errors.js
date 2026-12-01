@@ -28,7 +28,7 @@
     'RA-S03': ['Vafrinn leyfir ekki að lesa vistun', 'Reading browser storage was refused (private mode or blocked site data). readJSON in src/core/save.js.'],
     'RA-S04': ['Afritsskráin var ekki rétt', 'An imported backup file was not a backup from this game. importBackup in src/core/save.js.'],
     'RA-S05': ['Gat ekki búið til afrit', 'Exporting the backup file failed. exportBackup in src/ui/menu.js.'],
-    'RA-S06': ['Hlutur er ekki lengur til', 'A saved id (part, socket, colour, block) no longer exists and was skipped. Ids must never be renamed.'],
+    'RA-S06': ['Hlutur er ekki lengur til', 'A saved id (part, socket, colour, stripe pattern, block) no longer exists and was skipped. Ids must never be renamed.'],
     'RA-S07': ['Vélmennakóðinn virkaði ekki', 'A robot share code could not be read (cut off, damaged or from a newer version). src/core/share.js.'],
     // G: graphics (src/gfx/)
     'RA-G01': ['Þrívíddin fór ekki í gang', '3D could not start (neither WebGPU nor WebGL2). startRenderer in src/gfx/renderer.js.'],

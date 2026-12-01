@@ -10,6 +10,7 @@
    --------------------------------------------------------------- */
 import { Group, Matrix4, Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { gem, metal, GEMS } from '../gfx/paint.js';
+import { release } from '../gfx/shapes.js';
 import { cleanRobot, placeParts } from './robot.js';
 
 /**
@@ -81,13 +82,11 @@ export function buildRobot(data, report) {
 }
 
 /**
- * Take a built robot's group out of the scene and free what belongs to it alone: its instanced bolt lists and any
- * geometry made just for it (shared shapes and materials stay cached for the next robot).
+ * Take a built robot's group out of the scene and free what belongs to it alone: what the renderer kept for drawing
+ * its meshes, its instanced bolt lists, and any geometry made just for it (shared shapes and materials stay cached).
  */
 export function disposeRobot(group) {
   group.removeFromParent();
-  group.traverse(o => {
-    if (o.isInstancedMesh) o.dispose();
-    else if (o.isMesh && o.userData.own) o.geometry.dispose();
-  });
+  release(group);                                     // the renderer's drawing data for every mesh (and instanced bolts)
+  group.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); });
 }
