@@ -36,6 +36,32 @@ const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 
 /** His robot: the first in the save, or the ready car until he has one of his own. */
 const myRobot = () => game.state.robots[0] ?? starterRobot();
 
+const CALM_FRAME = 1 / 30 - 0.004;                 // seconds between frames when calm (a little early, so 30 fps holds)
+const CALM_AFTER = 2;                                // seconds without touches or camera movement before it calms down
+
+/**
+ * Notices when nothing is happening: no touch, pointer or wheel input and a still camera for CALM_AFTER seconds.
+ * calm(dt) is called once per frame and says whether the picture can be drawn calmly.
+ */
+function createIdle(camera) {
+  let still = 0;
+  const last = camera.matrixWorld.clone();
+  for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(type, () => { still = 0; }, { passive: true });
+  return {
+    /**
+     * Count still time; a camera that moved (orbit glide, follow) starts it again. A glide ends in movements far too
+     * small to see, so "moved" means more than a hundredth of a millimetre.
+     */
+    calm(dt) {
+      const a = camera.matrixWorld.elements, b = last.elements;
+      let moved = false;
+      for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) { moved = true; break; }
+      if (moved) { last.copy(camera.matrixWorld); still = 0; } else still += dt;
+      return still >= CALM_AFTER;
+    },
+  };
+}
+
 /** Shorthand: the element with this id. */
 const $ = id => document.getElementById(id);
 
@@ -95,7 +121,8 @@ async function boot() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
     pipeline.setQuality(tier.effects);
   });
-  game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps });
+  let drawnCalmly = false;                              // a still place is drawn at 30 fps right now (see the frame loop)
+  game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps, calm: drawnCalmly });
   if (new URLSearchParams(location.search).has('fps')) showSpeed();
 
   let resizeTimer = 0;
@@ -152,15 +179,21 @@ async function boot() {
   // compile every material before the first frame, so nothing stutters the first time it appears
   await renderer.compileAsync(shop.scene, camera);
 
-  const timer = new Timer();
+  const timer = new Timer(), idle = createIdle(camera);
+  let sinceDrawn = 0;
   renderer.setAnimationLoop(now => {
     timer.update(now);
-    const dt = Math.min(timer.getDelta(), 0.1);
-    quality.frame(dt * 1000);
+    const real = timer.getDelta(), dt = Math.min(real, 0.1);    // dt is capped for the simulation; real is the clock
     here.drive?.frame(dt);
     here.orbit.update(dt);
     hannes.update();
     here.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
+    // calm: a still place nobody touches is drawn at most 30 times a second (battery and heat; the iPad stays cool)
+    sinceDrawn += real;
+    drawnCalmly = !here.drive && idle.calm(real);
+    if (drawnCalmly && sinceDrawn < CALM_FRAME) return;
+    if (!drawnCalmly) quality.frame(sinceDrawn * 1000);        // only full-speed frames tell how fast the iPad is
+    sinceDrawn = 0;
     pipeline.render();
   });
 
@@ -208,11 +241,14 @@ function loadPhysics() {
   return game.physics;
 }
 
-/** Testing aid (add ?fps to the address): renderer, quality tier and frames per second, updated every second. */
+/**
+ * Testing aid (add ?fps to the address): renderer, quality tier and frames per second, updated every second;
+ * "calm 30" while a still place is drawn calmly.
+ */
 function showSpeed() {
   const el = $('fps');
   el.hidden = false;
-  setInterval(() => { const i = game.info(); el.textContent = `${i.backend} · ${i.tier} · ${i.fps || '…'} fps`; }, 1000);
+  setInterval(() => { const i = game.info(); el.textContent = `${i.backend} · ${i.tier} · ${i.calm ? 'calm 30' : i.fps || '…'} fps`; }, 1000);
 }
 
 /** After a lost graphics device: save and reload the page (the simplest, most reliable recovery). */
