@@ -8,6 +8,7 @@ import { Box3, Euler, Matrix4, Quaternion, Raycaster, Vector3 } from 'three/webg
 import { lookOf, buildRobot } from '../src/parts/build.js';
 import { createWorld, STEP } from '../src/sim/world.js';
 import { addRobot } from '../src/sim/robot.js';
+import { wireRoutes, curvePoints, insideRobot } from '../src/parts/wires.js';
 
 export const TOL = 0.05;             // how close counts as touching (units: 1 = 10 cm)
 const COLLIDER_TOL = 0.3;            // colliders may be this much smaller or bigger than the mesh, per side
@@ -143,6 +144,21 @@ export async function driveFindings(data) {
   if (left.yaw < 0.5) out.push(`turn left only reached ${left.yaw.toFixed(2)} rad in 1 s`);
   if (right.yaw > -0.5) out.push(`turn right only reached ${right.yaw.toFixed(2)} rad in 1 s`);
   if (ahead.wild || left.wild || right.wild) out.push('the physics went wild');
+  return out;
+}
+
+/**
+ * Cables (a built robot, from buildRobot): every wire's cable curve stays outside the robot's body (its collider
+ * shapes, with a little room for the cable's thickness), except right at the two ports where it plugs in.
+ */
+export function cableFindings(built) {
+  const out = [], samples = Array.from({ length: 64 }, () => new Vector3());
+  for (const route of wireRoutes(built)) {
+    for (const seg of route.segments) {
+      const inside = samples.slice(0, curvePoints(seg.points, samples)).find(p => p.distanceTo(route.source.pos) > 0.35 && p.distanceTo(route.plug.pos) > 0.35 && insideRobot(built, p, 0.1));
+      if (inside) out.push(`wire ${route.from}→${route.to}: the cable passes through the robot at ${show(inside)}`);
+    }
+  }
   return out;
 }
 

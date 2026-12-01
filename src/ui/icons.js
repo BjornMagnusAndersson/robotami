@@ -1,0 +1,43 @@
+/* ---------------------------------------------------------------
+   Our own icon drawings, shared by Hannes and the buttons. Each is SVG
+   on a 48 × 48 grid: lines take the current text colour; class "f"
+   fills a shape with it, class "thick" draws a bolder line. The
+   stylesheet sets the line width (see .icon in app.css and .h-icon in
+   hannes.css). iconSvg(name) gives a whole <svg> ready for a button.
+   --------------------------------------------------------------- */
+
+/** The same shape drawn `count` times around the middle of a 48-unit icon (teeth of a gear, spokes of a wheel). */
+const around = (shape, count) => Array.from({ length: count }, (_, i) => `<g transform="rotate(${i * 360 / count} 24 24)">${shape}</g>`).join('');
+
+/** A fat arrow pointing up, turned by `deg` degrees (90 = right, 180 = down, 270 = left). */
+const arrow = deg => `<path class="f" transform="rotate(${deg} 24 24)" d="M24 5L42 24.5H31.5V42h-15V24.5H6Z"/>`;
+
+/** The claw's palm and wrist, under its fingers. */
+const palm = '<path d="M16 37h16v6H16ZM20 37v-4.5h8V37"/>';
+
+export const ICONS = {
+  smile: '<circle cx="24" cy="24" r="18"/><circle class="f" cx="17.5" cy="20" r="2.4"/><circle class="f" cx="30.5" cy="20" r="2.4"/><path d="M15.5 28Q24 37 32.5 28"/>',
+  bulb: '<path d="M18.5 29.6A12 12 0 1 1 29.5 29.6V34H18.5Z"/><path d="M19.5 39.5h9M22 44h4M24 34V24l-3.5-3.5M24 24l3.5-3.5"/>',
+  check: '<circle cx="24" cy="24" r="19"/><path class="thick" d="M14.5 24.5l7 7L34 17"/>',
+  warning: '<path d="M24 6.5L43.5 40h-39Z"/><path class="thick" d="M24 18.5V28"/><circle class="f" cx="24" cy="34" r="2.6"/>',
+  bolt: '<path class="f" d="M27.5 4.5L10.5 27H22l-3 16.5L37.5 20H26Z"/>',
+  plug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/>',
+  wheel: `<circle class="thick" cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="5"/>${around('<path d="M24 19v-8.5"/>', 5)}`,
+  gear: `<circle cx="24" cy="24" r="12.5"/><circle cx="24" cy="24" r="4.5"/>${around('<path class="thick" d="M24 11.5V6"/>', 8)}`,
+  star: '<path class="f" d="M24 6l4.4 12.6 13.3.4-10.6 8.1 3.8 12.8L24 32.3l-10.9 7.6 3.8-12.8L6.3 19l13.3-.4Z"/>',
+  // drive buttons
+  up: arrow(0), right: arrow(90), down: arrow(180), left: arrow(270),
+  // the arm: a shoulder and an arm with a gripper, and which way it goes
+  armUp: '<circle cx="14" cy="38" r="5.5"/><path class="thick" d="M14 32.5V18"/><path d="M8.5 6v6a5.5 5.5 0 0 0 11 0V6"/><path class="thick" d="M36 42V12M28.5 19.5L36 12l7.5 7.5"/>',
+  armDown: '<circle cx="10" cy="13" r="5.5"/><path class="thick" d="M15.5 13H28"/><path d="M42 7.5h-6a5.5 5.5 0 0 0 0 11h6"/><path class="thick" d="M24 25v17M16.5 34.5L24 42l7.5-7.5"/>',
+  // the claw: fingers spread out, or pressed together (arrows pushing in)
+  clawOpen: `${palm}<path class="thick" d="M18.5 32.5L8 18V6M29.5 32.5L40 18V6"/>`,
+  clawClose: `${palm}<path class="thick" d="M20.5 32.5V8M27.5 32.5V8"/><path d="M3.5 20h9M8.5 15.5l4.5 4.5-4.5 4.5M44.5 20h-9M39.5 15.5L35 20l4.5 4.5"/>`,
+  // start again: a round arrow
+  reset: '<path class="thick" d="M38.5 26A14.5 14.5 0 1 1 33 12.6"/><path class="f" d="M36.5 3.5l1.5 14-14-1.5Z"/><circle class="f" cx="24" cy="26" r="4"/>',
+  // the workshop: a house with a gear in it
+  shop: '<path class="thick" d="M5 22L24 7l19 15"/><path d="M10 18.5V42h28V18.5"/><circle cx="24" cy="30" r="5.5"/><path d="M24 21v3M24 36v3M15 30h3M30 30h3"/>',
+};
+
+/** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */
+export const iconSvg = name => `<svg class="icon" viewBox="0 0 48 48" aria-hidden="true">${ICONS[name]}</svg>`;

@@ -25,5 +25,8 @@ export async function newPage(browser, { width = 1180, height = 820 } = {}) {
   return page;
 }
 
+/** Wait until the game has arrived in a place ('shop' or 'hall') and the wipe between places is gone. */
+export const settled = (page, place) => page.waitForFunction(p => document.body.dataset.place === p && document.getElementById('veil').hidden, place, { timeout: 60000 });
+
 /** Wait until the game says it is ready (the start button shows) or gave up on 3D. */
 export const waitReady = page => page.waitForFunction(() => document.body.classList.contains('ready') || document.getElementById('status').textContent.length > 20, null, { timeout: 60000 });

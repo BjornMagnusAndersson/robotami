@@ -2,9 +2,13 @@
    RobotAmI – start of the game.
    1. Load the save (or a fresh state).
    2. Start the 3D renderer (WebGPU, or WebGL 2 as a fallback).
-   3. Build the mechanics shop (or, with ?hall, the test hall) and the
-      picture pipeline.
+   3. Build the mechanics shop and its picture pipeline.
    4. Run the frame loop with adaptive quality.
+   The places: title → "Byrja" → the shop → "Prófa" → the test hall
+   (built the first time it is opened) → "Verkstæði" → the shop …
+   A wipe covers the screen while the place changes. Each place keeps
+   its scene and its camera; only one picture pipeline exists at a time
+   (see gfx/pipeline.js: the screen-sized effect pictures are big).
    errors.js (the error log, RA) is loaded before this file.
    --------------------------------------------------------------- */
 import { PerspectiveCamera, Timer } from 'three/webgpu';
@@ -14,13 +18,16 @@ import { startRenderer } from './gfx/renderer.js';
 import { createPipeline } from './gfx/pipeline.js';
 import { createQuality } from './gfx/quality.js';
 import { createOrbit } from './gfx/camera.js';
+import { setCableCalm } from './gfx/cable.js';
 import { createShop } from './scenes/shop.js';
 import { createHall } from './scenes/hall.js';
-import { showbot } from './scenes/showbot.js';
+import { createTestDrive } from './scenes/testdrive.js';
+import { starterRobot } from './parts/starter.js';
 import { setupMenu } from './ui/menu.js';
+import { ICONS } from './ui/icons.js';
 import { play, unlock } from './core/sound.js';
 import { applySettings } from './core/feel.js';
-import { createHannes } from './ui/hannes.js';
+import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
 
 // the sound Hannes makes with each kind of message
@@ -34,8 +41,6 @@ const LOOK = {
   shop: { rays: 0xffe2b8, shafts: 2, bloom: 0.8, ssr: 0.6 },
   hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
 };
-// testing aid until the test hall's button exists: add ?hall to the address to open the hall instead of the shop
-const HALL = new URLSearchParams(location.search).has('hall');
 
 const store = createStore(localStorage, RA.report);
 const game = {
@@ -49,16 +54,21 @@ const game = {
 addEventListener('pagehide', () => store.save(game.state));
 navigator.storage?.persisted?.().then(p => p || navigator.storage.persist()).catch(() => {});
 
-/** Put the Icelandic text into the page (all words live in text/is.js). */
-function fillText() {
+/** True when motion should be calm: reduced motion in the grown-up menu or on the device. */
+const calm = () => game.state.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Put the Icelandic text and the icons into the page (all words live in text/is.js, the drawings in ui/icons.js). */
+function fillPage() {
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
+  for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = ICONS[el.dataset.icon];
 }
 
 /** Start everything; shows a friendly message instead of a broken page if 3D can't start. */
 async function boot() {
-  fillText();
+  fillPage();
   applySettings(game.state.settings);
   applyFont(game.state.settings.font);
+  setCableCalm(calm());
   setupMenu(game);
   const hannes = createHannes({ reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
   $('status').textContent = T.loading;
@@ -70,11 +80,12 @@ async function boot() {
 
   const camera = new PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 200);
   camera.position.set(8, 8.5, 17);
-  const place = HALL ? await createHall(renderer) : await createShop(renderer);
-  if (HALL) standShowbot(place);
-  const pipeline = createPipeline(renderer, place.scene, camera, place.sun, LOOK[HALL ? 'hall' : 'shop']);
 
-  const orbit = createOrbit(camera, renderer.domElement, place.view);
+  // the places: each keeps its scene, camera control and look; the hall gets its test drive when first opened
+  const shop = await createShop(renderer);
+  const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
+  let here = places.shop, moving = false;
+  let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
 
   const quality = createQuality(tier => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
@@ -92,17 +103,60 @@ async function boot() {
     }, 150);
   });
 
+  /**
+   * Build the test hall, its robot and physics (the first time he presses "Prófa"; the physics engine was already
+   * loading in the background). Returns the place, or null if it can't open (RA-F01 or RA-G03 is logged).
+   */
+  async function openHall() {
+    const physics = await loadPhysics();
+    if (!physics) return null;
+    try {
+      const hall = await createHall(renderer);
+      const orbit = createOrbit(camera, renderer.domElement, hall.view);
+      const drive = await createTestDrive({ hall, physics, robotData: starterRobot(), hannes, camera, orbit, onBack: () => go('shop') });
+      await renderer.compileAsync(hall.scene, camera);
+      return { ...hall, look: LOOK.hall, orbit, drive };
+    } catch (e) { RA.report('RA-G03', 'hall', e); return null; }
+  }
+
+  /**
+   * Go to another place ('shop' or 'hall'): cover the screen, swap the scene, camera control, pipeline and
+   * buttons, uncover. Taps during the change are ignored.
+   */
+  async function go(name) {
+    if (moving || places[name] === here) return;
+    moving = true;
+    await veil(true, T.placeNames[name]);
+    const first = !places[name];
+    places[name] ??= await openHall();
+    const next = places[name];
+    if (next) {
+      here.drive?.leave();
+      here = next;
+      for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
+      pipeline.dispose();
+      pipeline = createPipeline(renderer, here.scene, camera, here.sun, here.look);
+      pipeline.setQuality(quality.tier.effects);
+      document.body.dataset.place = name;
+      here.drive?.enter(first);
+      await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
+    } else hannes.say('warning', 'hallClosed');
+    await veil(false);
+    moving = false;
+  }
+
   // compile every material before the first frame, so nothing stutters the first time it appears
-  await renderer.compileAsync(place.scene, camera);
+  await renderer.compileAsync(shop.scene, camera);
 
   const timer = new Timer();
   renderer.setAnimationLoop(now => {
     timer.update(now);
     const dt = Math.min(timer.getDelta(), 0.1);
     quality.frame(dt * 1000);
-    orbit.update(dt);
+    here.drive?.frame(dt);
+    here.orbit.update(dt);
     hannes.update();
-    place.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
+    here.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
     pipeline.render();
   });
 
@@ -110,22 +164,34 @@ async function boot() {
   $('start').hidden = false;
   $('start').addEventListener('click', () => {
     $('title').classList.add('gone');
+    document.body.dataset.place = 'shop';
     // iPad Safari only lets sound start inside a tap; Hannes says hello once it can be heard
     unlock().then(() => hannes.say('info', 'hello'));
-    setTimeout(() => hannes.say('tip', 'pressTest', { icon: 'wheel' }), 7000);
+    setTimeout(() => { if (here === places.shop) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
   });
+  $('test').addEventListener('click', () => go('hall'));
   document.body.classList.add('ready');
   RA.started();
   loadPhysics();
 }
 
-/** The showcase robot on the hall's start spot, for scale (until real robots drive there). */
-function standShowbot(hall) {
-  const { bot } = showbot();
-  bot.position.fromArray(hall.spawn.pos);
-  bot.rotation.y = hall.spawn.yaw;
-  hall.scene.add(bot);
+/**
+ * Cover the screen (cover = true, showing the name of the place we go to) or uncover it again: a dark hologram
+ * panel wipes in from the left and away to the right; with calm motion it only fades. Resolves when done.
+ */
+function veil(cover, name = '') {
+  const el = $('veil'), move = calm() ? FADE : WIPE;
+  if (cover) el.querySelector('b').textContent = name;
+  el.hidden = false;
+  for (const a of el.getAnimations()) a.cancel();
+  return el.animate(cover ? move.in : move.out, { duration: cover ? 320 : 420, easing: cover ? 'ease-in' : 'ease-out', fill: 'forwards' })
+    .finished.then(() => { el.hidden = !cover; });
 }
+const WIPE = { in: [{ transform: 'translateX(-102%)' }, { transform: 'none' }], out: [{ transform: 'none' }, { transform: 'translateX(102%)' }] };
+const FADE = { in: [{ opacity: 0 }, { opacity: 1 }], out: [{ opacity: 1 }, { opacity: 0 }] };
+
+/** Wait until the screen has been drawn `n` more times. */
+const frames = n => new Promise(done => { const tick = () => (--n > 0 ? requestAnimationFrame(tick) : done()); requestAnimationFrame(tick); });
 
 /**
  * Download and start the physics engine in the background (a separate file, not needed for the shop), so the test

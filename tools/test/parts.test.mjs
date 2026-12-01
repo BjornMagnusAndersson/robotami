@@ -1,6 +1,7 @@
 /* Unit tests for the real part catalogue (src/parts/index.js) and the starter robot (src/parts/starter.js).
    The part validator (tools/validate.mjs) checks every part: fit, size, sockets, colliders, motion. Here on top:
-   names and power fields, the triangle budget, and the starter robot built, resting, driving and moving its arm. */
+   names and power fields, the triangle budget, and the starter robot built, resting, driving, moving its arm, and
+   standing still without power. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3, Quaternion, Euler } from 'three/webgpu';
@@ -11,7 +12,7 @@ import { starterRobot } from '../../src/parts/starter.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { T } from '../../src/text/is.js';
-import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings } from '../validate.mjs';
+import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
 
 const STRIPED = { main: 'ruby', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'amber' } };
 const parts = PARTS.all();
@@ -33,7 +34,7 @@ test('every part follows the part standard and has an Icelandic name', () => {
     assert.deepEqual(partProblems(def), [], def.id);
     assert.ok(T.parts[def.id], `${def.id} has a name in is.js`);
     if (def.power !== 'none') {
-      for (const k of ['port', 'sparkPoint', 'smokePoint']) assert.equal(def[k]?.length, 3, `${def.id} has a ${k}`);
+      for (const k of ['port', 'portDir', 'sparkPoint', 'smokePoint']) assert.equal(def[k]?.length, 3, `${def.id} has a ${k}`);
     }
     if (def.power === 'source') assert.ok(def.capacity > 0 && def.energy > 0, `${def.id} says its capacity and energy`);
   }
@@ -60,7 +61,7 @@ test('the starter robot builds with nothing reported', () => {
   const built = buildRobot(starterRobot(), (code, detail) => list.push(`${code} ${detail}`));
   assert.deepEqual(list, []);
   assert.equal(built.robot.parts.length, 6);
-  assert.deepEqual(built.robot.wires, [{ from: 3, to: 1 }]);
+  assert.deepEqual(built.robot.wires, [{ from: 3, to: 1 }, { from: 3, to: 4 }, { from: 3, to: 6 }]);
   assert.deepEqual(built.bodies.map(b => b.key), ['main', '1:wheelL', '1:wheelR', '4:disk', '6:fingerL', '6:fingerR']);
 });
 
@@ -104,9 +105,10 @@ test('the starter robot rests on its wheels', async () => {
   s.w.dispose();
 });
 
-test('the starter robot drives straight, turns both ways, and its wire makes sense', async () => {
+test('the starter robot drives straight, turns both ways, and its wires make sense and run outside its body', async () => {
   assert.deepEqual(await driveFindings(starterRobot()), []);
   assert.deepEqual(wireFindings(starterRobot(), PARTS.get), []);
+  assert.deepEqual(cableFindings(buildRobot(starterRobot(), () => {})), []);
 });
 
 test("the starter robot's servo turns to its angle and the claw opens and closes", async () => {
@@ -127,5 +129,23 @@ test("the starter robot's servo turns to its angle and the claw opens and closes
     }
   }
   assert.ok(pose(s.bot).up > 0.95 && !s.bot.isWild(), 'the robot stays on its wheels');
+  s.w.dispose();
+});
+
+test('without power the wheels hold still and the servo ignores its orders; with power they work again', async () => {
+  const s = await starter();
+  const start = pose(s.bot).p;
+  s.bot.power(new Set([6]));                              // only the claw has power: no wheels, no servo
+  s.bot.drive(1, 0);
+  s.bot.aim('4:disk', 0.8);
+  run(s, 1);
+  assert.ok(Math.hypot(pose(s.bot).p.x - start.x, pose(s.bot).p.z - start.z) < 0.1, 'the robot stays put');
+  assert.ok(s.bot.wheelSpeed() < 0.02, `the wheels stand still (${s.bot.wheelSpeed().toFixed(3)})`);
+  assert.ok(Math.abs(jointAngle(s, '4:disk')) < 0.05, 'the arm stays up');
+  s.bot.power(null);
+  s.bot.drive(1, 0);
+  run(s, 0.5);
+  assert.ok(s.bot.wheelSpeed() > 0.5, `with power the wheels turn (${s.bot.wheelSpeed().toFixed(2)} of top speed)`);
+  assert.ok(pose(s.bot).p.z - start.z > 3, 'and the robot drives');
   s.w.dispose();
 });

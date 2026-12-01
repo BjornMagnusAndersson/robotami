@@ -3,11 +3,14 @@
      npm run shot                                 → tools/shot.png after the game is ready + 4 s
      npm run shot -- --wait=8000 --size=1366x1024 --webgl --start --drag=-600,0 --zoom=5 --menu --out=tools/x.png
 
-   --hall opens the test hall instead of the shop; --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --start presses "Byrja"; --drag=dx,dy orbits the camera by dragging that many pixels;
+   --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --start presses "Byrja";
+   --hall presses "Byrja" and then "Prófa" (the test hall); --hold=key:ms,key:ms… then holds drive buttons one after
+   the other (keys: up down left right armUp armDown open close); --unplug=i taps plug ring i (before the holds);
+   --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);
    --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu.
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
-import { openChrome, newPage, waitReady } from './browser.mjs';
+import { openChrome, newPage, waitReady, settled } from './browser.mjs';
 
 const arg = (name, fallback) => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').split('=')[1] || fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -17,10 +20,20 @@ const out = arg('out', 'tools/shot.png');
 const chrome = await openChrome();
 try {
   const page = await newPage(chrome.browser, { width, height });
-  const query = [flag('hall') && 'hall', flag('webgl') && 'webgl', flag('fps') && 'fps'].filter(Boolean).join('&');
+  const query = [flag('webgl') && 'webgl', flag('fps') && 'fps'].filter(Boolean).join('&');
   await page.goto(chrome.url + (query ? '?' + query : ''));
   await waitReady(page);
-  if (flag('start')) await page.click('#start');
+  if (flag('start') || flag('hall')) await page.click('#start');
+  if (flag('hall')) {
+    await page.click('#test');
+    await settled(page, 'hall');
+  }
+  if (arg('unplug')) await page.click(`#drive .plug[data-wire="${arg('unplug')}"]`);
+  for (const [key, ms] of (arg('hold', '') ? arg('hold').split(',') : []).map(h => h.split(':'))) {
+    const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down(); await page.waitForTimeout(Number(ms)); await page.mouse.up();
+  }
   if (flag('name')) await page.click('#hannesName');
   const [dx, dy] = arg('drag', '0,0').split(',').map(Number);
   if (dx || dy) {

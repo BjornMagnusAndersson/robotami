@@ -10,8 +10,12 @@
    Drawing: after every physics step the body poses are remembered,
    and sync(alpha) draws in between the last two steps, so motion looks
    smooth at any screen rate (src/core/loop.js gives alpha).
+   Power: power(parts) says which parts get power (src/sim/power.js);
+   a wheel without power holds still and a servo without power stays
+   where it is.
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import { createPoses } from './poses.js';
 
 export const TOP_SPEED = 14;            // units per second at full forward (1.4 m/s: a fast toy)
 const MOTOR_GRIP = 80;                  // how hard a wheel motor holds its speed
@@ -42,7 +46,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
   const list = built.bodies.map(b => ({ b, body: null }));
   const byKey = new Map(list.map(e => [e.b.key, e]));
-  let wheels = [], servos = new Map(), place = { pos, yaw };
+  let wheels = [], servos = new Map(), place = { pos, yaw }, powered = null;   // powered: part numbers with power (null = all)
 
   /**
    * Make the bodies, colliders and joints at the robot's place, standing still with servos straight. reset() calls it
@@ -67,30 +71,28 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         joint.setMotorMaxForce(MOTOR_TORQUE);
         joint.configureMotorVelocity(0, MOTOR_GRIP);          // a geared motor holds its wheel still until it drives
         // which way is "forward" for this wheel: spinning about +X rolls the robot forward (+Z)
-        wheels.push({ joint, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1, left: b.frame.elements[12] > 0 });
+        wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1, left: b.frame.elements[12] > 0 });
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
         joint.configureMotorPosition(0, SERVO_STIFF, SERVO_DAMP);
-        servos.set(b.key, joint);
+        servos.set(b.key, { joint, n: b.joint.n });
       }
     }
   }
   create();
 
-  // poses after the last two steps, for drawing in between (7 numbers per body: position + rotation)
-  const before = new Float32Array(list.length * 7), after = new Float32Array(list.length * 7);
+  // poses after the last two steps, for drawing in between
+  const poses = createPoses(list.length);
   /** Remember every body's pose (call after each physics step). */
   function remember() {
-    before.set(after);
-    for (let i = 0; i < list.length; i++) {
-      const { body } = list[i], p = body.translation(), r = body.rotation(), o = i * 7;
-      after[o] = p.x; after[o + 1] = p.y; after[o + 2] = p.z;
-      after[o + 3] = r.x; after[o + 4] = r.y; after[o + 5] = r.z; after[o + 6] = r.w;
-    }
+    poses.next();
+    for (let i = 0; i < list.length; i++) poses.note(i, list[i].body);
   }
-  remember(); before.set(after);
+  remember(); poses.settle();
 
-  const qa = new Quaternion(), qb = new Quaternion();
+  /** True when part n gets power. */
+  const on = n => !powered || powered.has(n);
+  const spin = new Vector3(), axis = new Vector3(), facing = new Quaternion();
   return {
     /** The main body (the root part's group). It changes when the robot is reset. */
     get main() { return list[0].body; },
@@ -105,16 +107,38 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
      */
     drive(forward, turn) {
       for (const wh of wheels) {
-        const v = TOP_SPEED * Math.max(-1, Math.min(1, forward + (wh.left ? -turn : turn) * 0.6));
+        const v = on(wh.n) ? TOP_SPEED * Math.max(-1, Math.min(1, forward + (wh.left ? -turn : turn) * 0.6)) : 0;
         wh.joint.configureMotorVelocity((wh.sign * v) / wh.r, MOTOR_GRIP);
       }
       if (forward || turn) for (const e of list) e.body.wakeUp();
     },
 
-    /** Turn the servo or claw finger of body `key` ('n:link') to an angle in radians. */
+    /** Turn the servo or claw finger of body `key` ('n:link') to an angle in radians (if its part has power). */
     aim(key, angle) {
-      servos.get(key)?.configureMotorPosition(angle, SERVO_STIFF, SERVO_DAMP);
+      const servo = servos.get(key);
+      if (!servo || !on(servo.n)) return;
+      servo.joint.configureMotorPosition(angle, SERVO_STIFF, SERVO_DAMP);
       list[0].body.wakeUp();
+    },
+
+    /** Which parts get power from now on: a Set of part numbers (src/sim/power.js), or null for all of them. */
+    power(parts) { powered = parts; },
+
+    /**
+     * How fast the wheels turn against the robot's body, 0–1 of top speed (the average of all wheels): for the motor
+     * sound. A wheel pushed round by hand counts too.
+     */
+    wheelSpeed() {
+      if (!wheels.length) return 0;
+      const r = list[0].body.rotation(), m = list[0].body.angvel();
+      facing.set(r.x, r.y, r.z, r.w);
+      let sum = 0;
+      for (const wh of wheels) {
+        const v = wh.body.angvel();
+        spin.set(v.x - m.x, v.y - m.y, v.z - m.z);
+        sum += Math.abs(spin.dot(axis.copy(wh.axis).applyQuaternion(facing))) * wh.r;
+      }
+      return Math.min(1, sum / wheels.length / TOP_SPEED);
     },
 
     /** Remember the poses: call after every physics step. */
@@ -122,13 +146,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
 
     /** Move the meshes to the robot's pose between the last two steps (alpha 0–1). */
     sync(alpha) {
-      for (let i = 0; i < list.length; i++) {
-        const { b } = list[i], o = i * 7;
-        b.node.position.set(before[o] + (after[o] - before[o]) * alpha, before[o + 1] + (after[o + 1] - before[o + 1]) * alpha,
-          before[o + 2] + (after[o + 2] - before[o + 2]) * alpha);
-        qa.fromArray(before, o + 3); qb.fromArray(after, o + 3);
-        b.node.quaternion.slerpQuaternions(qa, qb, alpha);
-      }
+      for (let i = 0; i < list.length; i++) poses.place(i, list[i].b.node, alpha);
     },
 
     /** True when any piece has gone wild (NaN or flown off); the caller resets the robot and logs RA-F02. */
@@ -139,7 +157,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       for (const e of list) world.removeRigidBody(e.body);
       place = { pos: p, yaw: turn };
       create();
-      remember(); before.set(after);
+      remember(); poses.settle();
     },
 
     /** Take the robot out of the world (its joints go with it). */

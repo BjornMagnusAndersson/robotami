@@ -13,6 +13,7 @@
    No speech: text here, beeps through the onSay hook.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
+import { ICONS } from './icons.js';
 
 /** For every level: the icon used when none is given, and how many seconds the message stays (0 = until hidden). */
 const LEVELS = {
@@ -21,22 +22,6 @@ const LEVELS = {
   success: { icon: 'check', seconds: 5 },
   warning: { icon: 'warning', seconds: 0 },
   overload: { icon: 'bolt', seconds: 0 },
-};
-
-/** The same shape drawn `count` times around the middle of a 48-unit icon (teeth of a gear, spokes of a wheel). */
-const around = (shape, count) => Array.from({ length: count }, (_, i) => `<g transform="rotate(${i * 360 / count} 24 24)">${shape}</g>`).join('');
-
-/** Our own icon drawings, on a 48 × 48 grid. Lines take the level's colour; class "f" fills a shape with it. */
-const ICONS = {
-  smile: '<circle cx="24" cy="24" r="18"/><circle class="f" cx="17.5" cy="20" r="2.4"/><circle class="f" cx="30.5" cy="20" r="2.4"/><path d="M15.5 28Q24 37 32.5 28"/>',
-  bulb: '<path d="M18.5 29.6A12 12 0 1 1 29.5 29.6V34H18.5Z"/><path d="M19.5 39.5h9M22 44h4M24 34V24l-3.5-3.5M24 24l3.5-3.5"/>',
-  check: '<circle cx="24" cy="24" r="19"/><path class="thick" d="M14.5 24.5l7 7L34 17"/>',
-  warning: '<path d="M24 6.5L43.5 40h-39Z"/><path class="thick" d="M24 18.5V28"/><circle class="f" cx="24" cy="34" r="2.6"/>',
-  bolt: '<path class="f" d="M27.5 4.5L10.5 27H22l-3 16.5L37.5 20H26Z"/>',
-  plug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/>',
-  wheel: `<circle class="thick" cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="5"/>${around('<path d="M24 19v-8.5"/>', 5)}`,
-  gear: `<circle cx="24" cy="24" r="12.5"/><circle cx="24" cy="24" r="4.5"/>${around('<path class="thick" d="M24 11.5V6"/>', 8)}`,
-  star: '<path class="f" d="M24 6l4.4 12.6 13.3.4-10.6 8.1 3.8 12.8L24 32.3l-10.9 7.6 3.8-12.8L6.3 19l13.3-.4Z"/>',
 };
 
 /** The orb: a soft halo, slowly turning rings, a tilted ring with a gold bead running round it (behind and in front
@@ -65,6 +50,16 @@ const ORB = `
   </g>
   <g transform="translate(60 60) rotate(-18)" clip-path="url(#hannesFront)"><ellipse class="h-loop" rx="55" ry="15"/><ellipse class="h-bead" rx="55" ry="15" pathLength="100"/></g>
 </svg>`;
+
+/**
+ * A callout target for say() that points at the middle of a page element (a button), wherever it is on the screen
+ * at the moment.
+ */
+export const pointAt = el => out => {
+  const b = el.getBoundingClientRect();
+  out.x = b.left + b.width / 2; out.y = b.top + b.height / 2;
+  return out;
+};
 
 /** A number kept between a lowest and a highest value. */
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);

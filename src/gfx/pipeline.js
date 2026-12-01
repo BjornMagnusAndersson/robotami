@@ -10,6 +10,10 @@
      vignette   a soft darkening at the corners
 
    Quality is adjusted by resolution, never by removing effects: see setQuality().
+   Memory: the screen-sized pictures behind these effects take a lot of
+   graphics memory (well over 100 MB on an iPad), so the game keeps only
+   one pipeline: going to another place disposes it and builds that
+   place's own (three.js keeps the compiled shaders, so it is quick).
    --------------------------------------------------------------- */
 import { RenderPipeline, UnsignedByteType } from 'three/webgpu';
 import {
@@ -62,12 +66,13 @@ export function createPipeline(renderer, scene, camera, sun, look) {
   // light shafts (only where a place has them: shafts > 0) are blended onto the plain scene image (the blend samples
   // it), then reflections and glow are added
   const shafts = look.shafts > 0 ? godrays(depth, camera, sun) : null;
-  let withShafts = sceneColor;
+  let withShafts = sceneColor, blur = null;
   if (shafts) {
     shafts.density.value = look.shafts;
     shafts.maxDensity.value = 0.75;
     shafts.distanceAttenuation.value = 0.6;
-    withShafts = depthAwareBlend(sceneColor, bilateralBlur(shafts.getTextureNode()).getTextureNode(), depth, camera, {
+    blur = bilateralBlur(shafts.getTextureNode());
+    withShafts = depthAwareBlend(sceneColor, blur.getTextureNode(), depth, camera, {
       blendColor: uniform(color(look.rays)), edgeRadius: uniform(int(2)), edgeStrength: uniform(float(2)),
     });
   }
@@ -82,6 +87,11 @@ export function createPipeline(renderer, scene, camera, sun, look) {
       occlusion.resolutionScale = effects;
       reflections.resolutionScale = effects;
       if (shafts) shafts.resolutionScale = effects;
+    },
+    /** Free every picture and shader material this pipeline made (before another place builds its own). */
+    dispose() {
+      for (const node of [pre, beauty, occlusion, reflections, glow, shafts, blur, smooth.beautyNode, smooth]) node?.dispose();
+      pipeline.dispose();
     },
   };
 }
