@@ -160,7 +160,7 @@ try {
     'Hannes says why, with a line to the plug');
   await page.click('#drive .plug[data-wire="0"]');
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.powerBack, 'plugged back in: Hannes says well done');
-  await hold(page, 'up', 1000);
+  await hold(page, 'down', 1000);                                     // backwards: ahead lies the bowling lane's end
   ok(await squares(page) >= driven + 3, `plugged back in, it drives again (${await squares(page)} squares)`);
   await hold(page, 'armDown', 600);
   await hold(page, 'open', 400);
