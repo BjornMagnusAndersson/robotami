@@ -6,7 +6,7 @@
    so the round shapes take an optional detail (segments or sides);
    the defaults are the smooth ones the shop uses.
    --------------------------------------------------------------- */
-import { Mesh, Group, InstancedMesh, CylinderGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, Object3D, Vector2, Vector3 } from 'three/webgpu';
+import { Mesh, Group, InstancedMesh, CylinderGeometry, RingGeometry, TorusGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, Object3D, Vector2, Vector3 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -50,6 +50,24 @@ export const roundBox = (w, h, d, material, bevel = 0.18, segments = 4) =>
 /** A cylinder standing on the Y axis (axles, servo disks, rods). */
 export const cylinder = (r, h, material, sides = 40) =>
   mesh(geo(`cy:${r}:${h}:${sides}`, () => new CylinderGeometry(r, r, h, sides)), material);
+
+/**
+ * An open tube or cone standing on the Y axis, without caps (light beams, the scan ring): radius rTop at the top,
+ * rBottom at the bottom. It neither casts nor receives shadows – it is meant for glowing, see-through things.
+ */
+export function tube(rTop, rBottom, h, material, sides = 48) {
+  const m = mesh(geo(`tu:${rTop}:${rBottom}:${h}:${sides}`, () => new CylinderGeometry(rTop, rBottom, h, sides, 1, true)), material);
+  m.castShadow = m.receiveShadow = false;
+  return m;
+}
+
+/** A thin round ring (a torus) lying flat round the Y axis: radius R to the middle of its tube, tube radius r. */
+export const ring = (R, r, material, sides = 96) =>
+  mesh(geo(`to:${R}:${r}:${sides}`, () => new TorusGeometry(R, r, 12, sides).rotateX(Math.PI / 2)), material);
+
+/** A flat ring (or a disc, with rIn = 0) lying on the XZ plane, facing up: pad and floor markings. */
+export const flatRing = (rIn, rOut, material, sides = 96) =>
+  mesh(geo(`fr:${rIn}:${rOut}:${sides}`, () => new RingGeometry(rIn, rOut, sides, 1).rotateX(-Math.PI / 2)), material);
 
 /**
  * A short cylinder with rounded edges standing on the Y axis (servo disks, collars, ear disks): the rounded rims

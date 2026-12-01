@@ -1,41 +1,41 @@
 /* ---------------------------------------------------------------
-   Dressing for the mechanics shop, so it feels like a real, busy
-   robot workshop: tool chests and a tool wall, racks of bins full of
-   spare robot parts, a soldering station, a charging dock with a
-   blinking charge meter, a radiator, cable drums and blueprints on
-   the walls. Chunky, bevelled and shiny, in our own style.
+   The workshop side of the assembly bay – the warmth among the
+   hi-tech (that side is in bay-props.js): the engineer's corner on
+   the right wall (a wooden workbench with a soldering station and a
+   pegboard full of tools), a rolling tool chest, a charging dock with
+   a running charge meter, a cable drum and blueprints on the walls.
+   Chunky, bevelled and shiny, in our own style. Also the small prop
+   helpers both files use (box, group, noShadow).
 
    Everything here stands still, so shop.js bakes it into a few big
    meshes, one per material (see gfx/merge.js).
 
-   Units: 1 = 10 cm. Bench top y = 0, floor y = -9. The robot stands at
-   the origin; the camera stays in front of it (z > -2), so the back
-   wall is always safe, and the side walls only get flat or low things
-   (below y = 3) where the camera can go.
+   Units: 1 = 10 cm. The pad's top is y = 0, the floor y = -9. The
+   robot stands at the origin; the camera stays in front of it
+   (z > -2) and can come close to the side walls, so they only get
+   flat or low things (below y = 3).
    --------------------------------------------------------------- */
 import { Group, Vector3, MeshStandardNodeMaterial } from 'three/webgpu';
-import { positionWorld, time, floor, fract, step, max, mix, color, float } from 'three/tsl';
+import {
+  positionWorld, time, floor, fract, step, max, mix, smoothstep, length, vec3, color, float, mx_noise_float, mx_fractal_noise_float,
+} from 'three/tsl';
 import { roundBox, cylinder, capsule, ball, tyre, rod, bolts, at } from '../gfx/shapes.js';
-import { gem, metal, glow, rubber, glass } from '../gfx/paint.js';
+import { gem, metal, glow, rubber } from '../gfx/paint.js';
 import { blueprint, tape, SHEET_ASPECT } from '../gfx/blueprint.js';
 
 const QUARTER = Math.PI / 2;
-const BIN_COLOURS = ['sapphire', 'amber', 'emerald', 'ruby', 'turquoise', 'citrine', 'amethyst', 'topaz'];
-
-/** A small deterministic random number 0…1 for prop variety (the same every time the shop is built). */
-const rand = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /**
  * A rounded box for room props: a lighter bevel than robot parts, since props are seen from further away
  * (2 segments; tiny bevels get 1, a simple chamfer, which looks the same from there).
  */
-const box = (w, h, d, material, bevel = 0.12) => roundBox(w, h, d, material, bevel, bevel > 0.1 ? 2 : 1);
+export const box = (w, h, d, material, bevel = 0.12) => roundBox(w, h, d, material, bevel, bevel > 0.1 ? 2 : 1);
 
 /** A group made of the given parts. */
-const group = (...parts) => { const g = new Group(); g.add(...parts); return g; };
+export const group = (...parts) => { const g = new Group(); g.add(...parts); return g; };
 
 /** Something that glows or is see-through: it shouldn't cast a sun shadow. Returns it. */
-function noShadow(o) {
+export function noShadow(o) {
   o.traverse(m => { m.castShadow = false; });
   return o;
 }
@@ -138,122 +138,6 @@ function toolChest() {
   return g;
 }
 
-/**
- * A tall locker (front +z): black body, two sapphire doors with chrome handles and air slots, and on top
- * an amber toolbox and a cable reel. Origin = floor under its middle.
- */
-function locker() {
-  const g = new Group(), chrome = metal('chrome'), black = gem('onyx');
-  g.add(at(box(3.8, 0.45, 2.8, black, 0.12), 0, 0.22, 0), at(box(4.0, 11.6, 3.0, black, 0.25), 0, 6.2, 0));
-  for (const s of [-1, 1]) {
-    g.add(at(box(1.82, 11.0, 0.24, gem('sapphire'), 0.12), s * 0.97, 6.2, 1.55), at(box(0.22, 1.8, 0.26, chrome, 0.09), s * 0.22, 6.6, 1.75));
-    for (let i = 0; i < 4; i++) g.add(at(box(1.1, 0.14, 0.08, black, 0.05), s * 1.05, 10.6 - i * 0.4, 1.68));
-  }
-  g.add(at(box(2.6, 1.2, 1.4, gem('amber'), 0.25), -0.4, 12.6, 0), at(box(1.6, 0.18, 0.3, chrome, 0.08), -0.4, 13.4, 0));
-  g.add(at(box(0.15, 0.5, 0.15, chrome, 0.05), -1.1, 13.15, 0), at(box(0.15, 0.5, 0.15, chrome, 0.05), 0.3, 13.15, 0));
-  g.add(at(cylinder(0.85, 0.9, gem('citrine'), 32), 1.15, 12.85, 0.2, 0, 0, QUARTER));
-  for (const x of [0.66, 1.64]) g.add(at(cylinder(1.1, 0.12, black, 32), x, 12.85, 0.2, 0, 0, QUARTER));
-  return g;
-}
-
-/* ---------------- shelves and bins of spare parts ---------------- */
-
-/** What sticks out of a parts bin (the bin's top is at y = 0): one of six kinds of robot parts. */
-function binContents(kind, seed) {
-  const tilt = (rand(seed) - 0.5) * 0.5, steel = metal('steel');
-  switch (kind) {
-    case 0: return group(                                   // wheels, standing up facing out
-      at(tyre(0.55, 0.4, rubber(), 24), -0.45, 0.15, -0.2, QUARTER, 0, tilt), at(cylinder(0.33, 0.42, steel, 20), -0.45, 0.15, -0.2, QUARTER, 0, tilt),
-      at(tyre(0.5, 0.38, rubber(), 24), 0.45, 0.1, 0.25, QUARTER, 0, -tilt), at(cylinder(0.3, 0.4, metal('brass'), 20), 0.45, 0.1, 0.25, QUARTER, 0, -tilt));
-    case 1: return group(                                   // servo disks
-      ...[0, 1, 2, 3].map(i => at(cylinder(0.42, 0.1, metal(i % 2 ? 'brass' : 'steel'), 24), -0.5 + i * 0.33, 0.05 + i * 0.03, 0, QUARTER - 0.3 + tilt, 0, 0)));
-    case 2: return group(                                   // arm links with joints
-      at(capsule(0.2, 1.2, gem('pearl')), -0.3, 0.3, 0, 0.7 + tilt, 0, 0.3), at(cylinder(0.26, 0.5, steel, 20), -0.3, 0.85, -0.45, 0, 0, QUARTER),
-      at(capsule(0.2, 1.0, gem('emerald')), 0.4, 0.25, 0.1, -0.6, 0, -0.4));
-    case 3: return group(                                   // claw fingers on a pivot
-      ...[0, 1, 2].map(i => at(box(0.22, 1.0, 0.4, steel, 0.09), -0.5 + i * 0.5, 0.3, (i - 1) * 0.3, 0.2 * (i - 1), 0, 0.35 - i * 0.35)),
-      at(cylinder(0.18, 0.5, metal('brass'), 16), 0.1, 0.75, 0, 0, 0, QUARTER));
-    case 4: return group(                                   // little cable spools
-      ...[[-0.45, 'ruby'], [0.45, 'emerald']].flatMap(([x, hex]) => [
-        at(cylinder(0.32, 0.55, gem(hex), 20), x, 0.2, 0, 0, 0, QUARTER),
-        at(cylinder(0.5, 0.07, gem('onyx'), 24), x - 0.3, 0.2, 0, 0, 0, QUARTER), at(cylinder(0.5, 0.07, gem('onyx'), 24), x + 0.3, 0.2, 0, 0, 0, QUARTER)]));
-    default: {                                              // a heap of bolts
-      const spots = [];
-      for (let i = 0; i < 12; i++) spots.push([(rand(seed + i) - 0.5) * 1.6, 0.04 + rand(seed + i + 50) * 0.08, (rand(seed + i + 99) - 0.5) * 1.5, 'y']);
-      return bolts(spots, metal('chrome'), 0.15);
-    }
-  }
-}
-
-/** A parts bin (front +z): a gem-coloured box with a blank pale label, parts poking out of the top. */
-function bin(paint, kind, seed) {
-  return group(box(2.1, 1.5, 2.1, gem(paint), 0.16), at(box(1.0, 0.42, 0.06, gem('pearl'), 0.04), 0, 0.25, 1.06),
-    at(binContents(kind, seed), 0, 0.7, 0));
-}
-
-/**
- * A steel shelf unit (front +z, origin = floor under its middle): four uprights, shelves (heights) with an amber
- * lip, cross braces at the back, and three bins on each of binShelves. seed varies the bins' colours and contents.
- */
-function shelfUnit(width, depth, shelves, binShelves, seed) {
-  const g = new Group(), frame = metal('gunmetal'), hx = width / 2 - 0.15, hz = depth / 2 - 0.15, height = shelves.at(-1) + 0.3;
-  for (const sx of [-hx, hx]) for (const sz of [-hz, hz]) g.add(at(box(0.3, height, 0.3, frame, 0.08), sx, height / 2, sz));
-  for (const y of shelves) g.add(at(box(width, 0.18, depth, metal('steel'), 0.06), 0, y, 0), at(box(width, 0.36, 0.1, gem('amber'), 0.05), 0, y - 0.05, hz + 0.18));
-  for (let i = 1; i < shelves.length; i++) {
-    g.add(rod([-hx, shelves[i - 1], -hz], [hx, shelves[i], -hz], 0.06, frame), rod([hx, shelves[i - 1], -hz], [-hx, shelves[i], -hz], 0.06, frame));
-  }
-  binShelves.forEach((y, row) => {
-    for (let i = 0; i < 3; i++) {
-      const n = seed + row * 3 + i;
-      g.add(at(bin(BIN_COLOURS[n % BIN_COLOURS.length], Math.floor(rand(n) * 6), n), (i - 1) * (width / 3 - 0.05), y + 0.84, 0.05));
-    }
-  });
-  return g;
-}
-
-/** A spare robot head (switched off, so no glowing eyes): pearl box, black visor, brass ears, an antenna. */
-function spareHead() {
-  return group(
-    box(2.4, 1.9, 2.0, gem('pearl'), 0.45), at(box(1.8, 0.6, 0.2, glass(), 0.12), 0, 0.15, 1.0),
-    at(cylinder(0.4, 0.3, metal('brass'), 24), -1.3, 0, 0, 0, 0, QUARTER), at(cylinder(0.4, 0.3, metal('brass'), 24), 1.3, 0, 0, 0, 0, QUARTER),
-    at(cylinder(0.06, 1.0, metal('steel'), 8), 0.5, 1.4, 0), at(ball(0.15, gem('ruby')), 0.5, 1.95, 0),
-  );
-}
-
-/** The tall rack for the back-left corner: four shelves of bins, big tyres at the bottom, a spare head on top. */
-function tallRack() {
-  const g = shelfUnit(7.4, 2.6, [0.8, 4.6, 8.4, 12.2, 16.0, 19.8], [4.6, 8.4, 12.2, 16.0], 0);
-  for (const [x, y] of [[-2.2, 1.25], [-2.2, 1.95], [0.2, 1.25]]) g.add(at(tyre(1.05, 0.7, rubber(), 32), x, y, 0));
-  g.add(at(cylinder(0.65, 0.72, metal('steel'), 24), 0.2, 1.25, 0));
-  g.add(at(spareHead(), -1.6, 20.95, 0.1, 0, 0.35, 0), at(tyre(0.9, 0.3, gem('emerald'), 32), 1.9, 20.05, 0));
-  return g;
-}
-
-/** The low shelf for the right wall: bins on two shelves, a wheel, an arm and a cable reel on top. */
-function lowRack() {
-  const g = shelfUnit(8, 2.6, [0.5, 3.4, 6.3, 9.2], [3.4, 6.3], 12), steel = metal('steel');
-  g.add(at(tyre(0.9, 0.6, rubber(), 32), -2.6, 9.95, 0, QUARTER), at(cylinder(0.55, 0.62, steel, 24), -2.6, 9.95, 0, QUARTER));
-  g.add(at(capsule(0.3, 2.0, gem('amber')), 0.2, 9.6, 0.2, 0, 0, QUARTER));
-  for (const x of [-1.0, 1.4]) g.add(at(cylinder(0.4, 0.7, steel, 24), x, 9.6, 0.2, QUARTER));
-  g.add(at(cylinder(0.75, 1.0, gem('ruby'), 32), 2.8, 10.0, 0, 0, 0, QUARTER));
-  for (const x of [2.25, 3.35]) g.add(at(cylinder(1.0, 0.12, gem('onyx'), 32), x, 10.0, 0, 0, 0, QUARTER));
-  return g;
-}
-
-/** A wall cabinet of little parts drawers (front +z, origin = its middle): black case, gem drawer fronts, chrome pulls. */
-function drawerCabinet(cols, rows) {
-  const g = group(at(box(cols * 0.9 + 0.3, rows * 0.75 + 0.3, 1.2, gem('onyx'), 0.15), 0, 0, -0.6)), pulls = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const x = (c - (cols - 1) / 2) * 0.9, y = (r - (rows - 1) / 2) * 0.75;
-      g.add(at(box(0.8, 0.62, 0.12, gem(BIN_COLOURS[(r + c * 3) % BIN_COLOURS.length]), 0.06), x, y, 0.02));
-      pulls.push([x, y - 0.1, 0.12, 'z']);
-    }
-  }
-  g.add(bolts(pulls, metal('chrome'), 0.1));
-  return g;
-}
-
 /* ---------------- soldering station ---------------- */
 
 const IRON_TIP = new Vector3(-7.0, 0.78, -3.8);           // where the hot tip is (the smoke rises from here)
@@ -344,16 +228,6 @@ function chargingDock(calm, floorY) {
 
 /* ---------------- odds and ends ---------------- */
 
-/** A column radiator for under the window (front +z, origin = floor under its middle): pearl fins, pipes, a brass valve. */
-function radiator() {
-  const g = new Group(), paint = gem('pearl');
-  for (let i = 0; i < 11; i++) g.add(at(box(0.42, 4.4, 0.7, paint, 0.18), -3.0 + i * 0.6, 3.6, 0));
-  for (const y of [1.6, 5.6]) g.add(at(cylinder(0.16, 6.6, paint, 16), 0, y, 0, 0, 0, QUARTER));
-  for (const x of [-2.8, 2.8]) g.add(at(box(0.3, 1.4, 0.4, paint, 0.1), x, 0.7, -0.1));
-  g.add(at(cylinder(0.2, 0.6, metal('brass'), 16), 3.6, 1.6, 0, 0, 0, QUARTER));
-  return g;
-}
-
 /** A big cable drum lying on its side (axis along z): gunmetal flanges, sapphire cable wound on it, a loose end. */
 function cableDrum() {
   return group(
@@ -362,15 +236,6 @@ function cableDrum() {
     at(cylinder(0.3, 2.2, metal('chrome'), 20), 0, 0, 0, QUARTER),
     cable([[0, -1.25, 0.4], [1.2, -1.55, 1.4], [2.6, -1.58, 1.6]], 0.12, gem('sapphire')),
   );
-}
-
-/** A crate of spare wheels (origin = floor under its middle). */
-function wheelCrate() {
-  const g = group(at(box(3.2, 2.0, 2.4, gem('topaz'), 0.2), 0, 1.0, 0));
-  for (const [x, z, r] of [[-0.85, 0.3, 0.2], [0.8, 0.45, -0.25], [0.0, -0.45, 0.1]]) {      // standing up, facing out
-    g.add(at(tyre(0.75, 0.5, rubber(), 32), x, 2.2, z, QUARTER, 0, r), at(cylinder(0.45, 0.52, metal('steel'), 20), x, 2.2, z, QUARTER, 0, r));
-  }
-  return g;
 }
 
 /** A thin metal frame around a sheet (w × h); front +z. */
@@ -390,30 +255,61 @@ function poster(w, n, framed) {
   return g;
 }
 
+
+/* ---------------- the engineer's corner ---------------- */
+
+/** Pegboard: warm brown board with a grid of dark holes every 1 unit (10 cm); it hangs on a wall facing ±x. */
+function pegboard() {
+  const cell = fract(positionWorld.zy).sub(0.5);
+  const hole = float(1).sub(smoothstep(0.07, 0.1, length(cell)));
+  const grain = mx_noise_float(positionWorld.mul(vec3(0.6, 6, 0.6))).mul(0.06);
+  const m = new MeshStandardNodeMaterial({ roughness: 0.75 });
+  m.colorNode = mix(color(0x8a6a4e).add(grain), color(0x1b120c), hole);
+  return m;
+}
+
+/** Workbench top: oiled wood with long grain lines. */
+function wood() {
+  const grain = mx_fractal_noise_float(positionWorld.mul(vec3(3, 2, 0.15)), 3);
+  const m = new MeshStandardNodeMaterial({ roughness: 0.55 });
+  m.colorNode = mix(color(0x6b4426), color(0xa8743f), grain.mul(0.5).add(0.5));
+  return m;
+}
+
 /**
- * All the dressing, in room coordinates. room = the room box (walls at x0 / x1 / z0, floor at y0).
- * calm = a 0–1 uniform for reduced motion (the LEDs stop blinking). Returns { props: Group, ironTip: Vector3 }.
+ * The engineer's corner, built facing +z with its back against a wall at z = -7 and the bench top at y = 0: a wooden
+ * workbench with drawers, the soldering station, a blueprint, and a pegboard full of tools with a shelf of oil cans.
+ */
+function engineersCorner() {
+  const g = new Group(), wall = -7, pegs = wall + 0.7, oak = wood();
+  g.add(at(box(16, 10, 0.3, pegboard(), 0.04), -2.5, 6, wall + 0.15));
+  g.add(at(box(16, 0.7, 7, oak, 0.12), -2.5, -0.35, -3.1));
+  for (const [x, z] of [[-10, -6], [5, -6], [-10, -0.2], [5, -0.2]]) g.add(at(box(0.8, 8.3, 0.8, metal('gunmetal'), 0.1), x, -4.85, z));
+  g.add(at(box(6, 4.5, 6, gem('garnet'), 0.25), 1.5, -3.1, -3.2));
+  for (let i = 0; i < 3; i++) g.add(at(box(2, 0.25, 0.25, metal('chrome'), 0.1), 1.5, -1.6 - i * 1.45, -0.1));
+  g.add(solderingStation(), at(blueprint(4.2, 3), -0.6, 0.02, -2.6, -QUARTER, 0, 0.12));
+  g.add(at(toolWall(wall + 0.3), -16.6, -1.2, 0));
+  g.add(screwdriver('ruby', -8.5, 5, pegs), screwdriver('sapphire', -7.2, 4.8, pegs), screwdriver('citrine', -5.9, 5.1, pegs));
+  g.add(at(box(1.8, 0.7, 0.7, metal('steel'), 0.15), -4, 5.6, pegs + 0.05), at(box(0.4, 3.2, 0.4, gem('topaz'), 0.15), -4, 3.8, pegs + 0.05));
+  g.add(at(box(9, 0.35, 2.0, oak, 0.06), -5, 8.6, wall + 1.3));
+  [['sapphire', -8.2], ['amber', -6.6], ['emerald', -5.0]].forEach(([k, x], i) => g.add(at(cylinder(0.65, 1.6 + i * 0.2, gem(k), 32), x, 9.6 + i * 0.1, wall + 1.3)));
+  g.add(at(tyre(1, 0.8, rubber()), -2.4, 9.8, wall + 1.2, QUARTER));
+  return g;
+}
+
+/**
+ * The workshop dressing, in room coordinates: the engineer's corner along the right wall, a tool chest further
+ * forward, the charging dock and blueprints on the left wall, a cable drum by the left parts rack.
+ * room = the room box (walls at x0 / x1 / z0 / z1, floor at y0); calm = a 0–1 uniform for reduced motion (the
+ * dock's LEDs stop running). Returns { props: Group, ironTip: Vector3 (the hot tip of the soldering iron, in the room) }.
  */
 export function shopProps(room, calm) {
   const g = new Group(), { x0, x1, z0: back, y0 } = room;
   const faceLeft = -QUARTER, faceRight = QUARTER;            // turn a +z front towards -x / +x
-
-  // back-right corner: rolling tool chest, tall locker, and the tool wall above
-  g.add(at(toolChest(), 16.5, y0, back + 1.75), at(locker(), 21.75, y0, back + 1.6), toolWall(back));
-  // back-left corner: the tall rack of parts bins
-  g.add(at(tallRack(), x0 + 4.0, y0, back + 1.4));
-  // the bench: soldering station on the left, a blueprint lying next to the robot
-  g.add(solderingStation(), at(blueprint(4.2, 3), -7.3, 0.02, 0.35, -QUARTER, 0, 0.12));
-  // under the bench: a cable drum and a crate of wheels
-  g.add(at(cableDrum(), -6.6, y0 + 1.6, -3.0), at(wheelCrate(), -1.8, y0, -3.6, 0, 0.15, 0));
-  // left wall: radiator under the window, the charging dock further forward, another crate of wheels on the floor
-  g.add(at(radiator(), x0 + 0.5, y0, 1.0, 0, faceRight, 0), at(chargingDock(calm, y0), x0 + 2.4, y0, 9.6, 0, faceRight, 0));
-  g.add(at(wheelCrate(), x0 + 4.2, y0, 5.6, 0, 0.5, 0));
-  // right wall: the low parts shelf and a cabinet of little drawers (far enough forward that the camera never gets there)
-  g.add(at(lowRack(), x1 - 1.4, y0, 13.2, 0, faceLeft, 0), at(drawerCabinet(6, 5), x1, 6.2, 16.6, 0, faceLeft, 0));
-  // blueprints on the walls
-  g.add(at(poster(6.2, 0, null), 7.4, 9.7, back), at(poster(4.6, 1, 'brass'), 4.6, 4.2, back));
-  g.add(at(poster(7.0, 2, 'gunmetal'), x1, 6.6, 2.6, 0, faceLeft, 0), at(poster(5.0, 3, null), x1, 5.4, 10.3, 0, faceLeft, 0));
-  g.add(at(poster(5.6, 4, null), x0, 5.2, 9.8, 0, faceRight, 0), at(poster(4.4, 0, 'brass'), x0, 5.6, 15.6, 0, faceRight, 0));
-  return { props: g, ironTip: IRON_TIP };
+  const corner = at(engineersCorner(), x1 - 7, 0, 1, 0, faceLeft, 0);
+  g.add(corner, at(toolChest(), x1 - 2.4, y0, 12.5, 0, faceLeft, 0));
+  g.add(at(chargingDock(calm, y0), x0 + 2.4, y0, 14, 0, faceRight, 0), at(cableDrum(), -13.2, y0 + 1.6, back + 5.6, 0, 0.6, 0));
+  g.add(at(poster(5.6, 4, 'gunmetal'), x0, 6, 4.2, 0, faceRight, 0), at(poster(5.0, 2, null), x0, 6.4, 20, 0, faceRight, 0));
+  corner.updateMatrix();
+  return { props: g, ironTip: IRON_TIP.clone().applyMatrix4(corner.matrix) };
 }

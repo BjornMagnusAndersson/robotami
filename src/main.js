@@ -69,7 +69,7 @@ const $ = id => document.getElementById(id);
 
 // how the picture pipeline is tuned per place: light-shaft colour and density, bloom, reflections (see gfx/pipeline.js)
 const LOOK = {
-  shop: { rays: 0xffe2b8, shafts: 2, bloom: 0.8, ssr: 0.6 },
+  shop: { rays: 0xffd9a8, shafts: 0.5, bloom: 0.8, ssr: 0.6 },
   hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
 };
 
