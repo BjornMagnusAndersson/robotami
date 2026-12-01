@@ -18,6 +18,7 @@ import { setupMenu } from './ui/menu.js';
 import { play, unlock } from './core/sound.js';
 import { applySettings } from './core/feel.js';
 import { createHannes } from './ui/hannes.js';
+import { applyFont } from './core/fonts.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
@@ -46,6 +47,7 @@ function fillText() {
 async function boot() {
   fillText();
   applySettings(game.state.settings);
+  applyFont(game.state.settings.font);
   setupMenu(game);
   const hannes = createHannes({ reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
   $('status').textContent = T.loading;

@@ -121,22 +121,26 @@ try {
   await openMenu(page);
   ok(await page.locator('#menu').isVisible(), 'holding the gear opens the grown-up menu');
 
-  // 5. sound and vibration settings: each tap plays a sample and saves; the choices are still there after a reload
+  // 5. sound, vibration and font settings: each tap plays a sample and saves; the choices are still there after a reload
   ok(await chosen(page, 'sound') === '1' && await chosen(page, 'volume') === '1' && await chosen(page, 'vibration') === '0',
     'the menu shows the default settings (sound on, full volume, vibration off)');
   await pick(page, 'volume', '0.4');
   await pick(page, 'vibration', '2');
   await pick(page, 'sound', '0');
+  await pick(page, 'font', 'andika');
   await page.waitForTimeout(400);
+  ok(await page.evaluate(() => document.documentElement.dataset.font === 'andika' && getComputedStyle(document.getElementById('fontSample')).fontFamily.includes('Andika')),
+    'choosing a reading font changes the text at once');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `changing settings plays samples without errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.reload();
   await waitReady(page);
   const settings = await page.evaluate(k => JSON.parse(localStorage.getItem(k)).settings, KEY);
-  ok(settings.volume === 0.4 && settings.vibration === 2 && settings.sound === false, `the settings are saved (${JSON.stringify(settings)})`);
+  ok(settings.volume === 0.4 && settings.vibration === 2 && settings.sound === false && settings.font === 'andika', `the settings are saved (${JSON.stringify(settings)})`);
   await openMenu(page);
-  ok(await chosen(page, 'sound') === '0' && await chosen(page, 'volume') === '0.4' && await chosen(page, 'vibration') === '2',
-    'after a reload the menu shows the saved settings');
+  ok(await chosen(page, 'sound') === '0' && await chosen(page, 'volume') === '0.4' && await chosen(page, 'vibration') === '2'
+    && await chosen(page, 'font') === 'andika' && await page.evaluate(() => document.documentElement.dataset.font) === 'andika',
+    'after a reload the menu shows the saved settings, in the chosen font');
 
   // 6. every sound, rendered offline: below the limiter's knee (0.6, so a single sound never leans on it), loud enough
   //    to hear, and fading out within its stated length (the hum keeps going to the end)

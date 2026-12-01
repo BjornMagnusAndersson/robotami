@@ -73,3 +73,10 @@ test('vibration: off by default, kept when valid, clamped to a whole number 0–
   assert.equal(upgrade({ settings: { vibration: 'lots' } }).settings.vibration, 0);
   assert.equal(upgrade({ settings: { sound: true } }).settings.vibration, 0);   // an older save without it
 });
+
+test('the reading font is kept when known, and falls back to the default otherwise', () => {
+  assert.equal(upgrade({ settings: { font: 'lexend' } }).settings.font, 'lexend');
+  assert.equal(upgrade({ settings: { font: 'comic-sans' } }).settings.font, 'nunito');
+  assert.equal(upgrade({ settings: { font: 'constructor' } }).settings.font, 'nunito');
+  assert.equal(freshState().settings.font, 'nunito');
+});

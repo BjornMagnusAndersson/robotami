@@ -2,7 +2,7 @@
 <html lang="is">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-nuh+dRtks4c9DKX6WApefQUL+9skNHmmu7pY3RfaK6U=' 'sha256-IXmbdrpaSgFdhzGAOe7lSirJSFeFCeKXnXAFFipNfZY='; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-w7I3m0bFZY59hfUISKGJ4LN1kbiFIYLz4rTrSzb9yVQ=' 'sha256-IXmbdrpaSgFdhzGAOe7lSirJSFeFCeKXnXAFFipNfZY='; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080d">
 <title>RobotAmI</title>
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="RobotAmI">
-<link rel="stylesheet" href="assets/app-7OEB5ISV.css">
+<link rel="stylesheet" href="assets/app-P6JUUT4Z.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -59,6 +59,17 @@
     </div>
   </div>
   <p id="vibrationNote" class="small" data-t="vibrationNone" hidden></p>
+  <h3 data-t="fontTitle"></h3>
+  <div class="setting">
+    <span data-t="font"></span>
+    <div class="seg fonts" data-setting="font">
+      <button data-v="nunito">Nunito</button>
+      <button data-v="andika">Andika</button>
+      <button data-v="atkinson">Atkinson</button>
+      <button data-v="lexend">Lexend</button>
+    </div>
+  </div>
+  <p id="fontSample" class="font-sample" data-t="fontSample"></p>
   <h3 data-t="backup"></h3>
   <div class="row">
     <button id="backupExport" data-t="backupExport"></button>
@@ -191,7 +202,7 @@
   root.addEventListener('error', e => { if (e.target && /^(SCRIPT|LINK)$/.test(e.target.tagName)) report('RA-A06', e.target.src || e.target.href); }, true);
 
   const RA = {
-    build: '3200e1d5fb',         // filled in by tools/build.mjs: a fingerprint of the built page
+    build: '192a3d781b',         // filled in by tools/build.mjs: a fingerprint of the built page
     version: '0.1.2',        // filled in by tools/build.mjs from package.json
     codes: CODES, report, guard, list, asText,
     /** Remove every entry (the "Hreinsa" button in the grown-up menu). */
@@ -202,7 +213,7 @@
   root.RA = RA;
 })(window);
 </script>
-<script type="module" src="assets/game-HJP3TK5M.js"></script>
+<script type="module" src="assets/game-MTNWK3SK.js"></script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg =>
   reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'redundant') RA.report('RA-A04', 'install'); }); })
 ).catch(e => RA.report('RA-A04', '', e)));</script>

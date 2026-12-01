@@ -11,6 +11,8 @@
    The storage and the error reporter are passed in, so tests can run
    this file without a browser.
    --------------------------------------------------------------- */
+import { FONTS, DEFAULT_FONT } from './fonts.js';
+
 export const KEY = 'robotami.v1';
 export const SAVE_VERSION = 1;
 const BACKUP = KEY + '.backup';
@@ -22,8 +24,9 @@ export function freshState() {
   return {
     version: SAVE_VERSION,
     // sound on/off and volume 0.1–1; vibration 0 = off, 1–3 = strength (src/core/feel.js);
-    // reducedMotion = calmer camera and effects; mathLevel 1–4 (adaptive start, set in the grown-up menu)
-    settings: { sound: true, volume: 1, vibration: 0, reducedMotion: false, mathLevel: 1 },
+    // reducedMotion = calmer camera and effects; mathLevel 1–4 (adaptive start, set in the grown-up menu);
+    // font = the reading font's key (src/core/fonts.js)
+    settings: { sound: true, volume: 1, vibration: 0, reducedMotion: false, mathLevel: 1, font: DEFAULT_FONT },
     robots: [],                // his robots (filled from M1 on)
     lastBackup: '',            // when a grown-up last saved a backup file (ISO time)
   };
@@ -51,6 +54,7 @@ export function upgrade(d) {
     t.vibration = Math.round(num(o.vibration, 0, 3, t.vibration));
     t.reducedMotion = o.reducedMotion === true;
     t.mathLevel = Math.round(num(o.mathLevel, 1, 4, t.mathLevel));
+    if (Object.hasOwn(FONTS, o.font)) t.font = o.font;
   }
   if (Array.isArray(d.robots)) s.robots = d.robots.filter(r => isObj(r) && typeof r.id === 'string').slice(0, 12);
   if (typeof d.lastBackup === 'string' && d.lastBackup.length < 40) s.lastBackup = d.lastBackup;

@@ -9,6 +9,7 @@ import { T } from '../text/is.js';
 import { backupText, readBackup } from '../core/save.js';
 import { play, unlock } from '../core/sound.js';
 import { applySettings, canVibrate, feel } from '../core/feel.js';
+import { applyFont } from '../core/fonts.js';
 
 const HOLD_MS = 1000;
 
@@ -82,26 +83,34 @@ export function setupMenu(game) {
   });
 }
 
-/** What each setting button group stores, and the sample the grown-up hears after changing it. */
+/**
+ * What each setting button group stores (read: from the button's data-v text) and the sample the grown-up hears or
+ * sees after changing it.
+ */
 const SETTINGS = {
-  sound: { read: v => v === 1, sample: () => play('chime') },
-  volume: { read: v => v, sample: () => play('beep') },
-  vibration: { read: v => v, sample: () => feel('clunk') },
+  sound: { read: v => v === '1', sample: () => play('chime') },
+  volume: { read: Number, sample: () => play('beep') },
+  vibration: { read: Number, sample: () => feel('clunk') },
+  font: { read: v => v, sample: () => play('blip') },
 };
 
 /**
- * Wire up the sound and vibration buttons (each group: .seg[data-setting], one button per value in data-v).
+ * Wire up the settings buttons (each group: .seg[data-setting], one button per value in data-v).
  * A tap stores the value, applies it, plays a sample and saves. Returns show(), which marks the current choices.
  */
 function setupSettings(game) {
   const groups = document.querySelectorAll('.seg[data-setting]');
 
-  /** Mark the chosen button in every group (the nearest value), light the volume bars below it, dim volume when muted. */
+  /**
+   * Mark the chosen button in every group (the same value, or for numbers the nearest), light the volume bars below
+   * it, dim volume when muted.
+   */
   function show() {
     const s = game.state.settings;
     for (const g of groups) {
-      const value = Number(s[g.dataset.setting]), buttons = [...g.children];
-      const chosen = buttons.reduce((a, b) => (Math.abs(b.dataset.v - value) < Math.abs(a.dataset.v - value) ? b : a));
+      const { read } = SETTINGS[g.dataset.setting], value = s[g.dataset.setting], buttons = [...g.children];
+      const chosen = buttons.find(b => read(b.dataset.v) === value)
+        ?? buttons.reduce((a, b) => (Math.abs(b.dataset.v - value) < Math.abs(a.dataset.v - value) ? b : a));
       for (const b of buttons) {
         b.setAttribute('aria-pressed', b === chosen);
         b.classList.toggle('lit', +b.dataset.v <= +chosen.dataset.v);
@@ -116,8 +125,9 @@ function setupSettings(game) {
     g.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
-      game.state.settings[g.dataset.setting] = setting.read(Number(b.dataset.v));
+      game.state.settings[g.dataset.setting] = setting.read(b.dataset.v);
       applySettings(game.state.settings);
+      applyFont(game.state.settings.font);
       unlock().then(setting.sample);    // a tap: the moment iPad Safari allows sound to start
       game.persist();
       show();

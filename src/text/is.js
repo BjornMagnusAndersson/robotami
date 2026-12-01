@@ -31,6 +31,9 @@ export const T = {
   on: 'Á',                                          // CHECK
   off: 'Af',                                        // CHECK
   vibrationNone: 'Ekki stutt á þessu tæki – við notum hljóð og hreyfingu', // CHECK
+  fontTitle: 'Letur',                               // CHECK
+  font: 'Lesletur',                                 // CHECK  the font for everything he reads
+  fontSample: 'Hæ! Ég er Hannes. Þriggja hjóla bíll – 10 + 7 = 17', // CHECK  sample text in the chosen font
   errors: 'Villukóðar',
   errorsCopy: 'Afrita',
   errorsClear: 'Hreinsa',

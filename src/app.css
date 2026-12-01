@@ -1,8 +1,16 @@
 /* RobotAmI – page and HUD styles. Blue-and-gold hologram look (see DESIGN.md "Look and sound").
    Fonts are self-hosted: the build copies these files next to the stylesheet (with a fingerprint in the name). */
 @import './ui/hannes.css';
-@font-face { font-family: 'Exo 2'; font-weight: 700; font-display: block; src: url(@fontsource/exo-2/files/exo-2-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Oxanium'; font-weight: 700; font-display: block; src: url(@fontsource/oxanium/files/oxanium-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Nunito'; font-weight: 800; font-display: block; src: url(@fontsource/nunito/files/nunito-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Andika'; font-weight: 700; font-display: block; src: url(@fontsource/andika/files/andika-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; font-display: block; src: url(@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Lexend'; font-weight: 700; font-display: block; src: url(@fontsource/lexend/files/lexend-latin-700-normal.woff2) format('woff2'); }
+/* --title: titles, buttons, numbers. --read: what he reads, the font chosen in the grown-up menu (src/core/fonts.js) */
+:root { --title: 'Oxanium', system-ui, sans-serif; --read: 'Nunito', system-ui, sans-serif; }
+:root[data-font="andika"] { --read: 'Andika', system-ui, sans-serif; }
+:root[data-font="atkinson"] { --read: 'Atkinson Hyperlegible', system-ui, sans-serif; }
+:root[data-font="lexend"] { --read: 'Lexend', system-ui, sans-serif; }
 
 :root {
   --panel: rgba(6, 24, 38, .82); --cyan: #3fd8ff; --cyan-hi: #9ff0ff; --cyan-deep: #0a7fa8;
@@ -12,7 +20,7 @@
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; background: #05080d; color: var(--text);
-  font: 800 24px/1.3 Nunito, system-ui, sans-serif;
+  font: 800 24px/1.3 var(--read);
   touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -25,7 +33,7 @@ button {
 }
 button:active { background: rgba(63, 216, 255, .45); transform: scale(.97); }
 button.big {
-  min-height: 96px; min-width: 240px; font: 700 36px 'Exo 2', sans-serif; color: var(--gold); border-color: var(--gold);
+  min-height: 96px; min-width: 240px; font: 700 36px var(--title); color: var(--gold); border-color: var(--gold);
   background: rgba(255, 194, 71, .12); box-shadow: 0 0 24px rgba(255, 194, 71, .25);
 }
 
@@ -38,7 +46,7 @@ button.big {
 #title.gone { opacity: 0; transform: translateY(30px); pointer-events: none; }
 #title.gone > * { pointer-events: none; }
 h1 {
-  margin: 0; font: 700 clamp(48px, 7vw, 92px) 'Exo 2', sans-serif; letter-spacing: .04em; color: var(--cyan-hi);
+  margin: 0; font: 700 clamp(48px, 7vw, 92px) var(--title); letter-spacing: .04em; color: var(--cyan-hi);
   text-shadow: 0 0 6px rgba(63, 216, 255, .5), 0 4px 30px rgba(0, 0, 0, .6);
 }
 #status { margin: 0; min-height: 1.3em; color: var(--cyan-hi); text-shadow: 0 2px 10px #000; }
@@ -63,8 +71,8 @@ h1 {
 .panel::before, .panel::after { content: ''; position: absolute; width: 14px; height: 14px; border: 3px solid var(--gold); }
 .panel::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
 .panel::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
-.panel h2 { margin: 0 0 8px; font: 700 32px 'Exo 2', sans-serif; color: var(--gold); }
-.panel h3 { margin: 22px 0 8px; font: 700 24px 'Exo 2', sans-serif; color: var(--cyan-hi); }
+.panel h2 { margin: 0 0 8px; font: 700 32px var(--title); color: var(--gold); }
+.panel h3 { margin: 22px 0 8px; font: 700 24px var(--title); color: var(--cyan-hi); }
 .row { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; }
 
 /* Settings: a label, then a row of big choice buttons; the chosen one glows gold */
@@ -100,8 +108,18 @@ pre { white-space: pre-wrap; font: 15px/1.4 ui-monospace, Menlo, monospace; max-
 /* Live speed display for testing: add ?fps to the address */
 #fps {
   position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); left: var(--edge); padding: 6px 12px; border-radius: 8px;
-  background: var(--panel); font: 700 18px 'Exo 2', sans-serif; color: var(--success); pointer-events: none;
+  background: var(--panel); font: 700 18px var(--title); color: var(--success); pointer-events: none;
 }
 
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }
+
+/* the reading-font buttons show each font's own name in that font; the sample line below uses the chosen one */
+.seg.fonts button { font-size: 24px; }
+.seg.fonts button[data-v="nunito"] { font-family: 'Nunito', sans-serif; }
+.seg.fonts button[data-v="andika"] { font-family: 'Andika', sans-serif; }
+.seg.fonts button[data-v="atkinson"] { font-family: 'Atkinson Hyperlegible', sans-serif; }
+.seg.fonts button[data-v="lexend"] { font-family: 'Lexend', sans-serif; }
+.font-sample { margin: 8px 0 0; font: 800 26px/1.3 var(--read); color: var(--text); }
+/* the grown-up menu is read, not glanced at: nearly solid, so the title and the scene don't show through the text */
+#menu { background-color: rgba(4, 16, 26, .97); }
