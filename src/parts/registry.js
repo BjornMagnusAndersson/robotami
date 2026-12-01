@@ -17,6 +17,8 @@
    Positions are in the part's own units: origin = where it attaches, +Y = away from its parent.
    --------------------------------------------------------------- */
 
+import { Group } from 'three/webgpu';
+
 export const FAMILIES = ['brain', 'power', 'chassis', 'mover', 'tool', 'sensor', 'look'];
 export const POWER = ['none', 'motor', 'servo', 'claw', 'tool', 'light', 'sensor', 'source'];
 export const JOINTS = ['motor', 'servo', 'finger'];
@@ -25,6 +27,14 @@ export const JOINTS = ['motor', 'servo', 'finger'];
 export const SHAPES = ['box', 'ball', 'cylinder', 'capsule'];
 
 const byId = new Map();
+
+/** The group a part's build() puts one moving piece's meshes in: named like the link, placed at the link's pivot. */
+export function linkGroup(name, link) {
+  const g = new Group();
+  g.name = name;
+  g.position.set(...link.pos);
+  return g;
+}
 
 /** True for an [x, y, z] list of numbers. */
 const isVec = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);

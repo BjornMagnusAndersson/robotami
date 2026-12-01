@@ -24,4 +24,14 @@ export const T = {
   quality: 'Myndgæði',                              // CHECK
   version: 'Útgáfa',
   installHelp: 'Á iPad: Deila → Setja á heimaskjá. Þá geymast vélmennin örugglega.', // CHECK
+
+  // part names, by part id (short words a child reads)
+  parts: {
+    'chassis-car3': 'Þriggja hjóla bíll',           // CHECK
+    brain: 'Heili',                                 // CHECK
+    'power-aa': 'Rafhlöðubox',                      // CHECK
+    'servo-disk': 'Servó',                          // CHECK
+    'arm-short': 'Stuttur armur',                   // CHECK
+    claw: 'Kló',                                    // CHECK
+  },
 };

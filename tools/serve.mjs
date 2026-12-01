@@ -12,11 +12,11 @@ import { extname, join, normalize } from 'node:path';
 const DOCS = fileURLToPath(new URL('../docs/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 
-/** Serve docs/ on this port; returns the server (call .close() when done). */
-export function serve(port) {
+/** Serve a folder (docs/ unless told otherwise) on this port; returns the server (call .close() when done). */
+export function serve(port, root = DOCS) {
   return createServer(async (req, res) => {
     const rel = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([\\/]\.\.)+/, '');
-    const file = join(DOCS, rel.endsWith('/') || rel.endsWith('\\') ? rel + 'index.html' : rel);
+    const file = join(root, rel.endsWith('/') || rel.endsWith('\\') ? rel + 'index.html' : rel);
     try {
       const body = await readFile(file);
       res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });

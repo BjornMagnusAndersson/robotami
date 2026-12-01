@@ -1,0 +1,34 @@
+/* Contact sheet of the part catalogue, to look at the parts (open the PNG with Read afterwards).
+
+     npm run parts                         → tools/parts.png: every part and the starter robot
+     npm run parts -- mover                → only one family (brain, power, chassis, mover, tool, sensor, look)
+     npm run parts -- robot --out=tools/robot.png   → the starter robot alone, bigger
+
+   Bundles tools/parts-page.js (it uses the game's own renderer, paints and shapes) into tools/out/parts/ – a local
+   folder that is never published – then draws it in real Chrome and saves a screenshot. */
+import { build } from 'esbuild';
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { openChrome, newPage } from './browser.mjs';
+
+const OUT = fileURLToPath(new URL('./out/parts/', import.meta.url));
+const only = process.argv.slice(2).find(a => !a.startsWith('--'));
+const out = (process.argv.find(a => a.startsWith('--out=')) || '').slice(6) || 'tools/parts.png';
+
+await build({
+  entryPoints: [fileURLToPath(new URL('./parts-page.js', import.meta.url))], outfile: OUT + 'page.js',
+  bundle: true, format: 'esm', target: ['chrome120'], logLevel: 'warning',
+});
+writeFileSync(OUT + 'index.html', `<!doctype html><meta charset="utf-8"><title>RobotAmI parts</title>
+<style>body{margin:0;background:#0a121b;font:600 13px system-ui,sans-serif;color:#9fd9ef}
+div{position:absolute;left:10px;text-shadow:0 1px 2px #000}#stage canvas{display:block}</style>
+<body><span id="stage"></span><script type="module" src="page.js"></script>`);
+
+const chrome = await openChrome(OUT);
+try {
+  const page = await newPage(chrome.browser, { width: 1500, height: 900 });
+  await page.goto(chrome.url + (only ? `?only=${only}` : ''));
+  await page.waitForFunction(() => document.body.dataset.done, null, { timeout: 120000 });
+  await page.locator('#stage').screenshot({ path: out });
+  console.log(out, await page.evaluate(() => document.body.dataset.done), page.errors.length ? page.errors.slice(0, 5) : '');
+} finally { await chrome.close(); }

@@ -6,13 +6,10 @@
    Origin = the floor under the robot, +Z = the way it faces.
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
-import { roundBox, cylinder, ball, capsule, tyre, bolts, rod } from '../gfx/shapes.js';
+import { at, roundBox, cylinder, ball, capsule, tyre, bolts, rod } from '../gfx/shapes.js';
 import { gem, metal, glow, rubber, glass } from '../gfx/paint.js';
 
 const QUARTER = Math.PI / 2;
-
-/** Put a mesh at a position (and optional rotation) and return it, so parts read as one line each. */
-const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
 
 /** A wheel on the robot's side: rubber tyre, steel hub, brass cap. side = -1 left, 1 right. */
 function wheel(side) {

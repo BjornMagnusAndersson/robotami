@@ -16,7 +16,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 export const TOP_SPEED = 14;            // units per second at full forward (1.4 m/s: a fast toy)
 const MOTOR_GRIP = 80;                  // how hard a wheel motor holds its speed
 const MOTOR_TORQUE = 4000;              // the most a wheel motor can push
-const SERVO_STIFF = 3000, SERVO_DAMP = 120;
+const SERVO_STIFF = 10000, SERVO_DAMP = 200;
 const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
 
 /** A Rapier collider description for one of our collider shapes (see SHAPES in src/parts/registry.js). */
@@ -27,7 +27,9 @@ function colliderDesc(RAPIER, c) {
         : RAPIER.ColliderDesc.capsule(c.h / 2, c.r);
   const t = new Vector3(), q = new Quaternion();
   c.matrix.decompose(t, q, new Vector3());
-  return desc.setTranslation(t.x, t.y, t.z).setRotation(q).setMass(c.mass).setFriction(c.friction ?? 0.8);
+  // friction: the slipperier of the two surfaces wins, so a slippery caster stays slippery on any floor
+  return desc.setTranslation(t.x, t.y, t.z).setRotation(q).setMass(c.mass)
+    .setFriction(c.friction ?? 0.8).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
 }
 
 /**
@@ -64,6 +66,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     const { link } = b.joint;
     if (link.joint === 'motor') {
       joint.setMotorMaxForce(MOTOR_TORQUE);
+      joint.configureMotorVelocity(0, MOTOR_GRIP);          // a geared motor holds its wheel still until it drives
       // which way is "forward" for this wheel: spinning about +X rolls the robot forward (+Z)
       const x = b.frame.elements[12];
       wheels.push({ joint, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1, left: x > 0 });

@@ -1,0 +1,113 @@
+/* The contact sheet page for `npm run parts` (tools/parts.mjs bundles it into tools/out/parts/; it never ships).
+   Draws every part of the catalogue (or one family) and the starter robot in rows: front, side and 3/4 views in
+   each part's own paint, then the same three in ruby + dark steel with an amber racing stripe. Lit like the game:
+   the shop's environment map (its window, lamp and tube lights in every reflection), a key light with shadows,
+   and bloom on the glowing bits. Address: ?only=<family> or ?only=robot (the starter robot alone, bigger). */
+import { Scene, Group, OrthographicCamera, DirectionalLight, HemisphereLight, Box3, Vector3, Color, MeshStandardNodeMaterial, RenderPipeline } from 'three/webgpu';
+import { pass, mrt, output, emissive, vec4 } from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { startRenderer } from '../src/gfx/renderer.js';
+import { cylinder } from '../src/gfx/shapes.js';
+import { createShop } from '../src/scenes/shop.js';
+import { PARTS } from '../src/parts/index.js';
+import { buildRobot, lookOf } from '../src/parts/build.js';
+import { starterRobot } from '../src/parts/starter.js';
+import { T } from '../src/text/is.js';
+
+globalThis.RA = { report: (...a) => console.error(...a) };          // the renderer logs a lost device here
+
+const ONLY = new URLSearchParams(location.search).get('only');
+const TILT = 0.36;                                                    // how far the camera looks down (radians)
+const VIEWS = [0, -Math.PI / 2, -0.7];                                // front, left side, 3/4 (the part's turn)
+const STRIPED = { main: 'ruby', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'amber' } };
+const CELL = 10;                                                      // world units per cell
+const PX = ONLY === 'robot' ? 520 : 250;                              // pixels per cell
+
+/** The starter robot with every part painted the same (or in its own paints when paint is null). */
+const paintedRobot = paint => ({ ...starterRobot(), parts: starterRobot().parts.map(p => ({ ...p, paint: paint ?? p.paint })) });
+
+/** The rows of the sheet: { label, make(paint) → Object3D, paints: the paints shown side by side }. */
+function rows() {
+  const robot = paints => ({ label: 'starterRobot()', make: paint => buildRobot(paintedRobot(paint), console.error).group, paints });
+  if (ONLY === 'robot') return [robot([null]), robot([STRIPED])];
+  const parts = PARTS.all().filter(p => !ONLY || p.family === ONLY).map(def => ({
+    label: `${T.parts[def.id]} · ${def.id} · ${def.size.join(' × ')}`,
+    make: paint => def.build(lookOf({ ...def.paint, ...paint })),
+    paints: [null, STRIPED],
+  }));
+  return ONLY ? parts : [...parts, robot([null, STRIPED])];
+}
+
+const down = new Vector3(0, -Math.sin(TILT), -Math.cos(TILT));       // the way the camera looks
+const up = new Vector3(0, Math.cos(TILT), -Math.sin(TILT));           // the camera's up, across the sheet
+const across = new Vector3(1, 0, 0);
+
+/** One cell: the object scaled to fit, turned to its view, standing on a dark round plate. */
+function cell(obj, scale, box, turn, plate) {
+  const pivot = new Group(), inner = new Group();
+  const c = box.getCenter(new Vector3());
+  inner.add(obj);
+  obj.position.set(-c.x, -box.min.y, -c.z);
+  inner.scale.setScalar(scale);
+  pivot.add(inner, plate.clone());
+  pivot.rotation.y = turn;
+  return pivot;
+}
+
+/** Build the sheet, draw it, and mark the page done (tools/parts.mjs waits for that, then takes the picture). */
+async function main() {
+  const list = rows(), cols = VIEWS.length * list[0].paints.length, W = cols * PX, H = list.length * PX;
+  const { renderer } = await startRenderer(document.getElementById('stage'), () => {});
+  renderer.setSize(W, H);
+  const scene = new Scene();
+  scene.background = new Color(0x0a121b);
+  scene.environment = (await createShop(renderer)).scene.environment;
+  scene.environmentIntensity = 1.2;
+
+  const plate = cylinder(CELL * 0.4, 0.15, new MeshStandardNodeMaterial({ color: 0x1c2733, roughness: 0.55, metalness: 0.3 }), 64);
+  plate.position.y = -0.075;
+  plate.castShadow = false;
+  list.forEach((row, r) => {
+    const sample = row.make(row.paints[0]), box = new Box3().setFromObject(sample, true), size = box.getSize(new Vector3());
+    const scale = (CELL * 0.78) / Math.max(Math.hypot(size.x, size.z), size.y * 1.15);
+    const lift = (size.y * scale * Math.cos(TILT) - CELL * 0.4 * Math.sin(TILT)) / 2;   // centre object and plate in the cell
+    row.paints.forEach((paint, p) => VIEWS.forEach((turn, v) => {
+      const c = cell(p || v ? row.make(paint) : sample, scale, box, turn, plate);
+      c.position.copy(across).multiplyScalar((p * VIEWS.length + v + 0.5) * CELL).addScaledVector(up, -(r + 0.5) * CELL - lift);
+      scene.add(c);
+    }));
+    const label = document.createElement('div');
+    label.textContent = row.label;
+    label.style.top = `${r * PX + 6}px`;
+    document.body.append(label);
+  });
+
+  const middle = across.clone().multiplyScalar((cols * CELL) / 2).addScaledVector(up, (-list.length * CELL) / 2);
+  const camera = new OrthographicCamera((-cols * CELL) / 2, (cols * CELL) / 2, (list.length * CELL) / 2, (-list.length * CELL) / 2, 1, 400);
+  camera.position.copy(middle).addScaledVector(down, -200);
+  camera.up.copy(up);
+  camera.lookAt(middle);
+
+  const key = new DirectionalLight(0xfff2e2, 3.4);
+  key.position.copy(middle).add(new Vector3(-60, 90, 80));
+  key.target.position.copy(middle);
+  key.castShadow = true;
+  key.shadow.mapSize.set(4096, 4096);
+  const span = Math.max(cols, list.length) * CELL;
+  Object.assign(key.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 400 });
+  key.shadow.bias = -0.0005;
+  const rim = new DirectionalLight(0xbfe0ff, 1.4);
+  rim.position.copy(middle).add(new Vector3(40, 50, -90));
+  rim.target.position.copy(middle);
+  scene.add(key, key.target, rim, rim.target, new HemisphereLight(0xa8c8ff, 0x2a2420, 0.5));
+
+  const pipeline = new RenderPipeline(renderer);
+  const beauty = pass(scene, camera, { samples: 4 });
+  beauty.setMRT(mrt({ output, emissive: vec4(emissive, output.a) }));
+  pipeline.outputNode = beauty.getTextureNode('output').add(bloom(beauty.getTextureNode('emissive'), 0.7, 0.4));
+  await renderer.compileAsync(scene, camera);
+  for (let i = 0; i < 3; i++) { pipeline.render(); await new Promise(requestAnimationFrame); }
+  document.body.dataset.done = '1';
+}
+
+main().catch(e => { console.error(e); document.body.dataset.done = 'failed'; });
