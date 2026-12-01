@@ -42,6 +42,7 @@ export function createPipeline(renderer, scene, camera, sun, look) {
   // pre-pass: view-space normals, depth and per-pixel motion, shared by AO, SSR, the shafts and TRAA
   const pre = pass(scene, camera);
   pre.setMRT(mrt({ output: normalView, velocity }));
+  pre.transparent = false;          // see-through glows (holograms, dust) would blend into the normals: leave them out
   const normals = pre.getTextureNode();
   const depth = pre.getTextureNode('depth');
   const motion = pre.getTextureNode('velocity');

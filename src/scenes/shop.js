@@ -1,74 +1,92 @@
 /* ---------------------------------------------------------------
-   Vélaverkstæðið – the mechanics shop.
-   A busy robot workshop: polished concrete floor, a pegboard wall
-   with tools, a window with Icelandic mountains, a workbench with a
-   turntable, a desk lamp, and the showcase robot. Afternoon sun comes
-   through the window: real shadows, light shafts and dust in the beam.
-   The rest of the dressing (tool chests, racks of parts, soldering
-   station, charging dock, blueprints) is in shop-props.js, the helper
-   arms on their ceiling rail in helper-arms.js.
+   Vélaverkstæðið – the robot assembly bay (the "shop").
+   A hi-tech bay with a touch of home: the robot stands on a glowing
+   assembly pad on a stepped pedestal, Hannes's two robot arms wait on
+   a steel gantry behind it, parts racks with glowing slots fill the
+   back corners, status screens and holograms show readouts, a ring of
+   light scans up over the robot now and then, and the floor is marked
+   with hazard stripes, a light ring and delivery lanes. The window
+   with the mountains stays: afternoon sun comes through it (real
+   shadows, light shafts, dust in the beam), warm against the cool
+   bay lights. The engineer's corner with the workbench and soldering
+   station is along the right wall.
+   The dressing is in bay-props.js (hi-tech) and shop-props.js
+   (workshop), the gantry and arms in helper-arms.js, the glowing
+   materials in gfx/holo.js.
    Everything that stands still is baked into one mesh per material.
-   The room is captured into an environment map once, so the robot's
-   paint and metal reflect the actual room (the window, the lamp …).
+   The bay is captured into an environment map once, so the robot's
+   paint and metal reflect the real bay (the halo, light bars, window).
 
-   Units: 1 = 10 cm. The bench top is y = 0; the floor is y = -9.
+   Units: 1 = 10 cm. The pad's top is y = 0; the floor is y = -9.
    --------------------------------------------------------------- */
 import {
-  Scene, Group, Mesh, PlaneGeometry, DirectionalLight, PointLight, HemisphereLight, RectAreaLight, RectAreaLightNode, Vector3, PMREMGenerator,
-  MeshStandardNodeMaterial, MeshBasicNodeMaterial, DoubleSide, Color,
+  Scene, Group, Mesh, PlaneGeometry, DirectionalLight, SpotLight, HemisphereLight, RectAreaLight, RectAreaLightNode, Vector3, PMREMGenerator,
+  MeshStandardNodeMaterial, MeshBasicNodeMaterial, Color,
 } from 'three/webgpu';
 import {
-  positionWorld, uv, vec3, float, mix, step, smoothstep, fract, length, color, mx_fractal_noise_float, mx_noise_float, uniform,
+  positionWorld, normalWorld, uv, vec2, vec3, float, abs, max, mix, step, smoothstep, fract, floor, length, atan, dot, hash, color, uniform,
+  mx_fractal_noise_float, mx_noise_float,
 } from 'three/tsl';
 import { RectAreaLightTexturesLib } from 'three/addons/lights/RectAreaLightTexturesLib.js';
-import { roundBox, cylinder, ball, tyre, rod, lathe } from '../gfx/shapes.js';
-import { gem, metal, glow, rubber } from '../gfx/paint.js';
+import { roundBox, cylinder, tube, at } from '../gfx/shapes.js';
+import { metal } from '../gfx/paint.js';
+import { deck, scanRing, hazard, cyan, ink, toLine, clock, advance, CYAN, AMBER } from '../gfx/holo.js';
 import { bake } from '../gfx/merge.js';
 import { drawBlueprints } from '../gfx/blueprint.js';
 import { createDust } from '../gfx/dust.js';
 import { createSmoke } from '../gfx/smoke.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import '../parts/index.js';
-import { shopProps, screwdriver } from './shop-props.js';
+import { shopProps, noShadow } from './shop-props.js';
+import { bayProps, pedestal, PAD, KEY_LAMP, HALO_Y } from './bay-props.js';
 import { helperArms } from './helper-arms.js';
 
-const ROOM = { x0: -19, x1: 24, z0: -7, z1: 30, y0: -9, y1: 20 };
-const WIN = { x: ROOM.x0, y0: 2, y1: 12, z0: -3.5, z1: 5.5 };       // the window opening in the left wall
-const HANG = 14;                                                      // height of the ceiling tube lights
-const SUN_DIR = new Vector3(40, -24, -10).normalize();               // afternoon sun travelling into the room
+const ROOM = { x0: -23, x1: 23, z0: -16, z1: 28, y0: -9, y1: 24 };
+const WIN = { x: ROOM.x0, y0: 1, y1: 16, z0: -10, z1: 0 };            // the window opening in the left wall
+const SUN_DIR = new Vector3(40, -15, 12).normalize();                // low afternoon sun: through the window onto the robot
+const LANE = { from: [15.2, -10.2], to: [8.4, -4.8], half: 0.85 };    // a delivery lane from the right rack to the pad (mirrored for the left)
 
-/** Polished concrete: mottled grey, with patches of different shine so reflections look real. */
-function concrete() {
-  const p = positionWorld.xz.mul(0.08);
-  const mottle = mx_fractal_noise_float(vec3(p, 0), 4);
-  const m = new MeshStandardNodeMaterial({ metalness: 0 });
-  m.colorNode = mix(color(0x55585c), color(0x7b7d80), mottle.mul(0.5).add(0.5));
-  m.roughnessNode = mx_fractal_noise_float(vec3(p.mul(2.5), 3), 3).mul(0.25).add(0.42);
+/**
+ * The bay floor: dark polished resin in big square plates (it reflects the pad and the screens), with a hazard-striped
+ * ring round the pedestal, a thin light ring inside it, a dashed ring turning slowly outside it, yellow walkway lines,
+ * and two delivery lanes from the parts racks to the pad where amber arrows run towards the robot.
+ */
+function bayFloor() {
+  const p = positionWorld.xz, r = length(p), turn = atan(p.y, p.x).div(Math.PI * 2).add(0.5);
+  const mottle = mx_fractal_noise_float(vec3(p.mul(0.07), 0), 4).mul(0.5).add(0.5);
+  const seams = max(ink(toLine(p.x, 6), 0.035), ink(toLine(p.y, 6), 0.035));
+  const stripes = smoothstep(8.5, 8.56, r).mul(smoothstep(9.36, 9.3, r));
+  const yellowRing = stripes.mul(step(0.5, fract(turn.mul(60).add(r.mul(0.4)))));
+  const walk = max(ink(abs(p.x).sub(13.5), 0.12).mul(step(p.y, 21)).mul(step(-12, p.y)), ink(p.y.add(12), 0.12).mul(step(abs(p.x), 13.5)));
+  // the lane, in its own frame: a = distance along it from the rack, b = distance across it (both lanes at once by mirroring x)
+  const [fx, fz] = LANE.from, [tx, tz] = LANE.to, len = Math.hypot(tx - fx, tz - fz), dx = (tx - fx) / len, dz = (tz - fz) / len;
+  const q = vec2(abs(p.x), p.y).sub(vec2(fx, fz)), a = dot(q, vec2(dx, dz)), b = dot(q, vec2(-dz, dx));
+  const inLane = step(abs(b), LANE.half).mul(step(0, a)).mul(step(a, len));
+  const edges = ink(abs(b).sub(LANE.half), 0.07).mul(step(0, a)).mul(step(a, len));
+  const arrows = step(fract(a.sub(abs(b).mul(0.9)).div(1.5).sub(clock.mul(0.45))), 0.3).mul(inLane).mul(step(abs(b), LANE.half - 0.2));
+  const paint = max(max(yellowRing, walk), edges);
+  const m = new MeshStandardNodeMaterial();
+  const resin = mix(color(0x1a1f26), color(0x2a313b), mottle).mul(float(1).sub(seams.mul(0.55)));
+  m.colorNode = mix(mix(resin, color(0x101216), stripes.sub(yellowRing)), color(0xe8a81e), paint);
+  m.metalnessNode = mix(float(0.45), float(0.05), max(paint, stripes));
+  m.roughnessNode = mx_fractal_noise_float(vec3(p.mul(0.2), 3), 3).mul(0.12).add(0.2).add(seams.mul(0.3)).add(max(paint, stripes).mul(0.25));
+  const lightRing = ink(r.sub(8.3), 0.045);
+  const dashes = ink(r.sub(11.4), 0.06).mul(step(fract(turn.mul(48).sub(clock.mul(0.05))), 0.55));
+  m.emissiveNode = color(CYAN).mul(lightRing.mul(2.4).add(dashes.mul(0.9))).add(color(AMBER).mul(arrows.mul(1.1)));
   return m;
 }
 
-/** Pegboard: warm brown board with a grid of dark holes every 1 unit (10 cm). */
-function pegboard() {
-  const cell = fract(positionWorld.xy.div(1.0)).sub(0.5);
-  const hole = float(1).sub(smoothstep(0.07, 0.1, length(cell)));
-  const grain = mx_noise_float(positionWorld.mul(vec3(0.6, 6, 0.6))).mul(0.06);
-  const m = new MeshStandardNodeMaterial({ roughness: 0.75 });
-  m.colorNode = mix(color(0x8a6a4e).add(grain), color(0x1b120c), hole);
-  return m;
-}
-
-/** Painted plaster walls: a soft blue-grey with a faint uneven surface. */
-function plaster(hex) {
-  const m = new MeshStandardNodeMaterial({ roughness: 0.9 });
-  m.colorNode = color(hex).mul(mx_noise_float(positionWorld.mul(0.7)).mul(0.05).add(0.97));
-  return m;
-}
-
-/** Workbench top: oiled wood with long grain lines. */
-function wood() {
-  const grain = mx_fractal_noise_float(positionWorld.mul(vec3(0.15, 2, 3)), 3);
-  const m = new MeshStandardNodeMaterial({ roughness: 0.55 });
-  m.colorNode = mix(color(0x6b4426), color(0xa8743f), grain.mul(0.5).add(0.5));
+/**
+ * Wall plating: steel panels 6 × 4 units with dark seams, each panel a slightly different shade, a faint brushed
+ * roughness. Works on walls facing x or z and on the ceiling. hex = the base colour.
+ */
+function plating(hex) {
+  const n = abs(normalWorld), across = mix(mix(positionWorld.zy, positionWorld.xy, n.z), positionWorld.xz, n.y);
+  const seam = max(ink(toLine(across.x, 6), 0.04), ink(toLine(across.y, 4), 0.04));
+  const shade = hash(floor(across.x.div(6)).add(floor(across.y.div(4)).mul(17))).mul(0.14).add(0.9);
+  const m = new MeshStandardNodeMaterial({ metalness: 0.5 });
+  m.colorNode = color(hex).mul(shade).mul(float(1).sub(seam.mul(0.6)));
+  m.roughnessNode = mx_noise_float(positionWorld.mul(vec3(0.3, 3, 0.3))).mul(0.08).add(0.48).add(seam.mul(0.3));
   return m;
 }
 
@@ -90,127 +108,70 @@ function outside() {
   return m;
 }
 
-/** A wall panel (box) that casts shadows: the walls are what keeps the sun out except through the window. */
-function wall(w, h, d, material, x, y, z) {
-  const m = roundBox(w, h, d, material, 0.02);
-  m.position.set(x, y, z);
-  return m;
+/** A box that casts shadows (walls keep the sun out except through the window), with simple 1-step rounding. */
+function slab(w, h, d, material, x, y, z) {
+  return at(roundBox(w, h, d, material, 0.02, 1), x, y, z);
 }
 
-/** The room: floor, ceiling, walls with the window opening, the window frame and the view outside. */
+/**
+ * The bay's shell: the floor, the plated walls and ceiling, the window opening with its frame and the view outside,
+ * and the trim along the walls – hazard-striped kick plates, a cyan light line and steel ribs.
+ */
 function room() {
   const g = new Group();
   const { x0, x1, z0, z1, y0, y1 } = ROOM, T = 0.6, W = x1 - x0, D = z1 - z0, H = y1 - y0;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, cy = (y0 + y1) / 2;
-  const floor = new Mesh(new PlaneGeometry(W, D), concrete());
-  floor.rotation.x = -Math.PI / 2; floor.position.set(cx, y0, cz); floor.receiveShadow = true;
-  g.add(floor);
-  g.add(wall(W, T, D, plaster(0x2b2f36), cx, y1 + T / 2, cz));                       // ceiling
-  g.add(wall(W, H, T, pegboard(), cx, cy, z0 - T / 2));                              // back wall: pegboard
-  g.add(wall(T, H, D, plaster(0x9db0c0), x1 + T / 2, cy, cz));                       // right wall
-  g.add(wall(W, H, T, plaster(0x9db0c0), cx, cy, z1 + T / 2));                       // front wall (behind the camera)
+  const floorMesh = new Mesh(new PlaneGeometry(W, D), bayFloor());
+  floorMesh.rotation.x = -Math.PI / 2; floorMesh.position.set(cx, y0, cz); floorMesh.receiveShadow = true;
+  g.add(floorMesh);
+  const wall = plating(0x3a424d), ceiling = plating(0x1c2128);
+  g.add(slab(W, T, D, ceiling, cx, y1 + T / 2, cz));                                   // ceiling
+  g.add(slab(W, H, T, wall, cx, cy, z0 - T / 2), slab(W, H, T, wall, cx, cy, z1 + T / 2));   // back and front walls
+  g.add(slab(T, H, D, wall, x1 + T / 2, cy, cz));                                      // right wall
   // left wall in four pieces around the window opening
-  const side = plaster(0x9db0c0), lx = x0 - T / 2;
-  g.add(wall(T, WIN.y0 - y0, D, side, lx, (y0 + WIN.y0) / 2, cz));                  // under the window
-  g.add(wall(T, y1 - WIN.y1, D, side, lx, (WIN.y1 + y1) / 2, cz));                  // above
-  g.add(wall(T, WIN.y1 - WIN.y0, WIN.z0 - z0, side, lx, (WIN.y0 + WIN.y1) / 2, (z0 + WIN.z0) / 2));   // back of it
-  g.add(wall(T, WIN.y1 - WIN.y0, z1 - WIN.z1, side, lx, (WIN.y0 + WIN.y1) / 2, (WIN.z1 + z1) / 2));   // front of it
-  // window frame: white-painted steel with a cross of mullions and a deep sill
-  const frame = gem('pearl'), wy = (WIN.y0 + WIN.y1) / 2, wz = (WIN.z0 + WIN.z1) / 2;
-  g.add(wall(0.9, 0.35, WIN.z1 - WIN.z0 + 0.6, frame, x0 + 0.1, WIN.y0, wz));
-  g.add(wall(0.5, 0.3, WIN.z1 - WIN.z0, frame, x0 - 0.2, WIN.y1 - 0.1, wz));
-  g.add(wall(0.3, WIN.y1 - WIN.y0, 0.25, frame, x0 - 0.2, wy, wz));
-  g.add(wall(0.3, 0.22, WIN.z1 - WIN.z0, frame, x0 - 0.2, wy + 1, wz));
-  // the view outside, far enough that the window shows a wide landscape
+  const lx = x0 - T / 2;
+  g.add(slab(T, WIN.y0 - y0, D, wall, lx, (y0 + WIN.y0) / 2, cz), slab(T, y1 - WIN.y1, D, wall, lx, (WIN.y1 + y1) / 2, cz));
+  g.add(slab(T, WIN.y1 - WIN.y0, WIN.z0 - z0, wall, lx, (WIN.y0 + WIN.y1) / 2, (z0 + WIN.z0) / 2));
+  g.add(slab(T, WIN.y1 - WIN.y0, z1 - WIN.z1, wall, lx, (WIN.y0 + WIN.y1) / 2, (WIN.z1 + z1) / 2));
+  // window frame: heavy dark steel with a cross of mullions and a deep sill
+  const frame = metal('gunmetal'), wy = (WIN.y0 + WIN.y1) / 2, wz = (WIN.z0 + WIN.z1) / 2, wd = WIN.z1 - WIN.z0;
+  g.add(slab(1.2, 0.5, wd + 1.2, frame, x0 + 0.2, WIN.y0, wz), slab(0.8, 0.5, wd + 1.2, frame, x0, WIN.y1, wz));
+  for (const z of [WIN.z0, WIN.z1]) g.add(slab(0.8, WIN.y1 - WIN.y0, 0.5, frame, x0, wy, z));
+  g.add(slab(0.35, WIN.y1 - WIN.y0, 0.25, frame, x0 - 0.25, wy, wz), slab(0.35, 0.22, wd, frame, x0 - 0.25, wy + 1.5, wz));
   const view = new Mesh(new PlaneGeometry(120, 60), outside());
   view.rotation.y = Math.PI / 2; view.position.set(x0 - 40, 4, wz);
   g.add(view);
+  // trim: kick plates, the light line and ribs, on the back and both side walls
+  const kick = hazard(), line = cyan(), rib = metal('gunmetal');
+  g.add(slab(W, 1.2, 0.3, kick, cx, y0 + 0.6, z0 + 0.15), slab(0.3, 1.2, D, kick, x0 + 0.15, y0 + 0.6, cz), slab(0.3, 1.2, D, kick, x1 - 0.15, y0 + 0.6, cz));
+  g.add(noShadow(slab(W, 0.14, 0.14, line, cx, -5.6, z0 + 0.1)), noShadow(slab(0.14, 0.14, D, line, x0 + 0.1, -5.6, cz)), noShadow(slab(0.14, 0.14, D, line, x1 - 0.1, -5.6, cz)));
+  for (const x of [-13.5, -8.5, 8.5, 13.5]) g.add(slab(0.9, H, 0.5, rib, x, cy, z0 + 0.25));
+  for (const z of [-10, 12, 20]) g.add(slab(0.5, H, 0.9, rib, x0 + 0.25, cy, z), slab(0.5, H, 0.9, rib, x1 - 0.25, cy, z));
   return g;
 }
 
 /**
- * Two fluorescent tube fixtures on the ceiling. They light the robot softly from above (area lights) and,
- * just as important, their bright tubes show up as long highlights in the paint and metal – that is what makes
- * things look shiny.
- */
-function ceilingLights() {
-  const g = new Group();
-  for (const z of [3, -3]) {
-    const housing = roundBox(11, 0.5, 1.4, metal('gunmetal'), 0.12); housing.position.set(0, HANG, z);
-    const tube = roundBox(10.2, 0.3, 0.7, glow(0xeef6ff, 3), 0.14); tube.position.set(0, HANG - 0.32, z);
-    const light = new RectAreaLight(0xeef6ff, 5, 10, 0.7);
-    light.position.set(0, HANG - 0.5, z);
-    light.lookAt(0, ROOM.y0, z);
-    g.add(housing, tube, light);
-    for (const x of [-4.5, 4.5]) g.add(rod([x, HANG, z], [x, ROOM.y1, z], 0.05, metal('steel')));   // hanging rods
-  }
-  return g;
-}
-
-/** Where the lamp's bulb is (world position): the warm light sits here. */
-const BULB = new Vector3(6.3, 5.3, -4.5);
-
-/** Desk lamp: heavy onyx base, two steel arms with brass joints, a ruby bell shade with a warm bulb inside. */
-function deskLamp() {
-  const g = new Group(), base = [9.5, 0, -4.5], elbow = [10.3, 4.6, -4.5], head = [7.0, 6.4, -4.5];
-  const foot = cylinder(1.2, 0.4, gem('onyx')); foot.position.set(base[0], 0.2, base[2]); g.add(foot);
-  g.add(rod([base[0], 0.4, base[2]], elbow, 0.13, metal('steel')), rod(elbow, head, 0.13, metal('steel')));
-  for (const p of [elbow, head]) { const j = ball(0.26, metal('brass')); j.position.set(...p); g.add(j); }
-  const shade = lathe([[1.35, -0.75], [1.2, -0.45], [0.85, 0.05], [0.45, 0.4], [0.25, 0.55]], gem('ruby'));
-  shade.material = shade.material.clone(); shade.material.side = DoubleSide;    // the inside of the shade shows
-  shade.position.set(BULB.x + 0.35, BULB.y + 0.55, BULB.z);
-  shade.rotation.z = 0.55;                                                      // tilted to shine at the robot
-  g.add(shade);
-  const bulb = ball(0.42, glow(0xffd6a0, 14)); bulb.position.copy(BULB); g.add(bulb);
-  return g;
-}
-
-/** The workbench with drawers, the turntable, a desk lamp, a shelf with oil cans, tools on the pegboard. */
-function furniture() {
-  const g = new Group();
-  const top = roundBox(22, 0.7, 8.5, wood(), 0.12); top.position.set(1, -0.35, -2.4); g.add(top);
-  for (const [x, z] of [[-9.5, -6], [11.5, -6], [-9.5, 1.2], [11.5, 1.2]]) {
-    const leg = roundBox(0.8, 8.3, 0.8, metal('gunmetal'), 0.1); leg.position.set(x, -4.85, z); g.add(leg);
-  }
-  const drawers = roundBox(7, 4.5, 6.5, gem('garnet'), 0.25); drawers.position.set(7.5, -3.1, -2.6); g.add(drawers);
-  for (let i = 0; i < 3; i++) {
-    const handle = roundBox(2, 0.25, 0.25, metal('chrome'), 0.1); handle.position.set(7.5, -1.6 - i * 1.45, 0.75); g.add(handle);
-  }
-  // turntable the robot stands on
-  const plate = cylinder(3.4, 0.3, metal('steel'), 64); plate.position.y = 0.15; g.add(plate);
-  const rim = cylinder(3.5, 0.18, metal('brass'), 64); rim.position.y = 0.09; g.add(rim);
-  g.add(deskLamp());
-  // shelf with oil cans and a spare tyre
-  const shelf = roundBox(10, 0.35, 2.2, wood(), 0.06); shelf.position.set(-3, 8, ROOM.z0 + 1.1); g.add(shelf);
-  [['sapphire', -6.5], ['amber', -4.8], ['emerald', -3.2]].forEach(([k, x], i) => {
-    const can = cylinder(0.65, 1.6 + i * 0.2, gem(k), 32); can.position.set(x, 9 + i * 0.1, ROOM.z0 + 1.1); g.add(can);
-  });
-  const spare = tyre(1, 0.8, rubber()); spare.rotation.x = Math.PI / 2; spare.position.set(0.5, 9.2, ROOM.z0 + 1); g.add(spare);
-  const pegs = ROOM.z0 + 0.4;
-  g.add(screwdriver('ruby', -7.5, 5, pegs), screwdriver('sapphire', -6.2, 4.8, pegs), screwdriver('citrine', -4.9, 5.1, pegs));
-  const hammerHead = roundBox(1.8, 0.7, 0.7, metal('steel'), 0.15); hammerHead.position.set(-2, 5.6, ROOM.z0 + 0.45); g.add(hammerHead);
-  const handle = roundBox(0.4, 3.2, 0.4, gem('topaz'), 0.15); handle.position.set(-2, 3.8, ROOM.z0 + 0.45); g.add(handle);
-  return g;
-}
-
-/**
- * Build the shop. Needs the started renderer (to capture the room into the environment map).
- * Returns the scene, the sun (for the light shafts), the camera target, the helper arms' joints
- * (arms[0] / arms[1], see helper-arms.js) and update(t) for small animations.
+ * Build the shop. Needs the started renderer (to capture the bay into the environment map).
+ * Returns the scene, the sun (for the light shafts), the camera's view, the helper arms' joints (arms[0] / arms[1],
+ * see helper-arms.js), where parts can come from (slots: the rack slots' middles, [x, y, z]), showRobot(data) and
+ * update(t, dt, reduced) for the small animations.
  */
 export async function createShop(renderer) {
   RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());       // lookup tables the area lights need
   const scene = new Scene();
-  scene.background = new Color(0x101317);
+  scene.background = new Color(0x0b0e12);
   const calm = uniform(0);                                        // 0 = lively, 1 = reduced motion (eased, not switched)
   const { props, ironTip } = shopProps(ROOM, calm);
-  const helpers = helperArms();
+  const bay = bayProps(ROOM);
+  const helpers = helperArms(ROOM.y0);
   // everything that never moves, baked into one mesh per material (a few dozen draw calls instead of hundreds)
   const still = new Group();
-  still.add(room(), furniture(), ceilingLights(), props, helpers.rail);
+  still.add(room(), pedestal(ROOM.y0), bay.props, props, helpers.gantry);
   scene.add(bake(still));
 
-  // light: afternoon sun through the window (the only shadow caster), a warm desk lamp, a cool sky fill
+  // light: the robot is lit like on a stage – a key spotlight from the front right (its lamp hangs from the ceiling,
+  // see bay-props.js), the low afternoon sun through the window behind it on the left as a warm rim (the only shadow
+  // caster), a soft sky fill, and the halo over the pad as two area lights (soft light from above, long highlights)
   const sun = new DirectionalLight(0xfff0dc, 7);
   sun.position.copy(SUN_DIR).multiplyScalar(-45);
   sun.target.position.set(0, 0, 0);
@@ -219,21 +180,29 @@ export async function createShop(renderer) {
   sun.shadow.radius = 3;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 120 });   // covers the whole room
+  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 130 });   // covers the whole bay
   scene.add(sun, sun.target);
-  const lampLight = new PointLight(0xffc890, 35, 0, 2);
-  lampLight.position.copy(BULB).add(new Vector3(-0.3, -0.4, 0));
-  scene.add(lampLight, new HemisphereLight(0xa8c8ff, 0x2a2420, 0.6));
+  const key = new SpotLight(0xfff2e2, 2400, 0, 0.36, 0.65, 2);
+  key.position.copy(KEY_LAMP);
+  key.target.position.set(0, 3, 0);
+  scene.add(key, key.target, new HemisphereLight(0x9fc0ff, 0x2a2622, 0.7));
+  for (const z of [2.6, -2.6]) {
+    const light = new RectAreaLight(0xe6f6ff, 6, 9, 1.2);
+    light.position.set(0, HALO_Y - 0.4, z);
+    light.lookAt(0, ROOM.y0, z);
+    scene.add(light);
+  }
 
-  // capture the room (without the robot and the dust) so shiny things reflect the real window and lamp
+  // capture the bay (without the robot, the scan ring and the dust) so shiny things reflect the real halo and window
   drawBlueprints(renderer);
   const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(scene, 0.02, 0.1, 120, { position: new Vector3(0, 4, 0), size: 256 }).texture;
-  scene.environmentIntensity = 0.8;
+  scene.environment = pmrem.fromScene(scene, 0.02, 0.1, 130, { position: new Vector3(0, 4, 0), size: 256 }).texture;
+  scene.environmentIntensity = 1;
   pmrem.dispose();
 
   const turntable = new Group();
   turntable.rotation.y = -0.5;
+  turntable.add(at(cylinder(PAD.turntable, 0.3, deck(), 96), 0, 0.15, 0));
   let eyes = null, antennaTip = null;                // the robot's eyes and antenna tip, if it has a brain
 
   /**
@@ -241,7 +210,7 @@ export async function createShop(renderer) {
    * Returns what buildRobot() made: { robot (the cleaned data), group, parts, bodies }.
    */
   function showRobot(data) {
-    for (const old of [...turntable.children]) disposeRobot(old);
+    for (const old of turntable.children.slice(1)) disposeRobot(old);
     const built = buildRobot(data, RA.report);
     built.group.position.y = 0.3;                     // the turntable's top
     turntable.add(built.group);
@@ -249,24 +218,31 @@ export async function createShop(renderer) {
     antennaTip = built.group.getObjectByName('antennaTip') ?? null;
     return built;
   }
-  scene.add(turntable, helpers.arms);
+  const scan = tube(4.4, 4.4, 10, scanRing(calm.oneMinus(), 0.3, 9.6), 96);
+  scan.position.y = 5.3;
+  scene.add(turntable, helpers.arms, scan);
 
   scene.add(createDust({
-    box: { min: new Vector3(ROOM.x0 + 1, -4, -5), max: new Vector3(6, 11, 8) }, count: 1400,
+    box: { min: new Vector3(ROOM.x0 + 1, -8, -10), max: new Vector3(6, 12, 8) }, count: 1400,
     win: WIN, sunDir: SUN_DIR,
   }), createSmoke({ at: ironTip, calm }));
 
   let blinkAt = 3;
   return {
-    scene, sun, arms: helpers.joints, showRobot,
-    // the camera: aims at the robot, stays in the room, swings at most ~95° to either side of straight ahead
-    view: { target: new Vector3(0, 3.6, 0), arc: 1.65, bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1, ROOM.y1, ROOM.z1) } },
+    scene, sun, arms: helpers.joints, slots: bay.slots, showRobot,
+    // the camera: aims at the robot, starts a little to the right, stays in the bay, swings at most ~95° to either side
+    view: {
+      target: new Vector3(0, 4.2, 0), eye: new Vector3(6.5, 9, 22), arc: 1.65,
+      bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1, ROOM.y1, ROOM.z1) },
+    },
     /**
-     * Small life: the turntable turns slowly, the eyes blink now and then, the helper arms sway, the soldering
-     * smoke curls and the dock's LEDs fill up – all calmer when reduced motion is on. t = seconds.
+     * Small life: bay time runs on (screens, pad, holograms; slower when calm), the turntable turns slowly, the eyes
+     * blink now and then, the helper arms breathe, the soldering smoke curls – all calmer when reduced motion is on.
+     * t = seconds.
      */
     update(t, dt, reduced) {
       calm.value += ((reduced ? 1 : 0) - calm.value) * Math.min(1, dt * 2);
+      advance(dt * (1 - calm.value * 0.8));
       helpers.update(t, reduced);
       if (!reduced) turntable.rotation.y += dt * 0.12;
       const blink = t > blinkAt && t < blinkAt + 0.14;

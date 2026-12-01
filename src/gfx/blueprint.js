@@ -39,17 +39,17 @@ const towards = (a, b) => { const d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot
 /** The vector turned a quarter to the right. */
 const right = d => [d[1], -d[0]];
 
-/* --- signed distances (negative inside a shape), all as GPU nodes --- */
+/* --- signed distances (negative inside a shape), all as GPU nodes; the bay's screens draw with them too (gfx/holo.js) --- */
 /** Distance from q to a circle's edge. */
-const circle = (q, c, r) => length(q.sub(vec2(...c))).sub(r);
+export const circle = (q, c, r) => length(q.sub(vec2(...c))).sub(r);
 /** Distance from q to the line segment a–b. */
-function segment(q, a, b) {
+export function segment(q, a, b) {
   const ba = [b[0] - a[0], b[1] - a[1]], pa = q.sub(vec2(...a));
   const h = clamp(dot(pa, vec2(...ba)).div(ba[0] ** 2 + ba[1] ** 2), 0, 1);
   return length(pa.sub(vec2(...ba).mul(h)));
 }
 /** Distance from q to a rounded rectangle: centre c, half sizes hw × hh, corner radius r. */
-function box(q, c, hw, hh, r = 0) {
+export function box(q, c, hw, hh, r = 0) {
   const d = abs(q.sub(vec2(...c))).sub(vec2(hw - r, hh - r));
   return length(max(d, 0)).add(min(max(d.x, d.y), 0)).sub(r);
 }
