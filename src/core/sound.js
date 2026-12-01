@@ -181,6 +181,33 @@ export const SOUNDS = {
       tone(ac, out, t, { f0: pitch * 2, peak: 0.06, decay: 0.07 });
     },
   },
+  // the delivery crate (src/scenes/crate.js) rattles before it opens: four knocks, each a little higher
+  rattle: {
+    len: 0.42,
+    /** Four knocks with a click on each. */
+    play(ac, out, t) {
+      for (let i = 0; i < 4; i++) {
+        noise(ac, out, t + i * 0.1, { freq: 1500 + i * 250, q: 3, peak: 0.3, decay: 0.035 });
+        tone(ac, out, t + i * 0.1, { f0: 110 + i * 12, f1: 70, glide: 0.05, peak: 0.22, decay: 0.09 });
+      }
+    },
+  },
+  // its lid pops open and the gift rises: a quick upward pop with a puff of air, then a rising shimmer
+  pop: {
+    len: 0.9,
+    /** Pop + puff + a long soft glide upwards. */
+    play(ac, out, t) {
+      tone(ac, out, t, { f0: 190, f1: 620, glide: 0.09, peak: 0.34, decay: 0.16 });
+      noise(ac, out, t, { type: 'highpass', freq: 3000, q: 0.7, peak: 0.14, decay: 0.18 });
+      tone(ac, out, t + 0.12, { f0: 420, f1: 1250, glide: 0.7, peak: 0.09, attack: 0.25, decay: 0.5 });
+    },
+  },
+  // the gift is out: four quick bells going up
+  sparkle: {
+    len: 0.75,
+    /** C6, E6, G6, C7. */
+    play(ac, out, t) { [1047, 1319, 1568, 2093].forEach((f, i) => bell(ac, out, t + i * 0.09, f, 0.44, 0.17)); },
+  },
   // a felt bump: a short deep drop (the iPad's stand-in for vibration)
   thump: {
     len: 0.18,

@@ -12,6 +12,7 @@
    --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu;
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
    taps that element, @x,y taps that point of the screen (e.g. a part of the robot).
+   --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it).
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
 import { openChrome, newPage, waitReady, settled } from './browser.mjs';
 
@@ -22,7 +23,7 @@ const out = arg('out', 'tools/shot.png');
 
 const chrome = await openChrome();
 try {
-  const page = await newPage(chrome.browser, { width, height });
+  const page = await newPage(chrome.browser, { width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps'].filter(Boolean).join('&');
   await page.goto(chrome.url + (query ? '?' + query : ''));
   await waitReady(page);

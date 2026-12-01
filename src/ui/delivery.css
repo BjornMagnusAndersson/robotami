@@ -1,0 +1,40 @@
+/* The delivery crate's badge and the gift card (built by ui/delivery.js). */
+
+/* The badge: a round button that floats over the crate (delivery.js moves it) with the number of gifts in it.
+   Only in the shop, like the Prófa button. A gold ring keeps spreading from it, so he notices it. */
+#crateBadge {
+  display: none; position: fixed; left: 0; top: 0; width: 96px; height: 96px; margin: -48px 0 0 -48px; min-width: 0; min-height: 0; padding: 0;
+  place-items: center; border-radius: 50%; background: var(--panel); color: var(--gold); border-color: var(--gold);
+  box-shadow: 0 0 26px rgba(255, 194, 71, .45);
+}
+body[data-place=shop] #crateBadge { display: grid; }
+#crateBadge:active { transform: none; }                 /* its transform is its place on the screen */
+#crateBadge b {
+  position: absolute; top: -8px; right: -8px; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 20px;
+  background: var(--gold); color: #1a1205; font: 700 28px/40px var(--title); text-align: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+}
+#crateBadge::after {
+  content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 3px solid var(--gold); pointer-events: none;
+  animation: g-ring 1.8s ease-out infinite;
+}
+@keyframes g-ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+
+/* The card: along the bottom of the screen, above the button row, so the open crate and the gift show over it */
+#giftCard {
+  inset: auto auto calc(var(--low) + 116px) 50%; width: min(680px, calc(100vw - 2 * var(--edge)));
+  display: grid; gap: 18px; overflow: visible; padding: 22px 26px; translate: -50% 0; animation: g-card .35s cubic-bezier(.3, 1.4, .5, 1);
+}
+#giftCard.big { border-color: var(--gold); box-shadow: 0 0 40px rgba(255, 194, 71, .35); }
+@keyframes g-card { from { opacity: 0; transform: translateY(40px) scale(.9); } }
+.g-what { display: flex; align-items: center; justify-content: center; gap: 20px; }
+.g-pics { display: flex; flex: none; gap: 6px; }
+#giftText { margin: 0; font: 800 32px/1.25 var(--read); color: var(--text); }
+#giftCard.big #giftText { color: var(--gold); }
+.g-buttons { display: flex; justify-content: center; gap: 18px; }
+.g-buttons button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 96px; min-width: 0; padding: 0 30px 0 20px; font: 700 30px var(--title); }
+.g-buttons .icon { flex: none; width: 48px; height: 48px; }
+/* the pictures of the gift's paints on the card: the paint panel's own jewels, discs, lamps and stripe drawings */
+.p-chip { display: inline-grid; place-items: center; flex: none; }
+.p-chip.p-pat { border: 2px solid var(--cyan); border-radius: 14px; }
+/* the card belongs to the workshop: in the test hall it waits out of sight (it is there again when he comes back) */
+body:not([data-place=shop]) #giftCard { display: none; }

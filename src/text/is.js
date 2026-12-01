@@ -25,6 +25,8 @@ export const T = {
     hallClosed: 'Prófunarsalurinn opnast ekki núna.', // CHECK  the physics engine could not start (RA-F01)
     paintTip: 'Pikkaðu á hlut til að mála hann!',   // CHECK  "tap a part to paint it" (when the paint panel first opens)
     paintNice: 'Vá, glansandi fínt!',               // CHECK  "wow, shiny and fine" (after the first paint)
+    delivery: 'Sending til þín! Pikkaðu á kassann.', // CHECK  "a delivery for you! tap the crate" (a gift waits in the workshop)
+    unpack: 'Sjáum hvað er í kassanum!',            // CHECK  "let's see what is in the crate" (while Hannes opens it)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -60,6 +62,7 @@ export const T = {
     main: 'Litur',                                  // CHECK  the gem coat
     metal: 'Málmur',                                // CHECK  the metal of joints and trim
     stripe: 'Rendur',                               // CHECK  stripes
+    glow: 'Ljós',                                   // CHECK  the robot's own lights: eyes, core ring, antenna tip (a gift)
   },
   locked: 'Læst',                                   // CHECK  a colour he earns later
   // colour names, by palette key
@@ -78,6 +81,13 @@ export const T = {
     turquoise: 'Túrkís',                            // CHECK
     onyx: 'Ónyx',                                   // CHECK
     pearl: 'Perla',                                 // CHECK
+    stardust: 'Stjörnuryk',                         // CHECK  gift: night blue with twinkling stars
+    opal: 'Ópall',                                  // CHECK  gift: milky white that shimmers in rainbow colours
+    lava: 'Hraun',                                  // CHECK  gift: black rock with glowing cracks
+    plasma: 'Plasma',                               // CHECK  gift: swirling pink and blue light
+    ice: 'Ís',                                      // CHECK  gift: frosty pale blue with glints
+    aurora: 'Norðurljós',                           // CHECK  gift: drifting green and violet bands
+    sunstone: 'Sólsteinn',                          // CHECK  gift: golden orange full of glitter
   },
   metals: {
     steel: 'Stál',                                  // CHECK
@@ -88,6 +98,18 @@ export const T = {
     copper: 'Kopar',                                // CHECK
     bronze: 'Brons',                                // CHECK
     gold: 'Gull',                                   // CHECK
+    cobalt: 'Kóbalt',                               // CHECK  gift: a shiny blue metal
+    'rose-gold': 'Rósagull',                        // CHECK  gift
+    rainbow: 'Regnbogamálmur',                      // CHECK  gift: a metal in every colour at once
+  },
+  // the colours of the robot's own lights, by key
+  glows: {
+    cyan: 'Blátt ljós',                             // CHECK  the one every robot starts with
+    red: 'Rautt ljós',                              // CHECK
+    lime: 'Grænt ljós',                             // CHECK
+    pink: 'Bleikt ljós',                            // CHECK
+    violet: 'Fjólublátt ljós',                      // CHECK
+    gold: 'Gullið ljós',                            // CHECK
   },
   // stripe patterns, by pattern key (none = no stripes)
   stripes: {
@@ -98,6 +120,28 @@ export const T = {
     bands: 'Þverrendur',                            // CHECK  stripes across
     chevron: 'Örvar',                               // CHECK  arrows
     checker: 'Köflótt',                             // CHECK
+    zigzag: 'Eldingar',                             // CHECK  "lightning": one bold zigzag (a gift)
+  },
+
+  // the delivery crate and its gifts (src/rewards/gifts.js): what the card says for each gift, at most 7 words
+  crate: 'Sending',                                 // CHECK  the crate's number badge (for screen readers): "delivery"
+  giftTry: 'Prófa núna',                            // CHECK  "try it now": opens the paint panel on the new paint
+  giftOk: 'Flott!',                                 // CHECK  closes the card: "cool!"
+  gifts: {
+    'gift-chrome': 'Króm! Það speglar allt.',                       // CHECK  "chrome! it mirrors everything"
+    'gift-stardust': 'Stjörnuryk! Málning sem glitrar.',            // CHECK  "stardust! paint that glitters"
+    'gift-checker': 'Köflóttar rendur, eins og kappakstursfáni!',   // CHECK  "chequered stripes, like a racing flag"
+    'gift-eyes': 'Ný ljós! Fjórir litir á augun.',                  // CHECK  "new lights! four colours for the eyes"
+    'gift-cobalt': 'Kóbalt! Blár og glansandi málmur.',             // CHECK  "cobalt! a blue and shiny metal"
+    'gift-opal': 'Ópall! Hann skiptir um lit.',                     // CHECK  "opal! it changes colour"
+    'gift-zigzag': 'Eldingar! Sikksakk rendur.',                    // CHECK  "lightning! zigzag stripes"
+    'gift-lava': 'Hraun! Með glóandi sprungum.',                    // CHECK  "lava! with glowing cracks"
+    'gift-rose-gold': 'Rósagull! Bleikur og fínn málmur.',          // CHECK  "rose gold! a pink and fine metal"
+    'gift-plasma': 'Plasma! Ljós sem iðar.',                        // CHECK  "plasma! light that swirls"
+    'gift-ice': 'Ís! Kaldur og glitrandi.',                         // CHECK  "ice! cold and glittering"
+    'gift-rainbow': 'Regnbogamálmur! Allir litir í einu.',          // CHECK  "rainbow metal! every colour at once"
+    'gift-aurora': 'Norðurljós! Þau dansa á vélmenninu.',           // CHECK  "northern lights! they dance on the robot"
+    'gift-gold-set': 'Gullsettið! Gull, sólsteinn og gullið ljós.', // CHECK  the special one: "the gold set! gold, sunstone and a golden light"
   },
 
   // grown-up menu

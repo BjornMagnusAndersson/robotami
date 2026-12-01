@@ -9,7 +9,11 @@
    damaged save (RA-S02, backup used), a bad backup file (RA-S04), a good backup file (replaces the state), a game
    file that can't be downloaded (RA-A06), starting offline with every game file stored (also chunks that load
    later: the test hall opens offline too), and the paint screen (paint the whole robot, stripes on and off, one
-   tapped part, a dragged colour, saved and shown again after a reload).
+   tapped part, a dragged colour, saved and shown again after a reload), and the delivery crate (gifts waiting on
+   a day set with the browser's own clock, opened by a tap on the crate and through the badge, skipped by a tap,
+   saved, unlocked in the paint panel, still opened after a reload; the last gift with calm motion).
+   Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
+   whatever day it is run.
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure.
 
    Gotcha: the game saves when the page is hidden, so seeding localStorage while the game is open gets
@@ -20,6 +24,9 @@ import { build } from 'esbuild';
 import { openChrome, newPage, waitReady, settled } from './browser.mjs';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
+import { GIFTS } from '../src/rewards/gifts.js';
+
+const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
 
 let fails = 0;
 /** Print one check's result. */
@@ -91,7 +98,7 @@ try {
   const { browser, url } = chrome;
 
   // 1. a clean start
-  let page = await newPage(browser);
+  let page = await newPage(browser, { date: QUIET_DAY });
   // note every AudioContext the game makes, to see that sound really starts on "Byrja"
   await page.addInitScript(() => {
     window.audioContexts = [];
@@ -110,7 +117,7 @@ try {
   ok(shot.length > 100000, `the 3D scene is drawn (screenshot ${Math.round(shot.length / 1024)} KB)`);
 
   // 2. a still shop calms down to 30 frames a second (the ?fps display says so) and wakes up when touched
-  const calmPage = await newPage(browser);
+  const calmPage = await newPage(browser, { date: QUIET_DAY });
   await calmPage.goto(url + '?fps');
   await waitReady(calmPage);
   /** Wait (up to 20 s: this PC draws the shop slowly headless) until the ?fps display does or doesn't say "calm". */
@@ -260,7 +267,7 @@ try {
   await page.context().close();
 
   // 11. a damaged save: parked in .broken, the backup copy is used, RA-S02 logged
-  page = await newPage(browser);
+  page = await newPage(browser, { date: QUIET_DAY });
   const backup = JSON.stringify({ ...freshState(), lastBackup: '2026-11-30T12:00:00.000Z' });
   await seed(page, url, { [KEY]: '{oops', [KEY + '.backup']: backup });
   ok((await codes(page)).includes('RA-S02'), 'a damaged save logs RA-S02');
@@ -270,14 +277,14 @@ try {
   await page.context().close();
 
   // 12. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)
-  page = await newPage(browser);
+  page = await newPage(browser, { date: QUIET_DAY });
   await page.route('**/assets/app-*.css', route => route.abort());
   await seed(page, url, {});
   ok((await codes(page)).includes('RA-A06'), 'a game file that fails to download logs RA-A06');
   await page.context().close();
 
   // 13. offline: once loaded, every file of the build is stored and the game starts again without internet
-  page = await newPage(browser);
+  page = await newPage(browser, { date: QUIET_DAY });
   await page.goto(url);
   await waitReady(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -299,7 +306,7 @@ try {
   await page.context().close();
 
   // 14. the paint screen: Byrja → Mála → a gem paints the whole robot and saves it under its own id
-  page = await newPage(browser);
+  page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
   /** The paints of the saved robot's parts (after the game's short save delay), and the robot's id. */
   const savedPaint = async () => {
@@ -310,6 +317,7 @@ try {
   const tapPaint = (slot, key) => page.click(slot === 'pattern' ? `#paint [data-pattern="${key}"]` : `#paint [data-slot="${slot}"][data-key="${key}"]`);
   ok(await page.locator('#paintBar').isHidden(), 'the paint button is hidden behind the title');
   await page.click('#start');
+  ok(await page.locator('#crateBadge').isHidden(), 'before 12 December no gift waits: no crate badge');
   await page.click('#paintOpen');
   ok(await page.locator('#paint').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.paintTip, 'Mála opens the paint panel and Hannes gives the tip');
   ok(await savedPaint() === null, 'nothing is saved before he paints');
@@ -323,7 +331,9 @@ try {
   await page.click('#paint [data-tab="metal"]');
   await tapPaint('metal', 'copper');
   ok((await savedPaint()).parts.every(p => p.metal === 'copper' && p.main === 'ruby'), 'a metal disc changes the metal and leaves the gem coat');
-  ok(await page.locator('#paint .locked').count() === 3 && await page.locator('#paint .locked:not([disabled])').count() === 0, 'chrome, gold and checker are shown locked');
+  ok(await page.locator('#paint .locked').count() === 7 && await page.locator('#paint .locked:not([disabled])').count() === 0
+    && await page.locator('#paint [data-key="stardust"], #paint [data-tab="glow"]').count() === 0,
+    'the gift metals and stripe patterns are shown locked; the gift coats and the lights tab are not there yet');
 
   // stripes off, a pattern on, another stripe colour
   await page.click('#paint [data-tab="stripe"]');
@@ -374,6 +384,89 @@ try {
   await page.click('#paintOpen');
   ok(await page.locator('#paint').isHidden(), '"Búið" closes the panel');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded painted robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // 15. the delivery crate. The browser's clock says 15 December and he hasn't played since before the 12th:
+  //     four gifts wait. A tap on the crate opens the oldest; it is saved at once and its paint is unlocked
+  page = await newPage(browser, { date: '2026-12-15' });
+  await seed(page, url, {});
+  /** The ids of the opened gifts in the save (after the game's short save delay). */
+  const openedGifts = async () => {
+    await page.waitForTimeout(500);
+    return page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.gifts.opened ?? [], KEY);
+  };
+  /** Wait until the gift card shows (true) or is gone (false); answers whether it happened in time. */
+  const cardShown = (want, timeout = 20000) => page.waitForFunction(w => !document.getElementById('giftCard').hidden === w, want, { timeout }).then(() => true, () => false);
+  /** Wait until the crate's badge shows this number. */
+  const badgeSays = n => page.waitForFunction(t => { const b = document.getElementById('crateBadge'); return !b.hidden && b.textContent === t; }, String(n), { timeout: 20000 }).then(() => true, () => false);
+  ok(await page.locator('#crateBadge').isHidden(), 'the crate badge is hidden behind the title');
+  await page.click('#start');
+  ok(await badgeSays(4), `on 15 December four gifts wait in the crate (badge: ${await page.locator('#crateBadge').textContent()})`);
+  await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.delivery, { timeout: 10000 }).catch(() => {});
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.delivery, 'Hannes points at the crate');
+  const badge = await page.locator('#crateBadge').boundingBox();
+  ok(badge.width >= 96 && badge.height >= 96 && badge.x > 0 && badge.x + badge.width < 1180, `the badge is a full-size touch target on the screen (${Math.round(badge.width)} px at ${Math.round(badge.x)}, ${Math.round(badge.y)})`);
+  await page.mouse.click(badge.x + badge.width / 2, badge.y + badge.height / 2 + 165);          // the crate itself, under its badge
+  ok(JSON.stringify(await openedGifts()) === '["gift-chrome"]', `a tap on the crate opens the oldest gift and saves it at once (${await openedGifts()})`);
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.unpack, 'Hannes unpacks it');
+  ok(await cardShown(true) && await page.locator('#giftText').textContent() === T.gifts['gift-chrome'] && await page.locator('#giftCard .p-chip').count() === 1,
+    `after the show a card says what it is (${await page.locator('#giftText').textContent()})`);
+  await page.click('#giftTry');
+  ok(await cardShown(false) && await page.locator('#paint').isVisible()
+    && await page.locator('#paint [data-tab="metal"]').getAttribute('aria-pressed') === 'true'
+    && await page.locator('#paint [data-slot="metal"][data-key="chrome"].new:not([disabled])').count() === 1,
+    '"Prófa núna" opens the paint panel on the new metal, unlocked');
+  await page.click('#paint [data-slot="metal"][data-key="chrome"]');
+  await page.waitForTimeout(500);
+  ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).robots[0].parts.every(p => p.paint.metal === 'chrome'), KEY), 'the gifted chrome paints the robot');
+  ok(await page.locator('#paint [data-page="metal"] [data-key="gold"]').isDisabled(), 'gold is still locked');
+  await page.click('#paintOpen');
+
+  // the next gift, through the badge; a tap on the picture skips the show
+  ok(await badgeSays(3), 'three gifts are left in the crate');
+  await page.click('#crateBadge');
+  const tapped = Date.now();
+  let skipped = false;
+  for (let i = 0; i < 6 && !skipped; i++) { await page.mouse.click(300, 420); skipped = await cardShown(true, 250); }
+  const took = Date.now() - tapped;                       // the whole show takes 2.5 s
+  ok(skipped && took < 2200 && await page.locator('#giftText').textContent() === T.gifts['gift-stardust'], `a tap skips the show (card after ${took} ms: ${await page.locator('#giftText').textContent()})`);
+  await page.click('#giftOk');
+  ok(await cardShown(false) && await badgeSays(2), '"Flott!" closes the card; two gifts are left');
+  ok(JSON.stringify(await openedGifts()) === '["gift-chrome","gift-stardust"]', `both gifts are saved as opened (${await openedGifts()})`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `opening gifts causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+
+  // after a reload the opened gifts stay opened: two wait, and the new coat is in the paint panel
+  await page.reload();
+  await waitReady(page);
+  await page.click('#start');
+  ok(await badgeSays(2) && JSON.stringify(await openedGifts()) === '["gift-chrome","gift-stardust"]', 'after a reload the two opened gifts are still opened and two wait');
+  await page.click('#paintOpen');
+  ok(await page.locator('#paint [data-slot="main"][data-key="stardust"]').count() === 1 && await page.locator('#paint [data-slot="main"][data-key="opal"]').count() === 0,
+    'the gifted coat is in the paint panel, the coats still in the crate are not');
+  await page.context().close();
+
+  // 16. the last gift, with calm motion: on 24 December only the special one is left; opening it empties the crate
+  page = await newPage(browser, { date: '2026-12-24' });
+  const state = freshState();
+  state.settings.reducedMotion = true;
+  state.gifts.opened = GIFTS.filter(g => !g.big).map(g => g.id);
+  await seed(page, url, { [KEY]: JSON.stringify(state) });
+  await page.click('#start');
+  ok(await badgeSays(1), 'on 24 December, with the thirteen opened, the special gift waits');
+  await page.click('#crateBadge');
+  ok(await cardShown(true, 5000) && await page.locator('#giftText').textContent() === T.gifts['gift-gold-set'] && await page.locator('#giftCard .p-chip').count() === 3,
+    'with calm motion the card comes quickly; the special gift shows its three paints');
+  await page.click('#giftOk');
+  await page.waitForTimeout(1500);
+  ok(await page.locator('#crateBadge').isHidden() && (await openedGifts()).length === GIFTS.length, 'the crate is empty and gone; every gift is saved as opened');
+  await page.click('#paintOpen');
+  ok(await page.locator('#paint .locked').count() === 0 && await page.locator('#paint [data-tab="glow"]').count() === 1
+    && await page.locator('#paint').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'nothing is locked any more, the lights tab is there, and the full panel fits the screen');
+  await page.click('#paint [data-tab="glow"]');
+  await page.click('#paint [data-slot="glow"][data-key="gold"]');
+  await page.waitForTimeout(500);
+  ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).robots[0].parts.every(p => p.paint.glow === 'gold'), KEY), 'a light colour is painted on the robot and saved');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the last gift causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 } finally { await chrome.close(); }
 

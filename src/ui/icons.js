@@ -54,6 +54,10 @@ export const ICONS = {
   metal: '<path d="M24 5l16.5 9.5v19L24 43 7.5 33.5v-19Z"/><circle cx="24" cy="24" r="7"/>',
   stripe: '<rect x="7" y="7" width="34" height="34" rx="8"/><path class="thick" d="M18.5 8v32M29.5 8v32"/>',
   lock: '<rect class="f" x="10" y="21" width="28" height="21" rx="5"/><path class="thick" d="M16 21v-6a8 8 0 0 1 16 0v6"/>',
+  // the robot's own lights (a paint tab that a gift brings): a glowing eye
+  glow: '<path d="M4 24Q24 2 44 24Q24 46 4 24Z"/><circle class="f" cx="24" cy="24" r="7"/>',
+  // the delivery crate: a chunky box with a lid, seen from a corner
+  crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

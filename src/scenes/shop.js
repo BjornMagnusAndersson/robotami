@@ -259,6 +259,7 @@ export async function createShop(renderer) {
   let blinkAt = 3;
   return {
     scene, sun, arms: helpers.joints, showRobot,
+    cratePlace: new Vector3(6.1, 0, -1.7),             // where the delivery crate stands on the bench (src/scenes/crate.js)
     // the camera: aims at the robot, stays in the room, swings at most ~95° to either side of straight ahead
     view: { target: new Vector3(0, 3.6, 0), arc: 1.65, bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1, ROOM.y1, ROOM.z1) } },
     /**

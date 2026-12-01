@@ -1,0 +1,169 @@
+/* ---------------------------------------------------------------
+   Deliveries: the gifts that wait in the crate in the workshop
+   (which gifts, and from when: src/rewards/gifts.js; the crate itself
+   and its opening show: src/scenes/crate.js).
+   - While a gift is waiting, the crate stands on the bench with a
+     round badge floating over it that says how many are in it. If the
+     crate is outside the picture (an iPad held upright), the badge
+     waits at the screen's edge and the camera glides over for a look
+     when Hannes points the crate out.
+   - A tap on the crate or the badge opens the oldest gift: it is saved
+     as opened at once (so nothing can be lost), its paints are
+     unlocked, the camera glides over, Hannes unpacks it with a little
+     show (a tap skips it), and a card says what it is, with "Prófa
+     núna" (opens the paint panel on the new paint) and "Flott!".
+   - Gifts he missed are all there, one after the other; nothing expires.
+   The day is read from the iPad's clock here, in the UI – never in the
+   simulation. It is looked at again whenever the game comes back to
+   the front, so a gift arrives overnight in a game left open.
+   Styles: delivery.css.
+   --------------------------------------------------------------- */
+import { Raycaster, Vector2, Vector3 } from 'three/webgpu';
+import { T } from '../text/is.js';
+import { iconSvg } from './icons.js';
+import { pointAt } from './hannes.js';
+import { paintChip } from './paint.js';
+import { createCrate, giftToken } from '../scenes/crate.js';
+import { waitingGifts, openGift, dayOf } from '../rewards/gifts.js';
+import { feel } from '../core/feel.js';
+import { play } from '../core/sound.js';
+
+const TAP_PX = 12, TAP_MS = 500;     // a finger that moves less and lifts sooner than this tapped
+const EDGE = 64;                     // the badge stays this far (pixels) inside the screen's edges
+const CARD_ROOM = 0.3;               // the share of the screen's height the card needs (the picture slides up by it)
+const GLANCE_MS = 3500;              // how long the camera looks at a crate that was outside the picture
+
+/**
+ * Build the crate, its badge and the gift card, and wire them up.
+ * game: { state, persist() }; shop: the workshop (scene, cratePlace, view); camera and orbit (src/gfx/camera.js);
+ * hannes: the helper; paint: the paint screen; prepare(object): a promise that the object's materials are ready
+ * to be drawn (so a new paint doesn't stutter the show); calm(): true for calm motion.
+ * Returns { count, busy, remind(), update(dt) }.
+ */
+export function createDelivery({ game, shop, camera, orbit, hannes, paint, prepare, calm }) {
+  const crate = createCrate(shop.cratePlace);
+  shop.scene.add(crate.group);
+
+  const badge = Object.assign(document.createElement('button'), { id: 'crateBadge', hidden: true });
+  badge.innerHTML = `${iconSvg('crate')}<b></b>`;
+  const card = Object.assign(document.createElement('section'), { id: 'giftCard', className: 'panel', hidden: true });
+  card.innerHTML = `<div class="g-what"><div class="g-pics"></div><p id="giftText" role="status"></p></div>
+<div class="g-buttons"><button id="giftTry">${iconSvg('brush')}${T.giftTry}</button><button id="giftOk" class="big">${iconSvg('done')}${T.giftOk}</button></div>`;
+  document.getElementById('gear').before(badge, card);
+  const number = badge.querySelector('b'), pics = card.querySelector('.g-pics'), text = card.querySelector('#giftText');
+  const canvas = document.querySelector('#stage canvas');
+
+  const raycaster = new Raycaster(), spot = new Vector2(), point = new Vector3();
+  const aim = crate.over(new Vector3(), 0.4);          // where the camera looks during the show: between the crate and the gift
+  let waiting = [];                 // the gifts in the crate now, oldest first
+  let gift = null;                  // the gift being unpacked or shown on the card
+  let next = null;                  // the next gift in the crate, made ready ahead of the tap: { gift, token, ready (a promise) }
+  let touch = null;                 // a finger down on the 3D view: { x, y, time }
+  let badgeX = -1, badgeY = -1;     // where the badge was last put (pixels)
+  // what happens at each moment of the crate's show (see open() in scenes/crate.js)
+  const MOMENTS = { pop: () => feel('pop'), up: () => play('sparkle'), shown: showCard };
+
+  /**
+   * Look at the calendar: which gifts wait now? Shows or takes away the crate and sets the badge's number. The
+   * oldest gift's model is built and its materials made ready right away, so the show starts the moment he taps.
+   */
+  function refresh() {
+    waiting = waitingGifts(game.state.gifts.opened, dayOf(new Date()));
+    number.textContent = waiting.length;
+    badge.setAttribute('aria-label', `${T.crate}: ${waiting.length}`);
+    if (!waiting.length) { next = null; crate.hide(); return; }
+    crate.show(!!waiting[0].big);
+    if (next?.gift === waiting[0]) return;
+    const token = giftToken(waiting[0]);
+    next = { gift: waiting[0], token, ready: prepare(token) };
+  }
+
+  /** Open the oldest waiting gift: save it as opened, unlock its paints and start the show. */
+  function open() {
+    if (!crate.waiting || !next) return;
+    gift = next.gift;
+    openGift(game.state, gift.id);
+    game.persist();
+    paint.close();
+    paint.unlocked();
+    crate.open(next.token, calm(), moment => MOMENTS[moment]());
+    next.ready.finally(crate.release);
+    orbit.follow(aim);
+    orbit.makeRoom(0, CARD_ROOM);
+    hannes.say('info', 'unpack', { icon: 'crate', seconds: 3 });
+    if (!calm()) feel('rattle');
+  }
+
+  /** The show is over: the card says what the gift is. */
+  function showCard() {
+    pics.replaceChildren(...gift.gives.map(unlock => paintChip(unlock.slot, unlock.key)));
+    text.textContent = T.gifts[gift.id] ?? '';
+    card.classList.toggle('big', !!gift.big);
+    card.hidden = false;
+  }
+
+  /** Close the card: the crate shuts (and leaves when it is empty) and the camera goes back to the robot. */
+  function closeCard() {
+    card.hidden = true;
+    gift = null;
+    refresh();
+    crate.close(waiting.length > 0);
+    orbit.follow(shop.view.target);
+    orbit.makeRoom(0, 0);
+  }
+
+  /** True when the point (x, y) of the screen (pixels) is on the crate. */
+  function onCrate(x, y) {
+    spot.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
+    raycaster.setFromCamera(spot, camera);
+    return raycaster.ray.intersectsBox(crate.hit);
+  }
+
+  badge.addEventListener('click', open);
+  card.querySelector('#giftOk').addEventListener('click', closeCard);
+  card.querySelector('#giftTry').addEventListener('click', () => {
+    const { slot, key } = gift.gives[0];
+    closeCard();
+    paint.show(slot, key);
+  });
+  // the 3D view: a short tap on the crate opens it; a tap anywhere while it is being unpacked skips the show
+  canvas.addEventListener('pointerdown', e => { touch = e.isPrimary ? { x: e.clientX, y: e.clientY, time: e.timeStamp } : null; });
+  canvas.addEventListener('pointerup', e => {
+    if (!touch || !e.isPrimary || document.body.dataset.place !== 'shop') return;
+    if (Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > TAP_PX || e.timeStamp - touch.time > TAP_MS) return;
+    if (crate.waiting) { if (onCrate(e.clientX, e.clientY)) open(); } else crate.skip();
+  });
+  // back at the front (the next morning, in a game left open): look at the calendar again
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !gift) refresh(); });
+  refresh();
+
+  return {
+    /** How many gifts are waiting in the crate. */
+    get count() { return waiting.length; },
+    /** True while a gift is being unpacked or shown (the picture is then drawn at full speed). */
+    get busy() { return crate.busy; },
+    /**
+     * Hannes points at the crate, if a gift is waiting in it (not while he is painting). When the crate is outside
+     * the picture (an iPad held upright), the camera glides over for a look at it and back to the robot (not with
+     * calm motion).
+     */
+    remind() {
+      if (!crate.waiting || paint.isOpen) return;
+      hannes.say('tip', 'delivery', { icon: 'crate', target: pointAt(badge) });
+      if (calm() || Math.abs(crate.over(point, 0).project(camera).x) < 0.85) return;
+      orbit.follow(aim);
+      setTimeout(() => { if (!gift) orbit.follow(shop.view.target); }, GLANCE_MS);
+    },
+    /** Every frame in the workshop: move the crate's show along and keep the badge over the crate (or at the screen's edge). */
+    update(dt) {
+      crate.update(dt, calm());
+      if (badge.hidden === crate.waiting) badge.hidden = !crate.waiting;
+      if (!crate.waiting) return;
+      crate.over(point, 1.5).project(camera);
+      // kept inside the screen, clear of Hannes and the gear at the top and of the button row at the bottom
+      const x = Math.round(Math.min(innerWidth - EDGE, Math.max(EDGE, ((point.x + 1) / 2) * innerWidth)));
+      const y = Math.round(Math.min(innerHeight - EDGE - 120, Math.max(EDGE + 130, ((1 - point.y) / 2) * innerHeight)));
+      if (x !== badgeX || y !== badgeY) { badgeX = x; badgeY = y; badge.style.transform = `translate(${x}px, ${y}px)`; }
+    },
+  };
+}

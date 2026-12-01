@@ -30,6 +30,7 @@ import { applySettings, onBump } from './core/feel.js';
 import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
 import { createPaint } from './ui/paint.js';
+import { createDelivery } from './ui/delivery.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
@@ -120,6 +121,17 @@ async function boot() {
   let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
   const paint = createPaint({ game, place: shop, camera, orbit: places.shop.orbit, hannes });
 
+  let compiling = Promise.resolve();
+  /**
+   * Make an object's materials ready on the GPU, as they will look in a place's scene (its lights and reflections),
+   * so nothing stutters the first time it is drawn. The renderer can do this for one thing at a time only: each
+   * request waits for the one before it. Returns a promise.
+   */
+  const compile = (object, scene) => (compiling = compiling.catch(() => {}).then(() => renderer.compileAsync(object, camera, scene)));
+
+  // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
+  const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, calm, prepare: object => compile(object, shop.scene) });
+
   const quality = createQuality(tier => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
     pipeline.setQuality(tier.effects);
@@ -149,7 +161,7 @@ async function boot() {
       const orbit = createOrbit(camera, renderer.domElement, hall.view);
       const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null };
       await freshDrive(place);
-      await renderer.compileAsync(hall.scene, camera);
+      await compile(hall.scene, hall.scene);
       return place;
     } catch (e) { RA.report('RA-G03', 'hall', e); return null; }
   }
@@ -194,7 +206,7 @@ async function boot() {
   }
 
   // compile every material before the first frame, so nothing stutters the first time it appears
-  await renderer.compileAsync(shop.scene, camera);
+  await compile(shop.scene, shop.scene);
 
   const timer = new Timer(), idle = createIdle(camera);
   // a felt bump (src/core/feel.js – the iPad's stand-in for vibration): the camera gives a short, small shake
@@ -212,9 +224,10 @@ async function boot() {
     }
     hannes.update();
     here.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
+    if (here === places.shop) delivery.update(dt);
     // calm: a still place nobody touches is drawn at most 30 times a second (battery and heat; the iPad stays cool)
     sinceDrawn += real;
-    drawnCalmly = (!here.drive || here.drive.still) && idle.calm(real);
+    drawnCalmly = (!here.drive || here.drive.still) && !delivery.busy && idle.calm(real);
     if (drawnCalmly && sinceDrawn < CALM_FRAME) return;
     if (!drawnCalmly) quality.frame(sinceDrawn * 1000);        // only full-speed frames tell how fast the iPad is
     sinceDrawn = 0;
@@ -228,7 +241,9 @@ async function boot() {
     document.body.dataset.place = 'shop';
     // iPad Safari only lets sound start inside a tap; Hannes says hello once it can be heard
     unlock().then(() => hannes.say('info', 'hello'));
-    setTimeout(() => { if (here === places.shop && !paint.isOpen) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+    // his first tip: the crate, when a gift is waiting in it – otherwise the test button
+    setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
+    setTimeout(() => { if (here === places.shop && !paint.isOpen && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
   });
   $('test').addEventListener('click', () => go('hall'));
   document.body.classList.add('ready');

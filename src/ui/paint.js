@@ -1,7 +1,10 @@
 /* ---------------------------------------------------------------
    The paint screen. A "Mála" button in the shop opens a panel with
    three pages: Litur (the gem coat – or a bare metal), Málmur (the
-   metal of joints and trim) and Rendur (stripe pattern and colour).
+   metal of joints and trim) and Rendur (stripe pattern and colour) –
+   and a fourth, Ljós (the colour of the robot's own lights), once a
+   gift has brought colours for it. Paints that arrive as gifts
+   (src/rewards/gifts.js) are locked until their gift is opened.
    - A tap on a colour paints at once: the whole robot ("Allt"), or
      the part he tapped on the robot (glowing brackets mark it) and
      its twin on the other side.
@@ -16,14 +19,15 @@
 import { Box3, Vector3 } from 'three/webgpu';
 import { T } from '../text/is.js';
 import { ICONS as SHARED } from './icons.js';
-import { GEMS, METALS } from '../gfx/paint.js';
+import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
 import { STRIPES } from '../parts/robot.js';
 import { starterRobot } from '../parts/starter.js';
 import { play } from '../core/sound.js';
+import { isLocked } from '../rewards/gifts.js';
 import { paintTargets, withPaint, keepRobot } from '../workshop/repaint.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 
-const LOCKED = ['chrome', 'gold', 'checker'];      // earned later, in Learning Mode: shown with a lock
+const TABS = ['main', 'metal', 'stripe', 'glow'];  // the panel's pages; "glow" (the robot's lights) shows once a gift brought a colour for it
 const TAP_PX = 12, TAP_MS = 500;                   // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 64;                                  // a dragged colour floats this far above the finger (pixels)
 // where sparkles pop on a painted part, as fractions of its box (x, y, z)
@@ -33,7 +37,7 @@ const SPOTS = [[0.5, 0.95, 0.5], [0.1, 0.6, 0.9], [0.9, 0.35, 0.85], [0.15, 0.2,
 const icon = shapes => `<svg class="p-ico" viewBox="0 0 48 48" aria-hidden="true">${shapes}</svg>`;
 
 // the paint screen's icons: the shared drawings (src/ui/icons.js) in this screen's own size and style
-const ICONS = Object.fromEntries(['brush', 'done', 'robot', 'main', 'metal', 'stripe', 'lock'].map(name => [name, icon(SHARED[name])]));
+const ICONS = Object.fromEntries(['brush', 'done', 'robot', 'main', 'metal', 'stripe', 'glow', 'lock'].map(name => [name, icon(SHARED[name])]));
 
 const TILE = '<rect x="6" y="6" width="36" height="36" rx="8"/>';
 // the little pictures on the stripe pattern buttons: a part seen from above with its stripes ('' = no stripes)
@@ -45,23 +49,57 @@ const PATTERN_ICONS = {
   bands: icon(`<rect class="s" x="7" y="11.5" width="34" height="5"/><rect class="s" x="7" y="21.5" width="34" height="5"/><rect class="s" x="7" y="31.5" width="34" height="5"/>${TILE}`),
   chevron: icon(`<path class="sl" d="M8 20l16-9 16 9M8 30l16-9 16 9M8 40l16-9 16 9"/>${TILE}`),
   checker: icon(`<path class="s" d="M6 6h12v12H6ZM30 6h12v12H30ZM18 18h12v12H18ZM6 30h12v12H6ZM30 30h12v12H30Z"/>${TILE}`),
+  zigzag: icon(`<path class="sl" d="M24 7l-9 8.5 18 8.5-18 8.5 9 8.5"/>${TILE}`),
 };
 
-/** A palette colour as CSS text ('#11a66a'). */
-const css = key => '#' + (GEMS[key] ?? METALS[key][0]).toString(16).padStart(6, '0');
+// the palette of each kind of paint: its colours as numbers, and their Icelandic names
+const PALETTE = {
+  gem: { hex: key => GEMS[key], names: T.gems },
+  metal: { hex: key => METALS[key][0], names: T.metals },
+  glow: { hex: key => GLOWS[key], names: T.glows },
+};
 
-/** The Icelandic name of a palette colour. */
-const colourName = key => T.gems[key] ?? T.metals[key];
+/** A palette colour as CSS text ('#11a66a'); kind = 'gem', 'metal' or 'glow'. */
+const css = (kind, key) => '#' + PALETTE[kind].hex(key).toString(16).padStart(6, '0');
 
-/** A round colour button: kind 'gem' or 'metal', for the paint slot 'main', 'metal' or 'stripe'. Locked ones can't be tapped. */
-const swatch = (kind, slot, key) => (LOCKED.includes(key)
-  ? `<button class="p-sw p-${kind} locked" data-key="${key}" aria-label="${colourName(key)} – ${T.locked}" disabled>${ICONS.lock}</button>`
-  : `<button class="p-sw p-${kind}" data-slot="${slot}" data-key="${key}" aria-label="${colourName(key)}"></button>`);
+/**
+ * A round colour button: kind 'gem', 'metal' or 'glow', for the paint slot 'main', 'metal', 'stripe' or 'glow'.
+ * A locked one (a gift he hasn't opened yet) shows a lock and can't be tapped.
+ */
+const swatch = (kind, slot, key, locked = false) => (locked
+  ? `<button class="p-sw p-${kind} locked" data-kind="${kind}" data-key="${key}" aria-label="${PALETTE[kind].names[key]} – ${T.locked}" disabled>${ICONS.lock}</button>`
+  : `<button class="p-sw p-${kind}" data-kind="${kind}" data-slot="${slot}" data-key="${key}" aria-label="${PALETTE[kind].names[key]}"></button>`);
 
-/** A stripe pattern button ('' = no stripes). Locked ones can't be tapped. */
-const patternButton = pattern => (LOCKED.includes(pattern)
+/** A stripe pattern button ('' = no stripes). A locked one shows a lock and can't be tapped. */
+const patternButton = (pattern, locked = false) => (locked
   ? `<button class="p-pat locked" aria-label="${T.stripes[pattern]} – ${T.locked}" disabled>${PATTERN_ICONS[pattern]}${ICONS.lock}</button>`
   : `<button class="p-pat" data-pattern="${pattern}" aria-label="${T.stripes[pattern || 'none']}">${PATTERN_ICONS[pattern]}</button>`);
+
+/** How to find the button of a paint in the panel: the page it is on and a CSS selector. slot = 'gem', 'metal', 'stripe' or 'glow' (as in gifts). */
+const buttonOf = (slot, key) => ({
+  gem: { tab: 'main', selector: `[data-slot="main"][data-key="${key}"]` },
+  metal: { tab: 'metal', selector: `[data-slot="metal"][data-key="${key}"]` },
+  stripe: { tab: 'stripe', selector: `[data-pattern="${key}"]` },
+  glow: { tab: 'glow', selector: `[data-slot="glow"][data-key="${key}"]` },
+})[slot];
+
+/**
+ * A picture of one paint for a card (not a button): the same jewel, metal disc, lamp or stripe drawing as in the
+ * panel. slot = 'gem', 'metal', 'stripe' or 'glow' (as in gifts).
+ */
+export function paintChip(slot, key) {
+  const chip = document.createElement('span');
+  if (slot === 'stripe') {
+    chip.className = 'p-chip p-pat';
+    chip.innerHTML = PATTERN_ICONS[key];
+    chip.style.setProperty('--stripe', css('gem', 'ruby'));
+  } else {
+    chip.className = `p-chip p-sw p-${slot}`;
+    chip.dataset.key = key;
+    chip.style.setProperty('--c', css(slot, key));
+  }
+  return chip;
+}
 
 /** A new id for a saved robot (the time and a random bit, so two are never the same). */
 const freshId = () => `r${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
@@ -69,26 +107,20 @@ const freshId = () => `r${Date.now().toString(36)}${Math.floor(Math.random() * 1
 /**
  * Build the paint screen and wire it up. Its button shows only in the shop (CSS: body[data-place=shop]).
  * game: { state, persist() }; place: the shop (showRobot); camera and orbit (src/gfx/camera.js); hannes: the helper.
- * Returns { isOpen, close() }.
+ * Returns { isOpen, close(), unlocked(), show(slot, key) }.
  */
 export function createPaint({ game, place, camera, orbit, hannes }) {
-  const gems = Object.keys(GEMS), metals = Object.keys(METALS);
   const bar = Object.assign(document.createElement('div'), { id: 'paintBar' });
   bar.innerHTML = `<button id="paintOpen"></button><button id="paintAll" hidden>${ICONS.robot}${T.paintAll}</button><span id="paintPart" role="status" hidden></span>`;
   const panel = Object.assign(document.createElement('section'), { id: 'paint', className: 'panel', hidden: true });
-  panel.innerHTML = `
-<div class="p-tabs">${['main', 'metal', 'stripe'].map(tab => `<button data-tab="${tab}">${ICONS[tab]}${T.paintTabs[tab]}</button>`).join('')}</div>
-<p id="paintName" role="status"></p>
-<div class="p-pages"><div class="p-page" data-page="main"><div class="p-grid">${gems.map(k => swatch('gem', 'main', k)).join('')}${metals.filter(k => !LOCKED.includes(k)).map(k => swatch('metal', 'main', k)).join('')}</div></div>
-<div class="p-page" data-page="metal"><div class="p-grid">${metals.map(k => swatch('metal', 'metal', k)).join('')}</div></div>
-<div class="p-page" data-page="stripe"><div class="p-grid" id="paintPatterns">${['', ...STRIPES].map(patternButton).join('')}</div><div class="p-grid">${gems.map(k => swatch('gem', 'stripe', k)).join('')}</div></div></div>`;
+  panel.innerHTML = '<div class="p-tabs"></div><p id="paintName" role="status"></p><div class="p-pages"></div>';
   const sparks = Object.assign(document.createElement('div'), { id: 'paintSparks' });
   sparks.innerHTML = '<i><b></b></i>'.repeat(12);
   document.getElementById('gear').before(bar, panel, sparks);
-  for (const b of panel.querySelectorAll('.p-sw')) b.style.setProperty('--c', css(b.dataset.key));
 
   const openButton = bar.querySelector('#paintOpen'), all = bar.querySelector('#paintAll'), partName = bar.querySelector('#paintPart');
-  const name = panel.querySelector('#paintName'), patterns = panel.querySelector('#paintPatterns');
+  const name = panel.querySelector('#paintName');
+  let patterns = null;              // the row of stripe pattern buttons (made by fill())
   const canvas = document.querySelector('#stage canvas'), stars = [...sparks.children];
   const marker = createMarker(), box = new Box3(), point = new Vector3();
 
@@ -100,6 +132,35 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
   let press = null;                 // a finger down on a colour: { button, x, y, ghost (once it is being dragged) }
   let touch = null;                 // a finger down on the 3D view: { x, y, time }
   let dragged = false;              // the last finger on the panel dragged a colour (so its tap doesn't count)
+
+  /** True while a gift he hasn't opened yet keeps this paint locked (slot as in gifts: 'gem', 'metal', 'stripe', 'glow'). */
+  const locked = (slot, key) => isLocked(game.state.gifts.opened, slot, key);
+
+  /**
+   * Fill the panel's tabs and pages with the paints he has now (again when a gift has brought a new one).
+   * Coats and light colours that are still locked are left out; locked metals and stripe patterns show with a lock.
+   */
+  function fill() {
+    const gems = Object.keys(GEMS).filter(k => !locked('gem', k)), metals = Object.keys(METALS);
+    const glows = Object.keys(GLOWS).filter(k => !locked('glow', k)), bare = metals.filter(k => !locked('metal', k));
+    const pages = {
+      main: `<div class="p-grid">${gems.map(k => swatch('gem', 'main', k)).join('')}${bare.map(k => swatch('metal', 'main', k)).join('')}</div>`,
+      metal: `<div class="p-grid">${metals.map(k => swatch('metal', 'metal', k, locked('metal', k))).join('')}</div>`,
+      stripe: `<div class="p-grid" id="paintPatterns">${['', ...STRIPES].map(p => patternButton(p, locked('stripe', p))).join('')}</div><div class="p-grid">${gems.map(k => swatch('gem', 'stripe', k)).join('')}</div>`,
+      glow: `<div class="p-grid">${glows.map(k => swatch('glow', 'glow', k)).join('')}</div>`,
+    };
+    const tabs = TABS.filter(t => t !== 'glow' || glows.length > 1);
+    panel.querySelector('.p-tabs').innerHTML = tabs.map(t => `<button data-tab="${t}">${ICONS[t]}${T.paintTabs[t]}</button>`).join('');
+    panel.querySelector('.p-pages').innerHTML = tabs.map(t => `<div class="p-page" data-page="${t}">${pages[t]}</div>`).join('');
+    for (const b of panel.querySelectorAll('.p-sw')) b.style.setProperty('--c', css(b.dataset.kind, b.dataset.key));
+    patterns = panel.querySelector('#paintPatterns');
+    // beside the robot (landscape) the panel gets wider as his collection grows, so no page is ever taller than six rows
+    /** How many rows the fullest page needs with this many buttons in a row. */
+    const rows = cols => Math.max(Math.ceil((gems.length + bare.length) / cols), Math.ceil((STRIPES.length + 1) / cols) + Math.ceil(gems.length / cols));
+    let cols = 4;
+    while (rows(cols) > 6 && cols < 7) cols++;
+    panel.style.setProperty('--cols', cols);
+  }
 
   /** The robot being painted, as saved (the ready starter robot until he has painted one). */
   const saved = () => game.state.robots[0] ?? starterRobot();
@@ -116,13 +177,14 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
   /** Mark the chosen colours and pattern in gold, show the right page and the names. */
   function refresh() {
     const paint = paintNow(), stripe = paint.stripe?.color ?? stripeColour;
-    const now = { main: paint.main, metal: paint.metal, stripe };
+    const now = { main: paint.main, metal: paint.metal, stripe, glow: paint.glow ?? 'cyan' };
+    const names = { main: T.gems[paint.main] ?? T.metals[paint.main], metal: T.metals[paint.metal], stripe: T.stripes[paint.stripe?.pattern ?? 'none'], glow: T.glows[now.glow] };
     for (const b of panel.querySelectorAll('[data-slot]')) b.setAttribute('aria-pressed', b.dataset.key === now[b.dataset.slot]);
     for (const b of patterns.children) b.setAttribute('aria-pressed', b.dataset.pattern === (paint.stripe?.pattern ?? ''));
     for (const b of panel.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
     for (const page of panel.querySelectorAll('.p-page')) page.classList.toggle('on', page.dataset.page === tab);
-    patterns.style.setProperty('--stripe', css(stripe));
-    name.textContent = tab === 'stripe' ? T.stripes[paint.stripe?.pattern ?? 'none'] : colourName(paint[tab]) ?? '';
+    patterns.style.setProperty('--stripe', css('gem', stripe));
+    name.textContent = names[tab] ?? '';
     all.setAttribute('aria-pressed', chosen === null);
     const part = built.parts.find(p => p.n === chosen);
     partName.hidden = !part;
@@ -172,9 +234,9 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
     return { [slot]: key };
   }
 
-  /** Paint: change the save, show it, sparkle, blip. `button` is the colour or pattern he picked. */
+  /** Paint: change the save, show it, sparkle, blip. `button` is the colour or pattern he picked (a light colour is for the whole robot). */
   function paint(button) {
-    const change = changeOf(button), ns = targets();
+    const change = changeOf(button), ns = button.dataset.slot === 'glow' ? paintTargets(saved(), null) : targets();
     if (change.stripe) stripeColour = change.stripe.color;
     keepRobot(game.state.robots, withPaint(saved(), ns, change), freshId);
     game.persist();
@@ -260,11 +322,21 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
     if (Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < TAP_PX && e.timeStamp - touch.time < TAP_MS) choose(partAt(built.group, camera, e.clientX, e.clientY));
   });
 
+  fill();
   openButton.innerHTML = ICONS.brush + T.paint;
   return {
     /** True while the paint panel is open. */
     get isOpen() { return open; },
     /** Close the panel (leaving the shop). */
     close() { if (open) setOpen(false); },
+    /** A gift has brought new paints: put them in the panel. */
+    unlocked() { fill(); if (open) refresh(); },
+    /** Open the panel on the page of one paint and make its button pulse, so he finds his new paint (slot as in gifts). */
+    show(slot, key) {
+      const { tab: page, selector } = buttonOf(slot, key);
+      tab = page;
+      if (open) refresh(); else setOpen(true);
+      panel.querySelector(selector)?.classList.add('new');
+    },
   };
 }

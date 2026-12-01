@@ -10,13 +10,12 @@ import { glow, glass } from '../gfx/paint.js';
 import { PARTS } from './registry.js';
 
 const QUARTER = Math.PI / 2;
-const CYAN = 0x3fd8ff;                     // the glow of eyes and power (the HUD's cyan)
 
 /*
  * Heili: a chunky round head on a metal turret ring with a glowing core ring under it, a glossy black visor with
  * two glowing eyes, a metal mouth grille, ear disks (the side sockets: a servo on an ear makes a shoulder) and an
  * antenna with a glowing tip. Paint: main = the head; metal = turret ring, ears, grille, antenna and bolts;
- * stripe = over the head from the chin to the back.
+ * stripe = over the head from the chin to the back; glow = the eyes, the core ring and the antenna tip.
  */
 const HEAD = { size: [2.6, 2.1, 2.3], bevel: 0.45, run: 'z', face: 'y' };
 PARTS.add({
@@ -38,7 +37,7 @@ PARTS.add({
   ],
   /** The brain's meshes (no moving pieces). */
   build(look) {
-    const g = new Group(), eye = glow(CYAN, 8), core = glow(CYAN, 3);
+    const g = new Group(), eye = glow(look.glow, 8), core = glow(look.glow, 3);
     g.add(at(roundCylinder(0.95, 0.26, look.metal, 0.08), 0, 0.13, 0));                  // turret ring
     const ring = at(cylinder(1.0, 0.1, core, 32), 0, 0.3, 0);                       // glowing core ring
     ring.name = 'coreRing';                                                         // a place may change the colour of the lights
