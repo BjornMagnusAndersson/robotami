@@ -10,6 +10,12 @@ export const T = {
   hannesMeaning: ['Hraðvirkt', 'Aðstoðarkerfi:', 'Nákvæmni,', 'Neistar,', 'Eðlisfræði,', 'Smíði'],
   hold: 'Haltu inni',                               // CHECK  shown on a short tap of the gear
 
+  // what Hannes, the helper, says: at most 7 words each (keys are used by hannes.say)
+  hannesSays: {
+    hello: 'Hæ! Ég er Hannes.',                     // CHECK
+    pressTest: 'Ýttu á Prófa til að keyra!',        // CHECK  "press Test to run" (the first tip)
+  },
+
   // grown-up menu
   menuTitle: 'Fyrir fullorðna',                     // CHECK
   menuClose: 'Loka',

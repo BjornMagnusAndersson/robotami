@@ -1,5 +1,6 @@
 /* RobotAmI – page and HUD styles. Blue-and-gold hologram look (see DESIGN.md "Look and sound").
    Fonts are self-hosted: the build copies these files next to the stylesheet (with a fingerprint in the name). */
+@import './ui/hannes.css';
 @font-face { font-family: 'Exo 2'; font-weight: 700; font-display: block; src: url(@fontsource/exo-2/files/exo-2-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Nunito'; font-weight: 800; font-display: block; src: url(@fontsource/nunito/files/nunito-latin-800-normal.woff2) format('woff2'); }
 
@@ -79,7 +80,7 @@ pre { white-space: pre-wrap; font: 15px/1.4 ui-monospace, Menlo, monospace; max-
 
 /* Live speed display for testing: add ?fps to the address */
 #fps {
-  position: fixed; top: max(24px, env(safe-area-inset-top)); left: var(--edge); padding: 6px 12px; border-radius: 8px;
+  position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); left: var(--edge); padding: 6px 12px; border-radius: 8px;
   background: var(--panel); font: 700 18px 'Exo 2', sans-serif; color: var(--success); pointer-events: none;
 }
 

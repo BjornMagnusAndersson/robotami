@@ -5,7 +5,7 @@
 
    --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --start presses "Byrja"; --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);
-   --menu opens the grown-up menu.
+   --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu.
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
 import { openChrome, newPage, waitReady } from './browser.mjs';
 
@@ -21,6 +21,7 @@ try {
   await page.goto(chrome.url + (query ? '?' + query : ''));
   await waitReady(page);
   if (flag('start')) await page.click('#start');
+  if (flag('name')) await page.click('#hannesName');
   const [dx, dy] = arg('drag', '0,0').split(',').map(Number);
   if (dx || dy) {
     await page.mouse.move(width / 2, height / 3); await page.mouse.down();

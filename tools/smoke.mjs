@@ -1,6 +1,6 @@
 /* End-to-end checks of the built web app (docs/) in real Chrome. Run after npm run build (npm test runs it).
 
-   Covers: a clean start (no errors, something drawn), a damaged save (RA-S02, backup used), a bad backup file
+   Covers: a clean start (no errors, something drawn), Hannes the helper (hello chip, the name unfolds), a damaged save (RA-S02, backup used), a bad backup file
    (RA-S04), a good backup file (replaces the state), the gear's short tap vs. hold, a game file that can't be
    downloaded (RA-A06), and starting offline with every game file stored (also chunks that load later).
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure.
@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { openChrome, newPage, waitReady } from './browser.mjs';
 import { backupText, freshState, KEY } from '../src/core/save.js';
+import { T } from '../src/text/is.js';
 
 let fails = 0;
 /** Print one check's result. */
@@ -52,6 +53,22 @@ try {
   ok(await physicsLoaded(page), 'the physics engine loads in the background (its own file)');
   const shot = await page.screenshot();
   ok(shot.length > 100000, `the 3D scene is drawn (screenshot ${Math.round(shot.length / 1024)} KB)`);
+
+  // 1b. Hannes the helper: says hello after "Byrja"; his name unfolds into its words and folds again; a tap sends the chip away
+  await page.click('#start');
+  await page.waitForTimeout(800);
+  ok(await page.locator('#hannesChip.show').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.hello, 'Hannes says hello after the start');
+  /** The words (or letters) of Hannes's name as shown now, one per piece. */
+  const name = () => page.locator('#hannesName .h-name').innerText().then(t => t.split('\n'));
+  ok((await name()).join('') === T.hannes, `Hannes's name shows as ${T.hannes}`);
+  await page.click('#hannesName');
+  ok((await name()).join(' ') === T.hannesMeaning.join(' '), "tapping Hannes's name unfolds it into its words");
+  await page.click('#hannesName');
+  ok((await name()).join('') === T.hannes, 'tapping the name again folds it');
+  await page.click('#hannesChip');
+  ok(!await page.locator('#hannesChip.show').count(), 'tapping the chip sends the message away');
+  await page.waitForTimeout(500);
+  ok((await codes(page)).length === 0 && page.errors.filter(e => !e.endsWith('/favicon.ico')).length === 0, 'Hannes causes no errors');
 
   // 2. the gear: a short tap only shows "Haltu inni", a hold opens the menu
   await page.locator('#gear').click();

@@ -15,6 +15,7 @@ import { createQuality } from './gfx/quality.js';
 import { createOrbit } from './gfx/camera.js';
 import { createShop } from './scenes/shop.js';
 import { setupMenu } from './ui/menu.js';
+import { createHannes } from './ui/hannes.js';
 
 /** Shorthand: the element with this id. */
 const $ = id => document.getElementById(id);
@@ -40,6 +41,7 @@ function fillText() {
 async function boot() {
   fillText();
   setupMenu(game);
+  const hannes = createHannes({ reducedMotion: game.state.settings.reducedMotion });
   $('status').textContent = T.loading;
 
   let gfx;
@@ -79,13 +81,18 @@ async function boot() {
     const dt = Math.min(timer.getDelta(), 0.1);
     quality.frame(dt * 1000);
     orbit.update();
+    hannes.update();
     shop.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
     pipeline.render();
   });
 
   $('status').textContent = '';
   $('start').hidden = false;
-  $('start').addEventListener('click', () => $('title').classList.add('gone'));
+  $('start').addEventListener('click', () => {
+    $('title').classList.add('gone');
+    hannes.say('info', 'hello');
+    setTimeout(() => hannes.say('tip', 'pressTest', { icon: 'wheel' }), 7000);
+  });
   document.body.classList.add('ready');
   RA.started();
   loadPhysics();

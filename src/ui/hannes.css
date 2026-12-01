@@ -1,0 +1,104 @@
+/* H.A.N.N.E.S. – the holographic helper: orb, name, message chip and callout line (built by ui/hannes.js).
+   --mood is the colour of the current message level; the orb, the chip and the line all take it. */
+#hannes {
+  --mood: var(--cyan); --mood-soft: rgba(63, 216, 255, .2);
+  position: fixed; top: max(20px, env(safe-area-inset-top)); left: var(--edge); pointer-events: none;
+}
+#hannes[data-level=tip] { --mood: var(--gold); --mood-soft: rgba(255, 194, 71, .2); }
+#hannes[data-level=success] { --mood: var(--success); --mood-soft: rgba(92, 255, 176, .2); }
+#hannes[data-level=warning] { --mood: var(--warning); --mood-soft: rgba(255, 176, 32, .22); }
+#hannes[data-level=overload] { --mood: var(--overload); --mood-soft: rgba(255, 90, 60, .25); }
+
+/* The orb with the name under it: one big button (tap to unfold the name) */
+#hannes .h-who {
+  display: grid; grid-template-columns: 176px; justify-items: center; width: 176px; min-width: 0; min-height: 0; padding: 0;
+  background: none; border: 0; border-radius: 0; pointer-events: auto; text-align: left;
+}
+#hannes .h-orb { width: 128px; height: 128px; overflow: visible; }
+
+#hannes .h-halo { fill: url(#hannesHalo); }
+#hannes .h-s1 { stop-color: var(--mood); stop-opacity: .5; }
+#hannes .h-s2 { stop-color: var(--mood); stop-opacity: .14; }
+#hannes .h-s3 { stop-color: var(--mood); stop-opacity: 0; }
+#hannes .h-b1 { stop-color: var(--mood); stop-opacity: .95; }
+#hannes .h-b2 { stop-color: #0b3a55; stop-opacity: .96; }
+#hannes .h-b3 { stop-color: #04121d; stop-opacity: .98; }
+#hannes .h-glass { fill: url(#hannesBall); stroke: var(--mood); stroke-width: 2.5; }
+#hannes .h-shine { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: .6; }
+#hannes .h-scan path { fill: none; stroke: var(--mood); stroke-width: 1; opacity: .28; }
+#hannes .h-scan > g { animation: h-scan 1.6s linear infinite; }
+#hannes .h-ticks { fill: none; stroke: var(--mood); stroke-width: 4; stroke-dasharray: 1.5 6.35; opacity: .9; }
+#hannes .h-turn { transform-origin: 60px 60px; animation: h-turn 48s linear infinite; }
+#hannes .h-arcs { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 58 40.4; animation-duration: 16s; animation-direction: reverse; }
+#hannes .h-loop { fill: none; stroke: var(--cyan-hi); stroke-width: 1.6; opacity: .85; }
+#hannes .h-bead { fill: none; stroke: var(--gold); stroke-width: 7; stroke-linecap: round; stroke-dasharray: .01 99.99; animation: h-run 5s linear infinite; }
+#hannes .h-ball { transform-origin: 60px 60px; animation: h-breathe 4s ease-in-out infinite alternate; }
+#hannes .h-wave { fill: none; stroke: var(--mood); stroke-width: 3; opacity: 0; transform-origin: 60px 60px; }
+#hannes .h-orb.pulse .h-wave { animation: h-wave .8s ease-out; }
+
+/* Faces: calm (info, tip), happy (success), wide-eyed (warning), squeezed shut (overload) */
+#hannes .h-face { display: none; fill: var(--text); stroke: none; transform-origin: 60px 56px; }
+#hannes .h-face path { fill: none; stroke: var(--text); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+#hannes .h-face .h-o { fill: none; stroke: var(--text); stroke-width: 3; }
+#hannes .h-calm, #hannes[data-level=success] .h-happy, #hannes[data-level=warning] .h-wide, #hannes[data-level=overload] .h-squeeze { display: block; }
+#hannes[data-level=success] .h-calm, #hannes[data-level=warning] .h-calm, #hannes[data-level=overload] .h-calm { display: none; }
+#hannes .h-calm { animation: h-blink 5.5s ease-in-out infinite; }
+#hannes[data-level=overload] .h-ball { animation: h-shiver .7s ease-in-out infinite; }
+#hannes[data-level=overload] .h-ticks { animation-duration: 8s; }
+
+@keyframes h-turn { to { transform: rotate(360deg); } }
+@keyframes h-run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes h-scan { to { transform: translateY(-5px); } }
+@keyframes h-breathe { from { transform: scale(.97); } to { transform: scale(1.04); } }
+@keyframes h-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes h-shiver { 0%, 100% { transform: translateX(-1.5px) rotate(-3deg); } 50% { transform: translateX(1.5px) rotate(3deg); } }
+@keyframes h-wave { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.1); } }
+
+/* The name: H.A.N.N.E.S. on a small dark plate; opened, one word per line with gold first letters */
+#hannes .h-name {
+  display: flex; padding: 3px 12px 4px; background: var(--panel); border: 1.5px solid rgba(63, 216, 255, .45); border-radius: 6px;
+  font: 700 22px/1.35 'Exo 2', sans-serif; letter-spacing: .08em; color: var(--text); white-space: nowrap;
+}
+#hannes .h-word { display: inline-block; }
+#hannes .h-word b { color: var(--gold); }
+#hannes .h-dot { color: var(--cyan); }
+#hannes .h-rest { display: none; }
+#hannes.open .h-name { flex-direction: column; justify-self: start; padding: 8px 16px 10px; font-size: 24px; letter-spacing: .02em; border-color: var(--gold); }
+#hannes.open .h-dot { display: none; }
+#hannes.open .h-rest { display: inline-block; }
+
+/* The message chip: a dark plate in the level's colour with gold corner brackets, a big icon and a few words */
+#hannes .h-chip {
+  position: absolute; left: 184px; top: 26px; display: flex; align-items: center; gap: 14px;
+  width: max-content; max-width: min(560px, calc(100vw - 2 * var(--edge) - 184px - 88px)); min-width: 0; min-height: 76px;
+  padding: 8px 24px 8px 10px; background: var(--panel); border: 2px solid var(--mood); border-radius: 6px;
+  box-shadow: 0 0 18px var(--mood-soft), 0 6px 20px rgba(0, 0, 0, .35);
+  font: 800 27px/1.2 Nunito, system-ui, sans-serif; color: var(--text); text-align: left;
+  opacity: 0; pointer-events: none; transition: opacity .2s ease;
+}
+#hannes .h-chip.show { opacity: 1; pointer-events: auto; animation: h-in .32s cubic-bezier(.2, 1.2, .4, 1); }
+#hannes .h-chip::before, #hannes .h-chip::after { content: ''; position: absolute; width: 14px; height: 14px; border: 3px solid var(--gold); }
+#hannes .h-chip::before { top: -3px; left: -3px; border-right: 0; border-bottom: 0; }
+#hannes .h-chip::after { bottom: -3px; right: -3px; border-left: 0; border-top: 0; }
+#hannes .h-icon {
+  flex: none; width: 58px; height: 58px; padding: 7px; border-radius: 6px; color: var(--mood); fill: none; stroke: currentColor;
+  stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+  background: var(--mood-soft) repeating-linear-gradient(0deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 4px);
+}
+#hannes .h-icon .f { fill: currentColor; }
+#hannes .h-icon .thick { stroke-width: 4.6; }
+@keyframes h-in { from { opacity: 0; transform: translateX(-18px) scaleX(.9); } to { opacity: 1; transform: none; } }
+
+/* The callout line: from the chip's edge to a point on the screen, with a dot and a slow ring on the point */
+#hannes .h-callout { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
+#hannes .h-callout.on { display: block; }
+#hannes .h-glow { stroke: var(--mood); stroke-width: 7; stroke-linecap: round; opacity: .22; }
+#hannes .h-beam { stroke: var(--mood); stroke-width: 2; stroke-linecap: round; }
+#hannes .h-from { fill: var(--mood); }
+#hannes .h-dot { fill: var(--text); stroke: var(--mood); stroke-width: 3; }
+#hannes .h-ping { fill: none; stroke: var(--mood); stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: h-ping 1.6s ease-out infinite; }
+@keyframes h-ping { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(1.5); } }
+
+/* Calm: nothing turns, blinks or pulses (reduced motion in the settings or on the iPad) */
+#hannes.calm *, #hannes.calm *::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { #hannes * { animation: none !important; } }
