@@ -18,9 +18,10 @@ function hashString(text) {
   return [(h1 ^ h2 ^ h3 ^ h4) >>> 0, (h2 ^ h1) >>> 0, (h3 ^ h1) >>> 0, (h4 ^ h1) >>> 0];
 }
 
-/** Turns a number seed into four 32-bit numbers, using fixed constants for the last two. */
+/** Turns a number seed into four 32-bit numbers: its exact bits (so 0.5 and 0.25 differ too) and two fixed constants. */
 function numberWords(n) {
-  return [n >>> 0, Math.floor(n / 4294967296) >>> 0, 0x9e3779b9, 0x243f6a88];
+  const bits = new Uint32Array(new Float64Array([n]).buffer);
+  return [bits[0], bits[1], 0x9e3779b9, 0x243f6a88];
 }
 
 const TWO_32 = 4294967296;
@@ -31,6 +32,7 @@ const TWO_32 = 4294967296;
  */
 export function createRng(seed) {
   const saved = Array.isArray(seed);
+  if (!saved && typeof seed !== 'string' && !Number.isFinite(seed)) throw new Error(`createRng: bad seed ${seed}`);
   let [a, b, c, d] = saved ? seed.map(w => w >>> 0) : typeof seed === 'string' ? hashString(seed) : numberWords(seed);
 
   // The next raw 32-bit step of sfc32, returned as a float in [0, 1).

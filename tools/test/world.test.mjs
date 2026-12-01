@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, STEP } from '../../src/sim/world.js';
 
+// where the dropped box lies after 1 s: stored from a real run (Rapier deterministic 0.21.0, 2026-12-01)
+const GOLDEN = { x: 0.22982487082481384, y: 0.4993031620979309, z: -0.45651775598526 };
+
 /** Drop a 1-unit box from 5 units up onto the floor and run `seconds` of physics. Returns the world and the box. */
 async function dropBox(seconds) {
   const w = await createWorld();
@@ -30,10 +33,12 @@ test('falling takes the time real gravity takes (game units: 1 = 10 cm)', async 
   w.dispose();
 });
 
-test('the same drop gives exactly the same result (deterministic)', async () => {
+test('the same drop gives exactly the same result, on every computer (deterministic)', async () => {
   const a = await dropBox(1), b = await dropBox(1);
   assert.deepEqual(a.box.translation(), b.box.translation());
   assert.deepEqual(a.box.rotation(), b.box.rotation());
+  // stored numbers from the first run: a non-deterministic physics build, or a change in Rapier, shows up here
+  assert.deepEqual({ ...a.box.translation() }, GOLDEN);
   a.w.dispose(); b.w.dispose();
 });
 

@@ -67,3 +67,10 @@ test('chance() is always false at 0, always true at 1, and about right in betwee
   for (let i = 0; i < 10000; i++) if (rng.chance(0.3)) hits++;
   assert.ok(hits > 2800 && hits < 3200, `hits were ${hits}`);
 });
+
+test('fractional seeds give their own sequences, and a missing seed is refused', () => {
+  assert.notEqual(createRng(0.5).next(), createRng(0).next());
+  assert.notEqual(createRng(0.25).next(), createRng(0.5).next());
+  assert.throws(() => createRng(undefined), /bad seed/);
+  assert.throws(() => createRng(NaN), /bad seed/);
+});

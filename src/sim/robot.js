@@ -38,70 +38,71 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const { RAPIER, world } = w;
   const bit = 1 << (team + 1);
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
-  const start = new Matrix4();
-  const list = built.bodies.map(b => ({ b, body: null, start: new Matrix4() }));
+  const list = built.bodies.map(b => ({ b, body: null }));
   const byKey = new Map(list.map(e => [e.b.key, e]));
-  const wheels = [], servos = new Map();
+  let wheels = [], servos = new Map(), place = { pos, yaw };
 
-  /** Where each body starts: the robot's place times the body's frame. */
-  function setStart(p, turn) {
-    start.compose(new Vector3(...p), new Quaternion().setFromAxisAngle(UP, turn), ONE);
-    for (const e of list) e.start.multiplyMatrices(start, e.b.frame);
-  }
-  setStart(pos, yaw);
-
-  const t = new Vector3(), q = new Quaternion(), s = new Vector3();
-  for (const e of list) {
-    e.start.decompose(t, q, s);
-    e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q));
-    for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
-  }
-  for (const { b, body } of list) {
-    if (!b.joint) continue;
-    const parent = byKey.get(b.parent);
-    const anchor = new Vector3().setFromMatrixPosition(b.frame).sub(new Vector3().setFromMatrixPosition(parent.b.frame));
-    const joint = world.createImpulseJoint(RAPIER.JointData.revolute(anchor, { x: 0, y: 0, z: 0 }, b.joint.axis), parent.body, body, true);
-    const { link } = b.joint;
-    if (link.joint === 'motor') {
-      joint.setMotorMaxForce(MOTOR_TORQUE);
-      // which way is "forward" for this wheel: spinning about +X rolls the robot forward (+Z)
-      const x = b.frame.elements[12];
-      wheels.push({ joint, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1, left: x > 0 });
-    } else {
-      if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
-      joint.configureMotorPosition(0, SERVO_STIFF, SERVO_DAMP);
-      servos.set(b.key, joint);
+  /**
+   * Make the bodies, colliders and joints at the robot's place, standing still with servos straight. reset() calls it
+   * again after removing the old bodies, so a robot whose physics broke (NaN) always comes back whole.
+   */
+  function create() {
+    const at = new Matrix4().compose(new Vector3(...place.pos), new Quaternion().setFromAxisAngle(UP, place.yaw), ONE);
+    const t = new Vector3(), q = new Quaternion(), s = new Vector3();
+    for (const e of list) {
+      at.clone().multiply(e.b.frame).decompose(t, q, s);
+      e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q));
+      for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
+    }
+    wheels = []; servos = new Map();
+    for (const { b, body } of list) {
+      if (!b.joint) continue;
+      const parent = byKey.get(b.parent);
+      const anchor = new Vector3().setFromMatrixPosition(b.frame).sub(new Vector3().setFromMatrixPosition(parent.b.frame));
+      const joint = world.createImpulseJoint(RAPIER.JointData.revolute(anchor, { x: 0, y: 0, z: 0 }, b.joint.axis), parent.body, body, true);
+      const { link } = b.joint;
+      if (link.joint === 'motor') {
+        joint.setMotorMaxForce(MOTOR_TORQUE);
+        // which way is "forward" for this wheel: spinning about +X rolls the robot forward (+Z)
+        wheels.push({ joint, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1, left: b.frame.elements[12] > 0 });
+      } else {
+        if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
+        joint.configureMotorPosition(0, SERVO_STIFF, SERVO_DAMP);
+        servos.set(b.key, joint);
+      }
     }
   }
+  create();
 
   // poses after the last two steps, for drawing in between (7 numbers per body: position + rotation)
   const before = new Float32Array(list.length * 7), after = new Float32Array(list.length * 7);
   /** Remember every body's pose (call after each physics step). */
   function remember() {
     before.set(after);
-    list.forEach(({ body }, i) => {
-      const p = body.translation(), r = body.rotation(), o = i * 7;
+    for (let i = 0; i < list.length; i++) {
+      const { body } = list[i], p = body.translation(), r = body.rotation(), o = i * 7;
       after[o] = p.x; after[o + 1] = p.y; after[o + 2] = p.z;
       after[o + 3] = r.x; after[o + 4] = r.y; after[o + 5] = r.z; after[o + 6] = r.w;
-    });
+    }
   }
   remember(); before.set(after);
 
   const qa = new Quaternion(), qb = new Quaternion();
   return {
-    /** The main body (the root part's group). */
-    main: list[0].body,
+    /** The main body (the root part's group). It changes when the robot is reset. */
+    get main() { return list[0].body; },
 
     /** The physics body of rigid group `key` ('main' or 'n:link'), or undefined. */
     body: key => byKey.get(key)?.body,
 
     /**
-     * Drive: forward and turn from -1 to 1 (turn > 0 = turn left). Left wheels slow down to turn left.
+     * Drive: forward and turn from -1 to 1 (turn > 0 = turn left). Left wheels slow down to turn left; no wheel goes
+     * faster than TOP_SPEED.
      * Wheels on odd places (a wheel on the head) just spin – weird is allowed.
      */
     drive(forward, turn) {
       for (const wh of wheels) {
-        const v = TOP_SPEED * (forward + (wh.left ? -turn : turn) * 0.6);
+        const v = TOP_SPEED * Math.max(-1, Math.min(1, forward + (wh.left ? -turn : turn) * 0.6));
         wh.joint.configureMotorVelocity((wh.sign * v) / wh.r, MOTOR_GRIP);
       }
       if (forward || turn) for (const e of list) e.body.wakeUp();
@@ -118,27 +119,23 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
 
     /** Move the meshes to the robot's pose between the last two steps (alpha 0–1). */
     sync(alpha) {
-      list.forEach(({ b }, i) => {
-        const o = i * 7;
+      for (let i = 0; i < list.length; i++) {
+        const { b } = list[i], o = i * 7;
         b.node.position.set(before[o] + (after[o] - before[o]) * alpha, before[o + 1] + (after[o + 1] - before[o + 1]) * alpha,
           before[o + 2] + (after[o + 2] - before[o + 2]) * alpha);
         qa.fromArray(before, o + 3); qb.fromArray(after, o + 3);
         b.node.quaternion.slerpQuaternions(qa, qb, alpha);
-      });
+      }
     },
 
     /** True when any piece has gone wild (NaN or flown off); the caller resets the robot and logs RA-F02. */
     isWild: () => list.some(e => w.isWild(e.body)),
 
     /** Put the robot back on its wheels at pos, turned by yaw, standing still. */
-    reset(p = pos, turn = yaw) {
-      setStart(p, turn);
-      for (const e of list) {
-        e.start.decompose(t, q, s);
-        e.body.setTranslation(t, true); e.body.setRotation(q, true);
-        e.body.setLinvel({ x: 0, y: 0, z: 0 }, true); e.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-      }
-      this.drive(0, 0);
+    reset(p = place.pos, turn = place.yaw) {
+      for (const e of list) world.removeRigidBody(e.body);
+      place = { pos: p, yaw: turn };
+      create();
       remember(); before.set(after);
     },
 

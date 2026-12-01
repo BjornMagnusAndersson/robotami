@@ -52,6 +52,7 @@ export function partProblems(def) {
     !(def.mass > 0) && 'mass must be above 0',
     !isVec(def.size) && 'size must be [w, h, d]',
     typeof def.build !== 'function' && 'build(look) is missing',
+    !(typeof def.paint?.main === 'string' && typeof def.paint?.metal === 'string') && 'paint needs { main, metal } colour keys',
     !Array.isArray(def.sockets) && 'sockets must be a list',
     ...shapeProblems('part', def.collider),
   ];
@@ -72,6 +73,8 @@ export function partProblems(def) {
       !(isVec(l.axis) && Math.abs(Math.hypot(...l.axis) - 1) < 1e-6) && `link "${name}": axis must be a unit [x, y, z]`,
       !(l.mass > 0) && `link "${name}": mass must be above 0`,
       ...shapeProblems(`link "${name}"`, l.collider),
+      // a wheel's first shape is its tyre: the drive speed is worked out from its radius
+      l.joint === 'motor' && !['cylinder', 'ball'].includes(l.collider?.[0]?.type) && `link "${name}": a motor's first collider must be its round tyre (cylinder or ball)`,
     );
   }
   return problems.filter(Boolean);

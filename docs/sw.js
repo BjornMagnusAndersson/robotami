@@ -5,8 +5,8 @@
    Updates: each build has its own cache. The one before it is kept too, so a page that was left open (an iPad app
    can sleep for days) still finds its own lazily loaded files after an update; older caches are removed.
    Saved robots are NOT here: they live in localStorage. */
-const CACHE = 'robotami-108c045b78';
-const FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","assets/game-E4JZFPDN.js","assets/chunk-VJJTFWPR.js","assets/exo-2-latin-700-normal-SRC3FXF3.woff2","assets/nunito-latin-800-normal-ZLC45ULI.woff2","assets/app-B7QSPMKJ.css"];
+const CACHE = 'robotami-ddf162cfea';
+const FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","assets/game-6FZFBQW7.js","assets/chunk-GLMN4Q4A.js","assets/exo-2-latin-700-normal-SRC3FXF3.woff2","assets/nunito-latin-800-normal-ZLC45ULI.woff2","assets/app-B7QSPMKJ.css"];
 
 self.addEventListener('install', e => {
   // 'reload' skips the browser's own HTTP cache, so a fresh deploy never stores yesterday's page

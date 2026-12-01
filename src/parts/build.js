@@ -14,7 +14,7 @@ import { cleanRobot, placeParts } from './robot.js';
 
 /** The materials a part paints itself with: main (gem coat or bare metal), metal (joints, trim), stripe. */
 export const lookOf = paint => ({
-  main: paint.main in GEMS ? gem(paint.main) : metal(paint.main),
+  main: Object.hasOwn(GEMS, paint.main) ? gem(paint.main) : metal(paint.main),
   metal: metal(paint.metal),
   stripe: paint.stripe ? gem(paint.stripe.color) : null,
 });
@@ -60,11 +60,12 @@ export function buildRobot(data, report) {
       const mesh = p.def.build(lookOf(p.paint));
       mesh.updateMatrixWorld(true);
       // each moving piece's meshes go into its own body node, keeping where they were on the part
-      for (const name of Object.keys(p.def.links)) {
-        const piece = mesh.getObjectByName(name);
-        if (!piece) continue;
+      // (all pieces are found first: one piece may sit inside another, e.g. a finger on an arm)
+      const pieces = Object.keys(p.def.links).map(name => [name, mesh.getObjectByName(name)]).filter(([, piece]) => piece);
+      for (const [name, piece] of pieces) {
         const key = `${p.n}:${name}`;
         setMatrix(piece, inverse.get(key).clone().multiply(p.matrix).multiply(piece.matrixWorld));
+        piece.userData.n = p.n;
         bodies.get(key).node.add(piece);
       }
       setMatrix(mesh, toOwn.clone().multiply(p.matrix));

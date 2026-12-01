@@ -68,6 +68,9 @@ const car = () => ({ id: 'r1', v: 1, name: 'Bíll', parts: [
 test('the test parts follow the part standard, and a bad part is refused', () => {
   for (const p of PARTS.all()) assert.deepEqual(partProblems(p), [], p.id);
   assert.throws(() => PARTS.add({ id: 'Bad Id', family: 'x' }), /lowercase/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-box'), id: 'no-paint', paint: undefined }), /paint needs/);
+  const square = { ...PARTS.get('test-car').links.wheelL, collider: [{ type: 'box', size: [1, 1, 1] }] };
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-car'), id: 'square-wheel', links: { wheelL: square } }), /round tyre/);
   assert.throws(() => PARTS.add({ ...PARTS.get('test-box') }), /already used/);
 });
 
@@ -92,6 +95,18 @@ test('cleaning drops unknown parts and sockets (RA-S06), their children, double 
   assert.deepEqual(clean.parts.map(p => p.n), [1, 2, 3]);
   assert.deepEqual(clean.wires, [{ from: 3, to: 1 }]);
   assert.deepEqual(list, ['RA-S06 part:gone-part', 'RA-S06 socket:test-car.nowhere']);
+});
+
+test('colour keys must really be colours (not names every object has)', () => {
+  const { list, report } = reports();
+  const r = { id: 'x', parts: [{ n: 1, part: 'test-car', paint: { main: 'constructor', metal: 'toString', stripe: { pattern: 'racing', color: '__proto__' } } }] };
+  assert.deepEqual(cleanRobot(r, report).parts[0].paint, { main: 'emerald', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' } });
+  assert.equal(list.length, 3);
+});
+
+test('only the first part without a parent can be the root', () => {
+  const r = { id: 'x', parts: [{ n: 1, part: 'gone-part' }, { n: 2, part: 'test-car' }, { n: 3, part: 'test-box', on: [2, 'top'] }] };
+  assert.deepEqual(cleanRobot(r, () => {}).parts, [], 'an unknown root leaves nothing to build (the save keeps it all)');
 });
 
 test('cleaning fixes unknown colours (RA-S06), keeps parents before children, and stops at MAX_PARTS', () => {
@@ -191,7 +206,23 @@ test('a servo turns to its angle, reset puts the robot back', async () => {
   assert.ok(Math.abs(diskAngle() - QUARTER) < 0.08, `but no further than its limit (${diskAngle().toFixed(3)})`);
   bot.reset([5, 0.05, 5], 0);
   assert.ok(new Vector3().copy(bot.main.translation()).distanceTo(new Vector3(5, 0.05, 5)) < 1e-6, 'reset moves it back');
-  assert.ok(Math.abs(diskAngle()) < 1e-6, 'standing straight');
+  for (let i = 0; i < 1 / STEP; i++) w.step();
+  assert.ok(Math.abs(diskAngle()) < 0.05, `and the servo stays straight after reset (${diskAngle().toFixed(3)})`);
+  w.dispose();
+});
+
+test('a robot whose physics broke (NaN) is found and comes back whole after reset', async () => {
+  const w = await createWorld();
+  w.addFloor(200, 200);
+  const bot = addRobot(w, buildRobot(car(), () => {}), { pos: [0, 0.05, 0] });
+  bot.body('1:wheelL').setAngvel({ x: NaN, y: 0, z: 0 }, true);
+  assert.equal(bot.isWild(), true, 'a NaN spin counts as wild');
+  bot.reset();
+  assert.equal(bot.isWild(), false);
+  for (let i = 0; i < 0.5 / STEP; i++) w.step();
+  bot.drive(1, 0);
+  for (let i = 0; i < 2 / STEP; i++) w.step();
+  assert.ok(bot.main.translation().z > 15 && !bot.isWild(), `it drives again (${bot.main.translation().z.toFixed(1)})`);
   w.dispose();
 });
 

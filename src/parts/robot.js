@@ -11,6 +11,8 @@
    turn = quarter turns (0–3) around the socket's normal.
    paint = { main, metal, stripe: { pattern, color } | null }; missing slots use the part's own default.
    Only ids are saved (part, socket, colour), so NEVER rename one (RA-S06 when one is gone).
+   cleanRobot() is for BUILDING only: it drops what it doesn't know. Never write its result back to the save – the
+   save keeps the original, so a robot from a newer game version (or after a fixed mistake) comes back whole.
 
    Rigid groups: parts screwed together move as one physics body. Each moving piece of a part (a wheel, a servo's
    disk: its `links`) starts a new group, joined to its parent's group by a joint. Every group's frame is a plain
@@ -36,7 +38,7 @@ function cleanPaint(p, def, report) {
   const want = { ...def.paint, ...(isObj(p) ? p : {}) };
   /** The key if it is in one of the lists, else the fallback (reported). */
   const known = (key, lists, fallback) => {
-    if (lists.some(l => key in l)) return key;
+    if (lists.some(l => Object.hasOwn(l, key))) return key;
     if (key !== undefined) report('RA-S06', `colour:${key}`);
     return fallback;
   };
@@ -54,6 +56,7 @@ export function cleanRobot(r, report) {
   const out = { id: String(r?.id ?? ''), v: ROBOT_VERSION, name: typeof r?.name === 'string' ? r.name.slice(0, 40) : '', parts: [], wires: [] };
   const kept = new Map(), used = new Set();
   let waiting = (Array.isArray(r?.parts) ? r.parts : []).filter(isObj);
+  const rootN = waiting.find(p => !Array.isArray(p.on))?.n;        // only the first part without a parent is the root
   for (const p of waiting) if (!PARTS.get(p.part)) report('RA-S06', `part:${p.part}`);
   waiting = waiting.filter(p => PARTS.get(p.part) && Number.isInteger(p.n) && p.n > 0);
   // keep adding parts whose parent is already kept (so a child listed before its parent still finds it)
@@ -63,7 +66,7 @@ export function cleanRobot(r, report) {
       if (kept.has(p.n) || out.parts.length >= MAX_PARTS) continue;
       const def = PARTS.get(p.part);
       const root = !Array.isArray(p.on);
-      if (root ? out.parts.length > 0 : !kept.get(p.on[0])) continue;      // parent not (or never) kept yet
+      if (root ? p.n !== rootN : !kept.get(p.on[0])) continue;            // a second root, or parent not (or never) kept yet
       const parent = root ? null : kept.get(p.on[0]);
       const spot = root ? '' : `${p.on[0]}:${p.on[1]}`;
       if (!root && !parent.def.sockets.some(s => s.id === p.on[1])) { report('RA-S06', `socket:${parent.def.id}.${p.on[1]}`); kept.set(p.n, null); continue; }
@@ -86,11 +89,14 @@ export function cleanRobot(r, report) {
 }
 
 const UP = new Vector3(0, 1, 0);
+const H = Math.SQRT1_2;
+// quarter turns about +Y as exact quaternions (no sin/cos), so every browser places parts on the very same bits
+const QUARTER_TURNS = [[0, 0, 0, 1], [0, H, 0, H], [0, 1, 0, 0], [0, H, 0, -H]];
 
 /** The matrix that puts a part on a socket: origin at the socket, +Y along its normal, then `turn` quarter turns. */
 function onSocket(socket, turn) {
   const align = new Quaternion().setFromUnitVectors(UP, new Vector3(...socket.normal));
-  const spin = new Quaternion().setFromAxisAngle(UP, (turn * Math.PI) / 2);
+  const spin = new Quaternion(...QUARTER_TURNS[turn]);
   return new Matrix4().compose(new Vector3(...socket.pos), align.multiply(spin), new Vector3(1, 1, 1));
 }
 

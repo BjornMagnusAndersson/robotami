@@ -22,7 +22,7 @@ const WILD = 400;                     // a body further than this from the middl
 let ready = null;
 
 /** Start Rapier's WebAssembly (once; later calls reuse it). The game does this early, while the title shows. */
-export const startPhysics = () => (ready ??= RAPIER.init());
+export const startPhysics = () => (ready ??= RAPIER.init().catch(e => { ready = null; throw e; }));   // a failed start may be tried again
 
 /** Make a physics world (starting Rapier first if needed). Returns helpers around the Rapier world. */
 export async function createWorld() {
@@ -44,10 +44,11 @@ export async function createWorld() {
     /** Move the world forward by one fixed step. */
     step() { world.step(); },
 
-    /** True when a body has gone wild: broken numbers (NaN) or flown far away. The caller resets it (RA-F02). */
+    /** True when a body has gone wild: broken numbers (NaN, infinity) or flown far away. The caller resets it (RA-F02). */
     isWild(body) {
-      const p = body.translation();
-      return !(Math.abs(p.x) < WILD && Math.abs(p.y) < WILD && Math.abs(p.z) < WILD);   // also true for NaN
+      const p = body.translation(), r = body.rotation(), v = body.linvel(), a = body.angvel();
+      const near = Math.abs(p.x) < WILD && Math.abs(p.y) < WILD && Math.abs(p.z) < WILD;    // false for NaN too
+      return !near || ![r.x, r.y, r.z, r.w, v.x, v.y, v.z, a.x, a.y, a.z].every(Number.isFinite);
     },
 
     /** Free the world's memory (WebAssembly memory is not cleaned up by itself). */
