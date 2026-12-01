@@ -1,7 +1,7 @@
 /* End-to-end checks of the built web app (docs/) in real Chrome. Run after npm run build (npm test runs it).
 
-   Covers: a clean start (no errors, something drawn), a damaged save (RA-S02, backup used), a bad backup file
-   (RA-S04), a good backup file (replaces the state), the gear's short tap vs. hold, a game file that can't be
+   Covers: a clean start (no errors, something drawn), the test hall (?hall) starting cleanly, a damaged save
+   (RA-S02, backup used), a bad backup file (RA-S04), a good backup file (replaces the state), the gear's short tap vs. hold, a game file that can't be
    downloaded (RA-A06), and starting offline with every game file stored (also chunks that load later).
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure.
 
@@ -52,6 +52,16 @@ try {
   ok(await physicsLoaded(page), 'the physics engine loads in the background (its own file)');
   const shot = await page.screenshot();
   ok(shot.length > 100000, `the 3D scene is drawn (screenshot ${Math.round(shot.length / 1024)} KB)`);
+
+  // 1b. the test hall (?hall) starts cleanly too
+  const hall = await newPage(browser);
+  await hall.goto(url + '?hall');
+  await waitReady(hall);
+  await hall.waitForTimeout(2500);
+  ok((await codes(hall)).length === 0 && hall.errors.length === 0, `the test hall starts with no error codes (${await codes(hall)}) or console errors (${hall.errors.slice(0, 2)})`);
+  const hallShot = await hall.screenshot();
+  ok(hallShot.length > 100000, `the test hall is drawn (screenshot ${Math.round(hallShot.length / 1024)} KB)`);
+  await hall.context().close();
 
   // 2. the gear: a short tap only shows "Haltu inni", a hold opens the menu
   await page.locator('#gear').click();
