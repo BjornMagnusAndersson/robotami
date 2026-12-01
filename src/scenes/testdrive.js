@@ -16,10 +16,19 @@
    whirrs while it moves, a hard hit on a wall or a crate thumps.
    Hannes explains: no power (a wire unplugged), the robot on its
    side, and the robot put back when the physics went wild (RA-F02).
+   The toys (src/sim/toys.js): pins, dominoes, crates and the ball are
+   loose bodies drawn where physics puts them; a goal plays a light
+   burst and Hannes cheers; the Geysir throws the robot up in a column
+   of steam. "Raða aftur" puts every toy back.
+   Big air (a jump off a ramp, not the Geysir's throw): a short slow
+   motion ("Vá!"). The picture runs slower – the physics still takes
+   the same steps, only fewer per second – so it changes nothing.
+   Gravity switch: Earth, Moon or Mars pull the robot and the toys;
+   the hall always opens on Earth (it is not saved).
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
-import { Vector3 } from 'three/webgpu';
+import { Vector3, Object3D } from 'three/webgpu';
 import '../parts/index.js';
 import { createLoop } from '../core/loop.js';
 import { play, hum, NOTES } from '../core/sound.js';
@@ -28,6 +37,7 @@ import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot } from '../sim/robot.js';
 import { createLimbs, ARM, CLAW } from '../sim/limbs.js';
 import { createPoses } from '../sim/poses.js';
+import { addToys, createGeysir } from '../sim/toys.js';
 import { poweredParts } from '../sim/power.js';
 import { createRunner, SQUARE } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
@@ -43,14 +53,18 @@ const TIPPED_TICKS = 90;                             // lying on its side this l
 const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw' };   // what Hannes says, per kind of joint
 const DANCE = DANCES[0];                             // the dance the button plays
 const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
+const AIR = { height: 0.5, ticks: 8 };               // big air: this much higher over the ground than when it stands, this many steps
+const SLOW = { pace: 0.25, calm: 0.5, seconds: 1.2, ease: 10 };   // slow motion: speed (calm = with reduced motion), at most this long (real s)
+const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravityMars' };   // Hannes's fact per world
 
 /**
  * Start the test drive in a built hall. physics = the physics module (src/sim/world.js), robotData = a saved robot,
- * hannes = the helper, camera = the camera, orbit = the hall's camera control, onBack() = back to the workshop.
+ * hannes = the helper, camera = the camera, orbit = the hall's camera control, onBack() = back to the workshop,
+ * calm() = true when motion should be calm (reduced motion: a gentler slow motion).
  * Returns { enter(), leave(), frame(dt), still, robotData, dispose() }.
  */
-export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack }) {
-  const { STEP } = physics, w = await physics.createWorld();
+export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm }) {
+  const { STEP, PLANETS } = physics, w = await physics.createWorld();
   w.addStatics(hall.statics);
   const spawn = { pos: [hall.spawn.pos[0], 0.05, hall.spawn.pos[2]], yaw: hall.spawn.yaw };
 
@@ -61,12 +75,18 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const limbs = createLimbs(bot, built, STEP);         // the arm and claw, and which joints belong to which part (for power)
   const lights = createRobotLights(built.group);
 
-  // crates: each mesh follows its own physics body
-  const crates = hall.crates.map(c => ({ ...c, body: w.addBox(c.size, c.pos, c.mass) }));
-  const cratePoses = createPoses(crates.length);
-  /** Note every crate's pose after a step. */
-  const noteCrates = () => { cratePoses.next(); for (let i = 0; i < crates.length; i++) cratePoses.note(i, crates[i].body); };
-  noteCrates(); cratePoses.settle();
+  // the toys: each is drawn where its physics body is (sleeping toys don't move, so they are noted and drawn only once)
+  const toys = addToys(w, hall.toys, hall.goal, RA.report), geysir = createGeysir(hall.geysir);
+  const toyPoses = createPoses(toys.list.length), resting = toys.list.map(() => false), placer = new Object3D();
+  let jumps = toys.jumps;                               // toys put back so far (they jump: nothing to draw in between)
+  /** Note the toys' poses after a step (only the awake ones move). */
+  function noteToys() {
+    toyPoses.next();
+    toys.list.forEach(({ body }, i) => { if (!body.isSleeping()) toyPoses.note(i, body); });
+    if (jumps !== toys.jumps) { jumps = toys.jumps; toyPoses.settle(); resting.fill(false); }
+  }
+  toys.list.forEach(({ body }, i) => toyPoses.note(i, body));
+  toyPoses.settle();
 
   const wires = createWires(built);
   const powered = new Set();
@@ -79,12 +99,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
   repower();
 
-  const ui = createDriveUI({ onReset: reset, onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing) });
+  const ui = createDriveUI({ onReset: reset, onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet });
   ui.plugs(built.robot.wires.length);
 
   const lift = hall.view.target.y - hall.spawn.pos[1];  // the camera looks this far above the robot's feet
   const follow = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), spot = { x: 0, y: 0 };
-  const state = { tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0, dancing: false };
+  const state = {
+    tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0, dancing: false,
+    ground: null, air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,   // ground: the clearance when it stands
+  };
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
   const last = new Vector3().copy(bot.main.translation());
 
@@ -179,7 +202,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
     w.step();
     bot.remember();
-    noteCrates();
+    noteToys();
 
     if (bot.isWild()) {
       RA.report('RA-F02', 'starter');
@@ -187,7 +210,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       hannes.say('info', 'wild', { icon: 'reset' });
       return;
     }
-    for (const c of crates) if (w.isWild(c.body)) putBack(c);
+    if (toys.step(tick)) scored();
+    if (geysir.step(bot, w.gravity)) thrown();
+    flying();
 
     // a hard hit: the robot loses a lot of speed in one step
     const p = bot.main.translation(), v = bot.main.linvel(), speed = Math.hypot(v.x, v.z);
@@ -210,13 +235,35 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
   const loop = createLoop({ step, hz: 1 / STEP });
 
-  /** A crate whose physics went wild goes back to where it started, standing still (RA-F02). */
-  function putBack(c) {
-    RA.report('RA-F02', 'crate');
-    c.body.setTranslation({ x: c.pos[0], y: c.pos[1], z: c.pos[2] }, true);
-    c.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-    c.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    c.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  /** The ball went into the goal: the goal's lights burst, it feels like a win and Hannes cheers. */
+  function scored() {
+    hall.fx.goal();
+    feel('win');
+    hannes.say('success', 'goal', { icon: 'star' });
+  }
+
+  /** The Geysir threw the robot up: steam and a whoosh; the first time Hannes says what happened. */
+  function thrown() {
+    state.thrown = true;
+    hall.fx.geysir();
+    feel('launch');
+    if (!state.steamTold) hannes.say('info', 'geysir', { icon: 'steam' });
+    state.steamTold = true;
+  }
+
+  /**
+   * After every step: is the robot in the air, well above where it would stand? Long enough → slow motion ("Vá!").
+   * The Geysir's throw doesn't count (it has its own show); it ends when the robot is back on the ground.
+   */
+  function flying() {
+    const clearance = bot.clearance();
+    state.ground ??= clearance;                         // the first step after a reset: it stands on its wheels
+    const up = clearance > state.ground + AIR.height;
+    state.air = up ? state.air + 1 : 0;
+    if (!up && state.thrown && Math.abs(bot.main.linvel().y) < 1) state.thrown = false;
+    if (state.air !== AIR.ticks || state.thrown) return;
+    state.slow = SLOW.seconds;
+    hannes.say('success', 'wow', { icon: 'star' });
   }
 
   /** End any dance or tidying up at once (the robot is about to be put back, or he leaves the hall). */
@@ -230,9 +277,26 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     halt();
     bot.reset(spawn.pos, spawn.yaw);
     limbs.reset();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0 });
+    geysir.reset();
+    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, ground: null, air: 0, thrown: false, slow: 0 });
     last.copy(bot.main.translation());
     play('blip');
+  }
+
+  /** "Raða aftur": every toy back in its place (the robot stays where it is). */
+  function tidyToys() {
+    toys.tidy();
+    play('success');
+  }
+
+  /**
+   * The gravity switch: the world pulls with Earth's, the Moon's or Mars's gravity from the next step on (robot and
+   * toys). tell = Hannes says a fact about that world.
+   */
+  function planet(key, tell = true) {
+    w.setGravity(PLANETS[key]);
+    ui.gravity(key);
+    if (tell) hannes.say('info', PLANET_SAYS[key], { icon: key });
   }
 
   /** Tap on plug ring i: pull wire i's plug out, or push it back in. */
@@ -247,11 +311,36 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     } else feel('snap');
   }
 
+  /**
+   * Slow motion: glide the pace (physics seconds per real second) down while slow motion lasts and back up after,
+   * dt = real seconds since the last frame. It stops early when the robot is back on the ground.
+   */
+  function pace(dt) {
+    if (state.slow > 0) state.slow = state.air ? state.slow - dt : 0;
+    const want = state.slow > 0 ? (calm() ? SLOW.calm : SLOW.pace) : 1;
+    state.pace += (want - state.pace) * (1 - Math.exp(-SLOW.ease * dt));
+    if (Math.abs(want - state.pace) < 0.01) state.pace = want;
+    return dt * state.pace;
+  }
+
+  /** Draw every toy that moves (or has just stopped) between its last two poses; sleeping toys stay as drawn. */
+  function drawToys(alpha) {
+    toys.list.forEach(({ body }, i) => {
+      const asleep = body.isSleeping();
+      if (asleep && resting[i]) return;
+      resting[i] = asleep;
+      toyPoses.place(i, placer, asleep ? 1 : alpha);
+      placer.updateMatrix();
+      hall.toyLooks.put(i, placer.matrix);
+    });
+    hall.toyLooks.flush();
+  }
+
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings. */
   function frame(dt) {
-    const alpha = loop.advance(dt);
+    const alpha = loop.advance(pace(dt));
     bot.sync(alpha);
-    for (let i = 0; i < crates.length; i++) cratePoses.place(i, crates[i].mesh, alpha);
+    drawToys(alpha);
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));
     ui.squares(Math.floor(state.driven / SQUARE));
     if (state.dancing) ui.block(runner.block);
@@ -261,8 +350,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   frame(0);
 
   return {
-    /** The hall is on screen: show the buttons; the first time, Hannes says how to drive. */
+    /** The hall is on screen: show the buttons, on Earth; the first time, Hannes says how to drive. */
     enter(first) {
+      planet('earth', false);
       ui.show(true);
       if (first) hannes.say('tip', 'driveTip', { icon: 'wheel' });
     },
@@ -273,8 +363,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       hum.set(0);
       hannes.hide();
     },
-    /** True while nothing moves: no dance, and the physics has put the robot to sleep (the picture may be drawn calmly). */
-    get still() { return !state.dancing && bot.main.isSleeping(); },
+    /**
+     * True while nothing moves: no dance and no slow motion, and the physics has put the robot and every toy to sleep
+     * (the picture may be drawn calmly).
+     */
+    get still() { return !state.dancing && state.pace === 1 && bot.main.isSleeping() && toys.still; },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */

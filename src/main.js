@@ -125,7 +125,8 @@ async function boot() {
     pipeline.setQuality(tier.effects);
   });
   let drawnCalmly = false;                              // a still place is drawn at 30 fps right now (see the frame loop)
-  game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps, calm: drawnCalmly });
+  const drawn = { calls: 0, triangles: 0 };             // what the last picture cost: draw calls and triangles, all passes
+  game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps, calm: drawnCalmly, ...drawn });
   if (new URLSearchParams(location.search).has('fps')) showSpeed();
 
   let resizeTimer = 0;
@@ -162,7 +163,7 @@ async function boot() {
     const robotData = myRobot();
     if (hall.drive?.robotData === robotData) return;
     hall.drive?.dispose();
-    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop') });
+    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm });
   }
 
   /**
@@ -219,6 +220,8 @@ async function boot() {
     if (!drawnCalmly) quality.frame(sinceDrawn * 1000);        // only full-speed frames tell how fast the iPad is
     sinceDrawn = 0;
     pipeline.render();
+    drawn.calls = renderer.info.render.drawCalls;
+    drawn.triangles = renderer.info.render.triangles;
   });
 
   $('status').textContent = '';
@@ -267,12 +270,15 @@ function loadPhysics() {
 
 /**
  * Testing aid (add ?fps to the address): renderer, quality tier and frames per second, updated every second;
- * "calm 30" while a still place is drawn calmly.
+ * "calm 30" while a still place is drawn calmly; then the last picture's draw calls and thousands of triangles.
  */
 function showSpeed() {
   const el = $('fps');
   el.hidden = false;
-  setInterval(() => { const i = game.info(); el.textContent = `${i.backend} · ${i.tier} · ${i.calm ? 'calm 30' : i.fps || '…'} fps`; }, 1000);
+  setInterval(() => {
+    const i = game.info();
+    el.textContent = `${i.backend} · ${i.tier} · ${i.calm ? 'calm 30' : i.fps || '…'} fps · ${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris`;
+  }, 1000);
 }
 
 /** After a lost graphics device: save and reload the page (the simplest, most reliable recovery). */

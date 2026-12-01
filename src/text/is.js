@@ -23,6 +23,12 @@ export const T = {
     wild: 'Úps! Ég setti vélmennið aftur á byrjun.', // CHECK  the physics went wild and the robot was put back
     dance: 'Diskó! Vélmennið þitt kann að dansa!', // CHECK  he tapped the dance button
     hallClosed: 'Prófunarsalurinn opnast ekki núna.', // CHECK  the physics engine could not start (RA-F01)
+    goal: 'Mark! Boltinn fór inn!',                 // CHECK  the ball went into the goal in the test hall
+    geysir: 'Gufan úr Geysi skaut vélmenninu upp!', // CHECK  the Geysir pad threw the robot up (said the first time)
+    wow: 'Vá! Vélmennið flýgur!',                   // CHECK  big air off a ramp (slow motion)
+    gravityEarth: 'Jörðin togar fast. Allt dettur hratt!', // CHECK  the gravity switch: Earth
+    gravityMoon: 'Tunglið togar sex sinnum minna!', // CHECK  the gravity switch: the Moon (1/6 of Earth's pull)
+    gravityMars: 'Vélmenni keyra á Mars í alvöru!', // CHECK  the gravity switch: Mars (real rovers drive there)
     paintTip: 'Pikkaðu á hlut til að mála hann!',   // CHECK  "tap a part to paint it" (when the paint panel first opens)
     paintNice: 'Vá, glansandi fínt!',               // CHECK  "wow, shiny and fine" (after the first paint)
   },
@@ -50,7 +56,11 @@ export const T = {
     square: 'reitur',                               // CHECK  1 reitur (also 21, 31 …)
     squares: 'reitir',                              // CHECK  0, 2, 3 … reitir (squares driven)
     plug: 'Rafmagnssnúra',                          // CHECK  a power plug on the robot (tap: unplug / plug in)
+    tidy: 'Raða aftur',                             // CHECK  every toy in the test hall back in its place
+    gravity: 'Þyngdarafl',                          // CHECK  the gravity switch (for screen readers)
   },
+  // the gravity switch's three worlds (captions under the drawn planets)
+  planets: { earth: 'Jörðin', moon: 'Tunglið', mars: 'Mars' }, // CHECK
 
   // the paint screen
   paint: 'Mála',                                    // CHECK  the button that opens the paint panel

@@ -14,6 +14,9 @@
    Power: power(parts) says which parts get power (src/sim/power.js);
    a wheel without power holds still and a servo without power stays
    where it is.
+   Flying: lift(speed) throws the whole robot upwards (the test hall's
+   geysir), and clearance() tells how high it is over whatever is
+   under it (to notice a big jump).
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { createPoses } from './poses.js';
@@ -23,6 +26,7 @@ const MOTOR_GRIP = 80;                  // how hard a wheel motor holds its spee
 const MOTOR_FIRM = 1000;                // …and when it must hold the speed exactly (programs): a slow wheel still turns
 const MOTOR_TORQUE = 4000;              // the most a wheel motor can push
 const SERVO_STIFF = 10000, SERVO_DAMP = 200;
+const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
 
 /** A Rapier collider description for one of our collider shapes (see SHAPES in src/parts/registry.js). */
@@ -97,6 +101,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
 
   /** True when part n gets power. */
   const on = n => !powered || powered.has(n);
+  const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by clearance()
   const spin = new Vector3(), axis = new Vector3(), facing = new Quaternion();
   return {
     /** The main body (the root part's group). It changes when the robot is reset. */
@@ -143,6 +148,31 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         const t = wh.body.translation();
         out.x += t.x / wheels.length; out.z += t.z / wheels.length;
       }
+    },
+
+    /** Throw the whole robot upwards: every piece gets the same upward speed (units per second), so it stays in one piece. */
+    lift(speed) {
+      for (const { body } of list) {
+        const v = body.linvel();
+        body.setLinvel({ x: v.x, y: speed, z: v.z }, true);
+      }
+    },
+
+    /**
+     * How high the robot is over whatever is under it (the floor, a ramp, a crate): from each piece's centre of mass
+     * straight down to the first thing that isn't this robot, the lowest of them (units). About the same number
+     * whenever it stands, more only when every piece is up – a jump, not a wheelie. Infinity when nothing is within
+     * LOOK_DOWN units.
+     */
+    clearance() {
+      let low = Infinity;
+      for (const { body } of list) {
+        const p = body.worldCom();
+        down.origin.x = p.x; down.origin.y = p.y; down.origin.z = p.z;
+        // the robot's own collision groups: the ray passes through its own pieces, like they pass through each other
+        low = Math.min(low, world.castRay(down, LOOK_DOWN, true, undefined, groups)?.timeOfImpact ?? Infinity);
+      }
+      return low;
     },
 
     /** Which parts get power from now on: a Set of part numbers (src/sim/power.js), or null for all of them. */

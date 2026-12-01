@@ -25,7 +25,8 @@ export const FEEL = {
   zap: { sound: 'zap', vibrate: [15, 25, 15], bump: 0.4 },                  // power on, a spark
   overload: { sound: 'zap', vibrate: [40, 30, 70], bump: 0.9 },             // too much power: sparks and smoke
   bump: { sound: 'thump', vibrate: [35], bump: 0.7 },                       // the robot hits something
-  win: { sound: 'success', vibrate: [20, 80, 20, 80, 50], bump: 0.6 },     // a challenge is done
+  win: { sound: 'success', vibrate: [20, 80, 20, 80, 50], bump: 0.6 },     // a challenge is done, a goal
+  launch: { sound: 'whoosh', vibrate: [60, 40, 30], bump: 0.8 },           // the Geysir throws the robot up
 };
 
 const TIME_SCALE = [0, 0.6, 1, 1.5];   // per strength 0–3: how much longer the buzzes get

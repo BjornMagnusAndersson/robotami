@@ -1,5 +1,6 @@
 /* Unit tests for the test hall's physics shapes (LAYOUT in src/scenes/hall.js, added with addStatics in
-   src/sim/world.js): the floor, the ramp and the low walls are where the pictures show them. */
+   src/sim/world.js): the floor, the ramp hill, the jump ramp, the goal and the low walls are where the pictures
+   show them. (The toys themselves: toys.test.mjs.) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LAYOUT } from '../../src/scenes/hall.js';
@@ -19,11 +20,37 @@ function groundAt(w, x, z) {
   return 20 - hit.timeOfImpact;
 }
 
-test('the floor is at height 0 where the robot starts and under every crate', async () => {
+test('the floor is at height 0 where the robot starts, under every toy and on the Geysir pad', async () => {
   const w = await hallWorld();
   const [x, , z] = LAYOUT.spawn.pos;
   assert.ok(Math.abs(groundAt(w, x, z)) < 1e-4, 'start spot');
-  for (const c of LAYOUT.crates) assert.ok(Math.abs(groundAt(w, c.pos[0], c.pos[2])) < 1e-4, `crate at ${c.pos}`);
+  for (const t of LAYOUT.toys) assert.ok(Math.abs(groundAt(w, t.pos[0], t.pos[2])) < 1e-4, `${t.kind} at ${t.pos}`);
+  assert.ok(Math.abs(groundAt(w, ...LAYOUT.geysir.centre)) < 1e-4, 'Geysir pad');
+  w.dispose();
+});
+
+test('the jump ramp rises to its lip and slopes down behind it (x 17.5 to 24.5)', async () => {
+  const w = await hallWorld();
+  // up from z = 6 (floor) to z = 0 (height 1.8), down to z = −3.5
+  for (const [z, y] of [[7, 0], [5, 0.3], [3, 0.9], [0.5, 1.65], [-1.75, 0.9], [-4, 0]]) {
+    for (const x of [18, 21, 24]) {
+      const h = groundAt(w, x, z);
+      assert.ok(Math.abs(h - y) < 0.01, `at x ${x}, z ${z}: height ${h}, expected ${y}`);
+    }
+  }
+  w.dispose();
+});
+
+test('a ball kicked hard into the goal is caught by the net (never through it)', async () => {
+  const w = await hallWorld();
+  const { RAPIER, world } = w, { min, max } = LAYOUT.goal;
+  const ball = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation((min[0] + max[0]) / 2, 1.4, -16).setLinvel(0, 3, -40));
+  world.createCollider(RAPIER.ColliderDesc.ball(1.4), ball);
+  let deepest = 0;
+  for (let i = 0; i < 2 / STEP; i++) { w.step(); deepest = Math.min(deepest, ball.translation().z); }
+  const p = ball.translation();
+  assert.ok(deepest < max[2] && deepest > min[2], `it went in, as deep as z ${deepest}, and not through the back (${min[2]})`);
+  assert.ok(p.x > min[0] && p.x < max[0] && p.y < max[1], `between the posts, under the bar (${p.x}, ${p.y}, ${p.z})`);
   w.dispose();
 });
 

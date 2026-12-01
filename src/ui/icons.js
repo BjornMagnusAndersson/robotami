@@ -15,6 +15,9 @@ const arrow = deg => `<path class="f" transform="rotate(${deg} 24 24)" d="M24 5L
 /** The claw's palm and wrist, under its fingers. */
 const palm = '<path d="M16 37h16v6H16ZM20 37v-4.5h8V37"/>';
 
+/** A bowling pin standing with its middle at x (for the "tidy the toys" icon). */
+const pin = x => `<path class="f" d="M${x} 44c-3.6 0-4-7-2-12.5s1.4-8 .3-10.5a3.6 3.6 0 1 1 3.4 0c-1.1 2.5-1.7 5 .3 10.5s1.6 12.5-2 12.5Z"/>`;
+
 /** A fat arrow that comes up from below and bends round to the left (turn left on the spot). */
 const turn = '<path class="thick" d="M35 42V26a11 11 0 0 0-11-11h-7"/><path class="f" d="M19 3.5L5 15l14 11.5Z"/>';
 
@@ -45,6 +48,13 @@ export const ICONS = {
   wait: '<rect class="f" x="11" y="9" width="9" height="30" rx="3.5"/><rect class="f" x="28" y="9" width="9" height="30" rx="3.5"/>',
   // start again: a round arrow
   reset: '<path class="thick" d="M38.5 26A14.5 14.5 0 1 1 33 12.6"/><path class="f" d="M36.5 3.5l1.5 14-14-1.5Z"/><circle class="f" cx="24" cy="26" r="4"/>',
+  // the test hall's toys: put them all back (three pins standing, with a sparkle); the Geysir's steam
+  tidy: `${pin(9)}${pin(22)}${pin(35)}<path class="f" d="M41 1.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z"/>`,
+  steam: '<path d="M7 43h34"/><path class="thick" d="M15 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M24 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M33 36c-4-4.5 4-8 0-12.5s4-8 0-12.5"/>',
+  // the gravity switch: Earth (land on a globe), the Moon (craters), Mars (an ice cap and dunes)
+  earth: '<circle cx="24" cy="24" r="18.5"/><path class="f" d="M13.5 11.5c4.5-2.5 10-1.5 11 2.5s-3 5.5-2 9.5-4 6.5-7.5 3.5-1-6-3.5-8.5.2-5.3 2-7Z"/><path class="f" d="M30 26.5c3.5-1.2 7.5.2 7.3 3.4s-3.3 6.6-6.3 7.6-3.4-3-2.4-6-1.1-4 1.4-5Z"/>',
+  moon: '<circle cx="24" cy="24" r="18.5"/><circle cx="17.5" cy="18" r="4.5"/><circle cx="29.5" cy="30" r="6"/><circle class="f" cx="31" cy="14.5" r="2.2"/><circle class="f" cx="15.5" cy="31.5" r="2"/>',
+  mars: '<circle cx="24" cy="24" r="18.5"/><path class="f" d="M16 8.2a18.5 18.5 0 0 1 16 0c-2.5 3.6-13.5 3.6-16 0Z"/><path d="M6.5 26.5q8.8-5.5 17.5 0t17.5 0M10 34q7-3.5 14 0t14 0"/><circle class="f" cx="16" cy="18.5" r="2.4"/>',
   // the workshop: a house with a gear in it
   shop: '<path class="thick" d="M5 22L24 7l19 15"/><path d="M10 18.5V42h28V18.5"/><circle cx="24" cy="30" r="5.5"/><path d="M24 21v3M24 36v3M15 30h3M30 30h3"/>',
   // the paint screen: done, the whole robot, its three tabs (gem coat, metal, stripes) and a lock on colours earned later
