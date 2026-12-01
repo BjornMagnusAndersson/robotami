@@ -28,8 +28,8 @@ const KNOWN_CASES = { '6:86': ['joint', 'reset'] };
 // socket overlaps: look at it (npm run parts) before adding it to the list.
 const KNOWN_TIGHT = {
   'chassis-car3.top': ['chassis-car3'],
-  'chassis-car3.left': ['chassis-car3', 'brain', 'power-aa', 'servo-disk', 'claw'],
-  'chassis-car3.right': ['chassis-car3', 'brain', 'power-aa', 'servo-disk', 'claw'],
+  'chassis-car3.left': ['chassis-car3', 'brain', 'power-aa', 'claw'],
+  'chassis-car3.right': ['chassis-car3', 'brain', 'power-aa', 'claw'],
   'chassis-car3.top-front-left': ['chassis-car3', 'brain'],
   'chassis-car3.top-front-right': ['chassis-car3', 'brain'],
   'chassis-car3.top-back-left': ['chassis-car3', 'brain', 'power-aa'],

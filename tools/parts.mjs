@@ -4,6 +4,7 @@
      npm run parts -- mover                → only one family (brain, power, chassis, mover, tool, sensor, look)
      npm run parts -- robot --out=tools/robot.png   → the starter robot alone, bigger
      npm run parts -- stripes              → the starter robot in every stripe pattern
+     npm run parts -- claw --px=500        → bigger cells (pixels per cell), to look closer
 
    Bundles tools/parts-page.js (it uses the game's own renderer, paints and shapes) into tools/out/parts/ – a local
    folder that is never published – then draws it in real Chrome and saves a screenshot. */
@@ -15,6 +16,7 @@ import { openChrome, newPage } from './browser.mjs';
 const OUT = fileURLToPath(new URL('./out/parts/', import.meta.url));
 const only = process.argv.slice(2).find(a => !a.startsWith('--'));
 const out = (process.argv.find(a => a.startsWith('--out=')) || '').slice(6) || 'tools/parts.png';
+const px = (process.argv.find(a => a.startsWith('--px=')) || '').slice(5);
 
 await build({
   entryPoints: [fileURLToPath(new URL('./parts-page.js', import.meta.url))], outfile: OUT + 'page.js',
@@ -28,7 +30,8 @@ div{position:absolute;left:10px;text-shadow:0 1px 2px #000}#stage canvas{display
 const chrome = await openChrome(OUT);
 try {
   const page = await newPage(chrome.browser, { width: 1500, height: 900 });
-  await page.goto(chrome.url + (only ? `?only=${only}` : ''));
+  const ask = new URLSearchParams({ ...(only && { only }), ...(px && { px }) }).toString();
+  await page.goto(chrome.url + (ask ? `?${ask}` : ''));
   await page.waitForFunction(() => document.body.dataset.done, null, { timeout: 120000 });
   await page.locator('#stage').screenshot({ path: out });
   console.log(out, await page.evaluate(() => document.body.dataset.done), page.errors.length ? page.errors.slice(0, 5) : '');

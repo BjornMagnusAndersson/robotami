@@ -6,7 +6,7 @@
    so the round shapes take an optional detail (segments or sides);
    the defaults are the smooth ones the shop uses.
    --------------------------------------------------------------- */
-import { Mesh, Group, InstancedMesh, CylinderGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, Object3D, Vector2, Vector3 } from 'three/webgpu';
+import { Mesh, Group, InstancedMesh, BoxGeometry, CylinderGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, Object3D, Vector2, Vector3 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -47,6 +47,9 @@ function mesh(geometry, material, x = 0, y = 0, z = 0) {
 export const roundBox = (w, h, d, material, bevel = 0.18, segments = 4) =>
   mesh(geo(`rb:${w}:${h}:${d}:${bevel}:${segments}`, () => new RoundedBoxGeometry(w, h, d, segments, Math.min(bevel, w / 2, h / 2, d / 2))), material);
 
+/** A plain box with sharp edges: 12 triangles, for small bits (slats, tread blocks, thin light strips). */
+export const box = (w, h, d, material) => mesh(geo(`bx:${w}:${h}:${d}`, () => new BoxGeometry(w, h, d)), material);
+
 /** A cylinder standing on the Y axis (axles, servo disks, rods). */
 export const cylinder = (r, h, material, sides = 40) =>
   mesh(geo(`cy:${r}:${h}:${sides}`, () => new CylinderGeometry(r, r, h, sides)), material);
@@ -69,13 +72,23 @@ export const roundCylinder = (r, h, material, bevel = 0.06, sides = 32) => mesh(
 
 const UP = new Vector3(0, 1, 0);
 
-/** A round rod from point a to point b ([x, y, z] arrays): lamp arms, antennas, struts. */
-export function rod(a, b, r, material) {
+/** A round rod from point a to point b ([x, y, z] arrays): lamp arms, antennas, struts. Sides = steps round it. */
+export function rod(a, b, r, material, sides = 16) {
   const from = new Vector3(...a), to = new Vector3(...b), len = from.distanceTo(to);
-  const m = cylinder(r, len, material, 16);
+  const m = cylinder(r, len, material, sides);
   m.position.copy(from).add(to).multiplyScalar(0.5);
   m.quaternion.setFromUnitVectors(UP, to.sub(from).normalize());
   return m;
+}
+
+/**
+ * A hydraulic piston from point a to point b ([x, y, z] arrays): a fat sleeve (body material) over the first half,
+ * a ring round its mouth and a thinner polished rod (shaft material) sliding out of it to b. r = the sleeve's radius.
+ */
+export function piston(a, b, r, body, shaft) {
+  /** The point a fraction t of the way from a to b. */
+  const along = t => a.map((v, i) => v + (b[i] - v) * t);
+  return new Group().add(rod(a, along(0.55), r, body, 10), rod(along(0.45), along(0.55), r * 1.3, body, 10), rod(along(0.55), b, r * 0.5, shaft, 8));
 }
 
 /**
@@ -107,23 +120,6 @@ export function tyre(r, w, material, sides = 48) {
   profile.push([r * 0.62, w / 2]);
   return lathe(profile, material, sides);
 }
-
-/**
- * A thick half ring over the X axis, like a mudguard over a wheel: inner and outer radius, width w (along X),
- * with rounded edges. Its ends point straight down at the axle's height (open there – seen only from below).
- */
-export const arch = (rIn, rOut, w, material, sides = 16) => mesh(geo(`ar:${rIn}:${rOut}:${w}:${sides}`, () => {
-  const c = Math.min(w, rOut - rIn) * 0.3, loop = [];
-  // the cross-section: a rounded rectangle in (radius, x), corner by corner, anticlockwise so its faces point out
-  for (const [cr, cx, quarter] of [[rOut - c, w / 2 - c, 0], [rIn + c, w / 2 - c, 1], [rIn + c, c - w / 2, 2], [rOut - c, c - w / 2, 3]]) {
-    for (let i = 0; i <= 2; i++) {
-      const a = (quarter + i / 2) * (Math.PI / 2);
-      loop.push(new Vector2(cr + Math.cos(a) * c, cx + Math.sin(a) * c));
-    }
-  }
-  loop.push(loop[0].clone());
-  return new LatheGeometry(loop, sides, 0, Math.PI).rotateZ(Math.PI / 2);   // spin axis Y → X, the half ring on top
-}), material);
 
 /**
  * Many identical bolt heads in one draw call (an instanced mesh).
