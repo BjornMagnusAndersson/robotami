@@ -3,7 +3,7 @@
      npm run shot                                 → tools/shot.png after the game is ready + 4 s
      npm run shot -- --wait=8000 --size=1366x1024 --webgl --start --drag=-600,0 --zoom=5 --menu --out=tools/x.png
 
-   --webgl forces the WebGL 2 fallback; --start presses "Byrja"; --drag=dx,dy orbits the camera by dragging that many pixels;
+   --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --start presses "Byrja"; --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);
    --menu opens the grown-up menu.
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
@@ -17,7 +17,8 @@ const out = arg('out', 'tools/shot.png');
 const chrome = await openChrome();
 try {
   const page = await newPage(chrome.browser, { width, height });
-  await page.goto(chrome.url + (flag('webgl') ? '?webgl' : ''));
+  const query = [flag('webgl') && 'webgl', flag('fps') && 'fps'].filter(Boolean).join('&');
+  await page.goto(chrome.url + (query ? '?' + query : ''));
   await waitReady(page);
   if (flag('start')) await page.click('#start');
   const [dx, dy] = arg('drag', '0,0').split(',').map(Number);

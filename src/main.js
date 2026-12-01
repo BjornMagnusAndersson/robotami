@@ -59,6 +59,7 @@ async function boot() {
     pipeline.setQuality(tier.effects);
   });
   game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps });
+  if (new URLSearchParams(location.search).has('fps')) showSpeed();
 
   let resizeTimer = 0;
   addEventListener('resize', () => {
@@ -87,6 +88,13 @@ async function boot() {
   $('start').addEventListener('click', () => $('title').classList.add('gone'));
   document.body.classList.add('ready');
   RA.started();
+}
+
+/** Testing aid (add ?fps to the address): renderer, quality tier and frames per second, updated every second. */
+function showSpeed() {
+  const el = $('fps');
+  el.hidden = false;
+  setInterval(() => { const i = game.info(); el.textContent = `${i.backend} · ${i.tier} · ${i.fps || '…'} fps`; }, 1000);
 }
 
 /** After a lost graphics device: save and reload the page (the simplest, most reliable recovery). */

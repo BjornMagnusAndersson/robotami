@@ -77,5 +77,11 @@ pre { white-space: pre-wrap; font: 15px/1.4 ui-monospace, Menlo, monospace; max-
 #toast.show { animation: toast 2.4s ease forwards; }
 @keyframes toast { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
 
+/* Live speed display for testing: add ?fps to the address */
+#fps {
+  position: fixed; top: max(24px, env(safe-area-inset-top)); left: var(--edge); padding: 6px 12px; border-radius: 8px;
+  background: var(--panel); font: 700 18px 'Exo 2', sans-serif; color: var(--success); pointer-events: none;
+}
+
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }

@@ -16,7 +16,7 @@ export const TIERS = [
 ];
 
 const SLOW_MS = 1000 / 50;      // a window of frames averaging slower than 50 fps counts as slow
-const WINDOW = 90;              // frames per measurement window
+const WINDOW_MS = 1500;        // length of one measurement window (time, so slow devices adapt as fast as quick ones)
 const WARMUP_MS = 3000;         // ignore the first seconds (shaders compiling)
 
 /**
@@ -37,7 +37,7 @@ export function createQuality(apply) {
       age += ms;
       if (age < WARMUP_MS || ms > 250) return;          // skip start-up and pauses (tab hidden, debugger)
       sum += ms; count++;
-      if (count < WINDOW) return;
+      if (sum < WINDOW_MS) return;
       const avg = sum / count;
       this.fps = Math.round(1000 / avg);
       sum = count = 0;
