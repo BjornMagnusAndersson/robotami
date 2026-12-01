@@ -15,6 +15,8 @@ import { createQuality } from './gfx/quality.js';
 import { createOrbit } from './gfx/camera.js';
 import { createShop } from './scenes/shop.js';
 import { setupMenu } from './ui/menu.js';
+import { play, unlock } from './core/sound.js';
+import { applySettings } from './core/feel.js';
 
 /** Shorthand: the element with this id. */
 const $ = id => document.getElementById(id);
@@ -39,6 +41,7 @@ function fillText() {
 /** Start everything; shows a friendly message instead of a broken page if 3D can't start. */
 async function boot() {
   fillText();
+  applySettings(game.state.settings);
   setupMenu(game);
   $('status').textContent = T.loading;
 
@@ -85,7 +88,10 @@ async function boot() {
 
   $('status').textContent = '';
   $('start').hidden = false;
-  $('start').addEventListener('click', () => $('title').classList.add('gone'));
+  $('start').addEventListener('click', () => {
+    unlock().then(() => play('chime'));   // iPad Safari only lets sound start inside a tap
+    $('title').classList.add('gone');
+  });
   document.body.classList.add('ready');
   RA.started();
   loadPhysics();

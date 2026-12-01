@@ -13,10 +13,18 @@ export const T = {
   // grown-up menu
   menuTitle: 'Fyrir fullorðna',                     // CHECK
   menuClose: 'Loka',
+  backup: 'Afrit',                                  // CHECK
   backupExport: 'Vista afrit',                      // CHECK
   backupImport: 'Sækja afrit',                      // CHECK
   backupDone: 'Afrit vistað',                       // CHECK
   backupLoaded: 'Afrit sótt',                       // CHECK
+  soundTitle: 'Hljóð og titringur',                // CHECK
+  sound: 'Hljóð',                                   // CHECK
+  volume: 'Hljóðstyrkur',                           // CHECK
+  vibration: 'Titringur',                           // CHECK
+  on: 'Á',                                          // CHECK
+  off: 'Af',                                        // CHECK
+  vibrationNone: 'Ekki stutt á þessu tæki – við notum hljóð og hreyfingu', // CHECK
   errors: 'Villukóðar',
   errorsCopy: 'Afrita',
   errorsClear: 'Hreinsa',

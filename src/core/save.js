@@ -21,9 +21,9 @@ const BACKUP_MARK = 'robotami-backup';        // marks a backup file as ours
 export function freshState() {
   return {
     version: SAVE_VERSION,
-    // sound on/off and volume 0.1–1; reducedMotion = calmer camera and effects;
-    // mathLevel 1–4 (adaptive start, set in the grown-up menu)
-    settings: { sound: true, volume: 1, reducedMotion: false, mathLevel: 1 },
+    // sound on/off and volume 0.1–1; vibration 0 = off, 1–3 = strength (src/core/feel.js);
+    // reducedMotion = calmer camera and effects; mathLevel 1–4 (adaptive start, set in the grown-up menu)
+    settings: { sound: true, volume: 1, vibration: 0, reducedMotion: false, mathLevel: 1 },
     robots: [],                // his robots (filled from M1 on)
     lastBackup: '',            // when a grown-up last saved a backup file (ISO time)
   };
@@ -48,6 +48,7 @@ export function upgrade(d) {
     const o = d.settings, t = s.settings;
     t.sound = o.sound !== false;
     t.volume = num(o.volume, 0.1, 1, t.volume);
+    t.vibration = Math.round(num(o.vibration, 0, 3, t.vibration));
     t.reducedMotion = o.reducedMotion === true;
     t.mathLevel = Math.round(num(o.mathLevel, 1, 4, t.mathLevel));
   }

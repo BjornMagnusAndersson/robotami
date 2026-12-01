@@ -1,0 +1,321 @@
+/* ---------------------------------------------------------------
+   Sound. Every sound is made on the spot with Web Audio (no sound
+   files): a few oscillators and noise bursts with quick envelopes, so
+   they stay small, toy-like and easy to tune.
+
+   The path every sound takes:
+     voice (its own loudness) → limiter (a soft ceiling, so sounds that
+     pile up never clip) → volume (the grown-up menu's setting) → speakers
+
+   iPad Safari only lets sound start inside a tap, so main.js calls
+   unlock() when "Byrja" is tapped (the menu does too). Until then, and
+   forever if Web Audio can't start (RA-A03), every call does nothing.
+
+   Each recipe in SOUNDS plays into any audio context, so the smoke test
+   renders the very same recipes into an OfflineAudioContext
+   (renderSound) to check each one stays well below the ceiling, is
+   loud enough to hear and lasts as long as SOUNDS says.
+   Nothing here touches the browser until unlock(), so Node can import
+   this file for the unit tests.
+   --------------------------------------------------------------- */
+
+const RATE = 44100;               // samples per second for the offline check
+const KNEE = 0.6;                 // the limiter leaves everything below this untouched…
+const CEILING = 0.98;             // …and bends louder peaks smoothly towards this, never above
+const REPEAT_GAP = 0.03;          // the same sound again within 30 ms is skipped (a burst of hits stays one sound)
+
+/** Set a gain to a quick rise then a smooth fade: up to peak in `attack` s, then down to silence over `decay` s. */
+function envelope(param, t, peak, attack, decay) {
+  param.setValueAtTime(0.0001, t);
+  param.linearRampToValueAtTime(peak, t + attack);
+  param.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  param.setValueAtTime(0, t + attack + decay);
+}
+
+/**
+ * One tone: an oscillator gliding from f0 to f1 Hz over `glide` s, with an envelope.
+ * Options: type (sine, triangle, square, sawtooth), peak loudness, attack and decay in s,
+ * lowpass (Hz) to soften buzzy waves.
+ */
+function tone(ac, out, t, { type = 'sine', f0, f1 = f0, glide = 0.1, peak, attack = 0.004, decay, lowpass = 0 }) {
+  const osc = ac.createOscillator(), amp = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, t + glide);
+  envelope(amp.gain, t, peak, attack, decay);
+  if (lowpass) {
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = lowpass;
+    osc.connect(filter).connect(amp);
+  } else osc.connect(amp);
+  amp.connect(out);
+  osc.start(t);
+  osc.stop(t + attack + decay + 0.02);
+}
+
+const noiseBuffers = new WeakMap();   // one second of noise per audio context, made once
+
+/** One second of white noise for this context (made once; a fixed sequence, so every run sounds the same). */
+function noiseBuffer(ac) {
+  let buf = noiseBuffers.get(ac);
+  if (!buf) {
+    buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    let x = 0x2f6b1d;
+    for (let i = 0; i < d.length; i++) { x = (x * 1103515245 + 12345) >>> 0; d[i] = x / 2147483648 - 1; }
+    noiseBuffers.set(ac, buf);
+  }
+  return buf;
+}
+
+/** A burst of filtered noise (clicks, crackle, hiss). Filter `type` at `freq` Hz with sharpness q. */
+function noise(ac, out, t, { type = 'bandpass', freq, q = 1, peak, attack = 0.001, decay }) {
+  const src = ac.createBufferSource(), filter = ac.createBiquadFilter(), amp = ac.createGain();
+  src.buffer = noiseBuffer(ac);
+  filter.type = type; filter.frequency.value = freq; filter.Q.value = q;
+  envelope(amp.gain, t, peak, attack, decay);
+  src.connect(filter).connect(amp).connect(out);
+  src.start(t);
+  src.stop(t + attack + decay + 0.02);
+}
+
+/** A soft bell note: a sine with a faint overtone, for the helper's chimes. */
+function bell(ac, out, t, f, decay, peak = 0.3) {
+  tone(ac, out, t, { f0: f, peak, decay });
+  tone(ac, out, t, { f0: f * 2.01, peak: peak * 0.18, decay: decay * 0.5 });
+}
+
+/**
+ * Every one-shot sound. len = how long it lasts in seconds (checked by the smoke test);
+ * play(ac, out, t) schedules it on context ac into node out, starting at time t.
+ */
+export const SOUNDS = {
+  // a part snaps onto a socket: a low knock, a click and a short metal ring
+  clunk: {
+    len: 0.22,
+    /** Low knock + click + ring. */
+    play(ac, out, t) {
+      tone(ac, out, t, { f0: 150, f1: 60, glide: 0.12, peak: 0.5, decay: 0.2 });
+      noise(ac, out, t, { freq: 1800, q: 1.2, peak: 0.3, decay: 0.04 });
+      tone(ac, out, t + 0.005, { type: 'triangle', f0: 620, peak: 0.07, decay: 0.14 });
+      tone(ac, out, t + 0.005, { f0: 1560, peak: 0.03, decay: 0.09 });
+    },
+  },
+  // a bolt being tightened: seven quick clicks, each a little higher
+  ratchet: {
+    len: 0.4,
+    /** Seven rising clicks. */
+    play(ac, out, t) {
+      for (let i = 0; i < 7; i++) {
+        noise(ac, out, t + i * 0.052, { freq: 2400 + i * 160, q: 4, peak: 0.6, decay: 0.03 });
+        tone(ac, out, t + i * 0.052, { type: 'triangle', f0: 1100 + i * 60, peak: 0.04, decay: 0.025 });
+      }
+    },
+  },
+  // power on / a spark: a falling fizz with crackle
+  zap: {
+    len: 0.22,
+    /** Falling fizz + crackle. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'sawtooth', f0: 1600, f1: 180, glide: 0.2, peak: 0.12, decay: 0.22, lowpass: 3200 });
+      tone(ac, out, t, { f0: 2400, f1: 500, glide: 0.15, peak: 0.08, decay: 0.16 });
+      noise(ac, out, t, { type: 'highpass', freq: 4000, q: 0.7, peak: 0.12, decay: 0.08 });
+    },
+  },
+  // a servo turning: a soft rising buzz
+  whirr: {
+    len: 0.42,
+    /** Two slightly detuned rising buzzes. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'sawtooth', f0: 190, f1: 310, glide: 0.4, peak: 0.16, attack: 0.05, decay: 0.4, lowpass: 900 });
+      tone(ac, out, t, { type: 'sawtooth', f0: 192, f1: 314, glide: 0.4, peak: 0.1, attack: 0.05, decay: 0.4, lowpass: 900 });
+    },
+  },
+  // the helper: a plain beep
+  beep: {
+    len: 0.12,
+    /** One soft note. */
+    play(ac, out, t) { tone(ac, out, t, { f0: 880, peak: 0.3, attack: 0.006, decay: 0.13 }); },
+  },
+  // the helper: a tiny upward blip (taps, small news)
+  blip: {
+    len: 0.07,
+    /** A short upward chirp. */
+    play(ac, out, t) { tone(ac, out, t, { f0: 1050, f1: 1600, glide: 0.04, peak: 0.25, decay: 0.07 }); },
+  },
+  // the helper says something: two notes going up
+  chime: {
+    len: 0.45,
+    /** G5 then C6. */
+    play(ac, out, t) { bell(ac, out, t, 784, 0.3); bell(ac, out, t + 0.12, 1047, 0.36); },
+  },
+  // well done: three notes up
+  success: {
+    len: 0.68,
+    /** C5, E5, G5. */
+    play(ac, out, t) { bell(ac, out, t, 523, 0.3); bell(ac, out, t + 0.11, 659, 0.3); bell(ac, out, t + 0.22, 784, 0.5); },
+  },
+  // careful: two soft notes going down
+  warning: {
+    len: 0.45,
+    /** A4 then F4, on a warmer wave. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'triangle', f0: 440, peak: 0.3, decay: 0.18 });
+      tone(ac, out, t + 0.17, { type: 'triangle', f0: 349, peak: 0.3, decay: 0.3 });
+    },
+  },
+  // a felt bump: a short deep drop (the iPad's stand-in for vibration)
+  thump: {
+    len: 0.18,
+    /** Deep falling sine + a soft knock. */
+    play(ac, out, t) {
+      tone(ac, out, t, { f0: 120, f1: 45, glide: 0.12, peak: 0.62, attack: 0.003, decay: 0.18 });
+      noise(ac, out, t, { type: 'lowpass', freq: 400, q: 0.7, peak: 0.2, decay: 0.03 });
+    },
+  },
+};
+
+/**
+ * The limiter's shape: straight up to KNEE, then a smooth bend that flattens out just below CEILING.
+ * (A wave shaper rather than a compressor: it changes nothing below the knee and never pumps.)
+ */
+function limiterCurve() {
+  const curve = new Float32Array(1025);
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / 512) - 1, a = Math.abs(x);
+    curve[i] = Math.sign(x) * (a <= KNEE ? a : KNEE + (CEILING - KNEE) * Math.tanh((a - KNEE) / (CEILING - KNEE)));
+  }
+  return curve;
+}
+
+/** The shared ending of every sound: limiter → volume → speakers. Returns { input, volume }. */
+function buildChain(ac) {
+  const limiter = ac.createWaveShaper(), volume = ac.createGain();
+  limiter.curve = limiterCurve();
+  limiter.oversample = '2x';
+  limiter.connect(volume).connect(ac.destination);
+  return { input: limiter, volume };
+}
+
+/** The motor hum's nodes: a buzz and a sub-buzz through a lowpass, with a slow wobble in loudness. Silent until set. */
+function buildHum(ac, out) {
+  const buzz = ac.createOscillator(), sub = ac.createOscillator(), wobble = ac.createOscillator();
+  const filter = ac.createBiquadFilter(), amp = ac.createGain(), depth = ac.createGain();
+  buzz.type = 'sawtooth'; sub.type = 'square'; filter.type = 'lowpass';
+  amp.gain.value = 0; depth.gain.value = 0;
+  buzz.connect(filter); sub.connect(filter); filter.connect(amp).connect(out);
+  wobble.connect(depth).connect(amp.gain);
+  buzz.start(); sub.start(); wobble.start();
+  return { buzz, sub, wobble, filter, amp, depth };
+}
+
+/** Glide the hum's pitch, brightness and loudness towards speed 0–1 from time t (numbers only, nothing new made). */
+function setHum(h, speed, t) {
+  const g = speed > 0.01 ? 0.03 + 0.07 * speed : 0;
+  h.buzz.frequency.setTargetAtTime(55 + 120 * speed, t, 0.06);
+  h.sub.frequency.setTargetAtTime(27.5 + 60 * speed, t, 0.06);
+  h.wobble.frequency.setTargetAtTime(6 + 18 * speed, t, 0.06);
+  h.filter.frequency.setTargetAtTime(300 + 1400 * speed, t, 0.06);
+  h.amp.gain.setTargetAtTime(g, t, 0.06);
+  h.depth.gain.setTargetAtTime(g * 0.3, t, 0.06);
+}
+
+let ac = null;              // the AudioContext, made on the first unlock()
+let failed = false;         // Web Audio could not start: stay silent for good
+let chain = null;           // { input, volume } of the live context
+let humNodes = null;        // the motor hum, made the first time it is needed (false: it could not be made)
+let humSpeed = 0;           // the speed the hum was last set to
+let enabled = true;         // settings.sound
+let volume = 1;             // settings.volume, 0.1–1
+const lastPlayed = {};      // sound name → context time it last started
+
+/** The volume setting as a gain: squared, so the steps sound even to the ear; 0 when sound is off. */
+const volumeGain = () => (enabled ? volume * volume : 0);
+
+/**
+ * Resume the context if the browser paused it (a background trip, a call on the iPad). Safe to call often.
+ * Returns a promise that settles once it is running (or can't be).
+ */
+function wake() {
+  if (!ac || !enabled || ac.state === 'running' || document.hidden) return Promise.resolve();
+  return ac.resume().catch(e => RA.report('RA-A03', 'resume', e));
+}
+
+/** Pause sound while the game is in the background (saves battery); resume when it comes back. */
+function onVisibility() {
+  if (document.hidden) ac.suspend().catch(() => {});   // nothing to do if it is already paused
+  else wake();
+}
+
+/**
+ * Start sound. Call it inside a tap (iPad Safari only allows that). The first call makes the context;
+ * later calls resume it if it was paused. If Web Audio can't start, logs RA-A03 and the game stays silent.
+ * Returns a promise that settles when sound is ready: play the tap's own sound after it (Safari starts a little late).
+ */
+export function unlock() {
+  if (ac) return wake();
+  if (failed) return Promise.resolve();
+  try {
+    const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!Ctx) throw new Error('no Web Audio in this browser');
+    ac = new Ctx({ latencyHint: 'interactive' });
+    chain = buildChain(ac);
+    chain.volume.gain.value = volumeGain();
+    document.addEventListener('visibilitychange', onVisibility);
+    // iPad Safari can leave the context paused after a phone call or the lock screen: any later tap resumes it
+    addEventListener('pointerup', wake, { passive: true });
+    return wake();
+  } catch (e) { failed = true; ac = null; RA.report('RA-A03', '', e); return Promise.resolve(); }
+}
+
+/** Take the sound settings from the save (settings.sound, settings.volume). Call again after the menu changes them. */
+export function apply(settings) {
+  enabled = settings.sound;
+  volume = settings.volume;
+  if (!ac) return;
+  chain.volume.gain.setTargetAtTime(volumeGain(), ac.currentTime, 0.02);
+  wake();
+}
+
+/** True when a sound would really be heard now (started, running, sound on). */
+const live = () => ac !== null && enabled && ac.state === 'running';
+
+/** Play one sound from SOUNDS by name. gain (0–1) makes it quieter. Does nothing when silent or not started. */
+export function play(name, gain = 1) {
+  if (!live() || !SOUNDS[name]) return;
+  const t = ac.currentTime;
+  if (t - (lastPlayed[name] ?? -1) < REPEAT_GAP) return;
+  lastPlayed[name] = t;
+  RA.guard('RA-A03', name, () => {
+    const voice = ac.createGain();
+    voice.gain.value = gain;
+    voice.connect(chain.input);
+    SOUNDS[name].play(ac, voice, t + 0.005);
+  });
+}
+
+/** The continuous motor hum. */
+export const hum = {
+  /** Speed 0–1 (0 = quiet). Cheap enough for every frame: small changes are skipped, nothing new is made. */
+  set(speed) {
+    speed = speed < 0 ? 0 : speed > 1 ? 1 : speed;
+    if (!live() || Math.abs(speed - humSpeed) < 0.01) return;
+    humNodes ??= RA.guard('RA-A03', 'hum', () => buildHum(ac, chain.input), false);
+    if (!humNodes) return;
+    humSpeed = speed;
+    setHum(humNodes, speed, ac.currentTime);
+  },
+};
+
+/**
+ * Testing aid (the smoke test): render one recipe – or 'hum' at full speed – into an OfflineAudioContext, as it
+ * leaves the recipe (before the limiter, so a sound that would lean on the limiter shows), with a little silence
+ * after it. Returns a promise of the AudioBuffer.
+ */
+export function renderSound(name) {
+  const seconds = name === 'hum' ? 0.6 : SOUNDS[name].len + 0.25;
+  const oc = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
+  if (name === 'hum') setHum(buildHum(oc, oc.destination), 1, 0);
+  else SOUNDS[name].play(oc, oc.destination, 0);
+  return oc.startRendering();
+}
