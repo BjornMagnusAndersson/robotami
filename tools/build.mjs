@@ -43,9 +43,26 @@ const game = entry('src/main.js'), css = entry('src/app.css');
 // chunks the game needs at once (shared code it imports statically): fetched in parallel with the game itself
 const preload = game.imports.filter(i => i.kind === 'import-statement').map(i => published(i.path));
 
-const errors = read('src/errors.js').replace("version: 'VERSION'", `version: '${pkg.version}'`);
-const REGISTER = `// offline copy of the game; if it can't be set up, note it in the error log (RA-A04)
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => RA.report('RA-A04', '', e)));`;
+/** Replace each placeholder exactly once; stop the build if one is missing. */
+function stamp(text, swaps) {
+  for (const [token, value] of Object.entries(swaps)) {
+    if (!text.includes(token)) throw new Error(`build: placeholder ${token} not found`);
+    text = text.replace(token, value);
+  }
+  return text;
+}
+
+/** Write a finished file; stop the build if a placeholder was left unfilled in it. */
+function writeFinished(f, text) {
+  if (/BUILD_ID|'VERSION'/.test(text)) throw new Error(`build: a placeholder was left unfilled in ${f}`);
+  write(f, text);
+}
+
+const errors = stamp(read('src/errors.js'), { "version: 'VERSION'": `version: '${pkg.version}'` });
+// offline copy of the game; if it can't be set up or its download fails, note it in the error log (RA-A04)
+const REGISTER = `if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg =>
+  reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'redundant') RA.report('RA-A04', 'install'); }); })
+).catch(e => RA.report('RA-A04', '', e)));`;
 
 /** The page: errors.js runs first (it catches problems while the game starts), then the game module. */
 const page = `<!doctype html>
@@ -84,9 +101,9 @@ function withSecurityPolicy(html) {
 
 // the build id: a fingerprint of the page (it names every game file by its own fingerprint, so any change shows)
 const id = sha('sha1', page).digest('hex').slice(0, 10);
-write('docs/index.html', withSecurityPolicy(page.replace("build: 'BUILD_ID'", `build: '${id}'`)));
+writeFinished('docs/index.html', withSecurityPolicy(stamp(page, { "build: 'BUILD_ID'": `build: '${id}'` })));
 const files = ['./', 'index.html', ...WEB_FILES, ...outputs.map(o => o.file)];
-write('docs/sw.js', read('src/web/sw.js').replace('BUILD', id).replace('const FILES = [];', `const FILES = ${JSON.stringify(files)};`));
+writeFinished('docs/sw.js', stamp(read('src/web/sw.js'), { "'robotami-BUILD_ID'": `'robotami-${id}'`, 'const FILES = [];': `const FILES = ${JSON.stringify(files)};` }));
 write('docs/.nojekyll', '');
 for (const f of WEB_FILES) copyFileSync(path('src/web/' + f), path('docs/' + f));
 

@@ -15,8 +15,8 @@ let fails = 0;
 /** Print one check's result. */
 function ok(cond, msg) { fails += cond ? 0 : 1; console.log((cond ? 'PASS ' : 'FAIL ') + msg); }
 
-/** True once the physics chunk (a separate file, loaded in the background after the start) has been fetched. */
-const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/assets/chunk-')));
+/** True once the physics chunk (a separate file over 2 MB, loaded in the background after the start) has been fetched. */
+const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/assets/chunk-') && r.decodedBodySize > 2e6));
 
 /** Error codes the game has logged (newest first). */
 const codes = page => page.evaluate(() => RA.list().map(e => e.code));
@@ -96,7 +96,9 @@ try {
   await waitReady(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   const files = JSON.parse(readFileSync(new URL('../docs/sw.js', import.meta.url), 'utf8').match(/const FILES = (\[.*\]);/)[1]);
-  const stored = await page.evaluate(async () => (await caches.open((await caches.keys())[0])).keys().then(k => k.length));
+  const cache = await page.evaluate(async () => ({ names: await caches.keys(), build: RA.build }));
+  ok(cache.names.length === 1 && cache.names[0] === 'robotami-' + cache.build, `the offline copy is named after this build (${cache.names})`);
+  const stored = await page.evaluate(async name => (await (await caches.open(name)).keys()).length, cache.names[0]);
   ok(stored === files.length, `the offline copy holds every game file (${stored} of ${files.length})`);
   await page.context().setOffline(true);
   await page.reload();
