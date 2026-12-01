@@ -30,6 +30,7 @@ import {
   mx_fractal_noise_float, mx_noise_float,
 } from 'three/tsl';
 import { roundBox, ball, merged } from '../gfx/shapes.js';
+import { ink, toLine } from '../gfx/lines.js';
 import { createToyLooks, createGoal, createGeysirPad } from './hall-toys.js';
 import { gem, metal, glow, glass } from '../gfx/paint.js';
 
@@ -159,14 +160,6 @@ export const LAYOUT = {
   geysir: GEYSIR,
 };
 
-/** 1 where `d` (a distance in units) is less than `w`, 0 outside, with a soft edge one pixel wide (no jaggies). */
-const within = (d, w) => {
-  const fw = fwidth(d);
-  return float(1).sub(smoothstep(float(w).sub(fw), float(w).add(fw), d));
-};
-
-/** Distance (units) from p to the nearest line of a grid with lines every `period` units, starting at `offset`. */
-const toLine = (p, period, offset) => abs(fract(p.sub(offset).div(period).add(0.5)).sub(0.5)).mul(period);
 
 /** Put a mesh at (x, y, z) and return it, so a piece reads as one line. */
 const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
@@ -175,7 +168,7 @@ const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const far = (w, h, d, material, bevel) => roundBox(w, h, d, material, bevel, 1);
 
 /** Yellow-black hazard stripes: one stripe pair every `period` units of `along` (a coordinate across the stripes). */
-const hazard = (along, period) => mix(color(0x15171a), color(0xf2b020), within(abs(fract(along.div(period)).sub(0.5)), 0.25));
+const hazard = (along, period) => mix(color(0x15171a), color(0xf2b020), ink(abs(fract(along.div(period)).sub(0.5)), 0.25));
 
 /** Signed distance from p to a rounded rectangle (negative inside): centre c, half size b, corner radius r. */
 const roundRect = (p, c, b, r) => {
@@ -197,16 +190,16 @@ function floorMaterial() {
   // the squares: thin dark lines at odd numbers, a thicker blue line every 5 squares (at ±5, ±15, ±25)
   const minor = toLine(p, 2, 1), major = toLine(p, 10, 5);
   const fade = smoothstep(0.6, 0.15, max(fwidth(p.x), fwidth(p.y)));            // far away the thin lines fade (no flicker)
-  const thin = max(within(minor.x, 0.045), within(minor.y, 0.045)).mul(fade.mul(0.75).add(0.25));
-  const thick = max(within(major.x, 0.09), within(major.y, 0.09));
+  const thin = max(ink(minor.x, 0.045), ink(minor.y, 0.045)).mul(fade.mul(0.75).add(0.25));
+  const thick = max(ink(major.x, 0.09), ink(major.y, 0.09));
 
-  const tape = within(abs(roundRect(p, TAPE.centre, TAPE.half, TAPE.round)), TAPE.width / 2);
+  const tape = ink(abs(roundRect(p, TAPE.centre, TAPE.half, TAPE.round)), TAPE.width / 2);
 
   // start pad: a glowing cyan frame and two arrows pointing the way the robot starts (−Z)
   const local = p.sub(vec2(...PAD.centre));
-  const frame = within(abs(roundRect(p, PAD.centre, [PAD.half, PAD.half], 0.4)), 0.11);
+  const frame = ink(abs(roundRect(p, PAD.centre, [PAD.half, PAD.half], 0.4)), 0.11);
   /** One arrow head (a V pointing to −Z) with its tip at z0 from the pad's middle. */
-  const chevron = z0 => within(abs(local.y.sub(z0).sub(abs(local.x))), 0.18).mul(step(abs(local.x), 1.4));
+  const chevron = z0 => ink(abs(local.y.sub(z0).sub(abs(local.x))), 0.18).mul(step(abs(local.x), 1.4));
   const arrows = max(chevron(-2.2), chevron(-1.0));
   const padArea = step(abs(local.x), PAD.half).mul(step(abs(local.y), PAD.half));
 
@@ -214,22 +207,22 @@ function floorMaterial() {
   const lx = p.x.sub(LANE.x);
   const onLane = step(abs(lx), LANE.half).mul(step(LANE.to, p.y)).mul(step(p.y, LANE.from));
   const gutter = step(LANE.half - 0.45, abs(lx));
-  const boards = within(toLine(lx, 0.5, 0.25), 0.02);
+  const boards = ink(toLine(lx, 0.5, 0.25), 0.02);
   /** A small arrow head on the lane pointing to the pins, its tip at (lane x ox, z 0). */
   const aim = ox => step(0, p.y).mul(step(p.y, 1)).mul(step(abs(lx.sub(ox)), p.y.mul(0.3)));
   const arrowsOnLane = [-2, -1, 0, 1, 2].map(aim).reduce((a, b) => max(a, b));
-  const spots = pins().map(({ pos: [x, , z] }) => within(length(p.sub(vec2(x, z))), 0.3)).reduce((a, b) => max(a, b));
+  const spots = pins().map(({ pos: [x, , z] }) => ink(length(p.sub(vec2(x, z))), 0.3)).reduce((a, b) => max(a, b));
   const maple = mix(mix(mix(color(0xe3b06c), color(0xcf9550), mottle), color(0x9c6a35), boards.mul(0.5)), color(0x23272c), gutter);
   const laneTop = mix(mix(maple, color(0xd3123f), arrowsOnLane), color(0x5a3a1e), spots.mul(0.8));
 
   // the run-up to the jump ramp: three big amber arrow heads pointing at it
   const kx = abs(p.x.sub(KICKER.x));
   /** One arrow head (a V pointing to −Z) with its tip at z0 on the jump ramp's middle line. */
-  const runArrow = z0 => within(abs(p.y.sub(z0).sub(kx.mul(0.8))), 0.22).mul(step(kx, 2));
+  const runArrow = z0 => ink(abs(p.y.sub(z0).sub(kx.mul(0.8))), 0.22).mul(step(kx, 2));
   const runUp = [0, 1, 2].map(i => runArrow(RUNUP.from + i * (RUNUP.to - RUNUP.from) / 2)).reduce((a, b) => max(a, b));
 
   // in front of the goal: a white box line from post to post and out towards the ball
-  const goalBox = within(abs(roundRect(p, [GOAL.x, GOAL.line + 2.5], [GOAL.half + 2, 2.5], 0.05)), 0.07);
+  const goalBox = ink(abs(roundRect(p, [GOAL.x, GOAL.line + 2.5], [GOAL.half + 2, 2.5], 0.05)), 0.07);
 
   // outside: dark walkway with yellow-black hazard stripes along the low walls
   const edge = max(abs(p.x), abs(p.y)).sub(HALF);
@@ -260,10 +253,10 @@ function floorMaterial() {
  */
 function wallMaterial() {
   const y = positionWorld.y, along = positionWorld.x.add(positionWorld.z);
-  const seams = max(within(toLine(along, 8, 0), 0.05), within(toLine(y, 6.5, 4), 0.05));
+  const seams = max(ink(toLine(along, 8, 0), 0.05), ink(toLine(y, 6.5, 4), 0.05));
   const panelId = mx_noise_float(vec3(along.div(8).floor(), y.sub(4).div(6.5).floor(), 0.5));
   const panels = mix(color(0xd2d7dd), color(0xe3e7ec), panelId.mul(0.5).add(0.5));
-  const tick = within(toLine(along, 2, 0), 0.06).mul(step(y, 3.55)).max(within(toLine(along, 10, 0), 0.08));
+  const tick = ink(toLine(along, 2, 0), 0.06).mul(step(y, 3.55)).max(ink(toLine(along, 10, 0), 0.08));
   const ruler = mix(color(0xf2b232), color(0x15171a), tick);
   let c = mix(panels.mul(float(1).sub(seams.mul(0.55))), ruler, step(3, y).mul(step(y, 4)));
   c = mix(c, color(0x2b3037), step(y, 3));
@@ -282,7 +275,7 @@ function wallMaterial() {
  */
 function rampMaterial(ramp) {
   const top = smoothstep(0.6, 0.8, normalWorld.y);
-  const grooves = within(toLine(positionWorld.z, 0.8, 0), 0.09);
+  const grooves = ink(toLine(positionWorld.z, 0.8, 0), 0.09);
   const edge = step(ramp.width / 2 - 0.9, abs(positionWorld.x.sub(ramp.x)));
   const deck = mix(mix(color(0x4a5159), color(0x23272c), grooves), hazard(positionWorld.x.add(positionWorld.z), 1.6), edge);
   const m = new MeshPhysicalNodeMaterial({ clearcoatRoughness: 0.05 });
@@ -293,7 +286,7 @@ function rampMaterial(ramp) {
   if (ramp.arrows) {
     const across = abs(positionWorld.x.sub(ramp.x));
     const v = abs(fract(positionWorld.z.sub(across.mul(0.7)).div(1.6)).sub(0.5)).mul(1.6);    // V shapes pointing to −Z
-    const arrows = within(v, 0.2).mul(step(across, ramp.width / 2 - 1.2)).mul(step(0.1, normalWorld.z)).mul(top);
+    const arrows = ink(v, 0.2).mul(step(across, ramp.width / 2 - 1.2)).mul(step(0.1, normalWorld.z)).mul(top);
     m.emissiveNode = color(ramp.arrows).mul(arrows.mul(1.8));
   }
   return m;
@@ -355,7 +348,7 @@ function hazardPaint() {
 function rollerDoor() {
   const g = new Group(), z = -ROOM.half, frame = hazardPaint();
   const slats = new MeshStandardNodeMaterial({ metalness: 0.7 });
-  const groove = within(toLine(positionWorld.y, 0.9, 0), 0.08);
+  const groove = ink(toLine(positionWorld.y, 0.9, 0), 0.08);
   slats.colorNode = mix(color(0x9aa2ab), color(0x3b4148), groove);
   slats.roughnessNode = float(0.32).add(groove.mul(0.3));
   g.add(at(far(DOOR.w, DOOR.h, 0.5, slats, 0.1), 0, DOOR.h / 2, z + 0.25));

@@ -20,9 +20,10 @@
 import { MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, DoubleSide } from 'three/webgpu';
 import {
   uniform, uv, positionWorld, positionLocal, normalLocal, normalView, positionViewDirection, vec2, float, floor, fract,
-  abs, max, min, mix, step, smoothstep, fwidth, length, atan, sin, exp, select, hash, color, mx_noise_float,
+  abs, max, min, mix, step, smoothstep, length, atan, sin, exp, select, hash, color, mx_noise_float,
 } from 'three/tsl';
 import { circle, segment, box } from './blueprint.js';
+import { ink, toLine } from './lines.js';
 import { glow } from './paint.js';
 
 const TAU = Math.PI * 2;
@@ -34,14 +35,6 @@ export const clock = uniform(0);
 /** Move bay time on by dt seconds (the shop calls this each frame; slower when calm). */
 export function advance(dt) { clock.value += dt; }
 
-/** 1 within w of distance 0 (a line of half-width w along d = 0), with a soft edge one pixel wide: no jaggies. */
-export const ink = (d, w) => {
-  const fw = fwidth(d);
-  return float(1).sub(smoothstep(float(w).sub(fw), float(w).add(fw), abs(d)));
-};
-
-/** Distance (units) from x to the nearest of a row of lines every `period` units (lines at 0, ±period …). */
-export const toLine = (x, period) => abs(fract(x.div(period).add(0.5)).sub(0.5)).mul(period);
 
 /** 1 where lo ≤ x ≤ hi, else 0. */
 const between = (x, lo, hi) => step(lo, x).mul(step(x, hi));

@@ -30,7 +30,8 @@ import {
 import { RectAreaLightTexturesLib } from 'three/addons/lights/RectAreaLightTexturesLib.js';
 import { roundBox, cylinder, tube, at } from '../gfx/shapes.js';
 import { metal } from '../gfx/paint.js';
-import { deck, scanRing, hazard, cyan, ink, toLine, clock, advance, CYAN, AMBER } from '../gfx/holo.js';
+import { deck, scanRing, hazard, cyan, clock, advance, CYAN, AMBER } from '../gfx/holo.js';
+import { ink, toLine } from '../gfx/lines.js';
 import { bake } from '../gfx/merge.js';
 import { drawBlueprints } from '../gfx/blueprint.js';
 import { createDust } from '../gfx/dust.js';
