@@ -6,8 +6,9 @@
    so the round shapes take an optional detail (segments or sides);
    the defaults are the smooth ones the shop uses.
    --------------------------------------------------------------- */
-import { Mesh, InstancedMesh, CylinderGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, Object3D, Vector2, Vector3 } from 'three/webgpu';
+import { Mesh, Group, InstancedMesh, CylinderGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, Object3D, Vector2, Vector3 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const geoms = new Map();
 
@@ -28,7 +29,10 @@ function mesh(geometry, material, x = 0, y = 0, z = 0) {
   return m;
 }
 
-/** A rounded box: the main shape of bodies, heads and panels. Bevel = how round the edges are, segments = how smooth. */
+/**
+ * A rounded box: the main shape of bodies, heads and panels. Bevel = how round the edges are; segments = how smooth
+ * the rounding is (fewer triangles: 1 is enough for big things seen from afar, like a hall's walls).
+ */
 export const roundBox = (w, h, d, material, bevel = 0.18, segments = 4) =>
   mesh(geo(`rb:${w}:${h}:${d}:${bevel}:${segments}`, () => new RoundedBoxGeometry(w, h, d, segments, Math.min(bevel, w / 2, h / 2, d / 2))), material);
 
@@ -122,4 +126,28 @@ export function bolts(spots, material, r = 0.12) {
   });
   im.castShadow = im.receiveShadow = true;
   return im;
+}
+
+/**
+ * For things that never move (a room, walls): bake every mesh in `group` into one mesh per material, so the whole
+ * group draws in a few calls instead of one per piece. Returns a new Group; the pieces' shared shapes stay untouched.
+ * shadows = whether it casts shadows (it always receives them).
+ */
+export function merged(group, shadows = true) {
+  group.updateMatrixWorld(true);
+  const byMaterial = new Map();
+  group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    if (!byMaterial.has(o.material)) byMaterial.set(o.material, []);
+    byMaterial.get(o.material).push(g.applyMatrix4(o.matrixWorld));
+  });
+  const out = new Group();
+  for (const [material, parts] of byMaterial) {
+    const m = new Mesh(mergeGeometries(parts), material);
+    m.castShadow = shadows; m.receiveShadow = true;
+    out.add(m);
+    parts.forEach(g => g.dispose());
+  }
+  return out;
 }

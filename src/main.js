@@ -2,7 +2,8 @@
    RobotAmI – start of the game.
    1. Load the save (or a fresh state).
    2. Start the 3D renderer (WebGPU, or WebGL 2 as a fallback).
-   3. Build the mechanics shop and the picture pipeline.
+   3. Build the mechanics shop (or, with ?hall, the test hall) and the
+      picture pipeline.
    4. Run the frame loop with adaptive quality.
    errors.js (the error log, RA) is loaded before this file.
    --------------------------------------------------------------- */
@@ -14,6 +15,8 @@ import { createPipeline } from './gfx/pipeline.js';
 import { createQuality } from './gfx/quality.js';
 import { createOrbit } from './gfx/camera.js';
 import { createShop } from './scenes/shop.js';
+import { createHall } from './scenes/hall.js';
+import { showbot } from './scenes/showbot.js';
 import { setupMenu } from './ui/menu.js';
 import { play, unlock } from './core/sound.js';
 import { applySettings } from './core/feel.js';
@@ -25,6 +28,14 @@ const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 
 
 /** Shorthand: the element with this id. */
 const $ = id => document.getElementById(id);
+
+// how the picture pipeline is tuned per place: light-shaft colour and density, bloom, reflections (see gfx/pipeline.js)
+const LOOK = {
+  shop: { rays: 0xffe2b8, shafts: 2, bloom: 0.8, ssr: 0.6 },
+  hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
+};
+// testing aid until the test hall's button exists: add ?hall to the address to open the hall instead of the shop
+const HALL = new URLSearchParams(location.search).has('hall');
 
 const store = createStore(localStorage, RA.report);
 const game = {
@@ -59,10 +70,11 @@ async function boot() {
 
   const camera = new PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 200);
   camera.position.set(8, 8.5, 17);
-  const shop = await createShop(renderer);
-  const pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, { rays: 0xffe2b8, shafts: 2, bloom: 0.8, ssr: 0.6 });
+  const place = HALL ? await createHall(renderer) : await createShop(renderer);
+  if (HALL) standShowbot(place);
+  const pipeline = createPipeline(renderer, place.scene, camera, place.sun, LOOK[HALL ? 'hall' : 'shop']);
 
-  const orbit = createOrbit(camera, renderer.domElement, shop.view);
+  const orbit = createOrbit(camera, renderer.domElement, place.view);
 
   const quality = createQuality(tier => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
@@ -81,16 +93,16 @@ async function boot() {
   });
 
   // compile every material before the first frame, so nothing stutters the first time it appears
-  await renderer.compileAsync(shop.scene, camera);
+  await renderer.compileAsync(place.scene, camera);
 
   const timer = new Timer();
   renderer.setAnimationLoop(now => {
     timer.update(now);
     const dt = Math.min(timer.getDelta(), 0.1);
     quality.frame(dt * 1000);
-    orbit.update();
+    orbit.update(dt);
     hannes.update();
-    shop.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
+    place.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
     pipeline.render();
   });
 
@@ -105,6 +117,14 @@ async function boot() {
   document.body.classList.add('ready');
   RA.started();
   loadPhysics();
+}
+
+/** The showcase robot on the hall's start spot, for scale (until real robots drive there). */
+function standShowbot(hall) {
+  const { bot } = showbot();
+  bot.position.fromArray(hall.spawn.pos);
+  bot.rotation.y = hall.spawn.yaw;
+  hall.scene.add(bot);
 }
 
 /**

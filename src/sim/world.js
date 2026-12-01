@@ -21,6 +21,16 @@ const WILD = 400;                     // a body further than this from the middl
 
 let ready = null;
 
+/** A rotation given as angles around x, then y, then z (radians, like three.js) as a quaternion for Rapier. */
+function quaternion([x, y, z]) {
+  const [cx, cy, cz] = [Math.cos(x / 2), Math.cos(y / 2), Math.cos(z / 2)];
+  const [sx, sy, sz] = [Math.sin(x / 2), Math.sin(y / 2), Math.sin(z / 2)];
+  return {
+    x: sx * cy * cz + cx * sy * sz, y: cx * sy * cz - sx * cy * sz,
+    z: cx * cy * sz + sx * sy * cz, w: cx * cy * cz - sx * sy * sz,
+  };
+}
+
 /** Start Rapier's WebAssembly (once; later calls reuse it). The game does this early, while the title shows. */
 export const startPhysics = () => (ready ??= RAPIER.init().catch(e => { ready = null; throw e; }));   // a failed start may be tried again
 
@@ -38,6 +48,18 @@ export async function createWorld() {
     addFloor(w, d, y = 0) {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, y - 0.5, 0));
       world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 0.5, d / 2).setFriction(0.9), body);
+      return body;
+    },
+
+    /**
+     * A place's fixed shapes (floor, walls, ramps …) as one fixed body. shapes: [{ type: 'box', size: [w, h, d],
+     * pos: [x, y, z], rot: [x, y, z] (radians, optional) }] – the `statics` a place gives (e.g. the test hall).
+     */
+    addStatics(shapes) {
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+      for (const { size: [w, h, d], pos: [x, y, z], rot = [0, 0, 0] } of shapes) {
+        world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setRotation(quaternion(rot)).setFriction(0.9), body);
+      }
       return body;
     },
 

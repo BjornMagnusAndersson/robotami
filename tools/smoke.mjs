@@ -1,10 +1,10 @@
 /* End-to-end checks of the built web app (docs/) in real Chrome. Run after npm run build (npm test runs it).
 
-   Covers: a clean start (no errors, something drawn), pressing "Byrja" with sound on, Hannes the helper (hello chip,
-   the name unfolds), the gear's short tap vs. hold, the sound and vibration settings (kept across a reload), every
-   sound rendered offline (no clipping, not silent, the right length), a damaged save (RA-S02, backup used), a bad
-   backup file (RA-S04), a good backup file (replaces the state), a game file that can't be downloaded (RA-A06), and
-   starting offline with every game file stored (also chunks that load later).
+   Covers: a clean start (no errors, something drawn), the test hall (?hall) starting cleanly, pressing "Byrja" with
+   sound on, Hannes the helper (hello chip, the name unfolds), the gear's short tap vs. hold, the sound, vibration and
+   font settings (kept across a reload), every sound rendered offline (no clipping, not silent, the right length), a
+   damaged save (RA-S02, backup used), a bad backup file (RA-S04), a good backup file (replaces the state), a game
+   file that can't be downloaded (RA-A06), and starting offline with every game file stored (also chunks that load later).
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure.
 
    Gotcha: the game saves when the page is hidden, so seeding localStorage while the game is open gets
@@ -93,7 +93,17 @@ try {
   const shot = await page.screenshot();
   ok(shot.length > 100000, `the 3D scene is drawn (screenshot ${Math.round(shot.length / 1024)} KB)`);
 
-  // 2. "Byrja" starts the sound (sound is on by default) and Hannes says hello with a chime: no errors
+  // 2. the test hall (?hall) starts cleanly too
+  const hall = await newPage(browser);
+  await hall.goto(url + '?hall');
+  await waitReady(hall);
+  await hall.waitForTimeout(2500);
+  ok((await codes(hall)).length === 0 && hall.errors.length === 0, `the test hall starts with no error codes (${await codes(hall)}) or console errors (${hall.errors.slice(0, 2)})`);
+  const hallShot = await hall.screenshot();
+  ok(hallShot.length > 100000, `the test hall is drawn (screenshot ${Math.round(hallShot.length / 1024)} KB)`);
+  await hall.context().close();
+
+  // 3. "Byrja" starts the sound (sound is on by default) and Hannes says hello with a chime: no errors
   ok(await page.evaluate(() => audioContexts.length) === 0, 'no sound is started before a tap');
   await page.click('#start');
   await page.waitForTimeout(800);
@@ -101,7 +111,7 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `starting with sound on: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
-  // 3. Hannes the helper: says hello after "Byrja"; his name unfolds into its words and folds again; a tap sends the chip away
+  // 4. Hannes the helper: says hello after "Byrja"; his name unfolds into its words and folds again; a tap sends the chip away
   ok(await page.locator('#hannesChip.show').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.hello, 'Hannes says hello after the start');
   /** The words (or letters) of Hannes's name as shown now, one per piece. */
   const name = () => page.locator('#hannesName .h-name').innerText().then(t => t.split('\n'));
@@ -115,13 +125,13 @@ try {
   await page.waitForTimeout(500);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, 'Hannes causes no errors');
 
-  // 4. the gear: a short tap only shows "Haltu inni", a hold opens the menu
+  // 5. the gear: a short tap only shows "Haltu inni", a hold opens the menu
   await page.locator('#gear').click();
   ok(await page.locator('#menu').isHidden(), 'a short tap on the gear does not open the menu');
   await openMenu(page);
   ok(await page.locator('#menu').isVisible(), 'holding the gear opens the grown-up menu');
 
-  // 5. sound, vibration and font settings: each tap plays a sample and saves; the choices are still there after a reload
+  // 6. sound, vibration and font settings: each tap plays a sample and saves; the choices are still there after a reload
   ok(await chosen(page, 'sound') === '1' && await chosen(page, 'volume') === '1' && await chosen(page, 'vibration') === '0',
     'the menu shows the default settings (sound on, full volume, vibration off)');
   await pick(page, 'volume', '0.4');
@@ -142,19 +152,19 @@ try {
     && await chosen(page, 'font') === 'andika' && await page.evaluate(() => document.documentElement.dataset.font) === 'andika',
     'after a reload the menu shows the saved settings, in the chosen font');
 
-  // 6. every sound, rendered offline: below the limiter's knee (0.6, so a single sound never leans on it), loud enough
+  // 7. every sound, rendered offline: below the limiter's knee (0.6, so a single sound never leans on it), loud enough
   //    to hear, and fading out within its stated length (the hum keeps going to the end)
   for (const [name, s] of Object.entries(await renderSounds(page))) {
     ok(s.peak < 0.6 && s.peak > 0.05 && s.end <= s.len && s.end >= s.len * 0.6,
       `sound ${name}: peak ${s.peak.toFixed(2)}, ends at ${s.end.toFixed(2)} s of ${s.len.toFixed(2)} s`);
   }
 
-  // 7. a bad backup file is refused and logged
+  // 8. a bad backup file is refused and logged
   await page.locator('#importFile').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
   await page.waitForTimeout(300);
   ok((await codes(page))[0] === 'RA-S04', 'a bad backup file logs RA-S04');
 
-  // 8. a good backup file replaces the state (the page reloads with it)
+  // 9. a good backup file replaces the state (the page reloads with it)
   const good = freshState(); good.settings.mathLevel = 3;
   await Promise.all([
     page.waitForEvent('load'),
@@ -163,7 +173,7 @@ try {
   ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).settings.mathLevel, KEY) === 3, 'a good backup file replaces the saved state');
   await page.context().close();
 
-  // 9. a damaged save: parked in .broken, the backup copy is used, RA-S02 logged
+  // 10. a damaged save: parked in .broken, the backup copy is used, RA-S02 logged
   page = await newPage(browser);
   const backup = JSON.stringify({ ...freshState(), lastBackup: '2026-11-30T12:00:00.000Z' });
   await seed(page, url, { [KEY]: '{oops', [KEY + '.backup']: backup });
@@ -173,14 +183,14 @@ try {
   ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).lastBackup, KEY) === '2026-11-30T12:00:00.000Z', 'the backup copy was loaded and saved');
   await page.context().close();
 
-  // 10. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)
+  // 11. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)
   page = await newPage(browser);
   await page.route('**/assets/app-*.css', route => route.abort());
   await seed(page, url, {});
   ok((await codes(page)).includes('RA-A06'), 'a game file that fails to download logs RA-A06');
   await page.context().close();
 
-  // 11. offline: once loaded, every file of the build is stored and the game starts again without internet
+  // 12. offline: once loaded, every file of the build is stored and the game starts again without internet
   page = await newPage(browser);
   await page.goto(url);
   await waitReady(page);

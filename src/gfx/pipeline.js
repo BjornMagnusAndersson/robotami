@@ -26,7 +26,7 @@ import { depthAwareBlend } from 'three/addons/tsl/display/depthAwareBlend.js';
 
 /**
  * Build the pipeline for a scene. `sun` is the light the shafts come from (it must cast shadows);
- * `look` tunes the place: { rays: colour of the light shafts, shafts: their density, bloom: strength,
+ * `look` tunes the place: { rays: colour of the light shafts, shafts: their density (0 = none), bloom: strength,
  * ssr: reflection strength }.
  */
 export function createPipeline(renderer, scene, camera, sun, look) {
@@ -57,18 +57,20 @@ export function createPipeline(renderer, scene, camera, sun, look) {
   reflections.maxDistance.value = 14;
   reflections.thickness.value = 0.4;
 
-  const shafts = godrays(depth, camera, sun);
-  shafts.density.value = look.shafts;
-  shafts.maxDensity.value = 0.75;
-  shafts.distanceAttenuation.value = 0.6;
-  const shaftsSoft = bilateralBlur(shafts.getTextureNode());
-
   const glow = bloom(beauty.getTextureNode('emissive'), look.bloom, 0.5);
 
-  // the shafts are blended onto the plain scene image (the blend samples it), then reflections and glow are added
-  const withShafts = depthAwareBlend(sceneColor, shaftsSoft.getTextureNode(), depth, camera, {
-    blendColor: uniform(color(look.rays)), edgeRadius: uniform(int(2)), edgeStrength: uniform(float(2)),
-  });
+  // light shafts (only where a place has them: shafts > 0) are blended onto the plain scene image (the blend samples
+  // it), then reflections and glow are added
+  const shafts = look.shafts > 0 ? godrays(depth, camera, sun) : null;
+  let withShafts = sceneColor;
+  if (shafts) {
+    shafts.density.value = look.shafts;
+    shafts.maxDensity.value = 0.75;
+    shafts.distanceAttenuation.value = 0.6;
+    withShafts = depthAwareBlend(sceneColor, bilateralBlur(shafts.getTextureNode()).getTextureNode(), depth, camera, {
+      blendColor: uniform(color(look.rays)), edgeRadius: uniform(int(2)), edgeStrength: uniform(float(2)),
+    });
+  }
   const smooth = traa(withShafts.add(reflections.rgb).add(glow), depth, motion, camera);
   const vignette = float(1).sub(screenUV.distance(vec2(0.5)).smoothstep(0.45, 0.85).mul(0.35));
   pipeline.outputNode = smooth.mul(vignette);
@@ -79,7 +81,7 @@ export function createPipeline(renderer, scene, camera, sun, look) {
     setQuality(effects) {
       occlusion.resolutionScale = effects;
       reflections.resolutionScale = effects;
-      shafts.resolutionScale = effects;
+      if (shafts) shafts.resolutionScale = effects;
     },
   };
 }

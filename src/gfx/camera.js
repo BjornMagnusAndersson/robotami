@@ -1,19 +1,27 @@
 /* ---------------------------------------------------------------
    The orbit camera for a place: one finger orbits, pinch zooms, no
-   panning, always looking at the robot. It stays in front of the robot
-   (it can't swing round behind it into the back wall), and it can never
-   leave the room: if a move would put it through a wall, the floor or
-   the ceiling, it slides in closer along its line of sight instead –
-   like the camera in most 3D games.
+   panning, always looking at the robot. In the shop it stays in front
+   of the robot (it can't swing round behind it into the back wall).
+   It can never leave the room: if the spot he chose is behind a wall,
+   the floor or the ceiling, the camera slides in closer along its line
+   of sight instead – like the camera in most 3D games – and goes back
+   out by itself when there is room again. If there is too little room
+   even for that (the robot drove up to a wall the camera is behind),
+   it rises up and looks down over the robot instead.
+   When the robot drives (the test hall), follow() gives the camera a
+   new point to look at, and it glides after it, keeping its angle
+   and distance.
    --------------------------------------------------------------- */
 import { Box3, Ray, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const MARGIN = 1.2;            // keep this far (units) from walls, floor and ceiling
+const FOLLOW = 4;              // how quickly the camera catches up with a moving robot (per second; higher = snappier)
+const UP = new Vector3(0, 1, 0);
 
 /**
  * view: { target (Vector3), bounds: { min, max } of the room (Vector3), arc: how far it may swing left/right of
- * straight ahead (radians) }.
+ * straight ahead (radians; Infinity = all the way round), eye: where the camera starts (optional) }.
  */
 export function createOrbit(camera, element, view) {
   const controls = new OrbitControls(camera, element);
@@ -22,21 +30,50 @@ export function createOrbit(camera, element, view) {
     minAzimuthAngle: -view.arc, maxAzimuthAngle: view.arc,
   });
   controls.target.copy(view.target);
+  if (view.eye) camera.position.copy(view.eye);
+  const wanted = camera.position.clone();                    // where he put the camera (before the room pushed it)
+  const goal = view.target.clone(), move = new Vector3();
   const inside = new Box3(view.bounds.min.clone().addScalar(MARGIN), view.bounds.max.clone().subScalar(MARGIN));
-  const ray = new Ray(), exit = new Vector3(), dir = new Vector3();
+  const ray = new Ray(), exit = new Vector3(), dir = new Vector3(), flat = new Vector3();
+  const highest = Math.PI / 2 - controls.minPolarAngle;      // the steepest the camera may look down (radians)
+
+  /** How far the camera can go from the robot in direction d before it leaves the room. */
+  function room(d) {
+    ray.set(controls.target, d);
+    return ray.intersectBox(inside, exit) ? exit.distanceTo(controls.target) : Infinity;
+  }
+
+  /** Move the camera from where he wants it to the nearest spot inside the room that still sees the robot. */
+  function fitInRoom() {
+    dir.subVectors(camera.position, controls.target);
+    const distance = dir.length();
+    dir.divideScalar(distance);
+    let space = room(dir);
+    if (distance <= space) return;
+    if (space < controls.minDistance) {
+      // too close to a wall: rise up (keeping the side it looks from) until the near distance fits
+      flat.set(dir.x, 0, dir.z).normalize();
+      const rise = Math.min(highest, Math.max(Math.asin(dir.y), Math.acos(Math.min(1, room(flat) / controls.minDistance))));
+      dir.copy(flat).multiplyScalar(Math.cos(rise)).addScaledVector(UP, Math.sin(rise));
+      space = Math.min(controls.minDistance, room(dir));
+    }
+    camera.position.copy(controls.target).addScaledVector(dir, space);
+    camera.lookAt(controls.target);
+  }
 
   return {
     controls,
-    /** Call once per frame: apply the finger's movement, then keep the camera inside the room. */
-    update() {
+    /** Look at a new point from now on (the robot as it drives); the camera glides after it. */
+    follow(point) { goal.copy(point); },
+    /** Call once per frame (dt = seconds since the last one): follow, apply the finger's movement, stay inside the room. */
+    update(dt) {
+      camera.position.copy(wanted);
+      move.subVectors(goal, controls.target).multiplyScalar(1 - Math.exp(-FOLLOW * dt));
+      controls.target.add(move);
+      camera.position.add(move);
       controls.update();
-      dir.subVectors(camera.position, controls.target);
-      const distance = dir.length();
-      ray.set(controls.target, dir.normalize());
-      if (ray.intersectBox(inside, exit)) {
-        const room = exit.distanceTo(controls.target);
-        if (distance > room) camera.position.copy(controls.target).addScaledVector(dir, room);
-      }
+      wanted.copy(camera.position);
+      fitInRoom();
     },
   };
 }
