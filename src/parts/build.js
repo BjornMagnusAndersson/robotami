@@ -1,0 +1,76 @@
+/* ---------------------------------------------------------------
+   Build a robot from its saved data: the meshes to draw, and a plain
+   description of its physics bodies (colliders, masses, joints) that
+   src/sim/robot.js turns into Rapier bodies. This file never touches
+   Rapier, so the shop can show robots without loading physics.
+
+   The robot's three.js group holds one node per rigid group (see
+   robot.js); physics moves those nodes, and each part's meshes sit
+   inside the node of the group it belongs to.
+   --------------------------------------------------------------- */
+import { Group, Matrix4, Euler, Quaternion, Vector3 } from 'three/webgpu';
+import { gem, metal, GEMS } from '../gfx/paint.js';
+import { cleanRobot, placeParts } from './robot.js';
+
+/** The materials a part paints itself with: main (gem coat or bare metal), metal (joints, trim), stripe. */
+export const lookOf = paint => ({
+  main: paint.main in GEMS ? gem(paint.main) : metal(paint.main),
+  metal: metal(paint.metal),
+  stripe: paint.stripe ? gem(paint.stripe.color) : null,
+});
+
+/** The matrix of a collider shape's own position and turn. */
+const shapeMatrix = s => new Matrix4().compose(new Vector3(...(s.pos || [0, 0, 0])),
+  new Quaternion().setFromEuler(new Euler(...(s.rot || [0, 0, 0]))), new Vector3(1, 1, 1));
+
+/** Copy a matrix into an object's position, rotation and scale. */
+const setMatrix = (obj, m) => m.decompose(obj.position, obj.quaternion, obj.scale);
+
+/**
+ * Build a robot. `report` logs problems (RA.report in the game): unknown ids (RA-S06), a part whose build()
+ * throws (RA-D01, the part is drawn without it but still works).
+ * Returns { robot (cleaned data), group (three.js), parts, bodies } where every body is
+ * { key, node, frame, parent, joint, colliders: [{ ...shape, matrix, mass }] } with matrices in the body's frame.
+ */
+export function buildRobot(data, report) {
+  const robot = cleanRobot(data, report);
+  const { parts, groups } = placeParts(robot);
+  const group = new Group();
+  const bodies = new Map(), inverse = new Map();      // inverse: robot space → the body's own frame
+  for (const g of groups.values()) {
+    const node = new Group();
+    node.name = g.key;
+    setMatrix(node, g.frame);
+    group.add(node);
+    bodies.set(g.key, { ...g, node, colliders: [] });
+    inverse.set(g.key, g.frame.clone().invert());
+  }
+
+  for (const p of parts) {
+    const own = bodies.get(p.group), toOwn = inverse.get(p.group);
+    const mainShapes = p.def.collider;
+    for (const s of mainShapes) {
+      own.colliders.push({ ...s, mass: p.def.mass / mainShapes.length, matrix: toOwn.clone().multiply(p.matrix).multiply(shapeMatrix(s)) });
+    }
+    for (const [name, link] of Object.entries(p.def.links)) {
+      const key = `${p.n}:${name}`, pivot = inverse.get(key).clone().multiply(p.matrix).multiply(new Matrix4().makeTranslation(...link.pos));
+      for (const s of link.collider) bodies.get(key).colliders.push({ ...s, mass: link.mass / link.collider.length, matrix: pivot.clone().multiply(shapeMatrix(s)) });
+    }
+    try {
+      const mesh = p.def.build(lookOf(p.paint));
+      mesh.updateMatrixWorld(true);
+      // each moving piece's meshes go into its own body node, keeping where they were on the part
+      for (const name of Object.keys(p.def.links)) {
+        const piece = mesh.getObjectByName(name);
+        if (!piece) continue;
+        const key = `${p.n}:${name}`;
+        setMatrix(piece, inverse.get(key).clone().multiply(p.matrix).multiply(piece.matrixWorld));
+        bodies.get(key).node.add(piece);
+      }
+      setMatrix(mesh, toOwn.clone().multiply(p.matrix));
+      mesh.userData.n = p.n;
+      own.node.add(mesh);
+    } catch (e) { report('RA-D01', p.def.id, e); }
+  }
+  return { robot, group, parts, bodies: [...bodies.values()] };
+}

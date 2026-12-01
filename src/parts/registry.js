@@ -1,0 +1,92 @@
+/* ---------------------------------------------------------------
+   The part catalogue. Every part file calls PARTS.add({...}) once per
+   part (the standard is in PARTS.md in the notes). A part says:
+     id, family          saved in robots: NEVER rename or reuse an id
+     mass, power, level, draw, paint, stripeZones   (see PARTS.md)
+     size [w, h, d]      the box the whole part fits in (checked by the validator)
+     sockets             places other parts snap on: { id, pos, normal, size, link? }
+                         `link` = the moving piece the socket sits on (e.g. a servo's disk)
+     collider            simple physics shapes of the part's fixed piece (see SHAPES)
+     links               moving pieces with their own physics body and a joint, by name:
+                         { pos, axis, joint, mass, collider, limits? }
+                         joint 'motor' spins freely (wheels), 'servo' turns to an angle,
+                         'finger' opens and closes (claws)
+     port, sparkPoint, smokePoint   positions for the wire end and the effects
+     build(look)         makes the three.js meshes. A child named like a link holds that
+                         link's meshes, placed at the link's pos (the game moves it with physics).
+   Positions are in the part's own units: origin = where it attaches, +Y = away from its parent.
+   --------------------------------------------------------------- */
+
+export const FAMILIES = ['brain', 'power', 'chassis', 'mover', 'tool', 'sensor', 'look'];
+export const POWER = ['none', 'motor', 'servo', 'claw', 'tool', 'light', 'sensor', 'source'];
+export const JOINTS = ['motor', 'servo', 'finger'];
+// collider shapes: box { size: [w, h, d] }, ball { r }, cylinder { r, h } and capsule { r, h } stand on +Y;
+// every shape can have pos [x, y, z] and rot [x, y, z] (radians), and friction (default 0.8)
+export const SHAPES = ['box', 'ball', 'cylinder', 'capsule'];
+
+const byId = new Map();
+
+/** True for an [x, y, z] list of numbers. */
+const isVec = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+
+/** Problems with a list of collider shapes (empty list = fine). */
+function shapeProblems(where, shapes) {
+  if (!Array.isArray(shapes) || !shapes.length) return [`${where}: needs at least one collider shape`];
+  return shapes.flatMap((s, i) => [
+    !SHAPES.includes(s.type) && `${where} collider ${i}: unknown type ${s.type}`,
+    s.type === 'box' && !isVec(s.size) && `${where} collider ${i}: box needs size [w, h, d]`,
+    s.type !== 'box' && !(s.r > 0) && `${where} collider ${i}: needs r`,
+    (s.type === 'cylinder' || s.type === 'capsule') && !(s.h > 0) && `${where} collider ${i}: needs h`,
+    s.pos && !isVec(s.pos) && `${where} collider ${i}: pos must be [x, y, z]`,
+    s.rot && !isVec(s.rot) && `${where} collider ${i}: rot must be [x, y, z]`,
+  ]).filter(Boolean);
+}
+
+/** Every problem with a part definition, as a list of plain sentences (empty list = the part is fine). */
+export function partProblems(def) {
+  const links = def.links || {};
+  const problems = [
+    !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(def.id || '') && `id "${def.id}" must be lowercase words joined by -`,
+    !FAMILIES.includes(def.family) && `family "${def.family}" is not one of ${FAMILIES.join(', ')}`,
+    !POWER.includes(def.power) && `power "${def.power}" is not one of ${POWER.join(', ')}`,
+    !(def.mass > 0) && 'mass must be above 0',
+    !isVec(def.size) && 'size must be [w, h, d]',
+    typeof def.build !== 'function' && 'build(look) is missing',
+    !Array.isArray(def.sockets) && 'sockets must be a list',
+    ...shapeProblems('part', def.collider),
+  ];
+  const ids = new Set();
+  for (const s of def.sockets || []) {
+    problems.push(
+      ids.has(s.id) && `socket "${s.id}" appears twice`,
+      !isVec(s.pos) && `socket "${s.id}": pos must be [x, y, z]`,
+      !(isVec(s.normal) && Math.abs(Math.hypot(...s.normal) - 1) < 1e-6) && `socket "${s.id}": normal must be a unit [x, y, z]`,
+      s.link && !links[s.link] && `socket "${s.id}": link "${s.link}" does not exist`,
+    );
+    ids.add(s.id);
+  }
+  for (const [name, l] of Object.entries(links)) {
+    problems.push(
+      !JOINTS.includes(l.joint) && `link "${name}": joint must be one of ${JOINTS.join(', ')}`,
+      !isVec(l.pos) && `link "${name}": pos must be [x, y, z]`,
+      !(isVec(l.axis) && Math.abs(Math.hypot(...l.axis) - 1) < 1e-6) && `link "${name}": axis must be a unit [x, y, z]`,
+      !(l.mass > 0) && `link "${name}": mass must be above 0`,
+      ...shapeProblems(`link "${name}"`, l.collider),
+    );
+  }
+  return problems.filter(Boolean);
+}
+
+export const PARTS = {
+  /** Add a part to the catalogue. A broken definition is a programming mistake, so it stops with a clear message. */
+  add(def) {
+    const problems = partProblems(def);
+    if (byId.has(def.id)) problems.push(`id "${def.id}" is already used`);
+    if (problems.length) throw new Error(`Part ${def.id}: ${problems.join('; ')}`);
+    byId.set(def.id, Object.freeze({ links: {}, stripeZones: [], level: 1, draw: 0, ...def }));
+  },
+  /** The part with this id, or undefined. */
+  get: id => byId.get(id),
+  /** Every part, in the order they were added. */
+  all: () => [...byId.values()],
+};
