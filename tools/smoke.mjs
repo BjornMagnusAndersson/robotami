@@ -8,7 +8,9 @@
    damaged save (RA-S02, backup used), a bad backup file (RA-S04), a good backup file (replaces the state), a game
    file that can't be downloaded (RA-A06), starting offline with every game file stored (also chunks that load
    later: the test hall opens offline too), and the paint screen (paint the whole robot, stripes on and off, one
-   tapped part, a dragged colour, saved and shown again after a reload).
+   tapped part, a dragged colour, saved and shown again after a reload), memory after many paints and many trips to
+   the hall, and at the end a short pass of the monkey
+   (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure.
 
    Gotcha: the game saves when the page is hidden, so seeding localStorage while the game is open gets
@@ -16,9 +18,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, settled } from './browser.mjs';
+import { openChrome, newPage, waitReady, settled, holdDrive, holdGear } from './browser.mjs';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
+import { runMonkey } from './monkey.mjs';
 
 let fails = 0;
 /** Print one check's result. */
@@ -72,17 +75,8 @@ const squares = page => page.locator('#odometer').getAttribute('data-squares').t
 
 /** Hold a drive button (up, down, left, right, armUp, armDown, open, close) for ms milliseconds, then wait for the robot to stop. */
 async function hold(page, key, ms) {
-  const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up();
+  await holdDrive(page, key, ms);
   await page.waitForTimeout(1200);
-}
-
-/** Hold the gear for 1.1 s (opens the grown-up menu). */
-async function openMenu(page) {
-  const box = await page.locator('#gear').boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down(); await page.waitForTimeout(1100); await page.mouse.up();
 }
 
 const chrome = await openChrome();
@@ -176,7 +170,7 @@ try {
   // 6. the gear: a short tap only shows "Haltu inni", a hold opens the menu
   await page.locator('#gear').click();
   ok(await page.locator('#menu').isHidden(), 'a short tap on the gear does not open the menu');
-  await openMenu(page);
+  await holdGear(page);
   ok(await page.locator('#menu').isVisible(), 'holding the gear opens the grown-up menu');
 
   // 7. sound, vibration and font settings: each tap plays a sample and saves; the choices are still there after a reload
@@ -195,7 +189,7 @@ try {
   await waitReady(page);
   const settings = await page.evaluate(k => JSON.parse(localStorage.getItem(k)).settings, KEY);
   ok(settings.volume === 0.4 && settings.vibration === 2 && settings.sound === false && settings.font === 'andika', `the settings are saved (${JSON.stringify(settings)})`);
-  await openMenu(page);
+  await holdGear(page);
   ok(await chosen(page, 'sound') === '0' && await chosen(page, 'volume') === '0.4' && await chosen(page, 'vibration') === '2'
     && await chosen(page, 'font') === 'andika' && await page.evaluate(() => document.documentElement.dataset.font) === 'andika',
     'after a reload the menu shows the saved settings, in the chosen font');
@@ -336,7 +330,33 @@ try {
   await page.click('#paintOpen');
   ok(await page.locator('#paint').isHidden(), '"Búið" closes the panel');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded painted robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+
+  // 15. memory: painting again and again, and going to the hall and back again and again, must not pile up
+  //     (each paint builds the robot anew, each change of place builds a new picture pipeline)
+  const cdp = await page.context().newCDPSession(page);
+  /** The page's memory in MB, after a forced clean-up. */
+  const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6; };
+  /** To the hall and back to the shop. */
+  const trip = async () => { await page.click('#test'); await settled(page, 'hall'); await page.click('#back'); await settled(page, 'shop'); };
+  await trip();                                          // the hall is built on the first visit: that memory stays
+  const before = await heap();
+  await page.click('#paintOpen');
+  for (let i = 0; i < 40; i++) await tapPaint('main', ['ruby', 'sapphire', 'emerald', 'amber'][i % 4]);
+  await page.click('#paintOpen');
+  for (let i = 0; i < 4; i++) await trip();
+  const grown = await heap() - before;
+  ok(grown < 20, `40 paints and 4 trips to the hall don't pile up memory (${grown.toFixed(1)} MB more; a leak gives 50)`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `and cause no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
+
+  // 16. the monkey: chaotic play on a touch screen for a short while, with its health checks
+  const seconds = Number(process.env.MONKEY ?? 40);
+  if (seconds) {
+    const monkey = await runMonkey({ browser, url, seed: 1, seconds });
+    console.log(monkey.summary);
+    ok(monkey.ok, `the monkey played for ${seconds} s and the game stayed healthy${monkey.ok ? '' : ` – ${monkey.failure} (saved in ${monkey.folder})`}`);
+    ok(['shop', 'hall'].every(p => monkey.places.includes(p)), `the monkey was in the shop and in the hall (${monkey.places})`);
+  }
 } finally { await chrome.close(); }
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

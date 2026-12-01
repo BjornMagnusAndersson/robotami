@@ -21,7 +21,7 @@ import {
   positionWorld, uv, vec3, float, mix, step, smoothstep, fract, length, color, mx_fractal_noise_float, mx_noise_float, uniform,
 } from 'three/tsl';
 import { RectAreaLightTexturesLib } from 'three/addons/lights/RectAreaLightTexturesLib.js';
-import { roundBox, cylinder, ball, tyre, rod, lathe } from '../gfx/shapes.js';
+import { roundBox, cylinder, ball, tyre, rod, lathe, release } from '../gfx/shapes.js';
 import { gem, metal, glow, rubber } from '../gfx/paint.js';
 import { bake } from '../gfx/merge.js';
 import { drawBlueprints } from '../gfx/blueprint.js';
@@ -243,7 +243,7 @@ export async function createShop(renderer) {
   function showRobot(data) {
     for (const old of [...turntable.children]) {
       turntable.remove(old);
-      old.traverse(o => { if (o.isInstancedMesh) o.dispose(); });   // bolts: each robot has its own instance lists
+      release(old);
     }
     const built = buildRobot(data, RA.report);
     built.group.position.y = 0.3;                     // the turntable's top

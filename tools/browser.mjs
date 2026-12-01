@@ -15,9 +15,9 @@ export async function openChrome(root) {
   return { browser, url: `http://localhost:${port}/`, close: async () => { await browser.close(); server.close(); } };
 }
 
-/** Open a page that collects console errors in page.errors. */
-export async function newPage(browser, { width = 1180, height = 820 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+/** Open a page that collects console errors in page.errors. touch = true makes it a touch screen (like the iPad). */
+export async function newPage(browser, { width = 1180, height = 820, touch = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch });
   const page = await context.newPage();
   page.errors = [];
   page.on('console', m => { if (m.type() === 'error') page.errors.push(`${m.text()} ${m.location().url || ''}`.trim()); });
@@ -30,3 +30,31 @@ export const settled = (page, place) => page.waitForFunction(p => document.body.
 
 /** Wait until the game says it is ready (the start button shows) or gave up on 3D. */
 export const waitReady = page => page.waitForFunction(() => document.body.classList.contains('ready') || document.getElementById('status').textContent.length > 20, null, { timeout: 60000 });
+
+/** Hold a drive button of the test hall (up down left right armUp armDown open close) for ms milliseconds. */
+export async function holdDrive(page, key, ms) {
+  const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up();
+}
+
+/** Hold the gear for 1.1 s (opens the grown-up menu). */
+export async function holdGear(page) {
+  const box = await page.locator('#gear').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); await page.waitForTimeout(1100); await page.mouse.up();
+}
+
+/** Turn the camera: drag (dx, dy) pixels across the 3D view, starting a third of the way down the middle of the screen. */
+export async function orbit(page, dx, dy) {
+  const { width, height } = page.viewportSize();
+  await page.mouse.move(width / 2, height / 3); await page.mouse.down();
+  await page.mouse.move(width / 2 + dx, height / 3 + dy, { steps: 25 }); await page.mouse.up();
+}
+
+/** Zoom the camera: scroll n steps closer (negative: further away) over the 3D view. */
+export async function zoom(page, n) {
+  const { width, height } = page.viewportSize();
+  await page.mouse.move(width / 2, height / 3);
+  for (let i = 0; i < Math.abs(n); i++) await page.mouse.wheel(0, n > 0 ? -200 : 200);
+}

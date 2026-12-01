@@ -7,7 +7,7 @@ import { PARTS, partProblems } from '../../src/parts/registry.js';
 import { cleanRobot, placeParts, MAX_PARTS } from '../../src/parts/robot.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
-import { addRobot } from '../../src/sim/robot.js';
+import { addRobot, reachBelow } from '../../src/sim/robot.js';
 import { upgrade } from '../../src/core/save.js';
 
 const QUARTER = Math.PI / 2;
@@ -102,6 +102,15 @@ test('colour keys must really be colours (not names every object has)', () => {
   const r = { id: 'x', parts: [{ n: 1, part: 'test-car', paint: { main: 'constructor', metal: 'toString', stripe: { pattern: 'racing', color: '__proto__' } } }] };
   assert.deepEqual(cleanRobot(r, report).parts[0].paint, { main: 'emerald', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' } });
   assert.equal(list.length, 3);
+});
+
+test('stripes with an unknown pattern are left off and reported (RA-S06), like an unknown colour', () => {
+  const { list, report } = reports();
+  const r = { id: 'x', parts: [{ n: 1, part: 'test-car', paint: { main: 'ruby', metal: 'steel', stripe: { pattern: 'tartan', color: 'amber' } } }] };
+  assert.equal(cleanRobot(r, report).parts[0].paint.stripe, null);
+  assert.deepEqual(list, ['RA-S06 stripe:tartan']);
+  cleanRobot({ id: 'x', parts: [{ n: 1, part: 'test-car', paint: { main: 'ruby', metal: 'steel', stripe: null } }] }, report);
+  assert.equal(list.length, 1, 'no stripes at all is not a problem');
 });
 
 test('only the first part without a parent can be the root', () => {
@@ -208,6 +217,49 @@ test('a servo turns to its angle, reset puts the robot back', async () => {
   assert.ok(new Vector3().copy(bot.main.translation()).distanceTo(new Vector3(5, 0.05, 5)) < 1e-6, 'reset moves it back');
   for (let i = 0; i < 1 / STEP; i++) w.step();
   assert.ok(Math.abs(diskAngle()) < 0.05, `and the servo stays straight after reset (${diskAngle().toFixed(3)})`);
+  w.dispose();
+});
+
+test('a servo told to go far past its limit goes to the limit and stays on its pivot', async () => {
+  const w = await createWorld();
+  w.addFloor(200, 200);
+  const r = { id: 's', parts: [{ n: 1, part: 'test-car' }, { n: 2, part: 'test-servo', on: [1, 'top'] }, { n: 3, part: 'test-box', on: [2, 'disk'] }] };
+  const bot = addRobot(w, buildRobot(r, () => {}), { pos: [0, 0.05, 0] });
+  let fastest = 0;
+  for (const angle of [40, -1000, Infinity, NaN]) {
+    bot.aim('2:disk', angle);
+    for (let i = 0; i < 0.5 / STEP; i++) { w.step(); fastest = Math.max(fastest, Math.hypot(...Object.values(bot.body('2:disk').angvel()))); }
+  }
+  const car = bot.main.translation(), disk = bot.body('2:disk').translation();
+  const turn = new Quaternion().copy(bot.main.rotation()).invert().multiply(new Quaternion().copy(bot.body('2:disk').rotation()));
+  assert.ok(fastest < 200, `the disk never spins wildly (fastest ${fastest.toFixed(1)} rad/s; a swing from limit to limit peaks near 70)`);
+  assert.ok(Math.hypot(disk.x - car.x, disk.y - car.y - 2.1, disk.z - car.z) < 0.05, 'the disk is still on its pivot');
+  assert.ok(Math.abs(new Euler().setFromQuaternion(turn, 'YXZ').y - QUARTER) < 0.08, 'it stands at its limit (the last real order: as far as it goes)');
+  assert.equal(bot.isWild(), false);
+  w.dispose();
+});
+
+test('driving with something that is not a number drives nothing', async () => {
+  const { w, bot, p } = await driveCar(1, NaN, NaN);
+  assert.ok(!bot.isWild() && Math.hypot(p.x, p.z) < 0.1, `the car stands still (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+  w.dispose();
+});
+
+test('a robot that reaches below its root starts standing on its lowest point, not stuck in the floor', async () => {
+  // a second car on the front of the first, tipped forward: its body hangs 0.95 below the first car's wheels
+  const r = { id: 'd', parts: [{ n: 1, part: 'test-car' }, { n: 2, part: 'test-car', on: [1, 'front'] }] };
+  const built = buildRobot(r, () => {});
+  assert.ok(Math.abs(reachBelow(built) - 0.95) < 1e-9, `it reaches ${reachBelow(built)} below its origin`);
+  assert.equal(reachBelow(buildRobot(car(), () => {})), 0, 'a plain car stands on its origin');
+  const w = await createWorld();
+  w.addFloor(200, 200);
+  const bot = addRobot(w, built, { pos: [3, 0.05, 4] });
+  assert.ok(Math.abs(bot.main.translation().y - 1) < 1e-6, 'it is lifted by what hangs below');
+  let fastest = 0;
+  for (let i = 0; i < 1 / STEP; i++) { w.step(); fastest = Math.max(fastest, Math.hypot(...Object.values(bot.main.linvel()))); }
+  assert.ok(fastest < 15 && !bot.isWild(), `nothing throws it (fastest ${fastest.toFixed(1)} units/s)`);
+  bot.reset();
+  assert.ok(Math.abs(bot.main.translation().y - 1) < 1e-6, 'and "start again" lifts it the same way');
   w.dispose();
 });
 

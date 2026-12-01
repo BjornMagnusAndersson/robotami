@@ -10,7 +10,10 @@
     "check": "node tools/check-comments.mjs",
     "shot": "node tools/shot.mjs",
     "serve": "node tools/serve.mjs",
-    "parts": "node tools/parts.mjs"
+    "parts": "node tools/parts.mjs",
+    "fuzz": "node tools/fuzz.mjs",
+    "monkey": "node tools/monkey.mjs",
+    "sweep": "node tools/sweep.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "0.21.0",

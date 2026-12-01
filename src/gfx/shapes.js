@@ -18,6 +18,16 @@ function geo(key, make) {
   return geoms.get(key);
 }
 
+/**
+ * Tell the renderer to forget what it kept for drawing everything under `root`. It keeps drawing data (GPU buffers
+ * too) for every mesh it has drawn, once per pass of the picture pipeline, and frees it only when it is told the
+ * mesh, its material or its geometry is gone – and our materials and geometries are shared and live on. So this
+ * must be called for a robot that was built again, and for a place when its pipeline goes (gfx/pipeline.js);
+ * without it every robot ever shown and every visit to a place stays in memory. Things that are drawn again get
+ * fresh data by themselves. The shared geometries and materials are kept.
+ */
+export const release = root => root.traverse(o => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.dispose(); });
+
 /** Put an object at a position (and optional rotation, radians) and return it, so a part reads as one line per piece. */
 export const at = (o, x, y, z, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
 

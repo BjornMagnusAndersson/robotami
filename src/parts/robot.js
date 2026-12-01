@@ -31,8 +31,8 @@ export const MAIN = 'main';                       // the key of the root's rigid
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * A part's paint with every slot checked: a known colour key, or the part's default. Unknown keys are reported
- * (RA-S06) – they mean someone renamed a colour.
+ * A part's paint with every slot checked: a known colour key, or the part's default; stripes with an unknown pattern
+ * are left off. Unknown keys are reported (RA-S06) – they mean someone renamed a colour or a pattern.
  */
 function cleanPaint(p, def, report) {
   const want = { ...def.paint, ...(isObj(p) ? p : {}) };
@@ -42,8 +42,9 @@ function cleanPaint(p, def, report) {
     if (key !== undefined) report('RA-S06', `colour:${key}`);
     return fallback;
   };
-  const stripe = isObj(want.stripe) && STRIPES.includes(want.stripe.pattern)
-    ? { pattern: want.stripe.pattern, color: known(want.stripe.color, [GEMS], 'amber') } : null;
+  const striped = isObj(want.stripe) && STRIPES.includes(want.stripe.pattern);
+  if (isObj(want.stripe) && !striped) report('RA-S06', `stripe:${want.stripe.pattern}`);
+  const stripe = striped ? { pattern: want.stripe.pattern, color: known(want.stripe.color, [GEMS], 'amber') } : null;
   return { main: known(want.main, [GEMS, METALS], def.paint.main), metal: known(want.metal, [METALS], def.paint.metal), stripe };
 }
 
