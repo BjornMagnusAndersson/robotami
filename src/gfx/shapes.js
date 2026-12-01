@@ -31,7 +31,8 @@ function mesh(geometry, material, x = 0, y = 0, z = 0) {
 
 /**
  * A rounded box: the main shape of bodies, heads and panels. Bevel = how round the edges are; segments = how smooth
- * the rounding is (fewer triangles: 1 is enough for big things seen from afar, like a hall's walls).
+ * the bevel is: 4 for robot parts seen up close, 2 for room props (a third of the triangles), 1 for big things far
+ * away, like a hall's walls.
  */
 export const roundBox = (w, h, d, material, bevel = 0.18, segments = 4) =>
   mesh(geo(`rb:${w}:${h}:${d}:${bevel}:${segments}`, () => new RoundedBoxGeometry(w, h, d, segments, Math.min(bevel, w / 2, h / 2, d / 2))), material);
@@ -67,9 +68,12 @@ export function rod(a, b, r, material) {
   return m;
 }
 
-/** A lathe: spin a side profile ([[radius, height], …] from bottom to top) around the Y axis. Tyres, lamp shades. */
+/**
+ * A lathe: spin a side profile ([[radius, height], …] from bottom to top) around the Y axis. Tyres, lamp shades.
+ * Sides = how many steps around (fewer for small things far away).
+ */
 export const lathe = (profile, material, sides = 48) =>
-  mesh(geo(`la:${profile.join(';')}:${sides}`, () => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides)), material);
+  mesh(geo(`la:${sides}:${profile.join(';')}`, () => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides)), material);
 
 /** A ball (sides = segments around it). */
 export const ball = (r, material, sides = 32) =>
@@ -81,10 +85,11 @@ export const capsule = (r, len, material, sides = 16) =>
 
 /**
  * A chunky tyre around the Y axis, made by spinning a rounded profile (a lathe):
- * radius r, width w, with soft rounded shoulders like a toy tyre. sides = segments around it.
+ * radius r, width w, with soft rounded shoulders like a toy tyre. Also used for rings (spanner ends, coils).
+ * Sides = smoothness around; small rings in the room use fewer (the rounded edge gets fewer steps too).
  */
 export function tyre(r, w, material, sides = 48) {
-  const shoulder = w * 0.32, steps = sides / 4, profile = [[r * 0.62, -w / 2]];
+  const shoulder = w * 0.32, profile = [[r * 0.62, -w / 2]], steps = Math.max(4, Math.round(sides / 4));
   for (let i = 0; i <= steps; i++) {                    // round the outer edge in a half circle, bottom to top
     const a = -Math.PI / 2 + (i / steps) * Math.PI;
     profile.push([r - shoulder + Math.cos(a) * shoulder, Math.sin(a) * (w / 2)]);

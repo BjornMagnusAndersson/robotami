@@ -1,9 +1,13 @@
 /* ---------------------------------------------------------------
-   Vélaverkstæðið – the mechanics shop (M0: the beauty test).
-   A cosy workshop corner: polished concrete floor, a pegboard wall
+   Vélaverkstæðið – the mechanics shop.
+   A busy robot workshop: polished concrete floor, a pegboard wall
    with tools, a window with Icelandic mountains, a workbench with a
    turntable, a desk lamp, and the showcase robot. Afternoon sun comes
    through the window: real shadows, light shafts and dust in the beam.
+   The rest of the dressing (tool chests, racks of parts, soldering
+   station, charging dock, blueprints) is in shop-props.js, the helper
+   arms on their ceiling rail in helper-arms.js.
+   Everything that stands still is baked into one mesh per material.
    The room is captured into an environment map once, so the robot's
    paint and metal reflect the actual room (the window, the lamp …).
 
@@ -14,13 +18,18 @@ import {
   MeshStandardNodeMaterial, MeshBasicNodeMaterial, DoubleSide, Color,
 } from 'three/webgpu';
 import {
-  positionWorld, uv, vec3, float, mix, step, smoothstep, fract, length, color, mx_fractal_noise_float, mx_noise_float,
+  positionWorld, uv, vec3, float, mix, step, smoothstep, fract, length, color, mx_fractal_noise_float, mx_noise_float, uniform,
 } from 'three/tsl';
 import { RectAreaLightTexturesLib } from 'three/addons/lights/RectAreaLightTexturesLib.js';
-import { roundBox, cylinder, capsule, ball, tyre, rod, lathe } from '../gfx/shapes.js';
+import { roundBox, cylinder, ball, tyre, rod, lathe } from '../gfx/shapes.js';
 import { gem, metal, glow, rubber } from '../gfx/paint.js';
+import { bake } from '../gfx/merge.js';
+import { drawBlueprints } from '../gfx/blueprint.js';
 import { createDust } from '../gfx/dust.js';
+import { createSmoke } from '../gfx/smoke.js';
 import { showbot } from './showbot.js';
+import { shopProps, screwdriver } from './shop-props.js';
+import { helperArms } from './helper-arms.js';
 
 const ROOM = { x0: -19, x1: 24, z0: -7, z1: 30, y0: -9, y1: 20 };
 const WIN = { x: ROOM.x0, y0: 2, y1: 12, z0: -3.5, z1: 5.5 };       // the window opening in the left wall
@@ -118,16 +127,6 @@ function room() {
   return g;
 }
 
-/** A hanging screwdriver: gem handle, steel shaft. */
-function screwdriver(hex, x, y) {
-  const g = new Group();
-  g.add(capsule(0.28, 1.3, gem(hex)));
-  const shaft = cylinder(0.07, 2.2, metal('steel'), 12); shaft.position.y = -1.8;
-  g.add(shaft);
-  g.position.set(x, y, ROOM.z0 + 0.4);
-  return g;
-}
-
 /**
  * Two fluorescent tube fixtures on the ceiling. They light the robot softly from above (area lights) and,
  * just as important, their bright tubes show up as long highlights in the paint and metal – that is what makes
@@ -186,7 +185,8 @@ function furniture() {
     const can = cylinder(0.65, 1.6 + i * 0.2, gem(k), 32); can.position.set(x, 9 + i * 0.1, ROOM.z0 + 1.1); g.add(can);
   });
   const spare = tyre(1, 0.8, rubber()); spare.rotation.x = Math.PI / 2; spare.position.set(0.5, 9.2, ROOM.z0 + 1); g.add(spare);
-  g.add(screwdriver('ruby', -7.5, 5), screwdriver('sapphire', -6.2, 4.8), screwdriver('citrine', -4.9, 5.1));
+  const pegs = ROOM.z0 + 0.4;
+  g.add(screwdriver('ruby', -7.5, 5, pegs), screwdriver('sapphire', -6.2, 4.8, pegs), screwdriver('citrine', -4.9, 5.1, pegs));
   const hammerHead = roundBox(1.8, 0.7, 0.7, metal('steel'), 0.15); hammerHead.position.set(-2, 5.6, ROOM.z0 + 0.45); g.add(hammerHead);
   const handle = roundBox(0.4, 3.2, 0.4, gem('topaz'), 0.15); handle.position.set(-2, 3.8, ROOM.z0 + 0.45); g.add(handle);
   return g;
@@ -194,13 +194,20 @@ function furniture() {
 
 /**
  * Build the shop. Needs the started renderer (to capture the room into the environment map).
- * Returns the scene, the sun (for the light shafts), the camera target and update(t) for small animations.
+ * Returns the scene, the sun (for the light shafts), the camera target, the helper arms' joints
+ * (arms[0] / arms[1], see helper-arms.js) and update(t) for small animations.
  */
 export async function createShop(renderer) {
   RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());       // lookup tables the area lights need
   const scene = new Scene();
   scene.background = new Color(0x101317);
-  scene.add(room(), furniture(), ceilingLights());
+  const calm = uniform(0);                                        // 0 = lively, 1 = reduced motion (eased, not switched)
+  const { props, ironTip } = shopProps(ROOM, calm);
+  const helpers = helperArms();
+  // everything that never moves, baked into one mesh per material (a few dozen draw calls instead of hundreds)
+  const still = new Group();
+  still.add(room(), furniture(), ceilingLights(), props, helpers.rail);
+  scene.add(bake(still));
 
   // light: afternoon sun through the window (the only shadow caster), a warm desk lamp, a cool sky fill
   const sun = new DirectionalLight(0xfff0dc, 7);
@@ -218,6 +225,7 @@ export async function createShop(renderer) {
   scene.add(lampLight, new HemisphereLight(0xa8c8ff, 0x2a2420, 0.6));
 
   // capture the room (without the robot and the dust) so shiny things reflect the real window and lamp
+  drawBlueprints(renderer);
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(scene, 0.02, 0.1, 120, { position: new Vector3(0, 4, 0), size: 256 }).texture;
   scene.environmentIntensity = 0.8;
@@ -228,21 +236,26 @@ export async function createShop(renderer) {
   bot.position.y = 0.3;
   turntable.add(bot);
   turntable.rotation.y = -0.5;
-  scene.add(turntable);
+  scene.add(turntable, helpers.arms);
 
   scene.add(createDust({
     box: { min: new Vector3(ROOM.x0 + 1, -4, -5), max: new Vector3(6, 11, 8) }, count: 1400,
     win: WIN, sunDir: SUN_DIR,
-  }));
+  }), createSmoke({ at: ironTip, calm }));
 
   let blinkAt = 3;
   return {
-    scene, sun,
+    scene, sun, arms: helpers.joints,
     // the camera: aims at the robot, stays in the room, swings at most ~95° to either side of straight ahead
     view: { target: new Vector3(0, 3.6, 0), arc: 1.65, bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1, ROOM.y1, ROOM.z1) } },
-    /** Small life: the turntable turns slowly (unless calm), the eyes blink now and then. t = seconds. */
-    update(t, dt, calm) {
-      if (!calm) turntable.rotation.y += dt * 0.12;
+    /**
+     * Small life: the turntable turns slowly, the eyes blink now and then, the helper arms sway, the soldering
+     * smoke curls and the dock's LEDs fill up – all calmer when reduced motion is on. t = seconds.
+     */
+    update(t, dt, reduced) {
+      calm.value += ((reduced ? 1 : 0) - calm.value) * Math.min(1, dt * 2);
+      helpers.update(t, reduced);
+      if (!reduced) turntable.rotation.y += dt * 0.12;
       const blink = t > blinkAt && t < blinkAt + 0.14;
       eyes.scale.y = blink ? 0.15 : 1;
       if (t > blinkAt + 0.14) blinkAt = t + 2.5 + (Math.sin(t * 12.9898) * 0.5 + 0.5) * 3;
