@@ -33,6 +33,7 @@ import { addRobot, lowPoint } from '../src/sim/robot.js';
 import { needsPower, poweredParts } from '../src/sim/power.js';
 import { wireRoutes, curvePoints } from '../src/parts/wires.js';
 import { LAYOUT } from '../src/scenes/hall.js';
+import { addToys } from '../src/sim/toys.js';
 import { TOL, cableFindings } from './validate.mjs';
 
 export const OVERLAP = 0.2;          // a part may reach this far into its parent (units; 2 cm) before it counts as overlapping
@@ -379,13 +380,13 @@ function randomScript(rng, built) {
 }
 
 /**
- * Drive a robot in the test hall's physics (its floor, walls, ramp and crates) by a script. Returns
+ * Drive a robot in the test hall's physics (its floor, walls, ramps and toys – the same setup the game uses) by a script. Returns
  * { findings, stats: { sink, joint, speed }, end } – end is every body's final pose as text, to compare two plays.
  */
 async function play(data, script) {
   const w = await createWorld(), findings = new Set(), stats = { sink: 0, joint: 0, speed: 0 };
   w.addStatics(LAYOUT.statics);
-  for (const c of LAYOUT.crates) w.addBox(c.size, c.pos, c.mass);
+  addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
   const built = buildRobot(data, () => {}), spawn = { pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]], yaw: LAYOUT.spawn.yaw };
   const bot = addRobot(w, built, spawn);
   const frames = new Map(built.bodies.map(b => [b.key, new Vector3().setFromMatrixPosition(b.frame)]));

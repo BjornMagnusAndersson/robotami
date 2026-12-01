@@ -5,8 +5,8 @@
    Updates: each build has its own cache. The one before it is kept too, so a page that was left open (an iPad app
    can sleep for days) still finds its own lazily loaded files after an update; older caches are removed.
    Saved robots are NOT here: they live in localStorage. */
-const CACHE = 'robotami-a420e1e784';
-const FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","assets/game-DX4PEN26.js","assets/chunk-BUIN6YNP.js","assets/oxanium-latin-700-normal-JQROCSFN.woff2","assets/nunito-latin-800-normal-ZLC45ULI.woff2","assets/andika-latin-700-normal-D2RPVM4Y.woff2","assets/atkinson-hyperlegible-latin-700-normal-FHYJOTYL.woff2","assets/lexend-latin-700-normal-NRQL6SY6.woff2","assets/app-PESU7MGH.css"];
+const CACHE = 'robotami-e65c6da07e';
+const FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","assets/game-G7YWNT6A.js","assets/chunk-EGGJWZJR.js","assets/oxanium-latin-700-normal-JQROCSFN.woff2","assets/nunito-latin-800-normal-ZLC45ULI.woff2","assets/andika-latin-700-normal-D2RPVM4Y.woff2","assets/atkinson-hyperlegible-latin-700-normal-FHYJOTYL.woff2","assets/lexend-latin-700-normal-NRQL6SY6.woff2","assets/app-ROTIXPLL.css"];
 
 self.addEventListener('install', e => {
   // 'reload' skips the browser's own HTTP cache, so a fresh deploy never stores yesterday's page
