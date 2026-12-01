@@ -9,7 +9,10 @@
      dance (a program); tap again to stop. While it dances the hold
      buttons rest, and a round chip shows the block that is running.
    - a "start again" button (the robot back on its wheels on the start
-     pad) and the way back to the workshop, top right under the gear.
+     pad), a "tidy up" button (every toy back in its place) and the way
+     back to the workshop, top right under the gear.
+   - the gravity switch: three big planets – Earth, the Moon, Mars –
+     the chosen one glows (bottom middle; on the right when upright).
    - a meter: how many squares (reitir) the robot has driven.
    - a ring round each power plug on the robot: tap it to unplug the
      wire or plug it back in (the rings follow the plugs on screen).
@@ -35,12 +38,13 @@ function blockIcon(block) {
 
 /**
  * Build the drive buttons (hidden until the hall shows). onReset() is called by the start-again button, onBack()
- * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button.
- * Returns { input, show(on), squares(n), dancing(on), block(b), plugs(count), placePlug(i, point | null, plugged) }:
+ * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button, onTidy() by the tidy-up
+ * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars').
+ * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), plugs(count), placePlug(i, point | null, plugged) }:
  * input = { forward, turn, arm, claw } from -1 to 1, kept up to date while buttons are held (the game reads it
  * every physics step).
  */
-export function createDriveUI({ onReset, onBack, onPlug, onDance }) {
+export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity }) {
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
@@ -54,8 +58,10 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance }) {
 </div>
 <div class="corner">
   <button id="back" class="word">${iconSvg('shop')}<span>${T.drive.back}</span></button>
-  <button id="reset" aria-label="${T.drive.reset}">${iconSvg('reset')}</button>
+  <div class="pair"><button id="tidy" aria-label="${T.drive.tidy}">${iconSvg('tidy')}</button><button id="reset" aria-label="${T.drive.reset}">${iconSvg('reset')}</button></div>
 </div>
+<div id="gravity" role="group" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
+  `<button class="planet" data-planet="${key}" aria-pressed="false">${iconSvg(key)}<span>${T.planets[key]}</span></button>`).join('')}</div>
 <div id="odometer" data-squares="0">${iconSvg('wheel')}<b>0</b><span>${T.drive.squares}</span></div>
 <div class="plugs"></div>`;
   document.getElementById('stage').after(root);
@@ -102,6 +108,9 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance }) {
   let shown = null;                                      // the block the chip shows
   danceButton.addEventListener('click', onDance);
   root.querySelector('#reset').addEventListener('click', onReset);
+  root.querySelector('#tidy').addEventListener('click', onTidy);
+  const planets = [...root.querySelectorAll('.planet')];
+  for (const b of planets) b.addEventListener('click', () => onGravity(b.dataset.planet));
   root.querySelector('#back').addEventListener('click', onBack);
 
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');
@@ -140,6 +149,12 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance }) {
       shown = b;
       nowBlock.innerHTML = ICONS[blockIcon(b)];
       nowBlock.dataset.block = b.b;
+    },
+
+    /** Mark the chosen world on the gravity switch ('earth', 'moon' or 'mars'). */
+    gravity(key) {
+      for (const b of planets) b.setAttribute('aria-pressed', b.dataset.planet === key);
+      root.dataset.planet = key;
     },
 
     /** Show how many whole squares the robot has driven (changes the page only when the number changes). */

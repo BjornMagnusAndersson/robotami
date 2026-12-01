@@ -2,7 +2,8 @@
 
    Covers: a clean start (no errors, something drawn), pressing "Byrja" with sound on, Hannes the helper (hello chip,
    the name unfolds), the test hall through the real buttons (drive, unplug and plug the wheels' wire, start again,
-   the dance button: the dance plays to its end, a second tap stops it,
+   the dance button: the dance plays to its end, a second tap stops it, the gravity switch (Moon, Mars, Earth: the
+   planet glows and Hannes says a fact; the hall opens on Earth again), "tidy the toys",
    back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the gear's
    short tap vs. hold, the sound, vibration and
    font settings (kept across a reload), every sound rendered offline (no clipping, not silent, the right length), a
@@ -167,6 +168,25 @@ try {
   await page.waitForTimeout(500);
   ok(await squares(page) === 0, 'start again: the robot is back on the start pad (squares meter at 0)');
 
+  // the gravity switch: each planet glows when tapped and Hannes says a fact about it; "tidy" puts the toys back
+  /** The planet the gravity switch shows as chosen. */
+  const planet = () => page.locator('#gravity [aria-pressed=true]').getAttribute('data-planet');
+  ok(await planet() === 'earth', 'the hall opens on Earth');
+  for (const [key, says] of [['moon', 'gravityMoon'], ['mars', 'gravityMars'], ['earth', 'gravityEarth']]) {
+    await page.click(`#gravity [data-planet=${key}]`);
+    ok(await planet() === key && await page.locator('#hannesText').textContent() === T.hannesSays[says], `tapping ${key}: it glows and Hannes says "${T.hannesSays[says]}"`);
+  }
+  await page.click('#gravity [data-planet=moon]');
+  await hold(page, 'up', 600);
+  ok(await squares(page) >= 1, `on the Moon the robot still drives (${await squares(page)} squares)`);
+  await page.click('#gravity [data-planet=earth]');
+  await page.click('#tidy');
+  await page.waitForTimeout(500);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
+    `the gravity switch and "tidy" cause no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.click('#reset');
+  await page.waitForTimeout(500);
+
   // the dance button: the robot dances a ready-made program to its end (the button shows it), the drive buttons rest
   // meanwhile; a second tap stops a dance
   /** True while the dance button shows that the robot is dancing. */
@@ -202,6 +222,11 @@ try {
   await page.click('#back');
   await settled(page, 'shop');
   ok(await page.locator('#test').isVisible() && await page.locator('#drive.on').count() === 0, '"Verkstæði" goes back to the workshop');
+  await page.click('#test');
+  await settled(page, 'hall');
+  ok(await planet() === 'earth', 'back in the hall it is Earth again (the Moon was only for that visit)');
+  await page.click('#back');
+  await settled(page, 'shop');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `driving, the arm, the claw, the plugs and going back cause no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 

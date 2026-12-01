@@ -3,10 +3,19 @@
    A big, bright, clean hall. The driving floor is marked in squares
    (reitir, 2 units each – the unit for counting and distance), with
    a start pad, a taped line loop (for line-following later), a gentle
-   ramp hill, crates to push, and low walls all round. Glowing light
-   panels in the ceiling and light strips on the walls give the even
-   light and – just as important – bright shapes for the robots' paint
-   and metal to reflect.
+   ramp hill and low walls all round. Glowing light panels in the
+   ceiling and light strips on the walls give the even light and – just
+   as important – bright shapes for the robots' paint and metal to
+   reflect.
+   Physics toys for instant fun (looks in hall-toys.js, physics in
+   src/sim/toys.js), seen from the start pad (the robot looks to −Z):
+     ahead, right of the line loop  a bowling lane with ten pins
+     back left                      a big ball and a goal
+     left wall                      the Geysir pad (throws the robot up)
+     right wall                     a jump ramp with a long run-up
+     left of the pad                a tower of four crates
+     behind the pad, right          a domino hook
+   The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
    middle of a square (square lines are at odd numbers).
@@ -21,58 +30,133 @@ import {
   mx_fractal_noise_float, mx_noise_float,
 } from 'three/tsl';
 import { roundBox, ball, merged } from '../gfx/shapes.js';
+import { createToyLooks, createGoal, createGeysirPad } from './hall-toys.js';
 import { gem, metal, glow, glass } from '../gfx/paint.js';
 
 const HALF = 25;                                   // the driving area: 25 × 25 squares, x and z from -25 to 25
 const ROOM = { half: 38, height: 30 };              // the hall itself (a walkway runs between the low walls and the hall walls)
 const WALL = { h: 1.6, t: 1, every: 10 };          // the low walls: height, thickness, a post every 5 squares
-const RAMP = { x: 13, width: 8, rise: 2, profile: [[9, 0], [-1, 2], [-7, 2], [-17, 0]] };   // a hill: up, flat top, down ([z, y])
+const RAMP = { x: 13, width: 8, profile: [[9, 0], [-1, 2], [-7, 2], [-17, 0]], side: 0xff9a00 };   // a hill: up, flat top, down ([z, y])
 const TAPE = { centre: [-10, -8], half: [8, 7], round: 4, width: 0.8 };   // the taped line: a rounded rectangle loop
 const PAD = { centre: [0, 10], half: 3 };           // the start pad: 3 × 3 squares
 const DOOR = { w: 16, h: 13 };                      // the roller door in the back wall (−Z)
 const WINDOW = { w: 22 };                           // the control room window in the front wall (+Z)
-const CRATES = [                                   // crates to push: [x, z, gem colour]; each fills one square, 2 units high
-  [-10, 12, 'ruby'], [-14, 12, 'sapphire'], [-12, 8, 'citrine'], [6, -14, 'amethyst'], [-4, -20, 'emerald'],
+// the jump ramp: up to a lip 1.8 high and steeply down behind it (a softer back would hide the hop; a wall would trap
+// slow robots on the lip), ruby sides and glowing arrows on its way up
+const KICKER = { x: 21, width: 7, profile: [[6, 0], [0, 1.8], [-3.5, 0]], side: 0xd3123f, arrows: 0xffb020 };
+const RUNUP = { x: KICKER.x, from: 8, to: 20 };      // arrows on the floor before the jump ramp (z from … to): a long run-up
+const LANE = { x: 3.5, half: 3.5, from: 5, to: -10.5 };   // the bowling lane: middle line x, half its width, z from … to
+const PINS = { head: [LANE.x, -3], gap: 1.9, rows: 4, height: 3 };   // ten pins in a triangle; gap = from pin to pin
+const GOAL = { x: -10, line: -21, half: 4, height: 4, depth: 3.5, bar: 0.4 };   // the goal's mouth on z = line, the net behind it
+const BALL = [GOAL.x, -17.5];                        // the ball's spot, in front of the goal
+const GEYSIR = { centre: [-22, -6], r: 2.2 };        // the Geysir pad by the left wall
+const DOMINOES = { centre: [12.5, 19.5], r: 4.5, from: -Math.PI / 2, to: Math.PI, count: 14 };   // a hook: ¾ of a circle
+const CRATES = [                                   // crates: [x, y, z, gem colour], 2 units each way; the first four are a tower
+  [-12, 1, 12, 'ruby'], [-12, 3, 12, 'sapphire'], [-12, 5, 12, 'citrine'], [-12, 7, 12, 'emerald'],
+  [-21, 1, 18, 'turquoise'], [2, 1, -20, 'amethyst'],
 ];
+const RAINBOW = ['ruby', 'topaz', 'citrine', 'peridot', 'emerald', 'turquoise', 'aquamarine', 'sapphire', 'amethyst', 'rose-quartz'];
+// how each kind of toy behaves (see addLoose in src/sim/world.js): light, so even a small robot knocks them about
+const TOY = {
+  // a pin is a slim post with a round belly, standing on the post's narrow base: it topples (rather than slides) when hit low
+  pin: { shape: [{ type: 'cylinder', r: 0.3, h: PINS.height }, { type: 'ball', r: 0.52, at: [0, -0.5, 0] }], mass: 0.4, friction: 0.9, damping: 1.5 },
+  domino: { shape: { type: 'box', size: [1.6, 2.8, 0.45] }, mass: 0.3, friction: 0.5 },   // thin along its row (local z)
+  crate: { shape: { type: 'box', size: [2, 2, 2] }, mass: 0.8, friction: 0.6 },
+  ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },
+};
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
 const box = (size, pos, rot = [0, 0, 0]) => ({ type: 'box', size, pos, rot });
 
 /**
- * One slope of the ramp as a physics box: its top face runs from `low` (on the floor) to `high` ([z, y] points),
- * the whole ramp width. It reaches 1 unit further down under the floor, so a wheel rolls onto it without a lip.
+ * One slope of a ramp ({ x, width }) as a physics box: its top face runs from `low` (on the floor) to `high` ([z, y]
+ * points), the whole ramp width, `thick` deep. It reaches 1 unit further down under the floor, so a wheel rolls onto
+ * it without a lip.
  */
-function slope(low, high, thick = 1, under = 1) {
+function slope(ramp, low, high, thick = 1, under = 1) {
   const len = Math.hypot(high[0] - low[0], high[1] - low[1]);
   const uz = (high[0] - low[0]) / len, uy = (high[1] - low[1]) / len;     // along the slope, upwards
   const nz = -uy * Math.sign(uz), ny = Math.abs(uz);                      // the slope's face direction (up and out)
   const cz = (low[0] - uz * under + high[0]) / 2 - nz * thick / 2;
   const cy = (low[1] - uy * under + high[1]) / 2 - ny * thick / 2;
-  return box([RAMP.width, thick, len + under], [RAMP.x, cy, cz], [Math.atan2(nz, ny), 0, 0]);
+  return box([ramp.width, thick, len + under], [ramp.x, cy, cz], [Math.atan2(nz, ny), 0, 0]);
 }
 
-/** Every fixed physics shape of the hall: floor, hall walls, low walls, and the ramp (two slopes and the flat top). */
+/**
+ * The goal's fixed shapes: two posts and the crossbar at its mouth, and the net behind (back, sides and roof), so a
+ * ball inside stays inside.
+ */
+function goalShapes() {
+  const { x, line, half, height: h, depth, bar } = GOAL, back = line - depth, mid = line - depth / 2;
+  return [
+    ...[-1, 1].map(s => box([bar, h, bar], [x + s * half, h / 2, line])),
+    box([2 * half + bar, bar, bar], [x, h + bar / 2, line]),
+    box([2 * half, h, 0.2], [x, h / 2, back]),
+    ...[-1, 1].map(s => box([0.2, h, depth], [x + s * half, h / 2, mid])),
+    box([2 * half, 0.2, depth], [x, h, mid]),
+  ];
+}
+
+/**
+ * A ramp's physics shapes, piece by piece along its side profile ([z, y] points from one foot to the other): a
+ * slope where it rises or falls, a block where it is flat.
+ */
+function rampShapes(ramp) {
+  return ramp.profile.slice(1).map((b, i) => {
+    const a = ramp.profile[i];
+    if (a[1] === b[1]) return box([ramp.width, a[1], Math.abs(a[0] - b[0])], [ramp.x, a[1] / 2, (a[0] + b[0]) / 2]);
+    return a[1] < b[1] ? slope(ramp, a, b) : slope(ramp, b, a);
+  });
+}
+
+/** Every fixed physics shape of the hall: floor, hall walls, low walls, the ramp hill, the jump ramp and the goal. */
 function staticShapes() {
   const R = ROOM.half, H = HALF + WALL.t / 2, L = 2 * HALF + 2 * WALL.t;
-  const [up, top0, top1, down] = RAMP.profile;
   return [
     box([2 * R, 1, 2 * R], [0, -0.5, 0]),                                                    // floor (top at y = 0)
     box([2 * R, ROOM.height, 1], [0, ROOM.height / 2, -R - 0.5]), box([2 * R, ROOM.height, 1], [0, ROOM.height / 2, R + 0.5]),
     box([1, ROOM.height, 2 * R], [-R - 0.5, ROOM.height / 2, 0]), box([1, ROOM.height, 2 * R], [R + 0.5, ROOM.height / 2, 0]),
     box([L, WALL.h, WALL.t], [0, WALL.h / 2, -H]), box([L, WALL.h, WALL.t], [0, WALL.h / 2, H]),
     box([WALL.t, WALL.h, L], [-H, WALL.h / 2, 0]), box([WALL.t, WALL.h, L], [H, WALL.h / 2, 0]),
-    slope(up, top0),
-    box([RAMP.width, RAMP.rise, top0[0] - top1[0]], [RAMP.x, RAMP.rise / 2, (top0[0] + top1[0]) / 2]),
-    slope(down, top1),
+    ...rampShapes(RAMP), ...rampShapes(KICKER),
+    ...goalShapes(),
   ];
+}
+
+/** One toy of a kind (see TOY) with its middle at (x, y, z), turned by yaw, in a gem colour. */
+const toy = (kind, [x, y, z], yaw = 0, paint = 'pearl') => ({ kind, ...TOY[kind], pos: [x, y, z], yaw, paint });
+
+/** The bowling pins: a triangle of rows (1, 2, 3, 4 pins) pointing at the start pad, each pin standing on its base. */
+function pins() {
+  const out = [], [hx, hz] = PINS.head, h = PINS.height;
+  for (let row = 0; row < PINS.rows; row++) {
+    for (let k = 0; k <= row; k++) out.push(toy('pin', [hx + (k - row / 2) * PINS.gap, h / 2, hz - row * PINS.gap * 0.866]));
+  }
+  return out;
+}
+
+/** The dominoes, evenly spaced along an arc, each turned so it falls along the row; rainbow colours. */
+function dominoes() {
+  const { centre: [cx, cz], r, from, to, count } = DOMINOES, h = TOY.domino.shape.size[1];
+  return Array.from({ length: count }, (_, i) => {
+    const a = from + (to - from) * i / (count - 1);
+    return toy('domino', [cx + r * Math.cos(a), h / 2, cz + r * Math.sin(a)], -a, RAINBOW[i % RAINBOW.length]);
+  });
 }
 
 /** The hall's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
   statics: staticShapes(),
   spawn: { pos: [PAD.centre[0], 0, PAD.centre[1]], yaw: Math.PI },        // on the start pad, facing into the hall (−Z)
-  crates: CRATES.map(([x, z, paint]) => ({ size: [2, 2, 2], pos: [x, 1, z], mass: 2, paint })),
+  // the loose toys, in a fixed order (their pictures follow the same order)
+  toys: [
+    ...pins(), ...dominoes(), ...CRATES.map(([x, y, z, paint]) => toy('crate', [x, y, z], 0, paint)),
+    toy('ball', [BALL[0], TOY.ball.shape.r, BALL[1]]),
+  ],
+  // the space inside the net: the ball's middle in here is a goal
+  goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
+  geysir: GEYSIR,
 };
 
 /** 1 where `d` (a distance in units) is less than `w`, 0 outside, with a soft edge one pixel wide (no jaggies). */
@@ -101,8 +185,9 @@ const roundRect = (p, c, b, r) => {
 
 /**
  * The floor: a light, glossy resin floor with crisp square lines (thicker blue ones every 5 squares), the black
- * taped line loop, and the glowing start pad with arrows; outside the low walls a dark walkway with a hazard band.
- * All drawn by the shader from the world position: no textures, sharp at any distance.
+ * taped line loop, the glowing start pad with arrows, the bowling lane (maple boards, aiming arrows, a spot under
+ * every pin), amber arrows to the jump ramp and white lines in front of the goal; outside the low walls a dark
+ * walkway with a hazard band. All drawn by the shader from the world position: no textures, sharp at any distance.
  */
 function floorMaterial() {
   const p = positionWorld.xz;
@@ -125,6 +210,27 @@ function floorMaterial() {
   const arrows = max(chevron(-2.2), chevron(-1.0));
   const padArea = step(abs(local.x), PAD.half).mul(step(abs(local.y), PAD.half));
 
+  // the bowling lane: glossy maple boards between dark gutters, five red aiming arrows and a dark spot under every pin
+  const lx = p.x.sub(LANE.x);
+  const onLane = step(abs(lx), LANE.half).mul(step(LANE.to, p.y)).mul(step(p.y, LANE.from));
+  const gutter = step(LANE.half - 0.45, abs(lx));
+  const boards = within(toLine(lx, 0.5, 0.25), 0.02);
+  /** A small arrow head on the lane pointing to the pins, its tip at (lane x ox, z 0). */
+  const aim = ox => step(0, p.y).mul(step(p.y, 1)).mul(step(abs(lx.sub(ox)), p.y.mul(0.3)));
+  const arrowsOnLane = [-2, -1, 0, 1, 2].map(aim).reduce((a, b) => max(a, b));
+  const spots = pins().map(({ pos: [x, , z] }) => within(length(p.sub(vec2(x, z))), 0.3)).reduce((a, b) => max(a, b));
+  const maple = mix(mix(mix(color(0xe3b06c), color(0xcf9550), mottle), color(0x9c6a35), boards.mul(0.5)), color(0x23272c), gutter);
+  const laneTop = mix(mix(maple, color(0xd3123f), arrowsOnLane), color(0x5a3a1e), spots.mul(0.8));
+
+  // the run-up to the jump ramp: three big amber arrow heads pointing at it
+  const kx = abs(p.x.sub(KICKER.x));
+  /** One arrow head (a V pointing to −Z) with its tip at z0 on the jump ramp's middle line. */
+  const runArrow = z0 => within(abs(p.y.sub(z0).sub(kx.mul(0.8))), 0.22).mul(step(kx, 2));
+  const runUp = [0, 1, 2].map(i => runArrow(RUNUP.from + i * (RUNUP.to - RUNUP.from) / 2)).reduce((a, b) => max(a, b));
+
+  // in front of the goal: a white box line from post to post and out towards the ball
+  const goalBox = within(abs(roundRect(p, [GOAL.x, GOAL.line + 2.5], [GOAL.half + 2, 2.5], 0.05)), 0.07);
+
   // outside: dark walkway with yellow-black hazard stripes along the low walls
   const edge = max(abs(p.x), abs(p.y)).sub(HALF);
   const hazardBand = step(WALL.t + 0.4, edge).mul(step(edge, WALL.t + 1.6));
@@ -132,15 +238,19 @@ function floorMaterial() {
   const resin = mix(color(0xaab1ba), color(0xbec5cc), mottle);
   const lines = mix(resin, color(0x3a4553), thin);
   const grid = mix(mix(lines, color(0x2672b4), thick), color(0x16304a), padArea.mul(0.12));
-  const driving = mix(mix(grid, color(0x0d0f12), tape), color(0x35d6ff), max(frame, arrows.mul(0.8)));
+  let driving = mix(mix(grid, color(0x0d0f12), tape), laneTop, onLane);
+  driving = mix(mix(driving, color(0xffb020), runUp), color(0xf2f4f6), goalBox);
+  driving = mix(driving, color(0x35d6ff), max(frame, arrows.mul(0.8)));
   const walkway = mix(mix(color(0x2a2e34), color(0x353a41), mottle), hazard(p.x.add(p.y), 2.4), hazardBand);
 
   const m = new MeshStandardNodeMaterial();
   m.colorNode = mix(walkway, driving, inside);
-  m.roughnessNode = mix(float(0.55), mix(mottle.mul(0.08).add(0.16), float(0.6), max(tape, thin.mul(0.5))), inside);
-  m.metalnessNode = inside.mul(float(0.2).sub(tape.mul(0.2)));                   // a faint metallic sheen: the floor reflects (SSR)
+  const resinRough = mix(mottle.mul(0.08).add(0.16), float(0.6), max(tape, thin.mul(0.5)));
+  m.roughnessNode = mix(float(0.55), mix(resinRough, float(0.12), onLane), inside);   // the lane is polished
+  m.metalnessNode = inside.mul(float(0.2).sub(max(tape, onLane).mul(0.2)));       // a faint metallic sheen: the floor reflects (SSR)
   const pulse = sin(time.mul(2)).mul(0.25).add(0.75);                            // the start pad breathes gently
-  m.emissiveNode = color(0x2fc8ff).mul(max(frame, arrows.mul(0.6)).mul(inside).mul(pulse).mul(1.4));
+  m.emissiveNode = color(0x2fc8ff).mul(max(frame, arrows.mul(0.6)).mul(inside).mul(pulse).mul(1.4))
+    .add(color(0xff9a10).mul(runUp.mul(0.5)));
   return m;
 }
 
@@ -166,35 +276,42 @@ function wallMaterial() {
 }
 
 /**
- * The ramp's material: amber candy paint on the sides; on top a dark steel deck with grip grooves across it and
- * hazard-stripe edges, so it is easy to see where the ramp is and where it ends.
+ * A ramp's material: candy paint on the sides (ramp.side); on top a dark steel deck with grip grooves across it and
+ * hazard-stripe edges, so it is easy to see where the ramp is and where it ends. With ramp.arrows (a colour) glowing
+ * arrow heads run up the side he drives up (towards −Z).
  */
-function rampMaterial() {
+function rampMaterial(ramp) {
   const top = smoothstep(0.6, 0.8, normalWorld.y);
   const grooves = within(toLine(positionWorld.z, 0.8, 0), 0.09);
-  const edge = step(RAMP.width / 2 - 0.9, abs(positionWorld.x.sub(RAMP.x)));
+  const edge = step(ramp.width / 2 - 0.9, abs(positionWorld.x.sub(ramp.x)));
   const deck = mix(mix(color(0x4a5159), color(0x23272c), grooves), hazard(positionWorld.x.add(positionWorld.z), 1.6), edge);
   const m = new MeshPhysicalNodeMaterial({ clearcoatRoughness: 0.05 });
-  m.colorNode = mix(color(0xff9a00), deck, top);
+  m.colorNode = mix(color(ramp.side), deck, top);
   m.metalnessNode = mix(float(0.35), float(0.7).sub(edge.mul(0.4)), top);
   m.roughnessNode = mix(float(0.3), float(0.38).add(grooves.mul(0.3)), top);
   m.clearcoatNode = mix(float(1), float(0.15), top);
+  if (ramp.arrows) {
+    const across = abs(positionWorld.x.sub(ramp.x));
+    const v = abs(fract(positionWorld.z.sub(across.mul(0.7)).div(1.6)).sub(0.5)).mul(1.6);    // V shapes pointing to −Z
+    const arrows = within(v, 0.2).mul(step(across, ramp.width / 2 - 1.2)).mul(step(0.1, normalWorld.z)).mul(top);
+    m.emissiveNode = color(ramp.arrows).mul(arrows.mul(1.8));
+  }
   return m;
 }
 
-/** The ramp hill as one chunky bevelled block: the side profile (RAMP.profile) pushed out across the ramp's width. */
-function ramp() {
-  const bevel = 0.25, [p0, p1, p2, p3] = RAMP.profile;
+/** A ramp (the hill, the jump ramp) as one chunky bevelled block: its side profile pushed out across its width. */
+function ramp(r) {
+  const bevel = 0.25, { profile } = r, n = profile.length;
   /** The slope from `top` down through `foot`, continued to 1 unit under the floor (the floor hides that part). */
   const under = (foot, top) => [foot[0] + (foot[0] - top[0]) / (top[1] - foot[1]), -1];
-  const outline = [under(p0, p1), ...RAMP.profile, under(p3, p2)];
+  const outline = [under(profile[0], profile[1]), ...profile, under(profile[n - 1], profile[n - 2])];
   const shape = new Shape(outline.map(([z, y]) => ({ x: -z, y })));              // shape x = −world z (see rotateY below)
   const geometry = new ExtrudeGeometry(shape, {
-    depth: RAMP.width - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 4,
+    depth: r.width - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 4,
   });
   geometry.rotateY(Math.PI / 2);                                                // the push direction becomes world x
-  geometry.translate(RAMP.x - RAMP.width / 2 + bevel, 0, 0);
-  const m = new Mesh(geometry, rampMaterial());
+  geometry.translate(r.x - r.width / 2 + bevel, 0, 0);
+  const m = new Mesh(geometry, rampMaterial(r));
   m.castShadow = m.receiveShadow = true;
   return m;
 }
@@ -294,19 +411,11 @@ function hallRoom() {
   return merged(g, false);
 }
 
-/** A crate to push: a gem-painted box with a dark steel band round its middle. Origin = its centre. */
-function crate({ size: [w, h, d], paint }) {
-  const g = new Group();
-  g.add(roundBox(w, h, d, gem(paint), 0.3));
-  g.add(roundBox(w + 0.08, 0.5, d + 0.08, metal('gunmetal'), 0.12));
-  return g;
-}
-
 /**
  * Build the test hall. Needs the started renderer (to capture the hall into the environment map).
- * Returns { scene, sun, view, update, statics, spawn, crates }: statics are the fixed physics shapes (see box()),
- * spawn = { pos, yaw } is where the robot starts, crates = [{ size, pos, mass, mesh }] are the boxes he can push
- * (the game puts them in the physics world and moves each mesh with its body).
+ * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, toyLooks, fx }: statics, spawn, toys, goal
+ * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
+ * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption.
  */
 export async function createHall(renderer) {
   const scene = new Scene();
@@ -314,7 +423,7 @@ export async function createHall(renderer) {
   const floor = new Mesh(new PlaneGeometry(2 * ROOM.half, 2 * ROOM.half), floorMaterial());
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  scene.add(floor, hallRoom(), merged(lowWalls()), ramp());
+  scene.add(floor, hallRoom(), merged(lowWalls()), ramp(RAMP), ramp(KICKER));
 
   // light: one main light from high up (the only shadow), a soft fill from the bright ceiling and the floor
   const sun = new DirectionalLight(0xfff7ee, 5);
@@ -327,30 +436,26 @@ export async function createHall(renderer) {
   Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 20, far: 160 });   // the driving area
   scene.add(sun, sun.target, new HemisphereLight(0xeef4ff, 0x8a9199, 0.5));
 
-  // capture the hall (without crates and robots) so shiny things reflect the light panels and strips
+  // capture the hall (without toys and robots) so shiny things reflect the light panels and strips
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(scene, 0.02, 0.1, 200, { position: new Vector3(0, 8, 0), size: 256 }).texture;
   scene.environmentIntensity = 0.8;
   pmrem.dispose();
 
-  const crates = LAYOUT.crates.map(c => {
-    const mesh = crate(c);
-    mesh.position.fromArray(c.pos);
-    scene.add(mesh);
-    return { ...c, mesh };
-  });
+  const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR);
+  scene.add(toyLooks.group, goal.group, geysir.group);
 
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    scene, sun, crates, statics: LAYOUT.statics, spawn: LAYOUT.spawn,
+    ...LAYOUT, scene, sun, toyLooks, fx: { goal: goal.score, geysir: geysir.erupt },
     // the camera may go all the way round. It stays above where it looks, and at most just over the low walls
     // (bounds, minus the camera's margin), so the walls never come between it and the robot
     view: {
       target: new Vector3(sx, lift, sz), eye: new Vector3(sx + 6, lift + 8, sz + 15), arc: Infinity,
       bounds: { min: new Vector3(-reach, 0, -reach), max: new Vector3(reach, ROOM.height, reach) },
     },
-    /** Nothing in the hall moves by itself (the start pad's glow pulses on the graphics card). */
-    update() {},
+    /** Every frame (dt = seconds since the last one): the goal's flash and sparks, the Geysir's steam. */
+    update(t, dt) { goal.update(dt); geysir.update(dt); },
   };
 }

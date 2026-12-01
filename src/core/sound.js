@@ -68,11 +68,16 @@ function noiseBuffer(ac) {
   return buf;
 }
 
-/** A burst of filtered noise (clicks, crackle, hiss). Filter `type` at `freq` Hz with sharpness q. */
-function noise(ac, out, t, { type = 'bandpass', freq, q = 1, peak, attack = 0.001, decay }) {
+/**
+ * A burst of filtered noise (clicks, crackle, hiss, a whoosh). Filter `type` at `freq` Hz with sharpness q; with
+ * `to` the filter glides to that many Hz over the whole sound.
+ */
+function noise(ac, out, t, { type = 'bandpass', freq, to = 0, q = 1, peak, attack = 0.001, decay }) {
   const src = ac.createBufferSource(), filter = ac.createBiquadFilter(), amp = ac.createGain();
   src.buffer = noiseBuffer(ac);
-  filter.type = type; filter.frequency.value = freq; filter.Q.value = q;
+  filter.type = type; filter.Q.value = q;
+  filter.frequency.setValueAtTime(freq, t);
+  if (to) filter.frequency.exponentialRampToValueAtTime(to, t + attack + decay);
   envelope(amp.gain, t, peak, attack, decay);
   src.connect(filter).connect(amp).connect(out);
   src.start(t);
@@ -179,6 +184,16 @@ export const SOUNDS = {
       tone(ac, out, t, { type: 'triangle', f0: pitch, peak: 0.3, attack: 0.006, decay: 0.26 });
       tone(ac, out, t, { type: 'square', f0: pitch, peak: 0.05, attack: 0.006, decay: 0.16, lowpass: pitch * 3 });
       tone(ac, out, t, { f0: pitch * 2, peak: 0.06, decay: 0.07 });
+    },
+  },
+  // the Geysir erupts: a rushing whoosh that rises, a deep rumble under it and a hiss of steam
+  whoosh: {
+    len: 0.95,
+    /** Rising band of noise + falling rumble + steam hiss. */
+    play(ac, out, t) {
+      noise(ac, out, t, { freq: 260, to: 2600, q: 0.9, peak: 0.5, attack: 0.14, decay: 0.78 });
+      tone(ac, out, t, { f0: 90, f1: 38, glide: 0.5, peak: 0.28, attack: 0.02, decay: 0.55 });
+      noise(ac, out, t + 0.1, { type: 'highpass', freq: 5200, q: 0.7, peak: 0.07, attack: 0.15, decay: 0.65 });
     },
   },
   // a felt bump: a short deep drop (the iPad's stand-in for vibration)

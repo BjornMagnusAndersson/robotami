@@ -10,11 +10,14 @@
    PARTS.md), so nothing has to be converted between drawing and
    physics. Gravity is 9.81 m/s² = 98.1 units/s², and Rapier is told
    that 10 units make a metre so its internal tolerances fit.
+   Gravity can change (the test hall's switch: Earth, Moon, Mars).
    The world steps at a fixed 60 Hz (src/core/loop.js calls step()).
    --------------------------------------------------------------- */
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
 
 export const GRAVITY = 98.1;          // units per second², straight down
+// how hard each world pulls (units per second²: m/s² × 10). Keys are the gravity switch's buttons
+export const PLANETS = { earth: GRAVITY, moon: 16.2, mars: 37.1 };
 export const UNITS_PER_METRE = 10;
 export const STEP = 1 / 60;           // seconds per physics step
 const WILD = 400;                     // a body further than this from the middle (40 m) has flown off
@@ -63,12 +66,33 @@ export async function createWorld() {
       return body;
     },
 
-    /** A loose box that can be pushed (a crate): size [w, h, d], its middle at pos [x, y, z], mass. Returns its body. */
-    addBox(size, pos, mass) {
-      const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...pos));
-      world.createCollider(RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2).setMass(mass).setFriction(0.6), body);
+    /**
+     * A loose thing that can be pushed, knocked over or kicked (a toy): shape = { type: 'box', size: [w, h, d] } |
+     * { type: 'cylinder', r, h } (standing up) | { type: 'ball', r }, each with an optional `at` [x, y, z] (its middle
+     * from the body's middle) – or a list of them for a lumpier thing (a bowling pin: a slim post and a round belly).
+     * Its middle at pos [x, y, z], turned by yaw (radians, round the up axis). mass (shared by the shapes); friction
+     * (grip); bounce (0 = none, 1 = all); damping = how quickly its rolling and spinning die down (so a rolling ball or
+     * pin comes to rest and can sleep). Returns its body.
+     */
+    addLoose({ shape, pos, yaw = 0, mass, friction = 0.6, bounce = 0, damping = 0 }) {
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...pos).setRotation(quaternion([0, yaw, 0]))
+        .setAngularDamping(damping).setLinearDamping(damping * 0.3));
+      const shapes = [shape].flat();
+      for (const { type, size, r, h, at = [0, 0, 0] } of shapes) {
+        const desc = type === 'box' ? RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)
+          : type === 'cylinder' ? RAPIER.ColliderDesc.cylinder(h / 2, r) : RAPIER.ColliderDesc.ball(r);
+        // the bouncier of the two surfaces wins, so a bouncy ball bounces on any floor
+        world.createCollider(desc.setTranslation(...at).setMass(mass / shapes.length).setFriction(friction).setRestitution(bounce)
+          .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max), body);
+      }
       return body;
     },
+
+    /** Pull everything down with g units per second² from the next step on (see PLANETS). */
+    setGravity(g) { world.gravity = { x: 0, y: -g, z: 0 }; },
+
+    /** How hard the world pulls down now (units per second²). */
+    get gravity() { return -world.gravity.y; },
 
     /** Move the world forward by one fixed step. */
     step() { world.step(); },

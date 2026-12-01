@@ -80,8 +80,11 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive .acts { position: absolute; right: var(--edge); bottom: var(--low); display: grid; grid-template-columns: repeat(2, var(--key)); gap: 8px 14px; justify-items: center; }
 #drive .cap { font: 700 22px var(--title); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 8px #000; }
 
-/* back to the workshop and start again: top right, under the gear */
+/* back to the workshop, tidy the toys and start again: top right, under the gear */
 #drive .corner { position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 90px); display: grid; justify-items: end; gap: 16px; }
+#drive .pair { display: flex; gap: 14px; }
+#tidy { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--cyan-hi); background: var(--panel); box-shadow: 0 0 18px rgba(63, 216, 255, .25); }
+#tidy .icon { width: 58px; height: 58px; }
 #back { display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 0 24px 0 16px; font: 700 26px var(--title); color: var(--cyan-hi); background: var(--panel); }
 #back .icon { width: 50px; height: 50px; }
 #reset { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--gold); border-color: var(--gold); background: var(--panel); box-shadow: 0 0 18px rgba(255, 194, 71, .25); }
@@ -96,6 +99,32 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #odometer b { min-width: 1.2em; font: 700 42px/1 var(--title); text-align: right; color: var(--gold); }
 #odometer span { font: 800 26px var(--read); }
 @media (max-aspect-ratio: 1/1) { #odometer { left: var(--edge); transform: none; bottom: calc(var(--low) + 3 * var(--key) + 16px + 18px); } }
+
+/* the gravity switch: three big planets in a hologram bar, bottom middle (over the squares meter). Each planet has
+   its own colour; the chosen one glows in it, the others rest dimmed. Upright: a column on the right. */
+#gravity {
+  position: absolute; left: 50%; bottom: calc(var(--low) + 74px); transform: translateX(-50%); display: flex; gap: 10px; padding: 8px;
+  background: var(--panel); border: 1.5px solid rgba(63, 216, 255, .5); border-radius: 24px; box-shadow: 0 6px 18px rgba(0, 0, 0, .4);
+}
+#drive .planet {
+  --world: var(--cyan-hi); width: 96px; height: 96px; min-width: 0; min-height: 0; padding: 4px 0 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 0; border-radius: 18px; border: 2px solid transparent; background: none;
+  color: var(--world); font: 700 17px/1.1 var(--title); letter-spacing: .03em; opacity: .55;
+  transition: opacity .2s ease, background-color .2s ease, box-shadow .2s ease, transform .08s ease;
+}
+#drive .planet .icon { width: 52px; height: 52px; }
+#drive .planet span { color: var(--text); }
+#drive .planet:active { transform: scale(.94); }
+#drive .planet[aria-pressed=true] {
+  opacity: 1; border-color: var(--world); background-color: color-mix(in srgb, var(--world) 16%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--world) 55%, transparent), inset 0 0 16px color-mix(in srgb, var(--world) 25%, transparent);
+}
+#drive [data-planet=earth] { --world: #5cc8ff; }
+#drive [data-planet=moon] { --world: #e4ebf2; }
+#drive [data-planet=mars] { --world: #ff7b4a; }
+@media (max-aspect-ratio: 1/1) {
+  #gravity { left: auto; right: var(--edge); transform: none; flex-direction: column; bottom: calc(var(--low) + 2 * var(--key) + 96px + 80px); }
+}
 
 /* a ring round each power plug on the robot (it follows the plug); tap it to unplug or plug in */
 #drive .plugs { position: absolute; inset: 0; }
