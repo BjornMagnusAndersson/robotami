@@ -5,6 +5,9 @@
      can be held together (two thumbs) – but one finger does it all.
    - arm up / down and claw open / close for the right thumb: hold to
      move, let go and it stays where it is.
+   - the dance button over them: tap it and the robot does a ready-made
+     dance (a program); tap again to stop. While it dances the hold
+     buttons rest, and a round chip shows the block that is running.
    - a "start again" button (the robot back on its wheels on the start
      pad) and the way back to the workshop, top right under the gear.
    - a meter: how many squares (reitir) the robot has driven.
@@ -13,23 +16,38 @@
    Works with fingers and the mouse (pointer events).
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
-import { iconSvg } from './icons.js';
+import { ICONS, iconSvg } from './icons.js';
 
 /** A hold button: icon `name`, data-hold key, label for screen readers. */
 const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" aria-label="${T.drive[key]}">${iconSvg(icon)}</button>`;
 
+/** The icon that stands for a program block (src/logic/run.js) while it runs. */
+function blockIcon(block) {
+  switch (block.b) {
+    case 'forward': return 'up';
+    case 'back': return 'down';
+    case 'turn': return block.dir === 'left' ? 'turnLeft' : 'turnRight';
+    case 'arm': return block.to === 'up' ? 'armUp' : 'armDown';
+    case 'claw': return block.open ? 'clawOpen' : 'clawClose';
+    default: return 'wait';
+  }
+}
+
 /**
  * Build the drive buttons (hidden until the hall shows). onReset() is called by the start-again button, onBack()
- * by the workshop button, onPlug(i) by a tap on plug ring i.
- * Returns { input, show(on), squares(n), plugs(count), placePlug(i, point | null, plugged) }: input = { forward,
- * turn, arm, claw } from -1 to 1, kept up to date while buttons are held (the game reads it every physics step).
+ * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button.
+ * Returns { input, show(on), squares(n), dancing(on), block(b), plugs(count), placePlug(i, point | null, plugged) }:
+ * input = { forward, turn, arm, claw } from -1 to 1, kept up to date while buttons are held (the game reads it
+ * every physics step).
  */
-export function createDriveUI({ onReset, onBack, onPlug }) {
+export function createDriveUI({ onReset, onBack, onPlug, onDance }) {
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
 <div class="pad">${holdButton('up', 'up')}${holdButton('left', 'left')}<span class="hub">${iconSvg('wheel')}</span>${holdButton('right', 'right')}${holdButton('down', 'down')}</div>
 <div class="acts">
+  <button id="dance" class="word" aria-pressed="false">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
+  <svg id="nowBlock" class="icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
   <span class="cap">${T.drive.arm}</span><span class="cap">${T.drive.claw}</span>
   ${holdButton('armUp', 'armUp')}${holdButton('open', 'clawOpen')}
   ${holdButton('armDown', 'armDown')}${holdButton('close', 'clawClose')}
@@ -72,6 +90,17 @@ export function createDriveUI({ onReset, onBack, onPlug }) {
     button.addEventListener('lostpointercapture', release);
     button.addEventListener('contextmenu', e => e.preventDefault());   // no menu on a long press
   }
+  /** Let go of every hold button (nothing keeps driving when the buttons go away or rest). */
+  function letGo() {
+    for (const k of Object.keys(held)) held[k] = 0;
+    for (const b of root.querySelectorAll('.hold.on')) b.classList.remove('on');
+    update();
+  }
+
+  const danceButton = root.querySelector('#dance'), danceIcon = danceButton.querySelector('svg'), danceWord = danceButton.querySelector('span');
+  const nowBlock = root.querySelector('#nowBlock');
+  let shown = null;                                      // the block the chip shows
+  danceButton.addEventListener('click', onDance);
   root.querySelector('#reset').addEventListener('click', onReset);
   root.querySelector('#back').addEventListener('click', onBack);
 
@@ -82,13 +111,35 @@ export function createDriveUI({ onReset, onBack, onPlug }) {
   return {
     input,
 
+    /** Take the buttons off the page (the test drive is ending). */
+    remove() { root.remove(); },
+
     /** Show or hide the buttons. Hiding lets go of everything (nothing keeps driving in the workshop). */
     show(on) {
       root.classList.toggle('on', on);
-      if (on) return;
-      for (const k of Object.keys(held)) held[k] = 0;
-      for (const b of root.querySelectorAll('.hold.on')) b.classList.remove('on');
-      update();
+      if (!on) letGo();
+    },
+
+    /**
+     * The robot starts dancing (on = true) or stops: while it dances the dance button turns into "stop", the hold
+     * buttons rest (and are let go), and the chip shows the running block.
+     */
+    dancing(on) {
+      root.classList.toggle('dancing', on);
+      danceButton.setAttribute('aria-pressed', on);
+      danceIcon.innerHTML = ICONS[on ? 'stop' : 'dance'];
+      danceWord.textContent = on ? T.drive.danceStop : T.drive.dance;
+      shown = null;
+      nowBlock.innerHTML = '';
+      if (on) letGo();
+    },
+
+    /** Show the program block that is running now in the chip (touches the page only when the block changes). */
+    block(b) {
+      if (b === shown || !b) return;                       // between two blocks the last one stays
+      shown = b;
+      nowBlock.innerHTML = ICONS[blockIcon(b)];
+      nowBlock.dataset.block = b.b;
     },
 
     /** Show how many whole squares the robot has driven (changes the page only when the number changes). */

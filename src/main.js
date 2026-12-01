@@ -34,8 +34,9 @@ import { createPaint } from './ui/paint.js';
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
 
-/** His robot: the first in the save, or the ready car until he has one of his own. */
-const myRobot = () => game.state.robots[0] ?? starterRobot();
+let readyCar = null;                                  // the ready car's data, made once (the same object every time)
+/** His robot: the first in the save, or the ready car until he has one of his own. Same robot = same object. */
+const myRobot = () => game.state.robots[0] ?? (readyCar ??= starterRobot());
 
 const CALM_FRAME = 1 / 30 - 0.004;                 // seconds between frames when calm (a little early, so 30 fps holds)
 const CALM_AFTER = 2;                                // seconds without touches or camera movement before it calms down
@@ -146,10 +147,22 @@ async function boot() {
     try {
       const hall = await createHall(renderer);
       const orbit = createOrbit(camera, renderer.domElement, hall.view);
-      const drive = await createTestDrive({ hall, physics, robotData: myRobot(), hannes, camera, orbit, onBack: () => go('shop') });
+      const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null };
+      await freshDrive(place);
       await renderer.compileAsync(hall.scene, camera);
-      return { ...hall, look: LOOK.hall, orbit, drive };
+      return place;
     } catch (e) { RA.report('RA-G03', 'hall', e); return null; }
+  }
+
+  /**
+   * Give the hall a test drive with his robot as it is now. A drive made for an older version of the robot (he has
+   * painted it since) is ended first, so the hall always shows the robot he sees in the workshop.
+   */
+  async function freshDrive(hall) {
+    const robotData = myRobot();
+    if (hall.drive?.robotData === robotData) return;
+    hall.drive?.dispose();
+    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop') });
   }
 
   /**
@@ -163,6 +176,7 @@ async function boot() {
     const first = !places[name];
     places[name] ??= await openHall();
     const next = places[name];
+    if (next?.physics) await freshDrive(next);
     if (next) {
       here.drive?.leave();
       paint.close();                         // leaving the shop: the paint panel closes
@@ -193,7 +207,7 @@ async function boot() {
     here.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
     // calm: a still place nobody touches is drawn at most 30 times a second (battery and heat; the iPad stays cool)
     sinceDrawn += real;
-    drawnCalmly = !here.drive && idle.calm(real);
+    drawnCalmly = (!here.drive || here.drive.still) && idle.calm(real);
     if (drawnCalmly && sinceDrawn < CALM_FRAME) return;
     if (!drawnCalmly) quality.frame(sinceDrawn * 1000);        // only full-speed frames tell how fast the iPad is
     sinceDrawn = 0;

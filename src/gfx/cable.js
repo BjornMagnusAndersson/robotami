@@ -120,6 +120,7 @@ export function createWires(built) {
       const rings = curvePoints(points, samples);
       const mesh = new Mesh(tubeGeometry(rings), cableMaterial(true));
       mesh.castShadow = mesh.receiveShadow = true;
+      mesh.userData.own = true;                       // this cable's own geometry: freed with the robot (disposeRobot)
       const start = length;
       length += writeTube(mesh.geometry, samples, rings, start);
       bodies.get(seg.key).node.add(mesh);

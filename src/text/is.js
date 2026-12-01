@@ -21,6 +21,7 @@ export const T = {
     powerBack: 'Rafmagnið er komið! Vel gert.',     // CHECK  a wire plugged back in
     tipped: 'Valt! Ýttu á hringinn til að reisa.', // CHECK  the robot lies on its side (the start-again button)
     wild: 'Úps! Ég setti vélmennið aftur á byrjun.', // CHECK  the physics went wild and the robot was put back
+    dance: 'Diskó! Vélmennið þitt kann að dansa!', // CHECK  he tapped the dance button
     hallClosed: 'Prófunarsalurinn opnast ekki núna.', // CHECK  the physics engine could not start (RA-F01)
     paintTip: 'Pikkaðu á hlut til að mála hann!',   // CHECK  "tap a part to paint it" (when the paint panel first opens)
     paintNice: 'Vá, glansandi fínt!',               // CHECK  "wow, shiny and fine" (after the first paint)
@@ -42,6 +43,8 @@ export const T = {
     claw: 'Kló',                                    // CHECK  caption over the claw buttons
     open: 'Opna kló',                               // CHECK
     close: 'Loka kló',                              // CHECK
+    dance: 'Dansa',                                 // CHECK  the dance button: the robot does a ready-made dance
+    danceStop: 'Stoppa',                            // CHECK  the same button while it dances
     back: 'Verkstæði',                              // CHECK  back to the workshop
     reset: 'Aftur á byrjunarreit',                  // CHECK  the robot back on its wheels on the start pad
     square: 'reitur',                               // CHECK  1 reitur (also 21, 31 …)

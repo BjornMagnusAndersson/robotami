@@ -27,7 +27,7 @@ import { bake } from '../gfx/merge.js';
 import { drawBlueprints } from '../gfx/blueprint.js';
 import { createDust } from '../gfx/dust.js';
 import { createSmoke } from '../gfx/smoke.js';
-import { buildRobot } from '../parts/build.js';
+import { buildRobot, disposeRobot } from '../parts/build.js';
 import '../parts/index.js';
 import { shopProps, screwdriver } from './shop-props.js';
 import { helperArms } from './helper-arms.js';
@@ -241,10 +241,7 @@ export async function createShop(renderer) {
    * Returns what buildRobot() made: { robot (the cleaned data), group, parts, bodies }.
    */
   function showRobot(data) {
-    for (const old of [...turntable.children]) {
-      turntable.remove(old);
-      old.traverse(o => { if (o.isInstancedMesh) o.dispose(); });   // bolts: each robot has its own instance lists
-    }
+    for (const old of [...turntable.children]) disposeRobot(old);
     const built = buildRobot(data, RA.report);
     built.group.position.y = 0.3;                     // the turntable's top
     turntable.add(built.group);

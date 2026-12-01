@@ -1,7 +1,8 @@
 /* ---------------------------------------------------------------
    A built robot (src/parts/build.js) in the physics world: one Rapier
    body per rigid group, joints with motors for the moving pieces.
-     'motor'  wheels: spin at a speed (driving: left side and right side)
+     'motor'  wheels: spin at a speed (driving: left side and right side),
+              held softly like a throttle, or firmly for exact moves
      'servo'  turns to an angle and holds it (springy, like a real servo)
      'finger' a claw finger: a servo with limits
    The robot's own pieces never bump into each other (collision
@@ -18,7 +19,8 @@ import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { createPoses } from './poses.js';
 
 export const TOP_SPEED = 14;            // units per second at full forward (1.4 m/s: a fast toy)
-const MOTOR_GRIP = 80;                  // how hard a wheel motor holds its speed
+const MOTOR_GRIP = 80;                  // how hard a wheel motor holds its speed: a soft throttle (the drive buttons)
+const MOTOR_FIRM = 1000;                // …and when it must hold the speed exactly (programs): a slow wheel still turns
 const MOTOR_TORQUE = 4000;              // the most a wheel motor can push
 const SERVO_STIFF = 10000, SERVO_DAMP = 200;
 const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
@@ -47,6 +49,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const list = built.bodies.map(b => ({ b, body: null }));
   const byKey = new Map(list.map(e => [e.b.key, e]));
   let wheels = [], servos = new Map(), place = { pos, yaw }, powered = null;   // powered: part numbers with power (null = all)
+  // the last drive order, so an unchanged one isn't given again: every motor change wakes the robot, and a robot that is
+  // woken every step never falls asleep (then the physics and the picture never get to rest)
+  let lastDrive = null;
 
   /**
    * Make the bodies, colliders and joints at the robot's place, standing still with servos straight. reset() calls it
@@ -60,7 +65,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
-    wheels = []; servos = new Map();
+    wheels = []; servos = new Map(); lastDrive = null;
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
@@ -75,7 +80,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
         joint.configureMotorPosition(0, SERVO_STIFF, SERVO_DAMP);
-        servos.set(b.key, { joint, n: b.joint.n });
+        servos.set(b.key, { joint, n: b.joint.n, target: 0 });
       }
     }
   }
@@ -102,13 +107,16 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
 
     /**
      * Drive: forward and turn from -1 to 1 (turn > 0 = turn left). Left wheels slow down to turn left; no wheel goes
-     * faster than TOP_SPEED.
+     * faster than TOP_SPEED. firm = true makes the motors hold their speed exactly, also slow speeds under a heavy
+     * robot (programs measure their moves); without it they follow softly, like a throttle (the drive buttons).
      * Wheels on odd places (a wheel on the head) just spin – weird is allowed.
      */
-    drive(forward, turn) {
+    drive(forward, turn, firm = false) {
+      if (lastDrive && lastDrive.forward === forward && lastDrive.turn === turn && lastDrive.firm === firm) return;
+      lastDrive = { forward, turn, firm };
       for (const wh of wheels) {
         const v = on(wh.n) ? TOP_SPEED * Math.max(-1, Math.min(1, forward + (wh.left ? -turn : turn) * 0.6)) : 0;
-        wh.joint.configureMotorVelocity((wh.sign * v) / wh.r, MOTOR_GRIP);
+        wh.joint.configureMotorVelocity((wh.sign * v) / wh.r, firm ? MOTOR_FIRM : MOTOR_GRIP);
       }
       if (forward || turn) for (const e of list) e.body.wakeUp();
     },
@@ -116,13 +124,29 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     /** Turn the servo or claw finger of body `key` ('n:link') to an angle in radians (if its part has power). */
     aim(key, angle) {
       const servo = servos.get(key);
-      if (!servo || !on(servo.n)) return;
+      if (!servo || !on(servo.n) || servo.target === angle) return;     // the same order again changes nothing
+      servo.target = angle;
       servo.joint.configureMotorPosition(angle, SERVO_STIFF, SERVO_DAMP);
       list[0].body.wakeUp();
     },
 
+    /**
+     * Where the robot stands on the floor: the middle of its wheels (the point it turns round on the spot), or its
+     * main body if it has no wheels. Writes x and z into `out` (nothing new is made).
+     */
+    standing(out) {
+      const p = list[0].body.translation();
+      out.x = p.x; out.z = p.z;
+      if (!wheels.length) return;
+      out.x = 0; out.z = 0;
+      for (const wh of wheels) {
+        const t = wh.body.translation();
+        out.x += t.x / wheels.length; out.z += t.z / wheels.length;
+      }
+    },
+
     /** Which parts get power from now on: a Set of part numbers (src/sim/power.js), or null for all of them. */
-    power(parts) { powered = parts; },
+    power(parts) { powered = parts; lastDrive = null; },
 
     /**
      * How fast the wheels turn against the robot's body, 0–1 of top speed (the average of all wheels): for the motor

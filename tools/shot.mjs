@@ -6,6 +6,7 @@
    --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --start presses "Byrja";
    --hall presses "Byrja" and then "Prófa" (the test hall); --hold=key:ms,key:ms… then holds drive buttons one after
    the other (keys: up down left right armUp armDown open close); --unplug=i taps plug ring i (before the holds);
+   --dance=ms taps the dance button (after the holds) and lets the robot dance that long;
    --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);
    --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu;
@@ -35,6 +36,10 @@ try {
     const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down(); await page.waitForTimeout(Number(ms)); await page.mouse.up();
+  }
+  if (arg('dance')) {
+    await page.click('#dance');
+    await page.waitForTimeout(Number(arg('dance')));
   }
   if (flag('name')) await page.click('#hannesName');
   for (const step of arg('do', '').split(';').filter(Boolean)) {

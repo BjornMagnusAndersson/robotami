@@ -1,0 +1,258 @@
+/* ---------------------------------------------------------------
+   The block runner: it makes a robot do a program, one block at a
+   time, in step with the physics (D-007). This is the seed of the
+   lab's interpreter (M3); for now it plays the ready-made dances
+   (src/logic/dances.js).
+
+   A program is plain data: a list of blocks. A block is an object
+   whose `b` says which block it is. The ids and field names are
+   saved in his programs later – NEVER rename one:
+
+     { b: 'forward', squares: 1 }      drive forward that many floor squares (1 square = 2 units)
+     { b: 'back', squares: 1 }         drive backwards
+     { b: 'turn', dir: 'left' | 'right', amount: 'eighth' | 'quarter' | 'half' | 'full' }   turn on the spot
+     { b: 'arm', to: 'up' | 'middle' | 'down' }      the arm: straight up, half way, pointing forward
+     { b: 'claw', open: true | false }
+     { b: 'wait', beats: 1 }           stand still (a beat is half a second unless the program has its own)
+     { b: 'lights', color: 'ruby' }    the colour of the robot's lights (a gem colour key from src/gfx/paint.js)
+     { b: 'beep', note: 'C5' }         play a note (the names in NOTES, src/core/sound.js)
+     { b: 'repeat', times: 3, body: [ …blocks ] }
+
+   How it runs: step() is called once every physics step, before the
+   world moves. It never looks at the clock – only at step counts and
+   at where the robot really is. "Forward 1 square" ends when the
+   robot has really moved 2 units, and a quarter turn when it has
+   really turned 90° – it slows down in time to stop right there – so
+   a program lands where it should on a slope too. A block that can't
+   get there (a wall, no power) gives up after a while and the program
+   goes on.
+   The runner remembers where the robot should be standing and which
+   way it should be facing after each block (like a map and a
+   compass): the next block starts from that and not from the last
+   block's tiny miss, so small misses don't add up over a long
+   program. If the robot was knocked far off (or a block gave up), it
+   starts again from where it really is.
+   Lights and beeps take no time. A block the runner doesn't know, or
+   with a value it can't use, is skipped and logged (RA-L01).
+   With a beat (a dance), every block starts on a half beat, so the
+   moves and the notes keep time.
+   Nothing is made while a program runs (numbers only).
+   --------------------------------------------------------------- */
+
+import { ARM, CLAW } from '../sim/limbs.js';
+
+export const SQUARE = 2;                 // one floor square (reitur) is 2 units
+const BEAT = 30;                         // physics steps in a beat when the program gives none (half a second)
+const TURNS = { eighth: Math.PI / 4, quarter: Math.PI / 2, half: Math.PI, full: Math.PI * 2 };
+const ARM_TO = { up: ARM.min, middle: (ARM.min + ARM.max) / 2, down: ARM.max };   // radians
+
+// Driving a distance. Speeds are shares of top speed (the `forward` of drive). It speeds up gently (`ramp` per step)
+// and slows down in time to stop on the spot: the speed allowed is √(`brake` × units to go), never under `creep`;
+// within `near` units it is there. `hold` (per radian off) and `steer` (at most) keep it facing the right way;
+// beside its line it leans back towards it: `pull` radians per unit off, `lean` at most, straight again at the end.
+const DRIVE = { cruise: 0.7, creep: 0.05, brake: 0.12, ramp: 0.05, near: 0.02, hold: 8, steer: 0.3, pull: 0.3, lean: 0.12 };
+// Turning on the spot, the same way: speeds are shares of the full turning speed (the `turn` of drive), in radians.
+// Pushed off its spot while it turns, it drives back a little: `pull` (share of top speed per unit off), `push` at most.
+const SPIN = { cruise: 1, creep: 0.05, brake: 1.2, ramp: 0.08, near: 0.006, pull: 1.2, push: 0.15 };
+const LOST = { turn: 0.2, way: 0.5 };    // further off than this (radians, units) from where it should be: start from where it really is
+const PATIENCE = { start: 90, perSquare: 60, perQuarter: 75, limb: 150 };   // steps before a block gives up
+const MAX = { squares: 50, times: 99, beats: 120, depth: 8, instant: 64 };
+
+/** An angle brought into −π … π (the short way round). */
+const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+
+/** True when v is a usable number from just above 0 up to max. */
+const amount = (v, max) => Number.isFinite(v) && v > 0 && v <= max;
+
+/**
+ * Make a runner for one robot. rig = what it can do with the robot:
+ *   main            the robot's main physics body (read every step: it changes when the robot is reset)
+ *   standing(out)   write where the robot stands on the floor into out.x and out.z (src/sim/robot.js)
+ *   drive(f, t)     set the wheels, as drive() of src/sim/robot.js with firm = true (moves are measured)
+ *   reach(limb, a)  move 'arm' or 'claw' one step towards angle a; true when it is there (src/sim/limbs.js)
+ *   lights(color)   set the lights to a gem colour; false if it doesn't know the colour
+ *   beep(note)      play a note; false if it doesn't know the note
+ * report(code, detail) logs an error code (RA.report in the game).
+ * Returns { start(blocks, beat), stop(), step(), running, block }.
+ */
+export function createRunner(rig, report) {
+  // where we are in the program: a stack of block lists (the program, then the body of each repeat we are inside)
+  const lists = new Array(MAX.depth + 1).fill(null), index = new Int32Array(MAX.depth + 1), left = new Int32Array(MAX.depth + 1);
+  let depth = -1;                        // the innermost list we are in; −1 = no program
+  let block = null;                      // the block running now
+  let age = 0;                           // steps this block has run
+  let ticks = 0;                         // steps since the program started
+  let beat = 0;                          // steps per beat of this program (0 = no beat to keep)
+  let facing = 0;                        // the way the robot should be facing now (radians)
+  const spot = { x: 0, z: 0 };           // where the robot should be standing now
+  const real = { x: 0, z: 0 };           // where it really stands (read with rig.standing)
+  // what the running block measures
+  let goal = 0, side = 1, patience = 0;  // how far to go (units or radians), which way (1 or −1), when to give up
+  let dirX = 0, dirZ = 0;                // forward / back: the way the robot faces while it drives
+  let headingBefore = 0, turned = 0;     // turn: the heading one step ago, and how far it has turned
+
+  /** Which way the robot really faces on the floor, in radians (0 = towards +Z, growing to the left). */
+  function heading() {
+    const r = rig.main.rotation();
+    return Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y));
+  }
+
+  /** The robot is wherever it really is now: forget where it should have been. */
+  function landed() {
+    facing = heading();
+    rig.standing(spot);
+  }
+
+  /** The way it really faces now – after starting again from where it really is, if the robot was knocked far off. */
+  function bearings() {
+    const now = heading();
+    rig.standing(real);
+    if (Math.abs(wrap(now - facing)) > LOST.turn || Math.hypot(real.x - spot.x, real.z - spot.z) > LOST.way) landed();
+    return now;
+  }
+
+  /** The next block of the program (stepping out of finished repeats), or null at the end. */
+  function next() {
+    while (depth >= 0) {
+      if (index[depth] < lists[depth].length) return lists[depth][index[depth]++];
+      if (--left[depth] > 0) index[depth] = 0;
+      else lists[depth--] = null;
+    }
+    return null;
+  }
+
+  /** Skip a block that can't run, and log it (RA-L01). Returns false ("this block is over"). */
+  function skip(b) {
+    report('RA-L01', String(b?.b ?? b));
+    return false;
+  }
+
+  /**
+   * Begin block b. Returns true if it takes time (step() then works on it every step), false if it is already
+   * over: a light, a beep, a repeat (its body is entered) or a block that can't run.
+   */
+  function begin(b) {
+    age = 0;
+    switch (b?.b) {
+      case 'forward': case 'back': {
+        if (!amount(b.squares, MAX.squares)) return skip(b);
+        bearings();
+        dirX = Math.sin(facing); dirZ = Math.cos(facing);
+        goal = b.squares * SQUARE; side = b.b === 'forward' ? 1 : -1;
+        spot.x += dirX * goal * side; spot.z += dirZ * goal * side;      // where this block should end
+        patience = PATIENCE.start + b.squares * PATIENCE.perSquare;
+        return true;
+      }
+      case 'turn':
+        if (!Object.hasOwn(TURNS, b.amount) || (b.dir !== 'left' && b.dir !== 'right')) return skip(b);
+        side = b.dir === 'left' ? 1 : -1;
+        headingBefore = bearings(); turned = 0;
+        goal = TURNS[b.amount] + side * wrap(facing - headingBefore);   // the turn, and the last block's tiny miss
+        facing = wrap(facing + side * TURNS[b.amount]);
+        patience = PATIENCE.start + TURNS[b.amount] / TURNS.quarter * PATIENCE.perQuarter;
+        return true;
+      case 'arm':
+        if (!Object.hasOwn(ARM_TO, b.to)) return skip(b);
+        goal = ARM_TO[b.to];
+        return true;
+      case 'claw':
+        if (typeof b.open !== 'boolean') return skip(b);
+        goal = b.open ? CLAW.max : CLAW.min;
+        return true;
+      case 'wait':
+        if (!amount(b.beats, MAX.beats)) return skip(b);
+        goal = Math.round(b.beats * (beat || BEAT));
+        return true;
+      case 'lights': return rig.lights(b.color) ? false : skip(b);
+      case 'beep': return rig.beep(b.note) ? false : skip(b);
+      case 'repeat':
+        if (!Number.isInteger(b.times) || !amount(b.times, MAX.times) || !Array.isArray(b.body) || depth >= MAX.depth) return skip(b);
+        depth++;
+        lists[depth] = b.body; index[depth] = 0; left[depth] = b.times;
+        return false;
+      default: return skip(b);
+    }
+  }
+
+  /** A driving or turning block is over: stop the wheels. If it gave up, the robot is wherever it got to. */
+  function arrive() {
+    rig.drive(0, 0);
+    if (age > patience) landed();
+    return true;
+  }
+
+  /** Work on the running block for one step. Returns true when it is over. */
+  function work(b) {
+    age++;
+    if (b.b === 'forward' || b.b === 'back') {
+      rig.standing(real);
+      const togo = ((spot.x - real.x) * dirX + (spot.z - real.z) * dirZ) * side;      // along its line
+      if (togo <= DRIVE.near || age > patience) return arrive();
+      const speed = Math.min(DRIVE.cruise, age * DRIVE.ramp, Math.max(DRIVE.creep, Math.sqrt(togo * DRIVE.brake)));
+      const beside = (real.x - spot.x) * dirZ - (real.z - spot.z) * dirX;             // how far left of its line
+      const lean = Math.max(-DRIVE.lean, Math.min(DRIVE.lean, -side * beside * DRIVE.pull)) * Math.min(1, togo);
+      const steer = Math.max(-DRIVE.steer, Math.min(DRIVE.steer, wrap(facing + lean - heading()) * DRIVE.hold));
+      rig.drive(side * speed, steer);
+      return false;
+    }
+    if (b.b === 'turn') {
+      const now = heading();
+      turned += wrap(now - headingBefore) * side;
+      headingBefore = now;
+      const togo = goal - turned;
+      if (togo <= SPIN.near || age > patience) return arrive();
+      rig.standing(real);
+      const ahead = (spot.x - real.x) * Math.sin(now) + (spot.z - real.z) * Math.cos(now);   // its spot is this far in front
+      rig.drive(Math.max(-SPIN.push, Math.min(SPIN.push, ahead * SPIN.pull)),
+        side * Math.min(SPIN.cruise, age * SPIN.ramp, Math.max(SPIN.creep, Math.sqrt(togo * SPIN.brake))));
+      return false;
+    }
+    if (b.b === 'arm') return rig.reach('arm', goal) || age > PATIENCE.limb;
+    if (b.b === 'claw') return rig.reach('claw', goal) || age > PATIENCE.limb;
+    return age >= goal;                  // wait
+  }
+
+  /** The program is over (or was stopped): forget it and stop the wheels. */
+  function end() {
+    while (depth >= 0) lists[depth--] = null;
+    block = null;
+    rig.drive(0, 0);
+  }
+
+  return {
+    /**
+     * Start a program: blocks = the list of blocks; stepsPerBeat > 0 = keep time (a dance): every block starts on
+     * a half beat, and "wait" counts these beats.
+     */
+    start(blocks, stepsPerBeat = 0) {
+      end();
+      depth = 0; lists[0] = blocks; index[0] = 0; left[0] = 1;
+      ticks = 0; beat = stepsPerBeat;
+      landed();
+    },
+
+    /** Stop the program where it is. */
+    stop() { if (depth >= 0) end(); },
+
+    /** True while a program is running. */
+    get running() { return depth >= 0; },
+
+    /** The block that is running now (for showing it in the program), or null. */
+    get block() { return block; },
+
+    /** One physics step of the program. Call it before the world steps. */
+    step() {
+      if (depth < 0) return;
+      const onTime = !beat || ticks % Math.max(1, beat >> 1) === 0;
+      ticks++;
+      // begin the next block; blocks that take no time (lights, beeps, entering a repeat) follow in the same step
+      for (let n = 0; !block; n++) {
+        if (!onTime || n > MAX.instant) return;
+        const b = next();
+        if (depth < 0) { end(); return; }
+        if (begin(b)) block = b;
+      }
+      if (work(block)) block = null;
+    },
+  };
+}

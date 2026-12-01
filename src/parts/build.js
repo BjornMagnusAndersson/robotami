@@ -79,3 +79,15 @@ export function buildRobot(data, report) {
   }
   return { robot, group, parts, bodies: [...bodies.values()] };
 }
+
+/**
+ * Take a built robot's group out of the scene and free what belongs to it alone: its instanced bolt lists and any
+ * geometry made just for it (shared shapes and materials stay cached for the next robot).
+ */
+export function disposeRobot(group) {
+  group.removeFromParent();
+  group.traverse(o => {
+    if (o.isInstancedMesh) o.dispose();
+    else if (o.isMesh && o.userData.own) o.geometry.dispose();
+  });
+}
