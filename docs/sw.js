@@ -1,6 +1,6 @@
 /* Service worker: lets the installed game start without internet.
    The game is one HTML file (fonts and code inside), so there is very little to cache.
-   tools/build.mjs replaces 3ecbb16cb2 with the build id, so every new build gets a fresh cache
+   tools/build.mjs replaces 88c4619b98 with the build id, so every new build gets a fresh cache
    and old ones are removed. Saved robots are NOT here: they live in localStorage. */
 const CACHE = 'robotami-BUILD';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];

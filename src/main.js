@@ -7,12 +7,12 @@
    errors.js (the error log, RA) is loaded before this file.
    --------------------------------------------------------------- */
 import { PerspectiveCamera, Timer } from 'three/webgpu';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { T } from './text/is.js';
 import { createStore } from './core/save.js';
 import { startRenderer } from './gfx/renderer.js';
 import { createPipeline } from './gfx/pipeline.js';
 import { createQuality } from './gfx/quality.js';
+import { createOrbit } from './gfx/camera.js';
 import { createShop } from './scenes/shop.js';
 import { setupMenu } from './ui/menu.js';
 
@@ -52,10 +52,7 @@ async function boot() {
   const shop = await createShop(renderer);
   const pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, { rays: 0xffe2b8, shafts: 2, bloom: 0.8, ssr: 0.6 });
 
-  // camera: one finger orbits, pinch zooms, no panning; it always looks at the robot
-  const controls = new OrbitControls(camera, renderer.domElement);
-  Object.assign(controls, { enablePan: false, enableDamping: true, minDistance: 8, maxDistance: 24, minPolarAngle: 0.35, maxPolarAngle: 1.5 });
-  controls.target.copy(shop.target);
+  const orbit = createOrbit(camera, renderer.domElement, shop.view);
 
   const quality = createQuality(tier => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
@@ -80,7 +77,7 @@ async function boot() {
     timer.update(now);
     const dt = Math.min(timer.getDelta(), 0.1);
     quality.frame(dt * 1000);
-    controls.update();
+    orbit.update();
     shop.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
     pipeline.render();
   });

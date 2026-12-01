@@ -1,6 +1,6 @@
 {
   "name": "robotami",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "RobotAmI – a 3D robot workshop game for the iPad (Icelandic)",
   "type": "module",

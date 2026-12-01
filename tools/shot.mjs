@@ -1,9 +1,10 @@
 /* Screenshot the built game, to look at it (open the PNG with Read afterwards). Run npm run build first.
 
      npm run shot                                 → tools/shot.png after the game is ready + 4 s
-     npm run shot -- --wait=8000 --size=1366x1024 --webgl --start --zoom=5 --menu --out=tools/x.png
+     npm run shot -- --wait=8000 --size=1366x1024 --webgl --start --drag=-600,0 --zoom=5 --menu --out=tools/x.png
 
-   --webgl forces the WebGL 2 fallback; --start presses "Byrja"; --zoom=N scrolls N steps closer (mouse wheel);
+   --webgl forces the WebGL 2 fallback; --start presses "Byrja"; --drag=dx,dy orbits the camera by dragging that many pixels;
+   --zoom=N scrolls N steps closer (negative: further away);
    --menu opens the grown-up menu.
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
 import { openChrome, newPage, waitReady } from './browser.mjs';
@@ -19,7 +20,14 @@ try {
   await page.goto(chrome.url + (flag('webgl') ? '?webgl' : ''));
   await waitReady(page);
   if (flag('start')) await page.click('#start');
-  for (let i = 0; i < Number(arg('zoom', 0)); i++) { await page.mouse.move(width / 2, height / 2); await page.mouse.wheel(0, -200); }
+  const [dx, dy] = arg('drag', '0,0').split(',').map(Number);
+  if (dx || dy) {
+    await page.mouse.move(width / 2, height / 3); await page.mouse.down();
+    await page.mouse.move(width / 2 + dx, height / 3 + dy, { steps: 25 }); await page.mouse.up();
+  }
+  const zoom = Number(arg('zoom', 0));
+  await page.mouse.move(width / 2, height / 3);
+  for (let i = 0; i < Math.abs(zoom); i++) await page.mouse.wheel(0, zoom > 0 ? -200 : 200);
   await page.waitForTimeout(Number(arg('wait', 4000)));
   if (flag('menu')) {
     await page.evaluate(() => document.getElementById('gear').dispatchEvent(new PointerEvent('pointerdown')));

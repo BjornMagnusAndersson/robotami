@@ -22,8 +22,9 @@ import { gem, metal, glow, rubber } from '../gfx/paint.js';
 import { createDust } from '../gfx/dust.js';
 import { showbot } from './showbot.js';
 
-const ROOM = { x0: -16, x1: 16, z0: -7, z1: 28, y0: -9, y1: 14 };
-const WIN = { x: ROOM.x0, y0: 0.5, y1: 9.5, z0: -3.5, z1: 5.5 };     // the window opening in the left wall
+const ROOM = { x0: -19, x1: 24, z0: -7, z1: 30, y0: -9, y1: 20 };
+const WIN = { x: ROOM.x0, y0: 2, y1: 12, z0: -3.5, z1: 5.5 };       // the window opening in the left wall
+const HANG = 14;                                                      // height of the ceiling tube lights
 const SUN_DIR = new Vector3(40, -24, -10).normalize();               // afternoon sun travelling into the room
 
 /** Polished concrete: mottled grey, with patches of different shine so reflections look real. */
@@ -135,12 +136,13 @@ function screwdriver(hex, x, y) {
 function ceilingLights() {
   const g = new Group();
   for (const z of [3, -3]) {
-    const housing = roundBox(11, 0.5, 1.4, metal('gunmetal'), 0.12); housing.position.set(0, ROOM.y1 - 0.4, z);
-    const tube = roundBox(10.2, 0.3, 0.7, glow(0xeef6ff, 3), 0.14); tube.position.set(0, ROOM.y1 - 0.72, z);
+    const housing = roundBox(11, 0.5, 1.4, metal('gunmetal'), 0.12); housing.position.set(0, HANG, z);
+    const tube = roundBox(10.2, 0.3, 0.7, glow(0xeef6ff, 3), 0.14); tube.position.set(0, HANG - 0.32, z);
     const light = new RectAreaLight(0xeef6ff, 5, 10, 0.7);
-    light.position.set(0, ROOM.y1 - 0.9, z);
+    light.position.set(0, HANG - 0.5, z);
     light.lookAt(0, ROOM.y0, z);
     g.add(housing, tube, light);
+    for (const x of [-4.5, 4.5]) g.add(rod([x, HANG, z], [x, ROOM.y1, z], 0.05, metal('steel')));   // hanging rods
   }
   return g;
 }
@@ -209,7 +211,7 @@ export async function createShop(renderer) {
   sun.shadow.radius = 3;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 110 });
+  Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 120 });   // covers the whole room
   scene.add(sun, sun.target);
   const lampLight = new PointLight(0xffc890, 35, 0, 2);
   lampLight.position.copy(BULB).add(new Vector3(-0.3, -0.4, 0));
@@ -235,7 +237,9 @@ export async function createShop(renderer) {
 
   let blinkAt = 3;
   return {
-    scene, sun, target: new Vector3(0, 3.6, 0),
+    scene, sun,
+    // the camera: aims at the robot, stays in the room, swings at most ~95° to either side of straight ahead
+    view: { target: new Vector3(0, 3.6, 0), arc: 1.65, bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1, ROOM.y1, ROOM.z1) } },
     /** Small life: the turntable turns slowly (unless calm), the eyes blink now and then. t = seconds. */
     update(t, dt, calm) {
       if (!calm) turntable.rotation.y += dt * 0.12;
