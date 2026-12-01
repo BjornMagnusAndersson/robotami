@@ -1,0 +1,31 @@
+<div id="stage"></div>
+
+<div id="title">
+  <h1 data-t="title"></h1>
+  <p id="status"></p>
+  <button id="start" class="big" data-t="start" hidden></button>
+</div>
+
+<button id="gear" aria-label="Fyrir fullorðna">
+  <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ring" cx="24" cy="24" r="21"/><path class="cog" d="M24 15.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Zm0 5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z M22 8h4l1 5h-6Zm0 32h4l1-5h-6ZM8 22v4l5 1v-6Zm32 0v4l-5 1v-6Z"/></svg>
+</button>
+
+<section id="menu" class="panel" hidden>
+  <h2 data-t="menuTitle"></h2>
+  <p id="menuInfo" class="small"></p>
+  <div class="row">
+    <button id="backupExport" data-t="backupExport"></button>
+    <button id="backupImport" data-t="backupImport"></button>
+    <input id="importFile" type="file" accept=".json,application/json" hidden>
+  </div>
+  <h3 data-t="errors"></h3>
+  <pre id="errorList"></pre>
+  <div class="row">
+    <button id="errorsCopy" data-t="errorsCopy"></button>
+    <button id="errorsClear" data-t="errorsClear"></button>
+  </div>
+  <p class="small" data-t="installHelp"></p>
+  <button id="menuClose" class="big" data-t="menuClose"></button>
+</section>
+
+<div id="toast" role="status"></div>

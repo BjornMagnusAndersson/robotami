@@ -1,0 +1,120 @@
+/* =====================================================================
+   RobotAmI – error codes
+   When something goes wrong the game carries on quietly (never a pop-up
+   for the player), but it writes a short note with an error code into a
+   small log. Grown-ups see the log in the grown-up menu (hold the gear
+   button for 1 second) and can copy it, so a problem can be traced: the
+   code says WHAT went wrong and WHERE to look in the code.
+
+   This file is a plain script loaded before the game itself, so it also
+   catches the game failing while it starts (code RA-A05).
+   The log lives under its own key, separate from the save, so it can
+   never damage his robots. It keeps the newest MAX entries; the same
+   problem repeating only raises its counter (×n).
+
+   Add a new code: add a line to CODES below (and to ERRORS.md in the
+   notes), then call RA.report('RA-X00', 'what it was about', error).
+   ===================================================================== */
+(function (root) {
+  'use strict';
+  const LOG_KEY = 'robotami.errors';
+  const MAX = 40;
+
+  /** Every code: a short Icelandic label for the grown-up menu, and an English note on where to look. */
+  const CODES = {
+    // S: saving and backups (src/core/save.js, the grown-up menu)
+    'RA-S01': ['Gat ekki vistað', 'Saving failed: browser storage is full or blocked. save() in src/core/save.js.'],
+    'RA-S02': ['Vistunin var skemmd, afritið var notað', 'The save could not be read; it was parked in .broken and the backup loaded. load() in src/core/save.js.'],
+    'RA-S03': ['Vafrinn leyfir ekki að lesa vistun', 'Reading browser storage was refused (private mode or blocked site data). readJSON in src/core/save.js.'],
+    'RA-S04': ['Afritsskráin var ekki rétt', 'An imported backup file was not a backup from this game. importBackup in src/core/save.js.'],
+    'RA-S05': ['Gat ekki búið til afrit', 'Exporting the backup file failed. exportBackup in src/ui/menu.js.'],
+    'RA-S06': ['Hlutur er ekki lengur til', 'A saved id (part, socket, colour, block) no longer exists and was skipped. Ids must never be renamed.'],
+    'RA-S07': ['Vélmennakóðinn virkaði ekki', 'A robot share code could not be read (cut off, damaged or from a newer version). src/core/share.js.'],
+    // G: graphics (src/gfx/)
+    'RA-G01': ['Þrívíddin fór ekki í gang', '3D could not start (neither WebGPU nor WebGL2). startRenderer in src/gfx/renderer.js.'],
+    'RA-G02': ['Þrívíddin datt út', 'The graphics device was lost (memory pressure) and the game restarts it. src/gfx/renderer.js.'],
+    // D: parts
+    'RA-D01': ['Hlutur teiknaðist ekki', 'A part failed to build and is left out. Detail = part id; its build() in src/parts/.'],
+    // F: physics
+    'RA-F01': ['Eðlisfræðin fór ekki í gang', 'The physics engine could not start. src/sim/world.js.'],
+    'RA-F02': ['Vélmenni var endurstillt', 'The physics went wild (a robot flew off or numbers broke), so the robot was reset. src/sim/world.js.'],
+    // L: logic (program blocks)
+    'RA-L01': ['Kubbur keyrðist ekki', 'A program block could not run and was skipped. Detail = block id. src/logic/run.js.'],
+    // B: the ring
+    'RA-B01': ['Bardaginn stoppaði', 'The fight brain failed; the fight ended as a draw. Detail = robot and seed. src/arena/.'],
+    // A: the app itself
+    'RA-A01': ['Óvænt villa', 'An unexpected error nobody caught. Detail = where (file:line) and the message.'],
+    'RA-A02': ['Óvænt villa (bið)', 'An unexpected error in something that runs later (a promise). Detail = the message.'],
+    'RA-A03': ['Hljóð fór ekki í gang', 'The sound system (Web Audio) could not start. src/core/sound.js.'],
+    'RA-A04': ['Ónettengd útgáfa virkar ekki', 'The service worker (offline copy) could not be registered. The register script added by tools/build.mjs.'],
+    'RA-A05': ['Leikurinn hlóðst ekki', 'The game script threw while starting. Detail = the message.'],
+  };
+
+  let starting = true;          // true until the game says it has started (RA.started())
+
+  /** Read the log (newest first). Never throws: a broken log is just empty. */
+  function list() {
+    try { const l = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); return Array.isArray(l) ? l : []; }
+    catch (e) { return []; }
+  }
+
+  /** Write the log back (silently gives up if storage is unavailable). */
+  function save(log) {
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(log.slice(0, MAX))); } catch (e) { /* nothing more we can do */ }
+  }
+
+  /** First useful line of an error's stack ("at buildPart (index.html:1234:5)"), to see where it happened. */
+  function whereOf(err) {
+    const s = err && err.stack ? String(err.stack).split('\n').map(x => x.trim()).filter(x => x.startsWith('at ') || x.includes('@')) : [];
+    return s.length ? s[0].replace(/^at /, '').replace(/\(?https?:\/\/[^)\s]*\//g, '(').slice(0, 120) : '';
+  }
+
+  /**
+   * Note one problem in the log.
+   * code: one of CODES; detail: what it was about (a part id, a robot …); err: the caught error (optional).
+   * Repeats of the same code + detail + message only raise the counter, so one problem can't fill the log.
+   */
+  function report(code, detail = '', err = null) {
+    const msg = err ? String(err.message || err).slice(0, 200) : '';
+    detail = String(detail).slice(0, 120);
+    const now = new Date().toISOString();
+    const log = list();
+    const same = log.find(e => e.code === code && e.detail === detail && e.msg === msg);
+    if (same) { same.n++; same.last = now; log.splice(log.indexOf(same), 1); log.unshift(same); }
+    else log.unshift({ code, detail, msg, where: whereOf(err), n: 1, first: now, last: now, build: RA.build });
+    save(log);
+    console.warn(code, (CODES[code] || [''])[1], detail, err || '');
+  }
+
+  /** Run fn(); if it throws, log the code and return the fallback instead, so the game carries on. */
+  function guard(code, detail, fn, fallback) {
+    try { return fn(); } catch (e) { report(code, detail, e); return fallback; }
+  }
+
+  /** The log as plain text, one line per entry (for copying and sending). */
+  function asText() {
+    const log = list();
+    if (!log.length) return 'RobotAmI: no errors logged (version ' + RA.version + ', build ' + RA.build + ').';
+    return log.map(e => `${e.code}${e.n > 1 ? ' ×' + e.n : ''}  ${e.last.slice(0, 16).replace('T', ' ')}  [${e.build}]  ${e.detail}` +
+      `${e.msg ? '  – ' + e.msg : ''}${e.where ? '  @ ' + e.where : ''}`).join('\n');
+  }
+
+  // Errors nobody caught: while the game is starting they are RA-A05, later RA-A01.
+  root.addEventListener('error', e => {
+    if (!e || !e.message) return;    // a picture or file that failed to download, not a code error
+    if (starting) report('RA-A05', '', e.error || e.message);
+    else report('RA-A01', `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}`, e.error || e.message);
+  });
+  root.addEventListener('unhandledrejection', e => report('RA-A02', '', e.reason));
+
+  const RA = {
+    build: 'BUILD_ID',         // filled in by tools/build.mjs: a fingerprint of the built page
+    version: 'VERSION',        // filled in by tools/build.mjs from package.json
+    codes: CODES, report, guard, list, asText,
+    /** Remove every entry (the "Hreinsa" button in the grown-up menu). */
+    clear() { save([]); },
+    /** The game calls this once it is up and running; later uncaught errors become RA-A01. */
+    started() { starting = false; },
+  };
+  root.RA = RA;
+})(window);

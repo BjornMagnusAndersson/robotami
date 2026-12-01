@@ -1,0 +1,23 @@
+{
+  "name": "robotami",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RobotAmI – a 3D robot workshop game for the iPad (Icelandic)",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test \"tools/test/*.test.mjs\" && node tools/smoke.mjs",
+    "check": "node tools/check-comments.mjs",
+    "shot": "node tools/shot.mjs",
+    "serve": "node tools/serve.mjs"
+  },
+  "dependencies": {
+    "@fontsource/exo-2": "5.3.0",
+    "@fontsource/nunito": "5.3.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.65.1"
+  }
+}

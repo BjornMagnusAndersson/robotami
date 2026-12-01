@@ -9,3 +9,8 @@ an automatic arena.
 **Play:** https://bjornmagnusandersson.github.io/robotami/ (on an iPad: Share → Add to Home Screen)
 
 Everything is saved on the device. There are no accounts and no server.
+
+## Credits
+
+- [three.js](https://threejs.org) – MIT License
+- Fonts [Exo 2](https://fonts.google.com/specimen/Exo+2) and [Nunito](https://fonts.google.com/specimen/Nunito) – SIL Open Font License 1.1, embedded via [Fontsource](https://fontsource.org)

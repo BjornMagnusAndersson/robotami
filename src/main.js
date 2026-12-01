@@ -1,0 +1,105 @@
+/* ---------------------------------------------------------------
+   RobotAmI – start of the game.
+   1. Load the save (or a fresh state).
+   2. Start the 3D renderer (WebGPU, or WebGL 2 as a fallback).
+   3. Build the mechanics shop and the picture pipeline.
+   4. Run the frame loop with adaptive quality.
+   errors.js (the error log, RA) is loaded before this file.
+   --------------------------------------------------------------- */
+import { PerspectiveCamera, Timer } from 'three/webgpu';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { T } from './text/is.js';
+import { createStore } from './core/save.js';
+import { startRenderer } from './gfx/renderer.js';
+import { createPipeline } from './gfx/pipeline.js';
+import { createQuality } from './gfx/quality.js';
+import { createShop } from './scenes/shop.js';
+import { setupMenu } from './ui/menu.js';
+
+/** Shorthand: the element with this id. */
+const $ = id => document.getElementById(id);
+
+const store = createStore(localStorage, RA.report);
+const game = {
+  state: store.load(),
+  /** Save soon (several quick changes become one write). */
+  persist() { clearTimeout(game.saveTimer); game.saveTimer = setTimeout(() => store.save(game.state), 300); },
+  /** Replace everything (an imported backup), save it now and start again with it. */
+  replaceState(next) { game.state = next; store.save(next); location.reload(); },
+  info: () => ({ backend: '–', tier: '–', fps: 0 }),
+};
+addEventListener('pagehide', () => store.save(game.state));
+navigator.storage?.persisted?.().then(p => p || navigator.storage.persist()).catch(() => {});
+
+/** Put the Icelandic text into the page (all words live in text/is.js). */
+function fillText() {
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
+}
+
+/** Start everything; shows a friendly message instead of a broken page if 3D can't start. */
+async function boot() {
+  fillText();
+  setupMenu(game);
+  $('status').textContent = T.loading;
+
+  let gfx;
+  try { gfx = await startRenderer($('stage'), restart); }
+  catch (e) { RA.report('RA-G01', '', e); $('status').textContent = T.noGraphics; RA.started(); return; }
+  const { renderer, backend } = gfx;
+
+  const camera = new PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 200);
+  camera.position.set(8, 8.5, 17);
+  const shop = await createShop(renderer);
+  const pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, { rays: 0xffe2b8, shafts: 2, bloom: 0.8, ssr: 0.6 });
+
+  // camera: one finger orbits, pinch zooms, no panning; it always looks at the robot
+  const controls = new OrbitControls(camera, renderer.domElement);
+  Object.assign(controls, { enablePan: false, enableDamping: true, minDistance: 8, maxDistance: 24, minPolarAngle: 0.35, maxPolarAngle: 1.5 });
+  controls.target.copy(shop.target);
+
+  const quality = createQuality(tier => {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
+    pipeline.setQuality(tier.effects);
+  });
+  game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps });
+
+  let resizeTimer = 0;
+  addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    }, 150);
+  });
+
+  // compile every material before the first frame, so nothing stutters the first time it appears
+  await renderer.compileAsync(shop.scene, camera);
+
+  const timer = new Timer();
+  renderer.setAnimationLoop(now => {
+    timer.update(now);
+    const dt = Math.min(timer.getDelta(), 0.1);
+    quality.frame(dt * 1000);
+    controls.update();
+    shop.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
+    pipeline.render();
+  });
+
+  $('status').textContent = '';
+  $('start').hidden = false;
+  $('start').addEventListener('click', () => $('title').classList.add('gone'));
+  document.body.classList.add('ready');
+  RA.started();
+}
+
+/** After a lost graphics device: save and reload the page (the simplest, most reliable recovery). */
+function restart() {
+  $('status').textContent = T.restarting;
+  store.save(game.state);
+  setTimeout(() => location.reload(), 300);
+}
+
+// Safari: stop pinch-zooming the page itself (the 3D view handles pinch on its own)
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+boot();

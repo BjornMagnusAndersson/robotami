@@ -25,3 +25,6 @@ research/
 
 # Private notes repo (robotami-notes) lives here
 notes/
+
+# Local single-file build (npm run build); the live game is docs/
+dist/
