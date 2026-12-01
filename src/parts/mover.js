@@ -3,6 +3,7 @@
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
 import { at, roundBox, cylinder, roundCylinder, bolts } from '../gfx/shapes.js';
+import { stripes } from '../gfx/stripes.js';
 import { PARTS, linkGroup } from './registry.js';
 
 const QUARTER = Math.PI / 2;
@@ -12,8 +13,9 @@ const QUARTER = Math.PI / 2;
  * an angle (±90°) and holds it. A chunky horn sticks out of the disk: a part on the horn socket swings round as
  * the disk turns (an arm on a servo on the robot's side lifts up and down), a part on the disk socket spins on
  * the spot. Paint: main = the body and the disk's centre cap; metal = flange, disk, horn and bolts;
- * stripe = a band round the body.
+ * stripe = up the front and back of the body (bands go round it).
  */
+const BODY = { size: [1.15, 0.86, 1.15], bevel: 0.28, run: 'y', face: 'z', loop: true };
 const SERVO = {
   disk: {
     pos: [0, 1, 0], axis: [0, 1, 0], joint: 'servo', mass: 0.12, limits: [-QUARTER, QUARTER],
@@ -37,8 +39,8 @@ PARTS.add({
   build(look) {
     const g = new Group();
     g.add(at(roundBox(1.6, 0.14, 0.9, look.metal, 0.06, 1), 0, 0.07, 0));            // flange
-    g.add(at(roundBox(1.15, 0.86, 1.15, look.main, 0.28, 3), 0, 0.55, 0));            // body
-    if (look.stripe) g.add(at(roundBox(1.19, 0.16, 1.19, look.stripe, 0.08, 1), 0, 0.55, 0));
+    g.add(at(roundBox(...BODY.size, look.main, BODY.bevel, 2), 0, 0.55, 0));            // body
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, BODY), 0, 0.55, 0));
     g.add(at(cylinder(0.4, 0.08, look.metal, 24), 0, 0.99, 0));                       // bearing under the disk
     g.add(at(cylinder(0.14, 0.22, look.metal, 12), 0, 0.4, -0.64, QUARTER, 0, 0));    // cable gland (power in)
     g.add(bolts([[0.66, 0.14, 0.26], [-0.66, 0.14, 0.26], [0.66, 0.14, -0.26], [-0.66, 0.14, -0.26]], look.metal, 0.1));

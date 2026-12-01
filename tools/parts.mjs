@@ -3,6 +3,7 @@
      npm run parts                         → tools/parts.png: every part and the starter robot
      npm run parts -- mover                → only one family (brain, power, chassis, mover, tool, sensor, look)
      npm run parts -- robot --out=tools/robot.png   → the starter robot alone, bigger
+     npm run parts -- stripes              → the starter robot in every stripe pattern
 
    Bundles tools/parts-page.js (it uses the game's own renderer, paints and shapes) into tools/out/parts/ – a local
    folder that is never published – then draws it in real Chrome and saves a screenshot. */

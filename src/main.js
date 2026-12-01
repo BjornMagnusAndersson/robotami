@@ -23,6 +23,7 @@ import { applySettings } from './core/feel.js';
 import { createHannes } from './ui/hannes.js';
 import { starterRobot } from './parts/starter.js';
 import { applyFont } from './core/fonts.js';
+import { createPaint } from './ui/paint.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
@@ -77,6 +78,7 @@ async function boot() {
   const pipeline = createPipeline(renderer, place.scene, camera, place.sun, LOOK[HALL ? 'hall' : 'shop']);
 
   const orbit = createOrbit(camera, renderer.domElement, place.view);
+  if (!HALL) createPaint({ game, place, camera, orbit, hannes });
 
   const quality = createQuality(tier => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));

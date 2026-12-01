@@ -2,7 +2,8 @@
    Draws every part of the catalogue (or one family) and the starter robot in rows: front, side and 3/4 views in
    each part's own paint, then the same three in ruby + dark steel with an amber racing stripe. Lit like the game:
    the shop's environment map (its window, lamp and tube lights in every reflection), a key light with shadows,
-   and bloom on the glowing bits. Address: ?only=<family> or ?only=robot (the starter robot alone, bigger). */
+   and bloom on the glowing bits. Address: ?only=<family>, ?only=robot (the starter robot alone, bigger) or ?only=stripes (the starter robot in
+   every stripe pattern, in two colour combinations). */
 import { Scene, Group, OrthographicCamera, DirectionalLight, HemisphereLight, Box3, Vector3, Color, MeshStandardNodeMaterial, RenderPipeline } from 'three/webgpu';
 import { pass, mrt, output, emissive, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -22,6 +23,9 @@ const VIEWS = [0, -Math.PI / 2, -0.7];                                // front, 
 const STRIPED = { main: 'ruby', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'amber' } };
 const CELL = 10;                                                      // world units per cell
 const PX = ONLY === 'robot' ? 520 : 250;                              // pixels per cell
+// the stripe sheet: every pattern that is drawn, in these two combinations
+const PATTERNS = ['racing', 'twin', 'pin', 'bands', 'chevron'];
+const COMBOS = [{ main: 'sapphire', metal: 'brass', color: 'pearl' }, { main: 'onyx', metal: 'copper', color: 'rose-quartz' }];
 
 /** The starter robot with every part painted the same (or in its own paints when paint is null). */
 const paintedRobot = paint => ({ ...starterRobot(), parts: starterRobot().parts.map(p => ({ ...p, paint: paint ?? p.paint })) });
@@ -30,6 +34,11 @@ const paintedRobot = paint => ({ ...starterRobot(), parts: starterRobot().parts.
 function rows() {
   const robot = paints => ({ label: 'starterRobot()', make: paint => buildRobot(paintedRobot(paint), console.error).group, paints });
   if (ONLY === 'robot') return [robot([null]), robot([STRIPED])];
+  if (ONLY === 'stripes') {
+    return PATTERNS.map(pattern => ({
+      ...robot(COMBOS.map(({ main, metal, color }) => ({ main, metal, stripe: { pattern, color } }))), label: pattern,
+    }));
+  }
   const parts = PARTS.all().filter(p => !ONLY || p.family === ONLY).map(def => ({
     label: `${T.parts[def.id]} · ${def.id} · ${def.size.join(' × ')}`,
     make: paint => def.build(lookOf({ ...def.paint, ...paint })),

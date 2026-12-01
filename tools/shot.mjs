@@ -5,11 +5,13 @@
 
    --hall opens the test hall instead of the shop; --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --start presses "Byrja"; --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);
-   --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu.
+   --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu;
+   --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
+   taps that element, @x,y taps that point of the screen (e.g. a part of the robot).
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
 import { openChrome, newPage, waitReady } from './browser.mjs';
 
-const arg = (name, fallback) => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').split('=')[1] || fallback;
+const arg = (name, fallback) => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').slice(name.length + 3) || fallback;
 const flag = name => process.argv.includes(`--${name}`);
 const [width, height] = arg('size', '1180x820').split('x').map(Number);
 const out = arg('out', 'tools/shot.png');
@@ -22,6 +24,10 @@ try {
   await waitReady(page);
   if (flag('start')) await page.click('#start');
   if (flag('name')) await page.click('#hannesName');
+  for (const step of arg('do', '').split(';').filter(Boolean)) {
+    if (step.startsWith('@')) await page.mouse.click(...step.slice(1).split(',').map(Number)); else await page.click(step);
+    await page.waitForTimeout(500);
+  }
   const [dx, dy] = arg('drag', '0,0').split(',').map(Number);
   if (dx || dy) {
     await page.mouse.move(width / 2, height / 3); await page.mouse.down();

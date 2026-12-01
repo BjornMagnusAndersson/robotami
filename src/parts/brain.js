@@ -5,6 +5,7 @@
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
 import { at, roundBox, cylinder, roundCylinder, capsule, ball, rod, bolts } from '../gfx/shapes.js';
+import { stripes } from '../gfx/stripes.js';
 import { glow, glass } from '../gfx/paint.js';
 import { PARTS } from './registry.js';
 
@@ -15,8 +16,9 @@ const CYAN = 0x3fd8ff;                     // the glow of eyes and power (the HU
  * Heili: a chunky round head on a metal turret ring with a glowing core ring under it, a glossy black visor with
  * two glowing eyes, a metal mouth grille, ear disks (the side sockets: a servo on an ear makes a shoulder) and an
  * antenna with a glowing tip. Paint: main = the head; metal = turret ring, ears, grille, antenna and bolts;
- * stripe = a racing stripe over the top of the head.
+ * stripe = over the head from the chin to the back.
  */
+const HEAD = { size: [2.6, 2.1, 2.3], bevel: 0.45, run: 'z', face: 'y' };
 PARTS.add({
   id: 'brain', family: 'brain', mass: 0.8, power: 'none',
   paint: { main: 'emerald', metal: 'steel', stripe: null },
@@ -39,7 +41,7 @@ PARTS.add({
     const g = new Group(), eye = glow(CYAN, 8), core = glow(CYAN, 3);
     g.add(at(roundCylinder(0.95, 0.26, look.metal, 0.08), 0, 0.13, 0));                  // turret ring
     g.add(at(cylinder(1.0, 0.1, core, 32), 0, 0.3, 0));                             // glowing core ring
-    g.add(at(roundBox(2.6, 2.1, 2.3, look.main, 0.45, 3), 0, 1.4, 0));             // head
+    g.add(at(roundBox(...HEAD.size, look.main, HEAD.bevel, 3), 0, 1.4, 0));             // head
     g.add(at(roundBox(2.1, 1.0, 0.3, glass(), 0.14, 2), 0, 1.62, 1.08));           // visor
     // the eyes sit in a group centred on them (named 'eyes'), so a place can blink them by squashing it in place
     const eyes = at(new Group(), 0, 1.62, 1.2);
@@ -60,7 +62,7 @@ PARTS.add({
     const tip = at(ball(0.17, core, 12), 0.91, 3.42, -0.55);
     tip.name = 'antennaTip';                                                        // a place may make it pulse
     g.add(tip);
-    if (look.stripe) g.add(at(roundBox(0.7, 0.05, 1.4, look.stripe, 0.02, 1), 0, 2.45, 0));
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, HEAD), 0, 1.4, 0));
     return g;
   },
 });

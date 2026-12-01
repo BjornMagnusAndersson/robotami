@@ -14,6 +14,56 @@ export const T = {
   hannesSays: {
     hello: 'Hæ! Ég er Hannes.',                     // CHECK
     pressTest: 'Ýttu á Prófa til að keyra!',        // CHECK  "press Test to run" (the first tip)
+    paintTip: 'Pikkaðu á hlut til að mála hann!',   // CHECK  "tap a part to paint it" (when the paint panel first opens)
+    paintNice: 'Vá, glansandi fínt!',               // CHECK  "wow, shiny and fine" (after the first paint)
+  },
+
+  // the paint screen
+  paint: 'Mála',                                    // CHECK  the button that opens the paint panel
+  paintDone: 'Búið',                                // CHECK  the same button while the panel is open: "done"
+  paintAll: 'Allt',                                 // CHECK  paint the whole robot
+  paintTabs: {
+    main: 'Litur',                                  // CHECK  the gem coat
+    metal: 'Málmur',                                // CHECK  the metal of joints and trim
+    stripe: 'Rendur',                               // CHECK  stripes
+  },
+  locked: 'Læst',                                   // CHECK  a colour he earns later
+  // colour names, by palette key
+  gems: {
+    emerald: 'Smaragður',                           // CHECK
+    peridot: 'Perídót',                             // CHECK
+    amber: 'Raf',                                   // CHECK
+    citrine: 'Sítrín',                              // CHECK
+    topaz: 'Tópas',                                 // CHECK
+    ruby: 'Rúbín',                                  // CHECK
+    garnet: 'Granat',                               // CHECK
+    'rose-quartz': 'Rósakvars',                     // CHECK
+    amethyst: 'Ametyst',                            // CHECK
+    sapphire: 'Safír',                              // CHECK
+    aquamarine: 'Akvamarín',                        // CHECK
+    turquoise: 'Túrkís',                            // CHECK
+    onyx: 'Ónyx',                                   // CHECK
+    pearl: 'Perla',                                 // CHECK
+  },
+  metals: {
+    steel: 'Stál',                                  // CHECK
+    gunmetal: 'Dökkt stál',                         // CHECK
+    titanium: 'Títan',                              // CHECK
+    chrome: 'Króm',                                 // CHECK
+    brass: 'Messing',                               // CHECK
+    copper: 'Kopar',                                // CHECK
+    bronze: 'Brons',                                // CHECK
+    gold: 'Gull',                                   // CHECK
+  },
+  // stripe patterns, by pattern key (none = no stripes)
+  stripes: {
+    none: 'Engar rendur',                           // CHECK
+    racing: 'Kappakstursrönd',                      // CHECK  one wide racing stripe
+    twin: 'Tvær rendur',                            // CHECK
+    pin: 'Mjóar rendur',                            // CHECK  thin pinstripes
+    bands: 'Þverrendur',                            // CHECK  stripes across
+    chevron: 'Örvar',                               // CHECK  arrows
+    checker: 'Köflótt',                             // CHECK
   },
 
   // grown-up menu
