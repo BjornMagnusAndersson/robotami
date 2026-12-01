@@ -2,7 +2,9 @@
    Shape helpers: the chunky, bevelled building blocks every part is
    made from. Geometries are shared (cached by their size), so twenty
    identical bolts cost one geometry. Sizes are in game units
-   (1 unit = 10 cm, see PARTS.md).
+   (1 unit = 10 cm, see PARTS.md). Robot parts have a triangle budget,
+   so the round shapes take an optional detail (segments or sides);
+   the defaults are the smooth ones the shop uses.
    --------------------------------------------------------------- */
 import { Mesh, InstancedMesh, CylinderGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, Object3D, Vector2, Vector3 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -15,6 +17,9 @@ function geo(key, make) {
   return geoms.get(key);
 }
 
+/** Put an object at a position (and optional rotation, radians) and return it, so a part reads as one line per piece. */
+export const at = (o, x, y, z, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
+
 /** A mesh that casts and receives shadows, placed at (x, y, z). */
 function mesh(geometry, material, x = 0, y = 0, z = 0) {
   const m = new Mesh(geometry, material);
@@ -23,13 +28,29 @@ function mesh(geometry, material, x = 0, y = 0, z = 0) {
   return m;
 }
 
-/** A rounded box: the main shape of bodies, heads and panels. Bevel = how round the edges are. */
-export const roundBox = (w, h, d, material, bevel = 0.18) =>
-  mesh(geo(`rb:${w}:${h}:${d}:${bevel}`, () => new RoundedBoxGeometry(w, h, d, 4, Math.min(bevel, w / 2, h / 2, d / 2))), material);
+/** A rounded box: the main shape of bodies, heads and panels. Bevel = how round the edges are, segments = how smooth. */
+export const roundBox = (w, h, d, material, bevel = 0.18, segments = 4) =>
+  mesh(geo(`rb:${w}:${h}:${d}:${bevel}:${segments}`, () => new RoundedBoxGeometry(w, h, d, segments, Math.min(bevel, w / 2, h / 2, d / 2))), material);
 
 /** A cylinder standing on the Y axis (axles, servo disks, rods). */
 export const cylinder = (r, h, material, sides = 40) =>
   mesh(geo(`cy:${r}:${h}:${sides}`, () => new CylinderGeometry(r, r, h, sides)), material);
+
+/**
+ * A short cylinder with rounded edges standing on the Y axis (servo disks, collars, ear disks): the rounded rims
+ * catch highlights the way a plain cylinder's sharp edge can't. bevel = edge radius.
+ */
+export const roundCylinder = (r, h, material, bevel = 0.06, sides = 32) => mesh(geo(`rc:${r}:${h}:${bevel}:${sides}`, () => {
+  const b = Math.min(bevel, r / 2, h / 2), profile = [new Vector2(0, -h / 2)];
+  for (const [cy, a0] of [[-h / 2 + b, -1], [h / 2 - b, 0]]) {        // the bottom rim, then the top rim
+    for (let i = 0; i <= 2; i++) {
+      const a = (a0 + i / 2) * (Math.PI / 2);
+      profile.push(new Vector2(r - b + Math.cos(a) * b, cy + Math.sin(a) * b));
+    }
+  }
+  profile.push(new Vector2(0, h / 2));
+  return new LatheGeometry(profile, sides);
+}), material);
 
 const UP = new Vector3(0, 1, 0);
 
@@ -43,28 +64,47 @@ export function rod(a, b, r, material) {
 }
 
 /** A lathe: spin a side profile ([[radius, height], …] from bottom to top) around the Y axis. Tyres, lamp shades. */
-export const lathe = (profile, material) =>
-  mesh(geo(`la:${profile.join(';')}`, () => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 48)), material);
+export const lathe = (profile, material, sides = 48) =>
+  mesh(geo(`la:${profile.join(';')}:${sides}`, () => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides)), material);
 
-/** A ball. */
-export const ball = (r, material) => mesh(geo(`ba:${r}`, () => new SphereGeometry(r, 32, 20)), material);
+/** A ball (sides = segments around it). */
+export const ball = (r, material, sides = 32) =>
+  mesh(geo(`ba:${r}:${sides}`, () => new SphereGeometry(r, sides, Math.round(sides * 0.625))), material);
 
-/** A capsule lying along the Y axis (glowing eye slits, handles). */
-export const capsule = (r, len, material) => mesh(geo(`ca:${r}:${len}`, () => new CapsuleGeometry(r, len, 8, 16)), material);
+/** A capsule lying along the Y axis (glowing eye slits, handles); sides = segments around it. */
+export const capsule = (r, len, material, sides = 16) =>
+  mesh(geo(`ca:${r}:${len}:${sides}`, () => new CapsuleGeometry(r, len, sides / 2, sides)), material);
 
 /**
  * A chunky tyre around the Y axis, made by spinning a rounded profile (a lathe):
- * radius r, width w, with soft rounded shoulders like a toy tyre.
+ * radius r, width w, with soft rounded shoulders like a toy tyre. sides = segments around it.
  */
-export function tyre(r, w, material) {
-  const shoulder = w * 0.32, profile = [[r * 0.62, -w / 2]];
-  for (let i = 0; i <= 12; i++) {                       // round the outer edge in a half circle, bottom to top
-    const a = -Math.PI / 2 + (i / 12) * Math.PI;
+export function tyre(r, w, material, sides = 48) {
+  const shoulder = w * 0.32, steps = sides / 4, profile = [[r * 0.62, -w / 2]];
+  for (let i = 0; i <= steps; i++) {                    // round the outer edge in a half circle, bottom to top
+    const a = -Math.PI / 2 + (i / steps) * Math.PI;
     profile.push([r - shoulder + Math.cos(a) * shoulder, Math.sin(a) * (w / 2)]);
   }
   profile.push([r * 0.62, w / 2]);
-  return lathe(profile, material);
+  return lathe(profile, material, sides);
 }
+
+/**
+ * A thick half ring over the X axis, like a mudguard over a wheel: inner and outer radius, width w (along X),
+ * with rounded edges. Its ends point straight down at the axle's height (open there – seen only from below).
+ */
+export const arch = (rIn, rOut, w, material, sides = 16) => mesh(geo(`ar:${rIn}:${rOut}:${w}:${sides}`, () => {
+  const c = Math.min(w, rOut - rIn) * 0.3, loop = [];
+  // the cross-section: a rounded rectangle in (radius, x), corner by corner, anticlockwise so its faces point out
+  for (const [cr, cx, quarter] of [[rOut - c, w / 2 - c, 0], [rIn + c, w / 2 - c, 1], [rIn + c, c - w / 2, 2], [rOut - c, c - w / 2, 3]]) {
+    for (let i = 0; i <= 2; i++) {
+      const a = (quarter + i / 2) * (Math.PI / 2);
+      loop.push(new Vector2(cr + Math.cos(a) * c, cx + Math.sin(a) * c));
+    }
+  }
+  loop.push(loop[0].clone());
+  return new LatheGeometry(loop, sides, 0, Math.PI).rotateZ(Math.PI / 2);   // spin axis Y → X, the half ring on top
+}), material);
 
 /**
  * Many identical bolt heads in one draw call (an instanced mesh).

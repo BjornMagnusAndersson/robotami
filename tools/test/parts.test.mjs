@@ -1,0 +1,131 @@
+/* Unit tests for the real part catalogue (src/parts/index.js) and the starter robot (src/parts/starter.js).
+   The part validator (tools/validate.mjs) checks every part: fit, size, sockets, colliders, motion. Here on top:
+   names and power fields, the triangle budget, and the starter robot built, resting, driving and moving its arm. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3, Quaternion, Euler } from 'three/webgpu';
+import { PARTS } from '../../src/parts/index.js';
+import { partProblems } from '../../src/parts/registry.js';
+import { buildRobot, lookOf } from '../../src/parts/build.js';
+import { starterRobot } from '../../src/parts/starter.js';
+import { createWorld, STEP } from '../../src/sim/world.js';
+import { addRobot } from '../../src/sim/robot.js';
+import { T } from '../../src/text/is.js';
+import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings } from '../validate.mjs';
+
+const STRIPED = { main: 'ruby', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'amber' } };
+const parts = PARTS.all();
+
+/** How many triangles an object draws (instanced meshes count every copy). */
+function triangles(obj) {
+  let n = 0;
+  obj.traverse(m => {
+    if (!m.isMesh) return;
+    const g = m.geometry;
+    n += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (m.isInstancedMesh ? m.count : 1);
+  });
+  return n;
+}
+
+test('every part follows the part standard and has an Icelandic name', () => {
+  assert.deepEqual(parts.map(p => p.id), ['chassis-car3', 'brain', 'power-aa', 'servo-disk', 'arm-short', 'claw']);
+  for (const def of parts) {
+    assert.deepEqual(partProblems(def), [], def.id);
+    assert.ok(T.parts[def.id], `${def.id} has a name in is.js`);
+    if (def.power !== 'none') {
+      for (const k of ['port', 'sparkPoint', 'smokePoint']) assert.equal(def[k]?.length, 3, `${def.id} has a ${k}`);
+    }
+    if (def.power === 'source') assert.ok(def.capacity > 0 && def.energy > 0, `${def.id} says its capacity and energy`);
+  }
+});
+test('every part builds within its triangle budget, with a child for each moving piece, striped or not', () => {
+  for (const def of parts) {
+    for (const paint of [def.paint, STRIPED]) {
+      const g = def.build(lookOf({ ...def.paint, ...paint }));
+      const budget = ['chassis', 'brain'].includes(def.family) ? 4000 : 2000;
+      assert.ok(triangles(g) <= budget, `${def.id}: ${triangles(g)} triangles (budget ${budget})`);
+      for (const name of Object.keys(def.links)) assert.ok(g.getObjectByName(name), `${def.id}: a child named ${name}`);
+    }
+  }
+});
+
+test('every part passes the part validator: fit, size, sockets, colliders, motion', async () => {
+  for (const def of parts) {
+    assert.deepEqual([...fitFindings(def), ...socketFindings(def), ...colliderFindings(def), ...await motionFindings(def)], [], def.id);
+  }
+});
+
+test('the starter robot builds with nothing reported', () => {
+  const list = [];
+  const built = buildRobot(starterRobot(), (code, detail) => list.push(`${code} ${detail}`));
+  assert.deepEqual(list, []);
+  assert.equal(built.robot.parts.length, 6);
+  assert.deepEqual(built.robot.wires, [{ from: 3, to: 1 }]);
+  assert.deepEqual(built.bodies.map(b => b.key), ['main', '1:wheelL', '1:wheelR', '4:disk', '6:fingerL', '6:fingerR']);
+});
+
+/** The starter robot in a fresh world on a floor, settled on its wheels for 1 s. */
+async function starter() {
+  const w = await createWorld();
+  w.addFloor(200, 200);
+  const built = buildRobot(starterRobot(), () => {});
+  const bot = addRobot(w, built, { pos: [0, 0.05, 0] });
+  for (let i = 0; i < 1 / STEP; i++) { w.step(); bot.remember(); }
+  return { w, bot, built };
+}
+
+/** Run `seconds` of physics. */
+function run({ w, bot }, seconds) {
+  for (let i = 0; i < seconds / STEP; i++) { w.step(); bot.remember(); }
+}
+
+/** Where the main body is and which way it faces (yaw, radians; 0 = forward along +Z). */
+function pose(bot) {
+  const p = bot.main.translation(), r = bot.main.rotation(), q = new Quaternion(r.x, r.y, r.z, r.w);
+  return { p, yaw: new Euler().setFromQuaternion(q, 'YXZ').y, up: new Vector3(0, 1, 0).applyQuaternion(q).y };
+}
+
+/** How far a moving piece is turned against the body it hangs on, about its joint axis (radians, from the drawn nodes). */
+function jointAngle({ bot, built }, key) {
+  bot.sync(1);
+  const b = built.bodies.find(x => x.key === key), parent = built.bodies.find(x => x.key === b.parent);
+  const rel = parent.node.quaternion.clone().invert().multiply(b.node.quaternion);
+  return 2 * Math.atan2(new Vector3(rel.x, rel.y, rel.z).dot(b.joint.axis), rel.w);
+}
+
+test('the starter robot rests on its wheels', async () => {
+  const s = await starter();
+  const { p, up } = pose(s.bot);
+  assert.ok(up > 0.99, `stands upright (up ${up.toFixed(3)})`);
+  assert.ok(Math.abs(p.y) < 0.05, `on its wheels and caster (height ${p.y.toFixed(3)})`);
+  run(s, 1);
+  const still = pose(s.bot).p;
+  assert.ok(Math.hypot(still.x - p.x, still.z - p.z) < 0.05, 'and stays put');
+  s.w.dispose();
+});
+
+test('the starter robot drives straight, turns both ways, and its wire makes sense', async () => {
+  assert.deepEqual(await driveFindings(starterRobot()), []);
+  assert.deepEqual(wireFindings(starterRobot(), PARTS.get), []);
+});
+
+test("the starter robot's servo turns to its angle and the claw opens and closes", async () => {
+  const s = await starter();
+  for (const want of [-0.8, 0.4]) {                       // up, and down (further down the claw would touch the floor)
+    s.bot.aim('4:disk', want);
+    run(s, 1);
+    const got = jointAngle(s, '4:disk');
+    console.log(`  servo aimed ${want}, reached ${got.toFixed(3)} rad`);
+    assert.ok(Math.abs(got - want) < 0.05, `the servo turns to ${want} rad (${got.toFixed(3)})`);
+  }
+  for (const want of [0.6, -0.1]) {
+    for (const f of ['6:fingerL', '6:fingerR']) s.bot.aim(f, want);
+    run(s, 0.5);
+    for (const f of ['6:fingerL', '6:fingerR']) {
+      const got = jointAngle(s, f);
+      assert.ok(Math.abs(got - want) < 0.05, `${f} turns to ${want} rad (${got.toFixed(3)})`);
+    }
+  }
+  assert.ok(pose(s.bot).up > 0.95 && !s.bot.isWild(), 'the robot stays on its wheels');
+  s.w.dispose();
+});

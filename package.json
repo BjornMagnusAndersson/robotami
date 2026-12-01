@@ -9,7 +9,8 @@
     "test": "node --test \"tools/test/*.test.mjs\" && node tools/smoke.mjs",
     "check": "node tools/check-comments.mjs",
     "shot": "node tools/shot.mjs",
-    "serve": "node tools/serve.mjs"
+    "serve": "node tools/serve.mjs",
+    "parts": "node tools/parts.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "0.21.0",

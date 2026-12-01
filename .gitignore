@@ -9,6 +9,7 @@ node_modules/
 IDEAS.md
 tools/*.png
 tools/*.html
+tools/out/
 
 # Private reference material (e.g. photos of his drawings) - never published
 private/
