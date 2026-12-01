@@ -92,6 +92,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     /** The main body (the root part's group). */
     main: list[0].body,
 
+    /** The physics body of rigid group `key` ('main' or 'n:link'), or undefined. */
+    body: key => byKey.get(key)?.body,
+
     /**
      * Drive: forward and turn from -1 to 1 (turn > 0 = turn left). Left wheels slow down to turn left.
      * Wheels on odd places (a wheel on the head) just spin – weird is allowed.
