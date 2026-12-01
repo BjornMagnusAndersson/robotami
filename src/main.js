@@ -17,6 +17,10 @@ import { createShop } from './scenes/shop.js';
 import { setupMenu } from './ui/menu.js';
 import { play, unlock } from './core/sound.js';
 import { applySettings } from './core/feel.js';
+import { createHannes } from './ui/hannes.js';
+
+// the sound Hannes makes with each kind of message
+const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
 
 /** Shorthand: the element with this id. */
 const $ = id => document.getElementById(id);
@@ -43,6 +47,7 @@ async function boot() {
   fillText();
   applySettings(game.state.settings);
   setupMenu(game);
+  const hannes = createHannes({ reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
   $('status').textContent = T.loading;
 
   let gfx;
@@ -82,6 +87,7 @@ async function boot() {
     const dt = Math.min(timer.getDelta(), 0.1);
     quality.frame(dt * 1000);
     orbit.update();
+    hannes.update();
     shop.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
     pipeline.render();
   });
@@ -89,8 +95,10 @@ async function boot() {
   $('status').textContent = '';
   $('start').hidden = false;
   $('start').addEventListener('click', () => {
-    unlock().then(() => play('chime'));   // iPad Safari only lets sound start inside a tap
     $('title').classList.add('gone');
+    // iPad Safari only lets sound start inside a tap; Hannes says hello once it can be heard
+    unlock().then(() => hannes.say('info', 'hello'));
+    setTimeout(() => hannes.say('tip', 'pressTest', { icon: 'wheel' }), 7000);
   });
   document.body.classList.add('ready');
   RA.started();
