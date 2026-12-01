@@ -36,6 +36,7 @@ import { createRobotLights } from '../gfx/eyeglow.js';
 import { createDriveUI } from '../ui/drive.js';
 import { pointAt } from '../ui/hannes.js';
 
+const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
 const WHIRR_TICKS = 22;                              // the servo sound again after this many steps while it moves
 const BUMP = { drop: 5, ticks: 24 };                 // a felt bump: losing 5 units/s of speed in one step; at most every 0.4 s
 const TIPPED_TICKS = 90;                             // lying on its side this long (1.5 s): Hannes says how to get up
@@ -170,7 +171,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       runner.step();
       if (!runner.running) dance(false);                                 // danced to the end
     } else {
-      drive(input.forward, input.turn, false);
+      drive(input.forward, input.turn * HAND_SPIN, false);
       if (input.arm) reach('arm', input.arm > 0 ? ARM.min : ARM.max);
       if (input.claw) reach('claw', input.claw > 0 ? CLAW.max : CLAW.min);
       if (!pressing) warned.clear();                                     // a new press may warn again

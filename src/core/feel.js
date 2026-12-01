@@ -79,9 +79,11 @@ export function feel(event) {
   const f = FEEL[event];
   if (!f) return;
   play(f.sound);
-  if (!strength) return;
-  const level = f.bump * LEVEL[strength];
-  if (buzz(f, level)) return;
+  // real vibration only when a grown-up switched it on; a device that can't vibrate (the iPad) always gets the felt
+  // thump and bump, at the chosen strength or the middle one (owner's choice: on by default there)
+  if (strength && buzz(f, f.bump * LEVEL[strength])) return;
+  if (canVibrate() && !strength) return;
+  const level = f.bump * LEVEL[strength || 2];
   play('thump', level);
   if (!reducedMotion) for (const fn of bumpers) fn(level);
 }

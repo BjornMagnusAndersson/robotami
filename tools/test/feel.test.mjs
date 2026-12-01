@@ -43,9 +43,9 @@ test('stronger vibration makes the buzzes longer and leaves the gaps alone', () 
   assert.deepEqual(scalePattern([20, 80, 50], 3), [30, 80, 75]);
 });
 
-test('vibration off: no buzz and no bump', () => {
+test('vibration off: no buzz; but a device that cannot vibrate (the iPad) still gets the bump, at the middle strength', () => {
   assert.deepEqual(tryFeel('clunk', { vibration: 0 }, true), { vibrated: [], bumps: [] });
-  assert.deepEqual(tryFeel('clunk', { vibration: 0 }, false), { vibrated: [], bumps: [] });
+  assert.deepEqual(tryFeel('clunk', { vibration: 0 }, false), { vibrated: [], bumps: [FEEL.clunk.bump * 0.75] });
 });
 
 test('a device that can vibrate buzzes the scaled pattern and needs no visual bump', () => {

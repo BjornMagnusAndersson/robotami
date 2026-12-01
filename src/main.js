@@ -26,7 +26,7 @@ import { starterRobot } from './parts/starter.js';
 import { setupMenu } from './ui/menu.js';
 import { ICONS } from './ui/icons.js';
 import { play, unlock } from './core/sound.js';
-import { applySettings } from './core/feel.js';
+import { applySettings, onBump } from './core/feel.js';
 import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
 import { createPaint } from './ui/paint.js';
@@ -197,12 +197,19 @@ async function boot() {
   await renderer.compileAsync(shop.scene, camera);
 
   const timer = new Timer(), idle = createIdle(camera);
+  // a felt bump (src/core/feel.js – the iPad's stand-in for vibration): the camera gives a short, small shake
+  let shake = 0;
+  onBump(level => { shake = Math.max(shake, level); });
   let sinceDrawn = 0;
   renderer.setAnimationLoop(now => {
     timer.update(now);
     const real = timer.getDelta(), dt = Math.min(real, 0.1);    // dt is capped for the simulation; real is the clock
     here.drive?.frame(dt);
     here.orbit.update(dt);
+    if (shake > 0) {                                   // ~80 ms, a few millimetres; the camera control resets it next frame
+      camera.position.y += Math.sin(timer.getElapsed() * 90) * shake * 0.08;
+      shake = Math.max(0, shake - dt * 12);
+    }
     hannes.update();
     here.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
     // calm: a still place nobody touches is drawn at most 30 times a second (battery and heat; the iPad stays cool)
