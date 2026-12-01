@@ -2,6 +2,7 @@
 
    Covers: a clean start (no errors, something drawn), pressing "Byrja" with sound on, Hannes the helper (hello chip,
    the name unfolds), the test hall through the real buttons (drive, unplug and plug the wheels' wire, start again,
+   the dance button: the dance plays to its end, a second tap stops it,
    back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the gear's
    short tap vs. hold, the sound, vibration and
    font settings (kept across a reload), every sound rendered offline (no clipping, not silent, the right length), a
@@ -155,6 +156,39 @@ try {
   await page.click('#reset');
   await page.waitForTimeout(500);
   ok(await squares(page) === 0, 'start again: the robot is back on the start pad (squares meter at 0)');
+
+  // the dance button: the robot dances a ready-made program to its end (the button shows it), the drive buttons rest
+  // meanwhile; a second tap stops a dance
+  /** True while the dance button shows that the robot is dancing. */
+  const dancing = () => page.locator('#dance').getAttribute('aria-pressed').then(v => v === 'true');
+  await page.click('#dance');
+  ok(await dancing() && await page.locator('#hannesText').textContent() === T.hannesSays.dance && await page.locator('#dance').innerText() === T.drive.danceStop,
+    '"Dansa" starts the dance: the button turns into "Stoppa" and Hannes cheers');
+  await page.waitForTimeout(6000);
+  const danceShot = await page.screenshot();
+  ok(await dancing() && await page.locator('#nowBlock').getAttribute('data-block') !== null && await squares(page) >= 1,
+    `mid-dance the chip shows the running block and the robot has moved (${await squares(page)} squares)`);
+  ok(await page.evaluate(() => getComputedStyle(document.querySelector('#drive [data-hold=up]')).pointerEvents) === 'none', 'the drive buttons rest while it dances');
+  ok(danceShot.length > 100000, `the dance is drawn (screenshot ${Math.round(danceShot.length / 1024)} KB)`);
+  const danceStart = Date.now();
+  await page.waitForFunction(() => document.getElementById('dance').getAttribute('aria-pressed') === 'false', null, { timeout: 120000 }).catch(() => {});
+  const danceSeconds = 6 + (Date.now() - danceStart) / 1000;
+  ok(!await dancing() && danceSeconds > 15 && await page.locator('#dance').innerText() === T.drive.dance,
+    `the dance plays to its end by itself (${danceSeconds.toFixed(0)} s) and the button is "Dansa" again`);
+  await page.waitForTimeout(600);
+  const danced = await squares(page);
+  await hold(page, 'up', 600);
+  ok(await squares(page) > danced, `after the dance the drive buttons work again (${danced} → ${await squares(page)} squares)`);
+  await page.click('#dance');
+  await page.waitForTimeout(2500);
+  await page.click('#dance');
+  ok(!await dancing(), 'a second tap stops the dance');
+  await page.waitForTimeout(1500);
+  const stopped = await squares(page);
+  await page.waitForTimeout(1500);
+  ok(await squares(page) === stopped, 'and the robot stands still');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
+    `dancing causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.click('#back');
   await settled(page, 'shop');
   ok(await page.locator('#test').isVisible() && await page.locator('#drive.on').count() === 0, '"Verkstæði" goes back to the workshop');

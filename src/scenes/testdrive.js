@@ -8,6 +8,10 @@
    (only parts that get power move – src/sim/power.js), steps the
    world, and notes the poses; every frame draws in between the last
    two steps and the camera follows the robot.
+   The dance button plays a ready-made program (src/logic/dances.js)
+   through the block runner (src/logic/run.js), which takes the place
+   of the buttons until the dance is over or he stops it; then the
+   robot tidies up (arm up, claw closed) and the buttons work again.
    What he feels: the motor hums with the wheels' speed, the servo
    whirrs while it moves, a hard hit on a wall or a crate thumps.
    Hannes explains: no power (a wire unplugged), the robot on its
@@ -18,22 +22,26 @@
 import { Vector3 } from 'three/webgpu';
 import '../parts/index.js';
 import { createLoop } from '../core/loop.js';
-import { play, hum } from '../core/sound.js';
+import { play, hum, NOTES } from '../core/sound.js';
 import { feel } from '../core/feel.js';
 import { buildRobot } from '../parts/build.js';
 import { addRobot } from '../sim/robot.js';
+import { createLimbs, ARM, CLAW } from '../sim/limbs.js';
 import { createPoses } from '../sim/poses.js';
 import { poweredParts } from '../sim/power.js';
+import { createRunner, SQUARE } from '../logic/run.js';
+import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
+import { createRobotLights } from '../gfx/eyeglow.js';
 import { createDriveUI } from '../ui/drive.js';
 import { pointAt } from '../ui/hannes.js';
 
-const ARM = { min: 0, max: 1.5, rate: 1.6 };         // the arm: straight up (0) to pointing forward (1.5 rad); rad per second
-const CLAW = { min: -0.1, max: 0.6, rate: 2.2 };     // claw fingers: closed to open (rad); rad per second
 const WHIRR_TICKS = 22;                              // the servo sound again after this many steps while it moves
 const BUMP = { drop: 5, ticks: 24 };                 // a felt bump: losing 5 units/s of speed in one step; at most every 0.4 s
 const TIPPED_TICKS = 90;                             // lying on its side this long (1.5 s): Hannes says how to get up
-const SQUARE = 2;                                    // one floor square (reitur) is 2 units
+const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw' };   // what Hannes says, per kind of joint
+const DANCE = DANCES[0];                             // the dance the button plays
+const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
 
 /**
  * Start the test drive in a built hall. physics = the physics module (src/sim/world.js), robotData = a saved robot,
@@ -49,6 +57,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   hall.scene.add(built.group);
   const bot = addRobot(w, built, spawn);
   const main = built.bodies[0].node;
+  const limbs = createLimbs(bot, built, STEP);         // the arm and claw, and which joints belong to which part (for power)
+  const lights = createRobotLights(built.group);
 
   // crates: each mesh follows its own physics body
   const crates = hall.crates.map(c => ({ ...c, body: w.addBox(c.size, c.pos, c.mass) }));
@@ -56,10 +66,6 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /** Note every crate's pose after a step. */
   const noteCrates = () => { cratePoses.next(); for (let i = 0; i < crates.length; i++) cratePoses.note(i, crates[i].body); };
   noteCrates(); cratePoses.settle();
-
-  // what moves: wheels, arm servos, claw fingers – each with the part it belongs to (for power)
-  const joints = kind => built.bodies.filter(b => b.joint?.link.joint === kind).map(b => ({ key: b.key, n: b.joint.n }));
-  const wheels = joints('motor'), arms = joints('servo'), fingers = joints('finger');
 
   const wires = createWires(built);
   const powered = new Set();
@@ -72,12 +78,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
   repower();
 
-  const ui = createDriveUI({ onReset: reset, onBack, onPlug: togglePlug });
+  const ui = createDriveUI({ onReset: reset, onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing) });
   ui.plugs(built.robot.wires.length);
 
   const lift = hall.view.target.y - hall.spawn.pos[1];  // the camera looks this far above the robot's feet
   const follow = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), spot = { x: 0, y: 0 };
-  const state = { arm: 0, claw: 0, whirr: 0, warned: null, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0 };
+  const state = { tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0, dancing: false };
+  const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
   const last = new Vector3().copy(bot.main.translation());
 
   /** The screen point of world point p (written into out, an { x, y } object), or null when it is behind the camera. */
@@ -95,42 +102,79 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return i < 0 ? null : out => toScreen(wires.plugPoint(i, plugAt), out);
   }
 
-  /** True when every part in the list gets power; if not, Hannes says why (once per press, until it is fixed). */
-  function hasPower(list, textKey) {
+  /** True when every joint of this kind ('wheel', 'arm', 'claw') gets power; if not, Hannes says why (once, until it is fixed). */
+  function hasPower(kind) {
     let dead = null;
-    for (const j of list) if (!powered.has(j.n)) dead = j;
+    for (const j of limbs.joints[kind]) if (!powered.has(j.n)) dead = j;
     if (!dead) return true;
-    if (state.warned !== textKey) {
-      state.warned = textKey;
-      hannes.say('warning', textKey, { icon: 'plug', target: plugTarget(dead.n) });
+    if (!warned.has(kind)) {
+      warned.add(kind);
+      hannes.say('warning', NO_POWER[kind], { icon: 'plug', target: plugTarget(dead.n) });
     }
     return false;
   }
 
-  /** Move a joint target towards min or max (dir 1 = towards max) for one step; true if it moved. */
-  function nudge(key, range, dir) {
-    const next = Math.min(range.max, Math.max(range.min, state[key] + dir * range.rate * STEP));
-    if (next === state[key]) return false;
-    state[key] = next;
-    return true;
+  /** Set the wheels (forward and turn from −1 to 1; firm = hold the speed exactly: see drive() in src/sim/robot.js) – if they get power. */
+  function drive(forward, turn, firm) {
+    if ((forward || turn) && hasPower('wheel')) bot.drive(forward, turn, firm);
+    else bot.drive(0, 0, firm);
   }
 
-  /** One physics step: buttons → motors, step the world, then the checks (wild, bump, driven squares, tipped over). */
+  /**
+   * Move the arm or the claw one step towards an angle, with the servo's whirr. Returns true when there is nothing
+   * (more) to do: it is there, or it gets no power.
+   */
+  function reach(limb, angle) {
+    if (!hasPower(limb) || limbs.reach(limb, angle)) return true;
+    if (state.tick - state.whirr >= WHIRR_TICKS) { state.whirr = state.tick; play('whirr', 0.7); }
+    return false;
+  }
+
+  // programs drive the robot the same way the buttons do (same power rule, same sounds)
+  const runner = createRunner({
+    /** The robot's main body (a new one after every reset). */
+    get main() { return bot.main; },
+    standing: bot.standing, reach,
+    /** Programs hold their speeds exactly (their moves are measured). */
+    drive: (forward, turn) => drive(forward, turn, true),
+    lights: lights.set,
+    /** Play a note by name; false for a name that is no note. */
+    beep(note) {
+      if (!Object.hasOwn(NOTES, note)) return false;
+      play('note', 0.8, NOTES[note]);
+      return true;
+    },
+  }, RA.report);
+
+  /** Start the dance (on = true), or end it: the robot stops, its lights go back and it tidies up. */
+  function dance(on) {
+    if (on === state.dancing) return;
+    state.dancing = on;
+    ui.dancing(on);
+    warned.clear();
+    if (on) {
+      runner.start(DANCE.blocks, DANCE.beat);
+      hannes.say('success', 'dance', { icon: 'dance' });
+    } else {
+      lights.set(null);
+      runner.start(TIDY);
+    }
+  }
+
+  /** One physics step: the program or the buttons → motors, step the world, then the checks (wild, bump, driven squares, tipped over). */
   function step(tick) {
-    const { input } = ui;
-    if ((input.forward || input.turn) && hasPower(wheels, 'noPowerWheels')) bot.drive(input.forward, input.turn);
-    else bot.drive(0, 0);
-    let moved = false;
-    if (input.arm && hasPower(arms, 'noPowerArm') && nudge('arm', ARM, -input.arm)) {
-      for (const a of arms) bot.aim(a.key, state.arm);
-      moved = true;
+    const { input } = ui, pressing = input.forward || input.turn || input.arm || input.claw;
+    state.tick = tick;
+    if (runner.running && !state.dancing && pressing) runner.stop();      // he takes over while the robot tidies up
+    if (runner.running) {
+      runner.step();
+      if (!runner.running) dance(false);                                 // danced to the end
+    } else {
+      drive(input.forward, input.turn, false);
+      if (input.arm) reach('arm', input.arm > 0 ? ARM.min : ARM.max);
+      if (input.claw) reach('claw', input.claw > 0 ? CLAW.max : CLAW.min);
+      if (!pressing) warned.clear();                                     // a new press may warn again
     }
-    if (input.claw && hasPower(fingers, 'noPowerClaw') && nudge('claw', CLAW, input.claw)) {
-      for (const f of fingers) bot.aim(f.key, state.claw);
-      moved = true;
-    }
-    if (moved && tick - state.whirr >= WHIRR_TICKS) { state.whirr = tick; play('whirr', 0.7); }
-    if (!input.forward && !input.turn && !input.arm && !input.claw) state.warned = null;   // a new press may warn again
 
     w.step();
     bot.remember();
@@ -174,10 +218,18 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     c.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
   }
 
+  /** End any dance or tidying up at once (the robot is about to be put back, or he leaves the hall). */
+  function halt() {
+    dance(false);
+    runner.stop();
+  }
+
   /** Put the robot back on its wheels on the start pad, arm up and claw as built, the squares counter back to 0. */
   function reset() {
+    halt();
     bot.reset(spawn.pos, spawn.yaw);
-    Object.assign(state, { arm: 0, claw: 0, speed: 0, tipped: 0, told: false, driven: 0 });
+    limbs.reset();
+    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0 });
     last.copy(bot.main.translation());
     play('blip');
   }
@@ -189,7 +241,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     repower();
     if (on) {
       feel('zap');
-      state.warned = null;
+      warned.clear();
       hannes.say('success', 'powerBack', { icon: 'plug' });
     } else feel('snap');
   }
@@ -201,6 +253,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     for (let i = 0; i < crates.length; i++) cratePoses.place(i, crates[i].mesh, alpha);
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));
     ui.squares(Math.floor(state.driven / SQUARE));
+    if (state.dancing) ui.block(runner.block);
     for (let i = 0; i < built.robot.wires.length; i++) ui.placePlug(i, toScreen(wires.plugPoint(i, plugAt), spot), wires.plugged(i));
     hum.set(bot.wheelSpeed());
   }
@@ -212,8 +265,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       ui.show(true);
       if (first) hannes.say('tip', 'driveTip', { icon: 'wheel' });
     },
-    /** Back to the workshop: hide the buttons, stop the hum, take away any message about the hall. */
+    /** Back to the workshop: end any dance, hide the buttons, stop the hum, take away any message about the hall. */
     leave() {
+      halt();
       ui.show(false);
       hum.set(0);
       hannes.hide();

@@ -53,6 +53,29 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive .hub { grid-area: 2 / 2; display: grid; place-items: center; color: rgba(63, 216, 255, .45); }
 #drive .hub .icon { width: 70px; height: 70px; }
 
+/* the dance button: over the arm and claw buttons, as wide as both; gold and beating while the robot dances */
+#dance {
+  grid-column: 1 / -1; width: 100%; min-height: 96px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 18px 0 12px;
+  font: 700 30px var(--title); letter-spacing: .04em; color: var(--gold); border-color: var(--gold);
+  background: var(--panel) repeating-linear-gradient(0deg, rgba(255, 194, 71, .06) 0 1px, transparent 1px 4px);
+  box-shadow: 0 0 20px rgba(255, 194, 71, .28), inset 0 0 18px rgba(255, 194, 71, .14), 0 6px 18px rgba(0, 0, 0, .4);
+}
+#dance .icon { width: 56px; height: 56px; flex: none; }
+#drive.dancing #dance { color: #fff3d6; background-color: rgba(60, 44, 8, .85); animation: dance-beat .533s ease-out infinite; }
+@keyframes dance-beat { 0% { box-shadow: 0 0 44px rgba(255, 194, 71, .95), inset 0 0 26px rgba(255, 194, 71, .45); } 100% { box-shadow: 0 0 14px rgba(255, 194, 71, .35), inset 0 0 14px rgba(255, 194, 71, .15); } }
+/* while it dances the hold buttons rest: dim, and deaf to fingers */
+#drive .hold, #drive .cap, #drive .hub { transition: opacity .3s ease, transform .08s ease, background-color .08s ease; }
+#drive.dancing .hold { opacity: .28; pointer-events: none; }
+#drive.dancing .cap, #drive.dancing .hub { opacity: .28; }
+/* the chip left of the dance button: the program block that is running now */
+#nowBlock {
+  position: absolute; right: calc(100% + 16px); top: 0; width: 96px; height: 96px; padding: 18px; border-radius: 50%;
+  color: var(--cyan-hi); background: var(--panel); border: 2px solid var(--cyan);
+  box-shadow: 0 0 22px rgba(63, 216, 255, .5), inset 0 0 16px rgba(63, 216, 255, .25);
+  opacity: 0; transform: scale(.6); transition: opacity .25s ease, transform .25s cubic-bezier(.3, 1.6, .5, 1);
+}
+#drive.dancing #nowBlock { opacity: 1; transform: none; }
+
 /* arm and claw, bottom right: a column each, with a gold caption */
 #drive .acts { position: absolute; right: var(--edge); bottom: var(--low); display: grid; grid-template-columns: repeat(2, var(--key)); gap: 8px 14px; justify-items: center; }
 #drive .cap { font: 700 22px var(--title); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 8px #000; }

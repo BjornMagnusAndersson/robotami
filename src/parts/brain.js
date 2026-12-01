@@ -38,7 +38,9 @@ PARTS.add({
   build(look) {
     const g = new Group(), eye = glow(CYAN, 8), core = glow(CYAN, 3);
     g.add(at(roundCylinder(0.95, 0.26, look.metal, 0.08), 0, 0.13, 0));                  // turret ring
-    g.add(at(cylinder(1.0, 0.1, core, 32), 0, 0.3, 0));                             // glowing core ring
+    const ring = at(cylinder(1.0, 0.1, core, 32), 0, 0.3, 0);                       // glowing core ring
+    ring.name = 'coreRing';                                                         // a place may change the colour of the lights
+    g.add(ring);
     g.add(at(roundBox(2.6, 2.1, 2.3, look.main, 0.45, 3), 0, 1.4, 0));             // head
     g.add(at(roundBox(2.1, 1.0, 0.3, glass(), 0.14, 2), 0, 1.62, 1.08));           // visor
     // the eyes sit in a group centred on them (named 'eyes'), so a place can blink them by squashing it in place

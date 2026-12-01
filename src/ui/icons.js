@@ -15,6 +15,9 @@ const arrow = deg => `<path class="f" transform="rotate(${deg} 24 24)" d="M24 5L
 /** The claw's palm and wrist, under its fingers. */
 const palm = '<path d="M16 37h16v6H16ZM20 37v-4.5h8V37"/>';
 
+/** A fat arrow that comes up from below and bends round to the left (turn left on the spot). */
+const turn = '<path class="thick" d="M35 42V26a11 11 0 0 0-11-11h-7"/><path class="f" d="M19 3.5L5 15l14 11.5Z"/>';
+
 export const ICONS = {
   smile: '<circle cx="24" cy="24" r="18"/><circle class="f" cx="17.5" cy="20" r="2.4"/><circle class="f" cx="30.5" cy="20" r="2.4"/><path d="M15.5 28Q24 37 32.5 28"/>',
   bulb: '<path d="M18.5 29.6A12 12 0 1 1 29.5 29.6V34H18.5Z"/><path d="M19.5 39.5h9M22 44h4M24 34V24l-3.5-3.5M24 24l3.5-3.5"/>',
@@ -33,6 +36,12 @@ export const ICONS = {
   // the claw: fingers spread out, or pressed together (arrows pushing in)
   clawOpen: `${palm}<path class="thick" d="M18.5 32.5L8 18V6M29.5 32.5L40 18V6"/>`,
   clawClose: `${palm}<path class="thick" d="M20.5 32.5V8M27.5 32.5V8"/><path d="M3.5 20h9M8.5 15.5l4.5 4.5-4.5 4.5M44.5 20h-9M39.5 15.5L35 20l4.5 4.5"/>`,
+  // programs: dance (two notes), stop, turn on the spot, wait
+  dance: '<path class="thick" d="M17 35V11.5l20-4.5v23.5"/><path class="thick" d="M17 19.5L37 15"/><ellipse class="f" cx="12" cy="35.5" rx="6" ry="4.8"/><ellipse class="f" cx="32" cy="31" rx="6" ry="4.8"/>',
+  stop: '<rect class="f" x="10" y="10" width="28" height="28" rx="6"/>',
+  turnLeft: turn,
+  turnRight: `<g transform="matrix(-1 0 0 1 48 0)">${turn}</g>`,
+  wait: '<rect class="f" x="11" y="9" width="9" height="30" rx="3.5"/><rect class="f" x="28" y="9" width="9" height="30" rx="3.5"/>',
   // start again: a round arrow
   reset: '<path class="thick" d="M38.5 26A14.5 14.5 0 1 1 33 12.6"/><path class="f" d="M36.5 3.5l1.5 14-14-1.5Z"/><circle class="f" cx="24" cy="26" r="4"/>',
   // the workshop: a house with a gear in it

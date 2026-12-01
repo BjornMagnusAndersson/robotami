@@ -85,9 +85,16 @@ function bell(ac, out, t, f, decay, peak = 0.3) {
   tone(ac, out, t, { f0: f * 2.01, peak: peak * 0.18, decay: decay * 0.5 });
 }
 
+/** The notes a robot can beep, by name (C4 = middle C), in Hz. Names are saved in programs later: never rename one. */
+export const NOTES = {
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440.0, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.0, B5: 987.77, C6: 1046.5,
+};
+
 /**
  * Every one-shot sound. len = how long it lasts in seconds (checked by the smoke test);
- * play(ac, out, t) schedules it on context ac into node out, starting at time t.
+ * play(ac, out, t, pitch) schedules it on context ac into node out, starting at time t (pitch in Hz: only for
+ * sounds that can be played at different pitches).
  */
 export const SOUNDS = {
   // a part snaps onto a socket: a low knock, a click and a short metal ring
@@ -164,6 +171,16 @@ export const SOUNDS = {
       tone(ac, out, t + 0.17, { type: 'triangle', f0: 349, peak: 0.3, decay: 0.3 });
     },
   },
+  // a robot's beep at any pitch (the "beep" block of a program): a round toy-keyboard note
+  note: {
+    len: 0.22,
+    /** A soft triangle note with a little square-wave buzz and a quick bright ping on top. */
+    play(ac, out, t, pitch = NOTES.C5) {
+      tone(ac, out, t, { type: 'triangle', f0: pitch, peak: 0.3, attack: 0.006, decay: 0.26 });
+      tone(ac, out, t, { type: 'square', f0: pitch, peak: 0.05, attack: 0.006, decay: 0.16, lowpass: pitch * 3 });
+      tone(ac, out, t, { f0: pitch * 2, peak: 0.06, decay: 0.07 });
+    },
+  },
   // a felt bump: a short deep drop (the iPad's stand-in for vibration)
   thump: {
     len: 0.18,
@@ -227,7 +244,7 @@ let humNodes = null;        // the motor hum, made the first time it is needed (
 let humSpeed = 0;           // the speed the hum was last set to
 let enabled = true;         // settings.sound
 let volume = 1;             // settings.volume, 0.1–1
-const lastPlayed = {};      // sound name → context time it last started
+const lastPlayed = {};      // sound name (+ pitch) → context time it last started
 
 /** The volume setting as a gain: squared, so the steps sound even to the ear; 0 when sound is off. */
 const volumeGain = () => (enabled ? volume * volume : 0);
@@ -280,17 +297,20 @@ export function apply(settings) {
 /** True when a sound would really be heard now (started, running, sound on). */
 const live = () => ac !== null && enabled && ac.state === 'running';
 
-/** Play one sound from SOUNDS by name. gain (0–1) makes it quieter. Does nothing when silent or not started. */
-export function play(name, gain = 1) {
+/**
+ * Play one sound from SOUNDS by name. gain (0–1) makes it quieter; pitch (Hz) is for sounds that take one ('note').
+ * Does nothing when silent or not started.
+ */
+export function play(name, gain = 1, pitch) {
   if (!live() || !SOUNDS[name]) return;
-  const t = ac.currentTime;
-  if (t - (lastPlayed[name] ?? -1) < REPEAT_GAP) return;
-  lastPlayed[name] = t;
+  const t = ac.currentTime, key = pitch ? name + pitch : name;      // two different notes may sound together
+  if (t - (lastPlayed[key] ?? -1) < REPEAT_GAP) return;
+  lastPlayed[key] = t;
   RA.guard('RA-A03', name, () => {
     const voice = ac.createGain();
     voice.gain.value = gain;
     voice.connect(chain.input);
-    SOUNDS[name].play(ac, voice, t + 0.005);
+    SOUNDS[name].play(ac, voice, t + 0.005, pitch);
   });
 }
 
