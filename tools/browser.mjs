@@ -3,8 +3,9 @@
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 
-/** Start the server and Chrome. Returns { browser, url, close() }. */
-export async function openChrome(port = 8791) {
+/** Start the server and Chrome. Returns { browser, url, close() }.
+    Set RA_PORT to use another port, so two copies (e.g. two agents' worktrees) can run at once. */
+export async function openChrome(port = Number(process.env.RA_PORT) || 8791) {
   const server = serve(port);
   const browser = await chromium.launch({
     channel: 'chrome', headless: true,
