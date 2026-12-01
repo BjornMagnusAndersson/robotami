@@ -25,7 +25,7 @@ PARTS.add({
   size: [2.1, 1.05, 1.7],
   sockets: [],
   collider: [{ type: 'box', size: [1.8, 0.95, 1.3], pos: [0, 0.475, 0] }],
-  port: [0.55, 0.55, 0.85],
+  port: [0.55, 0.55, 0.85], portDir: [0, 0, 1],
   sparkPoint: [0, 1, 0], smokePoint: [0, 1.1, 0],
   /** The battery box's meshes (no moving pieces). */
   build(look) {

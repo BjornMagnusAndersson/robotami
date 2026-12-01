@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Mesh, BoxGeometry, CylinderGeometry } from 'three/webgpu';
 import { PARTS } from '../../src/parts/registry.js';
-import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings } from '../validate.mjs';
+import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
+import { buildRobot } from '../../src/parts/build.js';
 
 const PAINT = { main: 'emerald', metal: 'steel', stripe: null };
 const QUARTER = Math.PI / 2;
@@ -33,7 +34,7 @@ const wheel = pos => ({ pos, axis: [1, 0, 0], joint: 'motor', mass: 0.5, collide
 /** A wheel mesh group named like its link. */
 const wheelMesh = (name, x) => { const g = new Group(); g.name = name; g.position.set(x, 1, -0.8); const t = new Mesh(new CylinderGeometry(1, 1, 0.8)); t.rotation.z = QUARTER; g.add(t); return g; };
 PARTS.add({
-  id: 'v-car', family: 'chassis', power: 'motor', mass: 3, size: [5, 2, 4], paint: PAINT, port: [0, 1, -2],
+  id: 'v-car', family: 'chassis', power: 'motor', mass: 3, size: [5, 2, 4], paint: PAINT, port: [0, 1, -2], portDir: [0, 0, -1],
   sockets: [{ id: 'top', pos: [0, 1.5, 0], normal: [0, 1, 0] }],
   collider: [{ type: 'box', size: [3.4, 1, 4], pos: [0, 1, 0] }, { type: 'ball', r: 0.5, pos: [0, 0.5, 1.5], friction: 0.05 }],
   links: { wheelL: wheel([2.1, 1, -0.8]), wheelR: wheel([-2.1, 1, -0.8]) },
@@ -46,13 +47,13 @@ PARTS.add({
   },
 });
 PARTS.add({
-  id: 'v-servo', family: 'mover', power: 'servo', mass: 0.3, size: [1, 1, 1], paint: PAINT, port: [0, 0.2, 0.5],
+  id: 'v-servo', family: 'mover', power: 'servo', mass: 0.3, size: [1, 1, 1], paint: PAINT, port: [0, 0.2, 0.5], portDir: [0, 0, 1],
   sockets: [], collider: [{ type: 'box', size: [1, 0.6, 1], pos: [0, 0.3, 0] }],
   links: { disk: { pos: [0, 0.6, 0], axis: [0, 1, 0], joint: 'servo', mass: 0.1, limits: [-QUARTER, QUARTER], collider: [{ type: 'cylinder', r: 0.5, h: 0.4, pos: [0, 0.2, 0] }] } },
   /** A box with a disk on top. */
   build() { const g = new Group(), d = new Group(); d.name = 'disk'; d.position.y = 0.6; d.add(block(1, 0.4, 1)); g.add(block(1, 0.6, 1), d); return g; },
 });
-PARTS.add({ ...blockPart('v-battery'), power: 'source', port: [0, 0.5, 0.5] });
+PARTS.add({ ...blockPart('v-battery'), power: 'source', port: [0, 0.5, 0.5], portDir: [0, 0, 1] });
 
 test('a good part passes every check', async () => {
   for (const check of [fitFindings, socketFindings, colliderFindings]) assert.deepEqual(check(PARTS.get('v-good')), []);
@@ -80,6 +81,18 @@ test('the test car checks out: wheels spin, it drives and turns', async () => {
   for (const check of [fitFindings, socketFindings, colliderFindings]) assert.deepEqual(check(car), [], check.name);
   assert.deepEqual(await motionFindings(car), []);
   assert.deepEqual(await driveFindings({ id: 'c', parts: [{ n: 1, part: 'v-car' }] }), []);
+});
+
+test('a cable that runs into the robot is caught', () => {
+  // the car's port on its back face, but saying the cable leaves forwards – straight into the car's body
+  PARTS.add({ ...PARTS.get('v-car'), id: 'v-car-inward', portDir: [0, 0, 1] });
+  const robot = { id: 'w', parts: [{ n: 1, part: 'v-car-inward' }, { n: 2, part: 'v-battery', on: [1, 'top'] }], wires: [{ from: 2, to: 1 }] };
+  assert.match(cableFindings(buildRobot(robot, () => {})).join(), /wire 2→1: the cable passes through the robot/);
+  // the car with its port on its top, behind the battery, and a battery whose port faces it: a short clean arch
+  PARTS.add({ ...PARTS.get('v-car'), id: 'v-car-top', port: [0, 1.5, -1.5], portDir: [0, 1, 0] });
+  PARTS.add({ ...PARTS.get('v-battery'), id: 'v-battery-back', port: [0, 0.5, -0.5], portDir: [0, 0, -1] });
+  const good = { ...robot, parts: [{ n: 1, part: 'v-car-top' }, { n: 2, part: 'v-battery-back', on: [1, 'top'] }] };
+  assert.deepEqual(cableFindings(buildRobot(good, () => {})), []);
 });
 
 test('wires must go from a power port to a powered port', () => {

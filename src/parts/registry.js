@@ -11,7 +11,8 @@
                          { pos, axis, joint, mass, collider, limits? }
                          joint 'motor' spins freely (wheels), 'servo' turns to an angle,
                          'finger' opens and closes (claws)
-     port, sparkPoint, smokePoint   positions for the wire end and the effects
+     port, portDir       where the power wire plugs in, and the way the cable leaves it (a unit [x, y, z])
+     sparkPoint, smokePoint   positions for the effects
      build(look)         makes the three.js meshes. A child named like a link holds that
                          link's meshes, placed at the link's pos (the game moves it with physics).
    Positions are in the part's own units: origin = where it attaches, +Y = away from its parent.
@@ -65,6 +66,7 @@ export function partProblems(def) {
     !(typeof def.paint?.main === 'string' && typeof def.paint?.metal === 'string') && 'paint needs { main, metal } colour keys',
     !Array.isArray(def.sockets) && 'sockets must be a list',
     ...shapeProblems('part', def.collider),
+    def.port && !(isVec(def.port) && isVec(def.portDir) && Math.abs(Math.hypot(...def.portDir) - 1) < 1e-6) && 'port needs [x, y, z] and a unit portDir (the way the cable leaves)',
   ];
   const ids = new Set();
   for (const s of def.sockets || []) {

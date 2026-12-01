@@ -2,7 +2,9 @@
    The ready robot the player starts with: the shiny 3-wheeler with a
    brain on top, a battery box on the back and one arm – a servo on
    the brain's left ear, a short arm on the servo's horn and a claw on
-   the end. One wire carries power from the battery to the wheels.
+   the end. Three wires carry power from the battery: to the wheels,
+   to the servo, and up the outside of the arm to the claw (every part
+   that uses power needs its own wire; the brain is wireless).
    It is plain saved-robot data (see src/parts/robot.js).
    --------------------------------------------------------------- */
 
@@ -17,7 +19,7 @@ export const starterRobot = () => ({
     { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0, paint: { main: 'sapphire', metal: 'steel', stripe: null } },
     { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3, paint: { main: 'onyx', metal: 'steel', stripe: null } },
     { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0, paint: { main: 'emerald', metal: 'steel', stripe: AMBER_STRIPE } },
-    { n: 6, part: 'claw', on: [5, 'end'], turn: 1, paint: { main: 'emerald', metal: 'steel', stripe: null } },
+    { n: 6, part: 'claw', on: [5, 'end'], turn: 0, paint: { main: 'emerald', metal: 'steel', stripe: null } },
   ],
-  wires: [{ from: 3, to: 1 }],
+  wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }, { from: 3, to: 6 }],
 });

@@ -1,0 +1,85 @@
+/* The workshop's "Prófa" button, the wipe between places, and the drive buttons in the test hall (ui/drive.js).
+   Blue-and-gold hologram buttons, 104 px (never under 96 px for him), placed for thumbs on an iPad held sideways,
+   and still reachable when it is held upright. */
+:root { --low: max(24px, env(safe-area-inset-bottom)); --key: 104px; }
+
+/* icons drawn by ui/icons.js: lines in the text colour */
+.icon { width: 56px; height: 56px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.icon .f { fill: currentColor; }
+.icon .thick { stroke-width: 4.6; }
+
+/* Prófa: the big gold button, bottom right in the workshop (only after "Byrja") */
+#test { position: fixed; right: var(--edge); bottom: var(--low); display: none; align-items: center; gap: 14px; padding: 0 34px 0 24px; }
+#test .icon { width: 58px; height: 58px; }
+body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(24px); } }
+
+/* The wipe between places: a dark hologram panel with a glowing leading edge and the name of the next place */
+#veil {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+  background: radial-gradient(ellipse at center, rgba(63, 216, 255, .14), transparent 60%),
+    #04121d repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
+  border-right: 4px solid var(--cyan); box-shadow: 0 0 40px rgba(63, 216, 255, .55);
+}
+#veil b {
+  font: 700 clamp(36px, 6vw, 72px) var(--title); letter-spacing: .05em; color: var(--cyan-hi);
+  text-shadow: 0 0 8px rgba(63, 216, 255, .6), 0 4px 30px rgba(0, 0, 0, .6);
+}
+#veil b::after { content: ''; display: block; height: 4px; margin: 14px auto 0; width: 40%; background: var(--gold); box-shadow: 0 0 14px rgba(255, 194, 71, .7); }
+
+/* The drive buttons: hidden until the hall shows */
+#drive { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+#drive.on { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+#drive button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#drive .hold {
+  width: var(--key); height: var(--key); min-width: 0; padding: 0; display: grid; place-items: center;
+  color: var(--cyan-hi); background: var(--panel) repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
+  border: 2px solid rgba(63, 216, 255, .75); border-radius: 18px;
+  box-shadow: inset 0 0 18px rgba(63, 216, 255, .18), 0 6px 18px rgba(0, 0, 0, .4);
+  transition: transform .08s ease, background-color .08s ease;
+}
+#drive .hold .icon { width: 62px; height: 62px; }
+#drive .hold.on {
+  color: var(--gold); border-color: var(--gold); background-color: rgba(60, 44, 8, .85); transform: scale(.94);
+  box-shadow: 0 0 26px rgba(255, 194, 71, .6), inset 0 0 22px rgba(255, 194, 71, .3);
+}
+
+/* the arrow cross, bottom left, with a wheel in its middle */
+#drive .pad { position: absolute; left: var(--edge); bottom: var(--low); display: grid; grid-template: repeat(3, var(--key)) / repeat(3, var(--key)); gap: 8px; }
+#drive [data-hold=up] { grid-area: 1 / 2; }
+#drive [data-hold=left] { grid-area: 2 / 1; }
+#drive [data-hold=right] { grid-area: 2 / 3; }
+#drive [data-hold=down] { grid-area: 3 / 2; }
+#drive .hub { grid-area: 2 / 2; display: grid; place-items: center; color: rgba(63, 216, 255, .45); }
+#drive .hub .icon { width: 70px; height: 70px; }
+
+/* arm and claw, bottom right: a column each, with a gold caption */
+#drive .acts { position: absolute; right: var(--edge); bottom: var(--low); display: grid; grid-template-columns: repeat(2, var(--key)); gap: 8px 14px; justify-items: center; }
+#drive .cap { font: 700 22px var(--title); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 8px #000; }
+
+/* back to the workshop and start again: top right, under the gear */
+#drive .corner { position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 90px); display: grid; justify-items: end; gap: 16px; }
+#back { display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 0 24px 0 16px; font: 700 26px var(--title); color: var(--cyan-hi); background: var(--panel); }
+#back .icon { width: 50px; height: 50px; }
+#reset { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--gold); border-color: var(--gold); background: var(--panel); box-shadow: 0 0 18px rgba(255, 194, 71, .25); }
+#reset .icon { width: 58px; height: 58px; }
+
+/* squares driven: bottom middle (above the arrows when the iPad is upright) */
+#odometer {
+  position: absolute; left: 50%; bottom: var(--low); transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  padding: 8px 22px 8px 14px; background: var(--panel); border: 1.5px solid rgba(63, 216, 255, .5); border-radius: 6px; color: var(--cyan-hi);
+}
+#odometer .icon { width: 40px; height: 40px; }
+#odometer b { min-width: 1.2em; font: 700 42px/1 var(--title); text-align: right; color: var(--gold); }
+#odometer span { font: 800 26px var(--read); }
+@media (max-aspect-ratio: 1/1) { #odometer { left: var(--edge); transform: none; bottom: calc(var(--low) + 3 * var(--key) + 16px + 18px); } }
+
+/* a ring round each power plug on the robot (it follows the plug); tap it to unplug or plug in */
+#drive .plugs { position: absolute; inset: 0; }
+#drive .plug {
+  position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; min-width: 0; min-height: 0; padding: 0;
+  border-radius: 50%; background: none; border: 2px dashed rgba(255, 194, 71, .5);
+}
+#drive .plug:active { background: rgba(255, 194, 71, .15); }
+#drive .plug.out { border: 3px solid var(--cyan); box-shadow: 0 0 16px rgba(63, 216, 255, .6), inset 0 0 12px rgba(63, 216, 255, .4); animation: plug-call 1.4s ease-in-out infinite; }
+@keyframes plug-call { 50% { border-color: var(--cyan-hi); box-shadow: 0 0 28px rgba(63, 216, 255, .9), inset 0 0 18px rgba(63, 216, 255, .6); } }

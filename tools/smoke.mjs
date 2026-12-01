@@ -1,10 +1,13 @@
 /* End-to-end checks of the built web app (docs/) in real Chrome. Run after npm run build (npm test runs it).
 
-   Covers: a clean start (no errors, something drawn), the test hall (?hall) starting cleanly, pressing "Byrja" with
-   sound on, Hannes the helper (hello chip, the name unfolds), the gear's short tap vs. hold, the sound, vibration and
+   Covers: a clean start (no errors, something drawn), pressing "Byrja" with sound on, Hannes the helper (hello chip,
+   the name unfolds), the test hall through the real buttons (drive, unplug and plug the wheels' wire, start again,
+   back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the gear's
+   short tap vs. hold, the sound, vibration and
    font settings (kept across a reload), every sound rendered offline (no clipping, not silent, the right length), a
    damaged save (RA-S02, backup used), a bad backup file (RA-S04), a good backup file (replaces the state), a game
-   file that can't be downloaded (RA-A06), and starting offline with every game file stored (also chunks that load later).
+   file that can't be downloaded (RA-A06), and starting offline with every game file stored (also chunks that load
+   later: the test hall opens offline too).
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure.
 
    Gotcha: the game saves when the page is hidden, so seeding localStorage while the game is open gets
@@ -12,7 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady } from './browser.mjs';
+import { openChrome, newPage, waitReady, settled } from './browser.mjs';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 
@@ -63,6 +66,17 @@ async function seed(page, url, entries) {
   await waitReady(page);
 }
 
+/** Squares driven, as the test hall's meter shows them. */
+const squares = page => page.locator('#odometer').getAttribute('data-squares').then(Number);
+
+/** Hold a drive button (up, down, left, right, armUp, armDown, open, close) for ms milliseconds, then wait for the robot to stop. */
+async function hold(page, key, ms) {
+  const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up();
+  await page.waitForTimeout(1200);
+}
+
 /** Hold the gear for 1.1 s (opens the grown-up menu). */
 async function openMenu(page) {
   const box = await page.locator('#gear').boundingBox();
@@ -93,17 +107,7 @@ try {
   const shot = await page.screenshot();
   ok(shot.length > 100000, `the 3D scene is drawn (screenshot ${Math.round(shot.length / 1024)} KB)`);
 
-  // 2. the test hall (?hall) starts cleanly too
-  const hall = await newPage(browser);
-  await hall.goto(url + '?hall');
-  await waitReady(hall);
-  await hall.waitForTimeout(2500);
-  ok((await codes(hall)).length === 0 && hall.errors.length === 0, `the test hall starts with no error codes (${await codes(hall)}) or console errors (${hall.errors.slice(0, 2)})`);
-  const hallShot = await hall.screenshot();
-  ok(hallShot.length > 100000, `the test hall is drawn (screenshot ${Math.round(hallShot.length / 1024)} KB)`);
-  await hall.context().close();
-
-  // 3. "Byrja" starts the sound (sound is on by default) and Hannes says hello with a chime: no errors
+  // 2. "Byrja" starts the sound (sound is on by default) and Hannes says hello with a chime: no errors
   ok(await page.evaluate(() => audioContexts.length) === 0, 'no sound is started before a tap');
   await page.click('#start');
   await page.waitForTimeout(800);
@@ -111,7 +115,7 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `starting with sound on: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
-  // 4. Hannes the helper: says hello after "Byrja"; his name unfolds into its words and folds again; a tap sends the chip away
+  // 3. Hannes the helper: says hello after "Byrja"; his name unfolds into its words and folds again; a tap sends the chip away
   ok(await page.locator('#hannesChip.show').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.hello, 'Hannes says hello after the start');
   /** The words (or letters) of Hannes's name as shown now, one per piece. */
   const name = () => page.locator('#hannesName .h-name').innerText().then(t => t.split('\n'));
@@ -124,6 +128,38 @@ try {
   ok(!await page.locator('#hannesChip.show').count(), 'tapping the chip sends the message away');
   await page.waitForTimeout(500);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, 'Hannes causes no errors');
+
+  // 4. the test hall, through the real buttons: "Prófa" opens it with the robot ready to drive
+  await page.click('#test');
+  await settled(page, 'hall');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
+    `"Prófa" opens the test hall with no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.driveTip, 'Hannes says how to drive');
+  const hallShot = await page.screenshot();
+  ok(hallShot.length > 100000, `the test hall is drawn (screenshot ${Math.round(hallShot.length / 1024)} KB)`);
+  ok(await squares(page) === 0, 'the squares meter starts at 0');
+  await hold(page, 'up', 1000);
+  const driven = await squares(page);
+  ok(driven >= 3, `holding ⬆ for 1 s drives the robot (${driven} squares)`);
+  await page.click('#drive .plug[data-wire="0"]');                  // the wheels' wire (the starter robot's first)
+  await hold(page, 'up', 1000);
+  ok(await squares(page) === driven, `with the wheels' wire unplugged the robot doesn't move (${await squares(page)} squares)`);
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.noPowerWheels && await page.locator('#hannes .h-callout.on').count() === 1,
+    'Hannes says why, with a line to the plug');
+  await page.click('#drive .plug[data-wire="0"]');
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.powerBack, 'plugged back in: Hannes says well done');
+  await hold(page, 'up', 1000);
+  ok(await squares(page) >= driven + 3, `plugged back in, it drives again (${await squares(page)} squares)`);
+  await hold(page, 'armDown', 600);
+  await hold(page, 'open', 400);
+  await page.click('#reset');
+  await page.waitForTimeout(500);
+  ok(await squares(page) === 0, 'start again: the robot is back on the start pad (squares meter at 0)');
+  await page.click('#back');
+  await settled(page, 'shop');
+  ok(await page.locator('#test').isVisible() && await page.locator('#drive.on').count() === 0, '"Verkstæði" goes back to the workshop');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
+    `driving, the arm, the claw, the plugs and going back cause no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
   // 5. the gear: a short tap only shows "Haltu inni", a hold opens the menu
   await page.locator('#gear').click();
@@ -206,6 +242,10 @@ try {
   ok(await page.evaluate(() => document.body.classList.contains('ready')), 'the game starts offline');
   await page.waitForTimeout(2000);
   ok(await physicsLoaded(page) && !(await codes(page)).includes('RA-F01'), 'the physics engine starts offline too');
+  await page.click('#start');
+  await page.click('#test');
+  await settled(page, 'hall');
+  ok((await codes(page)).length === 0, `the test hall opens offline (${await codes(page)})`);
   await page.context().close();
 } finally { await chrome.close(); }
 

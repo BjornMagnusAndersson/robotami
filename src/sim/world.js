@@ -63,6 +63,13 @@ export async function createWorld() {
       return body;
     },
 
+    /** A loose box that can be pushed (a crate): size [w, h, d], its middle at pos [x, y, z], mass. Returns its body. */
+    addBox(size, pos, mass) {
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...pos));
+      world.createCollider(RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2).setMass(mass).setFriction(0.6), body);
+      return body;
+    },
+
     /** Move the world forward by one fixed step. */
     step() { world.step(); },
 

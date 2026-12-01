@@ -56,7 +56,7 @@ PARTS.add({
   sockets: [],
   collider: [{ type: 'box', size: [1.25, 0.7, 0.75], pos: [0, 0.35, 0] }],
   links: CLAW,
-  port: [0, 0.45, -0.38],
+  port: [0, 0.45, -0.38], portDir: [0, 0, -1],
   sparkPoint: [0, 0.8, 0.3], smokePoint: [0, 0.9, -0.3],
   /** The claw's meshes; each finger goes in a child named like its link. */
   build(look) {

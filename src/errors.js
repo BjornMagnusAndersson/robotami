@@ -33,11 +33,12 @@
     // G: graphics (src/gfx/)
     'RA-G01': ['Þrívíddin fór ekki í gang', '3D could not start (neither WebGPU nor WebGL2). startRenderer in src/gfx/renderer.js.'],
     'RA-G02': ['Þrívíddin datt út', 'The graphics device was lost (memory pressure) and the game restarts it. src/gfx/renderer.js.'],
+    'RA-G03': ['Prófunarsalurinn opnaðist ekki', 'The test hall (its scene, the robot or their physics) could not be built; the game stays in the workshop. openHall in src/main.js, src/scenes/testdrive.js.'],
     // D: parts
     'RA-D01': ['Hlutur teiknaðist ekki', 'A part failed to build and is left out. Detail = part id; its build() in src/parts/.'],
     // F: physics
     'RA-F01': ['Eðlisfræðin fór ekki í gang', 'The physics engine could not start. src/sim/world.js.'],
-    'RA-F02': ['Vélmenni var endurstillt', 'The physics went wild (a robot flew off or numbers broke), so the robot was reset. src/sim/world.js.'],
+    'RA-F02': ['Vélmenni var endurstillt', 'The physics went wild (a robot or crate flew off or numbers broke), so it was put back. Detail = starter or crate. isWild in src/sim/world.js, step in src/scenes/testdrive.js.'],
     // L: logic (program blocks)
     'RA-L01': ['Kubbur keyrðist ekki', 'A program block could not run and was skipped. Detail = block id. src/logic/run.js.'],
     // B: the ring

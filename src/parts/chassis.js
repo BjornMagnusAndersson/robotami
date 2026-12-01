@@ -62,7 +62,7 @@ PARTS.add({
     { type: 'ball', r: 0.42, pos: [0, 0.42, 1.35], friction: 0.05 },          // the caster slides
   ],
   links: CAR3,
-  port: [-0.55, 1.5, -1.65],
+  port: [-0.55, 1.5, -1.65], portDir: [0, 1, 0],
   sparkPoint: [0, 1.6, -1.2], smokePoint: [0, 1.7, -1.6],
   /** The car's meshes; each wheel goes in a child named like its link. */
   build(look) {
