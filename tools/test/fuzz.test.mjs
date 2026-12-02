@@ -20,7 +20,14 @@ const SEED = process.env.FUZZ_SEED ?? '1', COUNT = Number(process.env.FUZZ) || 3
 // 6:86 – a 30-part chain about 29 units long is put down on the start pad reaching into the ramp hill; the hill
 //        throws it out (a servo disk 2.4 units off its pivot, pieces up to 1150 units/s after "start again").
 //        On an open floor it is calm. B-016: the hall doesn't check that a big robot fits where it is put down.
-const KNOWN_CASES = { '6:86': ['joint', 'reset'] };
+// 2:212 – a 30-part robot hangs about 25 mass units (three 4-wheelers, two boxes, two big wheels …) from one servo's
+//        disk, carried by a turntable; landing at the start it stretches that joint 1.57 units for 10 steps. B-002:
+//        joint stretch on hard landings comes from the solver's 4 iterations (left as is).
+const KNOWN_CASES = { '6:86': ['joint', 'reset'], '2:212': ['joint'] };
+
+// Cables that pass through the robot on their way (not just into a part that covers their port), per random robot at
+// most. Measured 0.45–0.55 over seeds 1–3 once cables were routed round the parts (2.1–2.3 before; B-012).
+const CABLES_PER_ROBOT = 0.6;
 
 // Parts that reach more than OVERLAP into their parent on a socket (at some turn): parent.socket → children.
 // "Weird is allowed", so these build and drive – they only look pushed into each other. The workshop has to decide
@@ -29,21 +36,26 @@ const KNOWN_CASES = { '6:86': ['joint', 'reset'] };
 // The wheels-and-bodies parts (0.3.0) added only pairs of the same kind: big flat parts (the other chassis, the big
 // wheel lying flat) on a car's top, and anything wide on the 3-wheeler's sides, reach into the cars' fenders and
 // armour guards. The plate's and the box's sockets, and the 4-wheeler's sides (on its guards), are clean.
+// The arms and tools (0.3.0) add only the same kind again: the wide tools (turntable, gripper, scoop, flipper and
+// spinner, 2–4 units across) on the cars' corner sockets and the 3-wheeler's sides, 0.20–0.43 into the armour next to
+// them; the flipper's long plate lying across the 4-wheeler's top (turned a quarter) touches its guards (0.22).
+// Every tool on the plate's and the box's sockets is clean.
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
+const TOOLS = ['turntable', 'gripper', 'scoop', 'flipper', 'spinner'];
 const KNOWN_TIGHT = {
   'chassis-car3.top': BODIES,
-  'chassis-car3.left': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', 'claw'],
-  'chassis-car3.right': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', 'claw'],
-  'chassis-car3.top-front-left': [...BODIES, 'brain', 'mover-wheel-big'],
-  'chassis-car3.top-front-right': [...BODIES, 'brain', 'mover-wheel-big'],
-  'chassis-car3.top-back-left': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big'],
-  'chassis-car3.top-back-right': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big'],
-  'chassis-car4.top': BODIES,
+  'chassis-car3.left': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', 'claw', ...TOOLS],
+  'chassis-car3.right': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', 'claw', ...TOOLS],
+  'chassis-car3.top-front-left': [...BODIES, 'brain', 'mover-wheel-big', 'scoop'],
+  'chassis-car3.top-front-right': [...BODIES, 'brain', 'mover-wheel-big', 'scoop'],
+  'chassis-car3.top-back-left': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', ...TOOLS],
+  'chassis-car3.top-back-right': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', ...TOOLS],
+  'chassis-car4.top': [...BODIES, 'flipper'],
   'chassis-car4.back': BODIES,
-  'chassis-car4.top-front-left': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big'],
-  'chassis-car4.top-front-right': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big'],
-  'chassis-car4.top-back-left': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big'],
-  'chassis-car4.top-back-right': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big'],
+  'chassis-car4.top-front-left': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big', ...TOOLS],
+  'chassis-car4.top-front-right': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big', ...TOOLS],
+  'chassis-car4.top-back-left': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big', ...TOOLS],
+  'chassis-car4.top-back-right': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big', ...TOOLS],
   'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', 'brain', 'mover-wheel-big'],
 };
 
@@ -54,6 +66,8 @@ test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`
   assert.deepEqual(bad.map(c => c.seed), [], 'cases with findings (replay one with: npm run fuzz -- --case=<seed>)');
   const gone = Object.keys(KNOWN_CASES).filter(seed => cases.some(c => c.seed === seed && !c.findings.length));
   assert.deepEqual(gone, [], 'known cases that are fine now: take them out of KNOWN_CASES');
+  const cables = cases.reduce((n, c) => n + c.notes.filter(x => x.startsWith('cable')).length, 0);
+  assert.ok(cables <= CABLES_PER_ROBOT * COUNT, `${cables} cables pass through the robot on their way (at most ${CABLES_PER_ROBOT * COUNT})`);
 });
 
 test('every part on every socket at every turn touches it; only the known pairs overlap', () => {

@@ -80,6 +80,8 @@ export const ICONS = {
   battery: '<rect x="4.5" y="14" width="35" height="20" rx="4"/><path class="thick" d="M43.5 20.5v7"/><path class="f" d="M25 16.5l-10 9.5h6.5l-3 6 10.5-9.5h-6.5Z"/>',
   car: '<path d="M4.5 31v-8.5l7-7.5h17l8.5 7.5h6.5V31Z"/><path d="M15 15.5v7h20"/><circle class="f" cx="13" cy="33.5" r="5.5"/><circle class="f" cx="35" cy="33.5" r="5.5"/>',
   weight: '<path class="thick" d="M17 19.5a7 7 0 1 1 14 0"/><path class="f" d="M13.5 18h21l5 24h-31Z"/>',
+  // wiring: a plug pulled out (a plug with a stroke through it)
+  unplug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/><path class="thick" d="M7 7l34 34"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner
   crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
   // the garage: the building with its roll-up door; a new robot (+), copy (two cards), share (out of a box), the

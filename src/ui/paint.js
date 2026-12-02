@@ -104,10 +104,10 @@ export function paintChip(slot, key) {
 /**
  * Build the paint screen and wire it up. Its button shows only in the shop (CSS: body[data-place=shop]).
  * game: { state }; bench: the workbench (his robot on the pad, src/workshop/bench.js); camera and orbit
- * (src/gfx/camera.js); hannes: the helper; onOpen(): called when the panel opens (the build screen closes then: one
- * job at a time). Returns { isOpen, close(), unlocked(), show(slot, key) }.
+ * (src/gfx/camera.js); hannes: the helper; modes: one mode at a time (src/ui/modes.js).
+ * Returns { unlocked(), show(slot, key) }.
  */
-export function createPaint({ game, bench, camera, orbit, hannes, onOpen }) {
+export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
   const bar = Object.assign(document.createElement('div'), { id: 'paintBar' });
   bar.innerHTML = `<button id="paintOpen"></button><button id="paintAll" hidden>${ICONS.robot}${T.paintAll}</button><span id="paintPart" role="status" hidden></span>`;
   const panel = Object.assign(document.createElement('section'), { id: 'paint', className: 'panel', hidden: true });
@@ -248,6 +248,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, onOpen }) {
   /** Open or close the paint panel. */
   function setOpen(on) {
     open = on;
+    if (on) modes.opened('paint', () => setOpen(false)); else modes.closed('paint');
     panel.hidden = all.hidden = !on;
     openButton.innerHTML = on ? `${ICONS.done}<span>${T.paintDone}</span>` : `${ICONS.brush}<span>${T.paint}</span>`;
     if (on) { onOpen?.(); rebuilt(); } else choose(null);
@@ -318,10 +319,6 @@ export function createPaint({ game, bench, camera, orbit, hannes, onOpen }) {
   fill();
   openButton.innerHTML = `${ICONS.brush}<span>${T.paint}</span>`;
   return {
-    /** True while the paint panel is open. */
-    get isOpen() { return open; },
-    /** Close the panel (leaving the shop). */
-    close() { if (open) setOpen(false); },
     /** A gift has brought new paints: put them in the panel. */
     unlocked() { fill(); if (open) refresh(); },
     /** Open the panel on the page of one paint and make its button pulse, so he finds his new paint (slot as in gifts). */

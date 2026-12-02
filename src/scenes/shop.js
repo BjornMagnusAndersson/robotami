@@ -160,8 +160,8 @@ function room() {
 /**
  * Build the shop. Needs the started renderer (to capture the bay into the environment map).
  * Returns the scene, the sun (for the light shafts), the camera's view, showRobot(data), assemble(built, opts) (the
- * assembly show, see assembly.js), assembling (true while it plays), where the delivery crate stands, and
- * update(t, dt, reduced) for the small animations.
+ * assembly show, see assembly.js), assembling (true while it plays), turn(on) (the turntable), where the delivery
+ * crate stands, and update(t, dt, reduced) for the small animations.
  */
 export async function createShop(renderer) {
   RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());       // lookup tables the area lights need
@@ -241,12 +241,13 @@ export async function createShop(renderer) {
   }), createSmoke({ at: ironTip, calm }));
 
   let blinkAt = 3;
-  let turning = true;                                // false while he builds: the turntable stops, turned to face him
+  let turning = true;                                // false while he builds or wires: the turntable stops, turned to face him
   return {
     scene, sun, showRobot, assemble: stage.assemble,
     /** True while an assembly show plays (the picture is then drawn at full speed). */
     get assembling() { return stage.busy; },
-    /** Let the turntable turn slowly (true), or stop it with the robot's front towards the camera (false: while he builds). */
+    /** Let the turntable turn slowly (true), or stop it with the robot's front towards the camera (false: while he builds or
+     *  wires – the parts and ports stay where his finger expects them). */
     turn(on) { turning = on; },
     cratePlace: CRATE_PLACE,                           // where the delivery crate stands (src/scenes/crate.js)
     // the camera: aims at the robot, starts a little to the right, stays in the bay, swings at most ~95° to either

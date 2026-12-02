@@ -36,11 +36,12 @@ const GLANCE_MS = 3500;              // how long the camera looks at a crate tha
 /**
  * Build the crate, its badge and the gift card, and wire them up.
  * game: { state, persist() }; shop: the workshop (scene, cratePlace, view); camera and orbit (src/gfx/camera.js);
- * hannes: the helper; paint: the paint screen; prepare(object): a promise that the object's materials are ready
- * to be drawn (so a new paint doesn't stutter the show); calm(): true for calm motion.
+ * hannes: the helper; paint: the paint screen; modes: one workshop mode at a time (modes.js); prepare(object): a
+ * promise that the object's materials are ready to be drawn (so a new paint doesn't stutter the show); calm(): true
+ * for calm motion.
  * Returns { count, busy, remind(), update(dt) }.
  */
-export function createDelivery({ game, shop, camera, orbit, hannes, paint, prepare, calm }) {
+export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes, prepare, calm }) {
   const crate = createCrate(shop.cratePlace);
   shop.scene.add(crate.group);
 
@@ -84,7 +85,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, prepa
     gift = next.gift;
     openGift(game.state, gift.id);
     game.persist();
-    paint.close();
+    modes.close();
     paint.unlocked();
     crate.open(next.token, calm(), moment => MOMENTS[moment]());
     next.ready.finally(crate.release);
@@ -143,12 +144,12 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, prepa
     /** True while a gift is being unpacked or shown (the picture is then drawn at full speed). */
     get busy() { return crate.busy; },
     /**
-     * Hannes points at the crate, if a gift is waiting in it (not while he is painting). When the crate is outside
+     * Hannes points at the crate, if a gift is waiting in it (not while he paints or wires). When the crate is outside
      * the picture (the camera turned away), the camera glides over for a look at it and back to the robot (not with
      * calm motion).
      */
     remind() {
-      if (!crate.waiting || paint.isOpen) return;
+      if (!crate.waiting || modes.now) return;
       hannes.say('tip', 'delivery', { icon: 'crate', target: pointAt(badge) });
       if (calm() || Math.abs(crate.over(point, 0).project(camera).x) < 0.85) return;
       orbit.follow(aim);

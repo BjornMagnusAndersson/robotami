@@ -1,0 +1,46 @@
+/* Wiring mode (built by ui/wires.js): the "Víra" button, a ring over each power port, the "Taka úr sambandi" button.
+   The rings and the button sit in one layer over the 3D view; wires.js moves each to its place on the screen. */
+#wireOpen { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .28); }
+
+#wires { position: fixed; inset: 0; pointer-events: none; }
+#wires > button { pointer-events: auto; }
+
+/* A port ring: a 96 px touch target with a hologram reticle in it – a ring broken in four that turns slowly and a
+   soft glow inside. --c: gold where power comes out, cyan where it goes in; a part with no wire yet blinks amber. */
+.w-port {
+  --c: var(--cyan); position: absolute; left: 0; top: 0; width: 96px; height: 96px; margin: -48px 0 0 -48px;
+  min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none;
+}
+.w-port:active { background: none; }
+.w-port[data-kind=out] { --c: var(--gold); }
+.w-port::before {
+  content: ''; position: absolute; inset: 16px; border-radius: 50%; border: 4px solid var(--c);
+  -webkit-mask: repeating-conic-gradient(#000 0 64deg, transparent 64deg 90deg); mask: repeating-conic-gradient(#000 0 64deg, transparent 64deg 90deg);
+  filter: drop-shadow(0 0 5px var(--c)); animation: w-turn 10s linear infinite; transition: inset .2s ease, border-width .2s ease;
+}
+.w-port::after {
+  content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--c) 45%, transparent);
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent) 0 18%, transparent 55%);
+}
+.w-port.dead::before { animation: w-turn 10s linear infinite, w-dead 2.8s ease-in-out infinite; }
+.w-port.dead::after { animation: w-dead 2.8s ease-in-out infinite; }
+/* the ring tapped first (tap-tap): it grows and turns faster */
+.w-port.chosen::before { inset: 8px; border-width: 5px; animation-duration: 3s; }
+.w-port.chosen::after { background: radial-gradient(circle, color-mix(in srgb, var(--c) 50%, transparent) 0 25%, transparent 65%); }
+/* while a cable is carried or a ring is chosen: the rings it can go to call */
+#wires[data-want=in] .w-port[data-kind=in]::after, #wires[data-want=out] .w-port[data-kind=out]::after { animation: w-call 1s ease-in-out infinite; }
+/* the ring a carried plug has snapped to */
+.w-port.target::before { inset: 2px; border-width: 6px; animation-duration: 2s; }
+.w-port.target::after { background: radial-gradient(circle, color-mix(in srgb, var(--c) 70%, transparent) 0 30%, transparent 70%); }
+@keyframes w-turn { to { transform: rotate(1turn); } }
+@keyframes w-dead { 50% { border-color: var(--warning); filter: drop-shadow(0 0 8px var(--warning)); } }
+@keyframes w-call { 50% { transform: scale(1.25); border-color: var(--c); } }
+@media (prefers-reduced-motion: reduce) { .w-port::before, .w-port::after { animation: none !important; } }
+
+/* Pull the chosen wire out: next to its plug */
+#unplug {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; min-height: 96px; padding: 0 26px 0 14px;
+  background: var(--panel); border-color: var(--warning); color: var(--text); font: 700 28px var(--title); box-shadow: 0 0 22px rgba(255, 176, 32, .3);
+}
+#unplug[hidden] { display: none; }
+#unplug .icon { width: 52px; height: 52px; color: var(--warning); }

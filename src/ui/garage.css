@@ -6,16 +6,15 @@
 .gr-ico .f { fill: currentColor; stroke: none; }
 .gr-ico .thick { stroke-width: 5; }
 
-/* The button: on the right above Prófa, only in the shop. While painting or building it steps aside; while the garage
-   is open Prófa does, and the button (now "Búið") takes Prófa's place */
+/* The button: on the right above Prófa, only in the shop. While another mode is open it steps aside (app.css); while
+   the garage is open Prófa and the shared undo button do, and the button (now "Búið") takes Prófa's place */
 #garageOpen {
   display: none; position: fixed; right: var(--edge); bottom: calc(var(--low) + 110px); align-items: center; gap: 10px;
   min-height: 96px; padding: 0 26px 0 16px; background-color: var(--panel); font: 700 30px var(--title); color: var(--cyan-hi);
 }
 body[data-place=shop] #garageOpen { display: flex; animation: rise-in .5s ease both; }
-body[data-show] #garageOpen, body:has(#paint:not([hidden]), #build:not([hidden])) #garageOpen { display: none; }
-body:has(#garage:not([hidden])) #test { display: none; }
-body:has(#garage:not([hidden])) #garageOpen { bottom: var(--low); color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .28); }
+body[data-show] #garageOpen, body[data-mode=garage] #test, body[data-mode=garage] #paintBar button#undo { display: none; }
+body[data-mode=garage] #garageOpen { bottom: var(--low); color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .28); }
 
 /* The name plate: the name of the robot on the pad, a strip of hologram light over the front of the pad */
 #robotName {

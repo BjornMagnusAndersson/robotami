@@ -210,16 +210,17 @@ export function scanRing(on, bottom, height, cycle) {
 
 /**
  * A part as a hologram (the assembly show's blueprint of a part that is on its way, the part he is placing on the
- * build screen): glowing cyan edges, see-through faces and fine lines of light climbing it. flash (0–1 uniform) lights
- * up everything within `reach` units (uniform) of the world point `at` (uniform) – the flash that runs over a part's
- * seams when it locks into place. strength (a number or a uniform) dims or brightens the whole hologram.
+ * build screen, the whole robot while wiring): glowing cyan edges, see-through faces and fine lines of light climbing
+ * it. flash (0–1 uniform) lights up everything within `reach` units (uniform) of the world point `at` (uniform) – the
+ * flash that runs over a part's seams when it locks into place. `strength` (a number or a uniform) dims or brightens
+ * the steady glow (not the flash): a whole robot as a hologram (wiring) is fainter, so its ports stand out.
  */
 export function hologram(flash, at, reach, strength = 1) {
   const rim = float(1).sub(abs(normalView.dot(positionViewDirection))).pow(3);
   const lines = fract(positionWorld.y.mul(4).sub(clock.mul(1.6))).pow(4);
   const near = float(1).sub(smoothstep(reach.mul(0.8), reach.mul(1.25), positionWorld.sub(at).length()));
   const m = new MeshBasicNodeMaterial({ color: 0x000000, transparent: true, depthWrite: false, blending: AdditiveBlending });
-  m.emissiveNode = color(CYAN).mul(rim.mul(0.9).add(lines.mul(0.2)).add(0.025).add(near.mul(flash).mul(rim.mul(3).add(1.3)))).mul(strength);
+  m.emissiveNode = color(CYAN).mul(rim.mul(0.9).add(lines.mul(0.2)).add(0.025).mul(strength).add(near.mul(flash).mul(rim.mul(3).add(1.3))));
   return m;
 }
 

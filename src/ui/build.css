@@ -15,15 +15,8 @@
 .b-ico .f { fill: currentColor; stroke: none; }
 .b-ico .thick { stroke-width: 5; }
 
-/* In the workshop's button row: while one of Mála and Smíða is open, the other shrinks to its icon; undo shows with either */
+/* Smíða in the workshop's button row (one mode at a time and undo: app.css) */
 #buildOpen { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .28); }
-body:has(#build:not([hidden])) #paintOpen span, body:has(#paint:not([hidden])) #buildOpen span { display: none; }
-body:has(#build:not([hidden])) #paintOpen, body:has(#paint:not([hidden])) #buildOpen {
-  padding: 0 20px; color: var(--cyan-hi); border-color: var(--cyan); box-shadow: none;
-}
-#paintBar #undo { display: none; justify-content: center; width: 96px; padding: 0; color: var(--cyan-hi); }
-body:has(#build:not([hidden])) #paintBar #undo, body:has(#paint:not([hidden])) #paintBar #undo { display: flex; }
-#paintBar #undo:disabled { opacity: .3; }
 
 /* The tray: on the left in landscape (under Hannes, above the button row), along the bottom in portrait */
 #build {
@@ -70,7 +63,7 @@ body:has(#build:not([hidden])) #paintBar #undo, body:has(#paint:not([hidden])) #
     linear-gradient(var(--cyan), var(--cyan)) right bottom / 12px 2px, linear-gradient(var(--cyan), var(--cyan)) right bottom / 2px 12px;
   background-repeat: no-repeat;
 }
-.b-tile > span { font: 800 16px/1.1 var(--read); text-align: center; color: var(--text); text-shadow: 0 1px 3px #000; }
+.b-tile > span { font: 800 16px/1.1 var(--read); text-align: center; color: var(--text); text-shadow: 0 1px 3px #000; overflow-wrap: anywhere; }
 .b-tile[aria-pressed="true"] {
   border-color: var(--gold); background-color: rgba(255, 194, 71, .14); box-shadow: 0 0 20px rgba(255, 194, 71, .45);
 }

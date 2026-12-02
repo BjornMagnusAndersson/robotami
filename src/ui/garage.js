@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------
    The garage ("Bílskúr"): a hologram shelf in the bay with a card for
-   each of his robots (at most 12). A button in the shop opens it (and
-   closes the other jobs: one job at a time).
+   each of his robots (at most 12). A button in the shop opens it; it
+   is one of the workshop's modes (src/ui/modes.js: one at a time).
    - A card shows a picture of the robot (drawn by the game's one
      renderer, src/workshop/pictures.js, and drawn again when the robot
      has changed), its name and how many parts it has. The robot on the
@@ -56,10 +56,9 @@ const any = list => list[Math.floor(Math.random() * list.length)];
 /**
  * Build the garage and wire it up. game: { state, persist() }; bench: the workbench (src/workshop/bench.js); hannes:
  * the helper; pictures: the picture maker (src/workshop/pictures.js); orbit: the shop's camera control (to make room
- * for the panel); calm(): true for calm motion; onOpen(): called when it opens (the other jobs close then).
- * Returns { isOpen, close() }.
+ * for the panel); calm(): true for calm motion; modes: one workshop mode at a time (src/ui/modes.js).
  */
-export function createGarage({ game, bench, hannes, pictures, orbit, calm, onOpen }) {
+export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'garageOpen' });
   const plate = Object.assign(document.createElement('div'), { id: 'robotName', hidden: true });
   const panel = Object.assign(document.createElement('section'), { id: 'garage', className: 'panel', hidden: true });
@@ -330,7 +329,7 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, onOpe
 
   /** Open or close the garage (it opens on the shelf). */
   function setOpen(on) {
-    if (on) onOpen?.();
+    if (on) modes.opened('garage', () => setOpen(false)); else modes.closed('garage');
     open = on;
     panel.hidden = !on;
     openButton.innerHTML = on ? `${icon('done')}<span>${T.paintDone}</span>` : `${icon('garage')}<span>${T.garage.open}</span>`;
@@ -380,10 +379,4 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, onOpe
   bench.onChange(showPlate);
   showPlate();
   openButton.innerHTML = `${icon('garage')}<span>${T.garage.open}</span>`;
-  return {
-    /** True while the garage is open. */
-    get isOpen() { return open; },
-    /** Close the garage (another job opened, or leaving the shop). */
-    close() { if (open) setOpen(false); },
-  };
 }
