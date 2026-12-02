@@ -11,6 +11,7 @@
    --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);
    --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu;
+   --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
    taps that element, @x,y taps that point of the screen (e.g. a part of the robot).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it).
@@ -31,7 +32,11 @@ try {
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(chrome.url + (query ? '?' + query : ''));
   await waitReady(page);
-  if (flag('start') || flag('hall') || flag('show')) await start(page, flag('show'));
+  if (flag('start') || flag('hall') || flag('show') || flag('wires')) await start(page, flag('show'));
+  if (flag('wires')) {
+    await page.waitForTimeout(800);                      // the camera ends its glide out from the opening show first
+    await page.click('#wireOpen');
+  }
   if (flag('hall')) {
     await page.click('#test');
     await settled(page, 'hall');

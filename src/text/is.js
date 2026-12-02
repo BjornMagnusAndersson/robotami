@@ -43,6 +43,12 @@ export const T = {
     noSide: 'Hinum megin er ekkert laust pláss.',    // CHECK  "there's no free spot on the other side" (mirror can't)
     socketTaken: 'Eitthvað situr þarna nú þegar.',   // CHECK  "something already sits there"
     baseStays: 'Botninn ber allt hitt – hann er kyrr.', // CHECK  "the base carries everything else – it stays" (the first part can't be turned, mirrored or taken off)
+    wireTip: 'Dragðu snúru frá gulu tengi!',        // CHECK  "drag a cable from a gold port" (wiring opens the first time)
+    wireSame: 'Tengdu gult tengi við blátt!',       // CHECK  "connect a gold port to a blue one" (two ports of one colour)
+    needWireWheels: 'Hjólin vantar rafmagn!',       // CHECK  "the wheels need power" (wiring opens, the wheels have no wire)
+    needWireArm: 'Servóið vantar rafmagn!',         // CHECK  the same for a servo
+    needWireClaw: 'Klóna vantar rafmagn!',          // CHECK  the same for a claw
+    needWire: 'Þennan hlut vantar rafmagn!',        // CHECK  the same for any other part that uses power
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -85,6 +91,13 @@ export const T = {
     glow: 'Ljós',                                   // CHECK  the robot's own lights: eyes, core ring, antenna tip (a gift)
   },
   locked: 'Læst',                                   // CHECK  a colour he earns later
+
+  // wiring mode, and undo (shared by every workshop screen)
+  wires: 'Víra',                                    // CHECK  the button that opens wiring mode ("to wire")
+  unplug: 'Taka úr sambandi',                       // CHECK  pulls the chosen wire out
+  portOut: 'rafmagn út',                            // CHECK  a gold port (for screen readers): "power out"
+  portIn: 'rafmagn inn',                            // CHECK  a cyan port (for screen readers): "power in"
+  undo: 'Afturkalla',                               // CHECK  the ↶ button (for screen readers): "undo"
   // colour names, by palette key
   gems: {
     emerald: 'Smaragður',                           // CHECK
@@ -145,7 +158,6 @@ export const T = {
 
   // the build screen
   build: 'Smíða',                                   // CHECK  the button that opens the build screen ("Búið" while it is open)
-  undo: 'Afturkalla',                               // CHECK  the undo button (for screen readers; it shows an icon)
   // the tray's tabs: one per family of parts (and the heading over its parts)
   families: {
     brain: 'Heili',                                 // CHECK

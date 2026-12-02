@@ -17,7 +17,7 @@
      quarter turn), Spegla (a mirror copy on the other side), Taka af
      (it comes off with everything on it and lifts away as a
      hologram) and Upplýsingar (a card: what it does, ⚡ and weight).
-   - Undo (it shows while painting too) takes back the last change.
+   - Undo is the workshop's shared ↶ button (src/ui/modes.js).
    - Limits (30 parts, 6 parts that use power, one brain, the base
      stays, no free spot on the other side) are explained by Hannes,
      never a bare "no".
@@ -62,17 +62,14 @@ const kilos = kg => `${String(kg).replace('.', ',')} kg`;
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
 /**
- * Build the build screen and wire it up. Its button sits in the workshop's button row, after "Mála" (so it shows
- * only in the shop). bench: the workbench; shop: the shop scene (turn(), view, scene); camera and
- * orbit (src/gfx/camera.js); hannes: the helper; renderer + prepare(object, scene): for the parts' pictures and to
- * make the holograms ready on the GPU; onOpen(): called when it opens (the paint panel closes then).
- * Returns { isOpen, close(), update(dt) }.
+ * Build the build screen and wire it up. Its button sits first in the workshop's button row `row` (so it shows only
+ * in the shop). bench: the workbench; shop: the shop scene (turn(), view, scene); camera and orbit
+ * (src/gfx/camera.js); hannes: the helper; renderer + prepare(object, scene): for the parts' pictures and to make the
+ * holograms ready on the GPU; modes: one mode at a time (src/ui/modes.js). Returns { busy, update(dt) }.
  */
-export function createBuild({ bench, shop, camera, orbit, hannes, renderer, prepare, onOpen }) {
+export function createBuild({ bench, shop, camera, orbit, hannes, renderer, prepare, modes, row }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'buildOpen' });
-  const undoButton = Object.assign(document.createElement('button'), { id: 'undo', disabled: true, innerHTML: icon('undo') });
-  undoButton.setAttribute('aria-label', T.undo);
-  document.getElementById('paintOpen').after(openButton, undoButton);
+  row.querySelector('#paintOpen').before(openButton);
   const tray = Object.assign(document.createElement('section'), { id: 'build', className: 'panel', hidden: true });
   tray.innerHTML = '<div class="b-tabs"></div><div class="b-shelf"><h2 id="buildFamily"></h2><div class="b-tiles"></div></div>';
   const menu = Object.assign(document.createElement('div'), { id: 'buildMenu', hidden: true });
@@ -369,7 +366,6 @@ export function createBuild({ bench, shop, camera, orbit, hannes, renderer, prep
   /** The robot on the pad was built again (a change, an undo): the holograms, menu and buttons follow it. */
   function rebuilt(built) {
     holograms.follow(built);
-    undoButton.disabled = !bench.canUndo;
     state('parts', bench.robot.parts.length);
     if (!open) return;
     if (menuN !== null && !built.parts.some(p => p.n === menuN)) closeMenu();
@@ -386,7 +382,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, renderer, prep
 
   /** Open or close the build screen. */
   function setOpen(on) {
-    if (on) onOpen?.();
+    if (on) modes.opened('build', () => setOpen(false)); else modes.closed('build');
     open = on;
     tray.hidden = !on;
     openButton.innerHTML = on ? `${icon('done')}<span>${T.paintDone}</span>` : `${icon('build')}<span>${T.build}</span>`;
@@ -404,7 +400,6 @@ export function createBuild({ bench, shop, camera, orbit, hannes, renderer, prep
   }
 
   openButton.addEventListener('click', () => setOpen(!open));
-  undoButton.addEventListener('click', () => { skip(); if (bench.undo()) play('whoosh', 0.35); });
   addEventListener('resize', makeRoom);
 
   // the tray: a tap on a tab shows its family; a tap on a tile chooses that part (tap-tap), a second tap lets it go
@@ -448,12 +443,8 @@ export function createBuild({ bench, shop, camera, orbit, hannes, renderer, prep
   refresh();
   openButton.innerHTML = `${icon('build')}<span>${T.build}</span>`;
   return {
-    /** True while the build screen is open. */
-    get isOpen() { return open; },
     /** True while its holograms move (a ghost drifting back, parts lifting away): the picture is then drawn at full speed. */
     get busy() { return holograms.busy; },
-    /** Close the build screen (leaving the shop, or painting). */
-    close() { if (open) setOpen(false); },
     /** Every frame (in the shop): the holograms move, the round menu follows its part, the camera backs away if it must. */
     update(dt) {
       holograms.update(dt);

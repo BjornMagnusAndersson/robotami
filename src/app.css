@@ -5,6 +5,7 @@
 @import './ui/paint.css';
 @import './ui/build.css';
 @import './ui/delivery.css';
+@import './ui/wires.css';
 @font-face { font-family: 'Oxanium'; font-weight: 700; font-display: block; src: url(@fontsource/oxanium/files/oxanium-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Nunito'; font-weight: 800; font-display: block; src: url(@fontsource/nunito/files/nunito-latin-800-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Andika'; font-weight: 700; font-display: block; src: url(@fontsource/andika/files/andika-latin-700-normal.woff2) format('woff2'); }
@@ -34,6 +35,14 @@ body.ready #stage canvas { opacity: 1; }
    on it skips the show – and the workshop's buttons wait until the robot is whole */
 #skip { position: fixed; inset: 0; }
 body[data-show] :is(#test, #paintBar, #crateBadge) { display: none; }
+/* One workshop mode at a time (src/ui/modes.js): while one is open, the other modes' buttons step aside */
+body[data-mode]:not([data-mode=paint]) #paintOpen, body[data-mode]:not([data-mode=wires]) #wireOpen,
+body[data-mode]:not([data-mode=build]) #buildOpen { display: none; }
+/* Undo (↶), shared by every workshop mode: first in the workshop's button row while a mode is open, dimmed when there
+   is nothing to undo */
+button#undo { display: none; justify-content: center; width: 96px; padding: 0; color: var(--cyan-hi); }
+body[data-mode] button#undo { display: flex; }
+button#undo[disabled] { opacity: .35; }
 
 button {
   font: inherit; color: var(--text); background: rgba(10, 127, 168, .35); border: 2px solid var(--cyan);
