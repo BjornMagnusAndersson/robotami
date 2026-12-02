@@ -35,6 +35,7 @@
     'RA-G02': ['Þrívíddin datt út', 'The graphics device was lost (memory pressure) and the game restarts it. src/gfx/renderer.js.'],
     'RA-G03': ['Prófunarsalurinn opnaðist ekki', 'The test hall (its scene, the robot or their physics) could not be built; the game stays in the workshop. openHall in src/main.js, src/scenes/testdrive.js.'],
     'RA-G04': ['Mynd teiknaðist ekki', 'The picture of a part (the tray of the build screen) or of a robot (a garage card) could not be made; it shows no picture. Detail = part id, or "robot" and its id. src/workshop/pictures.js.'],
+    'RA-G05': ['Skipt yfir í WebGL 2', 'WebGPU failed while the game started (detail: "error" with the message, or "stuck"); this device starts on WebGL 2 from now on (localStorage robotami.webgl). watchStart in src/gfx/renderer.js.'],
     // D: parts
     'RA-D01': ['Hlutur teiknaðist ekki', 'A part failed to build and is left out. Detail = part id; its build() in src/parts/.'],
     // F: physics

@@ -21,8 +21,9 @@
    robot from a base, a typed name and the name machine, switching robots, a copy, the bin, a share code copied and
    pasted back in, a broken code, the 12-robot limit, the last robot, a robot from a newer game), phone mode (upright
    and sideways: start, paint, build with tap-tap, wiring, the garage, the hall and back, with every button whole on
-   the screen, at least 72 px, not overlapping another, and no text under 16 px), and at the end a short pass of the
-   monkey
+   the screen, at least 72 px, not overlapping another, and no text under 16 px), WebGPU failing at the start (a
+   too-small GPU buffer, as on an iPad 9: logged as RA-G05, the game starts again on WebGL 2), and at the end a short
+   pass of the monkey
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
    whatever day it is run.
@@ -46,6 +47,21 @@ const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in
 let fails = 0;
 /** Print one check's result. */
 function ok(cond, msg) { fails += cond ? 0 : 1; console.log((cond ? 'PASS ' : 'FAIL ') + msg); }
+
+/**
+ * Read something from the game's save (read() runs in the test, e.g. a page.evaluate), after the game's short save
+ * delay. With `want` (a test on the result) it keeps reading for up to 5 s until the test holds, so a busy computer's
+ * slower save isn't mistaken for a wrong one; a save that never comes still fails the check that follows.
+ */
+async function fromSave(page, read, want = null) {
+  await page.waitForTimeout(500);
+  let value = await read();
+  for (let waited = 0; want && !(value !== null && want(value)) && waited < 5000; waited += 100) {
+    await page.waitForTimeout(100);
+    value = await read();
+  }
+  return value;
+}
 
 /** True once the physics engine (its WebAssembly file, loaded in the background after the start) has been fetched. */
 const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('resource').some(r => /\/assets\/rapier-\w+\.wasm$/.test(r.name)));
@@ -196,9 +212,12 @@ try {
   const calmPage = await newPage(browser, { date: QUIET_DAY });
   await calmPage.goto(url + '?fps');
   await waitReady(calmPage);
-  /** Wait (up to 20 s: this PC draws the shop slowly headless) until the ?fps display does or doesn't say "calm". */
-  const calmShown = want => calmPage.waitForFunction(w => document.getElementById('fps').textContent.includes('calm') === w, want, { timeout: 20000 }).then(() => true, () => false);
-  ok(await calmShown(true), `a still shop is drawn calmly (${await calmPage.locator('#fps').textContent()})`);
+  /**
+   * Wait (up to `s` seconds: this PC draws the shop slowly headless) until the ?fps display does or doesn't say "calm".
+   * The first time is longer: the start no longer waits for the materials, so the first frames make them ready (D-050).
+   */
+  const calmShown = (want, s = 20) => calmPage.waitForFunction(w => document.getElementById('fps').textContent.includes('calm') === w, want, { timeout: s * 1000 }).then(() => true, () => false);
+  ok(await calmShown(true, 45), `a still shop is drawn calmly (${await calmPage.locator('#fps').textContent()})`);
   await calmPage.mouse.move(400, 300); await calmPage.mouse.move(420, 310);
   ok(await calmShown(false), 'touching the screen wakes it up');
   await start(calmPage);
@@ -408,22 +427,11 @@ try {
   // 14. the paint screen: Byrja → Mála → a gem paints the whole robot and saves it under its own id
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
-  /**
-   * The paints of the saved robot's parts, and the robot's id – read after the game's short save delay. With `want`
-   * (a test on the result) it keeps reading for up to 5 s until the test holds, so a busy computer's slower save isn't
-   * mistaken for a wrong one; a save that never comes still fails the check that follows.
-   */
-  const savedPaint = async (want = null) => {
-    await page.waitForTimeout(500);
-    /** The saved robot's paints now. */
-    const read = () => page.evaluate(k => { const r = JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0]; return r ? { id: r.id, parts: r.parts.map(p => ({ n: p.n, ...p.paint })) } : null; }, KEY);
-    let robot = await read();
-    for (let waited = 0; want && !(robot && want(robot)) && waited < 5000; waited += 100) {
-      await page.waitForTimeout(100);
-      robot = await read();
-    }
-    return robot;
-  };
+  /** The paints of the saved robot's parts, and the robot's id (see fromSave for `want`). */
+  const savedPaint = (want = null) => fromSave(page, () => page.evaluate(k => {
+    const r = JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0];
+    return r ? { id: r.id, parts: r.parts.map(p => ({ n: p.n, ...p.paint })) } : null;
+  }, KEY), want);
   /** Tap a colour (slot main / metal / stripe) or, with slot 'pattern', a stripe pattern ('' = none) in the paint panel. */
   const tapPaint = (slot, key) => page.click(slot === 'pattern' ? `#paint [data-pattern="${key}"]` : `#paint [data-slot="${slot}"][data-key="${key}"]`);
   ok(await page.locator('#paintBar').isHidden(), 'the paint button is hidden behind the title');
@@ -433,7 +441,7 @@ try {
   ok(await page.locator('#paint').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.paintTip, 'Mála opens the paint panel and Hannes gives the tip');
   ok(await savedPaint() === null, 'nothing is saved before he paints');
   await tapPaint('main', 'ruby');
-  let robot = await savedPaint();
+  let robot = await savedPaint(r => r.parts.every(p => p.main === 'ruby'));
   ok(robot.parts.length === 6 && robot.parts.every(p => p.main === 'ruby') && robot.id !== 'starter' && robot.id.length > 4,
     `a gem paints the whole robot and saves it under its own id (${robot.id}: ${robot.parts.map(p => p.main)})`);
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.paintNice, 'Hannes cheers after the first paint');
@@ -450,11 +458,13 @@ try {
   // stripes off, a pattern on, another stripe colour
   await page.click('#paint [data-tab="stripe"]');
   await tapPaint('pattern', '');
-  ok((await savedPaint()).parts.every(p => p.stripe === null), 'the empty pattern takes the stripes off');
+  const noStripes = r => r.parts.every(p => p.stripe === null);
+  ok(noStripes(await savedPaint(noStripes)), 'the empty pattern takes the stripes off');
   await tapPaint('pattern', 'chevron');
-  ok((await savedPaint()).parts.every(p => p.stripe.pattern === 'chevron' && p.stripe.color === 'amber'), 'a pattern puts stripes on');
+  const chevrons = colour => r => r.parts.every(p => p.stripe?.pattern === 'chevron' && p.stripe.color === colour);
+  ok(chevrons('amber')(await savedPaint(chevrons('amber'))), 'a pattern puts stripes on');
   await tapPaint('stripe', 'pearl');
-  ok((await savedPaint()).parts.every(p => p.stripe.pattern === 'chevron' && p.stripe.color === 'pearl'), 'a stripe colour recolours the stripes');
+  ok(chevrons('pearl')(await savedPaint(chevrons('pearl'))), 'a stripe colour recolours the stripes');
 
   // a tap on the robot chooses one part: the next paint changes only that part
   await page.waitForTimeout(1200);                       // the picture has slid aside for the panel
@@ -478,7 +488,7 @@ try {
   await page.mouse.move(free / 2, 430 + 64, { steps: 12 });
   ok(await page.locator('.p-ghost').count() === 1, 'a dragged colour floats along');
   await page.mouse.up();
-  robot = await savedPaint();
+  robot = await savedPaint(r => r.parts.some(p => p.main === 'amethyst'));
   const dropped = robot.parts.filter(p => p.main === 'amethyst');
   ok(dropped.length === 1 && await page.locator('.p-ghost').count() === 0 && Number(await page.locator('#paintPart').getAttribute('data-n')) === dropped[0].n,
     `a colour dropped on the robot paints that part (${robot.parts.map(p => p.main)})`);
@@ -777,10 +787,9 @@ try {
   /** The middle of the ring over the port of part n (kind 'out' = gold, 'in' = cyan) on the screen. */
   const portAt = async (n, kind) => { const b = await page.locator(`.w-port[data-n="${n}"][data-kind="${kind}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   /** The saved robot's wires (after the game's short save delay), as "from→to" text. */
-  const savedWires = async () => {
-    await page.waitForTimeout(500);
-    return page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0]?.wires.map(w => `${w.from}→${w.to}`).join(' ') ?? null, KEY);
-  };
+  const savedWires = (want = null) => fromSave(page,
+    () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0]?.wires.map(w => `${w.from}→${w.to}`).join(' ') ?? null, KEY),
+    want && (wires => wires === want));
   /** Drag from one screen point so the carried plug (it floats 56 px over the finger, FLOAT in src/ui/wires.js) ends on another. */
   const carry = async ([x0, y0], [x1, y1]) => {
     await page.mouse.move(x0, y0); await page.mouse.down();
@@ -798,7 +807,7 @@ try {
   await page.mouse.click(...await portAt(1, 'in'));                  // the car's port: its plug
   ok(await page.locator('#unplug').isVisible(), 'a tap on a plugged port shows "Taka úr sambandi"');
   await page.click('#unplug');
-  ok(await wireCount() === 2 && await savedWires() === '3→4 3→6' && await page.locator('.w-port[data-n="1"].dead').count() === 1,
+  ok(await wireCount() === 2 && await savedWires('3→4 3→6') === '3→4 3→6' && await page.locator('.w-port[data-n="1"].dead').count() === 1,
     `the wheels' wire is pulled out and saved; their port blinks (${await savedWires()})`);
   await page.click('#wireOpen');
   await page.click('#wireOpen');
@@ -806,14 +815,14 @@ try {
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.needWireWheels && await page.locator('#hannes .h-callout.on').count() === 1,
     'opened again, Hannes says the wheels need power, with a line to their port');
   await carry(await portAt(3, 'out'), await portAt(1, 'in'));
-  ok(await wireCount() === 3 && await savedWires() === '3→4 3→6 3→1' && await page.locator('#hannesText').textContent() === T.hannesSays.powerBack,
+  ok(await wireCount() === 3 && await savedWires('3→4 3→6 3→1') === '3→4 3→6 3→1' && await page.locator('#hannesText').textContent() === T.hannesSays.powerBack,
     `a cable dragged from the battery to the wheels' port is laid and saved; Hannes cheers (${await savedWires()})`);
   await carry(await portAt(1, 'in'), [150, 300]);
-  ok(await wireCount() === 2 && await savedWires() === '3→4 3→6', 'a plug dragged off its port pulls the wire out');
+  ok(await wireCount() === 2 && await savedWires('3→4 3→6') === '3→4 3→6', 'a plug dragged off its port pulls the wire out');
   await page.mouse.click(...await portAt(3, 'out'));
   await page.waitForTimeout(200);
   await page.mouse.click(...await portAt(1, 'in'));
-  ok(await wireCount() === 3 && await savedWires() === '3→4 3→6 3→1', 'tap the gold port, then the cyan one: the wire is laid');
+  ok(await wireCount() === 3 && await savedWires('3→4 3→6 3→1') === '3→4 3→6 3→1', 'tap the gold port, then the cyan one: the wire is laid');
   await page.mouse.click(...await portAt(4, 'in'));
   await page.waitForTimeout(200);
   await page.mouse.click(...await portAt(6, 'in'));
@@ -821,13 +830,13 @@ try {
   await page.click('#undo');
   ok(await wireCount() === 2, 'undo takes the tapped wire back');
   await page.click('#undo');
-  ok(await wireCount() === 3 && await savedWires() === '3→4 3→6 3→1', 'undo again puts back the plug that was dragged off (and saves)');
+  ok(await wireCount() === 3 && await savedWires('3→4 3→6 3→1') === '3→4 3→6 3→1', 'undo again puts back the plug that was dragged off (and saves)');
   await page.click('#wireOpen');
   ok(await page.locator('#wires').isHidden() && await page.locator('#paintOpen').isVisible(), '"Búið" closes wiring mode');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `wiring causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.reload();
   await waitReady(page);
-  ok(await savedWires() === '3→4 3→6 3→1', 'after a reload the wires are as he left them');
+  ok(await savedWires('3→4 3→6 3→1') === '3→4 3→6 3→1', 'after a reload the wires are as he left them');
   await start(page);
   await page.click('#test');
   await settled(page, 'hall');
@@ -845,11 +854,10 @@ try {
   await seed(page, url, {});
   /** A piece of state the garage shows (data-view, -robots, -pad, -bin, -busy, -code), or null. */
   const shelf = name => page.locator('#garage').getAttribute(`data-${name}`);
-  /** The save's robots and recycle bin (after the game's short save delay). */
-  const garageSave = async () => {
-    await page.waitForTimeout(500);
-    return page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) ?? 'null'); return { robots: s?.robots ?? [], recycled: s?.recycled ?? [] }; }, KEY);
-  };
+  /** The save's robots and recycle bin (see fromSave for `want`). */
+  const garageSave = (want = null) => fromSave(page,
+    () => page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) ?? 'null'); return { robots: s?.robots ?? [], recycled: s?.recycled ?? [] }; }, KEY),
+    want);
   /** Wait until the robot that came onto the pad is whole (its assembly show is over; up to 30 s). */
   const padDone = () => page.waitForFunction(() => !('busy' in document.getElementById('garage').dataset), null, { timeout: 30000 }).catch(() => {});
   /** Error codes other than the ones a step expects. */
@@ -880,7 +888,7 @@ try {
   // its name: typed on the keyboard, shown on its card and (with the garage closed) on the plate in the shop
   await page.locator('#garageName').fill('Þrumu Kalli');
   await page.locator('#garageName').press('Enter');
-  shed = await garageSave();
+  shed = await garageSave(s => s.robots[0]?.name === 'Þrumu Kalli');
   ok(shed.robots[0].name === 'Þrumu Kalli' && await page.locator('#garage .gr-card[aria-pressed=true] b').textContent() === 'Þrumu Kalli' && await says() === T.hannesSays.nameNew,
     `a typed name is saved and shown on the card (${shed.robots[0].name})`);
   await page.click('#garageOpen');
@@ -1064,7 +1072,30 @@ try {
     await page.context().close();
   }
 
-  // 24. the monkey: chaotic play on a touch screen for a short while, with its health checks
+  // 24. WebGPU failing while the game starts (as on an iPad 9: a GPU buffer came back smaller than asked for, so three.js
+  //     threw and the start never finished): the game logs RA-G05 and starts again on WebGL 2, and stays on it.
+  //     The failure is made here by the browser's own WebGPU handing back an empty buffer, until the page reloads.
+  page = await newPage(browser, { date: QUIET_DAY });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('broken-gpu-done') || !globalThis.GPUBuffer || !location.pathname.endsWith('/')) return;   // the game's page only
+    sessionStorage.setItem('broken-gpu-done', '1');
+    GPUBuffer.prototype.getMappedRange = () => new ArrayBuffer(0);
+  });
+  await page.goto(url + 'manifest.webmanifest');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(url + '?fps');
+  await page.locator('#start').waitFor({ state: 'visible', timeout: 240000 });
+  await page.waitForTimeout(1500);
+  ok((await codes(page)).includes('RA-G05') && await page.evaluate(() => localStorage.getItem('robotami.webgl')) === '1'
+    && (await page.locator('#fps').textContent()).startsWith('WebGL 2'),
+  `WebGPU failing at the start: logged (RA-G05), and the game starts again on WebGL 2 (${(await page.locator('#fps').textContent()).slice(0, 30)})`);
+  await page.click('#start');
+  await page.waitForTimeout(1500);
+  ok(await page.locator('#title').evaluate(el => el.classList.contains('gone')) && !(await codes(page)).includes('RA-G01'),
+    'and on WebGL 2 the game plays (Byrja works, no RA-G01)');
+  await page.context().close();
+
+  // 25. the monkey: chaotic play on a touch screen for a short while, with its health checks
   const seconds = Number(process.env.MONKEY ?? 40);
   if (seconds) {
     const monkey = await runMonkey({ browser, url, seed: 1, seconds });
