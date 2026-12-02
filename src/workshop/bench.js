@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The workbench: his robot on the assembly pad, and the one way to
    change it. Every workshop screen (paint, build, wires) changes the
@@ -18,10 +19,15 @@ import { freshId } from './garage.js';
 /**
  * Make the workbench. game: { state, persist() }; shop: the shop scene (showRobot, assemble); calm(): true when
  * motion should be calm. Returns the bench (see the comments on each member).
+ * @param {{ game: Game, shop: Shop, calm: () => boolean }} options
  */
 export function createBench({ game, shop, calm }) {
-  const history = createHistory(), listeners = [];
+  const history = createHistory();
+  /** @type {((built: Built) => void)[]} */
+  const listeners = [];                    // who wants to hear when the robot on the pad is built again (onChange)
+  /** @type {SavedRobot} */
   let readyCar = null;                     // the starter robot's data, made once (the same object every time)
+  /** @type {Built} */
   let built = null;                        // the robot on the pad, as buildRobot() made it
 
   /** His robot as saved: the first in the save, or the ready car. The same robot is always the same object. */
@@ -30,6 +36,8 @@ export function createBench({ game, shop, calm }) {
   /**
    * Build the robot on the pad again; `added` parts (numbers) arrive with the assembly show – all of them when it is
    * null. Tell the listeners. Returns the show (or null).
+   * @param {number[] | null} [added]
+   * @param {() => void} [onDone]
    */
   function rebuild(added = [], onDone) {
     built = shop.showRobot(robot());
@@ -39,7 +47,7 @@ export function createBench({ game, shop, calm }) {
     return show;
   }
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     /** His robot as saved (plain data, see src/parts/robot.js). */
     get robot() { return robot(); },
     /** The robot on the pad as built: { robot (cleaned), group, parts, bodies } (see src/parts/build.js). */
@@ -55,6 +63,8 @@ export function createBench({ game, shop, calm }) {
      * kept for undo, the new one saved and built; parts numbered in `added` fly in with the assembly show, and
      * onDone() runs when it is over (at once without a show). Nothing happens when `next` is the robot already
      * there (a change that wasn't possible). Returns the show ({ skip() … }) or null.
+     * @param {SavedRobot} next
+     * @param {{ added?: number[], onDone?: () => void }} [options]
      */
     change(next, { added = [], onDone } = {}) {
       if (next === robot()) return null;
@@ -74,7 +84,7 @@ export function createBench({ game, shop, calm }) {
       return true;
     },
 
-    /** Give his robot a new name (saved; nothing to build again, and not a change undo takes back). */
+    /** Give his robot a new name (saved; nothing to build again, and not a change undo takes back). @param {string} name */
     rename(name) {
       keepRobot(game.state.robots, { ...robot(), name }, freshId);
       game.persist();
@@ -83,13 +93,14 @@ export function createBench({ game, shop, calm }) {
     /**
      * Another robot is first in the save now (the garage put it there): undo forgets the last robot's changes, and
      * the new one is put together on the pad with the whole assembly show. Returns the show.
+     * @param {() => void} [onDone]
      */
     bring(onDone) {
       history.clear();
       return rebuild(null, onDone);
     },
 
-    /** Call fn(built) every time the robot on the pad is built again. */
+    /** Call fn(built) every time the robot on the pad is built again. @param {(built: Built) => void} fn */
     onChange(fn) { listeners.push(fn); },
-  };
+  });
 }

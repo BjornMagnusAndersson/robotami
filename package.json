@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node --test \"tools/test/*.test.mjs\" && node tools/smoke.mjs",
-    "check": "node tools/check-comments.mjs",
+    "check": "node tools/check-comments.mjs && tsc -p .",
     "shot": "node tools/shot.mjs",
     "serve": "node tools/serve.mjs",
     "parts": "node tools/parts.mjs",
@@ -26,7 +26,9 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@types/three": "0.187.0",
     "esbuild": "0.28.2",
-    "playwright": "1.65.1"
+    "playwright": "1.65.1",
+    "typescript": "7.0.2"
   }
 }

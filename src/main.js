@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    RobotAmI – start of the game.
    1. Load the save (or a fresh state).
@@ -98,13 +99,14 @@ const LOOK = {
 };
 
 const store = createStore(localStorage, RA.report);
+/** @type {Game} */
 const game = {
   state: store.load(),
   /** Save soon (several quick changes become one write). */
   persist() { clearTimeout(game.saveTimer); game.saveTimer = setTimeout(() => store.save(game.state), 300); },
   /** Replace everything (an imported backup), save it now and start again with it. */
-  replaceState(next) { game.state = next; store.save(next); location.reload(); },
-  info: () => ({ backend: '–', tier: '–', fps: 0 }),
+  replaceState(next) { game.state = next; store.save(next); RA.leave(); location.reload(); },
+  info: () => ({ backend: '–', tier: '–', ceiling: '–', fps: 0 }),
 };
 addEventListener('pagehide', () => store.save(game.state));
 navigator.storage?.persisted?.().then(p => p || navigator.storage.persist()).catch(() => {});
@@ -128,12 +130,19 @@ async function boot() {
   const hannes = createHannes({ reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
   $('status').textContent = T.loading;
 
-  let gfx;
-  try { gfx = await startRenderer($('stage'), restart); }
+  const switches = takeSwitches();
+  let gfx, quality = null;
+  try { gfx = await startRenderer($('stage'), () => restart(quality), switches.webgpu); }
   catch (e) { RA.report('RA-G01', '', e); $('status').textContent = T.noGraphics; RA.started(); return; }
   const { renderer, backend } = gfx;
-  // on WebGPU: if starting fails or gets stuck, or the first frames fail, start again on WebGL 2 (gfx/renderer.js)
-  const watch = watchStart(renderer, () => store.save(game.state));
+  // the quality tier (gfx/quality.js): the screen's resolution here, the effects' in the picture pipeline (made later)
+  let pipeline = null;
+  quality = createQuality(tier => {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
+    if (pipeline && pipeline.ssr !== tier.ssr) newPipeline(); else pipeline?.setQuality(tier);
+  }, { pinned: switches.tier });
+  // on WebGPU: if starting fails or gets stuck, or the first frames fail, start again a tier lower, then on WebGL 2
+  const watch = watchStart(renderer, { save: () => store.save(game.state), lower: () => quality.lost() });
   let firstFrames = 5;                                  // the start counts as done once this many frames are drawn
 
   const camera = new PerspectiveCamera(LENS, innerWidth / innerHeight, 0.3, 200);
@@ -146,9 +155,15 @@ async function boot() {
   game.state.robots = padReady(game.state.robots, starterRobot(), freshId());
   const bench = createBench({ game, shop, calm });
   const built = bench.show();
+  /** @type {{ shop: Place, hall?: Place }} */
   const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
-  let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
+  /** Build the picture pipeline of the place we are in, at the quality tier's settings (the old one is freed first). */
+  function newPipeline() {
+    pipeline?.dispose();
+    pipeline = createPipeline(renderer, here.scene, camera, here.sun, here.look, quality.tier);
+  }
+  newPipeline();
   const modes = createModes();                          // one workshop mode at a time (paint, build, wires, garage)
   const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes });
   const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
@@ -171,10 +186,6 @@ async function boot() {
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, modes, calm, prepare: object => compile(object, shop.scene) });
 
-  const quality = createQuality(tier => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
-    pipeline.setQuality(tier.effects);
-  });
   // the opening show: on "Byrja" the bay assembles his robot (until then it is a hologram on the pad), while the
   // camera glides from a close look out to the shop's own view; with calm motion the camera stays where it is
   const intro = shop.assemble(built, { paused: true, calm: calm(), onDone: showOver });
@@ -195,8 +206,12 @@ async function boot() {
   }
 
   let pace = paceFor(0);                                // how calmly the place is drawn right now (core/pace.js)
-  const drawn = { calls: 0, triangles: 0 };             // what the last picture cost: draw calls and triangles, all passes
-  game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps, calm: pace.fps, ...drawn });
+  // what the last picture cost: draw calls and triangles (all passes), and the processor's time for a frame (ms, smoothed)
+  const drawn = { calls: 0, triangles: 0, cpu: 0 };
+  game.info = () => ({
+    backend, tier: quality.tier.name + (quality.pinned ? ' (?tier)' : ''), ceiling: quality.ceiling.name, mb: quality.mb,
+    fps: quality.fps, calm: pace.fps, ...drawn,
+  });
   if (new URLSearchParams(location.search).has('fps')) showSpeed();
 
   let resizeTimer = 0;
@@ -255,9 +270,7 @@ async function boot() {
       modes.close();                         // leaving the shop: painting, building, wiring or the garage closes
       here = next;
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
-      pipeline.dispose();
-      pipeline = createPipeline(renderer, here.scene, camera, here.sun, here.look);
-      pipeline.setQuality(quality.tier.effects);
+      newPipeline();
       document.body.dataset.place = name;
       placeMusic(name);
       here.drive?.enter(first);
@@ -282,6 +295,7 @@ async function boot() {
     const next = paceFor(quiet ? idle.still(real) : 0);
     if (next !== pace) { pace = next; document.body.toggleAttribute('data-rest', pace.rest); }
     if (sinceDrawn < pace.gap) return;
+    const began = performance.now();                    // the processor's time for this frame, for ?fps (not the simulation's)
     const dt = Math.min(sinceDrawn, 0.1);              // capped for the simulation (a long pause is not caught up)
     here.drive?.frame(dt);
     if (glide.k < 1) {                                  // the opening show's camera; after a skip it finishes its way in half a second
@@ -306,6 +320,7 @@ async function boot() {
     if (firstFrames && --firstFrames === 0) watch.done();
     drawn.calls = renderer.info.render.drawCalls;
     drawn.triangles = renderer.info.render.triangles;
+    drawn.cpu += (performance.now() - began - drawn.cpu) * 0.1;
   });
 
   $('status').textContent = '';
@@ -342,7 +357,7 @@ function veil(cover, name = '') {
 const WIPE = { in: [{ transform: 'translateX(-102%)' }, { transform: 'none' }], out: [{ transform: 'none' }, { transform: 'translateX(102%)' }] };
 const FADE = { in: [{ opacity: 0 }, { opacity: 1 }], out: [{ opacity: 1 }, { opacity: 0 }] };
 
-/** Wait until the screen has been drawn `n` more times. */
+/** Wait until the screen has been drawn `n` more times. @returns {Promise<void>} */
 const frames = n => new Promise(done => { const tick = () => (--n > 0 ? requestAnimationFrame(tick) : done()); requestAnimationFrame(tick); });
 
 /**
@@ -357,22 +372,46 @@ function loadPhysics() {
 }
 
 /**
- * Testing aid (add ?fps to the address): renderer, quality tier and frames per second, updated every second;
- * "calm 30" (or 20) while a still place is drawn calmly; then the last picture's draw calls and thousands of triangles.
+ * Testing aid (add ?fps to the address), updated every second: renderer; quality tier and, after the slash, the best
+ * tier this device may climb to; frames per second ("calm 30" or 20 while a still place is drawn calmly); the
+ * processor's milliseconds per frame (the game's own work: over ~16 the processor is what holds it back); the
+ * graphics memory of the tier's pictures (estimated); the last picture's draw calls and thousands of triangles.
  */
 function showSpeed() {
   const el = $('fps');
   el.hidden = false;
   setInterval(() => {
     const i = game.info();
-    el.textContent = `${i.backend} · ${i.tier} · ${i.calm ? 'calm ' + i.calm : i.fps || '…'} fps · ${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris`;
+    el.textContent = `${i.backend} · ${i.tier}/${i.ceiling} · ${i.calm ? 'calm ' + i.calm : i.fps || '…'} fps · ${i.cpu.toFixed(1)} ms · ` +
+      `${i.mb} MB · ${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris`;
   }, 1000);
 }
 
-/** After a lost graphics device: save and reload the page (the simplest, most reliable recovery). */
-function restart() {
+/**
+ * Read the address switches that are only for one start (for testing: ?tier=low|medium|high|ultra starts at that
+ * quality tier and holds it; ?webgpu tries WebGPU again after it failed here) and take them out of the address, so
+ * the game's own restarts (after lost graphics) don't repeat them. Returns { tier (a name or null), webgpu }.
+ */
+function takeSwitches() {
+  const params = new URLSearchParams(location.search), tier = params.get('tier'), webgpu = params.has('webgpu');
+  const others = location.search.slice(1).split('&').filter(p => p && !/^(tier|webgpu)(=|$)/.test(p));
+  if (tier !== null || webgpu) history.replaceState(history.state, '', location.pathname + (others.length ? '?' + others.join('&') : '') + location.hash);
+  return { tier, webgpu };
+}
+
+let shownAt = -Infinity;   // when the page last came back into view (ms since it opened; in view from the start)
+addEventListener('visibilitychange', () => { if (!document.hidden) shownAt = performance.now(); });
+
+/**
+ * After a lost graphics device: one quality tier lower for good (gfx/quality.js) – unless it happened while the page
+ * was out of view or just back (iPadOS may take the graphics of a page in the background: that says nothing about
+ * the tier) – then save and reload the page (the simplest, most reliable recovery).
+ */
+function restart(quality) {
+  if (!document.hidden && performance.now() - shownAt > 2000) quality?.lost();
   $('status').textContent = T.restarting;
   store.save(game.state);
+  RA.leave();
   setTimeout(() => location.reload(), 300);
 }
 

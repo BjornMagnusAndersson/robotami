@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Power family (Orka): power sources. A source's `level` is the
    strength (⚡) it gives, `capacity` (Afl) how much can run at the

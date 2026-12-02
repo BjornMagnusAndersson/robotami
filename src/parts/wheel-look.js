@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The look of a driven wheel, shared by the ready cars and the loose
    wheels (one wheel look, many sizes). It only makes meshes: the

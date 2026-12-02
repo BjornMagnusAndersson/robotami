@@ -92,11 +92,15 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     return new Set(bench.built.parts.filter(p => needsPower(p.def) && !powered.has(p.n)).map(p => p.n));
   }
 
-  /** Turn the robot's parts into the hologram (on) or give them their own paint back. */
+  /**
+   * Turn the robot's parts into the hologram (on) or give them their own paint back: the batches that draw it and its
+   * parts' own meshes (src/parts/build.js); cables and port markers stay as they are.
+   */
   function xray(on) {
     if (on) {
-      bench.built.group.traverse(o => {
-        if (!o.isMesh || partOf(o) === null) return;              // cables and port markers stay as they are
+      const { group, batches } = bench.built;
+      group.traverse(o => {
+        if (!o.isMesh || (partOf(o) === null && !batches.includes(o))) return;
         kept.set(o, [o.material, o.castShadow]);
         o.material = see;
         o.castShadow = false;
@@ -360,7 +364,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   dress(bench.built);
   openButton.innerHTML = iconSvg('plug') + T.wires;
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     /**
      * Every frame in the workshop: hide cables and markers while an assembly show plays, let sparks fly; while
      * wiring, glide the camera in, fade the light-up, and move the port rings and the unplug button to where they
@@ -389,7 +393,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
         unplug.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       }
     },
-  };
+  });
 }
 
 /** The number of the wire a drawn object belongs to (a cable piece or a plug), or null. */

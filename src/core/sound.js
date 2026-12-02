@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Sound. Every sound is made on the spot with Web Audio (no sound
    files): a few oscillators and noise bursts with quick envelopes, so

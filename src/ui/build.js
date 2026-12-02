@@ -443,7 +443,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   fill();
   refresh();
   openButton.innerHTML = `${icon('build')}<span>${T.build}</span>`;
-  return {
+  return /** @satisfies {Sealed} */ ({
     /** True while its holograms move (a ghost drifting back, parts lifting away): the picture is then drawn at full speed. */
     get busy() { return holograms.busy; },
     /** Every frame (in the shop): the holograms move, the round menu follows its part, the camera backs away if it must. */
@@ -460,5 +460,5 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
         if (zoom.left <= 0 || Math.abs(zoom.to - next) < 0.05) zoom = null;
       }
     },
-  };
+  });
 }

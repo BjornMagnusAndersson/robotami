@@ -19,7 +19,7 @@ const $ = id => document.getElementById(id);
 
 /**
  * Wire up the gear and the menu.
- * game: { state, persist(), replaceState(newState), info() → { backend, tier, fps } }
+ * game: { state, persist(), replaceState(newState), info() → { backend, tier, ceiling, fps } }
  */
 export function setupMenu(game) {
   const gear = $('gear'), menu = $('menu');
@@ -46,7 +46,7 @@ export function setupMenu(game) {
   /** Fill in the menu's live parts and show it. */
   function open() {
     const i = game.info();
-    $('menuInfo').textContent = `${T.version} ${RA.version} · ${RA.build} · ${i.backend} · ${T.quality}: ${i.tier} · ${i.fps || '–'} fps`;
+    $('menuInfo').textContent = `${T.version} ${RA.version} · ${RA.build} · ${i.backend} · ${T.quality}: ${i.tier} (${T.qualityTop} ${i.ceiling}) · ${i.fps || '–'} fps`;
     showSettings();
     showErrors();
     menu.hidden = false;

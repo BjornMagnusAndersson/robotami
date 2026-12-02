@@ -1,5 +1,5 @@
 /* The screenshot sweep: one command takes the standard set of pictures of the built game into tools/out/sweep/,
-   for a quick look by a person or an AI (open the PNGs with Read). Run npm run build first.
+   for a quick look (open the PNGs). Run npm run build first.
 
      npm run sweep                 → about 20 pictures, in about 2 minutes
 

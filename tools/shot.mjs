@@ -3,7 +3,8 @@
      npm run shot                                 → tools/shot.png after the game is ready + 4 s
      npm run shot -- --wait=8000 --size=1366x1024 --webgl --start --drag=-600,0 --zoom=5 --menu --out=tools/x.png
 
-   --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --start presses "Byrja" (and skips the
+   --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --tier=ultra (high, medium, low) holds that
+   quality tier (a new device starts at medium otherwise); --start presses "Byrja" (and skips the
    opening show with a tap); --show presses "Byrja" and lets the opening show play (--wait=2500 is the middle of it;
    --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --hold=key:ms,key:ms… then holds drive buttons one after
    the other (keys: up down left right armUp armDown open close); --unplug=i taps plug ring i (before the holds);
@@ -47,7 +48,7 @@ const out = arg('out', 'tools/shot.png');
 const chrome = await openChrome();
 try {
   const page = await newPage(chrome.browser, { width, height, date: arg('date') });
-  const query = [flag('webgl') && 'webgl', flag('fps') && 'fps'].filter(Boolean).join('&');
+  const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
   if (arg('robots')) {                                   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');

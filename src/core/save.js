@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Saving. Everything the game remembers is one JSON object in the
    browser's localStorage, with two safety nets (the same pattern as
@@ -20,7 +21,7 @@ const BACKUP = KEY + '.backup';
 const BROKEN = KEY + '.broken';
 const BACKUP_MARK = 'robotami-backup';        // marks a backup file as ours
 
-/** Default state: everything the game remembers. */
+/** Default state: everything the game remembers. @returns {GameState} */
 export function freshState() {
   return {
     version: SAVE_VERSION,
@@ -39,7 +40,14 @@ export function freshState() {
 /** True for a plain object (not null, not a list). */
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** A number clamped to [lo, hi], or the fallback when it isn't a number. */
+/**
+ * A number clamped to [lo, hi], or the fallback when it isn't a number.
+ * @param {unknown} v
+ * @param {number} lo
+ * @param {number} hi
+ * @param {number} fallback
+ * @returns {number}
+ */
 const num = (v, lo, hi, fallback) => (Number.isFinite(+v) && v !== '' && v !== null ? Math.min(hi, Math.max(lo, +v)) : fallback);
 
 /**
@@ -47,6 +55,8 @@ const num = (v, lo, hi, fallback) => (Number.isFinite(+v) && v !== '' && v !== n
  * Every field is checked on its own, so a damaged or strange value falls back to its default
  * instead of breaking the game. Add migrations here when SAVE_VERSION goes up:
  *   if (d.version < 2) { ...change d... }
+ * @param {any} d  whatever was stored: it may be anything
+ * @returns {GameState}
  */
 export function upgrade(d) {
   const s = freshState();
@@ -74,6 +84,8 @@ export function upgrade(d) {
 /**
  * The save store for one storage (localStorage in the game, a fake in tests).
  * report(code, detail, err) is RA.report: problems are logged, never thrown.
+ * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
+ * @param {LogProblem} report
  */
 export function createStore(storage, report) {
   /** Read stored JSON: { raw text, data } where data is null when missing or unreadable. */
@@ -89,7 +101,7 @@ export function createStore(storage, report) {
     try { storage.setItem(key, text); return true; } catch (e) { report('RA-S01', what, e); return false; }
   }
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     ok: true,                  // false while the browser refuses to store anything
     /** Read the state. A damaged save is parked in .broken and the backup copy is used (RA-S02). */
     load() {
@@ -98,17 +110,25 @@ export function createStore(storage, report) {
       if (main.raw) { report('RA-S02', main.raw.length + ' characters'); write(BROKEN, main.raw, 'parking the damaged save'); }
       return upgrade(readJSON(BACKUP).data);
     },
-    /** Write the whole state; remembers whether it worked so the grown-up menu can say so. */
+    /** Write the whole state; remembers whether it worked so the grown-up menu can say so. @param {GameState} state */
     save(state) { this.ok = write(KEY, JSON.stringify(state), 'save'); return this.ok; },
-  };
+  });
 }
 
-/** The text of a backup file for this state. */
+/**
+ * The text of a backup file for this state.
+ * @param {GameState} state
+ * @param {Date} [now]
+ */
 export function backupText(state, now = new Date()) {
   return JSON.stringify({ game: BACKUP_MARK, savedAt: now.toISOString(), state }, null, 1);
 }
 
-/** The state inside a backup file's text, or null if it isn't one of ours (the caller logs RA-S04). */
+/**
+ * The state inside a backup file's text, or null if it isn't one of ours (the caller logs RA-S04).
+ * @param {string} text
+ * @returns {GameState | null}
+ */
 export function readBackup(text) {
   try {
     const f = JSON.parse(text);

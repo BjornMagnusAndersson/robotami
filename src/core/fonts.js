@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Fonts. Titles, buttons and numbers use Oxanium (robot-like but easy
    to read). Everything he reads – Hannes's messages, part names – uses

@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Feel: things the player should FEEL, not only hear.
    Each felt event (a part snapping on, a zap, a bump, a win) has a

@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The test drive: his robot in the test hall (src/scenes/hall.js),
    with physics, the drive buttons (src/ui/drive.js) and its power
@@ -360,7 +361,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
   frame(0);
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     /** The hall is on screen: show the buttons, on Earth; the first time, Hannes says how to drive. */
     enter(first) {
       planet('earth', false);
@@ -388,5 +389,5 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       w.dispose();
     },
     frame,
-  };
+  });
 }

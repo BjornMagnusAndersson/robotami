@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Robot share codes: a robot as a short line of text that can be
    sent to someone (a message, an e-mail) and pasted into their game,
@@ -43,6 +44,8 @@ const whole = s => (/^[1-9]\d{0,3}$/.test(s) ? Number(s) : null);
 /**
  * A saved robot as the code's text (see the top of this file). Parts that look damaged are left out, and the parts
  * are numbered anew 1, 2, 3 … (a parent or wire pointing at a part that was left out is dropped too).
+ * @param {SavedRobot} robot
+ * @returns {string}
  */
 export function pack(robot) {
   const parts = (Array.isArray(robot?.parts) ? robot.parts : []).filter(p => isObj(p) && Number.isInteger(p.n) && isId(p.part));
@@ -60,6 +63,8 @@ export function pack(robot) {
 /**
  * A robot (saved-robot data without an id: the garage gives it one) from the code's text. Throws when it isn't a
  * robot at all (no parts). Strange entries are left out; unknown ids stay (the build drops them, RA-S06).
+ * @param {string} text
+ * @returns {SavedRobot}
  */
 export function unpack(text) {
   const [lines = '', wireText = '', ...name] = String(text).split('|');
@@ -84,20 +89,25 @@ export function unpack(text) {
   return { v: ROBOT_VERSION, name: name.join('|').slice(0, NAME_LENGTH), parts, wires, lastN: parts.at(-1).n };
 }
 
-/** Bytes → base64url text (no padding). */
+/** Bytes → base64url text (no padding). @param {Uint8Array} bytes */
 function toText(bytes) {
   let s = '';
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/** Base64url text → bytes (throws on letters that don't belong). */
+/** Base64url text → bytes (throws on letters that don't belong). @param {string} text */
 function toBytes(text) {
   const s = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(s, c => c.charCodeAt(0));
 }
 
-/** Pack bytes with deflate (raw), or unpack them (unpack = true); unpacking stops beyond MAX_DATA bytes. */
+/**
+ * Pack bytes with deflate (raw), or unpack them (unpack = true); unpacking stops beyond MAX_DATA bytes.
+ * @param {Uint8Array<ArrayBuffer>} bytes
+ * @param {boolean} [unpack]
+ * @returns {Promise<Uint8Array<ArrayBuffer>>}
+ */
 async function deflate(bytes, unpack = false) {
   const stream = new Blob([bytes]).stream().pipeThrough(unpack ? new DecompressionStream('deflate-raw') : new CompressionStream('deflate-raw'));
   const reader = stream.getReader(), chunks = [];
@@ -115,7 +125,7 @@ async function deflate(bytes, unpack = false) {
   return out;
 }
 
-/** The share code of a saved robot (a promise of text like "R1.fc3L…"). */
+/** The share code of a saved robot (a promise of text like "R1.fc3L…"). @param {SavedRobot} robot */
 export async function encodeRobot(robot) {
   return `R${CODE_VERSION}.${toText(await deflate(new TextEncoder().encode(pack(robot))))}`;
 }
@@ -125,6 +135,8 @@ export async function encodeRobot(robot) {
  * text are ignored, and so is anything before the code (e.g. "Here is my robot: R1.…"). Rejects with an Error
  * saying why when the text holds no code ('no code'), a code from another version of the format ('code version N':
  * a newer game), or a damaged one.
+ * @param {string} text
+ * @returns {Promise<SavedRobot>}
  */
 export async function decodeRobot(text) {
   const found = String(text ?? '').replace(/\s+/g, '').slice(0, MAX_CODE + 40).match(/R(\d{1,3})\.([A-Za-z0-9_-]+)$/);

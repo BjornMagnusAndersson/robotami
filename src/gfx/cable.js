@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Power cables, drawn: a chunky bendy cable for each wire (a tube
    along the Catmull-Rom curve from src/parts/wires.js) with a brass

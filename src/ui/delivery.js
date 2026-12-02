@@ -145,7 +145,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !gift) refresh(); });
   refresh();
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     /** How many gifts are waiting in the crate. */
     get count() { return waiting.length; },
     /** True while a gift is being unpacked or shown (the picture is then drawn at full speed). */
@@ -173,5 +173,5 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes
       const y = Math.round(Math.min(innerHeight - clear.bottom, Math.max(clear.top, ((1 - point.y) / 2) * innerHeight)));
       if (x !== badgeX || y !== badgeY) { badgeX = x; badgeY = y; badge.style.transform = `translate(${x}px, ${y}px)`; }
     },
-  };
+  });
 }
