@@ -10,7 +10,7 @@ export async function openChrome(root) {
   const server = serve(port, root);
   const browser = await chromium.launch({
     channel: 'chrome', headless: true,
-    args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'],
+    args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--force_high_performance_gpu'],
   });
   return { browser, url: `http://localhost:${port}/`, close: async () => { await browser.close(); server.close(); } };
 }
