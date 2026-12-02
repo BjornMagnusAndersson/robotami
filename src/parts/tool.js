@@ -162,7 +162,7 @@ PARTS.add({
 
 /*
  * Snúningsdiskur (turntable), a robot's waist: a wide, low candy drum on a bolted metal base plate with a motor pod
- * at the back (the power port) whose little pinion gear drives a big geared metal disk. The disk sits on a glowing
+ * at the back (the power port on its side) whose little pinion gear drives a big geared metal disk. The disk sits on a glowing
  * bearing and turns about the part's +Y to an angle (±90°) and holds it – whatever sits on its top socket turns with
  * it. A candy top with a metal hub, a glowing core and a glowing arrow pointing to its front, so you can see which way
  * it faces. Paint: main = drum, motor pod and the disk's top; metal = base plate, pinion, disk, gear teeth, hub, gland
@@ -180,7 +180,7 @@ function tableBaseShapes(paint) {
   g.add(at(cylinder(1.0, 0.04, glow(CYAN, 3), 24), 0, TABLE.pivot - 0.03, 0));           // glowing bearing
   g.add(at(roundBox(0.62, 0.3, 0.4, paint.main, 0.1, 1), 0, 0.27, -1.0));               // motor pod at the back
   g.add(at(cylinder(0.17, 0.2, paint.metal, 8), 0, TABLE.pivot + 0.1, -1.25));            // its pinion gear, in the disk's teeth
-  g.add(at(cylinder(0.1, 0.18, paint.metal, 8), 0, 0.27, -1.24, QUARTER, 0, 0));          // cable gland (power in)
+  g.add(at(cylinder(0.1, 0.18, paint.metal, 8), 0.4, 0.27, -1.0, 0, 0, QUARTER));          // cable gland (power in), on its side
   g.add(bolts([0, 1, 2, 3].map(i => [Math.cos((i + 0.5) * QUARTER) * 1.06, 0.12, Math.sin((i + 0.5) * QUARTER) * 1.06]), paint.metal, 0.07));
   return g;
 }
@@ -215,7 +215,7 @@ PARTS.add({
   sockets: [{ id: 'top', pos: [0, TABLE.pivot + TABLE_TOP, 0], normal: [0, 1, 0], size: 'l', link: 'table' }],
   collider: [{ type: 'cylinder', r: 1.1, h: TABLE.pivot, pos: [0, TABLE.pivot / 2, 0] }, { type: 'box', size: [0.62, 0.3, 0.45], pos: [0, 0.27, -1.05] }],
   links: TURNTABLE,
-  port: [0, 0.27, -1.33], portDir: [0, 0, -1],
+  port: [0.49, 0.27, -1.0], portDir: [1, 0, 0],      // out of the pod's side: on a head's side its back would point into a wheel (B-036)
   sparkPoint: [0, 0.4, 1.0], smokePoint: [0, 0.5, -1.0],
   /** The turntable's meshes; the disk goes in the child named 'table'. */
   build(look) {
@@ -256,7 +256,7 @@ function carriageShapes(paint) {
   }
   g.add(at(cylinder(0.2, 0.05, metal('gold'), 6), 0, 0.5, 0.41, QUARTER, 0, 0));        // gold hexagon
   g.add(at(cylinder(0.12, 0.05, glow(CYAN, 3), 6), 0, 0.5, 0.43, QUARTER, 0, 0));       // its glowing core
-  g.add(at(cylinder(0.1, 0.16, paint.metal, 8), 0, 0.5, -0.45, QUARTER, 0, 0));          // cable gland (power in)
+  g.add(at(cylinder(0.1, 0.16, paint.metal, 8), 0.5, 0.5, -0.45, QUARTER, 0, 0));        // cable gland (power in), off to one side
   g.add(bolts([[0.62, 0.64, 0.4, 'z'], [-0.62, 0.64, 0.4, 'z']], paint.metal, 0.08));
   return g;
 }
@@ -280,7 +280,7 @@ PARTS.add({
   collider: [{ type: 'box', size: [2.6, 0.8, 0.9], pos: [0, 0.4, 0] }],
   keepClear: [{ type: 'box', size: [3.0, 2.1, 1.1], pos: [0, 1.85, 0] }],   // the jaws and what they clamp
   links: GRIPPER,
-  port: [0, 0.5, -0.53], portDir: [0, 0, -1],
+  port: [0.5, 0.5, -0.53], portDir: [0, 0, -1],      // off the middle: under a face its cable goes down the head's side, not over it (B-036)
   sparkPoint: [0, 0.9, 0.3], smokePoint: [0, 0.8, -0.4],
   /** The gripper's meshes; each jaw goes in a child named like its link. */
   build(look) {

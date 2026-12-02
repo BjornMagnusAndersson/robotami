@@ -151,7 +151,7 @@ test("tidy cables (B-036): no cable over a face, a tool's working end or a movin
   for (const [name, make] of Object.entries(examples)) assert.deepEqual(tidyFindings(buildRobot(make(), () => {})), [], name);
 });
 
-test("the player's robots: the claw's cable comes out of the wrist's seam, not over the claw; the gripper's goes round the face", () => {
+test("the player's robots: the claw's cable comes out of the wrist's seam, not over the claw; the gripper's goes round the face and down the head's side; no port is covered", () => {
   const wrist = buildRobot(BUILDS.wristArm(), () => {}), claw = wireRoutes(wrist).find(r => r.to === 7);
   const wristPivot = claw.joints.find(j => j.key === '6:disk').pos;
   // above the wrist's seam the claw's cable rises no higher than its plug: it never reaches over the claw's fingers
@@ -165,6 +165,14 @@ test("the player's robots: the claw's cable comes out of the wrist's seam, not o
       assert.ok(!(ahead.dot(front) > -0.2 && Math.abs(aside.y) < 0.6 && Math.abs(aside.x) < 1.2), `wire ${r.from}→${r.to} passes in front of the eyes at ${p.toArray().map(v => v.toFixed(2))}`);
     }
   }
+  // the gripper's cable goes down the head's side, never over its top (its port used to point up under the face, so it
+  // arched over the head and dropped through the air); and no port of his robot points into a part (the turntable's
+  // pointed into the rear wheel)
+  const top = new Vector3(0, 2.45, 0).applyMatrix4(brain.matrix), gripper = wireRoutes(face).find(r => r.to === 5);
+  for (const p of gripper.segments.flatMap(s => densify(s.points, 0.1))) {
+    assert.ok(!(p.y > top.y - 0.4 && Math.abs(p.x - top.x) < 1.3 && Math.abs(p.z - top.z) < 1.15), `the gripper's cable runs over the head at ${p.toArray().map(v => v.toFixed(2))}`);
+  }
+  assert.deepEqual(wireRoutes(face).filter(r => coveredPort(face, r)).map(r => r.to), [], 'no covered port');
 });
 
 test('weird robots (50 fuzzed): cables mostly tidy', () => {
