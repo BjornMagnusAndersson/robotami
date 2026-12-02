@@ -77,6 +77,19 @@ h1 {
 #gear.holding .ring { animation: fill-ring 1s linear forwards; }
 @keyframes fill-ring { to { stroke-dashoffset: 0; } }
 
+/* The magnifier (ui/zoom.js): beside the gear in the workshop and the test hall, a round button like it but big
+   enough for him (--zoom across). Away during the opening show, under the grown-up gate and menu, and while a gift
+   card is read. --zoom-room: what Hannes's message leaves free for it in the top band (hannes.css) */
+:root { --zoom: 96px; --zoom-room: calc(var(--zoom) + 14px); }
+#zoom {
+  display: none; position: fixed; top: calc(max(24px, env(safe-area-inset-top)) + 36px - var(--zoom) / 2); right: calc(var(--edge) + 72px + 14px);
+  width: var(--zoom); height: var(--zoom); min-width: 0; min-height: 0; padding: 0; place-items: center; border-radius: 50%;
+  color: var(--cyan-hi); background: var(--panel); border-color: rgba(63, 216, 255, .5);
+}
+body[data-place] #zoom { display: grid; }
+body[data-show] #zoom, body:has(:is(#gate, #menu, #giftCard):not([hidden])) #zoom { display: none; }
+#zoom .icon { width: 58px; height: 58px; pointer-events: none; }
+
 /* Hologram panel: dark glass with gold corner brackets and faint scanlines */
 .panel {
   position: fixed; inset: 6vh 8vw; overflow: auto; padding: 28px 34px; background: var(--panel); border: 1.5px solid rgba(63, 216, 255, .5);

@@ -7,15 +7,17 @@
    The layout on a phone:
      - Hannes is his orb alone (72 px; a tap unfolds his name under it); his message chip sits in the top band
        between the orb and the gear.
+     - The magnifier (72 px): upright under the gear, sideways beside it in the top band.
      - The workshop's buttons are tiles (icon over word) along the bottom; Bílskúr stands over Prófa.
      - The paint panel, the build tray and the garage scroll; upright they lie along the bottom and scroll sideways (a
        colour or a part is dragged up onto the robot), sideways the paint panel stands on the right and scrolls up and
        down. The build tray and the garage stand on the left at full height; Hannes and the button row step to their
        right meanwhile, and his message goes under his orb.
      - The test hall: sideways like the iPad (arrows bottom left, arm and claw bottom right, the planets between them),
-       with "back", "tidy" and "start again" in a row beside the gear; upright the arrows sit bottom left with the
+       with "back", "tidy" and "start again" in a row beside the magnifier; upright the arrows sit bottom left with the
        planets beside them, arm and claw in a row above, dance under Hannes, and back / tidy / start again in a column
-       under the gear.
+       under the magnifier (on a short phone "back" stands beside the magnifier instead, so the column ends above
+       the arm buttons).
    Numbers the code reads from here (src/ui/layout.js): --hall-room (how much of the screen's height the test hall's
    buttons cover at the bottom: the camera lifts the robot above them), --card-room (the same for the gift card),
    --badge-top / --badge-bottom (the crate's badge stays clear of the buttons), --r on #buildMenu (the round menu). */
@@ -30,6 +32,7 @@
     --tray-w: 270px;                        /* the build tray's width when it stands on the left (sideways) */
     --garage-w: 340px;                      /* the garage's width when it stands on the left (sideways) */
     --gcard: 96px;                          /* one card on the garage's shelf */
+    --zoom: 72px;
     --badge-top: calc(var(--top) + 120px); --badge-bottom: calc(var(--low) + 2 * var(--row) + 54px);
     --card-room: .35;
   }
@@ -41,6 +44,7 @@
   .icon { width: 44px; height: 44px; }
 
   #gear { top: var(--top); }
+  #zoom .icon { width: 44px; height: 44px; }
   #title { bottom: calc(var(--low) + 3vh); gap: 10px; }
   #start { min-width: 220px; }
   h1 { font-size: clamp(44px, 11vw, 72px); }
@@ -216,7 +220,10 @@
 
 /* ---- an upright phone ---- */
 @media (orientation: portrait) and (max-width: 600px) {
-  :root { --hall-room: .45; }
+  :root { --hall-room: .45; --badge-top: calc(var(--top) + 198px); }      /* (the crate's badge stays under the magnifier) */
+  /* the magnifier under the gear (the top band is full); the info card lies there while it is read */
+  #zoom { top: calc(var(--top) + 78px); right: var(--edge); }
+  body:has(#buildInfo:not([hidden])) #zoom { display: none; }
   /* the button row along the bottom, Prófa at its right end */
   #test { right: var(--edge); bottom: var(--low); }
 
@@ -258,8 +265,13 @@
   }
   #nowBlock { position: fixed; left: calc(var(--edge) + var(--key) + 8px); top: calc(var(--top) + 80px); right: auto; }
   #odometer { left: var(--edge); right: auto; top: calc(var(--top) + 160px); bottom: auto; transform: none; }
-  #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back, tidy, start again: a column under the gear */
-  #drive .corner { display: flex; top: calc(var(--top) + 78px); }
+  #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back, tidy, start again: a column under the magnifier */
+  #drive .corner { display: flex; top: calc(var(--top) + 156px); }
+  @media (max-height: 740px) {                       /* a short phone: back beside the magnifier, the other two under it */
+    #drive .corner { top: calc(var(--top) + 78px); }
+    #back { position: absolute; top: 0; right: 78px; }
+    #drive .pair { margin-top: 78px; }
+  }
   #gravity {                                         /* beside the arrows: three planets one over the other */
     left: calc(var(--edge) + 3 * var(--key) + 8px + 8px); right: var(--edge); bottom: var(--low); transform: none;
     flex-direction: column; gap: 4px; padding: 0; background: none; border: 0; box-shadow: none;
@@ -270,6 +282,9 @@
 /* ---- a sideways phone ---- */
 @media (orientation: landscape) and (max-height: 500px) {
   :root { --hall-room: .2; --card-room: .5; }
+  /* the magnifier beside the gear; Hannes's message and panel end before it */
+  #zoom { top: var(--top); right: calc(var(--edge) + 80px); }
+  #hannes :is(.h-chip, .h-panel) { max-width: calc(100vw - 2 * var(--edge) - 240px); }
   #test { flex-direction: row; gap: 10px; padding: 0 20px 0 12px; font-size: 24px; }
 
   /* the paint panel on the right, under the gear: four colours across, scrolled up and down */
@@ -300,9 +315,9 @@
   /* the gift card along the bottom, over the button row */
   #giftCard { width: min(620px, calc(100vw - 2 * var(--edge))); }
 
-  /* the test hall: like the iPad held sideways; back, tidy and start again in a row beside the gear */
-  #drive .corner { top: var(--top); right: calc(var(--edge) + 80px); display: flex; flex-direction: row; gap: 8px; }
-  body[data-place=hall] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 400px); }
+  /* the test hall: like the iPad held sideways; back, tidy and start again in a row beside the magnifier */
+  #drive .corner { top: var(--top); right: calc(var(--edge) + 160px); display: flex; flex-direction: row; gap: 8px; }
+  body[data-place=hall] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 480px); }
   /* the planets and the squares meter in the middle of the free space between the arrows and the arm buttons */
   #gravity { left: calc(50% + 37px); bottom: var(--low); }
   #odometer { left: calc(50% + 37px); bottom: calc(var(--low) + 84px + 8px); }

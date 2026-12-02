@@ -95,7 +95,7 @@ body[data-rest] #hannes :is(.h-turn, .h-bead, .h-ball, .h-scan > g, .h-calm, .h-
 /* The message chip: a dark plate in the level's colour with gold corner brackets, a big icon and a few words */
 #hannes .h-chip {
   position: absolute; left: 184px; top: 26px; display: flex; align-items: center; gap: 14px;
-  width: max-content; max-width: min(560px, calc(100vw - 2 * var(--edge) - 184px - 88px)); min-width: 0; min-height: 76px;
+  width: max-content; max-width: min(560px, calc(100vw - 2 * var(--edge) - 184px - 88px - var(--zoom-room))); min-width: 0; min-height: 76px;
   padding: 8px 24px 8px 10px; background: var(--panel); border: 2px solid var(--mood); border-radius: 6px;
   box-shadow: 0 0 18px var(--mood-soft), 0 6px 20px rgba(0, 0, 0, .35);
   font: 800 27px/1.2 var(--read); color: var(--text); text-align: left;

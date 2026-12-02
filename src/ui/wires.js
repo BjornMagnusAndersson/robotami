@@ -42,7 +42,6 @@ const HIT = 48;                        // a finger this close (pixels) to a port
 const SNAP = 70;                       // a plug carried this close to a port of the other colour snaps on
 const FLOAT = 56;                      // a carried plug floats this far above the finger (pixels)
 const FILL = 0.75;                     // wiring brings the camera closer until the robot fills this much of the screen
-const GLIDE = 0.6;                     // … in this many seconds
 const SPARKS = { count: 30, life: 0.5, stagger: 0.05, speed: 6, drag: 1.4, gravity: 12, size: [0.45, 0.1], colours: [0xffd27a, 0xfff2c4], glow: true };
 // what Hannes says about a part that has no wire, by the kind of power it uses
 const NEED = { motor: 'needWireWheels', servo: 'needWireArm', claw: 'needWireClaw' };
@@ -78,7 +77,6 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   let drag = null;                     // a cable being laid: { start (ring), want ('in'/'out'), wire (a plugged wire picked up), cable, target }
   let touch = null;                    // a finger down on the 3D view: { x, y, time }
   let drawn = true;                    // the cables and markers can be seen (not during an assembly show)
-  let glide = null;                    // the camera coming closer: { from, to, k }
   let praised = false;                 // Hannes has cheered the first wire
   const kept = new Map();              // while the robot is a hologram: each part mesh's own material and shadow
   const at = new Vector3(), box = new Box3(), finger = new Vector2(), ray = new Raycaster(), plane = new Plane();
@@ -306,7 +304,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     // come closer, so the ports are big enough for a finger – until the robot fills FILL of the screen
     const target = orbit.controls.target, away = camera.position.distanceTo(target);
     const closer = Math.max(cover() / FILL, orbit.controls.minDistance / away);
-    if (closer < 0.95) glide = { from: camera.position.clone(), to: camera.position.clone().lerp(target, 1 - closer), k: 0 };
+    if (closer < 0.95) orbit.zoomTo(away * closer);
     // Hannes points at the first part without power – or, the first time, says how wiring works
     const first = rings.find(r => missing.has(r.n))?.n;
     if (first) {
@@ -348,7 +346,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   addEventListener('pointercancel', e => lift(e, false));
 
   // the 3D view: a short tap on a cable (or its plug) picks that wire; a tap elsewhere lets go of what was chosen
-  canvas.addEventListener('pointerdown', e => { touch = e.isPrimary ? { x: e.clientX, y: e.clientY, time: e.timeStamp } : null; glide = null; });
+  canvas.addEventListener('pointerdown', e => { touch = e.isPrimary ? { x: e.clientX, y: e.clientY, time: e.timeStamp } : null; });
   canvas.addEventListener('pointerup', e => {
     if (!open || !touch || !e.isPrimary || Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > TAP_PX || e.timeStamp - touch.time > TAP_MS) return;
     finger.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
@@ -368,18 +366,12 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     later: () => [...cables.objects, ...ports.objects, sparks.sprite],
     /**
      * Every frame in the workshop: hide cables and markers while an assembly show plays, let sparks fly; while
-     * wiring, glide the camera in, fade the light-up, and move the port rings and the unplug button to where they
-     * are on the screen.
+     * wiring, fade the light-up, and move the port rings and the unplug button to where they are on the screen.
      */
     update(dt) {
       if (drawn === shop.assembling) { drawn = !shop.assembling; cables.show(drawn); ports.show(drawn); }
       sparks.update(dt);
       if (!open) return;
-      if (glide) {
-        glide.k = Math.min(1, glide.k + dt / GLIDE);
-        orbit.place(at.lerpVectors(glide.from, glide.to, glide.k * (2 - glide.k)));
-        if (glide.k === 1) glide = null;
-      }
       flash.value = Math.max(0, flash.value - dt * 1.4);
       for (const r of rings) {
         ports.point(r.n, at).project(camera);

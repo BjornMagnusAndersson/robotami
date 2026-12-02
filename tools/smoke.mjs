@@ -26,7 +26,8 @@
    robot from a base, a typed name and the name machine, switching robots, a copy, the bin, a share code copied and
    pasted back in, a broken code, the 12-robot limit, the last robot, a robot from a newer game), phone mode (upright
    and sideways: start, paint, build with tap-tap, wiring, the garage, the hall and back, with every button whole on
-   the screen, at least 72 px, not overlapping another, and no text under 16 px), WebGPU failing at the start (a
+   the screen, at least 72 px, not overlapping another, and no text under 16 px; a pinch zooms, and so does a tap on
+   the magnifier button), WebGPU failing at the start (a
    too-small GPU buffer, as on an iPad 9: logged as RA-G05, the game starts again on WebGL 2), and at the end a short
    pass of the monkey
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
@@ -1331,13 +1332,13 @@ try {
     await page.click('#test');
     await settled(page, 'hall');
     await looks('test hall');
+    /** How far apart the plug rings are on the screen (px): they follow the robot, so a nearer camera spreads them apart. */
+    const spread = () => page.evaluate(() => {
+      const at = [...document.querySelectorAll('#drive .plug:not([hidden])')].map(el => el.getBoundingClientRect()).map(r => [r.x + r.width / 2, r.y + r.height / 2]);
+      return Math.max(0, ...at.flatMap(a => at.map(b => Math.hypot(a[0] - b[0], a[1] - b[1]))));
+    });
     if (height > width) {
-      // B-035: a two-finger pinch zooms (real touch input; on the floor above the robot, clear of its plug rings) –
-      // the plug rings follow the robot on the screen, so zooming in spreads them apart
-      const spread = () => page.evaluate(() => {
-        const at = [...document.querySelectorAll('#drive .plug:not([hidden])')].map(el => el.getBoundingClientRect()).map(r => [r.x + r.width / 2, r.y + r.height / 2]);
-        return Math.max(0, ...at.flatMap(a => at.map(b => Math.hypot(a[0] - b[0], a[1] - b[1]))));
-      });
+      // B-035: a two-finger pinch zooms (real touch input; on the floor above the robot, clear of its plug rings)
       await page.waitForTimeout(1000);
       const before = await spread();
       await pinch(createFingers(await page.context().newCDPSession(page)), width / 2, height * 0.15, 60, 260);
@@ -1345,6 +1346,19 @@ try {
       const after = await spread();
       ok(before > 0 && after > before * 1.3, `${size}: a pinch zooms in the hall (plug rings ${Math.round(before)} → ${Math.round(after)} px apart)`);
     }
+    // the magnifier (D-069): zooming with one finger. The camera is near the robot here, so the button shows "further
+    // away": a tap glides the camera out and the button turns to "nearer"; the next tap glides back in
+    /** Which way the magnifier shows ('in' or 'out') and how far apart the plug rings are now. */
+    const zoomed = async () => [await page.locator('#zoom').getAttribute('data-goes'), Math.round(await spread())];
+    const near = await zoomed();
+    await page.click('#zoom');
+    await page.waitForTimeout(1200);
+    const far = await zoomed();
+    await page.click('#zoom');
+    await page.waitForTimeout(1200);
+    const back = await zoomed();
+    ok(near[0] === 'out' && far[0] === 'in' && far[1] > 0 && far[1] < near[1] * 0.8, `${size}: a tap on the magnifier backs away and its picture turns (${near} → ${far})`);
+    ok(back[0] === 'out' && back[1] > far[1] * 1.3, `${size}: the next tap goes near again (${far} → ${back})`);
     await hold(page, 'up', 1200);
     ok(await squares(page) >= 2, `${size}: the robot drives in the hall (${await squares(page)} squares)`);
     await page.click('#back');
