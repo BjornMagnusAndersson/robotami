@@ -251,7 +251,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
     if (on) modes.opened('paint', () => setOpen(false)); else modes.closed('paint');
     panel.hidden = all.hidden = !on;
     openButton.innerHTML = on ? `${ICONS.done}<span>${T.paintDone}</span>` : `${ICONS.brush}<span>${T.paint}</span>`;
-    if (on) { onOpen?.(); rebuilt(); } else choose(null);
+    if (on) rebuilt(); else choose(null);
     makeRoom();
     if (on && !tipped) hannes.say('tip', 'paintTip', { icon: 'brush' }); else play('beep');
     tipped = true;

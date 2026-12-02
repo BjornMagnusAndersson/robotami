@@ -62,6 +62,7 @@ export const T = {
     codeCopied: 'Kóðinn er kominn í minnið!',         // CHECK  "the code is copied" (on the clipboard)
     codeIn: 'Vélmennið kom með kóðanum!',             // CHECK  "the robot came with the code!" (a pasted code made a robot)
     codeBad: 'Þessi kóði virkar ekki. Prófaðu aftur!', // CHECK  "this code doesn't work. try again!" (RA-S07)
+    codeEmpty: 'Límdu fyrst kóða í reitinn.',         // CHECK  "paste a code into the field first" (Sækja with an empty field)
     nameNew: 'Flott nafn!',                           // CHECK  "cool name!" (after he named a robot or spun the name machine)
   },
 

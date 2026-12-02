@@ -22,8 +22,16 @@ import { BIN_SIZE } from '../core/save.js';
 export const MAX_ROBOTS = 12;        // robots in the garage
 export const NAME_LENGTH = 20;       // letters in a robot's name
 
-/** A new id for a saved robot: 'r', the time it was made and a random bit (so two are never the same). */
-export const freshId = () => `r${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36).padStart(2, '0')}`;
+let lastMade = 0;                    // the time in the last id given (the next one is always later)
+
+/**
+ * A new id for a saved robot: 'r', the time it was made (a millisecond later than the last id, if need be, so ids
+ * made in the same moment still sort in the order they were made) and a random bit (so two are never the same).
+ */
+export function freshId() {
+  lastMade = Math.max(Date.now(), lastMade + 1);
+  return `r${lastMade.toString(36)}${Math.floor(Math.random() * 1296).toString(36).padStart(2, '0')}`;
+}
 
 /** True when the robot can be built: the game knows its base (the first part). A robot from a newer game may not. */
 export const canBuild = robot => cleanRobot(robot, () => {}).parts.length > 0;
@@ -39,12 +47,16 @@ export function cleanName(text) {
   return [...String(text ?? '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('').trim();
 }
 
-/** A name no robot in the list has yet: `base` itself, or 'base 2', 'base 3' … (cut so it still fits). */
+/**
+ * A name no robot in the list has yet: `base` itself, or 'base 2', 'base 3' … – a copy of 'Bolti 2' is 'Bolti 3', not
+ * 'Bolti 2 2' (cut so it still fits).
+ */
 export function freeName(base, robots) {
   const taken = new Set(robots.map(r => r?.name));
   if (base && !taken.has(base)) return base;
+  const stem = cleanName(base).replace(/ \d+$/, '');
   for (let k = 2; ; k++) {
-    const name = `${cleanName(base).slice(0, NAME_LENGTH - String(k).length - 1)} ${k}`.trim();
+    const name = `${stem.slice(0, NAME_LENGTH - String(k).length - 1)} ${k}`.trim();
     if (!taken.has(name)) return name;
   }
 }

@@ -290,6 +290,7 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
   /** Make a robot from the share code in the code field (a broken code: Hannes says so, RA-S07 is logged). */
   function fromCode() {
     const text = body.querySelector('.gr-code').value;
+    if (!text.trim()) { hannes.say('tip', 'codeEmpty', { icon: 'paste' }); return; }
     decodeRobot(text).then(robot => {
       add({ ...robot, id: freshId(), name: cleanName(robot.name) }, 'codeIn', 'code');
     }, e => {
