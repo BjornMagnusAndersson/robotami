@@ -29,7 +29,7 @@
    New action: add an entry to ACTIONS (when it fits, how often, the touches it makes). */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { openChrome, newPage, waitReady } from './browser.mjs';
+import { openChrome, newPage, waitReady, createFingers, pinch } from './browser.mjs';
 import { createRng } from '../src/core/rng.js';
 import { KEY, BIN_SIZE } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
@@ -212,24 +212,6 @@ function choose(s, rng) {
 }
 
 /**
- * Fingers on the touch screen (through Chrome's own touch input, so the game gets real pointer events).
- * press / move / lift one finger by its id; several can be down at once.
- */
-function createFingers(cdp) {
-  const down = new Map();
-  /** Tell Chrome which fingers are on the screen now and where (a finger left out has been lifted). */
-  const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x, y })) });
-  return {
-    /** Put finger id down at (x, y). */
-    press(id, x, y) { down.set(id, [x, y]); return send('touchStart'); },
-    /** Slide finger id to (x, y). */
-    move(id, x, y) { down.set(id, [x, y]); return send('touchMove'); },
-    /** Lift finger id. */
-    lift(id) { down.delete(id); return send(down.size ? 'touchMove' : 'touchEnd'); },
-  };
-}
-
-/**
  * Do one op (a touch the log keeps):
  *   ['touch', [[x, y], …], ms, after]     fingers down together at these points for ms, then `after` ms of rest
  *   ['drag', [[x, y], …], ms]             one finger through the points
@@ -257,14 +239,7 @@ async function perform(run, [op, ...a]) {
     }
     await fingers.lift(0);
   } else if (op === 'pinch') {
-    const [x, y, from, to, ms] = a, steps = 10;
-    await fingers.press(0, x - from / 2, y); await fingers.press(1, x + from / 2, y);
-    for (let k = 1; k <= steps; k++) {
-      const d = from + (to - from) * k / steps;
-      await fingers.move(0, x - d / 2, y); await fingers.move(1, x + d / 2, y);
-      await sleep(ms / steps);
-    }
-    await fingers.lift(1); await fingers.lift(0);
+    await pinch(fingers, ...a);
   } else if (op === 'wheel') {
     await page.mouse.move(a[0], a[1]);
     for (let i = 0; i < a[3]; i++) await page.mouse.wheel(0, a[2]);

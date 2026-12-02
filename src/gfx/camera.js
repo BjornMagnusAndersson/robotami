@@ -39,6 +39,11 @@ export function createOrbit(camera, element, view) {
     enablePan: false, enableDamping: true, minDistance: 8, maxDistance: 24, minPolarAngle: 0.5, maxPolarAngle: view.lowest ?? 1.5,
     minAzimuthAngle: -view.arc, maxAzimuthAngle: view.arc,
   });
+  // The finger handlers only collect the movement; the camera moves once per frame, in update(), from where he put it.
+  // (OrbitControls moves it inside its handlers too, but from the spot the room pushed it to – and a pinch applied
+  // there was thrown away by the next frame: B-035.)
+  const turnAndZoom = controls.update.bind(controls);   // applies the collected finger movement to the camera
+  controls.update = () => false;
   controls.target.copy(view.target);
   if (view.eye) camera.position.copy(view.eye);
   const wanted = camera.position.clone();                    // where he put the camera (before the room pushed it)
@@ -98,7 +103,7 @@ export function createOrbit(camera, element, view) {
       move.subVectors(goal, controls.target).multiplyScalar(ease);
       controls.target.add(move);
       camera.position.add(move);
-      controls.update();
+      turnAndZoom();
       wanted.copy(camera.position);
       fitInRoom();
       // a panel at the bottom: tilt the camera down just enough that the robot stands in the middle of the free part

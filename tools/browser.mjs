@@ -88,6 +88,39 @@ export async function orbit(page, dx, dy) {
   await page.mouse.move(width / 2 + dx, height / 3 + dy, { steps: 25 }); await page.mouse.up();
 }
 
+/**
+ * Fingers on the touch screen (through Chrome's own touch input, so the game gets real pointer events).
+ * press / move / lift one finger by its id; several can be down at once.
+ */
+export function createFingers(cdp) {
+  const down = new Map();
+  /** Tell Chrome which fingers are on the screen now and where (a finger left out has been lifted). */
+  const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x, y })) });
+  return {
+    /** Put finger id down at (x, y). */
+    press(id, x, y) { down.set(id, [x, y]); return send('touchStart'); },
+    /** Slide finger id to (x, y). */
+    move(id, x, y) { down.set(id, [x, y]); return send('touchMove'); },
+    /** Lift finger id. */
+    lift(id) { down.delete(id); return send(down.size ? 'touchMove' : 'touchEnd'); },
+  };
+}
+
+/**
+ * Pinch with two fingers round (x, y) on a touch page: from `from` px apart to `to` px apart (wider = closer) over ms.
+ * fingers: createFingers(cdp).
+ */
+export async function pinch(fingers, x, y, from, to, ms = 400) {
+  const steps = 10;
+  await fingers.press(0, x - from / 2, y); await fingers.press(1, x + from / 2, y);
+  for (let k = 1; k <= steps; k++) {
+    const d = from + (to - from) * k / steps;
+    await fingers.move(0, x - d / 2, y); await fingers.move(1, x + d / 2, y);
+    await new Promise(done => setTimeout(done, ms / steps));
+  }
+  await fingers.lift(1); await fingers.lift(0);
+}
+
 /** Zoom the camera: scroll n steps closer (negative: further away) over the 3D view. */
 export async function zoom(page, n) {
   const { width, height } = page.viewportSize();

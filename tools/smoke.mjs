@@ -39,7 +39,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch } from './browser.mjs';
 import { PARTS } from '../src/parts/index.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
@@ -1331,6 +1331,20 @@ try {
     await page.click('#test');
     await settled(page, 'hall');
     await looks('test hall');
+    if (height > width) {
+      // B-035: a two-finger pinch zooms (real touch input; on the floor above the robot, clear of its plug rings) –
+      // the plug rings follow the robot on the screen, so zooming in spreads them apart
+      const spread = () => page.evaluate(() => {
+        const at = [...document.querySelectorAll('#drive .plug:not([hidden])')].map(el => el.getBoundingClientRect()).map(r => [r.x + r.width / 2, r.y + r.height / 2]);
+        return Math.max(0, ...at.flatMap(a => at.map(b => Math.hypot(a[0] - b[0], a[1] - b[1]))));
+      });
+      await page.waitForTimeout(1000);
+      const before = await spread();
+      await pinch(createFingers(await page.context().newCDPSession(page)), width / 2, height * 0.15, 60, 260);
+      await page.waitForTimeout(1500);
+      const after = await spread();
+      ok(before > 0 && after > before * 1.3, `${size}: a pinch zooms in the hall (plug rings ${Math.round(before)} → ${Math.round(after)} px apart)`);
+    }
     await hold(page, 'up', 1200);
     ok(await squares(page) >= 2, `${size}: the robot drives in the hall (${await squares(page)} squares)`);
     await page.click('#back');
