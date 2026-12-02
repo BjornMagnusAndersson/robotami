@@ -33,7 +33,7 @@ import { createRng } from '../src/core/rng.js';
 import { createWorld, GRAVITY } from '../src/sim/world.js';
 import { addRobot, lowPoint } from '../src/sim/robot.js';
 import { needsPower, poweredParts } from '../src/sim/power.js';
-import { wireRoutes, curvePoints, MAX_POINTS, SPAN_SAMPLES } from '../src/parts/wires.js';
+import { wireRoutes } from '../src/parts/wires.js';
 import { LAYOUT } from '../src/scenes/hall.js';
 import { addToys } from '../src/sim/toys.js';
 import { TOL, cableFindings } from './validate.mjs';
@@ -344,13 +344,11 @@ export const CHECKS = {
   /** Every wire has a route: one per wire, through bodies that exist, made of real numbers. */
   wires(built) {
     const routes = wireRoutes(built), keys = new Set(built.bodies.map(b => b.key)), out = [];
-    const samples = Array.from({ length: (MAX_POINTS - 1) * SPAN_SAMPLES + 1 }, () => new Vector3());
     if (routes.length !== built.robot.wires.length) out.push(`wires: ${built.robot.wires.length} wires but ${routes.length} routes`);
     for (const r of routes) {
       for (const seg of r.segments) {
-        const n = curvePoints(seg.points, samples);
         if (!keys.has(seg.key)) out.push(`wires: wire ${r.from}→${r.to} runs through the body ${seg.key}, which does not exist`);
-        if (samples.slice(0, n).some(p => !Number.isFinite(p.x + p.y + p.z))) out.push(`wires: wire ${r.from}→${r.to} has a point that is not a number`);
+        if ([...seg.points, ...seg.clips.map(c => c.pos)].some(p => !Number.isFinite(p.x + p.y + p.z))) out.push(`wires: wire ${r.from}→${r.to} has a point that is not a number`);
       }
     }
     return out;

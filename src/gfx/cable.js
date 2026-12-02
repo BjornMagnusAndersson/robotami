@@ -1,52 +1,77 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   Power cables, drawn: a chunky bendy cable for each wire (a tube
-   along the Catmull-Rom curve from src/parts/wires.js) with a brass
-   sleeve on the battery's gold port, a cable bushing where it crosses
-   a joint, a glowing cyan socket ring on the part's port (power in)
-   and a plug in it. While power flows, gold pulses run along the
-   cable from the battery to the part (drawn by the graphics card, so
-   they cost nothing here).
+   Power cables, drawn: a chunky cable for each wire (a tube along
+   the route from src/parts/wires.js) lying on the robot's skin, held
+   down by small metal clips with two screws, with a brass sleeve on
+   the battery's gold port, a cable bushing where it crosses a joint,
+   a glowing cyan ring on the part's port (power in) and a plug in
+   it. While power flows, gold pulses run along the cable from the
+   battery to the part (drawn by the graphics card, so they cost
+   nothing here).
 
-   Each cable segment hangs in the node of the body it moves with, so
-   physics carries it and nothing is worked out while the robot
-   drives. Only plugging or unplugging rewrites the last segment (into
-   the same buffers: nothing new is made).
+   Everything the cables of one body need is written into one mesh
+   (a "kit") hanging in that body's node: one draw for all of it, and
+   physics carries it, so nothing is worked out while the robot
+   drives. Each vertex carries its own look (colour, metal, glow) and
+   whether its wire is live, so one material draws it all. Only
+   plugging or unplugging rewrites a wire's last piece of cable and
+   its plug (into the same buffers: nothing new is made); hiding a
+   wire empties its stretch of the triangle list.
    A loose cable (createLooseCable) is one being laid by hand in the
    workshop: it is drawn again along new points while a finger moves.
    --------------------------------------------------------------- */
-import { BufferGeometry, BufferAttribute, Group, Mesh, Vector3, MeshStandardNodeMaterial } from 'three/webgpu';
-import { uv, time, fract, smoothstep, color, float, uniform } from 'three/tsl';
+import { BufferGeometry, BufferAttribute, Mesh, Vector3, Matrix4, Quaternion, Color, Shape, ExtrudeGeometry, CylinderGeometry, MeshStandardNodeMaterial } from 'three/webgpu';
+import { uv, time, fract, smoothstep, color, float, uniform, attribute, mix } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundCylinder, lathe, release } from './shapes.js';
-import { metal, glow } from './paint.js';
-import { wireRoutes, unpluggedPoints, curvePoints, SPAN_SAMPLES, MAX_POINTS } from '../parts/wires.js';
+import { METALS } from './paint.js';
+import { wireRoutes, unpluggedPoints, curvePoints, SPAN_SAMPLES, MAX_POINTS, RADIUS, GAP, SLEEVE, PLUG, BUSHING } from '../parts/wires.js';
 
-const RADIUS = 0.12;           // cable thickness (units: 1 = 10 cm)
 const SIDES = 8;               // corners round the cable
 const PULSE = { spacing: 1.6, speed: 2.4 };   // gold pulses: one every 1.6 units, moving 2.4 units a second (1.5 a second pass a spot)
+const GOLD = 0xffc247, CYAN = 0x3fd8ff;
 const UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0);
 const flowing = uniform(1);    // 1 = the pulses move; 0 = they stand still (reduced motion)
 const lit = uniform(0);        // 0 = the live cable's steady glow is faint; 1 = it glows (wiring: cables stand out on the hologram)
-const RINGS = (MAX_POINTS - 1) * SPAN_SAMPLES + 1;   // the most rings one cable segment can have
+const RINGS = (MAX_POINTS - 1) * SPAN_SAMPLES + 1;   // the most rings a loose cable can have
 
 /**
- * The cable's look: a dark glossy sheath. Live: a faint gold glow with brighter pulses running from the battery to
- * the part (u along the cable = distance from the battery in units). Dead (unplugged): no glow.
+ * The looks of a kit's pieces: base colour, how metal and how rough, its glow (colour and strength), and whether
+ * that glow needs power (`powered`: it goes dark when the wire is unplugged). `sheath` marks the cable itself: its
+ * gold pulses run while it is live.
  */
-const materials = {};
-/** The shared cable material: live (power flows) or dead. Made once each. */
-function cableMaterial(live) {
-  const key = live ? 'live' : 'dead';
-  if (!materials[key]) {
-    const m = new MeshStandardNodeMaterial({ color: 0x16202b, roughness: 0.3, metalness: 0.3 });
-    if (live) {
-      const p = fract(uv().x.sub(time.mul(PULSE.speed).mul(flowing)).div(PULSE.spacing));
-      const comet = smoothstep(0.7, 0.96, p).mul(float(1).sub(smoothstep(0.96, 1, p)));   // a soft tail, a sharp head
-      m.emissiveNode = color(0xffc247).mul(comet.mul(5).add(lit.mul(0.5)).add(0.08));
-    }
-    materials[key] = m;
+const LOOKS = {
+  sheath: { hex: 0x16202b, metal: 0.3, rough: 0.3, glow: [GOLD, 0.08], powered: 1, sheath: 1 },
+  plug: { hex: METALS.steel[0], metal: 1, rough: METALS.steel[1] },
+  band: { hex: METALS.gunmetal[0], metal: 1, rough: 0.4, glow: [GOLD, 4], powered: 1 },
+  ring: { hex: 0x000000, metal: 0, rough: 0.4, glow: [CYAN, 3] },
+  sleeve: { hex: METALS.brass[0], metal: 1, rough: METALS.brass[1] },
+  bushing: { hex: METALS.gunmetal[0], metal: 1, rough: METALS.gunmetal[1] },
+};
+/** The look of the clips on a robot whose metal paint is `key` (steel, brass …). */
+function clipLook(key) {
+  const [hex, rough, shine = 1] = METALS[key] ?? METALS.steel;
+  return { hex, metal: 1, rough, shine };
+}
+
+let material = null;
+/**
+ * The one material every kit is drawn with: each vertex says its colour, metal, roughness and glow. A cable's gold
+ * pulses run along u (the distance from the battery in units); a dead wire (unplugged) loses the glow that needs power.
+ */
+function kitMaterial() {
+  if (!material) {
+    const finish = attribute('finish', 'vec4'), live = attribute('live', 'float');
+    material = new MeshStandardNodeMaterial();
+    material.colorNode = attribute('tint', 'vec3');
+    material.metalnessNode = finish.x;
+    material.roughnessNode = finish.y;
+    const p = fract(uv().x.sub(time.mul(PULSE.speed).mul(flowing)).div(PULSE.spacing));
+    const comet = smoothstep(0.7, 0.96, p).mul(float(1).sub(smoothstep(0.96, 1, p)));   // a soft tail, a sharp head
+    material.emissiveNode = attribute('glow', 'vec3').mul(mix(float(1), live, finish.w))
+      .add(color(GOLD).mul(comet.mul(5).add(lit.mul(0.5))).mul(finish.z).mul(live));
   }
-  return materials[key];
+  return material;
 }
 
 /** Calm mode (reduced motion): the gold pulses stand still as a steady glow pattern. */
@@ -55,121 +80,242 @@ export function setCableCalm(calm) { flowing.value = calm ? 0 : 1; }
 /** Make every live cable glow softly gold all along (on = true; wiring mode), or only where its pulses are. */
 export function setCableLit(on) { lit.value = on ? 1 : 0; }
 
-/** A tube geometry with room for `rings` rings of SIDES + 1 corners (filled in by writeTube). */
-function tubeGeometry(rings) {
-  const g = new BufferGeometry(), count = rings * (SIDES + 1);
-  g.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3));
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(count * 3), 3));
-  g.setAttribute('uv', new BufferAttribute(new Float32Array(count * 2), 2));
-  const index = [];
-  for (let i = 0; i < rings - 1; i++) {
-    for (let j = 0; j < SIDES; j++) {
-      const a = i * (SIDES + 1) + j, b = a + SIDES + 1;
-      index.push(a, b, a + 1, b, b + 1, a + 1);
-    }
+let clipShape = null;
+/**
+ * The shape of a clip (made once): a metal strap arching over the cable with a foot on each side, a screw in each
+ * foot. Its own space: x across the cable, y out of the surface (the cable's middle at 0, the surface at −GAP), z
+ * along the cable.
+ */
+function clipGeometry() {
+  if (!clipShape) {
+    const inner = RADIUS + 0.01, outer = inner + 0.06, foot = -GAP, thick = 0.05, reach = 0.34, width = 0.2;
+    const s = new Shape();
+    s.moveTo(reach, foot).lineTo(reach, foot + thick).lineTo(outer, foot + thick).lineTo(outer, 0);
+    s.absarc(0, 0, outer, 0, Math.PI, false);
+    s.lineTo(-outer, foot + thick).lineTo(-reach, foot + thick).lineTo(-reach, foot).lineTo(-inner, foot).lineTo(-inner, 0);
+    s.absarc(0, 0, inner, Math.PI, 0, true);
+    s.lineTo(inner, foot).lineTo(reach, foot);
+    const strap = new ExtrudeGeometry(s, { depth: width, bevelEnabled: false, curveSegments: 6 });
+    strap.translate(0, 0, -width / 2);
+    const screws = [1, -1].map(side => new CylinderGeometry(0.055, 0.06, 0.04, 8).toNonIndexed().translate(side * (outer + reach) / 2, foot + thick + 0.02, 0));
+    for (const g of [strap, ...screws]) g.deleteAttribute('uv');
+    clipShape = mergeGeometries([strap, ...screws]);
+    for (const g of [strap, ...screws]) g.dispose();
   }
-  g.setIndex(index);
-  return g;
+  return clipShape;
 }
 
-const tangent = new Vector3(), normal = new Vector3(), side = new Vector3(), ring = new Vector3();
+// the shapes of a kit's other pieces, standing on +Y (shared, cached by shapes.js)
+const SHAPES = {
+  clip: clipGeometry,
+  sleeve: () => roundCylinder(SLEEVE.r, SLEEVE.h, null, 0.08, 20).geometry,
+  bushing: () => roundCylinder(BUSHING.r, BUSHING.h, null, 0.1, 20).geometry,
+  ring: () => lathe([[0.17, 0], [0.33, 0], [0.33, 0.07], [0.17, 0.07], [0.17, 0]], null, 20).geometry,
+  plug: () => roundCylinder(PLUG.r, PLUG.h, null, 0.08, 20).geometry,
+  band: () => roundCylinder(PLUG.r + 0.015, 0.1, null, 0.03, 20).geometry,
+};
+
+/** A matrix that stands a +Y shape along dir at pos (moved `shift` further along dir). */
+const standing = (pos, dir, shift = 0) => new Matrix4().compose(pos.clone().addScaledVector(dir, shift), new Quaternion().setFromUnitVectors(UP, dir), new Vector3(1, 1, 1));
+
+/** The pieces of a plug at a cable's last point `end`, sitting in a port that faces the way `dir` points. */
+const plugPieces = (end, dir) => [{ shape: 'plug', look: LOOKS.plug, matrix: standing(end, dir, PLUG.in) }, { shape: 'band', look: LOOKS.band, matrix: standing(end, dir, PLUG.in + 0.06) }];
+
+const tangent = new Vector3(), normal = new Vector3(), side = new Vector3(), ring = new Vector3(), corner = new Vector3();
+const hue = new Color(), shine = new Color();
 
 /**
- * Write a tube of RADIUS round the line through the first `count` of `points` (Vector3s) into geometry g, its u
- * starting at `start` (the length of cable before this piece). The ring frames are carried along the line without
- * twisting. Returns the length of this piece.
+ * A kit: pieces written into one mesh. pieces: [{ wire, look, tube? , shape?, matrix? }] – a tube is { points, rings,
+ * start } (the cable's middle line, room for this many rings, the cable length before it); a shape is a key of SHAPES
+ * placed by `matrix`. wire: the wire's number, or -1 for a piece several wires share. Pieces of one wire must come
+ * one after another. Returns { mesh, write(piece) (draw a piece again where it now is), live(wire, on),
+ * hide(wire, hidden), bound() }.
  */
-function writeTube(g, points, count, start) {
+function makeKit(pieces) {
+  let vertices = 0, indices = 0;
+  for (const piece of pieces) {
+    piece.vertex = vertices; piece.index = indices;
+    if (piece.tube) { vertices += piece.tube.rings * (SIDES + 1); indices += (piece.tube.rings - 1) * SIDES * 6; } else {
+      const g = SHAPES[piece.shape]();
+      vertices += g.attributes.position.count; indices += g.index ? g.index.count : g.attributes.position.count;
+    }
+  }
+  const g = new BufferGeometry();
+  /** Add a vertex attribute of `size` numbers per vertex to the kit. Returns its numbers. */
+  const attr = (name, size) => { const a = new BufferAttribute(new Float32Array(vertices * size), size); g.setAttribute(name, a); return a.array; };
+  const pos = attr('position', 3), nor = attr('normal', 3), tint = attr('tint', 3), finish = attr('finish', 4), glow = attr('glow', 3), live = attr('live', 1);
+  attr('uv', 2);
+  const full = new (vertices > 65535 ? Uint32Array : Uint16Array)(indices);   // every triangle (the drawn list may have some emptied)
+  live.fill(1);
+
+  /** Give vertices [from, to) a piece's look. */
+  function paint(from, to, look) {
+    hue.setHex(look.hex).multiplyScalar(look.shine ?? 1);
+    shine.setHex(look.glow?.[0] ?? 0).multiplyScalar(look.glow?.[1] ?? 0);
+    for (let v = from; v < to; v++) {
+      tint.set([hue.r, hue.g, hue.b], v * 3);
+      finish.set([look.metal, look.rough, look.sheath ?? 0, look.powered ?? 0], v * 4);
+      glow.set([shine.r, shine.g, shine.b], v * 3);
+    }
+  }
+
+  /** Write a piece's corners into the buffers – and, the first time, its triangles and look. */
+  function write(piece, first = false) {
+    if (piece.tube) {
+      writeTube(g, piece.tube, piece.vertex);
+      if (first) {
+        for (let i = 0, o = piece.index; i < piece.tube.rings - 1; i++) {
+          for (let j = 0; j < SIDES; j++, o += 6) {
+            const a = piece.vertex + i * (SIDES + 1) + j, b = a + SIDES + 1;
+            full.set([a, b, a + 1, b, b + 1, a + 1], o);
+          }
+        }
+        paint(piece.vertex, piece.vertex + piece.tube.rings * (SIDES + 1), piece.look);
+      }
+    } else {
+      const shape = SHAPES[piece.shape](), n = shape.attributes.position.count;
+      for (let v = 0; v < n; v++) {
+        corner.fromBufferAttribute(shape.attributes.position, v).applyMatrix4(piece.matrix);
+        pos.set([corner.x, corner.y, corner.z], (piece.vertex + v) * 3);
+        corner.fromBufferAttribute(shape.attributes.normal, v).transformDirection(piece.matrix);
+        nor.set([corner.x, corner.y, corner.z], (piece.vertex + v) * 3);
+      }
+      if (first) {
+        const count = shape.index ? shape.index.count : n;
+        for (let k = 0; k < count; k++) full[piece.index + k] = piece.vertex + (shape.index ? shape.index.getX(k) : k);
+        paint(piece.vertex, piece.vertex + n, piece.look);
+      }
+    }
+    g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.uv.needsUpdate = true;
+  }
+
+  for (const piece of pieces) write(piece, true);
+  g.setIndex(new BufferAttribute(full.slice(0), 1));
+  g.computeBoundingSphere();
+  // each wire's stretch of vertices and triangles (its pieces come one after another)
+  const stretches = new Map();
+  pieces.forEach((piece, k) => {
+    const next = pieces[k + 1] ?? { vertex: vertices, index: indices };
+    const s = stretches.get(piece.wire) ?? stretches.set(piece.wire, { vertex: piece.vertex, index: piece.index }).get(piece.wire);
+    s.vertexEnd = next.vertex; s.indexEnd = next.index;
+  });
+  const mesh = new Mesh(g, kitMaterial());
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.userData.own = true;                           // its own geometry: freed with the robot (disposeRobot)
+  /** The wire a triangle of this kit belongs to (a raycast hit's faceIndex), or null for a piece wires share. */
+  mesh.userData.wireAt = face => {
+    for (const [wire, s] of stretches) if (wire >= 0 && face * 3 >= s.index && face * 3 < s.indexEnd) return wire;
+    return null;
+  };
+  return {
+    mesh, write,
+    /** Light wire `wire`'s pieces as live (on = true: power flows) or dead. */
+    live(wire, on) {
+      const s = stretches.get(wire);
+      if (!s) return;
+      live.fill(on ? 1 : 0, s.vertex, s.vertexEnd);
+      g.attributes.live.needsUpdate = true;
+    },
+    /** Hide wire `wire`'s pieces (hidden = true: its triangles are emptied) or show them again. */
+    hide(wire, hidden) {
+      const s = stretches.get(wire);
+      if (!s) return;
+      if (hidden) g.index.array.fill(0, s.index, s.indexEnd); else g.index.array.set(full.subarray(s.index, s.indexEnd), s.index);
+      g.index.needsUpdate = true;
+    },
+    /** Work out the kit's bounds again (after pieces moved). */
+    bound() { g.computeBoundingSphere(); },
+  };
+}
+
+/**
+ * Write a tube of RADIUS round the line through `tube.points` into geometry g from vertex `first`, its u starting at
+ * tube.start (the length of cable before this piece). The ring frames are carried along the line without twisting.
+ * Rings the line doesn't need (tube.rings is room for more) shrink to its last point, where they draw nothing.
+ */
+function writeTube(g, tube, first) {
   const pos = g.attributes.position.array, nor = g.attributes.normal.array, tex = g.attributes.uv.array;
-  let length = start;
-  for (let i = 0; i < count; i++) {
-    const p = points[i];
-    tangent.subVectors(points[Math.min(i + 1, count - 1)], points[Math.max(i - 1, 0)]).normalize();
-    if (i === 0) normal.crossVectors(tangent, Math.abs(tangent.y) < 0.9 ? UP : ACROSS);   // any side to start from
-    normal.addScaledVector(tangent, -normal.dot(tangent)).normalize();      // keep the frame at right angles, untwisted
-    side.crossVectors(tangent, normal);
-    if (i > 0) length += p.distanceTo(points[i - 1]);
+  const { points } = tube, count = points.length;
+  let length = tube.start;
+  for (let i = 0; i < tube.rings; i++) {
+    const k = Math.min(i, count - 1), p = points[k], r = i < count ? RADIUS : 0;
+    if (i < count) {
+      tangent.subVectors(points[Math.min(k + 1, count - 1)], points[Math.max(k - 1, 0)]).normalize();
+      if (i === 0) normal.crossVectors(tangent, Math.abs(tangent.y) < 0.9 ? UP : ACROSS);   // any side to start from
+      normal.addScaledVector(tangent, -normal.dot(tangent)).normalize();      // keep the frame at right angles, untwisted
+      side.crossVectors(tangent, normal);
+      if (i > 0) length += p.distanceTo(points[k - 1]);
+    }
     for (let j = 0; j <= SIDES; j++) {
-      const a = (j / SIDES) * Math.PI * 2, o = i * (SIDES + 1) + j;
+      const a = (j / SIDES) * Math.PI * 2, o = first + i * (SIDES + 1) + j;
       ring.copy(normal).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a));
       nor[o * 3] = ring.x; nor[o * 3 + 1] = ring.y; nor[o * 3 + 2] = ring.z;
-      pos[o * 3] = p.x + ring.x * RADIUS; pos[o * 3 + 1] = p.y + ring.y * RADIUS; pos[o * 3 + 2] = p.z + ring.z * RADIUS;
+      pos[o * 3] = p.x + ring.x * r; pos[o * 3 + 1] = p.y + ring.y * r; pos[o * 3 + 2] = p.z + ring.z * r;
       tex[o * 2] = length; tex[o * 2 + 1] = j / SIDES;
     }
   }
-  g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.uv.needsUpdate = true;
-  g.setDrawRange(0, (count - 1) * SIDES * 6);         // a tube with room for more rings draws only these
-  g.computeBoundingSphere();
-  return length - start;
 }
 
-/** A mesh standing on +Y turned to point along dir, at pos. */
-function pointing(mesh, pos, dir) {
-  mesh.position.copy(pos);
-  mesh.quaternion.setFromUnitVectors(UP, dir);
-  return mesh;
-}
-
-/** A plug for the end of a cable: a steel body with a gold band (lit while power flows). Returns { plug, band }. */
-function plugShape() {
-  const plug = roundCylinder(0.2, 0.44, metal('steel'), 0.08, 20);
-  const band = roundCylinder(0.215, 0.1, glow(0xffc247, 4), 0.03, 20);
-  band.position.y = 0.06;
-  plug.add(band);
-  return { plug, band };
-}
+/** The length of a line through these points. */
+const lengthOf = points => points.reduce((sum, p, i) => sum + (i ? p.distanceTo(points[i - 1]) : 0), 0);
 
 /**
- * Draw every wire of a built robot (from buildRobot) into its body nodes. Each cable piece and plug knows the number
- * of its wire (userData.wire), so a finger on it can be told apart. Returns { plugged(i), plug(i, on),
- * plugPoint(i, out), show(on, i) }: plug() pulls wire i's plug out of its port or pushes it back in (nothing else
- * changes – the game decides what power does); plugPoint() writes where wire i's plug is in the world now; show()
- * hides or shows wire i, or all of them.
+ * Draw every wire of a built robot (from buildRobot): one kit per body that has cable in it, in that body's node. A
+ * finger on a cable, clip or plug can be told apart by wire (the kit mesh's userData.wireAt). Returns { plugged(i),
+ * plug(i, on), plugPoint(i, out), show(on, i) }: plug() pulls wire i's plug out of its port or pushes it back in
+ * (nothing else changes – the game decides what power does); plugPoint() writes where wire i's plug is in the world
+ * now; show() hides or shows wire i, or all of them.
  */
 export function createWires(built) {
   const bodies = new Map(built.bodies.map(b => [b.key, b]));
+  const shift = new Map(built.bodies.map(b => [b.key, new Vector3().setFromMatrixPosition(b.frame)]));
   /** A robot-space point in the frame of body `key` (body frames are plain shifts). */
-  const local = (key, p) => p.clone().sub(new Vector3().setFromMatrixPosition(bodies.get(key).frame));
-  const samples = Array.from({ length: RINGS }, () => new Vector3());
-  const wires = wireRoutes(built).map((route, i) => {
-    const meshes = [], drawn = [];                    // its cable pieces; everything drawn for it (to hide and show)
-    /** Hang a drawn object of this wire in the node of body `key`. Returns it. */
-    const hang = (key, object) => { bodies.get(key).node.add(object); drawn.push(object); return object; };
-    let length = 0;
-    const segments = route.segments.map(seg => {
+  const local = (key, p) => p.clone().sub(shift.get(key));
+  const routes = wireRoutes(built), pieces = new Map(), shared = new Set();
+  /** Add a piece to the kit of body `key`. Returns it. */
+  const add = (key, piece) => { (pieces.get(key) ?? pieces.set(key, []).get(key)).push(piece); return piece; };
+  /** Add a piece several wires may share (a sleeve, a bushing), once per spot. */
+  const once = (key, shape, look, pos, dir) => {
+    const spot = `${key}:${pos.toArray().map(v => v.toFixed(3))}`;
+    if (!shared.has(spot)) { shared.add(spot); add(key, { wire: -1, shape, look, matrix: standing(local(key, pos), dir) }); }
+  };
+  for (const { source, joints } of routes) {
+    once(source.key, 'sleeve', LOOKS.sleeve, source.pos, source.dir);
+    for (const j of joints) once(j.key, 'bushing', LOOKS.bushing, j.pos, j.axis);
+  }
+  const clips = clipLook(built.parts[0]?.paint?.metal);
+  const wires = routes.map((route, i) => {
+    let u = 0, last = null;
+    for (const seg of route.segments) {
       const points = seg.points.map(p => local(seg.key, p));
-      const rings = curvePoints(points, samples);
-      const mesh = new Mesh(tubeGeometry(rings), cableMaterial(true));
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.userData.own = true;                       // this cable's own geometry: freed with the robot (disposeRobot)
-      mesh.userData.wire = i;
-      const start = length;
-      length += writeTube(mesh.geometry, samples, rings, start);
-      hang(seg.key, mesh);
-      meshes.push(mesh);
-      return { key: seg.key, mesh, start };
-    });
-
-    const { source, plug } = route;
-    hang(source.key, pointing(roundCylinder(0.22, 0.34, metal('brass'), 0.08, 20), local(source.key, source.pos), source.dir));
-    for (const j of route.joints) hang(j.key, pointing(roundCylinder(0.27, 0.34, metal('gunmetal'), 0.1, 20), local(j.key, j.pos), j.axis));
-    hang(plug.key, pointing(lathe([[0.17, 0], [0.33, 0], [0.33, 0.07], [0.17, 0.07], [0.17, 0]], glow(0x3fd8ff, 3), 20), local(plug.key, plug.pos), plug.dir));
-    const { plug: plugMesh, band } = plugShape();
-    plugMesh.userData.wire = i;
-    hang(plug.key, plugMesh);
-    const last = segments[segments.length - 1];
-
-    /** Put the plug in its port (in = true) or pulled out above it, and light or darken the cable. */
-    function setPlug(into) {
-      const points = (into ? route.segments.at(-1).points : unpluggedPoints(route)).map(p => local(last.key, p));
-      writeTube(last.mesh.geometry, samples, curvePoints(points, samples), last.start);
-      pointing(plugMesh, points.at(-1), plug.dir).position.addScaledVector(plug.dir, 0.18);   // its middle just out of the port
-      for (const m of meshes) m.material = cableMaterial(into);
-      band.material = into ? glow(0xffc247, 4) : metal('gunmetal');
+      const pulled = seg === route.segments.at(-1) ? unpluggedPoints(route).map(p => local(seg.key, p)) : [];
+      last = add(seg.key, { wire: i, look: LOOKS.sheath, tube: { points, rings: Math.max(points.length, pulled.length), start: u }, plugged: points, pulled });
+      for (const c of seg.clips) {
+        const across = c.up.clone().cross(c.along);
+        add(seg.key, { wire: i, shape: 'clip', look: clips, matrix: new Matrix4().makeBasis(across, c.up, c.along).setPosition(local(seg.key, c.pos)) });
+      }
+      u += lengthOf(points);
     }
-    setPlug(true);
-    return { plugged: true, setPlug, plugMesh, drawn };
+    const { plug } = route, port = local(plug.key, plug.pos);
+    add(plug.key, { wire: i, shape: 'ring', look: LOOKS.ring, matrix: standing(port, plug.dir) });
+    const ends = plugPieces(port, plug.dir).map(piece => add(plug.key, { wire: i, ...piece }));
+    return { plugged: true, last, ends, key: plug.key, dir: plug.dir };
   });
+  const kits = new Map([...pieces].map(([key, list]) => {
+    const kit = makeKit(list);
+    bodies.get(key).node.add(kit.mesh);
+    return [key, kit];
+  }));
+
+  /** Draw wire i plugged into its port (into = true) or pulled out of it, its cable lit or dark. */
+  function setPlug(i, into) {
+    const w = wires[i], kit = kits.get(w.key);       // a wire's last piece of cable lies in its plug's body
+    w.last.tube.points = into ? w.last.plugged : w.last.pulled;
+    kit.write(w.last);
+    plugPieces(w.last.tube.points.at(-1), w.dir).forEach((piece, k) => { w.ends[k].matrix = piece.matrix; kit.write(w.ends[k]); });
+    kit.bound();
+    for (const k of kits.values()) k.live(i, into);
+  }
 
   return {
     /** True when wire i is plugged in. */
@@ -178,39 +324,47 @@ export function createWires(built) {
     plug(i, on) {
       if (wires[i].plugged === on) return;
       wires[i].plugged = on;
-      wires[i].setPlug(on);
+      setPlug(i, on);
     },
     /** Where wire i's plug is in the world now (written into out, a Vector3, and returned). */
-    plugPoint: (i, out) => wires[i].plugMesh.getWorldPosition(out),
-    /** Show wire i (on = true) or hide it; without i, every wire. */
-    show(on, i) { for (const w of i === undefined ? wires : [wires[i]]) for (const o of w.drawn) o.visible = on; },
+    plugPoint(i, out) {
+      const w = wires[i], node = bodies.get(w.key).node;
+      node.updateWorldMatrix(true, false);
+      return out.copy(w.last.tube.points.at(-1)).addScaledVector(w.dir, PLUG.in).applyMatrix4(node.matrixWorld);
+    },
+    /** Show wire i (on = true) or hide it; without i, every wire and what they share. */
+    show(on, i) {
+      for (const kit of kits.values()) {
+        if (i !== undefined) kit.hide(i, !on);
+        else { kit.mesh.visible = on; wires.forEach((_, w) => kit.hide(w, !on)); }
+      }
+    },
   };
 }
-
-const back = new Vector3();
 
 /**
  * A loose cable, being laid by hand: drawn along control points that change while a finger moves (in the space of
  * whatever its group is added to), dark until set() says it would carry power, with a plug on its free (last) end.
- * Returns { group, set(points, live), dispose() }.
+ * Returns { group (its mesh), set(points, live), dispose() }.
  */
 export function createLooseCable() {
-  const samples = Array.from({ length: RINGS }, () => new Vector3());
-  const mesh = new Mesh(tubeGeometry(RINGS), cableMaterial(false));
-  const { plug, band } = plugShape();
-  const group = new Group();
-  group.add(mesh, plug);
-  for (const o of [mesh, plug, band]) o.raycast = () => {};       // never what a finger points at
+  const samples = Array.from({ length: RINGS }, () => new Vector3()), back = new Vector3();
+  const cable = { wire: 0, look: LOOKS.sheath, tube: { points: [new Vector3(), UP], rings: RINGS, start: 0 } };
+  const ends = plugPieces(new Vector3(), UP).map(piece => ({ wire: 0, ...piece }));
+  const kit = makeKit([cable, ...ends]);
+  kit.mesh.raycast = () => {};                        // never what a finger points at
   return {
-    group,
+    group: kit.mesh,
     /** Draw the cable along these control points (Vector3s, at most MAX_POINTS); live = it would carry power. */
     set(points, live) {
-      writeTube(mesh.geometry, samples, curvePoints(points, samples), 0);
-      pointing(plug, points.at(-1), back.subVectors(points.at(-2), points.at(-1)).normalize()).position.addScaledVector(back, 0.18);
-      mesh.material = cableMaterial(live);
-      band.material = live ? glow(0xffc247, 4) : metal('gunmetal');
+      cable.tube.points = samples.slice(0, curvePoints(points, samples));
+      kit.write(cable);
+      back.subVectors(points.at(-2), points.at(-1)).normalize();
+      plugPieces(points.at(-1), back).forEach((piece, k) => { ends[k].matrix = piece.matrix; kit.write(ends[k]); });
+      kit.bound();
+      kit.live(0, live);
     },
-    /** Take the cable away and free what belongs to it alone (the plug's shapes are shared). */
-    dispose() { group.removeFromParent(); release(group); mesh.geometry.dispose(); },
+    /** Take the cable away and free what belongs to it alone. */
+    dispose() { kit.mesh.removeFromParent(); release(kit.mesh); kit.mesh.geometry.dispose(); },
   };
 }

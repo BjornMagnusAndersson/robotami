@@ -3,8 +3,9 @@
    each part's own paint, then the same three in ruby + dark steel with an amber racing stripe. Lit like the game:
    the shop's environment map (its window, lamp and tube lights in every reflection), a key light with shadows,
    and bloom on the glowing bits. Address: ?only=<family>, ?only=robot (the starter robot alone, bigger), ?only=stripes (the starter robot in
-   every stripe pattern, in two colour combinations) or ?only=builds (the example robots of tools/builds.mjs); &px=<pixels per cell> draws
-   bigger cells. */
+   every stripe pattern, in two colour combinations), ?only=builds (the example robots of tools/builds.mjs) or ?only=cables (robots
+   with their cables, from the front, the side and the back: the starter, the example builds and a few weird fuzz robots that
+   tools/parts.mjs writes into robots.json); &px=<pixels per cell> draws bigger cells. */
 import { Scene, Group, OrthographicCamera, DirectionalLight, HemisphereLight, Box3, Vector3, Color, MeshStandardNodeMaterial, RenderPipeline } from 'three/webgpu';
 import { pass, mrt, output, emissive, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -15,6 +16,7 @@ import { PARTS } from '../src/parts/index.js';
 import { buildRobot, lookOf } from '../src/parts/build.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { BUILDS } from './builds.mjs';
+import { createWires } from '../src/gfx/cable.js';
 import { T } from '../src/text/is.js';
 
 globalThis.RA = { report: (...a) => console.error(...a) };          // the renderer logs a lost device here
@@ -22,7 +24,8 @@ globalThis.RA = { report: (...a) => console.error(...a) };          // the rende
 const ASK = new URLSearchParams(location.search);
 const ONLY = ASK.get('only');
 const TILT = 0.36;                                                    // how far the camera looks down (radians)
-const VIEWS = [0, -Math.PI / 2, -0.7];                                // front, left side, 3/4 (the part's turn)
+const VIEWS = ONLY === 'cables' ? [0.7, -Math.PI / 2, Math.PI, 2.3]   // 3/4 front, left side, back, 3/4 back (the robot's turn)
+  : [0, -Math.PI / 2, -0.7];                                          // front, left side, 3/4 (the part's turn)
 const STRIPED = { main: 'ruby', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'amber' } };
 const CELL = 10;                                                      // world units per cell
 const PX = Number(ASK.get('px')) || (ONLY === 'robot' ? 520 : 250);   // pixels per cell (?px= to look closer)
@@ -33,8 +36,16 @@ const COMBOS = [{ main: 'sapphire', metal: 'brass', color: 'pearl' }, { main: 'o
 /** The starter robot with every part painted the same (or in its own paints when paint is null). */
 const paintedRobot = paint => ({ ...starterRobot(), parts: starterRobot().parts.map(p => ({ ...p, paint: paint ?? p.paint })) });
 
+/** A built robot's group with its cables drawn on it. */
+function wired(data) {
+  const built = buildRobot(data, console.error);
+  createWires(built);
+  return built.group;
+}
+
 /** The rows of the sheet: { label, make(paint) → Object3D, paints: the paints shown side by side }. */
-function rows() {
+async function rows() {
+  if (ONLY === 'cables') return (await (await fetch('robots.json')).json()).map(({ label, data }) => ({ label, make: () => wired(data), paints: [null] }));
   const robot = paints => ({ label: 'starterRobot()', make: paint => buildRobot(paintedRobot(paint), console.error).group, paints });
   if (ONLY === 'robot') return [robot([null]), robot([STRIPED])];
   if (ONLY === 'builds') {
@@ -71,7 +82,7 @@ function cell(obj, scale, box, turn, plate) {
 
 /** Build the sheet, draw it, and mark the page done (tools/parts.mjs waits for that, then takes the picture). */
 async function main() {
-  const list = rows(), cols = VIEWS.length * list[0].paints.length, W = cols * PX, H = list.length * PX;
+  const list = await rows(), cols = VIEWS.length * list[0].paints.length, W = cols * PX, H = list.length * PX;
   const { renderer } = await startRenderer(document.getElementById('stage'), () => {});
   renderer.setSize(W, H);
   const scene = new Scene();

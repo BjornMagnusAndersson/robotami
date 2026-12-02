@@ -8,7 +8,7 @@ import { Box3, Euler, Matrix4, Quaternion, Raycaster, Vector3 } from 'three/webg
 import { lookOf, buildRobot } from '../src/parts/build.js';
 import { createWorld, STEP } from '../src/sim/world.js';
 import { addRobot, reachBelow } from '../src/sim/robot.js';
-import { wireRoutes, curvePoints, insideRobot, PORT_ZONE, MAX_POINTS, SPAN_SAMPLES } from '../src/parts/wires.js';
+import { wireRoutes, densify, insideRobot, PORT_ZONE } from '../src/parts/wires.js';
 
 export const TOL = 0.05;             // how close counts as touching (units: 1 = 10 cm)
 const COLLIDER_TOL = 0.3;            // colliders may be this much smaller or bigger than the mesh, per side
@@ -157,11 +157,11 @@ export async function driveFindings(data) {
  * "next to its port".
  */
 export function cableFindings(built) {
-  const out = [], samples = Array.from({ length: (MAX_POINTS - 1) * SPAN_SAMPLES + 1 }, () => new Vector3());
+  const out = [];
   for (const route of wireRoutes(built)) {
     for (const seg of route.segments) {
-      // each curve point: at a port, inside the robot or out in the open
-      const points = samples.slice(0, curvePoints(seg.points, samples));
+      // each point along the cable (every 0.1): at a port, inside the robot or out in the open
+      const points = densify(seg.points, 0.1);
       const where = points.map(p => (Math.min(p.distanceTo(route.source.pos), p.distanceTo(route.plug.pos)) < PORT_ZONE ? 'port' : insideRobot(built, p, 0.1) ? 'in' : 'out'));
       /** True when curve point i is inside, on a stretch that doesn't run on from a port. */
       const astray = i => {

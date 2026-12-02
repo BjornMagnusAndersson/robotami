@@ -26,8 +26,9 @@ const SEED = process.env.FUZZ_SEED ?? '1', COUNT = Number(process.env.FUZZ) || 3
 const KNOWN_CASES = { '6:86': ['joint', 'reset'], '2:212': ['joint'] };
 
 // Cables that pass through the robot on their way (not just into a part that covers their port), per random robot at
-// most. Measured 0.45–0.55 over seeds 1–3 once cables were routed round the parts (2.1–2.3 before; B-012).
-const CABLES_PER_ROBOT = 0.6;
+// most. Measured 0.21–0.34 over seeds 1–3 since cables lie along the skin (0.45–0.55 with arches round the parts,
+// 2.1–2.3 before that; B-012).
+const CABLES_PER_ROBOT = 0.4;
 
 // Parts that reach more than OVERLAP into their parent on a socket (at some turn): parent.socket → children.
 // "Weird is allowed", so these build and drive – they only look pushed into each other. The workshop has to decide

@@ -354,9 +354,9 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     if (!open || !touch || !e.isPrimary || Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > TAP_PX || e.timeStamp - touch.time > TAP_MS) return;
     finger.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     ray.setFromCamera(finger, camera);
-    const hit = ray.intersectObject(bench.built.group, true).find(h => wireOf(h.object) !== null);
+    const hit = ray.intersectObject(bench.built.group, true).find(h => wireOf(h) !== null);
     choose(null);
-    pick(hit ? wires()[wireOf(hit.object)] : null);
+    pick(hit ? wires()[wireOf(hit)] : null);
     if (hit) play('beep');
   });
 
@@ -396,8 +396,5 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   });
 }
 
-/** The number of the wire a drawn object belongs to (a cable piece or a plug), or null. */
-function wireOf(object) {
-  for (let o = object; o; o = o.parent) if (o.userData.wire !== undefined) return o.userData.wire;
-  return null;
-}
+/** The number of the wire a raycast hit belongs to (its cable, a clip or its plug; see gfx/cable.js), or null. */
+const wireOf = hit => hit.object.userData.wireAt?.(hit.faceIndex) ?? null;
