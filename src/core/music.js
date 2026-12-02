@@ -145,7 +145,7 @@ function startBand(s, out) {
   }
   const now = out.ac.currentTime;
   s.ac = out.ac;
-  s.band = RA.guard('RA-A07', s.key, () => createBand(out.ac, bus, { beatSec: s.beatSec, start: now }), null);
+  s.band = RA.guard('RA-A07', s.key, () => createBand(out.ac, bus, { beatSec: s.beatSec, start: now, soft: s.score.soft }), null);
   if (!s.band) { s.done = true; s.endsAt = 0; return; }
   if (Number.isNaN(s.clock.anchor)) s.clock.anchor = now + 0.05;
   level(s, now, s === current && fanfare && !fanfare.done, 0.01);
@@ -288,7 +288,7 @@ export function renderSong(key, { rounds, beat = 0, step = 1 / 60, notes = [], l
   if (beat) s.stopAt = Math.ceil(length / (beat / ROWS_PER_BEAT) / ROWS_PER_BEAT) * ROWS_PER_BEAT;
   const endAt = 0.05 + s.stopAt * s.rowSec;
   const oc = new OfflineAudioContext(2, Math.ceil((endAt + s.beatSec * RING + TAIL + 0.2) * rate), rate);
-  s.band = createBand(oc, oc.destination, { beatSec: s.beatSec, start: 0 });
+  s.band = createBand(oc, oc.destination, { beatSec: s.beatSec, start: 0, soft: s.score.soft });
   level(s, 0, false, 0.001);
   if (only) for (const k of Object.keys(s.band)) if (k !== 'level' && k !== 'stop' && !only.some(o => k.startsWith(o))) s.band[k] = () => {};
   s.clock.anchor = 0.05;

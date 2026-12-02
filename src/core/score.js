@@ -161,7 +161,7 @@ export function compile(song) {
   if (song.end && !end.chord) throw new Error(`unknown end chord ${song.end.chord}`);
   if (end && Number.isNaN(end.lead)) throw new Error(`unknown end note ${song.end.lead}`);
   return {
-    rows, loopRow: loopStart.row, rowsPerBeat: ROWS_PER_BEAT, bpm: song.bpm, level: song.level ?? 1,
+    rows, loopRow: loopStart.row, rowsPerBeat: ROWS_PER_BEAT, bpm: song.bpm, level: song.level ?? 1, soft: song.soft === true,
     chords, chord, sections: starts, ch, end,
   };
 }

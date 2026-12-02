@@ -117,10 +117,11 @@ function osc(ac, type, cents = 0) {
 
 /**
  * Make the band in context ac, playing into node dest. beatSec = the length of a beat (for the echo and the pump),
- * start = when its voices start (they are silent until a note). Returns the band: one function per voice (below),
- * level(t, value) for the whole band's loudness, and stop(t).
+ * start = when its voices start (they are silent until a note), soft = a gentle lead for calm songs (a round, hollow
+ * square through a low filter instead of the bright pulse + saw – held high notes don't whine). Returns the band: one
+ * function per voice (below), level(t, value) for the whole band's loudness, and stop(t).
  */
-export function createBand(ac, dest, { beatSec, start = ac.currentTime }) {
+export function createBand(ac, dest, { beatSec, start = ac.currentTime, soft = false }) {
   const sources = [];                                      // everything that must be started and stopped
   /** Remember a source node and return it. */
   const keep = node => { sources.push(node); return node; };
@@ -182,8 +183,9 @@ export function createBand(ac, dest, { beatSec, start = ac.currentTime }) {
   arpOsc.connect(arpAmp).connect(panner(ac, MIX.arp.pan)).connect(out);
   send(arpAmp, MIX.arp.echo);
 
-  // lead: pulse + saw, delayed vibrato, into the echo
-  const leadA = keep(osc(ac, 0.25)), leadB = keep(osc(ac, 'sawtooth', 8)), leadMix = gain(ac, 0.35), leadFilter = filter(ac, 'lowpass', 5000);
+  // lead: pulse + saw, delayed vibrato, into the echo (soft: a hollow square alone, filtered low)
+  const leadA = keep(osc(ac, soft ? 0.5 : 0.25)), leadB = keep(osc(ac, 'sawtooth', 8)), leadMix = gain(ac, soft ? 0 : 0.35);
+  const leadFilter = filter(ac, 'lowpass', soft ? 1400 : 5000), leadPeak = MIX.lead.peak * (soft ? 0.7 : 1);   // soft sits back
   const leadAmp = gain(ac), vibrato = keep(osc(ac, 'sine')), vibratoDepth = gain(ac);
   vibrato.frequency.value = 5.6;
   vibrato.connect(vibratoDepth);
@@ -266,8 +268,8 @@ export function createBand(ac, dest, { beatSec, start = ac.currentTime }) {
      */
     lead(t, midi, legato, fade = false) {
       pitch(leadA, midi, t, legato ? MIX.lead.glide : 0); pitch(leadB, midi, t, legato ? MIX.lead.glide : 0);
-      if (!legato) to(leadAmp.gain, MIX.lead.peak, t, 0.003);
-      to(leadAmp.gain, fade ? 0 : MIX.lead.peak * MIX.lead.sustain, t + 0.015, fade ? MIX.robot.decay : MIX.lead.decay);
+      if (!legato) to(leadAmp.gain, leadPeak, t, 0.003);
+      to(leadAmp.gain, fade ? 0 : leadPeak * MIX.lead.sustain, t + 0.015, fade ? MIX.robot.decay : MIX.lead.decay);
       to(vibratoDepth.gain, 0, t, 0.01);
       to(vibratoDepth.gain, hzOf(midi) * MIX.lead.vibrato, t + 0.2, 0.1);
     },

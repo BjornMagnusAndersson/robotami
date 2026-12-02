@@ -100,27 +100,29 @@ export const SONGS = {
 
   // the workshop radio: calm F major, a slow lilt, the borrowed B♭ minor for a bittersweet moment
   radio: {
-    bpm: 90, level: 0.75, rounds: 2,
+    // soft: the gentle lead (a hollow square, filtered low); the tune sits an octave lower than the other songs, in
+    // short phrases with room to breathe, and there's no fast arpeggio – a calm radio, nothing that whines on and on
+    bpm: 90, level: 0.75, rounds: 2, soft: true,
     sections: {
       A: {
-        bars: 4, chords: 'Fmaj7 Am7 Bbmaj7 Bbm6', kick: 'x.....g.x.......', snare: '....g.......g...', hat: '..g...g...g...g.',
+        bars: 4, chords: 'Fmaj7 Am7 Bbmaj7 Bbm6', kick: 'x.....g.x.......', snare: '....g.......g...', hat: 'g.x.g.x.g.x.g.x.',
         bass: '1--.5--.8--.5--.', pad: HOLD_BAR,
-        lead: 'A4 - - - C5 - - - E5 - - - - - - -|G5 - - - E5 - - - C5 - - - - - D5 -|'
-          + 'D5 - - - - - - - F5 - - - A5 - - -|G5 - - - - - - - F5 - - - Db5 - - -',
+        lead: 'A3 - - . C4 - - . E4 - - - - . . .|G4 - - . E4 - - . C4 - - - . . D4 -|'
+          + 'D4 - - - - . . . F4 - - . A4 - - .|G4 - - - - . . . F4 - - . Db4 - - .',
       },
       B: {
-        from: 'A', chords: 'Dm7 Gm7 C7sus4 C7', arp: '1.3.5.7.8.7.5.3.',
-        lead: 'F5 - - - A5 - - - C6 - - - A5 - - -|Bb5 - - - A5 - - - G5 - - - F5 - - -|'
-          + 'F5 - - - - - - - G5 - - - Bb5 - - -|E5 - - - - - - - G5 - - - Bb5 - A5 -',
+        from: 'A', chords: 'Dm7 Gm7 C7sus4 C7',
+        lead: 'F4 - - . A4 - - . C5 - - . A4 - - .|Bb4 - - . A4 - - . G4 - - . F4 - - .|'
+          + 'F4 - - - - . . . G4 - - . Bb4 - - .|E4 - - - - . . . G4 - - . Bb4 - A4 -',
       },
       A2: {
-        from: 'A', arp: '1.3.5.7.8.7.5.3.',
-        lead: 'C6 - - - A5 - - - E5 - - - - - - -|E5 - - - G5 - - - C6 - - - - - B5 -|'
-          + 'A5 - - - - - - - F5 - - - D5 - - -|Db5 - - - - - - - F5 - - - G5 - - -',
+        from: 'A',
+        lead: 'C5 - - . A4 - - . E4 - - - - . . .|E4 - - . G4 - - . C5 - - - . . B4 -|'
+          + 'A4 - - - - . . . F4 - - . D4 - - .|Db4 - - - - . . . F4 - - . G4 - - .',
       },
     },
     order: 'A B A2 B', loop: 0,
-    end: { chord: 'Fmaj7', lead: 'A5' },
+    end: { chord: 'Fmaj7', lead: 'A4' },
   },
 
   // fanfare: the robot is assembled (♭VI – ♭VII – I, with a snare roll)

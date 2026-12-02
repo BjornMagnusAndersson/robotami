@@ -43,6 +43,7 @@ import { T } from '../src/text/is.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
 import { GIFTS } from '../src/rewards/gifts.js';
+import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
@@ -396,14 +397,16 @@ try {
   //     (about −24: it is background), the fanfares −24…−18 – a game's whole mix on a tablet aims at −16…−18 LUFS
   //     (GANG/IESD, Wwise), and the music sits under the sounds;
   //   - band balance near what music's long-term spectrum gives (about −4.5 dB per octave: 74/19/7 % of the energy
-  //     under 250 Hz / to 2 kHz / above): lows 55–85 %, mids 12–40 %, highs 2–15 %;
+  //     under 250 Hz / to 2 kHz / above): lows 55–85 %, mids 12–40 %, highs 2–15 % – a calm song with the soft lead
+  //     (the radio) may be darker, highs from 0.5 %: its bright first version grated on the owner's ears (2026-12-02);
   //   - the kick within 3 ms of the 16th-note grid (a running sine's phase alone moves the first loud sample ~1 ms),
   //     no click in the smooth voices, a seamless loop (±1.5 dB), silence at both ends
   const music = await measureMusic(page);
   for (const [key, m] of Object.entries(music)) {
     const range = key === 'radio' ? [-27, -22] : ['built', 'gift'].includes(key) ? [-24, -18] : [-23, -18];
+    const highs = SONGS[key].soft ? 0.005 : 0.02;
     ok(m.peak < 0.6 && m.lufs > range[0] && m.lufs < range[1] && m.bands.low > 0.55 && m.bands.low < 0.85 && m.bands.mid > 0.12
-      && m.bands.mid < 0.4 && m.bands.high > 0.02 && m.bands.high < 0.15 && m.hits > 0 && m.grid < 3 && m.rough < 0.04
+      && m.bands.mid < 0.4 && m.bands.high > highs && m.bands.high < 0.15 && m.hits > 0 && m.grid < 3 && m.rough < 0.04
       && (m.seam === undefined || Math.abs(m.seam) < 1.5) && m.edges < 0.001, `music ${describe(key, m)}`);
   }
   ok(Math.abs(music['dance-1'].lufs - music.hall.lufs) < 2, 'the dance and the hall are about as loud');
