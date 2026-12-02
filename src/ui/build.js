@@ -181,11 +181,17 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     return spots.map(s => {
       point.copy(s.pos).applyMatrix4(matrixWorld);
       const facing = dir.copy(s.normal).transformDirection(matrixWorld).dot(eye.subVectors(camera.position, point).normalize());
-      return { ...toScreen(point, { x: 0, y: 0 }), facing };
+      return toScreen(point, { x: 0, y: 0, facing });
     });
   }
 
-  /** A point of the world (changed) on the screen, written into out: { x, y } in pixels. @param {Vector3} p */
+  /**
+   * A point of the world (changed) on the screen, written into out: { x, y } in pixels.
+   * @template {{ x: number, y: number }} O
+   * @param {Vector3} p
+   * @param {O} out
+   * @returns {O}
+   */
   function toScreen(p, out) {
     p.project(camera);
     out.x = ((p.x + 1) / 2) * innerWidth; out.y = ((1 - p.y) / 2) * innerHeight;
