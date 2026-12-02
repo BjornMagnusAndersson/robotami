@@ -1,0 +1,156 @@
+/* The garage (built by ui/garage.js): the "Bílskúr" button, the hologram shelf with a card per robot, the views for a
+   new robot, the bin and share codes, and the name plate in the shop. --gcard is one card's width (a touch target). */
+:root { --gcard: 140px; }
+
+.gr-ico { flex: none; width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.gr-ico .f { fill: currentColor; stroke: none; }
+.gr-ico .thick { stroke-width: 5; }
+
+/* The button: on the right above Prófa, only in the shop. While painting or building it steps aside; while the garage
+   is open Prófa does, and the button (now "Búið") takes Prófa's place */
+#garageOpen {
+  display: none; position: fixed; right: var(--edge); bottom: calc(var(--low) + 110px); align-items: center; gap: 10px;
+  min-height: 96px; padding: 0 26px 0 16px; background-color: var(--panel); font: 700 30px var(--title); color: var(--cyan-hi);
+}
+body[data-place=shop] #garageOpen { display: flex; animation: rise-in .5s ease both; }
+body[data-show] #garageOpen, body:has(#paint:not([hidden]), #build:not([hidden])) #garageOpen { display: none; }
+body:has(#garage:not([hidden])) #test { display: none; }
+body:has(#garage:not([hidden])) #garageOpen { bottom: var(--low); color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .28); }
+
+/* The name plate: the name of the robot on the pad, a strip of hologram light over the front of the pad */
+#robotName {
+  display: none; position: fixed; left: 50%; bottom: calc(var(--low) + 118px); translate: -50% 0; max-width: min(440px, 52vw);
+  padding: 6px 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  font: 700 28px/1.2 var(--title); letter-spacing: .06em; color: var(--cyan-hi); text-shadow: 0 0 12px rgba(63, 216, 255, .8);
+  background: linear-gradient(90deg, transparent, rgba(6, 24, 38, .85) 18%, rgba(6, 24, 38, .85) 82%, transparent);
+  border-block: 1.5px solid; border-image: linear-gradient(90deg, transparent, var(--cyan), transparent) 1;
+}
+body[data-place=shop] #robotName { display: block; }
+body[data-show] #robotName, body:has(.panel:not([hidden])) #robotName { display: none; }
+
+/* The panel: on the right in landscape (under the gear, above the button), along the bottom in portrait */
+#garage {
+  --top: calc(max(24px, env(safe-area-inset-top)) + 86px);
+  inset: var(--top) var(--edge) auto auto; max-height: calc(100vh - var(--top) - var(--low) - 110px);
+  width: calc(3 * var(--gcard) + 2 * 10px + 36px); padding: 14px 18px; overflow: hidden;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px;
+  background-color: rgba(6, 24, 38, .9);
+  box-shadow: 0 0 30px rgba(63, 216, 255, .12), inset 0 0 40px rgba(63, 216, 255, .06);
+  animation: gr-in .3s cubic-bezier(.3, 1.3, .5, 1);
+}
+@keyframes gr-in { from { opacity: 0; transform: translateX(30px); } }
+@media (orientation: portrait) {
+  #garage { inset: auto var(--edge) calc(var(--low) + 110px) var(--edge); width: auto; max-height: min(54vh, 640px); }
+  @keyframes gr-in { from { opacity: 0; transform: translateY(30px); } }
+}
+
+/* The head: "Á pallinum" over the name of the robot on the pad (tap it to type), the count and the bin; in the other
+   views a back arrow and the view's title */
+.gr-head { display: flex; align-items: center; gap: 12px; min-height: 76px; }
+.gr-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.gr-who small { font: 700 15px var(--title); letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
+.gr-name {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px;
+  border-bottom: 2px solid rgba(255, 194, 71, .55); background: linear-gradient(0deg, rgba(255, 194, 71, .1), transparent 70%);
+}
+.gr-name .gr-ico { width: 30px; height: 30px; color: var(--gold); opacity: .8; }
+#garageName {
+  flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; outline: none; background: none; border-radius: 0;
+  font: 700 30px var(--title); color: var(--gold); text-shadow: 0 0 10px rgba(255, 194, 71, .45);
+  -webkit-user-select: text; user-select: text; touch-action: manipulation;
+}
+#garageName::placeholder { color: rgba(255, 194, 71, .45); }
+.gr-count { font: 700 20px var(--title); color: var(--cyan-hi); white-space: nowrap; }
+.gr-head > button { position: relative; display: grid; place-items: center; flex: none; width: 84px; min-width: 0; min-height: 76px; padding: 0; color: var(--cyan-hi); }
+.gr-head > button .gr-ico { width: 44px; height: 44px; }
+#garageBin b {
+  position: absolute; top: -10px; right: -10px; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 17px;
+  background: var(--cyan); color: #04121c; font: 700 22px/34px var(--title); text-align: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+}
+#garageBin b:empty { display: none; }
+#garage .gr-title { flex: 1; margin: 0; font: 700 30px var(--title); color: var(--gold); }
+#garage[data-view=shelf] :is(.gr-back, .gr-title), #garage:not([data-view=shelf]) :is(.gr-who, .gr-count, #garageBin, .gr-acts) { display: none; }
+#garage:not([data-view=shelf]) { grid-template-rows: auto minmax(0, 1fr); }
+
+/* The name machine: two windows where words roll past and stop, joined by a dash */
+.gr-reels { display: flex; align-items: center; gap: 6px; height: 54px; }
+.gr-reels > span {
+  height: 52px; overflow: hidden; padding: 0 12px; border: 1.5px solid var(--gold); border-radius: 8px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .6), rgba(255, 194, 71, .12) 50%, rgba(0, 0, 0, .6));
+  box-shadow: 0 0 14px rgba(255, 194, 71, .35), inset 0 0 10px rgba(0, 0, 0, .8);
+}
+.gr-reels i { display: block; }
+.gr-reels em { display: block; height: 52px; font: 700 28px/52px var(--title); font-style: normal; text-align: center; color: var(--gold); text-shadow: 0 0 10px rgba(255, 194, 71, .6); }
+.gr-reels b { font: 700 30px var(--title); color: var(--gold); }
+
+/* The shelf: cards in rows; a line of light under each row is the shelf they stand on */
+.gr-body { min-height: 0; overflow: hidden auto; touch-action: pan-y; padding: 4px 8px 14px; margin: 0 -8px; }
+.gr-cards { display: grid; grid-template-columns: repeat(auto-fill, var(--gcard)); gap: 18px 10px; justify-content: center; }
+.gr-card {
+  position: relative; display: grid; grid-template-rows: 1fr auto auto; justify-items: center; align-items: end; gap: 1px;
+  width: var(--gcard); height: 176px; min-width: 0; min-height: 0; padding: 4px 6px 9px; border-radius: 10px;
+  border: 1px solid rgba(63, 216, 255, .28); color: var(--text);
+  background:
+    radial-gradient(ellipse 58% 13% at 50% 66%, rgba(63, 216, 255, .55), transparent 70%),
+    linear-gradient(0deg, rgba(63, 216, 255, .2), rgba(63, 216, 255, .03) 60%, transparent);
+}
+.gr-card::after {
+  content: ''; position: absolute; left: -5px; right: -5px; bottom: -8px; height: 3px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(63, 216, 255, .25), var(--cyan-hi) 50%, rgba(63, 216, 255, .25));
+  box-shadow: 0 0 8px var(--cyan), 0 0 20px rgba(63, 216, 255, .55);
+}
+.gr-card b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 19px/1.2 var(--title); color: var(--cyan-hi); }
+.gr-card small { font: 800 15px/1.2 var(--read); color: rgba(232, 251, 255, .7); }
+.gr-pic { position: relative; display: grid; place-items: center; width: 118px; height: 118px; }
+.gr-pic img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .7)); }
+.gr-pic::after {                     /* faint scanlines: the robots on the shelf are holograms */
+  content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: repeating-linear-gradient(0deg, rgba(63, 216, 255, .07) 0 1px, transparent 1px 3px);
+}
+.gr-pic:has(img[hidden])::before {   /* while a picture is being made: a frame with a line of light scanning it */
+  content: ''; position: absolute; inset: 18px; border: 1.5px dashed rgba(63, 216, 255, .5); border-radius: 8px;
+  background: linear-gradient(180deg, transparent 45%, rgba(63, 216, 255, .5) 50%, transparent 55%) 0 0 / 100% 200%;
+  animation: b-scan 1.2s linear infinite;
+}
+/* the robot on the pad: gold */
+.gr-card[aria-pressed="true"] {
+  border-color: var(--gold); box-shadow: 0 0 20px rgba(255, 194, 71, .35), inset 0 0 18px rgba(255, 194, 71, .12);
+  background:
+    radial-gradient(ellipse 58% 13% at 50% 66%, rgba(255, 194, 71, .7), transparent 70%),
+    linear-gradient(0deg, rgba(255, 194, 71, .24), rgba(255, 194, 71, .04) 60%, transparent);
+}
+.gr-card[aria-pressed="true"] b { color: var(--gold); }
+.gr-card[aria-pressed="true"]::before {
+  content: ''; position: absolute; top: 7px; left: 7px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--gold); box-shadow: 0 0 10px var(--gold);
+}
+/* a new robot, a base to start from, a robot from a code: a dashed hologram slot */
+.gr-new, .gr-base[data-code] { border-style: dashed; color: var(--cyan-hi); }
+.gr-new > .gr-ico, .gr-base > .gr-ico { width: 76px; height: 76px; align-self: center; filter: drop-shadow(0 0 8px rgba(63, 216, 255, .7)); }
+.gr-new { grid-template-rows: 1fr auto; }
+/* a robot this game can't build (its base is from a newer game): a "?" instead of a picture */
+.gr-unknown .gr-pic { color: rgba(232, 251, 255, .45); }
+.gr-unknown .gr-pic .gr-ico { width: 70px; height: 70px; }
+.gr-hint { margin: 2px 0 14px; font: 800 21px/1.3 var(--read); color: var(--cyan-hi); text-align: center; }
+
+/* The robot on the pad: name machine, copy, share, throw away */
+.gr-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gr-acts button {
+  display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 96px; padding: 4px 0;
+  font: 700 18px/1.1 var(--title); color: var(--cyan-hi); background-color: rgba(6, 24, 38, .6);
+}
+.gr-acts .gr-ico { width: 46px; height: 46px; }
+.gr-acts [data-act="remove"] { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 70%, transparent); }
+.gr-acts [data-act="spin"] { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 70%, transparent); }
+.gr-acts button:disabled { opacity: .35; }
+
+/* A share code (shown big, to copy or send) and the field to paste one into */
+.gr-code {
+  display: block; width: 100%; padding: 12px 14px; resize: none; border: 1.5px solid rgba(63, 216, 255, .55); border-radius: 8px;
+  background: rgba(0, 0, 0, .4); color: var(--cyan-hi); font: 600 20px/1.35 ui-monospace, Menlo, monospace; word-break: break-all;
+  outline: none; -webkit-user-select: text; user-select: text; touch-action: manipulation;
+}
+.gr-code::placeholder { color: rgba(159, 240, 255, .45); font-family: var(--read); font-weight: 800; }
+.gr-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.gr-row button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 96px; font: 700 26px var(--title); color: var(--cyan-hi); }
+.gr-row [data-fetch], .gr-row [data-copy] { color: var(--gold); border-color: var(--gold); background: rgba(255, 194, 71, .12); }

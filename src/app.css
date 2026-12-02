@@ -5,6 +5,7 @@
 @import './ui/paint.css';
 @import './ui/build.css';
 @import './ui/delivery.css';
+@import './ui/garage.css';
 @font-face { font-family: 'Oxanium'; font-weight: 700; font-display: block; src: url(@fontsource/oxanium/files/oxanium-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Nunito'; font-weight: 800; font-display: block; src: url(@fontsource/nunito/files/nunito-latin-800-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Andika'; font-weight: 700; font-display: block; src: url(@fontsource/andika/files/andika-latin-700-normal.woff2) format('woff2'); }

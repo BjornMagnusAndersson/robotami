@@ -34,6 +34,10 @@ import { smooth } from './core/ease.js';
 import { createPaint } from './ui/paint.js';
 import { createBuild } from './ui/build.js';
 import { createDelivery } from './ui/delivery.js';
+import { createGarage } from './ui/garage.js';
+import { createPictures } from './workshop/pictures.js';
+import { padReady, freshId } from './workshop/garage.js';
+import { starterRobot } from './parts/starter.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
@@ -114,12 +118,18 @@ async function boot() {
 
   // the places: each keeps its scene, camera control and look; the hall gets its test drive when first opened
   const shop = await createShop(renderer);
-  const bench = createBench({ game, shop, calm });     // his robot on the pad: every change to it goes through here
+  // his robot on the pad (every change to it goes through the bench): one the game can build (B-013)
+  game.state.robots = padReady(game.state.robots, starterRobot(), freshId());
+  const bench = createBench({ game, shop, calm });
   const built = bench.show();
   const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
   let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
-  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, onOpen: () => build.close() });
+  // the shop's jobs (paint, build, garage …): one at a time – opening one closes the others
+  const jobs = new Set();
+  /** Close every job of the shop but `open` (null: all of them). */
+  const alone = open => { for (const job of jobs) if (job !== open) job.close(); };
+  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, onOpen: () => alone(paint) });
 
   let compiling = Promise.resolve();
   /**
@@ -129,9 +139,12 @@ async function boot() {
    */
   const compile = (object, scene) => (compiling = compiling.catch(() => {}).then(() => renderer.compileAsync(object, camera, scene)));
 
-  // the build screen (one job at a time: opening it closes the paint panel, and the other way round); the parts'
-  // pictures for its tray are made in the background from now on
-  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, renderer, prepare: compile, onOpen: () => paint.close() });
+  // pictures of parts and robots, drawn by the one renderer; the parts' pictures for the build screen's tray are
+  // made in the background from now on
+  const pictures = createPictures({ renderer, environment: shop.scene.environment, prepare: compile });
+  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare: compile, onOpen: () => alone(build) });
+  const garage = createGarage({ game, bench, hannes, pictures, orbit: places.shop.orbit, calm, onOpen: () => alone(garage) });
+  jobs.add(paint).add(build).add(garage);
 
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, calm, prepare: object => compile(object, shop.scene) });
@@ -155,7 +168,7 @@ async function boot() {
     delete document.body.dataset.show;
     if (!skipped) hannes.say('success', 'assembled', { icon: 'robot' });
     setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
-    setTimeout(() => { if (here === places.shop && !paint.isOpen && !build.isOpen && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+    setTimeout(() => { if (here === places.shop && ![...jobs].some(job => job.isOpen) && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
   }
 
   let drawnCalmly = false;                              // a still place is drawn at 30 fps right now (see the frame loop)
@@ -214,8 +227,7 @@ async function boot() {
     if (next?.physics) await freshDrive(next);
     if (next) {
       here.drive?.leave();
-      paint.close();                         // leaving the shop: the paint panel and the build screen close
-      build.close();
+      alone(null);                           // leaving the shop: its jobs close
       here = next;
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
       pipeline.dispose();

@@ -82,6 +82,20 @@ export const ICONS = {
   weight: '<path class="thick" d="M17 19.5a7 7 0 1 1 14 0"/><path class="f" d="M13.5 18h21l5 24h-31Z"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner
   crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
+  // the garage: the building with its roll-up door; a new robot (+), copy (two cards), share (out of a box), the
+  // recycle bin, back, a code (</>), paste (a clipboard), the name machine (two wheels and a lever), a pencil (the
+  // name) and a robot this game doesn't know (?)
+  garage: '<path class="thick" d="M4 21L24 7l20 14"/><path d="M9 18v24h30V18"/><path d="M15 42V25h18v17M15 30.5h18M15 36h18"/>',
+  plus: '<path class="thick" d="M24 9v30M9 24h30"/>',
+  copy: '<rect x="15" y="15" width="25" height="27" rx="5"/><path d="M33 15v-4a5 5 0 0 0-5-5H13a5 5 0 0 0-5 5v19a5 5 0 0 0 5 5h2"/>',
+  share: '<path d="M16 20h-5v22h26V20h-5"/><path class="thick" d="M24 31V5M16.5 12.5L24 5l7.5 7.5"/>',
+  trash: '<path d="M7 12h34M19 12V7h10v5M11.5 12l2.5 30h20l2.5-30M20 19v16M28 19v16"/>',
+  back: '<path class="thick" d="M40 24H10M20 13L9 24l11 11"/>',
+  code: '<path class="thick" d="M15 14L5 24l10 10M33 14l10 10-10 10M27.5 9l-7 30"/>',
+  paste: '<rect x="9" y="8" width="30" height="36" rx="5"/><rect class="f" x="17" y="4" width="14" height="8" rx="3"/><path d="M16 22h16M16 29h16M16 36h10"/>',
+  slots: '<rect x="3" y="11" width="35" height="27" rx="5"/><path d="M15 11v27M26 11v27M38 20h5V9"/><circle class="f" cx="43" cy="7" r="3.5"/><path class="thick" d="M7 22h4M18.5 22h4M30 22h4"/><path d="M7 29h4M18.5 29h4M30 29h4"/>',
+  pencil: '<path d="M32 7l9 9-24 24-11 2 2-11Z"/><path d="M27 12l9 9"/>',
+  unknown: '<circle cx="24" cy="24" r="19"/><path class="thick" d="M17.5 19a6.5 6.5 0 1 1 9.5 5.8c-2 1-3 2.4-3 4.7v1"/><circle class="f" cx="24" cy="36.5" r="2.8"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

@@ -7,14 +7,13 @@
    who listens (onChange), so markers and panels follow.
    His robot is the first in the save – or the ready starter robot
    until he has changed anything; the first change saves it under an
-   id of its own.
+   id of its own. The garage (src/workshop/garage.js) brings another
+   robot first in the save and calls bring() to put it on the pad.
    --------------------------------------------------------------- */
 import { starterRobot } from '../parts/starter.js';
 import { keepRobot } from './repaint.js';
 import { createHistory } from './edit.js';
-
-/** A new id for a saved robot (the time and a random bit, so two are never the same). */
-const freshId = () => `r${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+import { freshId } from './garage.js';
 
 /**
  * Make the workbench. game: { state, persist() }; shop: the shop scene (showRobot, assemble); calm(): true when
@@ -28,10 +27,13 @@ export function createBench({ game, shop, calm }) {
   /** His robot as saved: the first in the save, or the ready car. The same robot is always the same object. */
   const robot = () => game.state.robots[0] ?? (readyCar ??= starterRobot());
 
-  /** Build the robot on the pad again; `added` parts (numbers) arrive with the assembly show. Tell the listeners. */
+  /**
+   * Build the robot on the pad again; `added` parts (numbers) arrive with the assembly show – all of them when it is
+   * null. Tell the listeners. Returns the show (or null).
+   */
   function rebuild(added = [], onDone) {
     built = shop.showRobot(robot());
-    const show = added.length ? shop.assemble(built, { parts: added, calm: calm(), onDone }) : null;
+    const show = added === null || added.length ? shop.assemble(built, { parts: added, calm: calm(), onDone }) : null;
     if (!show) onDone?.();
     for (const fn of listeners) fn(built);
     return show;
@@ -62,14 +64,29 @@ export function createBench({ game, shop, calm }) {
       return rebuild(added, onDone);
     },
 
-    /** Undo the last change (the robot keeps its id). Returns true if there was one. */
+    /** Undo the last change (the robot keeps its id and its name). Returns true if there was one. */
     undo() {
       const before = history.undo();
       if (!before) return false;
-      game.state.robots[0] = { ...before, id: robot().id };
+      game.state.robots[0] = { ...before, id: robot().id, name: robot().name };
       game.persist();
       rebuild();
       return true;
+    },
+
+    /** Give his robot a new name (saved; nothing to build again, and not a change undo takes back). */
+    rename(name) {
+      keepRobot(game.state.robots, { ...robot(), name }, freshId);
+      game.persist();
+    },
+
+    /**
+     * Another robot is first in the save now (the garage put it there): undo forgets the last robot's changes, and
+     * the new one is put together on the pad with the whole assembly show. Returns the show.
+     */
+    bring(onDone) {
+      history.clear();
+      return rebuild(null, onDone);
     },
 
     /** Call fn(built) every time the robot on the pad is built again. */

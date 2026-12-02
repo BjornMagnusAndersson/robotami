@@ -43,6 +43,20 @@ export const T = {
     noSide: 'Hinum megin er ekkert laust pláss.',    // CHECK  "there's no free spot on the other side" (mirror can't)
     socketTaken: 'Eitthvað situr þarna nú þegar.',   // CHECK  "something already sits there"
     baseStays: 'Botninn ber allt hitt – hann er kyrr.', // CHECK  "the base carries everything else – it stays" (the first part can't be turned, mirrored or taken off)
+    garageTip: 'Hér búa vélmennin þín!',             // CHECK  "here live your robots!" (when the garage first opens)
+    garageFull: 'Bílskúrinn er fullur! Hentu einu fyrst.', // CHECK  "the garage is full! throw one away first" (12 robots)
+    lastRobot: 'Síðasta vélmennið verður að vera kyrrt!', // CHECK  "the last robot must stay!" (he can't throw away his only robot)
+    pickBase: 'Veldu botn fyrir nýja vélmennið!',    // CHECK  "choose a base for the new robot"
+    newRobot: 'Nýtt vélmenni! Smíðaðu nú á það.',    // CHECK  "a new robot! now build onto it"
+    copied: 'Afrit! Breyttu því eins og þú vilt.',   // CHECK  "a copy! change it as you like"
+    binned: 'Í ruslið! Þú getur sótt það aftur.',    // CHECK  "into the bin! you can fetch it back"
+    restored: 'Komið aftur úr ruslinu!',              // CHECK  "back from the bin!"
+    unknownBase: 'Ég þekki ekki botninn á þessu.',    // CHECK  "I don't know this one's base" (a robot from a newer game: B-013)
+    codeShown: 'Sendu kóðann til vinar!',             // CHECK  "send the code to a friend!"
+    codeCopied: 'Kóðinn er kominn í minnið!',         // CHECK  "the code is copied" (on the clipboard)
+    codeIn: 'Vélmennið kom með kóðanum!',             // CHECK  "the robot came with the code!" (a pasted code made a robot)
+    codeBad: 'Þessi kóði virkar ekki. Prófaðu aftur!', // CHECK  "this code doesn't work. try again!" (RA-S07)
+    nameNew: 'Flott nafn!',                           // CHECK  "cool name!" (after he named a robot or spun the name machine)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -183,6 +197,43 @@ export const T = {
     sensor: 'Finnur hvað er í kring.',              // CHECK  "feels what is around"
     look: 'Gerir vélmennið flottara.',              // CHECK  "makes the robot cooler"
   },
+
+  // the garage (Bílskúr): a hologram shelf with his robots (src/ui/garage.js)
+  garage: {
+    open: 'Bílskúr',                                // CHECK  the button that opens it ("Búið" while it is open)
+    onPad: 'Á pallinum',                            // CHECK  "on the pad": over the name of the robot on the assembly pad
+    rename: 'Breyta nafni',                         // CHECK  the name field (for screen readers)
+    unnamed: 'Vélmenni',                            // CHECK  "robot": a robot without a name (and a new robot's name, with a number)
+    newRobot: 'Nýtt',                               // CHECK  the card that makes a new robot
+    copy: 'Afrita',                                 // CHECK  copy the robot on the pad
+    share: 'Deila',                                 // CHECK  share the robot on the pad (its code)
+    remove: 'Henda',                                // CHECK  throw the robot on the pad into the bin
+    nameMachine: 'Nafnavél',                        // CHECK  "name machine": spins a fun name
+    bin: 'Ruslið',                                  // CHECK  the recycle bin (the last 5 robots thrown away)
+    binEmpty: 'Ruslið er tómt.',                    // CHECK  "the bin is empty"
+    binTip: 'Pikkaðu á vélmenni til að sækja það.', // CHECK  "tap a robot to fetch it back"
+    pickBase: 'Veldu botn',                         // CHECK  "choose a base" (the heading over the bases)
+    fromCode: 'Úr kóða',                            // CHECK  "from a code": a robot someone shared
+    code: 'Vélmennakóði',                           // CHECK  "robot code" (the heading over a share code)
+    copyCode: 'Afrita kóða',                        // CHECK  copy the code to the clipboard
+    send: 'Senda',                                  // CHECK  send it (the iPad's own share sheet)
+    pasteTitle: 'Sækja vélmenni',                   // CHECK  "fetch a robot" (the heading over the code field)
+    pasteHint: 'Límdu kóðann hér',                  // CHECK  "paste the code here" (the empty code field)
+    paste: 'Líma',                                  // CHECK  "paste" (from the clipboard)
+    fetch: 'Sækja',                                 // CHECK  "fetch": make the robot from the code
+    back: 'Til baka',                               // CHECK  back to the shelf (for screen readers)
+    part: 'hlutur',                                 // CHECK  1 hlutur (also 21, 31 …)
+    parts: 'hlutir',                                // CHECK  2, 3 … hlutir (the parts on a card)
+  },
+  // the name machine's two wheels: the first part and the second part of a name ('Bolta' + 'Bjartur' → 'Bolta-Bjartur')
+  nameFirst: [                                      // CHECK  robot words, written to go in front of a name
+    'Bolta', 'Skrúfu', 'Neista', 'Ljósa', 'Stál', 'Króm', 'Tölvu', 'Vél', 'Hjóla', 'Gír',
+    'Segul', 'Túrbó', 'Leiftur', 'Þrumu', 'Kubba', 'Píp', 'Stjörnu', 'Geisla', 'Mótor', 'Gorma',
+  ],
+  nameSecond: [                                     // CHECK  short Icelandic first names and nicknames
+    'Bjartur', 'Sóley', 'Stína', 'Kalli', 'Palli', 'Gunna', 'Siggi', 'Lilja', 'Valdi', 'Dísa',
+    'Jói', 'Bína', 'Tóti', 'Rúna', 'Dóri', 'Lóa', 'Nonni', 'Fía', 'Tobbi', 'Skotta',
+  ],
 
   // the delivery crate and its gifts (src/rewards/gifts.js): what the card says for each gift, at most 7 words
   crate: 'Sending',                                 // CHECK  the crate's number badge (for screen readers): "delivery"

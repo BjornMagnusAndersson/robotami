@@ -38,6 +38,7 @@ import { drawBlueprints } from '../gfx/blueprint.js';
 import { createDust } from '../gfx/dust.js';
 import { createSmoke } from '../gfx/smoke.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
+import { reachBelow } from '../sim/robot.js';
 import '../parts/index.js';
 import { shopProps, noShadow } from './shop-props.js';
 import { bayProps, pedestal, PAD, KEY_LAMP, HALO_Y } from './bay-props.js';
@@ -213,14 +214,15 @@ export async function createShop(renderer) {
 
   /**
    * Put a robot (saved robot data) on the turntable, replacing the one there (an assembly show still playing is
-   * ended first); problems go to the error log.
+   * ended first); problems go to the error log. A robot that reaches below its base (an arm pointing down past the
+   * wheels) is lifted by that much, so it stands on the turntable instead of sinking into it.
    * Returns what buildRobot() made: { robot (the cleaned data), group, parts, bodies }.
    */
   function showRobot(data) {
     stage.finish();
     for (const old of turntable.children.slice(1)) disposeRobot(old);
     const built = buildRobot(data, RA.report);
-    built.group.position.y = 0.3;                     // the turntable's top
+    built.group.position.y = 0.3 + reachBelow(built);  // the turntable's top
     turntable.add(built.group);
     eyes = built.group.getObjectByName('eyes') ?? null;
     antennaTip = built.group.getObjectByName('antennaTip') ?? null;

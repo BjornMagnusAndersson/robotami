@@ -39,7 +39,6 @@ import { feel } from '../core/feel.js';
 import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot } from '../workshop/edit.js';
 import { trayOf, socketSpots, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
 import { createHolograms } from '../workshop/ghost.js';
-import { createPictures } from '../workshop/pictures.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
@@ -64,11 +63,12 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 /**
  * Build the build screen and wire it up. Its button sits in the workshop's button row, after "Mála" (so it shows
  * only in the shop). bench: the workbench; shop: the shop scene (turn(), view, scene); camera and
- * orbit (src/gfx/camera.js); hannes: the helper; renderer + prepare(object, scene): for the parts' pictures and to
- * make the holograms ready on the GPU; onOpen(): called when it opens (the paint panel closes then).
+ * orbit (src/gfx/camera.js); hannes: the helper; pictures: the picture maker (src/workshop/pictures.js) for the
+ * tray's tiles; prepare(object, scene): makes the holograms ready on the GPU; onOpen(): called when it opens (the
+ * other jobs of the shop close then).
  * Returns { isOpen, close(), update(dt) }.
  */
-export function createBuild({ bench, shop, camera, orbit, hannes, renderer, prepare, onOpen }) {
+export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prepare, onOpen }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'buildOpen' });
   const undoButton = Object.assign(document.createElement('button'), { id: 'undo', disabled: true, innerHTML: icon('undo') });
   undoButton.setAttribute('aria-label', T.undo);
@@ -85,7 +85,6 @@ export function createBuild({ bench, shop, camera, orbit, hannes, renderer, prep
 
   const canvas = document.querySelector('#stage canvas'), tiles = tray.querySelector('.b-tiles');
   const holograms = createHolograms(), marker = createMarker();
-  const pictures = createPictures({ renderer, environment: shop.scene.environment, prepare });
   const raycaster = new Raycaster(), ndc = new Vector2(), plane = new Plane(), point = new Vector3(), dir = new Vector3(), eye = new Vector3();
   const box = new Box3(), ball = new Sphere(), aim = new Vector3(), menuAt = { x: 0, y: 0 };
 
