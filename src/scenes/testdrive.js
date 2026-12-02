@@ -158,18 +158,21 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * True when every joint of this kind ('wheel', 'arm', 'claw') gets power – or just joint `only` (a key) – if not,
-   * Hannes says why (once, until it is fixed).
+   * True when at least one joint of this kind ('wheel', 'arm', 'claw') gets power – or just joint `only` (a key). The
+   * ones without power simply stay still (the robot ignores them: src/sim/robot.js), so an extra wheel without a wire
+   * doesn't stop the wired ones; Hannes says why for a joint without power (once, until it is fixed).
    */
   function hasPower(kind, only = null) {
-    let dead = null;
-    for (const j of limbs.joints[kind]) if ((only === null || j.key === only) && !powered.has(j.n)) dead = j;
-    if (!dead) return true;
-    if (!warned.has(kind)) {
+    let dead = null, live = false;
+    for (const j of limbs.joints[kind]) {
+      if (only !== null && j.key !== only) continue;
+      if (powered.has(j.n)) live = true; else dead = j;
+    }
+    if (dead && !warned.has(kind)) {
       warned.add(kind);
       hannes.say('warning', NO_POWER[kind], { icon: 'plug', target: plugTarget(dead.n) });
     }
-    return false;
+    return live;
   }
 
   /** Set the wheels (forward and turn from −1 to 1; firm = hold the speed exactly: see drive() in src/sim/robot.js) – if they get power. */
@@ -181,7 +184,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /**
    * Move the arm or the claw one step towards a place along its way (src/sim/limbs.js: 0 = up or closed), with the
    * servo's whirr; only = the key of the one joint to move (else all). Returns true when there is nothing (more) to
-   * do: it is there, or it gets no power.
+   * do: it is there, or none of them gets power.
    */
   function reach(limb, place, only = null) {
     if (!hasPower(limb, only) || limbs.reach(limb, place, only)) return true;
