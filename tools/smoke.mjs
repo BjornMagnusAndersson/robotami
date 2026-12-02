@@ -45,8 +45,8 @@ let fails = 0;
 /** Print one check's result. */
 function ok(cond, msg) { fails += cond ? 0 : 1; console.log((cond ? 'PASS ' : 'FAIL ') + msg); }
 
-/** True once the physics chunk (a separate file over 2 MB, loaded in the background after the start) has been fetched. */
-const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/assets/chunk-') && r.decodedBodySize > 2e6));
+/** True once the physics engine (its WebAssembly file, loaded in the background after the start) has been fetched. */
+const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('resource').some(r => /\/assets\/rapier-\w+\.wasm$/.test(r.name)));
 
 /** Console errors, leaving out /favicon.ico (Chrome asks for it on the manifest page we seed from: a test artefact). */
 const consoleErrors = page => page.errors.filter(e => !e.endsWith('/favicon.ico'));
