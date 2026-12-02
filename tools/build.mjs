@@ -20,7 +20,7 @@
    named by its fingerprint like every game file) and lets the package fetch it: a smaller download, and the browser
    compiles it while it arrives. Its name only changes when Rapier does, so updates of the game don't download it again. */
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, rmSync, copyFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, copyFileSync, mkdirSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
@@ -134,6 +134,9 @@ const files = ['./', 'index.html', ...WEB_FILES, ...outputs.map(o => o.file), wa
 writeFinished('docs/sw.js', stamp(read('src/web/sw.js'), { "'robotami-BUILD_ID'": `'robotami-${id}'`, 'const FILES = [];': `const FILES = ${JSON.stringify(files)};` }));
 write('docs/.nojekyll', '');
 for (const f of WEB_FILES) copyFileSync(path('src/web/' + f), path('docs/' + f));
+// the page about the game (about/: a page to send to people who want to know what it is; not part of the game itself)
+rmSync(path('docs/about'), { recursive: true, force: true });
+cpSync(path('src/web/about'), path('docs/about'), { recursive: true });
 
 const kb = n => Math.round(n / 1024) + ' KB';
 console.log(`RobotAmI ${pkg.version}  build ${id}`);

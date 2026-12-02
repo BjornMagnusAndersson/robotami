@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    A built robot (src/parts/build.js) in the physics world: one Rapier
    body per rigid group, joints with motors for the moving pieces.

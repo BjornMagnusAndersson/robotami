@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The power rule (M1, the smallest honest version of DESIGN.md
    "Power and wires"): a part that uses power (a motor, servo, claw …)

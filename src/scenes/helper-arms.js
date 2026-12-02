@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The gantry and Hannes's two helper arms: industrial robot arms
    hanging from a rail on a steel portal over the assembly pad. They

@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Blueprints: CAD-style drawings of robot parts on blue paper, for the
    workshop walls. Everything is drawn by the GPU from shapes and lines

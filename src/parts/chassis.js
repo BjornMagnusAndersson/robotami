@@ -134,7 +134,7 @@ const WHEEL4 = { sides: 12, treads: 8 };
 
 /** The 4-wheeler's fixed shapes (everything but the wheels). */
 function car4Body(paint) {
-  const g = new Group(), seam = glow(CYAN, 2), dark = rubber();
+  const g = new Group(), seam = glow(CYAN, 2);
   g.add(at(box(3.0, 0.42, 4.5, paint.metal), 0, 0.82, 0));                               // frame
   g.add(at(roundBox(3.4, 0.45, 4.8, paint.metal, 0.12, 1), 0, 1.13, 0));                 // body
   g.add(at(box(3.2, 0.03, 4.6, seam), 0, 1.36, 0));                                     // light seam

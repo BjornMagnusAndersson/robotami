@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Gifts: things that arrive in the delivery crate in the workshop.
    A gift is data:

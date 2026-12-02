@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Baking: many small meshes become a few big ones.
    Every mesh costs the GPU a "draw call" in each pass (shadow, depth

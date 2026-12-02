@@ -119,7 +119,7 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
   }
   setQuality(tier);
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     render: () => pipeline.render(),
     ssr: tier.ssr,
     setQuality,
@@ -134,5 +134,5 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
       sun.shadow.map?.dispose();
       release(scene);
     },
-  };
+  });
 }

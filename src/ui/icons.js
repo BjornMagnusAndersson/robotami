@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Our own icon drawings, shared by Hannes and the buttons. Each is SVG
    on a 48 × 48 grid: lines take the current text colour; class "f"

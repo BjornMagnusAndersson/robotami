@@ -1,3 +1,4 @@
+// @ts-check
 /* Every Icelandic word the player sees, in one place so it can be proofread.
    Keys are English. Text marked // CHECK has not been approved by the owner yet. */
 export const T = {

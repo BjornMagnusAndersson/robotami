@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    A robot as saved data, and where each of its parts sits.
 
@@ -34,6 +35,10 @@ const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 /**
  * A part's paint with every slot checked: a known colour key, or the part's default; stripes with an unknown pattern
  * are left off. Unknown keys are reported (RA-S06) – they mean someone renamed a colour or a pattern.
+ * @param {Paint} p
+ * @param {PartDef} def
+ * @param {LogProblem} report
+ * @returns {Paint}
  */
 function cleanPaint(p, def, report) {
   const want = { ...def.paint, ...(isObj(p) ? p : {}) };
@@ -56,6 +61,9 @@ function cleanPaint(p, def, report) {
  * Turn whatever was saved (or came in a share code) into a robot the game can build. Unknown parts, sockets and
  * colours are left out and reported (RA-S06); a part whose parent is gone falls off with it; one part per socket;
  * at most MAX_PARTS parts; wires only from a power source to a part that uses power.
+ * @param {SavedRobot} r
+ * @param {LogProblem} report
+ * @returns {SavedRobot}
  */
 export function cleanRobot(r, report) {
   const out = { id: String(r?.id ?? ''), v: ROBOT_VERSION, name: typeof r?.name === 'string' ? r.name.slice(0, 40) : '', parts: [], wires: [] };
@@ -98,7 +106,11 @@ const H = Math.SQRT1_2;
 // quarter turns about +Y as exact quaternions (no sin/cos), so every browser places parts on the very same bits
 const QUARTER_TURNS = [[0, 0, 0, 1], [0, H, 0, H], [0, 1, 0, 0], [0, H, 0, -H]];
 
-/** The matrix that puts a part on a socket: origin at the socket, +Y along its normal, then `turn` quarter turns. */
+/**
+ * The matrix that puts a part on a socket: origin at the socket, +Y along its normal, then `turn` quarter turns.
+ * @param {Socket} socket
+ * @param {number} turn
+ */
 export function onSocket(socket, turn) {
   const align = new Quaternion().setFromUnitVectors(UP, new Vector3(...socket.normal));
   const spin = new Quaternion(...QUARTER_TURNS[turn]);
@@ -110,9 +122,11 @@ export function onSocket(socket, turn) {
  * Returns { parts: [{ n, def, paint, matrix, group }], groups: Map key → { key, frame, parent, joint } }.
  * matrix = the part in robot space; group = the key of the rigid group it belongs to;
  * frame = the group's frame in robot space (a shift); joint = { part n, link name, link def, axis in robot space }.
+ * @param {SavedRobot} robot  a cleaned robot (cleanRobot)
  */
 export function placeParts(robot) {
   const groups = new Map([[MAIN, { key: MAIN, frame: new Matrix4(), parent: null, joint: null }]]);
+  /** @type {Map<number, PlacedPart>} */
   const placed = new Map();
   for (const p of robot.parts) {
     const def = PARTS.get(p.part);

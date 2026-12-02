@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Paint: the gem colours and metals (keys are saved in robots – never
    rename one; see PARTS.md "Paint" in the notes) and the shared

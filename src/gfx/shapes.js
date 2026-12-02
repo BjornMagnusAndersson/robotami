@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Shape helpers: the chunky, bevelled building blocks every part is
    made from. Geometries are shared (cached by their size), so twenty

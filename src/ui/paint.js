@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The paint screen. A "Mála" button in the shop opens a panel with
    three pages: Litur (the gem coat – or a bare metal), Málmur (the
@@ -106,6 +107,7 @@ export function paintChip(slot, key) {
  * game: { state }; bench: the workbench (his robot on the pad, src/workshop/bench.js); camera and orbit
  * (src/gfx/camera.js); hannes: the helper; modes: one mode at a time (src/ui/modes.js).
  * Returns { unlocked(), show(slot, key) }.
+ * @param {{ game: Game, bench: Bench, camera: import('three/webgpu').PerspectiveCamera, orbit: Orbit, hannes: Hannes, modes: Modes }} options
  */
 export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
   const bar = Object.assign(document.createElement('div'), { id: 'paintBar' });
@@ -119,7 +121,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
   const openButton = bar.querySelector('#paintOpen'), all = bar.querySelector('#paintAll'), partName = bar.querySelector('#paintPart');
   const name = panel.querySelector('#paintName');
   let patterns = null;              // the row of stripe pattern buttons (made by fill())
-  const canvas = document.querySelector('#stage canvas'), stars = [...sparks.children];
+  const canvas = document.querySelector('#stage canvas'), stars = /** @type {HTMLElement[]} */ ([...sparks.children]);
   const marker = createMarker(), box = new Box3(), point = new Vector3();
 
   let open = false, tab = 'main';
@@ -269,7 +271,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
 
   // the panel: a tap on a tab shows its page (from its start: on a phone the pages scroll), a tap on a colour or pattern paints
   panel.addEventListener('click', e => {
-    const b = e.target.closest('button');
+    const b = /** @type {HTMLElement} */ (e.target).closest('button');
     if (!b || dragged) return;
     if (b.dataset.tab) { tab = b.dataset.tab; play('beep'); refresh(); panel.querySelector('.p-pages').scrollTo(0, 0); } else paint(b);
   });
@@ -277,7 +279,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
   // dragging a colour or pattern: once the finger has moved a little, a copy of the button floats above it;
   // dropped on a part of the robot it paints that part (and chooses it), dropped anywhere else nothing happens
   panel.addEventListener('pointerdown', e => {
-    const b = e.target.closest('.p-page button');
+    const b = /** @type {HTMLElement} */ (e.target).closest('.p-page button');
     dragged = false;
     press = b && e.isPrimary ? { button: b, x: e.clientX, y: e.clientY, ghost: null } : null;
   });
@@ -318,7 +320,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
   bench.onChange(rebuilt);
   fill();
   openButton.innerHTML = `${ICONS.brush}<span>${T.paint}</span>`;
-  return {
+  return /** @satisfies {Sealed} */ ({
     /** A gift has brought new paints: put them in the panel. */
     unlocked() { fill(); if (open) refresh(); },
     /**
@@ -335,5 +337,5 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
       pages.scrollTo(button.offsetLeft - pages.offsetLeft - (pages.clientWidth - button.offsetWidth) / 2,
         button.offsetTop - pages.offsetTop - (pages.clientHeight - button.offsetHeight) / 2);
     },
-  };
+  });
 }

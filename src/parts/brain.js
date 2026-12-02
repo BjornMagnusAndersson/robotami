@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Brain family (Heili): one per robot. It numbers the parts, has a
    built-in tilt sensor and runs the programs. It talks to the other

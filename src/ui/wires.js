@@ -364,7 +364,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   dress(bench.built);
   openButton.innerHTML = iconSvg('plug') + T.wires;
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     /**
      * Every frame in the workshop: hide cables and markers while an assembly show plays, let sparks fly; while
      * wiring, glide the camera in, fade the light-up, and move the port rings and the unplug button to where they
@@ -393,7 +393,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
         unplug.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       }
     },
-  };
+  });
 }
 
 /** The number of the wire a drawn object belongs to (a cable piece or a plug), or null. */

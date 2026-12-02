@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    RobotAmI – start of the game.
    1. Load the save (or a fresh state).
@@ -97,6 +98,7 @@ const LOOK = {
 };
 
 const store = createStore(localStorage, RA.report);
+/** @type {Game} */
 const game = {
   state: store.load(),
   /** Save soon (several quick changes become one write). */
@@ -152,6 +154,7 @@ async function boot() {
   game.state.robots = padReady(game.state.robots, starterRobot(), freshId());
   const bench = createBench({ game, shop, calm });
   const built = bench.show();
+  /** @type {{ shop: Place, hall?: Place }} */
   const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
   /** Build the picture pipeline of the place we are in, at the quality tier's settings (the old one is freed first). */
@@ -351,7 +354,7 @@ function veil(cover, name = '') {
 const WIPE = { in: [{ transform: 'translateX(-102%)' }, { transform: 'none' }], out: [{ transform: 'none' }, { transform: 'translateX(102%)' }] };
 const FADE = { in: [{ opacity: 0 }, { opacity: 1 }], out: [{ opacity: 1 }, { opacity: 0 }] };
 
-/** Wait until the screen has been drawn `n` more times. */
+/** Wait until the screen has been drawn `n` more times. @returns {Promise<void>} */
 const frames = n => new Promise(done => { const tick = () => (--n > 0 ? requestAnimationFrame(tick) : done()); requestAnimationFrame(tick); });
 
 /**

@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    A robot's own lights: the glowing eyes, core ring and antenna tip of
    its brain (src/parts/brain.js names them) can change

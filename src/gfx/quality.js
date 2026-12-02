@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Adaptive quality: keep the game smooth by lowering resolution, never
    by making it look basic.
@@ -67,6 +68,8 @@ const MB = 1024 * 1024;
 /**
  * Graphics memory (MB) a tier needs for its pictures on a screen of width × height CSS pixels with dpr screen pixels
  * per CSS pixel: the pipeline's screen-sized pictures, the effects, the sun's shadow and a few fixed ones.
+ * @param {Tier} tier
+ * @param {Device} device
  */
 export function tierMB(tier, { width, height, dpr }) {
   const ratio = Math.min(dpr, tier.pixelRatio);
@@ -82,6 +85,7 @@ export function tierMB(tier, { width, height, dpr }) {
  * Safari doesn't). An iPad with 2–3 GB (iPad 9 and older, iPad Air 3, iPad mini 5) has a screen of at most
  * 834 × 1112 CSS pixels; newer ones (4 GB and more) have bigger screens. The iPad 9 lost its graphics at about
  * 400 MB of pictures, so it gets 240 MB: room for the browser's own pages and buffers beside the game.
+ * @param {Device} device
  */
 export function budgetMB({ width, height, memory }) {
   if (memory) return memory <= 4 ? 240 : 400;
@@ -89,23 +93,23 @@ export function budgetMB({ width, height, memory }) {
   return short >= 744 && long <= 1112 ? 240 : 400;
 }
 
-/** True on a phone: the screen's short side is under 600 CSS pixels (an iPad's is 744 or more). */
+/** True on a phone: the screen's short side is under 600 CSS pixels (an iPad's is 744 or more). @param {Device} device */
 const isPhone = ({ width, height }) => Math.min(width, height) > 0 && Math.min(width, height) < 600;
 
-/** The best tier (its index) that fits this device's memory budget (and, on a phone, 'high' at most). */
+/** The best tier (its index) that fits this device's memory budget (and, on a phone, 'high' at most). @param {Device} device */
 export function ceilingOf(device) {
   const budget = budgetMB(device), first = isPhone(device) ? PHONE_TOP : 0;
   for (let i = first; i < LOWEST; i++) if (tierMB(TIERS[i], device) <= budget) return i;
   return LOWEST;
 }
 
-/** This device's screen: CSS size, pixel ratio and (where the browser tells) memory in GB. */
+/** This device's screen: CSS size, pixel ratio and (where the browser tells) memory in GB. @returns {Device} */
 const deviceOf = () => ({
   width: globalThis.screen?.width ?? 0, height: globalThis.screen?.height ?? 0,
-  dpr: globalThis.devicePixelRatio ?? 1, memory: globalThis.navigator?.deviceMemory,
+  dpr: globalThis.devicePixelRatio ?? 1, memory: /** @type {any} */ (globalThis.navigator)?.deviceMemory,
 });
 
-/** The index of the tier with this name, or null. */
+/** The index of the tier with this name, or null. @param {string | null} name */
 const indexOf = name => { const i = TIERS.findIndex(t => t.name === name); return i < 0 ? null : i; };
 
 /**
@@ -122,7 +126,11 @@ function recall() {
   } catch (e) { return { tier: null, ceiling: 0 }; }
 }
 
-/** Remember the tier and the ceiling for the next start (not important if storage is off). */
+/**
+ * Remember the tier and the ceiling for the next start (not important if storage is off).
+ * @param {number} tier
+ * @param {number} ceiling
+ */
 function remember(tier, ceiling) {
   try { localStorage.setItem(KEY, JSON.stringify({ tier: TIERS[tier].name, ceiling: TIERS[ceiling].name })); } catch (e) { /* not important */ }
 }
@@ -131,20 +139,23 @@ function remember(tier, ceiling) {
  * Create the controller. apply(tier) changes the renderer; it is called once at the start and on every change.
  * Call frame(ms) once per full-speed frame with that frame's duration. device = { width, height, dpr, memory } (this
  * screen by default); pinned = a tier's name to start at and hold (the ?tier= address switch, for testing).
+ * @param {(tier: Tier) => void} apply
+ * @param {{ device?: Device, pinned?: string | null }} [options]
  */
 export function createQuality(apply, { device = deviceOf(), pinned = null } = {}) {
   const known = recall(), hold = indexOf(pinned);
   const top = Math.max(ceilingOf(device), known.ceiling);           // the best tier allowed here (a bigger index is cheaper)
   let index = hold ?? Math.max(top, known.tier ?? START);
   let sum = 0, count = 0, slowWindows = 0, quick = 0, age = 0, climbing = true;
+  /** @type {{ from: number, up?: boolean, ms?: number, windows?: number } | null} */
   let trial = null;             // a step being tried: { from (the tier before it), up (a climb), ms (the slow frame time), windows }
   let floor = SLOW_MS;          // windows slower than this (ms per frame) count as slow
   apply(TIERS[index]);
 
-  /** Change to tier i. */
+  /** Change to tier i. @param {number} i */
   const set = i => { index = i; apply(TIERS[index]); };
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     get tier() { return TIERS[index]; },
     /** The best tier this device may climb to. */
     get ceiling() { return TIERS[top]; },
@@ -156,6 +167,7 @@ export function createQuality(apply, { device = deviceOf(), pinned = null } = {}
     /**
      * Feed one frame's duration. Two slow windows in a row step down a tier (and the step is taken back if the window
      * after it was not clearly faster); a long run of quick windows climbs one, taken back if it makes frames slow.
+     * @param {number} ms
      */
     frame(ms) {
       age += ms;
@@ -197,5 +209,5 @@ export function createQuality(apply, { device = deviceOf(), pinned = null } = {}
       const below = Math.min(LOWEST, index + 1);
       remember(below, Math.max(below, known.ceiling));
     },
-  };
+  });
 }
