@@ -1,15 +1,18 @@
 /* Unit tests for the assembly show (src/scenes/assembly.js): its plan (order, timing, the same every time) and the
    show itself, played here without a screen on a really built robot – every part ends exactly where the robot was
    built with it, also after a skip; parts that are not being added are left alone; the calm version has no flights;
-   the helper arms never get an impossible angle. */
+   the helper arms never get an impossible angle and reach every spot a show sends them to. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group } from 'three/webgpu';
+import { Group, Vector3 } from 'three/webgpu';
 import '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { helperArms } from '../../src/scenes/helper-arms.js';
 import { createAssembly, planAssembly, SHOW, CALM } from '../../src/scenes/assembly.js';
+import { reachBelow } from '../../src/sim/robot.js';
+import { bases, newRobot } from '../../src/workshop/garage.js';
+import { BUILDS } from '../builds.mjs';
 
 const FRAME = 1 / 60;
 // thirty rack slots like the bay's: fifteen in the left back corner, then fifteen in the right
@@ -138,4 +141,27 @@ test('the calm version: no flights – a part appears close to its place and set
     assert.equal(helpers.arms.getObjectByName('arm0.carriage').position.x, -9);
   }
   assert.deepEqual(snapshot(pieces), before);
+});
+
+test('the helper arms reach every spot a show sends them to, also on the lowest and widest robots (B-020)', () => {
+  const robots = [starterRobot(), ...bases().map(d => newRobot(d.id, { id: 'r', name: 'r' })), BUILDS.plateCar(), BUILDS.bigWheelCar(), BUILDS.scoopCar()];
+  for (const data of robots) {
+    const helpers = helperArms(-9), stage = createAssembly({ helpers, slots: SLOTS }), guide = helpers.guide, tip = new Vector3();
+    let worst = 0;
+    // where the tool's tip really is (its joint, then the tip's length below it) against where the show asked for it
+    helpers.guide = (n, target, lean, turn, k) => {
+      guide(n, target, lean, turn, k);
+      if (k < 1) return;
+      helpers.arms.getObjectByName(`arm${n}.tool`).updateWorldMatrix(true, false);
+      tip.set(0, -2.2, 0).applyMatrix4(helpers.arms.getObjectByName(`arm${n}.tool`).matrixWorld);
+      worst = Math.max(worst, tip.distanceTo(new Vector3(...target)));
+    };
+    const built = buildRobot(data, (code, detail) => assert.fail(`${code} ${detail}`)), table = new Group();
+    table.rotation.y = -0.5;
+    table.position.y = 0.3;                              // the turntable's top, as in the shop
+    built.group.position.y = reachBelow(built);
+    table.add(built.group);
+    playFor(stage, helpers, stage.assemble(built).end + 0.1);
+    assert.ok(worst < 0.01, `${data.parts[0].part} with ${data.parts.length} parts: a tool missed its spot by ${worst.toFixed(2)}`);
+  }
 });

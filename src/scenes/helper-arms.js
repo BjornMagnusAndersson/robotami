@@ -29,10 +29,11 @@ import { hazard, beacon, cyan, AMBER } from '../gfx/holo.js';
 import { screenSheet } from './bay-props.js';
 import { bakeSkinned } from '../gfx/merge.js';
 
-const RAIL = { y: 18, z: -7.5, x0: -15, x1: 15 };          // underside of the rail, its depth and its ends
+const RAIL = { y: 16, z: -7.5, x0: -15, x1: 15 };          // underside of the rail, its depth and its ends
 const PILLAR_X = 16.4;                                      // the portal's legs stand at x = ±PILLAR_X
 const QUARTER = Math.PI / 2;
-const LINK = { turret: 1.1, shoulder: 1.6, upper: 6.0, fore: 5.0, wrist: 0.9, tip: 2.2 };   // joint to joint (units)
+// joint to joint (units): long enough that a tool reaches the turntable's edge, so the arms work on the lowest parts too
+const LINK = { turret: 1.1, shoulder: 1.6, upper: 7.2, fore: 6.2, wrist: 0.9, tip: 2.2 };
 const CARRIAGE_X = [-9, 9];                                // where each carriage waits on the rail
 const BESIDE = 2.2;                                         // a working arm's carriage stands this far to the side of its target
 
@@ -112,12 +113,13 @@ function arm(x, n) {
   turret.add(at(cylinder(1.0, 0.4, dark, 40), 0, 0.85, 0), at(cylinder(1.04, 0.1, light, 40), 0, 0.7, 0), at(box(2.3, 0.45, 1.6, paint, 0.18), 0, 0.45, 0));
   for (const s of [-1, 1]) turret.add(at(box(0.42, 2.0, 1.6, paint, 0.18), s * 0.98, -0.65, 0));
   // upper arm: shoulder hub, a chunky link with a dark panel, a light seam and bolts, a hose down the back
-  shoulder.add(...hub(0.75, 1.5), at(box(1.1, 5.4, 1.25, paint, 0.4), 0, -3.0, 0), at(box(0.55, 3.4, 0.1, dark, 0.05), 0, -3.0, 0.63));
-  shoulder.add(at(box(0.1, 3.0, 0.08, light, 0.03), 0, -3.0, 0.68));
-  shoulder.add(bolts([[-0.3, -1.0], [0.3, -1.0], [-0.3, -5.0], [0.3, -5.0]].map(([bx, by]) => [bx, by, 0.64, 'z']), chrome, 0.1));
-  shoulder.add(rod([0, -0.7, -0.75], [0, -5.3, -0.75], 0.13, dark));
+  const up = LINK.upper, fore = LINK.fore;
+  shoulder.add(...hub(0.75, 1.5), at(box(1.1, up - 0.6, 1.25, paint, 0.4), 0, -up / 2, 0), at(box(0.55, up - 2.6, 0.1, dark, 0.05), 0, -up / 2, 0.63));
+  shoulder.add(at(box(0.1, up - 3, 0.08, light, 0.03), 0, -up / 2, 0.68));
+  shoulder.add(bolts([[-0.3, -1.0], [0.3, -1.0], [-0.3, 1 - up], [0.3, 1 - up]].map(([bx, by]) => [bx, by, 0.64, 'z']), chrome, 0.1));
+  shoulder.add(rod([0, -0.7, -0.75], [0, 0.7 - up, -0.75], 0.13, dark));
   // forearm: elbow hub, a slimmer link with a light seam
-  elbow.add(...hub(0.62, 1.4), at(box(0.9, 4.4, 1.0, paint, 0.35), 0, -2.5, 0), at(box(0.08, 2.6, 0.08, light, 0.03), 0, -2.5, 0.52));
+  elbow.add(...hub(0.62, 1.4), at(box(0.9, fore - 0.6, 1.0, paint, 0.35), 0, -fore / 2, 0), at(box(0.08, fore - 2.4, 0.08, light, 0.03), 0, -fore / 2, 0.52));
   // wrist: hub and a motor housing; then the tool
   wrist.add(...hub(0.48, 1.1), at(cylinder(0.55, 0.3, dark, 32), 0, -0.65, 0));
   tool.add(...(n === 0 ? hand(paint) : screwdriver(paint)));
