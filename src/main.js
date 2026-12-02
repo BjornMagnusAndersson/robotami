@@ -15,7 +15,7 @@
 import { PerspectiveCamera, Timer, Vector3 } from 'three/webgpu';
 import { T } from './text/is.js';
 import { createStore } from './core/save.js';
-import { startRenderer } from './gfx/renderer.js';
+import { startRenderer, watchStart } from './gfx/renderer.js';
 import { createPipeline } from './gfx/pipeline.js';
 import { createQuality } from './gfx/quality.js';
 import { createOrbit } from './gfx/camera.js';
@@ -113,6 +113,9 @@ async function boot() {
   try { gfx = await startRenderer($('stage'), restart); }
   catch (e) { RA.report('RA-G01', '', e); $('status').textContent = T.noGraphics; RA.started(); return; }
   const { renderer, backend } = gfx;
+  // on WebGPU: if starting fails or gets stuck, or the first frames fail, start again on WebGL 2 (gfx/renderer.js)
+  const watch = watchStart(renderer, () => store.save(game.state));
+  let firstFrames = 5;                                  // the start counts as done once this many frames are drawn
 
   const camera = new PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 200);
   camera.position.set(8, 8.5, 17);
@@ -240,9 +243,6 @@ async function boot() {
     moving = false;
   }
 
-  // compile every material before the first frame, so nothing stutters the first time it appears
-  await compile(shop.scene, shop.scene);
-
   const timer = new Timer(), idle = createIdle(camera);
   // a felt bump (src/core/feel.js – the iPad's stand-in for vibration): the camera gives a short, small shake
   let shake = 0;
@@ -279,6 +279,7 @@ async function boot() {
     if (shadowDue(!pace.gap, here.stirs?.() ?? false, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }
     sinceDrawn = 0;
     pipeline.render();
+    if (firstFrames && --firstFrames === 0) watch.done();
     drawn.calls = renderer.info.render.drawCalls;
     drawn.triangles = renderer.info.render.triangles;
   });
