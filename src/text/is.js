@@ -34,6 +34,15 @@ export const T = {
     delivery: 'Sending til þín! Pikkaðu á kassann.', // CHECK  "a delivery for you! tap the crate" (a gift waits in the workshop)
     unpack: 'Sjáum hvað er í kassanum!',            // CHECK  "let's see what is in the crate" (while Hannes opens it)
     assembled: 'Vélmennið þitt er tilbúið!',        // CHECK  "your robot is ready!" (the opening show has put it together)
+    buildTip: 'Dragðu hlut á glóandi hring!',        // CHECK  "drag a part onto a glowing ring" (when the build tray first opens)
+    tapRing: 'Pikkaðu nú á glóandi hring.',          // CHECK  "now tap a glowing ring" (he tapped a part in the tray instead of dragging it)
+    partOn: 'Smellur! Nýi hluturinn er kominn á.',   // CHECK  "click! the new part is on" (after the first part he adds)
+    full: 'Vélmennið er fullsmíðað! 30 hlutir.',     // CHECK  "the robot is fully built! 30 parts" (the part limit)
+    ports: 'Heilinn er fullur – 6 tengi.',           // CHECK  "the brain is full – 6 ports" (7th part that uses power)
+    oneBrain: 'Eitt vélmenni, einn heili!',          // CHECK  "one robot, one brain!" (a second brain)
+    noSide: 'Hinum megin er ekkert laust pláss.',    // CHECK  "there's no free spot on the other side" (mirror can't)
+    socketTaken: 'Eitthvað situr þarna nú þegar.',   // CHECK  "something already sits there"
+    baseStays: 'Botninn ber allt hitt – hann er kyrr.', // CHECK  "the base carries everything else – it stays" (the first part can't be turned, mirrored or taken off)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -132,6 +141,47 @@ export const T = {
     chevron: 'Örvar',                               // CHECK  arrows
     checker: 'Köflótt',                             // CHECK
     zigzag: 'Eldingar',                             // CHECK  "lightning": one bold zigzag (a gift)
+  },
+
+  // the build screen
+  build: 'Smíða',                                   // CHECK  the button that opens the build screen ("Búið" while it is open)
+  undo: 'Afturkalla',                               // CHECK  the undo button (for screen readers; it shows an icon)
+  // the tray's tabs: one per family of parts (and the heading over its parts)
+  families: {
+    brain: 'Heili',                                 // CHECK
+    power: 'Rafmagn',                               // CHECK  batteries and other power sources
+    chassis: 'Botnar',                              // CHECK  the bases: cars, plates, boxes
+    mover: 'Hreyfing',                              // CHECK  wheels, servos – what makes things move
+    tool: 'Verkfæri',                               // CHECK  arms, claws and other tools
+    sensor: 'Skynjarar',                            // CHECK
+    look: 'Skraut',                                 // CHECK  lights, horns, flags …
+  },
+  // the round menu round a part he tapped on the robot
+  partMenu: { turn: 'Snúa', mirror: 'Spegla', remove: 'Taka af', info: 'Upplýsingar' }, // CHECK
+  // the info card of a part
+  partInfo: {
+    needs: 'Notar rafmagn',                         // CHECK  "uses power" (followed by its ⚡ level)
+    gives: 'Gefur rafmagn',                         // CHECK  "gives power" (a power source)
+    none: 'Notar ekki rafmagn',                     // CHECK  "uses no power"
+    weight: 'Þyngd',                                // CHECK  "weight"
+  },
+  // what a part does, in at most 7 words (the info card); a part without a line here uses its family's line below
+  partDoes: {
+    'chassis-car3': 'Keyrir um á þremur hjólum.',   // CHECK  "drives about on three wheels"
+    brain: 'Hugsar og stjórnar vélmenninu.',        // CHECK  "thinks and runs the robot"
+    'power-aa': 'Gefur hinum hlutunum rafmagn.',    // CHECK  "gives the other parts power"
+    'servo-disk': 'Snýr því sem á honum situr.',    // CHECK  "turns what sits on it"
+    'arm-short': 'Nær aðeins lengra út.',           // CHECK  "reaches a bit further out"
+    claw: 'Grípur og heldur á hlutum.',             // CHECK  "grabs and holds things"
+  },
+  familyDoes: {
+    brain: 'Hugsar og stjórnar vélmenninu.',        // CHECK
+    power: 'Gefur hinum hlutunum rafmagn.',         // CHECK
+    chassis: 'Ber alla hina hlutina.',              // CHECK  "carries all the other parts"
+    mover: 'Lætur hluti hreyfast.',                 // CHECK  "makes things move"
+    tool: 'Gerir eitthvað sniðugt.',                // CHECK  "does something clever"
+    sensor: 'Finnur hvað er í kring.',              // CHECK  "feels what is around"
+    look: 'Gerir vélmennið flottara.',              // CHECK  "makes the robot cooler"
   },
 
   // the delivery crate and its gifts (src/rewards/gifts.js): what the card says for each gift, at most 7 words

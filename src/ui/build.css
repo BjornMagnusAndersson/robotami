@@ -1,0 +1,153 @@
+/* The build screen (built by ui/build.js): the "Smíða" and undo buttons, the tray of parts, the round menu on a part
+   and the info card. --tile is one tile of the tray, --tab one family tab (both touch targets, never under 72 px). */
+:root { --tile: 116px; --tab: 76px; }
+
+/* the family colours (PARTS.md "Families"): the tray's tabs, the glow under each part and the info card's stripe */
+.f-brain { --fam: #ff9a3c; }
+.f-power { --fam: #4aa8ff; }
+.f-chassis { --fam: #b9c6d3; }
+.f-mover { --fam: #4dff9a; }
+.f-tool { --fam: #b0ff4d; }
+.f-sensor { --fam: #ff6fd0; }
+.f-look { --fam: #f4f8ff; }
+
+.b-ico { flex: none; width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.b-ico .f { fill: currentColor; stroke: none; }
+.b-ico .thick { stroke-width: 5; }
+
+/* In the workshop's button row: while one of Mála and Smíða is open, the other shrinks to its icon; undo shows with either */
+#buildOpen { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .28); }
+body:has(#build:not([hidden])) #paintOpen span, body:has(#paint:not([hidden])) #buildOpen span { display: none; }
+body:has(#build:not([hidden])) #paintOpen, body:has(#paint:not([hidden])) #buildOpen {
+  padding: 0 20px; color: var(--cyan-hi); border-color: var(--cyan); box-shadow: none;
+}
+#paintBar #undo { display: none; justify-content: center; width: 96px; padding: 0; color: var(--cyan-hi); }
+body:has(#build:not([hidden])) #paintBar #undo, body:has(#paint:not([hidden])) #paintBar #undo { display: flex; }
+#paintBar #undo:disabled { opacity: .3; }
+
+/* The tray: on the left in landscape (under Hannes, above the button row), along the bottom in portrait */
+#build {
+  inset: calc(max(20px, env(safe-area-inset-top)) + 186px) auto calc(var(--low) + 116px) var(--edge);
+  display: flex; gap: 10px; width: auto; padding: 12px; overflow: visible;
+  box-shadow: 0 0 30px rgba(63, 216, 255, .12), inset 0 0 40px rgba(63, 216, 255, .06);
+}
+.b-tabs { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.b-tabs button {
+  display: grid; place-items: center; flex: none; width: var(--tab); height: var(--tab); min-width: 0; min-height: 0; padding: 0;
+  color: var(--fam); background: rgba(6, 24, 38, .6); border-color: color-mix(in srgb, var(--fam) 45%, transparent);
+}
+.b-tabs .b-ico { width: 46px; height: 46px; }
+.b-tabs button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--fam) 20%, rgba(6, 24, 38, .8)); border-color: var(--fam);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--fam) 50%, transparent), inset 0 0 14px color-mix(in srgb, var(--fam) 30%, transparent);
+}
+.b-shelf { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#buildFamily {
+  margin: 2px 4px 10px; font: 700 26px/1 var(--title); letter-spacing: .06em; color: var(--cyan-hi);
+  text-shadow: 0 0 10px rgba(63, 216, 255, .5);
+}
+#buildFamily::after { content: ''; display: block; width: 46px; height: 3px; margin-top: 8px; background: var(--gold); box-shadow: 0 0 10px rgba(255, 194, 71, .7); }
+.b-tiles {
+  display: grid; grid-template-columns: repeat(2, var(--tile)); grid-auto-rows: calc(var(--tile) + 22px); gap: 8px;
+  align-content: start; overflow: hidden auto; touch-action: pan-y; padding: 2px;
+}
+
+/* A tile: the part's picture standing on a little pad of light in its family's colour, its name under it */
+.b-tile {
+  position: relative; display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: end; gap: 2px;
+  width: var(--tile); min-width: 0; min-height: 0; padding: 4px 4px 8px; border-radius: 12px;
+  border: 1.5px solid rgba(63, 216, 255, .35);
+  background:
+    radial-gradient(ellipse 62% 16% at 50% 70%, color-mix(in srgb, var(--fam) 45%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(63, 216, 255, .1), rgba(6, 24, 38, .5) 60%);
+}
+.b-tile::before {                    /* corner brackets, like the marker round a chosen part */
+  content: ''; position: absolute; inset: 5px; pointer-events: none; opacity: .55;
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) left top / 12px 2px, linear-gradient(var(--cyan), var(--cyan)) left top / 2px 12px,
+    linear-gradient(var(--cyan), var(--cyan)) right top / 12px 2px, linear-gradient(var(--cyan), var(--cyan)) right top / 2px 12px,
+    linear-gradient(var(--cyan), var(--cyan)) left bottom / 12px 2px, linear-gradient(var(--cyan), var(--cyan)) left bottom / 2px 12px,
+    linear-gradient(var(--cyan), var(--cyan)) right bottom / 12px 2px, linear-gradient(var(--cyan), var(--cyan)) right bottom / 2px 12px;
+  background-repeat: no-repeat;
+}
+.b-tile > span { font: 800 16px/1.1 var(--read); text-align: center; color: var(--text); text-shadow: 0 1px 3px #000; }
+.b-tile[aria-pressed="true"] {
+  border-color: var(--gold); background-color: rgba(255, 194, 71, .14); box-shadow: 0 0 20px rgba(255, 194, 71, .45);
+}
+.b-tile[aria-pressed="true"]::before { opacity: 1; filter: hue-rotate(160deg) saturate(3); }
+.b-pic { position: relative; display: grid; place-items: center; width: 92px; height: 92px; }
+.b-pic img {
+  width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, .65));
+}
+/* while a picture is still being made: a hologram frame with a line of light scanning it */
+.b-pic:has(img[hidden])::after {
+  content: ''; position: absolute; inset: 14px; border: 1.5px dashed rgba(63, 216, 255, .5); border-radius: 8px;
+  background: linear-gradient(180deg, transparent 45%, rgba(63, 216, 255, .5) 50%, transparent 55%) 0 0 / 100% 200%;
+  animation: b-scan 1.2s linear infinite;
+}
+@keyframes b-scan { to { background-position: 0 -200%; } }
+
+@media (orientation: portrait) {
+  #build { inset: auto var(--edge) calc(var(--low) + 116px) var(--edge); flex-direction: column; }
+  .b-tabs { flex-direction: row; }
+  .b-tiles {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: var(--tile); grid-template-rows: calc(var(--tile) + 22px);
+    overflow: auto hidden; touch-action: pan-x;
+  }
+}
+
+/* The round menu: four big round buttons round the part he tapped (build.js keeps it on the part), on a slowly
+   turning dashed ring, each with its word under it. A greyed button can still be tapped: Hannes says why not. */
+#buildMenu { position: fixed; left: 0; top: 0; width: 0; height: 0; }
+#buildMenu::before {
+  content: ''; position: absolute; width: 236px; height: 236px; margin: -118px; border-radius: 50%; pointer-events: none;
+  border: 2px dashed rgba(63, 216, 255, .4); box-shadow: 0 0 24px rgba(63, 216, 255, .15) inset;
+  animation: b-turn 24s linear infinite;
+}
+@keyframes b-turn { to { transform: rotate(1turn); } }
+#buildMenu button {
+  position: absolute; display: grid; place-items: center; width: 96px; height: 96px; min-width: 0; min-height: 0; margin: -48px; padding: 0;
+  border-radius: 50%; background: radial-gradient(circle at 50% 35%, rgba(63, 216, 255, .28), var(--panel) 70%);
+  box-shadow: 0 0 20px rgba(63, 216, 255, .4); color: var(--cyan-hi); animation: b-pop .28s cubic-bezier(.3, 1.5, .5, 1) backwards;
+}
+#buildMenu button span {
+  position: absolute; top: calc(100% + 2px); padding: 1px 10px; border-radius: 10px; background: var(--panel);
+  font: 800 18px/1.3 var(--read); color: var(--text); white-space: nowrap;
+}
+#buildMenu [data-do="turn"] { translate: -84px -84px; }
+#buildMenu [data-do="mirror"] { translate: 84px -84px; animation-delay: .04s; }
+#buildMenu [data-do="info"] { translate: 84px 84px; animation-delay: .08s; }
+#buildMenu [data-do="remove"] { translate: -84px 84px; animation-delay: .12s; color: var(--gold); border-color: var(--gold); box-shadow: 0 0 20px rgba(255, 194, 71, .35); }
+#buildMenu button.off { opacity: .4; filter: grayscale(.8); box-shadow: none; }
+@keyframes b-pop { from { opacity: 0; scale: .3; translate: 0 0; } }
+
+/* The info card: the part's picture and name, what it does, its ⚡ and weight; a stripe in its family's colour.
+   Over the tray in landscape (the robot stays in view), at the top in portrait (the tray is at the bottom). A tap
+   closes it; the round menu waits behind it. */
+#buildInfo {
+  inset: auto auto calc(var(--low) + 116px) var(--edge); width: min(480px, calc(100vw - 2 * var(--edge)));
+  background-color: rgba(4, 16, 26, .95);
+  display: grid; gap: 14px; padding: 18px 22px; overflow: visible; border-left: 8px solid var(--fam);
+  animation: b-card .3s cubic-bezier(.3, 1.4, .5, 1);
+}
+@media (orientation: portrait) { #buildInfo { inset: calc(max(20px, env(safe-area-inset-top)) + 186px) var(--edge) auto auto; } }
+body:has(#buildInfo:not([hidden])) #buildMenu { display: none; }
+@keyframes b-card { from { opacity: 0; transform: translateY(30px) scale(.92); } }
+.b-card { display: flex; align-items: center; gap: 18px; }
+.b-card .b-pic { flex: none; width: 128px; height: 128px; border-radius: 50%; background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--fam) 35%, transparent), transparent 65%); }
+#buildInfo h2 { margin: 0 0 4px; color: var(--fam); }
+.b-does { margin: 0 0 10px; font: 800 26px/1.25 var(--read); color: var(--text); }
+.b-facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; font: 800 22px var(--read); color: var(--cyan-hi); }
+.b-facts > span { display: flex; align-items: center; gap: 4px; }
+.b-facts b { margin-left: 6px; }
+.b-facts .b-ico { width: 34px; height: 34px; }
+.b-power .b-ico { color: var(--cyan); filter: drop-shadow(0 0 6px rgba(63, 216, 255, .7)); }
+.b-power.gives .b-ico { color: var(--gold); filter: drop-shadow(0 0 6px rgba(255, 194, 71, .7)); }
+#buildInfo .b-close { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 96px; font: 700 28px var(--title); }
+#buildInfo .b-close .b-ico { width: 44px; height: 44px; }
+
+/* with Smíða and undo in the row too, the name of the part being painted shrinks (… at its end) instead of running
+   off a narrow screen */
+body:has(#paint:not([hidden])) #paintBar { max-width: calc(100vw - 2 * var(--edge)); }
+#paintPart { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

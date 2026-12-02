@@ -99,7 +99,7 @@ const H = Math.SQRT1_2;
 const QUARTER_TURNS = [[0, 0, 0, 1], [0, H, 0, H], [0, 1, 0, 0], [0, H, 0, -H]];
 
 /** The matrix that puts a part on a socket: origin at the socket, +Y along its normal, then `turn` quarter turns. */
-function onSocket(socket, turn) {
+export function onSocket(socket, turn) {
   const align = new Quaternion().setFromUnitVectors(UP, new Vector3(...socket.normal));
   const spin = new Quaternion(...QUARTER_TURNS[turn]);
   return new Matrix4().compose(new Vector3(...socket.pos), align.multiply(spin), new Vector3(1, 1, 1));

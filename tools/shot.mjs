@@ -14,8 +14,10 @@
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
    taps that element, @x,y taps that point of the screen (e.g. a part of the robot).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it).
+   --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks
+   that part up and holds it over the robot, snapped onto a socket (--socket=n:socket chooses which; none: floating free), for the picture.
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild, sweepSockets } from './browser.mjs';
 
 const arg = (name, fallback) => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').slice(name.length + 3) || fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -41,6 +43,7 @@ try {
     await page.waitForTimeout(Number(arg('dance')));
   }
   if (flag('name')) await page.click('#hannesName');
+  if (flag('build') || arg('drag-part')) await openBuild(page);
   for (const step of arg('do', '').split(';').filter(Boolean)) {
     if (step.startsWith('@')) await page.mouse.click(...step.slice(1).split(',').map(Number)); else await page.click(step);
     await page.waitForTimeout(500);
@@ -48,6 +51,12 @@ try {
   const [dx, dy] = arg('drag', '0,0').split(',').map(Number);
   if (dx || dy) await orbit(page, dx, dy);
   await zoom(page, Number(arg('zoom', 0)));
+  if (arg('drag-part')) {
+    const found = await sweepSockets(page, arg('drag-part'));
+    const at = arg('socket') === 'none' ? [width * 0.62, height * 0.2] : found.get(arg('socket')) ?? [...found.values()][0];
+    console.log('sockets:', [...found.keys()].join(' '));
+    if (at) await page.mouse.move(...at, { steps: 4 });
+  }
   await page.waitForTimeout(Number(arg('wait', 4000)));
   if (flag('menu')) await holdGear(page);
   await page.screenshot({ path: out });

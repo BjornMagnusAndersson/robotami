@@ -66,6 +66,20 @@ export const ICONS = {
   lock: '<rect class="f" x="10" y="21" width="28" height="21" rx="5"/><path class="thick" d="M16 21v-6a8 8 0 0 1 16 0v6"/>',
   // the robot's own lights (a paint tab that a gift brings): a glowing eye
   glow: '<path d="M4 24Q24 2 44 24Q24 46 4 24Z"/><circle class="f" cx="24" cy="24" r="7"/>',
+  // the build screen: build (a wrench), undo (an arrow going back), and the round menu on a part: turn it a quarter
+  // (a round arrow round a square), mirror it (a butterfly's wings either side of a dashed line), take it off (it
+  // lifts off its spot), what it is (i)
+  build: '<path d="M30.5 6.5a9.5 9.5 0 0 0-8.7 13.2L7.7 33.8a4.4 4.4 0 0 0 6.3 6.3l14.1-14.1a9.5 9.5 0 0 0 13.2-8.7l-5.6 5.6-5.8-1.1-1.1-5.8Z"/>',
+  undo: '<path class="thick" d="M15 18.5h16.5a10.5 10.5 0 0 1 0 21H20"/><path class="f" d="M18 7L4.5 18.5 18 30Z"/>',
+  spin: '<rect x="17" y="17" width="14" height="14" rx="3"/><path class="thick" d="M38.5 26A14.5 14.5 0 1 1 34 13"/><path class="f" d="M41.5 5.5l-.5 13.5-12.5-5Z"/>',
+  mirror: `<path d="M24 4v40" stroke-dasharray="3 4.5"/>${[0, 1].map(m => `<g${m ? ' transform="matrix(-1 0 0 1 48 0)"' : ''}><path class="f" d="M19.5 22.5C14 13 5 9 4.5 15s4.5 9 15 7.5Z"/><path class="f" d="M19.5 26C11 25.5 7 30 9.5 34.5s8 1 10-8.5Z"/></g>`).join('')}`,
+  remove: '<path d="M8 41h32" stroke-dasharray="4 4"/><rect class="f" x="14.5" y="20" width="19" height="14" rx="3.5"/><path class="thick" d="M24 15V4.5M17.5 10.5L24 4l6.5 6.5"/>',
+  info: '<circle cx="24" cy="24" r="19"/><circle class="f" cx="24" cy="14.5" r="2.8"/><path class="thick" d="M24 21.5V35"/>',
+  // the tray's families: a brain chip, a battery, a car (the bases), and a weight for the info card
+  brain: '<rect x="12" y="12" width="24" height="24" rx="4"/><circle cx="24" cy="24" r="5"/><path d="M18 12V5.5M24 12V5.5M30 12V5.5M18 42.5V36M24 42.5V36M30 42.5V36M12 18H5.5M12 24H5.5M12 30H5.5M42.5 18H36M42.5 24H36M42.5 30H36"/>',
+  battery: '<rect x="4.5" y="14" width="35" height="20" rx="4"/><path class="thick" d="M43.5 20.5v7"/><path class="f" d="M25 16.5l-10 9.5h6.5l-3 6 10.5-9.5h-6.5Z"/>',
+  car: '<path d="M4.5 31v-8.5l7-7.5h17l8.5 7.5h6.5V31Z"/><path d="M15 15.5v7h20"/><circle class="f" cx="13" cy="33.5" r="5.5"/><circle class="f" cx="35" cy="33.5" r="5.5"/>',
+  weight: '<path class="thick" d="M17 19.5a7 7 0 1 1 14 0"/><path class="f" d="M13.5 18h21l5 24h-31Z"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner
   crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
 };

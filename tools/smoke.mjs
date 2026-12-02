@@ -14,7 +14,9 @@
    the hall, the delivery crate (gifts waiting on a day set with the browser's own clock, opened by a tap on the crate
    and through the badge, skipped by a tap, saved, unlocked in the paint panel, still opened after a reload; the last
    gift with calm motion), the opening show (it plays after "Byrja" while the buttons wait, a tap skips it, left alone
-   it ends with Hannes's line, with calm motion it is the short version), and at the end a short pass of the monkey
+   it ends with Hannes's line, with calm motion it is the short version), the build screen (a part dragged onto a
+   glowing ring and added with the show, one let go elsewhere, tap-tap, the round menu's turn, mirror, take off and
+   info, undo, the limits Hannes explains, saved after a reload), and at the end a short pass of the monkey
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
    whatever day it is run.
@@ -25,7 +27,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, openBuild, showTile, sweepSockets } from './browser.mjs';
+import { PARTS } from '../src/parts/index.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 import { runMonkey } from './monkey.mjs';
@@ -540,7 +543,134 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the calm show causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
-  // 19. the monkey: chaotic play on a touch screen for a short while, with its health checks
+  // 19. the build screen: "Smíða" opens the tray (and closes the paint panel); a part dragged onto a glowing ring is
+  //     added with the assembly show and saved; let go elsewhere it floats back; tap-tap; the round menu on a part
+  //     turns, mirrors and takes off (the base stays: Hannes says why); undo; a limit (one brain); kept after a reload
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, {});
+  /** The saved robot (after the game's short save delay), or null before anything was saved. */
+  const savedRobot = async () => { await page.waitForTimeout(500); return page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0] ?? null, KEY); };
+  /** A piece of state the build screen shows (data-parts, -snap, -chosen, -menu, -busy), or null. */
+  const built = name => page.locator('#build').getAttribute(`data-${name}`);
+  /** Wait until no assembly show plays (up to 20 s). */
+  const showDone = () => page.waitForFunction(() => !('busy' in document.getElementById('build').dataset), null, { timeout: 20000 }).catch(() => {});
+  /** What Hannes says now. */
+  const says = () => page.locator('#hannesText').textContent();
+  /**
+   * Tap the 3D view over the robot, point by point (only where nothing covers it), until the round menu is open on
+   * part n. Returns true when it is.
+   */
+  const tapPart = async n => {
+    const tray = await page.locator('#build').boundingBox();
+    for (let y = 230; y < 660; y += 26) {
+      for (let x = tray.x + tray.width + 60; x < 1120; x += 26) {
+        if (await built('menu') === String(n)) return true;
+        if (await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [x, y])) await page.mouse.click(x, y);
+      }
+    }
+    return await built('menu') === String(n);
+  };
+  await start(page);
+  await page.click('#paintOpen');
+  await openBuild(page);
+  ok(await page.locator('#build').isVisible() && await page.locator('#paint').isHidden() && await says() === T.hannesSays.buildTip,
+    'Smíða opens the tray, closes the paint panel, and Hannes gives the tip');
+  const families = new Set(PARTS.all().map(d => d.family));
+  ok(await page.locator('#build [data-tab]').count() === families.size && await page.locator('#build .b-tile').count() === PARTS.all().length,
+    `a tab for each family with parts (${families.size}) and a tile for every part (${PARTS.all().length})`);
+  ok(await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)), 'every tile shows a picture of its part');
+  ok(await built('parts') === '6' && await page.locator('#undo').isDisabled(), 'the starter robot has 6 parts, and there is nothing to undo yet');
+
+  // drag: the part snaps onto the rings it passes; let go on one and it is added (with the show) and saved
+  const rings = await sweepSockets(page, 'arm-short');
+  const side = rings.has('1:left') ? '1:left' : [...rings.keys()][0];
+  ok(rings.size >= 4, `a dragged part snaps onto the glowing rings it passes (${[...rings.keys()]})`);
+  await page.mouse.move(...rings.get(side), { steps: 3 });
+  ok(await built('snap') === side, `held over a ring it sits on that socket (${side})`);
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  ok(await built('parts') === '7' && await built('busy') !== null && await built('snap') === null, 'let go there, the part is added and the assembly show plays');
+  await showDone();
+  let saved = await savedRobot();
+  const arm = saved?.parts.at(-1);
+  ok(saved?.parts.length === 7 && arm.part === 'arm-short' && `${arm.on[0]}:${arm.on[1]}` === side && arm.paint.main === saved.parts[0].paint.main,
+    `it is saved on that socket, in the robot's colours (${JSON.stringify(arm)})`);
+  ok(await says() === T.hannesSays.partOn && await page.locator('#undo').isEnabled(), 'Hannes cheers the first part, and undo is ready');
+
+  // let go anywhere else: the part floats back and nothing changes
+  await showTile(page, 'claw');
+  const clawTile = await page.locator('#build [data-part="claw"]').boundingBox();
+  await page.mouse.move(clawTile.x + clawTile.width / 2, clawTile.y + clawTile.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(1110, 110, { steps: 10 });
+  ok(await built('snap') === null, 'far from every ring the part only floats');
+  await page.mouse.up();
+  ok(await built('parts') === '7' && (await savedRobot()).parts.length === 7, 'let go there, it floats back: nothing is added');
+
+  // tap-tap: a tap on a tile chooses it (the rings glow), a tap on a ring adds it; a tap during the show skips it
+  await page.click('#build [data-part="claw"]');
+  ok(await built('chosen') === 'claw' && await says() === T.hannesSays.tapRing, 'a tap on a tile chooses that part, and Hannes says to tap a ring');
+  const [rx, ry] = rings.get('2:top') ?? [...rings].find(([key]) => key !== side)[1];
+  await page.mouse.click(rx, ry - 60);
+  await page.waitForTimeout(150);
+  ok(await built('parts') === '8' && await built('chosen') === null, 'a tap on a ring adds the chosen part there');
+  await page.mouse.click(1120, 420);
+  await page.waitForTimeout(300);
+  ok(await built('busy') === null, 'a tap on the 3D view during the show skips it');
+  saved = await savedRobot();
+  const clawN = saved.parts.at(-1).n;
+  ok(saved.parts.at(-1).part === 'claw', `the tapped part is saved (${JSON.stringify(saved.parts.at(-1))})`);
+
+  // the round menu on the arm: turn it, then mirror it to the other side
+  ok(await tapPart(arm.n) && await page.locator('#buildMenu [data-do="turn"]').isVisible(), `a tap on a part opens the round menu on it (part ${arm.n})`);
+  await page.click('#buildMenu [data-do="turn"]');
+  saved = await savedRobot();
+  ok(saved.parts.find(p => p.n === arm.n).turn === 1 && await built('menu') === String(arm.n), 'Snúa turns it a quarter turn (the menu stays for another turn)');
+  await page.click('#buildMenu [data-do="mirror"]');
+  saved = await savedRobot();
+  const twin = saved.parts.at(-1), across = side.split(':')[1].replace(/left|right/, s => (s === 'left' ? 'right' : 'left'));
+  ok(saved.parts.length === 9 && twin.part === 'arm-short' && twin.turn === 3 && twin.on[1] === across, `Spegla adds a mirror copy on the other side (${JSON.stringify(twin)})`);
+  await showDone();
+
+  // take the claw off; the base can't come off and the brain has no other side: Hannes says why
+  ok(await tapPart(clawN), `the round menu opens on the claw (part ${clawN})`);
+  await page.click('#buildMenu [data-do="remove"]');
+  saved = await savedRobot();
+  ok(saved.parts.length === 8 && !saved.parts.some(p => p.n === clawN) && await built('menu') === null, 'Taka af takes it off');
+  ok(await tapPart(1) && await page.locator('#buildMenu [data-do="remove"].off').count() === 1, 'on the base, Taka af is greyed');
+  await page.click('#buildMenu [data-do="remove"]');
+  ok(await says() === T.hannesSays.baseStays && (await savedRobot()).parts.length === 8, 'a tap on it: Hannes says the base stays, and nothing changes');
+  await page.click('#buildMenu [data-do="info"]');
+  ok(await page.locator('#buildInfo').isVisible() && await page.locator('#buildInfo h2').textContent() === T.parts['chassis-car3'], 'Upplýsingar shows the card of the part');
+  await page.click('#buildInfo');
+  ok(await page.locator('#buildInfo').isHidden(), 'a tap closes the card');
+  ok(await tapPart(2) && await page.locator('#buildMenu [data-do="mirror"].off').count() === 1, 'the brain sits in the middle: Spegla is greyed');
+  await page.click('#buildMenu [data-do="mirror"]');
+  ok(await says() === T.hannesSays.noSide, 'a tap on it: Hannes says there is no free spot on the other side');
+
+  // undo brings the claw back
+  await page.click('#undo');
+  saved = await savedRobot();
+  ok(saved.parts.length === 9 && saved.parts.some(p => p.n === clawN && p.part === 'claw') && await built('parts') === '9', 'undo puts the claw back');
+
+  // a limit: a second brain is explained, never just refused
+  await showTile(page, 'brain');
+  await page.click('#build [data-part="brain"]');
+  ok(await says() === T.hannesSays.oneBrain && await built('chosen') === null, 'a second brain: Hannes says one robot has one brain');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `building causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+
+  // after a reload the robot is built from the save, with every part; "Búið" closes the build screen
+  await page.reload();
+  await waitReady(page);
+  await start(page);
+  await openBuild(page);
+  ok(await built('parts') === '9' && JSON.stringify((await savedRobot()).parts) === JSON.stringify(saved.parts), 'after a reload the built robot is still saved, part for part');
+  await page.click('#buildOpen');
+  ok(await page.locator('#build').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the build screen');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // 20. the monkey: chaotic play on a touch screen for a short while, with its health checks
   const seconds = Number(process.env.MONKEY ?? 40);
   if (seconds) {
     const monkey = await runMonkey({ browser, url, seed: 1, seconds });

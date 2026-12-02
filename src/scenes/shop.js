@@ -49,6 +49,7 @@ const ROOM = { x0: -23, x1: 23, z0: -16, z1: 28, y0: -9, y1: 24 };
 const CRATE_PLACE = new Vector3(4.5, 0, 0.9);
 const WIN = { x: ROOM.x0, y0: 1, y1: 16, z0: -10, z1: 0 };            // the window opening in the left wall
 const SUN_DIR = new Vector3(40, -15, 12).normalize();                // low afternoon sun: through the window onto the robot
+const FACE = -0.5;                                                   // the turntable's turn that shows the robot's front to the camera
 const LANE = { from: [15.2, -10.2], to: [8.4, -4.8], half: 0.85 };    // a delivery lane from the right rack to the pad (mirrored for the left)
 
 /**
@@ -206,7 +207,7 @@ export async function createShop(renderer) {
   pmrem.dispose();
 
   const turntable = new Group();
-  turntable.rotation.y = -0.5;
+  turntable.rotation.y = FACE;
   turntable.add(at(cylinder(PAD.turntable, 0.3, deck(), 96), 0, 0.15, 0));
   let eyes = null, antennaTip = null;                // the robot's eyes and antenna tip, if it has a brain
 
@@ -238,10 +239,13 @@ export async function createShop(renderer) {
   }), createSmoke({ at: ironTip, calm }));
 
   let blinkAt = 3;
+  let turning = true;                                // false while he builds: the turntable stops, turned to face him
   return {
     scene, sun, showRobot, assemble: stage.assemble,
     /** True while an assembly show plays (the picture is then drawn at full speed). */
     get assembling() { return stage.busy; },
+    /** Let the turntable turn slowly (true), or stop it with the robot's front towards the camera (false: while he builds). */
+    turn(on) { turning = on; },
     cratePlace: CRATE_PLACE,                           // where the delivery crate stands (src/scenes/crate.js)
     // the camera: aims at the robot, starts a little to the right, stays in the bay, swings at most ~95° to either
     // side; `close` is the close look from the left that the title and the opening show start from
@@ -252,7 +256,8 @@ export async function createShop(renderer) {
       bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1 - 4, ROOM.y1, ROOM.z1) },
     },
     /**
-     * Small life: bay time runs on (screens, pad, holograms; slower when calm), the turntable turns slowly, the eyes
+     * Small life: bay time runs on (screens, pad, holograms; slower when calm), the turntable turns slowly (or holds
+     * still facing the camera while he builds), the eyes
      * blink now and then, the helper arms breathe (or work, while an assembly show plays), the scan ring sweeps, the
      * soldering smoke curls – all calmer when reduced motion is on.
      * t = seconds.
@@ -263,7 +268,10 @@ export async function createShop(renderer) {
       helpers.update(t, reduced);
       stage.update(dt);
       sweep.value = stage.scan ?? (clock.value / 7) % 1;
-      if (!reduced) turntable.rotation.y += dt * 0.12;
+      if (!turning) {                                   // glide round to the nearest turn where it faces the camera
+        const face = FACE + Math.round((turntable.rotation.y - FACE) / (Math.PI * 2)) * Math.PI * 2;
+        turntable.rotation.y += (face - turntable.rotation.y) * Math.min(1, dt * 3);
+      } else if (!reduced) turntable.rotation.y += dt * 0.12;
       const blink = t > blinkAt && t < blinkAt + 0.14;
       if (eyes) eyes.scale.y = blink ? 0.15 : 1;
       if (t > blinkAt + 0.14) blinkAt = t + 2.5 + (Math.sin(t * 12.9898) * 0.5 + 0.5) * 3;
