@@ -52,6 +52,7 @@
     'RA-A04': ['Ónettengd útgáfa virkar ekki', 'The service worker (offline copy) could not be registered. The register script added by tools/build.mjs.'],
     'RA-A05': ['Leikurinn hlóðst ekki', 'The game script threw while starting. Detail = the message.'],
     'RA-A06': ['Leikjaskrá vantaði', 'A game file (assets/…) could not be downloaded: offline before it was stored, or a half-arrived update. Detail = the file. tools/build.mjs, src/web/sw.js.'],
+    'RA-A07': ['Tónlist hikstaði', 'The music player (src/core/music.js) could not make the band for a song or schedule its notes. Detail = the song key or "scheduler". The game goes on without that song.'],
   };
 
   let starting = true;          // true until the game says it has started (RA.started())

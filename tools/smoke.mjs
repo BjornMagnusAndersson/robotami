@@ -6,7 +6,9 @@
    planet glows and Hannes says a fact; the hall opens on Earth again), "tidy the toys",
    back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the gear's
    short tap vs. hold, the sound, vibration and
-   font settings (kept across a reload), every sound rendered offline (no clipping, not silent, the right length), a
+   font settings (kept across a reload), the music (the workshop radio after the opening show, the dance's song, the
+   music settings; every song rendered offline and measured: peak, loudness, band balance, the kick on the grid, no
+   clicks, a seamless loop – tools/music.mjs), every sound rendered offline (no clipping, not silent, the right length), a
    damaged save (RA-S02, backup used), a bad backup file (RA-S04), a good backup file (replaces the state), a game
    file that can't be downloaded (RA-A06), starting offline with every game file stored (also chunks that load
    later: the test hall opens offline too), and the paint screen (paint the whole robot, stripes on and off, one
@@ -39,6 +41,7 @@ import { PARTS } from '../src/parts/index.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 import { runMonkey } from './monkey.mjs';
+import { measureMusic, describe } from './music.mjs';
 import { GIFTS } from '../src/rewards/gifts.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 
@@ -191,14 +194,20 @@ try {
 
   // 1. a clean start
   let page = await newPage(browser, { date: QUIET_DAY });
-  // note every AudioContext the game makes, to see that sound really starts on "Byrja"
+  // note every AudioContext the game makes, to see that sound really starts on "Byrja", and count its oscillators (a
+  // song's band makes 19 at once, so a song starting shows)
   await page.addInitScript(() => {
     window.audioContexts = [];
+    window.oscillators = 0;
     window.AudioContext = class extends AudioContext {
       /** The same as the browser's, but remembered in window.audioContexts. */
       constructor(options) { super(options); window.audioContexts.push(this); }
+      /** The browser's oscillator, counted. */
+      createOscillator() { window.oscillators++; return super.createOscillator(); }
     };
   });
+  /** How many oscillators the game has made so far. */
+  const oscillators = () => page.evaluate(() => window.oscillators);
   await seed(page, url, {});
   await page.waitForTimeout(2500);
   ok(await page.evaluate(() => document.body.classList.contains('ready')), 'the game starts and shows the start button');
@@ -231,6 +240,7 @@ try {
   await start(page);
   await page.waitForTimeout(800);
   ok(await page.evaluate(() => audioContexts.length === 1 && audioContexts[0].state === 'running'), 'tapping "Byrja" starts the sound');
+  ok(await oscillators() >= 19, `after the opening show the workshop radio plays (its band is made: ${await oscillators()} oscillators)`);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `starting with sound on: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
@@ -298,9 +308,12 @@ try {
   // meanwhile; a second tap stops a dance
   /** True while the dance button shows that the robot is dancing. */
   const dancing = () => page.locator('#dance').getAttribute('aria-pressed').then(v => v === 'true');
+  const beforeDance = await oscillators();
   await page.click('#dance');
   ok(await dancing() && await page.locator('#hannesText').textContent() === T.hannesSays.dance && await page.locator('#dance').innerText() === T.drive.danceStop,
     '"Dansa" starts the dance: the button turns into "Stoppa" and Hannes cheers');
+  await page.waitForTimeout(500);
+  ok(await oscillators() - beforeDance >= 19, `the dance has its own song (its band is made: ${await oscillators() - beforeDance} oscillators)`);
   await page.waitForTimeout(6000);
   const danceShot = await page.screenshot();
   ok(await dancing() && await page.locator('#nowBlock').getAttribute('data-block') !== null && await squares(page) >= 1,
@@ -344,8 +357,12 @@ try {
   ok(await page.locator('#menu').isVisible(), 'holding the gear opens the grown-up menu');
 
   // 7. sound, vibration and font settings: each tap plays a sample and saves; the choices are still there after a reload
-  ok(await chosen(page, 'sound') === '1' && await chosen(page, 'volume') === '1' && await chosen(page, 'vibration') === '0',
-    'the menu shows the default settings (sound on, full volume, vibration off)');
+  ok(await chosen(page, 'sound') === '1' && await chosen(page, 'volume') === '1' && await chosen(page, 'vibration') === '0'
+    && await chosen(page, 'music') === '1' && await chosen(page, 'musicVolume') === '0.8',
+    'the menu shows the default settings (sound on, full volume, music on at 80 %, vibration off)');
+  await pick(page, 'musicVolume', '0.4');
+  await pick(page, 'music', '0');
+  ok(await page.locator('.seg[data-setting="musicVolume"].off').count() === 1, 'music off: its loudness is dimmed');
   await pick(page, 'volume', '0.4');
   await pick(page, 'vibration', '2');
   await pick(page, 'sound', '0');
@@ -358,9 +375,11 @@ try {
   await page.reload();
   await waitReady(page);
   const settings = await page.evaluate(k => JSON.parse(localStorage.getItem(k)).settings, KEY);
-  ok(settings.volume === 0.4 && settings.vibration === 2 && settings.sound === false && settings.font === 'andika', `the settings are saved (${JSON.stringify(settings)})`);
+  ok(settings.volume === 0.4 && settings.vibration === 2 && settings.sound === false && settings.font === 'andika'
+    && settings.music === false && settings.musicVolume === 0.4, `the settings are saved (${JSON.stringify(settings)})`);
   await holdGear(page);
   ok(await chosen(page, 'sound') === '0' && await chosen(page, 'volume') === '0.4' && await chosen(page, 'vibration') === '2'
+    && await chosen(page, 'music') === '0' && await chosen(page, 'musicVolume') === '0.4'
     && await chosen(page, 'font') === 'andika' && await page.evaluate(() => document.documentElement.dataset.font) === 'andika',
     'after a reload the menu shows the saved settings, in the chosen font');
 
@@ -370,6 +389,24 @@ try {
     ok(s.peak < 0.6 && s.peak > 0.05 && s.end <= s.len && s.end >= s.len * 0.6,
       `sound ${name}: peak ${s.peak.toFixed(2)}, ends at ${s.end.toFixed(2)} s of ${s.len.toFixed(2)} s`);
   }
+
+  // 8b. every song, rendered offline (tools/music.mjs), as it leaves the band at full music volume:
+  //   - peak below the limiter's knee (0.6): the music alone never leans on the limiter;
+  //   - loudness: the dance and the hall around −20 LUFS and within 2 LU of each other, the workshop radio quieter
+  //     (about −24: it is background), the fanfares −24…−18 – a game's whole mix on a tablet aims at −16…−18 LUFS
+  //     (GANG/IESD, Wwise), and the music sits under the sounds;
+  //   - band balance near what music's long-term spectrum gives (about −4.5 dB per octave: 74/19/7 % of the energy
+  //     under 250 Hz / to 2 kHz / above): lows 55–85 %, mids 12–40 %, highs 2–15 %;
+  //   - the kick within 3 ms of the 16th-note grid (a running sine's phase alone moves the first loud sample ~1 ms),
+  //     no click in the smooth voices, a seamless loop (±1.5 dB), silence at both ends
+  const music = await measureMusic(page);
+  for (const [key, m] of Object.entries(music)) {
+    const range = key === 'radio' ? [-27, -22] : ['built', 'gift'].includes(key) ? [-24, -18] : [-23, -18];
+    ok(m.peak < 0.6 && m.lufs > range[0] && m.lufs < range[1] && m.bands.low > 0.55 && m.bands.low < 0.85 && m.bands.mid > 0.12
+      && m.bands.mid < 0.4 && m.bands.high > 0.02 && m.bands.high < 0.15 && m.hits > 0 && m.grid < 3 && m.rough < 0.04
+      && (m.seam === undefined || Math.abs(m.seam) < 1.5) && m.edges < 0.001, `music ${describe(key, m)}`);
+  }
+  ok(Math.abs(music['dance-1'].lufs - music.hall.lufs) < 2, 'the dance and the hall are about as loud');
 
   // 9. a bad backup file is refused and logged
   await page.locator('#importFile').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });

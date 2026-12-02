@@ -277,9 +277,11 @@ export const T = {
   backupImport: 'Sækja afrit',                      // CHECK
   backupDone: 'Afrit vistað',                       // CHECK
   backupLoaded: 'Afrit sótt',                       // CHECK
-  soundTitle: 'Hljóð og titringur',                // CHECK
+  soundTitle: 'Hljóð, tónlist og titringur',       // CHECK
   sound: 'Hljóð',                                   // CHECK
   volume: 'Hljóðstyrkur',                           // CHECK
+  music: 'Tónlist',                                 // CHECK
+  musicVolume: 'Styrkur tónlistar',                 // CHECK
   vibration: 'Titringur',                           // CHECK
   on: 'Á',                                          // CHECK
   off: 'Af',                                        // CHECK

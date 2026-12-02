@@ -6,6 +6,8 @@
    The path every sound takes:
      voice (its own loudness) → limiter (a soft ceiling, so sounds that
      pile up never clip) → volume (the grown-up menu's setting) → speakers
+   The music (src/core/music.js) comes in at the limiter too, through
+   its own volume (soundOut), so music and sounds share one ceiling.
 
    iPad Safari only lets sound start inside a tap, so main.js calls
    unlock() when "Byrja" is tapped (the menu does too). Until then, and
@@ -62,7 +64,7 @@ function tone(ac, out, t, { type = 'sine', f0, f1 = f0, glide = 0.1, peak, attac
 const noiseBuffers = new WeakMap();   // one second of noise per audio context, made once
 
 /** One second of white noise for this context (made once; a fixed sequence, so every run sounds the same). */
-function noiseBuffer(ac) {
+export function noiseBuffer(ac) {
   let buf = noiseBuffers.get(ac);
   if (!buf) {
     buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
@@ -355,6 +357,18 @@ export function apply(settings) {
 
 /** True when a sound would really be heard now (started, running, sound on). */
 const live = () => ac !== null && enabled && ac.state === 'running';
+
+/**
+ * The music's way in (src/core/music.js): { ac, input } – the context and the limiter's input, so music and sounds
+ * share one limiter and one volume – while sound can be heard; null while it is silent, paused or napping.
+ */
+export const soundOut = () => (live() ? { ac, input: chain.input } : null);
+
+/** Wake the sound (the music asks before it starts; resolves once it is running or can't be). */
+export const wakeSound = () => wake();
+
+/** The music plays: the nap waits (called while a song is scheduled, so the iPad only naps after it is over). */
+export const keepAwake = () => heardNow();
 
 /**
  * Play one sound from SOUNDS by name. gain (0–1) makes it quieter; pitch (Hz) is for sounds that take one ('note').

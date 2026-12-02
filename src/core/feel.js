@@ -13,6 +13,7 @@
      reduced motion is on.
    --------------------------------------------------------------- */
 import { apply as applySound, play } from './sound.js';
+import { applyMusic } from './music.js';
 
 /**
  * Every felt event. sound: a name in SOUNDS (sound.js); vibrate: on/off times in ms (on, off, on, …);
@@ -38,9 +39,10 @@ let strength = 0;            // settings.vibration: 0 = off, 1–3
 let reducedMotion = false;   // settings.reducedMotion: no visual bump
 const bumpers = [];          // functions the game registered with onBump
 
-/** Take the save's settings (sound, volume, vibration, reduced motion). Call again after the menu changes them. */
+/** Take the save's settings (sound, volume, music, vibration, reduced motion). Call again after the menu changes them. */
 export function applySettings(settings) {
   applySound(settings);
+  applyMusic(settings);
   strength = settings.vibration;
   reducedMotion = settings.reducedMotion;
 }
