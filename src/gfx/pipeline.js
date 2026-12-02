@@ -20,7 +20,7 @@
 import { RenderPipeline, UnsignedByteType } from 'three/webgpu';
 import {
   pass, mrt, output, normalView, velocity, emissive, metalness, roughness, vec2, vec4, screenUV,
-  builtinAOContext, uniform, color, int, float,
+  builtinAOContext, uniform, color, int, float, directionToColor, colorToDirection, sample, rtt,
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
@@ -39,11 +39,14 @@ import { release } from './shapes.js';
 export function createPipeline(renderer, scene, camera, sun, look) {
   const pipeline = new RenderPipeline(renderer);
 
-  // pre-pass: view-space normals, depth and per-pixel motion, shared by AO, SSR, the shafts and TRAA
+  // pre-pass: view-space normals, depth and per-pixel motion, shared by AO, SSR, the shafts and TRAA. The normals are
+  // packed into bytes (4 per pixel instead of 8: less memory to write and read on every frame) and unpacked when read
   const pre = pass(scene, camera);
-  pre.setMRT(mrt({ output: normalView, velocity }));
+  pre.setMRT(mrt({ output: directionToColor(normalView), velocity }));
+  pre.getTexture('output').type = UnsignedByteType;
   pre.transparent = false;          // see-through glows (holograms, dust) would blend into the normals: leave them out
-  const normals = pre.getTextureNode();
+  const packed = pre.getTextureNode();
+  const normals = sample(at => colorToDirection(packed.sample(at)));
   const depth = pre.getTextureNode('depth');
   const motion = pre.getTextureNode('velocity');
 
@@ -80,7 +83,10 @@ export function createPipeline(renderer, scene, camera, sun, look) {
       blendColor: uniform(color(look.rays)), edgeRadius: uniform(int(2)), edgeStrength: uniform(float(2)),
     });
   }
-  const smooth = traa(withShafts.add(reflections.rgb).add(glow), depth, motion, camera);
+  // the finished scene image TRAA smooths over time: a picture of its own, without the depth buffer a picture gets by
+  // default (it is one flat image, nothing to sort by depth)
+  const composite = rtt(withShafts.add(reflections.rgb).add(glow), null, null, { depthBuffer: false });
+  const smooth = traa(composite, depth, motion, camera);
   const vignette = float(1).sub(screenUV.distance(vec2(0.5)).smoothstep(0.45, 0.85).mul(0.35));
   pipeline.outputNode = smooth.mul(vignette);
 
@@ -97,7 +103,7 @@ export function createPipeline(renderer, scene, camera, sun, look) {
      * renderer kept for drawing the scene's things through this pipeline's passes (see release in gfx/shapes.js).
      */
     dispose() {
-      for (const node of [pre, beauty, occlusion, reflections, glow, shafts, blur, smooth.beautyNode, smooth]) node?.dispose();
+      for (const node of [pre, beauty, occlusion, reflections, glow, shafts, blur, composite, smooth]) node?.dispose();
       pipeline.dispose();
       release(scene);
     },

@@ -31,6 +31,7 @@ import { applySettings, onBump } from './core/feel.js';
 import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
 import { smooth } from './core/ease.js';
+import { paceFor, shadowDue } from './core/pace.js';
 import { createPaint } from './ui/paint.js';
 import { createBuild } from './ui/build.js';
 import { createWiring } from './ui/wires.js';
@@ -40,12 +41,9 @@ import { createDelivery } from './ui/delivery.js';
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
 
-const CALM_FRAME = 1 / 30 - 0.004;                 // seconds between frames when calm (a little early, so 30 fps holds)
-const CALM_AFTER = 2;                                // seconds without touches or camera movement before it calms down
-
 /**
- * Notices when nothing is happening: no touch, pointer or wheel input and a still camera for CALM_AFTER seconds.
- * calm(dt) is called once per frame and says whether the picture can be drawn calmly.
+ * Notices when nothing is happening: no touch, pointer or wheel input and a still camera.
+ * still(dt) is called once per frame and says for how many seconds it has been so (core/pace.js decides what that means).
  */
 function createIdle(camera) {
   let still = 0;
@@ -56,12 +54,12 @@ function createIdle(camera) {
      * Count still time; a camera that moved (orbit glide, follow) starts it again. A glide ends in movements far too
      * small to see, so "moved" means more than a hundredth of a millimetre.
      */
-    calm(dt) {
+    still(dt) {
       const a = camera.matrixWorld.elements, b = last.elements;
       let moved = false;
       for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) { moved = true; break; }
       if (moved) { last.copy(camera.matrixWorld); still = 0; } else still += dt;
-      return still >= CALM_AFTER;
+      return still;
     },
   };
 }
@@ -164,9 +162,9 @@ async function boot() {
     setTimeout(() => { if (here === places.shop && !modes.now && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
   }
 
-  let drawnCalmly = false;                              // a still place is drawn at 30 fps right now (see the frame loop)
+  let pace = paceFor(0);                                // how calmly the place is drawn right now (core/pace.js)
   const drawn = { calls: 0, triangles: 0 };             // what the last picture cost: draw calls and triangles, all passes
-  game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps, calm: drawnCalmly, ...drawn });
+  game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps, calm: pace.fps, ...drawn });
   if (new URLSearchParams(location.search).has('fps')) showSpeed();
 
   let resizeTimer = 0;
@@ -241,10 +239,18 @@ async function boot() {
   // a felt bump (src/core/feel.js – the iPad's stand-in for vibration): the camera gives a short, small shake
   let shake = 0;
   onBump(level => { shake = Math.max(shake, level); });
-  let sinceDrawn = 0;
+  let sinceDrawn = 0, shadowAge = 0;
   renderer.setAnimationLoop(now => {
     timer.update(now);
-    const real = timer.getDelta(), dt = Math.min(real, 0.1);    // dt is capped for the simulation; real is the clock
+    // calm: a still place nobody touches is drawn 30 (later 20) times a second (battery and heat; the iPad stays cool).
+    // Between calm frames nothing is worked out at all; the next frame catches up on the time in one step.
+    const real = timer.getDelta();
+    sinceDrawn += real;
+    const quiet = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && !build.busy;
+    const next = paceFor(quiet ? idle.still(real) : 0);
+    if (next !== pace) { pace = next; document.body.toggleAttribute('data-rest', pace.rest); }
+    if (sinceDrawn < pace.gap) return;
+    const dt = Math.min(sinceDrawn, 0.1);              // capped for the simulation (a long pause is not caught up)
     here.drive?.frame(dt);
     if (glide.k < 1) {                                  // the opening show's camera; after a skip it finishes its way in half a second
       glide.k = Math.min(1, intro.running ? Math.max(glide.k, intro.progress) : glide.k + dt * 2);
@@ -259,11 +265,10 @@ async function boot() {
     hannes.update();
     here.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
     if (here === places.shop) { delivery.update(dt); wiring.update(dt); }
-    // calm: a still place nobody touches is drawn at most 30 times a second (battery and heat; the iPad stays cool)
-    sinceDrawn += real;
-    drawnCalmly = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && !build.busy && idle.calm(real);
-    if (drawnCalmly && sinceDrawn < CALM_FRAME) return;
-    if (!drawnCalmly) quality.frame(sinceDrawn * 1000);        // only full-speed frames tell how fast the iPad is
+    if (!pace.gap) quality.frame(sinceDrawn * 1000);     // only full-speed frames tell how fast the iPad is
+    // the sun's shadow: every lively frame; when calm only while something in it still moves, 10 times a second
+    shadowAge += sinceDrawn;
+    if (shadowDue(!pace.gap, here.stirs?.() ?? false, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }
     sinceDrawn = 0;
     pipeline.render();
     drawn.calls = renderer.info.render.drawCalls;
@@ -320,14 +325,14 @@ function loadPhysics() {
 
 /**
  * Testing aid (add ?fps to the address): renderer, quality tier and frames per second, updated every second;
- * "calm 30" while a still place is drawn calmly; then the last picture's draw calls and thousands of triangles.
+ * "calm 30" (or 20) while a still place is drawn calmly; then the last picture's draw calls and thousands of triangles.
  */
 function showSpeed() {
   const el = $('fps');
   el.hidden = false;
   setInterval(() => {
     const i = game.info();
-    el.textContent = `${i.backend} · ${i.tier} · ${i.calm ? 'calm 30' : i.fps || '…'} fps · ${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris`;
+    el.textContent = `${i.backend} · ${i.tier} · ${i.calm ? 'calm ' + i.calm : i.fps || '…'} fps · ${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris`;
   }, 1000);
 }
 

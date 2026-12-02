@@ -4,6 +4,11 @@
    down a tier when the game is slow for a while. The tier it settled
    on is remembered (its own small storage key, not the save) and the
    next start tries one tier better, so a cooler iPad gets the chance.
+   A step down must help: if the next frames are not clearly faster,
+   the slowness came from something a smaller picture can't fix (Low
+   Power Mode holds Safari at 30 frames a second; a busy processor), so
+   the better tier comes back and the game only tries again if frames
+   get clearly slower than that.
    --------------------------------------------------------------- */
 const KEY = 'robotami.quality';
 
@@ -18,6 +23,13 @@ export const TIERS = [
 const SLOW_MS = 1000 / 50;      // a window of frames averaging slower than 50 fps counts as slow
 const WINDOW_MS = 1500;        // length of one measurement window (time, so slow devices adapt as fast as quick ones)
 const WARMUP_MS = 3000;         // ignore the first seconds (shaders compiling)
+const HELPED = 0.9;             // a step down helped if frames got at least 10 % faster
+const WORSE = 1.25;             // after a step that didn't help: frames must get 25 % slower before it tries again
+
+/** Remember the tier for the next start (not important if storage is off). */
+function remember(index) {
+  try { localStorage.setItem(KEY, String(index)); } catch (e) { /* not important */ }
+}
 
 /**
  * Create the controller. apply(tier) changes the renderer; it is called once at the start and on every change.
@@ -27,12 +39,17 @@ export function createQuality(apply) {
   let saved = 0;
   try { saved = Math.min(TIERS.length - 1, Math.max(0, parseInt(localStorage.getItem(KEY), 10) || 0)); } catch (e) { /* no storage: start at the top */ }
   let index = Math.max(0, saved - 1), sum = 0, count = 0, slowWindows = 0, age = 0;
+  let trial = null;             // a step down being tried: { from (the tier before it), ms (the slow frame time) }
+  let floor = SLOW_MS;          // windows slower than this (ms per frame) count as slow
   apply(TIERS[index]);
 
   return {
     get tier() { return TIERS[index]; },
     fps: 0,
-    /** Feed one frame's duration; may step down a tier after two slow windows in a row. */
+    /**
+     * Feed one frame's duration; may step down a tier after two slow windows in a row, and steps back up if the
+     * window after it was not clearly faster.
+     */
     frame(ms) {
       age += ms;
       if (age < WARMUP_MS || ms > 250) return;          // skip start-up and pauses (tab hidden, debugger)
@@ -41,10 +58,16 @@ export function createQuality(apply) {
       const avg = sum / count;
       this.fps = Math.round(1000 / avg);
       sum = count = 0;
-      slowWindows = avg > SLOW_MS ? slowWindows + 1 : 0;
+      if (trial) {                                      // the first window after a step down: did it help?
+        if (avg > trial.ms * HELPED) { index = trial.from; apply(TIERS[index]); floor = Math.max(floor, trial.ms * WORSE); }
+        remember(index);
+        trial = null;
+        return;
+      }
+      slowWindows = avg > floor ? slowWindows + 1 : 0;
       if (slowWindows >= 2 && index < TIERS.length - 1) {
+        trial = { from: index, ms: avg };
         index++; slowWindows = 0; apply(TIERS[index]);
-        try { localStorage.setItem(KEY, String(index)); } catch (e) { /* not important */ }
       }
     },
   };

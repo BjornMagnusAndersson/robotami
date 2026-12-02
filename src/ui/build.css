@@ -99,6 +99,7 @@
   animation: b-turn 24s linear infinite;
 }
 @keyframes b-turn { to { transform: rotate(1turn); } }
+body[data-rest] #buildMenu::before { animation-play-state: paused; }    /* resting: the ring holds still (src/core/pace.js) */
 #buildMenu button {
   position: absolute; display: grid; place-items: center; width: 96px; height: 96px; min-width: 0; min-height: 0; margin: -48px; padding: 0;
   border-radius: 50%; background: radial-gradient(circle at 50% 35%, rgba(63, 216, 255, .28), var(--panel) 70%);

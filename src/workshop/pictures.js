@@ -10,12 +10,33 @@
    screen's tone mapping, so the pixels are developed here the way the
    picture pipeline develops the screen (the same neutral tone mapping,
    then sRGB).
+
+   The finished pictures are kept between starts (the browser's Cache
+   Storage, 'robotami-pictures', one PNG per part and game build), so
+   they are drawn only once per update of the game, not every start.
+   Pictures of older builds are thrown away.
    --------------------------------------------------------------- */
 import { Scene, PerspectiveCamera, DirectionalLight, HemisphereLight, RenderTarget, HalfFloatType, Box3, Sphere, Vector3, Color, DataUtils } from 'three/webgpu';
 import { lookOf, disposeRobot } from '../parts/build.js';
 
 const SIZE = 192;                                        // pixels across a picture (a tile shows it at about half that)
 const VIEW = new Vector3(0.95, 0.7, 1.5).normalize();     // where the camera looks from: in front, to the right, a little above
+const STORE = 'robotami-pictures';                       // the kept pictures (see src/web/sw.js: it leaves this one alone)
+
+/** Where part `id`'s picture is kept: under this build's id, so a new build (new looks) makes them again. */
+const keptAt = id => `pictures/${RA.build}/${id}.png`;
+
+/**
+ * The kept pictures: Cache Storage, opened once; pictures of other builds are thrown away. A promise of the cache,
+ * or of null where there is none (an old browser, a page not served over https): then pictures are just drawn.
+ */
+function openKept() {
+  if (!globalThis.caches) return Promise.resolve(null);
+  return caches.open(STORE).then(async store => {
+    for (const old of await store.keys()) if (!old.url.includes(`/pictures/${RA.build}/`)) store.delete(old);
+    return store;
+  }).catch(() => null);
+}
 
 /** Linear light (0 … any) to an sRGB byte. */
 const toByte = v => Math.round(255 * Math.min(1, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
@@ -52,9 +73,10 @@ export function createPictures({ renderer, environment, prepare }) {
   const pen = canvas.getContext('2d'), image = pen.createImageData(SIZE, SIZE);
   const clear = new Color(), pixel = [0, 0, 0];
   const made = new Map();                              // part id → promise of its picture
-  let queue = Promise.resolve();                       // one picture at a time
+  const kept = openKept();
+  let queue = Promise.resolve();                       // one picture to draw at a time
 
-  /** Draw part `def` and return its picture's address. */
+  /** Part `def`'s picture as a PNG (a Blob): drawn by the renderer. */
   async function draw(def) {
     const part = def.build(lookOf(def.paint));
     // a loose wheel spins about its own +Y, so lying flat it looks like a puck: stand it up as it sits on a robot's left side
@@ -79,7 +101,20 @@ export function createPictures({ renderer, environment, prepare }) {
       develop(await renderer.readRenderTargetPixelsAsync(target, 0, 0, SIZE, SIZE));
     } finally { disposeRobot(part); }
     pen.putImageData(image, 0, 0);
-    return URL.createObjectURL(await new Promise(done => canvas.toBlob(done)));
+    return new Promise(done => canvas.toBlob(done));
+  }
+
+  /**
+   * Part `def`'s picture as an image address: the kept one if there is one, otherwise drawn (one at a time, in the
+   * background) and kept for the next start. Keeping is not important: if it fails the picture is simply drawn again.
+   */
+  async function picture(def) {
+    const store = await kept, at = keptAt(def.id);
+    const hit = await store?.match(at).catch(() => null);
+    if (hit) return URL.createObjectURL(await hit.blob());
+    const png = await (queue = queue.catch(() => {}).then(() => draw(def)));
+    store?.put(at, new Response(png, { headers: { 'content-type': 'image/png' } })).catch(() => {});
+    return URL.createObjectURL(png);
   }
 
   /**
@@ -103,7 +138,7 @@ export function createPictures({ renderer, environment, prepare }) {
   return {
     /** A promise of part `def`'s picture (an image address, or null if it couldn't be made); each is made once. */
     of(def) {
-      if (!made.has(def.id)) made.set(def.id, queue = queue.then(() => draw(def)).catch(e => { RA.report('RA-G04', def.id, e); return null; }));
+      if (!made.has(def.id)) made.set(def.id, picture(def).catch(e => { RA.report('RA-G04', def.id, e); return null; }));
       return made.get(def.id);
     },
   };

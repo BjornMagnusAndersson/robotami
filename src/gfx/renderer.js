@@ -10,7 +10,9 @@ import { WebGPURenderer, NeutralToneMapping } from 'three/webgpu';
 /** Start the renderer inside `host`. Returns { renderer, backend } or throws if 3D can't start (caller logs RA-G01). */
 export async function startRenderer(host, onLost) {
   const forceWebGL = new URLSearchParams(location.search).has('webgl');
-  const renderer = new WebGPURenderer({ antialias: false, forceWebGL });
+  // no depth buffer for the screen itself: the picture pipeline draws the scenes into its own pictures (with depth) and
+  // only the finished picture goes to the screen – a screen-sized depth buffer would be cleared and written for nothing
+  const renderer = new WebGPURenderer({ antialias: false, depth: false, forceWebGL });
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.setSize(innerWidth, innerHeight);

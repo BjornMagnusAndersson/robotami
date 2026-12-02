@@ -313,7 +313,7 @@ try {
   await waitReady(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   const files = JSON.parse(readFileSync(new URL('../docs/sw.js', import.meta.url), 'utf8').match(/const FILES = (\[.*\]);/)[1]);
-  const cache = await page.evaluate(async () => ({ names: await caches.keys(), build: RA.build }));
+  const cache = await page.evaluate(async () => ({ names: (await caches.keys()).filter(n => n !== 'robotami-pictures'), build: RA.build }));
   ok(cache.names.length === 1 && cache.names[0] === 'robotami-' + cache.build, `the offline copy is named after this build (${cache.names})`);
   const stored = await page.evaluate(async name => (await (await caches.open(name)).keys()).length, cache.names[0]);
   ok(stored === files.length, `the offline copy holds every game file (${stored} of ${files.length})`);
@@ -683,6 +683,9 @@ try {
   await start(page);
   await openBuild(page);
   ok(await built('parts') === '9' && JSON.stringify((await savedRobot()).parts) === JSON.stringify(saved.parts), 'after a reload the built robot is still saved, part for part');
+  const kept = await page.evaluate(async () => (await (await caches.open('robotami-pictures')).keys()).filter(r => r.url.includes(`/pictures/${RA.build}/`)).length);
+  ok(kept === PARTS.all().length && await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)),
+    `the tray's pictures are kept between starts, one per part of this build (${kept}), and shown again after the reload`);
   await page.click('#buildOpen');
   ok(await page.locator('#build').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the build screen');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);

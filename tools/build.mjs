@@ -13,9 +13,14 @@
    downloaded only when first needed – but the service worker still stores it up front, so it works offline.
    The build id is a fingerprint of the page; it names the offline cache and is stamped on every logged error.
    A Content-Security-Policy lets only the game's own files and the page's two inline scripts (by sha256) run;
-   'wasm-unsafe-eval' lets the physics engine (WebAssembly) start – our own code is never turned into scripts. */
+   'wasm-unsafe-eval' lets the physics engine (WebAssembly) start – our own code is never turned into scripts.
+
+   The physics engine's WebAssembly: Rapier's "compat" package carries it inside its JavaScript as base64 text
+   (4.2 MB, 1.66 MB zipped). The build puts the plain .wasm file next to the chunks instead (3.1 MB, 1.18 MB zipped,
+   named by its fingerprint like every game file) and lets the package fetch it: a smaller download, and the browser
+   compiles it while it arrives. Its name only changes when Rapier does, so updates of the game don't download it again. */
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, rmSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, copyFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
@@ -28,11 +33,34 @@ const WEB_FILES = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon
 
 // the game code (src/main.js and everything it imports, three.js included) and the stylesheet with its fonts
 rmSync(path('docs/assets'), { recursive: true, force: true });       // old fingerprinted files go away
+mkdirSync(path('docs/assets'));
+
+const RAPIER = 'node_modules/@dimforge/rapier3d-deterministic-compat/dist/';
+const wasm = readFileSync(path(RAPIER + 'rapier_wasm3d_bg.wasm'));
+const wasmFile = `assets/rapier-${sha('sha256', wasm).digest('hex').slice(0, 10)}.wasm`;
+writeFileSync(path('docs/' + wasmFile), wasm);
+/**
+ * esbuild plugin: in Rapier's package, swap the WebAssembly written out as base64 for the address of the .wasm file
+ * (next to the chunk, found from the chunk's own address). The package's start-up fetches an address by itself. The
+ * build stops if the package no longer looks as expected (a new Rapier version must be checked by hand).
+ */
+const rapierWasm = {
+  name: 'rapier-wasm',
+  setup(b) {
+    b.onLoad({ filter: /rapier3d-deterministic-compat[\\/]dist[\\/]rapier\.mjs$/ }, args => {
+      const source = readFileSync(args.path, 'utf8'), inline = /\w+\.toByteArray\("AGFzbQ[A-Za-z0-9+/=]+"\)(\.buffer)?/g;
+      const found = source.match(inline) ?? [];
+      if (found.length !== 1) throw new Error(`build: expected Rapier's base64 WebAssembly once, found it ${found.length} times`);
+      return { contents: source.replace(inline, `new URL(${JSON.stringify('./' + wasmFile.slice('assets/'.length))}, import.meta.url)`), loader: 'js' };
+    });
+  },
+};
+
 const { metafile } = await build({
   entryPoints: { game: path('src/main.js'), app: path('src/app.css') },
   outdir: path('docs/assets'), entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', assetNames: '[name]-[hash]',
   bundle: true, format: 'esm', splitting: true, minify: true, metafile: true, loader: { '.woff2': 'file' },
-  target: ['safari17', 'chrome120'], legalComments: 'eof', charset: 'utf8',
+  target: ['safari17', 'chrome120'], legalComments: 'eof', charset: 'utf8', plugins: [rapierWasm],
 });
 
 /** The published name of an output file (docs/assets/x.js → assets/x.js). */
@@ -102,7 +130,7 @@ function withSecurityPolicy(html) {
 // the build id: a fingerprint of the page (it names every game file by its own fingerprint, so any change shows)
 const id = sha('sha1', page).digest('hex').slice(0, 10);
 writeFinished('docs/index.html', withSecurityPolicy(stamp(page, { "build: 'BUILD_ID'": `build: '${id}'` })));
-const files = ['./', 'index.html', ...WEB_FILES, ...outputs.map(o => o.file)];
+const files = ['./', 'index.html', ...WEB_FILES, ...outputs.map(o => o.file), wasmFile];
 writeFinished('docs/sw.js', stamp(read('src/web/sw.js'), { "'robotami-BUILD_ID'": `'robotami-${id}'`, 'const FILES = [];': `const FILES = ${JSON.stringify(files)};` }));
 write('docs/.nojekyll', '');
 for (const f of WEB_FILES) copyFileSync(path('src/web/' + f), path('docs/' + f));
@@ -110,3 +138,4 @@ for (const f of WEB_FILES) copyFileSync(path('src/web/' + f), path('docs/' + f))
 const kb = n => Math.round(n / 1024) + ' KB';
 console.log(`RobotAmI ${pkg.version}  build ${id}`);
 for (const o of outputs) console.log(`  ${o.file.padEnd(48)} ${kb(o.bytes).padStart(8)}${o === game ? '  (game)' : ''}`);
+console.log(`  ${wasmFile.padEnd(48)} ${kb(wasm.length).padStart(8)}  (physics engine)`);

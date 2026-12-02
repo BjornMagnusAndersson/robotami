@@ -186,6 +186,7 @@ export async function createShop(renderer) {
   sun.shadow.radius = 3;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
+  sun.shadow.autoUpdate = false;                  // drawn again only when main.js says so (src/core/pace.js)
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 130 });   // covers the whole bay
   scene.add(sun, sun.target);
   const key = new SpotLight(0xfff2e2, 2400, 0, 0.36, 0.65, 2);
@@ -240,8 +241,11 @@ export async function createShop(renderer) {
 
   let blinkAt = 3;
   let turning = true;                                // false while he builds or wires: the turntable stops, turned to face him
+  let stirring = true;                               // the turntable turned or the arms swayed in the last update
   return {
     scene, sun, showRobot, assemble: stage.assemble,
+    /** True while something that casts a shadow moves by itself (the turntable, the arms' slow sway): see core/pace.js. */
+    stirs: () => stirring,
     /** True while an assembly show plays (the picture is then drawn at full speed). */
     get assembling() { return stage.busy; },
     /** Let the turntable turn slowly (true), or stop it with the robot's front towards the camera (false: while he builds or
@@ -269,10 +273,12 @@ export async function createShop(renderer) {
       helpers.update(t, reduced);
       stage.update(dt);
       sweep.value = stage.scan ?? (clock.value / 7) % 1;
+      const was = turntable.rotation.y;
       if (!turning) {                                   // glide round to the nearest turn where it faces the camera
         const face = FACE + Math.round((turntable.rotation.y - FACE) / (Math.PI * 2)) * Math.PI * 2;
         turntable.rotation.y += (face - turntable.rotation.y) * Math.min(1, dt * 3);
       } else if (!reduced) turntable.rotation.y += dt * 0.12;
+      stirring = !reduced || Math.abs(turntable.rotation.y - was) > 1e-6;   // the arms sway unless motion is reduced
       const blink = t > blinkAt && t < blinkAt + 0.14;
       if (eyes) eyes.scale.y = blink ? 0.15 : 1;
       if (t > blinkAt + 0.14) blinkAt = t + 2.5 + (Math.sin(t * 12.9898) * 0.5 + 0.5) * 3;
