@@ -32,10 +32,10 @@
     'RA-S07': ['Vélmennakóðinn virkaði ekki', 'A robot share code pasted into the garage could not be read (cut off, damaged or from a newer version). Detail = why (no code, code version N, …). decodeRobot in src/core/share.js, fromCode in src/ui/garage.js.'],
     // G: graphics (src/gfx/)
     'RA-G01': ['Þrívíddin fór ekki í gang', '3D could not start (neither WebGPU nor WebGL2). startRenderer in src/gfx/renderer.js.'],
-    'RA-G02': ['Þrívíddin datt út', 'The graphics device was lost (memory pressure) and the game restarts it. src/gfx/renderer.js.'],
+    'RA-G02': ['Þrívíddin datt út', 'The graphics device was lost (memory pressure) and the game restarts it, one quality tier lower for good (unless it happened while the page was out of view). src/gfx/renderer.js, restart in src/main.js, lost() in src/gfx/quality.js.'],
     'RA-G03': ['Prófunarsalurinn opnaðist ekki', 'The test hall (its scene, the robot or their physics) could not be built; the game stays in the workshop. openHall in src/main.js, src/scenes/testdrive.js.'],
     'RA-G04': ['Mynd teiknaðist ekki', 'The picture of a part (the tray of the build screen) or of a robot (a garage card) could not be made; it shows no picture. Detail = part id, or "robot" and its id. src/workshop/pictures.js.'],
-    'RA-G05': ['Skipt yfir í WebGL 2', 'WebGPU failed while the game started (detail: "error" with the message, or "stuck"); this device starts on WebGL 2 from now on (localStorage robotami.webgl). watchStart in src/gfx/renderer.js.'],
+    'RA-G05': ['Skipt yfir í WebGL 2', 'WebGPU failed while the game started (detail: "error" with the message, or "stuck"). The first time the game tries WebGPU again one quality tier lower; the second time this device starts on WebGL 2 from now on (localStorage robotami.webgl; ?webgpu in the address forgets it). watchStart in src/gfx/renderer.js.'],
     // D: parts
     'RA-D01': ['Hlutur teiknaðist ekki', 'A part failed to build and is left out. Detail = part id; its build() in src/parts/.'],
     // F: physics
@@ -55,6 +55,9 @@
   };
 
   let starting = true;          // true until the game says it has started (RA.started())
+  let leaving = false;          // true once the page is going away (a reload, or the iPad closing it)
+  // downloads that fail while the page is going away were only cut off (by the game's own restart, or the iPad): no problem
+  const CUT_OFF = ['RA-A04', 'RA-A06', 'RA-F01'];
 
   /** Read the log (newest first). Never throws: a broken log is just empty. */
   function list() {
@@ -79,6 +82,7 @@
    * Repeats of the same code + detail + message only raise the counter, so one problem can't fill the log.
    */
   function report(code, detail = '', err = null) {
+    if (leaving && CUT_OFF.includes(code)) return;
     const msg = err ? String(err.message || err).slice(0, 200) : '';
     detail = String(detail).slice(0, 120);
     const now = new Date().toISOString();
@@ -121,6 +125,10 @@
     clear() { save([]); },
     /** The game calls this once it is up and running; later uncaught errors become RA-A01. */
     started() { starting = false; },
+    /** The game is about to start the page again itself (call it just before location.reload()). */
+    leave() { leaving = true; },
   };
+  root.addEventListener('pagehide', () => { leaving = true; });
+  root.addEventListener('pageshow', () => { leaving = false; });    // back from the browser's page cache: here again
   root.RA = RA;
 })(window);

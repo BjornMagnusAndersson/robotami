@@ -1073,26 +1073,54 @@ try {
   }
 
   // 24. WebGPU failing while the game starts (as on an iPad 9: a GPU buffer came back smaller than asked for, so three.js
-  //     threw and the start never finished): the game logs RA-G05 and starts again on WebGL 2, and stays on it.
-  //     The failure is made here by the browser's own WebGPU handing back an empty buffer, until the page reloads.
-  page = await newPage(browser, { date: QUIET_DAY });
-  await page.addInitScript(() => {
-    if (sessionStorage.getItem('broken-gpu-done') || !globalThis.GPUBuffer || !location.pathname.endsWith('/')) return;   // the game's page only
-    sessionStorage.setItem('broken-gpu-done', '1');
-    GPUBuffer.prototype.getMappedRange = () => new ArrayBuffer(0);
-  });
-  await page.goto(url + 'manifest.webmanifest');
-  await page.evaluate(() => localStorage.clear());
-  await page.goto(url + '?fps');
-  await page.locator('#start').waitFor({ state: 'visible', timeout: 240000 });
-  await page.waitForTimeout(1500);
-  ok((await codes(page)).includes('RA-G05') && await page.evaluate(() => localStorage.getItem('robotami.webgl')) === '1'
-    && (await page.locator('#fps').textContent()).startsWith('WebGL 2'),
-  `WebGPU failing at the start: logged (RA-G05), and the game starts again on WebGL 2 (${(await page.locator('#fps').textContent()).slice(0, 30)})`);
+  //     threw and the start never finished): the game logs RA-G05 and tries WebGPU again one quality tier lower (for
+  //     good); if that fails too, it starts on WebGL 2 and stays on it; ?webgpu forgets that and tries WebGPU again.
+  //     The failure is made here by the browser's own WebGPU handing back an empty buffer, on the first `times` loads.
+  /** A fresh page whose WebGPU fails on its first `times` loads of the game; it opens the game with ?fps and waits for "Byrja". */
+  const brokenGPU = async times => {
+    const p = await newPage(browser, { date: QUIET_DAY });
+    await p.addInitScript(n => {
+      if (!globalThis.GPUBuffer || !location.pathname.endsWith('/')) return;          // the game's page only
+      const loads = Number(sessionStorage.getItem('broken-gpu-loads') || 0);
+      sessionStorage.setItem('broken-gpu-loads', String(loads + 1));
+      if (loads < n) GPUBuffer.prototype.getMappedRange = () => new ArrayBuffer(0);
+    }, times);
+    await p.goto(url + 'manifest.webmanifest');
+    await p.evaluate(() => localStorage.clear());
+    await p.goto(url + '?fps');
+    await p.locator('#start').waitFor({ state: 'visible', timeout: 240000 });
+    await p.waitForTimeout(2500);
+    return p;
+  };
+  /** What the page remembers: the WebGPU flag, the quality tier and ceiling, and how often RA-G05 was logged. */
+  const gpuState = p => p.evaluate(() => ({
+    webgl: localStorage.getItem('robotami.webgl'), quality: localStorage.getItem('robotami.quality'),
+    g05: RA.list().find(e => e.code === 'RA-G05')?.n ?? 0,
+  }));
+  page = await brokenGPU(1);
+  let gpu = await gpuState(page), line = await page.locator('#fps').textContent();
+  ok(gpu.g05 === 1 && gpu.webgl === null && gpu.quality === '{"tier":"low","ceiling":"low"}' && line.startsWith('WebGPU · low/low'),
+    `WebGPU failing once: logged (RA-G05), and it starts again on WebGPU a tier lower, for good (${JSON.stringify(gpu)} ${line.slice(0, 30)})`);
+  await page.context().close();
+  page = await brokenGPU(2);
+  gpu = await gpuState(page); line = await page.locator('#fps').textContent();
+  ok(gpu.g05 === 2 && gpu.webgl === '1' && line.startsWith('WebGL 2'),
+    `WebGPU failing twice: the game starts on WebGL 2 and remembers it (${JSON.stringify(gpu)} ${line.slice(0, 30)})`);
+  ok(/ · [d.]+ ms · d+ MB · d+ draws · /.test(line), `?fps shows the processor's ms per frame and the tier's graphics memory (${line})`);
   await page.click('#start');
   await page.waitForTimeout(1500);
   ok(await page.locator('#title').evaluate(el => el.classList.contains('gone')) && !(await codes(page)).includes('RA-G01'),
     'and on WebGL 2 the game plays (Byrja works, no RA-G01)');
+  await page.goto(url + '?fps&webgpu&tier=high');
+  await page.locator('#start').waitFor({ state: 'visible', timeout: 240000 });
+  await page.waitForTimeout(2500);
+  line = await page.locator('#fps').textContent();
+  ok(line.startsWith('WebGPU · high (?tier)') && await page.evaluate(() => localStorage.getItem('robotami.webgl')) === null
+    && await page.evaluate(() => location.search) === '?fps',
+  `?webgpu tries WebGPU again and ?tier=high holds that tier; both leave the address, so a restart doesn't repeat them (${line.slice(0, 40)})`);
+  await holdGear(page);
+  const info = await page.locator('#menuInfo').textContent();
+  ok(info.includes('WebGPU') && info.includes('high (?tier) (hæst low)'), `the grown-up menu shows the renderer, the tier and the ceiling (${info})`);
   await page.context().close();
 
   // 25. the monkey: chaotic play on a touch screen for a short while, with its health checks

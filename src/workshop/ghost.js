@@ -152,7 +152,8 @@ export function createHolograms() {
         if (!ns.includes(piece.userData.n)) continue;
         const copy = piece.clone();
         new Matrix4().multiplyMatrices(node, piece.matrix).decompose(copy.position, copy.quaternion, copy.scale);
-        copy.traverse(o => { if (o.isMesh) { o.material = liftLook; o.castShadow = o.receiveShadow = false; o.raycast = () => {}; } });
+        // (a part's own meshes are hidden: the robot is drawn by its batches, src/parts/build.js)
+        copy.traverse(o => { if (o.isMesh) { o.material = liftLook; o.castShadow = o.receiveShadow = false; o.raycast = () => {}; o.visible = true; } });
         out.add(copy);
       }
     }

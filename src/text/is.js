@@ -293,6 +293,7 @@ export const T = {
   errorsClear: 'Hreinsa',
   errorsNone: 'Engar villur.',                      // CHECK
   quality: 'Myndgæði',                              // CHECK
+  qualityTop: 'hæst',                               // CHECK  the best quality tier this device may climb to
   version: 'Útgáfa',
   installHelp: 'Á iPad: Deila → Setja á heimaskjá. Þá geymast vélmennin örugglega.', // CHECK
 

@@ -20,7 +20,7 @@
    Drawing space: 14 × 10 units, (0, 0) at the bottom left.
    --------------------------------------------------------------- */
 import {
-  Mesh, PlaneGeometry, BoxGeometry, MeshStandardNodeMaterial, MeshBasicNodeMaterial, QuadMesh, RenderTarget, LinearMipmapLinearFilter,
+  Mesh, PlaneGeometry, BoxGeometry, MeshStandardNodeMaterial, MeshBasicNodeMaterial, QuadMesh, RenderTarget, LinearMipmapLinearFilter, RGFormat,
 } from 'three/webgpu';
 import {
   uv, vec2, vec3, float, floor, fract, abs, max, min, length, atan, cos, sin, clamp, mix, smoothstep, step, fwidth, dot, color, texture,
@@ -219,9 +219,10 @@ function sheetFrame(pen) {
   ]);
 }
 
-// the atlas: every drawing's line work, one above the other (red = lines, green = the paper grid)
+// the atlas: every drawing's line work, one above the other (red = lines, green = the paper grid: two bytes a pixel,
+// and no depth buffer – a flat drawing has nothing to sort)
 const SLOT = { w: 640, h: Math.round(640 / SHEET_ASPECT) };
-const atlas = new RenderTarget(SLOT.w, SLOT.h * DRAWINGS.length, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+const atlas = new RenderTarget(SLOT.w, SLOT.h * DRAWINGS.length, { format: RGFormat, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
 atlas.texture.anisotropy = 8;                                  // stays sharp on the side walls, seen at a slant
 
 /**

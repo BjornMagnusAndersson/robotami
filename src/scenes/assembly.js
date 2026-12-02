@@ -133,7 +133,8 @@ export function createAssembly({ helpers, slots }) {
         pieces.push({ mesh, node: node.position, home: mesh.position.clone(), turn: mesh.quaternion.clone(), size: mesh.scale.clone(), arm });
         const copy = mesh.clone();
         copy.position.copy(arm);
-        copy.traverse(o => { if (o.isMesh) { o.material = ghostly; o.castShadow = o.receiveShadow = false; } });
+        // (a part's own meshes are hidden: the robot is drawn by its batches, src/parts/build.js)
+        copy.traverse(o => { if (o.isMesh) { o.material = ghostly; o.castShadow = o.receiveShadow = false; o.visible = true; } });
         ghost.add(copy);
       }
     }

@@ -7,7 +7,7 @@
    --------------------------------------------------------------- */
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
-  normalView, normalViewGeometry, positionLocal, positionViewDirection, hash, vec3, float, floor, fract, dot, color, time, mix, step, smoothstep,
+  normalView, normalViewGeometry, positionGeometry, positionViewDirection, hash, vec3, float, floor, fract, dot, color, time, mix, step, smoothstep,
   mx_noise_float,
 } from 'three/tsl';
 
@@ -38,6 +38,10 @@ export const GLOWS = { cyan: 0x3fd8ff, red: 0xff3526, lime: 0x7dff3a, pink: 0xff
 
 const cache = new Map();
 
+// Patterns on a surface (flakes, glitter, cracks, swirls) are worked out from where the point sits on the shape as it
+// was made (positionGeometry), so they stay stuck to the surface – also on a robot drawn as one skinned mesh, whose
+// pieces move away from where they were glued (src/parts/build.js).
+
 /** One material per key, made the first time it is asked for. */
 function cached(key, make) {
   if (!cache.has(key)) cache.set(key, make());
@@ -49,7 +53,7 @@ function cached(key, make) {
  * paint under the clear coat sparkles as the robot turns. The clear coat itself stays smooth.
  */
 const flakeNormal = (size, strength) => {
-  const cell = floor(positionLocal.mul(size));
+  const cell = floor(positionGeometry.mul(size));
   const n = dot(cell, vec3(1, 57, 113));
   const tilt = vec3(hash(n), hash(n.add(1)), hash(n.add(2))).sub(0.5).mul(strength);
   return normalView.add(tilt).normalize();
@@ -60,7 +64,7 @@ const flakeNormal = (size, strength) => {
  * size = cells per unit, amount = the share of cells with a speck (0–1). Returns a glow colour (bright enough to bloom).
  */
 const glitter = (size, tint, amount) => {
-  const grid = positionLocal.mul(size), n = hash(dot(floor(grid), vec3(1, 57, 113)));
+  const grid = positionGeometry.mul(size), n = hash(dot(floor(grid), vec3(1, 57, 113)));
   const speck = float(1).sub(smoothstep(0.12, 0.42, fract(grid).sub(0.5).length()));
   const flash = time.mul(n.mul(3).add(1.5)).add(n.mul(40)).sin().mul(0.5).add(0.5).pow(4);
   return color(tint).mul(step(1 - amount, n)).mul(speck).mul(flash.mul(7).add(0.8));
@@ -82,12 +86,12 @@ const FINISHES = {
   /** Mother-of-pearl: milky white with soft rainbow colours that move as it turns. */
   opal(m) {
     m.metalness = 0.15; m.roughness = 0.22;
-    const shift = facing.mul(1.3).add(mx_noise_float(positionLocal.mul(1.4)).mul(0.35));
+    const shift = facing.mul(1.3).add(mx_noise_float(positionGeometry.mul(1.4)).mul(0.35));
     m.colorNode = mix(color(GEMS.opal), rainbow(shift), 0.42);
   },
   /** Black rock with glowing cracks that breathe. */
   lava(m) {
-    const crack = float(1).sub(smoothstep(0.015, 0.09, mx_noise_float(positionLocal.mul(1.3)).abs()));
+    const crack = float(1).sub(smoothstep(0.015, 0.09, mx_noise_float(positionGeometry.mul(1.3)).abs()));
     m.metalness = 0; m.clearcoat = 0.25;
     m.colorNode = color(0x1d1513);
     m.roughnessNode = mix(float(0.8), float(0.35), crack);
@@ -95,7 +99,7 @@ const FINISHES = {
   },
   /** Dark glass with thin threads of pink and blue light that drift slowly inside. */
   plasma(m) {
-    const swirl = mx_noise_float(positionLocal.mul(1.1).add(vec3(0, time.mul(0.25), time.mul(0.1))));
+    const swirl = mx_noise_float(positionGeometry.mul(1.1).add(vec3(0, time.mul(0.25), time.mul(0.1))));
     const thread = float(1).sub(swirl.mul(7).sin().abs()).pow(6);
     m.metalness = 0.2; m.roughness = 0.15;
     m.colorNode = color(0x1a0a33);
@@ -105,8 +109,8 @@ const FINISHES = {
   ice(m) { m.metalness = 0.1; m.roughness = 0.36; m.normalNode = flakeNormal(40, 0.45); m.emissiveNode = glitter(28, 0xffffff, 0.04); },
   /** Northern lights: green and violet bands that drift slowly up the part. */
   aurora(m) {
-    const wobble = mx_noise_float(positionLocal.mul(0.9).add(vec3(time.mul(0.2), 0, 0))).mul(2.5);
-    const wave = positionLocal.y.mul(1.5).add(wobble).add(time.mul(0.6)).sin().mul(0.5).add(0.5);
+    const wobble = mx_noise_float(positionGeometry.mul(0.9).add(vec3(time.mul(0.2), 0, 0))).mul(2.5);
+    const wave = positionGeometry.y.mul(1.5).add(wobble).add(time.mul(0.6)).sin().mul(0.5).add(0.5);
     const band = mix(color(0x14e89a), color(0x8a3cff), wave);
     m.metalness = 0.5; m.roughness = 0.22;
     m.colorNode = band.mul(0.5);
@@ -134,8 +138,8 @@ export const gem = key => cached('gem:' + key, () => {
 export const metal = key => cached('metal:' + key, () => {
   const [hex, rough, shine = 1] = METALS[key] ?? METALS.steel;
   const m = new MeshStandardNodeMaterial({ metalness: 1, roughness: rough });
-  m.roughnessNode = float(rough).add(mx_noise_float(positionLocal.mul(vec3(40, 2, 40))).mul(0.06));
-  m.colorNode = (key === 'rainbow' ? mix(rainbow(facing.mul(1.1).add(positionLocal.y.mul(0.22))), vec3(1), 0.2) : color(hex)).mul(shine);
+  m.roughnessNode = float(rough).add(mx_noise_float(positionGeometry.mul(vec3(40, 2, 40))).mul(0.06));
+  m.colorNode = (key === 'rainbow' ? mix(rainbow(facing.mul(1.1).add(positionGeometry.y.mul(0.22))), vec3(1), 0.2) : color(hex)).mul(shine);
   return m;
 });
 

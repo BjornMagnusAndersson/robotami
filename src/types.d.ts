@@ -35,6 +35,8 @@ declare var RA: {
   asText(): string;
   clear(): void;
   started(): void;
+  /** The game is about to start the page again itself: downloads cut off now are not problems. */
+  leave(): void;
 };
 
 /** How problems are passed on to be logged: RA.report, or a fake one in the tests. */
@@ -104,7 +106,7 @@ type GameState = {
 };
 
 /** What the ?fps line and the grown-up menu show about drawing. */
-type DrawInfo = { backend: string; tier: string; fps: number; calm?: number; calls?: number; triangles?: number };
+type DrawInfo = { backend: string; tier: string; ceiling: string; fps: number; mb?: number; cpu?: number; calm?: number; calls?: number; triangles?: number };
 
 /** The game as the screens share it (made in src/main.js): the state and how to save it. */
 type Game = {
@@ -135,6 +137,8 @@ type Shop = Awaited<ReturnType<typeof import('./scenes/shop.js').createShop>>;
 
 /** A quality tier: how sharp the picture and its effects are drawn (src/gfx/quality.js). */
 type Tier = (typeof import('./gfx/quality.js').TIERS)[number];
+/** A screen, for the quality tiers' memory budget (gfx/quality.js): CSS size, pixel ratio, memory in GB if known. */
+type Device = { width: number, height: number, dpr: number, memory?: number };
 
 /** The orbit camera control of a place (src/gfx/camera.js). */
 type Orbit = ReturnType<typeof import('./gfx/camera.js').createOrbit>;
