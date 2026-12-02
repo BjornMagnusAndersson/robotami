@@ -1,5 +1,13 @@
 /* The delivery crate's badge and the gift card (built by ui/delivery.js). */
 
+/* Read by delivery.js: the badge stays --badge-top from the top of the screen and --badge-bottom from the bottom
+   (clear of Hannes, the gear and the button row), and the picture slides up by --card-room (the share of the screen's
+   height the card needs) while a gift is shown. The two lengths are registered, so phone.css can work them out from
+   the safe areas and the code still reads them in pixels. */
+@property --badge-top { syntax: '<length>'; inherits: true; initial-value: 194px; }
+@property --badge-bottom { syntax: '<length>'; inherits: true; initial-value: 184px; }
+:root { --card-room: .3; }
+
 /* The badge: a round button that floats over the crate (delivery.js moves it) with the number of gifts in it.
    Only in the shop, like the Prófa button. A gold ring keeps spreading from it, so he notices it. */
 #crateBadge {

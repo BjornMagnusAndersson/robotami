@@ -322,10 +322,14 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     plate.hidden = !bench.robot.name;
   }
 
-  /** Tell the camera how much of the screen the panel covers, so the robot stands in the middle of the rest. */
+  /**
+   * Tell the camera how much of the screen the panel covers, so the robot stands in the middle of the rest. Beside
+   * the robot the panel stands on the right – on a phone held sideways on the left (src/ui/phone.css).
+   */
   function makeRoom() {
-    const r = panel.getBoundingClientRect(), beside = matchMedia('(orientation: landscape)').matches;
-    orbit.makeRoom(open && beside ? 1 - r.left / innerWidth : 0, open && !beside ? 1 - r.top / innerHeight : 0);
+    const r = panel.getBoundingClientRect(), beside = open && matchMedia('(orientation: landscape)').matches;
+    const onLeft = r.left + r.right < innerWidth;
+    orbit.makeRoom(beside && !onLeft ? 1 - r.left / innerWidth : 0, open && !beside ? 1 - r.top / innerHeight : 0, beside && onLeft ? r.right / innerWidth : 0);
   }
 
   /** Open or close the garage (it opens on the shelf). */

@@ -23,6 +23,13 @@ export const TIERS = [
 const SLOW_MS = 1000 / 50;      // a window of frames averaging slower than 50 fps counts as slow
 const WINDOW_MS = 1500;        // length of one measurement window (time, so slow devices adapt as fast as quick ones)
 const WARMUP_MS = 3000;         // ignore the first seconds (shaders compiling)
+// Phone mode: a phone (the screen's short side under 600 CSS pixels; an iPad's is 744 or more) that has not settled on
+// a tier yet starts at 'high'. At 1.5 pixels per CSS pixel a phone's picture is about as sharp as an iPad's at 2, for
+// a bit more than half the pixels of 'ultra' – and a phone heats up sooner.
+const PHONE_FIRST = 1;
+
+/** True on a phone: the screen's short side is under 600 CSS pixels (false where there is no screen, as in the tests). */
+const isPhone = () => Math.min(globalThis.screen?.width ?? Infinity, globalThis.screen?.height ?? Infinity) < 600;
 const HELPED = 0.9;             // a step down helped if frames got at least 10 % faster
 const WORSE = 1.25;             // after a step that didn't help: frames must get 25 % slower before it tries again
 
@@ -36,9 +43,13 @@ function remember(index) {
  * Call frame(ms) once per frame with that frame's duration.
  */
 export function createQuality(apply) {
-  let saved = 0;
-  try { saved = Math.min(TIERS.length - 1, Math.max(0, parseInt(localStorage.getItem(KEY), 10) || 0)); } catch (e) { /* no storage: start at the top */ }
+  let saved = 0, settled = false;
+  try {
+    settled = localStorage.getItem(KEY) !== null;
+    saved = Math.min(TIERS.length - 1, Math.max(0, parseInt(localStorage.getItem(KEY), 10) || 0));
+  } catch (e) { /* no storage: start at the top */ }
   let index = Math.max(0, saved - 1), sum = 0, count = 0, slowWindows = 0, age = 0;
+  if (!settled && isPhone()) index = PHONE_FIRST;
   let trial = null;             // a step down being tried: { from (the tier before it), ms (the slow frame time) }
   let floor = SLOW_MS;          // windows slower than this (ms per frame) count as slow
   apply(TIERS[index]);

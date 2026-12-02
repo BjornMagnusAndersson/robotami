@@ -14,6 +14,7 @@
      npm run monkey                                   → 3 minutes from seed 1
      npm run monkey -- --minutes=10 --seed=7
      npm run monkey -- --seconds=40 --size=820x1180
+     npm run monkey -- --seconds=60 --size=390x844          → a phone (it turns among phone sizes)
      npm run monkey -- --replay=tools/out/monkey/7-…/log.json     → the very same touches again, from the log
 
    The same seed makes the same choices as long as the game answers the same way; the log replays the touches
@@ -35,6 +36,7 @@ import { T } from '../src/text/is.js';
 
 const OUT = fileURLToPath(new URL('./out/monkey/', import.meta.url));
 const SIZES = [[1180, 820], [820, 1180], [1024, 768], [768, 1024], [1366, 1024]];   // iPads, landscape and portrait
+const PHONES = [[390, 844], [844, 390], [430, 932], [932, 430], [375, 667], [667, 375], [360, 800], [800, 360]];   // phones (a run started on one turns among these)
 const CHECK_EVERY = 6000;            // ms between health checks
 const DRIVE_EVERY = 12000;           // ms between "the robot is not lost" checks in the hall
 const NEVER_TAP = ['#errorsClear', 'send='];   // would empty the error log the checks read; would open the system's share sheet
@@ -179,7 +181,7 @@ const ACTIONS = {
   // the grown-up menu, rarely (holding the gear); once open, mostly closed again soon
   gear: { weight: 1.5, when: s => named(s, '#gear').length && !s.menu, make: (s, rng) => [['touch', [inside(named(s, '#gear')[0], rng)], 1150]] },
   closeMenu: { weight: 60, when: s => s.menu && named(s, '#menuClose').length, make: (s, rng) => [['touch', [inside(named(s, '#menuClose')[0], rng)], 60]] },
-  turnRound: { weight: 2, when: () => true, make: (s, rng) => [['size', ...rng.pick(SIZES)]] },
+  turnRound: { weight: 2, when: () => true, make: (s, rng) => [['size', ...rng.pick(Math.min(s.w, s.h) < 600 ? PHONES : SIZES)]] },
   offline: { weight: 1.5, when: s => !s.offline, make: () => [['offline', true]] },
   online: { weight: 8, when: s => s.offline, make: () => [['offline', false]] },
   // the app is closed and opened again (the save must bring everything back), or just put in the background

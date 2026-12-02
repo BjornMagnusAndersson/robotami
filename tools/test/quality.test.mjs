@@ -57,3 +57,15 @@ test('the next start tries one tier better than the remembered one', () => {
   const { q } = controller();
   assert.equal(q.tier.name, TIERS[TIERS.length - 2].name);
 });
+
+test('a phone starts at high until it has settled on a tier; an iPad starts at the top', () => {
+  globalThis.screen = { width: 390, height: 844 };
+  try {
+    assert.deepEqual(controller().applied, ['high']);
+    stored.set('robotami.quality', '0');
+    assert.deepEqual(controller().applied, ['ultra']);
+    globalThis.screen = { width: 1180, height: 820 };
+    stored.clear();
+    assert.deepEqual(controller().applied, ['ultra']);
+  } finally { delete globalThis.screen; }
+});

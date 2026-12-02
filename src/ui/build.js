@@ -37,13 +37,13 @@ import { PARTS } from '../parts/registry.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
 import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot } from '../workshop/edit.js';
+import { cssNumber } from './layout.js';
 import { trayOf, socketSpots, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
 import { createHolograms } from '../workshop/ghost.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
-const MENU_R = 118;                   // how far the round menu's buttons stand from the part's middle (pixels)
 const ZOOM_TIME = 1.2;                // seconds the camera may take to back away so a grown robot fits
 const MENU = { turn: 'spin', mirror: 'mirror', remove: 'remove', info: 'info' };     // the round menu: what each button does, its icon
 const FIRST_TAB = 'tool';             // the tab the tray opens on (arms and claws: the most fun to add), if it has parts
@@ -93,6 +93,8 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   let spots = [];                   // the free sockets while their rings show (socketSpots in place.js)
   let snapped = -1;                 // the ring the dragged part sits on now (an index of spots), or -1
   let menuN = null;                 // the number of the part the round menu is open on, or null
+  let menuEdge = 0;                 // how far the round menu reaches from its middle (pixels): its buttons stand --r across
+                                    // and --r down from it (build.css, phone.css), their words hang under them
   let show = null;                  // the assembly show of the last change (it may still be playing)
   let zoom = null;                  // the camera backing away so a grown robot fits: { to (distance), left (seconds) }
 
@@ -249,6 +251,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     menu.hidden = false;
     card.hidden = true;
     state('menu', n);
+    menuEdge = Math.SQRT2 * cssNumber('--r', menu) + 56;
     placeMenu();
     play('beep');
   }
@@ -271,9 +274,9 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     state('menu', null);
   }
 
-  /** Keep the round menu round its part as the camera moves (always whole on the screen). */
+  /** Keep the round menu round its part as the camera moves (always whole on the screen, menuEdge from its edges). */
   function placeMenu() {
-    const { group } = bench.built, edge = MENU_R + 56;
+    const { group } = bench.built, edge = menuEdge;
     partBox(group, menuN, box).getCenter(point).applyMatrix4(group.matrixWorld).project(camera);
     const x = Math.round(clamp(((point.x + 1) / 2) * innerWidth, edge, innerWidth - edge));
     const y = Math.round(clamp(((1 - point.y) / 2) * innerHeight, edge, innerHeight - edge));
