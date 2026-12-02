@@ -48,10 +48,20 @@ PARTS.add({
   },
 });
 
-/** A claw finger link on the knuckle at x (side 1 = left, +X). Positive angles open it (it swings outward). */
+const PAD = 1.6;                           // how well a rubber grip pad grips (B-041; candy and metal grip 0.8)
+
+/**
+ * A claw finger link on the knuckle at x (side 1 = left, +X). Positive angles open it (it swings outward). Its
+ * physics shapes follow its look: a straight lower segment and the upper segment bent inward, whose inside is the
+ * rubber pad. A straight finger squeezed a round thing out towards its tips and shook it (B-041); the bent tips
+ * cradle it and the rubber holds it.
+ */
 const finger = side => ({
   pos: [side * 0.42, 0.72, 0], axis: [0, 0, -side], joint: 'finger', mass: 0.06, limits: [-0.12, 0.7],
-  collider: [{ type: 'box', size: [0.32, 1.2, 0.5], pos: [-side * 0.08, 0.6, 0] }],
+  collider: [
+    { type: 'box', size: [0.34, 0.68, 0.5], pos: [0, 0.36, 0] },
+    { type: 'box', size: [0.3, 0.62, 0.44], pos: [-side * 0.14, 1.0, 0], rot: [0, 0, side * 0.38], friction: PAD, pad: true },
+  ],
 });
 
 /**

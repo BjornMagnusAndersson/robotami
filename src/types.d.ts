@@ -62,7 +62,7 @@ type SavedRobot = { id?: string; v?: number; name?: string; parts: SavedPart[]; 
 /* ---- a part definition (src/parts/registry.js; the standard is in PARTS.md) ---- */
 
 /** A collider shape: box { size }, ball { r }, cylinder or capsule { r, h }, with an optional place and turn. */
-type Collider = { type: string; size?: Vec3; r?: number; h?: number; pos?: Vec3; rot?: Vec3; friction?: number };
+type Collider = { type: string; size?: Vec3; r?: number; h?: number; pos?: Vec3; rot?: Vec3; friction?: number; pad?: boolean };
 
 /** A place where another part snaps on. `link` = the moving piece it sits on (a servo's disk). */
 type Socket = { id: string; pos: Vec3; normal: Vec3; size: string; link?: string };
