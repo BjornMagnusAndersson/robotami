@@ -95,6 +95,7 @@ PARTS.add({
   size: [1.35, 2.05, 0.9],
   sockets: [],
   collider: [{ type: 'box', size: [1.25, 0.7, 0.75], pos: [0, 0.35, 0] }],
+  keepClear: [{ type: 'box', size: [1.5, 1.9, 1.0], pos: [0, 1.65, 0] }],   // the fingers and what they grab, a little past their tips
   links: CLAW,
   port: [0, 0.45, -0.38], portDir: [0, 0, -1],
   sparkPoint: [0, 0.8, 0.3], smokePoint: [0, 0.9, -0.3],
@@ -267,6 +268,7 @@ PARTS.add({
   size: [2.65, 2.45, 1.0],
   sockets: [],
   collider: [{ type: 'box', size: [2.6, 0.8, 0.9], pos: [0, 0.4, 0] }],
+  keepClear: [{ type: 'box', size: [3.0, 2.1, 1.1], pos: [0, 1.85, 0] }],   // the jaws and what they clamp
   links: GRIPPER,
   port: [0, 0.5, -0.53], portDir: [0, 0, -1],
   sparkPoint: [0, 0.9, 0.3], smokePoint: [0, 0.8, -0.4],
@@ -323,6 +325,7 @@ PARTS.add({
     ...[1, -1].map(s => ({ type: 'box', size: [0.2, SCOOP.deep, SCOOP.floor - SCOOP.top], pos: [s * (SCOOP.w / 2 - 0.08), 0.3 + SCOOP.deep / 2, (SCOOP.floor + SCOOP.top) / 2] })),
   ],
   hitZone: { pos: [0, 1.2, SCOOP.floor], r: 1.1 },
+  keepClear: [{ type: 'box', size: [SCOOP.w - 0.3, SCOOP.deep, SCOOP.floor - SCOOP.top], pos: [0, 0.3 + SCOOP.deep / 2, (SCOOP.floor + SCOOP.top) / 2 - 0.1] }],   // inside the bucket
   /** The scoop's meshes (no moving pieces). */
   build(look) {
     const g = bakePiece('scoop', scoopShapes, look);

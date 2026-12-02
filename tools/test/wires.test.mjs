@@ -1,6 +1,8 @@
 /* Unit tests for power and wires: the power rule (src/sim/power.js) and where cables run (src/parts/wires.js),
-   on the real starter robot, the example builds and robots with a part in a cable's way: cables lie on the body's
-   skin, held down by clips. The cable check against the robot's body is in tools/validate.mjs (cableFindings). */
+   on the real starter robot, the example builds (the player's own robots among them) and robots with a part in a
+   cable's way: cables lie on the body's skin, held down by clips, run as looms, cross joints through their middle
+   and keep off faces, tools' working ends and moving pieces' swings. The checks against the robot's body and for
+   tidiness are in tools/validate.mjs (cableFindings, tidyFindings). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three/webgpu';
@@ -9,8 +11,9 @@ import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { needsPower, poweredParts } from '../../src/sim/power.js';
 import { wireRoutes, curvePoints, unpluggedPoints, span, insideRobot, densify, GAP, RADIUS, SPAN_SAMPLES, MAX_POINTS } from '../../src/parts/wires.js';
-import { cableFindings } from '../validate.mjs';
+import { cableFindings, coveredPort, tidyFindings } from '../validate.mjs';
 import { BUILDS } from '../builds.mjs';
+import { randomRobot } from '../fuzz.mjs';
 
 const starter = buildRobot(starterRobot(), () => {});
 const examples = { starter: starterRobot, ...BUILDS };
@@ -33,7 +36,7 @@ test('a part works only while a wire from a power source reaches it', () => {
   assert.deepEqual([...poweredParts(robot, [{ from: 3, to: 5 }])], [], 'an arm takes no power');
 });
 
-test("the starter's cables: straight out of each port, one segment per body, crossing the arm's joint on its axis", () => {
+test("the starter's cables: straight out of each port, one segment per body, through the arm's joint at its pivot", () => {
   const routes = wireRoutes(starter);
   assert.deepEqual(routes.map(r => [r.from, r.to, r.segments.map(s => s.key)]), [[3, 1, ['main']], [3, 4, ['main']], [3, 6, ['main', '4:disk']]]);
   for (const r of routes) {
@@ -42,25 +45,30 @@ test("the starter's cables: straight out of each port, one segment per body, cro
     assert.ok(first[1].clone().sub(first[0]).normalize().distanceTo(r.source.dir) < 1e-9, 'it leaves the battery along its port direction');
     assert.ok(last.at(-2).clone().sub(last.at(-1)).normalize().distanceTo(r.plug.dir) < 1e-9, 'it enters the part along its port direction');
   }
-  // the claw's cable crosses the servo's joint on the joint's axis (so that point stays put while the arm turns),
-  // outside the servo's disk, and both segments meet there
+  // the claw's cable crosses the servo's joint at its pivot, on its axis (so that point stays put while the arm
+  // turns): it runs hidden through the joint's middle and comes out of the seam between the disk and the body on both
+  // sides, at right angles to the axis; both segments meet there
   const claw = routes[2], joint = claw.joints[0], servo = starter.bodies.find(b => b.key === '4:disk');
-  const pivot = new Vector3().setFromMatrixPosition(servo.frame), off = joint.pos.clone().sub(pivot);
-  assert.ok(off.clone().cross(servo.joint.axis).length() < 1e-9, 'on the axis');
-  assert.ok(off.length() > 0.5, `outside the disk (${off.length().toFixed(2)} from the pivot)`);
+  const pivot = new Vector3().setFromMatrixPosition(servo.frame), axis = servo.joint.axis;
+  assert.ok(joint.pos.equals(pivot), 'at the pivot');
   assert.ok(claw.segments[0].points.at(-1).equals(joint.pos) && claw.segments[1].points[0].equals(joint.pos), 'the segments meet at the joint');
+  for (const out of [claw.segments[0].points.at(-2), claw.segments[1].points[1]]) {
+    const way = out.clone().sub(pivot);
+    assert.ok(Math.abs(way.dot(axis)) < 1e-9 && way.length() > 0.5, `out of the seam at right angles to the axis, ${way.length().toFixed(2)} from the pivot`);
+  }
 });
 
 test("cable management: away from its ends a cable lies on its own body's skin, never sunk into a part", () => {
   for (const [name, make] of Object.entries(examples)) {
     const built = buildRobot(make(), () => {});
     let on = 0, all = 0;
-    for (const r of wireRoutes(built)) {
+    for (const r of wireRoutes(built).filter(route => !coveredPort(built, route))) {   // (a port facing into a part: no help)
       for (const seg of r.segments) {
         const own = { bodies: built.bodies.filter(b => b.key === seg.key) };    // the skin it may lie on: its own body's
-        const ends = [r.source.pos, r.plug.pos, ...r.joints.map(j => j.pos)];
+        const ends = [r.source.pos, r.plug.pos];
         for (const p of densify(seg.points, 0.1)) {
-          if (ends.some(e => e.distanceTo(p) < 0.8)) continue;                   // it rises out of its plugs and bushings there
+          // it rises out of its plugs there, and runs hidden in a joint out to the seam (a turntable's is wide)
+          if (ends.some(e => e.distanceTo(p) < 0.8) || r.joints.some(j => j.pos.distanceTo(p) < 1.4)) continue;
           all++;
           if (insideRobot(own, p, GAP + 0.05)) on++;
           assert.ok(!insideRobot(built, p, RADIUS - 0.01), `${name}: wire ${r.from}→${r.to} sinks into the robot at ${p.toArray().map(v => v.toFixed(2))}`);
@@ -135,4 +143,39 @@ test('a part in the way: the cable goes round it instead of through it (B-012)',
 test("a part that covers a port: the cable can't help running into it there, and the check says so", () => {
   assert.match(cableFindings(carWithBrain('top-back-right', 2)).join(), /wire 2→1: the cable passes through the robot next to its port/);
   assert.deepEqual(cableFindings(carWithBrain('top-back-left', 0)), [], 'beside the port it is clean');
+});
+
+test("tidy cables (B-036): no cable over a face, a tool's working end or a moving piece's swing; no loops; not too long; cables going the same way run as a loom", () => {
+  // the starter, every example build and the player's own two robots: the wrist arm (its cables climbed the arm in
+  // loops and over the top of the claw) and the face gripper (a cable ran down across the brain's face)
+  for (const [name, make] of Object.entries(examples)) assert.deepEqual(tidyFindings(buildRobot(make(), () => {})), [], name);
+});
+
+test("the player's robots: the claw's cable comes out of the wrist's seam, not over the claw; the gripper's goes round the face", () => {
+  const wrist = buildRobot(BUILDS.wristArm(), () => {}), claw = wireRoutes(wrist).find(r => r.to === 7);
+  const wristPivot = claw.joints.find(j => j.key === '6:disk').pos;
+  // above the wrist's seam the claw's cable rises no higher than its plug: it never reaches over the claw's fingers
+  assert.ok(claw.segments.at(-1).points.every(p => p.y <= claw.plug.pos.y + 0.3), 'no higher than the claw\'s port');
+  assert.ok(claw.segments.at(-2).points.every(p => p.y <= wristPivot.y + 0.01), 'up the arm only as far as the wrist');
+  const face = buildRobot(BUILDS.faceGripper(), () => {}), brain = face.parts.find(p => p.def.id === 'brain');
+  const front = new Vector3(0, 0, 1).transformDirection(brain.matrix), eyes = new Vector3(0, 1.6, 1.2).applyMatrix4(brain.matrix);
+  for (const r of wireRoutes(face)) {
+    for (const p of r.segments.flatMap(s => densify(s.points, 0.1))) {
+      const ahead = p.clone().sub(eyes), aside = ahead.clone().addScaledVector(front, -ahead.dot(front));
+      assert.ok(!(ahead.dot(front) > -0.2 && Math.abs(aside.y) < 0.6 && Math.abs(aside.x) < 1.2), `wire ${r.from}→${r.to} passes in front of the eyes at ${p.toArray().map(v => v.toFixed(2))}`);
+    }
+  }
+});
+
+test('weird robots (50 fuzzed): cables mostly tidy', () => {
+  let findings = 0, robots = 0;
+  for (let i = 1; i <= 50; i++) {
+    const found = tidyFindings(buildRobot(randomRobot(`1:${i}`).data, () => {}));
+    findings += found.length;
+    robots += found.length > 0;
+  }
+  console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
+  // measured 25 findings on 8 robots (29 on 9 before the looms and hollow joints): 30-part robots whose cables have
+  // to cross a crowd of moving pieces
+  assert.ok(findings <= 28 && robots <= 9, `${findings} findings on ${robots} robots`);
 });

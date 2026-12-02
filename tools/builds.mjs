@@ -63,6 +63,40 @@ export const BUILDS = {
     ],
     wires: [1, 2, 5, 7].map(to => ({ from: 4, to })),
   }),
+  /**
+   * A wrist arm (a player's robot, B-036): the 3-wheeler with a brain on top and the battery on its back; a servo on
+   * the brain's ear lifts a short arm, a second servo on the arm's end turns a claw on its disk. The battery feeds the
+   * car, both servos and the claw: three cables climb the arm together.
+   */
+  wristArm: () => ({
+    id: 'wrist-arm', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: { main: 'onyx', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'amber' } } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'onyx', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' } } },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 },
+      { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0, paint: { main: 'onyx', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' } } },
+      { n: 6, part: 'servo-disk', on: [5, 'end'], turn: 0 },
+      { n: 7, part: 'claw', on: [6, 'disk'], turn: 0, paint: { main: 'onyx', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' } } },
+    ],
+    wires: [1, 4, 6, 7].map(to => ({ from: 3, to })),
+  }),
+  /**
+   * A face gripper (a player's robot): the 3-wheeler with a brain on top, the battery on the brain's back, a turntable
+   * on the brain's ear and a gripper on the car's front, right under the face: its cable must go round the head's
+   * side, not over the eyes.
+   */
+  faceGripper: () => ({
+    id: 'face-gripper', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: { main: 'emerald', metal: 'gunmetal', stripe: null } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'emerald', metal: 'gunmetal', stripe: null } },
+      { n: 3, part: 'power-aa', on: [2, 'back'], turn: 0, paint: { main: 'sapphire', metal: 'steel', stripe: null } },
+      { n: 4, part: 'turntable', on: [2, 'left'], turn: 3, paint: { main: 'emerald', metal: 'gunmetal', stripe: null } },
+      { n: 5, part: 'gripper', on: [1, 'front'], turn: 0, paint: { main: 'emerald', metal: 'gunmetal', stripe: null } },
+    ],
+    wires: [1, 5, 4].map(to => ({ from: 3, to })),
+  }),
   /** The home-made plate car with a flipper on its front, standing up like a shield until it flips. */
   flipperCar: () => ({
     id: 'flipper-car', v: 1, name: '',
