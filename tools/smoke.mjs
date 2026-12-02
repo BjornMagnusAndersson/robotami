@@ -100,6 +100,68 @@ async function renderSounds(page) {
   });
 }
 
+/** Load three.js, the line's helpers (src/gfx/line.js) and the robot builder into the page, as window.lineTest. */
+async function loadLineTest(page) {
+  const code = (await build({
+    stdin: {
+      contents: `export * from 'three/webgpu'; export { inTurn, captureRoom } from './src/gfx/line.js';
+        export { buildRobot } from './src/parts/build.js'; export { starterRobot } from './src/parts/starter.js'; import './src/parts/index.js';`,
+      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+    },
+    bundle: true, format: 'iife', globalName: 'lineTest', write: false, logLevel: 'error',
+  })).outputFiles[0].text;
+  await page.evaluate(code);
+}
+
+/**
+ * B-033 in the page: a closed box room with the sun above it (its shadow drawn only when asked, as in the game), captured
+ * into an environment map by the game's captureRoom (src/gfx/line.js) and, once everything is ready, by three.js's own
+ * capture in one go. Returns how bright each map's floor is (0–255): the same when the walls' shadow is whole in both –
+ * a capture that kept its first, incomplete shadow lets the sun shine through the roof onto the floor.
+ */
+async function roomCaptureShadow(page) {
+  await loadLineTest(page);
+  return page.evaluate(async () => {
+    const T3 = lineTest;
+    const renderer = new T3.WebGPURenderer({ antialias: false });
+    renderer.setSize(64, 64);
+    renderer.shadowMap.enabled = true;
+    await renderer.init();
+    const room = new T3.Scene(), wall = new T3.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1 });
+    room.background = new T3.Color(0);
+    for (const [w, h, d, x, y, z] of [[12, 1, 12, 0, -5.5, 0], [12, 1, 12, 0, 5.5, 0], [1, 12, 12, -5.5, 0, 0], [1, 12, 12, 5.5, 0, 0], [12, 12, 1, 0, 0, -5.5], [12, 12, 1, 0, 0, 5.5]]) {
+      const m = new T3.Mesh(new T3.BoxGeometry(w, h, d), wall);
+      m.position.set(x, y, z);
+      m.castShadow = m.receiveShadow = true;
+      room.add(m);
+    }
+    const sun = new T3.DirectionalLight(0xffffff, 8);
+    sun.position.set(1, 30, 2);
+    sun.castShadow = true;
+    sun.shadow.autoUpdate = false;
+    Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 60 });
+    room.add(sun, sun.target, new T3.HemisphereLight(0xffffff, 0xffffff, 0.1));
+    const eye = new T3.PerspectiveCamera(60, 1, 0.1, 10), picture = new T3.RenderTarget(64, 64), view = new T3.Scene();
+    eye.lookAt(0, -1, 0);
+    /** How bright the floor looks in this environment map (the mean of red, looking straight down from the middle). */
+    const floor = async map => {
+      view.background = map;
+      renderer.setRenderTarget(picture);
+      renderer.render(view, eye);
+      renderer.setRenderTarget(null);
+      const px = await renderer.readRenderTargetPixelsAsync(picture, 0, 0, 64, 64);
+      let sum = 0;
+      for (let i = 0; i < px.length; i += 4) sum += px[i];
+      return sum / (px.length / 4);
+    };
+    const game = await floor(await T3.captureRoom(renderer, room, 60, new T3.Vector3()));
+    sun.shadow.needsUpdate = true;
+    const pmrem = new T3.PMREMGenerator(renderer), plain = await floor(pmrem.fromScene(room, 0.02, 0.1, 60).texture);
+    renderer.dispose();
+    return { game, plain };
+  });
+}
+
 /**
  * B-026 in the page (tools/smoke.mjs only): a second renderer makes the starter robot's materials ready while a room
  * is captured into an environment map (its capture picture is made and freed, as when a place is built). In turn =
@@ -107,15 +169,7 @@ async function renderSounds(page) {
  * compile. Returns the number of failed pipelines.
  */
 async function compileWhileRoomIsCaptured(page, inTurn) {
-  const code = (await build({
-    stdin: {
-      contents: `export * from 'three/webgpu'; export { inTurn } from './src/gfx/line.js';
-        export { buildRobot } from './src/parts/build.js'; export { starterRobot } from './src/parts/starter.js'; import './src/parts/index.js';`,
-      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
-    },
-    bundle: true, format: 'iife', globalName: 'lineTest', write: false, logLevel: 'error',
-  })).outputFiles[0].text;
-  await page.evaluate(code);
+  await loadLineTest(page);
   return page.evaluate(async useLine => {
     const T3 = lineTest, failed = [];
     const log = console.error;
@@ -1097,6 +1151,9 @@ try {
   const without = await compileWhileRoomIsCaptured(page, false), inLine = await compileWhileRoomIsCaptured(page, true);
   ok(inLine === 0, `a compile and a room's capture, one after the other, make every pipeline (${inLine} failed)`);
   ok(without > 0, `three.js still needs that rule: a capture in the middle of a compile breaks it (${without} pipelines failed; 0 = fixed upstream, see src/gfx/line.js)`);
+  const floors = await roomCaptureShadow(page);
+  ok(Math.abs(floors.game - floors.plain) <= 2 + floors.plain * 0.1,
+    `a room's capture keeps the walls' shadow whole, though the first drawing left out what wasn't ready (floor ${floors.game.toFixed(1)}, captured in one go ${floors.plain.toFixed(1)}; B-033)`);
   await page.context().close();
 
   // 23. phone mode, upright and sideways (src/ui/phone.css): on every screen each button is whole on the screen, at
