@@ -36,6 +36,16 @@ export const METALS = {
 /** The colours a robot's own lights (eyes, core ring, antenna tip) can have. Cyan is the one every robot starts with. */
 export const GLOWS = { cyan: 0x3fd8ff, red: 0xff3526, lime: 0x7dff3a, pink: 0xff5fc8, violet: 0xa06bff, gold: 0xffc247 };
 
+/** The servos' own colours, by number (1, 2, 3 …; src/sim/limbs.js numbers them). Never cyan first: that is power. */
+const SERVO_COLORS = [GLOWS.pink, GLOWS.lime, GLOWS.gold, GLOWS.violet, GLOWS.red, GLOWS.cyan];
+
+/**
+ * The colour of servo number `number`: its glow on the robot and its button in the hall's picker (the program
+ * blocks will name a servo by the same number and colour).
+ * @param {number} number
+ */
+export const servoColor = number => SERVO_COLORS[(number - 1) % SERVO_COLORS.length];
+
 const cache = new Map();
 
 // Patterns on a surface (flakes, glitter, cracks, swirls) are worked out from where the point sits on the shape as it

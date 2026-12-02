@@ -1,6 +1,6 @@
 /* Unit tests for the arms and tools (src/parts/tool.js) in headless physics (src/sim/robot.js) and the hall's controls
-   for them (src/sim/limbs.js): the arm buttons move every servo-type part, each at its own speed, and the claw buttons
-   every finger part; a turntable turns the arm it carries; a gripper holds a crate in the air; a flipper flips a crate
+   for them (src/sim/limbs.js): the arm buttons move a servo-type part at its own speed through its whole way, and the
+   claw buttons every finger part; a turntable turns the arm it carries; a gripper holds a crate in the air; a flipper flips a crate
    off its plate; a spinner spins while it has power and knocks a light toy away; a long arm holds its pose and doesn't
    whip; the example tool robots drive. Nothing goes wild. The example robots are in tools/builds.mjs. */
 import { test } from 'node:test';
@@ -53,7 +53,7 @@ const fastest = ({ bot, built }) => Math.max(...built.bodies.map(b => new Vector
 /** How upright a robot's main body stands (1 = upright, 0 = on its side). */
 const upright = ({ bot }) => { const r = bot.main.rotation(); return 1 - 2 * (r.x * r.x + r.z * r.z); };
 
-test('the arm buttons move every servo-type part at its own speed, the claw buttons every finger part; a spinner is no wheel', async () => {
+test('the arm buttons move each servo-type part at its own speed to its own end, the claw buttons every finger part; a spinner is no wheel', async () => {
   // a 4-wheeler with a turntable waist, a brain with an arm and claw on one ear and an arm and gripper on the other,
   // a flipper on its front and a spinner on its back corner
   const data = {
@@ -79,24 +79,27 @@ test('the arm buttons move every servo-type part at its own speed, the claw butt
   assert.deepEqual(keys('claw'), ['6:fingerL', '6:fingerR', '9:jawL', '9:jawR']);
   assert.ok(keys('wheel').length === 4 && keys('wheel').every(k => k.startsWith('1:')), `only the car's wheels drive (${keys('wheel')})`);
 
-  // arm down: the flipper snaps out at once, the servos follow at their speed, the turntable turns slowest
-  r.run(0.3, () => r.limbs.reach('arm', ARM.max));
-  const early = { flip: r.angle('10:plate'), servo: r.angle('4:disk'), table: r.angle('2:table') };
+  // every one held down (each is picked by its key, as the picker does): the flipper snaps out at once, the servos
+  // follow at their speed, the turntable turns slowest
+  const down = () => { for (const j of r.limbs.joints.arm) r.limbs.reach('arm', Infinity, j.key); };
+  r.run(0.3, down);
+  const early = { flip: r.angle('10:plate'), servo: r.angle('4:disk'), table: Math.abs(r.angle('2:table')) };
   console.log(`  after 0.3 s: flipper ${early.flip.toFixed(2)}, servo ${early.servo.toFixed(2)}, turntable ${early.table.toFixed(2)} rad`);
   assert.ok(early.flip > 1.4, 'the flipper is out already');
   assert.ok(early.servo > 0.35 && early.servo < 0.6, 'the servo is a third of the way');
   assert.ok(early.table > 0.15 && early.table < early.servo, 'the turntable turns slower');
-  let steps = 0;
-  while (!r.limbs.reach('arm', ARM.max) && steps < 4 / STEP) { r.w.step(); steps++; }
-  r.run(1);
-  for (const key of ['2:table', '4:disk', '7:disk', '10:plate']) {
-    assert.ok(Math.abs(r.angle(key) - ARM.max) < 0.06, `${key} reached the arm's end (${r.angle(key).toFixed(3)})`);
+  r.run(4, down);
+  const end = j => j.from + j.dir * j.span;
+  for (const j of r.limbs.joints.arm.filter(x => x.key !== '7:disk')) {
+    assert.ok(Math.abs(r.angle(j.key) - end(j)) < 0.06, `${j.key} reached its end (${r.angle(j.key).toFixed(3)} of ${end(j).toFixed(3)})`);
   }
+  assert.ok(r.angle('7:disk') < -1.9, `the right arm went down past level until its gripper met the floor (${r.angle('7:disk').toFixed(3)})`);
 
-  // the claw buttons open and close the claw and the gripper together (each as far as it goes)
-  r.run(1, () => r.limbs.reach('claw', CLAW.max));
+  // arms up again; the claw buttons open and close the claw and the gripper together (each as far as it goes)
+  r.run(2, () => { for (const j of r.limbs.joints.arm) r.limbs.reach('arm', 0, j.key); });
+  r.run(1, () => r.limbs.reach('claw', Infinity));
   assert.ok(Math.abs(r.angle('6:fingerL') - CLAW.max) < 0.03 && Math.abs(r.angle('9:jawR') - 0.35) < 0.03, 'both open (the gripper to its own limit)');
-  r.run(1, () => r.limbs.reach('claw', CLAW.min));
+  r.run(1, () => r.limbs.reach('claw', 0));
   assert.ok(Math.abs(r.angle('6:fingerR') - CLAW.min) < 0.03 && Math.abs(r.angle('9:jawL') - CLAW.min) < 0.03, 'both close');
   assert.ok(new Vector3().copy(r.bot.body('11:rotor').angvel()).length() > 14, 'the spinner spins all along');
   assert.ok(!r.bot.isWild() && upright(r) > 0.95);
@@ -134,11 +137,11 @@ test('a gripper closes on a crate and holds it in the air; opened, it lets go', 
   // a build plate held in the air with a gripper hanging under it: its jaws reach down round a crate on the floor
   const data = { id: 'grab', v: 1, name: '', parts: [{ n: 1, part: 'chassis-plate' }, { n: 2, part: 'gripper', on: [1, 'bottom-front'], turn: 0 }], wires: [] };
   const r = await rig(data, { pos: [0, 0.45, 0], pinned: true });
-  r.run(0.6, () => r.limbs.reach('claw', CLAW.max));
+  r.run(0.6, () => r.limbs.reach('claw', Infinity));
   const between = r.at('2:jawL').add(r.at('2:jawR')).multiplyScalar(0.5);
   const crate = r.w.addLoose({ ...CRATE, pos: [between.x, 1.0, between.z] });
   r.run(0.3);
-  r.run(1, () => r.limbs.reach('claw', CLAW.min));
+  r.run(1, () => r.limbs.reach('claw', 0));
   const grip = r.angle('2:jawL');
   const start = r.bot.main.translation();
   let lift = 0;
@@ -152,7 +155,7 @@ test('a gripper closes on a crate and holds it in the air; opened, it lets go', 
   console.log(`  the jaws stopped on the crate at ${grip.toFixed(3)} rad; crate lifted to ${held.toFixed(2)}, 1 s later ${later.toFixed(2)}`);
   assert.ok(grip > 0.02, 'the jaws stopped on the crate (not closed all the way)');
   assert.ok(held > 3.8 && later > 3.8, 'the crate went up with the gripper and stays there');
-  r.run(1.5, () => r.limbs.reach('claw', CLAW.max));
+  r.run(1.5, () => r.limbs.reach('claw', Infinity));
   console.log(`  opened: the crate fell to ${crate.translation().y.toFixed(2)}`);
   assert.ok(crate.translation().y < 1.2, 'opened, it lets the crate fall');
   assert.ok(!r.bot.isWild());
@@ -160,19 +163,21 @@ test('a gripper closes on a crate and holds it in the air; opened, it lets go', 
 });
 
 test('a flipper flips a crate lying on its plate into the air, and the robot stays on its wheels', async () => {
-  // a flipper on the 4-wheeler's top: its plate lies flat like a lid, a crate on it
+  // a flipper on the 4-wheeler's top: its plate lies flat like a lid, a crate on it. Its "up" is the lid flipped up
+  // (where its load is highest, src/sim/limbs.js): the arm-up button flips it, arm down puts it back
   const r = await rig({ id: 'flip', v: 1, name: '', parts: [{ n: 1, part: 'chassis-car4' }, { n: 2, part: 'flipper', on: [1, 'top'], turn: 0 }], wires: [] });
   const plate = r.at('2:plate');
   const crate = r.w.addLoose({ ...CRATE, pos: [plate.x, plate.y + 1.13, plate.z - 0.95] });
   r.run(0.5);
   const rest = crate.translation().y;
   let top = rest, speed = 0;
+  assert.equal(r.limbs.joints.arm[0].home, r.limbs.joints.arm[0].span, 'built all the way down');
   r.run(1.5, () => {
-    r.limbs.reach('arm', ARM.max);
+    r.limbs.reach('arm', 0);
     top = Math.max(top, crate.translation().y);
     speed = Math.max(speed, new Vector3().copy(crate.linvel()).length());
   });
-  r.run(2, () => r.limbs.reach('arm', ARM.min));
+  r.run(2, () => r.limbs.reach('arm', Infinity));
   console.log(`  the crate lay at ${rest.toFixed(2)}, flew up to ${top.toFixed(2)} at up to ${speed.toFixed(1)} units/s; the robot stands ${upright(r).toFixed(3)}`);
   assert.ok(top > rest + 1 && speed > 15, 'the crate was flipped up, fast');
   assert.ok(upright(r) > 0.98 && !r.bot.isWild(), 'the robot stays on its wheels');
@@ -217,7 +222,7 @@ test('a long arm with a gripper holds its pose on a servo and is not whipped rou
   async function swing(data) {
     const r = await rig(data);
     let steps = 0;
-    while (!r.limbs.reach('arm', ARM.max) && steps < 3 / STEP) { r.w.step(); r.bot.remember(); steps++; }
+    while (!r.limbs.reach('arm', ARM.down) && steps < 3 / STEP) { r.w.step(); r.bot.remember(); steps++; }
     r.run(2);
     const held = r.angle('4:disk'), stands = upright(r);
     let whip = 0;
@@ -230,8 +235,8 @@ test('a long arm with a gripper holds its pose on a servo and is not whipped rou
     return { held, stands, whip, wild };
   }
   const [l, s] = [await swing(long), await swing(starterRobot())];
-  console.log(`  arm held at ${l.held.toFixed(3)} rad (told ${ARM.max}), robot stands ${l.stands.toFixed(3)}; told to jump: fastest piece ${l.whip.toFixed(1)} units/s (short arm ${s.whip.toFixed(1)})`);
-  assert.ok(Math.abs(l.held - ARM.max) < 0.05, 'the long arm holds where it was told (it hardly sags)');
+  console.log(`  arm held at ${l.held.toFixed(3)} rad (told ${ARM.down}), robot stands ${l.stands.toFixed(3)}; told to jump: fastest piece ${l.whip.toFixed(1)} units/s (short arm ${s.whip.toFixed(1)})`);
+  assert.ok(Math.abs(l.held - ARM.down) < 0.05, 'the long arm holds where it was told (it hardly sags)');
   assert.ok(l.stands > 0.98, 'the robot stays on its wheels');
   assert.ok(l.whip < 100 && l.whip < s.whip * 2.5, 'the servo has not the strength to whip it round');
   assert.ok(!l.wild && !s.wild);

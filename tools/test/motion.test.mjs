@@ -23,7 +23,7 @@ test('a servo shows its own joint; the arm and claw on it show the servo, the cl
   assert.equal(j.kind, 'servo');
   assert.ok(Math.abs(j.axis.length() - 1) < 1e-9 && Math.abs(j.out.length() - 1) < 1e-9, 'unit axis and way out');
   assert.ok(Math.abs(j.axis.dot(j.out)) < 1e-6, 'the way out is square to the axis');
-  assert.deepEqual([j.lo, j.hi], [-Math.PI / 2, Math.PI / 2], "the servo's limits");
+  assert.deepEqual([j.lo, j.hi], [-Math.PI * 0.75, Math.PI * 0.75], "the servo's limits");
   assert.ok(j.radius > 3, `the arc reaches round the arm and claw (${j.radius.toFixed(2)})`);
   assert.deepEqual(motionOf(built, 5).map(x => x.key), ['4:disk'], 'the arm rides on the servo: its motion');
   assert.deepEqual(motionOf(built, 6).map(x => `${x.key} ${x.kind}`), ['6:fingerL finger', '6:fingerR finger'], 'the claw: its fingers');
@@ -54,7 +54,8 @@ test('Snúa turns the arrow with the part: a quarter turn of the servo turns its
 });
 
 test('the wiggle: still at the ends, out to one side and through to the other, inside the limits', () => {
-  const finger = { lo: -0.12, hi: 0.7 }, servo = { lo: -Math.PI / 2, hi: Math.PI / 2 }, wheel = { lo: -2.9, hi: 2.9 };
+  const finger = { kind: 'finger', lo: -0.12, hi: 0.7 }, servo = { kind: 'servo', lo: -Math.PI * 0.75, hi: Math.PI * 0.75 };
+  const wheel = { kind: 'motor', lo: -2.9, hi: 2.9 };
   for (const j of [finger, servo, wheel]) {
     const angles = Array.from({ length: 200 }, (_, i) => swingAt(j, i / 100));
     assert.equal(angles[0], 0);

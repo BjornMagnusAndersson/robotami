@@ -1,7 +1,7 @@
 /* The workshop's "Prófa" button, the wipe between places, and the drive buttons in the test hall (ui/drive.js).
    Blue-and-gold hologram buttons, 104 px (never under 96 px for him), placed for thumbs on an iPad held sideways,
    and still reachable when it is held upright. */
-:root { --low: max(24px, env(safe-area-inset-bottom)); --key: 104px; }
+:root { --low: max(24px, env(safe-area-inset-bottom)); --key: 104px; --chip3: 80px; }
 
 /* icons drawn by ui/icons.js: lines in the text colour */
 .icon { width: 56px; height: 56px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -79,6 +79,31 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 /* arm and claw, bottom right: a column each, with a gold caption */
 #drive .acts { position: absolute; right: var(--edge); bottom: var(--low); display: grid; grid-template-columns: repeat(2, var(--key)); gap: 8px 14px; justify-items: center; }
 #drive .cap { font: 700 22px var(--title); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 8px #000; }
+
+/* the servo picker (a robot with more than one servo), left of the arm buttons: a big number per servo in its own
+   colour (--servo, set by ui/drive.js); the chosen one glows in it, like its ring on the robot. Two or three in a
+   column (four: two by two), then more columns */
+#servos {
+  --chip: var(--key); position: absolute; right: calc(100% + 14px); bottom: 0; display: grid; gap: 8px;
+  grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 2), var(--chip));
+}
+#servos[hidden] { display: none; }
+#servos:not([data-count="2"], [data-count="4"]) { --rows: 3; --chip: var(--chip3); }   /* (a third button: a little smaller) */
+#drive .servo {
+  width: 88px; height: var(--chip); min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center;
+  font: 700 44px/1 var(--title); color: var(--servo); border: 2px solid color-mix(in srgb, var(--servo) 45%, transparent);
+  border-radius: 18px; background: var(--panel); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); opacity: .7;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--servo) 60%, transparent);
+  transition: opacity .2s ease, background-color .2s ease, box-shadow .2s ease, transform .08s ease;
+}
+#drive .servo:active { transform: scale(.94); }
+#drive .servo[aria-pressed=true] {
+  opacity: 1; color: #fff; border: 3px solid var(--servo); background-color: color-mix(in srgb, var(--servo) 28%, var(--panel));
+  box-shadow: 0 0 26px color-mix(in srgb, var(--servo) 70%, transparent), inset 0 0 18px color-mix(in srgb, var(--servo) 35%, transparent);
+  text-shadow: 0 0 10px var(--servo), 0 2px 6px #000;
+}
+#drive.dancing #servos { opacity: .28; }
+#drive.dancing .servo { pointer-events: none; }
 
 /* back to the workshop, tidy the toys and start again: top right, under the gear */
 #drive .corner { position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 90px); display: grid; justify-items: end; gap: 16px; }

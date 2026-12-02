@@ -12,7 +12,7 @@
      { b: 'forward', squares: 1 }      drive forward that many floor squares (1 square = 2 units)
      { b: 'back', squares: 1 }         drive backwards
      { b: 'turn', dir: 'left' | 'right', amount: 'eighth' | 'quarter' | 'half' | 'full' }   turn on the spot
-     { b: 'arm', to: 'up' | 'middle' | 'down' }      the arm: straight up, half way, pointing forward
+     { b: 'arm', to: 'up' | 'middle' | 'down' }      the arm: up, half way down, down a quarter turn (forward)
      { b: 'claw', open: true | false }
      { b: 'wait', beats: 1 }           stand still (a beat is half a second unless the program has its own)
      { b: 'lights', color: 'ruby' }    the colour of the robot's lights (a gem colour key from src/gfx/paint.js)
@@ -40,12 +40,12 @@
    Nothing is made while a program runs (numbers only).
    --------------------------------------------------------------- */
 
-import { ARM, CLAW } from '../sim/limbs.js';
+import { ARM } from '../sim/limbs.js';
 
 export const SQUARE = 2;                 // one floor square (reitur) is 2 units
 const BEAT = 30;                         // physics steps in a beat when the program gives none (half a second)
 const TURNS = { eighth: Math.PI / 4, quarter: Math.PI / 2, half: Math.PI, full: Math.PI * 2 };
-const ARM_TO = { up: ARM.min, middle: (ARM.min + ARM.max) / 2, down: ARM.max };   // radians
+const ARM_TO = { up: 0, middle: ARM.middle, down: ARM.down };   // places along the arm's way (src/sim/limbs.js)
 
 // Driving a distance. Speeds are shares of top speed (the `forward` of drive). It speeds up gently (`ramp` per step)
 // and slows down in time to stop on the spot: the speed allowed is √(`brake` × units to go), never under `creep`;
@@ -70,7 +70,7 @@ const amount = (v, max) => Number.isFinite(v) && v > 0 && v <= max;
  *   main            the robot's main physics body (read every step: it changes when the robot is reset)
  *   standing(out)   write where the robot stands on the floor into out.x and out.z (src/sim/robot.js)
  *   drive(f, t)     set the wheels, as drive() of src/sim/robot.js with firm = true (moves are measured)
- *   reach(limb, a)  move 'arm' or 'claw' one step towards angle a; true when it is there (src/sim/limbs.js)
+ *   reach(limb, p)  move 'arm' or 'claw' one step towards place p (0 = up or closed); true when it is there (src/sim/limbs.js)
  *   lights(color)   set the lights to a gem colour; false if it doesn't know the colour
  *   beep(note)      play a note; false if it doesn't know the note
  * report(code, detail) logs an error code (RA.report in the game).
@@ -158,7 +158,7 @@ export function createRunner(rig, report) {
         return true;
       case 'claw':
         if (typeof b.open !== 'boolean') return skip(b);
-        goal = b.open ? CLAW.max : CLAW.min;
+        goal = b.open ? Infinity : 0;            // as open as it goes, or closed
         return true;
       case 'wait':
         if (!amount(b.beats, MAX.beats)) return skip(b);

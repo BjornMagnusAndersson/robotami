@@ -25,7 +25,7 @@
     --edge: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
     --top: max(12px, env(safe-area-inset-top));
     --low: max(12px, env(safe-area-inset-bottom));
-    --key: 72px; --sw: 72px; --tile: 88px; --tab: 72px;
+    --key: 72px; --sw: 72px; --tile: 88px; --tab: 72px; --chip3: 72px;
     --row: 72px;                            /* the height of the workshop's button row */
     --tray-w: 270px;                        /* the build tray's width when it stands on the left (sideways) */
     --garage-w: 340px;                      /* the garage's width when it stands on the left (sideways) */
@@ -210,6 +210,8 @@
   #drive .planet { width: 72px; height: 72px; font-size: 16px; border-radius: 14px; }
   #drive .planet .icon { width: 38px; height: 38px; }
   #drive .plug { left: -38px; top: -38px; width: 76px; height: 76px; }
+  #servos { gap: 4px; right: calc(100% + 6px); }
+  #drive .servo { width: var(--key); font-size: 34px; border-radius: 14px; }
 }
 
 /* ---- an upright phone ---- */
@@ -249,6 +251,7 @@
   #drive [data-hold=armDown] { grid-area: 2 / 2; }
   #drive [data-hold=open] { grid-area: 2 / 4; }
   #drive [data-hold=close] { grid-area: 2 / 5; }
+  #servos { right: auto; left: 0; bottom: calc(100% + 6px); grid-template-rows: var(--key); }   /* the servo picker: a row over them */
   #dance {                                           /* under Hannes: a tile, icon over word */
     position: fixed; left: var(--edge); top: calc(var(--top) + 80px); width: var(--key); padding: 2px 0;
     flex-direction: column; gap: 0; font-size: 16px;

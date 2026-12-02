@@ -133,7 +133,7 @@ function nodeOf(group, object) {
 export function swingAt(j, t) {
   const k = (t - WIGGLE.start) / WIGGLE.time;
   if (k <= 0 || k >= 1) return 0;
-  const most = j.hi - j.lo > Math.PI ? WIGGLE.round : WIGGLE.most;
+  const most = j.kind === 'motor' || j.kind === 'spin' ? WIGGLE.round : WIGGLE.most;
   const phase = k * k * (3 - 2 * k), s = Math.sin(phase * Math.PI * 2);
   return s * (s > 0 ? Math.min(j.hi, most) : Math.min(-j.lo, most)) * 0.85;
 }
