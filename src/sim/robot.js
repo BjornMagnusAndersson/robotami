@@ -2,7 +2,12 @@
    A built robot (src/parts/build.js) in the physics world: one Rapier
    body per rigid group, joints with motors for the moving pieces.
      'motor'  wheels: spin at a speed (driving: left side and right side),
-              held softly like a throttle, or firmly for exact moves
+              held softly like a throttle, or firmly for exact moves.
+              Like a geared toy motor, a wheel speeds up and slows down
+              smoothly (a full-throttle start doesn't tip the robot up)
+              and, stopped, holds its wheel where it is (a parked robot
+              doesn't roll down a slope). Its gearbox works before every
+              physics step (the world's beforeStep).
      'servo'  turns to an angle and holds it (springy, like a real servo)
      'finger' a claw finger: a servo with limits
    The robot's own pieces never bump into each other (collision
@@ -24,8 +29,19 @@ import { createPoses } from './poses.js';
 export const TOP_SPEED = 14;            // units per second at full forward (1.4 m/s: a fast toy)
 const MOTOR_GRIP = 80;                  // how hard a wheel motor holds its speed: a soft throttle (the drive buttons)
 const MOTOR_FIRM = 1000;                // …and when it must hold the speed exactly (programs): a slow wheel still turns
+// …and a stopped wheel: a brake so firm that a robot parked on a slope doesn't creep (a firm grip still lets it roll
+// down at ≈ 0.25 units/s, B-009). A brake only slows (no spring back to an angle), so a robot rocking while its arm
+// swings settles where it was instead of being pushed along
+const MOTOR_BRAKE = 100000;
 const MOTOR_TORQUE = 4000;              // the most a wheel motor can push
-const SERVO_STIFF = 10000, SERVO_DAMP = 200;
+// how fast a wheel's speed may change (units per second, each second): top speed in about half a second. Faster
+// (≈ 35+) and a full-throttle start or stop tips the starter robot onto its back wheels (B-010)
+const SPIN_UP = 25;
+// How a servo and a claw finger hold their angle: stiff and damp (a spring, scaled by what they carry), and the most
+// they can push (B-002): a servo lifts a mass of about 5 held 2 units out (the starter's arm needs about 150 of its
+// 1000), so an order to jump can't whip a long arm round, and nothing pushes into the floor or a wall with endless
+// force. A finger carries only itself: it can be much stiffer (it hangs where it is told, not 3° lower) and pushes softly
+const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff: 200000, damp: 300, force: 100 } };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
 
@@ -78,6 +94,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   // the last drive order, so an unchanged one isn't given again: every motor change wakes the robot, and a robot that is
   // woken every step never falls asleep (then the physics and the picture never get to rest)
   let lastDrive = null;
+  let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
 
   /**
    * Make the bodies, colliders and joints at the robot's place, standing still with servos straight. reset() calls it
@@ -91,7 +108,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
-    wheels = []; servos = new Map(); lastDrive = null;
+    wheels = []; servos = new Map(); lastDrive = null; shifting = false;
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
@@ -100,17 +117,38 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       const { link } = b.joint;
       if (link.joint === 'motor') {
         joint.setMotorMaxForce(MOTOR_TORQUE);
-        joint.configureMotorVelocity(0, MOTOR_GRIP);          // a geared motor holds its wheel still until it drives
-        // which way is "forward" for this wheel: spinning about +X rolls the robot forward (+Z)
-        wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1, left: b.frame.elements[12] > 0 });
+        joint.configureMotorVelocity(0, MOTOR_BRAKE);         // a geared motor holds its wheel still until it drives
+        // sign: which way is "forward" for this wheel (spinning about +X rolls the robot forward, +Z).
+        // speed: the speed its gearbox gives it now, want: the speed it was told (units per second at the tyre), grip: how firmly
+        wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1,
+          left: b.frame.elements[12] > 0, speed: 0, want: 0, grip: MOTOR_GRIP });
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
-        joint.configureMotorPosition(0, SERVO_STIFF, SERVO_DAMP);
-        servos.set(b.key, { joint, n: b.joint.n, target: 0, limits: link.limits ?? [-Infinity, Infinity] });
+        const hold = HOLD[link.joint];
+        joint.setMotorMaxForce(hold.force);
+        joint.configureMotorPosition(0, hold.stiff, hold.damp);
+        servos.set(b.key, { joint, hold, n: b.joint.n, target: 0, limits: link.limits ?? [-Infinity, Infinity] });
       }
     }
   }
   create();
+
+  /**
+   * Before every physics step: each wheel's gearbox brings its speed a little closer to the speed it was told (at most
+   * SPIN_UP a second). A wheel that has stopped and is told to stay stopped gets the brake.
+   */
+  function gears() {
+    if (!shifting) return;
+    shifting = false;
+    const most = SPIN_UP * world.timestep;
+    for (const wh of wheels) {
+      const gap = wh.want - wh.speed;
+      wh.speed = Math.abs(gap) <= most ? wh.want : wh.speed + Math.sign(gap) * most;
+      if (wh.speed !== wh.want) shifting = true;
+      wh.joint.configureMotorVelocity((wh.sign * wh.speed) / wh.r, wh.speed || wh.want ? wh.grip : MOTOR_BRAKE);
+    }
+  }
+  const stopGears = w.beforeStep(gears);
 
   // poses after the last two steps, for drawing in between
   const poses = createPoses(list.length);
@@ -136,6 +174,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
      * Drive: forward and turn from -1 to 1 (turn > 0 = turn left). Left wheels slow down to turn left; no wheel goes
      * faster than TOP_SPEED. firm = true makes the motors hold their speed exactly, also slow speeds under a heavy
      * robot (programs measure their moves); without it they follow softly, like a throttle (the drive buttons).
+     * The gearboxes take the wheels to the new speeds smoothly, from the next physics step on (see gears).
      * Wheels on odd places (a wheel on the head) just spin – weird is allowed.
      */
     drive(forward, turn, firm = false) {
@@ -143,9 +182,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       if (lastDrive && lastDrive.forward === forward && lastDrive.turn === turn && lastDrive.firm === firm) return;
       lastDrive = { forward, turn, firm };
       for (const wh of wheels) {
-        const v = on(wh.n) ? TOP_SPEED * Math.max(-1, Math.min(1, forward + (wh.left ? -turn : turn) * 0.6)) : 0;
-        wh.joint.configureMotorVelocity((wh.sign * v) / wh.r, firm ? MOTOR_FIRM : MOTOR_GRIP);
+        wh.want = on(wh.n) ? TOP_SPEED * Math.max(-1, Math.min(1, forward + (wh.left ? -turn : turn) * 0.6)) : 0;
+        wh.grip = firm || !wh.want ? MOTOR_FIRM : MOTOR_GRIP;   // slowing to a stop is always firm: the wheel is still when the brake takes it
       }
+      shifting = wheels.length > 0;
       if (forward || turn) for (const e of list) e.body.wakeUp();
     },
 
@@ -159,7 +199,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       const to = Math.max(servo.limits[0], Math.min(servo.limits[1], angle));
       if (servo.target === to) return;                                  // the same order again changes nothing
       servo.target = to;
-      servo.joint.configureMotorPosition(to, SERVO_STIFF, SERVO_DAMP);
+      servo.joint.configureMotorPosition(to, servo.hold.stiff, servo.hold.damp);
       list[0].body.wakeUp();
     },
 
@@ -242,7 +282,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       remember(); poses.settle();
     },
 
-    /** Take the robot out of the world (its joints go with it). */
-    remove() { for (const e of list) world.removeRigidBody(e.body); },
+    /** Take the robot out of the world (its joints and gearboxes go with it). */
+    remove() {
+      stopGears();
+      for (const e of list) world.removeRigidBody(e.body);
+    },
   };
 }

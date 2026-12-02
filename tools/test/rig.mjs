@@ -39,14 +39,18 @@ export async function starterRig({ statics = null, pos = [0, 0.05, 0], yaw = 0, 
   /** One physics step with the program running. */
   function tick() { runner.step(); w.step(); ticks++; }
 
-  /** Where the robot stands (x, z: the middle of its wheels), its heading in degrees, how upright it is (1 = upright), and whether it went wild. */
+  /**
+   * Where the robot stands (x, z: the middle of its wheels), its heading in degrees, how upright it is (1 = upright),
+   * its pitch in degrees (nose up > 0) and whether it went wild.
+   */
   function pose() {
     bot.standing(at);
     const r = bot.main.rotation();
     return {
       x: at.x, z: at.z, y: bot.main.translation().y,
       heading: Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y)) * 180 / Math.PI,
-      up: 1 - 2 * (r.x * r.x + r.z * r.z), wild: bot.isWild(),
+      up: 1 - 2 * (r.x * r.x + r.z * r.z), pitch: Math.asin(Math.max(-1, Math.min(1, 2 * (r.y * r.z - r.w * r.x)))) * 180 / Math.PI,
+      wild: bot.isWild(),
     };
   }
 

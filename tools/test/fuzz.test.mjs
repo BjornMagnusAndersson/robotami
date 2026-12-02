@@ -17,9 +17,9 @@ import { TOL } from '../validate.mjs';
 const SEED = process.env.FUZZ_SEED ?? '1', COUNT = Number(process.env.FUZZ) || 300;
 
 // Cases with a known, written-down bug: seed → the kinds of findings it gives (see BUGS.md).
-// 6:86 – a 30-part chain with five servos inside each other collapses when it is put down; for a few steps its
-//        last servo disk is pulled up to 7 units off its pivot and whipped round at 300 units/s (servos have no
-//        strength limit yet, B-002).
+// 6:86 – a 30-part chain about 29 units long is put down on the start pad reaching into the ramp hill; the hill
+//        throws it out (a servo disk 2.4 units off its pivot, pieces up to 1150 units/s after "start again").
+//        On an open floor it is calm. B-016: the hall doesn't check that a big robot fits where it is put down.
 const KNOWN_CASES = { '6:86': ['joint', 'reset'] };
 
 // Parts that reach more than OVERLAP into their parent on a socket (at some turn): parent.socket → children.

@@ -127,11 +127,33 @@ test("the starter robot's servo turns to its angle and the claw opens and closes
     run(s, 0.5);
     for (const f of ['6:fingerL', '6:fingerR']) {
       const got = jointAngle(s, f);
-      assert.ok(Math.abs(got - want) < 0.05, `${f} turns to ${want} rad (${got.toFixed(3)})`);
+      assert.ok(Math.abs(got - want) < 0.02, `${f} turns to ${want} rad and hangs there, not lower (${got.toFixed(3)})`);
     }
   }
   assert.ok(pose(s.bot).up > 0.95 && !s.bot.isWild(), 'the robot stays on its wheels');
   s.w.dispose();
+});
+
+test('a servo told to jump swings a long arm, but has not the strength to whip it round', async () => {
+  // a car with a chain of four short arms and servos sticking out of its front, swung from limit to limit at once
+  const parts = [{ n: 1, part: 'chassis-car3' }, { n: 2, part: 'servo-disk', on: [1, 'front'], turn: 0 }];
+  for (let n = 3; n < 11; n += 2) parts.push({ n, part: 'arm-short', on: [n - 1, n === 3 ? 'horn' : 'end'], turn: 0 }, { n: n + 1, part: 'servo-disk', on: [n, 'end'], turn: 0 });
+  const w = await createWorld();
+  w.addFloor(200, 200);
+  const built = buildRobot({ id: 'whip', parts, wires: [] }, () => {});
+  const bot = addRobot(w, built, { pos: [0, 0.05, 0] });
+  let fastest = 0;
+  for (const angle of [0, 1.5, -1.5, 1.5]) {
+    bot.aim('2:disk', angle);
+    for (let i = 0; i < 1 / STEP; i++) {
+      w.step();
+      for (const b of built.bodies) fastest = Math.max(fastest, Math.hypot(...Object.values(bot.body(b.key).linvel())));
+    }
+  }
+  console.log(`  the arm's fastest piece: ${fastest.toFixed(1)} units/s`);
+  assert.ok(fastest < 70, `no piece is whipped faster than 70 units/s (${fastest.toFixed(1)}; without a strength limit about 140)`);
+  assert.ok(!bot.isWild());
+  w.dispose();
 });
 
 test('without power the wheels hold still and the servo ignores its orders; with power they work again', async () => {
@@ -146,8 +168,8 @@ test('without power the wheels hold still and the servo ignores its orders; with
   assert.ok(Math.abs(jointAngle(s, '4:disk')) < 0.05, 'the arm stays up');
   s.bot.power(null);
   s.bot.drive(1, 0);
-  run(s, 0.5);
+  run(s, 1);
   assert.ok(s.bot.wheelSpeed() > 0.5, `with power the wheels turn (${s.bot.wheelSpeed().toFixed(2)} of top speed)`);
-  assert.ok(pose(s.bot).p.z - start.z > 3, 'and the robot drives');
+  assert.ok(pose(s.bot).p.z - start.z > 6, `and the robot drives (${(pose(s.bot).p.z - start.z).toFixed(1)} units in 1 s)`);
   s.w.dispose();
 });

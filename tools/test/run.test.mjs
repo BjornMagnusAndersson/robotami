@@ -119,7 +119,7 @@ test('a block that cannot get there gives up: against a wall, and with no power 
 test('driving up the hall ramp still ends after the right distance', async () => {
   // the ramp (x 9 to 17) rises from z = 9 to z = −1; start on the floor in front of it, facing it
   const s = await starterRig({ statics: LAYOUT.statics, pos: [13, 0.05, 12], yaw: Math.PI }), start = s.pose();
-  s.run([forward(3)], 0, null, 0);                    // measured as the block ends (parked on a slope the robot creeps down slowly)
+  s.run([forward(3)]);
   const p = s.pose();
   console.log(`  up the ramp: drove ${(start.z - p.z).toFixed(3)} units, now ${p.y.toFixed(2)} high`);
   assert.ok(Math.abs(start.z - p.z - 6) < 0.2, `3 squares up the ramp = 6 units (${(start.z - p.z).toFixed(3)})`);
