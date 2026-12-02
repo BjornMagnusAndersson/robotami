@@ -10,7 +10,7 @@
    repository) is not touched: it changes only with a release.
    The preview keeps its own save, settings and offline copy (D-069), so trying it never changes the live game's. */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, rmSync, cpSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync, cpSync, readFileSync, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const REPO = 'https://github.com/BjornMagnusAndersson/robotami-preview.git';
@@ -31,6 +31,7 @@ git(['pull', '--ff-only']);
 // the clone becomes exactly the new build (files of older builds go away; its git history stays)
 for (const name of readdirSync(clone)) if (name !== '.git') rmSync(clone + name, { recursive: true, force: true });
 cpSync(built, clone, { recursive: true });
+copyFileSync(root + '.gitattributes', clone + '.gitattributes');   // the same line endings as here (the page's script hashes need its exact bytes)
 
 const pkg = JSON.parse(readFileSync(root + 'package.json', 'utf8'));
 const id = readFileSync(built + 'index.html', 'utf8').match(/build: '([0-9a-f]{10})'/)?.[1];

@@ -7,10 +7,12 @@
    An update downloads only the files that changed: a game file's name is a fingerprint of its content, so one an
    older build already stored (the physics engine, the fonts – usually most of the bytes) is copied from there.
    Saved robots are NOT here: they live in localStorage. The tray's part pictures have their own cache
-   ('robotami-pictures', src/workshop/pictures.js), which this file leaves alone. */
-const CACHE = 'robotami-ff8b4e2e4a';
-const FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","assets/game-OXTHML3H.js","assets/chunk-74PVPG7V.js","assets/oxanium-latin-700-normal-JQROCSFN.woff2","assets/nunito-latin-800-normal-ZLC45ULI.woff2","assets/andika-latin-700-normal-D2RPVM4Y.woff2","assets/atkinson-hyperlegible-latin-700-normal-FHYJOTYL.woff2","assets/lexend-latin-700-normal-NRQL6SY6.woff2","assets/app-I5MKQCEM.css","assets/rapier-4e9890fd2d.wasm"];
-const GAME_CACHE = /^robotami-[0-9a-f]{10}$/;        // the caches of game builds (not the pictures)
+   ('…-pictures', src/workshop/pictures.js), which this file leaves alone.
+   The live game and the preview can share a device (both are on the same site): each copy's caches carry its own
+   name ('robotami-…' or 'robotami-preview-…'), so one never removes the other's. */
+const CACHE = 'robotami-2742d49342';
+const FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","assets/game-IR7V53OE.js","assets/chunk-74PVPG7V.js","assets/oxanium-latin-700-normal-JQROCSFN.woff2","assets/nunito-latin-800-normal-ZLC45ULI.woff2","assets/andika-latin-700-normal-D2RPVM4Y.woff2","assets/atkinson-hyperlegible-latin-700-normal-FHYJOTYL.woff2","assets/lexend-latin-700-normal-NRQL6SY6.woff2","assets/app-I5MKQCEM.css","assets/rapier-4e9890fd2d.wasm"];
+const GAME_CACHE = new RegExp(`^${CACHE.slice(0, -10)}[0-9a-f]{10}$`);   // this copy's caches of game builds (not the pictures)
 
 /**
  * Store one file of this build: from an older build's cache if it is a fingerprinted game file stored there already,
