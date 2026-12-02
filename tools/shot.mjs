@@ -17,8 +17,27 @@
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it).
    --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks
    that part up and holds it over the robot, snapped onto a socket (--socket=n:socket chooses which; none: floating free), for the picture.
+   --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
+   its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
+   card has its picture.
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
 import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild, sweepSockets } from './browser.mjs';
+import '../src/parts/index.js';
+import { freshState, KEY } from '../src/core/save.js';
+import { starterRobot } from '../src/parts/starter.js';
+import { bases, newRobot } from '../src/workshop/garage.js';
+import { withPaint } from '../src/workshop/repaint.js';
+
+const COATS = ['ruby', 'sapphire', 'amethyst', 'citrine', 'turquoise', 'onyx', 'pearl', 'garnet', 'emerald', 'topaz', 'aquamarine', 'rose-quartz'];
+const NAMES = ['Bolta-Bjartur', 'Skrúfu-Sóley', 'Neista-Kalli', 'Króm-Lóa', 'Túrbó-Tóti', 'Gír-Gunna', 'Segul-Siggi', 'Píp-Palli', 'Þrumu-Rúna', 'Kubba-Dóri', 'Stál-Stína', 'Vél-Valdi'];
+
+/** n robots for the garage: the bases first (each with a brain), then copies of the starter robot, all in other coats. */
+function garageOf(n) {
+  return Array.from({ length: n }, (_, i) => {
+    const robot = i < bases().length ? newRobot(bases()[i].id, { id: '', name: '' }) : starterRobot();
+    return { ...withPaint(robot, robot.parts.map(p => p.n), { main: COATS[i % COATS.length] }), id: `r${String(i).padStart(3, '0')}`, name: NAMES[i % NAMES.length] };
+  });
+}
 
 const arg = (name, fallback) => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').slice(name.length + 3) || fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -30,9 +49,18 @@ try {
   const page = await newPage(chrome.browser, { width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps'].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
+  if (arg('robots')) {                                   // the save is written from another page of the site, before the game opens
+    await page.goto(chrome.url + 'manifest.webmanifest');
+    const state = { ...freshState(), robots: garageOf(Number(arg('robots'))) };
+    await page.evaluate(([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }, [KEY, JSON.stringify(state)]);
+  }
   await page.goto(chrome.url + (query ? '?' + query : ''));
   await waitReady(page);
-  if (flag('start') || flag('hall') || flag('show') || flag('wires')) await start(page, flag('show'));
+  if (flag('start') || flag('hall') || flag('show') || flag('wires') || flag('garage')) await start(page, flag('show'));
+  if (flag('garage')) {
+    await page.click('#garageOpen');
+    await page.waitForFunction(() => [...document.querySelectorAll('#garage .gr-card:not(.gr-unknown) img')].every(img => !img.hidden && img.complete), null, { timeout: 60000 }).catch(() => {});
+  }
   if (flag('wires')) {
     await page.waitForTimeout(800);                      // the camera ends its glide out from the opening show first
     await page.click('#wireOpen');

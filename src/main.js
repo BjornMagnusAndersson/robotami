@@ -37,6 +37,10 @@ import { createBuild } from './ui/build.js';
 import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
+import { createGarage } from './ui/garage.js';
+import { createPictures } from './workshop/pictures.js';
+import { padReady, freshId } from './workshop/garage.js';
+import { starterRobot } from './parts/starter.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
@@ -114,12 +118,14 @@ async function boot() {
 
   // the places: each keeps its scene, camera control and look; the hall gets its test drive when first opened
   const shop = await createShop(renderer);
-  const bench = createBench({ game, shop, calm });     // his robot on the pad: every change to it goes through here
+  // his robot on the pad (every change to it goes through the bench): one the game can build (B-013)
+  game.state.robots = padReady(game.state.robots, starterRobot(), freshId());
+  const bench = createBench({ game, shop, calm });
   const built = bench.show();
   const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
   let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
-  const modes = createModes();                          // one workshop mode at a time (paint, build, wires)
+  const modes = createModes();                          // one workshop mode at a time (paint, build, wires, garage)
   const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes });
   const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
 
@@ -131,11 +137,14 @@ async function boot() {
    */
   const compile = (object, scene) => (compiling = compiling.catch(() => {}).then(() => renderer.compileAsync(object, camera, scene)));
 
-  // the build screen (the parts' pictures for its tray are made in the background from now on), wiring mode, and the
-  // undo button they share with painting
-  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, renderer, prepare: compile, modes, row });
+  // pictures of parts and robots, drawn by the one renderer (the parts' pictures for the build screen's tray are made
+  // in the background from now on); the build screen, wiring mode and the undo button they share with painting; the
+  // garage
+  const pictures = createPictures({ renderer, environment: shop.scene.environment, prepare: compile });
+  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare: compile, modes, row });
   const wiring = createWiring({ bench, shop, camera, orbit: places.shop.orbit, hannes, modes, row });
   createUndo({ bench, row });
+  createGarage({ game, bench, hannes, pictures, orbit: places.shop.orbit, calm, modes });
 
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, modes, calm, prepare: object => compile(object, shop.scene) });
@@ -218,7 +227,7 @@ async function boot() {
     if (next?.physics) await freshDrive(next);
     if (next) {
       here.drive?.leave();
-      modes.close();                         // leaving the shop: painting, building or wiring closes
+      modes.close();                         // leaving the shop: painting, building, wiring or the garage closes
       here = next;
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
       pipeline.dispose();
