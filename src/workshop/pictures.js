@@ -57,6 +57,8 @@ export function createPictures({ renderer, environment, prepare }) {
   /** Draw part `def` and return its picture's address. */
   async function draw(def) {
     const part = def.build(lookOf(def.paint));
+    // a loose wheel spins about its own +Y, so lying flat it looks like a puck: stand it up as it sits on a robot's left side
+    if (def.family === 'mover' && Object.values(def.links).some(l => l.joint === 'motor' && l.axis[1] === 1)) part.rotation.z = -Math.PI / 2;
     scene.add(part);
     part.updateMatrixWorld(true);
     const ball = new Box3().setFromObject(part).getBoundingSphere(new Sphere());
