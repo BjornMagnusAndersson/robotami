@@ -30,7 +30,7 @@
    geysir), and clearance() tells how high it is over whatever is
    under it (to notice a big jump).
    --------------------------------------------------------------- */
-import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { createPoses } from './poses.js';
 
 export const TOP_SPEED = 14;            // units per second at full forward (1.4 m/s: a fast toy), for a wheel of speed 1
@@ -69,13 +69,17 @@ function colliderDesc(RAPIER, c) {
     .setFriction(c.friction ?? 0.8).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
 }
 
+/** How far a collider shape placed by matrix m reaches from its middle along the world's axis k (0 = x, 1 = y, 2 = z). */
+function reachAlong(c, m, k) {
+  const e = m.elements, along = Math.abs(e[4 + k]);         // how much the shape's own +Y points along that axis
+  return c.type === 'box' ? (Math.abs(e[k]) * c.size[0] + along * c.size[1] + Math.abs(e[8 + k]) * c.size[2]) / 2
+    : c.type === 'ball' ? c.r
+      : along * c.h / 2 + c.r * (c.type === 'capsule' ? 1 : Math.sqrt(Math.max(0, 1 - along * along)));
+}
+
 /** The height of the lowest point of a collider shape placed by matrix m. */
 export function lowPoint(c, m) {
-  const e = m.elements, up = Math.abs(e[5]);                 // up: how much the shape's own +Y points along the world's
-  const reach = c.type === 'box' ? (Math.abs(e[1]) * c.size[0] + up * c.size[1] + Math.abs(e[9]) * c.size[2]) / 2
-    : c.type === 'ball' ? c.r
-      : up * c.h / 2 + c.r * (c.type === 'capsule' ? 1 : Math.sqrt(Math.max(0, 1 - up * up)));
-  return e[13] - reach;
+  return m.elements[13] - reachAlong(c, m, 1);
 }
 
 /**
@@ -87,6 +91,58 @@ export function reachBelow(built) {
   const m = new Matrix4();
   for (const b of built.bodies) for (const c of b.colliders) lowest = Math.min(lowest, lowPoint(c, m.multiplyMatrices(b.frame, c.matrix)));
   return lowest < -1e-6 ? -lowest : 0;                       // rounding dust is not a reach (and keeps old replays the same)
+}
+
+const CLEAR = 0.05;                     // clearSpot: how far a robot may touch a fixed shape and still count as clear
+
+/**
+ * Where to put a built robot down near spawn.pos ([x, y, z] on the floor, facing spawn.yaw) so that no fixed shape is
+ * in its way (statics: boxes { size, pos, rot } as for world.addStatics): the spot itself when the box round the robot
+ * is clear of them there, else the nearest clear spot on a 1-unit grid with x and z from -spawn.area to spawn.area.
+ * A long weird robot then doesn't start inside the ramp hill, which would throw it out (B-018). A robot that fits
+ * nowhere is put on spawn.pos. Returns [x, y, z].
+ * @param {Built} built
+ * @param {{ pos: number[], yaw: number, area: number }} spawn
+ * @param {{ size: number[], pos: number[], rot?: number[] }[]} statics
+ * @returns {number[]}
+ */
+export function clearSpot(built, spawn, statics) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], m = new Matrix4();
+  for (const b of built.bodies) {
+    for (const c of b.colliders) {
+      m.multiplyMatrices(b.frame, c.matrix);
+      for (let k = 0; k < 3; k++) {
+        const r = reachAlong(c, m, k), mid = m.elements[12 + k];
+        lo[k] = Math.min(lo[k], mid - r); hi[k] = Math.max(hi[k], mid + r);
+      }
+    }
+  }
+  const [px, py, pz] = spawn.pos;
+  if (lo[0] === Infinity) return [px, py, pz];
+  // the robot's box standing at the floor spot (lifted as addRobot lifts it), its corners turned by yaw round the up axis
+  const cos = Math.cos(spawn.yaw), sin = Math.sin(spawn.yaw), bottom = py + reachBelow(built), xs = [], zs = [];
+  for (const x of [lo[0], hi[0]]) for (const z of [lo[2], hi[2]]) { xs.push(x * cos + z * sin); zs.push(z * cos - x * sin); }
+  const box = [[Math.min(...xs), Math.max(...xs)], [bottom + lo[1], bottom + hi[1]], [Math.min(...zs), Math.max(...zs)]];
+  // each fixed shape's box along the world's axes (a turned one: the box round it)
+  const turn = new Matrix4(), euler = new Euler();
+  const walls = statics.map(({ size, pos, rot = [0, 0, 0] }) => {
+    const e = turn.makeRotationFromEuler(euler.set(rot[0], rot[1], rot[2])).elements;
+    return [0, 1, 2].map(k => {
+      const half = (Math.abs(e[k]) * size[0] + Math.abs(e[4 + k]) * size[1] + Math.abs(e[8 + k]) * size[2]) / 2;
+      return [pos[k] - half, pos[k] + half];
+    });
+  });
+  /** True when the robot with its origin at (x, z) is clear of every fixed shape. */
+  const clear = (x, z) => walls.every(([wx, wy, wz]) => wx[1] - CLEAR <= box[0][0] + x || box[0][1] + x <= wx[0] + CLEAR
+    || wy[1] - CLEAR <= box[1][0] || box[1][1] <= wy[0] + CLEAR || wz[1] - CLEAR <= box[2][0] + z || box[2][1] + z <= wz[0] + CLEAR);
+  if (clear(px, pz)) return [px, py, pz];
+  const spots = [];
+  for (let x = -spawn.area; x <= spawn.area; x++) for (let z = -spawn.area; z <= spawn.area; z++) spots.push([x, z]);
+  /** How far a spot is from the spawn point. */
+  const away = ([x, z]) => Math.hypot(x - px, z - pz);
+  spots.sort((a, b) => away(a) - away(b) || a[0] - b[0] || a[1] - b[1]);
+  const spot = spots.find(([x, z]) => clear(x, z));
+  return spot ? [spot[0], py, spot[1]] : [px, py, pz];
 }
 
 /**

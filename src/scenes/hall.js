@@ -150,7 +150,8 @@ function dominoes() {
 /** The hall's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
   statics: staticShapes(),
-  spawn: { pos: [PAD.centre[0], 0, PAD.centre[1]], yaw: Math.PI },        // on the start pad, facing into the hall (−Z)
+  // on the start pad, facing into the hall (−Z); a robot too big for it starts on the nearest clear spot within the area
+  spawn: { pos: [PAD.centre[0], 0, PAD.centre[1]], yaw: Math.PI, area: HALF },
   // the loose toys, in a fixed order (their pictures follow the same order)
   toys: [
     ...pins(), ...dominoes(), ...CRATES.map(([x, y, z, paint]) => toy('crate', [x, y, z], 0, paint)),

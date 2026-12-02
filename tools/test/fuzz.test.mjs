@@ -10,20 +10,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PARTS } from '../../src/parts/index.js';
 import { starterRobot } from '../../src/parts/starter.js';
-import { runFuzz, checkRobot, fitOnSocket, cleanFindings, OVERLAP } from '../fuzz.mjs';
+import { runFuzz, checkRobot, fitOnSocket, cleanFindings, OVERLAP, randomRobot } from '../fuzz.mjs';
 import { cleanRobot } from '../../src/parts/robot.js';
+import { buildRobot } from '../../src/parts/build.js';
+import { clearSpot } from '../../src/sim/robot.js';
+import { LAYOUT } from '../../src/scenes/hall.js';
 import { TOL } from '../validate.mjs';
 
 const SEED = process.env.FUZZ_SEED ?? '1', COUNT = Number(process.env.FUZZ) || 300;
 
 // Cases with a known, written-down bug: seed → the kinds of findings it gives (see BUGS.md).
-// 6:86 – a 30-part chain about 29 units long is put down on the start pad reaching into the ramp hill; the hill
-//        throws it out (a servo disk 2.4 units off its pivot, pieces up to 1150 units/s after "start again").
-//        On an open floor it is calm. B-016: the hall doesn't check that a big robot fits where it is put down.
+// (6:86, a 30-part chain about 29 units long that started inside the ramp hill, is fine since a robot starts on the
+// nearest clear spot: B-018.)
 // 2:212 – a 30-part robot hangs about 25 mass units (three 4-wheelers, two boxes, two big wheels …) from one servo's
 //        disk, carried by a turntable; landing at the start it stretches that joint 1.57 units for 10 steps. B-002:
 //        joint stretch on hard landings comes from the solver's 4 iterations (left as is).
-const KNOWN_CASES = { '6:86': ['joint', 'reset'], '2:212': ['joint'] };
+const KNOWN_CASES = { '2:212': ['joint'] };
 
 // Cables that pass through the robot on their way (not just into a part that covers their port), per random robot at
 // most. Measured 0.21–0.34 over seeds 1–3 since cables lie along the skin (0.45–0.55 with arches round the parts,
@@ -117,4 +119,15 @@ test('the checks catch a robot that breaks the rules', () => {
   assert.match(found, /part 2 sits on 1,nowhere, which is not a socket/);
   assert.match(found, /part 3 has the paint/);
   assert.match(found, /wire 2→1 does not run from a source/);
+});
+
+test('a robot starts on the start pad, or on the nearest clear spot when it is too big for it (B-018)', () => {
+  const spawn = { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] };
+  assert.deepEqual(clearSpot(buildRobot(starterRobot(), () => {}), spawn, LAYOUT.statics), spawn.pos, 'the starter robot: on the pad');
+  // case 1:10 reaches 11 units to one side: on the pad it would reach into the ramp hill
+  const wide = buildRobot(randomRobot('1:10').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
+  assert.notDeepEqual(spot, spawn.pos, "case 1:10 doesn't fit on the pad");
+  assert.ok(Math.abs(spot[0]) <= LAYOUT.spawn.area && Math.abs(spot[2]) <= LAYOUT.spawn.area && spot[1] === spawn.pos[1], `inside the driving area (${spot})`);
+  assert.ok(Math.hypot(spot[0] - spawn.pos[0], spot[2] - spawn.pos[2]) < 5, `and near the pad (${spot})`);
+  assert.deepEqual(clearSpot(wide, { ...spawn, pos: spot }, LAYOUT.statics), spot, 'where it was put, it fits');
 });
