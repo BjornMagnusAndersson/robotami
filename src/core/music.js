@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The music player. It plays the songs (src/core/songs.js, read by
    src/core/score.js) on the synth band (src/core/band.js), into the
@@ -242,7 +243,7 @@ export function danceMusic(id, beatTicks, stepSec) {
   const s = current = newSong(id, { rounds: 0, rowSec: beatTicks * stepSec / ROWS_PER_BEAT }), out = soundOut();
   if (out) startBand(s, out);                     // at once: the dance's first note comes with the next physics step
   run();
-  return {
+  return /** @satisfies {Sealed} */ ({
     /** Every frame: the dance is pos physics steps in (fractions allowed); the song keeps in step with it. */
     follow(pos) {
       const out = soundOut();
@@ -263,7 +264,7 @@ export function danceMusic(id, beatTicks, stepSec) {
     },
     /** The dance is over (or stopped): the song ends on its last chord at the next beat. */
     end() { finish(s); },
-  };
+  });
 }
 
 /** The robot's note (MIDI) at song time `at` seconds (from row 0), no earlier than now: the lead and its harmony. */
@@ -279,6 +280,8 @@ function playLead(s, midi, at, now) {
  * number by default), beat + step + notes (a dance: steps a beat, seconds a step, and the robot's notes as
  * [{ tick, hz }] – the song ends at the beat after `length` steps), only = the channels to keep (e.g. ['kick']).
  * Returns a promise of { buffer, rowSec, endAt (seconds: when the last chord starts) }.
+ * @param {string} key
+ * @param {{ rounds?: number, beat?: number, step?: number, notes?: { tick: number, hz: number }[], length?: number, only?: string[] | null, rate?: number }} [options]
  */
 export function renderSong(key, { rounds, beat = 0, step = 1 / 60, notes = [], length = 0, only = null, rate = 44100 } = {}) {
   const s = beat ? newSong(key, { rounds: 1, rowSec: beat * step / ROWS_PER_BEAT }) : newSong(key, { rounds });

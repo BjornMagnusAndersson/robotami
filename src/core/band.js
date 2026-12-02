@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The band: a small 80s synth band made of Web Audio nodes, for the
    music player (src/core/music.js). No sound files.
@@ -201,7 +202,7 @@ export function createBand(ac, dest, { beatSec, start = ac.currentTime }) {
   /** Set an oscillator's pitch to a MIDI note at t: gliding there when glide > 0, else at once. */
   const pitch = (o, midi, t, glide) => (glide ? to(o.frequency, hzOf(midi), t, glide) : o.frequency.setValueAtTime(hzOf(midi), t));
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     /** The kick at time t, v = how hard (0–1); it also ducks the bass and the pad for a moment. */
     kick(t, v) {
       kick.frequency.setValueAtTime(260, t);
@@ -288,5 +289,5 @@ export function createBand(ac, dest, { beatSec, start = ac.currentTime }) {
       for (const s of sources) s.stop(t);
       sources[0].onended = () => master.disconnect();     // the whole band is cut loose from the music
     },
-  };
+  });
 }

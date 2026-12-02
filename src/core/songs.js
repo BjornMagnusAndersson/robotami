@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The songs: our own 80s synth tunes, written as text like a tracker
    (the music programs of the 80s and 90s). src/core/score.js reads

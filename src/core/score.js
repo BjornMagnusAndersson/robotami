@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The score: turns a song written as text (src/core/songs.js) into
    plain number lists the music player reads one row at a time
@@ -154,12 +155,13 @@ export function compile(song) {
     }
   }
 
-  const loopAt = starts.findIndex((s, i) => i >= (song.loop ?? 0));
+  const loopStart = starts[song.loop ?? 0];
+  if (!loopStart) throw new Error(`no section ${song.loop} in order to loop back to`);
   const end = song.end && { chord: chordOf(song.end.chord), lead: song.end.lead ? midiOf(song.end.lead) : 0 };
   if (song.end && !end.chord) throw new Error(`unknown end chord ${song.end.chord}`);
   if (end && Number.isNaN(end.lead)) throw new Error(`unknown end note ${song.end.lead}`);
   return {
-    rows, loopRow: starts[loopAt].row, rowsPerBeat: ROWS_PER_BEAT, bpm: song.bpm, level: song.level ?? 1,
+    rows, loopRow: loopStart.row, rowsPerBeat: ROWS_PER_BEAT, bpm: song.bpm, level: song.level ?? 1,
     chords, chord, sections: starts, ch, end,
   };
 }
