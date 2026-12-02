@@ -246,7 +246,7 @@ export const T = {
     'arm-short': 'Stuttur armur',                   // CHECK
     claw: 'Kló',                                    // CHECK
     'arm-long': 'Langur armur',                     // CHECK
-    turntable: 'Snúningsdiskur',                    // CHECK
+    turntable: 'Snúnings­diskur',            // CHECK  (­: an invisible hyphen, so the long word can break on a tile)
     gripper: 'Gripur',                              // CHECK
     scoop: 'Skófla',                                // CHECK
     flipper: 'Flipi',                               // CHECK
