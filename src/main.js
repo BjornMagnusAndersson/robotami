@@ -36,10 +36,12 @@ import { createBuild } from './ui/build.js';
 import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
+import { cssNumber } from './ui/layout.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
 
+const LENS = 38, ACROSS = [24, 56];                 // degrees: how tall the camera's view is; how narrow and how wide it may get across
 const CALM_FRAME = 1 / 30 - 0.004;                 // seconds between frames when calm (a little early, so 30 fps holds)
 const CALM_AFTER = 2;                                // seconds without touches or camera movement before it calms down
 
@@ -64,6 +66,21 @@ function createIdle(camera) {
       return still >= CALM_AFTER;
     },
   };
+}
+
+/**
+ * Fit the camera's lens to the screen's shape: LENS degrees tall, as long as that is between ACROSS[0] and ACROSS[1]
+ * degrees wide. A phone held upright gets a taller view, so the robot still fits across it; a phone held sideways a
+ * shorter one, so the robot isn't tiny between the buttons. (An iPad's shape is always in between: its lens stays LENS.)
+ */
+function fitLens(camera) {
+  camera.aspect = innerWidth / innerHeight;
+  /** The tangent of half an angle given in degrees (how far a view that wide reaches, per unit of distance). */
+  const tanHalf = deg => Math.tan((deg * Math.PI) / 360);
+  const across = tanHalf(LENS) * camera.aspect;
+  const wide = Math.min(Math.max(across, tanHalf(ACROSS[0])), tanHalf(ACROSS[1]));
+  camera.fov = wide === across ? LENS : (Math.atan(wide / camera.aspect) * 360) / Math.PI;
+  camera.updateProjectionMatrix();
 }
 
 /** Shorthand: the element with this id. */
@@ -111,7 +128,8 @@ async function boot() {
   catch (e) { RA.report('RA-G01', '', e); $('status').textContent = T.noGraphics; RA.started(); return; }
   const { renderer, backend } = gfx;
 
-  const camera = new PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 200);
+  const camera = new PerspectiveCamera(LENS, innerWidth / innerHeight, 0.3, 200);
+  fitLens(camera);
   camera.position.set(8, 8.5, 17);
 
   // the places: each keeps its scene, camera control and look; the hall gets its test drive when first opened
@@ -173,8 +191,9 @@ async function boot() {
   addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+      fitLens(camera);
       renderer.setSize(innerWidth, innerHeight);
+      places.hall?.orbit.makeRoom(0, cssNumber('--hall-room'));
     }, 150);
   });
 
@@ -188,6 +207,7 @@ async function boot() {
     try {
       const hall = await createHall(renderer);
       const orbit = createOrbit(camera, renderer.domElement, hall.view);
+      orbit.makeRoom(0, cssNumber('--hall-room'));       // on a phone the drive buttons cover the bottom: the robot is lifted above them
       const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null };
       await freshDrive(place);
       await compile(hall.scene, hall.scene);

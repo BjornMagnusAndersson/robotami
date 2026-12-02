@@ -1,0 +1,243 @@
+/* Phone mode: the same game on a phone, upright or sideways (iPhone, Android; in the browser or from the home screen).
+   One set of rules on top of the iPad's, for two kinds of screen – nothing here reaches an iPad:
+     upright phone:  (orientation: portrait) and (max-width: 600px)
+     sideways phone: (orientation: landscape) and (max-height: 500px)
+   (an iPad's short side is 744 px or more). Every touch target stays at least 72 px. Text he reads stays 16 px or
+   bigger. The safe-area insets keep buttons clear of the notch, the rounded corners and the home bar.
+   The layout on a phone:
+     - Hannes is his orb alone (72 px; a tap unfolds his name under it); his message chip sits in the top band
+       between the orb and the gear.
+     - The workshop's buttons are tiles (icon over word) along the bottom.
+     - The paint panel and the build tray scroll; upright they lie along the bottom and scroll sideways (a colour or a
+       part is dragged up onto the robot), sideways the paint panel stands on the right and scrolls up and down. The
+       build tray stands on the left at full height; Hannes and the button row step to its right meanwhile.
+     - The test hall: sideways like the iPad (arrows bottom left, arm and claw bottom right, the planets between them),
+       with "back", "tidy" and "start again" in a row beside the gear; upright the arrows sit bottom left with the
+       planets beside them, arm and claw in a row above, dance under Hannes, and back / tidy / start again in a column
+       under the gear.
+   Numbers the code reads from here (src/ui/layout.js): --hall-room (how much of the screen's height the test hall's
+   buttons cover at the bottom: the camera lifts the robot above them), --card-room (the same for the gift card),
+   --badge-top / --badge-bottom (the crate's badge stays clear of the buttons), --r on #buildMenu (the round menu). */
+
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --edge: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --top: max(12px, env(safe-area-inset-top));
+    --low: max(12px, env(safe-area-inset-bottom));
+    --key: 72px; --sw: 72px; --tile: 88px; --tab: 72px;
+    --row: 72px;                            /* the height of the workshop's button row */
+    --tray-w: 270px;                        /* the build tray's width when it stands on the left (sideways) */
+    --badge-top: calc(var(--top) + 120px); --badge-bottom: calc(var(--low) + 120px);
+    --card-room: .35;
+  }
+  html, body { font-size: 19px; }
+
+  /* buttons: 72 px; the big gold ones too */
+  button { min-height: 72px; min-width: 72px; padding: 0 14px; border-radius: 12px; }
+  button.big { min-height: 72px; min-width: 0; padding: 0 26px; font-size: 28px; }
+  .icon { width: 44px; height: 44px; }
+
+  #gear { top: var(--top); }
+  #title { bottom: calc(var(--low) + 3vh); gap: 10px; }
+  #start { min-width: 220px; }
+  h1 { font-size: clamp(44px, 11vw, 72px); }
+  #toast { max-width: calc(100vw - 2 * var(--edge)); top: 22vh; font-size: 19px; }
+
+  /* Hannes: the orb alone, the chip beside it in the top band (up to the gear); a tap on the orb unfolds his name */
+  #hannes { top: var(--top); }
+  #hannes .h-who { display: block; width: 72px; }
+  #hannes .h-orb { width: 72px; height: 72px; display: block; }
+  #hannes .h-name { display: none; }
+  #hannes.open .h-name { display: flex; position: absolute; top: 78px; left: 0; padding: 4px 12px 6px; font-size: 18px; }
+  #hannes .h-chip {
+    left: 80px; top: 0; gap: 8px; min-height: 72px; padding: 6px 14px 6px 6px; font-size: 17px; line-height: 1.2;
+    max-width: calc(100vw - 2 * var(--edge) - 160px);
+  }
+  #hannes .h-icon { width: 40px; height: 40px; padding: 4px; }
+
+  /* the workshop's button row: tiles, icon over word */
+  #paintBar { bottom: var(--low); gap: 8px; }
+  #paintBar :is(#undo, #buildOpen, #wireOpen, #paintOpen, #paintAll), #test {
+    flex-direction: column; justify-content: center; gap: 0; min-width: 76px; min-height: var(--row); padding: 2px 8px;
+    font: 700 17px/1.1 var(--title);
+  }
+  #paintBar :is(svg, .p-ico, .b-ico), #test .icon { width: 40px; height: 40px; }
+  button#undo { width: 76px; }
+  #paintPart { padding: 8px 14px; font-size: 18px; }
+  body[data-mode] #crateBadge { display: none; }       /* a panel covers much of a phone: the badge waits */
+  body:has(#giftCard:not([hidden])) :is(#paintBar, #test) { visibility: hidden; }   /* the card has its own buttons */
+
+  /* the paint panel */
+  #paint { padding: 10px; gap: 6px; grid-template-rows: auto auto minmax(0, 1fr); }
+  .p-tabs { gap: 6px; }
+  .p-tabs button { font-size: 16px; }
+  .p-tabs .p-ico { width: 34px; height: 34px; }
+  #paintName { height: 24px; font-size: 18px; line-height: 24px; }
+  .p-pages { min-height: 0; scrollbar-width: none; }
+  .p-pages::-webkit-scrollbar { display: none; }
+  .p-grid, .p-page { gap: 6px; }
+  .p-pat .p-ico { width: 48px; height: 48px; }
+  #paintSparks i { width: 44px; height: 44px; margin: -22px; }
+
+  /* the build tray, round menu and info card */
+  #build { padding: 10px; gap: 8px; }
+  .b-tabs { gap: 6px; }
+  .b-tabs .b-ico { width: 40px; height: 40px; }
+  #buildFamily { margin: 0 2px 6px; font-size: 18px; }
+  #buildFamily::after { margin-top: 4px; }
+  .b-tiles { grid-auto-rows: calc(var(--tile) + 20px); gap: 6px; scrollbar-width: none; }
+  .b-tiles::-webkit-scrollbar { display: none; }
+  .b-pic { width: 68px; height: 68px; }
+  #buildMenu { --r: 60px; }
+  #buildMenu::before { width: 170px; height: 170px; margin: -85px; }
+  #buildMenu button { width: 72px; height: 72px; margin: -36px; }
+  #buildMenu button span { font-size: 16px; padding: 0 8px; }
+  #buildMenu .b-ico { width: 42px; height: 42px; }
+  #buildInfo { gap: 10px; padding: 12px 14px; border-left-width: 6px; max-height: calc(100% - var(--top) - var(--low)); overflow: auto; }
+  .b-card { gap: 12px; }
+  .b-card .b-pic { width: 80px; height: 80px; }
+  #buildInfo h2 { font-size: 22px; }
+  .b-does { margin-bottom: 6px; font-size: 18px; }
+  .b-facts { gap: 6px 16px; font-size: 17px; }
+  .b-facts .b-ico { width: 28px; height: 28px; }
+  #buildInfo .b-close { min-height: 72px; font-size: 20px; }
+
+  /* wiring: rings stay 76 px touch targets */
+  .w-port { width: 76px; height: 76px; margin: -38px 0 0 -38px; }
+  .w-port::before { inset: 12px; border-width: 3px; }
+  .w-port.chosen::before { inset: 6px; border-width: 4px; }
+  .w-port.target::before { inset: 2px; border-width: 5px; }
+  #unplug { min-height: 72px; padding: 0 18px 0 10px; font-size: 20px; }
+  #unplug .icon { width: 40px; height: 40px; }
+
+  /* the delivery crate's badge and the gift card (over the button row) */
+  #crateBadge { width: 76px; height: 76px; margin: -38px 0 0 -38px; }
+  #crateBadge .icon { width: 44px; height: 44px; }
+  #crateBadge b { min-width: 32px; height: 32px; font-size: 22px; line-height: 32px; top: -6px; right: -6px; }
+  #giftCard { bottom: var(--low); gap: 10px; padding: 12px 14px; }
+  .g-what { gap: 12px; }
+  #giftText { font-size: 20px; }
+  .g-buttons { gap: 10px; }
+  .g-buttons button { min-height: 72px; padding: 0 16px 0 10px; font-size: 20px; flex: 1 1 0; }
+  .g-buttons .icon { width: 36px; height: 36px; }
+
+  /* the grown-up menu: the whole screen inside the safe area, one column */
+  .panel { font-size: 18px; }
+  #menu { inset: var(--top) var(--edge) var(--low); padding: 16px 18px; }
+  .panel h2 { font-size: 24px; }
+  .panel h3 { margin: 16px 0 6px; font-size: 20px; }
+  .setting { grid-template-columns: 1fr; margin: 10px 0; gap: 6px; }
+  @media (orientation: landscape) { .setting { grid-template-columns: 170px 1fr; } }
+  .seg { gap: 8px; }
+  .seg.meter { flex-wrap: nowrap; }
+  .seg.meter button { flex: 1 1 0; min-width: 0; max-width: 96px; }     /* five bars in a row: on the narrowest phones under 72 px wide (grown-ups only) */
+  .seg.fonts button { font-size: 19px; }
+  .font-sample { font-size: 20px; }
+  .row { gap: 10px; }
+
+  /* the wipe between places */
+  #veil b { font-size: clamp(32px, 9vw, 56px); }
+
+  /* the test hall: buttons 72 px */
+  #drive .hold { border-radius: 14px; }
+  #drive .hold .icon { width: 46px; height: 46px; }
+  #drive .pad { gap: 4px; }
+  #drive .hub .icon { width: 50px; height: 50px; }
+  #drive .acts { gap: 4px 6px; }
+  #drive .cap { font-size: 16px; }
+  #dance { min-height: 72px; padding: 0 12px 0 8px; gap: 6px; font-size: 20px; }
+  #dance .icon { width: 40px; height: 40px; }
+  #nowBlock { width: 72px; height: 72px; padding: 14px; }
+  #tidy, #reset { width: 72px; height: 72px; }
+  #tidy .icon, #reset .icon, #back .icon { width: 44px; height: 44px; }
+  #back { width: 72px; min-height: 72px; padding: 0; justify-content: center; }
+  #back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* icon only; the word stays for screen readers */
+  #drive .pair { gap: 8px; }
+  #drive .corner { top: calc(var(--top) + 80px); gap: 8px; }
+  #odometer { padding: 4px 14px 4px 8px; gap: 6px; }
+  #odometer .icon { width: 32px; height: 32px; }
+  #odometer b { font-size: 30px; }
+  #odometer span { font-size: 18px; }
+  #gravity { gap: 4px; padding: 6px; border-radius: 18px; }
+  #drive .planet { width: 72px; height: 72px; font-size: 16px; border-radius: 14px; }
+  #drive .planet .icon { width: 38px; height: 38px; }
+  #drive .plug { left: -38px; top: -38px; width: 76px; height: 76px; }
+}
+
+/* ---- an upright phone ---- */
+@media (orientation: portrait) and (max-width: 600px) {
+  :root { --hall-room: .45; }
+  /* the button row along the bottom, Prófa at its right end */
+  #test { right: var(--edge); bottom: var(--low); }
+
+  /* the paint panel along the bottom (above the row): two rows of colours, scrolled sideways */
+  #paint { inset: auto var(--edge) calc(var(--low) + var(--row) + 8px) var(--edge); width: auto; }
+  .p-pages { overflow: auto hidden; touch-action: pan-x; }
+  .p-page { grid-auto-flow: column; justify-content: start; }
+  .p-grid { grid-template: repeat(2, var(--sw)) / none; grid-auto-flow: column; grid-auto-columns: var(--sw); justify-content: start; }
+
+  /* the build tray along the bottom: the family tabs in two rows, the parts in one row scrolled sideways */
+  #build { inset: auto var(--edge) calc(var(--low) + var(--row) + 8px) var(--edge); }
+  .b-tabs { flex-wrap: wrap; overflow: visible; }
+  .b-tiles { grid-template-rows: calc(var(--tile) + 20px); }
+  #buildInfo { inset: calc(var(--top) + 80px) var(--edge) auto var(--edge); width: auto; }
+
+  /* the gift card along the bottom */
+  #giftCard { width: calc(100vw - 2 * var(--edge)); }
+  .g-what { flex-direction: column; }
+
+  /* the test hall */
+  #drive .acts {                                    /* arm and claw: a row of four over the arrows */
+    left: var(--edge); right: auto; bottom: calc(var(--low) + 3 * var(--key) + 8px + 6px);
+    grid-template-columns: var(--key) var(--key) 10px var(--key) var(--key);
+  }
+  #drive .acts .cap:nth-of-type(1) { grid-area: 1 / 1 / 2 / 3; }
+  #drive .acts .cap:nth-of-type(2) { grid-area: 1 / 4 / 2 / 6; }
+  #drive [data-hold=armUp] { grid-area: 2 / 1; }
+  #drive [data-hold=armDown] { grid-area: 2 / 2; }
+  #drive [data-hold=open] { grid-area: 2 / 4; }
+  #drive [data-hold=close] { grid-area: 2 / 5; }
+  #dance {                                           /* under Hannes: a tile, icon over word */
+    position: fixed; left: var(--edge); top: calc(var(--top) + 80px); width: var(--key); padding: 2px 0;
+    flex-direction: column; gap: 0; font-size: 16px;
+  }
+  #nowBlock { position: fixed; left: calc(var(--edge) + var(--key) + 8px); top: calc(var(--top) + 80px); right: auto; }
+  #odometer { left: var(--edge); right: auto; top: calc(var(--top) + 160px); bottom: auto; transform: none; }
+  #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back, tidy, start again: a column under the gear */
+  #drive .corner { display: flex; top: calc(var(--top) + 78px); }
+  #gravity {                                         /* beside the arrows: three planets one over the other */
+    left: calc(var(--edge) + 3 * var(--key) + 8px + 8px); right: var(--edge); bottom: var(--low); transform: none;
+    flex-direction: column; gap: 4px; padding: 0; background: none; border: 0; box-shadow: none;
+  }
+  #drive .planet { width: 100%; flex-direction: row; justify-content: flex-start; gap: 6px; padding: 0 8px; background-color: var(--panel); border-color: rgba(63, 216, 255, .3); }
+}
+
+/* ---- a sideways phone ---- */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --hall-room: .2; --card-room: .5; }
+  #test { flex-direction: row; gap: 10px; padding: 0 20px 0 12px; font-size: 24px; }
+
+  /* the paint panel on the right, under the gear: four colours across, scrolled up and down */
+  #paint { inset: calc(var(--top) + 80px) var(--edge) var(--low) auto; width: calc(4 * var(--sw) + 3 * 6px + 20px); }
+  .p-pages { overflow: hidden auto; touch-action: pan-y; }
+  .p-grid { justify-content: start; }
+
+  /* the build tray on the left at full height: tabs in two columns, the parts in one column scrolled up and down;
+     Hannes and the button row step to its right while it is open */
+  #build { inset: var(--top) auto var(--low) var(--edge); width: var(--tray-w); }
+  .b-tabs { display: grid; grid-template-columns: repeat(2, var(--tab)); grid-auto-rows: var(--tab); align-content: start; overflow: visible; }
+  .b-tiles { grid-template-columns: var(--tile); }
+  body[data-mode=build] :is(#hannes, #paintBar) { left: calc(var(--edge) + var(--tray-w) + 8px); }
+  body[data-mode=build] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - var(--tray-w) - 168px); }
+  #buildInfo { inset: var(--top) auto auto var(--edge); width: min(440px, calc(100vw - 2 * var(--edge))); max-height: calc(100% - var(--top) - var(--low) - var(--row) - 8px); }
+
+  /* the gift card along the bottom, over the button row */
+  #giftCard { width: min(620px, calc(100vw - 2 * var(--edge))); }
+
+  /* the test hall: like the iPad held sideways; back, tidy and start again in a row beside the gear */
+  #drive .corner { top: var(--top); right: calc(var(--edge) + 80px); display: flex; flex-direction: row; gap: 8px; }
+  body[data-place=hall] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 400px); }
+  /* the planets and the squares meter in the middle of the free space between the arrows and the arm buttons */
+  #gravity { left: calc(50% + 37px); bottom: var(--low); }
+  #odometer { left: calc(50% + 37px); bottom: calc(var(--low) + 84px + 8px); }
+}

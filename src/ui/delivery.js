@@ -22,6 +22,7 @@ import { Raycaster, Vector2, Vector3 } from 'three/webgpu';
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { pointAt } from './hannes.js';
+import { cssNumber } from './layout.js';
 import { paintChip } from './paint.js';
 import { createCrate, giftToken } from '../scenes/crate.js';
 import { waitingGifts, openGift, dayOf } from '../rewards/gifts.js';
@@ -29,8 +30,7 @@ import { feel } from '../core/feel.js';
 import { play } from '../core/sound.js';
 
 const TAP_PX = 12, TAP_MS = 500;     // a finger that moves less and lifts sooner than this tapped
-const EDGE = 64;                     // the badge stays this far (pixels) inside the screen's edges
-const CARD_ROOM = 0.3;               // the share of the screen's height the card needs (the picture slides up by it)
+const EDGE = 64;                     // the badge stays this far (pixels) inside the screen's sides (top and bottom: delivery.css)
 const GLANCE_MS = 3500;              // how long the camera looks at a crate that was outside the picture
 
 /**
@@ -61,6 +61,11 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes
   let next = null;                  // the next gift in the crate, made ready ahead of the tap: { gift, token, ready (a promise) }
   let touch = null;                 // a finger down on the 3D view: { x, y, time }
   let badgeX = -1, badgeY = -1;     // where the badge was last put (pixels)
+  const clear = { top: 0, bottom: 0 }; // how far the badge stays from the top and the bottom of the screen (pixels, delivery.css)
+  /** Read how far the badge stays from the top and the bottom (again when the screen turns). */
+  const measure = () => { clear.top = cssNumber('--badge-top'); clear.bottom = cssNumber('--badge-bottom'); };
+  measure();
+  addEventListener('resize', measure);
   // what happens at each moment of the crate's show (see open() in scenes/crate.js)
   const MOMENTS = { pop: () => feel('pop'), up: () => play('sparkle'), shown: showCard };
 
@@ -90,7 +95,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes
     crate.open(next.token, calm(), moment => MOMENTS[moment]());
     next.ready.finally(crate.release);
     orbit.follow(aim);
-    orbit.makeRoom(0, CARD_ROOM);
+    orbit.makeRoom(0, cssNumber('--card-room'));
     hannes.say('info', 'unpack', { icon: 'crate', seconds: 3 });
     if (!calm()) feel('rattle');
   }
@@ -163,7 +168,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes
       crate.over(point, 1.5).project(camera);
       // kept inside the screen, clear of Hannes and the gear at the top and of the button row at the bottom
       const x = Math.round(Math.min(innerWidth - EDGE, Math.max(EDGE, ((point.x + 1) / 2) * innerWidth)));
-      const y = Math.round(Math.min(innerHeight - EDGE - 120, Math.max(EDGE + 130, ((1 - point.y) / 2) * innerHeight)));
+      const y = Math.round(Math.min(innerHeight - clear.bottom, Math.max(clear.top, ((1 - point.y) / 2) * innerHeight)));
       if (x !== badgeX || y !== badgeY) { badgeX = x; badgeY = y; badge.style.transform = `translate(${x}px, ${y}px)`; }
     },
   };

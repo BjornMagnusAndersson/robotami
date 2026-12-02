@@ -2,7 +2,7 @@
    Our own icon drawings, shared by Hannes and the buttons. Each is SVG
    on a 48 × 48 grid: lines take the current text colour; class "f"
    fills a shape with it, class "thick" draws a bolder line. The
-   stylesheet sets the line width (see .icon in app.css and .h-icon in
+   stylesheet sets the line width (see .icon in ui/drive.css and .h-icon in
    hannes.css). iconSvg(name) gives a whole <svg> ready for a button.
    --------------------------------------------------------------- */
 

@@ -90,9 +90,10 @@ export function createOrbit(camera, element, view) {
         camera.filmOffset += Math.abs(skew - camera.filmOffset) < 0.01 ? skew - camera.filmOffset : (skew - camera.filmOffset) * ease;
         camera.updateProjectionMatrix();
       }
-      // a panel at the bottom: look at a point under the robot, so the robot stands higher on the screen
+      // a panel at the bottom: look at a point under the robot, so the robot stands higher on the screen (that point
+      // stays inside the room: the camera measures the room from it)
       aim.copy(goal);
-      aim.y -= roomBottom * tan * camera.position.distanceTo(controls.target);
+      aim.y = Math.max(inside.min.y, aim.y - roomBottom * tan * camera.position.distanceTo(controls.target));
       move.subVectors(aim, controls.target).multiplyScalar(ease);
       controls.target.add(move);
       camera.position.add(move);

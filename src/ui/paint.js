@@ -267,11 +267,11 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
   all.addEventListener('click', () => choose(null));
   addEventListener('resize', makeRoom);
 
-  // the panel: a tap on a tab shows its page, a tap on a colour or pattern paints
+  // the panel: a tap on a tab shows its page (from its start: on a phone the pages scroll), a tap on a colour or pattern paints
   panel.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || dragged) return;
-    if (b.dataset.tab) { tab = b.dataset.tab; play('beep'); refresh(); } else paint(b);
+    if (b.dataset.tab) { tab = b.dataset.tab; play('beep'); refresh(); panel.querySelector('.p-pages').scrollTo(0, 0); } else paint(b);
   });
 
   // dragging a colour or pattern: once the finger has moved a little, a copy of the button floats above it;
@@ -321,12 +321,19 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
   return {
     /** A gift has brought new paints: put them in the panel. */
     unlocked() { fill(); if (open) refresh(); },
-    /** Open the panel on the page of one paint and make its button pulse, so he finds his new paint (slot as in gifts). */
+    /**
+     * Open the panel on the page of one paint and make its button pulse, so he finds his new paint (slot as in gifts).
+     * On a phone the page scrolls: it is scrolled so the button is in the middle.
+     */
     show(slot, key) {
       const { tab: page, selector } = buttonOf(slot, key);
       tab = page;
       if (open) refresh(); else setOpen(true);
-      panel.querySelector(selector)?.classList.add('new');
+      const button = panel.querySelector(selector), pages = panel.querySelector('.p-pages');
+      if (!button) return;
+      button.classList.add('new');
+      pages.scrollTo(button.offsetLeft - pages.offsetLeft - (pages.clientWidth - button.offsetWidth) / 2,
+        button.offsetTop - pages.offsetTop - (pages.clientHeight - button.offsetHeight) / 2);
     },
   };
 }

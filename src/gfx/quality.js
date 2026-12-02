@@ -18,6 +18,10 @@ export const TIERS = [
 const SLOW_MS = 1000 / 50;      // a window of frames averaging slower than 50 fps counts as slow
 const WINDOW_MS = 1500;        // length of one measurement window (time, so slow devices adapt as fast as quick ones)
 const WARMUP_MS = 3000;         // ignore the first seconds (shaders compiling)
+// Phone mode: a phone (the screen's short side under 600 CSS pixels; an iPad's is 744 or more) that has not settled on
+// a tier yet starts at 'high'. At 1.5 pixels per CSS pixel a phone's picture is about as sharp as an iPad's at 2, for
+// a bit more than half the pixels of 'ultra' – and a phone heats up sooner.
+const PHONE_FIRST = 1;
 
 /**
  * Create the controller. apply(tier) changes the renderer; it is called once at the start and on every change.
@@ -27,6 +31,7 @@ export function createQuality(apply) {
   let saved = 0;
   try { saved = Math.min(TIERS.length - 1, Math.max(0, parseInt(localStorage.getItem(KEY), 10) || 0)); } catch (e) { /* no storage: start at the top */ }
   let index = Math.max(0, saved - 1), sum = 0, count = 0, slowWindows = 0, age = 0;
+  if (!saved && Math.min(screen.width, screen.height) < 600) index = PHONE_FIRST;
   apply(TIERS[index]);
 
   return {

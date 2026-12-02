@@ -4,7 +4,7 @@
    - One mode at a time: opening a mode (Mála, Víra, Smíða …) closes
      the one that was open, and leaving the workshop closes it. The
      page says which is open (body[data-mode]), so the stylesheet can
-     let the other modes' buttons step aside meanwhile (app.css).
+     let the other modes' buttons step aside meanwhile (ui/page.css).
    - The undo button (↶): takes back the last change on the workbench,
      whichever screen made it (src/workshop/bench.js keeps the list).
    --------------------------------------------------------------- */

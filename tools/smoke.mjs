@@ -17,7 +17,9 @@
    it ends with Hannes's line, with calm motion it is the short version), the build screen (a part dragged onto a
    glowing ring and added with the show, one let go elsewhere, tap-tap, the round menu's turn, mirror, take off and
    info, undo, the limits Hannes explains, saved after a reload), wiring mode (pull a wire out, lay it by drag and by
-   tap-tap, Hannes's hint, undo, saved, the hall drives on it), and at the end a short pass of the monkey
+   tap-tap, Hannes's hint, undo, saved, the hall drives on it), phone mode (upright and sideways: start, paint, build
+   with tap-tap, wiring, the hall and back, with every button whole on the screen, at least 72 px, not overlapping
+   another, and no text under 16 px), and at the end a short pass of the monkey
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
    whatever day it is run.
@@ -86,6 +88,39 @@ async function seed(page, url, entries) {
 
 /** Squares driven, as the test hall's meter shows them. */
 const squares = page => page.locator('#odometer').getAttribute('data-squares').then(Number);
+
+/**
+ * What is wrong with the layout on the screen now (phone mode), as a list of messages: a button under 72 px (the
+ * grown-up menu's volume bars may be narrower), a button or panel off the screen or on top of another (rings over the
+ * robot and Hannes's passing message may overlap things), text under 16 px.
+ */
+const layoutProblems = page => page.evaluate(() => {
+  const problems = [], W = innerWidth, H = innerHeight;
+  const seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0 && !el.closest('#title.gone');
+  const name = el => el.id ? `#${el.id}` : `${el.className.baseVal ?? el.className}${el.dataset.hold ?? el.dataset.planet ?? el.dataset.tab ?? ''}`;
+  const scrolled = el => el.closest('.p-pages, .b-tiles, #menu');      // inside a scrolling list: may run past its edge
+  const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu');
+  const boxes = [];
+  for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer')) {
+    if (!seen(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (el.tagName === 'BUTTON' && !el.closest('.seg.meter') && (r.width < 71.5 || r.height < 71.5)) problems.push(`${name(el)} is ${Math.round(r.width)}×${Math.round(r.height)}`);
+    if (scrolled(el) || floating(el)) continue;
+    if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) problems.push(`${name(el)} is off the screen`);
+    boxes.push([el, r]);
+  }
+  for (const [i, [a, ra]] of boxes.entries()) {
+    for (const [b, rb] of boxes.slice(i + 1)) {
+      if (a.contains(b) || b.contains(a)) continue;
+      if (Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left) > 1 && Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) > 1) problems.push(`${name(a)} overlaps ${name(b)}`);
+    }
+  }
+  for (const el of document.querySelectorAll('body *:not(pre, #fps, script, style)')) {
+    const text = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+    if (text && seen(el) && parseFloat(getComputedStyle(el).fontSize) < 16) problems.push(`${name(el)} text is ${getComputedStyle(el).fontSize}`);
+  }
+  return problems;
+});
 
 /** Hold a drive button (up, down, left, right, armUp, armDown, open, close) for ms milliseconds, then wait for the robot to stop. */
 async function hold(page, key, ms) {
@@ -757,7 +792,55 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `and causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
-  // 21. the monkey: chaotic play on a touch screen for a short while, with its health checks
+  // 21. phone mode, upright and sideways (src/ui/phone.css): on every screen each button is whole on the screen, at
+  //     least 72 px and clear of the others, and no text is under 16 px; a part is added by tap-tap, the hall drives
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    const size = `${width}×${height}`;
+    page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
+    await seed(page, url, {});
+    /** Check the layout on the screen now (`where`: which screen it is). */
+    const looks = async where => { const p = await layoutProblems(page); ok(p.length === 0, `${size} ${where}: buttons whole, ≥ 72 px, not overlapping; text ≥ 16 px${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`); };
+    await looks('title');
+    await start(page);
+    await page.waitForTimeout(800);
+    await looks('workshop');
+    await page.click('#paintOpen');
+    await page.click('#paint [data-tab="metal"]');
+    await looks('paint panel');
+    await page.click('#paint .p-page.on .p-sw >> nth=1');
+    await page.click('#paintOpen');
+    await openBuild(page);
+    await looks('build tray');
+    // tap-tap: find the rings by carrying a claw over the robot, let it go far from them (it floats back), then tap the
+    // tile and a ring (the ring sits FLOAT = 60 px over where the finger snapped it)
+    const rings = await sweepSockets(page, 'claw');
+    await page.mouse.move(width - 40, 40, { steps: 5 });
+    await page.mouse.up();
+    const parts = Number(await page.locator('#build').getAttribute('data-parts'));
+    await page.click('#build [data-part="claw"]');
+    const [rx, ry] = [...rings.values()][0] ?? [0, 0];
+    await page.mouse.click(rx, ry - 60);
+    await page.waitForTimeout(300);
+    ok(rings.size > 0 && Number(await page.locator('#build').getAttribute('data-parts')) === parts + 1, `${size}: a part is added by tap-tap (rings found: ${[...rings.keys()]})`);
+    await page.click('#buildOpen');
+    await page.click('#wireOpen');
+    await page.waitForTimeout(1200);
+    await looks('wiring');
+    await page.click('#wireOpen');
+    await page.click('#test');
+    await settled(page, 'hall');
+    await looks('test hall');
+    await hold(page, 'up', 1200);
+    ok(await squares(page) >= 2, `${size}: the robot drives in the hall (${await squares(page)} squares)`);
+    await page.click('#back');
+    await settled(page, 'shop');
+    await holdGear(page);
+    await looks('grown-up menu');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 22. the monkey: chaotic play on a touch screen for a short while, with its health checks
   const seconds = Number(process.env.MONKEY ?? 40);
   if (seconds) {
     const monkey = await runMonkey({ browser, url, seed: 1, seconds });
