@@ -1,0 +1,30 @@
+/* The grown-up gate (built by ui/gate.js): a sum on the left, a big number pad on the right; one column on an
+   upright phone. A wrong answer shakes the panel gently (reduced motion: page.css stops it at once). */
+#gate {
+  inset: 50% auto auto 50%; translate: -50% -50%; width: min(760px, calc(100vw - 2 * var(--edge)));
+  max-height: calc(100vh - 2 * var(--edge)); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 28px;
+  background-color: rgba(4, 16, 26, .97);
+}
+.gt-ask { display: grid; gap: 14px; justify-items: start; }
+.gt-ask p { margin: 0; }
+.gt-sum { font: 700 44px var(--title); color: var(--cyan-hi); white-space: nowrap; }
+.gt-sum output { display: inline-block; min-width: 2.4em; padding: 0 10px; border-bottom: 3px solid var(--gold); color: var(--gold); text-align: center; }
+#gateClose { min-width: 200px; }
+.gt-pad { display: grid; grid-template-columns: repeat(3, 96px); grid-auto-rows: 96px; gap: 12px; }
+.gt-pad button { min-width: 0; padding: 0; font: 700 40px var(--title); display: grid; place-items: center; }
+.gt-pad .icon { width: 48px; height: 48px; }
+.gt-pad [data-key="ok"] { color: var(--gold); border-color: var(--gold); background: rgba(255, 194, 71, .12); }
+#gate.gt-no { animation: gt-shake .4s ease; }
+@keyframes gt-shake { 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(3px); } }
+
+/* phones: 72 px keys; upright, the sum (and Loka) over the pad */
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  #gate { gap: 16px; padding: 16px 18px; }
+  .gt-sum { font-size: 34px; }
+  .gt-pad { grid-template-columns: repeat(3, 72px); grid-auto-rows: 72px; gap: 8px; }
+  .gt-pad button { font-size: 32px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  #gate { grid-template-columns: 1fr; justify-items: center; }
+  .gt-ask { justify-items: center; text-align: center; }
+}

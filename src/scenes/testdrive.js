@@ -40,7 +40,7 @@ import { play, hum, NOTES } from '../core/sound.js';
 import { danceMusic } from '../core/music.js';
 import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
-import { addRobot } from '../sim/robot.js';
+import { addRobot, clearSpot } from '../sim/robot.js';
 import { createLimbs, ARM, CLAW } from '../sim/limbs.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
@@ -72,10 +72,10 @@ const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravity
 export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm }) {
   const { STEP, PLANETS } = physics, w = await physics.createWorld();
   w.addStatics(hall.statics);
-  const spawn = { pos: [hall.spawn.pos[0], 0.05, hall.spawn.pos[2]], yaw: hall.spawn.yaw };
-
   const built = buildRobot(robotData, RA.report);
   hall.scene.add(built.group);
+  // the start pad, or the nearest clear spot for a robot too big for it (B-018); "start again" puts it there too
+  const spawn = { pos: clearSpot(built, { ...hall.spawn, pos: [hall.spawn.pos[0], 0.05, hall.spawn.pos[2]] }, hall.statics), yaw: hall.spawn.yaw };
   const bot = addRobot(w, built, spawn);
   const main = built.bodies[0].node;
   const limbs = createLimbs(bot, built, STEP);         // the arm and claw, and which joints belong to which part (for power)

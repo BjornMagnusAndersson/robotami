@@ -123,7 +123,9 @@ export function plainly(renderer, draw) {
 /**
  * For drawing that can't be compiled ahead (call it in turn): draw() with every GPU program it needs and doesn't have
  * yet built on the side – what isn't ready is left out of that drawing – then, once they are ready, again, until a
- * drawing needed nothing new (so the last one is complete; at most 8 rounds). Returns a promise.
+ * drawing needed nothing new (so the last one is complete; at most 8 rounds). Whatever draw() keeps from one round to
+ * the next (a shadow drawn only when asked) it must ask for again each round, or it stays as incomplete as the first.
+ * Returns a promise.
  * @param {any} renderer
  * @param {() => void} draw
  */
@@ -162,6 +164,10 @@ export async function captureRoom(renderer, scene, far, position) {
   const pmrem = new PMREMGenerator(renderer);
   let map = null;
   await settle(renderer, () => {
+    // the shadows are drawn again with every drawing: the sun's shadow is only drawn when asked (src/core/pace.js), so
+    // it would keep the first drawing's, which left out every wall not ready yet – the sun then shone through the walls
+    // onto the engineer's corner, and chrome facing it showed a pink disc (B-033)
+    scene.traverse(o => { if (o.isLight && o.castShadow) o.shadow.needsUpdate = true; });
     map?.dispose();
     map = pmrem.fromScene(scene, 0.02, near, far, { position, size });
   });

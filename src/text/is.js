@@ -278,6 +278,9 @@ export const T = {
   // grown-up menu
   menuTitle: 'Fyrir fullorðna',                     // CHECK
   menuClose: 'Loka',
+  gateAsk: 'Reiknaðu dæmið til að opna stillingarnar.', // CHECK  the grown-up gate: a sum only a grown-up does at a glance
+  gateErase: 'Stroka út',                           // CHECK  the gate's number pad: take the last digit away
+  gateOk: 'Staðfesta',                              // CHECK  the gate's number pad: check the answer
   backup: 'Afrit',                                  // CHECK
   backupExport: 'Vista afrit',                      // CHECK
   backupImport: 'Sækja afrit',                      // CHECK

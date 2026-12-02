@@ -39,7 +39,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, openBuild, showTile, sweepSockets } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets } from './browser.mjs';
 import { PARTS } from '../src/parts/index.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
@@ -102,6 +102,68 @@ async function renderSounds(page) {
   });
 }
 
+/** Load three.js, the line's helpers (src/gfx/line.js) and the robot builder into the page, as window.lineTest. */
+async function loadLineTest(page) {
+  const code = (await build({
+    stdin: {
+      contents: `export * from 'three/webgpu'; export { inTurn, captureRoom } from './src/gfx/line.js';
+        export { buildRobot } from './src/parts/build.js'; export { starterRobot } from './src/parts/starter.js'; import './src/parts/index.js';`,
+      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+    },
+    bundle: true, format: 'iife', globalName: 'lineTest', write: false, logLevel: 'error',
+  })).outputFiles[0].text;
+  await page.evaluate(code);
+}
+
+/**
+ * B-033 in the page: a closed box room with the sun above it (its shadow drawn only when asked, as in the game), captured
+ * into an environment map by the game's captureRoom (src/gfx/line.js) and, once everything is ready, by three.js's own
+ * capture in one go. Returns how bright each map's floor is (0–255): the same when the walls' shadow is whole in both –
+ * a capture that kept its first, incomplete shadow lets the sun shine through the roof onto the floor.
+ */
+async function roomCaptureShadow(page) {
+  await loadLineTest(page);
+  return page.evaluate(async () => {
+    const T3 = lineTest;
+    const renderer = new T3.WebGPURenderer({ antialias: false });
+    renderer.setSize(64, 64);
+    renderer.shadowMap.enabled = true;
+    await renderer.init();
+    const room = new T3.Scene(), wall = new T3.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1 });
+    room.background = new T3.Color(0);
+    for (const [w, h, d, x, y, z] of [[12, 1, 12, 0, -5.5, 0], [12, 1, 12, 0, 5.5, 0], [1, 12, 12, -5.5, 0, 0], [1, 12, 12, 5.5, 0, 0], [12, 12, 1, 0, 0, -5.5], [12, 12, 1, 0, 0, 5.5]]) {
+      const m = new T3.Mesh(new T3.BoxGeometry(w, h, d), wall);
+      m.position.set(x, y, z);
+      m.castShadow = m.receiveShadow = true;
+      room.add(m);
+    }
+    const sun = new T3.DirectionalLight(0xffffff, 8);
+    sun.position.set(1, 30, 2);
+    sun.castShadow = true;
+    sun.shadow.autoUpdate = false;
+    Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 60 });
+    room.add(sun, sun.target, new T3.HemisphereLight(0xffffff, 0xffffff, 0.1));
+    const eye = new T3.PerspectiveCamera(60, 1, 0.1, 10), picture = new T3.RenderTarget(64, 64), view = new T3.Scene();
+    eye.lookAt(0, -1, 0);
+    /** How bright the floor looks in this environment map (the mean of red, looking straight down from the middle). */
+    const floor = async map => {
+      view.background = map;
+      renderer.setRenderTarget(picture);
+      renderer.render(view, eye);
+      renderer.setRenderTarget(null);
+      const px = await renderer.readRenderTargetPixelsAsync(picture, 0, 0, 64, 64);
+      let sum = 0;
+      for (let i = 0; i < px.length; i += 4) sum += px[i];
+      return sum / (px.length / 4);
+    };
+    const game = await floor(await T3.captureRoom(renderer, room, 60, new T3.Vector3()));
+    sun.shadow.needsUpdate = true;
+    const pmrem = new T3.PMREMGenerator(renderer), plain = await floor(pmrem.fromScene(room, 0.02, 0.1, 60).texture);
+    renderer.dispose();
+    return { game, plain };
+  });
+}
+
 /**
  * B-026 in the page (tools/smoke.mjs only): a second renderer makes the starter robot's materials ready while a room
  * is captured into an environment map (its capture picture is made and freed, as when a place is built). In turn =
@@ -109,15 +171,7 @@ async function renderSounds(page) {
  * compile. Returns the number of failed pipelines.
  */
 async function compileWhileRoomIsCaptured(page, inTurn) {
-  const code = (await build({
-    stdin: {
-      contents: `export * from 'three/webgpu'; export { inTurn } from './src/gfx/line.js';
-        export { buildRobot } from './src/parts/build.js'; export { starterRobot } from './src/parts/starter.js'; import './src/parts/index.js';`,
-      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
-    },
-    bundle: true, format: 'iife', globalName: 'lineTest', write: false, logLevel: 'error',
-  })).outputFiles[0].text;
-  await page.evaluate(code);
+  await loadLineTest(page);
   return page.evaluate(async useLine => {
     const T3 = lineTest, failed = [];
     const log = console.error;
@@ -161,7 +215,8 @@ const squares = page => page.locator('#odometer').getAttribute('data-squares').t
 /**
  * What is wrong with the layout on the screen now (phone mode), as a list of messages: a button under 72 px (the
  * grown-up menu's volume bars may be narrower), a button or panel off the screen or on top of another (rings over the
- * robot and Hannes's passing message may overlap things), text under 16 px.
+ * robot and Hannes's passing message may overlap things), text under 16 px. While the grown-up gate is open, only it
+ * and its buttons count (it stands over the game).
  */
 const layoutProblems = page => page.evaluate(() => {
   const problems = [], W = innerWidth, H = innerHeight;
@@ -169,9 +224,9 @@ const layoutProblems = page => page.evaluate(() => {
   const name = el => el.id ? `#${el.id}` : `${el.className.baseVal ?? el.className}${el.dataset.hold ?? el.dataset.planet ?? el.dataset.tab ?? ''}`;
   const scrolled = el => el.closest('.p-pages, .b-tiles, #menu');      // inside a scrolling list: may run past its edge
   const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu');
-  const boxes = [];
+  const boxes = [], gate = document.querySelector('#gate:not([hidden])');
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer')) {
-    if (!seen(el)) continue;
+    if (!seen(el) || (gate && !gate.contains(el))) continue;
     const r = el.getBoundingClientRect();
     if (el.tagName === 'BUTTON' && !el.closest('.seg.meter') && (r.width < 71.5 || r.height < 71.5)) problems.push(`${name(el)} is ${Math.round(r.width)}×${Math.round(r.height)}`);
     if (scrolled(el) || floating(el)) continue;
@@ -406,11 +461,22 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `driving, the arm, the claw, the plugs and going back cause no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
-  // 6. the gear: a short tap only shows "Haltu inni", a hold opens the menu
+  // 6. the gear: a short tap only shows "Haltu inni"; a hold opens the grown-up gate (a sum on a number pad, D-057):
+  //    Loka goes back, a wrong answer shakes and keeps the menu shut, the right one opens the menu
   await page.locator('#gear').click();
   ok(await page.locator('#menu').isHidden(), 'a short tap on the gear does not open the menu');
-  await holdGear(page);
-  ok(await page.locator('#menu').isVisible(), 'holding the gear opens the grown-up menu');
+  await holdGear(page, { answer: false });
+  const firstSum = await page.locator('.gt-sum span').textContent();
+  ok(await page.locator('#gate').isVisible() && await page.locator('#menu').isHidden() && /^\d × \d \+ \d\d$/.test(firstSum),
+    `holding the gear opens the grown-up gate, not the menu (${firstSum})`);
+  await page.click('#gateClose');
+  ok(await page.locator('#gate').isHidden() && await page.locator('#menu').isHidden(), 'Loka closes the gate and the menu stays shut');
+  await holdGear(page, { answer: false });
+  await answerGate(page, 1);
+  ok(await page.locator('#gate.gt-no').count() === 1 && await page.locator('#menu').isHidden() && await page.locator('#gate output').textContent() === '–',
+    'a wrong answer shakes the gate, empties the pad and keeps the menu shut');
+  await answerGate(page);
+  ok(await page.locator('#gate').isHidden() && await page.locator('#menu').isVisible(), 'the right answer opens the grown-up menu');
 
   // 7. sound, vibration and font settings: each tap plays a sample and saves; the choices are still there after a reload
   ok(await chosen(page, 'sound') === '1' && await chosen(page, 'volume') === '1' && await chosen(page, 'vibration') === '0'
@@ -853,7 +919,10 @@ try {
   ok(await tapPart(clawN), `the round menu opens on the claw (part ${clawN})`);
   await page.click('#buildMenu [data-do="remove"]');
   saved = await savedRobot();
-  ok(saved.parts.length === 8 && !saved.parts.some(p => p.n === clawN) && await built('menu') === null, 'Taka af takes it off');
+  ok(saved.parts.length === 8 && !saved.parts.some(p => p.n === clawN) && await built('menu') === null && await built('busy') !== null,
+    'Taka af takes it off (saved at once): it leaves with the assembly show played backwards');
+  await showDone();
+  ok(await built('parts') === '8', 'when the show is over the pad has the robot without it');
   ok(await tapPart(1) && await page.locator('#buildMenu [data-do="remove"].off').count() === 1, 'on the base, Taka af is greyed');
   await page.click('#buildMenu [data-do="remove"]');
   ok(await says() === T.hannesSays.baseStays && (await savedRobot()).parts.length === 8, 'a tap on it: Hannes says the base stays, and nothing changes');
@@ -1142,6 +1211,9 @@ try {
   const without = await compileWhileRoomIsCaptured(page, false), inLine = await compileWhileRoomIsCaptured(page, true);
   ok(inLine === 0, `a compile and a room's capture, one after the other, make every pipeline (${inLine} failed)`);
   ok(without > 0, `three.js still needs that rule: a capture in the middle of a compile breaks it (${without} pipelines failed; 0 = fixed upstream, see src/gfx/line.js)`);
+  const floors = await roomCaptureShadow(page);
+  ok(Math.abs(floors.game - floors.plain) <= 2 + floors.plain * 0.1,
+    `a room's capture keeps the walls' shadow whole, though the first drawing left out what wasn't ready (floor ${floors.game.toFixed(1)}, captured in one go ${floors.plain.toFixed(1)}; B-033)`);
   await page.context().close();
 
   // 23. phone mode, upright and sideways (src/ui/phone.css): on every screen each button is whole on the screen, at
@@ -1197,7 +1269,9 @@ try {
     ok(await squares(page) >= 2, `${size}: the robot drives in the hall (${await squares(page)} squares)`);
     await page.click('#back');
     await settled(page, 'shop');
-    await holdGear(page);
+    await holdGear(page, { answer: false });
+    await looks('grown-up gate');
+    await answerGate(page);
     await looks('grown-up menu');
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();

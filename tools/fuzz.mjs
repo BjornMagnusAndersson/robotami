@@ -31,7 +31,7 @@ import { buildRobot, lookOf } from '../src/parts/build.js';
 import { GEMS, METALS } from '../src/gfx/paint.js';
 import { createRng } from '../src/core/rng.js';
 import { createWorld, GRAVITY } from '../src/sim/world.js';
-import { addRobot, lowPoint } from '../src/sim/robot.js';
+import { addRobot, clearSpot, lowPoint } from '../src/sim/robot.js';
 import { needsPower, poweredParts } from '../src/sim/power.js';
 import { wireRoutes } from '../src/parts/wires.js';
 import { LAYOUT } from '../src/scenes/hall.js';
@@ -394,7 +394,8 @@ async function play(data, script) {
   const w = await createWorld(), findings = new Set(), stats = { sink: 0, joint: 0, speed: 0 };
   w.addStatics(LAYOUT.statics);
   addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
-  const built = buildRobot(data, () => {}), spawn = { pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]], yaw: LAYOUT.spawn.yaw };
+  const built = buildRobot(data, () => {});
+  const spawn = { pos: clearSpot(built, { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] }, LAYOUT.statics), yaw: LAYOUT.spawn.yaw };
   const bot = addRobot(w, built, spawn);
   const frames = new Map(built.bodies.map(b => [b.key, new Vector3().setFromMatrixPosition(b.frame)]));
   const first = new Map(built.bodies.map(b => [b.key, new Vector3().copy(bot.body(b.key).translation())]));   // where each body starts

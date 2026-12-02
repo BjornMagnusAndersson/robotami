@@ -66,11 +66,19 @@ export async function holdDrive(page, key, ms) {
   await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up();
 }
 
-/** Hold the gear for 1.1 s (opens the grown-up menu). */
-export async function holdGear(page) {
+/** Hold the gear for 1.1 s: the grown-up gate opens; unless answer is false, its sum is worked out and typed on the
+    pad, which opens the grown-up menu. */
+export async function holdGear(page, { answer = true } = {}) {
   const box = await page.locator('#gear').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down(); await page.waitForTimeout(1100); await page.mouse.up();
+  if (answer) await answerGate(page);
+}
+
+/** Work out the grown-up gate's sum (a × b + c) as shown, type it on the pad (or `typed` instead) and tap ✓. */
+export async function answerGate(page, typed = null) {
+  const [a, b, c] = (await page.locator('.gt-sum span').textContent()).match(/\d+/g).map(Number);
+  for (const key of [...String(typed ?? a * b + c), 'ok']) await page.click(`#gate [data-key="${key}"]`);
 }
 
 /** Turn the camera: drag (dx, dy) pixels across the 3D view, starting a third of the way down the middle of the screen. */

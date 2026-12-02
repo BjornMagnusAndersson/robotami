@@ -1,9 +1,10 @@
 /* ---------------------------------------------------------------
    The grown-up menu ("Fyrir fullorðna"): hold the gear for 1 second.
    A short tap only shows "Haltu inni", so the player doesn't open it by
-   accident. Inside: version and graphics info, sound, volume, music
-   and its loudness, vibration, the reading font, Hannes's help,
-   backup export/import, the error log (copy / clear) and
+   accident, and a small sum comes first (the grown-up gate, ui/gate.js).
+   Inside: version and graphics info, sound, volume, music and its
+   loudness, vibration, the reading font, Hannes's help, backup
+   export/import, the error log (copy / clear) and
    how to install on the iPad.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
@@ -12,6 +13,7 @@ import { play, unlock } from '../core/sound.js';
 import { playFanfare } from '../core/music.js';
 import { applySettings, canVibrate, feel } from '../core/feel.js';
 import { applyFont } from '../core/fonts.js';
+import { createGate } from './gate.js';
 
 const HOLD_MS = 1000;
 
@@ -24,13 +26,14 @@ const $ = id => document.getElementById(id);
  */
 export function setupMenu(game) {
   const gear = $('gear'), menu = $('menu');
+  const gate = createGate();
   let holdTimer = 0;
 
   // hold-to-open: the ring around the gear fills during the hold (CSS animation on .holding)
   gear.addEventListener('pointerdown', e => {
     e.preventDefault();
     gear.classList.add('holding');
-    holdTimer = setTimeout(() => { gear.classList.remove('holding'); open(); }, HOLD_MS);
+    holdTimer = setTimeout(() => { gear.classList.remove('holding'); gate.ask(open); }, HOLD_MS);
   });
   /** Let go too early (or slid off the gear): stop the hold and remind them to hold. */
   const cancel = () => {

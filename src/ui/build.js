@@ -346,9 +346,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
       skip();
       const { robot, gone } = removePart(bench.robot, n);
       closeMenu();
-      holograms.liftOff(bench.built, gone);
-      bench.change(robot);
-      play('whoosh', 0.5);
+      show = bench.change(robot, { removed: gone });
     }
   }
 
@@ -470,10 +468,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   refresh();
   openButton.innerHTML = `${icon('build')}<span>${T.build}</span>`;
   return /** @satisfies {Sealed} */ ({
-    /**
-     * True while its holograms move (a ghost drifting back, parts lifting away, a motion arrow): the picture is then
-     * drawn at full speed.
-     */
+    /** True while its holograms move (a ghost drifting back, a motion arrow): the picture is then drawn at full speed. */
     get busy() { return holograms.busy || motion.busy; },
     /**
      * What Hannes says when asked about the build screen: the chosen part – what it does, with its motion arrow – or how
