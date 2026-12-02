@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Where a robot's power wires run (no drawing here, so tests and the
    validator can use it; src/gfx/cable.js draws them).

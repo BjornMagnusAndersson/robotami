@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Vélaverkstæðið – the robot assembly bay (the "shop").
    A hi-tech bay with a touch of home: the robot stands on a glowing
@@ -244,7 +245,7 @@ export async function createShop(renderer) {
   let blinkAt = 3;
   let turning = true;                                // false while he builds or wires: the turntable stops, turned to face him
   let stirring = true;                               // the turntable turned or the arms swayed in the last update
-  return {
+  return /** @satisfies {Sealed} */ ({
     scene, sun, showRobot, assemble: stage.assemble,
     /** True while something that casts a shadow moves by itself (the turntable, the arms' slow sway): see core/pace.js. */
     stirs: () => stirring,
@@ -286,5 +287,5 @@ export async function createShop(renderer) {
       if (t > blinkAt + 0.14) blinkAt = t + 2.5 + (Math.sin(t * 12.9898) * 0.5 + 0.5) * 3;
       antennaTip?.scale.setScalar(1 + Math.sin(t * 2.4) * 0.08);
     },
-  };
+  });
 }

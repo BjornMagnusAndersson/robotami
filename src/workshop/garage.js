@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The garage (Bílskúr): his robots as a list, and what can happen to
    it – a new robot from a base, a copy, a robot thrown in the recycle
@@ -27,22 +28,27 @@ let lastMade = 0;                    // the time in the last id given (the next 
 /**
  * A new id for a saved robot: 'r', the time it was made (a millisecond later than the last id, if need be, so ids
  * made in the same moment still sort in the order they were made) and a random bit (so two are never the same).
+ * @returns {string}
  */
 export function freshId() {
   lastMade = Math.max(Date.now(), lastMade + 1);
   return `r${lastMade.toString(36)}${Math.floor(Math.random() * 1296).toString(36).padStart(2, '0')}`;
 }
 
-/** True when the robot can be built: the game knows its base (the first part). A robot from a newer game may not. */
+/** True when the robot can be built: the game knows its base (the first part). A robot from a newer game may not. @param {SavedRobot} robot */
 export const canBuild = robot => cleanRobot(robot, () => {}).parts.length > 0;
 
 /** The parts a new robot can start from: every base (the chassis family) in the catalogue. */
 export const bases = () => PARTS.all().filter(d => d.family === 'chassis');
 
-/** The number of parts the save lists for a robot (also the ones this game doesn't know). */
+/** The number of parts the save lists for a robot (also the ones this game doesn't know). @param {SavedRobot} robot */
 export const partCount = robot => (Array.isArray(robot?.parts) ? robot.parts.filter(p => p && typeof p === 'object').length : 0);
 
-/** A name as he typed it, tidied: no spaces at the ends or twice in a row, at most NAME_LENGTH letters. */
+/**
+ * A name as he typed it, tidied: no spaces at the ends or twice in a row, at most NAME_LENGTH letters.
+ * @param {string} text
+ * @returns {string}
+ */
 export function cleanName(text) {
   return [...String(text ?? '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('').trim();
 }
@@ -50,6 +56,9 @@ export function cleanName(text) {
 /**
  * A name no robot in the list has yet: `base` itself, or 'base 2', 'base 3' … – a copy of 'Bolti 2' is 'Bolti 3', not
  * 'Bolti 2 2' (cut so it still fits).
+ * @param {string} base
+ * @param {SavedRobot[]} robots
+ * @returns {string}
  */
 export function freeName(base, robots) {
   const taken = new Set(robots.map(r => r?.name));
@@ -64,6 +73,9 @@ export function freeName(base, robots) {
 /**
  * A new robot on base part `baseId`, with a brain on the base's top socket (so it can think), in the base's own
  * colours (the brain matches it, as a new part does in the build screen). id and name as given.
+ * @param {string} baseId
+ * @param {{ id: string, name: string }} names
+ * @returns {SavedRobot}
  */
 export function newRobot(baseId, { id, name }) {
   const def = PARTS.get(baseId);
@@ -72,7 +84,14 @@ export function newRobot(baseId, { id, name }) {
   return spot ? addPart(robot, { part: 'brain', on: [1, spot.socket], paint: paintFor(robot, 1, PARTS.get('brain')) }).robot : robot;
 }
 
-/** A copy of a robot (everything but its id, which is new) with a name of its own ('Bolti 2'). */
+/**
+ * A copy of a robot (everything but its id, which is new) with a name of its own ('Bolti 2').
+ * @param {SavedRobot} robot
+ * @param {SavedRobot[]} robots
+ * @param {string} id
+ * @param {string} unnamed  the name for a copy of a robot without one
+ * @returns {SavedRobot}
+ */
 export function copyRobot(robot, robots, id, unnamed) {
   return { ...structuredClone(robot), id, name: freeName(robot.name || unnamed, robots) };
 }
@@ -80,28 +99,49 @@ export function copyRobot(robot, robots, id, unnamed) {
 /**
  * The robots as the garage changes them: the list as saved, or – while he has never changed anything – the ready
  * robot on the pad, made his own with a new id (so it stays in the garage when another robot comes on).
+ * @param {SavedRobot[]} robots
+ * @param {SavedRobot} ready
+ * @param {string} id
+ * @returns {SavedRobot[]}
  */
 export const owned = (robots, ready, id) => (robots.length ? robots : [{ ...ready, id }]);
 
-/** The list with robot i first (the robot on the pad). */
+/**
+ * The list with robot i first (the robot on the pad).
+ * @param {SavedRobot[]} robots
+ * @param {number} i
+ */
 export const toFront = (robots, i) => [robots[i], ...robots.filter((_, k) => k !== i)];
 
 /**
  * Add a robot to the garage; it goes first (onto the pad). Returns { robots } – or { why: 'full' } when the garage
  * already holds MAX_ROBOTS (the list is never made longer than that).
+ * @param {SavedRobot[]} robots
+ * @param {SavedRobot} robot
+ * @returns {{ robots?: SavedRobot[], why?: 'full' }}
  */
 export const addRobot = (robots, robot) => (robots.length >= MAX_ROBOTS ? { why: 'full' } : { robots: [robot, ...robots] });
 
 /**
  * Throw robot i into the recycle bin (newest first; only the last BIN_SIZE stay). Returns { robots, recycled } – or
  * { why: 'last' } when it is his only robot.
+ * @param {SavedRobot[]} robots
+ * @param {SavedRobot[]} recycled
+ * @param {number} i
+ * @returns {{ robots?: SavedRobot[], recycled?: SavedRobot[], why?: 'last' }}
  */
 export function throwAway(robots, recycled, i) {
   if (robots.length < 2 || !robots[i]) return { why: 'last' };
   return { robots: robots.filter((_, k) => k !== i), recycled: [robots[i], ...recycled].slice(0, BIN_SIZE) };
 }
 
-/** Fetch robot j back from the bin; it goes first (onto the pad). Returns { robots, recycled } – or { why: 'full' }. */
+/**
+ * Fetch robot j back from the bin; it goes first (onto the pad). Returns { robots, recycled } – or { why: 'full' }.
+ * @param {SavedRobot[]} robots
+ * @param {SavedRobot[]} recycled
+ * @param {number} j
+ * @returns {{ robots?: SavedRobot[], recycled?: SavedRobot[], why?: 'full' }}
+ */
 export function restore(robots, recycled, j) {
   if (!recycled[j]) return { robots, recycled };
   const added = addRobot(robots, recycled[j]);
@@ -111,13 +151,19 @@ export function restore(robots, recycled, j) {
 /**
  * The order of the shelf: the robots' places in the list, sorted by when they were made (an id starts with the
  * time it was made), so the cards stay where they are when another robot comes onto the pad.
+ * @param {SavedRobot[]} robots
+ * @returns {number[]}
  */
-export const shelfOrder = robots => robots.map((r, i) => i).sort((a, b) => (robots[a].id < robots[b].id ? -1 : robots[a].id > robots[b].id ? 1 : a - b));
+export const shelfOrder = robots => robots.map((_, i) => i).sort((a, b) => (robots[a].id < robots[b].id ? -1 : robots[a].id > robots[b].id ? 1 : a - b));
 
 /**
  * The list ready for the pad (at the start): a robot the game can build goes first. When none can be built (all
  * from a newer game), a copy of the ready robot is put first if there is room (made his own with `id`), so the pad
  * never stands empty. Robots are never taken away.
+ * @param {SavedRobot[]} robots
+ * @param {SavedRobot} ready
+ * @param {string} id
+ * @returns {SavedRobot[]}
  */
 export function padReady(robots, ready, id) {
   if (!robots.length || canBuild(robots[0])) return robots;
@@ -126,5 +172,9 @@ export function padReady(robots, ready, id) {
   return addRobot(robots, { ...ready, id }).robots ?? robots;
 }
 
-/** A name from the name machine: a first part and a second part, joined ('Bolta' + 'Bjartur' → 'Bolta-Bjartur'). */
+/**
+ * A name from the name machine: a first part and a second part, joined ('Bolta' + 'Bjartur' → 'Bolta-Bjartur').
+ * @param {string} first
+ * @param {string} second
+ */
 export const machineName = (first, second) => cleanName(`${first}-${second}`);

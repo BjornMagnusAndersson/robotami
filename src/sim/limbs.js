@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    A robot's arms and claws: where their joints are told to be.
    A servo jumps to the angle it is given, so to move smoothly the

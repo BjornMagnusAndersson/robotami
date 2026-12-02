@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Power cables, drawn: a chunky cable for each wire (a tube along
    the route from src/parts/wires.js) lying on the robot's skin, held

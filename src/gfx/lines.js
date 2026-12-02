@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Crisp lines in TSL materials (floor squares, markings, holograms):
    distance helpers shared by every procedural surface, so lines stay

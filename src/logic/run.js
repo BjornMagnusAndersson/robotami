@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The block runner: it makes a robot do a program, one block at a
    time, in step with the physics (D-007). This is the seed of the

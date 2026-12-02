@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The renderer's background work, one job at a time, in the order
    asked: making materials ready (renderer.compileAsync) and building
@@ -16,7 +17,13 @@
    is enough.
    --------------------------------------------------------------- */
 
+/** @type {Promise<any>} */
 let line = Promise.resolve();
 
-/** Run job() after every job asked for before it has finished (a failed one doesn't stop the line). Returns a promise of its result. */
+/**
+ * Run job() after every job asked for before it has finished (a failed one doesn't stop the line). Returns a promise of its result.
+ * @template T
+ * @param {() => T | Promise<T>} job
+ * @returns {Promise<T>}
+ */
 export const inTurn = job => (line = line.catch(() => {}).then(job));

@@ -1,0 +1,29 @@
+// The type check (npm run check): TypeScript reads our plain JavaScript and the types written in its comments
+// (JSDoc: @param, @returns, @type; shared shapes in src/types.d.ts) and says when a call can't work – a function or
+// method that no longer exists, a missing or wrong argument. It only checks, it never builds anything (esbuild does).
+// Only files whose first line is // @ts-check are checked.
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": [],
+    "skipLibCheck": true,
+    // strict, but without "might be null" (the page's elements and the save are looked up all over: that would be
+    // noise) and without demanding a type on every parameter (types are added where they help)
+    "strict": false,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "noImplicitThis": true,
+    // no dead code: a variable, import or parameter that is never used is an error (name an unused one _)
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": ["src/**/*.js", "src/types.d.ts"],
+  // errors.js is a plain script (not a module) and sw.js runs in the service worker: RA is described in types.d.ts
+  "exclude": ["src/errors.js", "src/web/sw.js"]
+}

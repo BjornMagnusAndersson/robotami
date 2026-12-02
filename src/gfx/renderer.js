@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The renderer: three.js WebGPURenderer. It uses WebGPU where the
    browser has it (Safari on iPadOS 26, Chrome) and falls back to
@@ -32,7 +33,7 @@ export async function startRenderer(host, onLost) {
   await renderer.init();
   host.appendChild(renderer.domElement);
   renderer.onDeviceLost = info => { RA.report('RA-G02', info.api, info.message); onLost(); };
-  return { renderer, backend: renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2' };
+  return { renderer, backend: /** @type {any} */ (renderer.backend).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' };
 }
 
 /**

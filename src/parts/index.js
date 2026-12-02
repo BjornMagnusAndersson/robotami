@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The whole part catalogue: importing this file registers every part
    (one file per family, see PARTS.md). Import it once, before

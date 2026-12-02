@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The orbit camera for a place: one finger orbits, pinch zooms, no
    panning, always looking at the robot. In the shop it stays in front
@@ -68,7 +69,7 @@ export function createOrbit(camera, element, view) {
     camera.lookAt(controls.target);
   }
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     controls,
     /** Look at a new point from now on (the robot as it drives); the camera glides after it. */
     follow(point) { goal.copy(point); },
@@ -101,5 +102,5 @@ export function createOrbit(camera, element, view) {
       wanted.copy(camera.position);
       fitInRoom();
     },
-  };
+  });
 }

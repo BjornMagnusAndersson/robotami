@@ -113,6 +113,9 @@ export function createHannes({ reducedMotion = false, onSay = null } = {}) {
    * icon: a name from ICONS (each level has its own if left out). target: a function called every frame with a
    * reusable { x, y } object; it returns a screen point (that object or its own) for the callout line, or nothing
    * while the point can't be seen. seconds: how long it stays (0 = until hide() or a tap on the chip).
+   * @param {string} level
+   * @param {string} textKey
+   * @param {{ icon?: string, target?: (out: { x: number, y: number }) => { x: number, y: number } | void, seconds?: number }} [options]
    */
   function say(level, textKey, { icon: iconName, target = null, seconds } = {}) {
     const mood = LEVELS[level] ? level : 'info';
@@ -179,5 +182,5 @@ export function createHannes({ reducedMotion = false, onSay = null } = {}) {
   chip.addEventListener('click', hide);
   addEventListener('resize', measureChip);
 
-  return { say, hide, update };
+  return /** @satisfies {Sealed} */ ({ say, hide, update });
 }
