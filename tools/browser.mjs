@@ -77,7 +77,8 @@ export async function holdGear(page, { answer = true } = {}) {
 
 /** Work out the grown-up gate's sum (a × b + c) as shown, type it on the pad (or `typed` instead) and tap ✓. */
 export async function answerGate(page, typed = null) {
-  const [a, b, c] = (await page.locator('.gt-sum span').textContent()).match(/\d+/g).map(Number);
+  const sum = page.locator('.gt-sum span').filter({ hasText: /\d/ });       // waits until the sum is written (a slow page)
+  const [a, b, c] = (await sum.textContent()).match(/\d+/g).map(Number);
   for (const key of [...String(typed ?? a * b + c), 'ok']) await page.click(`#gate [data-key="${key}"]`);
 }
 
