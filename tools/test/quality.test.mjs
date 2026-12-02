@@ -8,6 +8,7 @@ import { createQuality, TIERS, tierMB, budgetMB, ceilingOf } from '../../src/gfx
 
 const stored = new Map();
 globalThis.localStorage = { getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, String(v)) };
+globalThis.RA = /** @type {any} */ ({ home: 'robotami' });     // the live game's name (errors.js gives it in the page)
 beforeEach(() => stored.clear());
 
 const IPAD9 = { width: 810, height: 1080, dpr: 2 };          // 3 GB: the performance floor

@@ -29,3 +29,6 @@ notes/
 
 # Local single-file build (npm run build); the live game is docs/
 dist/
+
+# The preview build (npm run build -- --preview); tools/preview.mjs publishes it to its own repo
+preview/

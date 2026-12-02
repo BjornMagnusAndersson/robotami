@@ -15,11 +15,9 @@
 import { FONTS, DEFAULT_FONT } from './fonts.js';
 import { freshHelp, cleanHelp } from './help.js';
 
-export const KEY = 'robotami.v1';
+export const KEY = 'robotami.v1';             // the live game's save (the preview's is 'robotami-preview.v1')
 export const SAVE_VERSION = 1;
 export const BIN_SIZE = 5;                    // robots the garage's recycle bin keeps (src/workshop/garage.js)
-const BACKUP = KEY + '.backup';
-const BROKEN = KEY + '.broken';
 const BACKUP_MARK = 'robotami-backup';        // marks a backup file as ours
 
 /** Default state: everything the game remembers. @returns {GameState} */
@@ -86,11 +84,14 @@ export function upgrade(d) {
 
 /**
  * The save store for one storage (localStorage in the game, a fake in tests).
- * report(code, detail, err) is RA.report: problems are logged, never thrown.
+ * report(code, detail, err) is RA.report: problems are logged, never thrown. saveKey = the save's key (KEY, or this copy's
+ * own: the preview keeps its save apart from the live game's on a shared device); its .backup and .broken sit beside it.
  * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
  * @param {LogProblem} report
+ * @param {string} [saveKey]
  */
-export function createStore(storage, report) {
+export function createStore(storage, report, saveKey = KEY) {
+  const backup = saveKey + '.backup', broken = saveKey + '.broken';
   /** Read stored JSON: { raw text, data } where data is null when missing or unreadable. */
   function readJSON(key) {
     let raw = null;
@@ -108,13 +109,13 @@ export function createStore(storage, report) {
     ok: true,                  // false while the browser refuses to store anything
     /** Read the state. A damaged save is parked in .broken and the backup copy is used (RA-S02). */
     load() {
-      const main = readJSON(KEY);
-      if (main.data) { write(BACKUP, main.raw, 'backup copy'); return upgrade(main.data); }
-      if (main.raw) { report('RA-S02', main.raw.length + ' characters'); write(BROKEN, main.raw, 'parking the damaged save'); }
-      return upgrade(readJSON(BACKUP).data);
+      const main = readJSON(saveKey);
+      if (main.data) { write(backup, main.raw, 'backup copy'); return upgrade(main.data); }
+      if (main.raw) { report('RA-S02', main.raw.length + ' characters'); write(broken, main.raw, 'parking the damaged save'); }
+      return upgrade(readJSON(backup).data);
     },
     /** Write the whole state; remembers whether it worked so the grown-up menu can say so. @param {GameState} state */
-    save(state) { this.ok = write(KEY, JSON.stringify(state), 'save'); return this.ok; },
+    save(state) { this.ok = write(saveKey, JSON.stringify(state), 'save'); return this.ok; },
   });
 }
 

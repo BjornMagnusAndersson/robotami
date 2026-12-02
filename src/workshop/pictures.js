@@ -30,7 +30,7 @@ const PART_SIZE = 192;                                   // pixels across a part
 const ROBOT_SIZE = 256;                                  // pixels across a robot's picture (a garage card shows it at about half that)
 const ROBOT_DRAWN = 384;                                 // a robot is drawn bigger, then cut to its own outline and shrunk to ROBOT_SIZE
 const VIEW = new Vector3(0.95, 0.7, 1.5).normalize();     // where the camera looks from: in front, to the right, a little above
-const STORE = 'robotami-pictures';                       // the kept part pictures (src/web/sw.js leaves this cache alone)
+const STORE = () => RA.home + '-pictures';               // the kept part pictures (src/web/sw.js leaves this cache alone)
 
 /** Where part `id`'s picture is kept: under this build's id, so a new build (new looks) makes them again. */
 const keptAt = id => `pictures/${RA.build}/${id}.png`;
@@ -41,7 +41,7 @@ const keptAt = id => `pictures/${RA.build}/${id}.png`;
  */
 function openKept() {
   if (!globalThis.caches) return Promise.resolve(null);
-  return caches.open(STORE).then(async store => {
+  return caches.open(STORE()).then(async store => {
     for (const old of await store.keys()) if (!old.url.includes(`/pictures/${RA.build}/`)) store.delete(old);
     return store;
   }).catch(() => null);

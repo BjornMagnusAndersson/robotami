@@ -25,7 +25,8 @@
    (its own small storage key, not the save) and is where the next
    start begins.
    --------------------------------------------------------------- */
-const KEY = 'robotami.quality';
+/** This device's remembered tier (its own small key, named after this copy of the game). */
+const key = () => RA.home + '.quality';
 
 /**
  * Tiers from best to cheapest: screen pixel ratio (capped by the device), effects resolution (ambient occlusion,
@@ -118,7 +119,7 @@ const indexOf = name => { const i = TIERS.findIndex(t => t.name === name); retur
  */
 function recall() {
   try {
-    const text = localStorage.getItem(KEY);
+    const text = localStorage.getItem(key());
     if (text === null) return { tier: null, ceiling: 0 };
     if (/^\d$/.test(text)) return { tier: Math.min(LOWEST, Number(text)), ceiling: 0 };
     const kept = JSON.parse(text);
@@ -132,7 +133,7 @@ function recall() {
  * @param {number} ceiling
  */
 function remember(tier, ceiling) {
-  try { localStorage.setItem(KEY, JSON.stringify({ tier: TIERS[tier].name, ceiling: TIERS[ceiling].name })); } catch (e) { /* not important */ }
+  try { localStorage.setItem(key(), JSON.stringify({ tier: TIERS[tier].name, ceiling: TIERS[ceiling].name })); } catch (e) { /* not important */ }
 }
 
 /**

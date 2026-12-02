@@ -103,7 +103,7 @@ const LOOK = {
   hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
 };
 
-const store = createStore(localStorage, RA.report);
+const store = createStore(localStorage, RA.report, RA.home + '.v1');
 /** @type {Game} */
 const game = {
   state: store.load(),

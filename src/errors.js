@@ -17,7 +17,8 @@
    ===================================================================== */
 (function (root) {
   'use strict';
-  const LOG_KEY = 'robotami.errors';
+  const HOME = 'HOME';          // filled in by tools/build.mjs: 'robotami' (the live game) or 'robotami-preview'
+  const LOG_KEY = HOME + '.errors';
   const MAX = 40;
 
   /** Every code: a short Icelandic label for the grown-up menu, and an English note on where to look. */
@@ -121,6 +122,7 @@
   const RA = {
     build: 'BUILD_ID',         // filled in by tools/build.mjs: a fingerprint of the built page
     version: 'VERSION',        // filled in by tools/build.mjs from package.json
+    home: HOME,                // this copy's name: every storage key and cache of the game starts with it
     codes: CODES, report, guard, list, asText,
     /** Remove every entry (the "Hreinsa" button in the grown-up menu). */
     clear() { save([]); },

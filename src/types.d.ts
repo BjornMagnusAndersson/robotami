@@ -28,6 +28,7 @@ type ErrorEntry = { code: string; detail: string; msg: string; where: string; n:
 declare var RA: {
   build: string;
   version: string;
+  home: string;
   codes: Record<string, [string, string]>;
   report(code: string, detail?: string | number, err?: unknown): void;
   guard<T, F = T>(code: string, detail: string, fn: () => T, fallback?: F): T | F;

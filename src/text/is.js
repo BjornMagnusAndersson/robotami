@@ -312,6 +312,7 @@ export const T = {
   quality: 'Myndgæði',                              // CHECK
   qualityTop: 'hæst',                               // CHECK  the best quality tier this device may climb to
   version: 'Útgáfa',
+  preview: 'prufa',                                 // CHECK  marks the preview copy ("test") in the info line
   installHelp: 'Á iPad: Deila → Setja á heimaskjá. Þá geymast vélmennin örugglega.', // CHECK
 
   // part names, by part id (short words a child reads)

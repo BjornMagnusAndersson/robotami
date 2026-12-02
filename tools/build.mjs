@@ -1,6 +1,7 @@
 /* Build the game.
 
-     npm run build
+     npm run build              the live game → docs/
+     npm run build -- --preview the preview → preview/ (npm run preview publishes it; tools/preview.mjs)
 
    Writes docs/, the installable web app GitHub Pages serves:
      index.html     the small page: the error log (inline, runs first) and links to the game files
@@ -18,7 +19,11 @@
    The physics engine's WebAssembly: Rapier's "compat" package carries it inside its JavaScript as base64 text
    (4.2 MB, 1.66 MB zipped). The build puts the plain .wasm file next to the chunks instead (3.1 MB, 1.18 MB zipped,
    named by its fingerprint like every game file) and lets the package fetch it: a smaller download, and the browser
-   compiles it while it arrives. Its name only changes when Rapier does, so updates of the game don't download it again. */
+   compiles it while it arrives. Its name only changes when Rapier does, so updates of the game don't download it again.
+
+   The preview is the same game under another name ('robotami-preview'): its save, settings, error log and offline
+   caches are named after it, so on a device that has both (they share one website) it never touches the live game's.
+   Its home-screen name and title say "prufa" (test). */
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, rmSync, copyFileSync, mkdirSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -29,16 +34,21 @@ const read = f => readFileSync(path(f), 'utf8');
 const write = (f, text) => writeFileSync(path(f), text);
 const sha = (algo, text) => createHash(algo).update(text);
 const pkg = JSON.parse(read('package.json'));
-const WEB_FILES = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+const PREVIEW = process.argv.includes('--preview');
+const OUT = PREVIEW ? 'preview/' : 'docs/';                       // the folder the built game goes into
+const HOME = PREVIEW ? 'robotami-preview' : 'robotami';           // this copy's name: its storage keys and caches start with it
+const TITLE = PREVIEW ? 'RobotAmI prufa' : 'RobotAmI';            // its name on the home screen and the browser tab
+const ICONS = ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+const WEB_FILES = ['manifest.webmanifest', ...ICONS];
 
 // the game code (src/main.js and everything it imports, three.js included) and the stylesheet with its fonts
-rmSync(path('docs/assets'), { recursive: true, force: true });       // old fingerprinted files go away
-mkdirSync(path('docs/assets'));
+rmSync(path(OUT + 'assets'), { recursive: true, force: true });       // old fingerprinted files go away
+mkdirSync(path(OUT + 'assets'), { recursive: true });
 
 const RAPIER = 'node_modules/@dimforge/rapier3d-deterministic-compat/dist/';
 const wasm = readFileSync(path(RAPIER + 'rapier_wasm3d_bg.wasm'));
 const wasmFile = `assets/rapier-${sha('sha256', wasm).digest('hex').slice(0, 10)}.wasm`;
-writeFileSync(path('docs/' + wasmFile), wasm);
+writeFileSync(path(OUT + wasmFile), wasm);
 /**
  * esbuild plugin: in Rapier's package, swap the WebAssembly written out as base64 for the address of the .wasm file
  * (next to the chunk, found from the chunk's own address). The package's start-up fetches an address by itself. The
@@ -58,7 +68,7 @@ const rapierWasm = {
 
 const { metafile } = await build({
   entryPoints: { game: path('src/main.js'), app: path('src/app.css') },
-  outdir: path('docs/assets'), entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', assetNames: '[name]-[hash]',
+  outdir: path(OUT + 'assets'), entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', assetNames: '[name]-[hash]',
   bundle: true, format: 'esm', splitting: true, minify: true, metafile: true, loader: { '.woff2': 'file' },
   target: ['safari17', 'chrome120'], legalComments: 'eof', charset: 'utf8', plugins: [rapierWasm],
 });
@@ -82,11 +92,11 @@ function stamp(text, swaps) {
 
 /** Write a finished file; stop the build if a placeholder was left unfilled in it. */
 function writeFinished(f, text) {
-  if (/BUILD_ID|'VERSION'/.test(text)) throw new Error(`build: a placeholder was left unfilled in ${f}`);
+  if (/BUILD_ID|'VERSION'|'HOME'/.test(text)) throw new Error(`build: a placeholder was left unfilled in ${f}`);
   write(f, text);
 }
 
-const errors = stamp(read('src/errors.js'), { "version: 'VERSION'": `version: '${pkg.version}'` });
+const errors = stamp(read('src/errors.js'), { "version: 'VERSION'": `version: '${pkg.version}'`, "const HOME = 'HOME';": `const HOME = '${HOME}';` });
 // offline copy of the game; if it can't be set up or its download fails, note it in the error log (RA-A04)
 const REGISTER = `if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg =>
   reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'redundant') RA.report('RA-A04', 'install'); }); })
@@ -99,14 +109,14 @@ const page = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080d">
-<title>RobotAmI</title>
+<title>${TITLE}</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="RobotAmI">
+<meta name="apple-mobile-web-app-title" content="${TITLE}">
 <link rel="stylesheet" href="${css.file}">
 ${preload.map(f => `<link rel="modulepreload" href="${f}">\n`).join('')}</head>
 <body>
@@ -129,16 +139,19 @@ function withSecurityPolicy(html) {
 
 // the build id: a fingerprint of the page (it names every game file by its own fingerprint, so any change shows)
 const id = sha('sha1', page).digest('hex').slice(0, 10);
-writeFinished('docs/index.html', withSecurityPolicy(stamp(page, { "build: 'BUILD_ID'": `build: '${id}'` })));
+writeFinished(OUT + 'index.html', withSecurityPolicy(stamp(page, { "build: 'BUILD_ID'": `build: '${id}'` })));
 const files = ['./', 'index.html', ...WEB_FILES, ...outputs.map(o => o.file), wasmFile];
-writeFinished('docs/sw.js', stamp(read('src/web/sw.js'), { "'robotami-BUILD_ID'": `'robotami-${id}'`, 'const FILES = [];': `const FILES = ${JSON.stringify(files)};` }));
-write('docs/.nojekyll', '');
-for (const f of WEB_FILES) copyFileSync(path('src/web/' + f), path('docs/' + f));
+writeFinished(OUT + 'sw.js', stamp(read('src/web/sw.js'), { "'HOME-BUILD_ID'": `'${HOME}-${id}'`, 'const FILES = [];': `const FILES = ${JSON.stringify(files)};` }));
+write(OUT + '.nojekyll', '');
+for (const f of ICONS) copyFileSync(path('src/web/' + f), path(OUT + f));
+// the manifest: its home-screen name follows the copy (the preview's icon says "prufa")
+const manifest = JSON.parse(read('src/web/manifest.webmanifest'));
+write(OUT + 'manifest.webmanifest', JSON.stringify({ ...manifest, name: TITLE, short_name: TITLE }, null, 2) + '\n');
 // the page about the game (about/: a page to send to people who want to know what it is; not part of the game itself)
-rmSync(path('docs/about'), { recursive: true, force: true });
-cpSync(path('src/web/about'), path('docs/about'), { recursive: true });
+rmSync(path(OUT + 'about'), { recursive: true, force: true });
+cpSync(path('src/web/about'), path(OUT + 'about'), { recursive: true });
 
 const kb = n => Math.round(n / 1024) + ' KB';
-console.log(`RobotAmI ${pkg.version}  build ${id}`);
+console.log(`${TITLE} ${pkg.version}  build ${id}  → ${OUT}`);
 for (const o of outputs) console.log(`  ${o.file.padEnd(48)} ${kb(o.bytes).padStart(8)}${o === game ? '  (game)' : ''}`);
 console.log(`  ${wasmFile.padEnd(48)} ${kb(wasm.length).padStart(8)}  (physics engine)`);

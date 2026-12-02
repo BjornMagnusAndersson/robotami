@@ -16,18 +16,19 @@
    --------------------------------------------------------------- */
 import { WebGPURenderer, LinearSRGBColorSpace } from 'three/webgpu';
 
-const WEBGL_KEY = 'robotami.webgl';      // '1' once WebGPU failed twice here: it starts on WebGL 2 from then on
+/** '1' once WebGPU failed twice here: it starts on WebGL 2 from then on (a key named after this copy of the game). */
+const webglKey = () => RA.home + '.webgl';
 const RETRY = 'retry';                   // … or 'retry' after it failed once: the next start tries WebGPU again, a tier lower
 const STUCK_MS = 45000;                  // a start (with the page in view) that takes longer than this is stuck
 
 /** What this device remembered about WebGPU failing (null, RETRY or '1'). */
 function remembered() {
-  try { return localStorage.getItem(WEBGL_KEY); } catch (e) { return null; }
+  try { return localStorage.getItem(webglKey()); } catch (e) { return null; }
 }
 
 /** Forget that WebGPU failed here (the ?webgpu switch, or WebGPU started fine on its second try). */
 function forget() {
-  try { localStorage.removeItem(WEBGL_KEY); } catch (e) { /* not important */ }
+  try { localStorage.removeItem(webglKey()); } catch (e) { /* not important */ }
 }
 
 /**
@@ -67,7 +68,7 @@ export function watchStart(renderer, { save, lower }) {
     stop();
     RA.report('RA-G05', why, err);
     const again = remembered() !== RETRY;
-    try { localStorage.setItem(WEBGL_KEY, again ? RETRY : '1'); } catch (e) { return; }   // can't remember it: don't reload in a loop
+    try { localStorage.setItem(webglKey(), again ? RETRY : '1'); } catch (e) { return; }   // can't remember it: don't reload in a loop
     if (again) lower();
     save();
     RA.leave();
