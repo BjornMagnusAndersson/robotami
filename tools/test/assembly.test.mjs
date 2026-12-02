@@ -165,3 +165,36 @@ test('the helper arms reach every spot a show sends them to, also on the lowest 
     assert.ok(worst < 0.01, `${data.parts[0].part} with ${data.parts.length} parts: a tool missed its spot by ${worst.toFixed(2)}`);
   }
 });
+
+test('taking parts off plays the show backwards: the last part added leaves first, the rest stay, then they are gone', () => {
+  const { stage, helpers, built, pieces } = setUp(), before = snapshot(pieces), done = [];
+  const plan = planAssembly(built.parts, { only: [5, 6], slots: 30, reverse: true });
+  assert.equal(plan.scanAt, Infinity, 'no scan when parts leave');
+  assert.equal(plan.end, planAssembly(built.parts, { only: [5, 6], slots: 30 }).end, 'as long as adding them');
+  const flights = plan.cues.filter(c => c.what === 'fly').map(c => plan.steps[c.step].n);
+  assert.deepEqual(flights, [6, 5], 'the claw flies off before the arm it sits on');
+  assert.ok(plan.cues.every((c, i) => c.at >= 0 && c.at <= plan.end && (!i || plan.cues[i - 1].at <= c.at)), 'the cues are in order, within the show');
+
+  const show = stage.assemble(built, { parts: [5, 6], reverse: true, onDone: skipped => done.push(skipped) });
+  assert.deepEqual(snapshot(pieces), before, 'at the start every part is still on');
+  let moved = false;
+  for (let t = 0; t < show.end - 0.05; t += FRAME) {
+    helpers.update(t, false);
+    stage.update(FRAME);
+    snapshot(pieces).forEach((p, i) => {
+      if (p.n < 5) assert.deepEqual(p, before[i], `part ${p.n} stays`);
+      else moved ||= p.visible && Math.hypot(p.at[0] - before[i].at[0], p.at[1] - before[i].at[1], p.at[2] - before[i].at[2]) > 1;
+    });
+  }
+  assert.ok(moved, 'the arm and the claw fly away');
+  assert.ok(Math.abs(helpers.arms.getObjectByName('arm1.carriage').position.x - 9) < 0.2, 'the arms are back at rest at the end');
+  playFor(stage, helpers, 0.1);
+  assert.deepEqual(done, [false]);
+  snapshot(pieces).forEach((p, i) => assert.ok(p.n < 5 ? p.visible && p.at.every((v, k) => v === before[i].at[k]) : !p.visible, `part ${p.n}`));
+
+  const skipped = setUp(), again = stage.assemble(skipped.built, { parts: [6], reverse: true, calm: true });
+  playFor(stage, skipped.helpers, 0.3);
+  assert.ok(skipped.pieces.filter(o => o.userData.n === 6).every(o => o.visible), 'calm: the claw is still there, lifting off');
+  again.skip();
+  assert.ok(skipped.pieces.every(o => o.visible === (o.userData.n !== 6)), 'a skip: the claw is gone at once, the rest stays');
+});

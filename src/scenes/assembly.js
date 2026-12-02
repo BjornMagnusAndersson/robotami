@@ -13,6 +13,10 @@
    When the last part is on, the ring of light scans the robot once.
    With calm motion (reduced motion) there are no arcs, arms, flashes
    or sparks: each part settles gently into its hologram.
+   Taking parts off plays the same show backwards (B-020): the bolts
+   spin out, the part slides off its socket and flies back into its
+   rack slot, the last part added first (no holograms, no scan); calm,
+   it lifts off gently and is gone.
 
    The parts that move are the robot's own meshes (nothing is built
    again); the holograms are copies that share their shapes; sparks,
@@ -63,13 +67,25 @@ const SPARKS = { count: 36, life: 0.6, stagger: 0.08, speed: 7, drag: 1.4, gravi
 const UP = new Vector3(0, 1, 0);
 
 /**
+ * The moments of one part that make a sound or sparks: [what, seconds after it set off, which bolt]. Played
+ * backwards (taking off) each sounds where its movement starts: the bolt spinning out, the slide off, the flight.
+ */
+const MOMENTS = {
+  on: [['fly', 0], ['lock', SHOW.lock], ...SHOW.bolts.map((b, bolt) => ['bolt', b, bolt])],
+  off: [['fly', SHOW.fly], ['lock', SHOW.lock], ...SHOW.bolts.map((b, bolt) => ['bolt', b + SHOW.bolt, bolt])],
+  calm: [['settle', CALM.settle]],
+};
+
+/**
  * The plan of a show: which parts, in which order, when each sets off, from which rack slot, and the moments that
  * make a sound. parts = a built robot's parts (parents come before their children there, so a part never arrives
  * before the one it sits on); only = the part numbers to add (left out: all of them); calm = the calm version;
- * slots = how many rack slots there are (the left rack's first, then the right rack's).
- * Returns { steps: [{ n, at, slot, spin: [x, y, z] }], cues: [{ at, what, step, bolt }], scanAt, end }.
+ * slots = how many rack slots there are (the left rack's first, then the right rack's); reverse = the parts are taken
+ * off: the show is played backwards (its clock runs from the end back to 0: the steps keep their times from adding,
+ * the cues are the backward show's own), without the scan.
+ * Returns { steps: [{ n, at, slot, spin: [x, y, z] }], cues: [{ at, what, step, bolt }], scanAt, end, reverse }.
  */
-export function planAssembly(parts, { only = null, calm = false, slots = 2 } = {}) {
+export function planAssembly(parts, { only = null, calm = false, slots = 2, reverse = false } = {}) {
   const gap = calm ? CALM.gap : SHOW.gap, perRack = slots >> 1, low = Math.floor(perRack * 0.4);
   const steps = parts.filter(p => !only || only.includes(p.n)).map((p, i) => {
     // the same part always comes the same way (its own little stream of random numbers); the racks take turns,
@@ -79,15 +95,14 @@ export function planAssembly(parts, { only = null, calm = false, slots = 2 } = {
     return { n: p.n, at: i * gap, slot: (i % 2) * perRack + rng.int(low, perRack - 1), spin: spin.map(v => v / length) };
   });
   const last = steps.length ? steps.at(-1).at : 0, cues = [];
+  const end = steps.length ? last + (calm ? CALM.settle : SHOW.scanFrom + SHOW.scan) : 0;
   steps.forEach((s, step) => {
-    if (calm) { cues.push({ at: s.at + CALM.settle, what: 'settle', step }); return; }
-    cues.push({ at: s.at, what: 'fly', step }, { at: s.at + SHOW.lock, what: 'lock', step });
-    SHOW.bolts.forEach((b, bolt) => cues.push({ at: s.at + b, what: 'bolt', step, bolt }));
+    for (const [what, u, bolt] of MOMENTS[calm ? 'calm' : reverse ? 'off' : 'on']) cues.push({ at: reverse ? end - s.at - u : s.at + u, what, step, bolt });
   });
-  const scanAt = calm ? Infinity : last + SHOW.scanFrom;
-  if (!calm && steps.length) cues.push({ at: scanAt, what: 'scan', step: steps.length - 1 });
+  const scanAt = calm || reverse ? Infinity : last + SHOW.scanFrom;
+  if (scanAt < Infinity && steps.length) cues.push({ at: scanAt, what: 'scan', step: steps.length - 1 });
   cues.sort((a, b) => a.at - b.at);
-  return { steps, cues, scanAt, end: steps.length ? last + (calm ? CALM.settle : SHOW.scanFrom + SHOW.scan) : 0 };
+  return { steps, cues, scanAt, end, reverse };
 }
 
 /**
@@ -241,9 +256,12 @@ export function createAssembly({ helpers, slots }) {
     });
   }
 
-  /** Put everything where the show has it t seconds in. */
-  function pose(t) {
-    const { steps, calm, built, plan } = show;
+  /**
+   * Put everything where the show has it `clock` seconds in (played backwards: where the show adding these parts has
+   * it with `clock` seconds of it left).
+   */
+  function pose(clock) {
+    const { steps, calm, built, plan } = show, t = plan.reverse ? plan.end - clock : clock;
     built.group.updateWorldMatrix(true, false);
     toRobot.copy(built.group.matrixWorld).invert();
     flash.value = glow.value = 0;
@@ -251,11 +269,11 @@ export function createAssembly({ helpers, slots }) {
     for (const w of work) { w.tip.fill(0); w.weight = w.spin = 0; }
     for (const s of steps) {
       const u = t - s.at;
-      if (calm) { settle(s, u); s.ghost.visible = u < CALM.settle; continue; }
+      if (calm) { settle(s, u); s.ghost.visible = !plan.reverse && u < CALM.settle; continue; }
       fly(s, u);
       tools(s, u);
       const lit = u - SHOW.lock;
-      s.ghost.visible = lit < SHOW.flash;
+      s.ghost.visible = !plan.reverse && lit < SHOW.flash;
       if (lit >= 0 && lit < SHOW.flash) {                // the light on its seams, right after the lock
         flash.value = (1 - lit / SHOW.flash) ** 2;
         flashAt.value.copy(s.centre).applyMatrix4(built.group.matrixWorld);
@@ -284,18 +302,18 @@ export function createAssembly({ helpers, slots }) {
     else if (cue.what === 'lock') { feel('snap'); spark(sparks[2], point.copy(s.joint).applyMatrix4(show.built.group.matrixWorld)); }
     else if (cue.what === 'bolt') { if (!cue.bolt) play('ratchet', 0.8); spark(sparks[cue.bolt], boltPlace(s, cue.bolt, point)); }
     else if (cue.what === 'scan') play('sparkle', 0.7);
-    else play('clunk', 0.5);                             // calm: a part has settled
+    else play('clunk', 0.5);                             // calm: a part has settled (or starts to lift off)
   }
 
   /**
-   * End the show now, if one is on: every part exactly at its place, the holograms gone. skipped = it was cut
-   * short (told to onDone).
+   * End the show now, if one is on: every part exactly at its place (taken off: gone), the holograms gone.
+   * skipped = it was cut short (told to onDone).
    */
   function finish(skipped = true) {
     if (!show) return;
-    const { steps, onDone } = show;
+    const { steps, onDone, plan } = show;
     show = null;
-    for (const s of steps) home(s);
+    for (const s of steps) if (plan.reverse) fly(s, 0); else home(s);
     release(ghosts);
     ghosts.clear();
     local.removeFromParent();
@@ -309,15 +327,17 @@ export function createAssembly({ helpers, slots }) {
     hidden: [...bolts, ...sparks.map(b => b.sprite)],   // hidden until a show needs them: made ready ahead (main.js)
     /**
      * Put a built robot (from buildRobot(), standing in the scene) together with a show – all of it, or only the
-     * parts just added. opts: parts = the numbers (n) of the parts to add (left out: every part); calm = the calm
-     * version (reduced motion); paused = wait for play() (the holograms show meanwhile); onDone(skipped) = called
-     * when it is over (skipped: it was cut short). A show still on is ended first.
+     * parts just added – or take parts off it with the show played backwards. opts: parts = the numbers (n) of the
+     * parts to add or take off (left out: every part); calm = the calm version (reduced motion); paused = wait for
+     * play() (the holograms show meanwhile); reverse = take them off (they are hidden at the end: the caller builds
+     * the robot again without them); onDone(skipped) = called when it is over (skipped: it was cut short). A show
+     * still on is ended first.
      * Returns { play(), skip(), running, progress (0–1), end (its length in seconds) }.
      */
-    assemble(built, { parts: only = null, calm = false, paused = false, onDone = null } = {}) {
+    assemble(built, { parts: only = null, calm = false, paused = false, reverse = false, onDone = null } = {}) {
       finish();
       const drawn = built.parts.filter(p => built.group.children.some(node => node.children.some(mesh => mesh.userData.n === p.n)));
-      const plan = planAssembly(drawn, { only, calm, slots: slots.length });
+      const plan = planAssembly(drawn, { only, calm, slots: slots.length, reverse });
       built.group.updateWorldMatrix(true, true);
       const mine = show = { built, plan, calm, onDone, steps: plan.steps.map(s => stepOf(built, s)), t: 0, cue: 0, running: !paused };
       for (const s of show.steps) ghosts.add(s.ghost);

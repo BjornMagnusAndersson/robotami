@@ -4,8 +4,9 @@
    change it. Every workshop screen (paint, build, wires) changes the
    robot through change(): it remembers the old robot for undo, writes
    the new one into the save, builds it on the pad again (playing the
-   assembly show for parts that were just added) and tells everyone
-   who listens (onChange), so markers and panels follow.
+   assembly show for parts that were just added; parts taken off first
+   leave with the show played backwards, on the robot as it was) and
+   tells everyone who listens (onChange), so markers and panels follow.
    His robot is the first in the save – or the ready starter robot
    until he has changed anything; the first change saves it under an
    id of its own. The garage (src/workshop/garage.js) brings another
@@ -29,6 +30,7 @@ export function createBench({ game, shop, calm }) {
   let readyCar = null;                     // the starter robot's data, made once (the same object every time)
   /** @type {Built} */
   let built = null;                        // the robot on the pad, as buildRobot() made it
+  let leaving = null;                      // the show taking parts off the robot on the pad: it is built again after it
 
   /** His robot as saved: the first in the save, or the ready car. The same robot is always the same object. */
   const robot = () => game.state.robots[0] ?? (readyCar ??= starterRobot());
@@ -40,6 +42,7 @@ export function createBench({ game, shop, calm }) {
    * @param {() => void} [onDone]
    */
   function rebuild(added = [], onDone) {
+    leaving = null;                        // (a take-off show still on is ended by showRobot: this build replaces it)
     built = shop.showRobot(robot());
     const show = added === null || added.length ? shop.assemble(built, { parts: added, calm: calm(), onDone }) : null;
     if (!show) onDone?.();
@@ -60,18 +63,25 @@ export function createBench({ game, shop, calm }) {
 
     /**
      * Change his robot to `next` (made by the functions in edit.js or repaint.js from bench.robot). The old one is
-     * kept for undo, the new one saved and built; parts numbered in `added` fly in with the assembly show, and
-     * onDone() runs when it is over (at once without a show). Nothing happens when `next` is the robot already
-     * there (a change that wasn't possible). Returns the show ({ skip() … }) or null.
+     * kept for undo, the new one saved and built; parts numbered in `added` fly in with the assembly show; parts
+     * numbered in `removed` (taken off) first fly away with the show played backwards, and the robot is built when
+     * they are gone (a skip, or any other change, builds it at once). onDone() runs when the show is over (at once
+     * without one). Nothing happens when `next` is the robot already there (a change that wasn't possible).
+     * Returns the show ({ skip() … }) or null.
      * @param {SavedRobot} next
-     * @param {{ added?: number[], onDone?: () => void }} [options]
+     * @param {{ added?: number[], removed?: number[], onDone?: () => void }} [options]
      */
-    change(next, { added = [], onDone } = {}) {
+    change(next, { added = [], removed = [], onDone } = {}) {
       if (next === robot()) return null;
       history.remember(robot());
       keepRobot(game.state.robots, next, freshId);
       game.persist();
-      return rebuild(added, onDone);
+      if (!removed.length) return rebuild(added, onDone);
+      const show = leaving = shop.assemble(built, {
+        parts: removed, reverse: true, calm: calm(),
+        onDone: () => { if (leaving === show) rebuild([], onDone); },
+      });
+      return show;
     },
 
     /** Undo the last change (the robot keeps its id and its name). Returns true if there was one. */

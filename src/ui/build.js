@@ -322,9 +322,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
       skip();
       const { robot, gone } = removePart(bench.robot, n);
       closeMenu();
-      holograms.liftOff(bench.built, gone);
-      bench.change(robot);
-      play('whoosh', 0.5);
+      show = bench.change(robot, { removed: gone });
     }
   }
 
@@ -444,7 +442,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   refresh();
   openButton.innerHTML = `${icon('build')}<span>${T.build}</span>`;
   return /** @satisfies {Sealed} */ ({
-    /** True while its holograms move (a ghost drifting back, parts lifting away): the picture is then drawn at full speed. */
+    /** True while its holograms move (a ghost drifting back): the picture is then drawn at full speed. */
     get busy() { return holograms.busy; },
     /** Every frame (in the shop): the holograms move, the round menu follows its part, the camera backs away if it must. */
     update(dt) {

@@ -880,7 +880,10 @@ try {
   ok(await tapPart(clawN), `the round menu opens on the claw (part ${clawN})`);
   await page.click('#buildMenu [data-do="remove"]');
   saved = await savedRobot();
-  ok(saved.parts.length === 8 && !saved.parts.some(p => p.n === clawN) && await built('menu') === null, 'Taka af takes it off');
+  ok(saved.parts.length === 8 && !saved.parts.some(p => p.n === clawN) && await built('menu') === null && await built('busy') !== null,
+    'Taka af takes it off (saved at once): it leaves with the assembly show played backwards');
+  await showDone();
+  ok(await built('parts') === '8', 'when the show is over the pad has the robot without it');
   ok(await tapPart(1) && await page.locator('#buildMenu [data-do="remove"].off').count() === 1, 'on the base, Taka af is greyed');
   await page.click('#buildMenu [data-do="remove"]');
   ok(await says() === T.hannesSays.baseStays && (await savedRobot()).parts.length === 8, 'a tap on it: Hannes says the base stays, and nothing changes');
