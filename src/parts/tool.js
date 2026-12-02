@@ -2,7 +2,7 @@
    Tool family (Armar og verkfæri): arms and the things on their ends.
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
-import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, rod, tyre, lathe } from '../gfx/shapes.js';
+import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, rod, tyre } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
 import { glow, metal, rubber } from '../gfx/paint.js';

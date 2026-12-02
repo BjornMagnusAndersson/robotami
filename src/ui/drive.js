@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The drive buttons in the test hall (styles in drive.css):
    - a cross of big arrows for the left thumb: hold to drive, let go

@@ -90,7 +90,7 @@ export function createPipeline(renderer, scene, camera, sun, look) {
   const vignette = float(1).sub(screenUV.distance(vec2(0.5)).smoothstep(0.45, 0.85).mul(0.35));
   pipeline.outputNode = smooth.mul(vignette);
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     render: () => pipeline.render(),
     /** effects = resolution of AO, reflections and shafts (0–1); the screen resolution is set by the caller. */
     setQuality(effects) {
@@ -107,5 +107,5 @@ export function createPipeline(renderer, scene, camera, sun, look) {
       pipeline.dispose();
       release(scene);
     },
-  };
+  });
 }

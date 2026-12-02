@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The game loop timing. The simulation (physics, programs) steps at a
    fixed rate (60 steps per second) no matter how fast the screen draws

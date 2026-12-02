@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Power ports, drawn: a glowing ring with a bright pin and a soft halo
    at the port of every part that gives or takes power – gold where
@@ -47,6 +48,7 @@ export const portKind = def => (!def.port ? null : def.power === 'source' ? 'out
  * Draw a marker at every power port of a built robot (from buildRobot). Returns { list, point(n, out),
  * set(wiring, unwired), show(on) } – list and point(): the ports and where they are; set() says what shows – wiring = true: every port, false: only the ports that blink; unwired: a Set of the numbers
  * of parts that need power and have no wire (they blink amber); show() hides or shows them all (during a show).
+ * @param {Built} built
  */
 export function createPorts(built) {
   const bodies = new Map(built.bodies.map(b => [b.key, b]));

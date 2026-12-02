@@ -1,3 +1,4 @@
+// @ts-check
 /* Small maths for movement that feels right: every show (the delivery crate, the assembly bay) shapes its
    movements with these, from a plain 0–1 "how far along" number. */
 

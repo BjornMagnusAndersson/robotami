@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    How often the picture is drawn (battery and heat: a cool iPad never
    has to slow down). While he plays, every frame the screen offers is
@@ -23,6 +24,7 @@ export const SHADOW_GAP = 0.1;    // seconds between shadow pictures while calm 
 /**
  * The calm step for a place that has been still for `still` seconds: { gap (seconds between frames, 0 = every
  * frame), fps (0 = full speed), rest (true when resting) }. Called every frame: it makes nothing new.
+ * @param {number} still
  */
 export function paceFor(still) {
   for (const step of PACE) if (still >= step.after) return step;
@@ -33,5 +35,9 @@ export function paceFor(still) {
  * Should the sun's shadow be drawn again in this frame? lively = drawn at full speed (he plays, or something is
  * busy); stirring = something that casts a shadow moves slowly by itself (the turntable, the arms' sway); age =
  * seconds since the shadow was last drawn.
+ * @param {boolean} lively
+ * @param {boolean} stirring
+ * @param {number} age
+ * @returns {boolean}
  */
 export const shadowDue = (lively, stirring, age) => lively || (stirring && age >= SHADOW_GAP);

@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Changing a robot's saved data in the workshop: add a part on a
    socket, take one off (with everything on it), turn it, mirror it
@@ -32,12 +33,19 @@ const usesPower = def => !['none', 'source'].includes(def.power);
  * The number the next new part gets: one more than any number this robot has ever used. `lastN` remembers the
  * highest one, so a number is never given twice even after parts are taken off (wires and, later, programs point
  * at parts by number).
+ * @param {SavedRobot} robot
+ * @returns {number}
  */
 export function nextN(robot) {
   return Math.max(Number.isInteger(robot.lastN) ? robot.lastN : 0, ...partsOf(robot).map(p => p.n), 0) + 1;
 }
 
-/** Part n and every part sitting on it (on it, on those, …), as a set of numbers. */
+/**
+ * Part n and every part sitting on it (on it, on those, …), as a set of numbers.
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @returns {Set<number>}
+ */
 export function branchOf(robot, n) {
   const parts = partsOf(robot), out = new Set([n]);
   for (let grew = true; grew;) {
@@ -47,7 +55,11 @@ export function branchOf(robot, n) {
   return out;
 }
 
-/** The free sockets of a robot: [{ n, socket }] for every socket of a known part that nothing sits on yet. */
+/**
+ * The free sockets of a robot: [{ n, socket }] for every socket of a known part that nothing sits on yet.
+ * @param {SavedRobot} robot
+ * @returns {{ n: number, socket: string }[]}
+ */
 export function freeSockets(robot) {
   const parts = partsOf(robot), taken = new Set(parts.filter(p => Array.isArray(p.on)).map(p => `${p.on[0]}:${p.on[1]}`));
   return parts.flatMap(p => (PARTS.get(p.part)?.sockets ?? []).filter(s => !taken.has(`${p.n}:${s.id}`)).map(s => ({ n: p.n, socket: s.id })));
@@ -57,6 +69,9 @@ export function freeSockets(robot) {
  * Why these parts (ids; a mirror adds a whole branch at once) can't be added to the robot now, or null when they
  * can: 'full' (more than MAX_PARTS parts), 'ports' (more than BRAIN_PORTS parts that use power) or 'brain' (a
  * second brain).
+ * @param {SavedRobot} robot
+ * @param {string[]} partIds
+ * @returns {'full' | 'ports' | 'brain' | null}
  */
 export function whyNot(robot, partIds) {
   const adding = partIds.map(id => PARTS.get(id));
@@ -71,6 +86,9 @@ export function whyNot(robot, partIds) {
  * Add a part on a free socket. add = { part: id, on: [parent n, socket id], turn?: 0–3, paint? } (no paint = the
  * part's own colours). Returns { robot, n } – the new robot and the new part's number – or { robot, n: null,
  * why } when it can't go there ('socket': taken or unknown, or a reason from whyNot()).
+ * @param {SavedRobot} robot
+ * @param {{ part: string, on: [number, string], turn?: number, paint?: Paint }} add
+ * @returns {{ robot: SavedRobot, n: number | null, why?: string }}
  */
 export function addPart(robot, { part, on, turn = 0, paint }) {
   const def = PARTS.get(part);
@@ -78,6 +96,7 @@ export function addPart(robot, { part, on, turn = 0, paint }) {
   const why = whyNot(robot, [part]);
   if (why) return { robot, n: null, why };
   const n = nextN(robot);
+  /** @type {SavedPart} */
   const added = { n, part, on: [on[0], on[1]], turn: [0, 1, 2, 3].includes(turn) ? turn : 0, paint: structuredClone(paint ?? def.paint) };
   return { robot: { ...robot, lastN: n, parts: [...robot.parts, added] }, n };
 }
@@ -85,6 +104,9 @@ export function addPart(robot, { part, on, turn = 0, paint }) {
 /**
  * Take part n off with everything on it, and the wires to and from those parts. The first part (the robot's base)
  * can't be taken off: the same robot comes back. Returns { robot, gone: [numbers taken off] }.
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @returns {{ robot: SavedRobot, gone: number[] }}
  */
 export function removePart(robot, n) {
   const part = partsOf(robot).find(p => p.n === n);
@@ -100,7 +122,12 @@ export function removePart(robot, n) {
   };
 }
 
-/** Turn part n a quarter turn further round its socket (0 → 1 → 2 → 3 → 0). The base doesn't turn. */
+/**
+ * Turn part n a quarter turn further round its socket (0 → 1 → 2 → 3 → 0). The base doesn't turn.
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @returns {SavedRobot}
+ */
 export function turnPart(robot, n) {
   return { ...robot, parts: robot.parts.map(p => (isObj(p) && p.n === n && Array.isArray(p.on) ? { ...p, turn: ((p.turn ?? 0) + 1) % 4 } : p)) };
 }
@@ -109,6 +136,9 @@ export function turnPart(robot, n) {
  * Where a mirror copy of part n would go: [parent n, socket id] on the robot's other side – the mirrored socket of
  * the same parent ('left' → 'right'), or, when the parent is a middle part with no left or right, nowhere.
  * Null when there is no other side or something already sits there.
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @returns {[number, string] | null}
  */
 export function mirrorSpot(robot, n) {
   const part = partsOf(robot).find(p => p.n === n);
@@ -124,6 +154,9 @@ export function mirrorSpot(robot, n) {
  * socket, its parts on the mirrored sockets of the copies, turned the other way round; wires from a power source
  * outside the branch go to the copies too (so a mirrored arm works at once). Returns { robot, ns: [new numbers] }
  * or { robot, ns: [], why } ('side': no free other side, or a reason from whyNot()).
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @returns {{ robot: SavedRobot, ns: number[], why?: string }}
  */
 export function mirrorPart(robot, n) {
   const spot = mirrorSpot(robot, n);
@@ -145,6 +178,10 @@ export function mirrorPart(robot, n) {
 /**
  * Lay a power wire from source part `from` to part `to`. Returns the new robot, or the same one when the wire is
  * already there or doesn't make sense (not a source, or a part that uses no power).
+ * @param {SavedRobot} robot
+ * @param {number} from
+ * @param {number} to
+ * @returns {SavedRobot}
  */
 export function addWire(robot, from, to) {
   const parts = partsOf(robot), a = PARTS.get(parts.find(p => p.n === from)?.part), b = PARTS.get(parts.find(p => p.n === to)?.part);
@@ -153,7 +190,13 @@ export function addWire(robot, from, to) {
   return { ...robot, wires: [...wires, { from, to }] };
 }
 
-/** Pull out the power wire from part `from` to part `to` (the same robot comes back if there is none). */
+/**
+ * Pull out the power wire from part `from` to part `to` (the same robot comes back if there is none).
+ * @param {SavedRobot} robot
+ * @param {number} from
+ * @param {number} to
+ * @returns {SavedRobot}
+ */
 export function removeWire(robot, from, to) {
   const wires = robot.wires ?? [];
   return wires.some(w => w?.from === from && w?.to === to) ? { ...robot, wires: wires.filter(w => !(w?.from === from && w?.to === to)) } : robot;
@@ -165,9 +208,10 @@ export function removeWire(robot, from, to) {
  * open (the save always holds the robot as it is now).
  */
 export function createHistory() {
+  /** @type {SavedRobot[]} */
   const past = [];
-  return {
-    /** Keep a robot as it was, before a change. */
+  return /** @satisfies {Sealed} */ ({
+    /** Keep a robot as it was, before a change. @param {SavedRobot} robot */
     remember(robot) { past.push(robot); if (past.length > UNDO_STEPS) past.shift(); },
     /** The robot as it was before the last change, or null. */
     undo: () => past.pop() ?? null,
@@ -175,5 +219,5 @@ export function createHistory() {
     get canUndo() { return past.length > 0; },
     /** Forget everything (another robot comes onto the pad). */
     clear() { past.length = 0; },
-  };
+  });
 }

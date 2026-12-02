@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The part catalogue. Every part file calls PARTS.add({...}) once per
    part (the standard is in PARTS.md in the notes). A part says:
@@ -32,9 +33,14 @@ export const JOINTS = ['motor', 'servo', 'finger', 'spin'];
 // every shape can have pos [x, y, z] and rot [x, y, z] (radians), and friction (default 0.8)
 export const SHAPES = ['box', 'ball', 'cylinder', 'capsule'];
 
+/** Every part of the catalogue, by id. @type {Map<string, PartDef>} */
 const byId = new Map();
 
-/** The group a part's build() puts one moving piece's meshes in: named like the link, placed at the link's pivot. */
+/**
+ * The group a part's build() puts one moving piece's meshes in: named like the link, placed at the link's pivot.
+ * @param {string} name
+ * @param {Link} link
+ */
 export function linkGroup(name, link) {
   const g = new Group();
   g.name = name;
@@ -45,7 +51,12 @@ export function linkGroup(name, link) {
 /** True for an [x, y, z] list of numbers. */
 const isVec = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
 
-/** Problems with a list of collider shapes (empty list = fine). */
+/**
+ * Problems with a list of collider shapes (empty list = fine).
+ * @param {string} where
+ * @param {Collider[]} shapes
+ * @returns {string[]}
+ */
 function shapeProblems(where, shapes) {
   if (!Array.isArray(shapes) || !shapes.length) return [`${where}: needs at least one collider shape`];
   return shapes.flatMap((s, i) => [
@@ -58,7 +69,11 @@ function shapeProblems(where, shapes) {
   ]).filter(Boolean);
 }
 
-/** Every problem with a part definition, as a list of plain sentences (empty list = the part is fine). */
+/**
+ * Every problem with a part definition, as a list of plain sentences (empty list = the part is fine).
+ * @param {PartSpec} def
+ * @returns {string[]}
+ */
 export function partProblems(def) {
   const links = def.links || {};
   const problems = [
@@ -99,8 +114,11 @@ export function partProblems(def) {
   return problems.filter(Boolean);
 }
 
-export const PARTS = {
-  /** Add a part to the catalogue. A broken definition is a programming mistake, so it stops with a clear message. */
+export const PARTS = /** @satisfies {Sealed} */ ({
+  /**
+   * Add a part to the catalogue. A broken definition is a programming mistake, so it stops with a clear message.
+   * @param {PartSpec} def
+   */
   add(def) {
     const problems = partProblems(def);
     if (byId.has(def.id)) problems.push(`id "${def.id}" is already used`);
@@ -111,4 +129,4 @@ export const PARTS = {
   get: id => byId.get(id),
   /** Every part, in the order they were added. */
   all: () => [...byId.values()],
-};
+});

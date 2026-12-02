@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    A thin curl of smoke (from the hot soldering iron): a few dozen soft
    see-through puffs that rise along one wavy path, so together they

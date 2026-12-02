@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The hi-tech side of the assembly bay: the pedestal the robot stands
    on (its turntable is in shop.js, because it turns), the parts racks
