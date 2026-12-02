@@ -26,15 +26,25 @@ const KNOWN_CASES = { '6:86': ['joint', 'reset'] };
 // "Weird is allowed", so these build and drive – they only look pushed into each other. The workshop has to decide
 // what to do with them (move the sockets out, or lift a part that doesn't fit). A NEW pair here means a new part or
 // socket overlaps: look at it (npm run parts) before adding it to the list.
+// The wheels-and-bodies parts (0.3.0) added only pairs of the same kind: big flat parts (the other chassis, the big
+// wheel lying flat) on a car's top, and anything wide on the 3-wheeler's sides, reach into the cars' fenders and
+// armour guards. The plate's and the box's sockets, and the 4-wheeler's sides (on its guards), are clean.
+const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const KNOWN_TIGHT = {
-  'chassis-car3.top': ['chassis-car3'],
-  'chassis-car3.left': ['chassis-car3', 'brain', 'power-aa', 'claw'],
-  'chassis-car3.right': ['chassis-car3', 'brain', 'power-aa', 'claw'],
-  'chassis-car3.top-front-left': ['chassis-car3', 'brain'],
-  'chassis-car3.top-front-right': ['chassis-car3', 'brain'],
-  'chassis-car3.top-back-left': ['chassis-car3', 'brain', 'power-aa'],
-  'chassis-car3.top-back-right': ['chassis-car3', 'brain', 'power-aa'],
-  'brain.top': ['chassis-car3', 'brain'],
+  'chassis-car3.top': BODIES,
+  'chassis-car3.left': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', 'claw'],
+  'chassis-car3.right': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', 'claw'],
+  'chassis-car3.top-front-left': [...BODIES, 'brain', 'mover-wheel-big'],
+  'chassis-car3.top-front-right': [...BODIES, 'brain', 'mover-wheel-big'],
+  'chassis-car3.top-back-left': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big'],
+  'chassis-car3.top-back-right': [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big'],
+  'chassis-car4.top': BODIES,
+  'chassis-car4.back': BODIES,
+  'chassis-car4.top-front-left': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big'],
+  'chassis-car4.top-front-right': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big'],
+  'chassis-car4.top-back-left': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big'],
+  'chassis-car4.top-back-right': [...BODIES, 'brain', 'power-aa', 'mover-wheel-big'],
+  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', 'brain', 'mover-wheel-big'],
 };
 
 test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`, async () => {

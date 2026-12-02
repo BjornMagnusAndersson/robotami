@@ -2,8 +2,9 @@
    Draws every part of the catalogue (or one family) and the starter robot in rows: front, side and 3/4 views in
    each part's own paint, then the same three in ruby + dark steel with an amber racing stripe. Lit like the game:
    the shop's environment map (its window, lamp and tube lights in every reflection), a key light with shadows,
-   and bloom on the glowing bits. Address: ?only=<family>, ?only=robot (the starter robot alone, bigger) or ?only=stripes (the starter robot in
-   every stripe pattern, in two colour combinations); &px=<pixels per cell> draws bigger cells. */
+   and bloom on the glowing bits. Address: ?only=<family>, ?only=robot (the starter robot alone, bigger), ?only=stripes (the starter robot in
+   every stripe pattern, in two colour combinations) or ?only=builds (the example robots of tools/builds.mjs); &px=<pixels per cell> draws
+   bigger cells. */
 import { Scene, Group, OrthographicCamera, DirectionalLight, HemisphereLight, Box3, Vector3, Color, MeshStandardNodeMaterial, RenderPipeline } from 'three/webgpu';
 import { pass, mrt, output, emissive, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -13,6 +14,7 @@ import { createShop } from '../src/scenes/shop.js';
 import { PARTS } from '../src/parts/index.js';
 import { buildRobot, lookOf } from '../src/parts/build.js';
 import { starterRobot } from '../src/parts/starter.js';
+import { BUILDS } from './builds.mjs';
 import { T } from '../src/text/is.js';
 
 globalThis.RA = { report: (...a) => console.error(...a) };          // the renderer logs a lost device here
@@ -35,6 +37,9 @@ const paintedRobot = paint => ({ ...starterRobot(), parts: starterRobot().parts.
 function rows() {
   const robot = paints => ({ label: 'starterRobot()', make: paint => buildRobot(paintedRobot(paint), console.error).group, paints });
   if (ONLY === 'robot') return [robot([null]), robot([STRIPED])];
+  if (ONLY === 'builds') {
+    return Object.entries(BUILDS).map(([label, make]) => ({ label, make: () => buildRobot(make(), console.error).group, paints: [null] }));
+  }
   if (ONLY === 'stripes') {
     return PATTERNS.map(pattern => ({
       ...robot(COMBOS.map(({ main, metal, color }) => ({ main, metal, stripe: { pattern, color } }))), label: pattern,

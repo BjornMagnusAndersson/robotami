@@ -2,11 +2,12 @@
    Mover family (Hreyfing): motors, wheels, servo disks, joints.
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
-import { at, box, roundBox, cylinder, roundCylinder, piston, bolts } from '../gfx/shapes.js';
+import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, lathe, ball } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
 import { glow, metal } from '../gfx/paint.js';
 import { PARTS, linkGroup } from './registry.js';
+import { wheelShapes } from './wheel-look.js';
 
 const QUARTER = Math.PI / 2;
 const CYAN = 0x3fd8ff;                     // power glows cyan (the HUD's cyan)
@@ -72,4 +73,113 @@ PARTS.add({
     g.add(linkGroup('disk', SERVO.disk).add(bakePiece('servo-disk:disk', diskShapes, look)));
     return g;
   },
+});
+
+/*
+ * Loose driven wheels (Hjól, Stórhjól): a wheel with its motor in the hub, to put on any socket. On the side of a
+ * body (the socket faces ±X) it rolls the robot forward; on top it just spins like a turntable – weird is allowed.
+ * The fixed piece is a bolted metal flange with a short candy motor drum, a glowing cyan ring round it and a cable
+ * gland at the back (the power port); the wheel turns about the part's +Y, out beyond the drum. Its look is the ready
+ * cars' wheel (src/parts/wheel-look.js). Paint: main = motor drum and wheel rim; metal = flange, gland, hub, cap,
+ * bolts and the big wheel's spokes.
+ */
+const HUB = 0.3;                           // the flange and motor drum: the wheel starts this far out from the socket
+
+/** The fixed piece of a loose wheel: flange, motor drum with its light ring, cable gland, bolts. */
+function hubShapes(paint) {
+  const g = new Group();
+  g.add(at(roundCylinder(0.52, 0.1, paint.metal, 0.04, 16), 0, 0.05, 0));                // flange
+  g.add(at(roundCylinder(0.4, 0.2, paint.main, 0.06, 16), 0, 0.18, 0));                  // motor drum
+  g.add(at(cylinder(0.43, 0.04, glow(CYAN, 3), 16), 0, 0.16, 0));                       // its light ring
+  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.17, -0.44, QUARTER, 0, 0));       // cable gland (power in), at the back
+  g.add(bolts([[0.36, 0.1, 0.36], [-0.36, 0.1, 0.36], [0.36, 0.1, -0.36], [-0.36, 0.1, -0.36]], paint.metal, 0.08));
+  return g;
+}
+
+/**
+ * The big wheel's spokes: five fat metal spokes over its candy rim, between the hub ring and the tyre, on the
+ * outside face (r = the tyre's radius, out = how far out from the pivot the spokes sit).
+ */
+function spokeShapes(paint, r, out) {
+  const g = new Group();
+  for (let i = 0; i < 5; i++) {
+    const t = (i / 5) * Math.PI * 2;
+    g.add(at(roundBox(0.34, 0.1, 0.24, paint.metal, 0.04, 1), Math.cos(t) * r * 0.58, out, Math.sin(t) * r * 0.58, 0, -t, 0));
+  }
+  return g;
+}
+
+/**
+ * Register one loose wheel. r, w = its tyre's radius and width (the physics shape; the drawn tyre's tread blocks
+ * reach r), mass = the hub's mass and wheelMass the wheel's, speed and strength = its motor's gearing (see
+ * src/sim/robot.js), treads = tread blocks round the tyre, spoked = draw the big wheel's spokes.
+ */
+function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, speed, strength, spoked }) {
+  const pivot = HUB + w / 2 + 0.02;
+  const links = {
+    wheel: { pos: [0, pivot, 0], axis: [0, 1, 0], joint: 'motor', mass: wheelMass, speed, strength,
+             collider: [{ type: 'cylinder', r, h: w }] },
+  };
+  // in wheel-look.js the cap reaches 0.9 / 0.85 of the tyre's width out from the middle, the rim's face 0.76 / 0.85
+  const out = pivot + (w * 0.9) / 1.7, rimFace = (w * 0.76) / 1.7;
+  PARTS.add({
+    id, family: 'mover', mass, power: 'motor', level, draw, paint,
+    size: [2 * r + 0.1, out + 0.05, 2 * r + 0.1].map(v => +v.toFixed(2)),
+    sockets: [],
+    collider: [{ type: 'cylinder', r: 0.5, h: HUB, pos: [0, HUB / 2, 0] }],
+    links,
+    port: [0, 0.17, -0.52], portDir: [0, 0, -1],
+    sparkPoint: [0, 0.2, 0.45], smokePoint: [0, 0.25, -0.45],
+    /** The wheel's meshes: the hub stays on its socket, the wheel goes in the child named 'wheel'. */
+    build(look) {
+      const g = bakePiece('mover-hub', hubShapes, look);
+      /** The turning wheel's shapes (round its pivot): tyre, rim, hub, glow and cap, and the big wheel's spokes. */
+      const wheelOf = p => {
+        const wheel = wheelShapes(p, { r: r * 0.93, w, sides: 24, treads });
+        if (spoked) wheel.add(spokeShapes(p, r * 0.93, rimFace));
+        return wheel;
+      };
+      g.add(linkGroup('wheel', links.wheel).add(bakePiece(`${id}:wheel`, wheelOf, look)));
+      return g;
+    },
+  });
+}
+
+looseWheel({ id: 'mover-wheel', mass: 0.2, wheelMass: 0.3, level: 1, draw: 1, r: 0.9, w: 0.7, treads: 10,
+  paint: { main: 'amber', metal: 'gunmetal', stripe: null } });
+// the big wheel is geared for speed: 40 % faster at the top, but half the push, so it speeds up gently (src/sim/robot.js)
+looseWheel({ id: 'mover-wheel-big', mass: 0.3, wheelMass: 0.6, level: 1, draw: 2, r: 1.3, w: 0.9, treads: 14,
+  speed: 1.4, strength: 0.5, spoked: true, paint: { main: 'ruby', metal: 'steel', stripe: null } });
+
+/*
+ * Kúluhjól (ball caster), a slider with no motor: a bolted metal plate, a candy dome with a glowing cyan ring, and a
+ * big polished ball under it that slides on the floor (low friction), so a robot on two wheels and a caster turns
+ * on the spot. It is exactly as tall as a loose wheel reaches below a body's side socket (PARTS.md "Wheels"), so a
+ * plate or box on two Hjól and a Kúluhjól stands level. Paint: main = dome; metal = plate, ball and bolts.
+ */
+const CASTER_H = 0.6;                      // socket to the bottom of the ball: a Hjól's radius less the axle height (0.9 − 0.3)
+const BALL = 0.27;
+
+/** The caster's shapes: plate, dome, light ring, ball, bolts. */
+function casterShapes(paint) {
+  const g = new Group();
+  g.add(at(roundBox(0.9, 0.1, 0.9, paint.metal, 0.04, 1), 0, 0.05, 0));                  // plate
+  g.add(lathe([[0.4, 0.1], [0.42, 0.16], [0.4, 0.24], [0.33, 0.3], [0.2, 0.33]], paint.main, 16));   // dome
+  g.add(at(cylinder(0.43, 0.03, glow(CYAN, 3), 16), 0, 0.13, 0));                       // light ring
+  g.add(at(ball(BALL, paint.metal, 14), 0, CASTER_H - BALL, 0));                        // the ball
+  g.add(bolts([[0.33, 0.1, 0.33], [-0.33, 0.1, 0.33], [0.33, 0.1, -0.33], [-0.33, 0.1, -0.33]], paint.metal, 0.08));
+  return g;
+}
+
+PARTS.add({
+  id: 'mover-caster', family: 'mover', mass: 0.15, power: 'none',
+  paint: { main: 'onyx', metal: 'steel', stripe: null },
+  size: [0.95, CASTER_H, 0.95],
+  sockets: [],
+  collider: [
+    { type: 'box', size: [0.9, 0.3, 0.9], pos: [0, 0.15, 0] },
+    { type: 'ball', r: BALL, pos: [0, CASTER_H - BALL, 0], friction: 0.05 },          // the ball slides
+  ],
+  /** The caster's meshes (no moving pieces: the ball slides, it doesn't roll). */
+  build: look => bakePiece('mover-caster', casterShapes, look),
 });

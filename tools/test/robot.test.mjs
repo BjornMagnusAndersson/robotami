@@ -71,6 +71,10 @@ test('the test parts follow the part standard, and a bad part is refused', () =>
   assert.throws(() => PARTS.add({ ...PARTS.get('test-box'), id: 'no-paint', paint: undefined }), /paint needs/);
   const square = { ...PARTS.get('test-car').links.wheelL, collider: [{ type: 'box', size: [1, 1, 1] }] };
   assert.throws(() => PARTS.add({ ...PARTS.get('test-car'), id: 'square-wheel', links: { wheelL: square } }), /round tyre/);
+  const geared = { ...PARTS.get('test-servo').links.disk, speed: 2 };          // gearing is only for wheel motors
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'geared-servo', links: { disk: geared } }), /gearing/);
+  const stuck = { ...PARTS.get('test-car').links.wheelL, strength: 0 };
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-car'), id: 'stuck-wheel', links: { wheelL: stuck } }), /gearing/);
   assert.throws(() => PARTS.add({ ...PARTS.get('test-box') }), /already used/);
 });
 

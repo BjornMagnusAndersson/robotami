@@ -8,9 +8,11 @@
                          `link` = the moving piece the socket sits on (e.g. a servo's disk)
      collider            simple physics shapes of the part's fixed piece (see SHAPES)
      links               moving pieces with their own physics body and a joint, by name:
-                         { pos, axis, joint, mass, collider, limits? }
+                         { pos, axis, joint, mass, collider, limits?, speed?, strength? }
                          joint 'motor' spins freely (wheels), 'servo' turns to an angle,
-                         'finger' opens and closes (claws)
+                         'finger' opens and closes (claws); a motor's gearing: speed = its
+                         top speed and strength = its push and pick-up, both times the
+                         normal wheel's (1)
      port, portDir       where the power wire plugs in, and the way the cable leaves it (a unit [x, y, z])
      sparkPoint, smokePoint   positions for the effects
      build(look)         makes the three.js meshes. A child named like a link holds that
@@ -87,6 +89,7 @@ export function partProblems(def) {
       ...shapeProblems(`link "${name}"`, l.collider),
       // a wheel's first shape is its tyre: the drive speed is worked out from its radius
       l.joint === 'motor' && !['cylinder', 'ball'].includes(l.collider?.[0]?.type) && `link "${name}": a motor's first collider must be its round tyre (cylinder or ball)`,
+      ...['speed', 'strength'].map(k => l[k] !== undefined && !(l.joint === 'motor' && l[k] > 0) && `link "${name}": ${k} is a motor's gearing, a number above 0`),
     );
   }
   return problems.filter(Boolean);

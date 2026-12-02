@@ -3,11 +3,12 @@
    motors already in place.
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
-import { at, box, roundBox, cylinder, ball, tyre, piston, bolts } from '../gfx/shapes.js';
+import { at, box, roundBox, roundCylinder, cylinder, ball, tyre, piston, bolts } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
 import { rubber, glow, metal } from '../gfx/paint.js';
 import { PARTS, linkGroup } from './registry.js';
+import { wheelShapes } from './wheel-look.js';
 
 const QUARTER = Math.PI / 2;
 const CYAN = 0x3fd8ff;                     // power glows cyan (the HUD's cyan)
@@ -18,28 +19,8 @@ const wheel = pos => ({
   collider: [{ type: 'cylinder', r: 1, h: 0.85, rot: [0, 0, QUARTER] }],
 });
 
-/**
- * One wheel's shapes, around its axle: a black tyre with chunky tread blocks in a zigzag, a candy rim in the main
- * paint, and on the outside a metal hub ring, a glowing cyan power ring and a metal cap with three spokes across
- * the glow (a turbine). side = 1 on the left (+X), -1 on the right.
- */
-function wheelShapes(paint, side) {
-  const g = new Group(), dark = rubber(), out = side * 0.43;
-  g.add(at(tyre(0.93, 0.85, dark, 20), 0, 0, 0, 0, 0, QUARTER));
-  for (let i = 0; i < 10; i++) {                                            // tread blocks, left and right in turn
-    const a = (i / 10) * Math.PI * 2;
-    g.add(at(box(0.42, 0.12, 0.3, dark), (i % 2 ? 0.2 : -0.2), Math.sin(a) * 0.94, Math.cos(a) * 0.94, QUARTER - a, 0, 0));
-  }
-  g.add(at(cylinder(0.64, 0.76, paint.main, 16), 0, 0, 0, 0, 0, QUARTER));     // rim
-  g.add(at(cylinder(0.44, 0.8, paint.metal, 12), 0, 0, 0, 0, 0, QUARTER));     // hub ring
-  g.add(at(cylinder(0.36, 0.82, glow(CYAN, 3), 16), 0, 0, 0, 0, 0, QUARTER));  // power ring
-  g.add(at(cylinder(0.17, 0.9, paint.metal, 12), 0, 0, 0, 0, 0, QUARTER));     // cap
-  for (let i = 0; i < 3; i++) {                                             // spokes across the glow
-    const a = (i / 3) * Math.PI * 2;
-    g.add(at(box(0.05, 0.3, 0.1, paint.metal), out, Math.sin(a) * 0.27, Math.cos(a) * 0.27, QUARTER - a, 0, 0));
-  }
-  return g;
-}
+/** A ready car's wheel round its axle (along X), its outside facing out: side = 1 on the left (+X), -1 on the right. */
+const sideWheel = (paint, side, detail) => at(wheelShapes(paint, detail), 0, 0, 0, 0, 0, -side * QUARTER);
 
 /**
  * An armoured mudguard over a wheel: three chamfered plates round it like half a hexagon nut, with a cyan light
@@ -127,8 +108,256 @@ PARTS.add({
     const g = bakePiece('chassis-car3', carBody, look);
     if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, TOP), 0, 1.41, 0));
     for (const [name, side] of [['wheelL', 1], ['wheelR', -1]]) {
-      g.add(linkGroup(name, CAR3[name]).add(bakePiece(`chassis-car3:${name}`, paint => wheelShapes(paint, side), look)));
+      g.add(linkGroup(name, CAR3[name]).add(bakePiece(`chassis-car3:${name}`, paint => sideWheel(paint, side), look)));
     }
+    return g;
+  },
+});
+
+/*
+ * The ready 4-wheeler (Fjórhjóla bíll), a heavy armoured rover that pushes hard: a metal body on a metal frame
+ * under a candy deck plate with a cyan light seam round its foot; along each side a long candy armour guard arches
+ * over both wheels (sloping down in front and behind) on a metal wall, with light lines; a heavy metal push bar with
+ * two upright rams, slit headlights and a glowing air intake at the front, two thrusters at the back. Four driven wheels (skid
+ * steering: it turns by driving one side back, its tyres scrubbing round – stable, but turning takes more power).
+ * Origin = the floor under it. Sockets are named like the 3-wheeler's (left and right are on the armour guards).
+ * Paint: main = deck plate, armour guards and wheel rims; metal = body, frame, walls, push bar, thrusters, hubs
+ * and bolts; stripe = over the deck plate from front to back.
+ */
+const DECK4 = { size: [3.1, 0.18, 4.3], bevel: 0.08, run: 'z', face: 'y' };
+const CAR4 = {
+  wheelFL: wheel([2.15, 1, 1.4]), wheelFR: wheel([-2.15, 1, 1.4]),
+  wheelBL: wheel([2.15, 1, -1.4]), wheelBR: wheel([-2.15, 1, -1.4]),
+};
+// the ready cars' wheels look the same; the 4-wheeler's are a little simpler (it has twice as many)
+const WHEEL4 = { sides: 12, treads: 8 };
+
+/** The 4-wheeler's fixed shapes (everything but the wheels). */
+function car4Body(paint) {
+  const g = new Group(), seam = glow(CYAN, 2), dark = rubber();
+  g.add(at(box(3.0, 0.42, 4.5, paint.metal), 0, 0.82, 0));                               // frame
+  g.add(at(roundBox(3.4, 0.45, 4.8, paint.metal, 0.12, 1), 0, 1.13, 0));                 // body
+  g.add(at(box(3.2, 0.03, 4.6, seam), 0, 1.36, 0));                                     // light seam
+  g.add(at(roundBox(...DECK4.size, paint.main, DECK4.bevel, 2), 0, 1.41, 0));            // deck plate
+  // front: the push bar, two rams with slit headlights, a glowing air intake behind slats on each side of the middle
+  g.add(at(roundBox(3.7, 0.5, 0.42, paint.metal, 0.12, 1), 0, 0.98, 2.6));
+  for (const s of [1, -1]) {
+    g.add(at(box(0.34, 0.95, 0.4, paint.metal), s * 1.25, 1.2, 2.62));                  // ram
+    g.add(at(box(0.26, 0.1, 0.04, glow(0xeaf8ff, 6)), s * 1.25, 1.52, 2.83));            // headlight
+    g.add(at(box(0.7, 0.16, 0.04, seam), s * 0.62, 0.98, 2.82));                        // air intake
+    for (const x of [0.42, 0.62, 0.82]) g.add(at(box(0.06, 0.24, 0.06, paint.metal), s * x, 0.98, 2.83));
+  }
+  for (const s of [1, -1]) {
+    // the armour guard over both wheels: a long top plate and a sloping plate down in front and behind (like the
+    // 3-wheeler's mudguards), each with a light line along its outside, on a metal wall beside the deck
+    g.add(at(box(0.32, 0.72, 3.4, paint.metal), s * 1.62, 1.66, 0));                     // wall
+    g.add(at(roundBox(1.0, 0.32, 3.9, paint.main, 0.1, 1), s * 2.15, 2.16, 0));          // top plate
+    g.add(at(box(0.03, 0.05, 3.7, seam), s * 2.655, 2.04, 0));
+    for (const f of [1, -1]) {
+      const a = f > 0 ? 0.7 : Math.PI - 0.7, y = 1 + Math.sin(a) * 1.16, z = f * 1.4 + Math.cos(a) * 1.16;
+      g.add(at(roundBox(1.0, 0.2, 1.1, paint.main, 0.08, 1), s * 2.15, y, z, QUARTER - a, 0, 0));
+      g.add(at(box(0.03, 0.05, 1.0, seam), s * 2.655, y, z, QUARTER - a, 0, 0));
+    }
+    // a thruster at the back: a metal nozzle with a glowing core
+    g.add(at(cylinder(0.24, 0.16, paint.metal, 10), s * 1.0, 1.15, -2.45, QUARTER, 0, 0));
+    g.add(at(cylinder(0.15, 0.02, seam, 10), s * 1.0, 1.15, -2.53, QUARTER, 0, 0));
+  }
+  g.add(bolts([[2.15, 2.32, 1.5], [-2.15, 2.32, 1.5], [2.15, 2.32, -1.5], [-2.15, 2.32, -1.5]], paint.metal, 0.12));
+  return g;
+}
+
+PARTS.add({
+  id: 'chassis-car4', family: 'chassis', mass: 4, power: 'motor', level: 1, draw: 3,
+  paint: { main: 'sapphire', metal: 'gunmetal', stripe: null },
+  stripeZones: ['top'],
+  size: [5.4, 2.4, 5.7],
+  sockets: [
+    { id: 'top', pos: [0, 1.5, 0], normal: [0, 1, 0], size: 'l' },
+    { id: 'front', pos: [0, 0.98, 2.81], normal: [0, 0, 1], size: 'm' },
+    { id: 'back', pos: [0, 1.13, -2.4], normal: [0, 0, -1], size: 'm' },
+    { id: 'left', pos: [2.65, 2.16, 0], normal: [1, 0, 0], size: 'm' },
+    { id: 'right', pos: [-2.65, 2.16, 0], normal: [-1, 0, 0], size: 'm' },
+    { id: 'top-front-left', pos: [0.9, 1.5, 1.6], normal: [0, 1, 0], size: 's' },
+    { id: 'top-front-right', pos: [-0.9, 1.5, 1.6], normal: [0, 1, 0], size: 's' },
+    { id: 'top-back-left', pos: [0.9, 1.5, -1.6], normal: [0, 1, 0], size: 's' },
+    { id: 'top-back-right', pos: [-0.9, 1.5, -1.6], normal: [0, 1, 0], size: 's' },
+  ],
+  collider: [
+    { type: 'box', size: [3.4, 0.9, 4.8], pos: [0, 1.05, 0] },
+    { type: 'box', size: [3.7, 0.5, 0.42], pos: [0, 0.98, 2.6] },                        // push bar
+    { type: 'box', size: [1.0, 0.32, 3.9], pos: [2.15, 2.16, 0] },                      // armour guards
+    { type: 'box', size: [1.0, 0.32, 3.9], pos: [-2.15, 2.16, 0] },
+  ],
+  links: CAR4,
+  port: [-0.55, 1.5, -1.9], portDir: [0, 1, 0],
+  sparkPoint: [0, 1.6, -1.2], smokePoint: [0, 1.7, -1.8],
+  /** The car's meshes; each wheel goes in a child named like its link. */
+  build(look) {
+    const g = bakePiece('chassis-car4', car4Body, look);
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, DECK4), 0, 1.41, 0));
+    for (const name of Object.keys(CAR4)) {
+      const side = CAR4[name].pos[0] > 0 ? 1 : -1;
+      g.add(linkGroup(name, CAR4[name]).add(bakePiece(`chassis-car4:${side}`, paint => sideWheel(paint, side, WHEEL4), look)));
+    }
+    return g;
+  },
+});
+
+/*
+ * Bodies to build on. Their side sockets sit at the same AXLE height above their bottom, so a loose Hjól on a side
+ * reaches exactly as far below the body as a Kúluhjól under it (PARTS.md "Wheels"): two wheels and a caster stand
+ * level. On each side: left / right (a bit behind the middle: the drive axle) and left-front / right-front (for
+ * four wheels); under it bottom-front and bottom-back for casters.
+ */
+const AXLE = 0.3;
+const AXLE_Z = [-0.8, 1.1];                // the drive axle and the front axle (wheels 1.9 apart: they don't touch)
+
+/** Metal axle mounts (a round boss with a glowing ring) on both sides at the side sockets; x = the side face. */
+function axleMounts(g, paint, x) {
+  for (const s of [1, -1]) {
+    for (const z of AXLE_Z) {
+      g.add(at(roundCylinder(0.3, 0.12, paint.metal, 0.04, 16), s * (x + 0.04), AXLE, z, 0, 0, QUARTER));
+      g.add(at(tyre(0.26, 0.05, glow(CYAN, 3), 16), s * (x + 0.1), AXLE, z, 0, 0, QUARTER));
+    }
+  }
+}
+
+/** The side sockets at the axle mounts (their faces are 0.1 out from the side face x), and the casters' sockets. */
+const wheelSockets = (x, bottomZ) => [
+  { id: 'left', pos: [x + 0.1, AXLE, AXLE_Z[0]], normal: [1, 0, 0], size: 'm' },
+  { id: 'right', pos: [-x - 0.1, AXLE, AXLE_Z[0]], normal: [-1, 0, 0], size: 'm' },
+  { id: 'left-front', pos: [x + 0.1, AXLE, AXLE_Z[1]], normal: [1, 0, 0], size: 'm' },
+  { id: 'right-front', pos: [-x - 0.1, AXLE, AXLE_Z[1]], normal: [-1, 0, 0], size: 'm' },
+  { id: 'bottom-front', pos: [0, 0, bottomZ], normal: [0, -1, 0], size: 's' },
+  { id: 'bottom-back', pos: [0, 0, -bottomZ], normal: [0, -1, 0], size: 's' },
+];
+
+/*
+ * Plata (build plate): a flat, light deck to build anything on – four candy armour panels between flush metal
+ * ribs (a 3 × 3 grid of sockets) on a metal frame, metal caps on the corners, a cyan light seam round it, axle mounts
+ * on the sides, bumpers with slats and slit lights front and back. No wheels: he builds his own car from loose
+ * wheels and a caster. Origin = the middle of its bottom. Paint: main = top panels; metal = frame, ribs, corner
+ * caps, axle mounts, bumpers and bolts; stripe = over the top from front to back.
+ */
+const PLATE = { size: [3.4, 0.24, 3.8], bevel: 0.08, run: 'z', face: 'y' };
+
+/** The plate's shapes. */
+function plateShapes(paint) {
+  const g = new Group(), seam = glow(CYAN, 2), dark = rubber();
+  g.add(at(roundBox(3.6, 0.38, 4.0, paint.metal, 0.1, 1), 0, 0.19, 0));                 // frame
+  g.add(at(box(3.5, 0.03, 3.9, seam), 0, 0.37, 0));                                     // light seam
+  for (const x of [-0.875, 0.875]) {
+    for (const z of [-0.975, 0.975]) g.add(at(roundBox(1.65, 0.24, 1.85, paint.main, PLATE.bevel, 2), x, 0.48, z));   // top panels
+  }
+  g.add(at(box(0.12, 0.22, 3.8, paint.metal), 0, 0.49, 0), at(box(3.4, 0.22, 0.12, paint.metal), 0, 0.49, 0));      // ribs
+  for (const x of [-1.55, 1.55]) {
+    for (const z of [-1.75, 1.75]) g.add(at(roundBox(0.6, 0.16, 0.6, paint.metal, 0.05, 1), x, 0.64, z));       // corner caps
+  }
+  axleMounts(g, paint, 1.8);
+  for (const f of [1, -1]) {
+    // a bumper on the front and the back: slats over a dark vent, a slit light on each side
+    for (const x of [-1.25, 1.25]) g.add(at(box(0.6, 0.1, 0.04, f > 0 ? glow(0xeaf8ff, 6) : seam), x, 0.22, f * 2.01));
+    g.add(at(box(1.2, 0.14, 0.04, dark), 0, 0.12, f * 2.005));
+    for (const x of [-0.45, -0.15, 0.15, 0.45]) g.add(at(box(0.06, 0.2, 0.06, paint.metal), x, 0.12, f * 2.02));
+  }
+  const spots = [];
+  for (const x of [1.55, -1.55]) for (const z of [-1.75, 1.75]) spots.push([x, 0.72, z]);
+  g.add(bolts(spots, paint.metal, 0.1));
+  return g;
+}
+
+/** The 3 × 3 grid of sockets on a top at height y, spots x and z apart: top, top-front-left, top-back … */
+function topGrid(y, x, z) {
+  const out = [];
+  for (const [zName, zz] of [['front', z], ['', 0], ['back', -z]]) {
+    for (const [xName, xx] of [['left', x], ['', 0], ['right', -x]]) {
+      out.push({ id: ['top', zName, xName].filter(Boolean).join('-'), pos: [xx, y, zz], normal: [0, 1, 0], size: zName || xName ? 's' : 'l' });
+    }
+  }
+  return out;
+}
+
+PARTS.add({
+  id: 'chassis-plate', family: 'chassis', mass: 1.2, power: 'none',
+  paint: { main: 'turquoise', metal: 'steel', stripe: null },
+  stripeZones: ['top'],
+  size: [4.0, 0.75, 4.1],
+  sockets: [
+    ...topGrid(0.6, 1.1, 1.3),
+    { id: 'front', pos: [0, 0.28, 2.0], normal: [0, 0, 1], size: 'm' },
+    { id: 'back', pos: [0, 0.28, -2.0], normal: [0, 0, -1], size: 'm' },
+    ...wheelSockets(1.8, 1.5),
+  ],
+  collider: [{ type: 'box', size: [3.6, 0.6, 4.0], pos: [0, 0.3, 0] }],
+  /** The plate's meshes (no moving pieces). */
+  build(look) {
+    const g = bakePiece('chassis-plate', plateShapes, look);
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, PLATE), 0, 0.48, 0));
+    return g;
+  },
+});
+
+/*
+ * Kassi (box): a sturdy armoured body with its weight low – a heavy metal skid plate under a candy armour box, metal
+ * guards on its four upright corners, a cyan light seam round its waist and a metal rail along each side, glowing
+ * vents behind slats on the front, cooling fins on the back, axle mounts on the sides and a metal turret ring with a
+ * glowing ring on top (the top socket). Sockets on every face, and on the top's corners. Origin = the middle of its
+ * bottom. Paint: main = the armour box and the turret's cap; metal = skid plate, corner guards, rails, axle mounts,
+ * turret ring, slats, fins and bolts; stripe = over the box from front to back.
+ */
+const BOX = { size: [3.0, 1.3, 3.6], bevel: 0.24, run: 'z', face: 'y' };
+
+/** The box's shapes. */
+function boxShapes(paint) {
+  const g = new Group(), seam = glow(CYAN, 2);
+  g.add(at(roundBox(3.2, 0.4, 3.8, paint.metal, 0.12, 1), 0, 0.2, 0));                  // skid plate
+  g.add(at(roundBox(...BOX.size, paint.main, BOX.bevel, 2), 0, 1.05, 0));                // armour box
+  g.add(at(box(3.03, 0.05, 3.63, seam), 0, 0.62, 0));                                   // light seam round the waist
+  g.add(at(roundCylinder(0.62, 0.1, paint.metal, 0.04, 16), 0, 1.71, 0));               // turret ring
+  g.add(at(cylinder(0.42, 0.04, paint.main, 16), 0, 1.76, 0));                          // its candy cap
+  g.add(at(tyre(0.66, 0.05, seam, 16), 0, 1.7, 0));                                     // its light ring
+  for (const x of [-1.4, 1.4]) {
+    g.add(at(box(0.1, 0.12, 2.7, paint.metal), x * 1.08, 1.32, 0));                     // side rail
+    for (const z of [-1.7, 1.7]) g.add(at(roundBox(0.4, 1.15, 0.4, paint.metal, 0.08, 1), x, 1.0, z));   // corner guard
+  }
+  axleMounts(g, paint, 1.6);
+  for (const s of [1, -1]) {
+    // front: a glowing vent behind slats on each side of the middle socket
+    g.add(at(box(0.7, 0.36, 0.04, seam), s * 0.85, 1.05, 1.8));
+    for (const x of [0.6, 0.85, 1.1]) g.add(at(box(0.07, 0.46, 0.07, paint.metal), s * x, 1.05, 1.82));
+  }
+  for (const y of [0.85, 1.05, 1.25]) {                                                 // back: cooling fins beside the socket
+    for (const s of [1, -1]) g.add(at(box(0.9, 0.08, 0.12, paint.metal), s * 0.85, y, -1.83));
+  }
+  g.add(bolts([[1.4, 1.4, 1.9, 'z'], [-1.4, 1.4, 1.9, 'z'], [1.4, 1.4, -1.9, 'z'], [-1.4, 1.4, -1.9, 'z'],
+    [0.52, 1.76, 0], [-0.52, 1.76, 0], [0, 1.76, 0.52], [0, 1.76, -0.52]], paint.metal, 0.08));
+  return g;
+}
+
+PARTS.add({
+  id: 'chassis-box', family: 'chassis', mass: 2.5, power: 'none',
+  paint: { main: 'amethyst', metal: 'gunmetal', stripe: null },
+  stripeZones: ['top'],
+  size: [3.6, 1.8, 3.9],
+  sockets: [
+    { id: 'top', pos: [0, 1.78, 0], normal: [0, 1, 0], size: 'l' },
+    { id: 'top-front-left', pos: [0.95, 1.7, 1.2], normal: [0, 1, 0], size: 's' },
+    { id: 'top-front-right', pos: [-0.95, 1.7, 1.2], normal: [0, 1, 0], size: 's' },
+    { id: 'top-back-left', pos: [0.95, 1.7, -1.2], normal: [0, 1, 0], size: 's' },
+    { id: 'top-back-right', pos: [-0.95, 1.7, -1.2], normal: [0, 1, 0], size: 's' },
+    { id: 'front', pos: [0, 1.05, 1.8], normal: [0, 0, 1], size: 'm' },
+    { id: 'back', pos: [0, 1.05, -1.8], normal: [0, 0, -1], size: 'm' },
+    ...wheelSockets(1.6, 1.4),
+  ],
+  // two shapes of the same weight: the skid plate low down carries half of it, so the box's weight sits low
+  collider: [
+    { type: 'box', size: [3.2, 0.4, 3.8], pos: [0, 0.2, 0] },
+    { type: 'box', size: [3.0, 1.3, 3.6], pos: [0, 1.05, 0] },
+  ],
+  /** The box's meshes (no moving pieces). */
+  build(look) {
+    const g = bakePiece('chassis-box', boxShapes, look);
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, BOX), 0, 1.05, 0));
     return g;
   },
 });

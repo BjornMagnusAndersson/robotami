@@ -11,9 +11,12 @@ import { wireRoutes, curvePoints, unpluggedPoints, SPAN_SAMPLES } from '../../sr
 
 const starter = buildRobot(starterRobot(), () => {});
 
-test('only parts that use power need a wire: motors, servos and claws do; the brain, arms and batteries do not', () => {
+test('only parts that use power need a wire: motors, servos and claws do; the brain, bodies, casters, arms and batteries do not', () => {
   const needs = Object.fromEntries(PARTS.all().map(p => [p.id, needsPower(p)]));
-  assert.deepEqual(needs, { 'chassis-car3': true, brain: false, 'power-aa': false, 'servo-disk': true, 'arm-short': false, claw: true });
+  assert.deepEqual(needs, {
+    'chassis-car3': true, 'chassis-car4': true, 'chassis-plate': false, 'chassis-box': false, brain: false, 'power-aa': false,
+    'servo-disk': true, 'mover-wheel': true, 'mover-wheel-big': true, 'mover-caster': false, 'arm-short': false, claw: true,
+  });
 });
 
 test('a part works only while a wire from a power source reaches it', () => {

@@ -7,7 +7,7 @@
 import { Box3, Euler, Matrix4, Quaternion, Raycaster, Vector3 } from 'three/webgpu';
 import { lookOf, buildRobot } from '../src/parts/build.js';
 import { createWorld, STEP } from '../src/sim/world.js';
-import { addRobot } from '../src/sim/robot.js';
+import { addRobot, reachBelow } from '../src/sim/robot.js';
 import { wireRoutes, curvePoints, insideRobot } from '../src/parts/wires.js';
 
 export const TOL = 0.05;             // how close counts as touching (units: 1 = 10 cm)
@@ -116,7 +116,8 @@ export async function motionFindings(def) {
 }
 
 /**
- * A whole robot that should drive (a ready car): it rests on its wheels, drives forward ≥ 15 units in 2 s without
+ * A whole robot that should drive (a ready car, or a body on loose wheels): it rests on its wheels (where it was put
+ * down: a body on loose wheels stands as high as they reach below it), drives forward ≥ 15 units in 2 s without
  * turning more than 0.15 rad, and turns on the spot both ways.
  */
 export async function driveFindings(data) {
@@ -125,9 +126,10 @@ export async function driveFindings(data) {
   const trip = async (forward, turn, seconds) => {
     const w = await createWorld();
     w.addFloor(400, 400);
-    const bot = addRobot(w, buildRobot(data, () => {}), { pos: [0, 0.05, 0] });
+    const built = buildRobot(data, () => {});
+    const bot = addRobot(w, built, { pos: [0, 0.05, 0] });
     for (let i = 0; i < 0.5 / STEP; i++) w.step();
-    const rest = bot.main.translation().y;
+    const rest = bot.main.translation().y - reachBelow(built);
     bot.drive(forward, turn);
     for (let i = 0; i < seconds / STEP; i++) w.step();
     const p = bot.main.translation(), r = bot.main.rotation();

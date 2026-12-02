@@ -184,9 +184,15 @@ export const T = {
   // part names, by part id (short words a child reads)
   parts: {
     'chassis-car3': 'Þriggja hjóla bíll',           // CHECK
+    'chassis-car4': 'Fjórhjóla bíll',               // CHECK
+    'chassis-plate': 'Plata',                       // CHECK
+    'chassis-box': 'Kassi',                         // CHECK
     brain: 'Heili',                                 // CHECK
     'power-aa': 'Rafhlöðubox',                      // CHECK
     'servo-disk': 'Servó',                          // CHECK
+    'mover-wheel': 'Hjól',                          // CHECK
+    'mover-wheel-big': 'Stórhjól',                  // CHECK
+    'mover-caster': 'Kúluhjól',                     // CHECK
     'arm-short': 'Stuttur armur',                   // CHECK
     claw: 'Kló',                                    // CHECK
   },
