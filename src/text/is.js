@@ -71,6 +71,12 @@ export const T = {
     awake: 'Ég er hér!',                              // CHECK  "I'm here!" (a tap on the resting orb wakes him)
     resting: 'Pikkaðu á mig ef þig vantar hjálp.',    // CHECK  "tap me if you need help" (he goes to rest)
     explainShop: 'Smíðaðu, málaðu – eða ýttu á Prófa!', // CHECK  "build, paint – or press Test!" (asked in the workshop, no screen open)
+    armTip: 'Hringur með örvum lætur arminn lyftast!', // CHECK  "a ring with arrows makes the arm lift!" (the first time he picks up an arm in the build screen)
+    // asked in the build screen with nothing chosen: one small next goal (src/workshop/goal.js)
+    goalArm: 'Settu arm á vélmennið!',               // CHECK  "put an arm on the robot!"
+    goalTool: 'Settu kló á endann!',                 // CHECK  "put a claw on the end!" (an arm with nothing on its end)
+    goalWire: 'Tengdu vír í Víra!',                  // CHECK  "connect a wire in Víra!" (a part that uses power has no wire)
+    goalDrive: 'Prófaðu að keyra!',                  // CHECK  "try driving!" (nothing missing)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -226,7 +232,7 @@ export const T = {
   // how to use a part where that is easy to get wrong, in at most 7 words (the info card's second line; Hannes says it
   // when asked about the part)
   partHow: {
-    'servo-disk': 'Arm á hliðarhringinn lyftist upp og niður.', // CHECK  "an arm on the side ring lifts up and down"
+    'servo-disk': 'Settu arm á hringinn með örvunum!', // CHECK  "put an arm on the ring with the arrows!" (the horn's ring wears curved arrows)
     turntable: 'Viltu lyfta armi? Notaðu Servó.',   // CHECK  "want to lift an arm? use the Servo"
   },
 

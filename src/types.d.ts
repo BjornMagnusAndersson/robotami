@@ -170,6 +170,8 @@ type SayOptions = {
   target?: ((out: { x: number; y: number }) => { x: number; y: number } | void | null) | null;
   seconds?: number;
   act?: () => void;
+  /** An explanation of what is chosen on the screen now: "Útskýrðu aftur" asks the screen afresh rather than repeating it. */
+  fresh?: boolean;
 };
 
 /** A message Hannes says: its level (info, tip, success, warning, overload), its words (a key of T.hannesSays) and how. */

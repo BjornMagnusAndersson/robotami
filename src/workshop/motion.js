@@ -29,6 +29,7 @@ import { uniform } from 'three/tsl';
 import { motionLine, motionFan } from '../gfx/holo.js';
 import { partOf } from './select.js';
 import { MAIN } from '../parts/robot.js';
+import { branchOf } from './edit.js';
 
 const ROUND = Math.PI * 0.92;            // a wheel's or spinner's arrow: this far each way (nearly all the way round)
 const MAX_JOINTS = 4;                    // at most this many arrows at once (a base with many wheels)
@@ -59,7 +60,7 @@ export function motionOf(built, n) {
   if (!part) return [];
   const keys = Object.keys(part.def.links).map(name => `${n}:${name}`), riding = !keys.length;
   if (riding && part.group !== MAIN) keys.push(part.group);
-  const carried = riding ? onTop(built.robot, n) : null;
+  const carried = riding ? branchOf(built.robot, n) : null;
   return keys.slice(0, MAX_JOINTS).map(key => jointOf(built, key, cornersOf(built, key, carried)))
     .sort((a, b) => depth(built, a.key) - depth(built, b.key));
 }
@@ -128,16 +129,6 @@ function jointOf(built, key, corners) {
     key, kind: link.joint, pivot, axis, lo, hi, out: best.out.normalize(),
     radius: Math.max(best.radial + LOOK.clear, LOOK.least), along: best.along,
   };
-}
-
-/** The numbers of part n and every part sitting on it (and on those …). @param {SavedRobot} robot @param {number} n */
-function onTop(robot, n) {
-  const out = new Set([n]);
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const p of robot.parts) if (Array.isArray(p.on) && out.has(p.on[0]) && !out.has(p.n)) { out.add(p.n); grew = true; }
-  }
-  return out;
 }
 
 /** The bodies that turn when body `key` turns: it and every body hanging from it. @param {Built} built @param {string} key */

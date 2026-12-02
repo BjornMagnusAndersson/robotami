@@ -1046,6 +1046,15 @@ try {
   await page.click('#hannesOrb');
   await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.partHow['servo-disk'], { timeout: 5000 }).catch(() => {});
   ok(await says() === T.partHow['servo-disk'] && await built('motion') === String(servo.n), 'woken in the build screen, Hannes explains how to use the chosen part, with its arrow');
+  // asked again, he explains the chosen part afresh (not the last tip); with nothing chosen he suggests one small next
+  // goal (here: the servo and the claw put on have no wire yet)
+  await page.click('#hannesOrb');
+  await page.click('#hannesPanel [data-do="again"]');
+  ok(await says() === T.partHow['servo-disk'], '"Útskýrðu aftur" with the servo chosen: how to use it');
+  await page.mouse.click(1110, 300);
+  await page.click('#hannesOrb');
+  await page.click('#hannesPanel [data-do="again"]');
+  ok(await built('menu') === null && await says() === T.hannesSays.goalWire, `with nothing chosen: one next goal (${await says()})`);
   await page.click('#buildOpen');
   ok(await page.locator('#build').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the build screen');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);

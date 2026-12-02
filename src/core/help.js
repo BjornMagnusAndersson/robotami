@@ -22,7 +22,7 @@ export const GAP = 60;                   // seconds between a tip and the next n
 
 /** Every unasked tip (a key of T.hannesSays) and its kind: 'intro' or 'nudge' (see the top of this file). */
 export const TIPS = {
-  buildTip: 'intro', paintTip: 'intro', wireTip: 'intro', garageTip: 'intro', driveTip: 'intro', servoTip: 'intro',
+  buildTip: 'intro', paintTip: 'intro', wireTip: 'intro', garageTip: 'intro', driveTip: 'intro', servoTip: 'intro', armTip: 'intro',
   pressTest: 'nudge', delivery: 'nudge',
 };
 

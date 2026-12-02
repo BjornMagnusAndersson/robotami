@@ -31,6 +31,11 @@
    - Limits (30 parts, 6 parts that use power, one brain, the base
      stays, no free spot on the other side) are explained by Hannes,
      never a bare "no".
+   - Asked (woken, or "Útskýrðu aftur"), Hannes explains the part chosen
+     on the robot or in the tray – how to use it, or what it is for –
+     or, with nothing chosen, suggests one small next goal
+     (src/workshop/goal.js). The first times he picks up an arm, a tip
+     says that a ring with arrows lifts it (pointing at one).
    - While an assembly show plays, a tap on the 3D view skips it, and a
      new change ends it first: one change at a time.
    Every change goes through the workbench (src/workshop/bench.js).
@@ -52,6 +57,7 @@ import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance } 
 import { createHolograms } from '../workshop/ghost.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 import { createMotion, motionThere } from '../workshop/motion.js';
+import { nextGoal, isArm } from '../workshop/goal.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
@@ -60,6 +66,8 @@ const MENU = { turn: 'spin', mirror: 'mirror', remove: 'remove', info: 'info' };
 const FIRST_TAB = 'arm';              // the tab the tray opens on (servos and arms: the most fun to add), if it has parts
 // each tab's icon (TABS in src/parts/registry.js; its name is T.tabs, its colour .f-<tab> in build.css)
 const TAB_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', arm: 'arm', tool: 'clawOpen', sensor: 'glow', look: 'star' };
+// Hannes's next goals (goal.js): the icon he shows with each, and the button his line points at
+const GOALS = { goalArm: ['arm', '#build [data-tab="arm"]'], goalTool: ['clawOpen', '#build [data-tab="tool"]'], goalWire: ['plug', '#wireOpen'], goalDrive: ['wheel', '#test'] };
 // why a change can't be made (whyNot and mirrorPart in edit.js; 'base' = the robot's first part): what Hannes says, with which icon
 const REASONS = { full: ['full', 'robot'], ports: ['ports', 'plug'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
 
@@ -173,9 +181,27 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     return spots.map(s => {
       point.copy(s.pos).applyMatrix4(matrixWorld);
       const facing = dir.copy(s.normal).transformDirection(matrixWorld).dot(eye.subVectors(camera.position, point).normalize());
-      point.project(camera);
-      return { x: ((point.x + 1) / 2) * innerWidth, y: ((1 - point.y) / 2) * innerHeight, facing };
+      return { ...toScreen(point, { x: 0, y: 0 }), facing };
     });
+  }
+
+  /** A point of the world (changed) on the screen, written into out: { x, y } in pixels. @param {Vector3} p */
+  function toScreen(p, out) {
+    p.project(camera);
+    out.x = ((p.x + 1) / 2) * innerWidth; out.y = ((1 - p.y) / 2) * innerHeight;
+    return out;
+  }
+
+  /**
+   * The first times he picks up an arm (part `id`), Hannes's tip: a ring with arrows lifts it – his line pointing at
+   * one while the rings show. True when the tip was said.
+   * @param {string} id
+   */
+  function armTip(id) {
+    if (!isArm(PARTS.get(id))) return false;
+    const swing = spots.find(s => s.swing);
+    const target = swing && (out => (spots.includes(swing) ? toScreen(point.copy(swing.pos).applyMatrix4(bench.built.group.matrixWorld), out) : null));
+    return hannes.tip('tip', 'armTip', { icon: 'arm', target });
   }
 
   /** Light up a ring on every free socket of the robot as it is now. */
@@ -217,8 +243,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
       showRings();
       preview(id, spots);
       play('beep');
-      if (!hinted) hannes.say('tip', 'tapRing', { icon: 'build' });
-      hinted = true;
+      if (!armTip(id) && !hinted) { hannes.say('tip', 'tapRing', { icon: 'build' }); hinted = true; }
     } else hideRings();
     refresh();
   }
@@ -238,6 +263,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     const { robot, n, why } = addPart(bench.robot, { part: id, on: [spot.n, spot.socket], paint: paintFor(bench.robot, spot.n, def) });
     if (explain(why)) return;
     hannes.did('buildTip');
+    if (isArm(def) && spot.swing) hannes.did('armTip');
     show = bench.change(robot, {
       added: [n],
       onDone: () => {
@@ -256,6 +282,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     refresh();
     press.dragging = dragged = true;
     showRings();
+    armTip(press.id);
     holograms.ghost.hold(PARTS.get(press.id), robotPoint(e.clientX, e.clientY - FLOAT));
   }
 
@@ -494,14 +521,16 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     /** True while its holograms move (a ghost drifting back, a motion arrow): the picture is then drawn at full speed. */
     get busy() { return holograms.busy || motion.busy; },
     /**
-     * What Hannes says when asked about the build screen: the chosen part – what it does, with its motion arrow – or how
-     * parts go on.
+     * What Hannes says when asked about the build screen (always fresh: it is about what is chosen now): the part chosen
+     * on the robot – how to use it or what it is for, with its motion arrow – or in the tray, or else one small next
+     * goal (goal.js), his line pointing at where to start.
      * @returns {Said}
      */
     explain() {
-      const def = PARTS.get(savedPart(menuN)?.part), n = menuN;
-      if (def) return { level: 'info', key: T.partHow[def.id] ?? T.partDoes[def.id], icon: 'info', act: () => { if (menuN === n) showMotion(n); } };
-      return { level: 'info', key: 'buildTip', icon: 'build', target: pointAt(tiles) };
+      const n = menuN, def = PARTS.get(savedPart(n)?.part) ?? PARTS.get(chosen);
+      if (def) return { level: 'info', key: T.partHow[def.id] ?? T.partDoes[def.id], icon: 'info', fresh: true, act: () => { if (n !== null && menuN === n) showMotion(n); } };
+      const goal = nextGoal(bench.robot), [name, where] = GOALS[goal], button = document.querySelector(where);
+      return { level: 'info', key: goal, icon: name, fresh: true, target: button && pointAt(button) };
     },
     /** Every frame (in the shop): the holograms move, the round menu follows its part, the camera backs away if it must. */
     update(dt) {
