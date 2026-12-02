@@ -5,7 +5,8 @@
               one the part will snap onto turns gold
      ghost    a hologram of the part he is placing: it floats with his
               finger, slides onto a ring when it snaps (showing exactly
-              how the part will sit), or drifts back to the tray and
+              how the part will sit, on a spacer where it would sink
+              in), or drifts back to the tray and
               fades when he lets go somewhere else
    (Parts he takes off leave with the assembly show played backwards:
    scenes/assembly.js.) Rings and the ghost ride on the robot (its
@@ -19,7 +20,9 @@ import { Group, Mesh, Quaternion, Vector3, BoxGeometry, Box3 } from 'three/webgp
 import { uniform } from 'three/tsl';
 import { ring, flatRing, release } from '../gfx/shapes.js';
 import { hologram, socketGlow, CYAN } from '../gfx/holo.js';
-import { lookOf, disposeRobot } from '../parts/build.js';
+import { disposeRobot } from '../parts/build.js';
+import { lookOf } from '../gfx/paint.js';
+import { spacerLook } from '../parts/seat.js';
 
 const GOLD = 0xffc247;
 const FLOATING = 0.7;                // the ghost's size while it floats with the finger (1 = its real size)
@@ -42,7 +45,7 @@ export function createHolograms() {
   const rings = new Group(), shown = [];             // the rings on the robot, and per socket { mesh: { ring, pad, ping } }
   let group = null;                                  // the robot's group the rings and the ghost ride on
   let clock = 0;                                     // seconds, for the pings
-  let ghost = null;                                  // the part being placed: { holder, inner, mesh, want: { pos, turn, size, offset }, back }
+  let ghost = null;                                  // the part being placed: { holder, inner, middle, look, spacer, want: { pos, turn, size, offset }, back }
   const scratch = new Vector3();                     // the size a socket's matrix carries (always 1; not used)
 
   /** Put the rings and the ghost on the robot's (new) group. */
@@ -89,15 +92,20 @@ export function createHolograms() {
     ghost = null;
   }
 
+  /** Make every mesh of a part's shapes part of the hologram (its look, no shadows, never under a finger). */
+  function holo(mesh) {
+    mesh.traverse(o => { if (o.isMesh) { o.material = ghostLook; o.castShadow = o.receiveShadow = false; o.raycast = () => {}; } });
+    return mesh;
+  }
+
   /** Start placing part `def`: its hologram appears (floating, small) at `at`, a point in the robot's space. */
   function hold(def, at) {
     drop();
-    const mesh = def.build(lookOf(def.paint)), holder = new Group(), inner = new Group();
-    mesh.traverse(o => { if (o.isMesh) { o.material = ghostLook; o.castShadow = o.receiveShadow = false; o.raycast = () => {}; } });
+    const look = lookOf(def.paint), mesh = holo(def.build(look)), holder = new Group(), inner = new Group();
     const box = new Box3().setFromObject(mesh), middle = box.getCenter(new Vector3()).negate();
     inner.add(mesh);
     holder.add(inner);
-    ghost = { holder, inner, middle, want: { pos: at.clone(), turn: new Quaternion(), size: FLOATING, offset: middle.clone() }, back: 0 };
+    ghost = { holder, inner, middle, look, spacer: null, want: { pos: at.clone(), turn: new Quaternion(), size: FLOATING, offset: middle.clone() }, back: 0 };
     inner.position.copy(middle);
     holder.position.copy(at);
     holder.scale.setScalar(0.2);
@@ -105,9 +113,21 @@ export function createHolograms() {
     group?.add(holder);
   }
 
+  /** Show the spacer the part would sit on under the hologram (seat.spacer from place.js seatOn), or none. */
+  function spacerUnder(spacer) {
+    const key = spacer ? `${spacer.size}:${spacer.height}` : null;
+    if ((ghost.spacer?.name ?? null) === key) return;
+    if (ghost.spacer) { release(ghost.spacer); ghost.spacer.removeFromParent(); ghost.spacer = null; }
+    if (!spacer) return;
+    ghost.spacer = holo(spacerLook(spacer, ghost.look)).translateY(-spacer.height);
+    ghost.spacer.name = key;
+    ghost.inner.add(ghost.spacer);
+  }
+
   /** The ghost floats (upright, small, its middle at `at`: a point in the robot's space). */
   function float(at) {
     if (!ghost || ghost.back) return;
+    spacerUnder(null);
     ghost.want.size = FLOATING;
     ghost.want.pos.copy(at);
     ghost.want.turn.identity();
@@ -115,10 +135,14 @@ export function createHolograms() {
     ghostLight.value = LIGHT.floating;
   }
 
-  /** The ghost sits exactly where the part would go: `matrix` puts it on a socket (from socketSpots()). */
-  function snap(matrix) {
+  /**
+   * The ghost sits exactly where the part would go: seat = { matrix, spacer } from seatOn() in place.js (on its
+   * spacer, which shows too, where it would sink in).
+   */
+  function snap(seat) {
     if (!ghost || ghost.back) return;
-    matrix.decompose(ghost.want.pos, ghost.want.turn, scratch);
+    seat.matrix.decompose(ghost.want.pos, ghost.want.turn, scratch);
+    spacerUnder(seat.spacer);
     ghost.want.size = 1;
     ghost.want.offset.set(0, 0, 0);
     ghostLight.value = LIGHT.snapped;

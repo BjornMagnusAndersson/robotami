@@ -5,7 +5,8 @@
    The part standard they check (PARTS.md): origin = where the part attaches, +Y away from its parent;
    size [w, h, d] = the box x ∈ ±w/2, y ∈ [0, h], z ∈ ±d/2 that holds the whole part with its moving pieces at rest. */
 import { Box3, Euler, Matrix4, Quaternion, Raycaster, Vector3 } from 'three/webgpu';
-import { lookOf, buildRobot } from '../src/parts/build.js';
+import { buildRobot } from '../src/parts/build.js';
+import { lookOf } from '../src/gfx/paint.js';
 import { createWorld, STEP } from '../src/sim/world.js';
 import { addRobot, reachBelow } from '../src/sim/robot.js';
 import { wireRoutes, densify, insideRobot, offLimits, PORT_ZONE, PLUG } from '../src/parts/wires.js';

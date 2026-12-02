@@ -153,10 +153,10 @@ export function createAssembly({ helpers, slots }) {
         ghost.add(copy);
       }
     }
+    const axis = UP.clone().transformDirection(part.matrix);                           // out of its socket (straight up for the first part)
     return {
-      ...s, pieces, ghost, centre, slot: slots[s.slot], spin: new Vector3(...s.spin),
-      axis: UP.clone().transformDirection(part.matrix),                             // out of its socket (straight up for the first part)
-      joint: new Vector3().setFromMatrixPosition(part.matrix),                       // where it meets the part it sits on
+      ...s, pieces, ghost, centre, slot: slots[s.slot], spin: new Vector3(...s.spin), axis,
+      joint: new Vector3().setFromMatrixPosition(part.matrix).addScaledVector(axis, -(part.spacer?.height ?? 0)),   // where it (or its spacer) meets the part it sits on
       top: size.y / 2, width: Math.min(size.x, size.z) / 2, reach: size.length() / 2,
     };
   }

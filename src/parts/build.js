@@ -15,31 +15,32 @@
    pieces' own meshes stay where they are, hidden: a finger still finds
    a part by them (workshop/select.js) and copies of a part are made
    from them. The robot's lights stay meshes of their own (a place
-   blinks and recolours them: gfx/eyeglow.js).
+   blinks and recolours them: gfx/eyeglow.js). A part that sits on a
+   spacer (src/parts/seat.js) has the spacer's shapes among its own and
+   the spacer's physics shape in the body of the socket it stands on.
    --------------------------------------------------------------- */
 import { Group, Matrix4, Euler, Quaternion, Vector3 } from 'three/webgpu';
-import { gem, metal, GEMS, GLOWS } from '../gfx/paint.js';
+import { lookOf } from '../gfx/paint.js';
 import { release } from '../gfx/shapes.js';
 import { bakeSkinned } from '../gfx/merge.js';
 import { LIGHTS } from '../gfx/eyeglow.js';
 import { cleanRobot, placeParts } from './robot.js';
-
-/**
- * The materials a part paints itself with: main (gem coat or bare metal), metal (joints, trim), stripe (the
- * stripes' gem, or null for none), `pattern`, the stripes' pattern key (see src/gfx/stripes.js) – and `glow`, the
- * colour (a number) of the part's own lights, for parts that have some (the brain's eyes).
- */
-export const lookOf = paint => ({
-  main: Object.hasOwn(GEMS, paint.main) ? gem(paint.main) : metal(paint.main),
-  metal: metal(paint.metal),
-  stripe: paint.stripe ? gem(paint.stripe.color) : null,
-  pattern: paint.stripe?.pattern ?? null,
-  glow: GLOWS[paint.glow] ?? GLOWS.cyan,
-});
+import { spacerLook, spacerShape } from './seat.js';
 
 /** The matrix of a collider shape's own position and turn. */
 export const shapeMatrix = s => new Matrix4().compose(new Vector3(...(s.pos || [0, 0, 0])),
   new Quaternion().setFromEuler(new Euler(...(s.rot || [0, 0, 0]))), new Vector3(1, 1, 1));
+
+/**
+ * A placed part's meshes in its own paint, in its own space: what its build() makes, and under it the spacer it sits
+ * on, if it has one (src/parts/seat.js) – so a finger on the spacer chooses the part, and the part's show moves both.
+ * @param {PlacedPart} p
+ */
+export function partMeshes(p) {
+  const look = lookOf(p.paint), mesh = p.def.build(look);
+  if (p.spacer) mesh.add(spacerLook(p.spacer, look).translateY(-p.spacer.height));
+  return mesh;
+}
 
 /** True for a mesh that is (or is inside) one of the robot's lights. */
 const isLight = mesh => { for (let o = mesh; o; o = o.parent) if (LIGHTS.includes(o.name)) return true; return false; };
@@ -76,12 +77,16 @@ export function buildRobot(data, report) {
     for (const s of mainShapes) {
       own.colliders.push({ ...s, mass: p.def.mass / mainShapes.length, matrix: toOwn.clone().multiply(p.matrix).multiply(shapeMatrix(s)) });
     }
+    if (p.spacer) {                                   // the spacer stands on the socket, under the part, in the socket's body
+      const { mass, ...s } = spacerShape(p.spacer), seat = p.matrix.clone().multiply(new Matrix4().makeTranslation(0, -p.spacer.height, 0));
+      own.colliders.push({ ...s, mass, matrix: toOwn.clone().multiply(seat).multiply(shapeMatrix(s)) });
+    }
     for (const [name, link] of Object.entries(p.def.links)) {
       const key = `${p.n}:${name}`, pivot = inverse.get(key).clone().multiply(p.matrix).multiply(new Matrix4().makeTranslation(...link.pos));
       for (const s of link.collider) bodies.get(key).colliders.push({ ...s, mass: link.mass / link.collider.length, matrix: pivot.clone().multiply(shapeMatrix(s)) });
     }
     try {
-      const mesh = p.def.build(lookOf(p.paint));
+      const mesh = partMeshes(p);
       mesh.updateMatrixWorld(true);
       // each moving piece's meshes go into its own body node, keeping where they were on the part
       // (all pieces are found first: one piece may sit inside another, e.g. a finger on an arm)

@@ -170,3 +170,17 @@ export const rubber = () => cached('rubber', () => new MeshStandardNodeMaterial(
 /** Glossy black glass (visors, screens). */
 export const glass = () => cached('glass', () =>
   new MeshPhysicalNodeMaterial({ color: 0x05070a, metalness: 0, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 }));
+
+/**
+ * The materials a part paints itself with: main (gem coat or bare metal), metal (joints, trim), stripe (the
+ * stripes' gem, or null for none), `pattern`, the stripes' pattern key (see src/gfx/stripes.js) – and `glow`, the
+ * colour (a number) of the part's own lights, for parts that have some (the brain's eyes).
+ * @param {Paint} paint
+ */
+export const lookOf = paint => ({
+  main: Object.hasOwn(GEMS, paint.main) ? gem(paint.main) : metal(paint.main),
+  metal: metal(paint.metal),
+  stripe: paint.stripe ? gem(paint.stripe.color) : null,
+  pattern: paint.stripe?.pattern ?? null,
+  glow: GLOWS[paint.glow] ?? GLOWS.cyan,
+});

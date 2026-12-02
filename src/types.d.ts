@@ -129,7 +129,10 @@ type Game = {
 /* ---- the workshop's shared pieces (each is whatever its maker returns) ---- */
 
 /** A part of a built robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
-type PlacedPart = { n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string };
+type PlacedPart = { n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null };
+
+/** The spacer a part sits on where it would sink into its parent: its height and its socket's size (src/parts/seat.js). */
+type Spacer = { height: number; size: string };
 
 /** A robot as built: its cleaned data, its three.js group, its parts and bodies (src/parts/build.js). */
 type Built = ReturnType<typeof import('./parts/build.js').buildRobot>;

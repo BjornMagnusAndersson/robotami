@@ -4,16 +4,16 @@
 
      data      cleanRobot / buildRobot never throw, never change what was saved, report only the ids we broke
                on purpose (RA-S06), and give a robot that follows its own rules
-     shape     every part is drawn exactly where it was placed, sits on its socket (no gap, not sunk in), and each
-               body's physics shapes cover its meshes
+     shape     every part is drawn exactly where it was placed, sits on its socket or on its spacer (no gap, not sunk
+               in), and each body's physics shapes cover its meshes (a spacer's too)
      wires     every wire gets a route of real numbers through bodies that exist
      physics   a few seconds in the test hall with random driving, arm moves, plugs pulled and "start again": no
                broken numbers, nothing flies off or shoots away, nothing falls through the floor, joints hold, the
                same inputs give the same result, and "start again" puts it back on the start spot, standing still
 
    Those are BUGS: the test (tools/test/fuzz.test.mjs) fails on any of them. Two more things are only NOTES for the
-   workshop's design – "weird is allowed", so they don't fail by themselves: a part that overlaps its parent (the
-   test keeps the list of known ones: a new one must be looked at) and a cable that runs through the robot (cables
+   workshop's design – "weird is allowed", so they don't fail by themselves: a part that overlaps its parent (none
+   should: a part that would sink in sits on a spacer, src/parts/seat.js) and a cable that runs through the robot (cables
    are routed round the parts; the test only limits how many still pass through on their way – one that runs into a
    part covering its port can't be helped).
 
@@ -26,8 +26,9 @@
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { fileURLToPath } from 'node:url';
 import { PARTS } from '../src/parts/index.js';
-import { cleanRobot, placeParts, MAX_PARTS, STRIPES } from '../src/parts/robot.js';
-import { buildRobot, lookOf } from '../src/parts/build.js';
+import { cleanRobot, MAX_PARTS, STRIPES } from '../src/parts/robot.js';
+import { buildRobot, partMeshes } from '../src/parts/build.js';
+import { fitOnSocket, spacerShape, OVERLAP } from '../src/parts/seat.js';
 import { GEMS, METALS } from '../src/gfx/paint.js';
 import { createRng } from '../src/core/rng.js';
 import { createWorld, GRAVITY } from '../src/sim/world.js';
@@ -38,7 +39,6 @@ import { LAYOUT } from '../src/scenes/hall.js';
 import { addToys } from '../src/sim/toys.js';
 import { TOL, cableFindings } from './validate.mjs';
 
-export const OVERLAP = 0.2;          // a part may reach this far into its parent (units; 2 cm) before it counts as overlapping
 const SECONDS = 4;                   // how long each robot is driven
 const STEPS = SECONDS * 60;
 // What counts as broken physics. Servos have a strength limit (B-002), so a servo told to swing a long, heavy chain
@@ -226,64 +226,6 @@ export function cleanFindings(robot) {
   return out;
 }
 
-const clouds = new Map();
-/**
- * The corner points of every separate shape of a part at rest (each mesh, each copy of an instanced mesh, each shape
- * glued into a baked piece), in the part's own space: a list of point lists. Built once per part.
- */
-function shapesOf(def) {
-  if (clouds.has(def.id)) return clouds.get(def.id);
-  const root = def.build(lookOf(def.paint)), list = [], m = new Matrix4(), v = new Vector3();
-  root.updateMatrixWorld(true);
-  root.traverse(o => {
-    if (!o.isMesh) return;
-    const pos = o.geometry.attributes.position, glued = o.geometry.userData.pieces;
-    if (glued) {                                       // a baked piece (gfx/merge.js): each glued shape's box corners
-      for (const b of glued) list.push(Array.from({ length: 8 }, (_, j) => new Vector3(j & 1 ? b.max.x : b.min.x, j & 2 ? b.max.y : b.min.y, j & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld)));
-      return;
-    }
-    for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
-      if (o.isInstancedMesh) o.getMatrixAt(i, m).premultiply(o.matrixWorld); else m.copy(o.matrixWorld);
-      list.push(Array.from({ length: pos.count }, (_, j) => v.fromBufferAttribute(pos, j).applyMatrix4(m).clone()));
-    }
-  });
-  clouds.set(def.id, list);
-  return list;
-}
-
-/** The box round a list of points, after moving them by matrix m (optional). */
-function boxOf(points, m) {
-  const box = new Box3(), v = new Vector3();
-  for (const p of points) box.expandByPoint(m ? v.copy(p).applyMatrix4(m) : p);
-  return box;
-}
-
-const fits = new Map();
-/**
- * How a part sits on a socket of its parent: { depth, lift }. Measured in the child's own frame, where the socket's
- * surface is the plane y = 0 and the child stands on it – so a socket on a slanted or rounded surface is judged
- * along its own normal, not along the world's axes. depth = the deepest any one shape of the child reaches into any
- * one shape of the parent (their boxes in that frame; the smallest overlap of the three directions). lift = how
- * far the child's lowest point is above the socket (below 0: sunk in). Remembered per parent, socket, child and turn.
- */
-export function fitOnSocket(parent, socketId, child, turn) {
-  const key = `${parent.id}.${socketId}<${child.id}@${turn}`;
-  if (fits.has(key)) return fits.get(key);
-  const { parts } = placeParts({ parts: [{ n: 1, part: parent.id }, { n: 2, part: child.id, on: [1, socketId], turn }] });
-  const toChild = parts[1].matrix.clone().invert();
-  const mine = shapesOf(child).map(p => boxOf(p)), theirs = shapesOf(parent).map(p => boxOf(p, toChild));
-  let depth = 0;
-  for (const a of mine) {
-    for (const b of theirs) {
-      depth = Math.max(depth, Math.min(Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x),
-        Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y), Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z)));
-    }
-  }
-  const fit = { depth, lift: Math.min(...mine.map(b => b.min.y)) };
-  fits.set(key, fit);
-  return fit;
-}
-
 /** "1.23, 4.56, 7.89" for a vector. */
 const show = v => [v.x, v.y, v.z].map(n => n.toFixed(2)).join(', ');
 
@@ -300,7 +242,7 @@ export const CHECKS = {
     const out = [];
     built.group.updateMatrixWorld(true);
     for (const p of built.parts) {
-      const mesh = p.def.build(lookOf(p.paint)), is = new Box3();
+      const mesh = partMeshes(p), is = new Box3();
       mesh.applyMatrix4(p.matrix);
       mesh.updateMatrixWorld(true);
       const should = new Box3().setFromObject(mesh, true);
@@ -314,7 +256,7 @@ export const CHECKS = {
     return out;
   },
 
-  /** Every part touches its socket: no gap and not sunk in (measured along the socket's own normal). */
+  /** Every part touches its socket, or the spacer it sits on: no gap and not sunk in (along the socket's own normal). */
   seated(built) {
     const byN = new Map(built.robot.parts.map(p => [p.n, p]));
     return built.robot.parts.filter(p => p.on).flatMap(p => {
@@ -336,6 +278,11 @@ export const CHECKS = {
           at.set(...(s.pos ?? [0, 0, 0])).add(is.set(...pivot)).applyMatrix4(p.matrix);
           if (!has(key, s)) out.push(`solid: part ${p.n} (${p.def.id}): no ${s.type} at ${show(at)} in body ${key}`);
         }
+      }
+      if (p.spacer) {                                  // the spacer: under the part, in the body of the socket it stands on
+        const s = spacerShape(p.spacer);
+        at.set(...s.pos).add(is.set(0, -p.spacer.height, 0)).applyMatrix4(p.matrix);
+        if (!has(p.group, s)) out.push(`solid: part ${p.n} (${p.def.id}): its spacer has no ${s.type} at ${show(at)} in body ${p.group}`);
       }
     }
     return out;

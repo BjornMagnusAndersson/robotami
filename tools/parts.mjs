@@ -5,6 +5,7 @@
      npm run parts -- robot --out=tools/robot.png   → the starter robot alone, bigger
      npm run parts -- stripes              → the starter robot in every stripe pattern
      npm run parts -- builds               → the example robots built from wheels and bodies (tools/builds.mjs)
+     npm run parts -- spacers              → robots with parts that would sink into their parent, on their spacers
      npm run parts -- cables               → robots with their cables, front, side and back: the starter, the example
                                              builds and a few weird fuzz robots (--robots=starter,crane,fuzz:1:9 picks them)
      npm run parts -- claw --px=500        → bigger cells (pixels per cell), to look closer

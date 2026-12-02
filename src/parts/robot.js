@@ -9,7 +9,8 @@
                 … ],
        wires: [ { from: 3, to: 1 } ] }                                    power: source n → part n
    n numbers a part inside its robot (wires point at it); it is never reused.
-   turn = quarter turns (0–3) around the socket's normal.
+   turn = quarter turns (0–3) around the socket's normal. A part that would sink into its parent sits on a spacer,
+   which is not saved: it follows from the parent, the socket, the part and its turn (src/parts/seat.js).
    paint = { main, metal, stripe: { pattern, color } | null, glow? }; missing slots use the part's own default
    (glow = the colour of the part's own lights, a key of GLOWS; left out = cyan).
    Only ids are saved (part, socket, colour), so NEVER rename one (RA-S06 when one is gone).
@@ -22,6 +23,7 @@
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { PARTS } from './registry.js';
+import { onSocket, spacerOf } from './seat.js';
 import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
 
 export const ROBOT_VERSION = 1;
@@ -101,26 +103,11 @@ export function cleanRobot(r, report) {
   return out;
 }
 
-const UP = new Vector3(0, 1, 0);
-const H = Math.SQRT1_2;
-// quarter turns about +Y as exact quaternions (no sin/cos), so every browser places parts on the very same bits
-const QUARTER_TURNS = [[0, 0, 0, 1], [0, H, 0, H], [0, 1, 0, 0], [0, H, 0, -H]];
-
-/**
- * The matrix that puts a part on a socket: origin at the socket, +Y along its normal, then `turn` quarter turns.
- * @param {Socket} socket
- * @param {number} turn
- */
-export function onSocket(socket, turn) {
-  const align = new Quaternion().setFromUnitVectors(UP, new Vector3(...socket.normal));
-  const spin = new Quaternion(...QUARTER_TURNS[turn]);
-  return new Matrix4().compose(new Vector3(...socket.pos), align.multiply(spin), new Vector3(1, 1, 1));
-}
-
 /**
  * Where every part of a (cleaned) robot sits, and its rigid groups.
- * Returns { parts: [{ n, def, paint, matrix, group }], groups: Map key → { key, frame, parent, joint } }.
- * matrix = the part in robot space; group = the key of the rigid group it belongs to;
+ * Returns { parts: [{ n, def, paint, matrix, group, spacer }], groups: Map key → { key, frame, parent, joint } }.
+ * matrix = the part in robot space (on its spacer, if it has one); group = the key of the rigid group it belongs to;
+ * spacer = the spacer it sits on when it would sink into its parent ({ height, size }, or null: src/parts/seat.js);
  * frame = the group's frame in robot space (a shift); joint = { part n, link name, link def, axis in robot space }.
  * @param {SavedRobot} robot  a cleaned robot (cleanRobot)
  */
@@ -130,14 +117,15 @@ export function placeParts(robot) {
   const placed = new Map();
   for (const p of robot.parts) {
     const def = PARTS.get(p.part);
-    let matrix = new Matrix4(), group = MAIN;
+    let matrix = new Matrix4(), group = MAIN, spacer = null;
     if (p.on) {
       const parent = placed.get(p.on[0]);
       const socket = parent.def.sockets.find(s => s.id === p.on[1]);
-      matrix = parent.matrix.clone().multiply(onSocket(socket, p.turn));
+      spacer = spacerOf(parent.def, socket, def, p.turn);
+      matrix = parent.matrix.clone().multiply(onSocket(socket, p.turn, spacer?.height));
       group = socket.link ? `${parent.n}:${socket.link}` : parent.group;
     }
-    const part = { n: p.n, def, paint: p.paint, matrix, group };
+    const part = { n: p.n, def, paint: p.paint, matrix, group, spacer };
     placed.set(p.n, part);
     const turn = new Quaternion().setFromRotationMatrix(matrix);
     for (const [name, link] of Object.entries(def.links)) {

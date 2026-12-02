@@ -5,7 +5,8 @@
    and bloom on the glowing bits. Address: ?only=<family>, ?only=robot (the starter robot alone, bigger), ?only=stripes (the starter robot in
    every stripe pattern, in two colour combinations), ?only=builds (the example robots of tools/builds.mjs) or ?only=cables (robots
    with their cables, from the front, the side and the back: the starter, the example builds and a few weird fuzz robots that
-   tools/parts.mjs writes into robots.json); &px=<pixels per cell> draws bigger cells. */
+   tools/parts.mjs writes into robots.json), ?only=spacers (parts that would sink into their parent, on the spacers they
+   get: src/parts/seat.js); &px=<pixels per cell> draws bigger cells. */
 import { Scene, Group, OrthographicCamera, DirectionalLight, HemisphereLight, Box3, Vector3, Color, MeshStandardNodeMaterial, RenderPipeline } from 'three/webgpu';
 import { pass, mrt, output, emissive, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -13,7 +14,8 @@ import { startRenderer } from '../src/gfx/renderer.js';
 import { cylinder } from '../src/gfx/shapes.js';
 import { createShop } from '../src/scenes/shop.js';
 import { PARTS } from '../src/parts/index.js';
-import { buildRobot, lookOf } from '../src/parts/build.js';
+import { buildRobot } from '../src/parts/build.js';
+import { lookOf } from '../src/gfx/paint.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { BUILDS } from './builds.mjs';
 import { createWires } from '../src/gfx/cable.js';
@@ -33,6 +35,16 @@ const PX = Number(ASK.get('px')) || (ONLY === 'robot' ? 520 : 250);   // pixels 
 const PATTERNS = ['racing', 'twin', 'pin', 'bands', 'chevron'];
 const COMBOS = [{ main: 'sapphire', metal: 'brass', color: 'pearl' }, { main: 'onyx', metal: 'copper', color: 'rose-quartz' }];
 
+// the spacer sheet: robots with parts that would sink into their parent, so they sit on spacers
+const SPACED = {
+  "a wheel and a claw on the 3-wheeler's sides": [{ n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+    { n: 3, part: 'mover-wheel', on: [1, 'left'], turn: 0 }, { n: 4, part: 'claw', on: [1, 'right'], turn: 0 }],
+  "a battery and a spinner on the 4-wheeler's corners": [{ n: 1, part: 'chassis-car4' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+    { n: 3, part: 'power-aa', on: [1, 'top-front-left'], turn: 0 }, { n: 4, part: 'spinner', on: [1, 'top-back-right'], turn: 0 }],
+  "a box on the brain's top": [{ n: 1, part: 'chassis-plate' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 }, { n: 3, part: 'chassis-box', on: [2, 'top'], turn: 0 }],
+  'a plate on the 3-wheeler, the brain on it': [{ n: 1, part: 'chassis-car3' }, { n: 2, part: 'chassis-plate', on: [1, 'top'], turn: 0 }, { n: 3, part: 'brain', on: [2, 'top'], turn: 0 }],
+};
+
 /** The starter robot with every part painted the same (or in its own paints when paint is null). */
 const paintedRobot = paint => ({ ...starterRobot(), parts: starterRobot().parts.map(p => ({ ...p, paint: paint ?? p.paint })) });
 
@@ -50,6 +62,9 @@ async function rows() {
   if (ONLY === 'robot') return [robot([null]), robot([STRIPED])];
   if (ONLY === 'builds') {
     return Object.entries(BUILDS).map(([label, make]) => ({ label, make: () => buildRobot(make(), console.error).group, paints: [null] }));
+  }
+  if (ONLY === 'spacers') {
+    return Object.entries(SPACED).map(([label, parts]) => ({ label, make: () => buildRobot({ id: label, parts, wires: [] }, console.error).group, paints: [null] }));
   }
   if (ONLY === 'stripes') {
     return PATTERNS.map(pattern => ({
