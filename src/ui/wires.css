@@ -33,6 +33,7 @@
 .w-port.target::before { inset: 2px; border-width: 6px; animation-duration: 2s; }
 .w-port.target::after { background: radial-gradient(circle, color-mix(in srgb, var(--c) 70%, transparent) 0 30%, transparent 70%); }
 @keyframes w-turn { to { transform: rotate(1turn); } }
+body[data-rest] .w-port::before { animation-play-state: paused; }       /* resting: the rings stop turning (src/core/pace.js) */
 @keyframes w-dead { 50% { border-color: var(--warning); filter: drop-shadow(0 0 8px var(--warning)); } }
 @keyframes w-call { 50% { transform: scale(1.25); border-color: var(--c); } }
 @media (prefers-reduced-motion: reduce) { .w-port::before, .w-port::after { animation: none !important; } }

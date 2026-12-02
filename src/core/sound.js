@@ -11,6 +11,11 @@
    unlock() when "Byrja" is tapped (the menu does too). Until then, and
    forever if Web Audio can't start (RA-A03), every call does nothing.
 
+   Battery: a running audio context keeps the iPad's sound hardware
+   awake even while it only plays silence. After NAP seconds with
+   nothing to hear it is paused ("a nap"); the next touch wakes it, and
+   a sound asked for while it is paused plays as soon as it is awake.
+
    Each recipe in SOUNDS plays into any audio context, so the smoke test
    renders the very same recipes into an OfflineAudioContext
    (renderSound) to check each one stays well below the ceiling, is
@@ -23,6 +28,7 @@ const RATE = 44100;               // samples per second for the offline check
 const KNEE = 0.6;                 // the limiter leaves everything below this untouched…
 const CEILING = 0.98;             // …and bends louder peaks smoothly towards this, never above
 const REPEAT_GAP = 0.03;          // the same sound again within 30 ms is skipped (a burst of hits stays one sound)
+const NAP = 30;                   // seconds with nothing to hear before the sound hardware is paused (battery)
 
 /** Set a gain to a quick rise then a smooth fade: up to peak in `attack` s, then down to silence over `decay` s. */
 function envelope(param, t, peak, attack, decay) {
@@ -287,6 +293,7 @@ let humSpeed = 0;           // the speed the hum was last set to
 let enabled = true;         // settings.sound
 let volume = 1;             // settings.volume, 0.1–1
 const lastPlayed = {};      // sound name (+ pitch) → context time it last started
+let heard = 0;              // when something could last be heard (page clock, ms): the nap waits NAP seconds from then
 
 /** The volume setting as a gain: squared, so the steps sound even to the ear; 0 when sound is off. */
 const volumeGain = () => (enabled ? volume * volume : 0);
@@ -297,7 +304,15 @@ const volumeGain = () => (enabled ? volume * volume : 0);
  */
 function wake() {
   if (!ac || !enabled || ac.state === 'running' || document.hidden) return Promise.resolve();
-  return ac.resume().catch(e => RA.report('RA-A03', 'resume', e));
+  return ac.resume().then(heardNow, e => RA.report('RA-A03', 'resume', e));
+}
+
+/** Something can be heard (or is about to be): the next nap waits NAP seconds from now. */
+function heardNow() { heard = performance.now(); }
+
+/** Checked every few seconds: nothing heard for NAP seconds and the motor hum quiet, so the context pauses. */
+function napIfQuiet() {
+  if (ac.state === 'running' && humSpeed < 0.01 && performance.now() - heard > NAP * 1000) ac.suspend().catch(() => {});
 }
 
 /** Pause sound while the game is in the background (saves battery); resume when it comes back. */
@@ -321,8 +336,10 @@ export function unlock() {
     chain = buildChain(ac);
     chain.volume.gain.value = volumeGain();
     document.addEventListener('visibilitychange', onVisibility);
-    // iPad Safari can leave the context paused after a phone call or the lock screen: any later tap resumes it
-    addEventListener('pointerup', wake, { passive: true });
+    // iPad Safari can leave the context paused after a phone call or the lock screen, and it naps when quiet: any later
+    // touch resumes it (already as the finger goes down, so a tap's sound is ready by the time the tap is over)
+    for (const type of ['pointerdown', 'pointerup']) addEventListener(type, wake, { passive: true });
+    setInterval(napIfQuiet, 5000);
     return wake();
   } catch (e) { failed = true; ac = null; RA.report('RA-A03', '', e); return Promise.resolve(); }
 }
@@ -341,10 +358,17 @@ const live = () => ac !== null && enabled && ac.state === 'running';
 
 /**
  * Play one sound from SOUNDS by name. gain (0–1) makes it quieter; pitch (Hz) is for sounds that take one ('note').
- * Does nothing when silent or not started.
+ * Does nothing when silent or not started; while the context naps it is woken and the sound plays once it is awake.
  */
 export function play(name, gain = 1, pitch) {
-  if (!live() || !SOUNDS[name]) return;
+  if (!ac || !enabled || !SOUNDS[name]) return;
+  if (live()) sound(name, gain, pitch);
+  else wake().then(() => { if (live()) sound(name, gain, pitch); });
+}
+
+/** Play a sound now (the context is running). */
+function sound(name, gain, pitch) {
+  heardNow();
   const t = ac.currentTime, key = pitch ? name + pitch : name;      // two different notes may sound together
   if (t - (lastPlayed[key] ?? -1) < REPEAT_GAP) return;
   lastPlayed[key] = t;
@@ -361,11 +385,13 @@ export const hum = {
   /** Speed 0–1 (0 = quiet). Cheap enough for every frame: small changes are skipped, nothing new is made. */
   set(speed) {
     speed = speed < 0 ? 0 : speed > 1 ? 1 : speed;
-    if (!live() || Math.abs(speed - humSpeed) < 0.01) return;
+    if (!live()) { if (speed > 0.01) wake(); return; }
+    if (Math.abs(speed - humSpeed) < 0.01) return;
     humNodes ??= RA.guard('RA-A03', 'hum', () => buildHum(ac, chain.input), false);
     if (!humNodes) return;
     humSpeed = speed;
     setHum(humNodes, speed, ac.currentTime);
+    heardNow();                                       // the nap waits until the hum has been quiet for a while
   },
 };
 

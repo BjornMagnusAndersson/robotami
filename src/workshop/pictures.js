@@ -1,21 +1,46 @@
 /* ---------------------------------------------------------------
-   Pictures of the parts for the build screen's tray. Each part is
-   drawn once, in its own paint, by the game's one renderer into a
+   Pictures of parts (the build screen's tray) and of whole robots (the
+   garage's cards). Each is drawn by the game's one renderer into a
    small picture of its own – lit like the bay (its reflections, a
-   warm key light, a cool rim light) – and kept as an image the tiles
-   show. They are made one after the other in the background, starting
-   while the title shows, so opening the tray never waits or stutters.
+   warm key light, a cool rim light) – and kept as an image to show.
+   They are made one after the other in the background (a part's
+   picture once, starting while the title shows), so opening the tray
+   never waits or stutters. A robot's picture is made when asked for;
+   the garage asks again when the robot has changed.
 
    The renderer draws into a picture in linear light, without the
    screen's tone mapping, so the pixels are developed here the way the
    picture pipeline develops the screen (the same neutral tone mapping,
    then sRGB).
+
+   The parts' pictures are kept between starts (the browser's Cache
+   Storage, 'robotami-pictures', one PNG per part and game build), so
+   they are drawn only once per update of the game, not every start.
+   Pictures of older builds are thrown away.
    --------------------------------------------------------------- */
 import { Scene, PerspectiveCamera, DirectionalLight, HemisphereLight, RenderTarget, HalfFloatType, Box3, Sphere, Vector3, Color, DataUtils } from 'three/webgpu';
-import { lookOf, disposeRobot } from '../parts/build.js';
+import { lookOf, buildRobot, disposeRobot } from '../parts/build.js';
 
-const SIZE = 192;                                        // pixels across a picture (a tile shows it at about half that)
+const PART_SIZE = 192;                                   // pixels across a part's picture (a tile shows it at about half that)
+const ROBOT_SIZE = 256;                                  // pixels across a robot's picture (a garage card shows it at about half that)
+const ROBOT_DRAWN = 384;                                 // a robot is drawn bigger, then cut to its own outline and shrunk to ROBOT_SIZE
 const VIEW = new Vector3(0.95, 0.7, 1.5).normalize();     // where the camera looks from: in front, to the right, a little above
+const STORE = 'robotami-pictures';                       // the kept part pictures (src/web/sw.js leaves this cache alone)
+
+/** Where part `id`'s picture is kept: under this build's id, so a new build (new looks) makes them again. */
+const keptAt = id => `pictures/${RA.build}/${id}.png`;
+
+/**
+ * The kept pictures: Cache Storage, opened once; pictures of other builds are thrown away. A promise of the cache,
+ * or of null where there is none (an old browser, a page not served over https): then pictures are just drawn.
+ */
+function openKept() {
+  if (!globalThis.caches) return Promise.resolve(null);
+  return caches.open(STORE).then(async store => {
+    for (const old of await store.keys()) if (!old.url.includes(`/pictures/${RA.build}/`)) store.delete(old);
+    return store;
+  }).catch(() => null);
+}
 
 /** Linear light (0 … any) to an sRGB byte. */
 const toByte = v => Math.round(255 * Math.min(1, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
@@ -36,7 +61,7 @@ function neutral(c) {
 /**
  * Set up the picture maker. renderer = the game's renderer; environment = the bay's reflections (the shop scene's
  * environment map); prepare(object, scene) = makes an object's materials ready on the GPU (main.js's compile queue).
- * Returns { of(def) }: a promise of a part's picture as an image address (or null if it couldn't be made: RA-G04).
+ * Returns { of(def), robot(data) }: promises of pictures as image addresses (or null if one couldn't be made: RA-G04).
  */
 export function createPictures({ renderer, environment, prepare }) {
   const scene = new Scene();
@@ -46,29 +71,42 @@ export function createPictures({ renderer, environment, prepare }) {
   rim.position.set(-7, 4, -6);
   scene.add(key, rim, new HemisphereLight(0x9fc0ff, 0x2a2622, 0.7));
   const camera = new PerspectiveCamera(24, 1, 0.1, 200);
-  const target = new RenderTarget(SIZE, SIZE, { type: HalfFloatType, samples: 4 });
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
-  const pen = canvas.getContext('2d'), image = pen.createImageData(SIZE, SIZE);
   const clear = new Color(), pixel = [0, 0, 0];
+  const sheets = new Map();                            // size → { target, canvas, pen, image }: where pictures of that size are drawn
   const made = new Map();                              // part id → promise of its picture
-  let queue = Promise.resolve();                       // one picture at a time
+  const kept = openKept();
+  const waiting = [];                                  // picture jobs not started yet: { detail, job, done, first }
+  let busy = false;                                    // a picture is being made (one at a time)
+  let fitted = null;                                   // the canvas a robot's picture is cut and shrunk into (made the first time)
 
-  /** Draw part `def` and return its picture's address. */
-  async function draw(def) {
-    const part = def.build(lookOf(def.paint));
-    // a loose wheel spins about its own +Y, so lying flat it looks like a puck: stand it up as it sits on a robot's left side
-    if (def.family === 'mover' && Object.values(def.links).some(l => l.joint === 'motor' && l.axis[1] === 1)) part.rotation.z = -Math.PI / 2;
-    scene.add(part);
-    part.updateMatrixWorld(true);
-    const ball = new Box3().setFromObject(part).getBoundingSphere(new Sphere());
+  /** The render target and canvas for pictures `size` pixels across (made the first time). */
+  function sheet(size) {
+    if (!sheets.has(size)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const pen = canvas.getContext('2d');
+      sheets.set(size, { target: new RenderTarget(size, size, { type: HalfFloatType, samples: 4 }), canvas, pen, image: pen.createImageData(size, size) });
+    }
+    return sheets.get(size);
+  }
+
+  /**
+   * Draw `object` (a part or a robot, already built) into a picture `size` pixels across; returns it as a PNG (a Blob). With
+   * `fit`, the picture is cut to the object's own outline and shrunk into one `fit` pixels across (so a tall, thin
+   * robot fills its card as well as a wide one).
+   */
+  async function draw(object, size, fit = 0) {
+    const { target, canvas, pen, image } = sheet(size);
+    scene.add(object);
+    object.updateMatrixWorld(true);
+    const ball = new Box3().setFromObject(object).getBoundingSphere(new Sphere());
     const distance = ball.radius / Math.sin((camera.fov * Math.PI) / 360);
     camera.position.copy(ball.center).addScaledVector(VIEW, distance);
     camera.near = distance / 10; camera.far = distance * 3;
     camera.updateProjectionMatrix();
     camera.lookAt(ball.center);
     try {
-      await prepare(part, scene);
+      await prepare(object, scene);
       renderer.getClearColor(clear);
       const alpha = renderer.getClearAlpha();
       renderer.setClearColor(0x000000, 0);
@@ -76,22 +114,73 @@ export function createPictures({ renderer, environment, prepare }) {
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
       renderer.setClearColor(clear, alpha);
-      develop(await renderer.readRenderTargetPixelsAsync(target, 0, 0, SIZE, SIZE));
-    } finally { disposeRobot(part); }
+      develop(await renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size), image, size);
+    } finally { disposeRobot(object); }
     pen.putImageData(image, 0, 0);
-    return URL.createObjectURL(await new Promise(done => canvas.toBlob(done)));
+    const picture = fit ? cut(canvas, image, fit) : canvas;
+    return new Promise(done => picture.toBlob(done));
+  }
+
+  /** Cut a drawn picture to what isn't see-through, with a small margin, and shrink it into a canvas `fit` pixels across. */
+  function cut(canvas, image, fit) {
+    const size = canvas.width;
+    let x0 = size, y0 = size, x1 = -1, y1 = -1;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (image.data[(y * size + x) * 4 + 3] < 8) continue;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (!fitted) { fitted = document.createElement('canvas'); fitted.width = fitted.height = fit; }
+    const pen = fitted.getContext('2d');
+    pen.clearRect(0, 0, fit, fit);
+    if (x1 < 0) return fitted;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, scale = fit / (Math.max(w, h) * 1.06);
+    pen.drawImage(canvas, x0, y0, w, h, (fit - w * scale) / 2, (fit - h * scale) / 2, w * scale, h * scale);
+    return fitted;
+  }
+
+  /** Draw a part as it comes from the catalogue, in its own paint; returns its picture (a PNG Blob). */
+  function drawPart(def) {
+    const part = def.build(lookOf(def.paint));
+    // a loose wheel spins about its own +Y, so lying flat it looks like a puck: stand it up as it sits on a robot's left side
+    if (def.family === 'mover' && Object.values(def.links).some(l => l.joint === 'motor' && l.axis[1] === 1)) part.rotation.z = -Math.PI / 2;
+    return draw(part, PART_SIZE);
   }
 
   /**
-   * Turn the drawn pixels (half floats, linear light, edges mixed with the see-through background) into the image:
+   * Put a picture job in the line; it gives a promise of its picture. One is made at a time; a `first` job (a robot
+   * he is looking at in the garage) goes ahead of the parts still waiting. A picture that can't be made is logged
+   * (RA-G04) and is null.
+   */
+  function inLine(detail, job, first = false) {
+    return new Promise(done => {
+      const at = first ? waiting.findIndex(w => !w.first) : -1;
+      waiting.splice(at < 0 ? waiting.length : at, 0, { detail, job, done, first });
+      next();
+    });
+  }
+
+  /** Make the next picture in the line, if none is being made now. */
+  async function next() {
+    if (busy || !waiting.length) return;
+    busy = true;
+    const { detail, job, done } = waiting.shift();
+    try { done(await job()); } catch (e) { RA.report('RA-G04', detail, e); done(null); }
+    busy = false;
+    next();
+  }
+
+  /**
+   * Turn the drawn pixels (half floats, linear light, edges mixed with the see-through background) into `image`:
    * tone mapped, sRGB, rows top to bottom. WebGL reads the picture bottom row first, WebGPU top row first.
    */
-  function develop(data) {
+  function develop(data, image, size) {
     const flip = !renderer.backend.isWebGPUBackend;
-    for (let y = 0; y < SIZE; y++) {
-      const row = flip ? SIZE - 1 - y : y;
-      for (let x = 0; x < SIZE; x++) {
-        const from = (row * SIZE + x) * 4, to = (y * SIZE + x) * 4, a = DataUtils.fromHalfFloat(data[from + 3]);
+    for (let y = 0; y < size; y++) {
+      const row = flip ? size - 1 - y : y;
+      for (let x = 0; x < size; x++) {
+        const from = (row * size + x) * 4, to = (y * size + x) * 4, a = DataUtils.fromHalfFloat(data[from + 3]);
         for (let i = 0; i < 3; i++) pixel[i] = a > 0.004 ? DataUtils.fromHalfFloat(data[from + i]) / a : 0;
         neutral(pixel);
         for (let i = 0; i < 3; i++) image.data[to + i] = toByte(pixel[i]);
@@ -100,11 +189,38 @@ export function createPictures({ renderer, environment, prepare }) {
     }
   }
 
+  /**
+   * Part `def`'s picture as an image address: the kept one if there is one, otherwise drawn (in the line) and kept for
+   * the next start. Keeping is not important: if it fails, the picture is simply drawn again next time. Null if the
+   * picture couldn't be made.
+   */
+  async function partPicture(def) {
+    const store = await kept, at = keptAt(def.id);
+    const hit = await store?.match(at).catch(() => null);
+    if (hit) return URL.createObjectURL(await hit.blob());
+    const png = await inLine(def.id, () => drawPart(def));
+    if (!png) return null;
+    store?.put(at, new Response(png, { headers: { 'content-type': 'image/png' } })).catch(() => {});
+    return URL.createObjectURL(png);
+  }
+
   return {
     /** A promise of part `def`'s picture (an image address, or null if it couldn't be made); each is made once. */
     of(def) {
-      if (!made.has(def.id)) made.set(def.id, queue = queue.then(() => draw(def)).catch(e => { RA.report('RA-G04', def.id, e); return null; }));
+      if (!made.has(def.id)) made.set(def.id, partPicture(def).catch(e => { RA.report('RA-G04', def.id, e); return null; }));
       return made.get(def.id);
+    },
+    /**
+     * A promise of a picture of a whole robot (saved-robot data), made now: the caller keeps it, and frees an old one
+     * with URL.revokeObjectURL when the robot has changed. Null if it couldn't be made, or if the robot has no part
+     * this game knows (nothing to draw).
+     */
+    robot(data) {
+      return inLine(`robot ${data?.id}`, () => {
+        const built = buildRobot(data, RA.report);
+        if (!built.parts.length) { disposeRobot(built.group); return null; }
+        return draw(built.group, ROBOT_DRAWN, ROBOT_SIZE).then(png => URL.createObjectURL(png));
+      }, true);
     },
   };
 }

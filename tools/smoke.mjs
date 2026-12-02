@@ -17,9 +17,12 @@
    it ends with Hannes's line, with calm motion it is the short version), the build screen (a part dragged onto a
    glowing ring and added with the show, one let go elsewhere, tap-tap, the round menu's turn, mirror, take off and
    info, undo, the limits Hannes explains, saved after a reload), wiring mode (pull a wire out, lay it by drag and by
-   tap-tap, Hannes's hint, undo, saved, the hall drives on it), phone mode (upright and sideways: start, paint, build
-   with tap-tap, wiring, the hall and back, with every button whole on the screen, at least 72 px, not overlapping
-   another, and no text under 16 px), and at the end a short pass of the monkey
+   tap-tap, Hannes's hint, undo, saved, the hall drives on it), the garage (a card per robot with its picture, a new
+   robot from a base, a typed name and the name machine, switching robots, a copy, the bin, a share code copied and
+   pasted back in, a broken code, the 12-robot limit, the last robot, a robot from a newer game), phone mode (upright
+   and sideways: start, paint, build with tap-tap, wiring, the garage, the hall and back, with every button whole on
+   the screen, at least 72 px, not overlapping another, and no text under 16 px), and at the end a short pass of the
+   monkey
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
    whatever day it is run.
@@ -36,6 +39,7 @@ import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 import { runMonkey } from './monkey.mjs';
 import { GIFTS } from '../src/rewards/gifts.js';
+import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
 
@@ -43,8 +47,8 @@ let fails = 0;
 /** Print one check's result. */
 function ok(cond, msg) { fails += cond ? 0 : 1; console.log((cond ? 'PASS ' : 'FAIL ') + msg); }
 
-/** True once the physics chunk (a separate file over 2 MB, loaded in the background after the start) has been fetched. */
-const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/assets/chunk-') && r.decodedBodySize > 2e6));
+/** True once the physics engine (its WebAssembly file, loaded in the background after the start) has been fetched. */
+const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('resource').some(r => /\/assets\/rapier-\w+\.wasm$/.test(r.name)));
 
 /** Console errors, leaving out /favicon.ico (Chrome asks for it on the manifest page we seed from: a test artefact). */
 const consoleErrors = page => page.errors.filter(e => !e.endsWith('/favicon.ico'));
@@ -73,6 +77,43 @@ async function renderSounds(page) {
     }
     return out;
   });
+}
+
+/**
+ * B-026 in the page (tools/smoke.mjs only): a second renderer makes the starter robot's materials ready while the test
+ * hall is built (its environment capture is made and freed). In turn = through the game's line (src/gfx/line.js), as
+ * the game does; otherwise the hall is built in the middle of the compile. Returns the number of failed pipelines.
+ */
+async function compileWhileHallIsBuilt(page, inTurn) {
+  const code = (await build({
+    stdin: {
+      contents: `export * from 'three/webgpu'; export { inTurn } from './src/gfx/line.js'; export { createHall } from './src/scenes/hall.js';
+        export { buildRobot } from './src/parts/build.js'; export { starterRobot } from './src/parts/starter.js'; import './src/parts/index.js';`,
+      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+    },
+    bundle: true, format: 'iife', globalName: 'lineTest', write: false, logLevel: 'error',
+  })).outputFiles[0].text;
+  await page.evaluate(code);
+  return page.evaluate(async useLine => {
+    const T3 = lineTest, failed = [];
+    const log = console.error;
+    console.error = (...a) => { if (String(a[0]).includes('pipeline creation failed')) failed.push(a[0]); else log(...a); };
+    const renderer = new T3.WebGPURenderer({ antialias: false });
+    renderer.toneMapping = T3.NeutralToneMapping;
+    renderer.setSize(400, 300);
+    await renderer.init();
+    const camera = new T3.PerspectiveCamera(38, 4 / 3, 0.3, 200), scene = new T3.Scene();
+    scene.add(new T3.DirectionalLight(0xffffff, 3));
+    const robot = T3.buildRobot(T3.starterRobot(), () => {});
+    scene.add(robot.group);
+    const compiling = T3.inTurn(() => renderer.compileAsync(scene, camera, scene));
+    await new Promise(r => setTimeout(r, 0));             // the compile has started and is between two of its steps
+    await (useLine ? T3.inTurn(() => T3.createHall(renderer)) : T3.createHall(renderer));
+    await compiling;
+    console.error = log;
+    renderer.dispose();
+    return failed.length;
+  }, inTurn);
 }
 
 /** Error codes the game has logged (newest first). */
@@ -348,7 +389,7 @@ try {
   await waitReady(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   const files = JSON.parse(readFileSync(new URL('../docs/sw.js', import.meta.url), 'utf8').match(/const FILES = (\[.*\]);/)[1]);
-  const cache = await page.evaluate(async () => ({ names: await caches.keys(), build: RA.build }));
+  const cache = await page.evaluate(async () => ({ names: (await caches.keys()).filter(n => n !== 'robotami-pictures'), build: RA.build }));
   ok(cache.names.length === 1 && cache.names[0] === 'robotami-' + cache.build, `the offline copy is named after this build (${cache.names})`);
   const stored = await page.evaluate(async name => (await (await caches.open(name)).keys()).length, cache.names[0]);
   ok(stored === files.length, `the offline copy holds every game file (${stored} of ${files.length})`);
@@ -718,6 +759,9 @@ try {
   await start(page);
   await openBuild(page);
   ok(await built('parts') === '9' && JSON.stringify((await savedRobot()).parts) === JSON.stringify(saved.parts), 'after a reload the built robot is still saved, part for part');
+  const kept = await page.evaluate(async () => (await (await caches.open('robotami-pictures')).keys()).filter(r => r.url.includes(`/pictures/${RA.build}/`)).length);
+  ok(kept === PARTS.all().length && await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)),
+    `the tray's pictures are kept between starts, one per part of this build (${kept}), and shown again after the reload`);
   await page.click('#buildOpen');
   ok(await page.locator('#build').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the build screen');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
@@ -792,14 +836,188 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `and causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
-  // 21. phone mode, upright and sideways (src/ui/phone.css): on every screen each button is whole on the screen, at
+  // 21. the garage ("Bílskúr"): a card for each robot (with its picture); a new robot from a base; its name typed and
+  //     spun by the name machine (and shown on the plate in the shop); another robot onto the pad (still there after a
+  //     reload); a copy; thrown into the bin and fetched back; a share code copied and pasted back in as a new robot;
+  //     a broken code (RA-S07); the 12-robot limit; the last robot stays; a robot from a newer game (B-013)
+  page = await newPage(browser, { date: QUIET_DAY });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+  await seed(page, url, {});
+  /** A piece of state the garage shows (data-view, -robots, -pad, -bin, -busy, -code), or null. */
+  const shelf = name => page.locator('#garage').getAttribute(`data-${name}`);
+  /** The save's robots and recycle bin (after the game's short save delay). */
+  const garageSave = async () => {
+    await page.waitForTimeout(500);
+    return page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) ?? 'null'); return { robots: s?.robots ?? [], recycled: s?.recycled ?? [] }; }, KEY);
+  };
+  /** Wait until the robot that came onto the pad is whole (its assembly show is over; up to 30 s). */
+  const padDone = () => page.waitForFunction(() => !('busy' in document.getElementById('garage').dataset), null, { timeout: 30000 }).catch(() => {});
+  /** Error codes other than the ones a step expects. */
+  const otherCodes = async (...expected) => (await codes(page)).filter(c => !expected.includes(c));
+  await start(page);
+  await page.click('#garageOpen');
+  ok(await page.locator('#garage').isVisible() && await says() === T.hannesSays.garageTip && await shelf('view') === 'shelf',
+    'Bílskúr opens the shelf, and Hannes says his robots live here');
+  ok(await page.locator('#garage .gr-card[data-i]').count() === 1 && await page.locator('#garage .gr-card[aria-pressed=true]').getAttribute('data-id') === 'starter'
+    && await page.locator('#paintOpen').isHidden() && await page.locator('#test').isHidden(), 'one card, the robot on the pad, in gold; the other modes and Prófa step aside');
+  ok(await page.waitForFunction(() => document.querySelector('#garage .gr-card[aria-pressed=true] img:not([hidden])')?.naturalWidth > 0, null, { timeout: 30000 }).then(() => true, () => false),
+    'the card shows a picture of the robot');
+
+  // a new robot from the plate: the bases to pick from, then it comes onto the pad with a brain on it
+  await page.click('#garage [data-new]');
+  ok(await shelf('view') === 'bases' && await says() === T.hannesSays.pickBase
+    && await page.locator('#garage [data-base]').count() === PARTS.all().filter(d => d.family === 'chassis').length,
+  '"Nýtt" shows every base to pick from');
+  await page.click('#garage [data-base="chassis-plate"]');
+  let shed = await garageSave();
+  const plateId = shed.robots[0]?.id;
+  ok(await shelf('view') === 'shelf' && await shelf('robots') === '2' && await shelf('pad') === plateId && await says() === T.hannesSays.newRobot,
+    'the new robot comes onto the pad, and Hannes says to build on it');
+  ok(shed.robots.length === 2 && JSON.stringify(shed.robots[0].parts.map(p => p.part)) === '["chassis-plate","brain"]' && shed.robots[1].parts.length === 6
+    && shed.robots[0].name === `${T.garage.unnamed} 2`, `it is saved first, with a brain, named "${shed.robots[0]?.name}"; the starter robot is kept`);
+  ok(await page.locator('#build').getAttribute('data-parts') === '2', 'the pad has the new robot (2 parts)');
+
+  // its name: typed on the keyboard, shown on its card and (with the garage closed) on the plate in the shop
+  await page.locator('#garageName').fill('Þrumu Kalli');
+  await page.locator('#garageName').press('Enter');
+  shed = await garageSave();
+  ok(shed.robots[0].name === 'Þrumu Kalli' && await page.locator('#garage .gr-card[aria-pressed=true] b').textContent() === 'Þrumu Kalli' && await says() === T.hannesSays.nameNew,
+    `a typed name is saved and shown on the card (${shed.robots[0].name})`);
+  await page.click('#garageOpen');
+  ok(await page.locator('#garage').isHidden() && await page.locator('#robotName').isVisible() && await page.locator('#robotName').textContent() === 'Þrumu Kalli'
+    && await page.locator('#test').isVisible(), '"Búið" closes the garage; the name shows on the plate in the shop, and Prófa is back');
+  await page.click('#garageOpen');
+
+  // the name machine: the wheels spin and stop on a first and a second part of a name
+  await padDone();
+  await page.click('#garage [data-act="spin"]');
+  ok(await page.locator('#garage .gr-reels').isVisible(), 'the name machine\'s wheels spin');
+  await page.waitForFunction(() => document.querySelector('#garage .gr-reels').hidden, null, { timeout: 10000 }).catch(() => {});
+  shed = await garageSave();
+  const [first, second] = shed.robots[0].name.split('-');
+  ok(T.nameFirst.includes(first) && T.nameSecond.includes(second) && await page.locator('#garageName').inputValue() === shed.robots[0].name,
+    `then the robot has a name from the machine (${shed.robots[0].name})`);
+
+  // the starter robot back onto the pad: the cards keep their places; still on the pad after a reload
+  const starterId = shed.robots[1].id, cardsBefore = await page.locator('#garage .gr-card[data-id]').evaluateAll(cs => cs.map(c => c.dataset.id));
+  await page.click(`#garage .gr-card[data-id="${starterId}"]`);
+  shed = await garageSave();
+  ok(await shelf('pad') === starterId && shed.robots[0].id === starterId && await page.locator('#build').getAttribute('data-parts') === '6'
+    && JSON.stringify(await page.locator('#garage .gr-card[data-id]').evaluateAll(cs => cs.map(c => c.dataset.id))) === JSON.stringify(cardsBefore),
+  'a tap on a card brings that robot onto the pad (saved first); the cards keep their places');
+  await page.reload();
+  await waitReady(page);
+  await start(page);
+  await page.click('#garageOpen');
+  ok(await shelf('pad') === starterId && await page.locator('#build').getAttribute('data-parts') === '6' && await shelf('robots') === '2',
+    'after a reload the same robot is on the pad');
+
+  // a copy comes onto the pad; thrown into the bin it can be fetched back
+  await page.click('#garage [data-act="copy"]');
+  shed = await garageSave();
+  const copyId = shed.robots[0].id;
+  ok(await shelf('robots') === '3' && copyId !== starterId && JSON.stringify(shed.robots[0].parts) === JSON.stringify(shed.robots[1].parts)
+    && shed.robots[0].name === `${T.garage.unnamed} 2` && await says() === T.hannesSays.copied, `Afrita makes a copy and puts it on the pad (${shed.robots[0].name})`);
+  ok(await page.locator('#garage [data-act="remove"]').isDisabled() && await shelf('busy') !== null, 'while it is put together, Henda waits');
+  await padDone();
+  await page.click('#garage [data-act="remove"]');
+  shed = await garageSave();
+  ok(await shelf('robots') === '2' && await shelf('bin') === '1' && shed.recycled[0]?.id === copyId && shed.robots[0].id !== copyId
+    && await says() === T.hannesSays.binned, 'Henda throws it into the bin (saved) and the next robot comes onto the pad');
+  await page.click('#garageBin');
+  ok(await shelf('view') === 'bin' && await page.locator('#garage [data-bin]').count() === 1, 'the bin shows the robot thrown away');
+  await page.click('#garage [data-bin="0"]');
+  shed = await garageSave();
+  ok(await shelf('view') === 'shelf' && await shelf('robots') === '3' && await shelf('bin') === '0' && await shelf('pad') === copyId && shed.recycled.length === 0
+    && await says() === T.hannesSays.restored, 'a tap on it fetches it back onto the pad');
+
+  // its share code: copied, then pasted into "Nýtt" → "Úr kóða" it makes a new robot just like it
+  await padDone();
+  await page.click('#garage [data-act="share"]');
+  await page.waitForFunction(() => document.getElementById('garage').dataset.code, null, { timeout: 10000 }).catch(() => {});
+  const code = await shelf('code');
+  ok(/^R1\.[A-Za-z0-9_-]+$/.test(code ?? '') && await page.locator('#garage .gr-code').inputValue() === code && await says() === T.hannesSays.codeShown,
+    `Deila shows the robot's share code (${code?.length} characters)`);
+  await page.click('#garage [data-copy]');
+  await page.waitForTimeout(300);
+  ok(await says() === T.hannesSays.codeCopied && await page.evaluate(() => navigator.clipboard.readText()) === code, 'the copy button puts it on the clipboard');
+  await page.click('#garage .gr-back');
+  await page.click('#garage [data-new]');
+  await page.click('#garage [data-code]');
+  ok(await shelf('view') === 'paste', '"Úr kóða" opens the code field');
+  await page.click('#garage [data-paste]');
+  ok(await page.waitForFunction(c => document.querySelector('#garage .gr-code').value === c, code, { timeout: 5000 }).then(() => true, () => false),
+    '"Líma" pastes the code from the clipboard');
+  await page.click('#garage [data-fetch]');
+  shed = await garageSave();
+  ok(await shelf('robots') === '4' && await shelf('view') === 'shelf' && shed.robots[0].id !== copyId && await says() === T.hannesSays.codeIn
+    && JSON.stringify(shed.robots[0].parts) === JSON.stringify(shed.robots.find(r => r.id === copyId).parts),
+  'Sækja makes a new robot from the code, part for part the same, on the pad');
+  await page.click('#garage [data-new]');
+  await page.click('#garage [data-code]');
+  await page.locator('#garage .gr-code').fill('R1.aGVsbG8gdGhlcmU');
+  await page.click('#garage [data-fetch]');
+  await page.waitForTimeout(300);
+  ok(await says() === T.hannesSays.codeBad && (await codes(page)).includes('RA-S07') && await shelf('robots') === '4', 'a broken code: Hannes says so gently, RA-S07 is logged, nothing is added');
+  ok((await otherCodes('RA-S07')).length === 0 && consoleErrors(page).length === 0, `the garage causes no other error codes or console errors (${await otherCodes('RA-S07')} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // the limits: a full garage (12) can't take a new robot or a copy; the last robot can't be thrown away
+  page = await newPage(browser, { date: QUIET_DAY });
+  const full = freshState();
+  full.robots = Array.from({ length: 12 }, (_, i) => ({ ...starterRobotData(), id: `r${i + 10}`, name: `B${i}` }));
+  await seed(page, url, { [KEY]: JSON.stringify(full) });
+  await start(page);
+  await page.click('#garageOpen');
+  ok(await shelf('robots') === '12' && await page.locator('#garage .gr-count').textContent() === '12 / 12', 'a garage with 12 robots shows 12 / 12');
+  await page.click('#garage [data-new]');
+  ok(await says() === T.hannesSays.garageFull && await shelf('view') === 'shelf', 'at 12, "Nýtt": Hannes says the garage is full');
+  await page.click('#garage [data-act="copy"]');
+  ok(await says() === T.hannesSays.garageFull && (await garageSave()).robots.length === 12, 'and Afrita too: still 12 robots');
+  const one = freshState();
+  one.robots = [{ ...starterRobotData(), id: 'ronly' }];
+  await seed(page, url, { [KEY]: JSON.stringify(one) });
+  await start(page);
+  await page.click('#garageOpen');
+  await page.click('#garage [data-act="remove"]');
+  ok(await says() === T.hannesSays.lastRobot && (await garageSave()).robots.length === 1 && await shelf('bin') === '0', 'his only robot: Hannes says it must stay');
+
+  // a robot from a newer game (its base unknown here): never an empty pad, a "?" card, and Hannes explains (B-013)
+  const newer = freshState();
+  newer.robots = [{ id: 'rnew', v: 1, name: 'Z', parts: [{ n: 1, part: 'hover-saucer' }] }, { ...starterRobotData(), id: 'rold' }];
+  await seed(page, url, { [KEY]: JSON.stringify(newer) });
+  await start(page);
+  await page.click('#garageOpen');
+  ok(await shelf('pad') === 'rold' && await page.locator('#build').getAttribute('data-parts') === '6', 'a robot the game can build is put on the pad');
+  ok(await page.locator('#garage .gr-unknown[data-id="rnew"]').count() === 1, 'the unknown robot has a "?" card');
+  await page.click('#garage .gr-card[data-id="rnew"]');
+  ok(await says() === T.hannesSays.unknownBase && await shelf('pad') === 'rold', 'a tap on it: Hannes says he doesn\'t know its base; the pad keeps its robot');
+  ok((await otherCodes('RA-S06')).length === 0 && consoleErrors(page).length === 0, `the limits and the unknown robot cause no other error codes or console errors (${await otherCodes('RA-S06')} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // 22. B-026: making materials ready (a compile) and building the test hall go one at a time (src/gfx/line.js). three.js
+  //     still needs that: built in the middle of a compile, the hall's environment capture breaks the compile's next steps
+  page = await newPage(browser, { date: QUIET_DAY });
+  await page.goto(url);
+  await waitReady(page);
+  const without = await compileWhileHallIsBuilt(page, false), inLine = await compileWhileHallIsBuilt(page, true);
+  ok(inLine === 0, `a compile and the hall's building, one after the other, make every pipeline (${inLine} failed)`);
+  ok(without > 0, `three.js still needs that rule: the hall built in the middle of a compile breaks it (${without} pipelines failed; 0 = fixed upstream, see src/gfx/line.js)`);
+  await page.context().close();
+
+  // 23. phone mode, upright and sideways (src/ui/phone.css): on every screen each button is whole on the screen, at
   //     least 72 px and clear of the others, and no text is under 16 px; a part is added by tap-tap, the hall drives
   for (const [width, height] of [[390, 844], [844, 390]]) {
     const size = `${width}×${height}`;
     page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
     await seed(page, url, {});
     /** Check the layout on the screen now (`where`: which screen it is). */
-    const looks = async where => { const p = await layoutProblems(page); ok(p.length === 0, `${size} ${where}: buttons whole, ≥ 72 px, not overlapping; text ≥ 16 px${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`); };
+    const looks = async where => {
+      // first let the buttons finish arriving (Prófa rises in): only the endless animations may still run
+      await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {});
+      const p = await layoutProblems(page);
+      ok(p.length === 0, `${size} ${where}: buttons whole, ≥ 72 px, not overlapping; text ≥ 16 px${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    };
     await looks('title');
     await start(page);
     await page.waitForTimeout(800);
@@ -827,6 +1045,12 @@ try {
     await page.waitForTimeout(1200);
     await looks('wiring');
     await page.click('#wireOpen');
+    await page.click('#garageOpen');
+    await page.waitForTimeout(800);
+    await looks('garage');
+    await page.click('#garage [data-act="share"]');
+    await looks('garage share code');
+    await page.click('#garageOpen');
     await page.click('#test');
     await settled(page, 'hall');
     await looks('test hall');
@@ -840,7 +1064,7 @@ try {
     await page.context().close();
   }
 
-  // 22. the monkey: chaotic play on a touch screen for a short while, with its health checks
+  // 24. the monkey: chaotic play on a touch screen for a short while, with its health checks
   const seconds = Number(process.env.MONKEY ?? 40);
   if (seconds) {
     const monkey = await runMonkey({ browser, url, seed: 1, seconds });

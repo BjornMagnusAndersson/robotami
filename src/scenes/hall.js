@@ -426,6 +426,7 @@ export async function createHall(renderer) {
   sun.shadow.radius = 3;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
+  sun.shadow.autoUpdate = false;                  // drawn again only when main.js says so (src/core/pace.js)
   Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 20, far: 160 });   // the driving area
   scene.add(sun, sun.target, new HemisphereLight(0xeef4ff, 0x8a9199, 0.5));
 

@@ -7,10 +7,11 @@
    The layout on a phone:
      - Hannes is his orb alone (72 px; a tap unfolds his name under it); his message chip sits in the top band
        between the orb and the gear.
-     - The workshop's buttons are tiles (icon over word) along the bottom.
-     - The paint panel and the build tray scroll; upright they lie along the bottom and scroll sideways (a colour or a
-       part is dragged up onto the robot), sideways the paint panel stands on the right and scrolls up and down. The
-       build tray stands on the left at full height; Hannes and the button row step to its right meanwhile.
+     - The workshop's buttons are tiles (icon over word) along the bottom; Bílskúr stands over Prófa.
+     - The paint panel, the build tray and the garage scroll; upright they lie along the bottom and scroll sideways (a
+       colour or a part is dragged up onto the robot), sideways the paint panel stands on the right and scrolls up and
+       down. The build tray and the garage stand on the left at full height; Hannes and the button row step to their
+       right meanwhile, and his message goes under his orb.
      - The test hall: sideways like the iPad (arrows bottom left, arm and claw bottom right, the planets between them),
        with "back", "tidy" and "start again" in a row beside the gear; upright the arrows sit bottom left with the
        planets beside them, arm and claw in a row above, dance under Hannes, and back / tidy / start again in a column
@@ -27,7 +28,9 @@
     --key: 72px; --sw: 72px; --tile: 88px; --tab: 72px;
     --row: 72px;                            /* the height of the workshop's button row */
     --tray-w: 270px;                        /* the build tray's width when it stands on the left (sideways) */
-    --badge-top: calc(var(--top) + 120px); --badge-bottom: calc(var(--low) + 120px);
+    --garage-w: 340px;                      /* the garage's width when it stands on the left (sideways) */
+    --gcard: 96px;                          /* one card on the garage's shelf */
+    --badge-top: calc(var(--top) + 120px); --badge-bottom: calc(var(--low) + 2 * var(--row) + 54px);
     --card-room: .35;
   }
   html, body { font-size: 19px; }
@@ -121,6 +124,44 @@
   .g-buttons button { min-height: 72px; padding: 0 16px 0 10px; font-size: 20px; flex: 1 1 0; }
   .g-buttons .icon { width: 36px; height: 36px; }
 
+  /* the garage: its button stands over Prófa (and takes Prófa's place as "Búið" while the garage is open); the name
+     plate over the front of the pad; the panel's cards, name machine, actions and share codes at phone size */
+  #garageOpen {
+    bottom: calc(var(--low) + var(--row) + 8px); min-height: var(--row); gap: 8px; padding: 0 18px 0 10px; font-size: 22px;
+  }
+  body[data-mode=garage] #garageOpen { bottom: var(--low); }
+  #garageOpen .gr-ico { width: 40px; height: 40px; }
+  #robotName { bottom: calc(var(--low) + var(--row) + 10px); max-width: calc(100vw - 2 * var(--edge) - 2 * 84px); padding: 4px 22px; font-size: 18px; }
+  #garage { padding: 10px 12px; gap: 8px; }
+  .gr-head { gap: 8px; min-height: 72px; }
+  .gr-who small { font-size: 16px; letter-spacing: .1em; }
+  .gr-name .gr-ico { width: 24px; height: 24px; }
+  #garageName { height: 40px; font-size: 22px; }
+  .gr-count { font-size: 17px; }
+  .gr-head > button { width: 72px; min-height: 72px; }
+  .gr-head > button .gr-ico { width: 38px; height: 38px; }
+  #garageBin b { min-width: 28px; height: 28px; font-size: 18px; line-height: 28px; top: -8px; right: -8px; }
+  #garage .gr-title { font-size: 22px; }
+  .gr-reels { height: 44px; }
+  .gr-reels > span { height: 42px; padding: 0 8px; }
+  .gr-reels em { height: 42px; font-size: 20px; line-height: 42px; }
+  .gr-reels b { font-size: 22px; }
+  .gr-cards { gap: 14px 8px; }
+  .gr-card { height: 136px; padding: 2px 4px 7px; }
+  .gr-card b { font-size: 16px; }
+  .gr-card small { font-size: 16px; }
+  .gr-pic { width: 84px; height: 84px; }
+  .gr-new > .gr-ico, .gr-base > .gr-ico { width: 56px; height: 56px; }
+  .gr-base b { font-size: 16px; }
+  .gr-hint { margin: 0 0 8px; font-size: 18px; }
+  .gr-acts { gap: 6px; }
+  .gr-acts button { min-height: 72px; font-size: 16px; }
+  .gr-acts .gr-ico { width: 36px; height: 36px; }
+  .gr-code { padding: 8px 10px; font-size: 16px; }
+  .gr-row { gap: 8px; margin-top: 8px; }
+  .gr-row button { min-height: 72px; gap: 8px; font-size: 20px; }
+  .gr-row .gr-ico { width: 36px; height: 36px; }
+
   /* the grown-up menu: the whole screen inside the safe area, one column */
   .panel { font-size: 18px; }
   #menu { inset: var(--top) var(--edge) var(--low); padding: 16px 18px; }
@@ -182,6 +223,10 @@
   .b-tiles { grid-template-rows: calc(var(--tile) + 20px); }
   #buildInfo { inset: calc(var(--top) + 80px) var(--edge) auto var(--edge); width: auto; }
 
+  /* the garage: its button a tile like Prófa; the shelf along the bottom (one row, scrolled sideways) */
+  #garageOpen { flex-direction: column; justify-content: center; gap: 0; min-width: 76px; padding: 2px 8px; font-size: 17px; line-height: 1.1; }
+  #garage { inset: auto var(--edge) calc(var(--low) + var(--row) + 8px) var(--edge); }
+
   /* the gift card along the bottom */
   #giftCard { width: calc(100vw - 2 * var(--edge)); }
   .g-what { flex-direction: column; }
@@ -227,8 +272,18 @@
   #build { inset: var(--top) auto var(--low) var(--edge); width: var(--tray-w); }
   .b-tabs { display: grid; grid-template-columns: repeat(2, var(--tab)); grid-auto-rows: var(--tab); align-content: start; overflow: visible; }
   .b-tiles { grid-template-columns: var(--tile); }
-  body[data-mode=build] :is(#hannes, #paintBar) { left: calc(var(--edge) + var(--tray-w) + 8px); }
-  body[data-mode=build] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - var(--tray-w) - 168px); }
+
+  /* the garage on the left at full height too: three cards across, scrolled up and down */
+  #garage { --top: max(12px, env(safe-area-inset-top)); inset: var(--top) auto var(--low) var(--edge); width: var(--garage-w); max-height: none; }
+  @keyframes gr-in { from { opacity: 0; transform: translateX(-30px); } }
+  #robotName { bottom: calc(var(--low) + 18px); max-width: min(320px, calc(100vw - 2 * var(--edge) - 540px)); }    /* between the button row and Prófa */
+
+  /* while the build tray or the garage stands on the left (--side: its width), Hannes and the button row step to its
+     right, and his message goes under his orb */
+  body[data-mode=build] { --side: var(--tray-w); }
+  body[data-mode=garage] { --side: var(--garage-w); }
+  body:is([data-mode=build], [data-mode=garage]) :is(#hannes, #paintBar) { left: calc(var(--edge) + var(--side) + 8px); }
+  body:is([data-mode=build], [data-mode=garage]) #hannes .h-chip { left: 0; top: 80px; max-width: calc(100vw - 2 * var(--edge) - var(--side) - 8px); }
   #buildInfo { inset: var(--top) auto auto var(--edge); width: min(440px, calc(100vw - 2 * var(--edge))); max-height: calc(100% - var(--top) - var(--low) - var(--row) - 8px); }
 
   /* the gift card along the bottom, over the button row */

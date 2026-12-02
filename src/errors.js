@@ -29,12 +29,12 @@
     'RA-S04': ['Afritsskráin var ekki rétt', 'An imported backup file was not a backup from this game. importBackup in src/core/save.js.'],
     'RA-S05': ['Gat ekki búið til afrit', 'Exporting the backup file failed. exportBackup in src/ui/menu.js.'],
     'RA-S06': ['Hlutur er ekki lengur til', 'A saved id (part, socket, colour, stripe pattern, block) no longer exists and was skipped. Ids must never be renamed.'],
-    'RA-S07': ['Vélmennakóðinn virkaði ekki', 'A robot share code could not be read (cut off, damaged or from a newer version). src/core/share.js.'],
+    'RA-S07': ['Vélmennakóðinn virkaði ekki', 'A robot share code pasted into the garage could not be read (cut off, damaged or from a newer version). Detail = why (no code, code version N, …). decodeRobot in src/core/share.js, fromCode in src/ui/garage.js.'],
     // G: graphics (src/gfx/)
     'RA-G01': ['Þrívíddin fór ekki í gang', '3D could not start (neither WebGPU nor WebGL2). startRenderer in src/gfx/renderer.js.'],
     'RA-G02': ['Þrívíddin datt út', 'The graphics device was lost (memory pressure) and the game restarts it. src/gfx/renderer.js.'],
     'RA-G03': ['Prófunarsalurinn opnaðist ekki', 'The test hall (its scene, the robot or their physics) could not be built; the game stays in the workshop. openHall in src/main.js, src/scenes/testdrive.js.'],
-    'RA-G04': ['Mynd af hlut teiknaðist ekki', 'The picture of a part for the tray of the build screen could not be made; its tile shows no picture. Detail = part id. src/workshop/pictures.js.'],
+    'RA-G04': ['Mynd teiknaðist ekki', 'The picture of a part (the tray of the build screen) or of a robot (a garage card) could not be made; it shows no picture. Detail = part id, or "robot" and its id. src/workshop/pictures.js.'],
     // D: parts
     'RA-D01': ['Hlutur teiknaðist ekki', 'A part failed to build and is left out. Detail = part id; its build() in src/parts/.'],
     // F: physics

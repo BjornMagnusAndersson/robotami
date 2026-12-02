@@ -14,7 +14,8 @@
 
    The phone tour (tools/out/sweep/phone-<w>x<h>/) visits every screen once: the title, the shop with the crate's
    badge (a day with gifts waiting), Hannes's unfolded name, painting, the build tray, a part dragged over the robot,
-   the round menu and the info card, wiring with a chosen port, the gift card, the grown-up menu, the wipe between
+   the round menu and the info card, wiring with a chosen port, the gift card, the garage (shelf, name machine, share
+   code), the grown-up menu, the wipe between
    places and the test hall's buttons. */
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +64,10 @@ const PHONE_TOUR = [
     await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
   }],
   ['gift', async page => { await page.click('#wireOpen'); await page.click('#crateBadge'); await page.waitForSelector('#giftCard:not([hidden])', { timeout: 20000 }).catch(() => {}); }],
-  ['menu', async page => { await page.click('#giftOk'); await holdGear(page); }],
+  ['garage', async page => { await page.click('#giftOk'); await page.click('#garageOpen'); }],
+  ['garage-name-machine', page => page.click('#garage [data-act="spin"]')],
+  ['garage-share', page => page.click('#garage [data-act="share"]')],
+  ['menu', async page => { await page.click('#garageOpen'); await holdGear(page); }],
   ['veil', async page => { await page.click('#menuClose'); await page.click('#test'); await page.waitForTimeout(150); }, 0],
   ['hall', page => settled(page, 'hall')],
   ['hall-driving', async page => { await holdDrive(page, 'up', 1200); await holdDrive(page, 'right', 500); await holdDrive(page, 'armDown', 600); }],

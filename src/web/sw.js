@@ -4,19 +4,34 @@
    engine). Installing stores them all, so the whole game works offline from the first visit.
    Updates: each build has its own cache. The one before it is kept too, so a page that was left open (an iPad app
    can sleep for days) still finds its own lazily loaded files after an update; older caches are removed.
-   Saved robots are NOT here: they live in localStorage. */
+   An update downloads only the files that changed: a game file's name is a fingerprint of its content, so one an
+   older build already stored (the physics engine, the fonts – usually most of the bytes) is copied from there.
+   Saved robots are NOT here: they live in localStorage. The tray's part pictures have their own cache
+   ('robotami-pictures', src/workshop/pictures.js), which this file leaves alone. */
 const CACHE = 'robotami-BUILD_ID';
 const FILES = [];
+const GAME_CACHE = /^robotami-[0-9a-f]{10}$/;        // the caches of game builds (not the pictures)
+
+/**
+ * Store one file of this build: from an older build's cache if it is a fingerprinted game file stored there already,
+ * otherwise downloaded ('reload' skips the browser's own HTTP cache, so a fresh deploy never stores yesterday's page).
+ */
+async function store(cache, file) {
+  const kept = file.startsWith('assets/') && await caches.match(file);
+  if (kept) return cache.put(file, kept);
+  const res = await fetch(new Request(file, { cache: 'reload' }));
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
+  return cache.put(file, res);
+}
 
 self.addEventListener('install', e => {
-  // 'reload' skips the browser's own HTTP cache, so a fresh deploy never stores yesterday's page
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(cache => Promise.all(FILES.map(f => store(cache, f)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
     .then(keys => {
-      const older = keys.filter(k => k.startsWith('robotami-') && k !== CACHE);     // oldest first
+      const older = keys.filter(k => GAME_CACHE.test(k) && k !== CACHE);          // oldest first
       return Promise.all(older.slice(0, -1).map(k => caches.delete(k)));           // keep the newest older one
     })
     .then(() => self.clients.claim()));
