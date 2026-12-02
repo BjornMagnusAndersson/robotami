@@ -45,6 +45,20 @@ test('socket spots: one for every free socket, exactly where a part added there 
   assert.ok(top.normal.y > 0.99 && top.size === 'l' && top.radius > spots.find(s => s.size === 's').radius, "the brain's top faces up and has a big ring");
 });
 
+test("a ring on a moving piece knows its body, and whether what goes on it swings (off the joint's axis) or twists", () => {
+  let { robot } = addPart(starterRobot(), { part: 'servo-disk', on: [1, 'front'] });
+  const servo = robot.lastN;
+  const spot = (r, name) => socketSpots(r, buildRobot(r, strict)).find(s => `${s.n}:${s.socket}` === name);
+  assert.deepEqual([spot(robot, `${servo}:disk`).body, spot(robot, `${servo}:disk`).swing], [`${servo}:disk`, false], 'the middle of the disk: twists');
+  assert.deepEqual([spot(robot, `${servo}:horn`).body, spot(robot, `${servo}:horn`).swing], [`${servo}:disk`, true], 'the horn: swings');
+  assert.deepEqual([spot(robot, '1:left').body, spot(robot, '1:left').swing], [null, false], "the base's side: does not move");
+  ({ robot } = addPart(robot, { part: 'arm-short', on: [servo, 'horn'] }));
+  const end = spot(robot, `${robot.lastN}:end`);
+  assert.deepEqual([end.body, end.swing], [`${servo}:disk`, true], "the end of an arm on the horn rides on the servo's disk and swings");
+  ({ robot } = addPart(robot, { part: 'turntable', on: [1, 'left'] }));
+  assert.deepEqual([spot(robot, `${robot.lastN}:top`).body, spot(robot, `${robot.lastN}:top`).swing], [`${robot.lastN}:table`, false], 'the turntable: turns on the spot');
+});
+
 test('the ghost sits where the part will: on the spacer it will get where it would sink in, else right on the socket', () => {
   const robot = starterRobot(), built = buildRobot(robot, strict);
   let spaced = 0;

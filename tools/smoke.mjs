@@ -1032,6 +1032,14 @@ try {
   const withServo = JSON.stringify(await savedRobot());
   await page.waitForFunction(() => !('motion' in document.getElementById('build').dataset), null, { timeout: 9000 }).catch(() => {});
   ok(await built('motion') === null && JSON.stringify(await savedRobot()) === withServo, 'the arrow fades by itself, and the saved robot is just as it was');
+  // held over a ring of the servo, a part shows the motion it would have there (the arrow as a preview); taken far
+  // from every ring, the preview goes, and let go there nothing is added
+  const onServo = [...await sweepSockets(page, 'arm-short')].find(([key]) => key.startsWith(`${servo.n}:`));
+  if (onServo) await page.mouse.move(...onServo[1], { steps: 3 });
+  ok(onServo && await built('preview') === onServo[0], `held over the servo's ring (${onServo?.[0]}), the part shows the motion it would have there`);
+  await page.mouse.move(1110, 110, { steps: 6 });
+  ok(await built('preview') === null, 'away from every ring, the preview goes');
+  await page.mouse.up();
   ok(await tapPart(servo.n) && await built('motion') === String(servo.n), 'a tap on the servo shows its arrow again');
   await page.click('#hannesOrb');
   await page.click('#hannesPanel [data-do="rest"]');

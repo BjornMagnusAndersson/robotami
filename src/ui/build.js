@@ -21,7 +21,12 @@
      it, where that is easy to get wrong – its ⚡ and weight).
    - A part that moves (or rides on one: an arm on a servo) shows how
      with the motion arrow and a small wiggle (src/workshop/motion.js)
-     when it is added, tapped, turned or its card is opened.
+     when it is added, tapped, turned or its card is opened. Before it
+     is added, the same arrow shows the motion it would have: held over
+     a ring on a moving piece, or chosen for tap-tap (then for every
+     such ring) – a small twist in the middle of a servo's disk, the big
+     swing on its edge. Rings off a joint's axis (what goes on them
+     swings) wear a curved-arrow mark (src/workshop/ghost.js).
    - Undo is the workshop's shared ↶ button (src/ui/modes.js).
    - Limits (30 parts, 6 parts that use power, one brain, the base
      stays, no free spot on the other side) are explained by Hannes,
@@ -32,7 +37,7 @@
    The tray, menu and card are DOM + CSS (styles in build.css); the
    holograms in the bay are src/workshop/ghost.js. The state a player
    can see is also on the panel as data- attributes (parts, chosen,
-   snap, menu, busy, motion) for the browser tests.
+   snap, menu, busy, motion, preview) for the browser tests.
    --------------------------------------------------------------- */
 import { Box3, Plane, Raycaster, Sphere, Vector2, Vector3 } from 'three/webgpu';
 import { T } from '../text/is.js';
@@ -46,7 +51,7 @@ import { cssNumber } from './layout.js';
 import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
 import { createHolograms } from '../workshop/ghost.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
-import { createMotion } from '../workshop/motion.js';
+import { createMotion, motionThere } from '../workshop/motion.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
@@ -181,12 +186,26 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     state('snap', null);
   }
 
-  /** Put the rings out. */
+  /** Put the rings out (and the motion a part would have on them). */
   function hideRings() {
     spots = [];
     snapped = -1;
     holograms.rings.hide();
     state('snap', null);
+    preview(null, []);
+  }
+
+  /**
+   * Show the motion part `id` would have on each of the socket spots `these` that sits on a moving piece (the motion
+   * arrow as a preview), or – with none – put the preview away (a part's own arrow stays).
+   * @param {string | null} id
+   * @param {ReturnType<typeof socketSpots>} these
+   */
+  function preview(id, these) {
+    const def = PARTS.get(id), moving = def ? these.filter(s => s.body) : [];
+    if (moving.length) motion.preview(bench.built, moving.map(s => motionThere(bench.built, s.body, seatOn(s, def).matrix, def.size)));
+    else if (motion.showing === null) motion.clear();
+    state('preview', moving.length ? moving.map(s => `${s.n}:${s.socket}`).join(' ') : null);
   }
 
   /** Choose a part in the tray for tap-tap (its id), or nothing (null). A part that can't be added gets Hannes's reason instead. */
@@ -196,6 +215,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     if (id) {
       closeMenu();
       showRings();
+      preview(id, spots);
       play('beep');
       if (!hinted) hannes.say('tip', 'tapRing', { icon: 'build' });
       hinted = true;
@@ -246,6 +266,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
       snapped = i;
       holograms.rings.hot(i);
       state('snap', i < 0 ? null : `${spots[i].n}:${spots[i].socket}`);
+      preview(press.id, i < 0 ? [] : [spots[i]]);
       if (i >= 0) play('blip', 0.5);
     }
     if (i >= 0) holograms.ghost.snap(seatOn(spots[i], PARTS.get(press.id))); else holograms.ghost.float(robotPoint(x, y));
@@ -391,12 +412,12 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   /** The robot on the pad was built again (a change, an undo): the holograms, menu and buttons follow it. */
   function rebuilt(built) {
     holograms.follow(built);
-    if (motion.showing !== null) { motion.clear(); state('motion', null); }
+    if (motion.busy) { motion.clear(); state('motion', null); state('preview', null); }
     state('parts', bench.robot.parts.length);
     if (!open) return;
     if (menuN !== null && !built.parts.some(p => p.n === menuN)) closeMenu();
     else if (menuN !== null) markMenu();
-    if (chosen) showRings();
+    if (chosen) { showRings(); preview(chosen, spots); }
     frame();
   }
 

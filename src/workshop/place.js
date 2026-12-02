@@ -16,10 +16,12 @@ import { Matrix4, Vector3 } from 'three/webgpu';
 import { PARTS, TABS, tabOf } from '../parts/registry.js';
 import { onSocket, spacerOf } from '../parts/seat.js';
 import { freeSockets } from './edit.js';
+import { MAIN } from '../parts/robot.js';
 
 export const SNAP_PX = 70;                              // a finger this close (screen pixels) to a socket's ring snaps onto it
 const RING = { s: 0.32, m: 0.48, l: 0.7 };              // the radius of a socket's ring by its size (units)
 const OWN_COLOURS = ['power'];                          // families that keep their own colours (see the top of this file)
+const OFF_AXIS = 0.3;                                   // a socket this far (units) from its joint's axis swings round it
 
 /** True for a plain object. */
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -39,10 +41,13 @@ export function trayOf(defs) {
 }
 
 /**
- * The free sockets of a robot, where they are on it as built: [{ n, socket, parent, size, radius, pos, normal, matrix }]
- * in the robot's own space. robot = the saved robot (which sockets are free); built = what buildRobot() made of it
- * (where its parts are). parent = the definition of the part the socket is on; matrix puts a new part (not turned) on
- * the socket; radius is the size of its ring.
+ * The free sockets of a robot, where they are on it as built:
+ * [{ n, socket, parent, size, radius, pos, normal, matrix, body, swing }] in the robot's own space. robot = the saved
+ * robot (which sockets are free); built = what buildRobot() made of it (where its parts are). parent = the definition
+ * of the part the socket is on; matrix puts a new part (not turned) on the socket; radius is the size of its ring.
+ * body = the key of the moving body the socket moves with (a servo's disk, or the disk an arm rides on), or null when
+ * it is on the robot's main body; swing = it sits off that joint's axis, so what goes on it swings round in a big arc
+ * (a servo's horn) rather than twisting on the spot (the middle of its disk).
  * @param {SavedRobot} robot
  * @param {Built} built
  */
@@ -50,12 +55,20 @@ export function socketSpots(robot, built) {
   const parts = new Map(built.parts.map(p => [p.n, p]));
   return freeSockets(robot).filter(f => parts.has(f.n)).map(({ n, socket }) => {
     const part = parts.get(n), s = part.def.sockets.find(k => k.id === socket);
-    const matrix = part.matrix.clone().multiply(onSocket(s, 0));
+    const matrix = part.matrix.clone().multiply(onSocket(s, 0)), pos = new Vector3().setFromMatrixPosition(matrix);
+    const body = s.link ? `${n}:${s.link}` : part.group === MAIN ? null : part.group;
     return {
-      n, socket, parent: part.def, size: s.size, radius: RING[s.size] ?? RING.m, matrix,
-      pos: new Vector3().setFromMatrixPosition(matrix), normal: new Vector3(0, 1, 0).transformDirection(matrix),
+      n, socket, parent: part.def, size: s.size, radius: RING[s.size] ?? RING.m, matrix, pos,
+      normal: new Vector3(0, 1, 0).transformDirection(matrix), body, swing: !!body && offAxis(built, body, pos) > OFF_AXIS,
     };
   });
+}
+
+/** How far a point of the robot's space is from the turning axis of the joint of body `key`. @param {Built} built @param {string} key @param {Vector3} point */
+function offAxis(built, key, point) {
+  const { frame, joint } = built.bodies.find(b => b.key === key), p = point.clone().sub(new Vector3().setFromMatrixPosition(frame));
+  const axis = joint.axis.clone().normalize();
+  return p.addScaledVector(axis, -p.dot(axis)).length();
 }
 
 /**

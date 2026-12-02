@@ -7,7 +7,9 @@ import '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { addPart, turnPart } from '../../src/workshop/edit.js';
-import { motionOf, swingAt, arrowShapes, createMotion } from '../../src/workshop/motion.js';
+import { motionOf, motionThere, swingAt, arrowShapes, createMotion } from '../../src/workshop/motion.js';
+import { socketSpots, seatOn } from '../../src/workshop/place.js';
+import { PARTS } from '../../src/parts/registry.js';
 
 /** Fail on any problem the build reports. */
 const strict = (code, detail) => assert.fail(`${code} ${detail}`);
@@ -41,6 +43,33 @@ test('an arm on the top of a servo only twists (a small arc round it); on the ho
   assert.ok(twist.radius < 1, `twisting: a small arc (${twist.radius.toFixed(2)})`);
   assert.ok(twist.along > 1, 'round the arm, up along the axis');
   assert.ok(swing.radius > 2, `swinging: the arc goes through the arm's tip (${swing.radius.toFixed(2)})`);
+});
+
+test('before it is placed, a part held over a ring shows the motion it will have there: the same arc as once it is on', () => {
+  let { robot } = addPart(starterRobot(), { part: 'servo-disk', on: [1, 'front'] });
+  const servo = robot.lastN, built = buildRobot(robot, strict), def = PARTS.get('arm-short');
+  for (const socket of ['disk', 'horn']) {
+    const spot = socketSpots(robot, built).find(s => s.n === servo && s.socket === socket);
+    const before = motionThere(built, spot.body, seatOn(spot, def).matrix, def.size);
+    const placed = addPart(robot, { part: 'arm-short', on: [servo, socket] }), after = motionOf(buildRobot(placed.robot, strict), placed.n)[0];
+    assert.equal(before.key, after.key);
+    assert.ok(Math.abs(before.radius - after.radius) < 0.3, `${socket}: the arc's radius ${before.radius.toFixed(2)} ≈ ${after.radius.toFixed(2)}`);
+    assert.ok(before.out.dot(after.out) > 0.9 && Math.abs(before.along - after.along) < 0.3, `${socket}: through the same tip`);
+  }
+});
+
+test('a preview stays, still, until cleared (no wiggle, no fading away)', () => {
+  let { robot } = addPart(starterRobot(), { part: 'servo-disk', on: [1, 'front'] });
+  const built = buildRobot(robot, strict), def = PARTS.get('arm-short');
+  const spot = socketSpots(robot, built).find(s => s.n === robot.lastN && s.socket === 'horn');
+  const motion = createMotion({ calm: () => false }), before = built.group.children.length;
+  const homes = built.bodies.map(b => b.node.position.clone());
+  motion.preview(built, [motionThere(built, spot.body, seatOn(spot, def).matrix, def.size)]);
+  for (let i = 0; i < 600; i++) motion.update(1 / 60);
+  assert.ok(motion.busy && motion.showing === null && built.group.children.length === before + 2, "still there after 10 s (a preview is not a part's arrow)");
+  assert.ok(built.bodies.every((b, i) => b.node.position.equals(homes[i])), 'nothing wiggled');
+  motion.clear();
+  assert.ok(!motion.busy && built.group.children.length === before);
 });
 
 test('Snúa turns the arrow with the part: a quarter turn of the servo turns its way out a quarter', () => {
