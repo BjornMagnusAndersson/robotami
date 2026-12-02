@@ -239,6 +239,7 @@ export const T = {
   partHow: {
     'servo-disk': 'Settu arm á hringinn með örvunum!', // CHECK  "put an arm on the ring with the arrows!" (the horn's ring wears curved arrows)
     turntable: 'Viltu lyfta armi? Notaðu Servó.',   // CHECK  "want to lift an arm? use the Servo"
+    gripper: 'Nær hann ekki taki? Snúðu honum!',    // CHECK  "can't it get a hold? turn it!" (on an arm its jaws must close across the swing to clamp a crate)
   },
 
   // the garage (Bílskúr): a hologram shelf with his robots (src/ui/garage.js)

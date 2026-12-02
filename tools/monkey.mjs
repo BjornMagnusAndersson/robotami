@@ -261,6 +261,7 @@ async function unveiled(page) {
 
 /** Tap the middle of the element `selector` with one finger for ms (if it is there and on top); true if it was tapped. */
 async function tapOn(run, selector, ms = 60) {
+  await sleep(300);          // a check taps like a person: Chrome swallows a tap that lands right after a flick (no click)
   const at = await run.page.evaluate(sel => {
     const el = document.querySelector(sel), r = el?.getBoundingClientRect();
     if (!r || !r.width || el.hidden) return null;
