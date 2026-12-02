@@ -2,7 +2,10 @@
    The build screen's holograms in the bay:
      rings    a glowing ring on every free socket while he places a
               part (a pad of light inside, a ping spreading out); the
-              one the part will snap onto turns gold
+              one the part will snap onto turns gold. A ring off a
+              joint's axis – what goes on it swings, like an arm on a
+              servo's horn – wears two small curved arrows along the
+              way it swings (swingMark in motion.js)
      ghost    a hologram of the part he is placing: it floats with his
               finger, slides onto a ring when it snaps (showing exactly
               how the part will sit, on a spacer where it would sink
@@ -23,6 +26,7 @@ import { hologram, socketGlow, CYAN } from '../gfx/holo.js';
 import { disposeRobot } from '../parts/build.js';
 import { lookOf } from '../gfx/paint.js';
 import { spacerLook } from '../parts/seat.js';
+import { swingMark } from './motion.js';
 
 const GOLD = 0xffc247;
 const FLOATING = 0.7;                // the ghost's size while it floats with the finger (1 = its real size)
@@ -42,7 +46,7 @@ export function createHolograms() {
   const off = uniform(new Vector3()), none = uniform(0);
   const ghostLook = hologram(none, off, none, ghostLight);
 
-  const rings = new Group(), shown = [];             // the rings on the robot, and per socket { mesh: { ring, pad, ping } }
+  const rings = new Group(), shown = [];             // the rings on the robot, and per socket { at, ring, pad, ping, mark }
   let group = null;                                  // the robot's group the rings and the ghost ride on
   let clock = 0;                                     // seconds, for the pings
   let ghost = null;                                  // the part being placed: { holder, inner, middle, look, spacer, want: { pos, turn, size, offset }, back }
@@ -55,9 +59,12 @@ export function createHolograms() {
     if (ghost) group.add(ghost.holder);
   }
 
-  /** Take the rings away. */
+  /** Take the rings away (a swing mark's shape was made for its ring alone: freed). */
   function hide() {
-    for (const s of shown) release(s.at);
+    for (const s of shown) {
+      release(s.at);
+      if (s.mark) { release(s.mark); s.mark.geometry.dispose(); }
+    }
     rings.clear();
     shown.length = 0;
   }
@@ -67,20 +74,26 @@ export function createHolograms() {
     shown.forEach((s, i) => {
       const colours = look[i === index ? 'gold' : 'cyan'];
       s.ring.material = colours.ring; s.pad.material = colours.pad; s.ping.material = colours.ping;
+      if (s.mark) s.mark.material = colours.ring;
     });
   }
 
-  /** Show a ring on each socket spot (from socketSpots() in place.js), standing a hair off the surface. */
+  /**
+   * Show a ring on each socket spot (from socketSpots() in place.js), standing a hair off the surface; a spot that
+   * swings also gets its mark.
+   */
   function show(spots) {
     hide();
     for (const spot of spots) {
       const at = new Group();
       at.position.copy(spot.pos).addScaledVector(spot.normal, 0.04);
       at.quaternion.setFromUnitVectors(UP, spot.normal);
-      const s = { at, ring: ring(spot.radius, 0.06, look.cyan.ring, 48), pad: flatRing(0, spot.radius, look.cyan.pad, 48), ping: flatRing(spot.radius * 0.9, spot.radius, look.cyan.ping, 48) };
-      for (const m of [s.ring, s.pad, s.ping]) { m.castShadow = m.receiveShadow = false; m.raycast = () => {}; }
+      const mark = spot.swing ? new Mesh(swingMark(spot, spot.turns), look.cyan.ring) : null;
+      const s = { at, ring: ring(spot.radius, 0.06, look.cyan.ring, 48), pad: flatRing(0, spot.radius, look.cyan.pad, 48), ping: flatRing(spot.radius * 0.9, spot.radius, look.cyan.ping, 48), mark };
+      for (const m of [s.ring, s.pad, s.ping, mark]) if (m) { m.castShadow = m.receiveShadow = false; m.raycast = () => {}; }
       at.add(s.ring, s.pad, s.ping);
       rings.add(at);
+      if (mark) rings.add(mark);
       shown.push(s);
     }
   }

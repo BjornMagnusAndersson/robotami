@@ -42,12 +42,13 @@ export function trayOf(defs) {
 
 /**
  * The free sockets of a robot, where they are on it as built:
- * [{ n, socket, parent, size, radius, pos, normal, matrix, body, swing }] in the robot's own space. robot = the saved
- * robot (which sockets are free); built = what buildRobot() made of it (where its parts are). parent = the definition
- * of the part the socket is on; matrix puts a new part (not turned) on the socket; radius is the size of its ring.
- * body = the key of the moving body the socket moves with (a servo's disk, or the disk an arm rides on), or null when
- * it is on the robot's main body; swing = it sits off that joint's axis, so what goes on it swings round in a big arc
- * (a servo's horn) rather than twisting on the spot (the middle of its disk).
+ * [{ n, socket, parent, size, radius, pos, normal, matrix, body, turns, swing }] in the robot's own space. robot = the
+ * saved robot (which sockets are free); built = what buildRobot() made of it (where its parts are). parent = the
+ * definition of the part the socket is on; matrix puts a new part (not turned) on the socket; radius is the size of its
+ * ring. body = the key of the moving body the socket moves with (a servo's disk, or the disk an arm rides on), or null
+ * when it is on the robot's main body; turns = that body's joint, { pivot, axis } (or null); swing = the socket sits off
+ * that axis, so what goes on it swings round in a big arc (a servo's horn) rather than twisting on the spot (the middle
+ * of its disk).
  * @param {SavedRobot} robot
  * @param {Built} built
  */
@@ -56,18 +57,23 @@ export function socketSpots(robot, built) {
   return freeSockets(robot).filter(f => parts.has(f.n)).map(({ n, socket }) => {
     const part = parts.get(n), s = part.def.sockets.find(k => k.id === socket);
     const matrix = part.matrix.clone().multiply(onSocket(s, 0)), pos = new Vector3().setFromMatrixPosition(matrix);
-    const body = s.link ? `${n}:${s.link}` : part.group === MAIN ? null : part.group;
+    const body = s.link ? `${n}:${s.link}` : part.group === MAIN ? null : part.group, turns = body && turnsOf(built, body);
     return {
       n, socket, parent: part.def, size: s.size, radius: RING[s.size] ?? RING.m, matrix, pos,
-      normal: new Vector3(0, 1, 0).transformDirection(matrix), body, swing: !!body && offAxis(built, body, pos) > OFF_AXIS,
+      normal: new Vector3(0, 1, 0).transformDirection(matrix), body, turns, swing: !!turns && offAxis(turns, pos) > OFF_AXIS,
     };
   });
 }
 
-/** How far a point of the robot's space is from the turning axis of the joint of body `key`. @param {Built} built @param {string} key @param {Vector3} point */
-function offAxis(built, key, point) {
-  const { frame, joint } = built.bodies.find(b => b.key === key), p = point.clone().sub(new Vector3().setFromMatrixPosition(frame));
-  const axis = joint.axis.clone().normalize();
+/** The joint of body `key` of a built robot, in the robot's space: { pivot, axis (unit) }. @param {Built} built @param {string} key */
+function turnsOf(built, key) {
+  const { frame, joint } = built.bodies.find(b => b.key === key);
+  return { pivot: new Vector3().setFromMatrixPosition(frame), axis: joint.axis.clone().normalize() };
+}
+
+/** How far a point is from a joint's turning axis. @param {{ pivot: Vector3, axis: Vector3 }} turns @param {Vector3} point */
+function offAxis({ pivot, axis }, point) {
+  const p = point.clone().sub(pivot);
   return p.addScaledVector(axis, -p.dot(axis)).length();
 }
 

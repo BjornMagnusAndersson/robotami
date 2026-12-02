@@ -40,6 +40,8 @@ const LOOK = {
   inner: 0.15, clear: 0.3, least: 0.7,   // the fan's hole; how far the arc stays outside what turns; its smallest radius
 };
 const CYAN = [0.25, 0.85, 1], GOLD = [1, 0.76, 0.28], WHITE = [0.75, 0.95, 1];
+// the swing mark on a ring (swingMark): its tube, head and length, the gap it keeps from the ring, how far it floats off the surface
+const MARK = { tube: 0.055, head: 0.15, headLength: 0.26, length: 0.7, gap: 0.08, lift: 0.06 };
 
 /**
  * How part n of a built robot moves: one joint for each of its own moving pieces (a servo's disk, a claw's fingers, a
@@ -224,6 +226,29 @@ export function arrowShapes(joints) {
     }
   }
   return { line: geometry(line), fan: geometry(fan) };
+}
+
+/**
+ * The mark on a ring a part would swing on (src/workshop/ghost.js): two short curved arrows of light leaving the ring
+ * on either side, along the arc it swings in round the joint's axis (turns = { pivot, axis } in the robot's space),
+ * hugging the surface just in front of the ring. ring = the ring's middle, normal and radius. One geometry in the
+ * robot's space.
+ * @param {{ pos: Vector3, normal: Vector3, radius: number }} ring
+ * @param {{ pivot: Vector3, axis: Vector3 }} turns
+ */
+export function swingMark(ring, { pivot, axis }) {
+  const out = { pos: [], color: [], motion: [], index: [] }, still = () => [0, 0, 0, 0], q = new Quaternion();
+  const from = ring.pos.clone().addScaledVector(ring.normal, MARK.lift).sub(pivot);
+  const R = from.clone().addScaledVector(axis, -from.dot(axis)).length();
+  /** The ring's middle (lifted) turned by angle a round the joint's axis. */
+  const at = a => from.clone().applyQuaternion(q.setFromAxisAngle(axis, a)).add(pivot);
+  const start = (ring.radius + MARK.gap) / R, end = start + MARK.length / R, head = MARK.headLength / R;
+  for (const side of [1, -1]) {
+    const steps = Math.max(2, Math.ceil((end - head - start) / 0.05));
+    tube(out, Array.from({ length: steps + 1 }, (_, i) => side * (start + ((end - head - start) * i) / steps)), at, still, MARK.tube, WHITE);
+    cone(out, at(side * (end - head)), at(side * end), MARK.head, still(), WHITE);
+  }
+  return geometry(out);
 }
 
 /**

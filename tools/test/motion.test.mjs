@@ -3,11 +3,12 @@
    the real part catalogue and the starter robot (servo on the brain's ear, arm on the horn, claw on the arm). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three/webgpu';
 import '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { addPart, turnPart } from '../../src/workshop/edit.js';
-import { motionOf, motionThere, swingAt, arrowShapes, createMotion } from '../../src/workshop/motion.js';
+import { motionOf, motionThere, swingAt, arrowShapes, swingMark, createMotion } from '../../src/workshop/motion.js';
 import { socketSpots, seatOn } from '../../src/workshop/place.js';
 import { PARTS } from '../../src/parts/registry.js';
 
@@ -70,6 +71,22 @@ test('a preview stays, still, until cleared (no wiggle, no fading away)', () => 
   assert.ok(built.bodies.every((b, i) => b.node.position.equals(homes[i])), 'nothing wiggled');
   motion.clear();
   assert.ok(!motion.busy && built.group.children.length === before);
+});
+
+test("a ring that swings wears two curved arrows along its swing: round the joint's axis, clear of the ring", () => {
+  const { robot } = addPart(starterRobot(), { part: 'servo-disk', on: [1, 'front'] });
+  const horn = socketSpots(robot, buildRobot(robot, strict)).find(s => s.n === robot.lastN && s.socket === 'horn');
+  const { pivot, axis } = horn.turns, pos = swingMark(horn, horn.turns).getAttribute('position'), p = new Vector3();
+  const radial = v => { const d = v.clone().sub(pivot); return d.addScaledVector(axis, -d.dot(axis)).length(); };
+  let near = Infinity, sides = new Set();
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    assert.ok(Math.abs(radial(p) - radial(horn.pos)) < 0.3, 'on the arc it swings in');
+    near = Math.min(near, p.distanceTo(horn.pos));
+    sides.add(Math.sign(p.clone().sub(horn.pos).dot(new Vector3().crossVectors(axis, horn.normal))));
+  }
+  assert.ok(pos.count > 50 && near > horn.radius * 0.9, `clear of the ring (${near.toFixed(2)})`);
+  assert.ok(sides.has(1) && sides.has(-1), 'on both sides of it');
 });
 
 test('Snúa turns the arrow with the part: a quarter turn of the servo turns its way out a quarter', () => {
