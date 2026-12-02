@@ -3,7 +3,7 @@
    each part's own paint, then the same three in ruby + dark steel with an amber racing stripe. Lit like the game:
    the shop's environment map (its window, lamp and tube lights in every reflection), a key light with shadows,
    and bloom on the glowing bits. Address: ?only=<family>, ?only=robot (the starter robot alone, bigger) or ?only=stripes (the starter robot in
-   every stripe pattern, in two colour combinations). */
+   every stripe pattern, in two colour combinations); &px=<pixels per cell> draws bigger cells. */
 import { Scene, Group, OrthographicCamera, DirectionalLight, HemisphereLight, Box3, Vector3, Color, MeshStandardNodeMaterial, RenderPipeline } from 'three/webgpu';
 import { pass, mrt, output, emissive, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -17,12 +17,13 @@ import { T } from '../src/text/is.js';
 
 globalThis.RA = { report: (...a) => console.error(...a) };          // the renderer logs a lost device here
 
-const ONLY = new URLSearchParams(location.search).get('only');
+const ASK = new URLSearchParams(location.search);
+const ONLY = ASK.get('only');
 const TILT = 0.36;                                                    // how far the camera looks down (radians)
 const VIEWS = [0, -Math.PI / 2, -0.7];                                // front, left side, 3/4 (the part's turn)
 const STRIPED = { main: 'ruby', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'amber' } };
 const CELL = 10;                                                      // world units per cell
-const PX = ONLY === 'robot' ? 520 : 250;                              // pixels per cell
+const PX = Number(ASK.get('px')) || (ONLY === 'robot' ? 520 : 250);   // pixels per cell (?px= to look closer)
 // the stripe sheet: every pattern that is drawn, in these two combinations
 const PATTERNS = ['racing', 'twin', 'pin', 'bands', 'chevron'];
 const COMBOS = [{ main: 'sapphire', metal: 'brass', color: 'pearl' }, { main: 'onyx', metal: 'copper', color: 'rose-quartz' }];

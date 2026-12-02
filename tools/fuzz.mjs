@@ -226,8 +226,8 @@ export function cleanFindings(robot) {
 
 const clouds = new Map();
 /**
- * The corner points of every separate shape of a part at rest (each mesh, each copy of an instanced mesh), in the
- * part's own space: a list of point lists. Built once per part.
+ * The corner points of every separate shape of a part at rest (each mesh, each copy of an instanced mesh, each shape
+ * glued into a baked piece), in the part's own space: a list of point lists. Built once per part.
  */
 function shapesOf(def) {
   if (clouds.has(def.id)) return clouds.get(def.id);
@@ -235,7 +235,11 @@ function shapesOf(def) {
   root.updateMatrixWorld(true);
   root.traverse(o => {
     if (!o.isMesh) return;
-    const pos = o.geometry.attributes.position;
+    const pos = o.geometry.attributes.position, glued = o.geometry.userData.pieces;
+    if (glued) {                                       // a baked piece (gfx/merge.js): each glued shape's box corners
+      for (const b of glued) list.push(Array.from({ length: 8 }, (_, j) => new Vector3(j & 1 ? b.max.x : b.min.x, j & 2 ? b.max.y : b.min.y, j & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld)));
+      return;
+    }
     for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
       if (o.isInstancedMesh) o.getMatrixAt(i, m).premultiply(o.matrixWorld); else m.copy(o.matrixWorld);
       list.push(Array.from({ length: pos.count }, (_, j) => v.fromBufferAttribute(pos, j).applyMatrix4(m).clone()));
