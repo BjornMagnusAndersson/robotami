@@ -935,10 +935,13 @@ try {
   await page.click('#buildMenu [data-do="mirror"]');
   ok(await says() === T.hannesSays.noSide, 'a tap on it: Hannes says there is no free spot on the other side');
 
-  // undo brings the claw back
+  // undo brings the claw back (waiting for the save and the pad, not a fixed time: a busy PC is slower)
   await page.click('#undo');
+  await page.waitForFunction(([k, n]) => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0]?.parts.some(p => p.n === n)
+    && document.getElementById('build').dataset.parts === '9', [KEY, clawN], { timeout: 5000 }).catch(() => {});
   saved = await savedRobot();
-  ok(saved.parts.length === 9 && saved.parts.some(p => p.n === clawN && p.part === 'claw') && await built('parts') === '9', 'undo puts the claw back');
+  ok(saved.parts.length === 9 && saved.parts.some(p => p.n === clawN && p.part === 'claw') && await built('parts') === '9',
+    `undo puts the claw back (saved ${saved.parts.length} parts, claw ${saved.parts.some(p => p.n === clawN)}, built ${await built('parts')})`);
 
   // a limit: a second brain is explained, never just refused
   await showTile(page, 'brain');
@@ -951,7 +954,10 @@ try {
   await waitReady(page);
   await start(page);
   await openBuild(page);
-  ok(await built('parts') === '9' && JSON.stringify((await savedRobot()).parts) === JSON.stringify(saved.parts), 'after a reload the built robot is still saved, part for part');
+  await page.waitForFunction(() => document.getElementById('build').dataset.parts === '9', null, { timeout: 5000 }).catch(() => {});
+  const reloaded = (await savedRobot()).parts;
+  ok(await built('parts') === '9' && JSON.stringify(reloaded) === JSON.stringify(saved.parts),
+    `after a reload the built robot is still saved, part for part (built ${await built('parts')}, saved ${reloaded.length} parts)`);
   const kept = await page.evaluate(async () => (await (await caches.open('robotami-pictures')).keys()).filter(r => r.url.includes(`/pictures/${RA.build}/`)).length);
   ok(kept === PARTS.all().length && await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)),
     `the tray's pictures are kept between starts, one per part of this build (${kept}), and shown again after the reload`);
