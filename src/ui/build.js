@@ -3,9 +3,10 @@
    closes the paint panel: one job at a time); the turntable stops,
    turned so the robot faces him.
    - The tray (left in landscape, along the bottom in portrait): a tab
-     for each family that has parts, and a tile for each part with its
-     picture (src/workshop/pictures.js) and its name. It lists the
-     whole catalogue (PARTS.all()), so a new part appears by itself.
+     for each job that has parts (TABS in src/parts/registry.js: wheels,
+     arms, tools …), and a tile for each part with its picture
+     (src/workshop/pictures.js) and its name. It lists the whole
+     catalogue (PARTS.all()), so a new part appears by itself.
    - Drag a tile: a hologram of the part floats above the finger, the
      free sockets glow as rings on the robot, and near a ring the
      hologram snaps on and shows exactly how the part will sit. Let go
@@ -36,7 +37,7 @@ import { Box3, Plane, Raycaster, Sphere, Vector2, Vector3 } from 'three/webgpu';
 import { T } from '../text/is.js';
 import { ICONS } from './icons.js';
 import { pointAt } from './hannes.js';
-import { PARTS } from '../parts/registry.js';
+import { PARTS, tabOf } from '../parts/registry.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
 import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot } from '../workshop/edit.js';
@@ -50,8 +51,9 @@ const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts soon
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
 const ZOOM_TIME = 1.2;                // seconds the camera may take to back away so a grown robot fits
 const MENU = { turn: 'spin', mirror: 'mirror', remove: 'remove', info: 'info' };     // the round menu: what each button does, its icon
-const FIRST_TAB = 'tool';             // the tab the tray opens on (arms and claws: the most fun to add), if it has parts
-const FAMILY_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', tool: 'clawOpen', sensor: 'glow', look: 'star' };
+const FIRST_TAB = 'arm';              // the tab the tray opens on (servos and arms: the most fun to add), if it has parts
+// each tab's icon (TABS in src/parts/registry.js; its name is T.tabs, its colour .f-<tab> in build.css)
+const TAB_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', arm: 'arm', tool: 'clawOpen', sensor: 'glow', look: 'star' };
 // why a change can't be made (whyNot and mirrorPart in edit.js; 'base' = the robot's first part): what Hannes says, with which icon
 const REASONS = { full: ['full', 'robot'], ports: ['ports', 'plug'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
 
@@ -75,7 +77,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   const openButton = Object.assign(document.createElement('button'), { id: 'buildOpen' });
   row.querySelector('#paintOpen').before(openButton);
   const tray = Object.assign(document.createElement('section'), { id: 'build', className: 'panel', hidden: true });
-  tray.innerHTML = '<div class="b-tabs"></div><div class="b-shelf"><h2 id="buildFamily"></h2><div class="b-tiles"></div></div>';
+  tray.innerHTML = '<div class="b-tabs"></div><div class="b-shelf"><h2 id="buildTab"></h2><div class="b-tiles"></div></div>';
   const menu = Object.assign(document.createElement('div'), { id: 'buildMenu', hidden: true });
   menu.innerHTML = Object.entries(MENU).map(([what, name]) => `<button data-do="${what}">${icon(name)}<span>${T.partMenu[what]}</span></button>`).join('');
   const card = Object.assign(document.createElement('section'), { id: 'buildInfo', className: 'panel', hidden: true });
@@ -89,7 +91,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   const raycaster = new Raycaster(), ndc = new Vector2(), plane = new Plane(), point = new Vector3(), dir = new Vector3(), eye = new Vector3();
   const box = new Box3(), ball = new Sphere(), aim = new Vector3(), menuAt = { x: 0, y: 0 };
 
-  let open = false, family = null;
+  let open = false, tab = null;      // tab: the tray's tab showing
   let hinted = false, praised = false;   // Hannes's first-time lines said already
   let chosen = null;                // the part id he tapped in the tray (tap-tap), or null
   let press = null;                 // a finger down on a tile: { id, tile, x, y, dragging }
@@ -123,12 +125,12 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     show = null;
   }
 
-  /** Fill the tray: a tab per family with parts, a tile per part. The pictures come in as they are made. */
+  /** Fill the tray: a tab per job with parts, a tile per part. The pictures come in as they are made. */
   function fill() {
     const groups = trayOf(PARTS.all());
-    family = [family, FIRST_TAB, groups[0]?.family].find(f => groups.some(g => g.family === f)) ?? null;
-    tray.querySelector('.b-tabs').innerHTML = groups.map(g => `<button class="f-${g.family}" data-tab="${g.family}" aria-label="${T.families[g.family] ?? g.family}">${icon(FAMILY_ICONS[g.family])}</button>`).join('');
-    tiles.innerHTML = groups.flatMap(g => g.parts.map(d => `<button class="b-tile f-${g.family}" data-part="${d.id}"><i class="b-pic"><img alt="" draggable="false" hidden></i><span>${T.parts[d.id] ?? d.id}</span></button>`)).join('');
+    tab = [tab, FIRST_TAB, groups[0]?.tab].find(t => groups.some(g => g.tab === t)) ?? null;
+    tray.querySelector('.b-tabs').innerHTML = groups.map(g => `<button class="f-${g.tab}" data-tab="${g.tab}" aria-label="${T.tabs[g.tab] ?? g.tab}">${icon(TAB_ICONS[g.tab])}</button>`).join('');
+    tiles.innerHTML = groups.flatMap(g => g.parts.map(d => `<button class="b-tile f-${g.tab}" data-part="${d.id}"><i class="b-pic"><img alt="" draggable="false" hidden></i><span>${T.parts[d.id] ?? d.id}</span></button>`)).join('');
     for (const tile of tiles.children) {
       pictures.of(PARTS.get(tile.dataset.part)).then(url => {
         const img = tile.querySelector('img');
@@ -137,14 +139,14 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     }
   }
 
-  /** Show the chosen family's tiles; mark the chosen tab, and the tile chosen for tap-tap in gold. */
+  /** Show the chosen tab's tiles; mark the chosen tab, and the tile chosen for tap-tap in gold. */
   function refresh() {
-    for (const b of tray.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === family);
+    for (const b of tray.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
     for (const tile of tiles.children) {
-      tile.hidden = !tile.classList.contains(`f-${family}`);
+      tile.hidden = !tile.classList.contains(`f-${tab}`);
       tile.setAttribute('aria-pressed', tile.dataset.part === chosen);
     }
-    tray.querySelector('#buildFamily').textContent = T.families[family] ?? '';
+    tray.querySelector('#buildTab').textContent = T.tabs[tab] ?? '';
     state('chosen', chosen);
   }
 
@@ -312,7 +314,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     const def = PARTS.get(savedPart(n)?.part);
     if (!def) return;
     const facts = factsOf(def), img = card.querySelector('img');
-    card.className = `panel f-${def.family}`;
+    card.className = `panel f-${tabOf(def)}`;
     card.dataset.part = def.id;
     card.querySelector('h2').textContent = T.parts[def.id] ?? def.id;
     card.querySelector('.b-does').textContent = doesOf(def);
@@ -427,11 +429,11 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   openButton.addEventListener('click', () => setOpen(!open));
   addEventListener('resize', makeRoom);
 
-  // the tray: a tap on a tab shows its family; a tap on a tile chooses that part (tap-tap), a second tap lets it go
+  // the tray: a tap on a tab shows its parts; a tap on a tile chooses that part (tap-tap), a second tap lets it go
   tray.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || dragged) return;
-    if (b.dataset.tab) { family = b.dataset.tab; play('beep'); refresh(); } else if (b.dataset.part) choose(chosen === b.dataset.part ? null : b.dataset.part);
+    if (b.dataset.tab) { tab = b.dataset.tab; play('beep'); refresh(); } else if (b.dataset.part) choose(chosen === b.dataset.part ? null : b.dataset.part);
   });
   // dragging a tile: once the finger has moved a little, the part's hologram floats above it (see startDrag)
   tray.addEventListener('pointerdown', e => {

@@ -1,7 +1,7 @@
 // @ts-check
 /* ---------------------------------------------------------------
    Placing parts on the build screen, worked out without drawing
-   anything (so it is all unit-tested): the tray's families, where the
+   anything (so it is all unit-tested): the tray's tabs, where the
    free sockets of a built robot are and how a new part would sit on
    each (on a spacer where it would sink in), which socket a finger is
    near, the paint a new part gets, and the facts on a part's info card.
@@ -13,7 +13,7 @@
    a part on a battery box takes the colours of the part under the box.
    --------------------------------------------------------------- */
 import { Matrix4, Vector3 } from 'three/webgpu';
-import { PARTS, FAMILIES } from '../parts/registry.js';
+import { PARTS, TABS, tabOf } from '../parts/registry.js';
 import { onSocket, spacerOf } from '../parts/seat.js';
 import { freeSockets } from './edit.js';
 
@@ -24,12 +24,18 @@ const OWN_COLOURS = ['power'];                          // families that keep th
 /** True for a plain object. */
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+/** True when a part has moving pieces of its own (a servo, a wheel, a claw). @param {PartDef} def */
+const moves = def => Object.keys(def.links).length > 0;
+
 /**
- * The tray: the families that have parts, in the standard order, each with its parts – [{ family, parts: [def] }].
+ * The tray: the tabs that have parts, in the order of TABS, each with its parts – [{ tab, parts: [def] }]. In a tab the
+ * parts that move by themselves come first (the servo next to the turntable, then the arms they move); otherwise they
+ * keep the catalogue's order.
  * @param {PartDef[]} defs
  */
 export function trayOf(defs) {
-  return FAMILIES.map(family => ({ family, parts: defs.filter(d => d.family === family) })).filter(g => g.parts.length);
+  return TABS.map(tab => ({ tab, parts: defs.filter(d => tabOf(d) === tab).sort((a, b) => Number(moves(b)) - Number(moves(a))) }))
+    .filter(g => g.parts.length);
 }
 
 /**

@@ -41,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets } from './browser.mjs';
 import { PARTS } from '../src/parts/index.js';
+import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 import { runMonkey } from './monkey.mjs';
@@ -915,9 +916,9 @@ try {
   await openBuild(page);
   ok(await page.locator('#build').isVisible() && await page.locator('#paint').isHidden() && await says() === T.hannesSays.buildTip,
     'Smíða opens the tray, and Hannes gives the tip');
-  const families = new Set(PARTS.all().map(d => d.family));
-  ok(await page.locator('#build [data-tab]').count() === families.size && await page.locator('#build .b-tile').count() === PARTS.all().length,
-    `a tab for each family with parts (${families.size}) and a tile for every part (${PARTS.all().length})`);
+  const tabs = new Set(PARTS.all().map(tabOf));
+  ok(await page.locator('#build [data-tab]').count() === tabs.size && await page.locator('#build .b-tile').count() === PARTS.all().length,
+    `a tab for each job with parts (${tabs.size}) and a tile for every part (${PARTS.all().length})`);
   ok(await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)), 'every tile shows a picture of its part');
   ok(await built('parts') === '6' && await page.locator('#undo').isDisabled(), 'the starter robot has 6 parts, and there is nothing to undo yet');
 

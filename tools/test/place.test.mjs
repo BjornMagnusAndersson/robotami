@@ -1,11 +1,11 @@
-/* Unit tests for placing parts on the build screen (src/workshop/place.js): the tray's families, where the free
+/* Unit tests for placing parts on the build screen (src/workshop/place.js): the tray's tabs, where the free
    sockets are and how a part sits on one (on a spacer where it would sink in), which ring a finger is near, the paint a new part gets, the info card's
    facts and how far the camera must back away. Uses the real part catalogue and the starter robot. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three/webgpu';
 import '../../src/parts/index.js';
-import { PARTS, FAMILIES } from '../../src/parts/registry.js';
+import { PARTS, TABS, tabOf } from '../../src/parts/registry.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { cleanRobot, placeParts } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
@@ -15,12 +15,20 @@ import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance, S
 /** Fail on any problem the build reports. */
 const strict = (code, detail) => assert.fail(`${code} ${detail}`);
 
-test('the tray: every part once, under its family, families in the standard order, none empty', () => {
+test('the tray: every part once, under its tab, tabs in their order, none empty', () => {
   const tray = trayOf(PARTS.all());
   assert.deepEqual(tray.flatMap(g => g.parts.map(d => d.id)).sort(), PARTS.all().map(d => d.id).sort());
-  assert.ok(tray.every(g => g.parts.length && g.parts.every(d => d.family === g.family)));
-  assert.deepEqual(tray.map(g => g.family), FAMILIES.filter(f => tray.some(g => g.family === f)));
-  assert.ok(tray.some(g => g.family === 'brain'), 'the brain is in the tray too (one per robot is a limit, not a hidden part)');
+  assert.ok(tray.every(g => g.parts.length && g.parts.every(d => tabOf(d) === g.tab)));
+  assert.deepEqual(tray.map(g => g.tab), TABS.filter(t => tray.some(g => g.tab === t)));
+  assert.ok(tray.some(g => g.tab === 'brain'), 'the brain is in the tray too (one per robot is a limit, not a hidden part)');
+});
+
+test("the tray goes by job: wheels alone, the servo next to the turntable with the arms, the tools for an arm's end", () => {
+  const ids = tab => trayOf(PARTS.all()).find(g => g.tab === tab).parts.map(d => d.id);
+  assert.deepEqual(ids('mover'), ['mover-wheel', 'mover-wheel-big', 'mover-caster']);
+  assert.deepEqual(ids('arm'), ['servo-disk', 'turntable', 'arm-short', 'arm-long']);
+  assert.deepEqual(ids('tool').sort(), ['claw', 'flipper', 'gripper', 'scoop', 'spinner']);
+  assert.equal(PARTS.get('servo-disk').family, 'mover', 'only the tray changes: the family stays');
 });
 
 test('socket spots: one for every free socket, exactly where a part added there sits', () => {

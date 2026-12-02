@@ -181,13 +181,14 @@ export const T = {
 
   // the build screen
   build: 'Smíða',                                   // CHECK  the button that opens the build screen ("Búið" while it is open)
-  // the tray's tabs: one per family of parts (and the heading over its parts)
-  families: {
+  // the tray's tabs, by job (and the heading over its parts); TABS in src/parts/registry.js
+  tabs: {
     brain: 'Heili',                                 // CHECK
     power: 'Rafmagn',                               // CHECK  batteries and other power sources
     chassis: 'Botnar',                              // CHECK  the bases: cars, plates, boxes
-    mover: 'Hreyfing',                              // CHECK  wheels, servos – what makes things move
-    tool: 'Verkfæri',                               // CHECK  arms, claws and other tools
+    mover: 'Hjól',                                  // CHECK  "wheels": wheels and casters – what drives the robot
+    arm: 'Armar',                                   // CHECK  "arms": servos, the turntable and arms – what lifts and turns
+    tool: 'Verkfæri',                               // CHECK  "tools": claws, gripper, scoop … – what goes on an arm's end
     sensor: 'Skynjarar',                            // CHECK
     look: 'Skraut',                                 // CHECK  lights, horns, flags …
   },

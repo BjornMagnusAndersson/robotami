@@ -93,8 +93,8 @@
   #build { padding: 10px; gap: 8px; }
   .b-tabs { gap: 6px; }
   .b-tabs .b-ico { width: 40px; height: 40px; }
-  #buildFamily { margin: 0 2px 6px; font-size: 18px; }
-  #buildFamily::after { margin-top: 4px; }
+  #buildTab { margin: 0 2px 6px; font-size: 18px; }
+  #buildTab::after { margin-top: 4px; }
   .b-tiles { grid-auto-rows: calc(var(--tile) + 20px); gap: 6px; scrollbar-width: none; }
   .b-tiles::-webkit-scrollbar { display: none; }
   .b-pic { width: 68px; height: 68px; }

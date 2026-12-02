@@ -55,7 +55,7 @@ const SERVO = {
   },
 };
 PARTS.add({
-  id: 'servo-disk', family: 'mover', mass: 0.35, power: 'servo', level: 1, draw: 1,
+  id: 'servo-disk', family: 'mover', tab: 'arm', mass: 0.35, power: 'servo', level: 1, draw: 1,
   paint: { main: 'onyx', metal: 'steel', stripe: null },
   stripeZones: ['band'],
   size: [1.6, 1.35, 2.2],

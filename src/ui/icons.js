@@ -76,7 +76,9 @@ export const ICONS = {
   mirror: `<path d="M24 4v40" stroke-dasharray="3 4.5"/>${[0, 1].map(m => `<g${m ? ' transform="matrix(-1 0 0 1 48 0)"' : ''}><path class="f" d="M19.5 22.5C14 13 5 9 4.5 15s4.5 9 15 7.5Z"/><path class="f" d="M19.5 26C11 25.5 7 30 9.5 34.5s8 1 10-8.5Z"/></g>`).join('')}`,
   remove: '<path d="M8 41h32" stroke-dasharray="4 4"/><rect class="f" x="14.5" y="20" width="19" height="14" rx="3.5"/><path class="thick" d="M24 15V4.5M17.5 10.5L24 4l6.5 6.5"/>',
   info: '<circle cx="24" cy="24" r="19"/><circle class="f" cx="24" cy="14.5" r="2.8"/><path class="thick" d="M24 21.5V35"/>',
-  // the tray's families: a brain chip, a battery, a car (the bases), and a weight for the info card
+  // the tray's tabs: a brain chip, a battery, a car (the bases), an arm swinging on its servo (with the way it swings),
+  // and a weight for the info card
+  arm: '<circle cx="13" cy="35" r="7.5"/><circle class="f" cx="13" cy="35" r="2.6"/><path class="thick" d="M18.5 29.5L30 18"/><path d="M41 27.5A28 28 0 0 0 21.5 7"/><path class="f" d="M42.6 33.6l-6.2-5.3 8.6-1.4Z"/><path class="f" d="M15 6.2l6.9-4.1-.5 8.8Z"/>',
   brain: '<rect x="12" y="12" width="24" height="24" rx="4"/><circle cx="24" cy="24" r="5"/><path d="M18 12V5.5M24 12V5.5M30 12V5.5M18 42.5V36M24 42.5V36M30 42.5V36M12 18H5.5M12 24H5.5M12 30H5.5M42.5 18H36M42.5 24H36M42.5 30H36"/>',
   battery: '<rect x="4.5" y="14" width="35" height="20" rx="4"/><path class="thick" d="M43.5 20.5v7"/><path class="f" d="M25 16.5l-10 9.5h6.5l-3 6 10.5-9.5h-6.5Z"/>',
   car: '<path d="M4.5 31v-8.5l7-7.5h17l8.5 7.5h6.5V31Z"/><path d="M15 15.5v7h20"/><circle class="f" cx="13" cy="33.5" r="5.5"/><circle class="f" cx="35" cy="33.5" r="5.5"/>',

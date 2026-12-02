@@ -102,10 +102,10 @@ export async function openBuild(page) {
   await page.waitForTimeout(1500);
 }
 
-/** Show the tray tab of part `id` (its family's tab) on the build screen. */
+/** Show the tray tab of part `id` on the build screen. */
 export async function showTile(page, id) {
-  const family = await page.locator(`#build [data-part="${id}"]`).evaluate(el => [...el.classList].find(c => c.startsWith('f-')).slice(2));
-  await page.click(`#build [data-tab="${family}"]`);
+  const tab = await page.locator(`#build [data-part="${id}"]`).evaluate(el => [...el.classList].find(c => c.startsWith('f-')).slice(2));
+  await page.click(`#build [data-tab="${tab}"]`);
 }
 
 /**

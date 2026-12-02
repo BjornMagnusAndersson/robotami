@@ -3,6 +3,8 @@
    The part catalogue. Every part file calls PARTS.add({...}) once per
    part (the standard is in PARTS.md in the notes). A part says:
      id, family          saved in robots: NEVER rename or reuse an id
+     tab                 the build tray's tab it is shown in (one of TABS), when that isn't
+                         the tab named like its family (a servo is a mover, shown with the arms)
      mass, power, level, draw, paint, stripeZones   (see PARTS.md)
      size [w, h, d]      the box the whole part fits in (checked by the validator)
      sockets             places other parts snap on: { id, pos, normal, size, link? }
@@ -28,6 +30,9 @@
 import { Group } from 'three/webgpu';
 
 export const FAMILIES = ['brain', 'power', 'chassis', 'mover', 'tool', 'sensor', 'look'];
+// the build tray's tabs, by job, in order: wheels (the mover tab), arms (what lifts and turns), tools (an arm's end) …
+// Only the tray uses them; a part's family stays what it is (saved robots never see a tab).
+export const TABS = ['brain', 'power', 'chassis', 'mover', 'arm', 'tool', 'sensor', 'look'];
 export const POWER = ['none', 'motor', 'servo', 'claw', 'tool', 'light', 'sensor', 'source'];
 export const JOINTS = ['motor', 'servo', 'finger', 'spin'];
 // collider shapes: box { size: [w, h, d] }, ball { r }, cylinder { r, h } and capsule { r, h } stand on +Y;
@@ -80,6 +85,7 @@ export function partProblems(def) {
   const problems = [
     !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(def.id || '') && `id "${def.id}" must be lowercase words joined by -`,
     !FAMILIES.includes(def.family) && `family "${def.family}" is not one of ${FAMILIES.join(', ')}`,
+    def.tab !== undefined && !TABS.includes(def.tab) && `tab "${def.tab}" is not one of ${TABS.join(', ')}`,
     !POWER.includes(def.power) && `power "${def.power}" is not one of ${POWER.join(', ')}`,
     !(def.mass > 0) && 'mass must be above 0',
     !isVec(def.size) && 'size must be [w, h, d]',
@@ -132,3 +138,6 @@ export const PARTS = /** @satisfies {Sealed} */ ({
   /** Every part, in the order they were added. */
   all: () => [...byId.values()],
 });
+
+/** The build tray's tab a part is shown in: its own `tab`, else the one named like its family. @param {PartDef} def */
+export const tabOf = def => def.tab ?? def.family;
