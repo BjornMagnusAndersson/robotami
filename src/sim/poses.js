@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Smooth drawing between physics steps. Physics moves bodies in fixed
    steps (60 a second); the screen may draw at 30, 60 or 120 frames a

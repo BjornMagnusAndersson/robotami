@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The test hall's physics toys (their places are in LAYOUT in
    src/scenes/hall.js): bowling pins, dominoes, crates and a big ball

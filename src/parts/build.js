@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Build a robot from its saved data: the meshes to draw, and a plain
    description of its physics bodies (colliders, masses, joints) that
@@ -38,6 +39,8 @@ const setMatrix = (obj, m) => m.decompose(obj.position, obj.quaternion, obj.scal
  * throws (RA-D01, the part is drawn without it but still works).
  * Returns { robot (cleaned data), group (three.js), parts, bodies } where every body is
  * { key, node, frame, parent, joint, colliders: [{ ...shape, matrix, mass }] } with matrices in the body's frame.
+ * @param {SavedRobot} data
+ * @param {LogProblem} report
  */
 export function buildRobot(data, report) {
   const robot = cleanRobot(data, report);
@@ -68,7 +71,7 @@ export function buildRobot(data, report) {
       mesh.updateMatrixWorld(true);
       // each moving piece's meshes go into its own body node, keeping where they were on the part
       // (all pieces are found first: one piece may sit inside another, e.g. a finger on an arm)
-      const pieces = Object.keys(p.def.links).map(name => [name, mesh.getObjectByName(name)]).filter(([, piece]) => piece);
+      const pieces = Object.keys(p.def.links).map(name => /** @type {const} */ ([name, mesh.getObjectByName(name)])).filter(([, piece]) => piece);
       for (const [name, piece] of pieces) {
         const key = `${p.n}:${name}`;
         setMatrix(piece, inverse.get(key).clone().multiply(p.matrix).multiply(piece.matrixWorld));

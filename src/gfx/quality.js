@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Adaptive quality: keep the game smooth by lowering resolution, never
    by making it look basic. It measures how long frames take and steps
@@ -33,7 +34,7 @@ const isPhone = () => Math.min(globalThis.screen?.width ?? Infinity, globalThis.
 const HELPED = 0.9;             // a step down helped if frames got at least 10 % faster
 const WORSE = 1.25;             // after a step that didn't help: frames must get 25 % slower before it tries again
 
-/** Remember the tier for the next start (not important if storage is off). */
+/** Remember the tier for the next start (not important if storage is off). @param {number} index */
 function remember(index) {
   try { localStorage.setItem(KEY, String(index)); } catch (e) { /* not important */ }
 }
@@ -41,6 +42,7 @@ function remember(index) {
 /**
  * Create the controller. apply(tier) changes the renderer; it is called once at the start and on every change.
  * Call frame(ms) once per frame with that frame's duration.
+ * @param {(tier: Tier) => void} apply
  */
 export function createQuality(apply) {
   let saved = 0, settled = false;
@@ -50,16 +52,18 @@ export function createQuality(apply) {
   } catch (e) { /* no storage: start at the top */ }
   let index = Math.max(0, saved - 1), sum = 0, count = 0, slowWindows = 0, age = 0;
   if (!settled && isPhone()) index = PHONE_FIRST;
+  /** @type {{ from: number, ms: number } | null} */
   let trial = null;             // a step down being tried: { from (the tier before it), ms (the slow frame time) }
   let floor = SLOW_MS;          // windows slower than this (ms per frame) count as slow
   apply(TIERS[index]);
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     get tier() { return TIERS[index]; },
     fps: 0,
     /**
      * Feed one frame's duration; may step down a tier after two slow windows in a row, and steps back up if the
      * window after it was not clearly faster.
+     * @param {number} ms
      */
     frame(ms) {
       age += ms;
@@ -81,5 +85,5 @@ export function createQuality(apply) {
         index++; slowWindows = 0; apply(TIERS[index]);
       }
     },
-  };
+  });
 }

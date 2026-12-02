@@ -25,7 +25,7 @@ import {
   abs, max, min, mix, step, smoothstep, length, atan, sin, exp, select, hash, color, mx_noise_float,
 } from 'three/tsl';
 import { circle, segment, box } from './blueprint.js';
-import { ink, toLine } from './lines.js';
+import { ink } from './lines.js';
 import { glow } from './paint.js';
 
 const TAU = Math.PI * 2;

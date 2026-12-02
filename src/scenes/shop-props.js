@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The workshop side of the assembly bay – the warmth among the
    hi-tech (that side is in bay-props.js): the engineer's corner on

@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Pictures of parts (the build screen's tray) and of whole robots (the
    garage's cards). Each is drawn by the game's one renderer into a
@@ -204,7 +205,7 @@ export function createPictures({ renderer, environment, prepare }) {
     return URL.createObjectURL(png);
   }
 
-  return {
+  return /** @satisfies {Sealed} */ ({
     /** A promise of part `def`'s picture (an image address, or null if it couldn't be made); each is made once. */
     of(def) {
       if (!made.has(def.id)) made.set(def.id, partPicture(def).catch(e => { RA.report('RA-G04', def.id, e); return null; }));
@@ -222,5 +223,5 @@ export function createPictures({ renderer, environment, prepare }) {
         return draw(built.group, ROBOT_DRAWN, ROBOT_SIZE).then(png => URL.createObjectURL(png));
       }, true);
     },
-  };
+  });
 }

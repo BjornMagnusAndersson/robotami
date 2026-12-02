@@ -1,3 +1,4 @@
+// @ts-check
 /* A seeded random number generator (sfc32). The same seed always gives the same numbers, so a fight or a
    simulation can be replayed exactly. The game never uses Math.random: it asks createRng instead. */
 

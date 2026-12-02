@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The few layout numbers the code takes from the stylesheets. The
    stylesheets decide how big things are on each screen (an iPad, or a

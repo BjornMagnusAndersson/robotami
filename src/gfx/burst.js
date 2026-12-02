@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Bursts: many little sprites flying out of one point, worked out
    entirely on the GPU from a clock and each sprite's number – so a

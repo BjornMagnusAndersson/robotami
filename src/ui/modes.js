@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The workshop's shared controls, for every screen that changes his
    robot (painting, wiring, and the build screen to come):
@@ -18,15 +19,20 @@ import { play } from '../core/sound.js';
  * name of the open mode (or null).
  */
 export function createModes() {
+  /** @type {{ name: string, close: () => void } | null} */
   let open = null;                                   // the open mode: { name, close }
-  return {
-    /** Mode `name` opens; close() is how to close it. The mode that was open closes first. */
+  return /** @satisfies {Sealed} */ ({
+    /**
+     * Mode `name` opens; close() is how to close it. The mode that was open closes first.
+     * @param {string} name
+     * @param {() => void} close
+     */
     opened(name, close) {
       if (open && open.name !== name) open.close();
       open = { name, close };
       document.body.dataset.mode = name;
     },
-    /** Mode `name` has closed. */
+    /** Mode `name` has closed. @param {string} name */
     closed(name) {
       if (open?.name !== name) return;
       open = null;
@@ -36,12 +42,13 @@ export function createModes() {
     close() { open?.close(); },
     /** The name of the open mode, or null. */
     get now() { return open?.name ?? null; },
-  };
+  });
 }
 
 /**
  * The undo button (↶) at the start of the workshop's button row (`row`): a tap takes back the last change on the
  * workbench (`bench`). It is dimmed while there is nothing to take back.
+ * @param {{ bench: Bench, row: HTMLElement }} options
  */
 export function createUndo({ bench, row }) {
   const button = Object.assign(document.createElement('button'), { id: 'undo', innerHTML: iconSvg('undo') });

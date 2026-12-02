@@ -1,0 +1,185 @@
+/* ---------------------------------------------------------------
+   The shapes the game's data has, for the type check (npm run check).
+   Nothing here runs and nothing here is built into the game: the code
+   stays plain JavaScript, and its comments name these shapes, like
+     @param {SavedRobot} robot
+   so the checker can tell when a call passes the wrong thing, or calls
+   a function that no longer exists. Files that start with the line
+   // @ts-check are checked (see tsconfig.json).
+   Everything here is shared by the whole game (no import needed).
+   --------------------------------------------------------------- */
+
+// The mark on the object a maker function (createBench, createModes …) returns:
+//     return /** @satisfies {Sealed} */ ({ … });
+// It tells the checker that the members written there are all there is, so asking for one that isn't (a method that
+// was removed) is an error. Without it the checker treats an object made in JavaScript as open, where any name may be
+// added later, and lets every name through.
+type Sealed = ThisType<any>;
+
+/** Three numbers [x, y, z]: a position or a direction, in the part's own units. */
+type Vec3 = [number, number, number];
+
+/* ---- the error log (src/errors.js: a plain script in the page, loaded before the game) ---- */
+
+/** One line of the error log, as the grown-up menu shows it. */
+type ErrorEntry = { code: string; detail: string; msg: string; where: string; n: number; first: string; last: string; build: string };
+
+/** The quiet error log (src/errors.js). Problems are written down with a code (RA-…), never shown to him. */
+declare var RA: {
+  build: string;
+  version: string;
+  codes: Record<string, [string, string]>;
+  report(code: string, detail?: string | number, err?: unknown): void;
+  guard<T, F = T>(code: string, detail: string, fn: () => T, fallback?: F): T | F;
+  list(): ErrorEntry[];
+  asText(): string;
+  clear(): void;
+  started(): void;
+};
+
+/** How problems are passed on to be logged: RA.report, or a fake one in the tests. */
+type LogProblem = (code: string, detail?: string | number, err?: unknown) => void;
+
+/* ---- a robot as saved (src/parts/robot.js has the full description) ---- */
+
+/** Stripes on a part: a pattern key (STRIPES in src/parts/robot.js) and a gem colour key. */
+type Stripe = { pattern: string; color: string };
+
+/** A part's paint: colour keys (src/gfx/paint.js). A slot left out wears the part's own colour. */
+type Paint = { main?: string; metal?: string; stripe?: Stripe | null; glow?: string };
+
+/** One part of a saved robot: its number n, which part it is, where it sits (on = [parent's n, socket id]). */
+type SavedPart = { n: number; part: string; on?: [number, string]; turn?: number; paint?: Paint };
+
+/** A power wire: from a power source's number to the number of a part that uses power. */
+type Wire = { from: number; to: number };
+
+/** A robot as saved (in the save's `robots` list, the garage's bin and share codes). Only ids, never objects. */
+type SavedRobot = { id?: string; v?: number; name?: string; parts: SavedPart[]; wires?: Wire[]; lastN?: number };
+
+/* ---- a part definition (src/parts/registry.js; the standard is in PARTS.md) ---- */
+
+/** A collider shape: box { size }, ball { r }, cylinder or capsule { r, h }, with an optional place and turn. */
+type Collider = { type: string; size?: Vec3; r?: number; h?: number; pos?: Vec3; rot?: Vec3; friction?: number };
+
+/** A place where another part snaps on. `link` = the moving piece it sits on (a servo's disk). */
+type Socket = { id: string; pos: Vec3; normal: Vec3; size: string; link?: string };
+
+/** A moving piece of a part (a wheel, a servo's disk, a finger) with its own physics body and joint. */
+type Link = {
+  pos: Vec3; axis: Vec3; joint: string; mass: number; collider: Collider[];
+  limits?: [number, number]; speed?: number; strength?: number;
+};
+
+/** What a part is made of when it is drawn: materials from its paint (lookOf in src/parts/build.js). */
+type Look = ReturnType<typeof import('./parts/build.js').lookOf>;
+
+/** A part as its file describes it to PARTS.add: links, level, draw and stripeZones may be left out. */
+type PartSpec = {
+  id: string; family: string; power: string; mass: number; size: Vec3;
+  level?: number; draw?: number; paint: Paint; stripeZones?: unknown[];
+  capacity?: number; energy?: number;
+  sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
+  port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
+  hitZone?: { pos: Vec3; r: number; link?: string };
+  build(look: Look): import('three/webgpu').Object3D;
+};
+
+/** A part of the catalogue (PARTS.get): as its file describes it, with the defaults filled in. */
+type PartDef = Readonly<PartSpec & { links: Record<string, Link>; level: number; draw: number; stripeZones: unknown[] }>;
+
+/* ---- the save (src/core/save.js) ---- */
+
+/** The grown-up menu's settings. */
+type Settings = { sound: boolean; volume: number; vibration: number; reducedMotion: boolean; mathLevel: number; font: string };
+
+/** Everything the game remembers: one JSON object in localStorage. */
+type GameState = {
+  version: number;
+  settings: Settings;
+  robots: SavedRobot[];
+  recycled: SavedRobot[];
+  lastBackup: string;
+  gifts: { opened: string[] };
+};
+
+/** What the ?fps line and the grown-up menu show about drawing. */
+type DrawInfo = { backend: string; tier: string; fps: number; calm?: number; calls?: number; triangles?: number };
+
+/** The game as the screens share it (made in src/main.js): the state and how to save it. */
+type Game = {
+  state: GameState;
+  persist(): void;
+  replaceState(next: GameState): void;
+  info(): DrawInfo;
+  saveTimer?: ReturnType<typeof setTimeout>;
+  physics?: Promise<typeof import('./sim/world.js') | null> | null;
+};
+
+/* ---- the workshop's shared pieces (each is whatever its maker returns) ---- */
+
+/** A part of a built robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
+type PlacedPart = { n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string };
+
+/** A robot as built: its cleaned data, its three.js group, its parts and bodies (src/parts/build.js). */
+type Built = ReturnType<typeof import('./parts/build.js').buildRobot>;
+
+/** The workbench: his robot on the pad and the one way to change it (src/workshop/bench.js). */
+type Bench = ReturnType<typeof import('./workshop/bench.js').createBench>;
+
+/** One workshop mode at a time (src/ui/modes.js). */
+type Modes = ReturnType<typeof import('./ui/modes.js').createModes>;
+
+/** The mechanics shop scene (src/scenes/shop.js). */
+type Shop = Awaited<ReturnType<typeof import('./scenes/shop.js').createShop>>;
+
+/** A quality tier: how sharp the picture and its effects are drawn (src/gfx/quality.js). */
+type Tier = (typeof import('./gfx/quality.js').TIERS)[number];
+
+/** The orbit camera control of a place (src/gfx/camera.js). */
+type Orbit = ReturnType<typeof import('./gfx/camera.js').createOrbit>;
+
+/** Hannes, the helper (src/ui/hannes.js). */
+type Hannes = ReturnType<typeof import('./ui/hannes.js').createHannes>;
+
+/** How the picture pipeline is tuned for a place: light-shaft colour and density, bloom, reflections (src/gfx/pipeline.js). */
+type PlaceLook = { rays: number; shafts: number; bloom: number; ssr: number };
+
+/** A test drive in the hall: his robot in physics, driven by the buttons (src/scenes/testdrive.js). */
+type TestDrive = Awaited<ReturnType<typeof import('./scenes/testdrive.js').createTestDrive>>;
+
+/**
+ * A place the game can be in (src/main.js): the shop or the test hall, as its scene file made it, with the picture's
+ * look and the camera control – and, in the hall, the physics and the test drive.
+ */
+type Place = {
+  scene: import('three/webgpu').Scene;
+  sun: import('three/webgpu').DirectionalLight;
+  view: Shop['view'];
+  update(time: number, dt: number, reducedMotion: boolean): void;
+  stirs?(): boolean;
+  look: PlaceLook;
+  orbit: Orbit;
+  physics?: typeof import('./sim/world.js');
+  drive?: TestDrive | null;
+};
+
+/* ---- the page, as this game uses it ---- */
+
+// A lookup by a selector like '#paintOpen' or '.p-page button' finds an HTML element (with its style, dataset, hidden
+// and sizes), not a bare Element: the game's pages are HTML. A lookup by a plain tag name ('line', 'b') still gets
+// that tag's own kind of element, as the browser's own description says.
+type NotATag<S> = S extends keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap ? never : S;
+interface ParentNode {
+  querySelector<S extends string, E extends HTMLElement = HTMLElement>(selectors: NotATag<S>): E | null;
+  querySelectorAll<S extends string, E extends HTMLElement = HTMLElement>(selectors: NotATag<S>): NodeListOf<E>;
+}
+
+// An attribute or a style property may be given a number or true/false: the browser writes it as text by itself
+// (aria-pressed="true", --cols: 5).
+interface Element {
+  setAttribute(qualifiedName: string, value: string | number | boolean): void;
+}
+interface CSSStyleDeclaration {
+  setProperty(property: string, value: string | number | null, priority?: string): void;
+}

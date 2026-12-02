@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    Ready-made dances: programs for the block runner (src/logic/run.js),
    played by the dance button in the test hall. They are his first

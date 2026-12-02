@@ -1,3 +1,4 @@
+// @ts-check
 /* ---------------------------------------------------------------
    The ready robot the player starts with: the shiny 3-wheeler with a
    brain on top, a battery box on the back and one arm – a servo on
@@ -10,7 +11,10 @@
 
 const AMBER_STRIPE = { pattern: 'racing', color: 'amber' };
 
-/** The saved-robot data of the starter robot (a fresh copy every time). */
+/**
+ * The saved-robot data of the starter robot (a fresh copy every time).
+ * @returns {SavedRobot}
+ */
 export const starterRobot = () => ({
   id: 'starter', v: 1, name: '',
   parts: [
