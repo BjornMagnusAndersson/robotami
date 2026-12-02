@@ -22,7 +22,8 @@
    Pictures of older builds are thrown away.
    --------------------------------------------------------------- */
 import { Scene, PerspectiveCamera, DirectionalLight, HemisphereLight, RenderTarget, HalfFloatType, Box3, Sphere, Vector3, Color, DataUtils } from 'three/webgpu';
-import { lookOf, buildRobot, disposeRobot } from '../parts/build.js';
+import { buildRobot, disposeRobot } from '../parts/build.js';
+import { lookOf } from '../gfx/paint.js';
 import { inTurn, warm } from '../gfx/line.js';
 
 const PART_SIZE = 192;                                   // pixels across a part's picture (a tile shows it at about half that)

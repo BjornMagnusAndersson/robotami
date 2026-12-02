@@ -1,5 +1,5 @@
 /* Unit tests for placing parts on the build screen (src/workshop/place.js): the tray's families, where the free
-   sockets are and how a part sits on one, which ring a finger is near, the paint a new part gets, the info card's
+   sockets are and how a part sits on one (on a spacer where it would sink in), which ring a finger is near, the paint a new part gets, the info card's
    facts and how far the camera must back away. Uses the real part catalogue and the starter robot. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { buildRobot } from '../../src/parts/build.js';
 import { cleanRobot, placeParts } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { addPart, freeSockets, removePart } from '../../src/workshop/edit.js';
-import { trayOf, socketSpots, nearest, paintFor, factsOf, fitDistance, SNAP_PX } from '../../src/workshop/place.js';
+import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance, SNAP_PX } from '../../src/workshop/place.js';
 
 /** Fail on any problem the build reports. */
 const strict = (code, detail) => assert.fail(`${code} ${detail}`);
@@ -35,6 +35,22 @@ test('socket spots: one for every free socket, exactly where a part added there 
   }
   const top = spots.find(s => s.n === 2 && s.socket === 'top');
   assert.ok(top.normal.y > 0.99 && top.size === 'l' && top.radius > spots.find(s => s.size === 's').radius, "the brain's top faces up and has a big ring");
+});
+
+test('the ghost sits where the part will: on the spacer it will get where it would sink in, else right on the socket', () => {
+  const robot = starterRobot(), built = buildRobot(robot, strict);
+  let spaced = 0;
+  for (const spot of socketSpots(robot, built)) {
+    for (const def of PARTS.all()) {
+      const { robot: next, n } = addPart(robot, { part: def.id, on: [spot.n, spot.socket] });
+      if (n === null) continue;                          // a second brain, or no room on the brain for more parts
+      const placed = placeParts(cleanRobot(next, strict)).parts.find(p => p.n === n), seat = seatOn(spot, def);
+      assert.deepEqual(seat.spacer, placed.spacer, `${def.id} on ${spot.n}:${spot.socket}: the same spacer`);
+      assert.ok(seat.matrix.elements.every((v, i) => Math.abs(v - placed.matrix.elements[i]) < 1e-9), `${def.id} on ${spot.n}:${spot.socket}: the ghost sits where the part will`);
+      if (seat.spacer) spaced++;
+    }
+  }
+  assert.ok(spaced > 10, `some parts would sink into the starter robot and get spacers (${spaced})`);
 });
 
 test('socket spots: parts the save has but this version does not know have no rings', () => {

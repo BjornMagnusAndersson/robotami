@@ -141,7 +141,7 @@ test('a part in the way: the cable goes round it instead of through it (B-012)',
 });
 
 test("a part that covers a port: the cable can't help running into it there, and the check says so", () => {
-  assert.match(cableFindings(carWithBrain('top-back-right', 2)).join(), /wire 2→1: the cable passes through the robot next to its port/);
+  assert.match(cableFindings(carWithBrain('top-back-right', 1)).join(), /wire 2→1: the cable passes through the robot next to its port/);
   assert.deepEqual(cableFindings(carWithBrain('top-back-left', 0)), [], 'beside the port it is clean');
 });
 

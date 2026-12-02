@@ -41,7 +41,7 @@ import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
 import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot } from '../workshop/edit.js';
 import { cssNumber } from './layout.js';
-import { trayOf, socketSpots, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
+import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
 import { createHolograms } from '../workshop/ghost.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 import { createMotion } from '../workshop/motion.js';
@@ -245,7 +245,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
       state('snap', i < 0 ? null : `${spots[i].n}:${spots[i].socket}`);
       if (i >= 0) play('blip', 0.5);
     }
-    if (i >= 0) holograms.ghost.snap(spots[i].matrix); else holograms.ghost.float(robotPoint(x, y));
+    if (i >= 0) holograms.ghost.snap(seatOn(spots[i], PARTS.get(press.id))); else holograms.ghost.float(robotPoint(x, y));
   }
 
   /** The finger lifted (dropped = true) or the drag was interrupted: add the part where it snapped, or float it back. */

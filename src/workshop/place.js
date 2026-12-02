@@ -3,8 +3,8 @@
    Placing parts on the build screen, worked out without drawing
    anything (so it is all unit-tested): the tray's families, where the
    free sockets of a built robot are and how a new part would sit on
-   each, which socket a finger is near, the paint a new part gets, and
-   the facts on a part's info card.
+   each (on a spacer where it would sink in), which socket a finger is
+   near, the paint a new part gets, and the facts on a part's info card.
 
    The paint rule: a new part wears the robot's colours – the coat,
    metal, stripes and light colour of the part it goes on – so what he
@@ -12,9 +12,9 @@
    (power sources are blue) keep their own, and don't pass theirs on:
    a part on a battery box takes the colours of the part under the box.
    --------------------------------------------------------------- */
-import { Vector3 } from 'three/webgpu';
+import { Matrix4, Vector3 } from 'three/webgpu';
 import { PARTS, FAMILIES } from '../parts/registry.js';
-import { onSocket } from '../parts/robot.js';
+import { onSocket, spacerOf } from '../parts/seat.js';
 import { freeSockets } from './edit.js';
 
 export const SNAP_PX = 70;                              // a finger this close (screen pixels) to a socket's ring snaps onto it
@@ -33,9 +33,10 @@ export function trayOf(defs) {
 }
 
 /**
- * The free sockets of a robot, where they are on it as built: [{ n, socket, size, radius, pos, normal, matrix }] in
- * the robot's own space. robot = the saved robot (which sockets are free); built = what buildRobot() made of it (where
- * its parts are). matrix puts a new part (not turned) on the socket; radius is the size of its ring.
+ * The free sockets of a robot, where they are on it as built: [{ n, socket, parent, size, radius, pos, normal, matrix }]
+ * in the robot's own space. robot = the saved robot (which sockets are free); built = what buildRobot() made of it
+ * (where its parts are). parent = the definition of the part the socket is on; matrix puts a new part (not turned) on
+ * the socket; radius is the size of its ring.
  * @param {SavedRobot} robot
  * @param {Built} built
  */
@@ -45,10 +46,21 @@ export function socketSpots(robot, built) {
     const part = parts.get(n), s = part.def.sockets.find(k => k.id === socket);
     const matrix = part.matrix.clone().multiply(onSocket(s, 0));
     return {
-      n, socket, size: s.size, radius: RING[s.size] ?? RING.m, matrix,
+      n, socket, parent: part.def, size: s.size, radius: RING[s.size] ?? RING.m, matrix,
       pos: new Vector3().setFromMatrixPosition(matrix), normal: new Vector3(0, 1, 0).transformDirection(matrix),
     };
   });
+}
+
+/**
+ * Where part `def` (not turned) would sit on a socket spot (from socketSpots): { matrix, spacer } – on the spacer it
+ * would get there (src/parts/seat.js), or right on the socket (spacer null).
+ * @param {ReturnType<typeof socketSpots>[number]} spot
+ * @param {PartDef} def
+ */
+export function seatOn(spot, def) {
+  const spacer = spacerOf(spot.parent, spot.parent.sockets.find(k => k.id === spot.socket), def, 0);
+  return { matrix: spot.matrix.clone().multiply(new Matrix4().makeTranslation(0, spacer?.height ?? 0, 0)), spacer };
 }
 
 /**
