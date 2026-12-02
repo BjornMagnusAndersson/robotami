@@ -64,6 +64,20 @@ export const BUILDS = {
     wires: [1, 2, 5, 7].map(to => ({ from: 4, to })),
   }),
   /**
+   * An arm's first step: the 3-wheeler with a brain on top, the battery on its back and a bare servo on the brain's
+   * ear, wired – both its rings free (the middle of the disk twists what goes on it, the edge swings it).
+   */
+  bareServo: () => ({
+    id: 'bare-servo', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: { main: 'sapphire', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'amber' } } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'sapphire', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' } } },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 },
+    ],
+    wires: [1, 4].map(to => ({ from: 3, to })),
+  }),
+  /**
    * A wrist arm (a player's robot, B-036): the 3-wheeler with a brain on top and the battery on its back; a servo on
    * the brain's ear lifts a short arm, a second servo on the arm's end turns a claw on its disk. The battery feeds the
    * car, both servos and the claw: three cables climb the arm together.

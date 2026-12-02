@@ -42,6 +42,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch } from './browser.mjs';
 import { PARTS } from '../src/parts/index.js';
+import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 import { runMonkey } from './monkey.mjs';
@@ -916,9 +917,9 @@ try {
   await openBuild(page);
   ok(await page.locator('#build').isVisible() && await page.locator('#paint').isHidden() && await says() === T.hannesSays.buildTip,
     'Smíða opens the tray, and Hannes gives the tip');
-  const families = new Set(PARTS.all().map(d => d.family));
-  ok(await page.locator('#build [data-tab]').count() === families.size && await page.locator('#build .b-tile').count() === PARTS.all().length,
-    `a tab for each family with parts (${families.size}) and a tile for every part (${PARTS.all().length})`);
+  const tabs = new Set(PARTS.all().map(tabOf));
+  ok(await page.locator('#build [data-tab]').count() === tabs.size && await page.locator('#build .b-tile').count() === PARTS.all().length,
+    `a tab for each job with parts (${tabs.size}) and a tile for every part (${PARTS.all().length})`);
   ok(await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)), 'every tile shows a picture of its part');
   ok(await built('parts') === '6' && await page.locator('#undo').isDisabled(), 'the starter robot has 6 parts, and there is nothing to undo yet');
 
@@ -985,7 +986,9 @@ try {
   await page.click('#buildMenu [data-do="remove"]');
   ok(await says() === T.hannesSays.baseStays && (await savedRobot()).parts.length === 8, 'a tap on it: Hannes says the base stays, and nothing changes');
   await page.click('#buildMenu [data-do="info"]');
-  ok(await page.locator('#buildInfo').isVisible() && await page.locator('#buildInfo h2').textContent() === T.parts['chassis-car3'], 'Upplýsingar shows the card of the part');
+  ok(await page.locator('#buildInfo').isVisible() && await page.locator('#buildInfo h2').textContent() === T.parts['chassis-car3']
+    && await page.locator('#buildInfo .b-does').textContent() === T.partDoes['chassis-car3'] && await page.locator('#buildInfo .b-how').isHidden(),
+    'Upplýsingar shows the card of the part: what it is for (no how-to line for a car)');
   await page.click('#buildInfo');
   ok(await page.locator('#buildInfo').isHidden(), 'a tap closes the card');
   ok(await tapPart(2) && await page.locator('#buildMenu [data-do="mirror"].off').count() === 1, 'the brain sits in the middle: Spegla is greyed');
@@ -1030,12 +1033,29 @@ try {
   const withServo = JSON.stringify(await savedRobot());
   await page.waitForFunction(() => !('motion' in document.getElementById('build').dataset), null, { timeout: 9000 }).catch(() => {});
   ok(await built('motion') === null && JSON.stringify(await savedRobot()) === withServo, 'the arrow fades by itself, and the saved robot is just as it was');
+  // held over a ring of the servo, a part shows the motion it would have there (the arrow as a preview); taken far
+  // from every ring, the preview goes, and let go there nothing is added
+  const onServo = [...await sweepSockets(page, 'arm-short')].find(([key]) => key.startsWith(`${servo.n}:`));
+  if (onServo) await page.mouse.move(...onServo[1], { steps: 3 });
+  ok(onServo && await built('preview') === onServo[0], `held over the servo's ring (${onServo?.[0]}), the part shows the motion it would have there`);
+  await page.mouse.move(1110, 110, { steps: 6 });
+  ok(await built('preview') === null, 'away from every ring, the preview goes');
+  await page.mouse.up();
   ok(await tapPart(servo.n) && await built('motion') === String(servo.n), 'a tap on the servo shows its arrow again');
   await page.click('#hannesOrb');
   await page.click('#hannesPanel [data-do="rest"]');
   await page.click('#hannesOrb');
-  await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.partDoes['servo-disk'], { timeout: 5000 }).catch(() => {});
-  ok(await says() === T.partDoes['servo-disk'] && await built('motion') === String(servo.n), 'woken in the build screen, Hannes explains the chosen part, with its arrow');
+  await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.partHow['servo-disk'], { timeout: 5000 }).catch(() => {});
+  ok(await says() === T.partHow['servo-disk'] && await built('motion') === String(servo.n), 'woken in the build screen, Hannes explains how to use the chosen part, with its arrow');
+  // asked again, he explains the chosen part afresh (not the last tip); with nothing chosen he suggests one small next
+  // goal (here: the servo and the claw put on have no wire yet)
+  await page.click('#hannesOrb');
+  await page.click('#hannesPanel [data-do="again"]');
+  ok(await says() === T.partHow['servo-disk'], '"Útskýrðu aftur" with the servo chosen: how to use it');
+  await page.mouse.click(1110, 300);
+  await page.click('#hannesOrb');
+  await page.click('#hannesPanel [data-do="again"]');
+  ok(await built('menu') === null && await says() === T.hannesSays.goalWire, `with nothing chosen: one next goal (${await says()})`);
   await page.click('#buildOpen');
   ok(await page.locator('#build').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the build screen');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);

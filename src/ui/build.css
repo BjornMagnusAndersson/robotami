@@ -1,12 +1,14 @@
 /* The build screen (built by ui/build.js): the "Smíða" and undo buttons, the tray of parts, the round menu on a part
-   and the info card. --tile is one tile of the tray, --tab one family tab (both touch targets, never under 72 px). */
+   and the info card. --tile is one tile of the tray, --tab one tray tab (both touch targets, never under 72 px). */
 :root { --tile: 116px; --tab: 76px; }
 
-/* the family colours (PARTS.md "Families"): the tray's tabs, the glow under each part and the info card's stripe */
+/* the tab colours – the family colours (PARTS.md "Families"), and the arms' own (TABS in src/parts/registry.js): the
+   tray's tabs, the glow under each part and the info card's stripe */
 .f-brain { --fam: #ff9a3c; }
 .f-power { --fam: #4aa8ff; }
 .f-chassis { --fam: #b9c6d3; }
 .f-mover { --fam: #4dff9a; }
+.f-arm { --fam: #b49cff; }
 .f-tool { --fam: #b0ff4d; }
 .f-sensor { --fam: #ff6fd0; }
 .f-look { --fam: #f4f8ff; }
@@ -24,7 +26,8 @@
   display: flex; gap: 10px; width: auto; padding: 12px; overflow: visible;
   box-shadow: 0 0 30px rgba(63, 216, 255, .12), inset 0 0 40px rgba(63, 216, 255, .06);
 }
-.b-tabs { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+/* the tabs two across (six tabs one above the other would not fit under Hannes on an iPad 9) */
+.b-tabs { display: flex; flex-flow: row wrap; align-content: start; gap: 8px; width: calc(2 * var(--tab) + 8px); overflow: auto; }
 .b-tabs button {
   display: grid; place-items: center; flex: none; width: var(--tab); height: var(--tab); min-width: 0; min-height: 0; padding: 0;
   color: var(--fam); background: rgba(6, 24, 38, .6); border-color: color-mix(in srgb, var(--fam) 45%, transparent);
@@ -35,11 +38,11 @@
   box-shadow: 0 0 18px color-mix(in srgb, var(--fam) 50%, transparent), inset 0 0 14px color-mix(in srgb, var(--fam) 30%, transparent);
 }
 .b-shelf { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-#buildFamily {
+#buildTab {
   margin: 2px 4px 10px; font: 700 26px/1 var(--title); letter-spacing: .06em; color: var(--cyan-hi);
   text-shadow: 0 0 10px rgba(63, 216, 255, .5);
 }
-#buildFamily::after { content: ''; display: block; width: 46px; height: 3px; margin-top: 8px; background: var(--gold); box-shadow: 0 0 10px rgba(255, 194, 71, .7); }
+#buildTab::after { content: ''; display: block; width: 46px; height: 3px; margin-top: 8px; background: var(--gold); box-shadow: 0 0 10px rgba(255, 194, 71, .7); }
 .b-tiles {
   display: grid; grid-template-columns: repeat(2, var(--tile)); grid-auto-rows: calc(var(--tile) + 22px); gap: 8px;
   align-content: start; overflow: hidden auto; touch-action: pan-y; padding: 2px;
@@ -83,7 +86,7 @@
 
 @media (orientation: portrait) {
   #build { inset: auto var(--edge) calc(var(--low) + 116px) var(--edge); flex-direction: column; }
-  .b-tabs { flex-direction: row; }
+  .b-tabs { flex-wrap: nowrap; width: auto; }
   .b-tiles {
     grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: var(--tile); grid-template-rows: calc(var(--tile) + 22px);
     overflow: auto hidden; touch-action: pan-x;
@@ -132,6 +135,9 @@ body:has(#buildInfo:not([hidden])) #buildMenu { display: none; }
 .b-card .b-pic { flex: none; width: 128px; height: 128px; border-radius: 50%; background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--fam) 35%, transparent), transparent 65%); }
 #buildInfo h2 { margin: 0 0 4px; color: var(--fam); }
 .b-does { margin: 0 0 10px; font: 800 26px/1.25 var(--read); color: var(--text); }
+.b-how { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; font: 800 22px/1.25 var(--read); color: var(--gold); }
+.b-how .b-ico { width: 34px; height: 34px; }
+.b-how[hidden] { display: none; }
 .b-facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; font: 800 22px var(--read); color: var(--cyan-hi); }
 .b-facts > span { display: flex; align-items: center; gap: 4px; }
 .b-facts b { margin-left: 6px; }

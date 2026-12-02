@@ -1,11 +1,11 @@
-/* Unit tests for placing parts on the build screen (src/workshop/place.js): the tray's families, where the free
+/* Unit tests for placing parts on the build screen (src/workshop/place.js): the tray's tabs, where the free
    sockets are and how a part sits on one (on a spacer where it would sink in), which ring a finger is near, the paint a new part gets, the info card's
    facts and how far the camera must back away. Uses the real part catalogue and the starter robot. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three/webgpu';
 import '../../src/parts/index.js';
-import { PARTS, FAMILIES } from '../../src/parts/registry.js';
+import { PARTS, TABS, tabOf } from '../../src/parts/registry.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { cleanRobot, placeParts } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
@@ -15,12 +15,20 @@ import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance, S
 /** Fail on any problem the build reports. */
 const strict = (code, detail) => assert.fail(`${code} ${detail}`);
 
-test('the tray: every part once, under its family, families in the standard order, none empty', () => {
+test('the tray: every part once, under its tab, tabs in their order, none empty', () => {
   const tray = trayOf(PARTS.all());
   assert.deepEqual(tray.flatMap(g => g.parts.map(d => d.id)).sort(), PARTS.all().map(d => d.id).sort());
-  assert.ok(tray.every(g => g.parts.length && g.parts.every(d => d.family === g.family)));
-  assert.deepEqual(tray.map(g => g.family), FAMILIES.filter(f => tray.some(g => g.family === f)));
-  assert.ok(tray.some(g => g.family === 'brain'), 'the brain is in the tray too (one per robot is a limit, not a hidden part)');
+  assert.ok(tray.every(g => g.parts.length && g.parts.every(d => tabOf(d) === g.tab)));
+  assert.deepEqual(tray.map(g => g.tab), TABS.filter(t => tray.some(g => g.tab === t)));
+  assert.ok(tray.some(g => g.tab === 'brain'), 'the brain is in the tray too (one per robot is a limit, not a hidden part)');
+});
+
+test("the tray goes by job: wheels alone, the servo next to the turntable with the arms, the tools for an arm's end", () => {
+  const ids = tab => trayOf(PARTS.all()).find(g => g.tab === tab).parts.map(d => d.id);
+  assert.deepEqual(ids('mover'), ['mover-wheel', 'mover-wheel-big', 'mover-caster']);
+  assert.deepEqual(ids('arm'), ['servo-disk', 'turntable', 'arm-short', 'arm-long']);
+  assert.deepEqual(ids('tool').sort(), ['claw', 'flipper', 'gripper', 'scoop', 'spinner']);
+  assert.equal(PARTS.get('servo-disk').family, 'mover', 'only the tray changes: the family stays');
 });
 
 test('socket spots: one for every free socket, exactly where a part added there sits', () => {
@@ -35,6 +43,20 @@ test('socket spots: one for every free socket, exactly where a part added there 
   }
   const top = spots.find(s => s.n === 2 && s.socket === 'top');
   assert.ok(top.normal.y > 0.99 && top.size === 'l' && top.radius > spots.find(s => s.size === 's').radius, "the brain's top faces up and has a big ring");
+});
+
+test("a ring on a moving piece knows its body, and whether what goes on it swings (off the joint's axis) or twists", () => {
+  let { robot } = addPart(starterRobot(), { part: 'servo-disk', on: [1, 'front'] });
+  const servo = robot.lastN;
+  const spot = (r, name) => socketSpots(r, buildRobot(r, strict)).find(s => `${s.n}:${s.socket}` === name);
+  assert.deepEqual([spot(robot, `${servo}:disk`).body, spot(robot, `${servo}:disk`).swing], [`${servo}:disk`, false], 'the middle of the disk: twists');
+  assert.deepEqual([spot(robot, `${servo}:horn`).body, spot(robot, `${servo}:horn`).swing], [`${servo}:disk`, true], 'the horn: swings');
+  assert.deepEqual([spot(robot, '1:left').body, spot(robot, '1:left').swing], [null, false], "the base's side: does not move");
+  ({ robot } = addPart(robot, { part: 'arm-short', on: [servo, 'horn'] }));
+  const end = spot(robot, `${robot.lastN}:end`);
+  assert.deepEqual([end.body, end.swing], [`${servo}:disk`, true], "the end of an arm on the horn rides on the servo's disk and swings");
+  ({ robot } = addPart(robot, { part: 'turntable', on: [1, 'left'] }));
+  assert.deepEqual([spot(robot, `${robot.lastN}:top`).body, spot(robot, `${robot.lastN}:top`).swing], [`${robot.lastN}:table`, false], 'the turntable: turns on the spot');
 });
 
 test('the ghost sits where the part will: on the spacer it will get where it would sink in, else right on the socket', () => {

@@ -43,6 +43,24 @@ test('every part follows the part standard and has an Icelandic name', () => {
     if (def.power === 'source') assert.ok(def.capacity > 0 && def.energy > 0, `${def.id} says its capacity and energy`);
   }
 });
+/** The words of a line, without dashes and stops: 'Nær langt – en lyftir minna.' → 5 words. @param {string} line */
+const words = line => line.split(/\s+/).filter(w => /\p{L}/u.test(w));
+
+test('every part says in its own words what it is for (the info card), in at most 7 words; so does every how-to line', () => {
+  const seen = new Set();
+  for (const def of parts) {
+    const line = T.partDoes[def.id];
+    assert.ok(line, `${def.id} has its own partDoes line in is.js`);
+    assert.ok(words(line).length <= 7, `${def.id}: "${line}" is ${words(line).length} words`);
+    assert.ok(!seen.has(line), `${def.id}: "${line}" is another part's line too`);
+    seen.add(line);
+  }
+  assert.deepEqual(Object.keys(T.partDoes).filter(id => !PARTS.get(id)), [], 'no line for a part that does not exist');
+  for (const [id, line] of Object.entries(T.partHow)) {
+    assert.ok(PARTS.get(id) && words(line).length <= 7, `${id}: "${line}"`);
+  }
+});
+
 test('every part builds within its triangle budget, with a child for each moving piece, striped or not', () => {
   for (const def of parts) {
     for (const paint of [def.paint, ...STRIPED]) {

@@ -34,7 +34,7 @@ function armShapes(paint) {
 }
 
 PARTS.add({
-  id: 'arm-short', family: 'tool', mass: 0.25, power: 'none',
+  id: 'arm-short', family: 'tool', tab: 'arm', mass: 0.25, power: 'none',
   paint: { main: 'emerald', metal: 'steel', stripe: null },
   stripeZones: ['band'],
   size: [0.95, 1.6, 0.95],
@@ -146,7 +146,7 @@ function longArmShapes(paint) {
 }
 
 PARTS.add({
-  id: 'arm-long', family: 'tool', mass: 0.4, power: 'none',
+  id: 'arm-long', family: 'tool', tab: 'arm', mass: 0.4, power: 'none',
   paint: { main: 'emerald', metal: 'steel', stripe: null },
   stripeZones: ['band'],
   size: [0.95, LONG, 0.95],
@@ -209,7 +209,7 @@ const TURNTABLE = {
   },
 };
 PARTS.add({
-  id: 'turntable', family: 'tool', mass: 0.4, power: 'servo', level: 1, draw: 1,
+  id: 'turntable', family: 'tool', tab: 'arm', mass: 0.4, power: 'servo', level: 1, draw: 1,
   paint: { main: 'topaz', metal: 'steel', stripe: null },
   size: [2.35, TABLE.pivot + TABLE_TOP, 2.9],
   sockets: [{ id: 'top', pos: [0, TABLE.pivot + TABLE_TOP, 0], normal: [0, 1, 0], size: 'l', link: 'table' }],

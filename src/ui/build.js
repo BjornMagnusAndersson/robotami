@@ -3,9 +3,10 @@
    closes the paint panel: one job at a time); the turntable stops,
    turned so the robot faces him.
    - The tray (left in landscape, along the bottom in portrait): a tab
-     for each family that has parts, and a tile for each part with its
-     picture (src/workshop/pictures.js) and its name. It lists the
-     whole catalogue (PARTS.all()), so a new part appears by itself.
+     for each job that has parts (TABS in src/parts/registry.js: wheels,
+     arms, tools …), and a tile for each part with its picture
+     (src/workshop/pictures.js) and its name. It lists the whole
+     catalogue (PARTS.all()), so a new part appears by itself.
    - Drag a tile: a hologram of the part floats above the finger, the
      free sockets glow as rings on the robot, and near a ring the
      hologram snaps on and shows exactly how the part will sit. Let go
@@ -16,27 +17,38 @@
    - Tap a part on the robot: four big buttons round it – Snúa (a
      quarter turn), Spegla (a mirror copy on the other side), Taka af
      (it comes off with everything on it and lifts away as a
-     hologram) and Upplýsingar (a card: what it does, ⚡ and weight).
+     hologram) and Upplýsingar (a card: what it is for – and how to use
+     it, where that is easy to get wrong – its ⚡ and weight).
    - A part that moves (or rides on one: an arm on a servo) shows how
      with the motion arrow and a small wiggle (src/workshop/motion.js)
-     when it is added, tapped, turned or its card is opened.
+     when it is added, tapped, turned or its card is opened. Before it
+     is added, the same arrow shows the motion it would have: held over
+     a ring on a moving piece, or chosen for tap-tap (then for every
+     such ring) – a small twist in the middle of a servo's disk, the big
+     swing on its edge. Rings off a joint's axis (what goes on them
+     swings) wear a curved-arrow mark (src/workshop/ghost.js).
    - Undo is the workshop's shared ↶ button (src/ui/modes.js).
    - Limits (30 parts, 6 parts that use power, one brain, the base
      stays, no free spot on the other side) are explained by Hannes,
      never a bare "no".
+   - Asked (woken, or "Útskýrðu aftur"), Hannes explains the part chosen
+     on the robot or in the tray – how to use it, or what it is for –
+     or, with nothing chosen, suggests one small next goal
+     (src/workshop/goal.js). The first times he picks up an arm, a tip
+     says that a ring with arrows lifts it (pointing at one).
    - While an assembly show plays, a tap on the 3D view skips it, and a
      new change ends it first: one change at a time.
    Every change goes through the workbench (src/workshop/bench.js).
    The tray, menu and card are DOM + CSS (styles in build.css); the
    holograms in the bay are src/workshop/ghost.js. The state a player
    can see is also on the panel as data- attributes (parts, chosen,
-   snap, menu, busy, motion) for the browser tests.
+   snap, menu, busy, motion, preview) for the browser tests.
    --------------------------------------------------------------- */
 import { Box3, Plane, Raycaster, Sphere, Vector2, Vector3 } from 'three/webgpu';
 import { T } from '../text/is.js';
 import { ICONS } from './icons.js';
 import { pointAt } from './hannes.js';
-import { PARTS } from '../parts/registry.js';
+import { PARTS, tabOf } from '../parts/registry.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
 import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot } from '../workshop/edit.js';
@@ -44,13 +56,17 @@ import { cssNumber } from './layout.js';
 import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
 import { createHolograms } from '../workshop/ghost.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
-import { createMotion } from '../workshop/motion.js';
+import { createMotion, motionThere } from '../workshop/motion.js';
+import { nextGoal, isArm } from '../workshop/goal.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
 const MENU = { turn: 'spin', mirror: 'mirror', remove: 'remove', info: 'info' };     // the round menu: what each button does, its icon
-const FIRST_TAB = 'tool';             // the tab the tray opens on (arms and claws: the most fun to add), if it has parts
-const FAMILY_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', tool: 'clawOpen', sensor: 'glow', look: 'star' };
+const FIRST_TAB = 'arm';              // the tab the tray opens on (servos and arms: the most fun to add), if it has parts
+// each tab's icon (TABS in src/parts/registry.js; its name is T.tabs, its colour .f-<tab> in build.css)
+const TAB_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', arm: 'arm', tool: 'clawOpen', sensor: 'glow', look: 'star' };
+// Hannes's next goals (goal.js): the icon he shows with each, and the button his line points at
+const GOALS = { goalArm: ['arm', '#build [data-tab="arm"]'], goalTool: ['clawOpen', '#build [data-tab="tool"]'], goalWire: ['plug', '#wireOpen'], goalDrive: ['wheel', '#test'] };
 // why a change can't be made (whyNot and mirrorPart in edit.js; 'base' = the robot's first part): what Hannes says, with which icon
 const REASONS = { full: ['full', 'robot'], ports: ['ports', 'plug'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
 
@@ -74,12 +90,12 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   const openButton = Object.assign(document.createElement('button'), { id: 'buildOpen' });
   row.querySelector('#paintOpen').before(openButton);
   const tray = Object.assign(document.createElement('section'), { id: 'build', className: 'panel', hidden: true });
-  tray.innerHTML = '<div class="b-tabs"></div><div class="b-shelf"><h2 id="buildFamily"></h2><div class="b-tiles"></div></div>';
+  tray.innerHTML = '<div class="b-tabs"></div><div class="b-shelf"><h2 id="buildTab"></h2><div class="b-tiles"></div></div>';
   const menu = Object.assign(document.createElement('div'), { id: 'buildMenu', hidden: true });
   menu.innerHTML = Object.entries(MENU).map(([what, name]) => `<button data-do="${what}">${icon(name)}<span>${T.partMenu[what]}</span></button>`).join('');
   const card = Object.assign(document.createElement('section'), { id: 'buildInfo', className: 'panel', hidden: true });
   card.innerHTML = `<div class="b-card"><i class="b-pic"><img alt="" draggable="false" hidden></i><div><h2></h2><p class="b-does"></p>
-    <p class="b-facts"><span class="b-power"></span><span class="b-weight">${icon('weight')}<b></b></span></p></div></div>
+    <p class="b-how">${icon('bulb')}<span></span></p><p class="b-facts"><span class="b-power"></span><span class="b-weight">${icon('weight')}<b></b></span></p></div></div>
     <button class="b-close">${icon('done')}<span>${T.menuClose}</span></button>`;
   document.getElementById('gear').before(tray, menu, card);
 
@@ -88,7 +104,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   const raycaster = new Raycaster(), ndc = new Vector2(), plane = new Plane(), point = new Vector3(), dir = new Vector3(), eye = new Vector3();
   const box = new Box3(), ball = new Sphere(), aim = new Vector3(), menuAt = { x: 0, y: 0 };
 
-  let open = false, family = null;
+  let open = false, tab = null;      // tab: the tray's tab showing
   let hinted = false, praised = false;   // Hannes's first-time lines said already
   let chosen = null;                // the part id he tapped in the tray (tap-tap), or null
   let press = null;                 // a finger down on a tile: { id, tile, x, y, dragging }
@@ -121,12 +137,12 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     show = null;
   }
 
-  /** Fill the tray: a tab per family with parts, a tile per part. The pictures come in as they are made. */
+  /** Fill the tray: a tab per job with parts, a tile per part. The pictures come in as they are made. */
   function fill() {
     const groups = trayOf(PARTS.all());
-    family = [family, FIRST_TAB, groups[0]?.family].find(f => groups.some(g => g.family === f)) ?? null;
-    tray.querySelector('.b-tabs').innerHTML = groups.map(g => `<button class="f-${g.family}" data-tab="${g.family}" aria-label="${T.families[g.family] ?? g.family}">${icon(FAMILY_ICONS[g.family])}</button>`).join('');
-    tiles.innerHTML = groups.flatMap(g => g.parts.map(d => `<button class="b-tile f-${g.family}" data-part="${d.id}"><i class="b-pic"><img alt="" draggable="false" hidden></i><span>${T.parts[d.id] ?? d.id}</span></button>`)).join('');
+    tab = [tab, FIRST_TAB, groups[0]?.tab].find(t => groups.some(g => g.tab === t)) ?? null;
+    tray.querySelector('.b-tabs').innerHTML = groups.map(g => `<button class="f-${g.tab}" data-tab="${g.tab}" aria-label="${T.tabs[g.tab] ?? g.tab}">${icon(TAB_ICONS[g.tab])}</button>`).join('');
+    tiles.innerHTML = groups.flatMap(g => g.parts.map(d => `<button class="b-tile f-${g.tab}" data-part="${d.id}"><i class="b-pic"><img alt="" draggable="false" hidden></i><span>${T.parts[d.id] ?? d.id}</span></button>`)).join('');
     for (const tile of tiles.children) {
       pictures.of(PARTS.get(tile.dataset.part)).then(url => {
         const img = tile.querySelector('img');
@@ -135,14 +151,14 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     }
   }
 
-  /** Show the chosen family's tiles; mark the chosen tab, and the tile chosen for tap-tap in gold. */
+  /** Show the chosen tab's tiles; mark the chosen tab, and the tile chosen for tap-tap in gold. */
   function refresh() {
-    for (const b of tray.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === family);
+    for (const b of tray.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
     for (const tile of tiles.children) {
-      tile.hidden = !tile.classList.contains(`f-${family}`);
+      tile.hidden = !tile.classList.contains(`f-${tab}`);
       tile.setAttribute('aria-pressed', tile.dataset.part === chosen);
     }
-    tray.querySelector('#buildFamily').textContent = T.families[family] ?? '';
+    tray.querySelector('#buildTab').textContent = T.tabs[tab] ?? '';
     state('chosen', chosen);
   }
 
@@ -163,9 +179,33 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     return spots.map(s => {
       point.copy(s.pos).applyMatrix4(matrixWorld);
       const facing = dir.copy(s.normal).transformDirection(matrixWorld).dot(eye.subVectors(camera.position, point).normalize());
-      point.project(camera);
-      return { x: ((point.x + 1) / 2) * innerWidth, y: ((1 - point.y) / 2) * innerHeight, facing };
+      return toScreen(point, { x: 0, y: 0, facing });
     });
+  }
+
+  /**
+   * A point of the world (changed) on the screen, written into out: { x, y } in pixels.
+   * @template {{ x: number, y: number }} O
+   * @param {Vector3} p
+   * @param {O} out
+   * @returns {O}
+   */
+  function toScreen(p, out) {
+    p.project(camera);
+    out.x = ((p.x + 1) / 2) * innerWidth; out.y = ((1 - p.y) / 2) * innerHeight;
+    return out;
+  }
+
+  /**
+   * The first times he picks up an arm (part `id`), Hannes's tip: a ring with arrows lifts it – his line pointing at
+   * one while the rings show. True when the tip was said.
+   * @param {string} id
+   */
+  function armTip(id) {
+    if (!isArm(PARTS.get(id))) return false;
+    const swing = spots.find(s => s.swing);
+    const target = swing && (out => (spots.includes(swing) ? toScreen(point.copy(swing.pos).applyMatrix4(bench.built.group.matrixWorld), out) : null));
+    return hannes.tip('tip', 'armTip', { icon: 'arm', target });
   }
 
   /** Light up a ring on every free socket of the robot as it is now. */
@@ -176,12 +216,26 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     state('snap', null);
   }
 
-  /** Put the rings out. */
+  /** Put the rings out (and the motion a part would have on them). */
   function hideRings() {
     spots = [];
     snapped = -1;
     holograms.rings.hide();
     state('snap', null);
+    preview(null, []);
+  }
+
+  /**
+   * Show the motion part `id` would have on each of the socket spots `these` that sits on a moving piece (the motion
+   * arrow as a preview), or – with none – put the preview away (a part's own arrow stays).
+   * @param {string | null} id
+   * @param {ReturnType<typeof socketSpots>} these
+   */
+  function preview(id, these) {
+    const def = PARTS.get(id), moving = def ? these.filter(s => s.body) : [];
+    if (moving.length) motion.preview(bench.built, moving.map(s => motionThere(bench.built, s.body, seatOn(s, def).matrix, def.size)));
+    else if (motion.showing === null) motion.clear();
+    state('preview', moving.length ? moving.map(s => `${s.n}:${s.socket}`).join(' ') : null);
   }
 
   /** Choose a part in the tray for tap-tap (its id), or nothing (null). A part that can't be added gets Hannes's reason instead. */
@@ -191,9 +245,9 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     if (id) {
       closeMenu();
       showRings();
+      preview(id, spots);
       play('beep');
-      if (!hinted) hannes.say('tip', 'tapRing', { icon: 'build' });
-      hinted = true;
+      if (!armTip(id) && !hinted) { hannes.say('tip', 'tapRing', { icon: 'build' }); hinted = true; }
     } else hideRings();
     refresh();
   }
@@ -213,6 +267,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     const { robot, n, why } = addPart(bench.robot, { part: id, on: [spot.n, spot.socket], paint: paintFor(bench.robot, spot.n, def) });
     if (explain(why)) return;
     hannes.did('buildTip');
+    if (isArm(def) && spot.swing) hannes.did('armTip');
     show = bench.change(robot, {
       added: [n],
       onDone: () => {
@@ -231,6 +286,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     refresh();
     press.dragging = dragged = true;
     showRings();
+    armTip(press.id);
     holograms.ghost.hold(PARTS.get(press.id), robotPoint(e.clientX, e.clientY - FLOAT));
   }
 
@@ -241,6 +297,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
       snapped = i;
       holograms.rings.hot(i);
       state('snap', i < 0 ? null : `${spots[i].n}:${spots[i].socket}`);
+      preview(press.id, i < 0 ? [] : [spots[i]]);
       if (i >= 0) play('blip', 0.5);
     }
     if (i >= 0) holograms.ghost.snap(seatOn(spots[i], PARTS.get(press.id))); else holograms.ghost.float(robotPoint(x, y));
@@ -302,18 +359,17 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     menu.style.transform = `translate(${x}px, ${y}px)`;
   }
 
-  /** What part n does, in a few words (its own line, or its family's). @param {PartDef} def */
-  const doesOf = def => T.partDoes[def.id] ?? T.familyDoes[def.family] ?? '';
-
-  /** The info card of part n: its picture, name, what it does, its ⚡ and its weight – and how it moves (the arrow). */
+  /** The info card of part n: its picture, name, what it is for (and how to use it), its ⚡ and its weight – and how it moves (the arrow). */
   function showInfo(n) {
     const def = PARTS.get(savedPart(n)?.part);
     if (!def) return;
     const facts = factsOf(def), img = card.querySelector('img');
-    card.className = `panel f-${def.family}`;
+    card.className = `panel f-${tabOf(def)}`;
     card.dataset.part = def.id;
     card.querySelector('h2').textContent = T.parts[def.id] ?? def.id;
-    card.querySelector('.b-does').textContent = doesOf(def);
+    card.querySelector('.b-does').textContent = T.partDoes[def.id] ?? '';
+    card.querySelector('.b-how span').textContent = T.partHow[def.id] ?? '';
+    card.querySelector('.b-how').hidden = !T.partHow[def.id];
     card.querySelector('.b-power').innerHTML = `${facts.power === 'none' ? '' : icon('bolt').repeat(facts.level)}<b>${T.partInfo[facts.power]}</b>`;
     card.querySelector('.b-power').classList.toggle('gives', facts.power === 'gives');
     card.querySelector('.b-weight b').textContent = kilos(facts.weight);
@@ -387,12 +443,12 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   /** The robot on the pad was built again (a change, an undo): the holograms, menu and buttons follow it. */
   function rebuilt(built) {
     holograms.follow(built);
-    if (motion.showing !== null) { motion.clear(); state('motion', null); }
+    if (motion.busy) { motion.clear(); state('motion', null); state('preview', null); }
     state('parts', bench.robot.parts.length);
     if (!open) return;
     if (menuN !== null && !built.parts.some(p => p.n === menuN)) closeMenu();
     else if (menuN !== null) markMenu();
-    if (chosen) showRings();
+    if (chosen) { showRings(); preview(chosen, spots); }
     frame();
   }
 
@@ -425,11 +481,11 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   openButton.addEventListener('click', () => setOpen(!open));
   addEventListener('resize', makeRoom);
 
-  // the tray: a tap on a tab shows its family; a tap on a tile chooses that part (tap-tap), a second tap lets it go
+  // the tray: a tap on a tab shows its parts; a tap on a tile chooses that part (tap-tap), a second tap lets it go
   tray.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || dragged) return;
-    if (b.dataset.tab) { family = b.dataset.tab; play('beep'); refresh(); } else if (b.dataset.part) choose(chosen === b.dataset.part ? null : b.dataset.part);
+    if (b.dataset.tab) { tab = b.dataset.tab; play('beep'); refresh(); } else if (b.dataset.part) choose(chosen === b.dataset.part ? null : b.dataset.part);
   });
   // dragging a tile: once the finger has moved a little, the part's hologram floats above it (see startDrag)
   tray.addEventListener('pointerdown', e => {
@@ -469,14 +525,16 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     /** True while its holograms move (a ghost drifting back, a motion arrow): the picture is then drawn at full speed. */
     get busy() { return holograms.busy || motion.busy; },
     /**
-     * What Hannes says when asked about the build screen: the chosen part – what it does, with its motion arrow – or how
-     * parts go on.
+     * What Hannes says when asked about the build screen (always fresh: it is about what is chosen now): the part chosen
+     * on the robot – how to use it or what it is for, with its motion arrow – or in the tray, or else one small next
+     * goal (goal.js), his line pointing at where to start.
      * @returns {Said}
      */
     explain() {
-      const def = PARTS.get(savedPart(menuN)?.part), n = menuN;
-      if (def) return { level: 'info', key: doesOf(def), icon: 'info', act: () => { if (menuN === n) showMotion(n); } };
-      return { level: 'info', key: 'buildTip', icon: 'build', target: pointAt(tiles) };
+      const n = menuN, def = PARTS.get(savedPart(n)?.part) ?? PARTS.get(chosen);
+      if (def) return { level: 'info', key: T.partHow[def.id] ?? T.partDoes[def.id], icon: 'info', fresh: true, act: () => { if (n !== null && menuN === n) showMotion(n); } };
+      const goal = nextGoal(bench.robot), [name, where] = GOALS[goal], button = document.querySelector(where);
+      return { level: 'info', key: goal, icon: name, fresh: true, target: button && pointAt(button) };
     },
     /** Every frame (in the shop): the holograms move, the round menu follows its part. */
     update(dt) {

@@ -15,7 +15,11 @@
    seconds and follows Snúa (shown again on the turned part). Visual
    only: the saved robot never changes; the wiggle turns the body
    nodes of the robot on the pad and puts them back.
-   motionOf() and swingAt() are plain (unit-tested in Node); the
+   Before a part is placed (held over a ring on a moving piece, or
+   chosen for tap-tap) the same arrow shows the motion it would have
+   there – a small twist round the axis, or the big swing – and stays,
+   still, until it is let go (motionThere(), preview()).
+   motionOf(), motionThere() and swingAt() are plain (unit-tested in Node); the
    arrow's glow is in gfx/holo.js (motionLine, motionFan). One mesh
    of each material is kept in `samples`, so the build screen makes
    them ready on the GPU before the first arrow (no stutter).
@@ -25,6 +29,7 @@ import { uniform } from 'three/tsl';
 import { motionLine, motionFan } from '../gfx/holo.js';
 import { partOf } from './select.js';
 import { MAIN } from '../parts/robot.js';
+import { branchOf } from './edit.js';
 
 const ROUND = Math.PI * 0.92;            // a wheel's or spinner's arrow: this far each way (nearly all the way round)
 const MAX_JOINTS = 4;                    // at most this many arrows at once (a base with many wheels)
@@ -36,6 +41,8 @@ const LOOK = {
   inner: 0.15, clear: 0.3, least: 0.7,   // the fan's hole; how far the arc stays outside what turns; its smallest radius
 };
 const CYAN = [0.25, 0.85, 1], GOLD = [1, 0.76, 0.28], WHITE = [0.75, 0.95, 1];
+// the swing mark on a ring (swingMark): its tube, head and length, the gap it keeps from the ring, how far it floats off the surface
+const MARK = { tube: 0.055, head: 0.15, headLength: 0.26, length: 0.7, gap: 0.08, lift: 0.06 };
 
 /**
  * How part n of a built robot moves: one joint for each of its own moving pieces (a servo's disk, a claw's fingers, a
@@ -53,48 +60,75 @@ export function motionOf(built, n) {
   if (!part) return [];
   const keys = Object.keys(part.def.links).map(name => `${n}:${name}`), riding = !keys.length;
   if (riding && part.group !== MAIN) keys.push(part.group);
-  const carried = riding ? onTop(built.robot, n) : null;
-  const { group } = built, m = new Matrix4();
-  group.updateWorldMatrix(true, true);
-  const toRobot = new Matrix4().copy(group.matrixWorld).invert();
-  return keys.slice(0, MAX_JOINTS).map(key => {
-    const body = built.bodies.find(b => b.key === key), { link } = body.joint;
-    const pivot = new Vector3().setFromMatrixPosition(body.frame), axis = body.joint.axis.clone().normalize();
-    const turning = new Set(below(built, key).map(b => b.node));
-    // the farthest point of what turns from the axis (a box corner of each piece; further along the axis wins a tie)
-    const best = { score: -1, out: new Vector3(), radial: 0, along: 0 }, p = new Vector3(), side = new Vector3();
-    group.traverse(o => {
-      const mesh = /** @type {import('three/webgpu').Mesh} */ (o);
-      if (!mesh.isMesh || !turning.has(nodeOf(group, mesh)) || partOf(mesh) === null || (carried && !carried.has(partOf(mesh)))) return;
-      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-      const { min, max } = mesh.geometry.boundingBox;
-      m.multiplyMatrices(toRobot, mesh.matrixWorld);
-      for (let c = 0; c < 8; c++) {
-        p.set(c & 1 ? max.x : min.x, c & 2 ? max.y : min.y, c & 4 ? max.z : min.z).applyMatrix4(m).sub(pivot);
-        const along = p.dot(axis), radial = side.copy(p).addScaledVector(axis, -along).length(), score = radial + 0.05 * Math.abs(along);
-        if (score > best.score) { best.score = score; best.radial = radial; best.along = along; best.out.copy(side); }
-      }
-    });
-    const swings = link.limits && (link.joint === 'servo' || link.joint === 'finger'), [lo, hi] = swings ? link.limits : [-ROUND, ROUND];
-    // all the way round (a wheel): the "now" mark at the top, the arrow's gap at the bottom; no way out: any way across
-    const up = new Vector3(0, 1, 0).addScaledVector(axis, -axis.y);
-    if (!swings && up.length() > 0.3) best.out.copy(up);
-    else if (best.radial < 1e-3) across(axis, best.out);
-    return {
-      key, kind: link.joint, pivot, axis, lo, hi, out: best.out.normalize(),
-      radius: Math.max(best.radial + LOOK.clear, LOOK.least), along: best.along,
-    };
-  }).sort((a, b) => depth(built, a.key) - depth(built, b.key));
+  const carried = riding ? branchOf(built.robot, n) : null;
+  return keys.slice(0, MAX_JOINTS).map(key => jointOf(built, key, cornersOf(built, key, carried)))
+    .sort((a, b) => depth(built, a.key) - depth(built, b.key));
 }
 
-/** The numbers of part n and every part sitting on it (and on those …). @param {SavedRobot} robot @param {number} n */
-function onTop(robot, n) {
-  const out = new Set([n]);
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const p of robot.parts) if (Array.isArray(p.on) && out.has(p.on[0]) && !out.has(p.n)) { out.add(p.n); grew = true; }
-  }
+/**
+ * The motion a part not yet placed would have: sitting at `matrix` (the robot's space; seatOn() in place.js) on a piece
+ * that moves with body `key` (a socket spot's `body`), what it can fit in being `size` ([w, h, d], PARTS.md) – the
+ * arrow of that body's joint through the part's farthest corner.
+ * @param {Built} built
+ * @param {string} key
+ * @param {Matrix4} matrix
+ * @param {Vec3} size
+ * @returns {Joint}
+ */
+export function motionThere(built, key, matrix, size) {
+  const [w, h, d] = size;
+  const corners = Array.from({ length: 8 }, (_, c) => new Vector3(((c & 1) - 0.5) * w, c & 2 ? h : 0, ((c >> 2 & 1) - 0.5) * d).applyMatrix4(matrix));
+  return jointOf(built, key, corners);
+}
+
+/**
+ * The corners (in the robot's space) of the boxes of what is shown turning when body `key` turns: every piece the
+ * joint turns – or, with `carried` (part numbers), only those parts' pieces.
+ * @param {Built} built
+ * @param {string} key
+ * @param {Set<number> | null} carried
+ */
+function cornersOf(built, key, carried) {
+  const { group } = built, m = new Matrix4(), out = [];
+  group.updateWorldMatrix(true, true);
+  const toRobot = new Matrix4().copy(group.matrixWorld).invert(), turning = new Set(below(built, key).map(b => b.node));
+  group.traverse(o => {
+    const mesh = /** @type {import('three/webgpu').Mesh} */ (o);
+    if (!mesh.isMesh || !turning.has(nodeOf(group, mesh)) || partOf(mesh) === null || (carried && !carried.has(partOf(mesh)))) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const { min, max } = mesh.geometry.boundingBox;
+    m.multiplyMatrices(toRobot, mesh.matrixWorld);
+    for (let c = 0; c < 8; c++) out.push(new Vector3(c & 1 ? max.x : min.x, c & 2 ? max.y : min.y, c & 4 ? max.z : min.z).applyMatrix4(m));
+  });
   return out;
+}
+
+/**
+ * The joint of body `key` as its arrow shows it (see motionOf), drawn through the farthest of `corners` (points in the
+ * robot's space) from its axis; further along the axis wins a tie.
+ * @param {Built} built
+ * @param {string} key
+ * @param {Vector3[]} corners
+ * @returns {Joint}
+ */
+function jointOf(built, key, corners) {
+  const body = built.bodies.find(b => b.key === key), { link } = body.joint;
+  const pivot = new Vector3().setFromMatrixPosition(body.frame), axis = body.joint.axis.clone().normalize();
+  const best = { score: -1, out: new Vector3(), radial: 0, along: 0 }, p = new Vector3(), side = new Vector3();
+  for (const corner of corners) {
+    p.subVectors(corner, pivot);
+    const along = p.dot(axis), radial = side.copy(p).addScaledVector(axis, -along).length(), score = radial + 0.05 * Math.abs(along);
+    if (score > best.score) { best.score = score; best.radial = radial; best.along = along; best.out.copy(side); }
+  }
+  const swings = link.limits && (link.joint === 'servo' || link.joint === 'finger'), [lo, hi] = swings ? link.limits : [-ROUND, ROUND];
+  // all the way round (a wheel): the "now" mark at the top, the arrow's gap at the bottom; no way out: any way across
+  const up = new Vector3(0, 1, 0).addScaledVector(axis, -axis.y);
+  if (!swings && up.length() > 0.3) best.out.copy(up);
+  else if (best.radial < 1e-3) across(axis, best.out);
+  return {
+    key, kind: link.joint, pivot, axis, lo, hi, out: best.out.normalize(),
+    radius: Math.max(best.radial + LOOK.clear, LOOK.least), along: best.along,
+  };
 }
 
 /** The bodies that turn when body `key` turns: it and every body hanging from it. @param {Built} built @param {string} key */
@@ -186,6 +220,29 @@ export function arrowShapes(joints) {
 }
 
 /**
+ * The mark on a ring a part would swing on (src/workshop/ghost.js): two short curved arrows of light leaving the ring
+ * on either side, along the arc it swings in round the joint's axis (turns = { pivot, axis } in the robot's space),
+ * hugging the surface just in front of the ring. ring = the ring's middle, normal and radius. One geometry in the
+ * robot's space.
+ * @param {{ pos: Vector3, normal: Vector3, radius: number }} ring
+ * @param {{ pivot: Vector3, axis: Vector3 }} turns
+ */
+export function swingMark(ring, { pivot, axis }) {
+  const out = { pos: [], color: [], motion: [], index: [] }, still = () => [0, 0, 0, 0], q = new Quaternion();
+  const from = ring.pos.clone().addScaledVector(ring.normal, MARK.lift).sub(pivot);
+  const R = from.clone().addScaledVector(axis, -from.dot(axis)).length();
+  /** The ring's middle (lifted) turned by angle a round the joint's axis. */
+  const at = a => from.clone().applyQuaternion(q.setFromAxisAngle(axis, a)).add(pivot);
+  const start = (ring.radius + MARK.gap) / R, end = start + MARK.length / R, head = MARK.headLength / R;
+  for (const side of [1, -1]) {
+    const steps = Math.max(2, Math.ceil((end - head - start) / 0.05));
+    tube(out, Array.from({ length: steps + 1 }, (_, i) => side * (start + ((end - head - start) * i) / steps)), at, still, MARK.tube, WHITE);
+    cone(out, at(side * (end - head)), at(side * end), MARK.head, still(), WHITE);
+  }
+  return geometry(out);
+}
+
+/**
  * Add a tube of radius r and colour rgb to `out` along a path: angles (or any numbers) `steps`, each put on the path
  * by point(s); motion(s) is the `motion` the vertices there carry.
  */
@@ -240,14 +297,14 @@ function geometry({ pos, color, motion, index }) {
 
 /**
  * Make the motion arrow. calm() is true when motion should be calm (then the arrow simply fades in and out, and nothing
- * wiggles). Returns { samples, show(built, n), clear(), update(dt), busy, showing }.
+ * wiggles). Returns { samples, show(built, n), preview(built, joints), clear(), update(dt), busy, showing }.
  * @param {{ calm: () => boolean }} options
  */
 export function createMotion({ calm }) {
   const fade = uniform(0), reveal = uniform(0);
   const looks = { line: motionLine(fade, reveal), fan: motionFan(fade, reveal) };
-  /** @type {{ built: Built, n: number, joints: Joint[], meshes: Mesh[], t: number, wiggle: boolean, homes: Map<any, Vector3> } | null} */
-  let now = null;                                    // the arrow showing
+  /** @type {{ built: Built, n: number | null, joints: Joint[], meshes: Mesh[], t: number, wiggle: boolean, homes: Map<any, Vector3> } | null} */
+  let now = null;                                    // the arrow showing (n null: a preview, which stays until cleared)
   const turn = new Quaternion(), pivot = new Vector3(), axis = new Vector3();
 
   /** Meshes of the arrow's two looks for these shapes, riding on the robot's group (never what a finger hits). */
@@ -274,6 +331,16 @@ export function createMotion({ calm }) {
     now = null;
   }
 
+  /** Start showing the arrows of `joints` on built robot `built`, for part n (null: a preview). */
+  function start(built, n, joints, wiggle) {
+    clear();
+    const homes = new Map();
+    if (wiggle) for (const j of joints) for (const b of below(built, j.key)) homes.set(b.node, b.node.position.clone());
+    now = { built, n, joints, meshes: meshesOf(arrowShapes(joints), built.group), t: 0, wiggle, homes };
+    fade.value = 0;
+    reveal.value = calm() ? 2 : 0;
+  }
+
   /**
    * Show how part n of built robot `built` moves: the arrows, and the wiggle (not with calm motion). Returns true when
    * the part moves (or rides on something that does), false when there is nothing to show.
@@ -281,15 +348,19 @@ export function createMotion({ calm }) {
    * @param {number} n
    */
   function show(built, n) {
-    clear();
     const joints = motionOf(built, n);
-    if (!joints.length) return false;
-    const homes = new Map();
-    for (const j of joints) for (const b of below(built, j.key)) homes.set(b.node, b.node.position.clone());
-    now = { built, n, joints, meshes: meshesOf(arrowShapes(joints), built.group), t: 0, wiggle: !calm(), homes };
-    fade.value = 0;
-    reveal.value = calm() ? 2 : 0;
-    return true;
+    if (joints.length) start(built, n, joints, !calm()); else clear();
+    return joints.length > 0;
+  }
+
+  /**
+   * Show the motion a part being placed would have (joints from motionThere): the arrows only – nothing wiggles – and
+   * they stay until clear() or another arrow (none: nothing shows).
+   * @param {Built} built
+   * @param {Joint[]} joints
+   */
+  function preview(built, joints) {
+    if (joints.length) start(built, null, joints.slice(0, MAX_JOINTS), false); else clear();
   }
 
   /** Turn the moving bodies to where the wiggle is at time t (parents first, so a finger on an arm turns with it). */
@@ -314,16 +385,16 @@ export function createMotion({ calm }) {
   meshesOf(arrowShapes([sample]), samples);
 
   return /** @satisfies {Sealed} */ ({
-    samples, show, clear,
-    /** Every frame: fade in, draw out, wiggle, fade out – and go when its time is up. @param {number} dt */
+    samples, show, preview, clear,
+    /** Every frame: fade in, draw out, wiggle, fade out – and go when its time is up (a preview stays). @param {number} dt */
     update(dt) {
       if (!now) return;
       now.t += dt;
-      const { t } = now;
-      fade.value = Math.max(0, Math.min(1, t / FADE_IN, (LIFE - t) / FADE_OUT));
+      const { t } = now, stays = now.n === null;
+      fade.value = Math.max(0, Math.min(1, t / FADE_IN, stays ? 1 : (LIFE - t) / FADE_OUT));
       if (reveal.value < 2) reveal.value = Math.min(1.01, t / DRAW);
       if (now.wiggle) wiggle(t);
-      if (t >= LIFE) clear();
+      if (t >= LIFE && !stays) clear();
     },
     /** True while an arrow shows (the picture is then drawn at full speed). */
     get busy() { return !!now; },

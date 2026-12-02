@@ -1,7 +1,7 @@
 // @ts-check
 /* ---------------------------------------------------------------
    Placing parts on the build screen, worked out without drawing
-   anything (so it is all unit-tested): the tray's families, where the
+   anything (so it is all unit-tested): the tray's tabs, where the
    free sockets of a built robot are and how a new part would sit on
    each (on a spacer where it would sink in), which socket a finger is
    near, the paint a new part gets, and the facts on a part's info card.
@@ -13,30 +13,42 @@
    a part on a battery box takes the colours of the part under the box.
    --------------------------------------------------------------- */
 import { Matrix4, Vector3 } from 'three/webgpu';
-import { PARTS, FAMILIES } from '../parts/registry.js';
+import { PARTS, TABS, tabOf } from '../parts/registry.js';
 import { onSocket, spacerOf } from '../parts/seat.js';
 import { freeSockets } from './edit.js';
+import { MAIN } from '../parts/robot.js';
 
 export const SNAP_PX = 70;                              // a finger this close (screen pixels) to a socket's ring snaps onto it
 const RING = { s: 0.32, m: 0.48, l: 0.7 };              // the radius of a socket's ring by its size (units)
 const OWN_COLOURS = ['power'];                          // families that keep their own colours (see the top of this file)
+const OFF_AXIS = 0.3;                                   // a socket this far (units) from its joint's axis swings round it
 
 /** True for a plain object. */
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+/** True when a part has moving pieces of its own (a servo, a wheel, a claw). @param {PartDef} def */
+const moves = def => Object.keys(def.links).length > 0;
+
 /**
- * The tray: the families that have parts, in the standard order, each with its parts – [{ family, parts: [def] }].
+ * The tray: the tabs that have parts, in the order of TABS, each with its parts – [{ tab, parts: [def] }]. In a tab the
+ * parts that move by themselves come first (the servo next to the turntable, then the arms they move); otherwise they
+ * keep the catalogue's order.
  * @param {PartDef[]} defs
  */
 export function trayOf(defs) {
-  return FAMILIES.map(family => ({ family, parts: defs.filter(d => d.family === family) })).filter(g => g.parts.length);
+  return TABS.map(tab => ({ tab, parts: defs.filter(d => tabOf(d) === tab).sort((a, b) => Number(moves(b)) - Number(moves(a))) }))
+    .filter(g => g.parts.length);
 }
 
 /**
- * The free sockets of a robot, where they are on it as built: [{ n, socket, parent, size, radius, pos, normal, matrix }]
- * in the robot's own space. robot = the saved robot (which sockets are free); built = what buildRobot() made of it
- * (where its parts are). parent = the definition of the part the socket is on; matrix puts a new part (not turned) on
- * the socket; radius is the size of its ring.
+ * The free sockets of a robot, where they are on it as built:
+ * [{ n, socket, parent, size, radius, pos, normal, matrix, body, turns, swing }] in the robot's own space. robot = the
+ * saved robot (which sockets are free); built = what buildRobot() made of it (where its parts are). parent = the
+ * definition of the part the socket is on; matrix puts a new part (not turned) on the socket; radius is the size of its
+ * ring. body = the key of the moving body the socket moves with (a servo's disk, or the disk an arm rides on), or null
+ * when it is on the robot's main body; turns = that body's joint, { pivot, axis } (or null); swing = the socket sits off
+ * that axis, so what goes on it swings round in a big arc (a servo's horn) rather than twisting on the spot (the middle
+ * of its disk).
  * @param {SavedRobot} robot
  * @param {Built} built
  */
@@ -44,12 +56,25 @@ export function socketSpots(robot, built) {
   const parts = new Map(built.parts.map(p => [p.n, p]));
   return freeSockets(robot).filter(f => parts.has(f.n)).map(({ n, socket }) => {
     const part = parts.get(n), s = part.def.sockets.find(k => k.id === socket);
-    const matrix = part.matrix.clone().multiply(onSocket(s, 0));
+    const matrix = part.matrix.clone().multiply(onSocket(s, 0)), pos = new Vector3().setFromMatrixPosition(matrix);
+    const body = s.link ? `${n}:${s.link}` : part.group === MAIN ? null : part.group, turns = body && turnsOf(built, body);
     return {
-      n, socket, parent: part.def, size: s.size, radius: RING[s.size] ?? RING.m, matrix,
-      pos: new Vector3().setFromMatrixPosition(matrix), normal: new Vector3(0, 1, 0).transformDirection(matrix),
+      n, socket, parent: part.def, size: s.size, radius: RING[s.size] ?? RING.m, matrix, pos,
+      normal: new Vector3(0, 1, 0).transformDirection(matrix), body, turns, swing: !!turns && offAxis(turns, pos) > OFF_AXIS,
     };
   });
+}
+
+/** The joint of body `key` of a built robot, in the robot's space: { pivot, axis (unit) }. @param {Built} built @param {string} key */
+function turnsOf(built, key) {
+  const { frame, joint } = built.bodies.find(b => b.key === key);
+  return { pivot: new Vector3().setFromMatrixPosition(frame), axis: joint.axis.clone().normalize() };
+}
+
+/** How far a point is from a joint's turning axis. @param {{ pivot: Vector3, axis: Vector3 }} turns @param {Vector3} point */
+function offAxis({ pivot, axis }, point) {
+  const p = point.clone().sub(pivot);
+  return p.addScaledVector(axis, -p.dot(axis)).length();
 }
 
 /**

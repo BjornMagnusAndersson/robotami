@@ -15,7 +15,9 @@
    Help that steps back (D-060):
    - A tap on the chip folds it into the orb at once.
    - A tap on the orb opens his panel: "Útskýrðu aftur" (the last tip
-     again, or what is on the screen now) and "Hvíldu þig" (rest).
+     again, or what is on the screen now – always that, when the screen
+     explains what he has chosen: a fresh explanation) and "Hvíldu þig"
+     (rest).
    - Resting, the orb dims, his eyes close and a slow "z" rises; he
      says nothing unasked. A real problem (a tip-, warning- or
      overload-level message) only makes the orb glow softly. A tap on
@@ -247,10 +249,14 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
     if (said) show(last = said);
   }
 
-  /** Útskýrðu aftur: the last tip, problem or explanation again (with its little animation), or what is on screen now. */
+  /**
+   * Útskýrðu aftur: the last tip, problem or explanation again (with its little animation), or what is on screen now –
+   * which wins when it is fresh (it explains what he has chosen now: the build screen).
+   */
   function again() {
+    const now = explain(), said = now?.fresh ? now : last ?? now;
     asked();
-    if (last) show(last); else explainNow();
+    if (said) show(last = said);
   }
 
   /** Show resting (dim orb, closed eyes, rising "z") or awake, as help.rest says; awake, nothing waits any more. */

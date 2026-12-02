@@ -79,7 +79,7 @@ type Look = ReturnType<typeof import('./parts/build.js').lookOf>;
 
 /** A part as its file describes it to PARTS.add: links, level, draw and stripeZones may be left out. */
 type PartSpec = {
-  id: string; family: string; power: string; mass: number; size: Vec3;
+  id: string; family: string; tab?: string; power: string; mass: number; size: Vec3;
   level?: number; draw?: number; paint: Paint; stripeZones?: unknown[];
   capacity?: number; energy?: number;
   sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
@@ -171,6 +171,8 @@ type SayOptions = {
   target?: ((out: { x: number; y: number }) => { x: number; y: number } | void | null) | null;
   seconds?: number;
   act?: () => void;
+  /** An explanation of what is chosen on the screen now: "Útskýrðu aftur" asks the screen afresh rather than repeating it. */
+  fresh?: boolean;
 };
 
 /** A message Hannes says: its level (info, tip, success, warning, overload), its words (a key of T.hannesSays) and how. */

@@ -97,8 +97,8 @@
   #build { padding: 10px; gap: 8px; }
   .b-tabs { gap: 6px; }
   .b-tabs .b-ico { width: 40px; height: 40px; }
-  #buildFamily { margin: 0 2px 6px; font-size: 18px; }
-  #buildFamily::after { margin-top: 4px; }
+  #buildTab { margin: 0 2px 6px; font-size: 18px; }
+  #buildTab::after { margin-top: 4px; }
   .b-tiles { grid-auto-rows: calc(var(--tile) + 20px); gap: 6px; scrollbar-width: none; }
   .b-tiles::-webkit-scrollbar { display: none; }
   .b-pic { width: 68px; height: 68px; }
@@ -112,6 +112,8 @@
   .b-card .b-pic { width: 80px; height: 80px; }
   #buildInfo h2 { font-size: 22px; }
   .b-does { margin-bottom: 6px; font-size: 18px; }
+  .b-how { margin-bottom: 8px; font-size: 16px; }
+  .b-how .b-ico { width: 26px; height: 26px; }
   .b-facts { gap: 6px 16px; font-size: 17px; }
   .b-facts .b-ico { width: 28px; height: 28px; }
   #buildInfo .b-close { min-height: 72px; font-size: 20px; }
