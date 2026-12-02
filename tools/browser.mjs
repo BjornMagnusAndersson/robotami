@@ -10,7 +10,9 @@ export async function openChrome(root) {
   const server = serve(port, root);
   const browser = await chromium.launch({
     channel: 'chrome', headless: true,
-    args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'],
+    // --force_high_performance_gpu: on a laptop with two graphics chips Chrome otherwise draws on the weak built-in one
+    // (measured on the owner's PC: Intel UHD ~5–20 fps, the NVIDIA RTX 2070 60 fps) – slow tests flake under load
+    args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--force_high_performance_gpu'],
   });
   return { browser, url: `http://localhost:${port}/`, close: async () => { await browser.close(); server.close(); } };
 }
