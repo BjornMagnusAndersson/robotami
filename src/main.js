@@ -32,6 +32,7 @@ import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
 import { smooth } from './core/ease.js';
 import { paceFor, shadowDue } from './core/pace.js';
+import { inTurn } from './gfx/line.js';
 import { createPaint } from './ui/paint.js';
 import { createBuild } from './ui/build.js';
 import { createWiring } from './ui/wires.js';
@@ -129,13 +130,11 @@ async function boot() {
   const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes });
   const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
 
-  let compiling = Promise.resolve();
   /**
    * Make an object's materials ready on the GPU, as they will look in a place's scene (its lights and reflections),
-   * so nothing stutters the first time it is drawn. The renderer can do this for one thing at a time only: each
-   * request waits for the one before it. Returns a promise.
+   * so nothing stutters the first time it is drawn. One job at a time with building a place (gfx/line.js). Returns a promise.
    */
-  const compile = (object, scene) => (compiling = compiling.catch(() => {}).then(() => renderer.compileAsync(object, camera, scene)));
+  const compile = (object, scene) => inTurn(() => renderer.compileAsync(object, camera, scene));
 
   // pictures of parts and robots, drawn by the one renderer (the parts' pictures for the build screen's tray are made
   // in the background from now on); the build screen, wiring mode and the undo button they share with painting; the
@@ -193,7 +192,7 @@ async function boot() {
     const physics = await loadPhysics();
     if (!physics) return null;
     try {
-      const hall = await createHall(renderer);
+      const hall = await inTurn(() => createHall(renderer));     // not while a compile is under way (gfx/line.js)
       const orbit = createOrbit(camera, renderer.domElement, hall.view);
       const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null };
       await freshDrive(place);

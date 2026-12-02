@@ -77,6 +77,43 @@ async function renderSounds(page) {
   });
 }
 
+/**
+ * B-026 in the page (tools/smoke.mjs only): a second renderer makes the starter robot's materials ready while the test
+ * hall is built (its environment capture is made and freed). In turn = through the game's line (src/gfx/line.js), as
+ * the game does; otherwise the hall is built in the middle of the compile. Returns the number of failed pipelines.
+ */
+async function compileWhileHallIsBuilt(page, inTurn) {
+  const code = (await build({
+    stdin: {
+      contents: `export * from 'three/webgpu'; export { inTurn } from './src/gfx/line.js'; export { createHall } from './src/scenes/hall.js';
+        export { buildRobot } from './src/parts/build.js'; export { starterRobot } from './src/parts/starter.js'; import './src/parts/index.js';`,
+      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+    },
+    bundle: true, format: 'iife', globalName: 'lineTest', write: false, logLevel: 'error',
+  })).outputFiles[0].text;
+  await page.evaluate(code);
+  return page.evaluate(async useLine => {
+    const T3 = lineTest, failed = [];
+    const log = console.error;
+    console.error = (...a) => { if (String(a[0]).includes('pipeline creation failed')) failed.push(a[0]); else log(...a); };
+    const renderer = new T3.WebGPURenderer({ antialias: false });
+    renderer.toneMapping = T3.NeutralToneMapping;
+    renderer.setSize(400, 300);
+    await renderer.init();
+    const camera = new T3.PerspectiveCamera(38, 4 / 3, 0.3, 200), scene = new T3.Scene();
+    scene.add(new T3.DirectionalLight(0xffffff, 3));
+    const robot = T3.buildRobot(T3.starterRobot(), () => {});
+    scene.add(robot.group);
+    const compiling = T3.inTurn(() => renderer.compileAsync(scene, camera, scene));
+    await new Promise(r => setTimeout(r, 0));             // the compile has started and is between two of its steps
+    await (useLine ? T3.inTurn(() => T3.createHall(renderer)) : T3.createHall(renderer));
+    await compiling;
+    console.error = log;
+    renderer.dispose();
+    return failed.length;
+  }, inTurn);
+}
+
 /** Error codes the game has logged (newest first). */
 const codes = page => page.evaluate(() => RA.list().map(e => e.code));
 
@@ -923,7 +960,17 @@ try {
   ok((await otherCodes('RA-S06')).length === 0 && consoleErrors(page).length === 0, `the limits and the unknown robot cause no other error codes or console errors (${await otherCodes('RA-S06')} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
-  // 22. the monkey: chaotic play on a touch screen for a short while, with its health checks
+  // 22. B-026: making materials ready (a compile) and building the test hall go one at a time (src/gfx/line.js). three.js
+  //     still needs that: built in the middle of a compile, the hall's environment capture breaks the compile's next steps
+  page = await newPage(browser, { date: QUIET_DAY });
+  await page.goto(url);
+  await waitReady(page);
+  const without = await compileWhileHallIsBuilt(page, false), inLine = await compileWhileHallIsBuilt(page, true);
+  ok(inLine === 0, `a compile and the hall's building, one after the other, make every pipeline (${inLine} failed)`);
+  ok(without > 0, `three.js still needs that rule: the hall built in the middle of a compile breaks it (${without} pipelines failed; 0 = fixed upstream, see src/gfx/line.js)`);
+  await page.context().close();
+
+  // 23. the monkey: chaotic play on a touch screen for a short while, with its health checks
   const seconds = Number(process.env.MONKEY ?? 40);
   if (seconds) {
     const monkey = await runMonkey({ browser, url, seed: 1, seconds });
