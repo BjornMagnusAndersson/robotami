@@ -16,6 +16,7 @@
 import { PerspectiveCamera, Timer, Vector3 } from 'three/webgpu';
 import { T } from './text/is.js';
 import { createStore } from './core/save.js';
+import { startDiary } from './core/diary.js';
 import { startRenderer, watchStart } from './gfx/renderer.js';
 import { createPipeline } from './gfx/pipeline.js';
 import { createQuality } from './gfx/quality.js';
@@ -115,6 +116,10 @@ const game = {
   info: () => ({ backend: '–', tier: '–', ceiling: '–', fps: 0 }),
 };
 addEventListener('pagehide', () => store.save(game.state));
+// the play diary (src/core/diary.js): under its own key, beside the save; its time stops while the page is out of view
+const diary = startDiary(localStorage, RA.home + '.diary');
+addEventListener('visibilitychange', () => (document.hidden ? diary.pause() : diary.resume()));
+addEventListener('pagehide', () => diary.pause());
 navigator.storage?.persisted?.().then(p => p || navigator.storage.persist()).catch(() => {});
 
 /** True when motion should be calm: reduced motion in the grown-up menu or on the device. */
@@ -305,6 +310,8 @@ async function boot() {
     if (next) {
       here.drive?.leave();
       modes.close();                         // leaving the shop: painting, building, wiring or the garage closes
+      diary.closed(document.body.dataset.place);
+      diary.opened(name);
       here = next;
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
       await newPipeline();
@@ -330,7 +337,11 @@ async function boot() {
     sinceDrawn += real;
     const quiet = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && !build.busy;
     const next = paceFor(quiet ? idle.still(real) : 0);
-    if (next !== pace) { pace = next; document.body.toggleAttribute('data-rest', pace.rest); }
+    if (next !== pace) {
+      if (next.rest !== pace.rest) { if (next.rest) diary.pause(); else diary.resume(); }   // resting: nobody is playing
+      pace = next;
+      document.body.toggleAttribute('data-rest', pace.rest);
+    }
     if (sinceDrawn < pace.gap || !ready) return;
     const began = performance.now();                    // the processor's time for this frame, for ?fps (not the simulation's)
     const dt = Math.min(sinceDrawn, 0.1);              // capped for the simulation (a long pause is not caught up)
@@ -369,6 +380,8 @@ async function boot() {
     $('title').classList.add('gone');
     document.body.dataset.place = 'shop';
     document.body.dataset.show = 'assembly';
+    diary.note('session');
+    diary.opened('shop');
     $('skip').hidden = false;
     // iPad Safari only lets sound start inside a tap; Hannes says hello once it can be heard
     unlock().then(() => hannes.say('info', 'hello'));

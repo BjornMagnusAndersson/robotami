@@ -26,6 +26,7 @@ import { cssNumber } from './layout.js';
 import { paintChip } from './paint.js';
 import { createCrate, giftToken } from '../scenes/crate.js';
 import { waitingGifts, openGift, dayOf } from '../rewards/gifts.js';
+import { diary } from '../core/diary.js';
 import { feel } from '../core/feel.js';
 import { play } from '../core/sound.js';
 import { playFanfare } from '../core/music.js';
@@ -91,6 +92,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes
     if (!crate.waiting || !next) return;
     gift = next.gift;
     openGift(game.state, gift.id);
+    diary.note('gift', gift.id);
     game.persist();
     hannes.did('delivery');
     modes.close();

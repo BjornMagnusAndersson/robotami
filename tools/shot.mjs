@@ -24,6 +24,7 @@
    --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
+   --diary writes a sample play diary first and, with --menu, scrolls the grown-up menu down to it (Dagbók).
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
 import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild, sweepSockets } from './browser.mjs';
 import '../src/parts/index.js';
@@ -45,6 +46,18 @@ function garageOf(n) {
   });
 }
 
+// a sample play diary for --diary: two days as the game would note them (src/core/diary.js)
+const DIARY = { v: 1, days: [
+  { day: '2026-11-30', notes: { 'session:': [1, '16:02'], 'time:shop': [540, '16:12'], 'time:hall': [260, '16:16'], 'partOn:arm-short': [1, '16:05'], 'squares:': [84, '16:16'], 'dance:': [2, '16:15'], 'tipped:': [1, '16:14'] } },
+  { day: '2026-12-01', notes: {
+    'session:': [2, '17:40'], 'time:shop': [1310, '18:05'], 'time:hall': [505, '18:10'], 'time:build': [640, '17:58'], 'time:wires': [14, '18:00'],
+    'partOn:servo-disk': [1, '17:44'], 'partOn:arm-long': [2, '17:47'], 'partOn:claw': [1, '17:50'], 'partOff:arm-long': [1, '17:52'], 'wire:': [2, '18:01'],
+    'paint:': [6, '17:56'], 'undo:': [7, '17:53'], 'robotNew:': [1, '17:41'], 'robotNamed:': [1, '17:42'], 'squares:': [143, '18:10'], 'goal:': [1, '18:08'],
+    'missed:claw': [2, '17:49'], 'undoStorm:': [1, '17:53'], 'quickExit:wires': [2, '18:00'], 'noPower:servo': [3, '18:06'], 'heavy:': [2, '18:07'],
+    'armLimit:up': [1, '18:07'], 'told:ports': [1, '17:51'], 'helpAgain:build': [1, '17:48'],
+  } },
+] };
+
 const arg = (name, fallback) => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').slice(name.length + 3) || fallback;
 const flag = name => process.argv.includes(`--${name}`);
 const [width, height] = arg('size', '1180x820').split('x').map(Number);
@@ -60,6 +73,10 @@ try {
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : BUILDS[arg('robot')]?.();
     const state = { ...freshState(), robots: arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : garageOf(Number(arg('robots'))) };
     await page.evaluate(([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }, [KEY, JSON.stringify(state)]);
+  }
+  if (flag('diary')) {                                   // a sample diary, written the same way
+    await page.goto(chrome.url + 'manifest.webmanifest');
+    await page.evaluate(text => localStorage.setItem('robotami.diary', text), JSON.stringify(DIARY));
   }
   await page.goto(chrome.url + (query ? '?' + query : ''));
   await waitReady(page);
@@ -99,6 +116,7 @@ try {
   }
   await page.waitForTimeout(Number(arg('wait', 4000)));
   if (flag('menu') || flag('gate')) await holdGear(page, { answer: flag('menu') });
+  if (flag('diary')) await page.locator('#diaryDays').evaluate(el => el.previousElementSibling.previousElementSibling.scrollIntoView());
   await page.screenshot({ path: out });
   const info = await page.evaluate(() => ({ menu: document.getElementById('menuInfo').textContent, errors: RA.list().map(e => `${e.code} ${e.detail} ${e.msg}`) }));
   console.log(out, '|', await page.evaluate(() => document.getElementById('status').textContent) || 'ready', flag('menu') ? '| ' + info.menu : '',

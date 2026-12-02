@@ -36,6 +36,8 @@
      or, with nothing chosen, suggests one small next goal
      (src/workshop/goal.js). The first times he picks up an arm, a tip
      says that a ring with arrows lifts it (pointing at one).
+   - A part that misses every ring three times in a row is noted in
+     the play diary (src/core/diary.js).
    - While an assembly show plays, a tap on the 3D view skips it, and a
      new change ends it first: one change at a time.
    Every change goes through the workbench (src/workshop/bench.js).
@@ -58,6 +60,7 @@ import { createHolograms } from '../workshop/ghost.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 import { createMotion, motionThere } from '../workshop/motion.js';
 import { nextGoal, isArm } from '../workshop/goal.js';
+import { diary } from '../core/diary.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
@@ -266,6 +269,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     const def = PARTS.get(id);
     const { robot, n, why } = addPart(bench.robot, { part: id, on: [spot.n, spot.socket], paint: paintFor(bench.robot, spot.n, def) });
     if (explain(why)) return;
+    diary.ok('missed');
     hannes.did('buildTip');
     if (isArm(def) && spot.swing) hannes.did('armTip');
     show = bench.change(robot, {
@@ -312,6 +316,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
       holograms.ghost.drop();
       add(id, spot);
     } else {
+      if (dropped) diary.note('missed', id);          // let go away from every ring
       const r = tile.getBoundingClientRect();
       holograms.ghost.back(robotPoint(r.left + r.width / 2, r.top + r.height / 2));
     }
@@ -409,7 +414,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     if (show?.running) { skip(); return; }
     if (chosen) {
       const i = nearest(onScreen(), x, y), spot = spots[i], id = chosen;
-      if (!spot) { hannes.say('tip', 'tapRing', { icon: 'build' }); return; }
+      if (!spot) { diary.note('missed', id); hannes.say('tip', 'tapRing', { icon: 'build' }); return; }
       chosen = null;
       hideRings();
       refresh();

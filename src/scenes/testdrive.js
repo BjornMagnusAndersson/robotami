@@ -38,6 +38,9 @@
    the same steps, only fewer per second – so it changes nothing.
    Gravity switch: Earth, Moon or Mars pull the robot and the toys;
    the hall always opens on Earth (it is not saved).
+   The play diary (src/core/diary.js) is told of the squares driven and
+   of an arm button held on with the arm as far as it goes; it hears the
+   rest from what Hannes says. Nothing here reads the diary.
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
@@ -60,10 +63,12 @@ import { createRobotLights } from '../gfx/eyeglow.js';
 import { createServoGlow } from '../gfx/servoglow.js';
 import { createDriveUI } from '../ui/drive.js';
 import { pointAt } from '../ui/hannes.js';
+import { diary } from '../core/diary.js';
 
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
 const WHIRR_TICKS = 22;                              // the servo sound again after this many steps while it moves
 const BUMP = { drop: 5, ticks: 24 };                 // a felt bump: losing 5 units/s of speed in one step; at most every 0.4 s
+const HELD_TICKS = 120;                              // an arm button held this long (2 s) with the arm as far as it goes: a note in the play diary
 const TIPPED_TICKS = 90;                             // lying on its side this long (1.5 s): Hannes says how to get up
 const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw' };   // what Hannes says, per kind of joint
 const DANCE = DANCES[0];                             // the dance the button plays
@@ -145,6 +150,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     ground: null, air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,   // ground: the clearance when it stands
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
+    held: 0,                                          // steps an arm button has been held with the arm already as far as it goes
+    noted: 0,                                         // the squares of this drive the play diary has been told of
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
     heavyAt: -Infinity, why: '', whyAt: Infinity,     // when Hannes last said "too heavy", and the why he says next, at step whyAt
   };
@@ -247,7 +254,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     } else {
       drive(input.forward, input.turn * HAND_SPIN, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
-      if (input.arm) reach('arm', input.arm > 0 ? 0 : Infinity, servos[servo]?.key ?? null);   // up or all the way down
+      const there = !!input.arm && reach('arm', input.arm > 0 ? 0 : Infinity, servos[servo]?.key ?? null);   // up or all the way down
+      state.held = there && powered.has(servos[servo]?.n) ? state.held + 1 : 0;
+      if (state.held === HELD_TICKS) diary.note('armLimit', input.arm > 0 ? 'up' : 'down');
       if (input.claw) reach('claw', input.claw > 0 ? Infinity : 0);                   // open or closed
       if (picker && state.arming && !input.arm) hannes.tip('tip', 'servoTip', { icon: 'armUp', target: pointAt(document.getElementById('servos')) });
       state.arming = !!input.arm;
@@ -360,13 +369,21 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     runner.stop();
   }
 
+  /** Tell the play diary of the squares driven since it was last told. */
+  function noteSquares() {
+    const squares = Math.floor(state.driven / SQUARE);
+    diary.note('squares', '', squares - state.noted);
+    state.noted = squares;
+  }
+
   /** Put the robot back on its wheels on the start pad, arm up and claw as built, the squares counter back to 0. */
   function reset() {
     halt();
+    noteSquares();
     bot.reset(spawn.pos, spawn.yaw);
     limbs.reset();
     geysir.reset();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, whyAt: Infinity });
+    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, noted: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, whyAt: Infinity });
     last.copy(bot.main.translation());
     play('blip');
   }
@@ -452,6 +469,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     /** Back to the workshop: end any dance, hide the buttons, stop the hum, take away any message about the hall. */
     leave() {
       halt();
+      noteSquares();
       ui.show(false);
       hum.set(0);
       hannes.hide();

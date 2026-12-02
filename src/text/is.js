@@ -332,6 +332,58 @@ export const T = {
   errorsCopy: 'Afrita',
   errorsClear: 'Hreinsa',
   errorsNone: 'Engar villur.',                      // CHECK
+  // the play diary in the grown-up menu (src/core/diary.js): what the game noted about his play, for a grown-up to read
+  diaryTitle: 'Dagbók',                             // CHECK  "diary"
+  diaryAbout: 'Leikurinn skráir hér hvað var smíðað og hvar gekk illa. Ekkert fer úr tækinu nema þú vistir skrána og sendir hana.', // CHECK  "the game notes here what was built and where things went badly. Nothing leaves the device unless you save the file and send it"
+  diarySave: 'Vista sem skrá',                      // CHECK  "save as a file"
+  diaryClear: 'Hreinsa',                            // CHECK  "clear"
+  diary: {
+    none: 'Ekkert skráð enn.',                      // CHECK  "nothing noted yet"
+    saved: 'Dagbók vistuð',                         // CHECK  "diary saved"
+    sure: 'Eyða öllu? Ýttu aftur.',                 // CHECK  "delete everything? press again" (the clear button, after the first tap)
+    cleared: 'Dagbók hreinsuð',                     // CHECK  "diary cleared"
+    weekdays: ['Sunnudagur', 'Mánudagur', 'Þriðjudagur', 'Miðvikudagur', 'Fimmtudagur', 'Föstudagur', 'Laugardagur'], // CHECK  the day's heading: "Þriðjudagur 1. desember"
+    months: ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'], // CHECK
+    played: 'Verkstæði {shop} mín. · Prófunarsalur {hall} mín.', // CHECK  "workshop … min · test hall … min" (minutes played that day)
+    made: 'Gerði:',                                 // CHECK  "did:" (before the list of what he made and did)
+    stuck: 'Gekk illa:',                            // CHECK  "went badly:" (before the day's stuck moments)
+    // a sentence per kind of note (KINDS in src/core/diary.js); {what} = what it was about, {n} = how many (else ×n follows)
+    kinds: {
+      missed: 'Hlutur lenti þrisvar í röð utan við hring: {what}', // CHECK  "a part landed off a ring three times in a row: …"
+      undoStorm: 'Tók margt til baka í einu (4 sinnum á 20 sekúndum)', // CHECK  "took a lot back at once (4 times in 20 seconds)"
+      quickExit: 'Fór strax út aftur (innan 10 sekúndna): {what}', // CHECK  "left again at once (within 10 seconds): …"
+      armLimit: 'Hélt armtakka inni þótt armurinn kæmist ekki lengra: {what}', // CHECK  "held an arm button though the arm could go no further: …"
+      heavy: 'Armurinn réð ekki við þungann',       // CHECK  "the arm couldn't manage the weight"
+      noPower: 'Vantaði rafmagn: {what}',           // CHECK  "had no power: …"
+      tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
+      helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
+      helpAgain: 'Bað Hannes að útskýra aftur: {what}', // CHECK  "asked Hannes to explain again: …"
+      told: 'Hannes þurfti að segja: „{what}“',     // CHECK  "Hannes had to say: …" (a limit: his own line follows)
+      partOn: 'Setti á: {what}',                    // CHECK  "put on: …"
+      partOff: 'Tók af: {what}',                    // CHECK  "took off: …"
+      wire: 'Tengdi snúru',                         // CHECK  "connected a cable"
+      wireOff: 'Tók snúru úr',                      // CHECK  "took a cable out"
+      paint: 'Málaði',                              // CHECK  "painted"
+      undo: 'Tók til baka',                         // CHECK  "took back (undo)"
+      robotNew: 'Bjó til nýtt vélmenni',            // CHECK  "made a new robot"
+      robotCopy: 'Afritaði vélmenni',               // CHECK  "copied a robot"
+      robotCode: 'Sótti vélmenni með kóða',         // CHECK  "fetched a robot with a code"
+      robotNamed: 'Gaf vélmenni nafn',              // CHECK  "gave a robot a name"
+      robotBinned: 'Henti vélmenni í ruslið',       // CHECK  "threw a robot in the bin"
+      gift: 'Opnaði gjöf: {what}',                  // CHECK  "opened a gift: …"
+      squares: 'Ók {n} reiti',                      // CHECK  "drove … squares"
+      dance: 'Lét vélmennið dansa',                 // CHECK  "made the robot dance"
+      goal: 'Skoraði mark',                         // CHECK  "scored a goal"
+      bigAir: 'Stökk hátt af rampi',                // CHECK  "jumped high off a ramp"
+      helpRest: 'Sendi Hannes í hvíld: {what}',     // CHECK  "sent Hannes to rest: …"
+      more: 'Fleira',                               // CHECK  "more" (notes past the day's limit)
+    },
+    // what a note was about, where the game has no word for it elsewhere (screens, joints, directions)
+    what: {
+      shop: 'á verkstæðinu', hall: 'í prófunarsalnum', build: 'Smíða', paint: 'Mála', wires: 'Víra', garage: 'Bílskúr', // CHECK
+      wheels: 'hjólin', servo: 'servóið', fingers: 'klóin', up: 'upp', down: 'niður', // CHECK
+    },
+  },
   quality: 'Myndgæði',                              // CHECK
   qualityTop: 'hæst',                               // CHECK  the best quality tier this device may climb to
   version: 'Útgáfa',
