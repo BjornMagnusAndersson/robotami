@@ -135,6 +135,9 @@ body:has(#buildInfo:not([hidden])) #buildMenu { display: none; }
 .b-card .b-pic { flex: none; width: 128px; height: 128px; border-radius: 50%; background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--fam) 35%, transparent), transparent 65%); }
 #buildInfo h2 { margin: 0 0 4px; color: var(--fam); }
 .b-does { margin: 0 0 10px; font: 800 26px/1.25 var(--read); color: var(--text); }
+.b-how { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; font: 800 22px/1.25 var(--read); color: var(--gold); }
+.b-how .b-ico { width: 34px; height: 34px; }
+.b-how[hidden] { display: none; }
 .b-facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; font: 800 22px var(--read); color: var(--cyan-hi); }
 .b-facts > span { display: flex; align-items: center; gap: 4px; }
 .b-facts b { margin-left: 6px; }

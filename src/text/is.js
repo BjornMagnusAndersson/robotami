@@ -201,23 +201,33 @@ export const T = {
     none: 'Notar ekki rafmagn',                     // CHECK  "uses no power"
     weight: 'Þyngd',                                // CHECK  "weight"
   },
-  // what a part does, in at most 7 words (the info card); a part without a line here uses its family's line below
+  // what each part is for, in at most 7 words (the info card, and Hannes when he is asked about a chosen part);
+  // every part has its own line (a unit test checks)
   partDoes: {
     'chassis-car3': 'Keyrir um á þremur hjólum.',   // CHECK  "drives about on three wheels"
+    'chassis-car4': 'Sterkur bíll á fjórum hjólum.', // CHECK  "a strong car on four wheels"
+    'chassis-plate': 'Flöt plata sem ber marga hluti.', // CHECK  "a flat plate that carries many parts"
+    'chassis-box': 'Hár kassi – byggðu upp á við.', // CHECK  "a tall box – build upwards"
     brain: 'Hugsar og stjórnar vélmenninu.',        // CHECK  "thinks and runs the robot"
     'power-aa': 'Gefur hinum hlutunum rafmagn.',    // CHECK  "gives the other parts power"
-    'servo-disk': 'Snýr því sem á honum situr.',    // CHECK  "turns what sits on it"
-    'arm-short': 'Nær aðeins lengra út.',           // CHECK  "reaches a bit further out"
+    'servo-disk': 'Lyftir armi upp og niður.',      // CHECK  "lifts an arm up and down"
+    turntable: 'Snýst í hring eins og hringekja.',  // CHECK  "turns round like a carousel"
+    'mover-wheel': 'Hjól með mótor – keyrir vélmennið.', // CHECK  "a wheel with a motor – drives the robot"
+    'mover-wheel-big': 'Stórt hjól – kemst yfir hluti.', // CHECK  "a big wheel – gets over things"
+    'mover-caster': 'Rúllar með – enginn mótor.',   // CHECK  "rolls along – no motor"
+    'arm-short': 'Stuttur og sterkur – lyftir þungu.', // CHECK  "short and strong – lifts heavy things"
+    'arm-long': 'Nær langt – en lyftir minna.',     // CHECK  "reaches far – but lifts less"
     claw: 'Grípur og heldur á hlutum.',             // CHECK  "grabs and holds things"
+    gripper: 'Breiður gripur – grípur kassa.',      // CHECK  "a wide grip – grabs crates"
+    scoop: 'Mokar upp boltum og dóti.',             // CHECK  "scoops up balls and stuff"
+    flipper: 'Slær hlutum upp í loftið.',           // CHECK  "flips things up into the air"
+    spinner: 'Snýst hratt og slær frá sér.',        // CHECK  "spins fast and hits out"
   },
-  familyDoes: {
-    brain: 'Hugsar og stjórnar vélmenninu.',        // CHECK
-    power: 'Gefur hinum hlutunum rafmagn.',         // CHECK
-    chassis: 'Ber alla hina hlutina.',              // CHECK  "carries all the other parts"
-    mover: 'Lætur hluti hreyfast.',                 // CHECK  "makes things move"
-    tool: 'Gerir eitthvað sniðugt.',                // CHECK  "does something clever"
-    sensor: 'Finnur hvað er í kring.',              // CHECK  "feels what is around"
-    look: 'Gerir vélmennið flottara.',              // CHECK  "makes the robot cooler"
+  // how to use a part where that is easy to get wrong, in at most 7 words (the info card's second line; Hannes says it
+  // when asked about the part)
+  partHow: {
+    'servo-disk': 'Arm á hliðarhringinn lyftist upp og niður.', // CHECK  "an arm on the side ring lifts up and down"
+    turntable: 'Viltu lyfta armi? Notaðu Servó.',   // CHECK  "want to lift an arm? use the Servo"
   },
 
   // the garage (Bílskúr): a hologram shelf with his robots (src/ui/garage.js)

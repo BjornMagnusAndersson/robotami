@@ -985,7 +985,9 @@ try {
   await page.click('#buildMenu [data-do="remove"]');
   ok(await says() === T.hannesSays.baseStays && (await savedRobot()).parts.length === 8, 'a tap on it: Hannes says the base stays, and nothing changes');
   await page.click('#buildMenu [data-do="info"]');
-  ok(await page.locator('#buildInfo').isVisible() && await page.locator('#buildInfo h2').textContent() === T.parts['chassis-car3'], 'Upplýsingar shows the card of the part');
+  ok(await page.locator('#buildInfo').isVisible() && await page.locator('#buildInfo h2').textContent() === T.parts['chassis-car3']
+    && await page.locator('#buildInfo .b-does').textContent() === T.partDoes['chassis-car3'] && await page.locator('#buildInfo .b-how').isHidden(),
+    'Upplýsingar shows the card of the part: what it is for (no how-to line for a car)');
   await page.click('#buildInfo');
   ok(await page.locator('#buildInfo').isHidden(), 'a tap closes the card');
   ok(await tapPart(2) && await page.locator('#buildMenu [data-do="mirror"].off').count() === 1, 'the brain sits in the middle: Spegla is greyed');
@@ -1034,8 +1036,8 @@ try {
   await page.click('#hannesOrb');
   await page.click('#hannesPanel [data-do="rest"]');
   await page.click('#hannesOrb');
-  await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.partDoes['servo-disk'], { timeout: 5000 }).catch(() => {});
-  ok(await says() === T.partDoes['servo-disk'] && await built('motion') === String(servo.n), 'woken in the build screen, Hannes explains the chosen part, with its arrow');
+  await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.partHow['servo-disk'], { timeout: 5000 }).catch(() => {});
+  ok(await says() === T.partHow['servo-disk'] && await built('motion') === String(servo.n), 'woken in the build screen, Hannes explains how to use the chosen part, with its arrow');
   await page.click('#buildOpen');
   ok(await page.locator('#build').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the build screen');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);

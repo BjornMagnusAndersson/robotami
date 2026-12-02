@@ -17,7 +17,8 @@
    - Tap a part on the robot: four big buttons round it – Snúa (a
      quarter turn), Spegla (a mirror copy on the other side), Taka af
      (it comes off with everything on it and lifts away as a
-     hologram) and Upplýsingar (a card: what it does, ⚡ and weight).
+     hologram) and Upplýsingar (a card: what it is for – and how to use
+     it, where that is easy to get wrong – its ⚡ and weight).
    - A part that moves (or rides on one: an arm on a servo) shows how
      with the motion arrow and a small wiggle (src/workshop/motion.js)
      when it is added, tapped, turned or its card is opened.
@@ -82,7 +83,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   menu.innerHTML = Object.entries(MENU).map(([what, name]) => `<button data-do="${what}">${icon(name)}<span>${T.partMenu[what]}</span></button>`).join('');
   const card = Object.assign(document.createElement('section'), { id: 'buildInfo', className: 'panel', hidden: true });
   card.innerHTML = `<div class="b-card"><i class="b-pic"><img alt="" draggable="false" hidden></i><div><h2></h2><p class="b-does"></p>
-    <p class="b-facts"><span class="b-power"></span><span class="b-weight">${icon('weight')}<b></b></span></p></div></div>
+    <p class="b-how">${icon('bulb')}<span></span></p><p class="b-facts"><span class="b-power"></span><span class="b-weight">${icon('weight')}<b></b></span></p></div></div>
     <button class="b-close">${icon('done')}<span>${T.menuClose}</span></button>`;
   document.getElementById('gear').before(tray, menu, card);
 
@@ -306,10 +307,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     menu.style.transform = `translate(${x}px, ${y}px)`;
   }
 
-  /** What part n does, in a few words (its own line, or its family's). @param {PartDef} def */
-  const doesOf = def => T.partDoes[def.id] ?? T.familyDoes[def.family] ?? '';
-
-  /** The info card of part n: its picture, name, what it does, its ⚡ and its weight – and how it moves (the arrow). */
+  /** The info card of part n: its picture, name, what it is for (and how to use it), its ⚡ and its weight – and how it moves (the arrow). */
   function showInfo(n) {
     const def = PARTS.get(savedPart(n)?.part);
     if (!def) return;
@@ -317,7 +315,9 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     card.className = `panel f-${tabOf(def)}`;
     card.dataset.part = def.id;
     card.querySelector('h2').textContent = T.parts[def.id] ?? def.id;
-    card.querySelector('.b-does').textContent = doesOf(def);
+    card.querySelector('.b-does').textContent = T.partDoes[def.id] ?? '';
+    card.querySelector('.b-how span').textContent = T.partHow[def.id] ?? '';
+    card.querySelector('.b-how').hidden = !T.partHow[def.id];
     card.querySelector('.b-power').innerHTML = `${facts.power === 'none' ? '' : icon('bolt').repeat(facts.level)}<b>${T.partInfo[facts.power]}</b>`;
     card.querySelector('.b-power').classList.toggle('gives', facts.power === 'gives');
     card.querySelector('.b-weight b').textContent = kilos(facts.weight);
@@ -479,7 +479,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
      */
     explain() {
       const def = PARTS.get(savedPart(menuN)?.part), n = menuN;
-      if (def) return { level: 'info', key: doesOf(def), icon: 'info', act: () => { if (menuN === n) showMotion(n); } };
+      if (def) return { level: 'info', key: T.partHow[def.id] ?? T.partDoes[def.id], icon: 'info', act: () => { if (menuN === n) showMotion(n); } };
       return { level: 'info', key: 'buildTip', icon: 'build', target: pointAt(tiles) };
     },
     /** Every frame (in the shop): the holograms move, the round menu follows its part, the camera backs away if it must. */
