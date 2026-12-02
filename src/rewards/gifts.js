@@ -1,0 +1,67 @@
+/* ---------------------------------------------------------------
+   Gifts: things that arrive in the delivery crate in the workshop.
+   A gift is data:
+     { id, from: 'YYYY-MM-DD', gives: [{ slot, key }, …], big? }
+   id     saved in his save when he opens it – NEVER rename or reuse one
+   from   the first day it waits in the crate (his iPad's own calendar day)
+   gives  what opening it unlocks, each a paint: slot 'gem' (a coat), 'metal', 'stripe' (a pattern) or 'glow'
+          (an eye colour), and the paint's key (src/gfx/paint.js, STRIPES in src/parts/robot.js)
+   big    a special gift: the crate glows gold and the show is grander
+
+   Rules (DESIGN.md "Fun extras"): a gift waits from its day on and NEVER
+   expires – if he misses days, every gift he hasn't opened waits in the
+   crate, oldest first. A paint that a gift gives is locked until he has
+   opened that gift; everything else is his from the start.
+
+   The December set: one gift each night from the 12th to the 24th, and
+   a special one on the 24th. Nothing in the game shows a holiday.
+
+   Plain data and plain functions (no drawing, no clock of their own:
+   the date is passed in), so they are unit-tested in Node.
+   --------------------------------------------------------------- */
+
+export const GIFTS = [
+  { id: 'gift-chrome', from: '2026-12-12', gives: [{ slot: 'metal', key: 'chrome' }] },
+  { id: 'gift-stardust', from: '2026-12-13', gives: [{ slot: 'gem', key: 'stardust' }] },
+  { id: 'gift-checker', from: '2026-12-14', gives: [{ slot: 'stripe', key: 'checker' }] },
+  { id: 'gift-eyes', from: '2026-12-15', gives: [{ slot: 'glow', key: 'red' }, { slot: 'glow', key: 'lime' }, { slot: 'glow', key: 'pink' }, { slot: 'glow', key: 'violet' }] },
+  { id: 'gift-cobalt', from: '2026-12-16', gives: [{ slot: 'metal', key: 'cobalt' }] },
+  { id: 'gift-opal', from: '2026-12-17', gives: [{ slot: 'gem', key: 'opal' }] },
+  { id: 'gift-zigzag', from: '2026-12-18', gives: [{ slot: 'stripe', key: 'zigzag' }] },
+  { id: 'gift-lava', from: '2026-12-19', gives: [{ slot: 'gem', key: 'lava' }] },
+  { id: 'gift-rose-gold', from: '2026-12-20', gives: [{ slot: 'metal', key: 'rose-gold' }] },
+  { id: 'gift-plasma', from: '2026-12-21', gives: [{ slot: 'gem', key: 'plasma' }] },
+  { id: 'gift-ice', from: '2026-12-22', gives: [{ slot: 'gem', key: 'ice' }] },
+  { id: 'gift-rainbow', from: '2026-12-23', gives: [{ slot: 'metal', key: 'rainbow' }] },
+  { id: 'gift-aurora', from: '2026-12-24', gives: [{ slot: 'gem', key: 'aurora' }] },
+  // the special one: a whole golden set
+  { id: 'gift-gold-set', from: '2026-12-24', big: true, gives: [{ slot: 'metal', key: 'gold' }, { slot: 'gem', key: 'sunstone' }, { slot: 'glow', key: 'gold' }] },
+];
+
+/** A date as the calendar day on this device: 'YYYY-MM-DD' (his own time zone – a gift arrives at his midnight). */
+export function dayOf(date) {
+  /** A number as two digits ('05'). */
+  const two = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/**
+ * The gifts waiting in the crate on a day: every gift whose day has come and that he hasn't opened, oldest
+ * first (a special gift after the ordinary one of the same day). opened = the ids in his save; today = dayOf(a date).
+ */
+export function waitingGifts(opened, today) {
+  return GIFTS.filter(g => g.from <= today && !opened.includes(g.id));
+}
+
+/** Mark a gift as opened in the state (the caller saves). Returns false if it already was. */
+export function openGift(state, id) {
+  if (state.gifts.opened.includes(id)) return false;
+  state.gifts.opened.push(id);
+  return true;
+}
+
+/** True while a paint is still locked: some gift gives it, and he hasn't opened any gift that does. */
+export function isLocked(opened, slot, key) {
+  const givers = GIFTS.filter(g => g.gives.some(u => u.slot === slot && u.key === key));
+  return givers.length > 0 && !givers.some(g => opened.includes(g.id));
+}

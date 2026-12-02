@@ -29,6 +29,7 @@ export function freshState() {
     settings: { sound: true, volume: 1, vibration: 0, reducedMotion: false, mathLevel: 1, font: DEFAULT_FONT },
     robots: [],                // his robots (filled from M1 on)
     lastBackup: '',            // when a grown-up last saved a backup file (ISO time)
+    gifts: { opened: [] },     // the ids of the gifts he has opened (src/rewards/gifts.js); an opened gift stays his
   };
 }
 
@@ -58,6 +59,8 @@ export function upgrade(d) {
   }
   if (Array.isArray(d.robots)) s.robots = d.robots.filter(r => isObj(r) && typeof r.id === 'string').slice(0, 12);
   if (typeof d.lastBackup === 'string' && d.lastBackup.length < 40) s.lastBackup = d.lastBackup;
+  // opened gifts: every id-like text is kept, also one this version doesn't know (a save from a newer version)
+  if (Array.isArray(d.gifts?.opened)) s.gifts.opened = [...new Set(d.gifts.opened.filter(id => typeof id === 'string' && /^[a-z0-9-]{1,40}$/.test(id)))].slice(0, 400);
   return s;
 }
 

@@ -27,6 +27,8 @@ export const FEEL = {
   bump: { sound: 'thump', vibrate: [35], bump: 0.7 },                       // the robot hits something
   win: { sound: 'success', vibrate: [20, 80, 20, 80, 50], bump: 0.6 },     // a challenge is done, a goal
   launch: { sound: 'whoosh', vibrate: [60, 40, 30], bump: 0.8 },           // the Geysir throws the robot up
+  rattle: { sound: 'rattle', vibrate: [15, 85, 15, 85, 15, 85, 15], bump: 0.3 }, // the delivery crate shakes before it opens
+  pop: { sound: 'pop', vibrate: [45], bump: 0.6 },                          // its lid pops open
 };
 
 const TIME_SCALE = [0, 0.6, 1, 1.5];   // per strength 0–3: how much longer the buzzes get

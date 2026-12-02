@@ -9,7 +9,8 @@
        wires: [ { from: 3, to: 1 } ] }                                    power: source n → part n
    n numbers a part inside its robot (wires point at it); it is never reused.
    turn = quarter turns (0–3) around the socket's normal.
-   paint = { main, metal, stripe: { pattern, color } | null }; missing slots use the part's own default.
+   paint = { main, metal, stripe: { pattern, color } | null, glow? }; missing slots use the part's own default
+   (glow = the colour of the part's own lights, a key of GLOWS; left out = cyan).
    Only ids are saved (part, socket, colour), so NEVER rename one (RA-S06 when one is gone).
    cleanRobot() is for BUILDING only: it drops what it doesn't know. Never write its result back to the save – the
    save keeps the original, so a robot from a newer game version (or after a fixed mistake) comes back whole.
@@ -20,11 +21,11 @@
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { PARTS } from './registry.js';
-import { GEMS, METALS } from '../gfx/paint.js';
+import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
 
 export const ROBOT_VERSION = 1;
 export const MAX_PARTS = 30;
-export const STRIPES = ['racing', 'twin', 'pin', 'bands', 'chevron', 'checker'];
+export const STRIPES = ['racing', 'twin', 'pin', 'bands', 'chevron', 'checker', 'zigzag'];
 export const MAIN = 'main';                       // the key of the root's rigid group
 
 /** True for a plain object. */
@@ -45,7 +46,10 @@ function cleanPaint(p, def, report) {
   const striped = isObj(want.stripe) && STRIPES.includes(want.stripe.pattern);
   if (isObj(want.stripe) && !striped) report('RA-S06', `stripe:${want.stripe.pattern}`);
   const stripe = striped ? { pattern: want.stripe.pattern, color: known(want.stripe.color, [GEMS], 'amber') } : null;
-  return { main: known(want.main, [GEMS, METALS], def.paint.main), metal: known(want.metal, [METALS], def.paint.metal), stripe };
+  const paint = { main: known(want.main, [GEMS, METALS], def.paint.main), metal: known(want.metal, [METALS], def.paint.metal), stripe };
+  // the colour of its own lights is only there once he has chosen one (a robot without it glows cyan)
+  if (want.glow !== undefined && known(want.glow, [GLOWS], null)) paint.glow = want.glow;
+  return paint;
 }
 
 /**

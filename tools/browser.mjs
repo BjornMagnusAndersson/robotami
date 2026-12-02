@@ -15,10 +15,25 @@ export async function openChrome(root) {
   return { browser, url: `http://localhost:${port}/`, close: async () => { await browser.close(); server.close(); } };
 }
 
-/** Open a page that collects console errors in page.errors. touch = true makes it a touch screen (like the iPad). */
-export async function newPage(browser, { width = 1180, height = 820, touch = false } = {}) {
+/**
+ * Open a page that collects console errors in page.errors. touch = true makes it a touch screen (like the iPad).
+ * date ('2026-12-15') makes the page's clock start at 10 in the morning of that day, e.g. to see the gifts that wait
+ * on it. Only the calendar is moved: time passes as usual, and timers, animations and measurements are left alone.
+ */
+export async function newPage(browser, { width = 1180, height = 820, touch = false, date = '' } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch });
   const page = await context.newPage();
+  if (date) {
+    await page.addInitScript(start => {
+      const Real = Date, shift = new Real(start).getTime() - Real.now();
+      window.Date = class extends Real {
+        /** Like the browser's Date, but "now" is the moved clock. */
+        constructor(...args) { super(...(args.length ? args : [Real.now() + shift])); }
+        /** The moved clock's time in milliseconds. */
+        static now() { return Real.now() + shift; }
+      };
+    }, `${date}T10:00:00`);
+  }
   page.errors = [];
   page.on('console', m => { if (m.type() === 'error') page.errors.push(`${m.text()} ${m.location().url || ''}`.trim()); });
   page.on('pageerror', e => page.errors.push(String(e)));

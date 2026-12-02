@@ -43,6 +43,8 @@ import { bayProps, pedestal, PAD, KEY_LAMP, HALO_Y } from './bay-props.js';
 import { helperArms } from './helper-arms.js';
 
 const ROOM = { x0: -23, x1: 23, z0: -16, z1: 28, y0: -9, y1: 24 };
+// the delivery crate lands on the pad's outer ring, right of the robot: in the picture in landscape and portrait, beside the robot rather than in front of it
+const CRATE_PLACE = new Vector3(4.5, 0, 0.9);
 const WIN = { x: ROOM.x0, y0: 1, y1: 16, z0: -10, z1: 0 };            // the window opening in the left wall
 const SUN_DIR = new Vector3(40, -15, 12).normalize();                // low afternoon sun: through the window onto the robot
 const LANE = { from: [15.2, -10.2], to: [8.4, -4.8], half: 0.85 };    // a delivery lane from the right rack to the pad (mirrored for the left)
@@ -231,6 +233,7 @@ export async function createShop(renderer) {
   let blinkAt = 3;
   return {
     scene, sun, arms: helpers.joints, slots: bay.slots, showRobot,
+    cratePlace: CRATE_PLACE,                           // where the delivery crate stands (src/scenes/crate.js)
     // the camera: aims at the robot, starts a little to the right, stays in the bay, swings at most ~95° to either side
     view: {
       target: new Vector3(0, 4.2, 0), eye: new Vector3(6.5, 9, 22), arc: 1.65,

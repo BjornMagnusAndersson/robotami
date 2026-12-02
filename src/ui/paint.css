@@ -27,12 +27,12 @@ body[data-place=shop] #paintBar { display: flex; }      /* only in the shop, lik
 /* The panel: on the right in landscape (under the gear), along the bottom (above the button row) in portrait */
 #paint {
   inset: calc(max(24px, env(safe-area-inset-top)) + 86px) var(--edge) auto auto; display: grid; gap: 8px; overflow: visible;
-  width: calc(4 * var(--sw) + 55px); padding: 14px;
+  width: calc(var(--cols, 4) * (var(--sw) + 8px) + 23px); padding: 14px;      /* --cols: buttons in a row (set by paint.js) */
 }
 @media (orientation: portrait) {
   #paint { inset: auto var(--edge) calc(max(24px, env(safe-area-inset-bottom)) + 110px) var(--edge); width: auto; }
 }
-.p-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.p-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .p-tabs button {
   display: grid; justify-items: center; align-content: center; min-width: 0; min-height: var(--sw); padding: 2px 0 0;
   font: 700 20px/1.1 var(--title);
@@ -76,7 +76,48 @@ body[data-place=shop] #paintBar { display: flex; }      /* only in the shop, lik
     repeating-radial-gradient(circle, rgba(0, 0, 0, .13) 0 1px, transparent 1px 4px),
     conic-gradient(from -35deg, var(--hi), var(--c) 12%, var(--lo) 25%, var(--c) 38%, var(--hi) 50%, var(--c) 62%, var(--lo) 75%, var(--c) 88%, var(--hi));
 }
-/* locked (earned later): dimmed, with a lock on top */
+/* a light colour (the robot's eyes, core ring and antenna tip): a glowing lamp behind dark glass */
+.p-glow::before {
+  background: radial-gradient(circle, #fff 0 13%, var(--c) 36%, color-mix(in srgb, var(--c) 35%, #05070a) 64%, #05070a 100%);
+  box-shadow: 0 0 18px var(--c), inset 0 0 0 1.5px rgba(255, 255, 255, .2);
+}
+/* the special finishes that arrive as gifts: each button looks like its paint.
+   --shine = the lamp's hot spot, --dots = glitter specks; both go on top of the paint's own colours */
+.p-sw { --shine: radial-gradient(circle at 33% 25%, #fff 0, rgba(255, 255, 255, .55) 6%, transparent 17%); }
+.p-sw {
+  --dots: radial-gradient(circle at 30% 54%, #fff 0 2.5%, transparent 4.5%), radial-gradient(circle at 66% 26%, #fff 0 2%, transparent 4%),
+    radial-gradient(circle at 73% 62%, #fff 0 3%, transparent 5%), radial-gradient(circle at 42% 78%, #fff 0 2%, transparent 4%),
+    radial-gradient(circle at 54% 44%, #fff 0 1.6%, transparent 3.5%), radial-gradient(circle at 22% 34%, #fff 0 1.6%, transparent 3.5%);
+}
+.p-gem[data-key=stardust]::before { background: var(--shine), var(--dots), radial-gradient(circle at 44% 38%, #3a50d8, #1b2a8c 45%, #060926); }
+.p-gem[data-key=sunstone]::before { background: var(--shine), var(--dots), radial-gradient(circle at 44% 38%, #ffe08a, #ffa928 45%, #7a3600); }
+.p-gem[data-key=ice]::before { background: var(--shine), var(--dots), radial-gradient(circle at 44% 38%, #fff, #bfe9ff 45%, #5b9ac6); }
+.p-gem[data-key=opal]::before {
+  background: var(--shine), radial-gradient(circle at 46% 42%, rgba(255, 255, 255, .85) 0 20%, transparent 62%),
+    conic-gradient(from 40deg, #ffc4e2, #c4ecff, #d2ffc4, #fff0b4, #dcc4ff, #ffc4e2);
+}
+.p-gem[data-key=lava]::before {
+  background: var(--shine), radial-gradient(circle at 60% 40%, #1d1513 0 16%, transparent 30%), radial-gradient(circle at 30% 70%, #1d1513 0 12%, transparent 24%),
+    repeating-conic-gradient(from 25deg at 46% 54%, #ffb53a 0 3deg, #ff4a0c 3deg 7deg, #1d1513 9deg 68deg);
+  box-shadow: 0 0 14px rgba(255, 90, 28, .7), inset 0 0 0 1.5px rgba(255, 255, 255, .2);
+}
+.p-gem[data-key=plasma]::before {
+  background: var(--shine), radial-gradient(circle, transparent 22%, rgba(26, 10, 51, .85) 78%), conic-gradient(from 20deg, #ff2ad4, #2a9bff, #8a2aff, #ff2ad4, #2a9bff, #ff2ad4);
+  box-shadow: 0 0 14px rgba(255, 61, 240, .7), inset 0 0 0 1.5px rgba(255, 255, 255, .2);
+}
+.p-gem[data-key=aurora]::before {
+  background: var(--shine), linear-gradient(165deg, #14e89a 8%, #18a0a8 38%, #8a3cff 70%, #2a1466);
+  box-shadow: 0 0 14px rgba(34, 214, 160, .6), inset 0 0 0 1.5px rgba(255, 255, 255, .2);
+}
+.p-metal[data-key=rainbow]::before {
+  background: radial-gradient(circle, #6a6a7a 0 9%, #fff 10% 13%, transparent 14%), repeating-radial-gradient(circle, rgba(0, 0, 0, .13) 0 1px, transparent 1px 4px),
+    conic-gradient(from -35deg, #ff9a9a, #ffe28a, #a8ff9a, #8ae4ff, #b89aff, #ff9ad8, #ff9a9a);
+}
+/* a paint a gift has just brought ("Prófa núna" on the gift card): its button beats a few times so he finds it */
+.p-sw.new, .p-pat.new { animation: p-new 1s ease-in-out 6; }
+@keyframes p-new { 50% { transform: scale(1.2); filter: drop-shadow(0 0 12px var(--gold)); } }
+
+/* locked (a gift he hasn't opened yet): dimmed, with a lock on top */
 .p-sw.locked::before { filter: grayscale(.45) brightness(.55); }
 .locked { position: relative; border-color: rgba(63, 216, 255, .35); }
 .locked .p-ico:first-child:not(:last-child) { opacity: .35; }

@@ -5,20 +5,35 @@
    so each colour exists once on the GPU however many parts use it.
    --------------------------------------------------------------- */
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
-import { normalView, normalViewGeometry, positionLocal, hash, vec3, float, floor, dot, color, time, mx_noise_float } from 'three/tsl';
+import {
+  normalView, normalViewGeometry, positionLocal, positionViewDirection, hash, vec3, float, floor, fract, dot, color, time, mix, step, smoothstep,
+  mx_noise_float,
+} from 'three/tsl';
 
-/** Gem colours: candy paint over metal. */
+/**
+ * Gem colours: candy paint over metal. The last row are special finishes that arrive as gifts
+ * (src/rewards/gifts.js): each has its own recipe in FINISHES below; its colour here is what a light shows.
+ */
 export const GEMS = {
   emerald: 0x11a66a, peridot: 0x9ccb2d, amber: 0xffaa00, citrine: 0xf2c200, topaz: 0xf08a24,
   ruby: 0xd3123f, garnet: 0x8e1b2e, 'rose-quartz': 0xf06a9e, amethyst: 0x8a4fd8, sapphire: 0x1f4fd1,
   aquamarine: 0x3fc6e0, turquoise: 0x1fb5a8, onyx: 0x17171c, pearl: 0xf2eee6,
+  stardust: 0x1b2a8c, opal: 0xdff1f4, lava: 0xff5a1c, plasma: 0xff3df0, ice: 0xbfe9ff, aurora: 0x22d6a0, sunstone: 0xffa928,
 };
 
-/** Metals: [colour, roughness]. Chrome and gold are earned later. */
+/**
+ * Metals: [colour, roughness, shine]. Chrome, gold, cobalt, rose gold and the rainbow metal arrive as gifts.
+ * shine (1 when left out) makes a mirror-smooth metal throw back more light than it gets: a true mirror of our
+ * dim workshop would look almost black.
+ */
 export const METALS = {
-  steel: [0xc8cdd3, 0.32], gunmetal: [0x4a5058, 0.4], titanium: [0x9aa3ae, 0.28], chrome: [0xe8ebee, 0.06],
+  steel: [0xc8cdd3, 0.32], gunmetal: [0x4a5058, 0.4], titanium: [0x9aa3ae, 0.28], chrome: [0xe8ebee, 0.06, 2.2],
   brass: [0xc9a13b, 0.3], copper: [0xc46a3a, 0.3], bronze: [0x8c6a3b, 0.4], gold: [0xffc247, 0.22],
+  cobalt: [0x2458e0, 0.24], 'rose-gold': [0xf0a08c, 0.22], rainbow: [0xc4b0ff, 0.16, 2.2],
 };
+
+/** The colours a robot's own lights (eyes, core ring, antenna tip) can have. Cyan is the one every robot starts with. */
+export const GLOWS = { cyan: 0x3fd8ff, red: 0xff3526, lime: 0x7dff3a, pink: 0xff5fc8, violet: 0xa06bff, gold: 0xffc247 };
 
 const cache = new Map();
 
@@ -39,21 +54,87 @@ const flakeNormal = (size, strength) => {
   return normalView.add(tilt).normalize();
 };
 
-/** The gem coat: tinted metallic base with sparkling flakes under a glossy clear coat (car paint). */
+/**
+ * Glitter: a few of the surface's tiny cells hold a round speck that flashes, each in its own rhythm.
+ * size = cells per unit, amount = the share of cells with a speck (0–1). Returns a glow colour (bright enough to bloom).
+ */
+const glitter = (size, tint, amount) => {
+  const grid = positionLocal.mul(size), n = hash(dot(floor(grid), vec3(1, 57, 113)));
+  const speck = float(1).sub(smoothstep(0.12, 0.42, fract(grid).sub(0.5).length()));
+  const flash = time.mul(n.mul(3).add(1.5)).add(n.mul(40)).sin().mul(0.5).add(0.5).pow(4);
+  return color(tint).mul(step(1 - amount, n)).mul(speck).mul(flash.mul(7).add(0.8));
+};
+
+/** Every colour of the rainbow in turn as t goes from 0 to 1 (and round again). */
+const rainbow = t => vec3(0, 0.33, 0.67).add(t).mul(Math.PI * 2).cos().mul(0.5).add(0.5);
+
+/** How squarely the surface faces the eye: 1 = straight on, 0 = at its edge. Colours that depend on it shimmer as the robot turns. */
+const facing = normalView.dot(positionViewDirection).clamp();
+
+/**
+ * The special finishes (gifts): what each changes on the ordinary gem coat. Keys as in GEMS.
+ * They only add maths to the material: no pictures, nothing extra to draw.
+ */
+const FINISHES = {
+  /** Night blue with twinkling stars. */
+  stardust(m) { m.metalness = 0.6; m.normalNode = flakeNormal(90, 0.3); m.emissiveNode = glitter(24, 0xcfe0ff, 0.06); },
+  /** Mother-of-pearl: milky white with soft rainbow colours that move as it turns. */
+  opal(m) {
+    m.metalness = 0.15; m.roughness = 0.22;
+    const shift = facing.mul(1.3).add(mx_noise_float(positionLocal.mul(1.4)).mul(0.35));
+    m.colorNode = mix(color(GEMS.opal), rainbow(shift), 0.42);
+  },
+  /** Black rock with glowing cracks that breathe. */
+  lava(m) {
+    const crack = float(1).sub(smoothstep(0.015, 0.09, mx_noise_float(positionLocal.mul(1.3)).abs()));
+    m.metalness = 0; m.clearcoat = 0.25;
+    m.colorNode = color(0x1d1513);
+    m.roughnessNode = mix(float(0.8), float(0.35), crack);
+    m.emissiveNode = mix(color(0xff3a08), color(0xffc23a), crack.pow(3)).mul(crack).mul(time.mul(1.3).sin().mul(0.4).add(1.6));
+  },
+  /** Dark glass with thin threads of pink and blue light that drift slowly inside. */
+  plasma(m) {
+    const swirl = mx_noise_float(positionLocal.mul(1.1).add(vec3(0, time.mul(0.25), time.mul(0.1))));
+    const thread = float(1).sub(swirl.mul(7).sin().abs()).pow(6);
+    m.metalness = 0.2; m.roughness = 0.15;
+    m.colorNode = color(0x1a0a33);
+    m.emissiveNode = mix(color(0xff2ad4), color(0x2a9bff), swirl.mul(0.9).add(0.5).clamp()).mul(thread.mul(1.9).add(0.1));
+  },
+  /** Frosty pale blue, rough like snow, with glinting crystals. */
+  ice(m) { m.metalness = 0.1; m.roughness = 0.36; m.normalNode = flakeNormal(40, 0.45); m.emissiveNode = glitter(28, 0xffffff, 0.04); },
+  /** Northern lights: green and violet bands that drift slowly up the part. */
+  aurora(m) {
+    const wobble = mx_noise_float(positionLocal.mul(0.9).add(vec3(time.mul(0.2), 0, 0))).mul(2.5);
+    const wave = positionLocal.y.mul(1.5).add(wobble).add(time.mul(0.6)).sin().mul(0.5).add(0.5);
+    const band = mix(color(0x14e89a), color(0x8a3cff), wave);
+    m.metalness = 0.5; m.roughness = 0.22;
+    m.colorNode = band.mul(0.5);
+    m.emissiveNode = band.mul(wave.sub(0.5).abs().mul(0.7).add(0.06));
+  },
+  /** Golden orange full of glitter. */
+  sunstone(m) { m.metalness = 0.75; m.roughness = 0.24; m.normalNode = flakeNormal(70, 0.35); m.emissiveNode = glitter(24, 0xffe9a8, 0.07); },
+};
+
+/** The gem coat: tinted metallic base with sparkling flakes under a glossy clear coat (car paint), or a special finish. */
 export const gem = key => cached('gem:' + key, () => {
   const m = new MeshPhysicalNodeMaterial({
     color: GEMS[key] ?? GEMS.emerald, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03,
   });
   m.normalNode = flakeNormal(160, 0.12);
   m.clearcoatNormalNode = normalViewGeometry;
+  if (Object.hasOwn(FINISHES, key)) FINISHES[key](m);
   return m;
 });
 
-/** A metal: steel, brass … with a faint brushed roughness variation so highlights aren't flat. */
+/**
+ * A metal: steel, brass … with a faint brushed roughness variation so highlights aren't flat.
+ * The rainbow metal is every colour at once: which one shows depends on how the surface faces the eye.
+ */
 export const metal = key => cached('metal:' + key, () => {
-  const [color, rough] = METALS[key] ?? METALS.steel;
-  const m = new MeshStandardNodeMaterial({ color, metalness: 1, roughness: rough });
+  const [hex, rough, shine = 1] = METALS[key] ?? METALS.steel;
+  const m = new MeshStandardNodeMaterial({ metalness: 1, roughness: rough });
   m.roughnessNode = float(rough).add(mx_noise_float(positionLocal.mul(vec3(40, 2, 40))).mul(0.06));
+  m.colorNode = (key === 'rainbow' ? mix(rainbow(facing.mul(1.1).add(positionLocal.y.mul(0.22))), vec3(1), 0.2) : color(hex)).mul(shine);
   return m;
 });
 
