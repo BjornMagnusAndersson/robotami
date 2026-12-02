@@ -8,6 +8,7 @@
   display: none; position: fixed; left: var(--edge); bottom: max(24px, env(safe-area-inset-bottom)); align-items: center; gap: 14px;
 }
 body[data-place=shop] #paintBar { display: flex; }      /* only in the shop, like the Prófa button */
+body:has(#paint:not([hidden])) #test { display: none; }  /* painting is its own job: Prófa comes back with "Búið" (the panel would cover it) */
 #paintBar button {
   display: flex; align-items: center; gap: 10px; min-height: 96px; padding: 0 26px 0 16px; background-color: var(--panel);
   font: 700 30px var(--title);

@@ -1,0 +1,54 @@
+/* Unit tests for how the starter robot's wheel motors feel (src/sim/robot.js): the gearboxes take the wheels to a new
+   speed smoothly, so a full-throttle start or stop with the drive buttons keeps the robot flat and straight (B-010),
+   and a stopped wheel holds, so a robot parked on a slope stays where it is (B-009). */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { starterRig, turnBetween, apart } from './rig.mjs';
+import { LAYOUT } from '../../src/scenes/hall.js';
+import { STEP } from '../../src/sim/world.js';
+
+/** Run the rig's physics for `seconds` with the drive buttons held at (forward, turn); each(pose) after every step. */
+function hold(s, seconds, forward, turn, each) {
+  s.bot.drive(forward, turn);
+  for (let i = 0; i < seconds / STEP; i++) { s.w.step(); each(s.pose()); }
+}
+
+test('a full-throttle start stays flat, and a stop from top speed stays flat and straight (forward and back)', async () => {
+  for (const way of [1, -1]) {
+    const s = await starterRig(), start = s.pose();
+    let tilt = 0;
+    hold(s, 1.5, way, 0, p => { tilt = Math.max(tilt, Math.abs(p.pitch)); });
+    const going = s.pose(), went = apart(start, going);
+    let braking = 0;
+    hold(s, 1.5, 0, 0, p => { braking = Math.max(braking, Math.abs(p.pitch)); });
+    const end = s.pose(), swerve = turnBetween(going.heading, end.heading);
+    console.log(`  ${way > 0 ? 'forward' : 'back'}: ${went.toFixed(1)} units in 1.5 s, tilted ${tilt.toFixed(1)}° starting and ${braking.toFixed(1)}° stopping, swerved ${swerve.toFixed(2)}° stopping in ${apart(going, end).toFixed(1)} units`);
+    assert.ok(tilt < 5, `no wheelie when it sets off (tilted ${tilt.toFixed(1)}°)`);
+    assert.ok(went > 12, `and it is quick (${went.toFixed(1)} units in 1.5 s)`);
+    assert.ok(braking < 5 && Math.abs(swerve) < 2, `it stops flat (${braking.toFixed(1)}°) and straight (${swerve.toFixed(2)}°)`);
+    assert.ok(apart(going, end) < 5, 'within about two squares');
+    s.w.dispose();
+  }
+});
+
+test('parked on the hall ramp the robot stays put: after a program, after the buttons, put down facing down', async () => {
+  const forward = squares => [{ b: 'forward', squares }];
+  const parks = [
+    { name: 'up the front slope (program)', pos: [13, 0.05, 12], yaw: Math.PI, drive: s => s.run(forward(3)) },
+    { name: 'up the back slope (program)', pos: [13, 0.05, -20], yaw: 0, drive: s => s.run(forward(3)) },
+    { name: 'put down on the front slope, facing down', pos: [13, 1.3, 4], yaw: 0, drive: s => s.still(1) },
+    { name: 'up the front slope (buttons)', pos: [13, 0.05, 12], yaw: Math.PI, drive: s => { hold(s, 0.8, 1, 0, () => {}); hold(s, 1.5, 0, 0, () => {}); } },
+  ];
+  for (const park of parks) {
+    const s = await starterRig({ statics: LAYOUT.statics, pos: park.pos, yaw: park.yaw });
+    park.drive(s);
+    const parked = s.pose();
+    s.still(5);
+    const crept = apart(parked, s.pose());
+    console.log(`  ${park.name}: parked ${parked.y.toFixed(2)} high, crept ${crept.toFixed(4)} units in 5 s`);
+    assert.ok(parked.y > 0.3, `${park.name}: it is on the slope (${parked.y.toFixed(2)} high)`);
+    assert.ok(crept < 0.05, `${park.name}: it stays put (crept ${crept.toFixed(4)} units in 5 s)`);
+    assert.ok(s.bot.main.isSleeping(), `${park.name}: and falls asleep (the picture may rest)`);
+    s.w.dispose();
+  }
+});

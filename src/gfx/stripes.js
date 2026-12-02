@@ -120,11 +120,12 @@ function ribbon(positions, index, half, r, K, U, F, whole, { middle, width, bend
 
 /**
  * The ribbons (see ribbon()) that draw one line of a pattern. size = the box's size across the stripes, end = the
- * path's length from the middle of the face to its end. A plain line is one ribbon; a line of squares is every
- * other square along the way (column = which line of the pattern it is, so neighbours alternate); a zigzag is
- * one ribbon with a corner every `step`, swinging to one side and the other.
+ * path's length from the middle of the face to its end, faceEnd = to the far side of the face's rounded edge. A plain
+ * line is one ribbon; a line of squares is every other square along the way (column = which line of the pattern it
+ * is, so neighbours alternate); a zigzag is one ribbon with a corner every `step`, swinging to one side and the
+ * other; an arrow's arms fall back over the face (where it is seen) and run straight down the sides.
  */
-function ribbonsOf({ drop = 0, squares = false, zig = 0 }, [middle, width], column, size, end) {
+function ribbonsOf({ drop = 0, squares = false, zig = 0 }, [middle, width], column, size, end, faceEnd) {
   const line = { middle: middle * size, width: Math.max(THINNEST, width * size) };
   if (squares) {
     const count = Math.max(2, Math.round((2 * end) / line.width)), length = (2 * end) / count;
@@ -138,7 +139,7 @@ function ribbonsOf({ drop = 0, squares = false, zig = 0 }, [middle, width], colu
     const bend = s => swing * (1 - 2 * Math.abs((((s / step) % 2) + 2) % 2 - 1));
     return [{ ...line, bend, stops }];
   }
-  return [{ ...line, bend: s => (-drop * size / end) * Math.abs(s) }];
+  return [{ ...line, bend: s => (-drop * size / faceEnd) * Math.min(Math.abs(s), faceEnd) }];
 }
 
 /** The geometry of every line of a pattern on a zone (see the top of this file). */
@@ -147,10 +148,10 @@ function stripeGeometry(pattern, { size, bevel, run, face, loop = false }) {
   const R = AXIS[run], F = AXIS[face], A = 3 - R - F;
   const shape = PATTERNS[pattern] ?? PATTERNS.racing;
   const K = shape.cross ? R : A, U = shape.cross ? A : R;
-  const whole = wholePath(halfPath(half[U] - r, half[F] - r, r, loop));
+  const whole = wholePath(halfPath(half[U] - r, half[F] - r, r, loop)), faceEnd = half[U] - r + r * Math.PI / 2;
   const positions = [], index = [];
   shape.lines.forEach((line, column) => {
-    for (const piece of ribbonsOf(shape, line, column, size[K], whole.at(-1).s)) ribbon(positions, index, half, r, K, U, F, whole, piece);
+    for (const piece of ribbonsOf(shape, line, column, size[K], whole.at(-1).s, faceEnd)) ribbon(positions, index, half, r, K, U, F, whole, piece);
   });
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(positions, 3));

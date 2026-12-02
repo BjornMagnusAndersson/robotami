@@ -401,8 +401,9 @@ try {
     && await page.locator('#paint [data-slot="metal"][aria-pressed="true"]').getAttribute('data-key') === 'copper'
     && await page.locator('#paintPatterns [aria-pressed="true"]').getAttribute('data-pattern') === 'chevron',
     'after a reload the robot on the turntable wears the saved paint');
+  ok(await page.locator('#test').isHidden(), 'while he paints, Prófa steps aside (the panel would cover it in landscape)');
   await page.click('#paintOpen');
-  ok(await page.locator('#paint').isHidden(), '"Búið" closes the panel');
+  ok(await page.locator('#paint').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the panel and Prófa is back');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded painted robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
   // 15. memory: painting again and again, and going to the hall and back again and again, must not pile up

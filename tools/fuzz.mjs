@@ -39,16 +39,16 @@ import { TOL, cableFindings } from './validate.mjs';
 export const OVERLAP = 0.2;          // a part may reach this far into its parent (units; 2 cm) before it counts as overlapping
 const SECONDS = 4;                   // how long each robot is driven
 const STEPS = SECONDS * 60;
-// What counts as broken physics. Servos have no strength limit yet (bug B-002), so a servo told to swing a long,
-// heavy chain whips it round (measured: up to about 220 units/s) and stretches joints for a few steps (up to about
-// 1.3 units); the limits sit above that. When servos get a strength limit, tighten them.
+// What counts as broken physics. Servos have a strength limit (B-002), so a servo told to swing a long, heavy chain
+// can't whip it round any more: measured over seeds 1–7 (300 robots each) pieces move at most about 130 units/s (it
+// was about 220). Joints still stretch when a 30-part robot lands hard: up to about 2.2 units (5:105 a servo disk,
+// 7:140 the claw fingers under it; the solver's 4 iterations – 8 would halve it); pieces press up to 0.8 into the floor.
 const LIMITS = {
-  sink: 1,                           // a physics shape this far under the floor (the floor is 1 thick) has gone through it;
-                                     // light fingers under a heavy robot get pressed up to 0.6 into it
+  sink: 1,                           // a physics shape this far under the floor (the floor is 1 thick) has gone through it
   joint: 1,                          // a moving piece this far from its pivot (the width of a small wheel) …
   jointSteps: 10,                    // … for this many steps in a row has come off
   torn: 2,                           // this far off even once is torn off
-  speed: 300,                        // faster than this (30 m/s; a robot drives 1.4 m/s) means something shot off
+  speed: 200,                        // faster than this (20 m/s; a robot drives 1.4 m/s) means something shot off
   thrown: 1.5,                       // a robot left alone moves no faster than the tip of a falling pole as long as it is, times this
 };
 

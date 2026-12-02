@@ -12,6 +12,8 @@
    that 10 units make a metre so its internal tolerances fit.
    Gravity can change (the test hall's switch: Earth, Moon, Mars).
    The world steps at a fixed 60 Hz (src/core/loop.js calls step()).
+   Things that must act before every step whoever steps the world (a
+   robot's gearboxes, src/sim/robot.js) sign up with beforeStep().
    --------------------------------------------------------------- */
 import RAPIER from '@dimforge/rapier3d-deterministic-compat';
 
@@ -43,6 +45,7 @@ export async function createWorld() {
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   world.timestep = STEP;
   world.lengthUnit = UNITS_PER_METRE;
+  const before = new Set();             // what runs before every step, in the order it signed up (the same every time)
 
   return {
     RAPIER, world,
@@ -94,8 +97,17 @@ export async function createWorld() {
     /** How hard the world pulls down now (units per second²). */
     get gravity() { return -world.gravity.y; },
 
-    /** Move the world forward by one fixed step. */
-    step() { world.step(); },
+    /** Run fn() before every step from now on. Returns a function that stops it. */
+    beforeStep(fn) {
+      before.add(fn);
+      return () => before.delete(fn);
+    },
+
+    /** Move the world forward by one fixed step (after everything that signed up with beforeStep). */
+    step() {
+      for (const fn of before) fn();
+      world.step();
+    },
 
     /** True when a body has gone wild: broken numbers (NaN, infinity) or flown far away. The caller resets it (RA-F02). */
     isWild(body) {
