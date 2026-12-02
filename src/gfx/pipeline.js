@@ -26,7 +26,7 @@
 import { RenderPipeline, Lighting, UnsignedByteType, HalfFloatType, RGFormat, NeutralToneMapping, SRGBColorSpace } from 'three/webgpu';
 import {
   pass, mrt, output, normalView, velocity, emissive, metalness, roughness, vec2, vec4, screenUV,
-  builtinAOContext, uniform, color, int, float, NodeUpdateType, directionToColor, colorToDirection, sample, rtt, renderOutput,
+  builtinAOContext, uniform, color, int, float, directionToColor, colorToDirection, sample, rtt, renderOutput,
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
@@ -133,9 +133,13 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
   async function prepare(things = []) {
     for (const p of [pre, beauty]) {
       // the beauty pass's materials read the ambient occlusion; compiling them would have it drawn on the spot – and
-      // the pre-pass under it, with the beauty pass's context, making programs nothing ever uses: it waits meanwhile
-      const aoWaits = p === beauty, aoUpdate = occlusion.updateBeforeType;
-      if (aoWaits) occlusion.updateBeforeType = NodeUpdateType.NONE;
+      // the pre-pass under it, with the beauty pass's context, making programs nothing ever uses: its drawing does
+      // nothing meanwhile (false = not done yet this frame). Its update type must stay: a material compiled while it
+      // had none never asks for the AO to be drawn before it is drawn itself (the view outside the shop's window), so
+      // the AO was drawn – and fitted to a new screen size or tier, destroying its old picture – only in the middle of
+      // the beauty pass, after such a material was set to read the old one: the graphics chip refused the frame (B-037)
+      const aoWaits = p === beauty, aoUpdate = occlusion.updateBefore;
+      if (aoWaits) occlusion.updateBefore = () => false;
       try {
         await warm(renderer, p.renderTarget, () => everything(scene, things, () => {
           // as the pass draws (three.js's compile of a pass leaves these out): the pre-pass leaves see-through things and
@@ -145,7 +149,7 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
           renderer.lighting = p.lighting ?? lighting;
           try { return p.compileAsync(renderer); } finally { Object.assign(renderer, { transparent, lighting }); }
         }));
-      } finally { if (aoWaits) occlusion.updateBeforeType = aoUpdate; }
+      } finally { if (aoWaits) occlusion.updateBefore = aoUpdate; }
     }
   }
 

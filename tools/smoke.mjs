@@ -102,11 +102,11 @@ async function renderSounds(page) {
   });
 }
 
-/** Load three.js, the line's helpers (src/gfx/line.js) and the robot builder into the page, as window.lineTest. */
+/** Load three.js, the line's helpers (src/gfx/line.js), the picture pipeline and the robot builder into the page, as window.lineTest. */
 async function loadLineTest(page) {
   const code = (await build({
     stdin: {
-      contents: `export * from 'three/webgpu'; export { inTurn, captureRoom } from './src/gfx/line.js';
+      contents: `export * from 'three/webgpu'; export { inTurn, captureRoom } from './src/gfx/line.js'; export { createPipeline } from './src/gfx/pipeline.js';
         export { buildRobot } from './src/parts/build.js'; export { starterRobot } from './src/parts/starter.js'; import './src/parts/index.js';`,
       resolveDir: fileURLToPath(new URL('..', import.meta.url)),
     },
@@ -196,6 +196,62 @@ async function compileWhileRoomIsCaptured(page, inTurn) {
     renderer.dispose();
     return failed.length;
   }, inTurn);
+}
+
+/**
+ * B-037 in the page: the game's picture pipeline (src/gfx/pipeline.js) on a second renderer, warmed up as the game does
+ * it, with something unlit nearest the camera (the beauty pass draws it first), drawn as frames of an animation loop;
+ * then a lit thing made only after the warm-up comes in behind it, and it is drawn again after the screen changed shape
+ * and after a lower quality tier (both make a new ambient occlusion picture). Returns { aoBefore: how many of the first
+ * two frames drew the AO, errors: the graphics chip's validation errors (WebGL 2 has no such check) }.
+ */
+async function resizeAfterWarmUp(page) {
+  await loadLineTest(page);
+  return page.evaluate(async () => {
+    const T3 = lineTest, errors = [];
+    const renderer = new T3.WebGPURenderer({ antialias: false });
+    renderer.setSize(320, 240);
+    renderer.shadowMap.enabled = true;
+    await renderer.init();
+    const { backend } = renderer, device = backend.device;
+    device?.addEventListener('uncapturederror', e => errors.push(e.error.message));
+    let aoDrawn = 0;
+    const begin = backend.beginRender;
+    backend.beginRender = context => { if (context.renderTarget?.texture.name === 'GTAONode.AO') aoDrawn++; return begin.call(backend, context); };
+    const scene = new T3.Scene(), camera = new T3.PerspectiveCamera(50, 4 / 3, 0.1, 50);
+    camera.position.set(0, 0, 6);
+    const sun = new T3.DirectionalLight(0xffffff, 3);
+    sun.position.set(2, 6, 4);
+    sun.castShadow = true;
+    const unlit = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.MeshBasicNodeMaterial({ color: 0x88ccff }));
+    unlit.position.set(-1.5, 0, 3);
+    const box = new T3.Mesh(new T3.BoxGeometry(2, 2, 2), new T3.MeshStandardNodeMaterial());
+    box.castShadow = box.receiveShadow = true;
+    scene.add(sun, sun.target, new T3.HemisphereLight(0xffffff, 0x444444, 1), unlit, box);
+    const pipeline = T3.createPipeline(renderer, scene, camera, sun, { rays: 0xffffff, shafts: 0, bloom: 0.5, ssr: 0.5 }, { effects: 1, shadow: 512, ssr: true });
+    await pipeline.warmUp();
+    /** Draw one frame of an animation loop (three.js draws the AO once a frame) and wait until the graphics chip has done it. */
+    const frame = () => new Promise(done => renderer.setAnimationLoop(() => { renderer.setAnimationLoop(null); pipeline.render(); done(); }))
+      .then(() => device?.queue.onSubmittedWorkDone());
+    aoDrawn = 0;
+    await frame();
+    await frame();
+    const aoBefore = aoDrawn;
+    const late = new T3.Mesh(new T3.SphereGeometry(0.6), new T3.MeshStandardNodeMaterial({ color: 0xff8800 }));
+    late.position.set(1.5, 0, -2);
+    scene.add(late);
+    await frame();
+    renderer.setSize(240, 320);
+    camera.aspect = 3 / 4;
+    camera.updateProjectionMatrix();
+    await frame();
+    pipeline.setQuality({ effects: 0.5, shadow: 256 });
+    await frame();
+    await new Promise(done => setTimeout(done, 100));     // the chip's errors are reported after its work
+    pipeline.dispose();
+    renderer.dispose();
+    return { aoBefore, errors };
+  });
 }
 
 /** Error codes the game has logged (newest first). */
@@ -1211,7 +1267,8 @@ try {
   await page.context().close();
 
   // 22. B-026: making materials ready (a compile) and capturing a room's environment (as building a place does) go one at
-  //     a time (src/gfx/line.js). three.js still needs that: a capture in the middle of a compile breaks its next steps
+  //     a time (src/gfx/line.js). three.js still needs that: a capture in the middle of a compile breaks its next steps.
+  //     B-033: a room's capture keeps its shadow whole. B-037: the warmed-up picture pipeline still draws its AO first
   page = await newPage(browser, { date: QUIET_DAY });
   await page.goto(url);
   await waitReady(page);
@@ -1221,6 +1278,8 @@ try {
   const floors = await roomCaptureShadow(page);
   ok(Math.abs(floors.game - floors.plain) <= 2 + floors.plain * 0.1,
     `a room's capture keeps the walls' shadow whole, though the first drawing left out what wasn't ready (floor ${floors.game.toFixed(1)}, captured in one go ${floors.plain.toFixed(1)}; B-033)`);
+  const ao = await resizeAfterWarmUp(page);
+  ok(ao.aoBefore === 2 && ao.errors.length === 0, `the picture pipeline, warmed up, draws its ambient occlusion every frame (${ao.aoBefore} of 2), and after a resize and a lower tier with something unlit in front the graphics chip takes every frame (B-037: ${ao.errors.slice(0, 1)})`);
   await page.context().close();
 
   // 23. phone mode, upright and sideways (src/ui/phone.css): on every screen each button is whole on the screen, at
