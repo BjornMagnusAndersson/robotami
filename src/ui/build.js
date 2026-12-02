@@ -64,7 +64,7 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
  * Build the build screen and wire it up. Its button sits first in the workshop's button row `row` (so it shows only
  * in the shop). bench: the workbench; shop: the shop scene (turn(), view, scene); camera and orbit
  * (src/gfx/camera.js); hannes: the helper; pictures: the picture maker (src/workshop/pictures.js) for the tray's tiles;
- * prepare(object, scene): makes the holograms ready on the GPU; modes: one mode at a time (src/ui/modes.js). Returns { busy, update(dt) }.
+ * prepare(object): makes the holograms ready on the GPU (in the background); modes: one mode at a time (src/ui/modes.js). Returns { busy, update(dt) }.
  */
 export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prepare, modes, row }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'buildOpen' });
@@ -438,7 +438,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
 
   bench.onChange(rebuilt);
   holograms.follow(bench.built);
-  prepare(holograms.samples, shop.scene);
+  prepare(holograms.samples);
   state('parts', bench.robot.parts.length);
   fill();
   refresh();

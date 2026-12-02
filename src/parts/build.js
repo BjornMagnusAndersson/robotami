@@ -50,9 +50,9 @@ const setMatrix = (obj, m) => m.decompose(obj.position, obj.quaternion, obj.scal
 /**
  * Build a robot. `report` logs problems (RA.report in the game): unknown ids (RA-S06), a part whose build()
  * throws (RA-D01, the part is drawn without it but still works).
- * Returns { robot (cleaned data), group (three.js), parts, bodies, batches } where every body is
+ * Returns { robot (cleaned data), group (three.js), parts, bodies, batches, lights } where every body is
  * { key, node, frame, parent, joint, colliders: [{ ...shape, matrix, mass }] } with matrices in the body's frame, and
- * batches are the skinned meshes that draw it (see the top of this file).
+ * batches are the skinned meshes that draw it (see the top of this file) and lights the meshes of its own lights.
  * @param {SavedRobot} data
  * @param {LogProblem} report
  */
@@ -105,8 +105,13 @@ export function buildRobot(data, report) {
     mesh.raycast = () => {};                          // a finger finds parts by their own (hidden) meshes
   }
   if (batches.length) group.add(...batches);
-  group.traverse(o => { if (/** @type {import('three/webgpu').Mesh} */ (o).isMesh && isLight(o)) o.castShadow = false; });   // a glowing light casts no shadow (and costs no draws there)
-  return { robot, group, parts, bodies: [...bodies.values()], batches };
+  const lights = [];
+  group.traverse(o => {
+    if (!(/** @type {import('three/webgpu').Mesh} */ (o).isMesh && isLight(o))) return;
+    o.castShadow = false;                             // a glowing light casts no shadow (and costs no draws there)
+    lights.push(o);
+  });
+  return { robot, group, parts, bodies: [...bodies.values()], batches, lights };
 }
 
 /**

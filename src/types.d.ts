@@ -162,6 +162,7 @@ type Place = {
   view: Shop['view'];
   update(time: number, dt: number, reducedMotion: boolean): void;
   stirs?(): boolean;
+  later?(): import('three/webgpu').Object3D[];
   look: PlaceLook;
   orbit: Orbit;
   physics?: typeof import('./sim/world.js');

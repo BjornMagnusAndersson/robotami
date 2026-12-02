@@ -51,7 +51,7 @@ const UP = new Vector3(0, 1, 0);
 /**
  * Build wiring mode and wire it up. bench: the workbench; shop: the shop scene (turn, assembling, scene); camera and
  * orbit: the shop's camera and its control; hannes: the helper; modes: one mode at a time (modes.js); row: the
- * workshop's button row (the "Víra" button goes just before "Mála"). Returns { update(dt) }: call it every frame in the
+ * workshop's button row (the "Víra" button goes just before "Mála"). Returns { later(), update(dt) }: call update every frame in the
  * workshop. (It closes through modes, like every workshop mode.)
  */
 export function createWiring({ bench, shop, camera, orbit, hannes, modes, row }) {
@@ -365,6 +365,8 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   openButton.innerHTML = iconSvg('plug') + T.wires;
 
   return /** @satisfies {Sealed} */ ({
+    /** What wiring draws in the shop, also while it is hidden (made ready on the GPU ahead: main.js). */
+    later: () => [...cables.objects, ...ports.objects, sparks.sprite],
     /**
      * Every frame in the workshop: hide cables and markers while an assembly show plays, let sparks fly; while
      * wiring, glide the camera in, fade the light-up, and move the port rings and the unplug button to where they

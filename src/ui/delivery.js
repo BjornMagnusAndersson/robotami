@@ -44,6 +44,7 @@ const GLANCE_MS = 3500;              // how long the camera looks at a crate tha
 export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes, prepare, calm }) {
   const crate = createCrate(shop.cratePlace);
   shop.scene.add(crate.group);
+  prepare(crate.group);                // hidden until a gift waits: made ready on the GPU ahead
 
   const badge = Object.assign(document.createElement('button'), { id: 'crateBadge', hidden: true });
   badge.innerHTML = `${iconSvg('crate')}<b></b>`;

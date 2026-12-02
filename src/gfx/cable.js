@@ -182,6 +182,8 @@ export function createWires(built) {
     },
     /** Where wire i's plug is in the world now (written into out, a Vector3, and returned). */
     plugPoint: (i, out) => wires[i].plugMesh.getWorldPosition(out),
+    /** Everything drawn for the wires (to make ready on the GPU ahead: main.js). */
+    objects: wires.flatMap(w => w.drawn),
     /** Show wire i (on = true) or hide it; without i, every wire. */
     show(on, i) { for (const w of i === undefined ? wires : [wires[i]]) for (const o of w.drawn) o.visible = on; },
   };

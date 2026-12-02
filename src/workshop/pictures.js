@@ -5,9 +5,11 @@
    small picture of its own – lit like the bay (its reflections, a
    warm key light, a cool rim light) – and kept as an image to show.
    They are made one after the other in the background (a part's
-   picture once, starting while the title shows), so opening the tray
-   never waits or stutters. A robot's picture is made when asked for;
-   the garage asks again when the robot has changed.
+   picture once, starting when the opening show is over), so opening
+   the tray never waits or stutters. Each is drawn in turn with the
+   renderer's other background work, its materials warmed up first
+   for its very picture (gfx/line.js). A robot's picture is made when
+   asked for; the garage asks again when the robot has changed.
 
    The renderer draws into a picture in linear light, without the
    screen's tone mapping, so the pixels are developed here the way the
@@ -21,6 +23,7 @@
    --------------------------------------------------------------- */
 import { Scene, PerspectiveCamera, DirectionalLight, HemisphereLight, RenderTarget, HalfFloatType, Box3, Sphere, Vector3, Color, DataUtils } from 'three/webgpu';
 import { lookOf, buildRobot, disposeRobot } from '../parts/build.js';
+import { inTurn, warm } from '../gfx/line.js';
 
 const PART_SIZE = 192;                                   // pixels across a part's picture (a tile shows it at about half that)
 const ROBOT_SIZE = 256;                                  // pixels across a robot's picture (a garage card shows it at about half that)
@@ -43,6 +46,14 @@ function openKept() {
   }).catch(() => null);
 }
 
+/** @type {Float32Array | null} */
+let halves = null;
+/**
+ * Every half float's value, by its 16 bits (made the first time it is needed, 65 536 of them): reading a picture's
+ * pixels is then a lookup – converting each one on its own took a third of a second per picture.
+ */
+const halfFloats = () => (halves ??= Float32Array.from({ length: 65536 }, (_, bits) => DataUtils.fromHalfFloat(bits)));
+
 /** Linear light (0 … any) to an sRGB byte. */
 const toByte = v => Math.round(255 * Math.min(1, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
 
@@ -51,9 +62,9 @@ const toByte = v => Math.round(255 * Math.min(1, v <= 0.0031308 ? v * 12.92 : 1.
  * colours stay true, only highlights are rolled off.
  */
 function neutral(c) {
-  const low = Math.min(...c), offset = low < 0.08 ? low - 6.25 * low * low : 0.04;
+  const low = Math.min(c[0], c[1], c[2]), offset = low < 0.08 ? low - 6.25 * low * low : 0.04;
   for (let i = 0; i < 3; i++) c[i] -= offset;
-  const peak = Math.max(...c), start = 0.76;
+  const peak = Math.max(c[0], c[1], c[2]), start = 0.76;
   if (peak < start) return;
   const d = 1 - start, top = 1 - (d * d) / (peak + d - start), wash = 1 - 1 / (0.15 * (peak - top) + 1);
   for (let i = 0; i < 3; i++) c[i] = c[i] * (top / peak) * (1 - wash) + top * wash;
@@ -61,10 +72,10 @@ function neutral(c) {
 
 /**
  * Set up the picture maker. renderer = the game's renderer; environment = the bay's reflections (the shop scene's
- * environment map); prepare(object, scene) = makes an object's materials ready on the GPU (main.js's compile queue).
+ * environment map); after = a promise: no picture is drawn before it is fulfilled (main.js: the opening show is over).
  * Returns { of(def), robot(data) }: promises of pictures as image addresses (or null if one couldn't be made: RA-G04).
  */
-export function createPictures({ renderer, environment, prepare }) {
+export function createPictures({ renderer, environment, after }) {
   const scene = new Scene();
   scene.environment = environment;
   const key = new DirectionalLight(0xfff0dc, 3.2), rim = new DirectionalLight(0x9fdcff, 2.4);
@@ -107,14 +118,17 @@ export function createPictures({ renderer, environment, prepare }) {
     camera.updateProjectionMatrix();
     camera.lookAt(ball.center);
     try {
-      await prepare(object, scene);
-      renderer.getClearColor(clear);
-      const alpha = renderer.getClearAlpha();
-      renderer.setClearColor(0x000000, 0);
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
-      renderer.setRenderTarget(null);
-      renderer.setClearColor(clear, alpha);
+      await inTurn(async () => {
+        // warmed up for this very picture (its format, its samples), then drawn
+        await warm(renderer, target, () => { renderer.setRenderTarget(target); return renderer.compileAsync(object, camera, scene); });
+        renderer.getClearColor(clear);
+        const alpha = renderer.getClearAlpha();
+        renderer.setClearColor(0x000000, 0);
+        renderer.setRenderTarget(target);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.setClearColor(clear, alpha);
+      });
       develop(await renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size), image, size);
     } finally { disposeRobot(object); }
     pen.putImageData(image, 0, 0);
@@ -166,6 +180,7 @@ export function createPictures({ renderer, environment, prepare }) {
   async function next() {
     if (busy || !waiting.length) return;
     busy = true;
+    await after;
     const { detail, job, done } = waiting.shift();
     try { done(await job()); } catch (e) { RA.report('RA-G04', detail, e); done(null); }
     busy = false;
@@ -177,12 +192,12 @@ export function createPictures({ renderer, environment, prepare }) {
    * tone mapped, sRGB, rows top to bottom. WebGL reads the picture bottom row first, WebGPU top row first.
    */
   function develop(data, image, size) {
-    const flip = !renderer.backend.isWebGPUBackend;
+    const flip = !renderer.backend.isWebGPUBackend, value = halfFloats();
     for (let y = 0; y < size; y++) {
       const row = flip ? size - 1 - y : y;
       for (let x = 0; x < size; x++) {
-        const from = (row * size + x) * 4, to = (y * size + x) * 4, a = DataUtils.fromHalfFloat(data[from + 3]);
-        for (let i = 0; i < 3; i++) pixel[i] = a > 0.004 ? DataUtils.fromHalfFloat(data[from + i]) / a : 0;
+        const from = (row * size + x) * 4, to = (y * size + x) * 4, a = value[data[from + 3]];
+        for (let i = 0; i < 3; i++) pixel[i] = a > 0.004 ? value[data[from + i]] / a : 0;
         neutral(pixel);
         for (let i = 0; i < 3; i++) image.data[to + i] = toByte(pixel[i]);
         image.data[to + 3] = Math.round(255 * Math.min(1, a));

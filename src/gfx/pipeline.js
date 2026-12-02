@@ -17,15 +17,16 @@
    Memory: the screen-sized pictures behind these effects take a lot of
    graphics memory (gfx/quality.js adds them up: 90–350 MB on an iPad),
    so the game keeps only one pipeline: going to another place disposes
-   it (and that place's sun shadow) and builds that place's own (three.js
-   keeps the compiled shaders, so it is quick). Disposing also releases
+   it (and that place's sun shadow) and builds that place's own, warmed
+   up before it is drawn (warmUp, gfx/line.js). Disposing also releases
    the drawing data three.js kept per mesh and pass – it would pile up
-   with every visit otherwise.
+   with every visit otherwise – and with it the GPU programs nothing
+   else uses: a place visited again has them built again, on the side.
    --------------------------------------------------------------- */
-import { RenderPipeline, UnsignedByteType, HalfFloatType, RGFormat, NeutralToneMapping, SRGBColorSpace } from 'three/webgpu';
+import { RenderPipeline, Lighting, UnsignedByteType, HalfFloatType, RGFormat, NeutralToneMapping, SRGBColorSpace } from 'three/webgpu';
 import {
   pass, mrt, output, normalView, velocity, emissive, metalness, roughness, vec2, vec4, screenUV,
-  builtinAOContext, uniform, color, int, float, directionToColor, colorToDirection, sample, rtt, renderOutput,
+  builtinAOContext, uniform, color, int, float, NodeUpdateType, directionToColor, colorToDirection, sample, rtt, renderOutput,
 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
@@ -35,6 +36,7 @@ import { godrays } from 'three/addons/tsl/display/GodraysNode.js';
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js';
 import { depthAwareBlend } from 'three/addons/tsl/display/depthAwareBlend.js';
 import { release } from './shapes.js';
+import { warm, everything, plainly, settle } from './line.js';
 
 /**
  * Build the pipeline for a scene. `sun` is the light the shafts come from (it must cast shadows);
@@ -55,6 +57,10 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
   motionPicture.type = HalfFloatType;
   motionPicture.format = RGFormat;
   pre.transparent = false;          // see-through glows (holograms, dust) would blend into the normals: leave them out
+  // and without the lights: its pictures don't depend on them, and its shaders, written without the lighting, are a
+  // fraction of the size – much quicker for the graphics chip to build (gfx/line.js)
+  pre.lighting = new Lighting();
+  pre.lighting.enabled = false;
   const packed = pre.getTextureNode();
   const normals = sample(at => colorToDirection(packed.sample(at)));
   const depth = pre.getTextureNode('depth');
@@ -119,8 +125,48 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
   }
   setQuality(tier);
 
+  /**
+   * Make things ready for this pipeline's two scene passes (call it in turn, see gfx/line.js): their materials are
+   * warmed up exactly as the pre-pass and the beauty pass will draw them. Everything in the scene is counted in, and
+   * `things` with it (hidden or not in the scene yet: see everything in gfx/line.js). Returns a promise.
+   */
+  async function prepare(things = []) {
+    for (const p of [pre, beauty]) {
+      // the beauty pass's materials read the ambient occlusion; compiling them would have it drawn on the spot – and
+      // the pre-pass under it, with the beauty pass's context, making programs nothing ever uses: it waits meanwhile
+      const aoWaits = p === beauty, aoUpdate = occlusion.updateBeforeType;
+      if (aoWaits) occlusion.updateBeforeType = NodeUpdateType.NONE;
+      try {
+        await warm(renderer, p.renderTarget, () => everything(scene, things, () => {
+          // as the pass draws (three.js's compile of a pass leaves these out): the pre-pass leaves see-through things and
+          // the lights out
+          const { transparent, lighting } = renderer;
+          renderer.transparent = p.transparent;
+          renderer.lighting = p.lighting ?? lighting;
+          try { return p.compileAsync(renderer); } finally { Object.assign(renderer, { transparent, lighting }); }
+        }));
+      } finally { if (aoWaits) occlusion.updateBeforeType = aoUpdate; }
+    }
+  }
+
+  /**
+   * Make the whole pipeline ready to draw (call it in turn): the scene passes (prepare), then its effects and the
+   * sun's shadow, by drawing it until a drawing needed nothing new (settle in gfx/line.js). Those drawings go to the
+   * screen – drawn anywhere else, the effects would be made again for the screen – so cover it meanwhile (the title,
+   * the wipe). onStep(k) tells how far it has come (0–1). Returns a promise.
+   */
+  async function warmUp(things = [], onStep = () => {}) {
+    await prepare(things);
+    onStep(0.7);
+    await settle(renderer, () => pipeline.render());
+    sun.shadow.needsUpdate = true;                    // the next frame draws the shadow whole (things may have been left out)
+    onStep(1);
+  }
+
   return /** @satisfies {Sealed} */ ({
-    render: () => pipeline.render(),
+    render: () => plainly(renderer, () => pipeline.render()),
+    prepare,
+    warmUp,
     ssr: tier.ssr,
     setQuality,
     /**

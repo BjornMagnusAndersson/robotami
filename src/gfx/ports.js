@@ -82,6 +82,8 @@ export function createPorts(built) {
   }
 
   return {
+    /** The markers (to make ready on the GPU ahead: main.js). */
+    objects: markers.map(m => m.group),
     /** The ports, as [{ n (the part's number), kind ('out' or 'in') }]. */
     list: markers.map(({ n, kind }) => ({ n, kind })),
     /** Where part n's port is in the world now (written into out, a Vector3, and returned). */

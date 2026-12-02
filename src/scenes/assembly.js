@@ -93,7 +93,8 @@ export function planAssembly(parts, { only = null, calm = false, slots = 2 } = {
 /**
  * Make the bay's assembly stage. helpers = the helper arms (scenes/helper-arms.js: guide()); slots = the rack
  * slots' middles in the room ([x, y, z]; the left rack's first, then the right rack's).
- * Returns { group (add to the scene), assemble(built, opts), finish(), update(dt), busy, scan }.
+ * Returns { group (add to the scene), hidden (things hidden now that a show will show), assemble(built, opts), finish(),
+ * update(dt), busy, scan }.
  */
 export function createAssembly({ helpers, slots }) {
   const world = new Group();             // effects in the room: sparks and bolts
@@ -106,7 +107,6 @@ export function createAssembly({ helpers, slots }) {
   // sparks: one burst for each bolt and one, flying out all round, for the lock
   const sparks = [0.5, 0.5, 1].map(spread => createBurst({ at: new Vector3(), spread, ...SPARKS }));
   const bolts = [0, 1].map(() => cylinder(BOLT.r, BOLT.h, metal('chrome'), 6));
-  for (const b of sparks) b.sprite.visible = true;     // drawn (with nothing to see) until the first update, so they are ready on the GPU
   world.add(...sparks.map(b => b.sprite), ...bolts);
 
   let show = null;                       // the show that is on: { built, plan, steps, calm, onDone, t, cue, running }
@@ -306,6 +306,7 @@ export function createAssembly({ helpers, slots }) {
 
   return {
     group: world,
+    hidden: [...bolts, ...sparks.map(b => b.sprite)],   // hidden until a show needs them: made ready ahead (main.js)
     /**
      * Put a built robot (from buildRobot(), standing in the scene) together with a show – all of it, or only the
      * parts just added. opts: parts = the numbers (n) of the parts to add (left out: every part); calm = the calm
