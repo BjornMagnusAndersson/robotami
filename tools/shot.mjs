@@ -11,7 +11,8 @@
    --dance=ms taps the dance button (after the holds) and lets the robot dance that long;
    --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);
-   --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu;
+   --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu (answering
+   its gate's sum); --gate holds the gear and leaves the gate's sum unanswered;
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
    taps that element, @x,y taps that point of the screen (e.g. a part of the robot).
@@ -97,7 +98,7 @@ try {
     if (at) await page.mouse.move(...at, { steps: 4 });
   }
   await page.waitForTimeout(Number(arg('wait', 4000)));
-  if (flag('menu')) await holdGear(page);
+  if (flag('menu') || flag('gate')) await holdGear(page, { answer: flag('menu') });
   await page.screenshot({ path: out });
   const info = await page.evaluate(() => ({ menu: document.getElementById('menuInfo').textContent, errors: RA.list().map(e => `${e.code} ${e.detail} ${e.msg}`) }));
   console.log(out, '|', await page.evaluate(() => document.getElementById('status').textContent) || 'ready', flag('menu') ? '| ' + info.menu : '',

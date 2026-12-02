@@ -51,7 +51,8 @@ class Failure extends Error {}
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 /**
- * What the player could touch right now: { place ('title', 'shop', 'hall'), show (the opening show plays), veil, menu, paint, build,
+ * What the player could touch right now: { place ('title', 'shop', 'hall'), show (the opening show plays), veil, menu (the
+ * grown-up menu or its gate is open), gate (the gate's sum, while it shows), paint, build,
  * wires and garage (open or not), w, h, name (where the garage's name field is, if it shows),
  * buttons: [{ name, x, y, w, h, garage }] } – only buttons that are really on top at their middle, so a tap would reach
  * them (garage: the button is in the garage's panel).
@@ -69,7 +70,8 @@ const lookAround = page => page.evaluate(() => {
   const field = document.getElementById('garageName'), f = field?.getBoundingClientRect();
   return {
     place: document.body.dataset.place ?? 'title', show: !!document.body.dataset.show, veil: !document.getElementById('veil').hidden,
-    menu: !document.getElementById('menu').hidden, paint: document.getElementById('paint')?.hidden === false,
+    menu: !document.getElementById('menu').hidden || !document.getElementById('gate').hidden,
+    gate: document.getElementById('gate').hidden ? null : document.querySelector('.gt-sum span').textContent, paint: document.getElementById('paint')?.hidden === false,
     build: document.getElementById('build')?.hidden === false,
     wires: document.getElementById('wires')?.hidden === false,
     garage: document.getElementById('garage')?.hidden === false,
@@ -178,9 +180,20 @@ const ACTIONS = {
     weight: 3, when: s => s.garage && s.name,
     make: (s, rng) => [['touch', [inside(s.name, rng)], 60], ['type', rng.pick(['Kalli', 'Þrumu Ýr', 'x'.repeat(30), '  ', 'Bolti 2', '🤖 Vél'])]],
   },
-  // the grown-up menu, rarely (holding the gear); once open, mostly closed again soon
+  // the grown-up menu, rarely (holding the gear); a grown-up answers the gate's sum (or closes it); once open, the
+  // menu is mostly closed again soon
   gear: { weight: 1.5, when: s => named(s, '#gear').length && !s.menu, make: (s, rng) => [['touch', [inside(named(s, '#gear')[0], rng)], 1150]] },
-  closeMenu: { weight: 60, when: s => s.menu && named(s, '#menuClose').length, make: (s, rng) => [['touch', [inside(named(s, '#menuClose')[0], rng)], 60]] },
+  grownUp: {
+    weight: 40, when: s => s.gate && named(s, 'key=ok').length,
+    make: (s, rng) => {
+      const [a, b, c] = s.gate.match(/\d+/g).map(Number);
+      return [...String(a * b + c), 'ok'].map(k => ['touch', [inside(named(s, `key=${k}`)[0], rng)], rng.int(40, 120), rng.int(60, 200)]);
+    },
+  },
+  closeMenu: {
+    weight: 60, when: s => s.menu && named(s, s.gate ? '#gateClose' : '#menuClose').length,
+    make: (s, rng) => [['touch', [inside(named(s, s.gate ? '#gateClose' : '#menuClose')[0], rng)], 60]],
+  },
   turnRound: { weight: 2, when: () => true, make: (s, rng) => [['size', ...rng.pick(Math.min(s.w, s.h) < 600 ? PHONES : SIZES)]] },
   offline: { weight: 1.5, when: s => !s.offline, make: () => [['offline', true]] },
   online: { weight: 8, when: s => s.offline, make: () => [['offline', false]] },
