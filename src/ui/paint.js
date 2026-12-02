@@ -127,7 +127,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
   let open = false, tab = 'main';
   let chosen = null;                // the number of the part he tapped, or null = the whole robot
   let stripeColour = 'amber';       // the stripe colour he picked last (used when a part has no stripes yet)
-  let tipped = false, praised = false;
+  let praised = false;              // Hannes has cheered the first paint
   let press = null;                 // a finger down on a colour: { button, x, y, ghost (once it is being dragged) }
   let touch = null;                 // a finger down on the 3D view: { x, y, time }
   let dragged = false;              // the last finger on the panel dragged a colour (so its tap doesn't count)
@@ -237,6 +237,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
     bench.change(withPaint(bench.robot, ns, change));
     sparkle(ns);
     play('blip');
+    hannes.did('paintTip');
     if (!praised) hannes.say('success', 'paintNice', { icon: 'star' });
     praised = true;
   }
@@ -255,8 +256,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
     openButton.innerHTML = on ? `${ICONS.done}<span>${T.paintDone}</span>` : `${ICONS.brush}<span>${T.paint}</span>`;
     if (on) rebuilt(); else choose(null);
     makeRoom();
-    if (on && !tipped) hannes.say('tip', 'paintTip', { icon: 'brush' }); else play('beep');
-    tipped = true;
+    if (!(on && hannes.tip('tip', 'paintTip', { icon: 'brush' }))) play('beep');
   }
 
   /** Move the colour he is dragging to float above the finger. */

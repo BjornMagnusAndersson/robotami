@@ -1,4 +1,4 @@
-/* H.A.N.N.E.S. – the holographic helper: orb, name, message chip and callout line (built by ui/hannes.js).
+/* H.A.N.N.E.S. – the holographic helper: orb, name, message chip, his panel and callout line (built by ui/hannes.js).
    --mood is the colour of the current message level; the orb, the chip and the line all take it. */
 #hannes {
   --mood: var(--cyan); --mood-soft: rgba(63, 216, 255, .2);
@@ -9,12 +9,15 @@
 #hannes[data-level=warning] { --mood: var(--warning); --mood-soft: rgba(255, 176, 32, .22); }
 #hannes[data-level=overload] { --mood: var(--overload); --mood-soft: rgba(255, 90, 60, .25); }
 
-/* The orb with the name under it: one big button (tap to unfold the name) */
-#hannes .h-who {
-  display: grid; grid-template-columns: 176px; justify-items: center; width: 176px; min-width: 0; min-height: 0; padding: 0;
-  background: none; border: 0; border-radius: 0; pointer-events: auto; text-align: left;
+/* The orb (a button: his panel, or waking him) with the name under it (a button: it unfolds). The name's button reaches
+   up behind the orb's halo, so it is a big enough target while its plate stays small. */
+#hannes .h-who { display: grid; grid-template-columns: 176px; justify-items: center; width: 176px; }
+#hannes .h-who > button {
+  min-width: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: 0; pointer-events: auto; text-align: left;
 }
-#hannes .h-orb { width: 128px; height: 128px; overflow: visible; }
+#hannes .h-ball-button { width: 128px; height: 128px; border-radius: 50%; }
+#hannes .h-who > .h-tag { padding-top: 36px; margin-top: -36px; }
+#hannes .h-orb { display: block; width: 128px; height: 128px; overflow: visible; transition: opacity .6s ease, filter .6s ease; }
 
 #hannes .h-halo { fill: url(#hannesHalo); }
 #hannes .h-s1 { stop-color: var(--mood); stop-opacity: .5; }
@@ -41,12 +44,31 @@
 #hannes .h-face path { fill: none; stroke: var(--text); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
 #hannes .h-face .h-o { fill: none; stroke: var(--text); stroke-width: 3; }
 #hannes .h-calm, #hannes[data-level=success] .h-happy, #hannes[data-level=warning] .h-wide, #hannes[data-level=overload] .h-squeeze { display: block; }
+#hannes .h-sleep path { stroke-width: 3; }
+#hannes .h-zzz { display: none; fill: none; stroke: var(--cyan-hi); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
 #hannes[data-level=success] .h-calm, #hannes[data-level=warning] .h-calm, #hannes[data-level=overload] .h-calm { display: none; }
 #hannes .h-calm { animation: h-blink 5.5s ease-in-out infinite; }
 #hannes[data-level=overload] .h-ball { animation: h-shiver .7s ease-in-out infinite; }
 #hannes[data-level=overload] .h-ticks { animation-duration: 8s; }
 
+/* Resting: the orb dims and slows, his eyes close, a slow "z" rises. A problem that came meanwhile makes it glow softly
+   in gold (a tap wakes him and he says it). */
+#hannes.resting { --mood: var(--cyan-deep); --mood-soft: rgba(10, 127, 168, .2); }
+#hannes.resting .h-orb { opacity: .62; filter: saturate(.55); }
+#hannes.resting .h-face { display: none; }
+#hannes.resting .h-sleep, #hannes.resting .h-zzz { display: block; }
+#hannes.resting .h-zzz path { opacity: 0; transform-box: fill-box; animation: h-z 4.5s ease-out infinite; }
+#hannes.resting .h-zzz path:nth-child(2) { animation-delay: 1.5s; }
+#hannes.resting .h-zzz path:nth-child(3) { animation-delay: 3s; }
+#hannes.resting .h-ball { animation-duration: 7s; }
+#hannes.resting .h-turn, #hannes.resting .h-bead { animation-play-state: paused; }
+#hannes.resting[data-waiting] { --mood: var(--gold); --mood-soft: rgba(255, 194, 71, .2); }
+#hannes.resting[data-waiting] .h-orb { opacity: .9; filter: none; }
+#hannes.resting[data-waiting] .h-halo { animation: h-glow 2.4s ease-in-out infinite alternate; }
+
 @keyframes h-turn { to { transform: rotate(360deg); } }
+@keyframes h-z { 0% { opacity: 0; transform: translate(-4px, 6px) scale(.7); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(6px, -10px) scale(1.15); } }
+@keyframes h-glow { from { opacity: .45; } to { opacity: 1; } }
 @keyframes h-run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @keyframes h-scan { to { transform: translateY(-5px); } }
 @keyframes h-breathe { from { transform: scale(.97); } to { transform: scale(1.04); } }
@@ -55,7 +77,7 @@
 @keyframes h-wave { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.1); } }
 /* resting (nothing has happened for a while, see src/core/pace.js): the orb's endless little motions hold still, so the
    screen is only redrawn as often as the calm 3D picture (a message still pulses the orb) */
-body[data-rest] #hannes :is(.h-turn, .h-bead, .h-ball, .h-scan > g, .h-calm) { animation-play-state: paused; }
+body[data-rest] #hannes :is(.h-turn, .h-bead, .h-ball, .h-scan > g, .h-calm, .h-zzz path, .h-halo) { animation-play-state: paused; }
 
 /* The name: H.A.N.N.E.S. on a small dark plate; opened, one word per line with gold first letters */
 #hannes .h-name {
@@ -92,6 +114,19 @@ body[data-rest] #hannes :is(.h-turn, .h-bead, .h-ball, .h-scan > g, .h-calm) { a
 #hannes .h-icon .thick { stroke-width: 4.6; }
 @keyframes h-in { from { opacity: 0; transform: translateX(-18px) scaleX(.9); } to { opacity: 1; transform: none; } }
 
+/* His panel (a tap on the orb): two big buttons where the chip goes – an icon and at most three words each */
+#hannes .h-panel { position: absolute; left: 184px; top: 14px; display: flex; gap: 12px; pointer-events: auto; animation: h-in .28s cubic-bezier(.2, 1.2, .4, 1); }
+#hannes .h-panel[hidden] { display: none; }
+#hannes .h-panel button {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 150px; min-height: 104px;
+  padding: 8px 16px; background: var(--panel); border: 2px solid var(--cyan); border-radius: 6px;
+  box-shadow: 0 0 18px rgba(63, 216, 255, .2), 0 6px 20px rgba(0, 0, 0, .35); font: 800 22px/1.15 var(--read);
+}
+#hannes .h-panel button::before { content: ''; position: absolute; top: -3px; left: -3px; width: 12px; height: 12px; border: 3px solid var(--gold); border-right: 0; border-bottom: 0; }
+#hannes .h-pic { width: 50px; height: 50px; fill: none; stroke: var(--gold); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+#hannes .h-pic .f { fill: var(--gold); stroke: none; }
+#hannes .h-pic .thick { stroke-width: 4.6; }
+
 /* The callout line: from the chip's edge to a point on the screen, with a dot and a slow ring on the point */
 #hannes .h-callout { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
 #hannes .h-callout.on { display: block; }
@@ -104,4 +139,5 @@ body[data-rest] #hannes :is(.h-turn, .h-bead, .h-ball, .h-scan > g, .h-calm) { a
 
 /* Calm: nothing turns, blinks or pulses (reduced motion in the settings or on the iPad) */
 #hannes.calm *, #hannes.calm *::before { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { #hannes * { animation: none !important; } }
+#hannes.calm.resting .h-zzz path { opacity: .8; }
+@media (prefers-reduced-motion: reduce) { #hannes * { animation: none !important; } #hannes.resting .h-zzz path { opacity: .8; } }

@@ -92,6 +92,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes
     gift = next.gift;
     openGift(game.state, gift.id);
     game.persist();
+    hannes.did('delivery');
     modes.close();
     paint.unlocked();
     crate.open(next.token, calm(), moment => MOMENTS[moment]());
@@ -152,13 +153,13 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes
     /** True while a gift is being unpacked or shown (the picture is then drawn at full speed). */
     get busy() { return crate.busy; },
     /**
-     * Hannes points at the crate, if a gift is waiting in it (not while he paints or wires). When the crate is outside
-     * the picture (the camera turned away), the camera glides over for a look at it and back to the robot (not with
-     * calm motion).
+     * Hannes points at the crate, if a gift is waiting in it (not while he paints or wires, and only when his manners
+     * allow: src/core/help.js). When the crate is outside the picture (the camera turned away), the camera glides over
+     * for a look at it and back to the robot (not with calm motion).
      */
     remind() {
       if (!crate.waiting || modes.now) return;
-      hannes.say('tip', 'delivery', { icon: 'crate', target: pointAt(badge) });
+      if (!hannes.tip('tip', 'delivery', { icon: 'crate', target: pointAt(badge) })) return;
       if (calm() || Math.abs(crate.over(point, 0).project(camera).x) < 0.85) return;
       orbit.follow(aim);
       setTimeout(() => { if (!gift) orbit.follow(shop.view.target); }, GLANCE_MS);

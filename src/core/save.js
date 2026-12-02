@@ -13,6 +13,7 @@
    this file without a browser.
    --------------------------------------------------------------- */
 import { FONTS, DEFAULT_FONT } from './fonts.js';
+import { freshHelp, cleanHelp } from './help.js';
 
 export const KEY = 'robotami.v1';
 export const SAVE_VERSION = 1;
@@ -34,6 +35,7 @@ export function freshState() {
     recycled: [],              // the garage's recycle bin: the last BIN_SIZE robots he threw away, newest first
     lastBackup: '',            // when a grown-up last saved a backup file (ISO time)
     gifts: { opened: [] },     // the ids of the gifts he has opened (src/rewards/gifts.js); an opened gift stays his
+    help: freshHelp(),         // Hannes's help: the grown-up's level, resting or not, what he did himself (src/core/help.js)
   };
 }
 
@@ -78,6 +80,7 @@ export function upgrade(d) {
   if (typeof d.lastBackup === 'string' && d.lastBackup.length < 40) s.lastBackup = d.lastBackup;
   // opened gifts: every id-like text is kept, also one this version doesn't know (a save from a newer version)
   if (Array.isArray(d.gifts?.opened)) s.gifts.opened = [...new Set(d.gifts.opened.filter(id => typeof id === 'string' && /^[a-z0-9-]{1,40}$/.test(id)))].slice(0, 400);
+  s.help = cleanHelp(d.help);                 // a save from before 0.3.4 has none: the defaults
   return s;
 }
 

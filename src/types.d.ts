@@ -103,7 +103,14 @@ type GameState = {
   recycled: SavedRobot[];
   lastBackup: string;
   gifts: { opened: string[] };
+  help: Help;
 };
+
+/** How much Hannes helps (src/core/help.js): the grown-up's level, whether he rests, how often he did each tip's thing himself. */
+type Help = { level: string; rest: boolean; done: Record<string, number> };
+
+/** What one session remembers about Hannes's unasked tips: the keys that came already, when the last came (seconds). */
+type TipSession = { shown: Set<string>; last: number };
 
 /** What the ?fps line and the grown-up menu show about drawing. */
 type DrawInfo = { backend: string; tier: string; ceiling: string; fps: number; mb?: number; cpu?: number; calm?: number; calls?: number; triangles?: number };
@@ -126,6 +133,16 @@ type PlacedPart = { n: number; def: PartDef; paint: Paint; matrix: import('three
 /** A robot as built: its cleaned data, its three.js group, its parts and bodies (src/parts/build.js). */
 type Built = ReturnType<typeof import('./parts/build.js').buildRobot>;
 
+/**
+ * A joint that moves a part, as the motion arrow shows it (src/workshop/motion.js), in the robot group's space: the
+ * body that turns, its kind, pivot and axis, how far it can turn each way (radians), the way out to the farthest point of
+ * what turns, the arc's radius and how far along the axis it lies.
+ */
+type Joint = {
+  key: string; kind: string; pivot: import('three/webgpu').Vector3; axis: import('three/webgpu').Vector3;
+  lo: number; hi: number; out: import('three/webgpu').Vector3; radius: number; along: number;
+};
+
 /** The workbench: his robot on the pad and the one way to change it (src/workshop/bench.js). */
 type Bench = ReturnType<typeof import('./workshop/bench.js').createBench>;
 
@@ -142,6 +159,17 @@ type Device = { width: number, height: number, dpr: number, memory?: number };
 
 /** The orbit camera control of a place (src/gfx/camera.js). */
 type Orbit = ReturnType<typeof import('./gfx/camera.js').createOrbit>;
+
+/** How Hannes shows a message (say, tip): its icon, a screen point for the callout line, how long, what plays with it. */
+type SayOptions = {
+  icon?: string;
+  target?: ((out: { x: number; y: number }) => { x: number; y: number } | void | null) | null;
+  seconds?: number;
+  act?: () => void;
+};
+
+/** A message Hannes says: its level (info, tip, success, warning, overload), its words (a key of T.hannesSays) and how. */
+type Said = SayOptions & { level: string; key: string };
 
 /** Hannes, the helper (src/ui/hannes.js). */
 type Hannes = ReturnType<typeof import('./ui/hannes.js').createHannes>;

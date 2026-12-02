@@ -1,19 +1,34 @@
+// @ts-check
 /* ---------------------------------------------------------------
-   H.A.N.N.E.S. – the holographic helper (v1).
+   H.A.N.N.E.S. – the holographic helper.
    A glowing orb with a face in the top-left corner, his name under it,
    and one message chip next to it: a big icon and a few words.
    - say(level, textKey, { icon, target, seconds }) shows a message.
      Levels: info (cyan), tip (gold), success (mint), warning (amber),
      overload (red-orange). Each has its own colour and face.
+   - tip(level, textKey, …) is an unasked tip: it comes only when his
+     manners allow (src/core/help.js: once a session, fading once he
+     can do the thing, never mid-drive or during a show). did(key)
+     counts that he did a tip's thing himself (saved).
    - With a target, a thin glowing line runs from the chip to that
      point on the screen and follows it (call update() every frame).
-   - Tapping the orb or the name unfolds the letters into the words
-     they stand for; tapping again folds them.
+   Help that steps back (D-060):
+   - A tap on the chip folds it into the orb at once.
+   - A tap on the orb opens his panel: "Útskýrðu aftur" (the last tip
+     again, or what is on the screen now) and "Hvíldu þig" (rest).
+   - Resting, the orb dims, his eyes close and a slow "z" rises; he
+     says nothing unasked. A real problem (a tip-, warning- or
+     overload-level message) only makes the orb glow softly. A tap on
+     the resting orb wakes him: "Ég er hér!", then the problem, or
+     what is on the screen now (connect({ explain })).
+   - Tapping his name unfolds the letters into the words they stand
+     for; tapping again folds them.
    Everything is DOM + SVG + CSS (styles in hannes.css): cheap on an iPad.
    No speech: text here, beeps through the onSay hook.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { ICONS } from './icons.js';
+import { startSession, mayTip, didIt } from '../core/help.js';
 
 /** For every level: the icon used when none is given, and how many seconds the message stays (0 = until hidden). */
 const LEVELS = {
@@ -23,9 +38,12 @@ const LEVELS = {
   warning: { icon: 'warning', seconds: 0 },
   overload: { icon: 'bolt', seconds: 0 },
 };
+const PROBLEMS = ['tip', 'warning', 'overload'];   // levels that matter enough to glow while he rests (and to say again)
+const WAKE_MS = 1400;                              // "Ég er hér!" shows this long before he explains
 
 /** The orb: a soft halo, slowly turning rings, a tilted ring with a gold bead running round it (behind and in front
-    of the ball), and a dark glass ball with scanlines and a face. One face per mood; the stylesheet shows the right one. */
+    of the ball), and a dark glass ball with scanlines and a face. One face per mood (and closed eyes and a rising "z"
+    for resting); the stylesheet shows the right one. */
 const ORB = `
 <svg class="h-orb" viewBox="0 0 120 120" aria-hidden="true">
   <defs>
@@ -47,16 +65,22 @@ const ORB = `
     <g class="h-face h-happy"><path d="M45.5 59q5.5-10 11 0M63.5 59q5.5-10 11 0M51 67q9 11 18 0"/></g>
     <g class="h-face h-wide"><circle cx="50" cy="55" r="6"/><circle cx="70" cy="55" r="6"/><ellipse class="h-o" cx="60" cy="72" rx="3.2" ry="3.8"/></g>
     <g class="h-face h-squeeze"><path d="M45.5 50l9.5 6-9.5 6M74.5 50l-9.5 6 9.5 6M50 73l5-3.5 5 3.5 5-3.5 5 3.5"/></g>
+    <g class="h-face h-sleep"><path d="M45.5 56q5.5 5 11 0M63.5 56q5.5 5 11 0M56 70.5h8"/></g>
   </g>
   <g transform="translate(60 60) rotate(-18)" clip-path="url(#hannesFront)"><ellipse class="h-loop" rx="55" ry="15"/><ellipse class="h-bead" rx="55" ry="15" pathLength="100"/></g>
+  <g class="h-zzz"><path d="M80 34h11l-11 12h11"/><path d="M94 18h9l-9 10h9"/><path d="M106 4h7l-7 8h7"/></g>
 </svg>`;
+
+/** An icon drawing for Hannes's own buttons. */
+const icon = name => `<svg class="h-pic" viewBox="0 0 48 48" aria-hidden="true">${ICONS[name]}</svg>`;
 
 /**
  * A callout target for say() that points at the middle of a page element (a button), wherever it is on the screen
- * at the moment.
+ * at the moment – or nowhere while it is hidden (a tip said again after its screen closed).
  */
 export const pointAt = el => out => {
   const b = el.getBoundingClientRect();
+  if (!b.width) return null;
   out.x = b.left + b.width / 2; out.y = b.top + b.height / 2;
   return out;
 };
@@ -65,31 +89,45 @@ export const pointAt = el => out => {
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
 /**
- * Build Hannes and put him on the page (hidden until his first message).
- * reducedMotion: true keeps him still (no turning rings, no flying letters).
+ * Build Hannes and put him on the page (hidden until his first message, or at once while he rests).
+ * game: { state (its `help`), persist() }. reducedMotion: true keeps him still (no turning rings, no flying letters).
  * onSay(level): called for every message, so sounds can be played for it.
- * Returns { say, hide, update }.
+ * Returns { say, tip, did, hide, update, connect }.
+ * @param {{ game: Game, reducedMotion?: boolean, onSay?: (level: string) => void }} options
  */
-export function createHannes({ reducedMotion = false, onSay = null } = {}) {
+export function createHannes({ game, reducedMotion = false, onSay = null }) {
   const calm = reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const help = game.state.help, session = startSession(help);
   const root = document.createElement('div');
   root.id = 'hannes';
   root.hidden = true;
   root.classList.toggle('calm', calm);
   root.innerHTML = `
-<button id="hannesName" class="h-who">${ORB}<span class="h-name">${T.hannesMeaning.map(w => `<span class="h-word"><b>${w[0]}</b><span class="h-dot">.</span><span class="h-rest">${w.slice(1)}</span></span>`).join('')}</span></button>
+<div class="h-who"><button id="hannesOrb" class="h-ball-button" aria-label="${T.hannes}">${ORB}</button>
+<button id="hannesName" class="h-tag"><span class="h-name">${T.hannesMeaning.map(w => `<span class="h-word"><b>${w[0]}</b><span class="h-dot">.</span><span class="h-rest">${w.slice(1)}</span></span>`).join('')}</span></button></div>
 <button id="hannesChip" class="h-chip"><svg class="h-icon" viewBox="0 0 48 48" aria-hidden="true"></svg><span id="hannesText" role="status"></span></button>
+<div id="hannesPanel" class="h-panel" hidden><button data-do="again">${icon('again')}<span>${T.hannesPanel.again}</span></button><button data-do="rest">${icon('sleep')}<span>${T.hannesPanel.rest}</span></button></div>
 <svg class="h-callout" aria-hidden="true"><line class="h-glow"/><line class="h-beam"/><circle class="h-from" r="3.5"/><circle class="h-ping" r="15"/><circle class="h-dot" r="6"/></svg>`;
   document.getElementById('stage').after(root);
 
-  const who = root.querySelector('.h-who'), orb = root.querySelector('.h-orb'), words = [...root.querySelectorAll('.h-word')];
-  const chip = root.querySelector('.h-chip'), icon = root.querySelector('.h-icon'), text = root.querySelector('#hannesText');
+  const orbButton = root.querySelector('#hannesOrb'), nameButton = root.querySelector('#hannesName');
+  const orb = root.querySelector('.h-orb'), words = [...root.querySelectorAll('.h-word')];
+  const chip = root.querySelector('.h-chip'), chipIcon = root.querySelector('.h-icon'), text = root.querySelector('#hannesText');
+  const panel = root.querySelector('.h-panel');
   const callout = root.querySelector('.h-callout');
   const [glow, beam] = callout.querySelectorAll('line'), [from, ping, dot] = callout.querySelectorAll('circle');
 
   const box = { left: 0, top: 0, right: 0, bottom: 0 };   // where the chip is on the screen (the line starts at its edge)
   const point = { x: 0, y: 0 };                           // reused every frame for the target's answer
-  let aim = null, lineOn = false, hideTimer = 0;
+  let aim = null, lineOn = false, hideTimer = 0, nextTimer = 0;
+  let resting = null;                                     // the rest shown now (help.rest is the truth: the menu may change it)
+  /** @type {Said | null} */
+  let last = null;                                        // the last tip, problem or explanation (Útskýrðu aftur says it again)
+  /** @type {Said | null} */
+  let waiting = null;                                     // a problem that came while he rested (the orb glows)
+  let busy = () => false;                                 // true while he drives or a show plays (connect)
+  /** @type {() => (Said | null)} */
+  let explain = () => null;                               // what is on the screen now, explained (connect)
 
   /** Find the chip's place on the screen (its offsets, so the slide-in animation doesn't disturb the numbers). */
   function measureChip() {
@@ -108,30 +146,62 @@ export function createHannes({ reducedMotion = false, onSay = null } = {}) {
     el.classList.remove(name); void el.getBoundingClientRect(); el.classList.add(name);
   }
 
-  /**
-   * Show a message. level: info | tip | success | warning | overload. textKey: a key of T.hannesSays.
-   * icon: a name from ICONS (each level has its own if left out). target: a function called every frame with a
-   * reusable { x, y } object; it returns a screen point (that object or its own) for the callout line, or nothing
-   * while the point can't be seen. seconds: how long it stays (0 = until hide() or a tap on the chip).
-   * @param {string} level
-   * @param {string} textKey
-   * @param {{ icon?: string, target?: (out: { x: number, y: number }) => { x: number, y: number } | void, seconds?: number }} [options]
-   */
-  function say(level, textKey, { icon: iconName, target = null, seconds } = {}) {
+  /** Put the chip up with a message now (whatever his manners; the callers decide). */
+  function show(/** @type {Said} */ said) {
+    const { level, key, icon: iconName, target = null, seconds, act } = said;
     const mood = LEVELS[level] ? level : 'info';
     clearTimeout(hideTimer);
+    closePanel();
     root.hidden = false;
     root.dataset.level = mood;
-    icon.innerHTML = ICONS[iconName] || ICONS[LEVELS[mood].icon];
-    text.textContent = T.hannesSays[textKey] ?? textKey;
+    chipIcon.innerHTML = ICONS[iconName] || ICONS[LEVELS[mood].icon];
+    text.textContent = T.hannesSays[key] ?? key;
     replay(chip, 'show');
     replay(orb, 'pulse');
     measureChip();
     aim = target;
     showLine(false);
     const stay = seconds ?? LEVELS[mood].seconds;
-    if (stay) hideTimer = setTimeout(hide, stay * 1000);
+    if (stay) hideTimer = window.setTimeout(hide, stay * 1000);
+    act?.();
     onSay?.(mood);
+  }
+
+  /**
+   * Show a message. level: info | tip | success | warning | overload. textKey: a key of T.hannesSays (or the words
+   * themselves). icon: a name from ICONS (each level has its own if left out). target: a function called every frame
+   * with a reusable { x, y } object; it returns a screen point (that object or its own) for the callout line, or
+   * nothing while the point can't be seen. seconds: how long it stays (0 = until hide() or a tap on the chip).
+   * While he rests: a problem (tip, warning, overload) only makes the orb glow softly; anything else is not said.
+   * @param {string} level
+   * @param {string} textKey
+   * @param {SayOptions} [options]
+   */
+  function say(level, textKey, options = {}) {
+    const said = { ...options, level, key: textKey }, problem = PROBLEMS.includes(level);
+    root.hidden = false;                                  // (resting, the orb shows from his first message on)
+    if (problem) last = said;
+    if (!help.rest) show(said);
+    else if (problem) { waiting = said; root.dataset.waiting = ''; }
+  }
+
+  /**
+   * An unasked tip (a key of TIPS in src/core/help.js): said like say() when his manners allow it now. Returns true
+   * when it was said.
+   * @param {string} level
+   * @param {string} textKey
+   * @param {SayOptions} [options]
+   */
+  function tip(level, textKey, options = {}) {
+    if (!mayTip(help, session, textKey, performance.now() / 1000, busy())) return false;
+    show(last = { ...options, level, key: textKey });
+    return true;
+  }
+
+  /** He did the thing tip `key` is about by himself: counted and saved (after a few times the tip stops coming). */
+  function did(key) {
+    didIt(help, key);
+    game.persist();
   }
 
   /** Take the message (and its line) away; the orb stays and goes back to its calm blue. */
@@ -144,8 +214,77 @@ export function createHannes({ reducedMotion = false, onSay = null } = {}) {
     showLine(false);
   }
 
-  /** Every frame: move the callout line so it runs from the nearest edge of the chip to the target point. */
+  /** A tap on the chip: it folds into the orb at once (a quick shrink towards it; just gone with calm motion). */
+  function fold() {
+    hide();
+    clearTimeout(nextTimer);
+    if (calm) return;
+    chip.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-150px) scale(.15)' }],
+      { duration: 240, easing: 'cubic-bezier(.5, 0, .9, .4)' });
+    replay(orb, 'pulse');
+  }
+
+  /** Open Hannes's panel (Útskýrðu aftur, Hvíldu þig) beside the orb, in place of a message. */
+  function openPanel() {
+    hide();
+    panel.hidden = false;
+    root.dataset.panel = '';
+  }
+
+  /** Close Hannes's panel. */
+  function closePanel() {
+    panel.hidden = true;
+    delete root.dataset.panel;
+  }
+
+  /** He asked for help just now: no nudge for a while (src/core/help.js). */
+  const asked = () => { session.last = performance.now() / 1000; };
+
+  /** Explain what is on the screen now (the mode, the chosen part …), if there is something to say. */
+  function explainNow() {
+    const said = explain();
+    asked();
+    if (said) show(last = said);
+  }
+
+  /** Útskýrðu aftur: the last tip, problem or explanation again (with its little animation), or what is on screen now. */
+  function again() {
+    asked();
+    if (last) show(last); else explainNow();
+  }
+
+  /** Show resting (dim orb, closed eyes, rising "z") or awake, as help.rest says; awake, nothing waits any more. */
+  function showRest() {
+    resting = help.rest;
+    root.classList.toggle('resting', resting);
+    orbButton.setAttribute('aria-pressed', resting);
+    closePanel();
+    if (resting) clearTimeout(nextTimer);
+    else { waiting = null; delete root.dataset.waiting; }
+  }
+
+  /** Hvíldu þig: he rests (saved, so he still rests next time) and says how to call him back. */
+  function rest() {
+    help.rest = true;
+    game.persist();
+    showRest();
+    show({ level: 'info', key: 'resting', icon: 'sleep', seconds: 3 });
+  }
+
+  /** A tap on the resting orb: he wakes ("Ég er hér!"), then says the problem that came meanwhile, or explains the screen. */
+  function wake() {
+    const problem = waiting;
+    help.rest = false;
+    game.persist();
+    showRest();
+    show({ level: 'success', key: 'awake', icon: 'smile', seconds: 0 });
+    clearTimeout(nextTimer);
+    nextTimer = window.setTimeout(() => { if (problem) show(problem); else explainNow(); }, WAKE_MS);
+  }
+
+  /** Every frame: follow a rest the grown-up menu set; move the callout line from the nearest edge of the chip to the target. */
   function update() {
+    if (help.rest !== resting) showRest();
     if (!aim) return;
     const p = aim(point);
     if (!p) { showLine(false); return; }
@@ -162,25 +301,41 @@ export function createHannes({ reducedMotion = false, onSay = null } = {}) {
   function toggleName() {
     const before = words.map(w => w.getBoundingClientRect());
     const open = root.classList.toggle('open');
-    who.setAttribute('aria-expanded', open);
-    who.setAttribute('aria-label', open ? T.hannesMeaning.join(' ') : T.hannes);
+    nameButton.setAttribute('aria-expanded', open);
+    nameButton.setAttribute('aria-label', open ? T.hannesMeaning.join(' ') : T.hannes);
     if (calm) return;
     words.forEach((word, i) => {
       const after = word.getBoundingClientRect();
       word.animate(
         [{ transform: `translate(${before[i].left - after.left}px, ${before[i].top - after.top}px)` }, { transform: 'none' }],
         { duration: 420, delay: i * 50, easing: 'cubic-bezier(.3, 1.4, .5, 1)', fill: 'backwards' });
-      if (open) word.lastChild.animate(
+      if (open) /** @type {HTMLElement} */ (word.lastChild).animate(
         [{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }],
         { duration: 320, delay: 300 + i * 50, easing: 'ease-out', fill: 'backwards' });
     });
   }
 
-  who.setAttribute('aria-expanded', false);
-  who.setAttribute('aria-label', T.hannes);
-  who.addEventListener('click', toggleName);
-  chip.addEventListener('click', hide);
+  nameButton.setAttribute('aria-expanded', false);
+  nameButton.setAttribute('aria-label', T.hannes);
+  nameButton.addEventListener('click', toggleName);
+  orbButton.addEventListener('click', () => { if (help.rest) wake(); else if (panel.hidden) openPanel(); else closePanel(); });
+  chip.addEventListener('click', fold);
+  panel.addEventListener('click', e => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('button');
+    if (b?.dataset.do === 'again') again(); else if (b?.dataset.do === 'rest') rest();
+  });
+  // a tap anywhere else closes the panel
+  addEventListener('pointerdown', e => { if (!panel.hidden && !/** @type {HTMLElement} */ (e.target).closest?.('#hannesPanel, #hannesOrb')) closePanel(); }, true);
   addEventListener('resize', measureChip);
+  showRest();
 
-  return /** @satisfies {Sealed} */ ({ say, hide, update });
+  return /** @satisfies {Sealed} */ ({
+    say, tip, did, hide, update,
+    /**
+     * Tell Hannes about the game around him: busy() is true while he drives or a show plays (no unasked tips then);
+     * explain() says what is on the screen now (when he wakes, or Útskýrðu aftur has nothing to repeat), or null.
+     * @param {{ busy: () => boolean, explain: () => (Said | null) }} around
+     */
+    connect(around) { busy = around.busy; explain = around.explain; },
+  });
 }

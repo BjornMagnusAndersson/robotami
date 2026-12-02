@@ -79,7 +79,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   let touch = null;                    // a finger down on the 3D view: { x, y, time }
   let drawn = true;                    // the cables and markers can be seen (not during an assembly show)
   let glide = null;                    // the camera coming closer: { from, to, k }
-  let tipped = false, praised = false;
+  let praised = false;                 // Hannes has cheered the first wire
   const kept = new Map();              // while the robot is a hologram: each part mesh's own material and shadow
   const at = new Vector3(), box = new Box3(), finger = new Vector2(), ray = new Raycaster(), plane = new Plane();
 
@@ -182,6 +182,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     bench.change(next);
     feel('zap');
     lightUp(part.n);
+    hannes.did('wireTip');
     if (!praised) hannes.say('success', 'powerBack', { icon: 'plug' });
     praised = true;
     return true;
@@ -312,9 +313,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
       /** Where the port of that part is on the screen now (its ring), or null while it can't be seen or has a wire. */
       const there = out => { const r = rings.find(q => q.n === first && q.kind === 'in'); return r?.seen && r.el.classList.contains('dead') ? Object.assign(out, { x: r.x, y: r.y }) : null; };
       hannes.say('tip', NEED[bench.built.parts.find(p => p.n === first).def.power] ?? 'needWire', { icon: 'plug', target: there });
-    } else if (!tipped) hannes.say('tip', 'wireTip', { icon: 'plug' });
-    else play('beep');
-    tipped = true;
+    } else if (!hannes.tip('tip', 'wireTip', { icon: 'plug' })) play('beep');
   }
 
   openButton.addEventListener('click', () => setOpen(!open));

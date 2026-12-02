@@ -2,7 +2,8 @@
 
    Covers: the way in (checked first, with the graphics chip's cache still cold: no frame gap over a second from
    loading through the opening show, the start button within 12 s), a clean start (no errors, something drawn), pressing "Byrja" with sound on, Hannes the helper (hello chip,
-   the name unfolds), the test hall through the real buttons (drive, unplug and plug the wheels' wire, start again,
+   the name unfolds, the chip folds into the orb, his panel: rest – saved – and wake, explaining the screen, "explain
+   again"; the help setting "lítil" starts him resting), the test hall through the real buttons (drive, unplug and plug the wheels' wire, start again,
    the dance button: the dance plays to its end, a second tap stops it, the gravity switch (Moon, Mars, Earth: the
    planet glows and Hannes says a fact; the hall opens on Earth again), "tidy the toys",
    back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the gear's
@@ -10,7 +11,7 @@
    font settings (kept across a reload), the music (the workshop radio after the opening show, the dance's song, the
    music settings; every song rendered offline and measured: peak, loudness, band balance, the kick on the grid, no
    clicks, a seamless loop – tools/music.mjs), every sound rendered offline (no clipping, not silent, the right length), a
-   damaged save (RA-S02, backup used), a bad backup file (RA-S04), a good backup file (replaces the state), a game
+   damaged save (RA-S02, backup used), a save from before Hannes's help (kept, help at its defaults), a bad backup file (RA-S04), a good backup file (replaces the state), a game
    file that can't be downloaded (RA-A06), starting offline with every game file stored (also chunks that load
    later: the test hall opens offline too), and the paint screen (paint the whole robot, stripes on and off, one
    tapped part, a dragged colour, saved and shown again after a reload), memory after many paints and many trips to
@@ -19,7 +20,8 @@
    gift with calm motion), the opening show (it plays after "Byrja" while the buttons wait, a tap skips it, left alone
    it ends with Hannes's line, with calm motion it is the short version), the build screen (a part dragged onto a
    glowing ring and added with the show, one let go elsewhere, tap-tap, the round menu's turn, mirror, take off and
-   info, undo, the limits Hannes explains, saved after a reload), wiring mode (pull a wire out, lay it by drag and by
+   info, undo, the limits Hannes explains, saved after a reload; a servo put on shows its motion arrow, which fades
+   by itself and changes nothing saved; woken there, Hannes explains the chosen part), wiring mode (pull a wire out, lay it by drag and by
    tap-tap, Hannes's hint, undo, saved, the hall drives on it), the garage (a card per robot with its picture, a new
    robot from a base, a typed name and the name machine, switching robots, a copy, the bin, a share code copied and
    pasted back in, a broken code, the 12-robot limit, the last robot, a robot from a newer game), phone mode (upright
@@ -289,7 +291,26 @@ try {
   await page.click('#hannesName');
   ok((await name()).join('') === T.hannes, 'tapping the name again folds it');
   await page.click('#hannesChip');
-  ok(!await page.locator('#hannesChip.show').count(), 'tapping the chip sends the message away');
+  ok(!await page.locator('#hannesChip.show').count() && await page.locator('#hannesOrb').isVisible(), 'tapping the chip folds it into the orb at once');
+  // his panel (a tap on the orb): "Hvíldu þig" sends him to rest (saved); a tap on the resting orb wakes him ("Ég er
+  // hér!") and he explains what is on the screen; "Útskýrðu aftur" says the last tip again
+  /** Hannes's help record in the save (after the game's short save delay; up to 5 s until want(help) holds). */
+  const savedHelp = want => fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.help ?? null, KEY), want);
+  await page.click('#hannesOrb');
+  ok(await page.locator('#hannesPanel').isVisible() && await page.locator('#hannesPanel button').count() === 2, "a tap on the orb opens Hannes's panel: two big buttons");
+  await page.click('#hannesPanel [data-do="rest"]');
+  ok(await page.locator('#hannes.resting').count() === 1 && await page.locator('#hannesPanel').isHidden() && await page.locator('#hannesText').textContent() === T.hannesSays.resting,
+    '"Hvíldu þig": he rests (dim orb, eyes closed) and says how to call him back');
+  ok((await savedHelp(h => h?.rest === true))?.rest === true, 'his rest is saved');
+  await page.click('#hannesOrb');
+  ok(await page.locator('#hannes.resting').count() === 0 && await page.locator('#hannesText').textContent() === T.hannesSays.awake, 'a tap on the resting orb wakes him: "Ég er hér!"');
+  await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.explainShop, { timeout: 5000 }).catch(() => {});
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.explainShop, 'then he explains what is on the screen (the workshop)');
+  await page.click('#hannesChip');
+  await page.click('#hannesOrb');
+  await page.click('#hannesPanel [data-do="again"]');
+  ok(await page.locator('#hannesChip.show').count() === 1 && await page.locator('#hannesText').textContent() === T.hannesSays.explainShop, '"Útskýrðu aftur" says the last tip again');
+  ok((await savedHelp(h => h?.rest === false))?.rest === false, 'awake again is saved too');
   await page.waitForTimeout(500);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, 'Hannes causes no errors');
 
@@ -402,7 +423,9 @@ try {
   await pick(page, 'vibration', '2');
   await pick(page, 'sound', '0');
   await pick(page, 'font', 'andika');
+  await pick(page, 'help', 'little');
   await page.waitForTimeout(400);
+  ok(await page.locator('#hannes.resting').count() === 1, '"Hjálp Hannesar: lítil" sends Hannes to rest at once');
   ok(await page.evaluate(() => document.documentElement.dataset.font === 'andika' && getComputedStyle(document.getElementById('fontSample')).fontFamily.includes('Andika')),
     'choosing a reading font changes the text at once');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
@@ -417,6 +440,11 @@ try {
     && await chosen(page, 'music') === '0' && await chosen(page, 'musicVolume') === '0.4'
     && await chosen(page, 'font') === 'andika' && await page.evaluate(() => document.documentElement.dataset.font) === 'andika',
     'after a reload the menu shows the saved settings, in the chosen font');
+  ok(await chosen(page, 'help') === 'little' && await page.locator('#hannes.resting').count() === 1
+    && (await page.evaluate(k => JSON.parse(localStorage.getItem(k)).help.level, KEY)) === 'little', 'help "lítil" is saved, and Hannes starts the game resting');
+  await pick(page, 'help', 'normal');
+  await page.waitForTimeout(400);
+  ok(await page.locator('#hannes.resting').count() === 0, 'help "venjuleg" wakes him again');
 
   // 8. every sound, rendered offline: below the limiter's knee (0.6, so a single sound never leans on it), loud enough
   //    to hear, and fading out within its stated length (the hum keeps going to the end)
@@ -467,6 +495,17 @@ try {
   ok(await page.evaluate(k => localStorage.getItem(k + '.broken'), KEY) === '{oops', 'the damaged save is parked in .broken');
   await page.evaluate(() => dispatchEvent(new Event('pagehide')));
   ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).lastBackup, KEY) === '2026-11-30T12:00:00.000Z', 'the backup copy was loaded and saved');
+  await page.context().close();
+
+  // 11b. a save from before Hannes's help (0.3.3: no `help`) starts as always: his robot kept, help at its defaults
+  page = await newPage(browser, { date: QUIET_DAY });
+  const { help: _, ...older } = freshState();
+  await seed(page, url, { [KEY]: JSON.stringify({ ...older, robots: [{ ...starterRobotData(), id: 'r-old', name: 'Gamli' }] }) });
+  await start(page);
+  await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+  const upgraded = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
+  ok(upgraded.robots[0]?.name === 'Gamli' && JSON.stringify(upgraded.help) === JSON.stringify(freshState().help) && await page.locator('#hannes.resting').count() === 0
+    && (await codes(page)).length === 0 && consoleErrors(page).length === 0, `an older save without help: the robot is kept, help gets its defaults, no errors (${JSON.stringify(upgraded.help)})`);
   await page.context().close();
 
   // 12. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)
@@ -846,6 +885,24 @@ try {
   const kept = await page.evaluate(async () => (await (await caches.open('robotami-pictures')).keys()).filter(r => r.url.includes(`/pictures/${RA.build}/`)).length);
   ok(kept === PARTS.all().length && await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)),
     `the tray's pictures are kept between starts, one per part of this build (${kept}), and shown again after the reload`);
+  // the motion arrow: a servo put on shows how it turns (the arrow round its axis and a wiggle), only to look at – the
+  // save stays as it was – and fades by itself; asked, Hannes explains the chosen part with the same arrow
+  const servoSpots = await sweepSockets(page, 'servo-disk');
+  await page.mouse.move(...(servoSpots.get('1:front') ?? [...servoSpots.values()][0]), { steps: 3 });
+  await page.mouse.up();
+  await showDone();
+  const servo = (await savedRobot()).parts.at(-1);
+  await page.waitForFunction(n => document.getElementById('build').dataset.motion === n, String(servo.n), { timeout: 5000 }).catch(() => {});
+  ok(servo.part === 'servo-disk' && await built('motion') === String(servo.n), `a servo put on shows its motion arrow (part ${servo.n})`);
+  const withServo = JSON.stringify(await savedRobot());
+  await page.waitForFunction(() => !('motion' in document.getElementById('build').dataset), null, { timeout: 9000 }).catch(() => {});
+  ok(await built('motion') === null && JSON.stringify(await savedRobot()) === withServo, 'the arrow fades by itself, and the saved robot is just as it was');
+  ok(await tapPart(servo.n) && await built('motion') === String(servo.n), 'a tap on the servo shows its arrow again');
+  await page.click('#hannesOrb');
+  await page.click('#hannesPanel [data-do="rest"]');
+  await page.click('#hannesOrb');
+  await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.partDoes['servo-disk'], { timeout: 5000 }).catch(() => {});
+  ok(await says() === T.partDoes['servo-disk'] && await built('motion') === String(servo.n), 'woken in the build screen, Hannes explains the chosen part, with its arrow');
   await page.click('#buildOpen');
   ok(await page.locator('#build').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the build screen');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);

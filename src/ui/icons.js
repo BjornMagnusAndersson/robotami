@@ -99,6 +99,10 @@ export const ICONS = {
   slots: '<rect x="3" y="11" width="35" height="27" rx="5"/><path d="M15 11v27M26 11v27M38 20h5V9"/><circle class="f" cx="43" cy="7" r="3.5"/><path class="thick" d="M7 22h4M18.5 22h4M30 22h4"/><path d="M7 29h4M18.5 29h4M30 29h4"/>',
   pencil: '<path d="M32 7l9 9-24 24-11 2 2-11Z"/><path d="M27 12l9 9"/>',
   unknown: '<circle cx="24" cy="24" r="19"/><path class="thick" d="M17.5 19a6.5 6.5 0 1 1 9.5 5.8c-2 1-3 2.4-3 4.7v1"/><circle class="f" cx="24" cy="36.5" r="2.8"/>',
+  // a speech bubble with a round arrow in it: "say it again"
+  again: '<path d="M9 7h30a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H23l-10 8v-8H9a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4Z"/><path class="thick" d="M31 21a7 7 0 1 1-2.6-5.4"/><path class="f" d="M32.5 10.5l.6 8.4-8.2-1.6Z"/>',
+  // a sleepy Z, z, z rising: "have a rest"
+  sleep: '<path class="thick" d="M6 26h14L6 42h14"/><path d="M24 15h10L24 27h10M37 5h7l-7 8h7"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */
