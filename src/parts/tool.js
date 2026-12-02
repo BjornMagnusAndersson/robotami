@@ -2,7 +2,7 @@
    Tool family (Armar og verkfæri): arms and the things on their ends.
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
-import { at, box, roundBox, cylinder, roundCylinder, piston, bolts } from '../gfx/shapes.js';
+import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, rod, tyre, lathe } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
 import { glow, metal, rubber } from '../gfx/paint.js';
@@ -105,5 +105,360 @@ PARTS.add({
       g.add(linkGroup(name, CLAW[name]).add(bakePiece(`claw:${name}`, paint => fingerShapes(paint, side), look)));
     }
     return g;
+  },
+});
+
+/*
+ * Langur armur (long arm): the short arm's big brother, twice as long – more reach, but a load at its end pulls
+ * twice as hard on the servo that lifts it. A long candy armour sleeve on a metal core, a metal elbow band with a light
+ * ring round its middle, round collars at both ends (a light ring under the far one), a long piston on each side and a
+ * cable conduit clipped up its back. The socket is on the far collar. Paint: main = the sleeve; metal = core, collars,
+ * elbow band, pistons, conduit and bolts; stripe = along the sleeve, over its front and down its sides.
+ */
+const LONG = 2.8;                                      // its length, from socket to socket
+const SLEEVE = { size: [0.62, LONG - 0.56, 0.62], bevel: 0.2, run: 'y', face: 'z', loop: false };
+
+/** The long arm's shapes. */
+function longArmShapes(paint) {
+  const g = new Group(), ring = glow(CYAN, 2);
+  g.add(at(box(0.4, LONG - 0.3, 0.4, paint.metal), 0, LONG / 2, 0));                      // core
+  for (const y of [0.1, LONG - 0.1]) g.add(at(roundCylinder(0.45, 0.2, paint.metal, 0.07, 12), 0, y, 0));   // end collars
+  g.add(at(cylinder(0.39, 0.03, ring, 12), 0, LONG - 0.23, 0));                           // the far collar's light ring
+  g.add(at(roundBox(...SLEEVE.size, paint.main, SLEEVE.bevel, 2), 0, LONG / 2, 0));      // sleeve
+  g.add(at(roundCylinder(0.43, 0.26, paint.metal, 0.07, 12), 0, LONG / 2, 0));           // elbow band
+  g.add(at(cylinder(0.45, 0.04, ring, 12), 0, LONG / 2, 0));                             // its light ring
+  for (const s of [1, -1]) g.add(piston([s * 0.42, 0.2, 0], [s * 0.42, LONG - 0.2, 0], 0.075, paint.metal, metal('chrome')));
+  g.add(rod([0, 0.3, -0.4], [0, LONG - 0.3, -0.4], 0.07, paint.metal, 8));                // cable conduit up the back
+  for (const y of [0.55, LONG - 0.55]) g.add(at(box(0.26, 0.1, 0.12, paint.metal), 0, y, -0.36));   // its clips
+  g.add(bolts([[0.18, 0.55, 0.31, 'z'], [-0.18, 0.55, 0.31, 'z'], [0.18, LONG - 0.55, 0.31, 'z'], [-0.18, LONG - 0.55, 0.31, 'z']], paint.metal, 0.08));
+  return g;
+}
+
+PARTS.add({
+  id: 'arm-long', family: 'tool', mass: 0.4, power: 'none',
+  paint: { main: 'emerald', metal: 'steel', stripe: null },
+  stripeZones: ['band'],
+  size: [0.95, LONG, 0.95],
+  sockets: [{ id: 'end', pos: [0, LONG, 0], normal: [0, 1, 0], size: 's' }],
+  collider: [{ type: 'box', size: [0.72, LONG, 0.72], pos: [0, LONG / 2, 0] }],
+  /** The long arm's meshes (no moving pieces). */
+  build(look) {
+    const g = bakePiece('arm-long', longArmShapes, look);
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, SLEEVE), 0, LONG / 2, 0));
+    return g;
+  },
+});
+
+/*
+ * Snúningsdiskur (turntable), a robot's waist: a wide, low candy drum on a bolted metal base plate with a motor pod
+ * at the back (the power port) whose little pinion gear drives a big geared metal disk. The disk sits on a glowing
+ * bearing and turns about the part's +Y to an angle (±90°) and holds it – whatever sits on its top socket turns with
+ * it. A candy top with a metal hub, a glowing core and a glowing arrow pointing to its front, so you can see which way
+ * it faces. Paint: main = drum, motor pod and the disk's top; metal = base plate, pinion, disk, gear teeth, hub, gland
+ * and bolts.
+ */
+const TABLE = { pivot: 0.42, r: 1.0, h: 0.22 };        // the disk: its pivot height, radius and thickness
+const TABLE_TOP = TABLE.h + 0.05;                       // the top of the candy top and the hub, above the pivot (the top socket)
+const TEETH = 24;                                       // gear teeth round the disk
+
+/** The turntable's fixed shapes: base plate, drum, glowing bearing, motor pod with its pinion gear, gland, bolts. */
+function tableBaseShapes(paint) {
+  const g = new Group();
+  g.add(at(roundCylinder(1.15, 0.12, paint.metal, 0.04, 16), 0, 0.06, 0));               // base plate
+  g.add(at(roundCylinder(0.98, 0.26, paint.main, 0.08, 24), 0, 0.25, 0));                // drum
+  g.add(at(cylinder(1.0, 0.04, glow(CYAN, 3), 24), 0, TABLE.pivot - 0.03, 0));           // glowing bearing
+  g.add(at(roundBox(0.62, 0.3, 0.4, paint.main, 0.1, 1), 0, 0.27, -1.0));               // motor pod at the back
+  g.add(at(cylinder(0.17, 0.2, paint.metal, 8), 0, TABLE.pivot + 0.1, -1.25));            // its pinion gear, in the disk's teeth
+  g.add(at(cylinder(0.1, 0.18, paint.metal, 8), 0, 0.27, -1.24, QUARTER, 0, 0));          // cable gland (power in)
+  g.add(bolts([0, 1, 2, 3].map(i => [Math.cos((i + 0.5) * QUARTER) * 1.06, 0.12, Math.sin((i + 0.5) * QUARTER) * 1.06]), paint.metal, 0.07));
+  return g;
+}
+
+/** The turning disk's shapes round its pivot: geared disk, candy top, hub with its glowing core, glowing arrow, bolts. */
+function tableDiskShapes(paint) {
+  const g = new Group();
+  g.add(at(roundCylinder(TABLE.r, TABLE.h, paint.metal, 0.07, 24), 0, TABLE.h / 2, 0));  // disk
+  for (let i = 0; i < TEETH; i++) {                                                       // gear teeth round its rim
+    const a = (i / TEETH) * Math.PI * 2;
+    g.add(at(box(0.16, 0.16, 0.12, paint.metal), Math.cos(a) * (TABLE.r + 0.04), TABLE.h / 2, Math.sin(a) * (TABLE.r + 0.04), 0, -a, 0));
+  }
+  g.add(at(cylinder(0.86, 0.06, paint.main, 24), 0, TABLE_TOP - 0.03, 0));               // candy top
+  g.add(at(cylinder(0.32, 0.06, paint.metal, 16), 0, TABLE_TOP - 0.025, 0));              // hub
+  g.add(at(cylinder(0.18, 0.06, glow(CYAN, 3), 16), 0, TABLE_TOP - 0.02, 0));             // its glowing core
+  g.add(at(box(0.1, 0.03, 0.42, glow(CYAN, 3)), 0, TABLE_TOP, 0.58));                     // glowing arrow to the front…
+  for (const s of [1, -1]) g.add(at(box(0.08, 0.03, 0.27, glow(CYAN, 3)), s * 0.075, TABLE_TOP, 0.76, 0, -s * 0.69, 0));   // …and its head
+  g.add(bolts([[0.62, TABLE_TOP, 0], [-0.62, TABLE_TOP, 0], [0, TABLE_TOP, -0.62]], paint.metal, 0.08));
+  return g;
+}
+
+const TURNTABLE = {
+  table: {
+    pos: [0, TABLE.pivot, 0], axis: [0, 1, 0], joint: 'servo', mass: 0.2, limits: [-QUARTER, QUARTER], speed: 0.6,
+    collider: [{ type: 'cylinder', r: TABLE.r + 0.1, h: TABLE_TOP, pos: [0, TABLE_TOP / 2, 0] }],
+  },
+};
+PARTS.add({
+  id: 'turntable', family: 'tool', mass: 0.4, power: 'servo', level: 1, draw: 1,
+  paint: { main: 'topaz', metal: 'steel', stripe: null },
+  size: [2.35, TABLE.pivot + TABLE_TOP, 2.9],
+  sockets: [{ id: 'top', pos: [0, TABLE.pivot + TABLE_TOP, 0], normal: [0, 1, 0], size: 'l', link: 'table' }],
+  collider: [{ type: 'cylinder', r: 1.1, h: TABLE.pivot, pos: [0, TABLE.pivot / 2, 0] }, { type: 'box', size: [0.62, 0.3, 0.45], pos: [0, 0.27, -1.05] }],
+  links: TURNTABLE,
+  port: [0, 0.27, -1.33], portDir: [0, 0, -1],
+  sparkPoint: [0, 0.4, 1.0], smokePoint: [0, 0.5, -1.0],
+  /** The turntable's meshes; the disk goes in the child named 'table'. */
+  build(look) {
+    const g = bakePiece('turntable', tableBaseShapes, look);
+    g.add(linkGroup('table', TURNTABLE.table).add(bakePiece('turntable:table', tableDiskShapes, look)));
+    return g;
+  },
+});
+
+/*
+ * Gripur (gripper), a parallel two-jaw gripper for boxes: a wide candy carriage on a metal wrist with a glowing ring,
+ * a metal guide rail with a glowing seam on top, two hydraulic pistons on its face pushing out to the jaw housings at
+ * its ends, and the claw family's gold hexagon with its glowing core in the middle. Two tall jaws with black rubber
+ * pads inside swing on knuckle axles in the housings: they stay nearly upright as they open and close, so they clamp
+ * a crate's flat sides (each jaw is its own moving piece, geared three times as strong as a claw finger: a crate is
+ * heavy). Paint: main = carriage and jaws; metal = wrist, rail, housings, knuckles, pistons, tips and bolts.
+ */
+const JAW_X = 1.15;                                     // the jaws' knuckles, this far out to each side
+
+/** A gripper jaw link on the knuckle at side (1 = left, +X). Positive angles open it (it swings outward). */
+const jaw = side => ({
+  pos: [side * JAW_X, 0.6, 0], axis: [0, 0, -side], joint: 'finger', mass: 0.1, limits: [-0.1, 0.35], strength: 3,
+  collider: [{ type: 'box', size: [0.44, 1.75, 0.7], pos: [-side * 0.08, 0.95, 0] }],
+});
+const GRIPPER = { jawL: jaw(1), jawR: jaw(-1) };
+
+/** The carriage's fixed shapes: wrist and its light ring, carriage, rail and seam, housings, pistons, hexagon, bolts. */
+function carriageShapes(paint) {
+  const g = new Group(), chrome = metal('chrome');
+  g.add(at(cylinder(0.42, 0.22, paint.metal, 12), 0, 0.11, 0));                         // wrist
+  g.add(at(cylinder(0.38, 0.04, glow(CYAN, 3), 12), 0, 0.24, 0));                        // its light ring
+  g.add(at(roundBox(2.0, 0.5, 0.78, paint.main, 0.16, 2), 0, 0.5, 0));                  // carriage
+  g.add(at(box(1.7, 0.12, 0.3, paint.metal), 0, 0.79, 0));                               // guide rail
+  g.add(at(box(1.4, 0.04, 0.32, glow(CYAN, 3)), 0, 0.79, 0));                            // its glowing seam
+  for (const s of [1, -1]) {
+    g.add(at(roundBox(0.34, 0.66, 0.9, paint.metal, 0.1, 1), s * JAW_X, 0.53, 0));     // jaw housing
+    g.add(piston([s * 0.22, 0.5, 0.42], [s * 0.96, 0.5, 0.42], 0.07, paint.metal, chrome));   // the jaw's piston
+  }
+  g.add(at(cylinder(0.2, 0.05, metal('gold'), 6), 0, 0.5, 0.41, QUARTER, 0, 0));        // gold hexagon
+  g.add(at(cylinder(0.12, 0.05, glow(CYAN, 3), 6), 0, 0.5, 0.43, QUARTER, 0, 0));       // its glowing core
+  g.add(at(cylinder(0.1, 0.16, paint.metal, 8), 0, 0.5, -0.45, QUARTER, 0, 0));          // cable gland (power in)
+  g.add(bolts([[0.62, 0.64, 0.4, 'z'], [-0.62, 0.64, 0.4, 'z']], paint.metal, 0.08));
+  return g;
+}
+
+/** One jaw's shapes round its knuckle: knuckle, candy jaw, rubber pad inside, metal tip, a grip light outside. */
+function jawShapes(paint, side) {
+  const g = new Group();
+  g.add(at(cylinder(0.2, 0.96, paint.metal, 12), 0, 0, 0, QUARTER, 0, 0));               // knuckle axle
+  g.add(at(roundBox(0.38, 1.56, 0.66, paint.main, 0.14, 2), -side * 0.06, 0.92, 0));     // jaw
+  g.add(at(box(0.08, 1.0, 0.56, rubber()), -side * 0.27, 1.15, 0));                      // grip pad
+  g.add(at(roundBox(0.44, 0.22, 0.7, paint.metal, 0.08, 1), -side * 0.06, 1.72, 0));    // tip
+  g.add(at(box(0.04, 0.5, 0.08, glow(CYAN, 3)), side * 0.14, 1.05, 0.2));                // grip light, outside
+  return g;
+}
+
+PARTS.add({
+  id: 'gripper', family: 'tool', mass: 0.3, power: 'claw', level: 1, draw: 1,
+  paint: { main: 'sapphire', metal: 'brass', stripe: null },
+  size: [2.65, 2.45, 1.0],
+  sockets: [],
+  collider: [{ type: 'box', size: [2.6, 0.8, 0.9], pos: [0, 0.4, 0] }],
+  links: GRIPPER,
+  port: [0, 0.5, -0.53], portDir: [0, 0, -1],
+  sparkPoint: [0, 0.9, 0.3], smokePoint: [0, 0.8, -0.4],
+  /** The gripper's meshes; each jaw goes in a child named like its link. */
+  build(look) {
+    const g = bakePiece('gripper', carriageShapes, look);
+    for (const [name, side] of [['jawL', 1], ['jawR', -1]]) {
+      g.add(linkGroup(name, GRIPPER[name]).add(bakePiece(`gripper:${name}`, paint => jawShapes(paint, side), look)));
+    }
+    return g;
+  },
+});
+
+/*
+ * Skófla (scoop), an unpowered bucket that pushes and carries balls: a metal mounting bracket, a candy back wall, a
+ * candy floor sticking straight out from the socket with a rounded metal lip studded with round metal nubs, and two
+ * stepped candy cheeks (tall at the back, low at the front, like a digger's bucket). Two pistons brace the back wall,
+ * metal skid bars run under the floor and a glowing seam lines the inside crease. Its floor lies just under the
+ * socket, so on a low body's front it skims the ground. Paint: main = back wall, floor and cheeks; metal = bracket,
+ * lip, nubs, skids and pistons; stripe = across the back wall, inside the bucket.
+ */
+const SCOOP = { w: 2.3, deep: 1.7, floor: 0.15, top: -1.05, step: -0.4 };   // width, floor length; z of floor, wall top, cheek step
+const SCOOP_WALL = { size: [SCOOP.w, 0.2, SCOOP.floor - SCOOP.top + 0.1], bevel: 0.08, run: 'z', face: 'y', loop: false };
+
+/** The scoop's shapes. */
+function scoopShapes(paint) {
+  const g = new Group(), chrome = metal('chrome'), half = SCOOP.w / 2, mid = (SCOOP.floor + SCOOP.top) / 2;
+  const wallY = 0.3, floorY = wallY + SCOOP.deep / 2, back = 0.8;                                    // back = how far the tall cheek reaches
+  g.add(at(roundBox(0.9, 0.2, 0.5, paint.metal, 0.06, 1), 0, 0.1, -0.05));                         // bracket
+  g.add(at(roundBox(...SCOOP_WALL.size, paint.main, SCOOP_WALL.bevel, 2), 0, wallY, mid));            // back wall
+  g.add(at(roundBox(SCOOP.w, SCOOP.deep, 0.16, paint.main, 0.07, 2), 0, floorY, SCOOP.floor));      // floor
+  g.add(at(roundBox(SCOOP.w + 0.04, 0.2, 0.24, paint.metal, 0.09, 1), 0, wallY + SCOOP.deep, SCOOP.floor - 0.02));   // lip
+  g.add(bolts([-0.8, -0.4, 0, 0.4, 0.8].map(x => [x, wallY + SCOOP.deep + 0.1, SCOOP.floor - 0.02, 'y']), paint.metal, 0.1));   // its nubs
+  g.add(at(box(SCOOP.w - 0.4, 0.04, 0.04, glow(CYAN, 3)), 0, wallY + 0.12, SCOOP.floor - 0.1));       // glowing seam in the crease
+  for (const s of [1, -1]) {
+    const x = s * (half - 0.08);
+    g.add(at(roundBox(0.16, SCOOP.deep, SCOOP.floor - SCOOP.step, paint.main, 0.07, 1), x, floorY, (SCOOP.floor + SCOOP.step) / 2));   // low cheek
+    g.add(at(roundBox(0.16, back, SCOOP.step - SCOOP.top + 0.1, paint.main, 0.07, 1), x, wallY + back / 2, (SCOOP.step + SCOOP.top) / 2 + 0.05));   // tall cheek
+    g.add(at(box(0.12, SCOOP.deep - 0.2, 0.08, paint.metal), s * 0.6, floorY, SCOOP.floor + 0.12));       // skid bar under the floor
+    g.add(piston([s * 0.35, 0.12, -0.25], [s * 0.6, wallY - 0.1, SCOOP.top + 0.25], 0.06, paint.metal, chrome));   // wall brace
+  }
+  return g;
+}
+
+PARTS.add({
+  id: 'scoop', family: 'tool', mass: 0.3, power: 'none',
+  paint: { main: 'citrine', metal: 'gunmetal', stripe: null },
+  stripeZones: ['side'],
+  size: [2.4, 2.15, 2.3],
+  sockets: [],
+  collider: [
+    { type: 'box', size: [SCOOP.w, 0.4, SCOOP.floor - SCOOP.top + 0.1], pos: [0, 0.2, (SCOOP.floor + SCOOP.top) / 2] },    // bracket and back wall
+    { type: 'box', size: [SCOOP.w, SCOOP.deep, 0.24], pos: [0, 0.3 + SCOOP.deep / 2, SCOOP.floor] },                    // floor and lip
+    ...[1, -1].map(s => ({ type: 'box', size: [0.2, SCOOP.deep, SCOOP.floor - SCOOP.top], pos: [s * (SCOOP.w / 2 - 0.08), 0.3 + SCOOP.deep / 2, (SCOOP.floor + SCOOP.top) / 2] })),
+  ],
+  hitZone: { pos: [0, 1.2, SCOOP.floor], r: 1.1 },
+  /** The scoop's meshes (no moving pieces). */
+  build(look) {
+    const g = bakePiece('scoop', scoopShapes, look);
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, SCOOP_WALL), 0, 0.3, (SCOOP.floor + SCOOP.top) / 2));
+    return g;
+  },
+});
+
+/*
+ * Flipi (flipper), a fight tool: a strong, fast servo in a candy housing swings a big candy plate on a metal hinge.
+ * At rest the plate lies folded against the housing (on a robot's front it stands up like a shield); the arm buttons
+ * swing it out flat and snap it back hard, so whatever lies on it is flipped into the air. Its servo is geared eight
+ * times as fast and three times as strong as a Servó. Metal rails, a rounded metal lip and two glowing slots on the
+ * plate, hinge cheeks and pistons on the housing. Paint: main = housing and plate; metal = hinge, cheeks, rails, lip,
+ * pistons and bolts; stripe = along the plate.
+ */
+const HINGE = [0, 0.62, 0.12];                         // the plate's hinge (it turns about the part's X axis)
+const PLATE = { size: [1.9, 0.18, 2.0], bevel: 0.08, run: 'z', face: 'y', loop: false };
+
+/** The flipper's fixed shapes: housing, hinge cheeks, side pistons, glowing seam, gland, bolts. */
+function flipperBaseShapes(paint) {
+  const g = new Group(), chrome = metal('chrome');
+  g.add(at(roundBox(1.4, 0.44, 1.0, paint.main, 0.16, 2), 0, 0.22, -0.3));               // housing
+  for (const s of [1, -1]) {
+    g.add(at(roundBox(0.16, 0.5, 0.44, paint.metal, 0.06, 1), s * 0.62, 0.55, HINGE[2]));   // hinge cheek
+    g.add(piston([s * 0.78, 0.16, -0.72], [s * 0.78, 0.52, -0.02], 0.07, paint.metal, chrome));   // ram up to the hinge
+  }
+  g.add(at(box(1.0, 0.04, 0.5, glow(CYAN, 2)), 0, 0.445, -0.4));                        // glowing seam on top
+  g.add(at(cylinder(0.1, 0.18, paint.metal, 8), 0, 0.22, -0.86, QUARTER, 0, 0));         // cable gland (power in)
+  g.add(bolts([[0.5, 0.44, -0.7], [-0.5, 0.44, -0.7], [0.5, 0.44, 0.05], [-0.5, 0.44, 0.05]], paint.metal, 0.08));
+  return g;
+}
+
+/** The plate's shapes round its hinge: knuckle, plate, rails, lip, glowing slots, bolts. */
+function flipperPlateShapes(paint) {
+  const g = new Group(), z = -PLATE.size[2] / 2 + 0.05;
+  g.add(at(cylinder(0.17, 1.06, paint.metal, 12), 0, 0, 0, 0, 0, QUARTER));              // hinge knuckle
+  g.add(at(roundBox(...PLATE.size, paint.main, PLATE.bevel, 2), 0, 0, z));               // plate
+  for (const s of [1, -1]) g.add(at(box(0.16, 0.08, 1.7, paint.metal), s * 0.72, 0.1, z));   // rails
+  g.add(at(roundBox(1.94, 0.24, 0.22, paint.metal, 0.1, 1), 0, 0, z - 0.95));            // lip
+  for (const s of [1, -1]) g.add(at(box(0.36, 0.03, 0.08, glow(CYAN, 3)), s * 0.3, 0.1, -0.35));   // glowing slots
+  g.add(bolts([[0.4, 0.1, -1.6], [-0.4, 0.1, -1.6], [0.4, 0.1, -0.7], [-0.4, 0.1, -0.7]], paint.metal, 0.07));
+  return g;
+}
+
+const FLIPPER = {
+  plate: {
+    pos: HINGE, axis: [1, 0, 0], joint: 'servo', mass: 0.25, limits: [0, 1.5], speed: 8, strength: 3,
+    collider: [{ type: 'box', size: [1.94, 0.24, 2.1], pos: [0, 0, -PLATE.size[2] / 2 + 0.01] }],
+  },
+};
+PARTS.add({
+  id: 'flipper', family: 'tool', mass: 0.45, power: 'servo', level: 2, draw: 2,
+  paint: { main: 'ruby', metal: 'gunmetal', stripe: null },
+  stripeZones: ['top'],
+  size: [2.0, 0.8, 3.95],
+  sockets: [],
+  collider: [{ type: 'box', size: [1.4, 0.5, 1.0], pos: [0, 0.25, -0.3] }],
+  links: FLIPPER,
+  port: [0, 0.22, -0.95], portDir: [0, 0, -1],
+  sparkPoint: [0, 0.5, 0.1], smokePoint: [0, 0.4, -0.7],
+  hitZone: { link: 'plate', pos: [0, 0.1, -1.0], r: 1.1 },
+  /** The flipper's meshes; the plate goes in the child named 'plate'. */
+  build(look) {
+    const g = bakePiece('flipper', flipperBaseShapes, look);
+    const plate = linkGroup('plate', FLIPPER.plate).add(bakePiece('flipper:plate', flipperPlateShapes, look));
+    if (look.stripe) plate.add(at(stripes(look.pattern, look.stripe, PLATE), 0, 0, -PLATE.size[2] / 2 + 0.05));
+    return g.add(plate);
+  },
+});
+
+/*
+ * Snúður (spinner), a fight tool: a motor drum with cooling fins and a glowing ring on a bolted flange spins a fat
+ * candy bar with metal end caps wrapped in round black rubber bumpers – it bonks things away, nothing cuts. It spins
+ * by itself while it has power (pull its wire out to stop it). Paint: main = motor drum and bar; metal = flange, fins,
+ * hub, end caps, gland and bolts; stripe = along the bar.
+ */
+const ROTOR = 0.42;                                     // the rotor's pivot, above the socket
+const BAR = { size: [1.44, 0.26, 0.46], bevel: 0.1, run: 'x', face: 'y', loop: false };
+const END = 0.72;                                       // the bumpers' middles, this far out from the axle
+
+/** The spinner's fixed shapes: flange, motor drum, fins, light ring, gland, bolts. */
+function spinnerBaseShapes(paint) {
+  const g = new Group();
+  g.add(at(roundCylinder(0.52, 0.1, paint.metal, 0.04, 12), 0, 0.05, 0));                // flange
+  g.add(at(roundCylinder(0.38, 0.28, paint.main, 0.07, 16), 0, 0.24, 0));                // motor drum
+  for (let i = 0; i < 6; i++) {                                                            // cooling fins
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    g.add(at(box(0.12, 0.22, 0.05, paint.metal), Math.cos(a) * 0.42, 0.22, Math.sin(a) * 0.42, 0, -a, 0));
+  }
+  g.add(at(cylinder(0.41, 0.03, glow(CYAN, 3), 16), 0, 0.38, 0));                        // light ring
+  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.2, -0.46, QUARTER, 0, 0));         // cable gland (power in)
+  g.add(bolts([[0.36, 0.1, 0.36], [-0.36, 0.1, 0.36], [0.36, 0.1, -0.36], [-0.36, 0.1, -0.36]], paint.metal, 0.08));
+  return g;
+}
+
+/** The rotor's shapes round its pivot: hub, bar, end caps with rubber bumpers, gold cap with a glowing core, bolts. */
+function rotorShapes(paint) {
+  const g = new Group(), y = 0.16, dark = rubber();
+  g.add(at(cylinder(0.3, 0.22, paint.metal, 16), 0, 0.11, 0));                           // hub
+  g.add(at(roundBox(...BAR.size, paint.main, BAR.bevel, 2), 0, y, 0));                   // bar
+  for (const s of [1, -1]) {
+    g.add(at(cylinder(0.2, 0.36, paint.metal, 12), s * END, y, 0));                       // end cap
+    g.add(at(tyre(0.28, 0.3, dark, 16), s * END, y, 0));                                    // rubber bumper round it
+  }
+  g.add(at(cylinder(0.17, 0.04, metal('gold'), 6), 0, y + 0.15, 0));                      // gold cap
+  g.add(at(cylinder(0.1, 0.04, glow(CYAN, 3), 6), 0, y + 0.17, 0));                       // its glowing core
+  g.add(bolts([[0.4, y + 0.13, 0], [-0.4, y + 0.13, 0]], paint.metal, 0.07));
+  return g;
+}
+
+const SPINNER = {
+  rotor: {
+    pos: [0, ROTOR, 0], axis: [0, 1, 0], joint: 'spin', mass: 0.3,
+    collider: [
+      { type: 'box', size: [2 * END, 0.3, 0.46], pos: [0, 0.16, 0] },
+      ...[1, -1].map(s => ({ type: 'cylinder', r: 0.28, h: 0.34, pos: [s * END, 0.16, 0] })),
+    ],
+  },
+};
+PARTS.add({
+  id: 'spinner', family: 'tool', mass: 0.3, power: 'tool', level: 2, draw: 2,
+  paint: { main: 'amethyst', metal: 'steel', stripe: null },
+  stripeZones: ['top'],
+  size: [2.05, 0.8, 1.1],
+  sockets: [],
+  collider: [{ type: 'cylinder', r: 0.5, h: ROTOR, pos: [0, ROTOR / 2, 0] }],
+  links: SPINNER,
+  port: [0, 0.2, -0.55], portDir: [0, 0, -1],
+  sparkPoint: [0, 0.6, 0.4], smokePoint: [0, 0.3, -0.4],
+  hitZone: { link: 'rotor', pos: [0, 0.16, 0], r: 1.0 },
+  /** The spinner's meshes; the rotor goes in the child named 'rotor'. */
+  build(look) {
+    const g = bakePiece('spinner', spinnerBaseShapes, look);
+    const rotor = linkGroup('rotor', SPINNER.rotor).add(bakePiece('spinner:rotor', rotorShapes, look));
+    if (look.stripe) rotor.add(at(stripes(look.pattern, look.stripe, BAR), 0, 0.16, 0));
+    return g.add(rotor);
   },
 });
