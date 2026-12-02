@@ -84,6 +84,7 @@ type PartSpec = {
   sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
   port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
+  keepClear?: Collider[];
   build(look: Look): import('three/webgpu').Object3D;
 };
 

@@ -38,7 +38,7 @@ export const lookOf = paint => ({
 });
 
 /** The matrix of a collider shape's own position and turn. */
-const shapeMatrix = s => new Matrix4().compose(new Vector3(...(s.pos || [0, 0, 0])),
+export const shapeMatrix = s => new Matrix4().compose(new Vector3(...(s.pos || [0, 0, 0])),
   new Quaternion().setFromEuler(new Euler(...(s.rot || [0, 0, 0]))), new Vector3(1, 1, 1));
 
 /** True for a mesh that is (or is inside) one of the robot's lights. */

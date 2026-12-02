@@ -3,9 +3,9 @@
    Power cables, drawn: a chunky cable for each wire (a tube along
    the route from src/parts/wires.js) lying on the robot's skin, held
    down by small metal clips with two screws, with a brass sleeve on
-   the battery's gold port, a cable bushing where it crosses a joint,
-   a glowing cyan ring on the part's port (power in) and a plug in
-   it. While power flows, gold pulses run along the cable from the
+   the battery's gold port, a glowing cyan ring on the part's port
+   (power in) and a plug in it. Where a cable crosses a joint it runs
+   hidden through the joint's middle (see wires.js). While power flows, gold pulses run along the cable from the
    battery to the part (drawn by the graphics card, so they cost
    nothing here).
 
@@ -25,7 +25,7 @@ import { uv, time, fract, smoothstep, color, float, uniform, attribute, mix } fr
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundCylinder, lathe, release } from './shapes.js';
 import { METALS } from './paint.js';
-import { wireRoutes, unpluggedPoints, curvePoints, SPAN_SAMPLES, MAX_POINTS, RADIUS, GAP, SLEEVE, PLUG, BUSHING } from '../parts/wires.js';
+import { wireRoutes, unpluggedPoints, curvePoints, SPAN_SAMPLES, MAX_POINTS, RADIUS, GAP, SLEEVE, PLUG } from '../parts/wires.js';
 
 const SIDES = 8;               // corners round the cable
 const PULSE = { spacing: 1.6, speed: 2.4 };   // gold pulses: one every 1.6 units, moving 2.4 units a second (1.5 a second pass a spot)
@@ -46,7 +46,6 @@ const LOOKS = {
   band: { hex: METALS.gunmetal[0], metal: 1, rough: 0.4, glow: [GOLD, 4], powered: 1 },
   ring: { hex: 0x000000, metal: 0, rough: 0.4, glow: [CYAN, 3] },
   sleeve: { hex: METALS.brass[0], metal: 1, rough: METALS.brass[1] },
-  bushing: { hex: METALS.gunmetal[0], metal: 1, rough: METALS.gunmetal[1] },
 };
 /** The look of the clips on a robot whose metal paint is `key` (steel, brass …). */
 function clipLook(key) {
@@ -109,7 +108,6 @@ function clipGeometry() {
 const SHAPES = {
   clip: clipGeometry,
   sleeve: () => roundCylinder(SLEEVE.r, SLEEVE.h, null, 0.08, 20).geometry,
-  bushing: () => roundCylinder(BUSHING.r, BUSHING.h, null, 0.1, 20).geometry,
   ring: () => lathe([[0.17, 0], [0.33, 0], [0.33, 0.07], [0.17, 0.07], [0.17, 0]], null, 20).geometry,
   plug: () => roundCylinder(PLUG.r, PLUG.h, null, 0.08, 20).geometry,
   band: () => roundCylinder(PLUG.r + 0.015, 0.1, null, 0.03, 20).geometry,
@@ -274,14 +272,13 @@ export function createWires(built) {
   const routes = wireRoutes(built), pieces = new Map(), shared = new Set();
   /** Add a piece to the kit of body `key`. Returns it. */
   const add = (key, piece) => { (pieces.get(key) ?? pieces.set(key, []).get(key)).push(piece); return piece; };
-  /** Add a piece several wires may share (a sleeve, a bushing), once per spot. */
+  /** Add a piece several wires may share (a sleeve), once per spot. */
   const once = (key, shape, look, pos, dir) => {
     const spot = `${key}:${pos.toArray().map(v => v.toFixed(3))}`;
     if (!shared.has(spot)) { shared.add(spot); add(key, { wire: -1, shape, look, matrix: standing(local(key, pos), dir) }); }
   };
-  for (const { source, joints } of routes) {
+  for (const { source } of routes) {
     once(source.key, 'sleeve', LOOKS.sleeve, source.pos, source.dir);
-    for (const j of joints) once(j.key, 'bushing', LOOKS.bushing, j.pos, j.axis);
   }
   const clips = clipLook(built.parts[0]?.paint?.metal);
   const wires = routes.map((route, i) => {

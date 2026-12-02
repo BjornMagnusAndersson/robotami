@@ -6,11 +6,14 @@
    A wire runs from the source's gold port to the powered part's port.
    Each port says which way the cable leaves it (portDir). If the
    two ends sit on different moving pieces (the claw on a servo arm),
-   the cable crosses every joint in between on the joint's axis, just
-   outside the parts there – like a real robot's cable at a hinge.
-   That splits the cable into segments, one per rigid group: each
-   segment moves with its own body, so the cable bends at the joint
-   and never has to be worked out again while the robot moves.
+   the cable crosses every joint in between at the joint's pivot, on
+   its axis: it dives into the seam between the turning disk and the
+   part's body and comes out of the seam on the other side, the way
+   real robot arms carry their cables through hollow joints. That
+   splits the cable into segments, one per rigid group: each segment
+   moves with its own body, so the cable bends (hidden) in the joint
+   and never has to be worked out again while the robot moves; and no
+   cable has to cross the space a moving piece swings through.
 
    Cable management (the owner: "no loose spaghetti"): a segment runs
    straight out of its port, then down onto the skin of its own body
@@ -20,10 +23,15 @@
    skinGrid): cubes near the body's skin are pulled onto it, cubes in
    the air cost three times as much, every turn costs a little (so
    runs are long and straight, like tidy wiring), the top and the
-   front cost more than the back, sides and underside, and cubes
-   where a moving piece swings, over a free socket or on top of
-   another cable cost more. Other bodies (they move) and the plugs,
-   sleeves and bushings of every cable are kept clear of.
+   front cost more than the back, sides and underside, a cube over a
+   free socket costs more, and a no-go place costs very much more: a
+   part's face or a tool's working end (the parts say where: keepClear)
+   and where a moving piece swings. Cables going the same way run
+   together as a loom: the one that goes furthest is laid first, and
+   each later one costs less right beside an earlier one (more on top
+   of it), so it rides along the bundle and leaves it at its own port.
+   Other bodies (they move) and the plugs and sleeves of every cable
+   are kept clear of.
    (A later lesson could add cable channels under the armour plates:
    cubes inside a plate that cost less than its skin.)
 
@@ -31,12 +39,12 @@
    shifts, see robot.js), so the same numbers work for every body.
    --------------------------------------------------------------- */
 import { Vector3, Matrix4, Quaternion, Box3, CatmullRomCurve3 } from 'three/webgpu';
+import { shapeMatrix } from './build.js';
 
 export const RADIUS = 0.12;    // the cable's thickness (radius; units: 1 = 10 cm)
 // what is drawn round the cable's ends (src/gfx/cable.js draws them; the routing keeps clear of them)
 export const SLEEVE = { r: 0.22, h: 0.34 };          // the brass sleeve on the power source's port (centred on the port)
 export const PLUG = { r: 0.2, h: 0.44, in: 0.18 };   // the plug in a part's port (its middle `in` out of the port)
-export const BUSHING = { r: 0.27, h: 0.34 };         // where a cable crosses a joint (centred on the crossing, along the axis)
 export const GAP = RADIUS + 0.03;  // a cable on a surface: its middle this far off the skin (it lies on it, a hair off)
 
 const CELL = 0.25;             // the size of the routing grid's cubes
@@ -44,21 +52,27 @@ const SKIN = GAP + 2.4 * CELL; // a cube this near its body's skin is pulled ont
 const SPARE = 0.1;             // other bodies move: they are kept this much further away
 const AIR = 3;                 // a cube of cable in the air costs this much more than one on the skin
 const TURN = 0.4;              // a turn costs as much as this much more cable (long straight runs look tidy)
-const SWEPT = 4;               // a cube where a moving piece swings costs this many times more
-const CROWD = 3;               // a cube on top of another cable costs this many times more (they run side by side)
+const KEEP_OFF = 12;           // a cube in a no-go place (a face, a tool's working end, a moving piece's swing) costs this many times more
+const CROWD = 3;               // a cube on top of another cable costs this many times more …
+const ALONG = 0.5;             // … and one right beside it this much (cables going the same way run together as a loom)
 const SOCKET = 1.5;            // a cube over a free socket costs this much more (parts go there)
+const CREASE = 0.6;            // a cube in a crease (where two shapes meet: the cable tucks into the corner) costs this much
+const MARGIN = 0.2;            // a moving piece's swing reaches this much further round (radians) than its limits
+const LEAVE = 1.5;             // this near its ends a no-go place costs only NEAR_OFF times more (getting out of one its end lies in)
+const NEAR_OFF = 2;
+const ASIDE = 0.3;             // a way out of a joint's seam costs this much more per step round from the ways cables before it took
+const RADIAL = 16;             // the ways a cable may come out of a joint's seam, round its axis
 const BEND = 0.2;              // the radius of a cable's bends on the skin
 const SWING = 0.4;             // the radius of its bends in the air (out of a plug, down onto the skin)
-const LEADS = { source: SLEEVE.h / 2 + 0.1, plug: PLUG.in + PLUG.h / 2 + 0.05, joint: BUSHING.r + 0.1 };   // straight out of each end
+const LEADS = { source: SLEEVE.h / 2 + 0.1, plug: PLUG.in + PLUG.h / 2 + 0.05, joint: 0.3 };   // straight out of each end
 const CLIPS = 1.3;             // clips at most this far apart along a run on the skin
 // the searches for a cable's way (see findWay): how eagerly each heads for the goal, and how many grid cubes it may
 // look at before it gives up (after the last: an arch round the parts, see span)
-const SEARCHES = [[2, 6000], [8, 12000]];
+const SEARCHES = [[2.2, 6000], [8, 12000]];
 
 const LEAD = 0.5;              // the loose cable (span): how far it runs straight out of a port before it bends
 const LIFT = 0.2;              // how much a long span arches up (share of its length), so cables hug over things
 const PULLED = 0.8;            // an unplugged plug hangs this far out of its port
-const CLEAR = 0.45;            // a joint crossing stays this far outside the parts at the joint (room for the cable to pass)
 const ROOM = 0.5;              // a bend that takes a cable round a part keeps this far off its skin
 export const PORT_ZONE = 0.35; // this close to its two ports a cable may touch the parts (it plugs in there)
 const DETOURS = 8;             // at most this many bends are added to one segment to take it round the robot
@@ -161,26 +175,33 @@ function stub(pos, dir, r, h, shift) {
   return solid({ type: 'cylinder', r, h }, at, null, GAP);
 }
 
-/**
- * Where the cable crosses the joint of moving group `link` (a body with a joint): on the joint's axis, on whichever
- * side is clear of the robot first, CLEAR further out. Returns { pos, axis, key }.
- */
-function jointCrossing(built, link) {
-  const pivot = new Vector3().setFromMatrixPosition(link.frame), axis = link.joint.axis, pos = new Vector3();
-  for (let out = 0.1; out < 4; out += 0.05) {
-    for (const side of [1, -1]) {
-      pos.copy(pivot).addScaledVector(axis, side * out);
-      if (!insideRobot(built, pos, CLEAR)) return { pos, axis, key: link.key };
-    }
-  }
-  return { pos, axis, key: link.key };
+/** RADIAL directions at right angles to a joint's axis, evenly round it: the ways a cable may leave its crossing. */
+function radial(axis) {
+  const first = new Vector3().crossVectors(axis, Math.abs(axis.y) < 0.9 ? UP : ACROSS).normalize();
+  return Array.from({ length: RADIAL }, (_, i) => first.clone().applyAxisAngle(axis, (i * 2 * Math.PI) / RADIAL));
 }
 
-/** The direction from joint crossing j towards point p, at right angles to the joint's axis. */
-function across(j, p) {
-  const d = p.clone().sub(j.pos);
-  d.addScaledVector(j.axis, -d.dot(j.axis));
-  return d.lengthSq() > 1e-6 ? d.normalize() : new Vector3(0, 1, 0);
+const zonesOf = new WeakMap();                // per built robot: its no-go zones (see noGoZones)
+/**
+ * The no-go zones of a built robot: the places its parts keep clear of cables (their `keepClear` shapes: a face, a
+ * tool's working end), as shapes ready for point tests (see solid). Made once per built robot.
+ */
+function noGoZones(built) {
+  if (!zonesOf.has(built)) {
+    zonesOf.set(built, built.parts.flatMap(p => (p.def.keepClear ?? []).map(c => solid(c, p.matrix.clone().multiply(shapeMatrix(c)), p.group))));
+  }
+  return zonesOf.get(built);
+}
+
+/**
+ * A test of whether a cable lying at point p in body `key` would be somewhere it must not be: in a no-go zone of any
+ * part (a face, a tool's working end) or where a moving piece hanging from this body swings. (The router may still
+ * pass one when there is no other way; the tests check that it doesn't.)
+ */
+export function offLimits(built, key) {
+  const zones = noGoZones(built), list = solids(built);
+  const sweeps = built.bodies.filter(b => b.parent === key && b.joint).map(b => swept(built, list, b));
+  return p => zones.some(z => within(z, p, GAP)) || sweeps.some(inside => inside(p));
 }
 
 /**
@@ -189,9 +210,10 @@ function across(j, p) {
  * line in robot space (straight runs and small round bends, from the first end to the last); `clips`: where clips
  * hold it, [{ pos, along, up, at }] (along: the way the cable runs, up: out of the surface, at: the number of the
  * point the clip's run starts at). The last segment ends in the plug. source and plug: { pos, dir, key } (the
- * ports); joints: [{ pos, axis, key, back, out }] where the cable crosses a joint (back, out: the ways it comes in
- * and leaves). The same robot always gets the very same routes, so the last few are remembered (the shop and the
- * test hall build the same robot; painting and undo build it again): don't change what comes back.
+ * ports); joints: [{ pos, axis, key }] where the cable crosses a joint (its pivot: from there the cable runs hidden in
+ * the joint to the seam it comes out of). The same robot always gets the very same routes, so the last few are
+ * remembered (the shop and the test hall build the same robot; painting and undo build it again): don't change what
+ * comes back.
  */
 export function wireRoutes(built) {
   const id = JSON.stringify([built.robot.parts.map(({ paint, ...p }) => p), built.robot.wires]);   // paint moves no cable
@@ -203,7 +225,11 @@ export function wireRoutes(built) {
 }
 const routesOf = new Map();                         // robot (its parts and wires, as text) → its routes
 
-/** Work out the routes of every wire of a built robot (see wireRoutes). */
+/**
+ * Work out the routes of every wire of a built robot (see wireRoutes). Cables that go the same way run together as a
+ * loom: they are laid one after another – the ones that go furthest first – each later one running alongside those
+ * already laid and leaving the bundle at its own port; through a joint's seam each comes out at its own spot.
+ */
 function findRoutes(built) {
   const part = n => built.parts.find(p => p.n === n);          // the placed part numbered n
   const bodies = new Map(built.bodies.map(b => [b.key, b])), list = solids(built);
@@ -212,46 +238,63 @@ function findRoutes(built) {
     // the groups between the two ends: up from the source to the shared group, then down to the plug's group
     const up = upPath(bodies, source.key), down = upPath(bodies, plug.key);
     const shared = up.find(k => down.includes(k));
-    const crossings = [...up.slice(0, up.indexOf(shared)), ...down.slice(0, down.indexOf(shared)).reverse()];
-    const joints = crossings.map(k => jointCrossing(built, bodies.get(k)));
-    const stops = [source, ...joints, plug];
-    // at a joint the cable comes in and goes out at right angles to the axis: in from where it was, out towards
-    // where it goes next (the bend between them hides in the joint's cable bushing)
-    const near = s => (s.dir ? s.pos.clone().addScaledVector(s.dir, LEAD) : s.pos);    // a port's point in front of it
-    for (const [i, j] of joints.entries()) {
-      j.back = across(j, near(stops[i]));
-      j.out = across(j, near(stops[i + 2]));
-    }
-    return { from, to, source, plug, joints, crossings, up, stops };
+    const keys = [...up.slice(0, up.indexOf(shared)), ...down.slice(0, down.indexOf(shared)).reverse()];
+    return { from, to, source, plug, keys, up };
   });
+  // the order the cables are laid in: across the most joints first, then the longest
+  const order = plans.map((_, i) => i).sort((a, b) => plans[b].keys.length - plans[a].keys.length
+    || plans[b].source.pos.distanceTo(plans[b].plug.pos) - plans[a].source.pos.distanceTo(plans[a].plug.pos) || a - b);
   // what is drawn at the cables' ends: every cable keeps clear of all of them
-  const ends = plans.flatMap(({ source, plug, joints }) => [
+  const ends = plans.flatMap(({ source, plug }) => [
     stub(source.pos, source.dir, SLEEVE.r, SLEEVE.h, 0),
     stub(plug.pos, plug.dir, PLUG.r, PLUG.in + PLUG.h / 2, (PLUG.in + PLUG.h / 2) / 2),
-    ...joints.map(j => stub(j.pos, j.axis, BUSHING.r, BUSHING.h, 0)),
   ]);
   const grids = new Map();                                       // one routing grid per body, made when first needed
   /** The routing grid of body `key`. */
   const gridOf = key => grids.get(key) ?? grids.set(key, skinGrid(built, key, list, ends)).get(key);
-  return plans.map(({ from, to, source, plug, joints, crossings, up, stops }) => {
+  // the joints cables cross: each pivot, the ways out of its seam, and which of them cables already use (per body)
+  const seams = new Map();
+  /** The seam of joint `key`: { pos, axis, ways, used: body key → the numbers of the ways used there }. */
+  const seamOf = key => seams.get(key) ?? seams.set(key, (link => ({
+    pos: new Vector3().setFromMatrixPosition(link.frame), axis: link.joint.axis, ways: radial(link.joint.axis), used: new Map(),
+  }))(bodies.get(key))).get(key);
+  /** A port as one end of a segment: the cable leaves it straight out along its way out. */
+  const port = (s, length) => ({ pos: s.pos, ways: [{ dir: s.dir, cost: 0 }], length, port: true, seam: null, took: () => {} });
+  /**
+   * Joint `key`'s seam as one end of a segment in body `body`: the cable comes out of it at right angles to the axis,
+   * whichever free way suits (from inside the parts: hidden).
+   */
+  const joint = (key, body) => {
+    const seam = seamOf(key), used = seam.used.get(body) ?? seam.used.set(body, new Set()).get(body);
+    // a way costs a little more the further round it is from those the cables before it took (they come out together)
+    const apart = i => Math.max(0, Math.min(...[...used].map(u => Math.min(Math.abs(i - u), RADIAL - Math.abs(i - u)))) - 1);
+    const ways = seam.ways.map((dir, i) => ({ dir, cost: used.size ? ASIDE * apart(i) : 0 })).filter((_, i) => !used.has(i) || used.size === RADIAL);
+    return { pos: seam.pos, ways, length: LEADS.joint, port: false, seam: seam.axis, took: way => used.add(seam.ways.indexOf(way)) };
+  };
+  const routes = [];
+  for (const i of order) {
+    const { from, to, source, plug, keys, up } = plans[i];
     // each segment moves with the group it lies in: crossing a joint on the way up leads to its parent group,
-    // on the way down into the joint's own group (a point on a joint's axis stays put in both)
-    let key = source.key;
-    const segments = stops.slice(1).map((b, i) => {
-      const a = stops[i];
-      const segment = { key, ...gridOf(key).route(
-        a.pos, a.dir ?? a.out, i === 0 ? LEADS.source : LEADS.joint,
-        b.pos, b.dir ?? b.back, b === plug ? LEADS.plug : LEADS.joint) };
-      if (i < joints.length) key = up.includes(crossings[i]) ? bodies.get(crossings[i]).parent : crossings[i];
+    // on the way down into the joint's own group (its pivot stays put in both)
+    let key = source.key, start = port(source, LEADS.source);
+    const segments = keys.map(k => {
+      const next = up.includes(k) ? bodies.get(k).parent : k;
+      const segment = { key, ...gridOf(key).route(start, joint(k, key)) };
+      key = next;
+      start = joint(k, key);
       return segment;
     });
-    return { from, to, source, plug, joints, segments };
-  });
+    segments.push({ key, ...gridOf(key).route(start, port(plug, LEADS.plug)) });
+    const joints = keys.map(k => ({ pos: seamOf(k).pos, axis: seamOf(k).axis, key: k }));
+    routes[i] = { from, to, source, plug, joints, segments };
+  }
+  return routes;
 }
 
 /* ---------- the routing grid ---------- */
 
 const START = 6;                                   // the "way in" of a first cube (no way yet, so no turn)
+const ON = 2, BESIDE = 1;                          // how an earlier cable lies by a cube (see crowded)
 const probe = new Vector3(), mid = new Vector3();
 
 /**
@@ -279,19 +322,22 @@ function skinGrid(built, key, list, ends) {
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) out.push(n + i * STEPS[0] + j * STEPS[2] + k);
     return out;
   };
-  const sweeps = built.bodies.filter(b => b.parent === key && b.joint).map(b => swept(built, list, b));
+  const off = offLimits(built, key);
   const sockets = freeSockets(built, key);
-  const cubes = new Map();                         // cube number → { at, up, cost } (up: the skin's way out; null in the air) or null (blocked)
+  const cubes = new Map();                         // cube number → { at, up, cost, off } (up: the skin's way out, null in the air; off: in a no-go place) or null (blocked)
   const links = new Map();                         // cube number · 8 + way → whether the cable can go from that cube that way
   const taken = new Map();                         // where earlier cables lie: cube number → [points]
-  const crowds = new Map();                        // cube number → whether an earlier cable lies there (see crowded)
+  const crowds = new Map();                        // cube number → how an earlier cable lies there (see crowded)
 
   /** How far the point is from a place the cable may not be (negative: in one). */
   const room = p => Math.min(nearest(block, p, 1), p.y - floor);
   /** How far the point's cable middle is from lying on the body's skin (0: on it; more: further out); `out`: the way out. */
   const skin = (p, out) => nearest(own, p, SKIN, out);
 
-  /** What a cube is: blocked (null), on the skin ({ at: the spot on the skin, up, cost }) or in the air ({ at, up: null, cost }). */
+  /**
+   * What a cube is: blocked (null), on the skin ({ at: the spot on the skin, up, cost }) or in the air ({ at, up: null,
+   * cost }) – with off: true when it lies in a no-go place (its cost KEEP_OFF times more).
+   */
   function cube(n) {
     if (cubes.has(n)) return cubes.get(n);
     const centre = new Vector3(Math.floor(n / (NY * NZ)), Math.floor(n / NZ) % NY, n % NZ).multiplyScalar(CELL).add(origin);
@@ -302,12 +348,13 @@ function skinGrid(built, key, list, ends) {
         const at = centre.clone(), up = new Vector3();
         for (let i = 0; i < 4; i++) at.addScaledVector(up, -skin(at, up));
         if (Math.abs(skin(at, up)) < 0.02 && room(at) > -0.01) {
-          let cost = 1 + 0.5 * Math.max(0, up.y) + Math.max(0, up.z);   // the top and the front show the most
+          let cost = 1 + Math.max(0, up.y) + Math.max(0, up.z);   // the top and the front show the most
+          if (own.filter(s => within(s, at, GAP + 0.08)).length > 1) cost *= CREASE;   // tucked into a corner between two shapes
           if (sockets.some(s => s.distanceTo(at) < 0.5)) cost += SOCKET;
           result = { at, up, cost };
         }
       }
-      if (sweeps.some(inside => inside(result.at))) result.cost *= SWEPT;
+      if (off(result.at)) Object.assign(result, { cost: result.cost * KEEP_OFF, off: true });
     }
     cubes.set(n, result);
     return result;
@@ -323,11 +370,19 @@ function skinGrid(built, key, list, ends) {
     return true;
   }
 
+  /** True when the straight cable from a to b stays out of the no-go places (or starts or ends in one anyway). */
+  function calm(a, b) {
+    if (off(a) || off(b)) return true;
+    const steps = Math.ceil(a.distanceTo(b) / 0.1);
+    for (let i = 1; i < steps; i++) if (off(mid.lerpVectors(a, b, i / steps))) return false;
+    return true;
+  }
+
   /** True when the straight cable from a to b stays on the skin all the way, and clear. */
   function hugs(a, b) {
     const steps = Math.ceil(a.distanceTo(b) / 0.1);
     for (let i = 1; i < steps; i++) if (skin(mid.lerpVectors(a, b, i / steps)) > 0.08) return false;
-    return clearLine(a, b);
+    return clearLine(a, b) && calm(a, b);
   }
 
   /** True when the cable can go from cube n along way w (to the next cube). */
@@ -337,11 +392,16 @@ function skinGrid(built, key, list, ends) {
     return links.get(k);
   }
 
-  /** True when an earlier cable lies within 0.2 of cube n's spot (remembered until another cable is laid). */
+  /**
+   * How an earlier cable lies by cube n's spot: ON it (within 0.2: the cable would lie on top of it), BESIDE it (within
+   * 0.37: alongside it) or 0 (none near). Remembered until another cable is laid.
+   */
   function crowded(n) {
     if (!crowds.has(n)) {
-      const p = cube(n).at, m = cubeAt(p);
-      crowds.set(n, nearby(m, 1).some(k => taken.get(k)?.some(t => t.distanceTo(p) < 0.2)));
+      const p = cube(n).at;
+      let near = Infinity;
+      for (const k of nearby(cubeAt(p), 1)) for (const t of taken.get(k) ?? []) near = Math.min(near, t.distanceTo(p));
+      crowds.set(n, near < 0.2 ? ON : near < 0.37 ? BESIDE : 0);
     }
     return crowds.get(n);
   }
@@ -358,7 +418,7 @@ function skinGrid(built, key, list, ends) {
       const out = [];
       for (const m of nearby(cubeAt(p), r)) {
         const c = cube(m);
-        if (c && clearLine(p, c.at, slack)) out.push({ n: m, cost: p.distanceTo(c.at) * c.cost });
+        if (c && clearLine(p, c.at, slack)) out.push({ n: m, cost: p.distanceTo(c.at) * (c.off ? (c.cost * NEAR_OFF) / KEEP_OFF : c.cost) });   // at an end, in a no-go place: it can't help it
       }
       if (out.length) return out;
     }
@@ -366,14 +426,23 @@ function skinGrid(built, key, list, ends) {
   }
 
   /**
-   * The cheapest way over the grid from point a to point b (an A* search; each step remembers the way it came in, so
-   * turns can cost): a list of cube numbers, or null when there is none. A first search looks for the cheapest way
-   * (nearly); when that takes too long (a big weird robot), a second one heads for the goal more eagerly. Near the
-   * segment's ends (its ports) cables may lie on each other: they all leave the battery's one port.
+   * The cheapest way over the grid from one of the points `froms` to one of the points `tos` (each { p, cost }: a point
+   * and how much more it costs to start or end there; an A* search, each step remembers the way it came in, so turns
+   * can cost): { way (a list of cube numbers), from, to (which points) }, or null when there is none. A first search
+   * looks for the cheapest way (nearly); when that takes too long (a big weird robot), a second one heads for the goal
+   * more eagerly. Near the ports (`ports`) cables may lie on each other: they
+   * all leave the battery's one port. Elsewhere a cable on top of an earlier one costs more, and one right beside it
+   * less: the cables gather into a loom. Near the segment's ends (`ends`) a no-go place costs only a little more: a
+   * port (or a joint's seam) that lies in one can't help it, and the cable gets out of it the shortest way.
    */
-  function findWay(a, b, ports) {
-    const starts = around(a), goals = new Map(around(b).map(g => [g.n, g.cost]));
+  function findWay(froms, tos, ports, ends) {
+    const goals = new Map();                         // cube number → { cost, to } (the cheapest way on to a goal point)
+    tos.forEach(({ p, cost: extra }, to) => {
+      for (const { n, cost } of around(p)) if (cost + extra < (goals.get(n)?.cost ?? Infinity)) goals.set(n, { cost: cost + extra, to });
+    });
+    const starts = froms.flatMap(({ p, cost: extra }, from) => around(p).map(s => ({ n: s.n, cost: s.cost + extra, from })));
     if (!starts.length || !goals.size) return null;
+    const b = tos[0].p;                                // the goal the search heads for (the others lie close by)
     for (const [eager, budget] of SEARCHES) {
       const best = new Map(), back = new Map(), done = new Set(), heap = new Heap(), GOAL = -1;
       /** Remember a way to state s (cube · 8 + way in) costing g, from state `prev`, if it is the cheapest so far. */
@@ -383,7 +452,7 @@ function skinGrid(built, key, list, ends) {
         back.set(s, prev);
         heap.push(g + eager * (Math.abs(at.x - b.x) + Math.abs(at.y - b.y) + Math.abs(at.z - b.z)), s);   // the grid's way: along x, y and z
       };
-      for (const { n, cost } of starts) reach(n * 8 + START, cost, null, cube(n).at);
+      for (const { n, cost, from } of starts) reach(n * 8 + START, cost, -2 - from, cube(n).at);   // a start remembers its point as −2 − its number
       for (let looked = 0; heap.size && looked < budget;) {
         const s = heap.pop();
         if (done.has(s)) continue;
@@ -391,16 +460,20 @@ function skinGrid(built, key, list, ends) {
         looked++;
         if (s === GOAL) {
           const way = [];
-          for (let t = back.get(GOAL); t !== null; t = back.get(t)) way.push(Math.floor(t / 8));
-          return way.reverse();
+          let t = back.get(GOAL);
+          const to = goals.get(Math.floor(t / 8)).to;
+          for (; t >= 0; t = back.get(t)) way.push(Math.floor(t / 8));
+          return { way: way.reverse(), from: -2 - t, to };
         }
         const n = Math.floor(s / 8), came = s % 8, g = best.get(s);
-        if (goals.has(n)) reach(GOAL, g + goals.get(n), s, b);
+        if (goals.has(n)) reach(GOAL, g + goals.get(n).cost, s, b);
         for (let w = 0; w < 6; w++) {
           const next = cube(n + STEPS[w]);
           if (!next || !link(n, w)) continue;
-          const crowd = taken.size && ports.every(e => e.distanceTo(next.at) > 0.8) && crowded(n + STEPS[w]) ? CROWD : 1;
-          reach((n + STEPS[w]) * 8 + w, g + CELL * next.cost * crowd + (came !== START && came !== w ? TURN : 0), s, next.at);
+          const lies = taken.size ? crowded(n + STEPS[w]) : 0;
+          const crowd = lies === BESIDE ? ALONG : lies === ON && ports.every(e => e.distanceTo(next.at) > 0.8) ? CROWD : 1;
+          const price = next.off && ends.some(e => e.distanceTo(next.at) < LEAVE) ? (next.cost * NEAR_OFF) / KEEP_OFF : next.cost;   // getting out of a no-go place its end lies in
+          reach((n + STEPS[w]) * 8 + w, g + CELL * price * crowd + (came !== START && came !== w ? TURN : 0), s, next.at);
         }
       }
       if (!heap.size) return null;                   // looked everywhere: there is no way
@@ -409,38 +482,59 @@ function skinGrid(built, key, list, ends) {
   }
 
   /**
-   * The route of one segment, from point a (leaving along outA, leadA straight out) to point b (arriving from the side
-   * backB points to, leadB straight out of it): { points, clips } (see wireRoutes). Without a way over the grid: an
-   * arch round the parts (span), without clips.
+   * The route of one segment between two ends A and B, each { pos, ways, length, port, seam, took }: the cable
+   * leaves an end straight out along one of its ways ({ dir, cost }: a port has one; a joint's seam several, round its
+   * axis), `length` long (seam: the joint's axis, when the end is a joint's pivot, hidden in it); took(way) is told
+   * which way it took.
+   * Returns { points, clips } (see wireRoutes). Without a way over the grid: an arch round the parts (span), without
+   * clips.
    */
-  function route(a, outA, leadA, b, backB, leadB) {
-    const la = lead(a, outA, leadA), lb = lead(b, backB, leadB);
-    const way = findWay(la, lb, [a, b]);
-    if (!way) return { points: samples.slice(0, curvePoints(span(a, outA, b, backB, list), samples)).map(p => p.clone()), clips: [] };
-    const nodes = [{ p: a.clone(), up: null }, { p: la, up: null }];
-    for (const n of way) {
+  function route(A, B) {
+    const leadsA = leads(A), leadsB = leads(B), ports = [A, B].filter(e => e.port).map(e => e.pos);
+    const found = findWay(leadsA, leadsB, ports, [A.pos, B.pos]);
+    if (!found) return { points: samples.slice(0, curvePoints(span(A.pos, A.ways[0].dir, B.pos, B.ways[0].dir, list), samples)).map(p => p.clone()), clips: [] };
+    A.took(leadsA[found.from].way);
+    B.took(leadsB[found.to].way);
+    const nodes = [{ p: A.pos.clone(), up: null }, { p: leadsA[found.from].p, up: null }];
+    for (const n of found.way) {
       const { at, up } = cube(n);
       if (at.distanceTo(nodes.at(-1).p) > 0.03) nodes.push({ p: at, up });
     }
-    nodes.push({ p: lb, up: null }, { p: b.clone(), up: null });
+    nodes.push({ p: leadsB[found.to].p, up: null }, { p: B.pos.clone(), up: null });
     const { points, runs } = rounded(straighten(nodes), p => room(p) > -0.03);
-    for (const p of points) {                          // later cables run beside this one, not on top of it
-      if (p.distanceTo(a) < 0.8 || p.distanceTo(b) < 0.8) continue;
+    for (const p of densify(points, 0.1)) {            // later cables run beside this one, not on top of it
+      if (ports.some(e => p.distanceTo(e) < 0.8)) continue;
       const n = cubeAt(p);
       (taken.get(n) ?? taken.set(n, []).get(n)).push(p);
     }
     crowds.clear();
-    return { points, clips: clipsOn(points, runs, a, b, skin) };
+    return { points, clips: clipsOn(points, runs, A.pos, B.pos, skin) };
   }
 
   /**
-   * The point `length` straight out of an end (point `from`, the way out `dir`) – or further, up to 1.5 more, while
-   * that is still inside a part (a part covers the port: the cable runs straight out through it).
+   * The points where the cable may start to bend at an end (see route), one for each of its ways: [{ p, way, cost,
+   * out }]. `length` straight out – or a little further, past a part just in front of it; where a part right in front
+   * of a port is deeper, the cable bends away before it, as soon as it is out of the plug; where the port itself is
+   * covered, it runs straight on through the part (up to 1.5 further). Out of a joint's seam: until the cable's sides
+   * along the axis are both out of the parts (out: it has come out of the seam). A way that doesn't come out of the
+   * parts so (out of a seam), or whose straight run would pass through a part (at a port), is left out, unless every
+   * way is.
    */
-  function lead(from, dir, length) {
-    const p = from.clone().addScaledVector(dir, length);
-    for (let more = 0; more < 1.5 && room(p) < -GAP; more += 0.1) p.addScaledVector(dir, 0.1);
-    return room(p) < -GAP ? from.clone().addScaledVector(dir, length) : p;
+  function leads(end) {
+    const { seam } = end;
+    /** True when the cable at point p is still in the parts there. */
+    const inside = p => (seam ? room(probe.copy(p).addScaledVector(seam, RADIUS)) < -GAP || room(probe.copy(p).addScaledVector(seam, -RADIUS)) < -GAP : room(p) < -GAP);
+    const all = end.ways.map(({ dir: way, cost }) => {
+      /** The point d straight out of the end along this way. */
+      const at = d => end.pos.clone().addScaledVector(way, d);
+      let d = end.length;
+      while (d < end.length + 0.5 && inside(at(d))) d += 0.1;                          // just past what lies in front of it
+      if (!seam && inside(at(d))) for (d = end.length; d > 0.1 && inside(at(d)); d -= 0.05);   // a part right in front of a port: bend away before it
+      while (d < end.length + 1.5 && inside(at(d))) d += 0.1;                          // or, covered, straight on through it
+      return inside(at(d)) ? { p: at(end.length), way, cost, out: false } : { p: at(d), way, cost, out: true };
+    });
+    const clear = all.filter(l => (seam ? l.out : clearLine(end.pos, l.p, GAP)));
+    return clear.length ? clear : all;
   }
 
   /**
@@ -454,7 +548,7 @@ function skinGrid(built, key, list, ends) {
     for (let pass = 0; pass < 3; pass++) {
       for (let i = 2; i < nodes.length - 2;) {
         const a = nodes[i - 1], b = nodes[i + 1];
-        const shorter = a.up && b.up ? turn(i) > 0.64 && hugs(a.p, b.p) : !nodes[i].up && clearLine(a.p, b.p);
+        const shorter = a.up && b.up ? turn(i) > 0.64 && hugs(a.p, b.p) : !nodes[i].up && clearLine(a.p, b.p) && calm(a.p, b.p);
         if (shorter) nodes.splice(i, 1); else i++;
       }
     }
@@ -469,7 +563,10 @@ function skinGrid(built, key, list, ends) {
 
 /**
  * Where the moving pieces under joint body `link` (and everything hanging from it) swing: a test (point → true when
- * the point is in the ring they sweep round the joint's axis).
+ * the point is somewhere one of their shapes passes as the joint turns). Each shape sweeps a slice of a ring round the
+ * joint's axis: from as near the axis to as far out as it reaches, as wide along the axis as it is, and round the axis
+ * as far as the joint can turn it (its limits; wheels and spinners go all the way round, and so does a shape that lies
+ * round the axis).
  */
 function swept(built, list, link) {
   const keys = new Set([link.key]);
@@ -478,20 +575,45 @@ function swept(built, list, link) {
     for (const b of built.bodies) if (!keys.has(b.key) && keys.has(b.parent)) { keys.add(b.key); more = true; }
   }
   const pivot = new Vector3().setFromMatrixPosition(link.frame), axis = link.joint.axis, d = new Vector3();
-  let low = Infinity, high = -Infinity, far = 0;
-  for (const s of list.filter(s => keys.has(s.key))) {
-    for (const corner of corners(s)) {
-      d.subVectors(corner, pivot);
-      const t = d.dot(axis);
-      low = Math.min(low, t); high = Math.max(high, t);
-      far = Math.max(far, d.addScaledVector(axis, -t).length());
-    }
-  }
-  return p => {
+  const zero = new Vector3().crossVectors(axis, Math.abs(axis.y) < 0.9 ? UP : ACROSS).normalize(), quarter = new Vector3().crossVectors(axis, zero);
+  const [least, most] = link.joint.link.limits ?? [-Math.PI, Math.PI];   // how far it turns each way (angles grow turning about the axis by the right hand)
+  /** Where point p lies round the axis: { t (along it), r (out from it), a (the angle round it) }. */
+  const place = p => {
     d.subVectors(p, pivot);
     const t = d.dot(axis);
-    return t > low - GAP && t < high + GAP && d.addScaledVector(axis, -t).length() < far + GAP;
+    d.addScaledVector(axis, -t);
+    return { t, r: d.length(), a: Math.atan2(d.dot(quarter), d.dot(zero)) };
   };
+  const slices = list.filter(s => keys.has(s.key)).map(s => {
+    const at = corners(s).map(place), angles = at.map(c => c.a).sort((x, y) => x - y);
+    // the smallest arc round the axis holding every corner: all the circle but its widest gap between corners
+    let gap = angles[0] + 2 * Math.PI - angles.at(-1), from = angles[0];
+    for (let i = 1; i < angles.length; i++) if (angles[i] - angles[i - 1] > gap) { gap = angles[i] - angles[i - 1]; from = angles[i]; }
+    const wide = 2 * Math.PI - gap + most - least + 2 * MARGIN;
+    const middle = place(s.centre), across = d.clone(), out = d.clone().normalize();
+    // how far out from the axis it reaches: its middle, and its reach, looked at all round the axis
+    const far = Math.max(...Array.from({ length: 16 }, (_, k) => {
+      const u = zero.clone().multiplyScalar(Math.cos(k * Math.PI / 8)).addScaledVector(quarter, Math.sin(k * Math.PI / 8));
+      return across.dot(u) + reachAlong(s, u);
+    }));
+    return {
+      low: Math.min(...at.map(c => c.t)) - RADIUS, high: Math.max(...at.map(c => c.t)) + RADIUS,
+      near: middle.r - reachAlong(s, out) - RADIUS, far: far + RADIUS,                 // near: its middle, less its reach towards the axis
+      from: from + least - MARGIN, wide: wide >= 2 * Math.PI ? Infinity : wide,
+    };
+  });
+  return p => {
+    const { t, r, a } = place(p);
+    return slices.some(s => t > s.low && t < s.high && r > s.near && r < s.far && ((a - s.from) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) < s.wide);
+  };
+}
+
+/** How far shape s (see solid) reaches from its middle along the unit direction v. */
+function reachAlong(s, v) {
+  const { c } = s, e = s.at.elements, axes = [0, 4, 8].map(i => Math.abs(e[i] * v.x + e[i + 1] * v.y + e[i + 2] * v.z));
+  if (c.type === 'box') return axes.reduce((sum, a, i) => sum + a * c.size[i] / 2, 0);
+  if (c.type === 'ball') return c.r;
+  return axes[1] * (c.h / 2 + (c.type === 'capsule' ? c.r : 0)) + c.r * Math.sqrt(Math.max(0, 1 - axes[1] ** 2));   // along its length, and across
 }
 
 /** The eight corners of the box round shape s, in robot space. */

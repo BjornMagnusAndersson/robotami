@@ -19,6 +19,7 @@
      sparkPoint, smokePoint   positions for the effects
      hitZone             fight tools: where they hit, a ball { pos, r } in part units
                          (on a moving piece when it names its `link`), for the arena later
+     keepClear           where cables never run (shapes like collider): its face, a tool's working end
      build(look)         makes the three.js meshes. A child named like a link holds that
                          link's meshes, placed at the link's pos (the game moves it with physics).
    Positions are in the part's own units: origin = where it attaches, +Y = away from its parent.
@@ -87,6 +88,7 @@ export function partProblems(def) {
     !Array.isArray(def.sockets) && 'sockets must be a list',
     ...shapeProblems('part', def.collider),
     def.hitZone && !(isVec(def.hitZone.pos) && def.hitZone.r > 0 && (!def.hitZone.link || links[def.hitZone.link])) && 'hitZone needs { pos: [x, y, z], r } and, if it names one, a link that exists',
+    ...(def.keepClear ? shapeProblems('keepClear', def.keepClear) : []),
     def.port && !(isVec(def.port) && isVec(def.portDir) && Math.abs(Math.hypot(...def.portDir) - 1) < 1e-6) && 'port needs [x, y, z] and a unit portDir (the way the cable leaves)',
   ];
   const ids = new Set();

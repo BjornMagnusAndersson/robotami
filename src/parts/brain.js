@@ -75,6 +75,7 @@ PARTS.add({
     { type: 'box', size: [2.6, 2.1, 2.3], pos: [0, 1.4, 0] },
     { type: 'capsule', r: 0.15, h: 0.85, pos: [0.8, 2.95, -0.55] },           // antenna
   ],
+  keepClear: [{ type: 'box', size: [2.8, 1.8, 3.0], pos: [0, 1.5, 2.5] }],   // the face – eyes, visor, mouth – and the space in front of it
   /** The brain's meshes (no moving pieces). */
   build(look) {
     const g = bakePiece('brain', headShapes, look), core = glow(look.glow, 3);

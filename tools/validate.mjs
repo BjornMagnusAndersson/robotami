@@ -8,7 +8,7 @@ import { Box3, Euler, Matrix4, Quaternion, Raycaster, Vector3 } from 'three/webg
 import { lookOf, buildRobot } from '../src/parts/build.js';
 import { createWorld, STEP } from '../src/sim/world.js';
 import { addRobot, reachBelow } from '../src/sim/robot.js';
-import { wireRoutes, densify, insideRobot, PORT_ZONE } from '../src/parts/wires.js';
+import { wireRoutes, densify, insideRobot, offLimits, PORT_ZONE, PLUG } from '../src/parts/wires.js';
 
 export const TOL = 0.05;             // how close counts as touching (units: 1 = 10 cm)
 const COLLIDER_TOL = 0.3;            // colliders may be this much smaller or bigger than the mesh, per side
@@ -152,17 +152,19 @@ export async function driveFindings(data) {
 
 /**
  * Cables (a built robot, from buildRobot): every wire's cable curve stays outside the robot's body (its collider
- * shapes, with a little room for the cable's thickness), except right at the two ports where it plugs in. A cable
- * that only runs into the robot straight on from a port (a part covers the port, so no route can help) says so:
- * "next to its port".
+ * shapes, with a little room for the cable's thickness), except right at the two ports where it plugs in and where it
+ * runs hidden through a joint (from the pivot out to the seam). A cable that only runs into the robot straight on from
+ * a port (a part covers the port, so no route can help) says so: "next to its port".
  */
 export function cableFindings(built) {
   const out = [];
   for (const route of wireRoutes(built)) {
-    for (const seg of route.segments) {
-      // each point along the cable (every 0.1): at a port, inside the robot or out in the open
+    route.segments.forEach((seg, k) => {
+      // each point along the cable (every 0.1): at a port, inside the robot, hidden in a joint or out in the open
       const points = densify(seg.points, 0.1);
       const where = points.map(p => (Math.min(p.distanceTo(route.source.pos), p.distanceTo(route.plug.pos)) < PORT_ZONE ? 'port' : insideRobot(built, p, 0.1) ? 'in' : 'out'));
+      if (k > 0) for (let i = 0; where[i] === 'in'; i++) where[i] = 'joint';
+      if (k < route.segments.length - 1) for (let i = where.length - 1; where[i] === 'in'; i--) where[i] = 'joint';
       /** True when curve point i is inside, on a stretch that doesn't run on from a port. */
       const astray = i => {
         let a = i, b = i;
@@ -172,7 +174,93 @@ export function cableFindings(built) {
       };
       const inside = where.indexOf('in'), far = where.findIndex((w, i) => w === 'in' && astray(i));
       if (inside >= 0) out.push(`wire ${route.from}→${route.to}: the cable passes through the robot ${far < 0 ? 'next to its port ' : ''}at ${show(points[far < 0 ? inside : far])}`);
+    });
+  }
+  return out;
+}
+
+// How tidy cables must be (tidyFindings; B-036)
+export const TIDY = {
+  start: 2,        // a cable may lie in a no-go place this near its port (a port in one, or right by one, can't help it) …
+  seam: 2.5,       // … and this near the joint it comes out of (through the joint's own turning disk)
+  loop: 450,       // a segment may wind round at most this many degrees (a coil is 360° more than it needs)
+  back: 0.3,       // a cable that comes back this near itself …
+  along: 1.5,      // … after this much cable has made a loop
+  long: 2.5,       // a segment at most this many times as long as the straight line between its ends …
+  ends: 2,         // … plus this much (it runs straight out of its ends first)
+  loom: 0.55,      // cables to one branch run together: this share of each lies beside the longer ones …
+  beside: 0.45,    // … (this near it)
+};
+
+/** True when a port of a wire's route faces straight into a part (the tip of its plug is inside it): no route can help. */
+export const coveredPort = (built, route) => [route.source, route.plug].some(e => insideRobot(built, e.pos.clone().addScaledVector(e.dir, PLUG.in + PLUG.h / 2), 0));
+
+/** The length of a line through these points. */
+const lengthOf = points => points.reduce((sum, p, i) => sum + (i ? p.distanceTo(points[i - 1]) : 0), 0);
+
+/**
+ * How far a cable winds round (points: its middle line, closely spaced), in degrees: seen along each of the three main
+ * axes in turn, how far its direction turns round – one way counts up, the other way down, so a cable that goes up,
+ * over and down again (an arch) winds 180°, one that coils winds 360° or more – the most of the three. Where the cable
+ * runs nearly along the axis it is looking along, the turning starts again (a coil round that axis never does).
+ */
+function winding(points) {
+  let most = 0;
+  for (const axis of [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]) {
+    let sum = 0, before = null;
+    for (let i = 1; i < points.length; i++) {
+      const d = points[i].clone().sub(points[i - 1]).normalize(), seen = d.addScaledVector(axis, -d.dot(axis));
+      if (seen.length() < 0.3) { before = null; continue; }                 // along the axis: it starts again after
+      if (before) sum += Math.atan2(before.clone().cross(seen).dot(axis), before.dot(seen));
+      before = seen;
     }
+    most = Math.max(most, Math.abs(sum));
+  }
+  return (most * 180) / Math.PI;
+}
+
+/**
+ * Tidy cables (a built robot, from buildRobot; B-036), as findings (empty = tidy). A wire whose port faces straight into
+ * another part (the tip of its plug is inside it: a weird build) is left out – no route can help it.
+ *   no-go     a cable never runs over a no-go place – a part's face, a tool's working end, where a moving piece
+ *             swings (offLimits) – except near its ends (TIDY.start from a port, TIDY.seam from a joint);
+ *   loops     no segment coils: it winds round at most TIDY.loop degrees (see winding), and it never comes back past
+ *             itself;
+ *   length    a segment is at most TIDY.long times as long as the straight line between its ends, + TIDY.ends;
+ *   loom      cables from one source to the same branch (their plugs, or the joints they go through first, near each
+ *             other) run together through the source's body: most of each lies beside the longer ones.
+ */
+export function tidyFindings(built) {
+  const out = [], routes = wireRoutes(built);
+  for (const route of routes.filter(r => !coveredPort(built, r))) {
+    const name = `wire ${route.from}→${route.to}`;
+    route.segments.forEach((seg, k) => {
+      const points = densify(seg.points, 0.1), off = offLimits(built, seg.key);
+      // no-go: a point in a no-go place further than allowed from both of the segment's ends (out of a joint's seam the
+      // cable starts in the swing of the joint's own disk: it may run further to get out)
+      const [a, b] = [0, 1].map(e => ({ at: e ? seg.points.at(-1) : seg.points[0], may: (e ? k < route.segments.length - 1 : k > 0) ? TIDY.seam : TIDY.start }));
+      const stray = points.find(p => off(p) && p.distanceTo(a.at) > a.may && p.distanceTo(b.at) > b.may);
+      if (stray) out.push(`${name}: runs over a no-go place at ${show(stray)}`);
+      // loops: how far it winds round (a coil), and whether it comes back past itself
+      const wind = winding(points);
+      if (wind > TIDY.loop) out.push(`${name}: winds ${Math.round(wind)}° round (in body ${seg.key}): a loop`);
+      const along = [0];
+      for (let i = 1; i < points.length; i++) along.push(along[i - 1] + points[i].distanceTo(points[i - 1]));
+      const back = points.findIndex((p, i) => points.some((q, j) => along[j] - along[i] > TIDY.along && p.distanceTo(q) < TIDY.back));
+      if (back >= 0) out.push(`${name}: comes back past itself at ${show(points[back])}`);
+      const straight = seg.points[0].distanceTo(seg.points.at(-1));
+      if (along.at(-1) > TIDY.long * straight + TIDY.ends) out.push(`${name}: ${along.at(-1).toFixed(1)} long for ${straight.toFixed(1)} (in body ${seg.key})`);
+    });
+  }
+  // loom: the cables from one source whose first stops (the plug, or the first joint) lie near each other go the same
+  // way; each one runs beside the longer ones of them (a bundle: beside any of them) most of its way
+  const stop = r => r.joints[0]?.pos ?? r.plug.pos, first = r => r.segments[0].points;
+  for (const a of routes) {
+    const longer = routes.filter(b => b !== a && b.source.pos.equals(a.source.pos) && stop(a).distanceTo(stop(b)) <= 1.5 && lengthOf(first(b)) > lengthOf(first(a)));
+    if (!longer.length) continue;
+    const mid = densify(first(a), 0.1).filter(p => p.distanceTo(a.source.pos) > 0.8 && p.distanceTo(first(a).at(-1)) > 0.8);   // away from its ends
+    const beside = longer.flatMap(b => densify(first(b), 0.1)), share = mid.filter(p => beside.some(q => q.distanceTo(p) < TIDY.beside)).length / Math.max(mid.length, 1);
+    if (mid.length > 5 && share < TIDY.loom) out.push(`wire ${a.from}→${a.to}: runs beside the cables going its way only ${Math.round(100 * share)} % of the way (not a loom)`);
   }
   return out;
 }
