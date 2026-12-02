@@ -22,6 +22,10 @@ const SEED = process.env.FUZZ_SEED ?? '1', COUNT = Number(process.env.FUZZ) || 3
 //        On an open floor it is calm. B-016: the hall doesn't check that a big robot fits where it is put down.
 const KNOWN_CASES = { '6:86': ['joint', 'reset'] };
 
+// Cables that pass through the robot on their way (not just into a part that covers their port), per random robot at
+// most. Measured 0.45–0.55 over seeds 1–3 once cables were routed round the parts (2.1–2.3 before; B-012).
+const CABLES_PER_ROBOT = 0.6;
+
 // Parts that reach more than OVERLAP into their parent on a socket (at some turn): parent.socket → children.
 // "Weird is allowed", so these build and drive – they only look pushed into each other. The workshop has to decide
 // what to do with them (move the sockets out, or lift a part that doesn't fit). A NEW pair here means a new part or
@@ -44,6 +48,8 @@ test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`
   assert.deepEqual(bad.map(c => c.seed), [], 'cases with findings (replay one with: npm run fuzz -- --case=<seed>)');
   const gone = Object.keys(KNOWN_CASES).filter(seed => cases.some(c => c.seed === seed && !c.findings.length));
   assert.deepEqual(gone, [], 'known cases that are fine now: take them out of KNOWN_CASES');
+  const cables = cases.reduce((n, c) => n + c.notes.filter(x => x.startsWith('cable')).length, 0);
+  assert.ok(cables <= CABLES_PER_ROBOT * COUNT, `${cables} cables pass through the robot on their way (at most ${CABLES_PER_ROBOT * COUNT})`);
 });
 
 test('every part on every socket at every turn touches it; only the known pairs overlap', () => {

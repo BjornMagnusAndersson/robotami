@@ -104,9 +104,10 @@ export function paintChip(slot, key) {
 /**
  * Build the paint screen and wire it up. Its button shows only in the shop (CSS: body[data-place=shop]).
  * game: { state }; bench: the workbench (his robot on the pad, src/workshop/bench.js); camera and orbit
- * (src/gfx/camera.js); hannes: the helper. Returns { isOpen, close(), unlocked(), show(slot, key) }.
+ * (src/gfx/camera.js); hannes: the helper; modes: one mode at a time (src/ui/modes.js).
+ * Returns { unlocked(), show(slot, key) }.
  */
-export function createPaint({ game, bench, camera, orbit, hannes }) {
+export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
   const bar = Object.assign(document.createElement('div'), { id: 'paintBar' });
   bar.innerHTML = `<button id="paintOpen"></button><button id="paintAll" hidden>${ICONS.robot}${T.paintAll}</button><span id="paintPart" role="status" hidden></span>`;
   const panel = Object.assign(document.createElement('section'), { id: 'paint', className: 'panel', hidden: true });
@@ -247,6 +248,7 @@ export function createPaint({ game, bench, camera, orbit, hannes }) {
   /** Open or close the paint panel. */
   function setOpen(on) {
     open = on;
+    if (on) modes.opened('paint', () => setOpen(false)); else modes.closed('paint');
     panel.hidden = all.hidden = !on;
     openButton.innerHTML = on ? ICONS.done + T.paintDone : ICONS.brush + T.paint;
     if (on) rebuilt(); else choose(null);
@@ -317,10 +319,6 @@ export function createPaint({ game, bench, camera, orbit, hannes }) {
   fill();
   openButton.innerHTML = ICONS.brush + T.paint;
   return {
-    /** True while the paint panel is open. */
-    get isOpen() { return open; },
-    /** Close the panel (leaving the shop). */
-    close() { if (open) setOpen(false); },
     /** A gift has brought new paints: put them in the panel. */
     unlocked() { fill(); if (open) refresh(); },
     /** Open the panel on the page of one paint and make its button pulse, so he finds his new paint (slot as in gifts). */

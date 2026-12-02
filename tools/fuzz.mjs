@@ -13,7 +13,9 @@
 
    Those are BUGS: the test (tools/test/fuzz.test.mjs) fails on any of them. Two more things are only NOTES for the
    workshop's design – "weird is allowed", so they don't fail by themselves: a part that overlaps its parent (the
-   test keeps the list of known ones: a new one must be looked at) and a cable that runs through the robot.
+   test keeps the list of known ones: a new one must be looked at) and a cable that runs through the robot (cables
+   are routed round the parts; the test only limits how many still pass through on their way – one that runs into a
+   part covering its port can't be helped).
 
      npm run fuzz                        → 40 robots from seed 1, a table of what was found
      npm run fuzz -- --count=500 --seed=7
@@ -31,7 +33,7 @@ import { createRng } from '../src/core/rng.js';
 import { createWorld, GRAVITY } from '../src/sim/world.js';
 import { addRobot, lowPoint } from '../src/sim/robot.js';
 import { needsPower, poweredParts } from '../src/sim/power.js';
-import { wireRoutes, curvePoints } from '../src/parts/wires.js';
+import { wireRoutes, curvePoints, MAX_POINTS, SPAN_SAMPLES } from '../src/parts/wires.js';
 import { LAYOUT } from '../src/scenes/hall.js';
 import { addToys } from '../src/sim/toys.js';
 import { TOL, cableFindings } from './validate.mjs';
@@ -342,7 +344,7 @@ export const CHECKS = {
   /** Every wire has a route: one per wire, through bodies that exist, made of real numbers. */
   wires(built) {
     const routes = wireRoutes(built), keys = new Set(built.bodies.map(b => b.key)), out = [];
-    const samples = Array.from({ length: 64 }, () => new Vector3());
+    const samples = Array.from({ length: (MAX_POINTS - 1) * SPAN_SAMPLES + 1 }, () => new Vector3());
     if (routes.length !== built.robot.wires.length) out.push(`wires: ${built.robot.wires.length} wires but ${routes.length} routes`);
     for (const r of routes) {
       for (const seg of r.segments) {
@@ -355,14 +357,17 @@ export const CHECKS = {
   },
 };
 
-/** Notes on a built robot (not bugs): parts that overlap their parent, cables that pass through the robot. */
+/**
+ * Notes on a built robot (not bugs): parts that overlap their parent, cables that pass through the robot on their way
+ * ('cable') or only right at a port that another part covers ('covered').
+ */
 function notesOf(built) {
   const byN = new Map(built.robot.parts.map(p => [p.n, p])), out = [];
   for (const p of built.robot.parts.filter(q => q.on)) {
     const parent = byN.get(p.on[0]).part, { depth } = fitOnSocket(PARTS.get(parent), p.on[1], PARTS.get(p.part), p.turn);
     if (depth > OVERLAP) out.push(`overlap: ${p.part} on ${parent}.${p.on[1]} (turn ${p.turn}) reaches ${depth.toFixed(2)} into it`);
   }
-  return [...out, ...cableFindings(built).map(f => `cable: ${f}`)];
+  return [...out, ...cableFindings(built).map(f => (f.includes('next to its port') ? `covered: ${f}` : `cable: ${f}`))];
 }
 
 /**
@@ -498,7 +503,7 @@ export async function runFuzz(seed, count) {
   const lines = bad.flatMap(c => [`  case ${c.seed}  ${c.parts} parts  ${c.tricks.join('+') || 'valid'}`, ...c.findings.map(f => `      ${f}`)]);
   lines.push(`fuzz seed ${seed}: ${count} robots (up to ${Math.max(...cases.map(c => c.parts))} parts, ${cases.filter(c => c.tricks.length).length} with broken data), ${bad.length} with findings`
     + ` | worst: ${worst('sink')} under the floor, ${worst('joint')} off a pivot, ${worst('speed')} units/s`
-    + ` | notes: ${notes('overlap')} overlaps, ${notes('cable')} cables through the robot`);
+    + ` | notes: ${notes('overlap')} overlaps, ${notes('cable')} cables through the robot, ${notes('covered')} into a part covering their port`);
   return { cases, text: lines.join('\n') };
 }
 

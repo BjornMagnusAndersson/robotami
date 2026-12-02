@@ -66,6 +66,9 @@ export const ICONS = {
   lock: '<rect class="f" x="10" y="21" width="28" height="21" rx="5"/><path class="thick" d="M16 21v-6a8 8 0 0 1 16 0v6"/>',
   // the robot's own lights (a paint tab that a gift brings): a glowing eye
   glow: '<path d="M4 24Q24 2 44 24Q24 46 4 24Z"/><circle class="f" cx="24" cy="24" r="7"/>',
+  // undo: an arrow that turns back; wiring: a plug pulled out (a plug with a stroke through it)
+  undo: '<path class="thick" d="M15 18h16a10.5 10.5 0 0 1 0 21H18"/><path class="f" d="M4 18L17 7v22Z"/>',
+  unplug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/><path class="thick" d="M7 7l34 34"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner
   crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
 };

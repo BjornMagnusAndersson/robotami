@@ -106,6 +106,16 @@ test('wires: only from a power source to a part that uses power, never twice', (
   assert.equal(removeWire(cut, 3, 1), cut);
 });
 
+test('wires: one source can feed several parts, and a part can get a second wire from another source', () => {
+  const { robot, n } = addPart(starterRobot(), { part: 'power-aa', on: [1, 'top-back-left'] });
+  assert.deepEqual(robot.wires.filter(w => w.from === 3).map(w => w.to), [1, 4, 6], 'the first battery feeds three parts');
+  const both = addWire(robot, n, 1);
+  assert.deepEqual(both.wires.filter(w => w.to === 1), [{ from: 3, to: 1 }, { from: n, to: 1 }], 'the wheels get a wire from each battery');
+  // a plug moved to another part (wiring mode): out of one port and into another, as one change
+  const moved = addWire(removeWire(both, n, 1), n, 4);
+  assert.deepEqual(moved.wires.filter(w => w.from === n), [{ from: n, to: 4 }]);
+});
+
 test('undo gives the robots back newest first, and forgets very old ones', () => {
   const h = createHistory(), a = starterRobot(), b = turnPart(a, 4);
   assert.equal(h.canUndo, false);

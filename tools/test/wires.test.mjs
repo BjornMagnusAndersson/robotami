@@ -1,5 +1,6 @@
 /* Unit tests for power and wires: the power rule (src/sim/power.js) and where cables run (src/parts/wires.js),
-   on the real starter robot. The cable check against the robot's body is in tools/validate.mjs (cableFindings). */
+   on the real starter robot and on robots with a part in a cable's way. The cable check against the robot's body is
+   in tools/validate.mjs (cableFindings). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three/webgpu';
@@ -7,7 +8,8 @@ import { PARTS } from '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { needsPower, poweredParts } from '../../src/sim/power.js';
-import { wireRoutes, curvePoints, unpluggedPoints, SPAN_SAMPLES } from '../../src/parts/wires.js';
+import { wireRoutes, curvePoints, unpluggedPoints, span, insideRobot, SPAN_SAMPLES, MAX_POINTS } from '../../src/parts/wires.js';
+import { cableFindings } from '../validate.mjs';
 
 const starter = buildRobot(starterRobot(), () => {});
 
@@ -53,4 +55,29 @@ test('a cable curve runs through its control points; an unplugged plug hangs out
   const pulled = unpluggedPoints(route);
   assert.equal(pulled.length, points.length, 'the same number of points (the cable reuses its buffers)');
   assert.ok(pulled.at(-1).distanceTo(route.plug.pos) > 0.7, 'the plug end is out of the port');
+});
+
+/** A car with a battery on one of its top sockets (turned `turn`) and a brain in the middle, the battery wired to the car. */
+const carWithBrain = (socket, turn = 0) => buildRobot({
+  id: 'w', parts: [{ n: 1, part: 'chassis-car3' }, { n: 2, part: 'power-aa', on: [1, socket], turn }, { n: 3, part: 'brain', on: [1, 'top'] }],
+  wires: [{ from: 2, to: 1 }],
+}, () => {});
+
+test('a part in the way: the cable goes round it instead of through it, the same way every time (B-012)', () => {
+  const built = carWithBrain('top-front-right', 0), route = wireRoutes(built)[0];
+  // the plain arch from the battery at the front to the car's port at the back runs straight through the brain
+  const { source, plug } = route, plain = span(source.pos, source.dir, plug.pos, plug.dir);
+  const out = Array.from({ length: (MAX_POINTS - 1) * SPAN_SAMPLES + 1 }, () => new Vector3());
+  assert.ok(out.slice(0, curvePoints(plain, out)).some(p => insideRobot(built, p, 0.1)), 'without the robot the arch would pass through the brain');
+  assert.deepEqual(cableFindings(built), [], 'the routed cable stays outside every part');
+  const points = route.segments[0].points;
+  assert.ok(points.length > plain.length && points.length <= MAX_POINTS, `it got bends of its own (${points.length} control points)`);
+  assert.ok(points[0].equals(source.pos) && points.at(-1).equals(plug.pos), 'still port to port');
+  const again = wireRoutes(carWithBrain('top-front-right', 0))[0].segments[0].points;
+  assert.deepEqual(again.map(p => p.toArray()), points.map(p => p.toArray()), 'the same robot gets the very same route');
+});
+
+test("a part that covers a port: the cable can't help running into it there, and the check says so", () => {
+  assert.match(cableFindings(carWithBrain('top-back-right', 2)).join(), /wire 2→1: the cable passes through the robot next to its port/);
+  assert.deepEqual(cableFindings(carWithBrain('top-back-left', 0)), [], 'beside the port it is clean');
 });

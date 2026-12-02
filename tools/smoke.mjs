@@ -14,7 +14,8 @@
    the hall, the delivery crate (gifts waiting on a day set with the browser's own clock, opened by a tap on the crate
    and through the badge, skipped by a tap, saved, unlocked in the paint panel, still opened after a reload; the last
    gift with calm motion), the opening show (it plays after "Byrja" while the buttons wait, a tap skips it, left alone
-   it ends with Hannes's line, with calm motion it is the short version), and at the end a short pass of the monkey
+   it ends with Hannes's line, with calm motion it is the short version), wiring mode (pull a wire out, lay it by drag
+   and by tap-tap, Hannes's hint, undo, saved, the hall drives on it), and at the end a short pass of the monkey
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
    whatever day it is run.
@@ -540,7 +541,76 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the calm show causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
-  // 19. the monkey: chaotic play on a touch screen for a short while, with its health checks
+  // 19. wiring mode ("Víra"): the robot turns into a hologram with a ring over each power port; a wire is pulled out
+  //     (tap its plug, then "Taka úr sambandi", or drag the plug off), laid by drag and by tap-tap, two ports of one
+  //     colour get Hannes's hint, undo takes changes back; saved after a reload; the hall drives on the new wiring
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, {});
+  /** The robot's wire count, as wiring mode shows it. */
+  const wireCount = () => page.locator('#wires').getAttribute('data-wires').then(Number);
+  /** The middle of the ring over the port of part n (kind 'out' = gold, 'in' = cyan) on the screen. */
+  const portAt = async (n, kind) => { const b = await page.locator(`.w-port[data-n="${n}"][data-kind="${kind}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  /** The saved robot's wires (after the game's short save delay), as "from→to" text. */
+  const savedWires = async () => {
+    await page.waitForTimeout(500);
+    return page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0]?.wires.map(w => `${w.from}→${w.to}`).join(' ') ?? null, KEY);
+  };
+  /** Drag from one screen point so the carried plug (it floats 56 px over the finger, FLOAT in src/ui/wires.js) ends on another. */
+  const carry = async ([x0, y0], [x1, y1]) => {
+    await page.mouse.move(x0, y0); await page.mouse.down();
+    await page.mouse.move(x1, y1 + 56, { steps: 15 }); await page.mouse.up();
+    await page.waitForTimeout(300);
+  };
+  await start(page);
+  await page.waitForTimeout(800);
+  await page.click('#wireOpen');
+  await page.waitForTimeout(1200);                                    // the camera comes closer
+  ok(await page.locator('#wires').isVisible() && await page.locator('.w-port').count() === 4 && await wireCount() === 3
+    && await page.locator('.w-port[data-kind="out"]').count() === 1, 'Víra opens wiring mode: a ring over each of the four ports (one gold), three wires');
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.wireTip, 'Hannes says how to lay a wire');
+  ok(await page.locator('#paintOpen').isHidden() && await page.locator('#test').isVisible(), 'while wiring, Mála steps aside; Prófa stays');
+  await page.mouse.click(...await portAt(1, 'in'));                  // the car's port: its plug
+  ok(await page.locator('#unplug').isVisible(), 'a tap on a plugged port shows "Taka úr sambandi"');
+  await page.click('#unplug');
+  ok(await wireCount() === 2 && await savedWires() === '3→4 3→6' && await page.locator('.w-port[data-n="1"].dead').count() === 1,
+    `the wheels' wire is pulled out and saved; their port blinks (${await savedWires()})`);
+  await page.click('#wireOpen');
+  await page.click('#wireOpen');
+  await page.waitForTimeout(300);
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.needWireWheels && await page.locator('#hannes .h-callout.on').count() === 1,
+    'opened again, Hannes says the wheels need power, with a line to their port');
+  await carry(await portAt(3, 'out'), await portAt(1, 'in'));
+  ok(await wireCount() === 3 && await savedWires() === '3→4 3→6 3→1' && await page.locator('#hannesText').textContent() === T.hannesSays.powerBack,
+    `a cable dragged from the battery to the wheels' port is laid and saved; Hannes cheers (${await savedWires()})`);
+  await carry(await portAt(1, 'in'), [150, 300]);
+  ok(await wireCount() === 2 && await savedWires() === '3→4 3→6', 'a plug dragged off its port pulls the wire out');
+  await page.mouse.click(...await portAt(3, 'out'));
+  await page.waitForTimeout(200);
+  await page.mouse.click(...await portAt(1, 'in'));
+  ok(await wireCount() === 3 && await savedWires() === '3→4 3→6 3→1', 'tap the gold port, then the cyan one: the wire is laid');
+  await page.mouse.click(...await portAt(4, 'in'));
+  await page.waitForTimeout(200);
+  await page.mouse.click(...await portAt(6, 'in'));
+  ok(await wireCount() === 3 && await page.locator('#hannesText').textContent() === T.hannesSays.wireSame, 'two cyan ports: no wire, Hannes explains');
+  await page.click('#undo');
+  ok(await wireCount() === 2, 'undo takes the tapped wire back');
+  await page.click('#undo');
+  ok(await wireCount() === 3 && await savedWires() === '3→4 3→6 3→1', 'undo again puts back the plug that was dragged off (and saves)');
+  await page.click('#wireOpen');
+  ok(await page.locator('#wires').isHidden() && await page.locator('#paintOpen').isVisible(), '"Búið" closes wiring mode');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `wiring causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.reload();
+  await waitReady(page);
+  ok(await savedWires() === '3→4 3→6 3→1', 'after a reload the wires are as he left them');
+  await start(page);
+  await page.click('#test');
+  await settled(page, 'hall');
+  await hold(page, 'up', 1000);
+  ok(await squares(page) >= 3, `the hall drives on the new wiring (${await squares(page)} squares)`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `and causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // 20. the monkey: chaotic play on a touch screen for a short while, with its health checks
   const seconds = Number(process.env.MONKEY ?? 40);
   if (seconds) {
     const monkey = await runMonkey({ browser, url, seed: 1, seconds });

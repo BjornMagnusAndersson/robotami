@@ -158,8 +158,8 @@ function room() {
 /**
  * Build the shop. Needs the started renderer (to capture the bay into the environment map).
  * Returns the scene, the sun (for the light shafts), the camera's view, showRobot(data), assemble(built, opts) (the
- * assembly show, see assembly.js), assembling (true while it plays), where the delivery crate stands, and
- * update(t, dt, reduced) for the small animations.
+ * assembly show, see assembly.js), assembling (true while it plays), spin(on) (the turntable), where the delivery
+ * crate stands, and update(t, dt, reduced) for the small animations.
  */
 export async function createShop(renderer) {
   RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());       // lookup tables the area lights need
@@ -237,9 +237,11 @@ export async function createShop(renderer) {
     win: WIN, sunDir: SUN_DIR,
   }), createSmoke({ at: ironTip, calm }));
 
-  let blinkAt = 3;
+  let blinkAt = 3, spinning = true;
   return {
     scene, sun, showRobot, assemble: stage.assemble,
+    /** Let the turntable turn slowly (on = true), or hold it still (wiring: the ports stay where the finger expects them). */
+    spin(on) { spinning = on; },
     /** True while an assembly show plays (the picture is then drawn at full speed). */
     get assembling() { return stage.busy; },
     cratePlace: CRATE_PLACE,                           // where the delivery crate stands (src/scenes/crate.js)
@@ -263,7 +265,7 @@ export async function createShop(renderer) {
       helpers.update(t, reduced);
       stage.update(dt);
       sweep.value = stage.scan ?? (clock.value / 7) % 1;
-      if (!reduced) turntable.rotation.y += dt * 0.12;
+      if (!reduced && spinning) turntable.rotation.y += dt * 0.12;
       const blink = t > blinkAt && t < blinkAt + 0.14;
       if (eyes) eyes.scale.y = blink ? 0.15 : 1;
       if (t > blinkAt + 0.14) blinkAt = t + 2.5 + (Math.sin(t * 12.9898) * 0.5 + 0.5) * 3;

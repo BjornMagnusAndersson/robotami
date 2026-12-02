@@ -8,7 +8,7 @@ import { Box3, Euler, Matrix4, Quaternion, Raycaster, Vector3 } from 'three/webg
 import { lookOf, buildRobot } from '../src/parts/build.js';
 import { createWorld, STEP } from '../src/sim/world.js';
 import { addRobot } from '../src/sim/robot.js';
-import { wireRoutes, curvePoints, insideRobot } from '../src/parts/wires.js';
+import { wireRoutes, curvePoints, insideRobot, PORT_ZONE, MAX_POINTS, SPAN_SAMPLES } from '../src/parts/wires.js';
 
 export const TOL = 0.05;             // how close counts as touching (units: 1 = 10 cm)
 const COLLIDER_TOL = 0.3;            // colliders may be this much smaller or bigger than the mesh, per side
@@ -149,14 +149,26 @@ export async function driveFindings(data) {
 
 /**
  * Cables (a built robot, from buildRobot): every wire's cable curve stays outside the robot's body (its collider
- * shapes, with a little room for the cable's thickness), except right at the two ports where it plugs in.
+ * shapes, with a little room for the cable's thickness), except right at the two ports where it plugs in. A cable
+ * that only runs into the robot straight on from a port (a part covers the port, so no route can help) says so:
+ * "next to its port".
  */
 export function cableFindings(built) {
-  const out = [], samples = Array.from({ length: 64 }, () => new Vector3());
+  const out = [], samples = Array.from({ length: (MAX_POINTS - 1) * SPAN_SAMPLES + 1 }, () => new Vector3());
   for (const route of wireRoutes(built)) {
     for (const seg of route.segments) {
-      const inside = samples.slice(0, curvePoints(seg.points, samples)).find(p => p.distanceTo(route.source.pos) > 0.35 && p.distanceTo(route.plug.pos) > 0.35 && insideRobot(built, p, 0.1));
-      if (inside) out.push(`wire ${route.from}→${route.to}: the cable passes through the robot at ${show(inside)}`);
+      // each curve point: at a port, inside the robot or out in the open
+      const points = samples.slice(0, curvePoints(seg.points, samples));
+      const where = points.map(p => (Math.min(p.distanceTo(route.source.pos), p.distanceTo(route.plug.pos)) < PORT_ZONE ? 'port' : insideRobot(built, p, 0.1) ? 'in' : 'out'));
+      /** True when curve point i is inside, on a stretch that doesn't run on from a port. */
+      const astray = i => {
+        let a = i, b = i;
+        while (where[a - 1] === 'in') a--;
+        while (where[b + 1] === 'in') b++;
+        return where[a - 1] !== 'port' && where[b + 1] !== 'port';
+      };
+      const inside = where.indexOf('in'), far = where.findIndex((w, i) => w === 'in' && astray(i));
+      if (inside >= 0) out.push(`wire ${route.from}→${route.to}: the cable passes through the robot ${far < 0 ? 'next to its port ' : ''}at ${show(points[far < 0 ? inside : far])}`);
     }
   }
   return out;

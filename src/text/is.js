@@ -34,6 +34,12 @@ export const T = {
     delivery: 'Sending til þín! Pikkaðu á kassann.', // CHECK  "a delivery for you! tap the crate" (a gift waits in the workshop)
     unpack: 'Sjáum hvað er í kassanum!',            // CHECK  "let's see what is in the crate" (while Hannes opens it)
     assembled: 'Vélmennið þitt er tilbúið!',        // CHECK  "your robot is ready!" (the opening show has put it together)
+    wireTip: 'Dragðu snúru frá gulu tengi!',        // CHECK  "drag a cable from a gold port" (wiring opens the first time)
+    wireSame: 'Tengdu gult tengi við blátt!',       // CHECK  "connect a gold port to a blue one" (two ports of one colour)
+    needWireWheels: 'Hjólin vantar rafmagn!',       // CHECK  "the wheels need power" (wiring opens, the wheels have no wire)
+    needWireArm: 'Servóið vantar rafmagn!',         // CHECK  the same for a servo
+    needWireClaw: 'Klóna vantar rafmagn!',          // CHECK  the same for a claw
+    needWire: 'Þennan hlut vantar rafmagn!',        // CHECK  the same for any other part that uses power
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -76,6 +82,13 @@ export const T = {
     glow: 'Ljós',                                   // CHECK  the robot's own lights: eyes, core ring, antenna tip (a gift)
   },
   locked: 'Læst',                                   // CHECK  a colour he earns later
+
+  // wiring mode, and undo (shared by every workshop screen)
+  wires: 'Víra',                                    // CHECK  the button that opens wiring mode ("to wire")
+  unplug: 'Taka úr sambandi',                       // CHECK  pulls the chosen wire out
+  portOut: 'rafmagn út',                            // CHECK  a gold port (for screen readers): "power out"
+  portIn: 'rafmagn inn',                            // CHECK  a cyan port (for screen readers): "power in"
+  undo: 'Afturkalla',                               // CHECK  the ↶ button (for screen readers): "undo"
   // colour names, by palette key
   gems: {
     emerald: 'Smaragður',                           // CHECK

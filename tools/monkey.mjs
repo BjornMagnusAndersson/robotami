@@ -1,7 +1,8 @@
 /* The monkey test: opens the real built game (docs/) in Chrome with a touch screen and plays like a chaotic child –
    taps, double taps, long holds, drags, pinches, the mouse wheel, button mashing on everything it can see (also
    where a button was a moment ago, while the place changes), several drive buttons at once, colours dragged onto
-   the robot, the iPad turned round, internet off and on, the app closed and opened again.
+   the robot, cables dragged between ports, the iPad turned round, internet off and on, the app closed and opened
+   again.
    It only uses what the game shows a player: buttons, the page's own state (data-place, data-squares, the plug
    rings), the save and the error log. No test hooks in the game.
 
@@ -45,7 +46,8 @@ class Failure extends Error {}
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 /**
- * What the player could touch right now: { place ('title', 'shop', 'hall'), show (the opening show plays), veil, menu, paint (open or not), w, h,
+ * What the player could touch right now: { place ('title', 'shop', 'hall'), show (the opening show plays), veil, menu, paint and wires (open
+ * or not), w, h,
  * buttons: [{ name, x, y, w, h }] } – only buttons that are really on top at their middle, so a tap would reach them.
  */
 const lookAround = page => page.evaluate(() => {
@@ -61,6 +63,7 @@ const lookAround = page => page.evaluate(() => {
   return {
     place: document.body.dataset.place ?? 'title', show: !!document.body.dataset.show, veil: !document.getElementById('veil').hidden,
     menu: !document.getElementById('menu').hidden, paint: document.getElementById('paint')?.hidden === false,
+    wires: document.getElementById('wires')?.hidden === false,
     w: innerWidth, h: innerHeight, buttons,
   };
 });
@@ -136,6 +139,16 @@ const ACTIONS = {
   paintDrag: {
     weight: 8, when: s => s.paint && (named(s, 'slot=').length || named(s, 'pattern=').length),
     make: (s, rng) => [['drag', [inside(rng.pick([...named(s, 'slot='), ...named(s, 'pattern=')]), rng), [rng.int(s.w * 0.15, s.w * 0.6), rng.int(s.h * 0.25, s.h * 0.7)]], rng.int(200, 800)]],
+  },
+  // wiring mode: opened now and then; a cable dragged from a port ring to another ring (its plug floats 56 px over
+  // the finger) or anywhere
+  wireOpen: { weight: 8, when: s => !s.wires && named(s, '#wireOpen').length, make: (s, rng) => [['touch', [inside(named(s, '#wireOpen')[0], rng)], rng.int(40, 120)]] },
+  wireDrag: {
+    weight: 25, when: s => s.wires && named(s, 'n=').length,
+    make: (s, rng) => {
+      const [x, y] = inside(rng.pick(named(s, 'n=')), rng), to = rng.chance(0.7) ? inside(rng.pick(named(s, 'n=')), rng) : anywhere(s, rng);
+      return [['drag', [[x, y], [to[0], Math.min(s.h - 2, to[1] + 56)]], rng.int(200, 900)]];
+    },
   },
   // the grown-up menu, rarely (holding the gear); once open, mostly closed again soon
   gear: { weight: 1.5, when: s => named(s, '#gear').length && !s.menu, make: (s, rng) => [['touch', [inside(named(s, '#gear')[0], rng)], 1150]] },
@@ -305,7 +318,8 @@ async function check(run) {
 
 /**
  * The robot is not lost (in the test hall): plug every wire in, "start again" → the meter shows 0 → hold ⬆ → the
- * meter counts, and the robot is on the screen (its plug rings are). Does nothing outside the hall or under the menu.
+ * meter counts, and the robot is on the screen (its plug rings are). Does nothing outside the hall or under the menu;
+ * doesn't drive a robot whose wheels have no wire (wiring mode can take it out).
  */
 async function driveCheck(run) {
   const { page } = run;
@@ -320,7 +334,13 @@ async function driveCheck(run) {
   if (await squares() !== 0) throw new Failure(`"start again" left the squares meter at ${await squares()}`);
   // wires the monkey pulled out go back in (their rings sit on the robot, which is back in view)
   for (let i = 0; i < await page.locator('#drive .plug.out').count(); i++) await tapOn(run, '#drive .plug.out');
-  if (await page.locator('#drive .plug.out').count() || !await tapOn(run, '#drive [data-hold="up"]', 1500)) return;   // a ring or the button is covered: next time
+  if (await page.locator('#drive .plug.out').count()) return;          // a ring is covered: next time
+  // a robot whose wheels have no wire at all (the monkey pulled it out in wiring mode) can't drive: that is no failure
+  const wheelsWired = await page.evaluate(k => {
+    const robot = JSON.parse(localStorage.getItem(k) ?? '{}').robots?.[0], base = robot?.parts.find(p => !p.on);
+    return !robot || robot.wires.some(w => w.to === base?.n);
+  }, KEY);
+  if (!wheelsWired || !await tapOn(run, '#drive [data-hold="up"]', 1500)) return;                 // or the button is covered: next time
   await sleep(1200);
   if (await squares() < 1) throw new Failure('after "start again" the robot does not drive: holding ⬆ for 1.5 s left the squares meter at 0');
   const seen = await page.evaluate(() => [...document.querySelectorAll('#drive .plug:not([hidden])')].some(el => {
@@ -382,7 +402,7 @@ export async function runMonkey({ browser, url, seed = 1, seconds = 180, size = 
   /** A number of bytes as megabytes. */
   const mb = n => `${Math.round(n / 1e6)} MB`;
   const { base, last, max } = run.memory;
-  const summary = `monkey seed ${seed}: ${log.length} touches in ${Object.values(counts).reduce((a, b) => a + b, 0)} actions, ${run.checks} health checks, ${run.driveChecks} drive checks, places: ${[...places].join(' ')}`
+  const summary = `monkey seed ${seed}: ${log.length} touches in ${Object.values(counts).reduce((a, b) => a + b, 0)} actions, ${run.checks} health checks, ${run.driveChecks} drive checks, ${counts.wireDrag ?? 0} cables dragged, places: ${[...places].join(' ')}`
     + (last ? ` | heap ${base ? mb(base.heap) : '–'} → ${mb(last.heap)} (most ${mb(max.heap)}), elements ${base?.nodes ?? '–'} → ${last.nodes}, listeners ${base?.listeners ?? '–'} → ${last.listeners}` : '');
   let folder = null;
   if (failure) {

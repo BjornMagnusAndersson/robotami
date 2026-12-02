@@ -14,8 +14,8 @@ const PAD = 0.14;                        // the marker stands this far off the p
 const BAR = 0.07;                        // thickness of the marker's bars
 const raycaster = new Raycaster(), spot = new Vector2(), toRobot = new Matrix4(), toPiece = new Matrix4(), pieceBox = new Box3();
 
-/** The number of the part an object belongs to (its own or its nearest parent's), or null. */
-function partOf(object) {
+/** The number of the part an object belongs to (its own or its nearest parent's), or null (a cable, a port marker). */
+export function partOf(object) {
   for (let o = object; o; o = o.parent) if (o.userData.n) return o.userData.n;
   return null;
 }
@@ -24,7 +24,8 @@ function partOf(object) {
 export function partAt(group, camera, x, y) {
   spot.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   raycaster.setFromCamera(spot, camera);
-  return partOf(raycaster.intersectObject(group, true)[0]?.object);
+  const hit = raycaster.intersectObject(group, true).find(h => partOf(h.object) !== null);    // cables and port markers don't count
+  return hit ? partOf(hit.object) : null;
 }
 
 /** Fit `box` (a Box3) round part n with its moving pieces, in the robot group's own space. Returns the box. */

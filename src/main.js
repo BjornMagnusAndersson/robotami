@@ -32,6 +32,8 @@ import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
 import { smooth } from './core/ease.js';
 import { createPaint } from './ui/paint.js';
+import { createWiring } from './ui/wires.js';
+import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
 
 // the sound Hannes makes with each kind of message
@@ -118,7 +120,11 @@ async function boot() {
   const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
   let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
-  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes });
+  const modes = createModes();                          // one workshop mode at a time (paint, wires …)
+  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes });
+  const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
+  const wiring = createWiring({ bench, shop, camera, orbit: places.shop.orbit, hannes, modes, row });
+  createUndo({ bench, row });
 
   let compiling = Promise.resolve();
   /**
@@ -129,7 +135,7 @@ async function boot() {
   const compile = (object, scene) => (compiling = compiling.catch(() => {}).then(() => renderer.compileAsync(object, camera, scene)));
 
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
-  const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, calm, prepare: object => compile(object, shop.scene) });
+  const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, modes, calm, prepare: object => compile(object, shop.scene) });
 
   const quality = createQuality(tier => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
@@ -150,7 +156,7 @@ async function boot() {
     delete document.body.dataset.show;
     if (!skipped) hannes.say('success', 'assembled', { icon: 'robot' });
     setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
-    setTimeout(() => { if (here === places.shop && !paint.isOpen && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+    setTimeout(() => { if (here === places.shop && !modes.now && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
   }
 
   let drawnCalmly = false;                              // a still place is drawn at 30 fps right now (see the frame loop)
@@ -209,7 +215,7 @@ async function boot() {
     if (next?.physics) await freshDrive(next);
     if (next) {
       here.drive?.leave();
-      paint.close();                         // leaving the shop: the paint panel closes
+      modes.close();                         // leaving the shop: painting or wiring closes
       here = next;
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
       pipeline.dispose();
@@ -246,7 +252,7 @@ async function boot() {
     }
     hannes.update();
     here.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
-    if (here === places.shop) delivery.update(dt);
+    if (here === places.shop) { delivery.update(dt); wiring.update(dt); }
     // calm: a still place nobody touches is drawn at most 30 times a second (battery and heat; the iPad stays cool)
     sinceDrawn += real;
     drawnCalmly = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && idle.calm(real);
