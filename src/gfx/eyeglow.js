@@ -8,6 +8,9 @@
    --------------------------------------------------------------- */
 import { GEMS } from './paint.js';
 
+/** The names of a robot's lights (src/parts/brain.js names them): they stay meshes of their own when it is built. */
+export const LIGHTS = ['eyes', 'coreRing', 'antennaTip'];
+
 /**
  * Give the robot in `group` (from buildRobot) its own lights. Returns { set(color) }: color = a gem colour key
  * (GEMS in src/gfx/paint.js) or null for the colour it was built with; set() returns false for an unknown colour.
@@ -16,7 +19,7 @@ import { GEMS } from './paint.js';
 export function createRobotLights(group) {
   const lamps = [];                                        // per glow material of this robot: { material, home colour }
   const copies = new Map();                                // shared material → this robot's copy
-  for (const name of ['eyes', 'coreRing', 'antennaTip']) {
+  for (const name of LIGHTS) {
     group.getObjectByName(name)?.traverse(mesh => {
       if (!mesh.isMesh) return;
       if (!copies.has(mesh.material)) {

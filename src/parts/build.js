@@ -7,10 +7,20 @@
    The robot's three.js group holds one node per rigid group (see
    robot.js); physics moves those nodes, and each part's meshes sit
    inside the node of the group it belongs to.
+   Drawn, the robot costs few draw calls: all its pieces are glued into
+   one skinned mesh per material (gfx/merge.js), with every piece as a
+   bone, so anything that moves, turns, scales or hides a piece (physics,
+   the turntable, the assembly show) moves its shapes as before. The
+   pieces' own meshes stay where they are, hidden: a finger still finds
+   a part by them (workshop/select.js) and copies of a part are made
+   from them. The robot's lights stay meshes of their own (a place
+   blinks and recolours them: gfx/eyeglow.js).
    --------------------------------------------------------------- */
 import { Group, Matrix4, Euler, Quaternion, Vector3 } from 'three/webgpu';
 import { gem, metal, GEMS, GLOWS } from '../gfx/paint.js';
 import { release } from '../gfx/shapes.js';
+import { bakeSkinned } from '../gfx/merge.js';
+import { LIGHTS } from '../gfx/eyeglow.js';
 import { cleanRobot, placeParts } from './robot.js';
 
 /**
@@ -30,14 +40,18 @@ export const lookOf = paint => ({
 const shapeMatrix = s => new Matrix4().compose(new Vector3(...(s.pos || [0, 0, 0])),
   new Quaternion().setFromEuler(new Euler(...(s.rot || [0, 0, 0]))), new Vector3(1, 1, 1));
 
+/** True for a mesh that is (or is inside) one of the robot's lights. */
+const isLight = mesh => { for (let o = mesh; o; o = o.parent) if (LIGHTS.includes(o.name)) return true; return false; };
+
 /** Copy a matrix into an object's position, rotation and scale. */
 const setMatrix = (obj, m) => m.decompose(obj.position, obj.quaternion, obj.scale);
 
 /**
  * Build a robot. `report` logs problems (RA.report in the game): unknown ids (RA-S06), a part whose build()
  * throws (RA-D01, the part is drawn without it but still works).
- * Returns { robot (cleaned data), group (three.js), parts, bodies } where every body is
- * { key, node, frame, parent, joint, colliders: [{ ...shape, matrix, mass }] } with matrices in the body's frame.
+ * Returns { robot (cleaned data), group (three.js), parts, bodies, batches } where every body is
+ * { key, node, frame, parent, joint, colliders: [{ ...shape, matrix, mass }] } with matrices in the body's frame, and
+ * batches are the skinned meshes that draw it (see the top of this file).
  */
 export function buildRobot(data, report) {
   const robot = cleanRobot(data, report);
@@ -80,7 +94,16 @@ export function buildRobot(data, report) {
       own.node.add(mesh);
     } catch (e) { report('RA-D01', p.def.id, e); }
   }
-  return { robot, group, parts, bodies: [...bodies.values()] };
+  // every piece (a part, or a moving piece of one, straight in a body node; always a group) is a bone of the batches
+  const pieces = [...bodies.values()].flatMap(b => b.node.children.filter(piece => piece.userData.n));
+  const batches = bakeSkinned(group, pieces, { keep: true, skip: isLight });
+  for (const mesh of batches) {
+    mesh.userData.own = true;                         // made for this robot alone: freed with it (disposeRobot)
+    mesh.raycast = () => {};                          // a finger finds parts by their own (hidden) meshes
+  }
+  if (batches.length) group.add(...batches);
+  group.traverse(o => { if (o.isMesh && isLight(o)) o.castShadow = false; });   // a glowing light casts no shadow (and costs no draws there)
+  return { robot, group, parts, bodies: [...bodies.values()], batches };
 }
 
 /**
@@ -90,5 +113,5 @@ export function buildRobot(data, report) {
 export function disposeRobot(group) {
   group.removeFromParent();
   release(group);                                     // the renderer's drawing data for every mesh (and instanced bolts)
-  group.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); });
+  group.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); o.skeleton?.dispose(); });
 }
