@@ -22,7 +22,7 @@
    Units: 1 = 10 cm. The pad's top is y = 0; the floor is y = -9.
    --------------------------------------------------------------- */
 import {
-  Scene, Group, Mesh, PlaneGeometry, DirectionalLight, SpotLight, HemisphereLight, RectAreaLight, RectAreaLightNode, Vector3, PMREMGenerator,
+  Scene, Group, Mesh, PlaneGeometry, DirectionalLight, SpotLight, HemisphereLight, RectAreaLight, RectAreaLightNode, Vector3,
   MeshStandardNodeMaterial, MeshBasicNodeMaterial, Color,
 } from 'three/webgpu';
 import {
@@ -35,6 +35,7 @@ import { metal } from '../gfx/paint.js';
 import { deck, scanRing, hazard, cyan, clock, advance, CYAN, AMBER } from '../gfx/holo.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { bake } from '../gfx/merge.js';
+import { captureRoom } from '../gfx/line.js';
 import { drawBlueprints } from '../gfx/blueprint.js';
 import { createDust } from '../gfx/dust.js';
 import { createSmoke } from '../gfx/smoke.js';
@@ -159,10 +160,10 @@ function room() {
 }
 
 /**
- * Build the shop. Needs the started renderer (to capture the bay into the environment map).
- * Returns the scene, the sun (for the light shafts), the camera's view, showRobot(data), assemble(built, opts) (the
- * assembly show, see assembly.js), assembling (true while it plays), turn(on) (the turntable), where the delivery
- * crate stands, and update(t, dt, reduced) for the small animations.
+ * Build the shop (in turn, see gfx/line.js). Needs the started renderer (to capture the bay into the environment map).
+ * Returns the scene, the sun (for the light shafts), the camera's view, `hidden` (things hidden now that show later),
+ * showRobot(data), assemble(built, opts) (the assembly show, see assembly.js), assembling (true while it plays),
+ * turn(on) (the turntable), where the delivery crate stands, and update(t, dt, reduced) for the small animations.
  */
 export async function createShop(renderer) {
   RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());       // lookup tables the area lights need
@@ -203,11 +204,9 @@ export async function createShop(renderer) {
   }
 
   // capture the bay (without the robot, the scan ring and the dust) so shiny things reflect the real halo and window
-  drawBlueprints(renderer);
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(scene, 0.02, 0.1, 130, { position: new Vector3(0, 4, 0), size: 256 }).texture;
+  await drawBlueprints(renderer);
+  scene.environment = await captureRoom(renderer, scene, 130, new Vector3(0, 4, 0));
   scene.environmentIntensity = 1;
-  pmrem.dispose();
 
   const turntable = new Group();
   turntable.rotation.y = FACE;
@@ -247,6 +246,7 @@ export async function createShop(renderer) {
   let stirring = true;                               // the turntable turned or the arms swayed in the last update
   return /** @satisfies {Sealed} */ ({
     scene, sun, showRobot, assemble: stage.assemble,
+    hidden: stage.hidden,                              // hidden things that show later (made ready ahead: main.js)
     /** True while something that casts a shadow moves by itself (the turntable, the arms' slow sway): see core/pace.js. */
     stirs: () => stirring,
     /** True while an assembly show plays (the picture is then drawn at full speed). */

@@ -12,10 +12,11 @@
    (bakePiece); a built robot glues all its pieces again into one
    skinned mesh per material (src/parts/build.js).
    --------------------------------------------------------------- */
-import { Group, Mesh, SkinnedMesh, Skeleton, Matrix4, BufferAttribute } from 'three/webgpu';
+import { Group, Mesh, SkinnedMesh, Skeleton, Matrix4, BufferAttribute, Object3D } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const KEEP = new Set(['position', 'normal', 'uv']);     // the vertex data every shape has
+const BONE_STEP = 16;                                   // a skeleton's bones are counted in steps of this (bakeSkinned)
 
 /**
  * A copy of a shape's geometry moved to where it really is (matrix), with only the vertex data we merge. A shape made
@@ -140,7 +141,10 @@ export function bakeSkinned(root, bones, { keep = false, skip = null } = {}) {
     g.setAttribute('skinWeight', new BufferAttribute(weight, 4));
   }, skip);
   for (const m of meshes) if (keep) m.visible = false; else m.removeFromParent();
-  const skeleton = new ShownSkeleton(bones);
+  // the bones' count is written into the shader: rounded up (with bones that hold nothing), robots of many sizes and
+  // the helper arms share one shader, so adding a part doesn't make the graphics chip build a new one (gfx/line.js)
+  const spare = Array.from({ length: Math.ceil(bones.length / BONE_STEP) * BONE_STEP - bones.length }, () => new Object3D());
+  const skeleton = new ShownSkeleton([...bones, ...spare]);
   return batches.map(({ material, cast, receive, parts }) => {
     const mesh = new SkinnedMesh(glue(parts), material);
     mesh.bind(skeleton, new Matrix4());

@@ -332,6 +332,8 @@ export function createWires(built) {
       node.updateWorldMatrix(true, false);
       return out.copy(w.last.tube.points.at(-1)).addScaledVector(w.dir, PLUG.in).applyMatrix4(node.matrixWorld);
     },
+    /** Everything drawn for the wires (to make ready on the GPU ahead: main.js). */
+    objects: [...kits.values()].map(kit => kit.mesh),
     /** Show wire i (on = true) or hide it; without i, every wire and what they share. */
     show(on, i) {
       for (const kit of kits.values()) {

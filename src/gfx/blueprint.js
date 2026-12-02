@@ -26,6 +26,7 @@ import {
   uv, vec2, vec3, float, floor, fract, abs, max, min, length, atan, cos, sin, clamp, mix, smoothstep, step, fwidth, dot, color, texture,
   mx_fractal_noise_float,
 } from 'three/tsl';
+import { settle } from './line.js';
 
 const W = 14, H = 10;                    // drawing area of every sheet (the sheet's shape: 1.4 wide for 1 high)
 export const SHEET_ASPECT = W / H;
@@ -227,9 +228,9 @@ atlas.texture.anisotropy = 8;                                  // stays sharp on
 
 /**
  * Draw every blueprint into the atlas. Call once, with the started renderer, before the room is first drawn
- * (and before the environment capture, so the drawings show in reflections too).
+ * (and before the environment capture, so the drawings show in reflections too); in turn (gfx/line.js). Returns a promise.
  */
-export function drawBlueprints(renderer) {
+export async function drawBlueprints(renderer) {
   const n = DRAWINGS.length, id = floor(uv().y.mul(n));
   const p = vec2(uv().x.mul(W), fract(uv().y.mul(n)).mul(H));
   const pen = new Pen(p, max(fwidth(p.x), fwidth(p.y)));       // one texel, in drawing units: lines are anti-aliased
@@ -239,9 +240,11 @@ export function drawBlueprints(renderer) {
   const ink2d = new MeshBasicNodeMaterial();
   ink2d.colorNode = vec3(ink, grid, 0);
   const quad = new QuadMesh(ink2d);
-  renderer.setRenderTarget(atlas);
-  quad.render(renderer);
-  renderer.setRenderTarget(null);
+  await settle(renderer, () => {                                 // its program is built on the side (gfx/line.js)
+    renderer.setRenderTarget(atlas);
+    quad.render(renderer);
+    renderer.setRenderTarget(null);
+  });
   ink2d.dispose();
 }
 

@@ -92,6 +92,9 @@ function fitLens(camera) {
 /** Shorthand: the element with this id. */
 const $ = id => document.getElementById(id);
 
+/** Show on the title how far the start has come (k: 0–1). */
+const warmth = k => $('warmth').style.setProperty('--k', String(k));
+
 // how the picture pipeline is tuned per place: light-shaft colour and density, bloom, reflections (see gfx/pipeline.js)
 const LOOK = {
   shop: { rays: 0xffd9a8, shafts: 0.5, bloom: 0.8, ssr: 0.6 },
@@ -129,6 +132,7 @@ async function boot() {
   setupMenu(game);
   const hannes = createHannes({ reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
   $('status').textContent = T.loading;
+  loadPhysics();                                        // the physics engine downloads meanwhile (the test hall needs it)
 
   const switches = takeSwitches();
   let gfx, quality = null;
@@ -136,7 +140,7 @@ async function boot() {
   catch (e) { RA.report('RA-G01', '', e); $('status').textContent = T.noGraphics; RA.started(); return; }
   const { renderer, backend } = gfx;
   // the quality tier (gfx/quality.js): the screen's resolution here, the effects' in the picture pipeline (made later)
-  let pipeline = null;
+  let pipeline = null, ready = false;                   // ready: the pipeline is warmed up (until then nothing is drawn)
   quality = createQuality(tier => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
     if (pipeline && pipeline.ssr !== tier.ssr) newPipeline(); else pipeline?.setQuality(tier);
@@ -150,41 +154,57 @@ async function boot() {
   camera.position.set(8, 8.5, 17);
 
   // the places: each keeps its scene, camera control and look; the hall gets its test drive when first opened
-  const shop = await createShop(renderer);
+  const shop = await inTurn(() => createShop(renderer));
+  warmth(0.3);
   // his robot on the pad (every change to it goes through the bench): one the game can build (B-013)
   game.state.robots = padReady(game.state.robots, starterRobot(), freshId());
   const bench = createBench({ game, shop, calm });
   const built = bench.show();
+  // (later: what shows in a place later and is made ready with it, see newPipeline – in the shop the assembly show's
+  // bolts and sparks, the robot's lights until their part has arrived, its cables and port markers during the show)
   /** @type {{ shop: Place, hall?: Place }} */
-  const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
+  const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later()], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
-  /** Build the picture pipeline of the place we are in, at the quality tier's settings (the old one is freed first). */
-  function newPipeline() {
-    pipeline?.dispose();
-    pipeline = createPipeline(renderer, here.scene, camera, here.sun, here.look, quality.tier);
+  /**
+   * Build the picture pipeline of the place we are in, at the quality tier's settings (the old one is freed first),
+   * and warm it up with everything in the place, in turn (gfx/line.js): until it is ready nothing is drawn – the last
+   * picture stays on the screen (and the title or the wipe covers it) instead of the game stopping on its first frames
+   * while the graphics chip builds programs. onStep(k) tells how far it has come (0–1). Returns a promise.
+   */
+  function newPipeline(onStep = undefined) {
+    return inTurn(async () => {
+      ready = false;
+      pipeline?.dispose();
+      pipeline = createPipeline(renderer, here.scene, camera, here.sun, here.look, quality.tier);
+      try { await pipeline.warmUp(here.later?.() ?? [], onStep); } finally { ready = true; }   // (a warm-up that failed still lets it draw)
+    });
   }
-  newPipeline();
+  // the shop's warm-up starts as soon as everything below is set up (when boot() next waits)
+  const warmed = newPipeline(k => warmth(0.3 + 0.7 * k));
   const modes = createModes();                          // one workshop mode at a time (paint, build, wires, garage)
   const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes });
   const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
 
   /**
-   * Make an object's materials ready on the GPU, as they will look in a place's scene (its lights and reflections),
-   * so nothing stutters the first time it is drawn. One job at a time with building a place (gfx/line.js). Returns a promise.
+   * Make things that will show in the shop later (not in its scene yet, or hidden) ready on the GPU as the shop's
+   * picture pipeline will draw them, with the shop's lights and reflections, so nothing stutters the first time they
+   * are drawn: in turn, in the background (gfx/line.js). Returns a promise.
    */
-  const compile = (object, scene) => inTurn(() => renderer.compileAsync(object, camera, scene));
+  const prepare = (...things) => inTurn(() => here === places.shop && ready ? pipeline.prepare(things) : undefined);
 
   // pictures of parts and robots, drawn by the one renderer (the parts' pictures for the build screen's tray are made
-  // in the background from now on); the build screen, wiring mode and the undo button they share with painting; the
-  // garage
-  const pictures = createPictures({ renderer, environment: shop.scene.environment, prepare: compile });
-  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare: compile, modes, row });
+  // in the background once the opening show is over); the build screen, wiring mode and the undo button they share
+  // with painting; the garage
+  /** @type {(value?: any) => void} */
+  let showDone = () => {};
+  const pictures = createPictures({ renderer, environment: shop.scene.environment, after: new Promise(done => { showDone = done; }) });
+  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row });
   const wiring = createWiring({ bench, shop, camera, orbit: places.shop.orbit, hannes, modes, row });
   createUndo({ bench, row });
   createGarage({ game, bench, hannes, pictures, orbit: places.shop.orbit, calm, modes });
 
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
-  const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, modes, calm, prepare: object => compile(object, shop.scene) });
+  const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, modes, calm, prepare });
 
   // the opening show: on "Byrja" the bay assembles his robot (until then it is a hologram on the pad), while the
   // camera glides from a close look out to the shop's own view; with calm motion the camera stays where it is
@@ -199,6 +219,7 @@ async function boot() {
   function showOver(skipped) {
     $('skip').hidden = true;
     delete document.body.dataset.show;
+    showDone();
     if (!skipped) { hannes.say('success', 'assembled', { icon: 'robot' }); playFanfare('built'); }
     placeMusic('shop');                                  // the workshop radio (after the fanfare)
     setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
@@ -237,7 +258,6 @@ async function boot() {
       orbit.makeRoom(0, cssNumber('--hall-room'));       // on a phone the drive buttons cover the bottom: the robot is lifted above them
       const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null };
       await freshDrive(place);
-      await compile(hall.scene, hall.scene);
       return place;
     } catch (e) { RA.report('RA-G03', 'hall', e); return null; }
   }
@@ -270,7 +290,7 @@ async function boot() {
       modes.close();                         // leaving the shop: painting, building, wiring or the garage closes
       here = next;
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
-      newPipeline();
+      await newPipeline();
       document.body.dataset.place = name;
       placeMusic(name);
       here.drive?.enter(first);
@@ -294,7 +314,7 @@ async function boot() {
     const quiet = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && !build.busy;
     const next = paceFor(quiet ? idle.still(real) : 0);
     if (next !== pace) { pace = next; document.body.toggleAttribute('data-rest', pace.rest); }
-    if (sinceDrawn < pace.gap) return;
+    if (sinceDrawn < pace.gap || !ready) return;
     const began = performance.now();                    // the processor's time for this frame, for ?fps (not the simulation's)
     const dt = Math.min(sinceDrawn, 0.1);              // capped for the simulation (a long pause is not caught up)
     here.drive?.frame(dt);
@@ -323,7 +343,9 @@ async function boot() {
     drawn.cpu += (performance.now() - began - drawn.cpu) * 0.1;
   });
 
+  await warmed;
   $('status').textContent = '';
+  $('warmth').hidden = true;
   $('start').hidden = false;
   $('start').addEventListener('click', () => {
     $('title').classList.add('gone');
@@ -339,7 +361,6 @@ async function boot() {
   $('test').addEventListener('click', () => go('hall'));
   document.body.classList.add('ready');
   RA.started();
-  loadPhysics();
 }
 
 /**

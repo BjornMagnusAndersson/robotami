@@ -22,7 +22,7 @@
    The same layout gives the pictures and the physics shapes (statics).
    --------------------------------------------------------------- */
 import {
-  Scene, Group, Mesh, PlaneGeometry, ExtrudeGeometry, Shape, DirectionalLight, HemisphereLight, Vector3, PMREMGenerator,
+  Scene, Group, Mesh, PlaneGeometry, ExtrudeGeometry, Shape, DirectionalLight, HemisphereLight, Vector3,
   MeshStandardNodeMaterial, MeshPhysicalNodeMaterial, Color,
 } from 'three/webgpu';
 import {
@@ -33,6 +33,7 @@ import { roundBox, ball, merged } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { createToyLooks, createGoal, createGeysirPad } from './hall-toys.js';
 import { gem, metal, glow, glass } from '../gfx/paint.js';
+import { captureRoom } from '../gfx/line.js';
 
 const HALF = 25;                                   // the driving area: 25 × 25 squares, x and z from -25 to 25
 const ROOM = { half: 38, height: 30 };              // the hall itself (a walkway runs between the low walls and the hall walls)
@@ -405,7 +406,7 @@ function hallRoom() {
 }
 
 /**
- * Build the test hall. Needs the started renderer (to capture the hall into the environment map).
+ * Build the test hall (in turn, see gfx/line.js). Needs the started renderer (to capture the hall into the environment map).
  * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, toyLooks, fx }: statics, spawn, toys, goal
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
  * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption.
@@ -431,10 +432,8 @@ export async function createHall(renderer) {
   scene.add(sun, sun.target, new HemisphereLight(0xeef4ff, 0x8a9199, 0.5));
 
   // capture the hall (without toys and robots) so shiny things reflect the light panels and strips
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(scene, 0.02, 0.1, 200, { position: new Vector3(0, 8, 0), size: 256 }).texture;
+  scene.environment = await captureRoom(renderer, scene, 200, new Vector3(0, 8, 0));
   scene.environmentIntensity = 0.8;
-  pmrem.dispose();
 
   const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR);
   scene.add(toyLooks.group, goal.group, geysir.group);

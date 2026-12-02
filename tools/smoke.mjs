@@ -1,6 +1,7 @@
 /* End-to-end checks of the built web app (docs/) in real Chrome. Run after npm run build (npm test runs it).
 
-   Covers: a clean start (no errors, something drawn), pressing "Byrja" with sound on, Hannes the helper (hello chip,
+   Covers: the way in (checked first, with the graphics chip's cache still cold: no frame gap over a second from
+   loading through the opening show, the start button within 12 s), a clean start (no errors, something drawn), pressing "Byrja" with sound on, Hannes the helper (hello chip,
    the name unfolds), the test hall through the real buttons (drive, unplug and plug the wheels' wire, start again,
    the dance button: the dance plays to its end, a second tap stops it, the gravity switch (Moon, Mars, Earth: the
    planet glows and Hannes says a fact; the hall opens on Earth again), "tidy the toys",
@@ -100,14 +101,15 @@ async function renderSounds(page) {
 }
 
 /**
- * B-026 in the page (tools/smoke.mjs only): a second renderer makes the starter robot's materials ready while the test
- * hall is built (its environment capture is made and freed). In turn = through the game's line (src/gfx/line.js), as
- * the game does; otherwise the hall is built in the middle of the compile. Returns the number of failed pipelines.
+ * B-026 in the page (tools/smoke.mjs only): a second renderer makes the starter robot's materials ready while a room
+ * is captured into an environment map (its capture picture is made and freed, as when a place is built). In turn =
+ * through the game's line (src/gfx/line.js), as the game does; otherwise the capture happens in the middle of the
+ * compile. Returns the number of failed pipelines.
  */
-async function compileWhileHallIsBuilt(page, inTurn) {
+async function compileWhileRoomIsCaptured(page, inTurn) {
   const code = (await build({
     stdin: {
-      contents: `export * from 'three/webgpu'; export { inTurn } from './src/gfx/line.js'; export { createHall } from './src/scenes/hall.js';
+      contents: `export * from 'three/webgpu'; export { inTurn } from './src/gfx/line.js';
         export { buildRobot } from './src/parts/build.js'; export { starterRobot } from './src/parts/starter.js'; import './src/parts/index.js';`,
       resolveDir: fileURLToPath(new URL('..', import.meta.url)),
     },
@@ -126,9 +128,13 @@ async function compileWhileHallIsBuilt(page, inTurn) {
     scene.add(new T3.DirectionalLight(0xffffff, 3));
     const robot = T3.buildRobot(T3.starterRobot(), () => {});
     scene.add(robot.group);
+    const room = new T3.Scene();
+    room.add(new T3.Mesh(new T3.BoxGeometry(4, 4, 4), new T3.MeshStandardNodeMaterial()), new T3.HemisphereLight());
+    /** Capture the room into an environment map and free the capture's own pictures (what building a place does). */
+    const capture = () => { const pmrem = new T3.PMREMGenerator(renderer); pmrem.fromScene(room, 0.02, 0.1, 100, { size: 256 }); pmrem.dispose(); };
     const compiling = T3.inTurn(() => renderer.compileAsync(scene, camera, scene));
     await new Promise(r => setTimeout(r, 0));             // the compile has started and is between two of its steps
-    await (useLine ? T3.inTurn(() => T3.createHall(renderer)) : T3.createHall(renderer));
+    await (useLine ? T3.inTurn(capture) : capture());
     await compiling;
     console.error = log;
     renderer.dispose();
@@ -193,8 +199,39 @@ const chrome = await openChrome();
 try {
   const { browser, url } = chrome;
 
-  // 1. a clean start
+  // 0. the way in, checked first (the graphics chip's program cache is still cold, as on a first start after an update):
+  //    from loading the page through the title and the whole opening show the game never freezes – the longest gap
+  //    between two frames (requestAnimationFrame: what he sees) stays under a second on this PC (it was 9–25 s before
+  //    the warm-up, B-028; ~0.4 s now); the start button shows within 12 s (6–8 s now, 12–15 s before), and a tap on
+  //    it is answered at once (it was 17–25 s)
   let page = await newPage(browser, { date: QUIET_DAY });
+  await page.addInitScript(() => {
+    const seen = window.wayIn = { longest: 0, at: 0, ready: 0, tapped: 0, answered: 0 };
+    let last = performance.now();
+    /** Every frame: the gap since the last one, when the start button came, how long a tap on it waited for a frame. */
+    const tick = now => {
+      if (now - last > seen.longest) Object.assign(seen, { longest: now - last, at: now });
+      last = now;
+      if (!seen.ready && document.body?.classList.contains('ready')) seen.ready = now;
+      if (seen.tapped && !seen.answered && now > seen.tapped) seen.answered = now - seen.tapped;   // (a frame's time is when it began)
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    addEventListener('click', e => { if (e.target.closest?.('#start')) seen.tapped = performance.now(); }, true);
+  });
+  await seed(page, url, {});
+  await start(page, true);
+  await page.waitForFunction(() => !document.body.dataset.show, null, { timeout: 60000 });
+  await page.waitForTimeout(1000);
+  const wayIn = await page.evaluate(() => window.wayIn), s1 = ms => `${(ms / 1000).toFixed(1)} s`;
+  ok(wayIn.ready > 0 && wayIn.ready < 12000, `the start button shows within 12 s (${s1(wayIn.ready)})`);
+  ok(wayIn.answered > 0 && wayIn.answered < 1000, `a tap on it is answered at once (the next frame came ${Math.round(wayIn.answered)} ms later)`);
+  ok(wayIn.longest < 1000, `no freeze from loading through the opening show: the longest gap between frames is ${Math.round(wayIn.longest)} ms (at ${s1(wayIn.at)})`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the way in: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // 1. a clean start
+  page = await newPage(browser, { date: QUIET_DAY });
   // note every AudioContext the game makes, to see that sound really starts on "Byrja", and count its oscillators (a
   // song's band makes 19 at once, so a song starting shows)
   await page.addInitScript(() => {
@@ -222,12 +259,9 @@ try {
   const calmPage = await newPage(browser, { date: QUIET_DAY });
   await calmPage.goto(url + '?fps');
   await waitReady(calmPage);
-  /**
-   * Wait (up to `s` seconds: this PC draws the shop slowly headless) until the ?fps display does or doesn't say "calm".
-   * The first time is longer: the start no longer waits for the materials, so the first frames make them ready (D-050).
-   */
+  /** Wait (up to `s` seconds: this PC draws the shop slowly headless) until the ?fps display does or doesn't say "calm". */
   const calmShown = (want, s = 20) => calmPage.waitForFunction(w => document.getElementById('fps').textContent.includes('calm') === w, want, { timeout: s * 1000 }).then(() => true, () => false);
-  ok(await calmShown(true, 45), `a still shop is drawn calmly (${await calmPage.locator('#fps').textContent()})`);
+  ok(await calmShown(true), `a still shop is drawn calmly (${await calmPage.locator('#fps').textContent()})`);
   await calmPage.mouse.move(400, 300); await calmPage.mouse.move(420, 310);
   ok(await calmShown(false), 'touching the screen wakes it up');
   await start(calmPage);
@@ -1043,14 +1077,14 @@ try {
   ok((await otherCodes('RA-S06')).length === 0 && consoleErrors(page).length === 0, `the limits and the unknown robot cause no other error codes or console errors (${await otherCodes('RA-S06')} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
-  // 22. B-026: making materials ready (a compile) and building the test hall go one at a time (src/gfx/line.js). three.js
-  //     still needs that: built in the middle of a compile, the hall's environment capture breaks the compile's next steps
+  // 22. B-026: making materials ready (a compile) and capturing a room's environment (as building a place does) go one at
+  //     a time (src/gfx/line.js). three.js still needs that: a capture in the middle of a compile breaks its next steps
   page = await newPage(browser, { date: QUIET_DAY });
   await page.goto(url);
   await waitReady(page);
-  const without = await compileWhileHallIsBuilt(page, false), inLine = await compileWhileHallIsBuilt(page, true);
-  ok(inLine === 0, `a compile and the hall's building, one after the other, make every pipeline (${inLine} failed)`);
-  ok(without > 0, `three.js still needs that rule: the hall built in the middle of a compile breaks it (${without} pipelines failed; 0 = fixed upstream, see src/gfx/line.js)`);
+  const without = await compileWhileRoomIsCaptured(page, false), inLine = await compileWhileRoomIsCaptured(page, true);
+  ok(inLine === 0, `a compile and a room's capture, one after the other, make every pipeline (${inLine} failed)`);
+  ok(without > 0, `three.js still needs that rule: a capture in the middle of a compile breaks it (${without} pipelines failed; 0 = fixed upstream, see src/gfx/line.js)`);
   await page.context().close();
 
   // 23. phone mode, upright and sideways (src/ui/phone.css): on every screen each button is whole on the screen, at
@@ -1146,7 +1180,7 @@ try {
   gpu = await gpuState(page); line = await page.locator('#fps').textContent();
   ok(gpu.g05 === 2 && gpu.webgl === '1' && line.startsWith('WebGL 2'),
     `WebGPU failing twice: the game starts on WebGL 2 and remembers it (${JSON.stringify(gpu)} ${line.slice(0, 30)})`);
-  ok(/ · [d.]+ ms · d+ MB · d+ draws · /.test(line), `?fps shows the processor's ms per frame and the tier's graphics memory (${line})`);
+  ok(/ · [\d.]+ ms · \d+ MB · \d+ draws · /.test(line), `?fps shows the processor's ms per frame and the tier's graphics memory (${line})`);
   await page.click('#start');
   await page.waitForTimeout(1500);
   ok(await page.locator('#title').evaluate(el => el.classList.contains('gone')) && !(await codes(page)).includes('RA-G01'),
