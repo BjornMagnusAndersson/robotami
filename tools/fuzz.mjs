@@ -372,7 +372,7 @@ function notesOf(built) {
  * angles far past a servo's limits, speeds above full, values that are not numbers.
  */
 function randomScript(rng, built) {
-  const joints = built.bodies.filter(b => b.joint && b.joint.link.joint !== 'motor').map(b => b.key), script = [];
+  const joints = built.bodies.filter(b => ['servo', 'finger'].includes(b.joint?.link.joint)).map(b => b.key), script = [];
   for (let at = 0; at < STEPS; at += rng.int(1, 40)) {
     const roll = rng.next();
     if (roll < 0.45) script.push({ at, kind: 'drive', forward: rng.pick([-1, 0, 1, 1, 5, NaN, rng.range(-1, 1)]), turn: rng.pick([-1, 0, 0, 1, NaN, rng.range(-1, 1)]) });

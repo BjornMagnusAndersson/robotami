@@ -12,6 +12,10 @@
               wheel is faster at the top but speeds up gently).
      'servo'  turns to an angle and holds it (springy, like a real servo)
      'finger' a claw finger: a servo with limits
+     'spin'   a spinner: spins by itself while its part has power, and
+              coasts to a stop when the power goes
+   Servos, fingers and spinners can be geared too (their link's
+   strength: a flipper pushes harder than a servo).
    The robot's own pieces never bump into each other (collision
    groups), so a weird build can't shake itself apart; they do hit the
    floor, walls and other robots.
@@ -44,6 +48,10 @@ const SPIN_UP = 25;
 // 1000), so an order to jump can't whip a long arm round, and nothing pushes into the floor or a wall with endless
 // force. A finger carries only itself: it can be much stiffer (it hangs where it is told, not 3° lower) and pushes softly
 const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff: 200000, damp: 300, force: 100 } };
+// A spinner (for a link of speed and strength 1): its top speed in radians per second (a bar 1 unit long flies round at
+// 15 units/s at its tip), how hard its motor pushes (it is up to speed in about a tenth of a second, and the robot
+// hardly twists the other way) and how gently it coasts to a stop without power (in about a second and a half)
+const SPIN = { speed: 15, grip: 1000, force: 60, coast: 2 };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
 
@@ -92,7 +100,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
   const list = built.bodies.map(b => ({ b, body: null }));
   const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built);   // how far it reaches under its base
-  let wheels = [], servos = new Map(), place = { pos, yaw }, powered = null;   // powered: part numbers with power (null = all)
+  /** True when part n gets power. */
+  const on = n => !powered || powered.has(n);
+  let wheels = [], servos = new Map(), spinners = [], place = { pos, yaw }, powered = null;   // powered: part numbers with power (null = all)
   // the last drive order, so an unchanged one isn't given again: every motor change wakes the robot, and a robot that is
   // woken every step never falls asleep (then the physics and the picture never get to rest)
   let lastDrive = null;
@@ -110,7 +120,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
-    wheels = []; servos = new Map(); lastDrive = null; shifting = false;
+    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false;
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
@@ -127,13 +137,26 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         // second at the tyre), grip: how firmly, top: its top speed, shift: how much its speed may change in one step
         wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1,
           left: b.frame.elements[12] > 0, speed: 0, want: 0, grip: MOTOR_GRIP, top, shift: SPIN_UP * strength * world.timestep });
+      } else if (link.joint === 'spin') {
+        joint.setMotorMaxForce(SPIN.force * (link.strength ?? 1));
+        spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1) });
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
         const hold = HOLD[link.joint];
-        joint.setMotorMaxForce(hold.force);
+        joint.setMotorMaxForce(hold.force * (link.strength ?? 1));
         joint.configureMotorPosition(0, hold.stiff, hold.damp);
         servos.set(b.key, { joint, hold, n: b.joint.n, target: 0, limits: link.limits ?? [-Infinity, Infinity] });
       }
+    }
+    spinUp();
+  }
+
+  /** Every spinner with power spins up to its top speed; one without coasts to a stop. */
+  function spinUp() {
+    for (const s of spinners) {
+      if (on(s.n)) s.joint.configureMotorVelocity(s.top, SPIN.grip);
+      else s.joint.configureMotorVelocity(0, SPIN.coast);
+      s.body.wakeUp();
     }
   }
   create();
@@ -163,8 +186,6 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   }
   remember(); poses.settle();
 
-  /** True when part n gets power. */
-  const on = n => !powered || powered.has(n);
   const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by clearance()
   const spin = new Vector3(), axis = new Vector3(), facing = new Quaternion();
   return {
@@ -248,7 +269,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     },
 
     /** Which parts get power from now on: a Set of part numbers (src/sim/power.js), or null for all of them. */
-    power(parts) { powered = parts; lastDrive = null; },
+    power(parts) {
+      powered = parts; lastDrive = null;
+      spinUp();
+    },
 
     /**
      * How fast the wheels turn against the robot's body, 0–1 of top speed (the average of all wheels): for the motor

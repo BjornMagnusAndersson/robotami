@@ -245,5 +245,11 @@ export const T = {
     'mover-caster': 'Kúluhjól',                     // CHECK
     'arm-short': 'Stuttur armur',                   // CHECK
     claw: 'Kló',                                    // CHECK
+    'arm-long': 'Langur armur',                     // CHECK
+    turntable: 'Snúningsdiskur',                    // CHECK
+    gripper: 'Gripur',                              // CHECK
+    scoop: 'Skófla',                                // CHECK
+    flipper: 'Flipi',                               // CHECK
+    spinner: 'Snúður',                              // CHECK
   },
 };

@@ -84,7 +84,7 @@ function turned(bot, key, axis) {
 
 /**
  * Motion, in headless physics with the part held still (its fixed piece pinned in the air): wheels spin when driven,
- * servos reach an angle, claw fingers reach both limits, and nothing goes wild.
+ * spinners spin with power, servos reach an angle, claw fingers reach both limits, and nothing goes wild.
  */
 export async function motionFindings(def) {
   const links = Object.entries(def.links);
@@ -96,10 +96,11 @@ export async function motionFindings(def) {
   const run = seconds => { for (let i = 0; i < seconds / STEP; i++) w.step(); };
   for (const [name, link] of links) {
     const key = `1:${name}`, axis = new Vector3(...link.axis);
-    if (link.joint === 'motor') {
-      bot.drive(1, 0); run(0.5);
+    if (link.joint === 'motor' || link.joint === 'spin') {
+      if (link.joint === 'motor') bot.drive(1, 0);           // a spinner spins by itself: it has power
+      run(0.5);
       const v = bot.body(key).angvel(), spin = Math.abs(v.x * axis.x + v.y * axis.y + v.z * axis.z);
-      if (spin < 1) out.push(`${def.id} ${name}: the wheel doesn't spin when driven (${spin.toFixed(2)} rad/s)`);
+      if (spin < 1) out.push(`${def.id} ${name}: it doesn't spin ${link.joint === 'motor' ? 'when driven' : 'with power'} (${spin.toFixed(2)} rad/s)`);
       bot.drive(0, 0);
       continue;
     }

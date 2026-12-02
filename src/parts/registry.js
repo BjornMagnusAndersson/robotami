@@ -9,12 +9,15 @@
      collider            simple physics shapes of the part's fixed piece (see SHAPES)
      links               moving pieces with their own physics body and a joint, by name:
                          { pos, axis, joint, mass, collider, limits?, speed?, strength? }
-                         joint 'motor' spins freely (wheels), 'servo' turns to an angle,
-                         'finger' opens and closes (claws); a motor's gearing: speed = its
-                         top speed and strength = its push and pick-up, both times the
-                         normal wheel's (1)
+                         joint 'motor' spins freely when driven (wheels), 'servo' turns to
+                         an angle, 'finger' opens and closes (claws), 'spin' spins by
+                         itself while its part has power (a spinner); gearing: speed =
+                         how fast it turns and strength = how hard it pushes, both times
+                         the normal one of its kind (1; see src/sim/robot.js)
      port, portDir       where the power wire plugs in, and the way the cable leaves it (a unit [x, y, z])
      sparkPoint, smokePoint   positions for the effects
+     hitZone             fight tools: where they hit, a ball { pos, r } in part units
+                         (on a moving piece when it names its `link`), for the arena later
      build(look)         makes the three.js meshes. A child named like a link holds that
                          link's meshes, placed at the link's pos (the game moves it with physics).
    Positions are in the part's own units: origin = where it attaches, +Y = away from its parent.
@@ -24,7 +27,7 @@ import { Group } from 'three/webgpu';
 
 export const FAMILIES = ['brain', 'power', 'chassis', 'mover', 'tool', 'sensor', 'look'];
 export const POWER = ['none', 'motor', 'servo', 'claw', 'tool', 'light', 'sensor', 'source'];
-export const JOINTS = ['motor', 'servo', 'finger'];
+export const JOINTS = ['motor', 'servo', 'finger', 'spin'];
 // collider shapes: box { size: [w, h, d] }, ball { r }, cylinder { r, h } and capsule { r, h } stand on +Y;
 // every shape can have pos [x, y, z] and rot [x, y, z] (radians), and friction (default 0.8)
 export const SHAPES = ['box', 'ball', 'cylinder', 'capsule'];
@@ -68,6 +71,7 @@ export function partProblems(def) {
     !(typeof def.paint?.main === 'string' && typeof def.paint?.metal === 'string') && 'paint needs { main, metal } colour keys',
     !Array.isArray(def.sockets) && 'sockets must be a list',
     ...shapeProblems('part', def.collider),
+    def.hitZone && !(isVec(def.hitZone.pos) && def.hitZone.r > 0 && (!def.hitZone.link || links[def.hitZone.link])) && 'hitZone needs { pos: [x, y, z], r } and, if it names one, a link that exists',
     def.port && !(isVec(def.port) && isVec(def.portDir) && Math.abs(Math.hypot(...def.portDir) - 1) < 1e-6) && 'port needs [x, y, z] and a unit portDir (the way the cable leaves)',
   ];
   const ids = new Set();
@@ -89,7 +93,7 @@ export function partProblems(def) {
       ...shapeProblems(`link "${name}"`, l.collider),
       // a wheel's first shape is its tyre: the drive speed is worked out from its radius
       l.joint === 'motor' && !['cylinder', 'ball'].includes(l.collider?.[0]?.type) && `link "${name}": a motor's first collider must be its round tyre (cylinder or ball)`,
-      ...['speed', 'strength'].map(k => l[k] !== undefined && !(l.joint === 'motor' && l[k] > 0) && `link "${name}": ${k} is a motor's gearing, a number above 0`),
+      ...['speed', 'strength'].map(k => l[k] !== undefined && !(l[k] > 0) && `link "${name}": ${k} is its gearing, a number above 0`),
     );
   }
   return problems.filter(Boolean);
