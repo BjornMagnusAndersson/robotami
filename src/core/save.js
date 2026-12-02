@@ -25,10 +25,11 @@ const BACKUP_MARK = 'robotami-backup';        // marks a backup file as ours
 export function freshState() {
   return {
     version: SAVE_VERSION,
-    // sound on/off and volume 0.1–1; vibration 0 = off, 1–3 = strength (src/core/feel.js);
+    // sound on/off and volume 0.1–1; music on/off and its own loudness 0.1–1 (src/core/music.js);
+    // vibration 0 = off, 1–3 = strength (src/core/feel.js);
     // reducedMotion = calmer camera and effects; mathLevel 1–4 (adaptive start, set in the grown-up menu);
     // font = the reading font's key (src/core/fonts.js)
-    settings: { sound: true, volume: 1, vibration: 0, reducedMotion: false, mathLevel: 1, font: DEFAULT_FONT },
+    settings: { sound: true, volume: 1, music: true, musicVolume: 0.8, vibration: 0, reducedMotion: false, mathLevel: 1, font: DEFAULT_FONT },
     robots: [],                // his robots; the first is the one on the assembly pad (src/workshop/garage.js)
     recycled: [],              // the garage's recycle bin: the last BIN_SIZE robots he threw away, newest first
     lastBackup: '',            // when a grown-up last saved a backup file (ISO time)
@@ -64,6 +65,8 @@ export function upgrade(d) {
     const o = d.settings, t = s.settings;
     t.sound = o.sound !== false;
     t.volume = num(o.volume, 0.1, 1, t.volume);
+    t.music = o.music !== false;
+    t.musicVolume = num(o.musicVolume, 0.1, 1, t.musicVolume);
     t.vibration = Math.round(num(o.vibration, 0, 3, t.vibration));
     t.reducedMotion = o.reducedMotion === true;
     t.mathLevel = Math.round(num(o.mathLevel, 1, 4, t.mathLevel));

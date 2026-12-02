@@ -28,6 +28,7 @@ import { createBench } from './workshop/bench.js';
 import { setupMenu } from './ui/menu.js';
 import { ICONS } from './ui/icons.js';
 import { play, unlock } from './core/sound.js';
+import { placeMusic, playFanfare } from './core/music.js';
 import { applySettings, onBump } from './core/feel.js';
 import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
@@ -198,7 +199,8 @@ async function boot() {
   function showOver(skipped) {
     $('skip').hidden = true;
     delete document.body.dataset.show;
-    if (!skipped) hannes.say('success', 'assembled', { icon: 'robot' });
+    if (!skipped) { hannes.say('success', 'assembled', { icon: 'robot' }); playFanfare('built'); }
+    placeMusic('shop');                                  // the workshop radio (after the fanfare)
     setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
     setTimeout(() => { if (here === places.shop && !modes.now && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
   }
@@ -270,6 +272,7 @@ async function boot() {
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
       newPipeline();
       document.body.dataset.place = name;
+      placeMusic(name);
       here.drive?.enter(first);
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');

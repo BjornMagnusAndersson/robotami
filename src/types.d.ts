@@ -93,7 +93,7 @@ type PartDef = Readonly<PartSpec & { links: Record<string, Link>; level: number;
 /* ---- the save (src/core/save.js) ---- */
 
 /** The grown-up menu's settings. */
-type Settings = { sound: boolean; volume: number; vibration: number; reducedMotion: boolean; mathLevel: number; font: string };
+type Settings = { sound: boolean; volume: number; music: boolean; musicVolume: number; vibration: number; reducedMotion: boolean; mathLevel: number; font: string };
 
 /** Everything the game remembers: one JSON object in localStorage. */
 type GameState = {

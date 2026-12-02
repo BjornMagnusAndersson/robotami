@@ -28,6 +28,7 @@ import { createCrate, giftToken } from '../scenes/crate.js';
 import { waitingGifts, openGift, dayOf } from '../rewards/gifts.js';
 import { feel } from '../core/feel.js';
 import { play } from '../core/sound.js';
+import { playFanfare } from '../core/music.js';
 
 const TAP_PX = 12, TAP_MS = 500;     // a finger that moves less and lifts sooner than this tapped
 const EDGE = 64;                     // the badge stays this far (pixels) inside the screen's sides (top and bottom: delivery.css)
@@ -102,6 +103,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, modes
 
   /** The show is over: the card says what the gift is. */
   function showCard() {
+    playFanfare('gift');
     pics.replaceChildren(...gift.gives.map(unlock => paintChip(unlock.slot, unlock.key)));
     text.textContent = T.gifts[gift.id] ?? '';
     card.classList.toggle('big', !!gift.big);

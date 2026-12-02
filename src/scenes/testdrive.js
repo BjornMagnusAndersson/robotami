@@ -13,6 +13,10 @@
    through the block runner (src/logic/run.js), which takes the place
    of the buttons until the dance is over or he stops it; then the
    robot tidies up (arm up, claw closed) and the buttons work again.
+   The dance has its own song (src/core/music.js): the music is told
+   every frame how far the dance has come, and the robot's beeps are
+   played by the band's lead. The music follows the dance; the dance
+   never waits for the music.
    What he feels: the motor hums with the wheels' speed, the servo
    whirrs while it moves, a hard hit on a wall or a crate thumps.
    Hannes explains: no power (a wire unplugged), the robot on its
@@ -33,6 +37,7 @@ import { Vector3, Object3D } from 'three/webgpu';
 import '../parts/index.js';
 import { createLoop } from '../core/loop.js';
 import { play, hum, NOTES } from '../core/sound.js';
+import { danceMusic } from '../core/music.js';
 import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot } from '../sim/robot.js';
@@ -107,6 +112,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const follow = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), spot = { x: 0, y: 0 };
   const state = {
     tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0, dancing: false,
+    song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
     ground: null, air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,   // ground: the clearance when it stands
   };
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
@@ -163,10 +169,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     /** Programs hold their speeds exactly (their moves are measured). */
     drive: (forward, turn) => drive(forward, turn, true),
     lights: lights.set,
-    /** Play a note by name; false for a name that is no note. */
+    /** Play a note by name – the dance's song plays it on its lead when there is one; false for a name that is no note. */
     beep(note) {
       if (!Object.hasOwn(NOTES, note)) return false;
-      play('note', 0.8, NOTES[note]);
+      if (!state.song?.lead(NOTES[note], state.tick - state.danceTick)) play('note', 0.8, NOTES[note]);
       return true;
     },
   }, RA.report);
@@ -179,10 +185,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     warned.clear();
     if (on) {
       runner.start(DANCE.blocks, DANCE.beat);
+      state.danceTick = loop.tick;                    // the runner's first step is the next one
+      state.song = danceMusic(DANCE.id, DANCE.beat, STEP);
       hannes.say('success', 'dance', { icon: 'dance' });
     } else {
       lights.set(null);
       runner.start(TIDY);
+      state.song?.end();                               // its last chord, on the next beat
+      state.song = null;
     }
   }
 
@@ -340,6 +350,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings. */
   function frame(dt) {
     const alpha = loop.advance(pace(dt));
+    state.song?.follow(loop.tick - state.danceTick + alpha);
     bot.sync(alpha);
     drawToys(alpha);
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));

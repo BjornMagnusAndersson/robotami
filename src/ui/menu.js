@@ -1,13 +1,14 @@
 /* ---------------------------------------------------------------
    The grown-up menu ("Fyrir fullorðna"): hold the gear for 1 second.
    A short tap only shows "Haltu inni", so the player doesn't open it by
-   accident. Inside: version and graphics info, sound, volume and
-   vibration, backup export/import, the error log (copy / clear) and
+   accident. Inside: version and graphics info, sound, volume, music
+   and its loudness, vibration, backup export/import, the error log (copy / clear) and
    how to install on the iPad.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { backupText, readBackup } from '../core/save.js';
 import { play, unlock } from '../core/sound.js';
+import { playFanfare } from '../core/music.js';
 import { applySettings, canVibrate, feel } from '../core/feel.js';
 import { applyFont } from '../core/fonts.js';
 
@@ -90,6 +91,8 @@ export function setupMenu(game) {
 const SETTINGS = {
   sound: { read: v => v === '1', sample: () => play('chime') },
   volume: { read: Number, sample: () => play('beep') },
+  music: { read: v => v === '1', sample: () => playFanfare('gift') },
+  musicVolume: { read: Number, sample: () => playFanfare('gift') },
   vibration: { read: Number, sample: () => feel('clunk') },
   font: { read: v => v, sample: () => play('blip') },
 };
@@ -103,7 +106,7 @@ function setupSettings(game) {
 
   /**
    * Mark the chosen button in every group (the same value, or for numbers the nearest), light the volume bars below
-   * it, dim volume when muted.
+   * it, dim the volumes when muted (the music's also when the music is off).
    */
   function show() {
     const s = game.state.settings;
@@ -118,6 +121,7 @@ function setupSettings(game) {
     }
     $('vibrationNote').hidden = canVibrate();
     document.querySelector('.seg[data-setting="volume"]').classList.toggle('off', !s.sound);
+    document.querySelector('.seg[data-setting="musicVolume"]').classList.toggle('off', !s.sound || !s.music);
   }
 
   for (const g of groups) {

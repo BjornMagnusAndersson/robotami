@@ -13,7 +13,8 @@
     "parts": "node tools/parts.mjs",
     "fuzz": "node tools/fuzz.mjs",
     "monkey": "node tools/monkey.mjs",
-    "sweep": "node tools/sweep.mjs"
+    "sweep": "node tools/sweep.mjs",
+    "music": "node tools/music.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "0.21.0",
