@@ -17,6 +17,8 @@
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it).
    --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks
    that part up and holds it over the robot, snapped onto a socket (--socket=n:socket chooses which; none: floating free), for the picture.
+   --robot=name puts another robot on the pad: an example build from tools/builds.mjs (crane, plateCar …) or a weird
+   fuzz robot (fuzz:1:23, see tools/fuzz.mjs).
    --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
@@ -27,6 +29,8 @@ import { freshState, KEY } from '../src/core/save.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { bases, newRobot } from '../src/workshop/garage.js';
 import { withPaint } from '../src/workshop/repaint.js';
+import { BUILDS } from './builds.mjs';
+import { randomRobot } from './fuzz.mjs';
 
 const COATS = ['ruby', 'sapphire', 'amethyst', 'citrine', 'turquoise', 'onyx', 'pearl', 'garnet', 'emerald', 'topaz', 'aquamarine', 'rose-quartz'];
 const NAMES = ['Bolta-Bjartur', 'Skrúfu-Sóley', 'Neista-Kalli', 'Króm-Lóa', 'Túrbó-Tóti', 'Gír-Gunna', 'Segul-Siggi', 'Píp-Palli', 'Þrumu-Rúna', 'Kubba-Dóri', 'Stál-Stína', 'Vél-Valdi'];
@@ -49,9 +53,10 @@ try {
   const page = await newPage(chrome.browser, { width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps'].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots')) {                                   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot')) {                   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
-    const state = { ...freshState(), robots: garageOf(Number(arg('robots'))) };
+    const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : BUILDS[arg('robot')]?.();
+    const state = { ...freshState(), robots: arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : garageOf(Number(arg('robots'))) };
     await page.evaluate(([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }, [KEY, JSON.stringify(state)]);
   }
   await page.goto(chrome.url + (query ? '?' + query : ''));
@@ -94,6 +99,7 @@ try {
   if (flag('menu')) await holdGear(page);
   await page.screenshot({ path: out });
   const info = await page.evaluate(() => ({ menu: document.getElementById('menuInfo').textContent, errors: RA.list().map(e => `${e.code} ${e.detail} ${e.msg}`) }));
-  console.log(out, '|', await page.evaluate(() => document.getElementById('status').textContent) || 'ready', flag('menu') ? '| ' + info.menu : '');
+  console.log(out, '|', await page.evaluate(() => document.getElementById('status').textContent) || 'ready', flag('menu') ? '| ' + info.menu : '',
+    flag('fps') ? '| ' + await page.evaluate(() => document.getElementById('fps')?.textContent) : '');
   console.log('errors:', info.errors.length ? info.errors : 'none', page.errors.length ? page.errors.slice(0, 5) : '');
 } finally { await chrome.close(); }
