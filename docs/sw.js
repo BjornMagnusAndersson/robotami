@@ -8,8 +8,8 @@
    older build already stored (the physics engine, the fonts – usually most of the bytes) is copied from there.
    Saved robots are NOT here: they live in localStorage. The tray's part pictures have their own cache
    ('robotami-pictures', src/workshop/pictures.js), which this file leaves alone. */
-const CACHE = 'robotami-3c9beac919';
-const FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","assets/game-V4AZDPMS.js","assets/chunk-74PVPG7V.js","assets/oxanium-latin-700-normal-JQROCSFN.woff2","assets/nunito-latin-800-normal-ZLC45ULI.woff2","assets/andika-latin-700-normal-D2RPVM4Y.woff2","assets/atkinson-hyperlegible-latin-700-normal-FHYJOTYL.woff2","assets/lexend-latin-700-normal-NRQL6SY6.woff2","assets/app-KORPC7WE.css","assets/rapier-4e9890fd2d.wasm"];
+const CACHE = 'robotami-5860cab64a';
+const FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","assets/game-Q7Z5MKI6.js","assets/chunk-74PVPG7V.js","assets/oxanium-latin-700-normal-JQROCSFN.woff2","assets/nunito-latin-800-normal-ZLC45ULI.woff2","assets/andika-latin-700-normal-D2RPVM4Y.woff2","assets/atkinson-hyperlegible-latin-700-normal-FHYJOTYL.woff2","assets/lexend-latin-700-normal-NRQL6SY6.woff2","assets/app-7Z3GVZCC.css","assets/rapier-4e9890fd2d.wasm"];
 const GAME_CACHE = /^robotami-[0-9a-f]{10}$/;        // the caches of game builds (not the pictures)
 
 /**
