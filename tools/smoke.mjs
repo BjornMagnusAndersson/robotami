@@ -177,9 +177,12 @@ try {
   const calmPage = await newPage(browser, { date: QUIET_DAY });
   await calmPage.goto(url + '?fps');
   await waitReady(calmPage);
-  /** Wait (up to 20 s: this PC draws the shop slowly headless) until the ?fps display does or doesn't say "calm". */
-  const calmShown = want => calmPage.waitForFunction(w => document.getElementById('fps').textContent.includes('calm') === w, want, { timeout: 20000 }).then(() => true, () => false);
-  ok(await calmShown(true), `a still shop is drawn calmly (${await calmPage.locator('#fps').textContent()})`);
+  /**
+   * Wait (up to `s` seconds: this PC draws the shop slowly headless) until the ?fps display does or doesn't say "calm".
+   * The first time is longer: the start no longer waits for the materials, so the first frames make them ready (D-050).
+   */
+  const calmShown = (want, s = 20) => calmPage.waitForFunction(w => document.getElementById('fps').textContent.includes('calm') === w, want, { timeout: s * 1000 }).then(() => true, () => false);
+  ok(await calmShown(true, 45), `a still shop is drawn calmly (${await calmPage.locator('#fps').textContent()})`);
   await calmPage.mouse.move(400, 300); await calmPage.mouse.move(420, 310);
   ok(await calmShown(false), 'touching the screen wakes it up');
   await start(calmPage);
@@ -814,11 +817,10 @@ try {
   await seed(page, url, {});
   /** A piece of state the garage shows (data-view, -robots, -pad, -bin, -busy, -code), or null. */
   const shelf = name => page.locator('#garage').getAttribute(`data-${name}`);
-  /** The save's robots and recycle bin (after the game's short save delay). */
-  const garageSave = async () => {
-    await page.waitForTimeout(500);
-    return page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) ?? 'null'); return { robots: s?.robots ?? [], recycled: s?.recycled ?? [] }; }, KEY);
-  };
+  /** The save's robots and recycle bin (see fromSave for `want`). */
+  const garageSave = (want = null) => fromSave(page,
+    () => page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k) ?? 'null'); return { robots: s?.robots ?? [], recycled: s?.recycled ?? [] }; }, KEY),
+    want);
   /** Wait until the robot that came onto the pad is whole (its assembly show is over; up to 30 s). */
   const padDone = () => page.waitForFunction(() => !('busy' in document.getElementById('garage').dataset), null, { timeout: 30000 }).catch(() => {});
   /** Error codes other than the ones a step expects. */
@@ -849,7 +851,7 @@ try {
   // its name: typed on the keyboard, shown on its card and (with the garage closed) on the plate in the shop
   await page.locator('#garageName').fill('Þrumu Kalli');
   await page.locator('#garageName').press('Enter');
-  shed = await garageSave();
+  shed = await garageSave(s => s.robots[0]?.name === 'Þrumu Kalli');
   ok(shed.robots[0].name === 'Þrumu Kalli' && await page.locator('#garage .gr-card[aria-pressed=true] b').textContent() === 'Þrumu Kalli' && await says() === T.hannesSays.nameNew,
     `a typed name is saved and shown on the card (${shed.robots[0].name})`);
   await page.click('#garageOpen');
