@@ -19,8 +19,9 @@
    info, undo, the limits Hannes explains, saved after a reload), wiring mode (pull a wire out, lay it by drag and by
    tap-tap, Hannes's hint, undo, saved, the hall drives on it), the garage (a card per robot with its picture, a new
    robot from a base, a typed name and the name machine, switching robots, a copy, the bin, a share code copied and
-   pasted back in, a broken code, the 12-robot limit, the last robot, a robot from a newer game), and at the end a
-   short pass of the monkey
+   pasted back in, a broken code, the 12-robot limit, the last robot, a robot from a newer game), WebGPU failing at
+   the start (a too-small GPU buffer, as on an iPad 9: logged as RA-G05, the game starts again on WebGL 2), and at
+   the end a short pass of the monkey
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
    whatever day it is run.
