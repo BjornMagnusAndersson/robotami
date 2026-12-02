@@ -442,10 +442,11 @@ export async function createHall(renderer) {
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
     ...LAYOUT, scene, sun, toyLooks, fx: { goal: goal.score, geysir: geysir.erupt },
-    // the camera may go all the way round. It stays above where it looks, and at most just over the low walls
-    // (bounds, minus the camera's margin), so the walls never come between it and the robot
+    // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
+    // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
+    // never come between it and the robot
     view: {
-      target: new Vector3(sx, lift, sz), eye: new Vector3(sx + 6, lift + 8, sz + 15), arc: Infinity,
+      target: new Vector3(sx, lift, sz), eye: new Vector3(sx + 6, lift + 8, sz + 15), arc: Infinity, lowest: 1.3,
       bounds: { min: new Vector3(-reach, 0, -reach), max: new Vector3(reach, ROOM.height, reach) },
     },
     /** Every frame (dt = seconds since the last one): the goal's flash and sparks, the Geysir's steam. */

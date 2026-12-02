@@ -13,8 +13,11 @@
    new point to look at, and it glides after it, keeping its angle
    and distance.
    When a panel covers part of the screen (the paint panel, the build
-   screen's tray), makeRoom()
-   slides the picture so the robot stands in the middle of what is left.
+   screen's tray, a phone's drive buttons), makeRoom() slides the
+   picture so the robot stands in the middle of what is left: sideways
+   by shifting the lens, up by tilting the camera down a little. The
+   camera still circles the robot itself, so it never sinks lower than
+   the place allows (B-034).
    A show can move the camera itself for a while with place() (the
    opening show glides it from a close look out to the shop's view).
    --------------------------------------------------------------- */
@@ -27,12 +30,13 @@ const UP = new Vector3(0, 1, 0);
 
 /**
  * view: { target (Vector3), bounds: { min, max } of the room (Vector3), arc: how far it may swing left/right of
- * straight ahead (radians; Infinity = all the way round), eye: where the camera starts (optional) }.
+ * straight ahead (radians; Infinity = all the way round), eye: where the camera starts (optional), lowest: how far
+ * down from straight above it may go (radians; 1.5 = almost level with the robot, the default) }.
  */
 export function createOrbit(camera, element, view) {
   const controls = new OrbitControls(camera, element);
   Object.assign(controls, {
-    enablePan: false, enableDamping: true, minDistance: 8, maxDistance: 24, minPolarAngle: 0.5, maxPolarAngle: 1.5,
+    enablePan: false, enableDamping: true, minDistance: 8, maxDistance: 24, minPolarAngle: 0.5, maxPolarAngle: view.lowest ?? 1.5,
     minAzimuthAngle: -view.arc, maxAzimuthAngle: view.arc,
   });
   controls.target.copy(view.target);
@@ -42,8 +46,8 @@ export function createOrbit(camera, element, view) {
   const inside = new Box3(view.bounds.min.clone().addScalar(MARGIN), view.bounds.max.clone().subScalar(MARGIN));
   const ray = new Ray(), exit = new Vector3(), dir = new Vector3(), flat = new Vector3();
   const highest = Math.PI / 2 - controls.minPolarAngle;      // the steepest the camera may look down (radians)
-  const aim = new Vector3();                                 // the point the camera looks at: the goal, lowered for a panel
   let roomSide = 0, roomBottom = 0;                          // how much more of the screen (0–1) a panel covers on the right than on the left, and at the bottom
+  let tilt = 0;                                              // how far the camera looks down below the robot for a panel at the bottom (radians)
 
   /** How far the camera can go from the robot in direction d before it leaves the room. */
   function room(d) {
@@ -91,16 +95,16 @@ export function createOrbit(camera, element, view) {
         camera.filmOffset += Math.abs(skew - camera.filmOffset) < 0.01 ? skew - camera.filmOffset : (skew - camera.filmOffset) * ease;
         camera.updateProjectionMatrix();
       }
-      // a panel at the bottom: look at a point under the robot, so the robot stands higher on the screen (that point
-      // stays inside the room: the camera measures the room from it)
-      aim.copy(goal);
-      aim.y = Math.max(inside.min.y, aim.y - roomBottom * tan * camera.position.distanceTo(controls.target));
-      move.subVectors(aim, controls.target).multiplyScalar(ease);
+      move.subVectors(goal, controls.target).multiplyScalar(ease);
       controls.target.add(move);
       camera.position.add(move);
       controls.update();
       wanted.copy(camera.position);
       fitInRoom();
+      // a panel at the bottom: tilt the camera down just enough that the robot stands in the middle of the free part
+      // above it (the camera keeps circling the robot itself, so its lowest angle still counts from the robot)
+      tilt += (Math.atan(roomBottom * tan) - tilt) * ease;
+      if (tilt) camera.rotateX(-tilt);
     },
   });
 }
