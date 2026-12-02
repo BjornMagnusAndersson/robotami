@@ -8,10 +8,13 @@
      let the other modes' buttons step aside meanwhile (ui/page.css).
    - The undo button (↶): takes back the last change on the workbench,
      whichever screen made it (src/workshop/bench.js keeps the list).
+   Both tell the play diary (src/core/diary.js): how long a mode was
+   open, and every undo.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { play } from '../core/sound.js';
+import { diary } from '../core/diary.js';
 
 /**
  * One mode at a time. Returns { opened(name, close), closed(name), close(), now }: a mode calls opened() as it opens
@@ -30,12 +33,14 @@ export function createModes() {
     opened(name, close) {
       if (open && open.name !== name) open.close();
       open = { name, close };
+      diary.opened(name);
       document.body.dataset.mode = name;
     },
     /** Mode `name` has closed. @param {string} name */
     closed(name) {
       if (open?.name !== name) return;
       open = null;
+      diary.closed(name);
       delete document.body.dataset.mode;
     },
     /** Close the open mode, if there is one (leaving the workshop, a gift arriving). */
@@ -56,7 +61,7 @@ export function createUndo({ bench, row }) {
   row.prepend(button);
   /** Dim the button when there is nothing to undo. */
   const refresh = () => { button.disabled = !bench.canUndo; };
-  button.addEventListener('click', () => { if (bench.undo()) play('blip'); });
+  button.addEventListener('click', () => { if (bench.undo()) { play('blip'); diary.note('undo'); diary.note('undoStorm'); } });
   bench.onChange(refresh);
   refresh();
 }

@@ -16,6 +16,7 @@ import { starterRobot } from '../parts/starter.js';
 import { keepRobot } from './repaint.js';
 import { createHistory } from './edit.js';
 import { freshId } from './garage.js';
+import { diary } from '../core/diary.js';
 
 /**
  * Make the workbench. game: { state, persist() }; shop: the shop scene (showRobot, assemble); calm(): true when
@@ -74,6 +75,7 @@ export function createBench({ game, shop, calm }) {
     change(next, { added = [], removed = [], onDone } = {}) {
       if (next === robot()) return null;
       history.remember(robot());
+      diary.change(robot(), next);         // the play diary: parts on and off, wires, paint
       keepRobot(game.state.robots, next, freshId);
       game.persist();
       if (!removed.length) return rebuild(added, onDone);

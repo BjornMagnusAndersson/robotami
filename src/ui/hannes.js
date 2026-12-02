@@ -12,6 +12,9 @@
      counts that he did a tip's thing himself (saved).
    - With a target, a thin glowing line runs from the chip to that
      point on the screen and follows it (call update() every frame).
+   What he says that is a sign of something (a part without power, a
+   limit, a goal), and being woken, asked again or sent to rest, is
+   noted in the play diary (src/core/diary.js).
    Help that steps back (D-060):
    - A tap on the chip folds it into the orb at once.
    - A tap on the orb opens his panel: "Útskýrðu aftur" (the last tip
@@ -31,6 +34,7 @@
 import { T } from '../text/is.js';
 import { ICONS } from './icons.js';
 import { startSession, mayTip, didIt } from '../core/help.js';
+import { diary } from '../core/diary.js';
 
 /** For every level: the icon used when none is given, and how many seconds the message stays (0 = until hidden). */
 const LEVELS = {
@@ -182,6 +186,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
   function say(level, textKey, options = {}) {
     const said = { ...options, level, key: textKey }, problem = PROBLEMS.includes(level);
     root.hidden = false;                                  // (resting, the orb shows from his first message on)
+    diary.said(textKey);
     if (problem) last = said;
     if (!help.rest) show(said);
     else if (problem) { waiting = said; root.dataset.waiting = ''; }
@@ -255,6 +260,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
    */
   function again() {
     const now = explain(), said = now?.fresh ? now : last ?? now;
+    diary.note('helpAgain', diary.screen);
     asked();
     if (said) show(last = said);
   }
@@ -272,6 +278,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
   /** Hvíldu þig: he rests (saved, so he still rests next time) and says how to call him back. */
   function rest() {
     help.rest = true;
+    diary.note('helpRest', diary.screen);
     game.persist();
     showRest();
     show({ level: 'info', key: 'resting', icon: 'sleep', seconds: 3 });
@@ -280,6 +287,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
   /** A tap on the resting orb: he wakes ("Ég er hér!"), then says the problem that came meanwhile, or explains the screen. */
   function wake() {
     const problem = waiting;
+    diary.note('helpWake', diary.screen);
     help.rest = false;
     game.persist();
     showRest();

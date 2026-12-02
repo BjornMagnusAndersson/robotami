@@ -29,7 +29,8 @@
    the screen, at least 72 px, not overlapping another, and no text under 16 px; a pinch zooms, and so does a tap on
    the magnifier button), WebGPU failing at the start (a
    too-small GPU buffer, as on an iPad 9: logged as RA-G05, the game starts again on WebGL 2), and at the end a short
-   pass of the monkey
+   pass of the monkey; before it the play diary (a part that misses 3 times, an undo storm and a drive show in the
+   grown-up menu's Dagbók, the diary has its own storage key, save as a file, clear)
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
    whatever day it is run.
@@ -1470,6 +1471,56 @@ try {
   await holdGear(page);
   const info = await page.locator('#menuInfo').textContent();
   ok(info.includes('WebGPU') && info.includes('high (?tier) (hæst low)'), `the grown-up menu shows the renderer, the tier and the ceiling (${info})`);
+  await page.context().close();
+
+  // 24b. the play diary (src/core/diary.js): a little play – a part let go off every ring 3 times, a few paints and 4 quick
+  //      undos, a short drive – then the grown-up menu's Dagbók shows it in sentences and as the raw list; the diary has
+  //      its own storage key and the save keeps its shape; save as a file; clear asks first
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, {});
+  await start(page);
+  await openBuild(page);
+  await showTile(page, 'claw');
+  const diaryTile = await page.locator('#build [data-part="claw"]').boundingBox();
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.move(diaryTile.x + diaryTile.width / 2, diaryTile.y + diaryTile.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(1110, 110, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+  }
+  await page.click('#buildOpen');
+  await page.click('#paintOpen');
+  for (const gem of ['ruby', 'sapphire', 'amethyst', 'citrine', 'turquoise']) { await page.click(`#paint [data-slot="main"][data-key="${gem}"]`); await page.waitForTimeout(150); }
+  for (let i = 0; i < 4; i++) { await page.click('#undo'); await page.waitForTimeout(150); }
+  await page.click('#paintOpen');
+  await page.click('#test');
+  await settled(page, 'hall');
+  await hold(page, 'up', 1000);
+  const diarySquares = await squares(page);
+  await page.click('#back');
+  await settled(page, 'shop');
+  await holdGear(page);
+  const diaryDays = await page.locator('#diaryDays').innerText(), diaryList = await page.locator('#diaryList').textContent();
+  ok(diaryDays.includes(T.diary.kinds.missed.replace('{what}', T.parts.claw)) && diaryDays.includes(T.diary.kinds.undoStorm)
+    && diaryDays.includes(T.diary.kinds.squares.replace('{n}', String(diarySquares))) && new RegExp(`${T.diary.kinds.paint} ×[45]`).test(diaryDays),
+  `the diary tells of the part that missed 3 times, the undo storm, the paints and the ${diarySquares} squares driven (${diaryDays.replace(/\s+/g, ' ').slice(0, 260)})`);
+  ok(['missed:claw', 'undoStorm', 'undo ×4', `squares ×${diarySquares}`, 'time:shop', 'time:hall', 'session'].every(line => diaryList.includes(line)),
+    `and the raw list under it has the same notes (${diaryList.split('\n').join(' | ').slice(0, 300)})`);
+  const stores = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith(RA.home + '.')).sort());
+  const diarySave = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
+  ok(stores.includes('robotami.diary') && JSON.stringify(Object.keys(diarySave)) === JSON.stringify(Object.keys(freshState())) && !JSON.stringify(diarySave).includes('missed'),
+    `the diary has its own storage key, and the save keeps its shape (${stores})`);
+  const [diaryDownload] = await Promise.all([page.waitForEvent('download'), page.click('#diarySave')]);
+  const diaryFile = JSON.parse(readFileSync(await diaryDownload.path(), 'utf8'));
+  ok(/^robotami-dagbok-\d{4}-\d\d-\d\d\.json$/.test(diaryDownload.suggestedFilename()) && diaryFile.game === 'robotami-diary' && 'missed:claw' in diaryFile.days[0].notes,
+    `"Vista sem skrá" hands over the diary as a file (${diaryDownload.suggestedFilename()})`);
+  await page.click('#diaryClear');
+  ok(await page.locator('#diaryClear').textContent() === T.diary.sure && await page.locator('#diaryDays .day').count() === 1, 'Hreinsa asks first: one tap clears nothing');
+  await page.click('#diaryClear');
+  ok(await page.locator('#diaryDays .day').count() === 0 && await page.locator('#diaryList').textContent() === T.diary.none
+    && await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')).days.length) === 0, 'a second tap empties the diary');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the diary: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
   // 25. the monkey: chaotic play on a touch screen for a short while, with its health checks

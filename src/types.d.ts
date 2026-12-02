@@ -108,6 +108,12 @@ type GameState = {
   help: Help;
 };
 
+/**
+ * One day of the play diary (src/core/diary.js): the date ('2026-12-02') and its notes – per 'kind:detail', how many
+ * times (or the sum) and the time of day it last happened ('14:05').
+ */
+type DiaryDay = { day: string; notes: Record<string, [number, string]> };
+
 /** How much Hannes helps (src/core/help.js): the grown-up's level, whether he rests, how often he did each tip's thing himself. */
 type Help = { level: string; rest: boolean; done: Record<string, number> };
 
