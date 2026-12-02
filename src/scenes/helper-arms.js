@@ -3,8 +3,8 @@
    hanging from a rail on a steel portal over the assembly pad. They
    wait in a "ready" pose, one on each side behind the robot, tools
    poised above its shoulders, and breathe a little (they hold still
-   when reduced motion is on). From the next step they swing in when
-   a part is added and tighten the bolts.
+   when reduced motion is on). When a part is added they swing in:
+   guide() sends an arm's tool to a point (see scenes/assembly.js).
 
    Each arm is a chain of joints (bones), named so later code can move
    them:  carriage  slides along the rail (position.x)
@@ -32,13 +32,14 @@ const RAIL = { y: 18, z: -7.5, x0: -15, x1: 15 };          // underside of the r
 const PILLAR_X = 16.4;                                      // the portal's legs stand at x = ±PILLAR_X
 const QUARTER = Math.PI / 2;
 const LINK = { turret: 1.1, shoulder: 1.6, upper: 6.0, fore: 5.0, wrist: 0.9, tip: 2.2 };   // joint to joint (units)
-const CARRIAGE_X = [-9, 9];
+const CARRIAGE_X = [-9, 9];                                // where each carriage waits on the rail
+const BESIDE = 2.2;                                         // a working arm's carriage stands this far to the side of its target
 
 /**
  * The ready pose: where each tool's tip waits (world [x, y, z]) and how far the tool leans towards the robot
  * (radians). Behind the robot and above its shoulders, so the camera always sees the robot past them.
  */
-export const READY = [
+const READY = [
   { tip: [-5, 6.3, -3], lean: 0.65 },
   { tip: [5, 6.3, -3], lean: 0.65 },
 ];
@@ -170,8 +171,7 @@ export function reach(carriageX, tip, lean) {
 
 /**
  * Build the portal and both arms in their ready pose. floorY = the floor's height. Returns { gantry: Group (static,
- * to bake with the room), arms: Group (add to the scene), joints: [arm 0 joints, arm 1 joints], carriageX: where
- * each carriage waits on the rail, update(t, calm) }.
+ * to bake with the room), arms: Group (add to the scene), update(t, calm), guide(n, target, lean, turn, k) }.
  */
 export function helperArms(floorY) {
   const root = new Group();
@@ -179,28 +179,48 @@ export function helperArms(floorY) {
   for (const j of joints) root.add(j.carriage);
   const bones = joints.flatMap(j => [j.carriage, j.turret, j.shoulder, j.elbow, j.wrist, j.tool]);
   root.add(...bakeSkinned(root, bones));
+  // where each arm rests right now (the ready pose with its slow drift): its tool tip, lean and tool turn
+  const rest = CARRIAGE_X.map(() => ({ tip: [0, 0, 0], lean: 0, turn: 0 }));
   const tip = [0, 0, 0];
+
+  /** Put arm n's carriage at x on the rail and its tool tip on `to` (world [x, y, z]), leaning `lean`, the tool turned `turn`. */
+  function put(n, x, to, lean, turn) {
+    const j = joints[n], a = reach(x, to, lean);
+    j.carriage.position.x = x;
+    j.turret.rotation.y = a.turret;
+    j.shoulder.rotation.x = a.shoulder;
+    j.elbow.rotation.x = a.elbow;
+    j.wrist.rotation.x = a.wrist;
+    j.tool.rotation.y = turn;
+  }
 
   /** Put both arms in the ready pose, their tips drifting in small slow loops (sway 0 = exactly ready). */
   function pose(sway, t) {
-    joints.forEach((j, n) => {
-      const r = READY[n], phase = n * 2.1;
-      tip[0] = r.tip[0] + Math.sin(t * 0.41 + phase) * 0.35 * sway;
-      tip[1] = r.tip[1] + Math.sin(t * 0.53 + phase + 1) * 0.3 * sway;
-      tip[2] = r.tip[2] + Math.cos(t * 0.37 + phase) * 0.3 * sway;
-      const a = reach(CARRIAGE_X[n], tip, r.lean + Math.sin(t * 0.47 + phase) * 0.06 * sway);
-      j.turret.rotation.y = a.turret;
-      j.shoulder.rotation.x = a.shoulder;
-      j.elbow.rotation.x = a.elbow;
-      j.wrist.rotation.x = a.wrist;
-      j.tool.rotation.y = n === 0 ? Math.sin(t * 0.3) * 0.4 * sway : t * 0.6 * sway;
+    rest.forEach((r, n) => {
+      const ready = READY[n], phase = n * 2.1;
+      r.tip[0] = ready.tip[0] + Math.sin(t * 0.41 + phase) * 0.35 * sway;
+      r.tip[1] = ready.tip[1] + Math.sin(t * 0.53 + phase + 1) * 0.3 * sway;
+      r.tip[2] = ready.tip[2] + Math.cos(t * 0.37 + phase) * 0.3 * sway;
+      r.lean = ready.lean + Math.sin(t * 0.47 + phase) * 0.06 * sway;
+      r.turn = n === 0 ? Math.sin(t * 0.3) * 0.4 * sway : t * 0.6 * sway;
+      put(n, CARRIAGE_X[n], r.tip, r.lean, r.turn);
     });
   }
   pose(0, 0);
 
   return {
-    gantry: portal(floorY), arms: root, joints, carriageX: CARRIAGE_X,
+    gantry: portal(floorY), arms: root,
     /** Gentle idle; when calm (reduced motion) the arms hold still in their ready pose. t = seconds. */
     update(t, calm) { pose(calm ? 0 : 1, t); },
+    /**
+     * Send arm n to work (call after update(), every frame it works): its tool tip goes k of the way (0 = resting …
+     * 1 = there) from where it rests to `target` (world [x, y, z]), leaning `lean`, its tool turned `turn` radians
+     * more; the carriage slides along the rail to stand beside the target (arm 0 on its left, arm 1 on its right).
+     */
+    guide(n, target, lean, turn, k) {
+      const r = rest[n], beside = Math.min(RAIL.x1 - 2, Math.max(RAIL.x0 + 2, target[0] + (n === 0 ? -BESIDE : BESIDE)));
+      for (let i = 0; i < 3; i++) tip[i] = r.tip[i] + (target[i] - r.tip[i]) * k;
+      put(n, CARRIAGE_X[n] + (beside - CARRIAGE_X[n]) * k, tip, r.lean + (lean - r.lean) * k, r.turn + turn);
+    },
   };
 }

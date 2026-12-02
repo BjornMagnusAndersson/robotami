@@ -33,6 +33,7 @@ export const T = {
     paintNice: 'Vá, glansandi fínt!',               // CHECK  "wow, shiny and fine" (after the first paint)
     delivery: 'Sending til þín! Pikkaðu á kassann.', // CHECK  "a delivery for you! tap the crate" (a gift waits in the workshop)
     unpack: 'Sjáum hvað er í kassanum!',            // CHECK  "let's see what is in the crate" (while Hannes opens it)
+    assembled: 'Vélmennið þitt er tilbúið!',        // CHECK  "your robot is ready!" (the opening show has put it together)
   },
 
   // the places' names, shown while the screen wipes from one to the other

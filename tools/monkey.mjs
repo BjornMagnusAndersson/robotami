@@ -45,7 +45,7 @@ class Failure extends Error {}
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 /**
- * What the player could touch right now: { place ('title', 'shop', 'hall'), veil, menu, paint (open or not), w, h,
+ * What the player could touch right now: { place ('title', 'shop', 'hall'), show (the opening show plays), veil, menu, paint (open or not), w, h,
  * buttons: [{ name, x, y, w, h }] } – only buttons that are really on top at their middle, so a tap would reach them.
  */
 const lookAround = page => page.evaluate(() => {
@@ -59,7 +59,7 @@ const lookAround = page => page.evaluate(() => {
     buttons.push({ name: el.id ? `#${el.id}` : data || el.className, x: r.left, y: r.top, w: r.width, h: r.height });
   }
   return {
-    place: document.body.dataset.place ?? 'title', veil: !document.getElementById('veil').hidden,
+    place: document.body.dataset.place ?? 'title', show: !!document.body.dataset.show, veil: !document.getElementById('veil').hidden,
     menu: !document.getElementById('menu').hidden, paint: document.getElementById('paint')?.hidden === false,
     w: innerWidth, h: innerHeight, buttons,
   };
@@ -98,6 +98,8 @@ const ACTIONS = {
     weight: 40, when: s => !s.menu && !s.veil && named(s, s.places.has('shop') ? '#test' : '#start').length && !s.places.has('hall'),
     make: (s, rng) => [['touch', [inside(named(s, s.places.has('shop') ? '#test' : '#start')[0], rng)], rng.int(40, 120)]],
   },
+  // the opening show plays (the bay assembles the robot): an impatient tap somewhere skips it
+  skipShow: { weight: 40, when: s => s.show, make: (s, rng) => [['touch', [anywhere(s, rng)], rng.int(30, 160)]] },
   mash: {
     weight: 10, when: s => tappable(s).length,
     make: (s, rng) => { const at = inside(rng.pick(tappable(s)), rng); return Array.from({ length: rng.int(4, 14) }, () => ['touch', [at], rng.int(15, 70), rng.int(15, 90)]); },

@@ -9,7 +9,7 @@
    starts from where the one before it ended. Add a picture: one more line in a tour. */
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { openChrome, newPage, waitReady, settled, holdDrive, holdGear, orbit, zoom } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom } from './browser.mjs';
 
 const OUT = fileURLToPath(new URL('./out/sweep/', import.meta.url));
 const LANDSCAPE = [1180, 820], PORTRAIT = [820, 1180];
@@ -24,7 +24,7 @@ async function toHall(page) {
 const TOURS = [
   [LANDSCAPE, [
     ['title', async () => {}],
-    ['shop', page => page.click('#start')],
+    ['shop', page => start(page)],
     ['paint-gems', async page => { await page.click('#paintOpen'); await page.click('#paint [data-key="sapphire"]'); }],
     ['paint-stripes', async page => { await page.click('#paint [data-tab="stripe"]'); await page.click('#paint [data-pattern="chevron"]'); }],
     ['menu', async page => { await page.click('#paintOpen'); await holdGear(page); }],
@@ -43,7 +43,7 @@ const TOURS = [
   ]],
   [PORTRAIT, [
     ['title-portrait', async () => {}],
-    ['shop-portrait', page => page.click('#start')],
+    ['shop-portrait', page => start(page)],
     ['paint-portrait', async page => { await page.click('#paintOpen'); await page.click('#paint [data-tab="metal"]'); await page.click('#paint [data-slot="metal"][data-key="copper"]'); }],
     ['hall-portrait', async page => { await page.click('#paintOpen'); await toHall(page); }],
     ['hall-driving-portrait', async page => { await holdDrive(page, 'up', 1200); await holdDrive(page, 'right', 600); await holdDrive(page, 'armDown', 600); }],

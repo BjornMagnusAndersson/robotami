@@ -7,6 +7,7 @@
    A burst plays once when fire() is called; with loop it never stops
    (each sprite starts again when its life is over), and strength
    (0–1) turns it up and down: the Geysir's quiet steam.
+   Also here: blazeOf, one soft round light that faces the eye.
    Purely a picture: nothing here touches the physics.
    --------------------------------------------------------------- */
 import { Sprite, SpriteNodeMaterial, AdditiveBlending } from 'three/webgpu';
@@ -65,4 +66,17 @@ export function createBurst({
       if (age.value > end) sprite.visible = false;
     },
   };
+}
+
+/**
+ * A soft round blaze of light that always faces the eye (the crate's flash and halo, the glow round a flying part).
+ * `power` (a uniform, 0–1) is its brightness; it is `size` units wide, and `swell` more at full power.
+ */
+export function blazeOf(power, tint, size, swell = 0) {
+  const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
+  const soft = float(1).sub(uv().sub(0.5).length().mul(2)).clamp().pow(2);
+  m.colorNode = tint.mul(0.5).add(0.5).mul(4);
+  m.opacityNode = soft.mul(power);
+  m.scaleNode = power.mul(swell).add(size);
+  return new Sprite(m);
 }
