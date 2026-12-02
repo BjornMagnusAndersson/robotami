@@ -10,12 +10,13 @@ import { PARTS, linkGroup } from './registry.js';
 import { wheelShapes } from './wheel-look.js';
 
 const QUARTER = Math.PI / 2;
+const SWING = Math.PI * 0.75;              // a servo turns this far either way from how it was built (135°)
 const CYAN = 0x3fd8ff;                     // power glows cyan (the HUD's cyan)
 
 /*
  * Servó (servo with a turning disk), an actuator: an armoured servo body on a bolted metal flange, cooling fins on
- * one side, two pistons on the back and a glowing cyan bearing under a metal disk that turns to an angle (±90°)
- * and holds it. The disk has a gold face with a candy cap, and a chunky horn sticks out of it: a part on the horn
+ * one side, two pistons on the back and a glowing cyan bearing under a metal disk that turns to an angle (±135°:
+ * an arm built pointing up reaches past level, down to the floor; D-062) and holds it. The disk has a gold face with a candy cap, and a chunky horn sticks out of it: a part on the horn
  * socket swings round as the disk turns (an arm on a servo on the robot's side lifts up and down), a part on the
  * disk socket spins on the spot. Paint: main = body, disk cap and the plate on the horn; metal = flange, fins,
  * pistons, disk, horn and bolts; stripe = up the front and back of the body (bands go round it).
@@ -49,7 +50,7 @@ function diskShapes(paint) {
 
 const SERVO = {
   disk: {
-    pos: [0, 1, 0], axis: [0, 1, 0], joint: 'servo', mass: 0.12, limits: [-QUARTER, QUARTER],
+    pos: [0, 1, 0], axis: [0, 1, 0], joint: 'servo', mass: 0.12, limits: [-SWING, SWING],
     collider: [{ type: 'cylinder', r: 0.6, h: 0.26, pos: [0, 0.15, 0] }, { type: 'box', size: [0.62, 0.26, 1.05], pos: [0, 0.15, 0.53] }],
   },
 };

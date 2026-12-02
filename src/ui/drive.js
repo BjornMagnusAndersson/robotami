@@ -6,6 +6,9 @@
      can be held together (two thumbs) – but one finger does it all.
    - arm up / down and claw open / close for the right thumb: hold to
      move, let go and it stays where it is.
+   - the servo picker beside the arm buttons (only for a robot with
+     more than one servo): a big number button per servo in its own
+     colour (servoColor); the arm buttons move the chosen one (D-062).
    - the dance button over them: tap it and the robot does a ready-made
      dance (a program); tap again to stop. While it dances the hold
      buttons rest, and a round chip shows the block that is running.
@@ -21,6 +24,7 @@
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { ICONS, iconSvg } from './icons.js';
+import { servoColor } from '../gfx/paint.js';
 
 /** A hold button: icon `name`, data-hold key, label for screen readers. */
 const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" aria-label="${T.drive[key]}">${iconSvg(icon)}</button>`;
@@ -40,12 +44,14 @@ function blockIcon(block) {
 /**
  * Build the drive buttons (hidden until the hall shows). onReset() is called by the start-again button, onBack()
  * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button, onTidy() by the tidy-up
- * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars').
- * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), plugs(count), placePlug(i, point | null, plugged) }:
+ * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
+ * in the picker (0, 1 …).
+ * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), plugs(count),
+ * placePlug(i, point | null, plugged) }:
  * input = { forward, turn, arm, claw } from -1 to 1, kept up to date while buttons are held (the game reads it
  * every physics step).
  */
-export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity }) {
+export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo }) {
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
@@ -56,6 +62,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   <span class="cap">${T.drive.arm}</span><span class="cap">${T.drive.claw}</span>
   ${holdButton('armUp', 'armUp')}${holdButton('open', 'clawOpen')}
   ${holdButton('armDown', 'armDown')}${holdButton('close', 'clawClose')}
+  <div id="servos" role="group" aria-label="${T.drive.servo}" hidden></div>
 </div>
 <div class="corner">
   <button id="back" class="word">${iconSvg('shop')}<span>${T.drive.back}</span></button>
@@ -115,6 +122,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   root.querySelector('#back').addEventListener('click', onBack);
 
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');
+  const picker = root.querySelector('#servos');
   const plugLayer = root.querySelector('.plugs');
   let rings = [];                                        // per plug: { el, x, y, plugged } as last shown
 
@@ -164,6 +172,24 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       odometer.dataset.squares = n;
       count.textContent = n;
       word.textContent = n % 10 === 1 && n % 100 !== 11 ? T.drive.square : T.drive.squares;   // 1, 21 … reitur
+    },
+
+    /** Make the servo picker: one button per servo (numbers 1 … count, each in its colour); fewer than 2: no picker. */
+    servos(count) {
+      picker.hidden = count < 2;
+      picker.dataset.count = String(count);
+      picker.innerHTML = count < 2 ? '' : Array.from({ length: count }, (_, i) =>
+        `<button class="servo" data-servo="${i}" aria-pressed="false" aria-label="${T.drive.servo} ${i + 1}">${i + 1}</button>`).join('');
+      for (const b of picker.querySelectorAll('button')) {
+        const i = Number(b.dataset.servo);
+        b.style.setProperty('--servo', `#${servoColor(i + 1).toString(16).padStart(6, '0')}`);
+        b.addEventListener('click', () => onServo(i));
+      }
+    },
+
+    /** Mark servo i (0, 1 …) as the chosen one in the picker. */
+    servo(i) {
+      for (const b of picker.querySelectorAll('button')) b.setAttribute('aria-pressed', String(Number(b.dataset.servo) === i));
     },
 
     /** Make one tap ring per power plug. */

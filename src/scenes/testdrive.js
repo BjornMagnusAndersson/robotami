@@ -9,6 +9,10 @@
    (only parts that get power move – src/sim/power.js), steps the
    world, and notes the poses; every frame draws in between the last
    two steps and the camera follows the robot.
+   With more than one servo, the picker beside the arm buttons chooses
+   which one they move (D-062): it glows in its own colour on the
+   robot. The choice is remembered for each robot while the game is
+   open (not saved).
    The dance button plays a ready-made program (src/logic/dances.js)
    through the block runner (src/logic/run.js), which takes the place
    of the buttons until the dance is over or he stops it; then the
@@ -41,7 +45,7 @@ import { danceMusic } from '../core/music.js';
 import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot } from '../sim/robot.js';
-import { createLimbs, ARM, CLAW } from '../sim/limbs.js';
+import { createLimbs } from '../sim/limbs.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
 import { poweredParts } from '../sim/power.js';
@@ -49,6 +53,7 @@ import { createRunner, SQUARE } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
+import { createServoGlow } from '../gfx/servoglow.js';
 import { createDriveUI } from '../ui/drive.js';
 import { pointAt } from '../ui/hannes.js';
 
@@ -62,6 +67,7 @@ const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a 
 const AIR = { height: 0.5, ticks: 8 };               // big air: this much higher over the ground than when it stands, this many steps
 const SLOW = { pace: 0.25, calm: 0.5, seconds: 1.2, ease: 10 };   // slow motion: speed (calm = with reduced motion), at most this long (real s)
 const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravityMars' };   // Hannes's fact per world
+const picked = new Map();                            // the servo the arm buttons move, per robot id, while the game is open
 
 /**
  * Start the test drive in a built hall. physics = the physics module (src/sim/world.js), robotData = a saved robot,
@@ -80,6 +86,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const main = built.bodies[0].node;
   const limbs = createLimbs(bot, built, STEP);         // the arm and claw, and which joints belong to which part (for power)
   const lights = createRobotLights(built.group);
+  const servos = limbs.joints.arm, picker = servos.length > 1;           // more than one servo: he picks the one to move
+  const glow = createServoGlow(built, picker ? servos : []);
+  // the servo picked last time with this robot (if it still has it), else the first one that lifts something
+  const before = servos.findIndex(j => j.key === picked.get(robotData.id));
+  let servo = before >= 0 ? before : Math.max(0, servos.findIndex(j => j.lifts));
 
   // the toys: each is drawn where its physics body is (sleeping toys don't move, so they are noted and drawn only once)
   const toys = addToys(w, hall.toys, hall.goal, RA.report), geysir = createGeysir(hall.geysir);
@@ -105,8 +116,19 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
   repower();
 
-  const ui = createDriveUI({ onReset: reset, onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet });
+  const ui = createDriveUI({ onReset: reset, onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick });
   ui.plugs(built.robot.wires.length);
+  ui.servos(picker ? servos.length : 0);
+  pick(servo, false);
+
+  /** Servo i (0, 1 …) is the one the arm buttons move now: its button and its ring light up. himself = he tapped it. */
+  function pick(i, himself = true) {
+    servo = i;
+    if (picker) picked.set(robotData.id, servos[i].key);
+    ui.servo(i);
+    glow.show(i);
+    if (himself) { play('blip'); hannes.did('servoTip'); }
+  }
 
   const lift = hall.view.target.y - hall.spawn.pos[1];  // the camera looks this far above the robot's feet
   const follow = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), spot = { x: 0, y: 0 };
@@ -115,6 +137,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
     ground: null, air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,   // ground: the clearance when it stands
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
+    arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
   };
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
   const last = new Vector3().copy(bot.main.translation());
@@ -134,10 +157,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return i < 0 ? null : out => toScreen(wires.plugPoint(i, plugAt), out);
   }
 
-  /** True when every joint of this kind ('wheel', 'arm', 'claw') gets power; if not, Hannes says why (once, until it is fixed). */
-  function hasPower(kind) {
+  /**
+   * True when every joint of this kind ('wheel', 'arm', 'claw') gets power – or just joint `only` (a key) – if not,
+   * Hannes says why (once, until it is fixed).
+   */
+  function hasPower(kind, only = null) {
     let dead = null;
-    for (const j of limbs.joints[kind]) if (!powered.has(j.n)) dead = j;
+    for (const j of limbs.joints[kind]) if ((only === null || j.key === only) && !powered.has(j.n)) dead = j;
     if (!dead) return true;
     if (!warned.has(kind)) {
       warned.add(kind);
@@ -153,11 +179,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * Move the arm or the claw one step towards an angle, with the servo's whirr. Returns true when there is nothing
-   * (more) to do: it is there, or it gets no power.
+   * Move the arm or the claw one step towards a place along its way (src/sim/limbs.js: 0 = up or closed), with the
+   * servo's whirr; only = the key of the one joint to move (else all). Returns true when there is nothing (more) to
+   * do: it is there, or it gets no power.
    */
-  function reach(limb, angle) {
-    if (!hasPower(limb) || limbs.reach(limb, angle)) return true;
+  function reach(limb, place, only = null) {
+    if (!hasPower(limb, only) || limbs.reach(limb, place, only)) return true;
     if (state.tick - state.whirr >= WHIRR_TICKS) { state.whirr = state.tick; play('whirr', 0.7); }
     return false;
   }
@@ -208,8 +235,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     } else {
       drive(input.forward, input.turn * HAND_SPIN, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
-      if (input.arm) reach('arm', input.arm > 0 ? ARM.min : ARM.max);
-      if (input.claw) reach('claw', input.claw > 0 ? CLAW.max : CLAW.min);
+      if (input.arm) reach('arm', input.arm > 0 ? 0 : Infinity, servos[servo]?.key ?? null);   // up or all the way down
+      if (input.claw) reach('claw', input.claw > 0 ? Infinity : 0);                   // open or closed
+      if (picker && state.arming && !input.arm) hannes.tip('tip', 'servoTip', { icon: 'armUp', target: pointAt(document.getElementById('servos')) });
+      state.arming = !!input.arm;
       if (!pressing) warned.clear();                                     // a new press may warn again
     }
 
@@ -386,6 +415,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     get busy() { const { input } = ui; return state.dancing || !!(input.forward || input.turn || input.arm || input.claw); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
+    /** What shows later in the hall and is made ready with it (the servos' rings). */
+    later: () => glow.rings,
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */
     dispose() {
       ui.remove();

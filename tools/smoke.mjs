@@ -320,6 +320,7 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `"Prófa" opens the test hall with no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.driveTip, 'Hannes says how to drive');
+  ok(await page.locator('#servos').isHidden(), 'one servo: no servo picker');
   const hallShot = await page.screenshot();
   ok(hallShot.length > 100000, `the test hall is drawn (screenshot ${Math.round(hallShot.length / 1024)} KB)`);
   ok(await squares(page) === 0, 'the squares meter starts at 0');
@@ -1199,6 +1200,36 @@ try {
     await settled(page, 'shop');
     await holdGear(page);
     await looks('grown-up menu');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 23b. the servo picker (D-062): a robot with a wrist (a second servo on the arm's end, the claw on its disk) gets a
+  //      picker by the arm buttons on the iPad and on phones, servo 1 chosen; a tap picks servo 2, the arm buttons
+  //      move it, Hannes's tip about the picker comes after the first arm move; everything fits on a phone
+  const wrist = starterRobotData();
+  wrist.parts.splice(5, 1, { n: 6, part: 'servo-disk', on: [5, 'end'], turn: 0 }, { n: 7, part: 'claw', on: [6, 'disk'], turn: 0 });
+  wrist.wires.push({ from: 3, to: 7 });
+  for (const [width, height] of [[1180, 820], [390, 844], [844, 390]]) {
+    const size = `${width}×${height}`;
+    page = await newPage(browser, { width, height, touch: width < 1000, date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...wrist, id: 'r000', name: 'Prufa' }] }) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#test');
+    await settled(page, 'hall');
+    const chosen = () => page.locator('#servos [aria-pressed=true]').getAttribute('data-servo');
+    ok(await page.locator('#servos .servo').count() === 2 && await chosen() === '0', `${size}: two servos, a picker with 1 and 2, servo 1 chosen`);
+    await hold(page, 'armDown', 500);
+    ok(await page.locator('#hannesText').textContent() === T.hannesSays.servoTip, `${size}: after moving the arm Hannes says how to pick a servo`);
+    await page.click('#servos [data-servo="1"]');
+    ok(await chosen() === '1', `${size}: a tap picks servo 2`);
+    await hold(page, 'armDown', 500);
+    await hold(page, 'armUp', 500);
+    if (width < 1000) {
+      const p = await layoutProblems(page);
+      ok(p.length === 0, `${size} the hall with the picker: buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    }
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }

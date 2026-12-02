@@ -271,7 +271,8 @@ async function boot() {
       const hall = await inTurn(() => createHall(renderer));     // not while a compile is under way (gfx/line.js)
       const orbit = createOrbit(camera, renderer.domElement, hall.view);
       orbit.makeRoom(0, cssNumber('--hall-room'));       // on a phone the drive buttons cover the bottom: the robot is lifted above them
-      const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null };
+      // (later: what shows in the hall later and is made ready with it – the test drive's servo rings)
+      const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null, later: () => place.drive?.later() ?? [] };
       await freshDrive(place);
       return place;
     } catch (e) { RA.report('RA-G03', 'hall', e); return null; }

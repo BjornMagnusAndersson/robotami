@@ -18,6 +18,7 @@ export const T = {
     hello: 'Hæ! Ég er Hannes.',                     // CHECK
     pressTest: 'Ýttu á Prófa til að keyra!',        // CHECK  "press Test to run" (the first tip)
     driveTip: 'Haltu inni örvunum til að keyra!',   // CHECK  first time in the test hall
+    servoTip: 'Pikkaðu á tölu til að velja servó!', // CHECK  "tap a number to choose a servo" (a robot with 2+ servos, after he first moves the arm)
     noPowerWheels: 'Hjólin fá ekki rafmagn!',      // CHECK  he drives with the wheels' wire unplugged
     noPowerArm: 'Servóið fær ekki rafmagn!',       // CHECK  he moves the arm with the servo's wire unplugged
     noPowerClaw: 'Klóin fær ekki rafmagn!',        // CHECK  he moves the claw with its wire unplugged
@@ -97,6 +98,7 @@ export const T = {
     plug: 'Rafmagnssnúra',                          // CHECK  a power plug on the robot (tap: unplug / plug in)
     tidy: 'Raða aftur',                             // CHECK  every toy in the test hall back in its place
     gravity: 'Þyngdarafl',                          // CHECK  the gravity switch (for screen readers)
+    servo: 'Servó',                                 // CHECK  the servo picker and its buttons: "Servó 1", "Servó 2" (screen readers)
   },
   // the gravity switch's three worlds (captions under the drawn planets)
   planets: { earth: 'Jörðin', moon: 'Tunglið', mars: 'Mars' }, // CHECK

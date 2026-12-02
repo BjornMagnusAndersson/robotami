@@ -6,57 +6,144 @@
    The drive buttons (src/scenes/testdrive.js) and the program blocks
    (src/logic/run.js) both move the arm and claw through here, so they
    move the same way and never disagree about where the arm is.
-   One rule for every part: the arm buttons move every servo-type
-   joint (servo, turntable, flipper) and the claw buttons every finger
-   (claw, gripper). Each joint walks at its own speed (its link's
-   `speed`: a flipper snaps, a turntable turns slowly) and stops at its
-   own limits. Spinners need no button: they spin while they have
+   The arm buttons move one servo-type joint (servo, turntable,
+   flipper) – the one he picked when the robot has more than one – and
+   the claw buttons every finger (claw, gripper). Each joint walks at
+   its own speed (its link's `speed`: a flipper snaps, a turntable
+   turns slowly). Spinners need no button: they spin while they have
    power (src/sim/robot.js).
-   --------------------------------------------------------------- */
 
-/** The ranges in radians and the speeds in radians per second (of a joint of speed 1). */
-export const ARM = { min: 0, max: 1.5, rate: 1.6 };       // the arm: straight up (0) to pointing forward (1.5)
-export const CLAW = { min: -0.1, max: 0.6, rate: 2.2 };   // claw fingers: closed to open
+   Up and down (D-062): every servo goes through its whole own limits,
+   decided from the pose it was built in. "Up" is the angle where the
+   load it turns (the middle of the mass of the arm and all on it) is
+   highest, "down" where it is lowest (a tie – an arm built pointing
+   straight up goes down forward or back – is broken towards the
+   robot's front). A joint whose turning lifts nothing (a turntable, a
+   wrist built upright) goes from one limit (up) to the other (down). Places along the way are measured
+   from up: 0 = up, `span` = all the way down. A claw the same way:
+   0 = closed, `span` = as open as it goes.
+   Every servo-type joint has a number (1, 2, 3 … by part number): the
+   picker in the hall shows it, and the same number will name the
+   servo in the program blocks later.
+   --------------------------------------------------------------- */
+import { Vector3 } from 'three/webgpu';
+
+/** The arm: its speed (radians per second, for a joint of speed 1) and the program blocks' places, in radians from up. */
+export const ARM = { rate: 1.6, middle: 0.75, down: 1.5 };
+/** Claw fingers: closed and open (radians, inside each finger's own limits) and the speed. */
+export const CLAW = { min: -0.1, max: 0.6, rate: 2.2 };
+const FLAT = 0.05;                       // units: a load that can rise less than this is lifted by nothing
+const TIE = 1e-6;                        // heights closer than this (per unit of lever) count as the same
+
+/**
+ * Where up and down are for servo-type body `b` of a built robot: { up, down } angles in radians inside its limits,
+ * and lifts = false when its turning lifts nothing. See the top of this file.
+ * @param {Built} built
+ * @param {Built['bodies'][number]} b
+ */
+export function upAndDown(built, b) {
+  const [lo, hi] = b.joint.link.limits ?? [-Math.PI, Math.PI];
+  const axis = b.joint.axis.clone().normalize(), pivot = new Vector3().setFromMatrixPosition(b.frame);
+  // the load: the middle of the mass of what it turns (it and everything hanging on it), straight out from the axis
+  const out = new Vector3(), at = new Vector3();
+  let mass = 0;
+  for (const body of hanging(built, b.key)) {
+    for (const c of body.colliders) {
+      at.setFromMatrixPosition(c.matrix).add(new Vector3().setFromMatrixPosition(body.frame)).sub(pivot);
+      out.addScaledVector(at.addScaledVector(axis, -at.dot(axis)), c.mass);
+      mass += c.mass;
+    }
+  }
+  const lever = out.length() / (mass || 1);                         // how far out from the axis the load sits
+  out.normalize();
+  const side = new Vector3().crossVectors(axis, out);                  // where `out` goes after a quarter turn
+  /** How high the load is after turning by angle t (per unit of lever). */
+  const rise = t => out.y * Math.cos(t) + side.y * Math.sin(t);
+  /** How far forward (+Z) it is after turning by t. */
+  const ahead = t => out.z * Math.cos(t) + side.z * Math.sin(t);
+  if (lever * Math.hypot(out.y, side.y) < FLAT) return { up: hi, down: lo, lifts: false };
+  // the highest and lowest places are at a limit or where the load is straight above or below the axis
+  const peak = Math.atan2(side.y, out.y);
+  const turns = [lo, hi, ...[-2, -1, 0, 1, 2].map(k => peak + k * Math.PI)].filter(t => t >= lo && t <= hi);
+  /** The turn where the load is highest (way = 1) or lowest (way = −1); of two as high, the one further forward. */
+  const best = way => turns.reduce((a, t) => {
+    const d = way * (rise(t) - rise(a));
+    return d > TIE || (d > -TIE && ahead(t) > ahead(a)) ? t : a;
+  });
+  return { up: best(1), down: best(-1), lifts: true };
+}
+
+/** Body `key` of a built robot and every body hanging from it (what turns when it turns). @param {Built} built @param {string} key */
+function hanging(built, key) {
+  const out = built.bodies.filter(b => b.key === key);
+  for (let i = 0; i < out.length; i++) out.push(...built.bodies.filter(b => b.parent === out[i].key));
+  return out;
+}
 
 /**
  * The arms and claws of a robot in physics. bot = the robot (src/sim/robot.js), built = what buildRobot made,
- * dt = seconds per physics step. Returns { joints, reach(limb, target), reset() }: joints.wheel, joints.arm and
- * joints.claw list the moving pieces as { key, n } (n = the part they belong to, for the power rule).
+ * dt = seconds per physics step. Returns { joints, reach(limb, place, only), reset() }: joints.wheel, joints.arm and
+ * joints.claw list the moving pieces as { key, n, … } (n = the part they belong to, for the power rule); joints.arm
+ * is in number order (servo 1 first).
+ * @param {any} bot
+ * @param {Built} built
+ * @param {number} dt
  */
 export function createLimbs(bot, built, dt) {
   /**
-   * The moving pieces of one kind of joint ('motor', 'servo', 'finger'): key, part n, how far one step moves it (its
-   * link's speed times the limb's rate), the range it may go (the limb's range inside its own limits) and the angle it
-   * is told to hold now (at).
+   * The moving pieces of one kind of joint ('motor', 'servo', 'finger'), by part number: key, part n, the angle at
+   * place 0 (from), which way the angle grows along the way (dir), how far the way goes (span), whether its turning
+   * lifts anything, the place it is at when built (home) and is told to hold now (at), and how far one step moves it
+   * (its link's speed times the limb's rate).
    */
-  const pieces = (kind, range = { min: -Infinity, max: Infinity, rate: 0 }) => built.bodies
+  const pieces = (kind, way, rate) => built.bodies
     .filter(b => b.joint?.link.joint === kind)
-    .map(({ key, joint: { n, link } }) => ({
-      key, n, step: range.rate * (link.speed ?? 1) * dt, at: 0,
-      lo: Math.max(range.min, link.limits?.[0] ?? -Infinity), hi: Math.min(range.max, link.limits?.[1] ?? Infinity),
-    }));
-  const joints = { wheel: pieces('motor'), arm: pieces('servo', ARM), claw: pieces('finger', CLAW) };
+    .sort((a, b) => a.joint.n - b.joint.n || (a.key < b.key ? -1 : 1))
+    .map(b => {
+      const { from, to, lifts } = way(b), dir = to < from ? -1 : 1, span = Math.abs(to - from);
+      const home = Math.min(span, Math.max(0, -from * dir));            // the place of the angle it was built at (0)
+      return { key: b.key, n: b.joint.n, from, dir, span, lifts, home, at: home, step: rate * (b.joint.link.speed ?? 1) * dt };
+    });
+  /** A servo's way: from up to down. */
+  const armWay = b => { const { up, down, lifts } = upAndDown(built, b); return { from: up, to: down, lifts }; };
+  /** A finger's way: from closed to open, inside its own limits. */
+  const clawWay = b => {
+    const [lo, hi] = b.joint.link.limits ?? [-Infinity, Infinity];
+    return { from: Math.max(CLAW.min, lo), to: Math.min(CLAW.max, hi), lifts: true };
+  };
+  const joints = {
+    wheel: built.bodies.filter(b => b.joint?.link.joint === 'motor').map(b => ({ key: b.key, n: b.joint.n })),
+    arm: pieces('servo', armWay, ARM.rate),
+    claw: pieces('finger', clawWay, CLAW.rate),
+  };
 
   return {
     joints,
 
     /**
-     * Move every joint of a limb ('arm' or 'claw') one step towards a target angle (kept inside its range). Returns
-     * true when they are all there already (nothing moved).
+     * Move the joints of a limb ('arm' or 'claw') one step towards a place along their way (0 = up or closed;
+     * Infinity = all the way down or open; kept inside each joint's way). only = the key of the one joint to move
+     * (the servo he picked); without it every joint moves – then a servo whose turning lifts nothing goes back to how
+     * it was built (a program's arm blocks lift and lower). Returns true when they are all there (nothing moved).
+     * @param {'arm' | 'claw'} limb
+     * @param {number} place
+     * @param {string | null} [only]
      */
-    reach(limb, target) {
+    reach(limb, place, only = null) {
       let there = true;
       for (const j of joints[limb]) {
-        const gap = Math.min(j.hi, Math.max(j.lo, target)) - j.at;
+        if (only !== null && j.key !== only) continue;
+        const want = only === null && !j.lifts ? j.home : Math.min(j.span, Math.max(0, place));
+        const gap = want - j.at;
         if (gap === 0) continue;
         there = false;
         j.at += Math.abs(gap) <= j.step ? gap : Math.sign(gap) * j.step;
-        bot.aim(j.key, j.at);
+        bot.aim(j.key, j.from + j.dir * j.at);
       }
       return there;
     },
 
-    /** The robot was put back as built: arms up, claws as built. */
-    reset() { for (const j of [...joints.arm, ...joints.claw]) j.at = 0; },
+    /** The robot was put back as built: every arm and claw where it was built. */
+    reset() { for (const j of [...joints.arm, ...joints.claw]) j.at = j.home; },
   };
 }
