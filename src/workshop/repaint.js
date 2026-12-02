@@ -4,12 +4,10 @@
    can be unit-tested. The save keeps the robot exactly as it was,
    with only the paint of the chosen parts changed.
    --------------------------------------------------------------- */
+import { otherSide } from './edit.js';
 
 /** True for a plain object. */
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
-
-/** The socket on the other side: 'left' ↔ 'right' ('top-front-left' → 'top-front-right'). */
-const otherSide = id => String(id).replace(/left|right/, side => (side === 'left' ? 'right' : 'left'));
 
 /**
  * The number of a part's twin on the robot's other side, or null: the same kind of part on the mirrored socket

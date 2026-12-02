@@ -10,9 +10,10 @@
      its twin on the other side.
    - A colour can also be dragged onto a part: it floats above the
      finger and paints the part it is dropped on.
-   - Every paint is saved straight away (the robot in the save keeps
-     everything else as it was), the robot on the turntable is rebuilt
-     with the new paint, and sparkles pop on the painted parts.
+   - Every paint is a change on the workbench (src/workshop/bench.js):
+     saved straight away (the robot in the save keeps everything else
+     as it was), undoable, the robot on the pad rebuilt with the new
+     paint – and sparkles pop on the painted parts.
    The panel is DOM + CSS (styles in paint.css); the jewel buttons are
    CSS gradients tinted with each colour, so they cost nothing to draw.
    --------------------------------------------------------------- */
@@ -21,10 +22,9 @@ import { T } from '../text/is.js';
 import { ICONS as SHARED } from './icons.js';
 import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
 import { STRIPES } from '../parts/robot.js';
-import { starterRobot } from '../parts/starter.js';
 import { play } from '../core/sound.js';
 import { isLocked } from '../rewards/gifts.js';
-import { paintTargets, withPaint, keepRobot } from '../workshop/repaint.js';
+import { paintTargets, withPaint } from '../workshop/repaint.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 
 const TABS = ['main', 'metal', 'stripe', 'glow'];  // the panel's pages; "glow" (the robot's lights) shows once a gift brought a colour for it
@@ -101,15 +101,12 @@ export function paintChip(slot, key) {
   return chip;
 }
 
-/** A new id for a saved robot (the time and a random bit, so two are never the same). */
-const freshId = () => `r${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
-
 /**
  * Build the paint screen and wire it up. Its button shows only in the shop (CSS: body[data-place=shop]).
- * game: { state, persist() }; place: the shop (showRobot); camera and orbit (src/gfx/camera.js); hannes: the helper.
- * Returns { isOpen, close(), unlocked(), show(slot, key) }.
+ * game: { state }; bench: the workbench (his robot on the pad, src/workshop/bench.js); camera and orbit
+ * (src/gfx/camera.js); hannes: the helper. Returns { isOpen, close(), unlocked(), show(slot, key) }.
  */
-export function createPaint({ game, place, camera, orbit, hannes }) {
+export function createPaint({ game, bench, camera, orbit, hannes }) {
   const bar = Object.assign(document.createElement('div'), { id: 'paintBar' });
   bar.innerHTML = `<button id="paintOpen"></button><button id="paintAll" hidden>${ICONS.robot}${T.paintAll}</button><span id="paintPart" role="status" hidden></span>`;
   const panel = Object.assign(document.createElement('section'), { id: 'paint', className: 'panel', hidden: true });
@@ -125,7 +122,6 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
   const marker = createMarker(), box = new Box3(), point = new Vector3();
 
   let open = false, tab = 'main';
-  let built = null;                 // the robot on the turntable, as built (see showRobot in scenes/shop.js)
   let chosen = null;                // the number of the part he tapped, or null = the whole robot
   let stripeColour = 'amber';       // the stripe colour he picked last (used when a part has no stripes yet)
   let tipped = false, praised = false;
@@ -162,17 +158,14 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
     panel.style.setProperty('--cols', cols);
   }
 
-  /** The robot being painted, as saved (the ready starter robot until he has painted one). */
-  const saved = () => game.state.robots[0] ?? starterRobot();
-
   /** The numbers of the parts the next paint goes on. */
-  const targets = () => paintTargets(saved(), chosen);
+  const targets = () => paintTargets(bench.robot, chosen);
 
-  /** Of these part numbers, the ones that are really on the turntable (the save may hold parts this version can't build). */
-  const shown = ns => ns.filter(n => built.parts.some(p => p.n === n));
+  /** Of these part numbers, the ones that are really on the pad (the save may hold parts this version can't build). */
+  const shown = ns => ns.filter(n => bench.built.parts.some(p => p.n === n));
 
   /** The paint the panel shows as "now": the chosen part's, or the first part's for the whole robot. */
-  const paintNow = () => (built.robot.parts.find(p => p.n === chosen) ?? built.robot.parts[0])?.paint ?? {};
+  const paintNow = () => (bench.built.robot.parts.find(p => p.n === chosen) ?? bench.built.robot.parts[0])?.paint ?? {};
 
   /** Mark the chosen colours and pattern in gold, show the right page and the names. */
   function refresh() {
@@ -186,17 +179,17 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
     patterns.style.setProperty('--stripe', css('gem', stripe));
     name.textContent = names[tab] ?? '';
     all.setAttribute('aria-pressed', chosen === null);
-    const part = built.parts.find(p => p.n === chosen);
+    const part = bench.built.parts.find(p => p.n === chosen);
     partName.hidden = !part;
     partName.textContent = part ? T.parts[part.def.id] ?? '' : '';
     partName.dataset.n = chosen ?? '';
   }
 
-  /** Build the robot on the turntable again from the save (new meshes in the shared materials), keep the marker on it. */
-  function rebuild() {
-    built = place.showRobot(saved());
-    if (!built.parts.some(p => p.n === chosen)) chosen = null;
-    marker.mark(built.group, chosen === null ? [] : shown(targets()));
+  /** The robot on the pad was built again (painted, changed or undone): keep the marker on it, show the paint now. */
+  function rebuilt() {
+    if (!open) return;
+    if (!bench.built.parts.some(p => p.n === chosen)) chosen = null;
+    marker.mark(bench.built.group, chosen === null ? [] : shown(targets()));
     refresh();
   }
 
@@ -204,7 +197,7 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
   function choose(n) {
     if (n === chosen) return;
     chosen = n;
-    marker.mark(built.group, n === null ? [] : shown(targets()));
+    marker.mark(bench.built.group, n === null ? [] : shown(targets()));
     play('beep');
     refresh();
   }
@@ -214,11 +207,11 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
     if (game.state.settings.reducedMotion) return;
     const parts = shown(ns), each = parts.length > 2 ? 2 : SPOTS.length;
     parts.slice(0, stars.length / each).forEach((n, i) => {
-      partBox(built.group, n, box);
+      partBox(bench.built.group, n, box);
       for (let j = 0; j < each; j++) {
         const [fx, fy, fz] = SPOTS[(i + j) % SPOTS.length], star = stars[i * each + j];
         point.set(box.min.x + (box.max.x - box.min.x) * fx, box.min.y + (box.max.y - box.min.y) * fy, box.min.z + (box.max.z - box.min.z) * fz)
-          .applyMatrix4(built.group.matrixWorld).project(camera);
+          .applyMatrix4(bench.built.group.matrixWorld).project(camera);
         star.style.left = `${((point.x + 1) / 2) * innerWidth}px`;
         star.style.top = `${((1 - point.y) / 2) * innerHeight}px`;
         star.classList.remove('pop'); void star.offsetWidth; star.classList.add('pop');     // start the animation again
@@ -236,11 +229,9 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
 
   /** Paint: change the save, show it, sparkle, blip. `button` is the colour or pattern he picked (a light colour is for the whole robot). */
   function paint(button) {
-    const change = changeOf(button), ns = button.dataset.slot === 'glow' ? paintTargets(saved(), null) : targets();
+    const change = changeOf(button), ns = button.dataset.slot === 'glow' ? paintTargets(bench.robot, null) : targets();
     if (change.stripe) stripeColour = change.stripe.color;
-    keepRobot(game.state.robots, withPaint(saved(), ns, change), freshId);
-    game.persist();
-    rebuild();
+    bench.change(withPaint(bench.robot, ns, change));
     sparkle(ns);
     play('blip');
     if (!praised) hannes.say('success', 'paintNice', { icon: 'star' });
@@ -258,7 +249,7 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
     open = on;
     panel.hidden = all.hidden = !on;
     openButton.innerHTML = on ? ICONS.done + T.paintDone : ICONS.brush + T.paint;
-    if (on) rebuild(); else choose(null);
+    if (on) rebuilt(); else choose(null);
     makeRoom();
     if (on && !tipped) hannes.say('tip', 'paintTip', { icon: 'brush' }); else play('beep');
     tipped = true;
@@ -307,7 +298,7 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
     press = null;
     if (!ghost) return;
     ghost.remove();
-    const n = dropped ? partAt(built.group, camera, e.clientX, e.clientY - FLOAT) : null;
+    const n = dropped ? partAt(bench.built.group, camera, e.clientX, e.clientY - FLOAT) : null;
     if (n === null) return;
     choose(n);
     paint(button);
@@ -319,9 +310,10 @@ export function createPaint({ game, place, camera, orbit, hannes }) {
   canvas.addEventListener('pointerdown', e => { touch = e.isPrimary ? { x: e.clientX, y: e.clientY, time: e.timeStamp } : null; });
   canvas.addEventListener('pointerup', e => {
     if (!open || !touch || !e.isPrimary) return;
-    if (Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < TAP_PX && e.timeStamp - touch.time < TAP_MS) choose(partAt(built.group, camera, e.clientX, e.clientY));
+    if (Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < TAP_PX && e.timeStamp - touch.time < TAP_MS) choose(partAt(bench.built.group, camera, e.clientX, e.clientY));
   });
 
+  bench.onChange(rebuilt);
   fill();
   openButton.innerHTML = ICONS.brush + T.paint;
   return {

@@ -23,7 +23,7 @@ import { setCableCalm } from './gfx/cable.js';
 import { createShop } from './scenes/shop.js';
 import { createHall } from './scenes/hall.js';
 import { createTestDrive } from './scenes/testdrive.js';
-import { starterRobot } from './parts/starter.js';
+import { createBench } from './workshop/bench.js';
 import { setupMenu } from './ui/menu.js';
 import { ICONS } from './ui/icons.js';
 import { play, unlock } from './core/sound.js';
@@ -36,10 +36,6 @@ import { createDelivery } from './ui/delivery.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
-
-let readyCar = null;                                  // the ready car's data, made once (the same object every time)
-/** His robot: the first in the save, or the ready car until he has one of his own. Same robot = same object. */
-const myRobot = () => game.state.robots[0] ?? (readyCar ??= starterRobot());
 
 const CALM_FRAME = 1 / 30 - 0.004;                 // seconds between frames when calm (a little early, so 30 fps holds)
 const CALM_AFTER = 2;                                // seconds without touches or camera movement before it calms down
@@ -117,11 +113,12 @@ async function boot() {
 
   // the places: each keeps its scene, camera control and look; the hall gets its test drive when first opened
   const shop = await createShop(renderer);
-  const built = shop.showRobot(myRobot());
+  const bench = createBench({ game, shop, calm });     // his robot on the pad: every change to it goes through here
+  const built = bench.show();
   const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
   let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
-  const paint = createPaint({ game, place: shop, camera, orbit: places.shop.orbit, hannes });
+  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes });
 
   let compiling = Promise.resolve();
   /**
@@ -192,7 +189,7 @@ async function boot() {
    * painted it since) is ended first, so the hall always shows the robot he sees in the workshop.
    */
   async function freshDrive(hall) {
-    const robotData = myRobot();
+    const robotData = bench.robot;
     if (hall.drive?.robotData === robotData) return;
     hall.drive?.dispose();
     hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm });
