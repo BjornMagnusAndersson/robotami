@@ -3,8 +3,9 @@
      npm run shot                                 → tools/shot.png after the game is ready + 4 s
      npm run shot -- --wait=8000 --size=1366x1024 --webgl --start --drag=-600,0 --zoom=5 --menu --out=tools/x.png
 
-   --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --start presses "Byrja";
-   --hall presses "Byrja" and then "Prófa" (the test hall); --hold=key:ms,key:ms… then holds drive buttons one after
+   --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --start presses "Byrja" (and skips the
+   opening show with a tap); --show presses "Byrja" and lets the opening show play (--wait=2500 is the middle of it;
+   --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --hold=key:ms,key:ms… then holds drive buttons one after
    the other (keys: up down left right armUp armDown open close); --unplug=i taps plug ring i (before the holds);
    --dance=ms taps the dance button (after the holds) and lets the robot dance that long;
    --drag=dx,dy orbits the camera by dragging that many pixels;
@@ -14,7 +15,7 @@
    taps that element, @x,y taps that point of the screen (e.g. a part of the robot).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it).
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
-import { openChrome, newPage, waitReady, settled, holdDrive, holdGear, orbit, zoom } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom } from './browser.mjs';
 
 const arg = (name, fallback) => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').slice(name.length + 3) || fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -25,9 +26,10 @@ const chrome = await openChrome();
 try {
   const page = await newPage(chrome.browser, { width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps'].filter(Boolean).join('&');
+  if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(chrome.url + (query ? '?' + query : ''));
   await waitReady(page);
-  if (flag('start') || flag('hall')) await page.click('#start');
+  if (flag('start') || flag('hall') || flag('show')) await start(page, flag('show'));
   if (flag('hall')) {
     await page.click('#test');
     await settled(page, 'hall');

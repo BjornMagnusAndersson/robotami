@@ -13,6 +13,8 @@
    and distance.
    When a panel covers part of the screen (the paint panel), makeRoom()
    slides the picture so the robot stands in the middle of what is left.
+   A show can move the camera itself for a while with place() (the
+   opening show glides it from a close look out to the shop's view).
    --------------------------------------------------------------- */
 import { Box3, Ray, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -74,6 +76,8 @@ export function createOrbit(camera, element, view) {
      * bottom): the picture glides sideways and up, so the robot is in the middle of the free part. (0, 0) = no panel.
      */
     makeRoom(right, bottom) { roomRight = right; roomBottom = bottom; },
+    /** Put the camera at `eye` (a Vector3), as if he had turned it there himself (it still looks at the robot). */
+    place(eye) { wanted.copy(eye); },
     /** Call once per frame (dt = seconds since the last one): follow, apply the finger's movement, stay inside the room. */
     update(dt) {
       camera.position.copy(wanted);

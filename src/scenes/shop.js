@@ -4,7 +4,8 @@
    assembly pad on a stepped pedestal, Hannes's two robot arms wait on
    a steel gantry behind it, parts racks with glowing slots fill the
    back corners, status screens and holograms show readouts, a ring of
-   light scans up over the robot now and then, and the floor is marked
+   light scans up over the robot now and then (and at the end of an
+   assembly show, see assembly.js), and the floor is marked
    with hazard stripes, a light ring and delivery lanes. The window
    with the mountains stays: afternoon sun comes through it (real
    shadows, light shafts, dust in the beam), warm against the cool
@@ -41,6 +42,7 @@ import '../parts/index.js';
 import { shopProps, noShadow } from './shop-props.js';
 import { bayProps, pedestal, PAD, KEY_LAMP, HALO_Y } from './bay-props.js';
 import { helperArms } from './helper-arms.js';
+import { createAssembly } from './assembly.js';
 
 const ROOM = { x0: -23, x1: 23, z0: -16, z1: 28, y0: -9, y1: 24 };
 // the delivery crate lands on the pad's outer ring, right of the robot: in the picture in landscape and portrait, beside the robot rather than in front of it
@@ -155,8 +157,8 @@ function room() {
 
 /**
  * Build the shop. Needs the started renderer (to capture the bay into the environment map).
- * Returns the scene, the sun (for the light shafts), the camera's view, the helper arms' joints (arms[0] / arms[1],
- * see helper-arms.js), where parts can come from (slots: the rack slots' middles, [x, y, z]), showRobot(data) and
+ * Returns the scene, the sun (for the light shafts), the camera's view, showRobot(data), assemble(built, opts) (the
+ * assembly show, see assembly.js), assembling (true while it plays), where the delivery crate stands, and
  * update(t, dt, reduced) for the small animations.
  */
 export async function createShop(renderer) {
@@ -209,10 +211,12 @@ export async function createShop(renderer) {
   let eyes = null, antennaTip = null;                // the robot's eyes and antenna tip, if it has a brain
 
   /**
-   * Put a robot (saved robot data) on the turntable, replacing the one there; problems go to the error log.
+   * Put a robot (saved robot data) on the turntable, replacing the one there (an assembly show still playing is
+   * ended first); problems go to the error log.
    * Returns what buildRobot() made: { robot (the cleaned data), group, parts, bodies }.
    */
   function showRobot(data) {
+    stage.finish();
     for (const old of turntable.children.slice(1)) disposeRobot(old);
     const built = buildRobot(data, RA.report);
     built.group.position.y = 0.3;                     // the turntable's top
@@ -221,9 +225,12 @@ export async function createShop(renderer) {
     antennaTip = built.group.getObjectByName('antennaTip') ?? null;
     return built;
   }
-  const scan = tube(4.4, 4.4, 10, scanRing(calm.oneMinus(), 0.3, 9.6), 96);
+  // the scan ring sweeps by itself every seven seconds of bay time – and once when an assembly show asks for it
+  const sweep = uniform(0);
+  const scan = tube(4.4, 4.4, 10, scanRing(calm.oneMinus(), 0.3, 9.6, sweep), 96);
   scan.position.y = 5.3;
-  scene.add(turntable, helpers.arms, scan);
+  const stage = createAssembly({ helpers, slots: bay.slots });
+  scene.add(turntable, helpers.arms, scan, stage.group);
 
   scene.add(createDust({
     box: { min: new Vector3(ROOM.x0 + 1, -8, -10), max: new Vector3(6, 12, 8) }, count: 1400,
@@ -232,22 +239,28 @@ export async function createShop(renderer) {
 
   let blinkAt = 3;
   return {
-    scene, sun, arms: helpers.joints, slots: bay.slots, showRobot,
+    scene, sun, showRobot, assemble: stage.assemble,
+    /** True while an assembly show plays (the picture is then drawn at full speed). */
+    get assembling() { return stage.busy; },
     cratePlace: CRATE_PLACE,                           // where the delivery crate stands (src/scenes/crate.js)
-    // the camera: aims at the robot, starts a little to the right, stays in the bay, swings at most ~95° to either side
+    // the camera: aims at the robot, starts a little to the right, stays in the bay, swings at most ~95° to either
+    // side; `close` is the close look from the left that the title and the opening show start from
     view: {
-      target: new Vector3(0, 4.2, 0), eye: new Vector3(6.5, 9, 22), arc: 1.65,
+      target: new Vector3(0, 4.2, 0), eye: new Vector3(6.5, 9, 22), close: new Vector3(-5, 6.4, 15), arc: 1.65,
       bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1, ROOM.y1, ROOM.z1) },
     },
     /**
      * Small life: bay time runs on (screens, pad, holograms; slower when calm), the turntable turns slowly, the eyes
-     * blink now and then, the helper arms breathe, the soldering smoke curls – all calmer when reduced motion is on.
+     * blink now and then, the helper arms breathe (or work, while an assembly show plays), the scan ring sweeps, the
+     * soldering smoke curls – all calmer when reduced motion is on.
      * t = seconds.
      */
     update(t, dt, reduced) {
       calm.value += ((reduced ? 1 : 0) - calm.value) * Math.min(1, dt * 2);
       advance(dt * (1 - calm.value * 0.8));
       helpers.update(t, reduced);
+      stage.update(dt);
+      sweep.value = stage.scan ?? (clock.value / 7) % 1;
       if (!reduced) turntable.rotation.y += dt * 0.12;
       const blink = t > blinkAt && t < blinkAt + 0.14;
       if (eyes) eyes.scale.y = blink ? 0.15 : 1;

@@ -25,6 +25,8 @@ import { roundBox, cylinder, roundCylinder, capsule, ball, bolts, at } from '../
 import { gem, metal, glow, pulse, rubber, glass, GLOWS } from '../gfx/paint.js';
 import { stripes } from '../gfx/stripes.js';
 import { bake } from '../gfx/merge.js';
+import { blazeOf } from '../gfx/burst.js';
+import { span, easeOut, pop } from '../core/ease.js';
 
 const W = 2.9, H = 1.75, D = 2.3;        // the box under the lid: width, height, depth
 const FEET = 0.12, LID = 0.5;            // how high the feet lift it; the lid's thickness
@@ -41,12 +43,6 @@ const SHOW = { pop: 0.45, lid: [0.45, 0.9], token: [0.6, 1.7], up: 1.7, end: 2.5
 const SHOW_CALM = { pop: 0, lid: [0, 0.5], token: [0.3, 0.8], up: 0.8, end: 0.9 };
 const CUES = ['pop', 'up'];              // the moments of the show the caller is told about (for sounds), in order
 
-/** 0 → 1 as t goes from a to b (and stays there). */
-const span = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
-/** Fast at first, then slowing to a stop. */
-const easeOut = k => 1 - (1 - k) ** 3;
-/** Overshoots a little and settles (a pop). */
-const pop = k => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2;
 
 /** The box: armoured plates, glossy panels, corner posts with bolts, feet, handles and latches (everything but the seams). */
 function boxParts() {
@@ -112,19 +108,6 @@ function lightBeam(power, tint) {
   const beam = new Mesh(new CylinderGeometry(1.35, 0.95, RISE + 0.6, 28, 1, true), m);
   beam.position.y = TOP + (RISE + 0.6) / 2;
   return beam;
-}
-
-/**
- * A soft round blaze of light that always faces the eye: the flash when the lid pops, and the halo behind the gift.
- * `power` (a uniform, 0–1) is its brightness; it is `size` units wide, and `swell` more at full power.
- */
-function blazeOf(power, tint, size, swell = 0) {
-  const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
-  const soft = float(1).sub(uv().sub(0.5).length().mul(2)).clamp().pow(2);
-  m.colorNode = tint.mul(0.5).add(0.5).mul(4);
-  m.opacityNode = soft.mul(power);
-  m.scaleNode = power.mul(swell).add(size);
-  return new Sprite(m);
 }
 
 /**

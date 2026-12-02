@@ -29,6 +29,10 @@ html, body {
 #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #stage canvas { opacity: 0; transition: opacity 1.2s ease; }
 body.ready #stage canvas { opacity: 1; }
+/* While the opening show plays (the bay assembles his robot): a see-through layer over the 3D view – a tap anywhere
+   on it skips the show – and the workshop's buttons wait until the robot is whole */
+#skip { position: fixed; inset: 0; }
+body[data-show] :is(#test, #paintBar, #crateBadge) { display: none; }
 
 button {
   font: inherit; color: var(--text); background: rgba(10, 127, 168, .35); border: 2px solid var(--cyan);

@@ -4,14 +4,15 @@
    2. Start the 3D renderer (WebGPU, or WebGL 2 as a fallback).
    3. Build the mechanics shop and its picture pipeline.
    4. Run the frame loop with adaptive quality.
-   The places: title → "Byrja" → the shop → "Prófa" → the test hall
+   The places: title → "Byrja" → the opening show (the bay assembles
+   his robot; a tap skips it) → the shop → "Prófa" → the test hall
    (built the first time it is opened) → "Verkstæði" → the shop …
    A wipe covers the screen while the place changes. Each place keeps
    its scene and its camera; only one picture pipeline exists at a time
    (see gfx/pipeline.js: the screen-sized effect pictures are big).
    errors.js (the error log, RA) is loaded before this file.
    --------------------------------------------------------------- */
-import { PerspectiveCamera, Timer } from 'three/webgpu';
+import { PerspectiveCamera, Timer, Vector3 } from 'three/webgpu';
 import { T } from './text/is.js';
 import { createStore } from './core/save.js';
 import { startRenderer } from './gfx/renderer.js';
@@ -29,6 +30,7 @@ import { play, unlock } from './core/sound.js';
 import { applySettings, onBump } from './core/feel.js';
 import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
+import { smooth } from './core/ease.js';
 import { createPaint } from './ui/paint.js';
 import { createDelivery } from './ui/delivery.js';
 
@@ -115,7 +117,7 @@ async function boot() {
 
   // the places: each keeps its scene, camera control and look; the hall gets its test drive when first opened
   const shop = await createShop(renderer);
-  shop.showRobot(myRobot());
+  const built = shop.showRobot(myRobot());
   const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
   let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
@@ -136,6 +138,24 @@ async function boot() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
     pipeline.setQuality(tier.effects);
   });
+  // the opening show: on "Byrja" the bay assembles his robot (until then it is a hologram on the pad), while the
+  // camera glides from a close look out to the shop's own view; with calm motion the camera stays where it is
+  const intro = shop.assemble(built, { paused: true, calm: calm(), onDone: showOver });
+  const glide = { from: new Vector3(), eye: new Vector3(), k: 1 };     // k: how far the camera has come, 0–1 (1 = not gliding)
+  if (!calm()) places.shop.orbit.place(shop.view.close);
+
+  /**
+   * The opening show is over (skipped = he cut it short with a tap): the workshop's buttons appear, and Hannes's
+   * first tips follow – the crate, when a gift is waiting in it, then the test button.
+   */
+  function showOver(skipped) {
+    $('skip').hidden = true;
+    delete document.body.dataset.show;
+    if (!skipped) hannes.say('success', 'assembled', { icon: 'robot' });
+    setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
+    setTimeout(() => { if (here === places.shop && !paint.isOpen && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+  }
+
   let drawnCalmly = false;                              // a still place is drawn at 30 fps right now (see the frame loop)
   const drawn = { calls: 0, triangles: 0 };             // what the last picture cost: draw calls and triangles, all passes
   game.info = () => ({ backend, tier: quality.tier.name, fps: quality.fps, calm: drawnCalmly, ...drawn });
@@ -218,6 +238,10 @@ async function boot() {
     timer.update(now);
     const real = timer.getDelta(), dt = Math.min(real, 0.1);    // dt is capped for the simulation; real is the clock
     here.drive?.frame(dt);
+    if (glide.k < 1) {                                  // the opening show's camera; after a skip it finishes its way in half a second
+      glide.k = Math.min(1, intro.running ? Math.max(glide.k, intro.progress) : glide.k + dt * 2);
+      places.shop.orbit.place(glide.eye.lerpVectors(glide.from, shop.view.eye, smooth(glide.k)));
+    }
     here.orbit.update(dt);
     if (shake > 0) {                                   // ~80 ms, a few millimetres; the camera control resets it next frame
       camera.position.y += Math.sin(timer.getElapsed() * 90) * shake * 0.08;
@@ -228,7 +252,7 @@ async function boot() {
     if (here === places.shop) delivery.update(dt);
     // calm: a still place nobody touches is drawn at most 30 times a second (battery and heat; the iPad stays cool)
     sinceDrawn += real;
-    drawnCalmly = (!here.drive || here.drive.still) && !delivery.busy && idle.calm(real);
+    drawnCalmly = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && idle.calm(real);
     if (drawnCalmly && sinceDrawn < CALM_FRAME) return;
     if (!drawnCalmly) quality.frame(sinceDrawn * 1000);        // only full-speed frames tell how fast the iPad is
     sinceDrawn = 0;
@@ -242,12 +266,14 @@ async function boot() {
   $('start').addEventListener('click', () => {
     $('title').classList.add('gone');
     document.body.dataset.place = 'shop';
+    document.body.dataset.show = 'assembly';
+    $('skip').hidden = false;
     // iPad Safari only lets sound start inside a tap; Hannes says hello once it can be heard
     unlock().then(() => hannes.say('info', 'hello'));
-    // his first tip: the crate, when a gift is waiting in it – otherwise the test button
-    setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
-    setTimeout(() => { if (here === places.shop && !paint.isOpen && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+    if (!calm()) { glide.from.copy(camera.position); glide.k = 0; }
+    intro.play();
   });
+  $('skip').addEventListener('pointerdown', () => intro.skip());
   $('test').addEventListener('click', () => go('hall'));
   document.body.classList.add('ready');
   RA.started();

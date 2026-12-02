@@ -46,6 +46,17 @@ export const settled = (page, place) => page.waitForFunction(p => document.body.
 /** Wait until the game says it is ready (the start button shows) or gave up on 3D. */
 export const waitReady = page => page.waitForFunction(() => document.body.classList.contains('ready') || document.getElementById('status').textContent.length > 20, null, { timeout: 60000 });
 
+/**
+ * Press "Byrja". The opening show (the bay assembles the robot) is skipped with a tap, and this waits until the
+ * workshop's buttons are there – unless watch is true: then the show is left to play.
+ */
+export async function start(page, watch = false) {
+  await page.click('#start');
+  if (watch) return;
+  await page.click('#skip');
+  await page.waitForFunction(() => !document.body.dataset.show);
+}
+
 /** Hold a drive button of the test hall (up down left right armUp armDown open close) for ms milliseconds. */
 export async function holdDrive(page, key, ms) {
   const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();

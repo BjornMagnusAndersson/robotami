@@ -13,7 +13,8 @@
    tapped part, a dragged colour, saved and shown again after a reload), memory after many paints and many trips to
    the hall, the delivery crate (gifts waiting on a day set with the browser's own clock, opened by a tap on the crate
    and through the badge, skipped by a tap, saved, unlocked in the paint panel, still opened after a reload; the last
-   gift with calm motion), and at the end a short pass of the monkey
+   gift with calm motion), the opening show (it plays after "Byrja" while the buttons wait, a tap skips it, left alone
+   it ends with Hannes's line, with calm motion it is the short version), and at the end a short pass of the monkey
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
    whatever day it is run.
@@ -24,7 +25,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, settled, holdDrive, holdGear } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear } from './browser.mjs';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 import { runMonkey } from './monkey.mjs';
@@ -120,7 +121,7 @@ try {
   ok(await calmShown(true), `a still shop is drawn calmly (${await calmPage.locator('#fps').textContent()})`);
   await calmPage.mouse.move(400, 300); await calmPage.mouse.move(420, 310);
   ok(await calmShown(false), 'touching the screen wakes it up');
-  await calmPage.click('#start');
+  await start(calmPage);
   await calmPage.click('#test');
   await calmPage.waitForFunction(() => document.body.dataset.place === 'hall', null, { timeout: 60000 });
   ok(await calmShown(true), 'the test hall calms down too once the robot stands still (its physics can sleep)');
@@ -128,7 +129,7 @@ try {
 
   // 3. "Byrja" starts the sound (sound is on by default) and Hannes says hello with a chime: no errors
   ok(await page.evaluate(() => audioContexts.length) === 0, 'no sound is started before a tap');
-  await page.click('#start');
+  await start(page);
   await page.waitForTimeout(800);
   ok(await page.evaluate(() => audioContexts.length === 1 && audioContexts[0].state === 'running'), 'tapping "Byrja" starts the sound');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
@@ -318,7 +319,7 @@ try {
   ok(await page.evaluate(() => document.body.classList.contains('ready')), 'the game starts offline');
   await page.waitForTimeout(2000);
   ok(await physicsLoaded(page) && !(await codes(page)).includes('RA-F01'), 'the physics engine starts offline too');
-  await page.click('#start');
+  await start(page);
   await page.click('#test');
   await settled(page, 'hall');
   ok((await codes(page)).length === 0, `the test hall opens offline (${await codes(page)})`);
@@ -335,7 +336,7 @@ try {
   /** Tap a colour (slot main / metal / stripe) or, with slot 'pattern', a stripe pattern ('' = none) in the paint panel. */
   const tapPaint = (slot, key) => page.click(slot === 'pattern' ? `#paint [data-pattern="${key}"]` : `#paint [data-slot="${slot}"][data-key="${key}"]`);
   ok(await page.locator('#paintBar').isHidden(), 'the paint button is hidden behind the title');
-  await page.click('#start');
+  await start(page);
   ok(await page.locator('#crateBadge').isHidden(), 'before 12 December no gift waits: no crate badge');
   await page.click('#paintOpen');
   ok(await page.locator('#paint').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.paintTip, 'Mála opens the paint panel and Hannes gives the tip');
@@ -394,7 +395,7 @@ try {
   await page.reload();
   await waitReady(page);
   ok(JSON.stringify(await savedPaint()) === JSON.stringify(robot), 'the painted robot is still saved after a reload');
-  await page.click('#start');
+  await start(page);
   await page.click('#paintOpen');
   ok(await page.locator('#paint [data-slot="main"][aria-pressed="true"]').getAttribute('data-key') === robot.parts[0].main
     && await page.locator('#paint [data-slot="metal"][aria-pressed="true"]').getAttribute('data-key') === 'copper'
@@ -436,7 +437,7 @@ try {
   /** Wait until the crate's badge shows this number. */
   const badgeSays = n => page.waitForFunction(t => { const b = document.getElementById('crateBadge'); return !b.hidden && b.textContent === t; }, String(n), { timeout: 20000 }).then(() => true, () => false);
   ok(await page.locator('#crateBadge').isHidden(), 'the crate badge is hidden behind the title');
-  await page.click('#start');
+  await start(page);
   ok(await badgeSays(4), `on 15 December four gifts wait in the crate (badge: ${await page.locator('#crateBadge').textContent()})`);
   await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.delivery, { timeout: 10000 }).catch(() => {});
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.delivery, 'Hannes points at the crate');
@@ -474,7 +475,7 @@ try {
   // after a reload the opened gifts stay opened: two wait, and the new coat is in the paint panel
   await page.reload();
   await waitReady(page);
-  await page.click('#start');
+  await start(page);
   ok(await badgeSays(2) && JSON.stringify(await openedGifts()) === '["gift-chrome","gift-stardust"]', 'after a reload the two opened gifts are still opened and two wait');
   await page.click('#paintOpen');
   ok(await page.locator('#paint [data-slot="main"][data-key="stardust"]').count() === 1 && await page.locator('#paint [data-slot="main"][data-key="opal"]').count() === 0,
@@ -487,7 +488,7 @@ try {
   state.settings.reducedMotion = true;
   state.gifts.opened = GIFTS.filter(g => !g.big).map(g => g.id);
   await seed(page, url, { [KEY]: JSON.stringify(state) });
-  await page.click('#start');
+  await start(page);
   ok(await badgeSays(1), 'on 24 December, with the thirteen opened, the special gift waits');
   await page.click('#crateBadge');
   ok(await cardShown(true, 5000) && await page.locator('#giftText').textContent() === T.gifts['gift-gold-set'] && await page.locator('#giftCard .p-chip').count() === 3,
@@ -505,7 +506,40 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the last gift causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
-  // 18. the monkey: chaotic play on a touch screen for a short while, with its health checks
+  // 18. the opening show: after "Byrja" the bay assembles the robot; the workshop's buttons wait until it is whole
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, {});
+  /** True while the opening show plays (the page says so, and the workshop's buttons are hidden). */
+  const showOn = () => page.evaluate(() => document.body.dataset.show === 'assembly');
+  /** Wait until the show is over (up to 30 s); returns how many seconds that took. */
+  const showEnds = async () => { const from = Date.now(); await page.waitForFunction(() => !document.body.dataset.show, null, { timeout: 30000 }).catch(() => {}); return (Date.now() - from) / 1000; };
+  ok(!await showOn() && await page.locator('#skip').isHidden(), 'no show before "Byrja"');
+  await start(page, true);
+  await page.waitForTimeout(1500);
+  ok(await showOn() && await page.locator('#test').isHidden() && await page.locator('#paintBar').isHidden(), 'after "Byrja" the show plays and the buttons wait');
+  ok((await page.screenshot()).length > 100000, 'the show is drawn');
+  await page.mouse.click(700, 420);
+  ok(!await showOn() && await page.locator('#test').isVisible() && await page.locator('#paintOpen').isVisible(), 'a tap anywhere skips it: the buttons are there');
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.hello, 'after a skip Hannes still says hello');
+  await page.click('#paintOpen');
+  ok(await page.locator('#paint').isVisible(), 'and the finished robot can be painted at once');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the skipped show causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.reload();
+  await waitReady(page);
+  await start(page, true);
+  const whole = await showEnds();
+  ok(whole > 5 && whole < 25 && await page.locator('#hannesText').textContent() === T.hannesSays.assembled, `left alone, the show plays to its end and Hannes says the robot is ready (${whole.toFixed(1)} s)`);
+  ok(await page.locator('#test').isVisible() && (await codes(page)).length === 0 && consoleErrors(page).length === 0, `then the buttons are there; no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  const quiet = freshState();
+  quiet.settings.reducedMotion = true;
+  await seed(page, url, { [KEY]: JSON.stringify(quiet) });
+  await start(page, true);
+  const short = await showEnds();
+  ok(short > 1 && short < whole - 2 && await page.locator('#hannesText').textContent() === T.hannesSays.assembled, `with calm motion the show is the short version (${short.toFixed(1)} s)`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the calm show causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // 19. the monkey: chaotic play on a touch screen for a short while, with its health checks
   const seconds = Number(process.env.MONKEY ?? 40);
   if (seconds) {
     const monkey = await runMonkey({ browser, url, seed: 1, seconds });

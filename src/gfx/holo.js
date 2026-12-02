@@ -10,6 +10,7 @@
      holo       the same readouts as see-through holograms
      beam       a projector's light cone, with scan lines rising
      scanRing   the ring of light that sweeps up over the robot
+     hologram   a robot part drawn as a blueprint of light
      hazard     yellow and black warning stripes
    Everything that moves runs on one clock (bay time) that the shop
    moves on each frame – slower when reduced motion is on – instead of
@@ -193,16 +194,31 @@ export const beam = () => cached('beam', () => {
 });
 
 /**
- * The scan ring: an open tube round the robot whose band of light climbs from the pad to above the robot's head
- * every few seconds, leaving a fading glow below it. `on` = 0–1 uniform (0 hides it).
- * bottom / height: where the tube starts and how tall it is (units).
+ * The scan ring: an open tube round the robot whose band of light climbs from the pad to above the robot's head,
+ * leaving a fading glow below it. `on` = 0–1 uniform (0 hides it). bottom / height: where the tube starts and how
+ * tall it is (units). cycle = where the sweep is, a 0–1 uniform: the band climbs while it goes from 0.05 to 0.5 and
+ * has faded by 0.58 (the rest of the way nothing shows).
  */
-export function scanRing(on, bottom, height) {
-  const y = positionWorld.y.sub(bottom), cycle = fract(clock.div(7));
+export function scanRing(on, bottom, height, cycle) {
+  const y = positionWorld.y.sub(bottom);
   const at = smoothstep(0.05, 0.5, cycle).mul(height), fade = smoothstep(0.03, 0.08, cycle).mul(float(1).sub(smoothstep(0.45, 0.58, cycle)));
   const off = y.sub(at).div(0.07), band = exp(off.mul(off).negate()), trail = exp(at.sub(y).mul(-1.4)).mul(step(y, at)).mul(0.12);
   const side = float(1).sub(abs(normalView.dot(positionViewDirection))).mul(0.6).add(0.4);
   return additive(color(CYAN).mul(band.mul(2.2).add(trail)).mul(side).mul(fade).mul(on));
+}
+
+/**
+ * A part as a hologram (the assembly show's blueprint of a part that is on its way): glowing cyan edges, see-through
+ * faces and fine lines of light climbing it. flash (0–1 uniform) lights up everything within `reach` units (uniform)
+ * of the world point `at` (uniform) – the flash that runs over a part's seams when it locks into place.
+ */
+export function hologram(flash, at, reach) {
+  const rim = float(1).sub(abs(normalView.dot(positionViewDirection))).pow(3);
+  const lines = fract(positionWorld.y.mul(4).sub(clock.mul(1.6))).pow(4);
+  const near = float(1).sub(smoothstep(reach.mul(0.8), reach.mul(1.25), positionWorld.sub(at).length()));
+  const m = new MeshBasicNodeMaterial({ color: 0x000000, transparent: true, depthWrite: false, blending: AdditiveBlending });
+  m.emissiveNode = color(CYAN).mul(rim.mul(0.9).add(lines.mul(0.2)).add(0.025).add(near.mul(flash).mul(rim.mul(3).add(1.3))));
+  return m;
 }
 
 /** Yellow and black warning stripes, diagonal on every face, with a little wear. */
