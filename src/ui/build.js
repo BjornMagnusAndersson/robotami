@@ -1,0 +1,472 @@
+/* ---------------------------------------------------------------
+   The build screen ("Smíða"). A button in the shop opens it (and
+   closes the paint panel: one job at a time); the turntable stops,
+   turned so the robot faces him.
+   - The tray (left in landscape, along the bottom in portrait): a tab
+     for each family that has parts, and a tile for each part with its
+     picture (src/workshop/pictures.js) and its name. It lists the
+     whole catalogue (PARTS.all()), so a new part appears by itself.
+   - Drag a tile: a hologram of the part floats above the finger, the
+     free sockets glow as rings on the robot, and near a ring the
+     hologram snaps on and shows exactly how the part will sit. Let go
+     there: the bay's assembly show flies the real part in. Let go
+     anywhere else: the hologram drifts back to the tray. Tap-tap
+     works too: tap a tile (it turns gold, the rings glow), tap a ring.
+     A new part wears the robot's colours (paintFor in place.js).
+   - Tap a part on the robot: four big buttons round it – Snúa (a
+     quarter turn), Spegla (a mirror copy on the other side), Taka af
+     (it comes off with everything on it and lifts away as a
+     hologram) and Upplýsingar (a card: what it does, ⚡ and weight).
+   - Undo (it shows while painting too) takes back the last change.
+   - Limits (30 parts, 6 parts that use power, one brain, the base
+     stays, no free spot on the other side) are explained by Hannes,
+     never a bare "no".
+   - While an assembly show plays, a tap on the 3D view skips it, and a
+     new change ends it first: one change at a time.
+   Every change goes through the workbench (src/workshop/bench.js).
+   The tray, menu and card are DOM + CSS (styles in build.css); the
+   holograms in the bay are src/workshop/ghost.js. The state a player
+   can see is also on the panel as data- attributes (parts, chosen,
+   snap, menu, busy) for the browser tests.
+   --------------------------------------------------------------- */
+import { Box3, Plane, Raycaster, Sphere, Vector2, Vector3 } from 'three/webgpu';
+import { T } from '../text/is.js';
+import { ICONS } from './icons.js';
+import { pointAt } from './hannes.js';
+import { PARTS } from '../parts/registry.js';
+import { play } from '../core/sound.js';
+import { feel } from '../core/feel.js';
+import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot } from '../workshop/edit.js';
+import { trayOf, socketSpots, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
+import { createHolograms } from '../workshop/ghost.js';
+import { createPictures } from '../workshop/pictures.js';
+import { partAt, partBox, createMarker } from '../workshop/select.js';
+
+const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
+const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
+const MENU_R = 118;                   // how far the round menu's buttons stand from the part's middle (pixels)
+const ZOOM_TIME = 1.2;                // seconds the camera may take to back away so a grown robot fits
+const MENU = { turn: 'spin', mirror: 'mirror', remove: 'remove', info: 'info' };     // the round menu: what each button does, its icon
+const FIRST_TAB = 'tool';             // the tab the tray opens on (arms and claws: the most fun to add), if it has parts
+const FAMILY_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', tool: 'clawOpen', sensor: 'glow', look: 'star' };
+// why a change can't be made (whyNot and mirrorPart in edit.js; 'base' = the robot's first part): what Hannes says, with which icon
+const REASONS = { full: ['full', 'robot'], ports: ['ports', 'plug'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
+
+/** An icon drawing for this screen's buttons (lines take the text colour). */
+const icon = name => `<svg class="b-ico" viewBox="0 0 48 48" aria-hidden="true">${ICONS[name] ?? ICONS.gear}</svg>`;
+
+/** A weight the Icelandic way, with a decimal comma: 4.5 → '4,5 kg'. */
+const kilos = kg => `${String(kg).replace('.', ',')} kg`;
+
+/** A number kept between a lowest and a highest value. */
+const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
+
+/**
+ * Build the build screen and wire it up. Its button sits in the workshop's button row, after "Mála" (so it shows
+ * only in the shop). bench: the workbench; shop: the shop scene (turn(), view, scene); camera and
+ * orbit (src/gfx/camera.js); hannes: the helper; renderer + prepare(object, scene): for the parts' pictures and to
+ * make the holograms ready on the GPU; onOpen(): called when it opens (the paint panel closes then).
+ * Returns { isOpen, close(), update(dt) }.
+ */
+export function createBuild({ bench, shop, camera, orbit, hannes, renderer, prepare, onOpen }) {
+  const openButton = Object.assign(document.createElement('button'), { id: 'buildOpen' });
+  const undoButton = Object.assign(document.createElement('button'), { id: 'undo', disabled: true, innerHTML: icon('undo') });
+  undoButton.setAttribute('aria-label', T.undo);
+  document.getElementById('paintOpen').after(openButton, undoButton);
+  const tray = Object.assign(document.createElement('section'), { id: 'build', className: 'panel', hidden: true });
+  tray.innerHTML = '<div class="b-tabs"></div><div class="b-shelf"><h2 id="buildFamily"></h2><div class="b-tiles"></div></div>';
+  const menu = Object.assign(document.createElement('div'), { id: 'buildMenu', hidden: true });
+  menu.innerHTML = Object.entries(MENU).map(([what, name]) => `<button data-do="${what}">${icon(name)}<span>${T.partMenu[what]}</span></button>`).join('');
+  const card = Object.assign(document.createElement('section'), { id: 'buildInfo', className: 'panel', hidden: true });
+  card.innerHTML = `<div class="b-card"><i class="b-pic"><img alt="" draggable="false" hidden></i><div><h2></h2><p class="b-does"></p>
+    <p class="b-facts"><span class="b-power"></span><span class="b-weight">${icon('weight')}<b></b></span></p></div></div>
+    <button class="b-close">${icon('done')}<span>${T.menuClose}</span></button>`;
+  document.getElementById('gear').before(tray, menu, card);
+
+  const canvas = document.querySelector('#stage canvas'), tiles = tray.querySelector('.b-tiles');
+  const holograms = createHolograms(), marker = createMarker();
+  const pictures = createPictures({ renderer, environment: shop.scene.environment, prepare });
+  const raycaster = new Raycaster(), ndc = new Vector2(), plane = new Plane(), point = new Vector3(), dir = new Vector3(), eye = new Vector3();
+  const box = new Box3(), ball = new Sphere(), aim = new Vector3(), menuAt = { x: 0, y: 0 };
+
+  let open = false, family = null;
+  let tipped = false, hinted = false, praised = false;   // Hannes's first-time lines said already
+  let chosen = null;                // the part id he tapped in the tray (tap-tap), or null
+  let press = null;                 // a finger down on a tile: { id, tile, x, y, dragging }
+  let dragged = false;              // the last finger in the tray dragged a part (so its click doesn't count)
+  let touch = null;                 // a finger down on the 3D view: { x, y, time }
+  let spots = [];                   // the free sockets while their rings show (socketSpots in place.js)
+  let snapped = -1;                 // the ring the dragged part sits on now (an index of spots), or -1
+  let menuN = null;                 // the number of the part the round menu is open on, or null
+  let show = null;                  // the assembly show of the last change (it may still be playing)
+  let zoom = null;                  // the camera backing away so a grown robot fits: { to (distance), left (seconds) }
+
+  /** Show a piece of state on the panel as a data- attribute (null takes it away). */
+  const state = (name, value) => { if (value === null) delete tray.dataset[name]; else tray.dataset[name] = value; };
+
+  /** The saved part numbered n, or undefined. */
+  const savedPart = n => bench.robot.parts.find(p => p?.n === n);
+
+  /** Hannes explains why a change can't be made (a reason from REASONS); false when there is no reason (it can). */
+  function explain(why) {
+    if (!why) return false;
+    const [key, name] = REASONS[why];
+    hannes.say('tip', key, { icon: name });
+    return true;
+  }
+
+  /** End the last change's assembly show now, if it still plays (every part goes home). */
+  function skip() {
+    if (show?.running) show.skip();
+    show = null;
+  }
+
+  /** Fill the tray: a tab per family with parts, a tile per part. The pictures come in as they are made. */
+  function fill() {
+    const groups = trayOf(PARTS.all());
+    family = [family, FIRST_TAB, groups[0]?.family].find(f => groups.some(g => g.family === f)) ?? null;
+    tray.querySelector('.b-tabs').innerHTML = groups.map(g => `<button class="f-${g.family}" data-tab="${g.family}" aria-label="${T.families[g.family] ?? g.family}">${icon(FAMILY_ICONS[g.family])}</button>`).join('');
+    tiles.innerHTML = groups.flatMap(g => g.parts.map(d => `<button class="b-tile f-${g.family}" data-part="${d.id}"><i class="b-pic"><img alt="" draggable="false" hidden></i><span>${T.parts[d.id] ?? d.id}</span></button>`)).join('');
+    for (const tile of tiles.children) {
+      pictures.of(PARTS.get(tile.dataset.part)).then(url => {
+        const img = tile.querySelector('img');
+        if (url) { img.src = url; img.hidden = false; }
+      });
+    }
+  }
+
+  /** Show the chosen family's tiles; mark the chosen tab, and the tile chosen for tap-tap in gold. */
+  function refresh() {
+    for (const b of tray.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === family);
+    for (const tile of tiles.children) {
+      tile.hidden = !tile.classList.contains(`f-${family}`);
+      tile.setAttribute('aria-pressed', tile.dataset.part === chosen);
+    }
+    tray.querySelector('#buildFamily').textContent = T.families[family] ?? '';
+    state('chosen', chosen);
+  }
+
+  /** The point of the 3D view under (x, y) of the screen, as deep as the robot's middle, in the robot's own space. */
+  function robotPoint(x, y) {
+    ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
+    raycaster.setFromCamera(ndc, camera);
+    plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(dir), orbit.controls.target);
+    if (!raycaster.ray.intersectPlane(plane, point)) point.copy(orbit.controls.target);
+    bench.built.group.updateWorldMatrix(true, false);
+    return bench.built.group.worldToLocal(point);
+  }
+
+  /** Where each free socket is on the screen now, and how much it faces the camera: [{ x, y, facing }] (see nearest()). */
+  function onScreen() {
+    const { matrixWorld } = bench.built.group;
+    bench.built.group.updateWorldMatrix(true, false);
+    return spots.map(s => {
+      point.copy(s.pos).applyMatrix4(matrixWorld);
+      const facing = dir.copy(s.normal).transformDirection(matrixWorld).dot(eye.subVectors(camera.position, point).normalize());
+      point.project(camera);
+      return { x: ((point.x + 1) / 2) * innerWidth, y: ((1 - point.y) / 2) * innerHeight, facing };
+    });
+  }
+
+  /** Light up a ring on every free socket of the robot as it is now. */
+  function showRings() {
+    spots = socketSpots(bench.robot, bench.built);
+    holograms.rings.show(spots);
+    snapped = -1;
+    state('snap', null);
+  }
+
+  /** Put the rings out. */
+  function hideRings() {
+    spots = [];
+    snapped = -1;
+    holograms.rings.hide();
+    state('snap', null);
+  }
+
+  /** Choose a part in the tray for tap-tap (its id), or nothing (null). A part that can't be added gets Hannes's reason instead. */
+  function choose(id) {
+    if (id && explain(whyNot(bench.robot, [id]))) id = null;
+    chosen = id;
+    if (id) {
+      closeMenu();
+      showRings();
+      play('beep');
+      if (!hinted) hannes.say('tip', 'tapRing', { icon: 'build' });
+      hinted = true;
+    } else hideRings();
+    refresh();
+  }
+
+  /** Add part `id` on a free socket (a spot from socketSpots) with the assembly show; Hannes cheers the first one. */
+  function add(id, spot) {
+    skip();
+    const def = PARTS.get(id);
+    const { robot, n, why } = addPart(bench.robot, { part: id, on: [spot.n, spot.socket], paint: paintFor(bench.robot, spot.n, def) });
+    if (explain(why)) return;
+    show = bench.change(robot, {
+      added: [n],
+      onDone: () => { if (!praised) hannes.say('success', 'partOn', { icon: 'star' }); praised = true; },
+    });
+  }
+
+  /** The finger on a tile has moved far enough: the part's hologram starts to float above it and the rings light up. */
+  function startDrag(e) {
+    if (explain(whyNot(bench.robot, [press.id]))) { press = null; return; }
+    chosen = null;
+    closeMenu();
+    refresh();
+    press.dragging = dragged = true;
+    showRings();
+    holograms.ghost.hold(PARTS.get(press.id), robotPoint(e.clientX, e.clientY - FLOAT));
+  }
+
+  /** The dragged part follows the finger: it snaps onto the ring it is near (the ring turns gold), else it floats. */
+  function moveDrag(e) {
+    const x = e.clientX, y = e.clientY - FLOAT, i = nearest(onScreen(), x, y);
+    if (i !== snapped) {
+      snapped = i;
+      holograms.rings.hot(i);
+      state('snap', i < 0 ? null : `${spots[i].n}:${spots[i].socket}`);
+      if (i >= 0) play('blip', 0.5);
+    }
+    if (i >= 0) holograms.ghost.snap(spots[i].matrix); else holograms.ghost.float(robotPoint(x, y));
+  }
+
+  /** The finger lifted (dropped = true) or the drag was interrupted: add the part where it snapped, or float it back. */
+  function endDrag(dropped) {
+    const { id, tile } = press, spot = spots[snapped];
+    press = null;
+    hideRings();
+    if (dropped && spot) {
+      holograms.ghost.drop();
+      add(id, spot);
+    } else {
+      const r = tile.getBoundingClientRect();
+      holograms.ghost.back(robotPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }
+  }
+
+  /** Open the round menu on part n of the robot. */
+  function openMenu(n) {
+    menuN = n;
+    markMenu();
+    menu.hidden = false;
+    card.hidden = true;
+    state('menu', n);
+    placeMenu();
+    play('beep');
+  }
+
+  /** Glowing brackets round the menu's part; the buttons that can't be used now are greyed (a tap still says why). */
+  function markMenu() {
+    const base = !Array.isArray(savedPart(menuN)?.on);
+    for (const b of menu.children) {
+      b.classList.toggle('off', b.dataset.do !== 'info' && (base || (b.dataset.do === 'mirror' && !mirrorSpot(bench.robot, menuN))));
+    }
+    marker.mark(bench.built.group, [menuN]);
+  }
+
+  /** Close the round menu (and the info card). */
+  function closeMenu() {
+    if (menuN === null) return;
+    menuN = null;
+    marker.mark(bench.built.group, []);
+    menu.hidden = card.hidden = true;
+    state('menu', null);
+  }
+
+  /** Keep the round menu round its part as the camera moves (always whole on the screen). */
+  function placeMenu() {
+    const { group } = bench.built, edge = MENU_R + 56;
+    partBox(group, menuN, box).getCenter(point).applyMatrix4(group.matrixWorld).project(camera);
+    const x = Math.round(clamp(((point.x + 1) / 2) * innerWidth, edge, innerWidth - edge));
+    const y = Math.round(clamp(((1 - point.y) / 2) * innerHeight, edge, innerHeight - edge));
+    if (x === menuAt.x && y === menuAt.y) return;
+    menuAt.x = x; menuAt.y = y;
+    menu.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  /** The info card of part n: its picture, name, what it does, its ⚡ and its weight. */
+  function showInfo(n) {
+    const def = PARTS.get(savedPart(n)?.part);
+    if (!def) return;
+    const facts = factsOf(def), img = card.querySelector('img');
+    card.className = `panel f-${def.family}`;
+    card.dataset.part = def.id;
+    card.querySelector('h2').textContent = T.parts[def.id] ?? def.id;
+    card.querySelector('.b-does').textContent = T.partDoes[def.id] ?? T.familyDoes[def.family] ?? '';
+    card.querySelector('.b-power').innerHTML = `${facts.power === 'none' ? '' : icon('bolt').repeat(facts.level)}<b>${T.partInfo[facts.power]}</b>`;
+    card.querySelector('.b-power').classList.toggle('gives', facts.power === 'gives');
+    card.querySelector('.b-weight b').textContent = kilos(facts.weight);
+    img.hidden = true;
+    pictures.of(def).then(url => { if (url && card.dataset.part === def.id) { img.src = url; img.hidden = false; } });
+    card.hidden = false;
+    play('chime', 0.6);
+  }
+
+  /** A button of the round menu was tapped: turn, mirror or take off the part, or show its card. */
+  function act(what) {
+    const n = menuN;
+    if (what === 'info') { showInfo(n); return; }
+    if (!Array.isArray(savedPart(n)?.on)) { explain('base'); return; }
+    if (what === 'turn') {
+      skip();
+      bench.change(turnPart(bench.robot, n));
+      feel('snap');
+    } else if (what === 'mirror') {
+      const { robot, ns, why } = mirrorPart(bench.robot, n);
+      if (explain(why)) return;
+      skip();
+      closeMenu();
+      show = bench.change(robot, { added: ns });
+    } else {
+      skip();
+      const { robot, gone } = removePart(bench.robot, n);
+      closeMenu();
+      holograms.liftOff(bench.built, gone);
+      bench.change(robot);
+      play('whoosh', 0.5);
+    }
+  }
+
+  /** A tap on the 3D view: skips a show; in tap-tap adds the chosen part on the ring tapped; else opens the round menu on a part. */
+  function tapView(x, y) {
+    if (show?.running) { skip(); return; }
+    if (chosen) {
+      const i = nearest(onScreen(), x, y), spot = spots[i], id = chosen;
+      if (!spot) { hannes.say('tip', 'tapRing', { icon: 'build' }); return; }
+      chosen = null;
+      hideRings();
+      refresh();
+      add(id, spot);
+      return;
+    }
+    const n = partAt(bench.built.group, camera, x, y);
+    if (n === null || n === menuN) closeMenu(); else openMenu(n);
+  }
+
+  /**
+   * After a change: keep the whole robot in view – the camera aims a little higher for a tall robot and backs away
+   * (gliding) when the robot no longer fits in the free part of the screen.
+   */
+  function frame() {
+    const { group } = bench.built;
+    box.makeEmpty();
+    for (const p of bench.built.parts) box.union(partBox(group, p.n, new Box3()).applyMatrix4(group.matrixWorld));
+    if (box.isEmpty()) return;
+    box.getBoundingSphere(ball);
+    const { target } = shop.view;
+    orbit.follow(aim.set(target.x, Math.max(target.y, ball.center.y), target.z));
+    // the free part of the screen: w of its width (the tray on the left) and h of its height (the tray at the bottom)
+    const r = tray.getBoundingClientRect(), beside = matchMedia('(orientation: landscape)').matches;
+    const w = beside ? 1 - r.right / innerWidth : 1, h = beside ? 1 : Math.max(0.3, r.top / innerHeight);
+    const fov = (Math.atan(Math.tan((camera.fov * Math.PI) / 360) * h) * 360) / Math.PI;
+    const need = Math.min(orbit.controls.maxDistance, fitDistance(ball.radius, fov, (camera.aspect * w) / h));
+    if (need > camera.position.distanceTo(orbit.controls.target) + 0.1) zoom = { to: need, left: ZOOM_TIME };
+  }
+
+  /** The robot on the pad was built again (a change, an undo): the holograms, menu and buttons follow it. */
+  function rebuilt(built) {
+    holograms.follow(built);
+    undoButton.disabled = !bench.canUndo;
+    state('parts', bench.robot.parts.length);
+    if (!open) return;
+    if (menuN !== null && !built.parts.some(p => p.n === menuN)) closeMenu();
+    else if (menuN !== null) markMenu();
+    if (chosen) showRings();
+    frame();
+  }
+
+  /** Tell the camera how much of the screen the tray covers, so the robot stands in the middle of the rest. */
+  function makeRoom() {
+    const r = tray.getBoundingClientRect(), beside = matchMedia('(orientation: landscape)').matches;
+    orbit.makeRoom(0, open && !beside ? 1 - r.top / innerHeight : 0, open && beside ? r.right / innerWidth : 0);
+  }
+
+  /** Open or close the build screen. */
+  function setOpen(on) {
+    if (on) onOpen?.();
+    open = on;
+    tray.hidden = !on;
+    openButton.innerHTML = on ? `${icon('done')}<span>${T.paintDone}</span>` : `${icon('build')}<span>${T.build}</span>`;
+    shop.turn(!on);
+    if (!on) {
+      if (press?.dragging) endDrag(false);
+      press = null;
+      choose(null);
+      closeMenu();
+      hideRings();
+    } else refresh();
+    makeRoom();
+    if (on && !tipped) hannes.say('tip', 'buildTip', { icon: 'build', target: pointAt(tiles) }); else play('beep');
+    tipped ||= on;
+  }
+
+  openButton.addEventListener('click', () => setOpen(!open));
+  undoButton.addEventListener('click', () => { skip(); if (bench.undo()) play('whoosh', 0.35); });
+  addEventListener('resize', makeRoom);
+
+  // the tray: a tap on a tab shows its family; a tap on a tile chooses that part (tap-tap), a second tap lets it go
+  tray.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || dragged) return;
+    if (b.dataset.tab) { family = b.dataset.tab; play('beep'); refresh(); } else if (b.dataset.part) choose(chosen === b.dataset.part ? null : b.dataset.part);
+  });
+  // dragging a tile: once the finger has moved a little, the part's hologram floats above it (see startDrag)
+  tray.addEventListener('pointerdown', e => {
+    const tile = e.target.closest('.b-tile');
+    dragged = false;
+    press = tile && e.isPrimary ? { id: tile.dataset.part, tile, x: e.clientX, y: e.clientY, dragging: false } : null;
+  });
+  addEventListener('pointermove', e => {
+    if (!press || !e.isPrimary) return;
+    if (!press.dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_PX) startDrag(e);
+    if (press?.dragging) moveDrag(e);
+  });
+  addEventListener('pointerup', e => { if (press && e.isPrimary) { if (press.dragging) endDrag(true); press = null; } });
+  addEventListener('pointercancel', e => { if (press && e.isPrimary) { if (press.dragging) endDrag(false); press = null; } });
+
+  // the round menu and the info card
+  menu.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && menuN !== null) act(b.dataset.do); });
+  card.addEventListener('click', () => { card.hidden = true; });
+
+  // the 3D view: a short tap (see tapView); a drag turns the camera as always
+  canvas.addEventListener('pointerdown', e => { touch = open && e.isPrimary ? { x: e.clientX, y: e.clientY, time: e.timeStamp } : null; });
+  canvas.addEventListener('pointerup', e => {
+    if (!open || !touch || !e.isPrimary) return;
+    const tapped = Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < TAP_PX && e.timeStamp - touch.time < TAP_MS;
+    touch = null;
+    if (tapped) tapView(e.clientX, e.clientY);
+  });
+
+  bench.onChange(rebuilt);
+  holograms.follow(bench.built);
+  prepare(holograms.samples, shop.scene);
+  state('parts', bench.robot.parts.length);
+  fill();
+  refresh();
+  openButton.innerHTML = `${icon('build')}<span>${T.build}</span>`;
+  return {
+    /** True while the build screen is open. */
+    get isOpen() { return open; },
+    /** True while its holograms move (a ghost drifting back, parts lifting away): the picture is then drawn at full speed. */
+    get busy() { return holograms.busy; },
+    /** Close the build screen (leaving the shop, or painting). */
+    close() { if (open) setOpen(false); },
+    /** Every frame (in the shop): the holograms move, the round menu follows its part, the camera backs away if it must. */
+    update(dt) {
+      holograms.update(dt);
+      if (!open) return;
+      if (menuN !== null) placeMenu();
+      const busy = !!show?.running;
+      if (busy !== ('busy' in tray.dataset)) state('busy', busy ? '' : null);
+      if (zoom) {
+        const d = camera.position.distanceTo(orbit.controls.target), next = d + (zoom.to - d) * Math.min(1, dt * 5);
+        orbit.place(eye.subVectors(camera.position, orbit.controls.target).setLength(next).add(orbit.controls.target));
+        zoom.left -= dt;
+        if (zoom.left <= 0 || Math.abs(zoom.to - next) < 0.05) zoom = null;
+      }
+    },
+  };
+}

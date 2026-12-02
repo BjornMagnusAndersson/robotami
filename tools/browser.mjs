@@ -84,3 +84,40 @@ export async function zoom(page, n) {
   await page.mouse.move(width / 2, height / 3);
   for (let i = 0; i < Math.abs(n); i++) await page.mouse.wheel(0, n > 0 ? -200 : 200);
 }
+
+/** Open the build screen ("Smíða") and wait until the robot has turned to face the camera and every tile has its picture. */
+export async function openBuild(page) {
+  await page.click('#buildOpen');
+  await page.waitForFunction(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.complete), null, { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+}
+
+/** Show the tray tab of part `id` (its family's tab) on the build screen. */
+export async function showTile(page, id) {
+  const family = await page.locator(`#build [data-part="${id}"]`).evaluate(el => [...el.classList].find(c => c.startsWith('f-')).slice(2));
+  await page.click(`#build [data-tab="${family}"]`);
+}
+
+/**
+ * Pick up part `id` from the build screen's tray and sweep the finger (the mouse, held down) over the screen beside
+ * the tray, noting where the part snaps onto each socket. The finger stays down. Returns a Map 'n:socket' → [x, y]
+ * (the first finger position that snapped onto it).
+ */
+export async function sweepSockets(page, id) {
+  await showTile(page, id);
+  const tile = await page.locator(`#build [data-part="${id}"]`).boundingBox(), tray = await page.locator('#build').boundingBox();
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  await page.mouse.down();
+  const { width, height } = page.viewportSize(), beside = width > height;
+  const [x0, x1, y0, y1] = beside ? [tray.x + tray.width + 30, width - 60, 120, height - 150] : [60, width - 60, 160, tray.y - 10];
+  await page.mouse.move(x0, y0, { steps: 8 });
+  const found = new Map();
+  for (let y = y0; y <= y1; y += 36) {
+    for (let x = x0; x <= x1; x += 36) {
+      await page.mouse.move(x, y);
+      const snap = await page.locator('#build').getAttribute('data-snap');
+      if (snap && !found.has(snap)) found.set(snap, [x, y]);
+    }
+  }
+  return found;
+}

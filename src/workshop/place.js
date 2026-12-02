@@ -1,0 +1,96 @@
+/* ---------------------------------------------------------------
+   Placing parts on the build screen, worked out without drawing
+   anything (so it is all unit-tested): the tray's families, where the
+   free sockets of a built robot are and how a new part would sit on
+   each, which socket a finger is near, the paint a new part gets, and
+   the facts on a part's info card.
+
+   The paint rule: a new part wears the robot's colours – the coat,
+   metal, stripes and light colour of the part it goes on – so what he
+   adds matches what he has. Parts whose colour tells what they are
+   (power sources are blue) keep their own, and don't pass theirs on:
+   a part on a battery box takes the colours of the part under the box.
+   --------------------------------------------------------------- */
+import { Vector3 } from 'three/webgpu';
+import { PARTS, FAMILIES } from '../parts/registry.js';
+import { onSocket } from '../parts/robot.js';
+import { freeSockets } from './edit.js';
+
+export const SNAP_PX = 70;                              // a finger this close (screen pixels) to a socket's ring snaps onto it
+const RING = { s: 0.32, m: 0.48, l: 0.7 };              // the radius of a socket's ring by its size (units)
+const OWN_COLOURS = ['power'];                          // families that keep their own colours (see the top of this file)
+
+/** True for a plain object. */
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** The tray: the families that have parts, in the standard order, each with its parts – [{ family, parts: [def] }]. */
+export function trayOf(defs) {
+  return FAMILIES.map(family => ({ family, parts: defs.filter(d => d.family === family) })).filter(g => g.parts.length);
+}
+
+/**
+ * The free sockets of a robot, where they are on it as built: [{ n, socket, size, radius, pos, normal, matrix }] in
+ * the robot's own space. robot = the saved robot (which sockets are free); built = what buildRobot() made of it (where
+ * its parts are). matrix puts a new part (not turned) on the socket; radius is the size of its ring.
+ */
+export function socketSpots(robot, built) {
+  const parts = new Map(built.parts.map(p => [p.n, p]));
+  return freeSockets(robot).filter(f => parts.has(f.n)).map(({ n, socket }) => {
+    const part = parts.get(n), s = part.def.sockets.find(k => k.id === socket);
+    const matrix = part.matrix.clone().multiply(onSocket(s, 0));
+    return {
+      n, socket, size: s.size, radius: RING[s.size] ?? RING.m, matrix,
+      pos: new Vector3().setFromMatrixPosition(matrix), normal: new Vector3(0, 1, 0).transformDirection(matrix),
+    };
+  });
+}
+
+/**
+ * The socket a point (x, y) of the screen is near: seen = the sockets as the screen shows them, [{ x, y, facing }]
+ * (pixels; facing = how much the socket faces the camera, 1 straight at it, below 0 turned away). Returns the index of
+ * the nearest one within `reach` pixels, or -1. Sockets turned away are hidden behind the robot and never chosen; one
+ * seen edge-on loses against one facing the camera at the same distance.
+ */
+export function nearest(seen, x, y, reach = SNAP_PX) {
+  let best = -1, score = Infinity;
+  seen.forEach((s, i) => {
+    const d = Math.hypot(s.x - x, s.y - y), rank = d + (s.facing < 0.25 ? reach / 2 : 0);
+    if (s.facing > -0.1 && d < reach && rank < score) { best = i; score = rank; }
+  });
+  return best;
+}
+
+/** The paint for a new part `def` that goes on part number `parentN` of the saved robot (see the top of this file). */
+export function paintFor(robot, parentN, def) {
+  const own = structuredClone(def.paint);
+  if (OWN_COLOURS.includes(def.family)) return own;
+  const parts = (Array.isArray(robot.parts) ? robot.parts : []).filter(isObj);
+  let from = parts.find(p => p.n === parentN);
+  // past parts that keep their own colours, down towards the base (at most once round every part: a damaged save could loop)
+  for (let hops = 0; from && OWN_COLOURS.includes(PARTS.get(from.part)?.family) && hops < parts.length; hops++) {
+    from = Array.isArray(from.on) ? parts.find(p => p.n === from.on[0]) : null;
+  }
+  if (!from) return own;
+  const theirs = { ...PARTS.get(from.part)?.paint, ...(isObj(from.paint) ? from.paint : {}) };
+  const paint = { ...own, main: theirs.main ?? own.main, metal: theirs.metal ?? own.metal, stripe: isObj(theirs.stripe) ? { ...theirs.stripe } : null };
+  if (theirs.glow) paint.glow = theirs.glow;
+  return paint;
+}
+
+/**
+ * The facts on a part's info card: weight (kg, with its moving pieces, to one decimal), level (its ⚡) and power:
+ * 'needs' (it uses power), 'gives' (a power source) or 'none'.
+ */
+export function factsOf(def) {
+  const weight = def.mass + Object.values(def.links).reduce((sum, link) => sum + (link.mass ?? 0), 0);
+  return { weight: Math.round(weight * 10) / 10, level: def.level, power: def.power === 'none' ? 'none' : def.power === 'source' ? 'gives' : 'needs' };
+}
+
+/**
+ * How far the camera must stand from the middle of a ball of radius r to see all of it: vertical field of view fov
+ * (degrees), aspect = the width / height of the part of the screen it must fit in; a little room is left round it.
+ */
+export function fitDistance(r, fov, aspect) {
+  const half = (fov * Math.PI) / 360, across = Math.atan(Math.tan(half) * aspect);
+  return (r * 1.12) / Math.sin(Math.min(half, across));
+}

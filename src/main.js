@@ -32,6 +32,7 @@ import { createHannes, pointAt } from './ui/hannes.js';
 import { applyFont } from './core/fonts.js';
 import { smooth } from './core/ease.js';
 import { createPaint } from './ui/paint.js';
+import { createBuild } from './ui/build.js';
 import { createDelivery } from './ui/delivery.js';
 
 // the sound Hannes makes with each kind of message
@@ -118,7 +119,7 @@ async function boot() {
   const places = { shop: { ...shop, look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
   let pipeline = createPipeline(renderer, shop.scene, camera, shop.sun, LOOK.shop);
-  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes });
+  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, onOpen: () => build.close() });
 
   let compiling = Promise.resolve();
   /**
@@ -127,6 +128,10 @@ async function boot() {
    * request waits for the one before it. Returns a promise.
    */
   const compile = (object, scene) => (compiling = compiling.catch(() => {}).then(() => renderer.compileAsync(object, camera, scene)));
+
+  // the build screen (one job at a time: opening it closes the paint panel, and the other way round); the parts'
+  // pictures for its tray are made in the background from now on
+  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, renderer, prepare: compile, onOpen: () => paint.close() });
 
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, calm, prepare: object => compile(object, shop.scene) });
@@ -150,7 +155,7 @@ async function boot() {
     delete document.body.dataset.show;
     if (!skipped) hannes.say('success', 'assembled', { icon: 'robot' });
     setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
-    setTimeout(() => { if (here === places.shop && !paint.isOpen && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+    setTimeout(() => { if (here === places.shop && !paint.isOpen && !build.isOpen && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
   }
 
   let drawnCalmly = false;                              // a still place is drawn at 30 fps right now (see the frame loop)
@@ -209,7 +214,8 @@ async function boot() {
     if (next?.physics) await freshDrive(next);
     if (next) {
       here.drive?.leave();
-      paint.close();                         // leaving the shop: the paint panel closes
+      paint.close();                         // leaving the shop: the paint panel and the build screen close
+      build.close();
       here = next;
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
       pipeline.dispose();
@@ -239,6 +245,7 @@ async function boot() {
       glide.k = Math.min(1, intro.running ? Math.max(glide.k, intro.progress) : glide.k + dt * 2);
       places.shop.orbit.place(glide.eye.lerpVectors(glide.from, shop.view.eye, smooth(glide.k)));
     }
+    if (here === places.shop) build.update(dt);       // before the camera: the build screen may move it
     here.orbit.update(dt);
     if (shake > 0) {                                   // ~80 ms, a few millimetres; the camera control resets it next frame
       camera.position.y += Math.sin(timer.getElapsed() * 90) * shake * 0.08;
@@ -249,7 +256,7 @@ async function boot() {
     if (here === places.shop) delivery.update(dt);
     // calm: a still place nobody touches is drawn at most 30 times a second (battery and heat; the iPad stays cool)
     sinceDrawn += real;
-    drawnCalmly = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && idle.calm(real);
+    drawnCalmly = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && !build.busy && idle.calm(real);
     if (drawnCalmly && sinceDrawn < CALM_FRAME) return;
     if (!drawnCalmly) quality.frame(sinceDrawn * 1000);        // only full-speed frames tell how fast the iPad is
     sinceDrawn = 0;

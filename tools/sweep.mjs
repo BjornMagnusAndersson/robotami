@@ -3,13 +3,14 @@
 
      npm run sweep                 → about 20 pictures, in about 2 minutes
 
-   The set: the title, the shop from the camera's extremes, the paint panel, the grown-up menu, the test hall while
+   The set: the title, the shop from the camera's extremes, the paint panel, the build screen (its tray, the round
+   menu on a part), the grown-up menu, the test hall while
    driving and from the camera's extremes – in landscape and, shorter, in portrait. The game is loaded once per
    screen shape and walked through like a tour: every stop does a little more and takes its picture, so a stop
    starts from where the one before it ended. Add a picture: one more line in a tour. */
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild } from './browser.mjs';
 
 const OUT = fileURLToPath(new URL('./out/sweep/', import.meta.url));
 const LANDSCAPE = [1180, 820], PORTRAIT = [820, 1180];
@@ -32,6 +33,8 @@ const TOURS = [
     ['shop-right-near', async page => { await orbit(page, 1800, 0); await zoom(page, 16); }],
     ['shop-from-above', page => orbit(page, 0, 600)],
     ['shop-from-below', page => orbit(page, 0, -1200)],
+    ['build-tray', openBuild],
+    ['build-menu', page => page.mouse.click(760, 470)],
     ['hall', toHall],
     ['hall-driving', async page => { await holdDrive(page, 'up', 1500); await holdDrive(page, 'left', 500); await holdDrive(page, 'armDown', 600); await holdDrive(page, 'open', 400); }],
     ['hall-unplugged', async page => { await page.click('#drive .plug[data-wire="0"]'); await holdDrive(page, 'up', 600); }],
@@ -45,7 +48,8 @@ const TOURS = [
     ['title-portrait', async () => {}],
     ['shop-portrait', page => start(page)],
     ['paint-portrait', async page => { await page.click('#paintOpen'); await page.click('#paint [data-tab="metal"]'); await page.click('#paint [data-slot="metal"][data-key="copper"]'); }],
-    ['hall-portrait', async page => { await page.click('#paintOpen'); await toHall(page); }],
+    ['build-portrait', openBuild],
+    ['hall-portrait', toHall],
     ['hall-driving-portrait', async page => { await holdDrive(page, 'up', 1200); await holdDrive(page, 'right', 600); await holdDrive(page, 'armDown', 600); }],
   ]],
 ];

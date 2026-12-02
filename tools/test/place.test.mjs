@@ -1,0 +1,94 @@
+/* Unit tests for placing parts on the build screen (src/workshop/place.js): the tray's families, where the free
+   sockets are and how a part sits on one, which ring a finger is near, the paint a new part gets, the info card's
+   facts and how far the camera must back away. Uses the real part catalogue and the starter robot. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three/webgpu';
+import '../../src/parts/index.js';
+import { PARTS, FAMILIES } from '../../src/parts/registry.js';
+import { buildRobot } from '../../src/parts/build.js';
+import { cleanRobot, placeParts } from '../../src/parts/robot.js';
+import { starterRobot } from '../../src/parts/starter.js';
+import { addPart, freeSockets, removePart } from '../../src/workshop/edit.js';
+import { trayOf, socketSpots, nearest, paintFor, factsOf, fitDistance, SNAP_PX } from '../../src/workshop/place.js';
+
+/** Fail on any problem the build reports. */
+const strict = (code, detail) => assert.fail(`${code} ${detail}`);
+
+test('the tray: every part once, under its family, families in the standard order, none empty', () => {
+  const tray = trayOf(PARTS.all());
+  assert.deepEqual(tray.flatMap(g => g.parts.map(d => d.id)).sort(), PARTS.all().map(d => d.id).sort());
+  assert.ok(tray.every(g => g.parts.length && g.parts.every(d => d.family === g.family)));
+  assert.deepEqual(tray.map(g => g.family), FAMILIES.filter(f => tray.some(g => g.family === f)));
+  assert.ok(tray.some(g => g.family === 'brain'), 'the brain is in the tray too (one per robot is a limit, not a hidden part)');
+});
+
+test('socket spots: one for every free socket, exactly where a part added there sits', () => {
+  const robot = starterRobot(), built = buildRobot(robot, strict), spots = socketSpots(robot, built);
+  assert.deepEqual(spots.map(s => `${s.n}:${s.socket}`), freeSockets(robot).map(f => `${f.n}:${f.socket}`));
+  for (const spot of spots) {
+    const { robot: next, n } = addPart(robot, { part: 'arm-short', on: [spot.n, spot.socket] });
+    const placed = placeParts(cleanRobot(next, strict)).parts.find(p => p.n === n);
+    assert.ok(placed.matrix.equals(spot.matrix), `the ghost on ${spot.n}:${spot.socket} sits where the part will`);
+    assert.ok(spot.pos.distanceTo(new Vector3().setFromMatrixPosition(placed.matrix)) < 1e-9);
+    assert.ok(Math.abs(spot.normal.length() - 1) < 1e-9 && spot.radius > 0.2 && spot.radius < 1);
+  }
+  const top = spots.find(s => s.n === 2 && s.socket === 'top');
+  assert.ok(top.normal.y > 0.99 && top.size === 'l' && top.radius > spots.find(s => s.size === 's').radius, "the brain's top faces up and has a big ring");
+});
+
+test('socket spots: parts the save has but this version does not know have no rings', () => {
+  const robot = { ...starterRobot(), parts: [...starterRobot().parts, { n: 7, part: 'future-thing', on: [1, 'left'], turn: 0, paint: {} }] };
+  const built = buildRobot(robot, () => {});
+  const spots = socketSpots(robot, built);
+  assert.ok(!spots.some(s => s.n === 7) && !spots.some(s => s.n === 1 && s.socket === 'left'), 'its socket is taken, and it has none of its own');
+});
+
+test('nearest ring: within reach, the closest wins, rings turned away never, edge-on ones lose', () => {
+  const seen = [{ x: 100, y: 100, facing: 1 }, { x: 150, y: 100, facing: 1 }, { x: 300, y: 300, facing: -0.6 }, { x: 500, y: 500, facing: 0.1 }, { x: 540, y: 500, facing: 0.9 }];
+  assert.equal(nearest(seen, 110, 100), 0);
+  assert.equal(nearest(seen, 140, 104), 1);
+  assert.equal(nearest(seen, 100 + SNAP_PX + 1, 100 + SNAP_PX), -1, 'too far from every ring');
+  assert.equal(nearest(seen, 300, 300), -1, 'a ring on the far side of the robot');
+  assert.equal(nearest(seen, 515, 500), 4, 'a ring facing the camera beats an edge-on ring a little nearer');
+  assert.equal(nearest(seen, 470, 500), 3, 'an edge-on ring can still be chosen on its own');
+  assert.equal(nearest([], 0, 0), -1);
+});
+
+test('paint of a new part: the colours of the part it goes on; a power source keeps its own and passes none on', () => {
+  const robot = starterRobot();
+  const onBrain = paintFor(robot, 2, PARTS.get('servo-disk'));
+  assert.deepEqual(onBrain, { main: 'emerald', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' } });
+  assert.notEqual(onBrain.stripe, robot.parts[1].paint.stripe, 'its own stripe object, not shared with the parent');
+  assert.deepEqual(paintFor(robot, 1, PARTS.get('power-aa')), PARTS.get('power-aa').paint, 'a battery stays blue');
+  assert.deepEqual(paintFor(robot, 3, PARTS.get('arm-short')).main, 'emerald', 'on the battery box: the colours under the box');
+  const glowing = { ...robot, parts: robot.parts.map(p => (p.n === 2 ? { ...p, paint: { ...p.paint, main: 'gold', glow: 'pink' } } : p)) };
+  assert.deepEqual(paintFor(glowing, 2, PARTS.get('claw')), { main: 'gold', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' }, glow: 'pink' });
+  const plain = { ...robot, parts: robot.parts.map(p => (p.n === 5 ? { n: 5, part: 'arm-short', on: [4, 'horn'] } : p)) };
+  assert.deepEqual(paintFor(plain, 5, PARTS.get('claw')), { ...PARTS.get('arm-short').paint, stripe: PARTS.get('arm-short').paint.stripe ?? null }, 'a part saved without paint lends its own colours');
+  assert.deepEqual(paintFor(robot, 99, PARTS.get('claw')), PARTS.get('claw').paint, 'no such parent: its own colours');
+  const added = addPart(robot, { part: 'servo-disk', on: [2, 'right'], paint: onBrain });
+  assert.equal(cleanRobot(added.robot, strict).parts.at(-1).paint.main, 'emerald', 'the paint is one the game knows');
+});
+
+test('info card facts: weight with the moving pieces, its ⚡, whether it uses or gives power', () => {
+  assert.deepEqual(factsOf(PARTS.get('power-aa')), { weight: 0.8, level: 1, power: 'gives' });
+  assert.deepEqual(factsOf(PARTS.get('brain')), { weight: 0.8, level: 1, power: 'none' });
+  const car = PARTS.get('chassis-car3'), wheels = Object.values(car.links).reduce((s, l) => s + l.mass, 0);
+  assert.equal(factsOf(car).weight, Math.round((car.mass + wheels) * 10) / 10);
+  assert.equal(factsOf(PARTS.get('servo-disk')).power, 'needs');
+  for (const def of PARTS.all()) assert.ok(factsOf(def).weight > 0, `${def.id} weighs something`);
+});
+
+test('the camera backs away far enough for a bigger robot, and further when the screen is narrow', () => {
+  const near = fitDistance(3, 38, 1.4), far = fitDistance(6, 38, 1.4);
+  assert.ok(Math.abs(far / near - 2) < 1e-9, 'twice the size, twice as far');
+  assert.ok(fitDistance(3, 38, 0.7) > near, 'a tall narrow screen needs more room');
+  assert.ok(near * Math.sin((19 * Math.PI) / 180) > 3, 'the whole ball fits in the view');
+});
+
+test('taking off and adding again: the ring of a part taken off comes back', () => {
+  const robot = starterRobot(), off = removePart(robot, 4).robot;
+  const spots = socketSpots(off, buildRobot(off, strict)).map(s => `${s.n}:${s.socket}`);
+  assert.ok(spots.includes('2:left') && !spots.some(s => s.startsWith('4:') || s.startsWith('5:')));
+});

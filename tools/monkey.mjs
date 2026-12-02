@@ -1,7 +1,8 @@
 /* The monkey test: opens the real built game (docs/) in Chrome with a touch screen and plays like a chaotic child –
    taps, double taps, long holds, drags, pinches, the mouse wheel, button mashing on everything it can see (also
    where a button was a moment ago, while the place changes), several drive buttons at once, colours dragged onto
-   the robot, the iPad turned round, internet off and on, the app closed and opened again.
+   the robot, parts dragged from the build screen's tray onto (and past) the robot, the iPad turned round, internet
+   off and on, the app closed and opened again.
    It only uses what the game shows a player: buttons, the page's own state (data-place, data-squares, the plug
    rings), the save and the error log. No test hooks in the game.
 
@@ -19,7 +20,8 @@
    Run npm run build first. RA_PORT picks the port (see tools/browser.mjs).
 
    CHECKS: the page answers; no console errors; no error codes (RA-…); the place change is not stuck; the saved
-   robots are all still there with all their parts; the picture still moves (the frame loop is alive); a tap still
+   robots are all still there with all their parts (fewer only after the build or paint screen was open: taking a
+   part off, or undoing an added one, is his choice – but never none); the picture still moves (the frame loop is alive); a tap still
    works (the gear's "hold me" message); memory, page elements and listeners don't keep growing.
    New action: add an entry to ACTIONS (when it fits, how often, the touches it makes). */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -45,7 +47,7 @@ class Failure extends Error {}
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 /**
- * What the player could touch right now: { place ('title', 'shop', 'hall'), show (the opening show plays), veil, menu, paint (open or not), w, h,
+ * What the player could touch right now: { place ('title', 'shop', 'hall'), show (the opening show plays), veil, menu, paint and build (open or not), w, h,
  * buttons: [{ name, x, y, w, h }] } – only buttons that are really on top at their middle, so a tap would reach them.
  */
 const lookAround = page => page.evaluate(() => {
@@ -61,6 +63,7 @@ const lookAround = page => page.evaluate(() => {
   return {
     place: document.body.dataset.place ?? 'title', show: !!document.body.dataset.show, veil: !document.getElementById('veil').hidden,
     menu: !document.getElementById('menu').hidden, paint: document.getElementById('paint')?.hidden === false,
+    build: document.getElementById('build')?.hidden === false,
     w: innerWidth, h: innerHeight, buttons,
   };
 });
@@ -137,6 +140,13 @@ const ACTIONS = {
     weight: 8, when: s => s.paint && (named(s, 'slot=').length || named(s, 'pattern=').length),
     make: (s, rng) => [['drag', [inside(rng.pick([...named(s, 'slot='), ...named(s, 'pattern=')]), rng), [rng.int(s.w * 0.15, s.w * 0.6), rng.int(s.h * 0.25, s.h * 0.7)]], rng.int(200, 800)]],
   },
+  // a part dragged from the build screen's tray over the robot (it may snap onto a ring and be added, or float back)
+  buildDrag: {
+    weight: 10, when: s => s.build && named(s, 'part=').length,
+    make: (s, rng) => [['drag', [inside(rng.pick(named(s, 'part=')), rng), ...Array.from({ length: rng.int(1, 3) }, () => [rng.int(s.w * 0.3, s.w * 0.85), rng.int(s.h * 0.2, s.h * 0.75)])], rng.int(300, 1400)]],
+  },
+  // a tap on the robot while building (it opens the round menu on a part, or adds a part chosen in the tray)
+  buildTap: { weight: 8, when: s => s.build, make: (s, rng) => [['touch', [[rng.int(s.w * 0.35, s.w * 0.8), rng.int(s.h * 0.25, s.h * 0.75)]], rng.int(30, 150)]] },
   // the grown-up menu, rarely (holding the gear); once open, mostly closed again soon
   gear: { weight: 1.5, when: s => named(s, '#gear').length && !s.menu, make: (s, rng) => [['touch', [inside(named(s, '#gear')[0], rng)], 1150]] },
   closeMenu: { weight: 60, when: s => s.menu && named(s, '#menuClose').length, make: (s, rng) => [['touch', [inside(named(s, '#menuClose')[0], rng)], 60]] },
@@ -258,9 +268,11 @@ async function check(run) {
     try { return JSON.parse(localStorage.getItem(k) ?? '{"robots":[]}').robots.map(r => [r.id, r.parts.length]); } catch (e) { return String(e); }
   }, KEY);
   if (typeof robots === 'string') throw new Failure(`the save can't be read: ${robots}`);
+  const edited = run.edited;                          // the build or paint screen was open: parts may have been taken off
+  run.edited = false;
   for (const [id, parts] of run.robots) {
     const now = robots.find(r => r[0] === id);
-    if (!now || now[1] < parts) throw new Failure(`robot ${id} with ${parts} parts ${now ? `now has only ${now[1]}` : 'is gone from the save'}`);
+    if (!now || now[1] < (edited ? 1 : parts)) throw new Failure(`robot ${id} with ${parts} parts ${now ? `now has only ${now[1]}` : 'is gone from the save'}`);
   }
   run.robots = new Map(robots);
 
@@ -338,7 +350,7 @@ export async function runMonkey({ browser, url, seed = 1, seconds = 180, size = 
   const page = await newPage(browser, { width: size[0], height: size[1], touch: true });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
-  const run = { page, cdp, fingers: createFingers(cdp), offline: false, checks: 0, driveChecks: 0, robots: new Map(), memory: { base: null, last: null, max: {} } };
+  const run = { page, cdp, fingers: createFingers(cdp), offline: false, edited: false, checks: 0, driveChecks: 0, robots: new Map(), memory: { base: null, last: null, max: {} } };
   const rng = createRng(`monkey:${seed}`), log = [], counts = {}, places = new Set(), tapped = new Set();
   let failure = null, began = 0;
   /** Do an op and keep it in the log: [why (the action it belongs to), when (ms since the game was ready), …the op]. */
@@ -362,6 +374,7 @@ export async function runMonkey({ browser, url, seed = 1, seconds = 180, size = 
       while (Date.now() < end) {
         const s = await lookAround(page);
         places.add(s.place);
+        if (s.build || s.paint) run.edited = true;
         const [name, ops] = choose({ ...s, before, offline: run.offline, tapped, places }, rng);
         counts[name] = (counts[name] ?? 0) + 1;
         before = s.buttons;
