@@ -406,7 +406,7 @@ try {
   ok(await page.locator('#paint').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.paintTip, 'Mála opens the paint panel and Hannes gives the tip');
   ok(await savedPaint() === null, 'nothing is saved before he paints');
   await tapPaint('main', 'ruby');
-  let robot = await savedPaint();
+  let robot = await savedPaint(r => r.parts.every(p => p.main === 'ruby'));
   ok(robot.parts.length === 6 && robot.parts.every(p => p.main === 'ruby') && robot.id !== 'starter' && robot.id.length > 4,
     `a gem paints the whole robot and saves it under its own id (${robot.id}: ${robot.parts.map(p => p.main)})`);
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.paintNice, 'Hannes cheers after the first paint');
@@ -423,11 +423,13 @@ try {
   // stripes off, a pattern on, another stripe colour
   await page.click('#paint [data-tab="stripe"]');
   await tapPaint('pattern', '');
-  ok((await savedPaint()).parts.every(p => p.stripe === null), 'the empty pattern takes the stripes off');
+  const noStripes = r => r.parts.every(p => p.stripe === null);
+  ok(noStripes(await savedPaint(noStripes)), 'the empty pattern takes the stripes off');
   await tapPaint('pattern', 'chevron');
-  ok((await savedPaint()).parts.every(p => p.stripe.pattern === 'chevron' && p.stripe.color === 'amber'), 'a pattern puts stripes on');
+  const chevrons = colour => r => r.parts.every(p => p.stripe?.pattern === 'chevron' && p.stripe.color === colour);
+  ok(chevrons('amber')(await savedPaint(chevrons('amber'))), 'a pattern puts stripes on');
   await tapPaint('stripe', 'pearl');
-  ok((await savedPaint()).parts.every(p => p.stripe.pattern === 'chevron' && p.stripe.color === 'pearl'), 'a stripe colour recolours the stripes');
+  ok(chevrons('pearl')(await savedPaint(chevrons('pearl'))), 'a stripe colour recolours the stripes');
 
   // a tap on the robot chooses one part: the next paint changes only that part
   await page.waitForTimeout(1200);                       // the picture has slid aside for the panel
@@ -451,7 +453,7 @@ try {
   await page.mouse.move(free / 2, 430 + 64, { steps: 12 });
   ok(await page.locator('.p-ghost').count() === 1, 'a dragged colour floats along');
   await page.mouse.up();
-  robot = await savedPaint();
+  robot = await savedPaint(r => r.parts.some(p => p.main === 'amethyst'));
   const dropped = robot.parts.filter(p => p.main === 'amethyst');
   ok(dropped.length === 1 && await page.locator('.p-ghost').count() === 0 && Number(await page.locator('#paintPart').getAttribute('data-n')) === dropped[0].n,
     `a colour dropped on the robot paints that part (${robot.parts.map(p => p.main)})`);
