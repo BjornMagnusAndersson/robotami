@@ -25,6 +25,9 @@ export const T = {
     powerBack: 'Rafmagnið er komið! Vel gert.',     // CHECK  a wire plugged back in
     tipped: 'Valt! Ýttu á hringinn til að reisa.', // CHECK  the robot lies on its side (the start-again button)
     wild: 'Úps! Ég setti vélmennið aftur á byrjun.', // CHECK  the physics went wild and the robot was put back
+    tooHeavy: 'Of þungt fyrir þennan arm.',          // CHECK  "too heavy for this arm" (a servo strains to lift, or the robot tips over instead)
+    tooHeavyLong: 'Langur armur = þungt að halda. Prófaðu styttri arm.', // CHECK  the why, after it: the arm is a long arm (lesson 33 "Stuttur eða langur?")
+    tooHeavyFar: 'Þungt langt úti. Lyftu léttari hlut.', // CHECK  the why, after it, for any other arm: "heavy far out – lift something lighter"
     dance: 'Diskó! Vélmennið þitt kann að dansa!', // CHECK  he tapped the dance button
     hallClosed: 'Prófunarsalurinn opnast ekki núna.', // CHECK  the physics engine could not start (RA-F01)
     goal: 'Mark! Boltinn fór inn!',                 // CHECK  the ball went into the goal in the test hall

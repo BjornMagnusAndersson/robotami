@@ -32,6 +32,13 @@ import { Vector3 } from 'three/webgpu';
 export const ARM = { rate: 1.6, middle: 0.75, down: 1.5 };
 /** Claw fingers: closed and open (radians, inside each finger's own limits) and the speed. */
 export const CLAW = { min: -0.1, max: 0.6, rate: 2.2 };
+/**
+ * A servo straining (B-042): told to lift, it can't – it falls more than `gap` radians behind the place it was told
+ * (its load is too heavy for it; an arm that lifts a crate lags ≈ 0.13), or the robot leans more than about 35° (`up`,
+ * how upright it stands, under 0.82: the load tips the robot over instead of going up; a short arm with a crate leans
+ * ≈ 26°) – for `ticks` physics steps (¾ s).
+ */
+export const STRAIN = { gap: 0.3, up: 0.82, ticks: 45 };
 const FLAT = 0.05;                       // units: a load that can rise less than this is lifted by nothing
 const TIE = 1e-6;                        // heights closer than this (per unit of lever) count as the same
 
@@ -73,8 +80,20 @@ export function upAndDown(built, b) {
   return { up: best(1), down: best(-1), lifts: true };
 }
 
+/**
+ * One physics step of watching a servo strain (see STRAIN): count = the steps it has strained so far; lifting = it is
+ * being told to lift (an arm-up button held just now); behind = how far it is behind its place (limbs.behind); up = how
+ * upright the robot stands (1 = upright, 0 = on its side). Returns the new count: it strains once that reaches
+ * STRAIN.ticks, and the count starts again from 0 whenever it isn't lifting or nothing holds it back.
+ * @param {number} count
+ * @param {{ lifting: boolean, behind: number, up: number }} now
+ */
+export function strain(count, { lifting, behind, up }) {
+  return lifting && (behind > STRAIN.gap || up < STRAIN.up) ? count + 1 : 0;
+}
+
 /** Body `key` of a built robot and every body hanging from it (what turns when it turns). @param {Built} built @param {string} key */
-function hanging(built, key) {
+export function hanging(built, key) {
   const out = built.bodies.filter(b => b.key === key);
   for (let i = 0; i < out.length; i++) out.push(...built.bodies.filter(b => b.parent === out[i].key));
   return out;
@@ -82,7 +101,7 @@ function hanging(built, key) {
 
 /**
  * The arms and claws of a robot in physics. bot = the robot (src/sim/robot.js), built = what buildRobot made,
- * dt = seconds per physics step. Returns { joints, reach(limb, place, only), reset() }: joints.wheel, joints.arm and
+ * dt = seconds per physics step. Returns { joints, reach(limb, place, only), behind(key), reset() }: joints.wheel, joints.arm and
  * joints.claw list the moving pieces as { key, n, … } (n = the part they belong to, for the power rule); joints.arm
  * is in number order (servo 1 first).
  * @param {any} bot
@@ -141,6 +160,17 @@ export function createLimbs(bot, built, dt) {
         bot.aim(j.key, j.from + j.dir * j.at);
       }
       return there;
+    },
+
+    /**
+     * How far joint `key` of a limb is behind the place it was told, along its way (radians): more than 0 when it is
+     * further down (an arm) or open (a claw) than told – a load pulls it down – and less than 0 when it is stopped
+     * short on its way down. 0 for no such joint.
+     * @param {string} key
+     */
+    behind(key) {
+      const j = joints.arm.find(x => x.key === key) ?? joints.claw.find(x => x.key === key);
+      return j ? (bot.angle(key) - j.from) * j.dir - j.at : 0;
     },
 
     /** The robot was put back as built: every arm and claw where it was built. */

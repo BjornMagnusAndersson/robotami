@@ -25,6 +25,10 @@
    whirrs while it moves, a hard hit on a wall or a crate thumps.
    Hannes explains: no power (a wire unplugged), the robot on its
    side, and the robot put back when the physics went wild (RA-F02).
+   Too heavy (B-042): when the servo he lifts with can't – it falls
+   far behind, or the robot tips over instead (src/sim/limbs.js
+   strain) – the arm shakes and rattles, Hannes says it is too heavy,
+   and a moment later why (a long arm, or a heavy thing far out).
    The toys (src/sim/toys.js): pins, dominoes, crates and the ball are
    loose bodies drawn where physics puts them; a goal plays a light
    burst and Hannes cheers; the Geysir throws the robot up in a column
@@ -45,7 +49,7 @@ import { danceMusic } from '../core/music.js';
 import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot, clearSpot } from '../sim/robot.js';
-import { createLimbs } from '../sim/limbs.js';
+import { createLimbs, hanging, strain, STRAIN } from '../sim/limbs.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
 import { poweredParts } from '../sim/power.js';
@@ -66,6 +70,9 @@ const DANCE = DANCES[0];                             // the dance the button pla
 const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
 const AIR = { height: 0.5, ticks: 8 };               // big air: this much higher over the ground than when it stands, this many steps
 const SLOW = { pace: 0.25, calm: 0.5, seconds: 1.2, ease: 10 };   // slow motion: speed (calm = with reduced motion), at most this long (real s)
+// too heavy: the why comes this many steps after "too heavy" (2 s), Hannes says it again only after this many (30 s);
+// while it strains the arm rattles every `rattle` steps and shakes this far (units) this many times a second
+const HEAVY = { why: 120, again: 1800, rattle: 60, shake: 0.04, hz: 14 };
 const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravityMars' };   // Hannes's fact per world
 const picked = new Map();                            // the servo the arm buttons move, per robot id, while the game is open
 
@@ -131,13 +138,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   const lift = hall.view.target.y - hall.spawn.pos[1];  // the camera looks this far above the robot's feet
-  const follow = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), spot = { x: 0, y: 0 };
+  const follow = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), servoAt = new Vector3(), spot = { x: 0, y: 0 };
   const state = {
     tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0, dancing: false,
     song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
     ground: null, air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,   // ground: the clearance when it stands
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
+    liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
+    heavyAt: -Infinity, why: '', whyAt: Infinity,     // when Hannes last said "too heavy", and the why he says next, at step whyAt
   };
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
   const last = new Vector3().copy(bot.main.translation());
@@ -266,16 +275,50 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (along > 0.001) state.driven += along;
     last.set(p.x, p.y, p.z);
 
-    // on its side for a while: Hannes points at the start-again button (once, until it stands again)
     const r = bot.main.rotation(), up = 1 - 2 * (r.x * r.x + r.z * r.z);      // how much the robot's top points up
+    heavy(tick, up);
+
+    // on its side for a while: Hannes points at the start-again button (once, until it stands again) – after the why
+    // of "too heavy" has had time to be read, when that is what tipped it
     state.tipped = up < 0.35 ? state.tipped + 1 : 0;
-    if (state.tipped === TIPPED_TICKS && !state.told) {
+    if (state.tipped >= TIPPED_TICKS && !state.told && tick - state.heavyAt >= 2 * HEAVY.why) {
       state.told = true;
       hannes.say('tip', 'tipped', { icon: 'reset', target: pointAt(document.getElementById('reset')) });
     }
     if (up > 0.9) state.told = false;
   }
   const loop = createLoop({ step, hz: 1 / STEP });
+
+  /**
+   * After every step: is the picked servo straining to lift (src/sim/limbs.js strain)? While it does, its arm rattles
+   * now and then (the shaking is drawn in frame); the first time in a while Hannes says it is too heavy (unless he is
+   * telling how to stand up again), and a moment later why. up = how upright the robot stands.
+   */
+  function heavy(tick, up) {
+    const j = servos[servo], { input } = ui;
+    if (input.arm > 0 && !runner.running) state.liftAt = tick;
+    const lifting = !!j?.lifts && powered.has(j.n) && tick - state.liftAt < STRAIN.ticks;   // (a turntable or a wrist lifts nothing)
+    state.strain = strain(state.strain, { lifting, behind: lifting ? limbs.behind(j.key) : 0, up });
+    if (tick >= state.whyAt) {
+      state.whyAt = Infinity;
+      hannes.say('tip', state.why, { icon: 'bulb' });
+    }
+    if (state.strain < STRAIN.ticks) return;
+    if ((state.strain - STRAIN.ticks) % HEAVY.rattle === 0) feel('rattle');
+    if (state.strain > STRAIN.ticks || state.told || tick - state.heavyAt < HEAVY.again) return;
+    state.heavyAt = tick;
+    hannes.say('warning', 'tooHeavy', { icon: 'weight', target: out => toScreen(shaking(j)[0].getWorldPosition(servoAt), out) });
+    const pieces = new Set(hanging(built, j.key).map(b => b.key));
+    state.why = built.parts.some(p => pieces.has(p.group) && p.def.id === 'arm-long') ? 'tooHeavyLong' : 'tooHeavyFar';
+    state.whyAt = tick + HEAVY.why;
+  }
+
+  const shakers = new Map();                          // the drawn pieces that shake with each servo (its disk and all on it)
+  /** The nodes of servo joint j and everything hanging on it (worked out once per servo). */
+  function shaking(j) {
+    if (!shakers.has(j.key)) shakers.set(j.key, hanging(built, j.key).map(b => b.node));
+    return shakers.get(j.key);
+  }
 
   /** The ball went into the goal: the goal's lights burst, it feels like a win and Hannes cheers. */
   function scored() {
@@ -320,7 +363,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     bot.reset(spawn.pos, spawn.yaw);
     limbs.reset();
     geysir.reset();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, ground: null, air: 0, thrown: false, slow: 0 });
+    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, whyAt: Infinity });
     last.copy(bot.main.translation());
     play('blip');
   }
@@ -383,6 +426,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const alpha = loop.advance(pace(dt));
     state.song?.follow(loop.tick - state.danceTick + alpha);
     bot.sync(alpha);
+    if (state.strain >= STRAIN.ticks && !calm()) {     // a straining servo shakes its arm a little (drawn only)
+      const off = HEAVY.shake * Math.sin((loop.tick + alpha) * STEP * HEAVY.hz * 2 * Math.PI);
+      for (const node of shaking(servos[servo])) node.position.x += off;
+    }
     drawToys(alpha);
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));
     ui.squares(Math.floor(state.driven / SQUARE));
