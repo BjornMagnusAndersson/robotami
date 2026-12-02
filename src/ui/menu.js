@@ -2,7 +2,8 @@
    The grown-up menu ("Fyrir fullorðna"): hold the gear for 1 second.
    A short tap only shows "Haltu inni", so the player doesn't open it by
    accident. Inside: version and graphics info, sound, volume, music
-   and its loudness, vibration, backup export/import, the error log (copy / clear) and
+   and its loudness, vibration, the reading font, Hannes's help,
+   backup export/import, the error log (copy / clear) and
    how to install on the iPad.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
@@ -86,7 +87,7 @@ export function setupMenu(game) {
 
 /**
  * What each setting button group stores (read: from the button's data-v text) and the sample the grown-up hears or
- * sees after changing it.
+ * sees after changing it. A setting kept outside state.settings says where: get(state) and set(state, value).
  */
 const SETTINGS = {
   sound: { read: v => v === '1', sample: () => play('chime') },
@@ -95,6 +96,8 @@ const SETTINGS = {
   musicVolume: { read: Number, sample: () => playFanfare('gift') },
   vibration: { read: Number, sample: () => feel('clunk') },
   font: { read: v => v, sample: () => play('blip') },
+  // Hannes's help (src/core/help.js): 'little' sends him to rest now (and he starts every game resting)
+  help: { read: v => v, sample: () => play('blip'), get: s => s.help.level, set: (s, v) => { s.help.level = v; s.help.rest = v === 'little'; } },
 };
 
 /**
@@ -111,7 +114,7 @@ function setupSettings(game) {
   function show() {
     const s = game.state.settings;
     for (const g of groups) {
-      const { read } = SETTINGS[g.dataset.setting], value = s[g.dataset.setting], buttons = [...g.children];
+      const { read, get } = SETTINGS[g.dataset.setting], value = get ? get(game.state) : s[g.dataset.setting], buttons = [...g.children];
       const chosen = buttons.find(b => read(b.dataset.v) === value)
         ?? buttons.reduce((a, b) => (Math.abs(b.dataset.v - value) < Math.abs(a.dataset.v - value) ? b : a));
       for (const b of buttons) {
@@ -129,7 +132,7 @@ function setupSettings(game) {
     g.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
-      game.state.settings[g.dataset.setting] = setting.read(b.dataset.v);
+      if (setting.set) setting.set(game.state, setting.read(b.dataset.v)); else game.state.settings[g.dataset.setting] = setting.read(b.dataset.v);
       applySettings(game.state.settings);
       applyFont(game.state.settings.font);
       unlock().then(setting.sample);    // a tap: the moment iPad Safari allows sound to start

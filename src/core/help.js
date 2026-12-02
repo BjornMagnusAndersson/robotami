@@ -1,0 +1,83 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   Hannes's manners (D-060): help that steps back. Plain rules, no
+   page and no clock of their own, so the unit tests can run them.
+   - Every unasked tip has a key (TIPS). The save counts how often he
+     did that thing himself (help.done[key]); after KNOWN times the
+     tip no longer comes by itself (unless a grown-up chose "mikil").
+   - Each unasked tip comes at most once per session, never while he
+     drives or a show plays, and never while Hannes rests.
+   - Two kinds: an "intro" is the first words on a screen he has just
+     opened himself (the tray, the paint panel …); a "nudge" comes by
+     itself after a while (press Prófa, a gift waits). Nudges keep a
+     minute (GAP) from the last tip; an intro answers his own tap, so
+     it may come at once (the build tip must not wait a minute).
+   - help.level: 'much' (no fading), 'normal', 'little' (Hannes starts
+     every session resting). help.rest: he rests (saved).
+   --------------------------------------------------------------- */
+
+export const HELP_LEVELS = ['much', 'normal', 'little'];
+export const KNOWN = 2;                  // done himself this many times: the tip no longer comes unasked
+export const GAP = 60;                   // seconds between a tip and the next nudge
+
+/** Every unasked tip (a key of T.hannesSays) and its kind: 'intro' or 'nudge' (see the top of this file). */
+export const TIPS = {
+  buildTip: 'intro', paintTip: 'intro', wireTip: 'intro', garageTip: 'intro', driveTip: 'intro',
+  pressTest: 'nudge', delivery: 'nudge',
+};
+
+/** A help record as a new save has it. @returns {Help} */
+export const freshHelp = () => ({ level: 'normal', rest: false, done: {} });
+
+/**
+ * A help record from whatever a save holds (anything): a damaged or strange value falls back to its default.
+ * Counts of keys this version doesn't know are kept (a save from a newer game).
+ * @param {any} d
+ * @returns {Help}
+ */
+export function cleanHelp(d) {
+  const help = freshHelp();
+  if (d === null || typeof d !== 'object' || Array.isArray(d)) return help;
+  if (HELP_LEVELS.includes(d.level)) help.level = d.level;
+  help.rest = d.rest === true;
+  if (d.done && typeof d.done === 'object' && !Array.isArray(d.done)) {
+    for (const [key, n] of Object.entries(d.done).slice(0, 200)) {
+      if (/^[A-Za-z0-9-]{1,40}$/.test(key) && Number.isFinite(n) && n > 0) help.done[key] = Math.min(99, Math.floor(n));
+    }
+  }
+  return help;
+}
+
+/**
+ * A new session starts (the game was opened): with help level 'little' Hannes starts it resting. Returns what the
+ * session remembers: which tips came already and when the last one came (seconds).
+ * @param {Help} help
+ * @returns {TipSession}
+ */
+export function startSession(help) {
+  if (help.level === 'little') help.rest = true;
+  return { shown: new Set(), last: -Infinity };
+}
+
+/**
+ * May the unasked tip `key` come now (`time` in seconds; `busy` = he drives or a show plays)? When it may, the session
+ * notes it as come. A key that isn't in TIPS is treated as a nudge.
+ * @param {Help} help
+ * @param {TipSession} session
+ * @param {string} key
+ * @param {number} time
+ * @param {boolean} busy
+ */
+export function mayTip(help, session, key, time, busy) {
+  if (help.rest || busy || session.shown.has(key)) return false;
+  if (help.level !== 'much' && (help.done[key] ?? 0) >= KNOWN) return false;
+  if (TIPS[key] !== 'intro' && time - session.last < GAP) return false;
+  session.shown.add(key);
+  session.last = time;
+  return true;
+}
+
+/** He did the thing tip `key` is about himself: count it (up to 99). @param {Help} help @param {string} key */
+export function didIt(help, key) {
+  help.done[key] = Math.min(99, (help.done[key] ?? 0) + 1);
+}

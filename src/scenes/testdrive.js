@@ -67,7 +67,7 @@ const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravity
  * Start the test drive in a built hall. physics = the physics module (src/sim/world.js), robotData = a saved robot,
  * hannes = the helper, camera = the camera, orbit = the hall's camera control, onBack() = back to the workshop,
  * calm() = true when motion should be calm (reduced motion: a gentler slow motion).
- * Returns { enter(), leave(), frame(dt), still, robotData, dispose() }.
+ * Returns { enter(), leave(), frame(dt), still, busy, robotData, dispose() }.
  */
 export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm }) {
   const { STEP, PLANETS } = physics, w = await physics.createWorld();
@@ -114,6 +114,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0, dancing: false,
     song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
     ground: null, air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,   // ground: the clearance when it stands
+    droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
   };
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
   const last = new Vector3().copy(bot.main.translation());
@@ -206,6 +207,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       if (!runner.running) dance(false);                                 // danced to the end
     } else {
       drive(input.forward, input.turn * HAND_SPIN, false);
+      if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       if (input.arm) reach('arm', input.arm > 0 ? ARM.min : ARM.max);
       if (input.claw) reach('claw', input.claw > 0 ? CLAW.max : CLAW.min);
       if (!pressing) warned.clear();                                     // a new press may warn again
@@ -362,11 +364,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   frame(0);
 
   return /** @satisfies {Sealed} */ ({
-    /** The hall is on screen: show the buttons, on Earth; the first time, Hannes says how to drive. */
-    enter(first) {
+    /** The hall is on screen: show the buttons, on Earth; Hannes says how to drive (when his manners allow: help.js). */
+    enter() {
       planet('earth', false);
       ui.show(true);
-      if (first) hannes.say('tip', 'driveTip', { icon: 'wheel' });
+      hannes.tip('tip', 'driveTip', { icon: 'wheel' });
     },
     /** Back to the workshop: end any dance, hide the buttons, stop the hum, take away any message about the hall. */
     leave() {
@@ -380,6 +382,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      * (the picture may be drawn calmly).
      */
     get still() { return !state.dancing && state.pace === 1 && bot.main.isSleeping() && toys.still; },
+    /** True while he drives (a button held) or the robot dances: Hannes keeps his unasked tips back. */
+    get busy() { const { input } = ui; return state.dancing || !!(input.forward || input.turn || input.arm || input.claw); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */

@@ -10,6 +10,8 @@ export const T = {
   hannes: 'H.A.N.N.E.S.',
   hannesMeaning: ['Hraðvirkt', 'Aðstoðarkerfi:', 'Nákvæmni,', 'Neistar,', 'Eðlisfræði,', 'Smíði'],
   hold: 'Haltu inni',                               // CHECK  shown on a short tap of the gear
+  // Hannes's panel (a tap on his orb): big buttons, at most 3 words
+  hannesPanel: { again: 'Útskýrðu aftur', rest: 'Hvíldu þig' }, // CHECK  "explain again", "have a rest"
 
   // what Hannes, the helper, says: at most 7 words each (keys are used by hannes.say)
   hannesSays: {
@@ -65,6 +67,9 @@ export const T = {
     codeBad: 'Þessi kóði virkar ekki. Prófaðu aftur!', // CHECK  "this code doesn't work. try again!" (RA-S07)
     codeEmpty: 'Límdu fyrst kóða í reitinn.',         // CHECK  "paste a code into the field first" (Sækja with an empty field)
     nameNew: 'Flott nafn!',                           // CHECK  "cool name!" (after he named a robot or spun the name machine)
+    awake: 'Ég er hér!',                              // CHECK  "I'm here!" (a tap on the resting orb wakes him)
+    resting: 'Pikkaðu á mig ef þig vantar hjálp.',    // CHECK  "tap me if you need help" (he goes to rest)
+    explainShop: 'Smíðaðu, málaðu – eða ýttu á Prófa!', // CHECK  "build, paint – or press Test!" (asked in the workshop, no screen open)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -290,6 +295,11 @@ export const T = {
   fontTitle: 'Letur',                               // CHECK
   font: 'Lesletur',                                 // CHECK  the font for everything he reads
   fontSample: 'Hæ! Ég er Hannes. Þriggja hjóla bíll – 10 + 7 = 17', // CHECK  sample text in the chosen font
+  helpTitle: 'Hjálparinn',                          // CHECK  "the helper" (the heading over Hannes's setting)
+  help: 'Hjálp Hannesar',                           // CHECK  "Hannes's help": how much he says by himself
+  helpMuch: 'Mikil',                                // CHECK  "much": his tips never fade
+  helpNormal: 'Venjuleg',                           // CHECK  "normal": a tip stops once he has done the thing twice
+  helpLittle: 'Lítil',                              // CHECK  "little": he starts every game resting
   errors: 'Villukóðar',
   errorsCopy: 'Afrita',
   errorsClear: 'Hreinsa',

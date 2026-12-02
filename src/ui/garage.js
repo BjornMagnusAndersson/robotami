@@ -89,7 +89,7 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
   const binButton = panel.querySelector('#garageBin'), removeButton = panel.querySelector('[data-act="remove"]');
   const canvas = document.querySelector('#stage canvas');
   const shots = new Map();             // robot id → { data, url (a promise of its picture) }: drawn again when the robot changes
-  let open = false, view = 'shelf', tipped = false;
+  let open = false, view = 'shelf';
   let show = null;                     // the assembly show of the robot that came onto the pad last (it may still play)
   let spinning = false;                // the name machine's wheels are turning
   let touch = null;                    // a finger down on the 3D view: { x, y, time }
@@ -340,8 +340,8 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     openButton.innerHTML = on ? `${icon('done')}<span>${T.paintDone}</span>` : `${icon('garage')}<span>${T.garage.open}</span>`;
     if (on) { view = 'shelf'; render(); } else nameField.blur();
     makeRoom();
-    if (on && !tipped) hannes.say('info', 'garageTip', { icon: 'garage' }); else play('beep');
-    tipped ||= on;
+    if (!(on && hannes.tip('info', 'garageTip', { icon: 'garage' }))) play('beep');
+    if (on) hannes.did('garageTip');
   }
 
   openButton.addEventListener('click', () => setOpen(!open));

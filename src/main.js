@@ -48,6 +48,8 @@ import { cssNumber } from './ui/layout.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
+// what Hannes says (and its icon) when asked about a workshop mode (the build screen explains itself: ui/build.js)
+const EXPLAIN = { paint: ['paintTip', 'brush'], wires: ['wireTip', 'plug'], garage: ['garageTip', 'garage'] };
 
 const LENS = 38, ACROSS = [24, 56];                 // degrees: how tall the camera's view is; how narrow and how wide it may get across
 
@@ -130,7 +132,7 @@ async function boot() {
   applyFont(game.state.settings.font);
   setCableCalm(calm());
   setupMenu(game);
-  const hannes = createHannes({ reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
+  const hannes = createHannes({ game, reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
   $('status').textContent = T.loading;
   loadPhysics();                                        // the physics engine downloads meanwhile (the test hall needs it)
 
@@ -198,13 +200,26 @@ async function boot() {
   /** @type {(value?: any) => void} */
   let showDone = () => {};
   const pictures = createPictures({ renderer, environment: shop.scene.environment, after: new Promise(done => { showDone = done; }) });
-  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row });
+  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row, calm });
   const wiring = createWiring({ bench, shop, camera, orbit: places.shop.orbit, hannes, modes, row });
   createUndo({ bench, row });
   createGarage({ game, bench, hannes, pictures, orbit: places.shop.orbit, calm, modes });
 
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, modes, calm, prepare });
+
+  // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken, or "Útskýrðu aftur" with
+  // nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the
+  // chosen part), or the workshop itself
+  hannes.connect({
+    busy: () => shop.assembling || delivery.busy || !!here.drive?.busy,
+    explain: () => {
+      if (here !== places.shop) return { level: 'info', key: 'driveTip', icon: 'wheel' };
+      if (modes.now === 'build') return build.explain();
+      const [key, icon] = EXPLAIN[modes.now] ?? ['explainShop', 'robot'];
+      return { level: 'info', key, icon, target: modes.now ? null : pointAt($('test')) };
+    },
+  });
 
   // the opening show: on "Byrja" the bay assembles his robot (until then it is a hologram on the pad), while the
   // camera glides from a close look out to the shop's own view; with calm motion the camera stays where it is
@@ -223,7 +238,7 @@ async function boot() {
     if (!skipped) { hannes.say('success', 'assembled', { icon: 'robot' }); playFanfare('built'); }
     placeMusic('shop');                                  // the workshop radio (after the fanfare)
     setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
-    setTimeout(() => { if (here === places.shop && !modes.now && !delivery.count && !delivery.busy) hannes.say('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+    setTimeout(() => { if (here === places.shop && !modes.now && !delivery.count) hannes.tip('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
   }
 
   let pace = paceFor(0);                                // how calmly the place is drawn right now (core/pace.js)
@@ -281,7 +296,6 @@ async function boot() {
     if (moving || places[name] === here) return;
     moving = true;
     await veil(true, T.placeNames[name]);
-    const first = !places[name];
     places[name] ??= await openHall();
     const next = places[name];
     if (next?.physics) await freshDrive(next);
@@ -293,7 +307,7 @@ async function boot() {
       await newPipeline();
       document.body.dataset.place = name;
       placeMusic(name);
-      here.drive?.enter(first);
+      here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');
     await veil(false);
@@ -358,7 +372,7 @@ async function boot() {
     intro.play();
   });
   $('skip').addEventListener('pointerdown', () => intro.skip());
-  $('test').addEventListener('click', () => go('hall'));
+  $('test').addEventListener('click', () => { hannes.did('pressTest'); go('hall'); });
   document.body.classList.add('ready');
   RA.started();
 }

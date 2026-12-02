@@ -12,6 +12,9 @@
      scanRing   the ring of light that sweeps up over the robot
      hologram   a robot part drawn as a blueprint of light
      socketGlow the rings on free sockets while he places a part
+     motionLine / motionFan  the motion arrow round a joint's axis
+                (src/workshop/motion.js): its arc, heads and axis, and
+                the swept fan inside the arc
      hazard     yellow and black warning stripes
    Everything that moves runs on one clock (bay time) that the shop
    moves on each frame – slower when reduced motion is on – instead of
@@ -22,10 +25,10 @@
 import { MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, DoubleSide } from 'three/webgpu';
 import {
   uniform, uv, positionWorld, positionLocal, normalLocal, normalView, positionViewDirection, vec2, float, floor, fract,
-  abs, max, min, mix, step, smoothstep, length, atan, sin, exp, select, hash, color, mx_noise_float,
+  abs, max, min, mix, step, smoothstep, length, atan, sin, exp, select, hash, color, mx_noise_float, attribute,
 } from 'three/tsl';
 import { circle, segment, box } from './blueprint.js';
-import { ink } from './lines.js';
+import { ink, toLine } from './lines.js';
 import { glow } from './paint.js';
 
 const TAU = Math.PI * 2;
@@ -229,6 +232,32 @@ export function hologram(flash, at, reach, strength = 1) {
  * time, times `strength` (a number, or a 0–1 uniform for a ping that fades as it spreads).
  */
 export const socketGlow = (hex, strength) => additive(color(hex).mul(sin(clock.mul(4.5)).mul(0.3).add(1)).mul(strength));
+
+/*
+ * The motion arrow's geometry carries what its glow needs (src/workshop/motion.js): a vertex colour, and `motion` =
+ * (angle from where the piece is now, the distance along the arc from there in units, how far to the arc's end on its
+ * side 0–1, and a fourth number: 1 on the arc where light runs along it / how far out on the fan 0–1).
+ * fade (0–1 uniform) shows and hides it all; reveal (uniform) draws it out from the middle: what is further out on
+ * its side than reveal is not shown yet.
+ */
+
+/** The motion arrow's arc, heads, mark and axis: their colour glowing, with pulses of light running out along the arc. */
+export function motionLine(fade, reveal) {
+  const m = attribute('motion', 'vec4');
+  const pulse = fract(m.y.mul(1.6).sub(clock.mul(1.5))).pow(4).mul(m.w);
+  return additive(attribute('color', 'vec3').mul(pulse.mul(2.6).add(1.7)).mul(step(m.z, reveal)).mul(fade));
+}
+
+/**
+ * The fan the moving piece sweeps through, inside the arc: faint, brighter towards the rim, fine dial ticks along the
+ * rim, and a band of light sweeping out from the middle to both ends.
+ */
+export function motionFan(fade, reveal) {
+  const m = attribute('motion', 'vec4');
+  const ticks = ink(toLine(m.y, 0.3), 0.014).mul(smoothstep(0.78, 0.86, m.w));
+  const off = m.z.sub(fract(clock.mul(0.45))).mul(7), sweep = exp(off.mul(off).negate()).mul(m.w);
+  return additive(color(CYAN).mul(m.w.pow(6).mul(0.2).add(0.012).add(ticks.mul(0.7)).add(sweep.mul(0.14))).mul(step(m.z, reveal)).mul(fade));
+}
 
 /** Yellow and black warning stripes, diagonal on every face, with a little wear. */
 export const hazard = () => cached('hazard', () => {

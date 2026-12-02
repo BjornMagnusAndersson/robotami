@@ -46,16 +46,23 @@
   h1 { font-size: clamp(44px, 11vw, 72px); }
   #toast { max-width: calc(100vw - 2 * var(--edge)); top: 22vh; font-size: 19px; }
 
-  /* Hannes: the orb alone, the chip beside it in the top band (up to the gear); a tap on the orb unfolds his name */
+  /* Hannes: the orb alone, the chip (or his panel) beside it in the top band (up to the gear); his name shows under the
+     orb while the panel is open (a tap unfolds it) */
   #hannes { top: var(--top); }
   #hannes .h-who { display: block; width: 72px; }
-  #hannes .h-orb { width: 72px; height: 72px; display: block; }
-  #hannes .h-name { display: none; }
-  #hannes.open .h-name { display: flex; position: absolute; top: 78px; left: 0; padding: 4px 12px 6px; font-size: 18px; }
+  #hannes .h-ball-button, #hannes .h-orb { width: 72px; height: 72px; }
+  #hannes .h-who > .h-tag { display: none; position: absolute; top: 78px; left: 0; min-height: 72px; padding: 0; margin: 0; }
+  #hannes:is([data-panel], .open) .h-tag { display: block; }
+  #hannes.open .h-name { padding: 4px 12px 6px; font-size: 18px; }
+  #hannes .h-name { font-size: 18px; }
+  #hannes :is(.h-chip, .h-panel) { left: 80px; top: 0; }
   #hannes .h-chip {
-    left: 80px; top: 0; gap: 8px; min-height: 72px; padding: 6px 14px 6px 6px; font-size: 17px; line-height: 1.2;
+    gap: 8px; min-height: 72px; padding: 6px 14px 6px 6px; font-size: 17px; line-height: 1.2;
     max-width: calc(100vw - 2 * var(--edge) - 160px);
   }
+  #hannes .h-panel { gap: 8px; max-width: calc(100vw - 2 * var(--edge) - 160px); }
+  #hannes .h-panel button { flex: 1 1 0; min-width: 88px; min-height: 80px; padding: 4px 8px; font-size: 17px; }
+  #hannes .h-pic { width: 38px; height: 38px; }
   #hannes .h-icon { width: 40px; height: 40px; padding: 4px; }
 
   /* the workshop's button row: tiles, icon over word */
@@ -283,7 +290,8 @@
   body[data-mode=build] { --side: var(--tray-w); }
   body[data-mode=garage] { --side: var(--garage-w); }
   body:is([data-mode=build], [data-mode=garage]) :is(#hannes, #paintBar) { left: calc(var(--edge) + var(--side) + 8px); }
-  body:is([data-mode=build], [data-mode=garage]) #hannes .h-chip { left: 0; top: 80px; max-width: calc(100vw - 2 * var(--edge) - var(--side) - 8px); }
+  body:is([data-mode=build], [data-mode=garage]) #hannes :is(.h-chip, .h-panel) { left: 0; top: 80px; max-width: calc(100vw - 2 * var(--edge) - var(--side) - 8px); }
+  body:is([data-mode=build], [data-mode=garage]) #hannes .h-tag { top: 168px; }
   #buildInfo { inset: var(--top) auto auto var(--edge); width: min(440px, calc(100vw - 2 * var(--edge))); max-height: calc(100% - var(--top) - var(--low) - var(--row) - 8px); }
 
   /* the gift card along the bottom, over the button row */
