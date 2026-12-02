@@ -2,7 +2,8 @@
    taps, double taps, long holds, drags, pinches, the mouse wheel, button mashing on everything it can see (also
    where a button was a moment ago, while the place changes), several drive buttons at once, colours dragged onto
    the robot, parts dragged from the build screen's tray onto (and past) the robot, cables dragged between ports, the
-   iPad turned round, internet off and on, the app closed and opened again.
+   garage played with (cards, new robots, copies, the bin, names typed), the iPad turned round, internet off and on,
+   the app closed and opened again.
    It only uses what the game shows a player: buttons, the page's own state (data-place, data-squares, the plug
    rings), the save and the error log. No test hooks in the game.
 
@@ -20,22 +21,23 @@
    Run npm run build first. RA_PORT picks the port (see tools/browser.mjs).
 
    CHECKS: the page answers; no console errors; no error codes (RA-…); the place change is not stuck; the saved
-   robots are all still there with all their parts (fewer only after the build or paint screen was open: taking a
-   part off, or undoing an added one, is his choice – but never none); the picture still moves (the frame loop is alive); a tap still
+   robots are all still there – in the garage or its recycle bin – with all their parts (fewer only after the build
+   or paint screen was open: taking a part off, or undoing an added one, is his choice – but never none; a robot may
+   leave the bin only when it is full: it keeps the last 5); the garage is never empty; the picture still moves (the frame loop is alive); a tap still
    works (the gear's "hold me" message); memory, page elements and listeners don't keep growing.
    New action: add an entry to ACTIONS (when it fits, how often, the touches it makes). */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { openChrome, newPage, waitReady } from './browser.mjs';
 import { createRng } from '../src/core/rng.js';
-import { KEY } from '../src/core/save.js';
+import { KEY, BIN_SIZE } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 
 const OUT = fileURLToPath(new URL('./out/monkey/', import.meta.url));
 const SIZES = [[1180, 820], [820, 1180], [1024, 768], [768, 1024], [1366, 1024]];   // iPads, landscape and portrait
 const CHECK_EVERY = 6000;            // ms between health checks
 const DRIVE_EVERY = 12000;           // ms between "the robot is not lost" checks in the hall
-const NEVER_TAP = ['#errorsClear'];  // would empty the error log the checks read
+const NEVER_TAP = ['#errorsClear', 'send='];   // would empty the error log the checks read; would open the system's share sheet
 const MEMORY = { heap: 60e6, nodes: 1500, listeners: 600 };   // how much each may grow over what it was after the warm-up
                                      // (measured: the hall adds about 6 MB, 150 elements and 60 listeners, once)
 const WARM_UP = 3;                   // memory is first noted at this check (the hall and physics load once)
@@ -47,9 +49,10 @@ class Failure extends Error {}
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 /**
- * What the player could touch right now: { place ('title', 'shop', 'hall'), show (the opening show plays), veil, menu, paint, build and
- * wires (open or not), w, h,
- * buttons: [{ name, x, y, w, h }] } – only buttons that are really on top at their middle, so a tap would reach them.
+ * What the player could touch right now: { place ('title', 'shop', 'hall'), show (the opening show plays), veil, menu, paint, build,
+ * wires and garage (open or not), w, h, name (where the garage's name field is, if it shows),
+ * buttons: [{ name, x, y, w, h, garage }] } – only buttons that are really on top at their middle, so a tap would reach
+ * them (garage: the button is in the garage's panel).
  */
 const lookAround = page => page.evaluate(() => {
   const buttons = [];
@@ -59,13 +62,16 @@ const lookAround = page => page.evaluate(() => {
     const top = document.elementFromPoint(x, y);
     if (!top || !(el === top || el.contains(top))) continue;
     const data = Object.entries(el.dataset).map(([k, v]) => `${k}=${v}`).join(',');
-    buttons.push({ name: el.id ? `#${el.id}` : data || el.className, x: r.left, y: r.top, w: r.width, h: r.height });
+    buttons.push({ name: el.id ? `#${el.id}` : data || el.className, x: r.left, y: r.top, w: r.width, h: r.height, garage: !!el.closest('#garage') });
   }
+  const field = document.getElementById('garageName'), f = field?.getBoundingClientRect();
   return {
     place: document.body.dataset.place ?? 'title', show: !!document.body.dataset.show, veil: !document.getElementById('veil').hidden,
     menu: !document.getElementById('menu').hidden, paint: document.getElementById('paint')?.hidden === false,
     build: document.getElementById('build')?.hidden === false,
     wires: document.getElementById('wires')?.hidden === false,
+    garage: document.getElementById('garage')?.hidden === false,
+    name: f?.width > 4 && field.checkVisibility() ? { x: f.left, y: f.top, w: f.width, h: f.height } : null,
     w: innerWidth, h: innerHeight, buttons,
   };
 });
@@ -159,6 +165,17 @@ const ACTIONS = {
       return [['drag', [[x, y], [to[0], Math.min(s.h - 2, to[1] + 56)]], rng.int(200, 900)]];
     },
   },
+  // the garage: opened now and then; inside it, its own buttons (cards, new robot, bases, copy, share, throw away,
+  // the bin, the name machine); a name typed on the keyboard
+  garageOpen: { weight: 6, when: s => !s.garage && named(s, '#garageOpen').length, make: (s, rng) => [['touch', [inside(named(s, '#garageOpen')[0], rng)], rng.int(40, 120)]] },
+  garageTap: {
+    weight: 30, when: s => s.garage && tappable(s).some(b => b.garage),
+    make: (s, rng) => [['touch', [inside(rng.pick(tappable(s).filter(b => b.garage)), rng)], rng.int(30, 150)]],
+  },
+  typeName: {
+    weight: 3, when: s => s.garage && s.name,
+    make: (s, rng) => [['touch', [inside(s.name, rng)], 60], ['type', rng.pick(['Kalli', 'Þrumu Ýr', 'x'.repeat(30), '  ', 'Bolti 2', '🤖 Vél'])]],
+  },
   // the grown-up menu, rarely (holding the gear); once open, mostly closed again soon
   gear: { weight: 1.5, when: s => named(s, '#gear').length && !s.menu, make: (s, rng) => [['touch', [inside(named(s, '#gear')[0], rng)], 1150]] },
   closeMenu: { weight: 60, when: s => s.menu && named(s, '#menuClose').length, make: (s, rng) => [['touch', [inside(named(s, '#menuClose')[0], rng)], 60]] },
@@ -204,6 +221,7 @@ function createFingers(cdp) {
  *   ['pinch', x, y, from, to, ms]         two fingers round (x, y), from one distance apart to another
  *   ['wheel', x, y, dy, times]            the mouse wheel
  *   ['size', w, h]  ['offline', on]  ['reload']  ['hide']  ['wait', ms]
+ *   ['type', text]                        type on the keyboard (into what has the focus), then Enter
  */
 async function perform(run, [op, ...a]) {
   const { page, fingers } = run;
@@ -240,6 +258,7 @@ async function perform(run, [op, ...a]) {
   else if (op === 'reload') { await page.reload(); await waitReady(page); }
   else if (op === 'hide') await page.evaluate(() => dispatchEvent(new Event('pagehide')));
   else if (op === 'wait') await sleep(a[0]);
+  else if (op === 'type') { await page.keyboard.type(a[0], { delay: 20 }); await page.keyboard.press('Enter'); }
   else if (op === 'check') await check(run);
   else if (op === 'driveCheck') await driveCheck(run);
 }
@@ -275,18 +294,24 @@ async function check(run) {
   const codes = await page.evaluate(() => RA.list().map(e => `${e.code} ${e.detail} ${e.msg}${e.where ? ' @ ' + e.where : ''}`.trim()));
   if (codes.length) throw new Failure(`error codes: ${codes.slice(0, 4).join(' | ')}`);
 
-  // nothing he made is ever lost: every robot seen in the save is still there, with all its parts
-  const robots = await page.evaluate(k => {
-    try { return JSON.parse(localStorage.getItem(k) ?? '{"robots":[]}').robots.map(r => [r.id, r.parts.length]); } catch (e) { return String(e); }
-  }, KEY);
-  if (typeof robots === 'string') throw new Failure(`the save can't be read: ${robots}`);
+  // nothing he made is ever lost: every robot seen in the save is still there (in the garage or its bin), with all its
+  // parts; one may leave the bin only when the bin is full (it keeps the last few); the garage is never emptied
+  const shed = await page.evaluate(([k, bin]) => {
+    try {
+      const s = JSON.parse(localStorage.getItem(k) ?? '{"robots":[]}');
+      return { robots: s.robots.length, all: [...s.robots, ...(s.recycled ?? [])].map(r => [r.id, r.parts.length]), binFull: s.recycled?.length >= bin };
+    } catch (e) { return String(e); }
+  }, [KEY, BIN_SIZE]);
+  if (typeof shed === 'string') throw new Failure(`the save can't be read: ${shed}`);
   const edited = run.edited;                          // the build or paint screen was open: parts may have been taken off
   run.edited = false;
+  if (run.robots.size && !shed.robots) throw new Failure('the garage is empty: every robot is gone from it');
   for (const [id, parts] of run.robots) {
-    const now = robots.find(r => r[0] === id);
+    const now = shed.all.find(r => r[0] === id);
+    if (!now && shed.binFull) continue;
     if (!now || now[1] < (edited ? 1 : parts)) throw new Failure(`robot ${id} with ${parts} parts ${now ? `now has only ${now[1]}` : 'is gone from the save'}`);
   }
-  run.robots = new Map(robots);
+  run.robots = new Map(shed.all);
 
   await unveiled(page);
   const s = await lookAround(page);

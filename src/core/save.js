@@ -15,6 +15,7 @@ import { FONTS, DEFAULT_FONT } from './fonts.js';
 
 export const KEY = 'robotami.v1';
 export const SAVE_VERSION = 1;
+export const BIN_SIZE = 5;                    // robots the garage's recycle bin keeps (src/workshop/garage.js)
 const BACKUP = KEY + '.backup';
 const BROKEN = KEY + '.broken';
 const BACKUP_MARK = 'robotami-backup';        // marks a backup file as ours
@@ -27,7 +28,8 @@ export function freshState() {
     // reducedMotion = calmer camera and effects; mathLevel 1–4 (adaptive start, set in the grown-up menu);
     // font = the reading font's key (src/core/fonts.js)
     settings: { sound: true, volume: 1, vibration: 0, reducedMotion: false, mathLevel: 1, font: DEFAULT_FONT },
-    robots: [],                // his robots (filled from M1 on)
+    robots: [],                // his robots; the first is the one on the assembly pad (src/workshop/garage.js)
+    recycled: [],              // the garage's recycle bin: the last BIN_SIZE robots he threw away, newest first
     lastBackup: '',            // when a grown-up last saved a backup file (ISO time)
     gifts: { opened: [] },     // the ids of the gifts he has opened (src/rewards/gifts.js); an opened gift stays his
   };
@@ -57,7 +59,9 @@ export function upgrade(d) {
     t.mathLevel = Math.round(num(o.mathLevel, 1, 4, t.mathLevel));
     if (Object.hasOwn(FONTS, o.font)) t.font = o.font;
   }
-  if (Array.isArray(d.robots)) s.robots = d.robots.filter(r => isObj(r) && typeof r.id === 'string').slice(0, 12);
+  // every robot is kept, even more than the garage's limit (it is checked where robots are added): never one lost
+  if (Array.isArray(d.robots)) s.robots = d.robots.filter(r => isObj(r) && typeof r.id === 'string');
+  if (Array.isArray(d.recycled)) s.recycled = d.recycled.filter(r => isObj(r) && typeof r.id === 'string').slice(0, BIN_SIZE);
   if (typeof d.lastBackup === 'string' && d.lastBackup.length < 40) s.lastBackup = d.lastBackup;
   // opened gifts: every id-like text is kept, also one this version doesn't know (a save from a newer version)
   if (Array.isArray(d.gifts?.opened)) s.gifts.opened = [...new Set(d.gifts.opened.filter(id => typeof id === 'string' && /^[a-z0-9-]{1,40}$/.test(id)))].slice(0, 400);
