@@ -4,11 +4,11 @@
    panning, always looking at the robot. In the shop it stays in front
    of the robot (it can't swing round behind it into the back wall).
    It can never leave the room: if the spot he chose is behind a wall,
-   the floor or the ceiling, the camera slides in closer along its line
-   of sight instead – like the camera in most 3D games – and goes back
-   out by itself when there is room again. If there is too little room
-   even for that (the robot drove up to a wall the camera is behind),
-   it rises up and looks down over the robot instead.
+   the camera rises (keeping the side it looks from) until the distance
+   he chose fits, and looks down over the robot from there – so backing
+   away always shows more; only if even the steepest look doesn't fit
+   (or the ceiling is in the way) does it slide in closer along its line
+   of sight. It goes back by itself when there is room again.
    When the robot drives (the test hall), follow() gives the camera a
    new point to look at, and it glides after it, keeping its angle
    and distance.
@@ -31,12 +31,13 @@ const UP = new Vector3(0, 1, 0);
 /**
  * view: { target (Vector3), bounds: { min, max } of the room (Vector3), arc: how far it may swing left/right of
  * straight ahead (radians; Infinity = all the way round), eye: where the camera starts (optional), lowest: how far
- * down from straight above it may go (radians; 1.5 = almost level with the robot, the default) }.
+ * down from straight above it may go (radians; 1.5 = almost level with the robot, the default), far: how far out he
+ * may back away (units; 24 unless given) }.
  */
 export function createOrbit(camera, element, view) {
   const controls = new OrbitControls(camera, element);
   Object.assign(controls, {
-    enablePan: false, enableDamping: true, minDistance: 8, maxDistance: 24, minPolarAngle: 0.5, maxPolarAngle: view.lowest ?? 1.5,
+    enablePan: false, enableDamping: true, minDistance: 8, maxDistance: view.far ?? 24, minPolarAngle: 0.5, maxPolarAngle: view.lowest ?? 1.5,
     minAzimuthAngle: -view.arc, maxAzimuthAngle: view.arc,
   });
   // The finger handlers only collect the movement; the camera moves once per frame, in update(), from where he put it.
@@ -65,16 +66,13 @@ export function createOrbit(camera, element, view) {
     dir.subVectors(camera.position, controls.target);
     const distance = dir.length();
     dir.divideScalar(distance);
-    let space = room(dir);
-    if (distance <= space) return;
-    if (space < controls.minDistance) {
-      // too close to a wall: rise up (keeping the side it looks from) until the near distance fits
-      flat.set(dir.x, 0, dir.z).normalize();
-      const rise = Math.min(highest, Math.max(Math.asin(dir.y), Math.acos(Math.min(1, room(flat) / controls.minDistance))));
-      dir.copy(flat).multiplyScalar(Math.cos(rise)).addScaledVector(UP, Math.sin(rise));
-      space = Math.min(controls.minDistance, room(dir));
-    }
-    camera.position.copy(controls.target).addScaledVector(dir, space);
+    if (distance <= room(dir)) return;
+    // a wall in the way: rise up (keeping the side it looks from) until the distance he chose fits, at most to the
+    // steepest look; then slide in if it still doesn't fit
+    flat.set(dir.x, 0, dir.z).normalize();
+    const rise = Math.min(highest, Math.max(Math.asin(dir.y), Math.acos(Math.min(1, room(flat) / distance))));
+    dir.copy(flat).multiplyScalar(Math.cos(rise)).addScaledVector(UP, Math.sin(rise));
+    camera.position.copy(controls.target).addScaledVector(dir, Math.min(distance, room(dir)));
     camera.lookAt(controls.target);
   }
 

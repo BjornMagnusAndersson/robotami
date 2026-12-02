@@ -258,7 +258,7 @@ export async function createShop(renderer) {
     // the camera: aims at the robot, starts a little to the right, stays in the bay, swings at most ~95° to either
     // side; `close` is the close look from the left that the title and the opening show start from
     view: {
-      target: new Vector3(0, 4.2, 0), eye: new Vector3(6.5, 9, 22), close: new Vector3(-5, 6.4, 15), arc: 1.65,
+      target: new Vector3(0, 4.2, 0), eye: new Vector3(6.5, 9, 22), close: new Vector3(-5, 6.4, 15), arc: 1.65, far: 28,
       // the camera keeps clear of the engineer's corner on the right: its shelf stands out to x 20.7, and a camera
       // inside it saw the shelf edge-on as a thin bright line across the picture
       bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1 - 4, ROOM.y1, ROOM.z1) },
