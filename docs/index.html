@@ -2,7 +2,7 @@
 <html lang="is">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-4lTUip/REeBY208ZXH0S9y07v2EU8imECyvyZW461+k=' 'sha256-IXmbdrpaSgFdhzGAOe7lSirJSFeFCeKXnXAFFipNfZY='; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-1uYeDeni9RB2x0PdK+XiwFsis8cuatMr2B1ntYphlUo=' 'sha256-IXmbdrpaSgFdhzGAOe7lSirJSFeFCeKXnXAFFipNfZY='; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080d">
 <title>RobotAmI</title>
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="RobotAmI">
-<link rel="stylesheet" href="assets/app-PPY356IU.css">
+<link rel="stylesheet" href="assets/app-JNJDBHAG.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -130,6 +130,7 @@
     'RA-G01': ['Þrívíddin fór ekki í gang', '3D could not start (neither WebGPU nor WebGL2). startRenderer in src/gfx/renderer.js.'],
     'RA-G02': ['Þrívíddin datt út', 'The graphics device was lost (memory pressure) and the game restarts it. src/gfx/renderer.js.'],
     'RA-G03': ['Prófunarsalurinn opnaðist ekki', 'The test hall (its scene, the robot or their physics) could not be built; the game stays in the workshop. openHall in src/main.js, src/scenes/testdrive.js.'],
+    'RA-G04': ['Mynd af hlut teiknaðist ekki', 'The picture of a part for the tray of the build screen could not be made; its tile shows no picture. Detail = part id. src/workshop/pictures.js.'],
     // D: parts
     'RA-D01': ['Hlutur teiknaðist ekki', 'A part failed to build and is left out. Detail = part id; its build() in src/parts/.'],
     // F: physics
@@ -208,8 +209,8 @@
   root.addEventListener('error', e => { if (e.target && /^(SCRIPT|LINK)$/.test(e.target.tagName)) report('RA-A06', e.target.src || e.target.href); }, true);
 
   const RA = {
-    build: '6fa526a127',         // filled in by tools/build.mjs: a fingerprint of the built page
-    version: '0.2.5',        // filled in by tools/build.mjs from package.json
+    build: '788a15dae7',         // filled in by tools/build.mjs: a fingerprint of the built page
+    version: '0.3.0',        // filled in by tools/build.mjs from package.json
     codes: CODES, report, guard, list, asText,
     /** Remove every entry (the "Hreinsa" button in the grown-up menu). */
     clear() { save([]); },
@@ -219,7 +220,7 @@
   root.RA = RA;
 })(window);
 </script>
-<script type="module" src="assets/game-C6ONE64P.js"></script>
+<script type="module" src="assets/game-JPSUZJ2M.js"></script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg =>
   reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'redundant') RA.report('RA-A04', 'install'); }); })
 ).catch(e => RA.report('RA-A04', '', e)));</script>

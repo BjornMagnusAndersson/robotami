@@ -332,10 +332,21 @@ try {
   // 14. the paint screen: Byrja → Mála → a gem paints the whole robot and saves it under its own id
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
-  /** The paints of the saved robot's parts (after the game's short save delay), and the robot's id. */
-  const savedPaint = async () => {
+  /**
+   * The paints of the saved robot's parts, and the robot's id – read after the game's short save delay. With `want`
+   * (a test on the result) it keeps reading for up to 5 s until the test holds, so a busy computer's slower save isn't
+   * mistaken for a wrong one; a save that never comes still fails the check that follows.
+   */
+  const savedPaint = async (want = null) => {
     await page.waitForTimeout(500);
-    return page.evaluate(k => { const r = JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0]; return r ? { id: r.id, parts: r.parts.map(p => ({ n: p.n, ...p.paint })) } : null; }, KEY);
+    /** The saved robot's paints now. */
+    const read = () => page.evaluate(k => { const r = JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0]; return r ? { id: r.id, parts: r.parts.map(p => ({ n: p.n, ...p.paint })) } : null; }, KEY);
+    let robot = await read();
+    for (let waited = 0; want && !(robot && want(robot)) && waited < 5000; waited += 100) {
+      await page.waitForTimeout(100);
+      robot = await read();
+    }
+    return robot;
   };
   /** Tap a colour (slot main / metal / stripe) or, with slot 'pattern', a stripe pattern ('' = none) in the paint panel. */
   const tapPaint = (slot, key) => page.click(slot === 'pattern' ? `#paint [data-pattern="${key}"]` : `#paint [data-slot="${slot}"][data-key="${key}"]`);
@@ -354,7 +365,8 @@ try {
     'the panel names the colour and marks it');
   await page.click('#paint [data-tab="metal"]');
   await tapPaint('metal', 'copper');
-  ok((await savedPaint()).parts.every(p => p.metal === 'copper' && p.main === 'ruby'), 'a metal disc changes the metal and leaves the gem coat');
+  const copper = r => r.parts.every(p => p.metal === 'copper' && p.main === 'ruby');
+  ok(copper(await savedPaint(copper)), 'a metal disc changes the metal and leaves the gem coat');
   ok(await page.locator('#paint .locked').count() === 7 && await page.locator('#paint .locked:not([disabled])').count() === 0
     && await page.locator('#paint [data-key="stardust"], #paint [data-tab="glow"]').count() === 0,
     'the gift metals and stripe patterns are shown locked; the gift coats and the lights tab are not there yet');
@@ -377,8 +389,9 @@ try {
     `a tap on the robot chooses a part (${n}: ${await page.locator('#paintPart').textContent()})`);
   await page.click('#paint [data-tab="main"]');
   await tapPaint('main', 'sapphire');
-  robot = await savedPaint();
-  ok(robot.parts.every(p => (p.main === 'sapphire') === (p.n === n)), `only the chosen part is repainted (${robot.parts.map(p => p.main)})`);
+  const onlyChosen = r => r.parts.every(p => (p.main === 'sapphire') === (p.n === n));
+  robot = await savedPaint(onlyChosen);
+  ok(onlyChosen(robot), `only the chosen part is repainted (${robot.parts.map(p => p.main)})`);
   await page.click('#paintAll');
   ok(await page.locator('#paintPart').isHidden() && await page.locator('#paintAll').getAttribute('aria-pressed') === 'true', '"Allt" goes back to the whole robot');
 
