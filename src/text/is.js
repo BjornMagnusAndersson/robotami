@@ -78,6 +78,8 @@ export const T = {
 
   // the workshop's button to the test hall, and the drive buttons there (labels for screen readers, short captions)
   test: 'Prófa',                                    // CHECK
+  zoomIn: 'Nær',                                    // CHECK  the magnifier button (for screen readers): "nearer"
+  zoomOut: 'Fjær',                                  // CHECK  the same button when a tap backs away: "further away"
   drive: {
     up: 'Áfram',                                    // CHECK
     down: 'Aftur á bak',                            // CHECK

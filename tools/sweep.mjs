@@ -51,8 +51,8 @@ async function holdPart(page) {
 const PHONE_TOUR = [
   ['title', async () => {}],
   ['shop', page => start(page)],
-  ['hannes-name', async page => { await page.click('#hannesName'); }],
-  ['paint', async page => { await page.click('#hannesName'); await page.click('#paintOpen'); await page.click('#paint [data-key="sapphire"]'); }],
+  ['hannes-name', async page => { await page.click('#hannesOrb'); }],     // (on a phone his name shows with his panel)
+  ['paint', async page => { await page.click('#hannesOrb'); await page.click('#paintOpen'); await page.click('#paint [data-key="sapphire"]'); }],
   ['paint-stripes', async page => { await page.click('#paint [data-tab="stripe"]'); await page.click('#paint [data-pattern="chevron"]'); }],
   ['build-tray', async page => { await page.click('#paintOpen'); await openBuild(page); }],
   ['build-drag', holdPart],
@@ -72,6 +72,7 @@ const PHONE_TOUR = [
   ['hall', page => settled(page, 'hall')],
   ['hall-driving', async page => { await holdDrive(page, 'up', 1200); await holdDrive(page, 'right', 500); await holdDrive(page, 'armDown', 600); }],
   ['hall-dance', async page => { await page.click('#drive .planet[data-planet="moon"]'); await page.click('#dance'); }],
+  ['hall-magnifier', page => page.click('#zoom')],
 ];
 
 // the tours: per screen size, the stops in order – a picture's name and what to do before it is taken
@@ -96,6 +97,7 @@ const TOURS = [
     ['hall-side-near', async page => { await orbit(page, 450, -300); await zoom(page, 16); }],
     ['hall-from-above', page => orbit(page, 0, 900)],
     ['hall-start-again', page => page.click('#reset')],
+    ['hall-magnifier', page => page.click('#zoom')],
   ]],
   [PORTRAIT, [
     ['title-portrait', async () => {}],

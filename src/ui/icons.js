@@ -19,6 +19,9 @@ const palm = '<path d="M16 37h16v6H16ZM20 37v-4.5h8V37"/>';
 /** A bowling pin standing with its middle at x (for the "tidy the toys" icon). */
 const pin = x => `<path class="f" d="M${x} 44c-3.6 0-4-7-2-12.5s1.4-8 .3-10.5a3.6 3.6 0 1 1 3.4 0c-1.1 2.5-1.7 5 .3 10.5s1.6 12.5-2 12.5Z"/>`;
 
+/** A magnifier: a round glass with a handle (the zoom button; its + or − goes in the glass). */
+const lens = '<circle cx="20" cy="20" r="14.5"/><path class="thick" d="M31 31l11.5 11.5"/>';
+
 /** A fat arrow that comes up from below and bends round to the left (turn left on the spot). */
 const turn = '<path class="thick" d="M35 42V26a11 11 0 0 0-11-11h-7"/><path class="f" d="M19 3.5L5 15l14 11.5Z"/>';
 
@@ -99,6 +102,9 @@ export const ICONS = {
   slots: '<rect x="3" y="11" width="35" height="27" rx="5"/><path d="M15 11v27M26 11v27M38 20h5V9"/><circle class="f" cx="43" cy="7" r="3.5"/><path class="thick" d="M7 22h4M18.5 22h4M30 22h4"/><path d="M7 29h4M18.5 29h4M30 29h4"/>',
   pencil: '<path d="M32 7l9 9-24 24-11 2 2-11Z"/><path d="M27 12l9 9"/>',
   unknown: '<circle cx="24" cy="24" r="19"/><path class="thick" d="M17.5 19a6.5 6.5 0 1 1 9.5 5.8c-2 1-3 2.4-3 4.7v1"/><circle class="f" cx="24" cy="36.5" r="2.8"/>',
+  // the magnifier button: a tap goes nearer (+) or further away (−)
+  zoomIn: `${lens}<path class="thick" d="M20 13v14M13 20h14"/>`,
+  zoomOut: `${lens}<path class="thick" d="M13 20h14"/>`,
   // a speech bubble with a round arrow in it: "say it again"
   again: '<path d="M9 7h30a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H23l-10 8v-8H9a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4Z"/><path class="thick" d="M31 21a7 7 0 1 1-2.6-5.4"/><path class="f" d="M32.5 10.5l.6 8.4-8.2-1.6Z"/>',
   // a sleepy Z, z, z rising: "have a rest"

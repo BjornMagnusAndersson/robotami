@@ -41,6 +41,7 @@ import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
 import { createGarage } from './ui/garage.js';
+import { createZoom } from './ui/zoom.js';
 import { createPictures } from './workshop/pictures.js';
 import { padReady, freshId } from './workshop/garage.js';
 import { starterRobot } from './parts/starter.js';
@@ -167,6 +168,7 @@ async function boot() {
   /** @type {{ shop: Place, hall?: Place }} */
   const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later()], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   let here = places.shop, moving = false;
+  const zoom = createZoom(() => here.orbit);            // the magnifier button works the camera of the place he is in
   /**
    * Build the picture pipeline of the place we are in, at the quality tier's settings (the old one is freed first),
    * and warm it up with everything in the place, in turn (gfx/line.js): until it is ready nothing is drawn – the last
@@ -337,8 +339,9 @@ async function boot() {
       glide.k = Math.min(1, intro.running ? Math.max(glide.k, intro.progress) : glide.k + dt * 2);
       places.shop.orbit.place(glide.eye.lerpVectors(glide.from, shop.view.eye, smooth(glide.k)));
     }
-    if (here === places.shop) build.update(dt);       // before the camera: the build screen may move it
+    if (here === places.shop) build.update(dt);
     here.orbit.update(dt);
+    zoom.update();
     if (shake > 0) {                                   // ~80 ms, a few millimetres; the camera control resets it next frame
       camera.position.y += Math.sin(timer.getElapsed() * 90) * shake * 0.08;
       shake = Math.max(0, shake - dt * 12);

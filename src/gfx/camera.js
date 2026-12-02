@@ -20,12 +20,19 @@
    the place allows (B-034).
    A show can move the camera itself for a while with place() (the
    opening show glides it from a close look out to the shop's view).
+   zoomTo() glides it nearer to the robot or further away, keeping the
+   angle (the magnifier button: one finger is enough; the build screen:
+   a grown robot must fit). He can turn the camera meanwhile; a pinch
+   or place() ends the glide.
    --------------------------------------------------------------- */
 import { Box3, Ray, Vector3 } from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { smooth } from '../core/ease.js';
 
 const MARGIN = 1.2;            // keep this far (units) from walls, floor and ceiling
 const FOLLOW = 4;              // how quickly the camera catches up with a moving robot (per second; higher = snappier)
+const NEAR = 13;               // the magnifier's close look: this far from the robot (units)
+const GLIDE = 0.5;             // seconds a glide nearer or further away takes
 const UP = new Vector3(0, 1, 0);
 
 /**
@@ -54,6 +61,8 @@ export function createOrbit(camera, element, view) {
   const highest = Math.PI / 2 - controls.minPolarAngle;      // the steepest the camera may look down (radians)
   let roomSide = 0, roomBottom = 0;                          // how much more of the screen (0–1) a panel covers on the right than on the left, and at the bottom
   let tilt = 0;                                              // how far the camera looks down below the robot for a panel at the bottom (radians)
+  /** @type {{ from: number, to: number, k: number } | null} */
+  let glide = null;                                          // gliding nearer or further away: between these distances, k of the way (0–1)
 
   /** How far the camera can go from the robot in direction d before it leaves the room. */
   function room(d) {
@@ -76,8 +85,29 @@ export function createOrbit(camera, element, view) {
     camera.lookAt(controls.target);
   }
 
+  /** Glide to this distance from the robot (units, within what the place allows), keeping the angle. */
+  function zoomTo(distance) {
+    glide = { from: wanted.distanceTo(controls.target), to: Math.min(Math.max(distance, controls.minDistance), controls.maxDistance), k: 0 };
+  }
+
+  /** True when the camera is nearer to the robot than the middle of its range – or is gliding to such a spot. */
+  const isNear = () => (glide ? glide.to : wanted.distanceTo(controls.target)) < (controls.minDistance + controls.maxDistance) / 2;
+
+  /** One frame of a glide nearer or further away: the camera keeps its line of sight and takes the next distance. */
+  function glideOn(dt) {
+    glide.k = Math.min(1, glide.k + dt / GLIDE);
+    dir.subVectors(camera.position, controls.target).setLength(glide.from + (glide.to - glide.from) * smooth(glide.k));
+    camera.position.copy(controls.target).add(dir);
+    if (glide.k === 1) glide = null;
+  }
+
   return /** @satisfies {Sealed} */ ({
     controls,
+    zoomTo,
+    /** True when the next tap on the magnifier backs away (the camera is near, or on its way there). */
+    get near() { return isNear(); },
+    /** The magnifier button: glide in to a close look at the robot, or – when near already – back out to the far view. */
+    zoomFlip() { zoomTo(isNear() ? controls.maxDistance : NEAR); },
     /** Look at a new point from now on (the robot as it drives); the camera glides after it. */
     follow(point) { goal.copy(point); },
     /**
@@ -87,8 +117,8 @@ export function createOrbit(camera, element, view) {
      */
     makeRoom(right, bottom, left = 0) { roomSide = right - left; roomBottom = bottom; },
     /** Put the camera at `eye` (a Vector3), as if he had turned it there himself (it still looks at the robot). */
-    place(eye) { wanted.copy(eye); },
-    /** Call once per frame (dt = seconds since the last one): follow, apply the finger's movement, stay inside the room. */
+    place(eye) { wanted.copy(eye); glide = null; },
+    /** Call once per frame (dt = seconds since the last one): follow, glide, apply the finger's movement, stay inside the room. */
     update(dt) {
       camera.position.copy(wanted);
       const ease = 1 - Math.exp(-FOLLOW * dt), tan = Math.tan((camera.fov * Math.PI) / 360);
@@ -101,7 +131,10 @@ export function createOrbit(camera, element, view) {
       move.subVectors(goal, controls.target).multiplyScalar(ease);
       controls.target.add(move);
       camera.position.add(move);
+      if (glide) glideOn(dt);
+      const chosen = camera.position.distanceTo(controls.target);
       turnAndZoom();
+      if (glide && Math.abs(camera.position.distanceTo(controls.target) - chosen) > 1e-3) glide = null;   // he pinched: his zoom counts
       wanted.copy(camera.position);
       fitInRoom();
       // a panel at the bottom: tilt the camera down just enough that the robot stands in the middle of the free part

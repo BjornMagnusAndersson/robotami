@@ -48,7 +48,6 @@ import { createMotion } from '../workshop/motion.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
-const ZOOM_TIME = 1.2;                // seconds the camera may take to back away so a grown robot fits
 const MENU = { turn: 'spin', mirror: 'mirror', remove: 'remove', info: 'info' };     // the round menu: what each button does, its icon
 const FIRST_TAB = 'tool';             // the tab the tray opens on (arms and claws: the most fun to add), if it has parts
 const FAMILY_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', tool: 'clawOpen', sensor: 'glow', look: 'star' };
@@ -101,7 +100,6 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   let menuEdge = 0;                 // how far the round menu reaches from its middle (pixels): its buttons stand --r across
                                     // and --r down from it (build.css, phone.css), their words hang under them
   let show = null;                  // the assembly show of the last change (it may still be playing)
-  let zoom = null;                  // the camera backing away so a grown robot fits: { to (distance), left (seconds) }
 
   /** Show a piece of state on the panel as a data- attribute (null takes it away). */
   const state = (name, value) => { if (value === null) delete tray.dataset[name]; else tray.dataset[name] = value; };
@@ -383,7 +381,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     const w = beside ? 1 - r.right / innerWidth : 1, h = beside ? 1 : Math.max(0.3, r.top / innerHeight);
     const fov = (Math.atan(Math.tan((camera.fov * Math.PI) / 360) * h) * 360) / Math.PI;
     const need = Math.min(orbit.controls.maxDistance, fitDistance(ball.radius, fov, (camera.aspect * w) / h));
-    if (need > camera.position.distanceTo(orbit.controls.target) + 0.1) zoom = { to: need, left: ZOOM_TIME };
+    if (need > camera.position.distanceTo(orbit.controls.target) + 0.1) orbit.zoomTo(need);
   }
 
   /** The robot on the pad was built again (a change, an undo): the holograms, menu and buttons follow it. */
@@ -480,7 +478,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
       if (def) return { level: 'info', key: doesOf(def), icon: 'info', act: () => { if (menuN === n) showMotion(n); } };
       return { level: 'info', key: 'buildTip', icon: 'build', target: pointAt(tiles) };
     },
-    /** Every frame (in the shop): the holograms move, the round menu follows its part, the camera backs away if it must. */
+    /** Every frame (in the shop): the holograms move, the round menu follows its part. */
     update(dt) {
       holograms.update(dt);
       motion.update(dt);
@@ -489,12 +487,6 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
       if (menuN !== null) placeMenu();
       const busy = !!show?.running;
       if (busy !== ('busy' in tray.dataset)) state('busy', busy ? '' : null);
-      if (zoom) {
-        const d = camera.position.distanceTo(orbit.controls.target), next = d + (zoom.to - d) * Math.min(1, dt * 5);
-        orbit.place(eye.subVectors(camera.position, orbit.controls.target).setLength(next).add(orbit.controls.target));
-        zoom.left -= dt;
-        if (zoom.left <= 0 || Math.abs(zoom.to - next) < 0.05) zoom = null;
-      }
     },
   });
 }
