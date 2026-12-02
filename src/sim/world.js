@@ -22,6 +22,10 @@ export const GRAVITY = 98.1;          // units per second², straight down
 export const PLANETS = { earth: GRAVITY, moon: 16.2, mars: 37.1 };
 export const UNITS_PER_METRE = 10;
 export const STEP = 1 / 60;           // seconds per physics step
+// The solver works this many extra rounds on a toy and on whatever touches it (a robot's claw holding it, a crate on
+// a crate): with only the world's 4 a pin held in a claw shook and crept out (B-041); with 8 it lies still. A robot
+// that touches no toy drives as before, and a sleeping toy costs nothing
+const TOY_ROUNDS = 4;
 const WILD = 400;                     // a body further than this from the middle (40 m) has flown off
 
 let ready = null;
@@ -79,7 +83,7 @@ export async function createWorld() {
      */
     addLoose({ shape, pos, yaw = 0, mass, friction = 0.6, bounce = 0, damping = 0 }) {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...pos).setRotation(quaternion([0, yaw, 0]))
-        .setAngularDamping(damping).setLinearDamping(damping * 0.3));
+        .setAngularDamping(damping).setLinearDamping(damping * 0.3).setAdditionalSolverIterations(TOY_ROUNDS));
       const shapes = [shape].flat();
       for (const { type, size, r, h, at = [0, 0, 0] } of shapes) {
         const desc = type === 'box' ? RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)

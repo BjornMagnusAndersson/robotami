@@ -64,9 +64,10 @@ function colliderDesc(RAPIER, c) {
         : RAPIER.ColliderDesc.capsule(c.h / 2, c.r);
   const t = new Vector3(), q = new Quaternion();
   c.matrix.decompose(t, q, new Vector3());
-  // friction: the slipperier of the two surfaces wins, so a slippery caster stays slippery on any floor
-  return desc.setTranslation(t.x, t.y, t.z).setRotation(q).setMass(c.mass)
-    .setFriction(c.friction ?? 0.8).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
+  // friction: the slipperier of the two surfaces wins, so a slippery caster stays slippery on any floor – except a
+  // rubber grip pad, which grips whatever it touches
+  const rule = c.pad ? RAPIER.CoefficientCombineRule.Max : RAPIER.CoefficientCombineRule.Min;
+  return desc.setTranslation(t.x, t.y, t.z).setRotation(q).setMass(c.mass).setFriction(c.friction ?? 0.8).setFrictionCombineRule(rule);
 }
 
 /** How far a collider shape placed by matrix m reaches from its middle along the world's axis k (0 = x, 1 = y, 2 = z). */
@@ -244,7 +245,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   remember(); poses.settle();
 
   const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by clearance()
-  const spin = new Vector3(), axis = new Vector3(), facing = new Quaternion();
+  const spin = new Vector3(), axis = new Vector3(), facing = new Quaternion(), held = new Quaternion();
   return {
     /** The main body (the root part's group). It changes when the robot is reset. */
     get main() { return list[0].body; },
@@ -283,6 +284,19 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       servo.target = to;
       servo.joint.configureMotorPosition(to, servo.hold.stiff, servo.hold.damp);
       list[0].body.wakeUp();
+    },
+
+    /**
+     * How far the moving piece of body `key` ('n:link') has turned against the body it hangs on, about its joint's
+     * axis: radians from −π to π, 0 = as built (0 for a body without a joint).
+     */
+    angle(key) {
+      const e = byKey.get(key);
+      if (!e?.b.joint) return 0;
+      const p = byKey.get(e.b.parent).body.rotation(), c = e.body.rotation(), a = e.b.joint.axis;
+      held.set(p.x, p.y, p.z, p.w).invert().multiply(facing.set(c.x, c.y, c.z, c.w));
+      const along = held.x * a.x + held.y * a.y + held.z * a.z;
+      return 2 * Math.atan2(held.w < 0 ? -along : along, Math.abs(held.w));
     },
 
     /**

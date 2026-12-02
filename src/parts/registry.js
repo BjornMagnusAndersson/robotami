@@ -31,7 +31,8 @@ export const FAMILIES = ['brain', 'power', 'chassis', 'mover', 'tool', 'sensor',
 export const POWER = ['none', 'motor', 'servo', 'claw', 'tool', 'light', 'sensor', 'source'];
 export const JOINTS = ['motor', 'servo', 'finger', 'spin'];
 // collider shapes: box { size: [w, h, d] }, ball { r }, cylinder { r, h } and capsule { r, h } stand on +Y;
-// every shape can have pos [x, y, z] and rot [x, y, z] (radians), and friction (default 0.8)
+// every shape can have pos [x, y, z] and rot [x, y, z] (radians), and friction (default 0.8); pad: true makes it a
+// rubber grip pad (its own friction counts whatever it touches; otherwise the slipperier surface wins)
 export const SHAPES = ['box', 'ball', 'cylinder', 'capsule'];
 
 /** Every part of the catalogue, by id. @type {Map<string, PartDef>} */

@@ -82,6 +82,23 @@ export const BUILDS = {
     wires: [1, 4, 6, 7].map(to => ({ from: 3, to })),
   }),
   /**
+   * A crate lifter (B-042, the obvious build for a crate): the starter robot with the claw swapped for a gripper, turned a
+   * quarter turn on the short arm's end so its jaws close left–right round a crate's sides (unturned they close in the
+   * arm's swing plane). The battery feeds the car, the servo and the gripper.
+   */
+  crateArm: () => ({
+    id: 'crate-arm', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: { main: 'topaz', metal: 'gunmetal', stripe: null } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 },
+      { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0, paint: { main: 'topaz', metal: 'steel', stripe: null } },
+      { n: 6, part: 'gripper', on: [5, 'end'], turn: 1 },
+    ],
+    wires: [1, 4, 6].map(to => ({ from: 3, to })),
+  }),
+  /**
    * A face gripper (a player's robot): the 3-wheeler with a brain on top, the battery on the brain's back, a turntable
    * on the brain's ear and a gripper on the car's front, right under the face: its cable must go round the head's
    * side, not over the eyes.
