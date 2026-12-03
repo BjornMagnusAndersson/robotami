@@ -23,8 +23,8 @@ import { branchOf } from './edit.js';
 
 export const TIP_WAIT = 20;              // seconds without a change before Hannes says the robot would tip
 
-/** True for an arm: a part of the Armar tab without moving pieces of its own. @param {PartDef} def */
-export const isArm = def => tabOf(def) === 'arm' && !Object.keys(def.links).length;
+/** True for an arm: a part of the Armar tab with no motor of its own (a servo moves it). @param {PartDef} def */
+export const isArm = def => tabOf(def) === 'arm' && def.power === 'none';
 
 /**
  * The next small goal for a saved robot: a key of T.hannesSays (see the top of this file). tips = the weight view

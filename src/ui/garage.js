@@ -34,7 +34,7 @@ import { PARTS } from '../parts/registry.js';
 import { encodeRobot, decodeRobot } from '../core/share.js';
 import {
   MAX_ROBOTS, freshId, canBuild, bases, partCount, cleanName, freeName, newRobot, copyRobot, owned, toFront, addRobot,
-  throwAway, restore, shelfOrder, machineName,
+  throwAway, restore, shelfOrder, machineName, receive,
 } from '../workshop/garage.js';
 
 const TAP_PX = 12, TAP_MS = 500;       // a finger that moves less and lifts sooner than this tapped
@@ -57,6 +57,7 @@ const any = list => list[Math.floor(Math.random() * list.length)];
  * Build the garage and wire it up. game: { state, persist() }; bench: the workbench (src/workshop/bench.js); hannes:
  * the helper; pictures: the picture maker (src/workshop/pictures.js); orbit: the shop's camera control (to make room
  * for the panel); calm(): true for calm motion; modes: one workshop mode at a time (src/ui/modes.js).
+ * Returns { receive(robot), bringOut(id) }: a robot from a gift joins the garage, and comes onto the pad.
  */
 export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'garageOpen' });
@@ -384,4 +385,33 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
   bench.onChange(showPlate);
   showPlate();
   openButton.innerHTML = `${icon('garage')}<span>${T.garage.open}</span>`;
+
+  return /** @satisfies {Sealed} */ ({
+    /**
+     * A robot that came as a gift joins the garage (named as it came, or 'name 2' when one is called that already):
+     * on the shelf – or, when the garage is full, in the recycle bin (see receive() in garage.js). Saved at once.
+     * Returns where it went: 'garage' or 'bin'.
+     * @param {SavedRobot} robot
+     */
+    receive(robot) {
+      const robots = mine(), done = receive(robots, game.state.recycled, { ...robot, name: freeName(robot.name, names(robots)) });
+      keep(done.robots, done.recycled);
+      if (open) render();
+      return done.where;
+    },
+
+    /**
+     * Bring the robot with this id onto the pad, with the assembly show (Hannes says it is his now) – or, when it waits
+     * in the recycle bin because the garage was full, open the bin and let Hannes say why.
+     * @param {string} id
+     */
+    bringOut(id) {
+      const i = list().findIndex(r => r.id === id);
+      if (i === 0) return;
+      if (i > 0) { keep(toFront(mine(), i)); bring('giftRobot', 'robot'); return; }
+      if (!open) setOpen(true);
+      go('bin');
+      explain('full');
+    },
+  });
 }

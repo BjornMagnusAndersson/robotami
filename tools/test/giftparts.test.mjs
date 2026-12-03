@@ -7,7 +7,14 @@
    - Loftþota (src/sim/boost.js): a boost is a short burst of speed – the tank empties and fills up again only when
      the button is let go; no power, no push; the push fades at the air's speed; the same presses, the same drive;
    - Ljósaborði (src/gfx/eyeglow.js): its lamps are the robot's own lights, dark without power;
-   - Sápukúlublásari and the booster's air (src/gfx/gadgets.js): puffs are let go while they blow, and only then. */
+   - Sápukúlublásari and the booster's air (src/gfx/gadgets.js): puffs are let go while they blow, and only then;
+   - Kolkrabbaarmur (src/parts/tool.js, the bend joint in src/sim/robot.js): a real spring – it bends more under a
+     load – and swung hard it stays in one piece and settles (lifting a pin: tools/test/grab.test.mjs);
+   - Kassafætur (src/parts/mover.js): beside two Hjól the robot stands level, drives and turns; the weight view counts
+     them as feet; on feet alone a robot stands still;
+   - Axlagaddar and Hnoðplata (src/parts/look.js): for show; a part goes on the plate's socket;
+   - the special robot of the 24th (src/parts/ready.js): it drives, its cables are tidy, it stands, and both its
+     tentacles swing down to the floor and back up. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three/webgpu';
@@ -24,7 +31,8 @@ import { LAYOUT } from '../../src/scenes/hall.js';
 import { createRobotLights } from '../../src/gfx/eyeglow.js';
 import { createGadgets } from '../../src/gfx/gadgets.js';
 import { GEMS, GLOWS } from '../../src/gfx/paint.js';
-import { driveFindings, wireFindings } from '../validate.mjs';
+import { driveFindings, wireFindings, cableFindings, tidyFindings } from '../validate.mjs';
+import { balanceOf } from '../../src/workshop/balance.js';
 import { BUILDS } from '../builds.mjs';
 import { ROBOTS } from './robots.mjs';
 
@@ -272,4 +280,114 @@ test('bubbles are blown while the blower has power, air puffs while a booster pu
   assert.equal(blew(air, () => air.update(0.1, null)), true, 'a booster that pushes does');
   air.dispose();
   assert.equal(createGadgets(buildRobot(starterRobot(), () => {}), []).group.children.length, 0, 'a robot without gadgets gets no puffs');
+});
+
+/** The angles of a tentacle's four knuckles (part n) in a robot in physics, radians. */
+const knuckles = (bot, n) => [1, 2, 3, 4].map(i => bot.angle(`${n}:seg${i}`));
+
+test('Kolkrabbaarmur is a real spring: held out sideways it sags a little, with a claw on its tip far more', async () => {
+  /** A box held still in the air with a tentacle on its front (and `tool` on the tentacle's tip): its knuckles after 3 s. */
+  const held = async tool => {
+    const parts = [{ n: 1, part: 'chassis-box' }, { n: 2, part: 'arm-tentacle', on: [1, 'front'], turn: 0 }];
+    if (tool) parts.push({ n: 3, part: tool, on: [2, 'end'], turn: 0 });
+    const w = await createWorld(), bot = addRobot(w, buildRobot({ id: 't', parts }, () => assert.fail('nothing reported')), { pos: [0, 20, 0] });
+    bot.main.setBodyType(w.RAPIER.RigidBodyType.Fixed, true);
+    for (let i = 0; i < 3 / STEP; i++) w.step();
+    const out = { bends: knuckles(bot, 2), wild: bot.isWild() };
+    w.dispose();
+    return out;
+  };
+  const bare = await held(null), loaded = await held('claw');
+  /** How far it bends all along (radians). */
+  const total = k => Math.abs(k.bends.reduce((sum, b) => sum + b, 0));
+  console.log(`  held out sideways it bends ${total(bare).toFixed(2)} rad bare, ${total(loaded).toFixed(2)} rad with a claw on its tip`);
+  assert.ok(total(bare) > 0.02 && total(bare) < 0.3, 'bare, it sags a little under its own weight');
+  assert.ok(total(loaded) > 2 * total(bare), 'a claw on its tip bends it far more');
+  assert.ok(!bare.wild && !loaded.wild);
+});
+
+test('Kolkrabbaarmur swung hard up and down with a claw on its tip stays in one piece, inside its knuckles\' limits, and settles', async () => {
+  const w = await createWorld();
+  w.addFloor(400, 400);
+  const built = buildRobot(BUILDS.tentacleClaw(), () => assert.fail('nothing reported'));
+  const bot = addRobot(w, built, { pos: [0, 0.05, 0] }), limbs = createLimbs(bot, built, STEP), [shoulder] = limbs.joints.arm;
+  const pivots = [1, 2, 3, 4].map(i => built.bodies.find(b => b.key === `5:seg${i}`).frame.elements.slice(12, 15));
+  let over = 0, stretch = 0;
+  /** Run `seconds`, calling each(i) before step i, watching the knuckles' angles and how far apart they are. */
+  const run = (seconds, each) => {
+    for (let i = 0; i < seconds / STEP; i++) {
+      each?.(i);
+      w.step();
+      over = Math.max(over, ...knuckles(bot, 5).map(a => Math.abs(a) - 0.7));
+      for (let k = 1; k < 4; k++) {
+        const a = bot.body(`5:seg${k}`).translation(), b = bot.body(`5:seg${k + 1}`).translation();
+        stretch = Math.max(stretch, Math.abs(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) - Math.hypot(...pivots[k].map((v, j) => v - pivots[k - 1][j]))));
+      }
+    }
+  };
+  for (let swing = 0; swing < 3; swing++) {
+    run(1.2, () => limbs.reach('arm', shoulder.span, shoulder.key));
+    run(1.2, () => limbs.reach('arm', 0, shoulder.key));
+  }
+  run(4, i => bot.drive(i < 120 ? 1 : -1, 0));
+  bot.drive(0, 0);
+  // a claw on a tentacle standing up bobs for a while after hard driving (the servo holds its separate segments more
+  // softly than a stiff arm, which is part of its own disk), then comes to rest
+  run(12);
+  const v = bot.body('5:seg4').angvel();
+  console.log(`  swung and driven: at most ${over.toFixed(2)} rad past a knuckle's limit, joints stretched at most ${stretch.toFixed(3)}`);
+  assert.ok(!bot.isWild(), 'the physics stays calm');
+  assert.ok(over < 0.15, 'the knuckles stay about inside their limits');
+  assert.ok(stretch < 0.1, 'the segments stay together');
+  assert.ok(Math.hypot(v.x, v.y, v.z) < 0.5, 'left alone, it settles');
+  w.dispose();
+});
+
+test('Kassafætur: beside two Hjól a robot stands level, drives and turns; the weight view counts the feet as feet; on feet alone it stands still', async () => {
+  const car = BUILDS.plateCar(), feet = { ...car, parts: car.parts.map(p => (p.part === 'mover-caster' ? { ...p, part: 'mover-feet' } : p)) };
+  assert.deepEqual(await driveFindings(feet), []);
+  const balance = balanceOf(buildRobot(feet, () => assert.fail('nothing reported')));
+  assert.equal(balance.verdict, 'green');
+  assert.ok([1, -1].every(s => balance.support.some(([x, z]) => Math.sign(x) === s && Math.abs(x) > 1 && z > 1)), 'both feet are corners of what it stands on');
+  // a plate on nothing but feet: put down, it stays where it is and upright
+  const w = await createWorld();
+  w.addFloor(400, 400);
+  const bot = addRobot(w, buildRobot({ id: 'f', parts: [{ n: 1, part: 'chassis-plate' }, { n: 2, part: 'mover-feet', on: [1, 'bottom-front'], turn: 0 }, { n: 3, part: 'mover-feet', on: [1, 'bottom-back'], turn: 0 }] }, () => {}), { pos: [0, 0.05, 0] });
+  for (let i = 0; i < 2 / STEP; i++) w.step();
+  const p = bot.main.translation();
+  assert.ok(Math.hypot(p.x, p.z) < 0.05 && upright(bot) > 0.999, 'it stands still on its feet');
+  w.dispose();
+});
+
+test('Axlagaddar and Hnoðplata are for show: no power, no moving pieces; a part goes on the plate\'s socket', () => {
+  for (const id of ['shoulder-spikes', 'plate-riveted']) {
+    const def = PARTS.get(id);
+    assert.ok(def.family === 'look' && def.power === 'none' && !Object.keys(def.links).length, id);
+  }
+  const data = { id: 'p', parts: [{ n: 1, part: 'chassis-box' }, { n: 2, part: 'plate-riveted', on: [1, 'top'], turn: 0 }, { n: 3, part: 'shoulder-spikes', on: [2, 'face'], turn: 0 }] };
+  assert.equal(buildRobot(data, () => assert.fail('nothing reported')).robot.parts.length, 3);
+});
+
+test('the special robot of the 24th drives, its cables are tidy, it stands, and both tentacles swing to the floor and back', async () => {
+  const data = BUILDS.octopus();
+  assert.deepEqual(await driveFindings(data), []);
+  assert.deepEqual(wireFindings(data, PARTS.get), []);
+  const built = buildRobot(data, () => assert.fail('nothing reported'));
+  assert.deepEqual(cableFindings(built), []);
+  assert.deepEqual(tidyFindings(built), []);
+  const balance = balanceOf(built);
+  assert.ok(balance.verdict === 'green' && balance.worst.verdict !== 'red', `it stands, its tentacles anywhere (${balance.verdict}, worst ${balance.worst.verdict})`);
+  const w = await createWorld();
+  w.addFloor(400, 400);
+  const bot = addRobot(w, built, { pos: [0, 0.05, 0] }), limbs = createLimbs(bot, built, STEP);
+  assert.equal(limbs.joints.arm.length, 2, 'two shoulders: the arm buttons pick one');
+  for (const j of limbs.joints.arm) {
+    const tip = () => bot.body(`${j.n === 7 ? 9 : 10}:seg4`).translation().y;
+    for (let i = 0; i < 2.5 / STEP; i++) { limbs.reach('arm', 'floor', j.key); w.step(); }
+    const low = tip();
+    for (let i = 0; i < 2.5 / STEP; i++) { limbs.reach('arm', 0, j.key); w.step(); }
+    assert.ok(low < 1.5 && tip() > 5, `${j.key}: down near the floor (${low.toFixed(2)}) and up high (${tip().toFixed(2)})`);
+  }
+  assert.ok(!bot.isWild() && upright(bot) > 0.95, 'it stays on its wheels and feet');
+  w.dispose();
 });

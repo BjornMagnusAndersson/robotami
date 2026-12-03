@@ -3,7 +3,8 @@
    Days are passed in, so no test depends on today's date. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GIFTS, dayOf, waitingGifts, openGift, isLocked, wrapped } from '../../src/rewards/gifts.js';
+import { GIFTS, dayOf, waitingGifts, openGift, isLocked, wrapped, giftRobot } from '../../src/rewards/gifts.js';
+import { READY } from '../../src/parts/ready.js';
 import { KEY, freshState, upgrade, createStore } from '../../src/core/save.js';
 import { GEMS, METALS, GLOWS, gem, metal, lookOf } from '../../src/gfx/paint.js';
 import { STRIPES, cleanRobot } from '../../src/parts/robot.js';
@@ -31,23 +32,23 @@ test('before 12 December nothing waits; on the 12th the first gift does', () => 
   assert.deepEqual(ids([], '2026-12-12'), ['gift-chrome']);
 });
 
-test('one gift each night from the 12th to the 24th, and a special one on the 24th', () => {
+test('one gift each night from the 12th to the 24th, and two special ones on the 24th: the gold set, then a robot', () => {
   const nights = GIFTS.filter(g => !g.big).map(g => g.from);
   assert.deepEqual(nights, Array.from({ length: 13 }, (_, i) => `2026-12-${12 + i}`));
   const special = GIFTS.filter(g => g.big);
-  assert.equal(special.length, 1);
-  assert.equal(special[0].from, '2026-12-24');
+  assert.deepEqual(special.map(g => [g.id, g.from]), [['gift-gold-set', '2026-12-24'], ['gift-octopus', '2026-12-24']]);
 });
 
 test('missed nights are not lost: on the 15th four gifts wait, oldest first', () => {
   assert.deepEqual(ids([], '2026-12-15'), ['gift-chrome', 'gift-stardust', 'gift-checker', 'gift-eyes']);
 });
 
-test('on the 24th all thirteen and the special one wait, the special one last', () => {
+test('on the 24th all thirteen and the two special ones wait, the special ones last and the robot the very last', () => {
   const all = waitingGifts([], '2026-12-24');
-  assert.equal(all.length, 14);
-  assert.equal(all.at(-1).big, true);
+  assert.equal(all.length, 15);
+  assert.ok(all.at(-1).big && all.at(-2).big);
   assert.equal(all.filter(g => !g.big).length, 13);
+  assert.equal(giftRobot(all.at(-1)), 'octopus');
 });
 
 test('nothing expires: years later every unopened gift still waits', () => {
@@ -100,7 +101,7 @@ test('a paint that a gift gives is locked until that gift is opened; other paint
 });
 
 test('every gift is real: a unique id the save keeps, a valid day, paints and parts that exist, and a card text of at most 7 words', () => {
-  const lists = { gem: Object.keys(GEMS), metal: Object.keys(METALS), stripe: STRIPES, glow: Object.keys(GLOWS), part: PARTS.all().map(d => d.id) };
+  const lists = { gem: Object.keys(GEMS), metal: Object.keys(METALS), stripe: STRIPES, glow: Object.keys(GLOWS), part: PARTS.all().map(d => d.id), robot: Object.keys(READY) };
   const seen = new Set(), given = new Set();
   for (const g of GIFTS) {
     assert.ok(!seen.has(g.id), `${g.id} appears twice`);
@@ -113,7 +114,7 @@ test('every gift is real: a unique id the save keeps, a valid day, paints and pa
       assert.ok(lists[slot]?.includes(key), `${g.id}: ${slot} ${key} exists`);
       assert.ok(!given.has(`${slot}:${key}`), `${g.id}: ${slot} ${key} is given only once`);
       given.add(`${slot}:${key}`);
-      const names = { gem: T.gems, metal: T.metals, stripe: T.stripes, glow: T.glows, part: T.parts }[slot];
+      const names = { gem: T.gems, metal: T.metals, stripe: T.stripes, glow: T.glows, part: T.parts, robot: T.readyRobots }[slot];
       assert.ok(names[key], `${g.id}: ${slot} ${key} has an Icelandic name`);
     }
     const words = (T.gifts[g.id] ?? '').split(/\s+/).filter(Boolean);
@@ -123,7 +124,7 @@ test('every gift is real: a unique id the save keeps, a valid day, paints and pa
 
 test('every gifted paint works on a robot: it is kept, builds its material, and nothing is reported', () => {
   const zone = { size: [2, 1, 2], bevel: 0.2, run: 'z', face: 'y' };
-  for (const { slot, key } of GIFTS.flatMap(g => g.gives).filter(unlock => unlock.slot !== 'part')) {
+  for (const { slot, key } of GIFTS.flatMap(g => g.gives).filter(unlock => !['part', 'robot'].includes(unlock.slot))) {
     const paint = { gem: { main: key }, metal: { metal: key }, stripe: { stripe: { pattern: key, color: 'ruby' } }, glow: { glow: key } }[slot];
     const robot = starterRobot();
     robot.parts = robot.parts.map(p => ({ ...p, paint: { ...p.paint, ...paint } }));
@@ -145,7 +146,7 @@ test('the Christmas gifts (12–24 December) come wrapped in the red ribbon; a g
   assert.equal(wrapped({ id: 'x', from: '2027-12-12', gives: [] }), true, 'any year');
 });
 
-test('the five gift parts come on 14, 19, 21, 22 and 23 December, each with the paint its gift always gave', () => {
+test('the gift parts come on 14, 19, 21, 22 and 23 December, each with the paint its gift always gave – and four with the robot on the 24th', () => {
   const parts = GIFTS.filter(g => g.gives.some(u => u.slot === 'part')).map(g => [g.id, g.from, ...g.gives.map(u => `${u.slot}:${u.key}`)]);
   assert.deepEqual(parts, [
     ['gift-checker', '2026-12-14', 'part:servo-strong', 'stripe:checker'],
@@ -153,13 +154,25 @@ test('the five gift parts come on 14, 19, 21, 22 and 23 December, each with the 
     ['gift-plasma', '2026-12-21', 'part:booster', 'gem:plasma'],
     ['gift-ice', '2026-12-22', 'part:light-bar', 'gem:ice'],
     ['gift-rainbow', '2026-12-23', 'part:bubbles', 'metal:rainbow'],
+    ['gift-octopus', '2026-12-24', 'robot:octopus', 'part:arm-tentacle', 'part:shoulder-spikes', 'part:mover-feet', 'part:plate-riveted'],
   ]);
+});
+
+test('the robot from a gift is built only from parts that exist, every one of its gift parts is in it, and nothing is reported', () => {
+  for (const gift of GIFTS.filter(giftRobot)) {
+    const data = READY[giftRobot(gift)](), reported = [], built = buildRobot(data, (code, detail) => reported.push(`${code} ${detail}`));
+    assert.deepEqual(reported, [], gift.id);
+    assert.equal(built.robot.parts.length, data.parts.length, `${gift.id}: every part is kept`);
+    assert.deepEqual(built.robot.wires, data.wires, `${gift.id}: every wire is kept`);
+    for (const { slot, key } of gift.gives) if (slot === 'part') assert.ok(data.parts.some(p => p.part === key), `${gift.id}: the robot has its ${key}`);
+    assert.equal(gift.gives[0].slot, 'robot', `${gift.id}: the robot comes first`);
+  }
 });
 
 test('a gift part is locked until its gift is opened: it is kept out of the build tray, every other part is in it', () => {
   /** The ids of the parts the tray shows for someone who has opened these gifts (as src/ui/build.js fills it). */
   const tray = opened => trayOf(PARTS.all().filter(d => !isLocked(opened, 'part', d.id))).flatMap(g => g.parts.map(d => d.id));
-  const gifted = ['servo-strong', 'mover-wheel-monster', 'booster', 'light-bar', 'bubbles'];
+  const gifted = ['servo-strong', 'mover-wheel-monster', 'booster', 'light-bar', 'bubbles', 'arm-tentacle', 'shoulder-spikes', 'mover-feet', 'plate-riveted'];
   for (const id of gifted) assert.equal(isLocked([], 'part', id), true, id);
   for (const id of ['mover-wheel', 'claw', 'brain', 'spinner']) assert.equal(isLocked([], 'part', id), false, id);
   assert.deepEqual(tray([]).filter(id => gifted.includes(id)), []);
@@ -179,11 +192,18 @@ test('a robot that has a locked part all the same (a friend sent its code) is ke
   assert.deepEqual(built.robot.wires.at(-1), { from: 3, to: 7 });
 });
 
-test("a gift's token: its part alone, in the gift's new paint, made to fit over the crate; a gift of paints shows each paint", () => {
+test("a gift's token: its robot or its part alone (the part in the gift's new paint), made to fit over the crate; a gift of paints shows each paint", () => {
   for (const gift of GIFTS) {
-    const token = giftToken(gift), part = gift.gives.find(u => u.slot === 'part');
+    const token = giftToken(gift), robot = gift.gives.find(u => u.slot === 'robot'), part = !robot && gift.gives.find(u => u.slot === 'part');
     assert.ok(!part || part === gift.gives[0], `${gift.id}: its part comes first`);
-    assert.equal(token.children.length, part ? 1 : gift.gives.length, gift.id);
+    assert.equal(token.children.length, robot || part ? 1 : gift.gives.length, gift.id);
+    if (robot) {
+      let n = 0;
+      token.traverse(o => { n += o.userData.n === undefined && o.isMesh ? 1 : 0; });
+      const round = new Box3().setFromObject(token).getBoundingSphere(new Sphere());
+      assert.ok(n > READY[robot.key]().parts.length && round.radius > 1.5 && round.radius < 3 && round.center.length() < 0.3, `${gift.id}: the whole robot fits over the crate (radius ${round.radius.toFixed(2)})`);
+      continue;
+    }
     if (!part) continue;
     const used = new Set();
     token.traverse(o => { if (o.isMesh) used.add(o.material); });

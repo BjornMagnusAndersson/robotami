@@ -17,7 +17,8 @@
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
    taps that element, @x,y taps that point of the screen (e.g. a part of the robot).
-   --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it).
+   --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it);
+   --waiting=gift-octopus,… saves every other gift as opened already, so only those wait (with --date on or after their day).
    --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks
    that part up and holds it over the robot, snapped onto a socket (--socket=n:socket chooses which; none: floating free), for the picture.
    --robot=name puts another robot on the pad: an example build from tools/builds.mjs (crane, plateCar … hungryCar, lightningCar …) or a weird
@@ -38,6 +39,7 @@ import { withPaint } from '../src/workshop/repaint.js';
 import { BUILDS, POWER_BUILDS } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
 import { sampleBook } from './diary-sample.mjs';
+import { GIFTS } from '../src/rewards/gifts.js';
 
 const COATS = ['ruby', 'sapphire', 'amethyst', 'citrine', 'turquoise', 'onyx', 'pearl', 'garnet', 'emerald', 'topaz', 'aquamarine', 'rose-quartz'];
 const NAMES = ['Bolta-Bjartur', 'Skrúfu-Sóley', 'Neista-Kalli', 'Króm-Lóa', 'Túrbó-Tóti', 'Gír-Gunna', 'Segul-Siggi', 'Píp-Palli', 'Þrumu-Rúna', 'Kubba-Dóri', 'Stál-Stína', 'Vél-Valdi'];
@@ -60,10 +62,12 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot')) {                   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('waiting')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
-    const state = { ...freshState(), robots: arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : garageOf(Number(arg('robots'))) };
+    const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
+    const waiting = arg('waiting', '').split(',');
+    const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
     await page.evaluate(([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }, [KEY, JSON.stringify(state)]);
   }
   if (flag('diary')) {                                   // a sample diary, written the same way

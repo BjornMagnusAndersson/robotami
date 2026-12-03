@@ -1,12 +1,14 @@
 /* Unit tests for the garage's robot lists (src/workshop/garage.js): new robots, copies, the recycle bin, the 12-robot
-   limit (B-013 and B-003), names, the shelf order – and the save keeping both lists safe (src/core/save.js). */
+   limit (B-013 and B-003), names, the shelf order, a robot from a gift – and the save keeping both lists safe
+   (src/core/save.js). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
 import {
   MAX_ROBOTS, NAME_LENGTH, freshId, canBuild, bases, partCount, cleanName, freeName, newRobot, copyRobot, owned, toFront,
-  addRobot, throwAway, restore, shelfOrder, padReady, machineName,
+  addRobot, throwAway, restore, shelfOrder, padReady, machineName, receive,
 } from '../../src/workshop/garage.js';
+import { READY } from '../../src/parts/ready.js';
 import { BIN_SIZE, freshState, upgrade } from '../../src/core/save.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { buildRobot } from '../../src/parts/build.js';
@@ -86,6 +88,21 @@ test('the recycle bin keeps the last five; the last robot stays; robots come bac
   assert.deepEqual(recycled.map(r => r.id), ['r07', 'r06', 'r04', 'r03']);
   assert.deepEqual(restore(garage(MAX_ROBOTS), recycled, 0), { why: 'full' });
   assert.deepEqual(throwAway(garage(3), [], 1).robots.map(r => r.id), ['r01', 'r03']);
+});
+
+test('a robot from a gift joins the shelf after the others (the pad keeps its robot); with the garage full it waits in the bin', () => {
+  const gift = { ...READY.octopus(), id: 'rg', name: 'Kolkrabbinn' };
+  const some = receive(garage(3), [], gift);
+  assert.equal(some.where, 'garage');
+  assert.deepEqual(some.robots.map(r => r.id), ['r01', 'r02', 'r03', 'rg'], 'last on the shelf: the robot on the pad stays');
+  assert.ok(canBuild(some.robots[3]));
+  const full = receive(garage(MAX_ROBOTS), garage(BIN_SIZE), gift);
+  assert.equal(full.where, 'bin');
+  assert.equal(full.robots.length, MAX_ROBOTS, 'the garage is never made longer than the limit');
+  assert.equal(full.recycled[0].id, 'rg', 'it waits first in the bin …');
+  assert.equal(full.recycled.length, BIN_SIZE, '… which keeps its last five');
+  const room = throwAway(full.robots, full.recycled, 5), back = restore(room.robots, room.recycled, room.recycled.findIndex(r => r.id === 'rg'));
+  assert.equal(back.robots?.[0].id, 'rg', 'with room again it comes back from the bin onto the pad');
 });
 
 test('the shelf keeps its order whichever robot is on the pad', () => {

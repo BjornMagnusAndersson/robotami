@@ -25,8 +25,14 @@
      'finger' a claw finger: a servo with limits
      'spin'   a spinner: spins by itself while its part has power, and
               coasts to a stop when the power goes
+     'bend'   a springy joint nothing drives (a tentacle's segments): a
+              real spring – the further it is bent from how it was
+              built, the harder it pushes back – so a tentacle sags
+              under its own weight and more under a load, and wobbles
+              when the servo it hangs on swings it
    Servos, fingers and spinners can be geared too (their link's
-   strength: a flipper pushes harder than a servo).
+   strength: a flipper pushes harder than a servo; a bend's spring is
+   that much stiffer).
    The robot's own pieces never bump into each other (collision
    groups), so a weird build can't shake itself apart; they do hit the
    floor, walls and other robots.
@@ -52,6 +58,7 @@
    --------------------------------------------------------------- */
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { createPoses } from './poses.js';
+import { isBend } from '../parts/registry.js';
 
 // A wheel motor: its top turning speed (radians per second: a ready car's wheel, radius 1, rolls at 14 units/s = 1.4 m/s,
 // a fast toy) and the most it pushes, stalled (its torque). Driven by the buttons it works like a plain electric motor:
@@ -82,6 +89,12 @@ const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff:
 // 15 units/s at its tip), how hard its motor pushes (it is up to speed in about a tenth of a second, and the robot
 // hardly twists the other way) and how gently it coasts to a stop without power (in about a second and a half)
 const SPIN = { speed: 15, grip: 1000, force: 60, coast: 2 };
+// A bend (for a link of strength 1): a spring's stiffness (torque for each radian it is bent), its damping and the most it
+// pushes. A torque whatever hangs on it, as a real spring: a bare tentacle held out sideways bends ≈ 0.2 rad all along,
+// with a claw on its tip ≈ 0.5. More damping makes Rapier's spring softer as well as calmer. A chain of light segments
+// with a heavy tool on its end is hard for the solver: with the world's 4 rounds its springs gave way far past their
+// limits, so the bodies on bends get `rounds` more
+const BEND = { stiff: 1000, damp: 12, force: 800, rounds: 4 };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const TOUCH = 0.2;                      // tilt(): a piece whose lowest point is this near the ground under it touches it
 const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
@@ -209,7 +222,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     const t = new Vector3(), q = new Quaternion(), s = new Vector3();
     for (const e of list) {
       at.clone().multiply(e.b.frame).decompose(t, q, s);
-      e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q));
+      const bend = !!e.b.joint && isBend(e.b.joint.link);
+      e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q)
+        .setAdditionalSolverIterations(bend ? BEND.rounds : 0));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
     wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false;
@@ -238,6 +253,12 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         joint.configureMotorModel(RAPIER.MotorModel.ForceBased);
         joint.setMotorMaxForce(FREE.drag);
         joint.configureMotorVelocity(0, FREE.grip);
+      } else if (isBend(link)) {
+        const k = link.strength ?? 1;
+        joint.configureMotorModel(RAPIER.MotorModel.ForceBased);   // a torque, as a real spring
+        if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
+        joint.setMotorMaxForce(BEND.force * k);
+        joint.configureMotorPosition(0, BEND.stiff * k, BEND.damp * k);
       } else if (link.joint === 'spin') {
         joint.setMotorMaxForce(SPIN.force * (link.strength ?? 1));
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on

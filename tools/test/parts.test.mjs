@@ -33,8 +33,9 @@ function triangles(obj) {
 
 test('every part follows the part standard and has an Icelandic name', () => {
   assert.deepEqual(parts.map(p => p.id), ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box', 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar',
-    'servo-disk', 'servo-strong', 'mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-wheel-free', 'mover-caster', 'booster', 'arm-short', 'claw', 'arm-long', 'turntable',
-    'gripper', 'scoop', 'flipper', 'spinner', 'light-bar', 'bubbles', 'light', 'horn', 'antenna', 'flag', 'eye-screen']);
+    'servo-disk', 'servo-strong', 'mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-wheel-free', 'mover-caster', 'mover-feet', 'booster', 'arm-short', 'claw', 'arm-long',
+    'arm-tentacle', 'turntable', 'gripper', 'scoop', 'flipper', 'spinner', 'light-bar', 'bubbles', 'light', 'horn', 'antenna', 'flag', 'eye-screen',
+    'shoulder-spikes', 'plate-riveted']);
   for (const def of parts) {
     assert.deepEqual(partProblems(def), [], def.id);
     assert.ok(T.parts[def.id], `${def.id} has a name in is.js`);

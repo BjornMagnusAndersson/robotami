@@ -8,6 +8,7 @@
 import { Group, Vector2 } from 'three/webgpu';
 import { at, roundBox, box, cylinder, roundCylinder, ball, tyre, ring, rod, capsule, lathe, sheet, bolts } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
+import { stripes } from '../gfx/stripes.js';
 import { glow, chase, gem, glass, rubber, eyes, waving } from '../gfx/paint.js';
 import { PARTS } from './registry.js';
 
@@ -292,5 +293,80 @@ PARTS.add({
     face.name = 'eyeScreen';                                                             // one of the robot's own lights (eyeglow.js)
     face.userData.gaze = new Vector2();                                                  // where its eyes look (gadgets.js)
     return bakePiece('eye-screen', monitorShapes, look).add(face);
+  },
+});
+
+/*
+ * Axlagaddar (shoulder spikes, a gift part): three round-tipped toy spikes in a row on a candy dome, on a riveted
+ * metal pad – the big one in the middle, the two smaller ones leaning out. Soft and round at the tips: nothing sharp
+ * (they are for looks, not for hitting). On a servo's disk they turn with the arm, like a shoulder. Paint: main = the
+ * dome and the spikes; metal = the pad, the spikes' collars and the rivets.
+ */
+const SPIKES = [{ x: 0, h: 0.75, lean: 0 }, { x: 0.32, h: 0.55, lean: -0.42 }, { x: -0.32, h: 0.55, lean: 0.42 }];   // place, height, lean out
+const SPIKE_BASE = 0.27;                   // the spikes stand on the dome this high
+
+/** One spike, h tall from its foot, standing up: a fat, bulging cone with a big round tip – a toy's, not a blade's. */
+function spike(paint, h) {
+  const g = new Group(), tip = 0.1;
+  g.add(lathe([[0.2, 0], [0.21, 0.15 * h], [0.17, 0.45 * h], [0.12, 0.75 * h], [0.085, h - tip]], paint.main, 12));
+  g.add(at(ball(tip, paint.main, 10), 0, h - tip, 0));                                   // its round tip
+  g.add(at(roundCylinder(0.23, 0.09, paint.metal, 0.03, 12), 0, 0.03, 0));               // its collar
+  return g;
+}
+
+/** The spikes' shapes: pad, dome, spikes, rivets. */
+function spikeShapes(paint) {
+  const g = new Group();
+  g.add(at(roundCylinder(0.56, 0.14, paint.metal, 0.05, 20), 0, 0.07, 0));               // pad
+  g.add(lathe([[0.48, 0.12], [0.46, 0.2], [0.36, 0.27], [0.12, 0.3]], paint.main, 20)); // dome
+  for (const { x, h, lean } of SPIKES) g.add(at(spike(paint, h), x, SPIKE_BASE - Math.abs(x) * 0.25, 0, 0, 0, lean));
+  g.add(bolts([0, 1, 2, 3, 4, 5].map(i => [Math.cos((i + 0.5) * Math.PI / 3) * 0.47, 0.14, Math.sin((i + 0.5) * Math.PI / 3) * 0.47]), paint.metal, 0.06));
+  return g;
+}
+
+PARTS.add({
+  id: 'shoulder-spikes', family: 'look', mass: 0.15, power: 'none',
+  paint: { main: 'onyx', metal: 'steel', stripe: null },
+  size: [1.25, 1.05, 1.15],
+  sockets: [],
+  collider: [{ type: 'cylinder', r: 0.56, h: 0.3, pos: [0, 0.15, 0] }, { type: 'box', size: [1.1, 0.75, 0.4], pos: [0, 0.65, 0] }],
+  /** The spikes' meshes (no moving pieces). */
+  build: look => bakePiece('shoulder-spikes', spikeShapes, look),
+});
+
+/*
+ * Hnoðplata (riveted plate, a gift part): a square candy armour plate with a raised panel in its middle, held on by
+ * a row of fat metal rivets round its edge. For a robot's sides, front or top; it has a socket in its middle, so
+ * spikes or a light can go on it. Paint: main = the plate and its panel; metal = the rivets; stripe = over the plate.
+ */
+const PLATE = { size: /** @type {Vec3} */ ([1.4, 0.2, 1.4]), bevel: 0.08, run: 'z', face: 'y' };    // the plate (and its stripes' zone)
+const PANEL = 0.1;                        // how far the middle panel stands up from the plate
+
+/** The plate's shapes: plate, raised panel, rivets round the edge. */
+function plateShapes(paint) {
+  const g = new Group(), [w, h] = PLATE.size, edge = w / 2 - 0.15, spots = [];
+  g.add(at(roundBox(...PLATE.size, paint.main, PLATE.bevel, 2), 0, h / 2, 0));           // plate
+  g.add(at(roundBox(0.8, PANEL + 0.06, 0.8, paint.main, 0.06, 2), 0, h + PANEL / 2 - 0.03, 0));    // raised panel
+  for (const t of [-1, -0.5, 0, 0.5, 1]) {
+    for (const [x, z] of [[t * edge, edge], [t * edge, -edge], [edge, t * edge], [-edge, t * edge]]) {
+      if (!spots.some(p => p[0] === x && p[2] === z)) spots.push([x, h, z]);
+    }
+  }
+  g.add(bolts(spots, paint.metal, 0.1));
+  return g;
+}
+
+PARTS.add({
+  id: 'plate-riveted', family: 'look', mass: 0.3, power: 'none',
+  paint: { main: 'emerald', metal: 'steel', stripe: null },
+  stripeZones: ['top'],
+  size: [1.4, 0.35, 1.4],                    // the plate, its raised panel and its rivets' heads
+  sockets: [{ id: 'face', pos: [0, PLATE.size[1] + PANEL, 0], normal: [0, 1, 0], size: 's' }],
+  collider: [{ type: 'box', size: PLATE.size, pos: [0, PLATE.size[1] / 2, 0] }, { type: 'box', size: [0.8, PANEL, 0.8], pos: [0, PLATE.size[1] + PANEL / 2, 0] }],
+  /** The plate's meshes (no moving pieces); its stripes lie over the plate. */
+  build(look) {
+    const g = bakePiece('plate-riveted', plateShapes, look);
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, PLATE), 0, PLATE.size[1] / 2, 0));
+    return g;
   },
 });

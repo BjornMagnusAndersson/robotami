@@ -10,7 +10,8 @@
      crate never glows for a claw (too wide for it every way), but does for a gripper.
    - The glow and the creep: the nearest toy in reach is the one target; the robot creeps while one glows or the claw
      is down.
-   - The same steps give the same result. */
+   - The same steps give the same result.
+   - A tentacle arm (a gift part) with a claw on its tip lifts pins as well as the short arm does. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
@@ -346,4 +347,18 @@ test('the starter robot as it comes, its claw turned a quarter, lifts standing p
   assert.equal(starterRobot().parts.find(p => p.part === 'claw').turn, 1, 'the starter\'s claw comes turned a quarter');
   assert.ok(standing >= 5, 'lowered onto a standing pin up to 0.4 off, it lifts most of them');
   assert.equal(standingUnturned, 0, 'unturned, the fingers close along a standing pin: nothing lifts (the claw grips across)');
+});
+
+test('a tentacle arm (a gift part) with a claw on its tip lifts standing pins: it sags under the claw, but holds what it grabs', async () => {
+  // (the starter robot with the tentacle in its short arm's place; the claw turned a quarter, as the starter's)
+  let n = 0;
+  for (const dx of [-0.4, 0, 0.4]) {
+    for (const dz of [-0.4, 0, 0.4]) {
+      const s = await pickUp(armWith('arm-tentacle', 'claw'), 'pin', dx, dz);
+      n += s.rose ? 1 : 0;
+      s.w.dispose();
+    }
+  }
+  console.log(`  the tentacle with a claw, lowered onto pins up to 0.4 off: it lifts ${n} of 9`);
+  assert.ok(n >= 5, 'lowered onto a standing pin up to 0.4 off, it lifts most of them');
 });

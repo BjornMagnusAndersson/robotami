@@ -75,8 +75,9 @@ export function colliderFindings(def) {
   return gap > COLLIDER_TOL ? [`${def.id}: colliders (${show(shapes.min)} → ${show(shapes.max)}) don't match the mesh (${show(mesh.min)} → ${show(mesh.max)})`] : [];
 }
 
-/** How far a link has turned about its axis against the main body, in radians. */
+/** How far a link has turned about its axis against the main body, in radians (0 for no key: the main body itself). */
 function turned(bot, key, axis) {
+  if (!key) return 0;
   const m = bot.main.rotation(), l = bot.body(key).rotation();
   const rel = new Quaternion(m.x, m.y, m.z, m.w).invert().multiply(new Quaternion(l.x, l.y, l.z, l.w));
   if (rel.w < 0) rel.set(-rel.x, -rel.y, -rel.z, -rel.w);       // the same turn, written the short way round
@@ -86,7 +87,7 @@ function turned(bot, key, axis) {
 /**
  * Motion, in headless physics with the part held still (its fixed piece pinned in the air): wheels spin when driven,
  * a free wheel given a spin by hand turns on (a little slower), spinners spin with power, servos reach an angle, claw
- * fingers reach both limits, and nothing goes wild.
+ * fingers reach both limits, a springy bend flicked by hand springs back and settles, and nothing goes wild.
  */
 export async function motionFindings(def) {
   const links = Object.entries(def.links);
@@ -111,6 +112,18 @@ export async function motionFindings(def) {
       run(0.5);
       if (spin() < 1) out.push(`${def.id} ${name}: it doesn't spin ${link.joint === 'motor' ? 'when driven' : 'with power'} (${spin().toFixed(2)} rad/s)`);
       bot.drive(0, 0);
+      continue;
+    }
+    if (link.joint === 'bend') {
+      // a spring nothing drives: flicked by hand (with nothing weighing it down) it swings, then springs back to how it
+      // was built and settles
+      const g = w.gravity;
+      w.setGravity(0);
+      bot.body(key).setAngvel({ x: axis.x * 6, y: axis.y * 6, z: axis.z * 6 }, true);
+      run(2);
+      w.setGravity(g);
+      const got = turned(bot, key, axis) - turned(bot, link.on ? `1:${link.on}` : null, axis);
+      if (Math.abs(got) > 0.1 || spin() > 0.5) out.push(`${def.id} ${name}: flicked, it doesn't spring back and settle (${got.toFixed(2)} rad, ${spin().toFixed(2)} rad/s after 2 s)`);
       continue;
     }
     const [lo, hi] = link.limits || [-1, 1];
