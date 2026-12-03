@@ -59,9 +59,17 @@
    the same steps, only fewer per second – so it changes nothing.
    Gravity switch: Earth, Moon or Mars pull the robot and the toys;
    the hall always opens on Earth (it is not saved).
-   The play diary (src/core/diary.js) is told of the squares driven and
-   of an arm button held on with the arm as far as it goes; it hears the
-   rest from what Hannes says. Nothing here reads the diary.
+   Picking things up (src/sim/grab.js): a ring of light on the ground
+   under the claw shows where it will close, the nearest toy in its
+   reach glows (src/gfx/aim.js), and while one glows or the claw is down
+   the drive buttons creep, so he can line up. Fingers closed on a toy
+   in the claw's mouth catch it, draw it to the middle and hold it
+   (with a clunk and a flash of the ring) until they open again; its
+   weight still pulls on the arm.
+   The play diary (src/core/diary.js) is told of the squares driven, of
+   an arm button held on with the arm as far as it goes, and of every
+   grab, drop and missed grab; it hears the rest from what Hannes says.
+   Nothing here reads the diary.
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
@@ -77,6 +85,7 @@ import { createLimbs, hanging, strain, STRAIN } from '../sim/limbs.js';
 import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
+import { createGrab, GRAB } from '../sim/grab.js';
 import { createPower, POWER } from '../sim/power.js';
 import { createRunner, SQUARE } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
@@ -84,11 +93,13 @@ import { createWires } from '../gfx/cable.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
 import { createServoGlow } from '../gfx/servoglow.js';
 import { createGadgets } from '../gfx/gadgets.js';
+import { createAim } from '../gfx/aim.js';
 import { createDriveUI } from '../ui/drive.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
+const GRAB_DIARY = { grab: 'grab', drop: 'drop', miss: 'grabMiss' };   // the play diary's kind for each thing the claw does
 const WHIRR_TICKS = 22;                              // the servo sound again after this many steps while it moves
 const BUMP = { drop: 5, ticks: 24 };                 // a felt bump: losing 5 units/s of speed in one step; at most every 0.4 s
 const HELD_TICKS = 120;                              // an arm button held this long (2 s) with the arm as far as it goes: a note in the play diary
@@ -154,6 +165,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
   toys.list.forEach(({ body }, i) => toyPoses.note(i, body));
   toyPoses.settle();
+
+  // picking things up: what each tool (a claw, a gripper) can reach and holds, and its ring and the toy's glow
+  const grab = createGrab(w, bot, built, limbs, toys.list), aim = createAim(grab.tools.length);
+  hall.scene.add(aim.group);
+  const palms = grab.tools.map(t => built.bodies.find(b => b.key === t.palm).node);   // the drawn body each tool's fingers hang on
+  const gripAt = new Vector3(), shellPose = new Object3D();
 
   const wires = createWires(built);
   // the power model: what every part gets from its sources, step by step; the robot's motors read its gains
@@ -305,7 +322,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       runner.step();
       if (!runner.running) dance(false);                                 // danced to the end
     } else {
-      drive(input.forward, input.turn * HAND_SPIN, false);
+      const creep = grab.creep ? GRAB.creep : 1;                         // near a toy, or the claw down: he creeps
+      drive(input.forward * creep, input.turn * HAND_SPIN * creep, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       const there = !!input.arm && reach('arm', input.arm > 0 ? 0 : Infinity, servos[servo]?.key ?? null);   // up or all the way down
       state.held = there && on(servos[servo]?.n) ? state.held + 1 : 0;
@@ -331,6 +349,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       hannes.say('info', 'wild', { icon: 'reset' });
       return;
     }
+    grabbed(grab.step());
     if (toys.step(tick)) scored();
     if (geysir.step(bot, w.gravity)) thrown();
     flying();
@@ -456,6 +475,17 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.driving = driving;
   }
 
+  /**
+   * What the claws did in this step (src/sim/grab.js events): a catch clunks and flashes its ring; every grab, drop and
+   * missed grab goes to the play diary (a grab starts the row of misses again).
+   */
+  function grabbed(events) {
+    for (const e of events) {
+      if (e.kind === 'grab') { feel('snap'); aim.flash(e.tool); diary.ok('grabMiss'); }
+      diary.note(GRAB_DIARY[e.kind], e.toy);
+    }
+  }
+
   /** The ball went into the goal: the goal's lights burst, it feels like a win and Hannes cheers. */
   function scored() {
     hall.fx.goal();
@@ -504,6 +534,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   function reset() {
     halt();
     noteSquares();
+    grab.reset();
     bot.reset(spawn.pos, spawn.yaw);
     limbs.reset();
     boosters.reset();
@@ -517,6 +548,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /** "Raða aftur": every toy back in its place (the robot stays where it is). */
   function tidyToys() {
+    grab.letGo();
     toys.tidy();
     play('success');
   }
@@ -570,6 +602,21 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
+   * Every drawn frame: each tool's ring and plumb line under where the tool is drawn now, in the colour of what closing
+   * it would do, and the glow round the toy in reach (alpha: how far between the last two steps; dt: real seconds).
+   */
+  function drawAim(alpha, dt) {
+    for (let i = 0; i < grab.tools.length; i++) {
+      const tool = grab.tools[i], node = palms[i];
+      gripAt.copy(tool.grip).applyQuaternion(node.quaternion).add(node.position);
+      const state = tool.held >= 0 ? 'held' : tool.target < 0 ? 'idle' : tool.ready ? 'ready' : 'reach';
+      aim.place(i, gripAt, tool.ground, tool.normal, state, dt);
+    }
+    if (grab.target >= 0) toyPoses.place(grab.target, shellPose, alpha);
+    aim.glow(grab.target >= 0 ? hall.toyLooks.shape(grab.target) : null, shellPose, grab.ready ? 'ready' : 'reach', dt);
+  }
+
+  /**
    * Every drawn frame: the power meters (energy, what is asked of each source – or how long its fuse still rests), and
    * the robot's own lights, dim while the power sags and almost dark while no source gives any.
    */
@@ -596,6 +643,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
     gadgets.update(dt * state.pace, power.gains);
     drawToys(alpha);
+    drawAim(alpha, dt);
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));
     ui.squares(Math.floor(state.driven / SQUARE));
     meters();
@@ -630,12 +678,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     get busy() { const { input } = ui; return state.dancing || !!(input.forward || input.turn || input.arm || input.claw || input.boost); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
-    /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs). */
-    later: () => [...glow.rings, ...gadgets.group.children],
+    /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs, the claws' aim marks). */
+    later: () => [...glow.rings, ...gadgets.group.children, ...aim.meshes],
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */
     dispose() {
       ui.remove();
       gadgets.dispose();
+      aim.dispose();
       lights.dispose();
       disposeRobot(built.group);
       w.dispose();

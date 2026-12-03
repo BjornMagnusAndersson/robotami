@@ -396,6 +396,7 @@ export const T = {
       fuse: 'Öryggið sló út (allt of mikið í einu)', // CHECK  "the fuse tripped (far too much at once)"
       empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
       tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
+      grabMiss: 'Greip í tómt þrisvar í röð: {what}', // CHECK  "grabbed at nothing three times in a row: …" (a toy was in reach)
       helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
       helpAgain: 'Bað Hannes að útskýra aftur: {what}', // CHECK  "asked Hannes to explain again: …"
       told: 'Hannes þurfti að segja: „{what}“',     // CHECK  "Hannes had to say: …" (a limit: his own line follows)
@@ -414,6 +415,8 @@ export const T = {
       squares: 'Ók {n} reiti',                      // CHECK  "drove … squares"
       dance: 'Lét vélmennið dansa',                 // CHECK  "made the robot dance"
       goal: 'Skoraði mark',                         // CHECK  "scored a goal"
+      grab: 'Greip: {what}',                        // CHECK  "grabbed: …" (a claw caught a toy and held it)
+      drop: 'Sleppti: {what}',                      // CHECK  "let go of: …"
       bigAir: 'Stökk hátt af rampi',                // CHECK  "jumped high off a ramp"
       helpRest: 'Sendi Hannes í hvíld: {what}',     // CHECK  "sent Hannes to rest: …"
       more: 'Fleira',                               // CHECK  "more" (notes past the day's limit)
@@ -422,6 +425,7 @@ export const T = {
     what: {
       shop: 'á verkstæðinu', hall: 'í prófunarsalnum', build: 'Smíða', paint: 'Mála', wires: 'Víra', garage: 'Bílskúr', // CHECK
       wheels: 'hjólin', servo: 'servóið', fingers: 'klóin', up: 'upp', down: 'niður', // CHECK
+      pin: 'keila', crate: 'kassi', domino: 'dómínókubbur', ball: 'bolti', // CHECK  the hall's toys: bowling pin, crate, domino, ball
     },
   },
   quality: 'Myndgæði',                              // CHECK
