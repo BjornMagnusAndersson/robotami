@@ -165,7 +165,7 @@ async function roomCaptureShadow(page) {
       for (let i = 0; i < px.length; i += 4) sum += px[i];
       return sum / (px.length / 4);
     };
-    const game = await floor(await T3.captureRoom(renderer, room, 60, new T3.Vector3()));
+    const game = await floor(await T3.captureRoom(renderer, room, { far: 60, position: new T3.Vector3(), room: [...room.children] }));
     sun.shadow.needsUpdate = true;
     const pmrem = new T3.PMREMGenerator(renderer), plain = await floor(pmrem.fromScene(room, 0.02, 0.1, 60).texture);
     renderer.dispose();
@@ -237,7 +237,7 @@ async function resizeAfterWarmUp(page) {
     const box = new T3.Mesh(new T3.BoxGeometry(2, 2, 2), new T3.MeshStandardNodeMaterial());
     box.castShadow = box.receiveShadow = true;
     scene.add(sun, sun.target, new T3.HemisphereLight(0xffffff, 0x444444, 1), unlit, box);
-    const pipeline = T3.createPipeline(renderer, scene, camera, sun, { rays: 0xffffff, shafts: 0, bloom: 0.5, ssr: 0.5 }, { effects: 1, shadow: 512, ssr: true });
+    const pipeline = T3.createPipeline(renderer, scene, camera, sun, { rays: 0xffffff, shafts: 0, bloom: 0.5, ssr: 0.5 }, { effects: 1, shadow: 512, ssr: true, aoSamples: 16 });
     await pipeline.warmUp();
     /** Draw one frame of an animation loop (three.js draws the AO once a frame) and wait until the graphics chip has done it. */
     const frame = () => new Promise(done => renderer.setAnimationLoop(() => { renderer.setAnimationLoop(null); pipeline.render(); done(); }))
@@ -254,7 +254,7 @@ async function resizeAfterWarmUp(page) {
     camera.aspect = 3 / 4;
     camera.updateProjectionMatrix();
     await frame();
-    pipeline.setQuality({ effects: 0.5, shadow: 256 });
+    pipeline.setQuality({ effects: 0.5, shadow: 256, aoSamples: 8 });   // (fewer AO samples, as 'floor': its shader is made again)
     await frame();
     await new Promise(done => setTimeout(done, 100));     // the chip's errors are reported after its work
     pipeline.dispose();
@@ -928,7 +928,9 @@ try {
     && await page.locator(`${monster}.new[aria-pressed="true"]`).isVisible() && await page.locator('#build').getAttribute('data-chosen') === 'mover-wheel-monster',
     '"Prófa núna" opens the build tray on the wheels, the new part pulsing and chosen');
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.tapRing, 'Hannes says to tap a glowing ring');
-  ok((await openedGifts()).includes('gift-lava') && await page.locator('#build .b-tile').count() === TRAY.length + 1, 'the gift is saved as opened; the tray has one more part');
+  // (the tray then holds every part the opened gifts gave – the 14th's Kraftservó too – and the Tröllahjól)
+  const trayNow = PARTS.all().filter(d => !isLocked([...before19.gifts.opened, 'gift-lava'], 'part', d.id)).length;
+  ok((await openedGifts()).includes('gift-lava') && await page.locator('#build .b-tile').count() === trayNow, `the gift is saved as opened; the tray has its part (${await page.locator('#build .b-tile').count()} tiles)`);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `a gift with a part causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.reload();
   await waitReady(page);
@@ -1597,7 +1599,8 @@ try {
   await holdGear(page);
   const info = await page.locator('#menuInfo').textContent();
   ok(info.includes('WebGPU') && info.includes('high (?tier) (hæst low)'), `the grown-up menu shows the renderer, the tier and the ceiling (${info})`);
-  ok(new RegExp(`${T.screen} 1180×820 @1 · ${T.startTime} [0-9.]+ s$`).test(info), `… and the screen (no small iPad here) and how long the start took (${info})`);
+  ok(new RegExp(`${T.screen} 1180×820 @1 · ${T.startTime} [0-9.]+ s · ${T.lostTimes} 0×$`).test(info) && !info.includes(T.oldSafari) && !info.includes(T.floats),
+    `… and the screen (no small iPad or old Safari here), how long the start took and how often the graphics were lost (${info})`);
   await page.context().close();
 
   // 24b. the play diary (src/core/diary.js) and Námsferill (src/ui/report.js): a little play – a part let go off every

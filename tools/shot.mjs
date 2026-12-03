@@ -3,7 +3,8 @@
      npm run shot                                 → tools/shot.png after the game is ready + 4 s
      npm run shot -- --wait=8000 --size=1366x1024 --webgl --start --drag=-600,0 --zoom=5 --menu --out=tools/x.png
 
-   --webgl forces the WebGL 2 fallback; --fps shows the live speed display; --tier=ultra (high, medium, low) holds that
+   --webgl forces the WebGL 2 fallback; --old is the player's iPad as near as Chrome gets (tools/browser.mjs OLD_IPAD:
+   1366×1024 at 2 screen pixels per CSS pixel, Safari 16's gaps – so the 'floor' tier – but a processor at full speed); --fps shows the live speed display; --tier=ultra (high, medium, low) holds that
    quality tier (a new device starts at medium otherwise); --start presses "Byrja" (and skips the
    opening show with a tap); --show presses "Byrja" and lets the opening show play (--wait=2500 is the middle of it;
    --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --hold=key:ms,key:ms… then holds drive buttons one after
@@ -28,7 +29,7 @@
    --date=2027-01-21) and, with --menu, opens Námsferill (the learning report); --report=week (or month) picks its tab,
    --all opens its "Sýna allt", --scroll=px scrolls it down.
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild, sweepSockets } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild, sweepSockets, OLD_IPAD } from './browser.mjs';
 import '../src/parts/index.js';
 import { freshState, KEY } from '../src/core/save.js';
 import { starterRobot } from '../src/parts/starter.js';
@@ -51,12 +52,12 @@ function garageOf(n) {
 
 const arg = (name, fallback) => (process.argv.find(a => a.startsWith(`--${name}=`)) || '').slice(name.length + 3) || fallback;
 const flag = name => process.argv.includes(`--${name}`);
-const [width, height] = arg('size', '1180x820').split('x').map(Number);
+const [width, height] = flag('old') ? [OLD_IPAD.width, OLD_IPAD.height] : arg('size', '1180x820').split('x').map(Number);
 const out = arg('out', 'tools/shot.png');
 
 const chrome = await openChrome();
 try {
-  const page = await newPage(chrome.browser, { width, height, date: arg('date') });
+  const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
   if (arg('robots') || arg('robot')) {                   // the save is written from another page of the site, before the game opens

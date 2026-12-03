@@ -18,13 +18,37 @@ export async function openChrome(root) {
 }
 
 /**
- * Open a page that collects console errors in page.errors. touch = true makes it a touch screen (like the iPad).
+ * The player's iPad as near as Chrome gets (D-085): its screen (1366 × 1024 CSS pixels at 2 screen pixels each, a
+ * touch screen), and Safari 16's gaps – no WebGPU, no <link rel=modulepreload> (so the game sees an old Safari and
+ * takes its light start), and no KHR_parallel_shader_compile (Safari 16 links every program while the page waits, as
+ * this then does) – with the processor slowed `cpu` times (its processor is about half an iPad 9's, and Safari's
+ * WebGL costs more per drawing). The graphics chip can't be slowed: what that needs is the real iPad.
+ */
+export const OLD_IPAD = { width: 1366, height: 1024, dpr: 2, touch: true, old: true, cpu: 5 };
+
+/** What the page sees of Safari 16 (OLD_IPAD; runs in the page before anything else). */
+function safari16() {
+  delete Object.getPrototypeOf(navigator).gpu;
+  Object.defineProperty(Object.getPrototypeOf(navigator), 'maxTouchPoints', { get: () => 5 });
+  const supports = DOMTokenList.prototype.supports;
+  DOMTokenList.prototype.supports = function (token) { return token === 'modulepreload' ? false : supports.call(this, token); };
+  const gl = WebGL2RenderingContext.prototype, get = gl.getExtension, list = gl.getSupportedExtensions;
+  const gone = name => name === 'KHR_parallel_shader_compile';
+  gl.getExtension = function (name) { return gone(name) ? null : get.call(this, name); };
+  gl.getSupportedExtensions = function () { return list.call(this)?.filter(name => !gone(name)) ?? null; };
+}
+
+/**
+ * Open a page that collects console errors in page.errors. touch = true makes it a touch screen (like the iPad);
+ * dpr = screen pixels per CSS pixel; old = Safari 16's gaps and cpu = the processor slowed that many times (OLD_IPAD).
  * date ('2026-12-15') makes the page's clock start at 10 in the morning of that day, e.g. to see the gifts that wait
  * on it. Only the calendar is moved: time passes as usual, and timers, animations and measurements are left alone.
  */
-export async function newPage(browser, { width = 1180, height = 820, touch = false, date = '' } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch });
+export async function newPage(browser, { width = 1180, height = 820, touch = false, date = '', dpr = 1, old = false, cpu = 1 } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch });
   const page = await context.newPage();
+  if (old) await page.addInitScript(safari16);
+  if (cpu > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
   if (date) {
     await page.addInitScript(start => {
       const Real = Date, shift = new Real(start).getTime() - Real.now();
@@ -45,8 +69,8 @@ export async function newPage(browser, { width = 1180, height = 820, touch = fal
 /** Wait until the game has arrived in a place ('shop' or 'hall') and the wipe between places is gone. */
 export const settled = (page, place) => page.waitForFunction(p => document.body.dataset.place === p && document.getElementById('veil').hidden, place, { timeout: 60000 });
 
-/** Wait until the game says it is ready (the start button shows) or gave up on 3D. */
-export const waitReady = page => page.waitForFunction(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'), null, { timeout: 60000 });
+/** Wait until the game says it is ready (the start button shows) or gave up on 3D (up to 3 minutes: the slow-iPad start). */
+export const waitReady = page => page.waitForFunction(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'), null, { timeout: 180000 });
 
 /**
  * Press "Byrja". The opening show (the bay assembles the robot) is skipped with a tap, and this waits until the

@@ -109,6 +109,7 @@ export const T = {
 
   // the places' names, shown while the screen wipes from one to the other
   placeNames: { shop: 'Vélaverkstæðið', hall: 'Prófunarsalurinn' },   // CHECK
+  waking: 'Augnablik…',                             // CHECK  "one moment…" (on the wipe while the 3D is built again, e.g. after the iPad woke)
 
   // the workshop's button to the test hall, and the drive buttons there (labels for screen readers, short captions)
   test: 'Prófa',                                    // CHECK
@@ -617,7 +618,11 @@ export const T = {
   quality: 'Myndgæði',                              // CHECK
   qualityTop: 'hæst',                               // CHECK  the best quality tier this device may climb to
   screen: 'Skjár',                                  // CHECK  "screen" (its size in the info line: which iPad this is)
-  smallIPad: 'lítill iPad',                         // CHECK  "small iPad": a 2–3 GB iPad, started on WebGL 2 at the lowest tier
+  smallIPad: 'lítill iPad',                         // CHECK  "small iPad": a 2–3 GB iPad, started on WebGL 2 at 'low'
+  oldSafari: 'gamall Safari',                       // CHECK  "old Safari": Safari 16 or older (an old iPad starts at the 'floor' tier)
+  floats: 'fleytitölur',                            // CHECK  "floating-point pictures": can WebGL 2 draw into them (✓/✗; without, the 3D is black)
+  draws: 'teikniköll',                              // CHECK  "draw calls" per picture
+  lostTimes: 'Datt út',                             // CHECK  "fell out": how often the 3D was lost on this device (RA-G02)
   startTime: 'Ræsing',                              // CHECK  "start-up" (how long the last start took, in seconds)
   version: 'Útgáfa',
   preview: 'prufa',                                 // CHECK  marks the preview copy ("test") in the info line

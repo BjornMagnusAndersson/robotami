@@ -412,12 +412,12 @@ function hallRoom() {
 
 /**
  * Build the test hall (in turn, see gfx/line.js). Needs the started renderer (to capture the hall into the environment map).
- * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, toyLooks, fx, hidden }: statics, spawn, toys, goal
+ * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, toyLooks, fx, hidden, relight }: statics, spawn, toys, goal
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
  * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption,
  * fx.sparks(point) and fx.puff(point) the sparks and smoke of a tripped fuse, fx.fizz(point) and fx.glow(i, point, level)
- * a part running hot (src/gfx/overload.js); hidden = things
- * hidden now that show later (made ready ahead: main.js).
+ * a part running hot (src/gfx/overload.js); hidden = things hidden now that show later (made ready ahead: main.js);
+ * relight(renderer) captures the hall again (after the graphics were lost).
  */
 export async function createHall(renderer) {
   const scene = new Scene();
@@ -440,7 +440,13 @@ export async function createHall(renderer) {
   scene.add(sun, sun.target, new HemisphereLight(0xeef4ff, 0x8a9199, 0.5));
 
   // capture the hall (without toys and robots) so shiny things reflect the light panels and strips
-  scene.environment = await captureRoom(renderer, scene, 200, new Vector3(0, 8, 0));
+  const hallAlone = { far: 200, position: new Vector3(0, 8, 0), room: [...scene.children] };
+  /** Capture the hall's reflections (its environment map) with `renderer`: when it is built, and again after the graphics were lost (main.js). In turn. */
+  async function relight(renderer) {
+    scene.environment?.dispose();
+    scene.environment = await captureRoom(renderer, scene, hallAlone);
+  }
+  await relight(renderer);
   scene.environmentIntensity = 0.8;
 
   const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR), overload = createOverload();
@@ -449,7 +455,7 @@ export async function createHall(renderer) {
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    ...LAYOUT, scene, sun, toyLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow },
+    ...LAYOUT, scene, sun, toyLooks, relight, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow },
     hidden: [overload.group],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls

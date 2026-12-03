@@ -163,8 +163,8 @@ function room() {
  * Build the shop (in turn, see gfx/line.js). Needs the started renderer (to capture the bay into the environment map).
  * Returns the scene, the sun (for the light shafts), the camera's view, `hidden` (things hidden now that show later),
  * showRobot(data), assemble(built, opts) (the assembly show, see assembly.js), assembling (true while it plays),
- * turn(on) (the turntable), where the delivery crate stands, and update(t, dt, reduced) for the small animations.
- * onStep(k) tells how far the capture of the bay has come (0–1: the slow part, the first time on an iPad).
+ * turn(on) (the turntable), where the delivery crate stands, update(t, dt, reduced) for the small animations and
+ * relight(renderer) (draws again what only the graphics chip keeps: after the graphics were lost). onStep(k) tells how far the capture of the bay has come (0–1: the slow part, the first time on an iPad).
  */
 export async function createShop(renderer, onStep = undefined) {
   RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());       // lookup tables the area lights need
@@ -205,8 +205,18 @@ export async function createShop(renderer, onStep = undefined) {
   }
 
   // capture the bay (without the robot, the scan ring and the dust) so shiny things reflect the real halo and window
-  await drawBlueprints(renderer);
-  scene.environment = await captureRoom(renderer, scene, 130, new Vector3(0, 4, 0), onStep);
+  const bayAlone = { far: 130, position: new Vector3(0, 4, 0), room: [...scene.children] };
+  /**
+   * Draw what only the graphics chip keeps for the shop – the blueprints' drawings and the bay's reflections (its
+   * environment map) – with `renderer`: when the shop is built, and again after the graphics were lost (main.js). In
+   * turn (gfx/line.js). onStep(k) tells how far the capture has come (0–1).
+   */
+  async function relight(renderer, onStep = undefined) {
+    await drawBlueprints(renderer);
+    scene.environment?.dispose();
+    scene.environment = await captureRoom(renderer, scene, bayAlone, onStep);
+  }
+  await relight(renderer, onStep);
   scene.environmentIntensity = 1;
 
   const turntable = new Group();
@@ -246,7 +256,7 @@ export async function createShop(renderer, onStep = undefined) {
   let turning = true;                                // false while he builds or wires: the turntable stops, turned to face him
   let stirring = true;                               // the turntable turned or the arms swayed in the last update
   return /** @satisfies {Sealed} */ ({
-    scene, sun, showRobot, assemble: stage.assemble,
+    scene, sun, showRobot, assemble: stage.assemble, relight,
     hidden: stage.hidden,                              // hidden things that show later (made ready ahead: main.js)
     /** True while something that casts a shadow moves by itself (the turntable, the arms' slow sway): see core/pace.js. */
     stirs: () => stirring,

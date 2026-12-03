@@ -12,14 +12,14 @@ import { inTurn, everything, warm, plainly, settle } from '../../src/gfx/line.js
 const box = () => new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicNodeMaterial());
 
 /** A stand-in renderer: its picture, outputs, context and depth/stencil switches, and a backend that makes programs. */
-function fakeRenderer() {
+function fakeRenderer({ webgpu = true } = {}) {
   const r = {
     target: null, outputs: null, contextNode: 'own context', depth: false, stencil: false,
     getRenderTarget() { return r.target; },
     setRenderTarget(t) { r.target = t; },
     getMRT() { return r.outputs; },
     setMRT(m) { r.outputs = m; },
-    backend: { made: [], createRenderPipeline(object, promises) { r.backend.made.push({ object, promises }); } },
+    backend: { isWebGPUBackend: webgpu, made: [], createRenderPipeline(object, promises) { r.backend.made.push({ object, promises }); } },
   };
   return r;
 }
@@ -108,4 +108,24 @@ test('settle() draws until a drawing needs no new program; the programs are buil
   });
   assert.deepEqual(draws, [[], ['a', 'b'], ['a', 'b', 'c']]);
   assert.equal(r.backend.createRenderPipeline, own, 'the renderer makes programs its own way again');
+});
+
+test('settle() on WebGL 2: programs built while the page waits (Safari 16) are built after the drawing, a frame between slow ones', async () => {
+  const r = fakeRenderer({ webgpu: false }), ready = new Set(), log = [];
+  globalThis.requestAnimationFrame = done => setTimeout(() => { log.push('frame'); done(); }, 1);
+  r.backend.createRenderPipeline = name => {        // three.js on Safari 16: the program is linked on the spot (here 20 ms)
+    for (const end = performance.now() + 20; performance.now() < end;);
+    log.push(name);
+    ready.add(name);
+  };
+  const draws = [], steps = [];
+  await settle(r, () => {
+    const wanted = ready.has('a') && ready.has('b') ? ['a', 'b', 'c'] : ['a', 'b'];
+    for (const name of wanted) if (!ready.has(name)) r.backend.createRenderPipeline(name, null);
+    draws.push(wanted.filter(name => ready.has(name)));
+  }, k => steps.push(k));
+  delete globalThis.requestAnimationFrame;
+  assert.deepEqual(draws, [[], ['a', 'b'], ['a', 'b', 'c']], 'nothing is built inside a drawing: what was asked for shows in the next');
+  assert.deepEqual(log, ['a', 'frame', 'b', 'c'], 'the page gets a frame between two slow builds');
+  assert.ok(steps.length === 3 && steps.every((k, i) => k > (steps[i - 1] ?? 0) && k < 1), `the bar moves with each program (${steps})`);
 });

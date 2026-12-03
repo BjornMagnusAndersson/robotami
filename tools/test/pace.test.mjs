@@ -7,11 +7,11 @@ import { paceFor, shadowDue, SHADOW_GAP } from '../../src/core/pace.js';
  * Play `seconds` of 60 Hz screen frames through the pace for a place still for `still` seconds (as main.js does):
  * returns how many frames were really drawn.
  */
-function drawnIn(seconds, still) {
+function drawnIn(seconds, still, fps = 0) {
   let since = 0, drawn = 0;
   for (let i = 0; i < seconds * 60; i++) {
     since += 1 / 60;
-    if (since < paceFor(still).gap) continue;
+    if (since < paceFor(still, fps).gap) continue;
     since = 0; drawn++;
   }
   return drawn;
@@ -23,7 +23,17 @@ test('a place he plays with is drawn on every screen frame', () => {
   assert.equal(drawnIn(1, 0), 60);
 });
 
+test("at a tier with its own pace ('floor': 30 fps) he plays at an even 30 frames a second, not calm", () => {
+  assert.equal(paceFor(0, 30).fps, 30);
+  assert.equal(paceFor(0, 30).calm, false);
+  assert.equal(paceFor(0).calm, false);
+  assert.equal(drawnIn(10, 0, 30), 300);
+  assert.equal(paceFor(0, 30), paceFor(1, 30), 'nothing new per frame');
+  assert.equal(paceFor(30, 30).rest, true, 'still for long: resting as on any tier');
+});
+
 test('still for 2 s: 30 frames a second on a 60 Hz screen', () => {
+  assert.equal(paceFor(2).calm, true);
   assert.equal(paceFor(2).fps, 30);
   assert.equal(drawnIn(10, 5), 300);
   assert.equal(paceFor(5).rest, false);
