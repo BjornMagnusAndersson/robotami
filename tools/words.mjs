@@ -60,10 +60,19 @@ const sampleOf = ({ key, text }) => {
 const ALL = strings(T, '');
 const TEXT = new Map(ALL.map(s => [s.key, s.text]));
 
-/** True for the second of a [one, many] pair like ['Einn vandi leystur', '{n} vandar leystir']: the game shows it only
-    for more than one (count() in src/core/report.js), so n = 1 is not tried on it. */
-const isMany = ({ key, text }) =>
-  key.endsWith('[1]') && text.includes('{n}') && !TEXT.get(key.replace(/\[1\]$/, '[0]')).includes('{n}');
+/** True when a line has a count placeholder ({n}, {done}, {shown}). */
+const counts = text => COUNTS.some(name => text.includes(`{${name}}`));
+
+/**
+ * Which half of a [one, many] pair a line is (src/text/count.js): 'one' (the game shows it for 1, 21, 31 …: only those
+ * numbers are tried), 'many' (for 2, 5, 11 …) or '' for a line that isn't half of a pair – a pair being two lines
+ * that both count, like ['Ók {n} reit', 'Ók {n} reiti'].
+ */
+const halfOf = ({ key }) => {
+  const [, base, i] = key.match(/^(.*)\[([01])\]$/) ?? [];
+  if (!base || TEXT.has(`${base}[2]`) || ![0, 1].every(k => counts(TEXT.get(`${base}[${k}]`) ?? ''))) return '';
+  return i === '0' ? 'one' : 'many';
+};
 
 /** The value of a --name=value option, or undefined. */
 const option = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -79,7 +88,7 @@ const lines = () => {
     sample: sampleOf(s),
     child: !GROWN_UP.has(s.key.split(/[.[]/)[0]),
     hannes: s.key.startsWith('hannesSays.') || s.key === 'text',
-    many: isMany(s),
+    half: halfOf(s),
   }));
 };
 

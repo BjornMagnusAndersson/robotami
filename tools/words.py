@@ -1,9 +1,10 @@
 """The word check behind `npm run words`: tools/words.mjs starts it (and explains the one-time setup).
 
-Reads the game's lines as JSON on stdin – [{key, text, sample, child, hannes, many}] – and prints the doubtful ones:
+Reads the game's lines as JSON on stdin – [{key, text, sample, child, hannes, half}] – and prints the doubtful ones:
   1. grammar and spelling by GreynirCorrect (Miðeind's checker; its own messages are in Icelandic),
   2. word forms that BÍN (Árnastofnun's inflection data) does not know,
-  3. a number and the words after it: {n} is tried as 1, 2, 5 and 21 (Icelandic: 1, 21, 31 … take the singular),
+  3. a number and the words after it: {n} is tried as 1, 2, 5 and 21 (Icelandic: 1, 21, 31 … take the singular);
+     half of a [one, many] pair (half 'one' or 'many') only with the numbers the game shows it for,
   4. reading level for the player: long words, Hannes lines over 7 words, long sentences.
 It only reads and prints; the owner decides each line."""
 
@@ -172,7 +173,8 @@ def agreement(line):
             continue
         for n in NUMBERS:
             number = "ET" if n % 10 == 1 and n % 100 != 11 else "FT"
-            if (n == 1 and line["many"]) or agree(phrase, number, wanted):
+            shown = {"one": "ET", "many": "FT"}.get(line["half"], number)   # a pair's half is shown for these only
+            if shown != number or agree(phrase, number, wanted):
                 continue
             fixes = list(dict.fromkeys(f for g, c in wanted if (f := fixed(phrase, g, c, number))))
             words = " ".join(w for w, _ in phrase)

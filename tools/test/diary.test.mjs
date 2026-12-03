@@ -271,7 +271,8 @@ test('every kind has a meaning in English and a sentence in Icelandic (time and 
   for (const [kind, k] of Object.entries(KINDS)) {
     assert.ok(['stuck', 'made', 'time'].includes(k.group) && k.about.length > 10, kind);
     assert.match(kind, /^[A-Za-z]{1,12}$/);
-    if (kind !== 'time' && kind !== 'session') assert.equal(typeof T.diary.kinds[kind], 'string', kind);
+    // a sentence, or a [one, many] pair for a kind that counts (src/text/count.js)
+    if (kind !== 'time' && kind !== 'session') assert.ok([T.diary.kinds[kind]].flat().every(t => typeof t === 'string' && t.length), kind);
   }
   for (const kind of Object.keys(T.diary.kinds)) assert.ok(KINDS[kind], kind);
 });
