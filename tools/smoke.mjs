@@ -855,10 +855,10 @@ try {
   page = await newPage(browser, { date: '2026-12-24' });
   const state = freshState();
   state.settings.reducedMotion = true;
-  state.gifts.opened = GIFTS.filter(g => !g.big).map(g => g.id);
+  state.gifts.opened = GIFTS.filter(g => g.id !== 'gift-gold-set').map(g => g.id);   // all but the gold set (the robot gift on the 24th is opened too)
   await seed(page, url, { [KEY]: JSON.stringify(state) });
   await start(page);
-  ok(await badgeSays(1), 'on 24 December, with the thirteen opened, the special gift waits');
+  ok(await badgeSays(1), 'on 24 December, with every other gift opened, the gold set waits');
   await page.click('#crateBadge');
   ok(await cardShown(true, 5000) && await page.locator('#giftText').textContent() === T.gifts['gift-gold-set'] && await page.locator('#giftCard .p-chip').count() === 3,
     'with calm motion the card comes quickly; the special gift shows its three paints');
@@ -993,7 +993,7 @@ try {
   ok(await built('parts') === '6' && await page.locator('#undo').isDisabled(), 'the starter robot has 6 parts, and there is nothing to undo yet');
   // the weight button among the tabs: the robot's weight, green for the starter robot; a tap shows the weight view
   // (Hannes says how to read it), another tap takes it away
-  ok(await page.locator('#weightOpen b').textContent() === '6,7 kg' && await page.locator('#weightOpen').getAttribute('data-verdict') === 'green',
+  ok(await page.locator('#weightOpen b').textContent() === '7 kg' && await page.locator('#weightOpen').getAttribute('data-verdict') === 'green',
     `the weight button shows the starter robot's weight, in green (${await page.locator('#weightOpen').textContent()})`);
   await page.click('#weightOpen');
   ok(await built('weight') === 'green' && await says() === T.hannesSays.weightTip, `a tap shows the weight view, and Hannes says how to read it (${await says()})`);

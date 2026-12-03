@@ -29,6 +29,7 @@ export const T = {
     powerBack: 'Rafmagnið er komið! Vel gert.',     // CHECK  a wire plugged back in
     powerSag: 'Úff! Allt verður hægt.',             // CHECK  "oof! everything gets slow" (the parts ask a source for more than it can give at once)
     powerSagWhy: 'Of margir drekka úr sömu rafhlöðu.', // CHECK  the why, after it: "too many drink from the same battery" (lesson 65)
+    powerSagSolar: 'Sólarsellan gefur bara lítið í einu.', // CHECK  the why when a solar cell sags: "the solar cell only gives a little at a time" (it is too weak even for one wheel motor)
     powerFuse: 'Púff! Öryggið hvílir sig.',         // CHECK  "poof! the fuse is resting" (far too much at once: the source rests for 3 s)
     powerFuseWhy: 'Of mikið í einu. Bættu við rafhlöðu.', // CHECK  the why: "too much at once. Add a battery."
     powerWeak: 'Þessi hluti er máttlaus.',          // CHECK  "this part is feeble" (its source's ⚡ is lower than the part's)
@@ -41,7 +42,7 @@ export const T = {
     tipped: 'Valt! Ýttu á hringinn – þá stendur það.', // CHECK  "tipped! press the ring – then it stands" – the robot lies on its side (the start-again button); 7 words
     wild: 'Úps! Ég setti vélmennið aftur á byrjunarreit.', // CHECK  "oops! I put the robot back on the start square" – the physics went wild and the robot was put back
     tooHeavy: 'Of þungt fyrir þennan arm.',          // CHECK  "too heavy for this arm" (a servo strains to lift, or the robot tips over instead)
-    tooHeavyLong: 'Langur armur = þungt að halda. Prófaðu styttri arm.', // CHECK  the why, after it: the arm is a long arm (lesson 33 "Stuttur eða langur?")
+    tooHeavyLong: 'Langur armur – þungt að halda. Prófaðu styttri!', // CHECK  the why, after it: "a long arm – heavy to hold. try a shorter one!" (the arm is a long arm; lesson 33 "Stuttur eða langur?")
     tooHeavyFar: 'Þungt langt úti. Lyftu léttari hlut.', // CHECK  the why, after it, for any other arm: "heavy far out – lift something lighter"
     strongServoSoon: 'Kannski kemur sterkara servó í kassanum!', // CHECK  the third step after a Servó fell behind (too weak, not tipping), while the Kraftservó's gift is still ahead: "maybe a stronger servo comes in the crate!"
     strongServoTry: 'Prófaðu Kraftservóið!',         // CHECK  …and once its gift is opened: "try the strong servo!"
@@ -97,6 +98,7 @@ export const T = {
     explainShop: 'Smíðaðu, málaðu – eða ýttu á Prófa!', // CHECK  "build, paint – or press Test!" (asked in the workshop, no screen open)
     armTip: 'Hringur með örvum lætur arminn lyftast!', // CHECK  "a ring with arrows makes the arm lift!" (the first time he picks up an arm in the build screen)
     // asked in the build screen with nothing chosen: one small next goal (src/workshop/goal.js)
+    goalBattery: 'Settu rafhlöðu á!',               // CHECK  "put a battery on!" (a part uses power and the robot has no power source: nothing to wire from – also in Víra and, after "no power", in the hall)
     goalArm: 'Settu arm á vélmennið!',               // CHECK  "put an arm on the robot!"
     goalTool: 'Settu kló á endann!',                 // CHECK  "put a claw on the end!" (an arm with nothing on its end)
     goalWire: 'Tengdu vír í Víra!',                  // CHECK  "connect a wire in Víra!" (a part that uses power has no wire)
@@ -647,6 +649,14 @@ export const T = {
     monthShort: ['jan', 'feb', 'mar', 'apr', 'maí', 'jún', 'júl', 'ágú', 'sep', 'okt', 'nóv', 'des'], // CHECK
     // what an episode came to, in "Sýna allt"
     outcomes: { met: 'kynntist', fixed: 'lagað', confirmed: 'lagað, staðfest', known: 'notar sjálfur', undone: 'tekið til baka' }, // CHECK
+  },
+  // the licences page in the grown-up menu (src/ui/licences.js): what the game uses that others made, and their licences
+  licencesTitle: 'Leyfi',                           // CHECK  "licences" (the menu's heading and the page's title)
+  licencesAbout: 'Leikurinn notar opinn hugbúnað og letur sem aðrir gerðu. Hér eru leyfin þeirra í heild.', // CHECK  "the game uses open software and fonts that others made. here are their licences in full."
+  licencesOpen: 'Opna leyfi',                       // CHECK  "open the licences" (the menu's button)
+  licences: {
+    uses: { graphics: 'þrívíddin', physics: 'eðlisfræðin', font: 'letur' }, // CHECK  what each does in the game: "the 3D", "the physics", "a font" (after its name: "three.js – þrívíddin")
+    missing: 'Leyfin náðust ekki. Opnaðu aftur með netsambandi.', // CHECK  "the licences couldn't be fetched. open again with an internet connection."
   },
   quality: 'Myndgæði',                              // CHECK
   qualityTop: 'hæst',                               // CHECK  the best quality tier this device may climb to

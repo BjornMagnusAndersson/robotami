@@ -55,8 +55,8 @@ import { cssNumber } from './ui/layout.js';
 
 // the sound Hannes makes with each kind of message
 const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 'warning', overload: 'zap' };
-// what Hannes says (and its icon) when asked about a workshop mode (the build screen explains itself: ui/build.js)
-const EXPLAIN = { paint: ['paintTip', 'brush'], wires: ['wireTip', 'plug'], garage: ['garageTip', 'garage'] };
+// what Hannes says (and its icon) when asked about a workshop mode (the build screen and wiring explain themselves: ui/build.js, ui/wires.js)
+const EXPLAIN = { paint: ['paintTip', 'brush'], garage: ['garageTip', 'garage'] };
 
 const LENS = 38, ACROSS = [24, 56];                 // degrees: how tall the camera's view is; how narrow and how wide it may get across
 
@@ -259,6 +259,7 @@ async function boot() {
     explain: () => {
       if (here !== places.shop) return { level: 'info', key: 'driveTip', icon: 'wheel' };
       if (modes.now === 'build') return build.explain();
+      if (modes.now === 'wires') return wiring.explain();
       const [key, icon] = EXPLAIN[modes.now] ?? ['explainShop', 'robot'];
       return { level: 'info', key, icon, target: modes.now ? null : pointAt($('test')) };
     },

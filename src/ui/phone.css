@@ -178,9 +178,9 @@
 
   /* the grown-up menu: the whole screen inside the safe area, one column */
   .panel { font-size: 18px; }
-  #menu { inset: var(--top) var(--edge) var(--low); padding: 16px 18px; }
-  #menuX { width: 72px; height: 72px; margin: -6px -8px 6px 12px; }
-  #menuX .icon { width: 40px; height: 40px; }
+  #menu, #licences { inset: var(--top) var(--edge) var(--low); padding: 16px 18px; }
+  .panel-x { width: 72px; height: 72px; margin: -6px -8px 6px 12px; }
+  .panel-x .icon { width: 40px; height: 40px; }
   .panel h2 { font-size: 24px; }
   .panel h3 { margin: 16px 0 6px; font-size: 20px; }
   .setting { grid-template-columns: 1fr; margin: 10px 0; gap: 6px; }

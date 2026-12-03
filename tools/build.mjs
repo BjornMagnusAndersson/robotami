@@ -9,6 +9,8 @@
      assets/        the game as ES modules split into chunks, the stylesheet and the fonts – every name carries a
                     fingerprint of its content, so a file never changes once published (safe to cache forever)
      sw.js          the offline copy: knows every file of this build and stores them all when installed
+     licences.json  the full licence texts of everything the game ships that others made (the grown-up menu's
+                    "Leyfi" page, src/ui/licences.js), copied from the packages in node_modules so they stay current
      manifest, icons
 
    Code splitting: anything the game loads with import() (the physics engine, later the ring) becomes its own chunk,
@@ -28,7 +30,7 @@
    own as well ('robotami-preview-<name>', "RobotAmI prufa <name>"), so it never touches the main preview's save or
    another idea's either. */
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, rmSync, copyFileSync, mkdirSync, cpSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, copyFileSync, mkdirSync, cpSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { T } from '../src/text/is.js';
@@ -49,7 +51,10 @@ const OUT = PREVIEW ? 'preview/' : 'docs/';                       // the folder 
 const HOME = !PREVIEW ? 'robotami' : IDEA ? `robotami-preview-${IDEA}` : 'robotami-preview';
 const TITLE = !PREVIEW ? 'RobotAmI' : IDEA ? `RobotAmI prufa ${IDEA}` : 'RobotAmI prufa';   // its name on the home screen and the browser tab
 const ICONS = ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
-const WEB_FILES = ['manifest.webmanifest', ...ICONS];
+const WEB_FILES = ['manifest.webmanifest', 'licences.json', ...ICONS];
+// what each package the game ships is called on the Leyfi page, and what it does there (a key of T.licences.uses);
+// the fonts (@fontsource/…) are named after their package. A new package stops the build until it is named here.
+const SHIPPED = { three: ['three.js', 'graphics'], '@dimforge/rapier3d-deterministic-compat': ['Rapier', 'physics'] };
 
 // the game code (src/main.js and everything it imports, three.js included) and the stylesheet with its fonts
 rmSync(path(OUT + 'assets'), { recursive: true, force: true });       // old fingerprinted files go away
@@ -178,6 +183,21 @@ for (const f of ICONS) copyFileSync(path('src/web/' + f), path(OUT + f));
 // the manifest: its home-screen name follows the copy (the preview's icon says "prufa")
 const manifest = JSON.parse(read('src/web/manifest.webmanifest'));
 write(OUT + 'manifest.webmanifest', JSON.stringify({ ...manifest, name: TITLE, short_name: TITLE }, null, 2) + '\n');
+// the licences: every package the game ships (package.json's dependencies), its licence file and NOTICE (when it has
+// one) as they are in node_modules
+write(OUT + 'licences.json', JSON.stringify(Object.keys(pkg.dependencies).map(licenceOf)) + '\n');
+
+/** One shipped package's entry on the Leyfi page: name, what it does, version, licence id, home page and full text. */
+function licenceOf(dep) {
+  const dir = `node_modules/${dep}/`, info = JSON.parse(read(dir + 'package.json'));
+  const font = dep.startsWith('@fontsource/') && [dep.slice(12).replace(/(^|-)(\w)/g, (_, gap, c) => (gap && ' ') + c.toUpperCase()), 'font'];
+  const [name, use] = SHIPPED[dep] ?? font ?? [];
+  if (!name) throw new Error(`build: ${dep} is shipped – give it a name in SHIPPED (tools/build.mjs) for the Leyfi page`);
+  const texts = ['LICENSE', 'NOTICE'].filter(f => existsSync(path(dir + f))).map(f => read(dir + f).replace(/\r\n?/g, '\n').trim());
+  if (!texts.length || !info.license) throw new Error(`build: ${dep} has no licence file or licence id`);
+  return { name, use, version: info.version, licence: info.license, home: info.homepage, text: texts.join('\n\n') };
+}
+
 // the page about the game (about/: a page to send to people who want to know what it is; not part of the game itself)
 rmSync(path(OUT + 'about'), { recursive: true, force: true });
 cpSync(path('src/web/about'), path(OUT + 'about'), { recursive: true });

@@ -54,7 +54,7 @@
     'RA-A03': ['Hljóð fór ekki í gang', 'The sound system (Web Audio) could not start. src/core/sound.js.'],
     'RA-A04': ['Ónettengd útgáfa virkar ekki', 'The service worker (offline copy) could not be registered. The register script added by tools/build.mjs.'],
     'RA-A05': ['Leikurinn hlóðst ekki', 'The game script threw while starting. Detail = the message.'],
-    'RA-A06': ['Leikjaskrá vantaði', 'A game file (assets/…) could not be downloaded: offline before it was stored, or a half-arrived update. Detail = the file. tools/build.mjs, src/web/sw.js.'],
+    'RA-A06': ['Leikjaskrá vantaði', 'A game file (assets/…, or licences.json for the Leyfi page in the grown-up menu) could not be downloaded: offline before it was stored, or a half-arrived update. Detail = the file. tools/build.mjs, src/web/sw.js.'],
     'RA-A07': ['Tónlist hikstaði', 'The music player (src/core/music.js) could not make the band for a song or schedule its notes. Detail = the song key or "scheduler". The game goes on without that song.'],
     'RA-A08': ['Síðasta ræsing kláraðist ekki', 'The last start did not finish: the page was closed or killed (by the iPad, or a person closing the app) before the start button showed. Logged by the next start, which found the start note (localStorage robotami.start). Detail = the step it reached and how far into it, the renderer and quality tier, and the seconds from the start to that step. src/core/start.js, boot in src/main.js.'],
   };
