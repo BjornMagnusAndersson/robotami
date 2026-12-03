@@ -12,7 +12,8 @@
      collider            simple physics shapes of the part's fixed piece (see SHAPES)
      links               moving pieces with their own physics body and a joint, by name:
                          { pos, axis, joint, mass, collider, limits?, speed?, strength? }
-                         joint 'motor' spins freely when driven (wheels), 'servo' turns to
+                         joint 'motor' spins freely when driven (wheels), 'free' turns
+                         freely on its axle with no motor (a cart's wheel), 'servo' turns to
                          an angle, 'finger' opens and closes (claws), 'spin' spins by
                          itself while its part has power (a spinner); gearing: speed =
                          how fast it turns and strength = how hard it pushes, both times
@@ -40,7 +41,10 @@ export const FAMILIES = ['brain', 'power', 'chassis', 'mover', 'tool', 'sensor',
 // Only the tray uses them; a part's family stays what it is (saved robots never see a tab).
 export const TABS = ['brain', 'power', 'chassis', 'mover', 'arm', 'tool', 'sensor', 'look'];
 export const POWER = ['none', 'motor', 'servo', 'claw', 'tool', 'light', 'sensor', 'source'];
-export const JOINTS = ['motor', 'servo', 'finger', 'spin'];
+export const JOINTS = ['motor', 'free', 'servo', 'finger', 'spin'];
+
+/** True for a wheel's moving piece: a round tyre on an axle, driven by a motor or turning freely. @param {Link} link */
+export const isWheel = link => link.joint === 'motor' || link.joint === 'free';
 // collider shapes: box { size: [w, h, d] }, ball { r }, cylinder { r, h } and capsule { r, h } stand on +Y;
 // every shape can have pos [x, y, z] and rot [x, y, z] (radians), and friction (default 0.8); pad: true makes it a
 // rubber grip pad (its own friction counts whatever it touches; otherwise the slipperier surface wins)
@@ -123,7 +127,7 @@ export function partProblems(def) {
       !(l.mass > 0) && `link "${name}": mass must be above 0`,
       ...shapeProblems(`link "${name}"`, l.collider),
       // a wheel's first shape is its tyre: the drive speed is worked out from its radius
-      l.joint === 'motor' && !['cylinder', 'ball'].includes(l.collider?.[0]?.type) && `link "${name}": a motor's first collider must be its round tyre (cylinder or ball)`,
+      isWheel(l) && !['cylinder', 'ball'].includes(l.collider?.[0]?.type) && `link "${name}": a wheel's first collider must be its round tyre (cylinder or ball)`,
       ...['speed', 'strength'].map(k => l[k] !== undefined && !(l[k] > 0) && `link "${name}": ${k} is its gearing, a number above 0`),
     );
   }
@@ -152,7 +156,7 @@ export const PARTS = /** @satisfies {Sealed} */ ({
  * picture of it stands it up, as it sits on a robot's side.
  * @param {PartDef} def
  */
-export const isLooseWheel = def => Object.values(def.links).some(l => l.joint === 'motor' && l.axis[1] === 1);
+export const isLooseWheel = def => Object.values(def.links).some(l => isWheel(l) && l.axis[1] === 1);
 
 /** The build tray's tab a part is shown in: its own `tab`, else the one named like its family. @param {PartDef} def */
 export const tabOf = def => def.tab ?? def.family;

@@ -17,6 +17,10 @@
               radius, so a big wheel goes faster but pushes weaker – and
               speeds up more slowly. (A link's speed and strength would
               gear a motor: × its turning speed, × its torque.)
+     'free'   a wheel with no motor (a cart's or trailer's wheel): it
+              turns freely on its axle, slowed only a little by its
+              bearing, so it rolls when the robot is pushed or rolls
+              downhill – and never brakes
      'servo'  turns to an angle and holds it (springy, like a real servo)
      'finger' a claw finger: a servo with limits
      'spin'   a spinner: spins by itself while its part has power, and
@@ -64,6 +68,9 @@ const MOTOR_HOLD = 4000;
 // is torque ÷ radius: a bigger wheel speeds up more slowly. Faster (≈ 35+) and a full-throttle start or stop tips the
 // starter robot onto its back wheels (B-010)
 const SPIN_UP = 25;
+// A free wheel's bearing: a little drag (the most torque it takes to turn it), taking hold at once – so a cart of four
+// rolls on a long way after a push and comes slowly to a stop (≈ 2 units/s less each second), and rolls down a slope
+const FREE = { drag: 1.5, grip: 50 };
 // How a servo and a claw finger hold their angle: stiff and damp (a spring, scaled by what they carry), and the most
 // they can push (B-002): a servo lifts a mass of about 5 held 2 units out (the starter's arm needs about 150 of its
 // 1000), so an order to jump can't whip a long arm round, and nothing pushes into the floor or a wall with endless
@@ -224,6 +231,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r, sign: b.joint.axis.x < 0 ? -1 : 1,
           left: b.frame.elements[12] > 0, speed: 0, want: 0, throttle: 0, soft: torque / spin, grip: torque / spin, top: spin * r,
           shift: (SPIN_UP * (link.strength ?? 1) / r) * world.timestep, torque, most: MOTOR_HOLD });
+      } else if (link.joint === 'free') {
+        joint.configureMotorModel(RAPIER.MotorModel.ForceBased);
+        joint.setMotorMaxForce(FREE.drag);
+        joint.configureMotorVelocity(0, FREE.grip);
       } else if (link.joint === 'spin') {
         joint.setMotorMaxForce(SPIN.force * (link.strength ?? 1));
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on

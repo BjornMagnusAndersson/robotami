@@ -257,6 +257,7 @@ export const T = {
     'mover-wheel': 'Hjól með mótor – keyrir vélmennið.', // CHECK  "a wheel with a motor – drives the robot"
     'mover-wheel-big': 'Stórt hjól – kemst yfir hluti.', // CHECK  "a big wheel – gets over things"
     'mover-caster': 'Rúllar með – enginn mótor.',   // CHECK  "rolls along – no motor"
+    'mover-wheel-free': 'Hjól án mótors – rúllar frjálst.', // CHECK  "a wheel without a motor – rolls freely" (a cart's wheel)
     'arm-short': 'Stuttur og sterkur – lyftir þungu.', // CHECK  "short and strong – lifts heavy things"
     'arm-long': 'Nær langt – en lyftir minna.',     // CHECK  "reaches far – but lifts less"
     claw: 'Grípur og heldur á hlutum.',             // CHECK  "grabs and holds things"
@@ -630,6 +631,7 @@ export const T = {
     'mover-wheel': 'Hjól',                          // CHECK
     'mover-wheel-big': 'Stórhjól',                  // CHECK
     'mover-caster': 'Kúluhjól',                     // CHECK
+    'mover-wheel-free': 'Frjálst hjól',             // CHECK  "free wheel": a wheel with no motor (a cart's wheel)
     'arm-short': 'Stuttur armur',                   // CHECK
     claw: 'Kló',                                    // CHECK
     'arm-long': 'Langur armur',                     // CHECK

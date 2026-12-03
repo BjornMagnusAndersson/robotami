@@ -47,7 +47,7 @@ const MARK = { tube: 0.055, head: 0.15, headLength: 0.26, length: 0.7, gap: 0.08
 /**
  * How part n of a built robot moves: one joint for each of its own moving pieces (a servo's disk, a claw's fingers, a
  * base's wheels), or – for a part without any – the joint of the piece it rides on (an arm on a servo). For each, in
- * the robot group's own space: key (the body that turns), kind (motor, servo, finger, spin), pivot, axis (unit),
+ * the robot group's own space: key (the body that turns), kind (motor, free, servo, finger, spin), pivot, axis (unit),
  * lo / hi (radians it can turn either way from where it is now), out (unit, from the axis towards the farthest point
  * of what is shown turning: everything the joint turns – or, for a part riding on it, that part and what sits on it),
  * radius (the arc's) and along (how far along the axis from the pivot the arc lies). Parents come first.
@@ -167,7 +167,7 @@ function nodeOf(group, object) {
 export function swingAt(j, t) {
   const k = (t - WIGGLE.start) / WIGGLE.time;
   if (k <= 0 || k >= 1) return 0;
-  const most = j.kind === 'motor' || j.kind === 'spin' ? WIGGLE.round : WIGGLE.most;
+  const most = ['motor', 'free', 'spin'].includes(j.kind) ? WIGGLE.round : WIGGLE.most;
   const phase = k * k * (3 - 2 * k), s = Math.sin(phase * Math.PI * 2);
   return s * (s > 0 ? Math.min(j.hi, most) : Math.min(-j.lo, most)) * 0.85;
 }

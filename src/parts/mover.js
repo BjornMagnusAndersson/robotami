@@ -83,8 +83,13 @@ PARTS.add({
  * gland at the back (the power port); the wheel turns about the part's +Y, out beyond the drum. Its look is the ready
  * cars' wheel (src/parts/wheel-look.js). Paint: main = motor drum, wheel rim and the monster wheel's rim ring; metal =
  * flange, gland, hub, cap, bolts and the big wheel's spokes.
+ * Frjálst hjól (the free wheel) is a Hjól with no motor – a cart's or trailer's wheel: the same tyre at the same axle
+ * height, turning freely on a slim metal axle stub with a bearing collar where a Hjól has its candy motor drum, glow and
+ * cable gland, and a dark bearing where a driven wheel glows. No power, no wire; it rolls when the robot is pushed,
+ * towed or rolls downhill, and never brakes (src/sim/robot.js). Paint: main = wheel rim; metal = everything else.
  */
 const HUB = 0.3;                           // the flange and motor drum: the wheel starts this far out from the socket
+const AXLE_STUB = 0.3;                     // a free wheel's axle stub: from the flange into the wheel's hub
 
 /** The fixed piece of a loose wheel: flange, motor drum with its light ring, cable gland, bolts. */
 function hubShapes(paint) {
@@ -93,6 +98,16 @@ function hubShapes(paint) {
   g.add(at(roundCylinder(0.4, 0.2, paint.main, 0.06, 16), 0, 0.18, 0));                  // motor drum
   g.add(at(cylinder(0.43, 0.04, glow(CYAN, 3), 16), 0, 0.16, 0));                       // its light ring
   g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.17, -0.44, QUARTER, 0, 0));       // cable gland (power in), at the back
+  g.add(bolts([[0.36, 0.1, 0.36], [-0.36, 0.1, 0.36], [0.36, 0.1, -0.36], [-0.36, 0.1, -0.36]], paint.metal, 0.08));
+  return g;
+}
+
+/** The fixed piece of a free wheel: the flange, a slim axle stub reaching into the wheel's hub, its bearing collar, bolts. */
+function axleShapes(paint) {
+  const g = new Group();
+  g.add(at(roundCylinder(0.52, 0.1, paint.metal, 0.04, 16), 0, 0.05, 0));                // flange
+  g.add(at(cylinder(0.15, AXLE_STUB, paint.metal, 12), 0, 0.1 + AXLE_STUB / 2, 0));      // axle stub
+  g.add(at(roundCylinder(0.26, 0.09, paint.metal, 0.03, 16), 0, 0.15, 0));               // bearing collar
   g.add(bolts([[0.36, 0.1, 0.36], [-0.36, 0.1, 0.36], [0.36, 0.1, -0.36], [-0.36, 0.1, -0.36]], paint.metal, 0.08));
   return g;
 }
@@ -129,30 +144,34 @@ function rimRingShapes(paint, r, out) {
  * Register one loose wheel. r, w = its tyre's radius and width (the physics shape; the drawn tyre's tread blocks
  * reach r), mass = the hub's mass and wheelMass the wheel's, treads = tread blocks round the tyre and lug = how tall
  * they are (1 = plain), strength = its hub motor's torque (× a Hjól's, default 1), spoked = draw the big wheel's
- * spokes, ringed = draw the monster wheel's bolted rim ring. The tyre's size does the rest, as in real life (see
- * src/sim/robot.js): the same motor makes a bigger wheel faster and its push weaker.
+ * spokes, ringed = draw the monster wheel's bolted rim ring, free = no motor at all (the free wheel: level and draw
+ * unused). The tyre's size does the rest, as in real life (see src/sim/robot.js): the same motor makes a bigger wheel
+ * faster and its push weaker.
  */
-function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, lug, strength, spoked, ringed }) {
+function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, lug, strength, spoked, ringed, free = false }) {
   const pivot = HUB + w / 2 + 0.02;
   const links = {
-    wheel: { pos: [0, pivot, 0], axis: [0, 1, 0], joint: 'motor', mass: wheelMass, strength, collider: [{ type: 'cylinder', r, h: w }] },
+    wheel: { pos: [0, pivot, 0], axis: [0, 1, 0], joint: free ? 'free' : 'motor', mass: wheelMass, strength, collider: [{ type: 'cylinder', r, h: w }] },
   };
+  // a driven wheel's power: its motor's numbers, the cable gland at the back and where sparks and smoke come out
+  const motor = { power: 'motor', level, draw, port: [0, 0.17, -0.52], portDir: [0, 0, -1], sparkPoint: [0, 0.2, 0.45], smokePoint: [0, 0.25, -0.45] };
   // in wheel-look.js the cap reaches 0.9 / 0.85 of the tyre's width out from the middle, the rim's face 0.76 / 0.85
   const out = pivot + (w * 0.9) / 1.7, rimFace = (w * 0.76) / 1.7;
   PARTS.add({
-    id, family: 'mover', mass, power: 'motor', level, draw, paint,
+    id, family: 'mover', mass, paint,
     size: [2 * r + 0.1, out + 0.05, 2 * r + 0.1].map(v => +v.toFixed(2)),
     sockets: [],
-    collider: [{ type: 'cylinder', r: 0.5, h: HUB, pos: [0, HUB / 2, 0] }],
+    collider: free
+      ? [{ type: 'cylinder', r: 0.52, h: 0.1, pos: [0, 0.05, 0] }, { type: 'cylinder', r: 0.26, h: AXLE_STUB, pos: [0, 0.1 + AXLE_STUB / 2, 0] }]
+      : [{ type: 'cylinder', r: 0.5, h: HUB, pos: [0, HUB / 2, 0] }],
     links,
-    port: [0, 0.17, -0.52], portDir: [0, 0, -1],
-    sparkPoint: [0, 0.2, 0.45], smokePoint: [0, 0.25, -0.45],
-    /** The wheel's meshes: the hub stays on its socket, the wheel goes in the child named 'wheel'. */
+    ...(free ? { power: 'none' } : motor),
+    /** The wheel's meshes: the hub (or a free wheel's axle) stays on its socket, the wheel goes in the child named 'wheel'. */
     build(look) {
-      const g = bakePiece('mover-hub', hubShapes, look);
+      const g = free ? bakePiece('mover-axle', axleShapes, look) : bakePiece('mover-hub', hubShapes, look);
       /** The turning wheel's shapes (round its pivot): tyre, rim, hub, glow and cap, and the big wheels' spokes and ring. */
       const wheelOf = p => {
-        const wheel = wheelShapes(p, { r: r * 0.93, w, sides: 24, treads, lug });
+        const wheel = wheelShapes(p, { r: r * 0.93, w, sides: 24, treads, lug, powered: !free });
         if (spoked) wheel.add(spokeShapes(p, r * 0.93, rimFace));
         if (ringed) wheel.add(rimRingShapes(p, r * 0.93, w / 2));
         return wheel;
@@ -173,6 +192,9 @@ looseWheel({ id: 'mover-wheel-big', mass: 0.3, wheelMass: 0.6, level: 1, draw: 2
 // and climbs over a step a plain wheel stops at
 looseWheel({ id: 'mover-wheel-monster', mass: 0.4, wheelMass: 0.9, level: 1, draw: 1.5, r: 1.6, w: 1.3, treads: 14, lug: 2.2,
   strength: 1.5, ringed: true, paint: { main: 'citrine', metal: 'gunmetal', stripe: null } });
+// Frjálst hjól (the free wheel): a Hjól's tyre with no motor, on a light axle
+looseWheel({ id: 'mover-wheel-free', mass: 0.1, wheelMass: 0.3, r: 0.9, w: 0.7, treads: 10, free: true,
+  paint: { main: 'peridot', metal: 'steel', stripe: null } });
 
 /*
  * Kúluhjól (ball caster), a slider with no motor: a bolted metal plate, a candy dome with a glowing cyan ring, and a
