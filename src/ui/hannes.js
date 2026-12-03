@@ -14,7 +14,8 @@
      point on the screen and follows it (call update() every frame).
    What he says that is a sign of something (a part without power, a
    limit, a goal), and being woken, asked again or sent to rest, is
-   noted in the play diary (src/core/diary.js).
+   noted in the play diary (src/core/diary.js); so is every line that
+   was really on screen (resting, a problem only glows: not shown).
    Help that steps back (D-060):
    - A tap on the chip folds it into the orb at once.
    - A tap on the orb opens his panel: "Útskýrðu aftur" (the last tip
@@ -169,6 +170,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
     setMood(mood);
     chipIcon.innerHTML = ICONS[iconName] || ICONS[LEVELS[mood].icon];
     text.textContent = T.hannesSays[key] ?? key;
+    diary.shown(key);                                     // on screen: he could read it (the learning report's hints)
     replay(chip, 'show');
     replay(orb, 'pulse');
     measureChip();

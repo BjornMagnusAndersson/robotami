@@ -1,0 +1,133 @@
+/* Námsferill – the parents' learning report (src/ui/report.js), over the grown-up menu. Read, not glanced at: a
+   solid dark page, one calm column, plain text in the device's own font at a reading weight; titles in the game's.
+   Cards: cyan = the story and the question for home, gold = the best of the day, amber = what he was working on
+   (never red). Every button is 72 px or more; nothing needs hover. Phone sizes: src/ui/phone.css. */
+#report {
+  --r-build: #3987e5; --r-hall: #d95926; --r-wires: #199e70; --r-paint: #c98500; --r-garage: #d55181; --r-shop: #5d7385;
+  --soft: #a9c4d4; --line: #1e3a52; --card: #0c1d2e; --card-hi: #12283d;
+  background-color: rgba(4, 16, 26, .985); padding: 0; font: 400 18px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-user-select: text; user-select: text; touch-action: pan-y;
+}
+.rp-wrap { max-width: 720px; margin: 0 auto; padding: 22px 26px 40px; }
+#report h2 { margin: 0; }
+#report h3 { margin: 0 0 8px; font: 700 18px var(--title); letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+#report p { margin: 6px 0; }
+#report strong { color: var(--cyan-hi); }
+.rp-soft { color: var(--soft); font-size: 16px; }
+.rp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.rp-head p { margin: 2px 0 0; }
+.rp-close { flex: none; font: 700 22px var(--title); }
+
+/* the tabs (stay at the top while the page scrolls) and ‹ date › */
+.rp-tabs { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 14px 0 4px; padding: 6px;
+  background: #0a1826; border: 1px solid var(--line); border-radius: 16px; }
+.rp-tabs button { min-width: 0; padding: 0 8px; border: 0; background: transparent; font: 700 22px var(--title); color: var(--soft); }
+.rp-tabs button[aria-selected="true"] { background: var(--cyan); color: #04202c; }
+.rp-nav { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
+.rp-nav b { flex: 1; text-align: center; font: 700 22px var(--title); color: var(--text); }
+.rp-nav button { width: 72px; min-width: 72px; padding: 0; font: 700 34px var(--title); color: var(--cyan); background: var(--card); border-color: var(--line); }
+.rp-nav button:disabled { opacity: .3; }
+
+/* cards */
+.rp-card { margin: 12px 0; padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.rp-card.cyan { border-left: 5px solid var(--cyan); }
+.rp-card.amber { border-left: 5px solid var(--warning); }
+.rp-card.amber h3 { color: var(--warning); }
+.rp-card.gold { border: 2px solid var(--gold); background: linear-gradient(160deg, #1d2a33, var(--card) 60%); }
+.rp-card.gold h3 { color: var(--gold); }
+.rp-story h3, .rp-card.cyan h3 { color: var(--cyan-hi); }
+.rp-story p { font-size: 19.5px; line-height: 1.5; margin: 0 0 10px; }
+.rp-story p:last-child { margin-bottom: 0; }
+.rp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-tag { font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #12324a; color: var(--cyan-hi); }
+.rp-tag.g { background: #3a2c08; color: var(--gold); }
+.rp-ask { font-size: 21px; font-weight: 700; color: var(--cyan-hi); }
+ol.rp-hard { margin: 0; padding-left: 24px; }
+ol.rp-hard li { margin: 0 0 8px; }
+ol.rp-hard em { font-style: normal; color: var(--soft); }
+.rp-ok { color: var(--success); font-weight: 700; }
+.rp-open { color: var(--warning); font-weight: 700; }
+
+/* the day: the ring of time per room and its legend, four tiles */
+.rp-ringbox { display: grid; grid-template-columns: 170px 1fr; gap: 18px; align-items: center; }
+.rp-ringbox svg { width: 170px; height: 170px; }
+.rp-big { fill: var(--text); font: 800 34px var(--title); }
+.rp-soft { fill: var(--soft); }
+text.rp-soft { font-size: 13px; }
+.rp-legend { list-style: none; margin: 0; padding: 0; font-size: 17px; }
+.rp-legend li { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
+.rp-legend i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.rp-legend b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.rp-r-build { stroke: var(--r-build); background: var(--r-build); }
+.rp-r-hall { stroke: var(--r-hall); background: var(--r-hall); }
+.rp-r-wires { stroke: var(--r-wires); background: var(--r-wires); }
+.rp-r-paint { stroke: var(--r-paint); background: var(--r-paint); }
+.rp-r-garage { stroke: var(--r-garage); background: var(--r-garage); }
+.rp-r-shop { stroke: var(--r-shop); background: var(--r-shop); }
+.rp-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+.rp-tile { padding: 12px; background: var(--card-hi); border: 1px solid var(--line); border-radius: 14px; }
+.rp-tile b { display: block; font: 800 34px/1.1 var(--title); color: var(--cyan-hi); }
+.rp-tile.gold b { color: var(--gold); }
+.rp-tile span { font-size: 15px; font-weight: 600; color: var(--soft); }
+
+/* Sýna allt: the raw notes, plain on purpose */
+.rp-all { margin: 12px 0; background: #081521; border: 1px dashed var(--line); border-radius: 14px; }
+.rp-all summary { min-height: 72px; display: flex; align-items: center; padding: 0 18px; font: 700 20px var(--title); color: var(--cyan); cursor: pointer; list-style: none; }
+.rp-all summary::-webkit-details-marker { display: none; }
+.rp-all summary::before { content: '▸'; margin-right: 12px; }
+.rp-all[open] summary::before { content: '▾'; }
+.rp-all pre { margin: 0 12px 12px; max-height: none; }
+.rp-all > p, .rp-all .row { margin: 0 18px 14px; }
+#diaryClear[data-sure] { color: var(--warning); border-color: var(--warning); }
+
+/* the week: bars per day with gold dots, the day table, the areas' dots, ideas that moved */
+.rp-bars svg { width: 100%; height: auto; display: block; }
+.rp-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+.rp-axis { fill: #6f8ca0; font-size: 10px; }
+.rp-base { stroke: #2c4a63; stroke-width: 1; }
+.rp-bar { fill: var(--cyan-deep); }
+.rp-bar.now { fill: var(--cyan); }
+.rp-dot { fill: var(--gold); stroke: var(--card); stroke-width: 2; }
+.rp-daytable { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 14px; color: var(--soft); margin-top: 2px; }
+.rp-daytable b { display: block; color: var(--text); font-size: 15px; }
+.rp-daytable .now b { color: var(--cyan-hi); }
+.rp-three dt { font: 700 18px var(--title); color: var(--gold); margin-top: 10px; }
+.rp-three dt:first-child { margin-top: 0; }
+.rp-three dd { margin: 2px 0 0; }
+.rp-grid7 { display: grid; grid-template-columns: minmax(110px, 1.6fr) repeat(7, 1fr); align-items: center; gap: 6px 2px; font-size: 15px; }
+.rp-grid7 .h { color: #6f8ca0; text-align: center; font-size: 13px; font-weight: 700; }
+.rp-grid7 .n { font-weight: 700; }
+.rp-dots { display: flex; justify-content: center; gap: 3px; flex-wrap: wrap; min-height: 18px; align-items: center; }
+.rp-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); }
+.rp-moved { list-style: none; margin: 0; padding: 0; }
+.rp-moved li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rp-moved li:last-child { border-bottom: 0; }
+.rp-moved small { color: var(--soft); font-size: 15px; }
+
+/* stages: met · solved · known (gold when he uses it himself) */
+.rp-pips { display: inline-flex; gap: 4px; vertical-align: middle; margin-right: 8px; }
+.rp-pips i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--cyan); }
+.rp-pips i.f { background: var(--cyan); }
+.rp-pips.gold i { border-color: var(--gold); }
+.rp-pips.gold i.f { background: var(--gold); }
+
+/* the month: minutes per week, the areas' columns, the idea map */
+.rp-col { fill: var(--cyan-deep); }
+.rp-col.now { fill: var(--cyan); }
+.rp-num { fill: var(--text); font-size: 18px; font-weight: 700; }
+.rp-wklab { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; text-align: center; font-size: 14px; color: var(--soft); margin-top: 4px; }
+.rp-area .rp-cols { width: 68px; height: 38px; flex: none; }
+.rp-area .rp-col { fill: var(--cyan); }
+.rp-area { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rp-area-top { display: flex; align-items: flex-end; gap: 12px; }
+.rp-area-top .name { flex: 1; font-weight: 800; font-size: 18px; }
+.rp-area-top small { display: block; font-weight: 400; color: var(--soft); font-size: 14.5px; }
+.rp-area p { font-size: 16.5px; margin: 6px 0 0; }
+.rp-later { color: #6f8ca0; font-size: 15.5px; }
+.rp-ideas { width: 100%; border-collapse: collapse; font-size: 17px; }
+.rp-ideas td { padding: 9px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.rp-ideas td:first-child { width: 72px; }
+.rp-ideas tr:last-child td { border-bottom: 0; }
+.rp-ideas small { display: block; color: var(--soft); font-size: 15px; }
+.rp-ideas .wait td { color: #6f8ca0; }
+.rp-footer { text-align: center; color: #6f8ca0; font-size: 14px; margin-top: 22px; }

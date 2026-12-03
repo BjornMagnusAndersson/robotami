@@ -25,7 +25,9 @@
    robots are all still there – in the garage or its recycle bin – with all their parts (fewer only after the build
    or paint screen was open: taking a part off, or undoing an added one, is his choice – but never none; a robot may
    leave the bin only when it is full: it keeps the last 5); the garage is never empty; the picture still moves (the frame loop is alive); a tap still
-   works (the gear's "hold me" message); memory, page elements and listeners don't keep growing.
+   works (the gear's "hold me" message); memory, page elements and listeners don't keep growing. At the end, the
+   learning report's false positives (src/core/learn.js): random play may claim "he figured it out" at most once per
+   10 minutes, every claim needs a matching change to his robot that day (parts or wires), and none comes from undo.
    New action: add an entry to ACTIONS (when it fits, how often, the touches it makes). */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +35,8 @@ import { openChrome, newPage, waitReady, createFingers, pinch } from './browser.
 import { createRng } from '../src/core/rng.js';
 import { KEY, BIN_SIZE } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
+import { storyOf } from '../src/core/report.js';
+import { upgradeDiary } from '../src/core/diary.js';
 
 const OUT = fileURLToPath(new URL('./out/monkey/', import.meta.url));
 const SIZES = [[1180, 820], [820, 1180], [1024, 768], [768, 1024], [1366, 1024]];   // iPads, landscape and portrait
@@ -378,6 +382,28 @@ async function driveCheck(run) {
 }
 
 /**
+ * The learning report after chaotic play (see CHECKS): the claims in the diary – a fix, a fix a drive confirmed, an
+ * idea used without a problem – at most one per 10 minutes of play, each with how it was fixed and a change to the
+ * robot (parts or wires) noted that day; nothing undone among them. Returns a line for the summary.
+ * @param {import('playwright').Page} page
+ * @param {number} seconds
+ */
+async function learningCheck(page, seconds) {
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem(RA.home + '.diary') || 'null'));
+  if (!stored) return 'report: no diary';
+  const book = upgradeDiary(stored, new Date().toISOString().slice(0, 10));   // (read the way the game reads it: lines are stored packed)
+  const claims = book.days.flatMap(l => l.ep.filter(e => ['fixed', 'confirmed', 'known'].includes(e[1]) && !['snap', 'grip'].includes(e[0])).map(e => ({ e, d: l.d })));
+  const most = Math.max(1, Math.ceil(seconds / 600));
+  if (claims.length > most) throw new Failure(`the learning report claims ${claims.length} fixes after ${Math.round(seconds / 60)} minutes of random play (at most ${most}): ${JSON.stringify(claims.map(c => c.e))}`);
+  for (const { e, d } of claims) {
+    const notes = Object.keys(book.detail.find(x => x.day === d)?.notes ?? {});
+    if (!e[2] || !notes.some(k => /^(partOn|partOff|wire|wireOff):/.test(k))) throw new Failure(`a claim with no change to the robot behind it: ${JSON.stringify(e)} (notes: ${notes.join(' ')})`);
+  }
+  const stories = book.days.flatMap(storyOf);
+  return `report: ${claims.length} claim(s), story "${stories.join(' ').slice(0, 120)}"`;
+}
+
+/**
  * Let the monkey play. browser, url: from openChrome; seed, seconds, size [w, h]; replay: the ops of an earlier
  * log to do again instead of choosing. Returns { ok, failure, folder, summary, places }.
  */
@@ -387,7 +413,7 @@ export async function runMonkey({ browser, url, seed = 1, seconds = 180, size = 
   await cdp.send('Performance.enable');
   const run = { page, cdp, fingers: createFingers(cdp), offline: false, edited: false, checks: 0, driveChecks: 0, robots: new Map(), memory: { base: null, last: null, max: {} } };
   const rng = createRng(`monkey:${seed}`), log = [], counts = {}, places = new Set(), tapped = new Set();
-  let failure = null, began = 0;
+  let failure = null, began = 0, learned = '';
   /** Do an op and keep it in the log: [why (the action it belongs to), when (ms since the game was ready), …the op]. */
   const act = async (why, op) => { log.push([why, Date.now() - began, ...op]); await perform(run, op); };
 
@@ -423,6 +449,7 @@ export async function runMonkey({ browser, url, seed = 1, seconds = 180, size = 
       await act('end', ['check']);
       await act('end', ['driveCheck']);
     }
+    learned = await learningCheck(page, replay ? (Date.now() - began) / 1000 : seconds);
   } catch (e) {
     failure = e instanceof Failure ? e.message : `the monkey itself broke: ${e.stack}`;
   }
@@ -431,7 +458,7 @@ export async function runMonkey({ browser, url, seed = 1, seconds = 180, size = 
   const mb = n => `${Math.round(n / 1e6)} MB`;
   const { base, last, max } = run.memory;
   const summary = `monkey seed ${seed}: ${log.length} touches in ${Object.values(counts).reduce((a, b) => a + b, 0)} actions, ${run.checks} health checks, ${run.driveChecks} drive checks, ${counts.wireDrag ?? 0} cables dragged, places: ${[...places].join(' ')}`
-    + (last ? ` | heap ${base ? mb(base.heap) : '–'} → ${mb(last.heap)} (most ${mb(max.heap)}), elements ${base?.nodes ?? '–'} → ${last.nodes}, listeners ${base?.listeners ?? '–'} → ${last.listeners}` : '');
+    + (learned ? ` | ${learned}` : '') + (last ? ` | heap ${base ? mb(base.heap) : '–'} → ${mb(last.heap)} (most ${mb(max.heap)}), elements ${base?.nodes ?? '–'} → ${last.nodes}, listeners ${base?.listeners ?? '–'} → ${last.listeners}` : '');
   let folder = null;
   if (failure) {
     folder = `${OUT}${seed}-${new Date().toISOString().replace(/[:.]/g, '-')}/`;

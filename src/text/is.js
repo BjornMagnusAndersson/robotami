@@ -373,16 +373,17 @@ export const T = {
   errorsCopy: 'Afrita',
   errorsClear: 'Hreinsa',
   errorsNone: 'Engar villur.',                      // CHECK
-  // the play diary in the grown-up menu (src/core/diary.js): what the game noted about his play, for a grown-up to read
-  diaryTitle: 'Dagbók',                             // CHECK  "diary"
-  diaryAbout: 'Leikurinn skráir hér hvað var smíðað og hvar gekk illa. Ekkert fer úr tækinu nema þú vistir skrána og sendir hana.', // CHECK  "the game notes here what was built and where things went badly. Nothing leaves the device unless you save the file and send it"
+  // the learning report in the grown-up menu (src/ui/report.js, from the play diary src/core/diary.js)
+  diaryTitle: 'Námsferill',                         // CHECK  "learning path" (the menu entry; was "Dagbók")
+  diaryAbout: 'Það sem hann fann út – og það sem hann glímdi við. Allt geymt á þessu tæki.', // CHECK  "what he figured out – and what he struggled with. All kept on this device."
+  diaryOpen: 'Opna Námsferil',                      // CHECK  "open the learning path" (the menu's button)
   diarySave: 'Vista sem skrá',                      // CHECK  "save as a file"
   diaryClear: 'Hreinsa',                            // CHECK  "clear"
   diary: {
     none: 'Ekkert skráð enn.',                      // CHECK  "nothing noted yet"
-    saved: 'Dagbók vistuð',                         // CHECK  "diary saved"
+    saved: 'Námsferill vistaður',                   // CHECK  "learning path saved"
     sure: 'Eyða öllu? Ýttu aftur.',                 // CHECK  "delete everything? press again" (the clear button, after the first tap)
-    cleared: 'Dagbók hreinsuð',                     // CHECK  "diary cleared"
+    cleared: 'Námsferill hreinsaður',               // CHECK  "learning path cleared"
     weekdays: ['Sunnudagur', 'Mánudagur', 'Þriðjudagur', 'Miðvikudagur', 'Fimmtudagur', 'Föstudagur', 'Laugardagur'], // CHECK  the day's heading: "Þriðjudagur 1. desember"
     months: ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'], // CHECK
     played: 'Verkstæði {shop} mín. · Prófunarsalur {hall} mín.', // CHECK  "workshop … min · test hall … min" (minutes played that day)
@@ -399,6 +400,7 @@ export const T = {
       sag: 'Of margir hlutar á einni rafhlöðu (allt varð hægt)', // CHECK  "too many parts on one battery (everything got slow)"
       fuse: 'Öryggið sló út (allt of mikið í einu)', // CHECK  "the fuse tripped (far too much at once)"
       empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
+      hot: 'Neistar: of sterkt rafmagn fyrir hlut', // CHECK  "sparks: too strong power for a part"
       tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
       grabMiss: 'Greip í tómt þrisvar í röð: {what}', // CHECK  "grabbed at nothing three times in a row: …" (a toy was in reach)
       helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
@@ -431,6 +433,177 @@ export const T = {
       wheels: 'hjólin', servo: 'servóið', fingers: 'klóin', up: 'upp', down: 'niður', // CHECK
       pin: 'keila', crate: 'kassi', domino: 'dómínókubbur', ball: 'bolti', // CHECK  the hall's toys: bowling pin, crate, domino, ball
     },
+  },
+  // the learning report's page (src/core/report.js makes its sentences, src/ui/report.js shows them). For a parent:
+  // plain words, never scores, grades, levels or comparisons. **…** is shown bold. {h} = where "hann" goes when the
+  // words are turned round ("setti{h} stærri rafhlöðu" → "setti stærri rafhlöðu" / "setti hann stærri rafhlöðu").
+  report: {
+    title: 'Námsferill',                            // CHECK  "learning path"
+    sub: 'Það sem hann fann út – og það sem hann glímdi við.', // CHECK  "what he figured out – and what he struggled with"
+    close: 'Til baka',                              // CHECK  "back" (to the grown-up menu)
+    tabs: ['Dagur', 'Vika', 'Mánuður'],             // CHECK  "day, week, month"
+    earlier: 'Fyrr',                                // CHECK  "earlier" (the ‹ button, for screen readers)
+    later: 'Síðar',                                 // CHECK  "later" (the › button)
+    today: 'Í dag',                                 // CHECK  "today" (the story's heading)
+    thatDay: 'Þennan dag',                          // CHECK  "that day" (the story's heading on an earlier day)
+    none: 'Enginn leikur skráður þennan dag.',      // CHECK  "no play noted that day"
+    started: 'byrjaði',                             // CHECK  "started" (a session, in "Sýna allt")
+    old: '(eldri skráning – aðeins talning)',       // CHECK  "(older record – counts only)": a day from before the report
+    // the story: the day's strongest episodes, strongest first
+    first: 'Í dag fann hann út að **{lesson}**.',   // CHECK  "today he figured out that …"
+    also: 'Hann fann líka út að **{lesson}**.',     // CHECK  "he also figured out that …"
+    did: '{problem}; hann {how} – {then}.',         // CHECK  "<the problem>; he <did this> – <and then it worked>"
+    noHint: 'Þetta gerði hann án ábendingar frá Hannesi.', // CHECK  "he did this without a hint from Hannes"
+    withHint: '{problem}. Með ábendingu frá Hannesi **{howTurned}** – {then}.', // CHECK  "<the problem>. With a hint from Hannes he <did this> – <then>"
+    own: 'Hann fór aðra leið en Hannes stakk upp á.', // CHECK  "he went another way than Hannes suggested"
+    back: 'Hann kom líka aftur að vandanum frá {day}: {problem}. Nú **{howTurned}** – {then}.', // CHECK  "he also came back to the problem from <day>: … Now he <did this> – <then>"
+    known: 'Hann **tengdi nýjan hlut við rafmagn áður en hann prófaði** – án þess að neinn minnti hann á það.', // CHECK  "he wired a new part before testing – without anyone reminding him"
+    met: 'Hann rakst á nýtt: {problem}.',           // CHECK  "he came across something new: …" (met, not solved: no claim)
+    tried: 'Hann prófaði nýtt: {what}.',            // CHECK  "he tried something new: …"
+    loops: 'Hann smíðaði og prófaði til skiptis, {times}.', // CHECK  "he built and tested by turns, n times"
+    once: 'einu sinni',                             // CHECK  "once" ({times} for 1)
+    times: '{n} sinnum',                            // CHECK  "n times" ({times} for more)
+    played: 'Hann lék sér í {n} mínútur.',          // CHECK  "he played for n minutes"
+    moment: 'Hann lék sér í smástund.',             // CHECK  "he played for a little while" (under a minute)
+    madeRobot: 'nýtt vélmenni',                     // CHECK  "a new robot" (in the "tried something new" list)
+    // the day
+    time: 'Tíminn í dag',                           // CHECK  "the time today"
+    minutes: 'mínútur',                             // CHECK
+    workshop: 'Verkstæðið',                         // CHECK  "the workshop" (all its time, in "Sýna allt")
+    rooms: { build: 'Smíða', hall: 'Prófunarsalur', wires: 'Víra', paint: 'Mála', garage: 'Bílskúr', shop: 'Annað' }, // CHECK  "Annað" = the rest of the workshop
+    tiles: ['Lagaði sjálfur', 'Prófaði nýtt', 'Smíða → prófa', 'Mínútur'], // CHECK  "fixed it himself · tried something new · build → test · minutes"
+    best: 'Það besta í dag',                        // CHECK  "the best today"
+    bestText: '{problem}. Hann {how} – {then}.',    // CHECK  the highlight in one go
+    tagTry: 'í {n}. tilraun',                       // CHECK  "at the n-th try"
+    tagNoHint: 'án ábendingar',                     // CHECK  "without a hint"
+    tagHint: 'með ábendingu',                       // CHECK  "with a hint"
+    tagSeen: 'sást í prófunarsalnum',               // CHECK  "seen in the test hall" (the next drive confirmed it)
+    tagBack: 'kom aftur að því',                    // CHECK  "came back to it"
+    tagOwn: 'eigin leið',                           // CHECK  "his own way"
+    hard: 'Var að glíma við',                       // CHECK  "was working on" (was "Gekk illa")
+    tries: 'Reyndi {n} sinnum',                     // CHECK  "tried n times"
+    solved: 'og fann út úr því.',                   // CHECK  "and figured it out"
+    open: 'Ekki leyst enn.',                        // CHECK  "not solved yet"
+    aside: 'Lagði það til hliðar.',                 // CHECK  "put it aside" (another robot from then on – never a failure)
+    snap: 'Að hitta á hringina þegar hann setti {part} á.', // CHECK  "hitting the rings when he put <part> on"
+    snapEnd: '{n} sinnum utan við – svo tókst það.', // CHECK  "n times off – then it worked"
+    grip: 'Að grípa hlut með klónni ({toy}).',      // CHECK  "grabbing a thing with the claw (…)" (signal 14: caught after misses)
+    gripEnd: 'náði á endanum.',                     // CHECK  "got it in the end"
+    // stuck moments without an episode, as struggles (counts only)
+    stuck: {
+      quickExit: 'Fór stundum strax út aftur.',     // CHECK  "sometimes left again at once"
+      armLimit: 'Hélt armtakka inni þótt armurinn kæmist ekki lengra.', // CHECK  "held an arm button though the arm could go no further"
+      undoStorm: 'Tók margt til baka í einu.',      // CHECK  "took a lot back at once"
+      helpWake: 'Vakti Hannes til að fá hjálp.',    // CHECK  "woke Hannes for help"
+      helpAgain: 'Bað Hannes að útskýra aftur.',    // CHECK  "asked Hannes to explain again"
+      missed: 'Að hitta á hringina með hlut.',      // CHECK  "hitting the rings with a part"
+      grabMiss: 'Að grípa hlut með klónni.',        // CHECK  "grabbing a thing with the claw" (missed 3 times, not caught that day)
+    },
+    ask: 'Spurðu hann',                             // CHECK  "ask him"
+    askAny: { q: 'Hvað smíðaðir þú í dag?', note: 'Að segja frá því sem hann gerði festir það í minni.' }, // CHECK  "what did you build today? – telling about it makes it stick"
+    seen: 'Hvar það sást í dag',                    // CHECK  "where it showed today"
+    hints: 'Fór eftir {done} af {shown} ábendingum Hannesar. Leikurinn sér ekki hvort hann las þær sjálfur eða einhver las fyrir hann.', // CHECK  "followed d of s of Hannes's hints; the game can't see whether he read them himself or someone read them to him"
+    all: 'Sýna allt',                               // CHECK  "show all" (the day's raw notes)
+    allOld: 'Smáatriði eru geymd í 7 daga.',        // CHECK  "details are kept for 7 days"
+    // the week
+    perDay: 'Mínútur á dag · {total} alls',         // CHECK  "minutes a day · … in all"
+    hoursMin: '{h} klst. {m} mín.',                 // CHECK  "h hours m min"
+    min: '{m} mín.',                                // CHECK
+    week: 'Vikan',                                  // CHECK  "the week"
+    learned: 'Lærði',                               // CHECK  "learned"
+    struggled: 'Glímdi við',                        // CHECK  "struggled with"
+    triedWeek: 'Prófaði',                           // CHECK  "tried"
+    learnedLine: '{lesson} ({day}{hint}).',          // CHECK  "<the lesson> (<day>, with Hannes's hint)"
+    hintShort: ', með ábendingu Hannesar',          // CHECK  ", with Hannes's hint"
+    openLine: '{problem} – ekki leyst enn.',        // CHECK  "<the problem> – not solved yet"
+    snapLine: 'Að hitta á hringina: {n} tilraunir.', // CHECK  "hitting the rings: n tries"
+    gripLine: 'Að grípa með klónni: {n} tilraunir.', // CHECK  "grabbing with the claw: n tries"
+    robotLine: 'Smíðaði nýtt vélmenni.',            // CHECK  "built a new robot"
+    robotsLine: 'Smíðaði {n} ný vélmenni.',         // CHECK  "built n new robots"
+    loopsLine: 'Smíða → prófa {times}.',            // CHECK  "build → test n times"
+    newLine: 'Notaði í fyrsta sinn: {parts}.',      // CHECK  "used for the first time: …"
+    exLine: 'Gerði tilraunir: {what}.',             // CHECK  "experimented: …"
+    nothing: '–',                                   // CHECK  nothing that week
+    where: 'Hvar það sást',                         // CHECK  "where it showed"
+    moved: 'Hugmyndir sem færðust áfram',           // CHECK  "ideas that moved on"
+    // the month
+    perWeek: 'Mínútur á viku',                      // CHECK  "minutes a week"
+    month: 'Mánuðurinn',                            // CHECK  "the month"
+    mostly: 'Hann hefur mest lært um **{ideas}**.', // CHECK  "he has learned most about …"
+    oftener: 'Hann lagar núna oftar sjálfur það sem fer úrskeiðis.', // CHECK  "he now more often fixes what goes wrong himself" (only when the later weeks show it)
+    tryOn: 'Hann prófar sig áfram – smíðar, keyrir, breytir, keyrir aftur.', // CHECK  "he works by trying – builds, drives, changes, drives again"
+    quietMonth: 'Leikurinn sá ekkert sem hann fann út þennan mánuð. Rólegur tími segir ekkert um getu.', // CHECK  "the game saw nothing he figured out this month; a quiet time says nothing about ability"
+    areasTitle: 'Svið – augnablik á viku',          // CHECK  "areas – moments a week"
+    areaLines: {
+      understand: '{ideas}.',                       // CHECK  the ideas he showed
+      solve: ['Einn vandi leystur', '{n} vandar leystir'], // CHECK  "one problem solved" / "n problems solved"
+      free: '{n} án ábendingar',                    // CHECK  "n without a hint"
+      own: 'Fór {times} aðra leið en Hannes stakk upp á.', // CHECK  "went another way than Hannes suggested n times"
+      robots: ['eitt nýtt vélmenni', '{n} ný vélmenni'], // CHECK  "one new robot" / "n new robots"
+      parts: ['einn hlutur notaður í fyrsta sinn', '{n} hlutir notaðir í fyrsta sinn'], // CHECK  "one part used for the first time" / "n parts …"
+      loops: 'smíða → prófa {times}',               // CHECK  "build → test n times"
+      persist: 'Kom {times} aftur að vanda annan dag og leysti hann.', // CHECK  "came back to a problem on another day n times and solved it"
+      persistSnap: 'Hélt áfram að reyna þar til hluturinn small á, {times}.', // CHECK  "kept trying until the part snapped on, n times"
+      persistGrip: 'Hélt áfram að reyna þar til klóin náði taki, {times}.', // CHECK  "kept trying until the claw got hold, n times"
+    },
+    laterAreas: 'Stærðfræði og rökhugsun bætast við þegar verkefnin koma.', // CHECK  "maths and logic come in when the lessons come"
+    ideasTitle: 'Hugmyndirnar',                     // CHECK  "the ideas"
+    stages: ['kynntist', 'leysti', 'notar sjálfur'], // CHECK  "met · solved · uses it himself"
+    since: 'notar sjálfur síðan {day}',             // CHECK  "uses it himself since …"
+    waits: 'bíður – kemur með sterkari hlutum',     // CHECK  "waits – comes with stronger parts" (an idea no part can show yet)
+    unseen: 'Það sem leikurinn sér ekki',           // CHECK  "what the game can't see"
+    unseenText: 'Leikurinn sér bara það sem gerist í leiknum. Hann sér ekki hvort einhver hjálpaði, og rólegur dagur segir ekkert um getu. Hér eru engar einkunnir og enginn samanburður við önnur börn.', // CHECK
+    allMonth: 'Eldri dagar eru geymdir sem ein lína hver. Smáatriði síðustu 7 daga: undir „Dagur“.', // CHECK
+    footer: 'Allt geymt á þessu tæki. Ekkert fer annað nema þú vistir skrána.', // CHECK  "all kept on this device; nothing goes anywhere unless you save the file"
+    // the areas: name and what it means
+    areas: {
+      understand: ['Skilningur', 'Hvernig hlutir virka'],   // CHECK  "understanding – how things work"
+      solve: ['Lausnaleit', 'Fann vandann og lagaði'],      // CHECK  "problem solving – found the problem and fixed it"
+      create: ['Sköpun og tilraunir', 'Nýtt prófað'],       // CHECK  "creating and experimenting – new things tried"
+      persist: ['Þrautseigja', 'Hélt áfram'],               // CHECK  "persistence – kept at it"
+    },
+    // the ideas: name (map, tags), what he figured out (the story), the problem as he met it (by the line that opened it)
+    ideas: {
+      balance: { name: 'Jafnvægi', about: 'jafnvægi', lesson: 'vélmenni veltur síður ef það er lágt og breitt', then: 'og þá stóð það', ask: ['„Af hverju hætti vélmennið þitt að velta?“', 'Ef hann útskýrir punktinn og formið með eigin orðum hefur hann skilið það.'] }, // CHECK
+      powerShare: { name: 'Afl: margir á einni rafhlöðu', about: 'rafmagn', lesson: 'ein rafhlaða ræður bara við visst marga hluti í einu', then: 'og þá hélt rafmagnið', ask: ['„Af hverju sló öryggið út?“', 'Ef hann segir að of margir hlutir drukku úr sömu rafhlöðu hefur hann skilið það.'] }, // CHECK
+      wire: { name: 'Vír ber rafmagn', about: 'rafmagn', lesson: 'hlutur virkar bara ef vír liggur til hans frá rafhlöðu', then: 'og þá virkaði hann', ask: ['„Hvernig fær hjólið rafmagn?“', 'Ef hann bendir á vírinn frá rafhlöðunni hefur hann skilið það.'] }, // CHECK
+      armLoad: { name: 'Þungi langt úti á armi', about: 'þunga á armi', lesson: 'þungi langt úti á armi er erfiðari fyrir servóið', then: 'og þá lyfti það', ask: ['„Af hverju er auðveldara að lyfta með stuttum armi?“', 'Prófið saman: haldið á bók með beinum handlegg og svo nær ykkur.'] }, // CHECK
+      energy: { name: 'Orka tæmist og fyllist', about: 'rafmagn', lesson: 'stærri rafhlaða endist lengur', then: 'og þá entist það lengur', ask: ['„Hvað gerist þegar rafhlaðan tæmist?“', 'Ef hann segir að hún fyllist aftur í hvíld hefur hann tekið eftir því.'] }, // CHECK
+      powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hættu neistarnir', ask: ['„Af hverju komu neistar?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
+    },
+    problems: {
+      tipped: 'Það valt í prófunarsalnum',          // CHECK  "it tipped over in the test hall"
+      red: 'Þyngdin sýndi að það myndi velta',      // CHECK  "the weight view showed it would tip"
+      powerFuse: 'Öryggið sló út',                  // CHECK  "the fuse tripped"
+      powerSag: 'Allt varð hægt – of margir á einni rafhlöðu', // CHECK  "everything got slow – too many on one battery"
+      noPower: 'Hlutur fékk ekki rafmagn',          // CHECK  "a part got no power" (noPower…, needWire…)
+      tooHeavy: 'Armurinn réð ekki við þungann',    // CHECK  "the arm couldn't manage the weight"
+      powerEmpty: 'Rafhlaðan tæmdist',              // CHECK  "the battery ran empty"
+      powerHot: 'Neistar flugu – of sterkt rafmagn', // CHECK  "sparks flew – too strong power"
+    },
+    // how he fixed it ({h}: see above)
+    how: {
+      lower: 'færði{h} þyngdina neðar',             // CHECK  "moved the weight lower"
+      wider: 'gerði{h} vélmennið breiðara',          // CHECK  "made the robot wider"
+      fewer: 'tók{h} hluti af',                     // CHECK  "took parts off"
+      moved: 'færði{h} þyngdina til',               // CHECK  "moved the weight about"
+      bigger: 'setti{h} stærri rafhlöðu',           // CHECK  "put on a bigger battery"
+      second: 'bætti{h} við annarri rafhlöðu',      // CHECK  "added a second battery"
+      wired: 'tengdi{h} vír',                       // CHECK  "connected a wire"
+      shorter: 'skipti{h} langa arminum út fyrir stuttan', // CHECK  "swapped the long arm for a short one"
+      lighter: 'létti{h} á arminum',                // CHECK  "made the arm lighter"
+      nearer: 'færði{h} þungann nær',               // CHECK  "moved the weight nearer"
+      weaker: 'setti{h} veikari rafhlöðu',          // CHECK  "put on a weaker battery"
+    },
+    // the experiments he tried (the hall)
+    ex: { moon: 'keyrði á Tunglinu', mars: 'keyrði á Mars', geysir: 'lét Geysi skjóta sér upp', boost: 'flaug með loftþotu', lift: 'sneri servói svo armurinn lyftir' }, // CHECK
+    // a day before an earlier one: "frá mánudeginum" ("from Monday")
+    fromDay: ['sunnudeginum', 'mánudeginum', 'þriðjudeginum', 'miðvikudeginum', 'fimmtudeginum', 'föstudeginum', 'laugardeginum'], // CHECK
+    dayShort: ['sun', 'mán', 'þri', 'mið', 'fim', 'fös', 'lau'], // CHECK
+    dayLetter: ['s', 'm', 'þ', 'm', 'f', 'f', 'l'], // CHECK  the week's columns
+    monthShort: ['jan', 'feb', 'mar', 'apr', 'maí', 'jún', 'júl', 'ágú', 'sep', 'okt', 'nóv', 'des'], // CHECK
+    // what an episode came to, in "Sýna allt"
+    outcomes: { met: 'kynntist', fixed: 'lagað', confirmed: 'lagað, staðfest', known: 'notar sjálfur', undone: 'tekið til baka' }, // CHECK
   },
   quality: 'Myndgæði',                              // CHECK
   qualityTop: 'hæst',                               // CHECK  the best quality tier this device may climb to

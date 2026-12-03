@@ -177,3 +177,19 @@ export function createPower(robot) {
   step(idle);
   return { sources, users, gains, events, plug, step, reset };
 }
+
+/**
+ * What a robot asks of its power with every part working fully at once – the same model's numbers, one step of it:
+ * sources: per power source { n, part (its id), level, cap (capacity), energy (Orka), need (bolts asked of it) };
+ * users: per part that uses power { n, state } ('off' = no wire, 'hot' = a source two ⚡ too strong, … as in createPower).
+ * need over cap is a sag, over POWER.trip × cap the fuse rests.
+ * @param {SavedRobot} robot
+ */
+export function demandOf(robot) {
+  const model = createPower(robot), part = new Map(robot.parts.map(p => [p.n, p.part]));
+  model.step(() => 1);
+  return {
+    sources: model.sources.map(s => ({ n: s.n, part: part.get(s.n), level: s.level, cap: s.capacity, energy: s.full / POWER.orka, need: s.load })),
+    users: model.users.map(u => ({ n: u.n, state: u.state })),
+  };
+}
