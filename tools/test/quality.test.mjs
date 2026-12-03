@@ -1,10 +1,10 @@
 /* Unit tests for adaptive quality (src/gfx/quality.js): the memory each tier needs and the ceiling it gives a device,
-   the start in the middle (a small iPad at the cheapest tier) and the climb when frames are quick, the step down when slow (and taking back a step that
-   didn't help: Low Power Mode's 30 fps cap), and stepping down for good when the graphics ran out of memory.
+   the start in the middle (a small iPad at 'low', an old iPad on Safari 16 at 'floor') and the climb when frames are quick, the step down when slow (and taking back a step that
+   didn't help: Low Power Mode's 30 fps cap), 'floor' judged at its own 30 fps, and stepping down for good when the graphics ran out of memory.
    Run: npm test. */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createQuality, TIERS, tierMB, budgetMB, ceilingOf, smallDevice } from '../../src/gfx/quality.js';
+import { createQuality, TIERS, tierMB, budgetMB, ceilingOf, smallDevice, oldIPad } from '../../src/gfx/quality.js';
 
 const stored = new Map();
 globalThis.localStorage = { getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, String(v)) };
@@ -15,6 +15,7 @@ const IPAD9 = { width: 810, height: 1080, dpr: 2 };          // 3 GB: the perfor
 const IPAD10 = { width: 820, height: 1180, dpr: 2 };         // 4 GB
 const PHONE = { width: 390, height: 844, dpr: 3 };
 const DESK = { width: 1180, height: 820, dpr: 1, memory: 8 };
+const OLD_IPAD = { width: 1024, height: 1366, dpr: 2, old: true };   // the player's iPad: Safari 16 on a 12.9" screen (D-085)
 const tier = name => TIERS.find(t => t.name === name);
 const kept = () => JSON.parse(stored.get('robotami.quality'));
 
@@ -31,8 +32,8 @@ function run(q, ms, seconds) {
 }
 
 test('the memory of each tier: the iPad 9 fits "high" in its budget but not "ultra"; newer iPads fit "ultra"', () => {
-  assert.deepEqual(TIERS.map(t => tierMB(t, IPAD9)), [353, 217, 160, 92]);
-  assert.deepEqual(TIERS.map(t => tierMB(t, IPAD10)), [386, 235, 172, 99]);
+  assert.deepEqual(TIERS.map(t => tierMB(t, IPAD9)), [353, 217, 160, 92, 59]);
+  assert.deepEqual(TIERS.map(t => tierMB(t, IPAD10)), [386, 235, 172, 99, 64]);
   for (const device of [IPAD9, IPAD10, PHONE]) {
     const mb = TIERS.map(t => tierMB(t, device));
     assert.ok(mb.every((v, i) => i === 0 || v < mb[i - 1]), `cheaper and cheaper tiers: ${mb}`);
@@ -44,7 +45,41 @@ test('the memory of each tier: the iPad 9 fits "high" in its budget but not "ult
   assert.equal(TIERS[ceilingOf(IPAD9)].name, 'high');
   assert.equal(TIERS[ceilingOf(IPAD10)].name, 'ultra');
   assert.equal(TIERS[ceilingOf(PHONE)].name, 'high');            // phones: 'high' at most (heat)
-  assert.ok(tierMB(tier('low'), IPAD9) < 100, 'the cheapest tier is genuinely light');
+  assert.ok(tierMB(tier('low'), IPAD9) < 100, "'low' is genuinely light");
+});
+
+test("an old iPad (Safari 16) starts at 'floor', on a 240 MB budget, and climbs no higher than 'low'", () => {
+  assert.deepEqual([OLD_IPAD, { ...PHONE, old: true }, { ...OLD_IPAD, old: false }].map(oldIPad), [true, false, false]);
+  assert.equal(tierMB(tier('floor'), OLD_IPAD), 84, "'floor' at 2732 × 2048: 84 MB");
+  assert.equal(budgetMB(OLD_IPAD), 240);
+  assert.equal(TIERS[ceilingOf(OLD_IPAD)].name, 'low');
+  const { q, applied } = controller(OLD_IPAD);
+  assert.equal(q.tier.name, 'floor');
+  assert.equal(q.tier.fps, 30, 'drawn at an even 30 fps');
+  run(q, 1000 / 30, 60);
+  assert.deepEqual(applied, ['floor', 'low', 'floor'], 'a steady 30: it tries low once, which must hold 50 fps, and goes back');
+  run(q, 1000 / 30, 120);
+  assert.deepEqual(applied, ['floor', 'low', 'floor'], 'and does not try again until the next start');
+  const quick = controller(OLD_IPAD);
+  run(quick.q, 1000 / 30, 3 + 21);
+  run(quick.q, 1000 / 60, 60);
+  assert.deepEqual(quick.applied, ['floor', 'low'], 'one that is quick at low stays there, and goes no higher');
+});
+
+test("'floor' at 30 fps is not slow, and a device can step down into it when that helps", () => {
+  const { q, applied } = controller(OLD_IPAD);
+  run(q, 1000 / 26, 60);                     // under its pace: nothing lower to go to, nothing changes
+  assert.deepEqual(applied, ['floor']);
+  stored.clear();
+  const slow = controller(IPAD9);
+  run(slow.q, 40, 3 + 3.1);                  // 'low' at 25 fps: step down …
+  run(slow.q, 1000 / 30, 1.6);               // … and 'floor' holds its 30: clearly faster, kept
+  assert.deepEqual(slow.applied, ['low', 'floor']);
+  stored.clear();
+  const capped = controller(IPAD9);
+  run(capped.q, 1000 / 35, 3 + 3.1);         // 'low' at 35 fps: step down …
+  run(capped.q, 1000 / 30, 1.6);             // … but 'floor' at 30 is no faster: back
+  assert.deepEqual(capped.applied, ['low', 'floor', 'low']);
 });
 
 test('a new device starts in the middle and climbs a tier after 20 s of quick frames, up to its ceiling', () => {
@@ -61,7 +96,7 @@ test('a new device starts in the middle and climbs a tier after 20 s of quick fr
   assert.equal(next.q.tier.name, 'high', 'the next start begins where it settled');
 });
 
-test('a small iPad (2–3 GB) starts at the cheapest tier and may climb from there, up to its ceiling', () => {
+test("a small iPad (2–3 GB) starts at 'low' and may climb from there, up to its ceiling", () => {
   assert.deepEqual([IPAD9, { width: 768, height: 1024 }, { width: 834, height: 1112 }, { ...DESK, memory: 4 }].map(smallDevice), [true, true, true, true]);
   assert.deepEqual([IPAD10, PHONE, DESK, { width: 1024, height: 1366 }].map(smallDevice), [false, false, false, false]);
   const { q, applied } = controller(IPAD9);
@@ -129,7 +164,7 @@ test('graphics lost (or WebGPU failed): one tier lower for good – the next sta
   next.q.lost();
   assert.deepEqual(kept(), { tier: 'medium', ceiling: 'medium' });
   for (let i = 0; i < 3; i++) controller(IPAD10).q.lost();
-  assert.deepEqual(kept(), { tier: 'low', ceiling: 'low' }, 'the cheapest tier is as low as it goes');
+  assert.deepEqual(kept(), { tier: 'floor', ceiling: 'floor' }, 'the cheapest tier is as low as it goes');
 });
 
 test('?tier= starts at that tier and holds it (for testing), even above the ceiling', () => {
@@ -139,4 +174,15 @@ test('?tier= starts at that tier and holds it (for testing), even above the ceil
   assert.deepEqual(applied, ['ultra']);
   assert.ok(q.fps > 0, 'it still measures');
   assert.equal(controller(IPAD9, 'nonsense').q.tier.name, 'low', 'an unknown name is ignored (a small iPad starts at low)');
+});
+
+test('graphics lost while it plays: the controller is at the lower tier at once (they are built again in place)', () => {
+  const { q } = controller(IPAD10);
+  assert.equal(q.tier.name, 'medium');
+  q.lost();
+  assert.equal(q.tier.name, 'low');
+  assert.equal(q.ceiling.name, 'low');
+  run(q, 1000 / 60, 120);
+  assert.equal(q.tier.name, 'low', 'and it never climbs past it');
+  assert.deepEqual(kept(), { tier: 'low', ceiling: 'low' });
 });

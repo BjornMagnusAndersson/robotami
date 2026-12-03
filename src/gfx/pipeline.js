@@ -10,8 +10,8 @@
      vignette   a soft darkening at the corners, then the colours made ready for the screen
 
    Quality is adjusted by resolution (see setQuality and gfx/quality.js);
-   only the cheapest tier leaves the screen-space reflections out (shiny
-   things still mirror the room's own light picture). The colours are
+   only the two cheapest tiers leave the screen-space reflections out
+   (shiny things still mirror the room's own light picture). The colours are
    made ready for the screen here (tone mapping and sRGB, at the end),
    so the renderer itself never needs a screen-sized picture for that.
    Memory: the screen-sized pictures behind these effects take a lot of
@@ -118,11 +118,13 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
   pipeline.outputNode = renderOutput(smooth.mul(vignette), NeutralToneMapping, SRGBColorSpace);
 
   /**
-   * Follow a quality tier (gfx/quality.js): the effects' resolution and the size of the sun's shadow picture. The
-   * screen's own resolution is set by the caller.
+   * Follow a quality tier (gfx/quality.js): the effects' resolution, the ambient occlusion's samples (a new number
+   * makes its shader again: one program) and the size of the sun's shadow picture. The screen's own resolution is set
+   * by the caller.
    */
-  function setQuality({ effects, shadow }) {
+  function setQuality({ effects, shadow, aoSamples }) {
     occlusion.resolutionScale = effects;
+    occlusion.samples.value = aoSamples;
     if (reflections) reflections.resolutionScale = effects;
     if (shafts) shafts.resolutionScale = effects;
     sun.shadow.mapSize.set(shadow, shadow);

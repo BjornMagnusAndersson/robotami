@@ -21,9 +21,9 @@ import { T } from './text/is.js';
 import { createStart, textOf } from './core/start.js';
 import { createStore } from './core/save.js';
 import { startDiary } from './core/diary.js';
-import { startRenderer, watchStart } from './gfx/renderer.js';
+import { startRenderer, watchStart, regained } from './gfx/renderer.js';
 import { createPipeline } from './gfx/pipeline.js';
-import { createQuality, smallDevice } from './gfx/quality.js';
+import { createQuality, smallDevice, oldSafari } from './gfx/quality.js';
 import { createOrbit } from './gfx/camera.js';
 import { setMotionCalm } from './gfx/motion.js';
 import { createShop } from './scenes/shop.js';
@@ -154,8 +154,10 @@ async function boot() {
   loadPhysics();                                        // the physics engine downloads meanwhile (the test hall needs it)
 
   const switches = takeSwitches();
-  let gfx, quality = null;
-  try { gfx = await startRenderer($('stage'), () => lostGraphics(quality), switches.webgpu); }
+  // the canvas the 3D is drawn on: the same one all along, also when the graphics are built again after being lost
+  const canvas = $('stage').appendChild(document.createElement('canvas'));
+  let gfx;
+  try { gfx = await startRenderer(canvas, () => lostGraphics(), switches.webgpu); }
   catch (e) {
     RA.report('RA-G01', '', e);
     $('status').textContent = T.noGraphics;
@@ -165,12 +167,15 @@ async function boot() {
     RA.started();
     return;
   }
-  const { renderer, backend } = gfx;
+  let { renderer } = gfx;                               // a new one after the graphics were lost (regain)
+  const { backend } = gfx;
   progress('workshop', 0.1);
   // the quality tier (gfx/quality.js): the screen's resolution here, the effects' in the picture pipeline (made later)
   let pipeline = null, ready = false;                   // ready: the pipeline is warmed up (until then nothing is drawn)
-  quality = createQuality(tier => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
+  /** The screen's resolution at a quality tier. @param {Tier} tier */
+  const fit = tier => renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
+  const quality = createQuality(tier => {
+    fit(tier);
     if (pipeline && pipeline.ssr !== tier.ssr) newPipeline(); else pipeline?.setQuality(tier);
   }, { pinned: switches.tier });
   start.about(`${backend} ${quality.tier.name}`);
@@ -185,8 +190,16 @@ async function boot() {
   fitLens(camera);
   camera.position.set(8, 8.5, 17);
 
+  // pictures of parts and robots, drawn by the one renderer in the bay's reflections, once the shop is built (the parts'
+  // pictures for the build screen's tray are made in the background once the opening show is over)
+  /** @type {(value?: any) => void} */
+  let showDone = () => {};
+  const pictures = createPictures({ after: new Promise(done => { showDone = done; }) });
+
   // the places: each keeps its scene, camera control and look; the hall gets its test drive when first opened
   const shop = await inTurn(() => createShop(renderer, k => progress('workshop', 0.1 + 0.8 * k)));
+  const rooms = [shop.relight];                         // what keeps pictures only the graphics chip has: each built place's relight
+  pictures.use(renderer, shop.scene.environment);
   progress('workshop', 0.9);
   // his robot on the pad (every change to it goes through the bench): one the game can build (B-013)
   game.state.robots = padReady(game.state.robots, starterRobot(), freshId());
@@ -202,7 +215,8 @@ async function boot() {
    * Build the picture pipeline of the place we are in, at the quality tier's settings (the old one is freed first),
    * and warm it up with everything in the place, in turn (gfx/line.js): until it is ready nothing is drawn – the last
    * picture stays on the screen (and the title or the wipe covers it) instead of the game stopping on its first frames
-   * while the graphics chip builds programs. onStep(k) tells how far it has come (0–1). Returns a promise.
+   * while the graphics chip builds programs; the game itself goes on meanwhile (the frame loop). onStep(k) tells how
+   * far it has come (0–1). Returns a promise.
    */
   function newPipeline(onStep = undefined) {
     return inTurn(async () => {
@@ -227,12 +241,7 @@ async function boot() {
    */
   const prepare = (...things) => inTurn(() => here === places.shop && ready ? pipeline.prepare(things) : undefined);
 
-  // pictures of parts and robots, drawn by the one renderer (the parts' pictures for the build screen's tray are made
-  // in the background once the opening show is over); the build screen, wiring mode and the undo button they share
-  // with painting; the garage
-  /** @type {(value?: any) => void} */
-  let showDone = () => {};
-  const pictures = createPictures({ renderer, environment: shop.scene.environment, after: new Promise(done => { showDone = done; }) });
+  // the build screen, wiring mode and the undo button they share with painting; the garage
   const build = createBuild({ game, bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row, calm });
   const wiring = createWiring({ bench, shop, camera, orbit: places.shop.orbit, hannes, modes, row });
   createUndo({ bench, row, modes });
@@ -278,11 +287,15 @@ async function boot() {
   // what the last picture cost: draw calls and triangles (all passes), and the processor's time for a frame (ms, smoothed)
   const drawn = { calls: 0, triangles: 0, cpu: 0 };
   // (for the grown-up menu also the screen – CSS pixels × pixel ratio: it tells which iPad this is – whether it counts
-  // as a small iPad (the light start on WebGL 2), and how long this start took)
+  // as a small iPad (the light start on WebGL 2) or an old Safari (an old iPad's 'floor' start), how long this start took,
+  // whether WebGL 2 can draw into half floats – every picture of the pipeline is one: without, the 3D stays black –
+  // and how often the graphics were lost on this device)
   game.info = () => ({
     backend, tier: quality.tier.name + (quality.pinned ? ' (?tier)' : ''), ceiling: quality.ceiling.name, mb: quality.mb,
-    fps: quality.fps, calm: pace.fps, ...drawn,
-    screen: `${screen.width}×${screen.height} @${devicePixelRatio}`, small: smallDevice(), startSeconds: start.seconds,
+    fps: quality.fps, calm: pace.calm ? pace.fps : 0, ...drawn,
+    screen: `${screen.width}×${screen.height} @${devicePixelRatio}`, small: smallDevice(), old: oldSafari(), startSeconds: start.seconds,
+    floats: renderer.backend.gl ? renderer.backend.extensions.has('EXT_color_buffer_float') : null,
+    lost: RA.list().find(e => e.code === 'RA-G02')?.n ?? 0,
   });
   if (new URLSearchParams(location.search).has('fps')) showSpeed();
 
@@ -305,6 +318,7 @@ async function boot() {
     if (!physics) return null;
     try {
       const hall = await inTurn(() => createHall(renderer));     // not while a compile is under way (gfx/line.js)
+      rooms.push(hall.relight);
       const orbit = createOrbit(camera, renderer.domElement, hall.view);
       orbit.makeRoom(0, cssNumber('--hall-room'));       // on a phone the drive buttons cover the bottom: the robot is lifted above them
       // (later: what shows in the hall later and is made ready with it – an overload's sparks, the test drive's servo rings)
@@ -334,6 +348,7 @@ async function boot() {
   async function go(name) {
     if (moving || places[name] === here) return;
     moving = true;
+    veilAt(0);
     await veil(true, T.placeNames[name]);
     places[name] ??= await openHall();
     const next = places[name];
@@ -345,7 +360,7 @@ async function boot() {
       diary.opened(name);
       here = next;
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
-      await newPipeline();
+      await newPipeline(veilAt);
       document.body.dataset.place = name;
       placeMusic(name);
       here.drive?.enter();
@@ -360,21 +375,27 @@ async function boot() {
   let shake = 0;
   onBump(level => { shake = Math.max(shake, level); });
   let sinceDrawn = 0, shadowAge = 0;
-  renderer.setAnimationLoop(now => {
+  /**
+   * One frame of the game: the simulation, the camera, Hannes and the buttons, then the picture – unless the picture
+   * pipeline is warming up (ready) or the graphics are lost: then the game goes on and the screen keeps its last
+   * picture (a drive button held meanwhile still drives: B-054).
+   */
+  const loop = now => {
     timer.update(now);
     // calm: a still place nobody touches is drawn 30 (later 20) times a second (battery and heat; the iPad stays cool).
-    // Between calm frames nothing is worked out at all; the next frame catches up on the time in one step.
+    // Between calm frames nothing is worked out at all; the next frame catches up on the time in one step. A tier with
+    // a pace of its own ('floor', gfx/quality.js) is drawn at that pace while he plays too.
     const real = timer.getDelta();
     sinceDrawn += real;
     const quiet = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && !build.busy;
-    const next = paceFor(quiet ? idle.still(real) : 0);
+    const next = paceFor(quiet ? idle.still(real) : 0, quality.tier.fps);
     if (next !== pace) {
       if (next.rest !== pace.rest) { if (next.rest) diary.pause(); else diary.resume(); }   // resting: nobody is playing
       pace = next;
       document.body.toggleAttribute('data-rest', pace.rest);
     }
-    if (sinceDrawn < pace.gap || !ready) return;
-    const began = performance.now();                    // the processor's time for this frame, for ?fps (not the simulation's)
+    if (sinceDrawn < pace.gap) return;
+    const drawing = ready && !lost, began = performance.now();                    // the processor's time for this frame, for ?fps (not the simulation's)
     const dt = Math.min(sinceDrawn, 0.1);              // capped for the simulation (a long pause is not caught up)
     here.drive?.frame(dt);
     if (glide.k < 1) {                                  // the opening show's camera; after a skip it finishes its way in half a second
@@ -393,17 +414,83 @@ async function boot() {
     setMotionCalm(still);                              // paints, lights and cables that move by themselves stand still
     here.update(timer.getElapsed(), dt, still);
     if (here === places.shop) { delivery.update(dt); wiring.update(dt); }
-    if (!pace.gap) quality.frame(sinceDrawn * 1000);     // only full-speed frames tell how fast the iPad is
+    if (drawing && !pace.calm) quality.frame(sinceDrawn * 1000);   // only lively frames drawn in full tell how fast the iPad is
     // the sun's shadow: every lively frame; when calm only while something in it still moves, 10 times a second
     shadowAge += sinceDrawn;
-    if (shadowDue(!pace.gap, here.stirs?.() ?? false, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }
+    if (shadowDue(!pace.calm, here.stirs?.() ?? false, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }
     sinceDrawn = 0;
+    if (!drawing) return;
     pipeline.render();
     if (firstFrames && --firstFrames === 0) drewFirst();
     drawn.calls = renderer.info.render.drawCalls;
     drawn.triangles = renderer.info.render.triangles;
     drawn.cpu += (performance.now() - began - drawn.cpu) * 0.1;
-  });
+  };
+  renderer.setAnimationLoop(loop);
+
+  let lost = false;                                     // true from losing the graphics until they are built again
+  let losses = 0;                                       // how often they were lost in this start
+  let setUp = false, lostEarly = false;                 // set up: everything regain() needs exists (lost before that: dealt with then)
+  /** @type {Promise<void> | null} */
+  let regaining = null;
+
+  /**
+   * The graphics were lost (RA-G02 is logged: gfx/renderer.js). In view it means the iPad ran short of graphics
+   * memory: one quality tier lower for good (gfx/quality.js). Out of view or just back it says nothing about the tier
+   * (iPadOS may take the graphics of a page in the background, and iPadOS 16 loses them when it is locked and woken:
+   * D-085). Either way they are built again in place (regain): he stays where he was.
+   */
+  function lostGraphics() {
+    if (!setUp) { lostEarly = true; return; }
+    if (!document.hidden && performance.now() - shownAt > 2000) quality.lost();
+    lost = true;
+    losses++;
+    pictures.use(null);
+    regaining ??= regain().finally(() => { regaining = null; });
+  }
+
+  /**
+   * Build the graphics again on the same canvas once they can be had (gfx/renderer.js), behind the wipe with its bar:
+   * the old renderer and pipeline are freed, a new renderer made at the quality tier, the pictures only the graphics
+   * chip kept drawn again (the blueprints, each built place's reflections), and the place's pipeline warmed up.
+   * Everything else – the place, the camera, his robot, the test drive, the save – was never touched. Lost again
+   * meanwhile: once more. If they don't come back (or can't be built), the game starts again – the last resort (RA-G06).
+   */
+  async function regain() {
+    let back = regained(renderer);                      // listening at once, so their coming back isn't missed
+    veilAt(0);
+    await veil(true, T.waking);
+    let seen = -1;
+    while (seen !== losses) {
+      seen = losses;
+      try {
+        await inTurn(async () => {
+          ready = false;
+          pipeline?.dispose();
+          pipeline = null;
+          await renderer.dispose();                     // (its graphics are gone: this frees what the game kept of them)
+          if (!await back) throw new Error('not back');
+          ({ renderer } = await startRenderer(canvas, () => lostGraphics(), switches.webgpu));
+          fit(quality.tier);
+          renderer.setSize(innerWidth, innerHeight);
+          for (const [i, relight] of rooms.entries()) await relight(renderer, k => veilAt(0.3 * (i + k) / rooms.length));
+          pictures.use(renderer, shop.scene.environment);
+          lost = false;
+          renderer.setAnimationLoop(loop);
+        });
+      } catch (e) {
+        RA.report('RA-G06', String(e?.message ?? e).slice(0, 40), e);
+        restart(false);
+        return;
+      }
+      await newPipeline(k => veilAt(0.3 + 0.7 * k));
+      back = regained(renderer);                        // (lost again meanwhile: once more)
+    }
+    await frames(2);
+    await veil(false);
+  }
+  setUp = true;
+  if (lostEarly) lostGraphics();
 
   await warmed;
   await firstDrawn;
@@ -447,6 +534,8 @@ function veil(cover, name = '') {
   return el.animate(cover ? move.in : move.out, { duration: cover ? 320 : 420, easing: cover ? 'ease-in' : 'ease-out', fill: 'forwards' })
     .finished.then(() => { el.hidden = !cover; });
 }
+/** How far the next place's graphics have come (0–1): the bar under its name on the wipe. @param {number} k */
+const veilAt = k => $('veil').style.setProperty('--k', k.toFixed(3));
 const WIPE = { in: [{ transform: 'translateX(-102%)' }, { transform: 'none' }], out: [{ transform: 'none' }, { transform: 'translateX(102%)' }] };
 const FADE = { in: [{ opacity: 0 }, { opacity: 1 }], out: [{ opacity: 1 }, { opacity: 0 }] };
 
@@ -497,18 +586,7 @@ let restarting = false;    // true once the game is about to start again by itse
 addEventListener('visibilitychange', () => { if (!document.hidden) shownAt = performance.now(); });
 
 /**
- * After a lost graphics device: one quality tier lower for good (gfx/quality.js) – unless it happened while the page
- * was out of view or just back (iPadOS may take the graphics of a page in the background: that says nothing about
- * the tier) – then start again (the simplest, most reliable recovery).
- */
-function lostGraphics(quality) {
-  const lower = !!quality && !document.hidden && performance.now() - shownAt > 2000;
-  if (lower) quality.lost();
-  restart(lower);
-}
-
-/**
- * Start the game again after its graphics failed, saying why on the title for a moment first (instead of the loading
+ * Start the game again after its graphics failed (WebGPU at the start, or graphics lost that couldn't be built again), saying why on the title for a moment first (instead of the loading
  * bar silently starting over), and on the next start too: lighter = the graphics were made lighter (a lower tier, or
  * WebGL 2), so it tries again with lighter graphics.
  */

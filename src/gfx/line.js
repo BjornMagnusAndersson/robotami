@@ -128,6 +128,9 @@ export function plainly(renderer, draw) {
  * yet built on the side – what isn't ready is left out of that drawing – then, once they are ready, again, until a
  * drawing needed nothing new (so the last one is complete; at most 8 rounds). Whatever draw() keeps from one round to
  * the next (a shadow drawn only when asked) it must ask for again each round, or it stays as incomplete as the first.
+ * On WebGL 2 the programs a drawing asked for are built after it, a few between frames: Safari 16 (and a browser
+ * without KHR_parallel_shader_compile) builds each while the page waits, so one drawing asking for forty of them froze
+ * the page – and its loading bar – for as long as all forty took; now each gets its own frame.
  * onStep(k) tells how far it has come (0–1; nobody knows how many rounds there will be, so the first fills half the
  * way, the next half of what is left, and so on). Returns a promise.
  * @param {any} renderer
@@ -135,31 +138,62 @@ export function plainly(renderer, draw) {
  * @param {(k: number) => void} [onStep]
  */
 export async function settle(renderer, draw, onStep = () => {}) {
-  const backend = renderer.backend, create = backend.createRenderPipeline;
+  const backend = renderer.backend, create = backend.createRenderPipeline, later = !backend.isWebGPUBackend;
   for (let round = 0; round < 8; round++) {
     /** @type {Promise<void>[]} */
     const building = [];
+    const asked = [];                                 // (WebGL 2) what the drawing asked a program for
     // three.js builds a program on the side when it is handed a list to put the promise of it in (its compile does that)
-    backend.createRenderPipeline = (object, promises) => create.call(backend, object, promises ?? building);
+    backend.createRenderPipeline = (object, promises) => (later ? asked.push(object) : create.call(backend, object, promises ?? building));
     try { draw(); } finally { backend.createRenderPipeline = create; }
-    if (!building.length) return;
+    const count = later ? asked.length : building.length;
+    if (!count) return;
     let built = 0;
-    await Promise.all(building.map(p => p.then(() => onStep(1 - 0.5 ** round * (1 - 0.5 * ++built / building.length)))));
+    /** One more program is built. */
+    const tick = () => onStep(1 - 0.5 ** round * (1 - 0.5 * ++built / count));
+    let since = performance.now();
+    for (const object of asked) {
+      if (performance.now() - since > STEP_MS) { await nextFrame(); since = performance.now(); }
+      const before = building.length;
+      create.call(backend, object, building);
+      if (building.length === before) tick();         // built at once, while the page waited
+    }
+    await Promise.all(building.map(p => p.then(tick)));
   }
 }
 
+const STEP_MS = 12;                                   // building programs after a drawing: at most this long before the page gets a frame
+/** A promise fulfilled at the next frame. */
+const nextFrame = () => new Promise(done => requestAnimationFrame(done));
+
 /**
  * Capture a room into its environment map (what shiny things in it reflect), seen from `position` out to `far`; call
- * it in turn. The room's materials are warmed up first for the capture's own kind of picture (a cube of half floats
- * with depth, as three.js's PMREMGenerator makes it), and the capture is settled, so the map is whole. onStep(k) tells
- * how far it has come (0–1). Returns a promise of the map (a texture).
+ * it in turn. Only the room itself shows in it: `room` lists the scene's children it is made of (those it had when it
+ * was first captured), and anything added since – a robot, toys, dust – is hidden meanwhile (captured again after the
+ * graphics were lost). The room's materials are warmed up first for the capture's own kind of picture (a cube of half
+ * floats with depth, as three.js's PMREMGenerator makes it), and the capture is settled, so the map is whole.
+ * onStep(k) tells how far it has come (0–1). Returns a promise of the map (a texture).
+ * @param {any} renderer
+ * @param {any} scene
+ * @param {{ far: number, position: any, room: any[] }} where
+ * @param {(k: number) => void} [onStep]
+ */
+export async function captureRoom(renderer, scene, { far, position, room }, onStep = () => {}) {
+  const away = scene.children.filter(o => o.visible && !room.includes(o));
+  for (const o of away) o.visible = false;
+  try { return await capture(renderer, scene, far, position, onStep); } finally { for (const o of away) o.visible = true; }
+}
+
+/**
+ * Capture what shows of `scene` into an environment map, seen from `position` out to `far` (captureRoom). Returns a
+ * promise of the map.
  * @param {any} renderer
  * @param {any} scene
  * @param {number} far
  * @param {any} position
- * @param {(k: number) => void} [onStep]
+ * @param {(k: number) => void} onStep
  */
-export async function captureRoom(renderer, scene, far, position, onStep = () => {}) {
+async function capture(renderer, scene, far, position, onStep) {
   const size = 256, near = 0.1;
   const stand = new CubeRenderTarget(size, { type: HalfFloatType, colorSpace: LinearSRGBColorSpace, depthBuffer: true });
   const eye = new PerspectiveCamera(90, 1, near, far);
