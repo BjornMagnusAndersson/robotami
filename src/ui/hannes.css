@@ -1,13 +1,13 @@
 /* H.A.N.N.E.S. – the holographic helper: orb, name, message chip, his panel and callout line (built by ui/hannes.js).
-   --mood is the colour of the current message level; the orb, the chip and the line all take it. */
+   --mood is the colour of the current message level; the orb, the chip and the line (a layer of its own) all take it. */
+#hannes, #hannesLine { --mood: var(--cyan); --mood-soft: rgba(63, 216, 255, .2); }
 #hannes {
-  --mood: var(--cyan); --mood-soft: rgba(63, 216, 255, .2);
   position: fixed; top: max(20px, env(safe-area-inset-top)); left: var(--edge); pointer-events: none;
 }
-#hannes[data-level=tip] { --mood: var(--gold); --mood-soft: rgba(255, 194, 71, .2); }
-#hannes[data-level=success] { --mood: var(--success); --mood-soft: rgba(92, 255, 176, .2); }
-#hannes[data-level=warning] { --mood: var(--warning); --mood-soft: rgba(255, 176, 32, .22); }
-#hannes[data-level=overload] { --mood: var(--overload); --mood-soft: rgba(255, 90, 60, .25); }
+:is(#hannes, #hannesLine)[data-level=tip] { --mood: var(--gold); --mood-soft: rgba(255, 194, 71, .2); }
+:is(#hannes, #hannesLine)[data-level=success] { --mood: var(--success); --mood-soft: rgba(92, 255, 176, .2); }
+:is(#hannes, #hannesLine)[data-level=warning] { --mood: var(--warning); --mood-soft: rgba(255, 176, 32, .22); }
+:is(#hannes, #hannesLine)[data-level=overload] { --mood: var(--overload); --mood-soft: rgba(255, 90, 60, .25); }
 
 /* The orb (a button: his panel, or waking him) with the name under it (a button: it unfolds). The name's button reaches
    up behind the orb's halo, so it is a big enough target while its plate stays small. */
@@ -127,17 +127,19 @@ body[data-rest] #hannes :is(.h-turn, .h-bead, .h-ball, .h-scan > g, .h-calm, .h-
 #hannes .h-pic .f { fill: var(--gold); stroke: none; }
 #hannes .h-pic .thick { stroke-width: 4.6; }
 
-/* The callout line: from the chip's edge to a point on the screen, with a dot and a slow ring on the point */
-#hannes .h-callout { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
-#hannes .h-callout.on { display: block; }
-#hannes .h-glow { stroke: var(--mood); stroke-width: 7; stroke-linecap: round; opacity: .22; }
-#hannes .h-beam { stroke: var(--mood); stroke-width: 2; stroke-linecap: round; }
-#hannes .h-from { fill: var(--mood); }
-#hannes .h-dot { fill: var(--text); stroke: var(--mood); stroke-width: 3; }
-#hannes .h-ping { fill: none; stroke: var(--mood); stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: h-ping 1.6s ease-out infinite; }
+/* The callout line: from the chip's edge to a point on the screen, with a dot and a slow ring on the point. Its own
+   layer over the workshop's panels (he points at tabs and tiles in them; his chip and orb stay under them), and under
+   the grown-up's things (page.css) */
+#hannesLine { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; display: none; pointer-events: none; }
+#hannesLine.on { display: block; }
+#hannesLine .h-glow { stroke: var(--mood); stroke-width: 7; stroke-linecap: round; opacity: .22; }
+#hannesLine .h-beam { stroke: var(--mood); stroke-width: 2; stroke-linecap: round; }
+#hannesLine .h-from { fill: var(--mood); }
+#hannesLine .h-dot { fill: var(--text); stroke: var(--mood); stroke-width: 3; }
+#hannesLine .h-ping { fill: none; stroke: var(--mood); stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: h-ping 1.6s ease-out infinite; }
 @keyframes h-ping { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(1.5); } }
 
 /* Calm: nothing turns, blinks or pulses (reduced motion in the settings or on the iPad) */
-#hannes.calm *, #hannes.calm *::before { animation: none !important; }
+:is(#hannes, #hannesLine).calm *, #hannes.calm *::before { animation: none !important; }
 #hannes.calm.resting .h-zzz path { opacity: .8; }
-@media (prefers-reduced-motion: reduce) { #hannes * { animation: none !important; } #hannes.resting .h-zzz path { opacity: .8; } }
+@media (prefers-reduced-motion: reduce) { :is(#hannes, #hannesLine) * { animation: none !important; } #hannes.resting .h-zzz path { opacity: .8; } }

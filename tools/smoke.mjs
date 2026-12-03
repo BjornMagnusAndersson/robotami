@@ -447,7 +447,7 @@ try {
   await page.click('#drive .plug[data-wire="0"]');                  // the wheels' wire (the starter robot's first)
   await hold(page, 'up', 1000);
   ok(await squares(page) === driven, `with the wheels' wire unplugged the robot doesn't move (${await squares(page)} squares)`);
-  ok(await page.locator('#hannesText').textContent() === T.hannesSays.noPowerWheels && await page.locator('#hannes .h-callout.on').count() === 1,
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.noPowerWheels && await page.locator('#hannesLine.on').count() === 1,
     'Hannes says why, with a line to the plug');
   await page.click('#drive .plug[data-wire="0"]');
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.powerBack, 'plugged back in: Hannes says well done');
@@ -948,6 +948,17 @@ try {
     'while painting, Smíða and Víra step aside and undo shows');
   await page.click('#paintOpen');
   await openBuild(page);
+  // his callout line points at the tiles: its end dot is drawn over the tray (asked with a tap test on the dot; B-046)
+  await page.waitForSelector('#hannesLine.on', { timeout: 3000 }).catch(() => {});
+  const dotOnTop = await page.evaluate(() => {
+    const dot = /** @type {SVGCircleElement} */ (document.querySelector('#hannesLine.on .h-dot'));
+    if (!dot) return false;
+    dot.style.pointerEvents = 'auto';
+    const top = document.elementFromPoint(dot.cx.baseVal.value, dot.cy.baseVal.value), under = document.elementsFromPoint(dot.cx.baseVal.value, dot.cy.baseVal.value);
+    dot.style.pointerEvents = '';
+    return top === dot && under.some(el => el.id === 'build');
+  });
+  ok(dotOnTop, "Hannes's callout line and its end dot are drawn over the build tray they point into");
   ok(await page.locator('#build').isVisible() && await page.locator('#paint').isHidden() && await says() === T.hannesSays.buildTip,
     'Smíða opens the tray, and Hannes gives the tip');
   const tabs = new Set(TRAY.map(tabOf));
@@ -1140,7 +1151,7 @@ try {
   await page.click('#wireOpen');
   await page.click('#wireOpen');
   await page.waitForTimeout(300);
-  ok(await page.locator('#hannesText').textContent() === T.hannesSays.needWireWheels && await page.locator('#hannes .h-callout.on').count() === 1,
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.needWireWheels && await page.locator('#hannesLine.on').count() === 1,
     'opened again, Hannes says the wheels need power, with a line to their port');
   await carry(await portAt(3, 'out'), await portAt(1, 'in'));
   ok(await wireCount() === 3 && await savedWires('3→4 3→6 3→1') === '3→4 3→6 3→1' && await page.locator('#hannesText').textContent() === T.hannesSays.powerBack,
@@ -1364,6 +1375,13 @@ try {
     await start(page);
     await page.waitForTimeout(800);
     await looks('workshop');
+    // Hannes's name shows with his panel on a phone: a tap on it unfolds it (and it stays), another folds it away (B-045)
+    await page.click('#hannesOrb');
+    await page.click('#hannesName');
+    await page.mouse.click(width / 2, height / 2);
+    ok(await page.locator('#hannes.open #hannesName').isVisible() && await page.locator('#hannesPanel').isHidden(), `${size}: a tap on Hannes's name beside his panel unfolds it; a tap elsewhere closes only the panel`);
+    await page.click('#hannesName');
+    ok(await page.locator('#hannesName').isHidden(), `${size}: a tap on the unfolded name folds it away`);
     await page.click('#paintOpen');
     await page.click('#paint [data-tab="metal"]');
     await looks('paint panel');
@@ -1638,7 +1656,7 @@ try {
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.powerSagWhy, `and a moment later why: "${T.hannesSays.powerSagWhy}"`);
   await page.mouse.up();
   const fuse = await drivingOn(POWER_BUILDS.fuseCar(), 1500);
-  ok(fuse.held.state === 'rest' && fuse.says === T.hannesSays.powerFuse && await page.locator('#hannes .h-callout.on').count() === 1,
+  ok(fuse.held.state === 'rest' && fuse.says === T.hannesSays.powerFuse && await page.locator('#hannesLine.on').count() === 1,
     `far too many: the fuse rests, the meter counts down and Hannes says "${T.hannesSays.powerFuse}" with a line to the battery (${JSON.stringify(fuse.held)}, "${fuse.says}")`);
   await page.mouse.up();
   await page.waitForFunction(() => /** @type {HTMLElement} */ (document.querySelector('#cells .cell')).dataset.state === 'ok', null, { timeout: 8000 }).catch(() => {});

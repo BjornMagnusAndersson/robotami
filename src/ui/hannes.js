@@ -112,15 +112,17 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
 <div class="h-who"><button id="hannesOrb" class="h-ball-button" aria-label="${T.hannes}">${ORB}</button>
 <button id="hannesName" class="h-tag"><span class="h-name">${T.hannesMeaning.map(w => `<span class="h-word"><b>${w[0]}</b><span class="h-dot">.</span><span class="h-rest">${w.slice(1)}</span></span>`).join('')}</span></button></div>
 <button id="hannesChip" class="h-chip"><svg class="h-icon" viewBox="0 0 48 48" aria-hidden="true"></svg><span id="hannesText" role="status"></span></button>
-<div id="hannesPanel" class="h-panel" hidden><button data-do="again">${icon('again')}<span>${T.hannesPanel.again}</span></button><button data-do="rest">${icon('sleep')}<span>${T.hannesPanel.rest}</span></button></div>
-<svg class="h-callout" aria-hidden="true"><line class="h-glow"/><line class="h-beam"/><circle class="h-from" r="3.5"/><circle class="h-ping" r="15"/><circle class="h-dot" r="6"/></svg>`;
+<div id="hannesPanel" class="h-panel" hidden><button data-do="again">${icon('again')}<span>${T.hannesPanel.again}</span></button><button data-do="rest">${icon('sleep')}<span>${T.hannesPanel.rest}</span></button></div>`;
   document.getElementById('stage').after(root);
+  // his callout line is a layer of its own: it lies over the workshop's panels (he points at things in them), which
+  // his chip and orb stay under
+  root.insertAdjacentHTML('afterend', `<svg id="hannesLine" class="${calm ? 'calm' : ''}" aria-hidden="true"><line class="h-glow"/><line class="h-beam"/><circle class="h-from" r="3.5"/><circle class="h-ping" r="15"/><circle class="h-dot" r="6"/></svg>`);
+  const callout = /** @type {SVGSVGElement} */ (root.nextElementSibling);
 
   const orbButton = root.querySelector('#hannesOrb'), nameButton = root.querySelector('#hannesName');
   const orb = root.querySelector('.h-orb'), words = [...root.querySelectorAll('.h-word')];
   const chip = root.querySelector('.h-chip'), chipIcon = root.querySelector('.h-icon'), text = root.querySelector('#hannesText');
   const panel = root.querySelector('.h-panel');
-  const callout = root.querySelector('.h-callout');
   const [glow, beam] = callout.querySelectorAll('line'), [from, ping, dot] = callout.querySelectorAll('circle');
 
   const box = { left: 0, top: 0, right: 0, bottom: 0 };   // where the chip is on the screen (the line starts at its edge)
@@ -147,6 +149,11 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
     if (on !== lineOn) { lineOn = on; callout.classList.toggle('on', on); }
   }
 
+  /** Give Hannes (orb, chip and line) the colour of a message level. */
+  function setMood(mood) {
+    root.dataset.level = callout.dataset.level = mood;
+  }
+
   /** Start a one-shot CSS animation again: take the class off, let the browser notice, put it back. */
   function replay(el, name) {
     el.classList.remove(name); void el.getBoundingClientRect(); el.classList.add(name);
@@ -159,7 +166,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
     clearTimeout(hideTimer);
     closePanel();
     root.hidden = false;
-    root.dataset.level = mood;
+    setMood(mood);
     chipIcon.innerHTML = ICONS[iconName] || ICONS[LEVELS[mood].icon];
     text.textContent = T.hannesSays[key] ?? key;
     replay(chip, 'show');
@@ -216,7 +223,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
     clearTimeout(hideTimer);
     chip.classList.remove('show');
     orb.classList.remove('pulse');
-    root.dataset.level = 'info';
+    setMood('info');
     aim = null;
     showLine(false);
   }
@@ -338,8 +345,9 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
     if (b?.dataset.do === 'again') again(); else if (b?.dataset.do === 'rest') rest();
   });
-  // a tap anywhere else closes the panel
-  addEventListener('pointerdown', e => { if (!panel.hidden && !/** @type {HTMLElement} */ (e.target).closest?.('#hannesPanel, #hannesOrb')) closePanel(); }, true);
+  // a tap anywhere else closes the panel (not one on his own orb or name: on a phone the name shows only with the
+  // panel, and would be gone before the tap's click landed on it)
+  addEventListener('pointerdown', e => { if (!panel.hidden && !/** @type {HTMLElement} */ (e.target).closest?.('#hannesPanel, #hannesOrb, #hannesName')) closePanel(); }, true);
   addEventListener('resize', measureChip);
   showRest();
 
