@@ -16,7 +16,7 @@ import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { createLimbs } from '../../src/sim/limbs.js';
 import { createPower, POWER } from '../../src/sim/power.js';
-import { BUILDS } from '../builds.mjs';
+import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 
 // a part that wants strong power (⚡⚡), to test "too weak": the catalogue has none yet
 PARTS.add({
@@ -261,25 +261,10 @@ async function rig(data) {
   };
 }
 
-/** The ready 3-wheeler with two big wheels on its sides too (2 + 2 + 2 bolts), on `sources` (part ids), wired by `wires` ([source index, part n]). */
-const sixBolts = (sources, wires) => ({
-  id: 'six', v: 1, name: '',
-  parts: [
-    { n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
-    { n: 3, part: 'mover-wheel-big', on: [1, 'left'], turn: 0 }, { n: 4, part: 'mover-wheel-big', on: [1, 'right'], turn: 0 },
-    ...sources.map((part, i) => ({ n: 5 + i, part, on: [1, ['back', 'front'][i]], turn: 0 })),
-  ],
-  wires: wires.map(([source, to]) => ({ from: 5 + source, to })),
-});
-
 test('in physics: too many motors on one battery box drive visibly slower; a power pack or a second battery fixes it (lesson 65)', async () => {
   const went = {};
-  for (const [name, data] of Object.entries({
-    box: sixBolts(['power-aa'], [[0, 1], [0, 3], [0, 4]]),
-    pack: sixBolts(['power-pack'], [[0, 1], [0, 3], [0, 4]]),
-    two: sixBolts(['power-aa', 'power-aa'], [[0, 1], [1, 3], [1, 4]]),
-  })) {
-    const r = await rig(data);
+  for (const [name, make] of Object.entries({ box: POWER_BUILDS.hungryCar, pack: POWER_BUILDS.packCar, two: POWER_BUILDS.twoBoxCar })) {
+    const r = await rig(make());
     r.drive(1, 1);                                         // up to speed first
     went[name] = r.drive(3, 1);
     assert.deepEqual(r.kinds, [], `${name}: no fuse, nothing empty`);
@@ -291,8 +276,7 @@ test('in physics: too many motors on one battery box drive visibly slower; a pow
 });
 
 test('in physics: the lightning pack on the starter\'s wheels is turbo, then sparks, a rest, and it drives again (lesson 64)', async () => {
-  const swap = part => ({ ...starterRobot(), parts: starterRobot().parts.map(p => (p.n === 3 ? { ...p, part } : p)) });
-  const box = await rig(swap('power-aa')), bolt = await rig(swap('power-lightning'));
+  const box = await rig(starterRobot()), bolt = await rig(POWER_BUILDS.lightningCar());
   const plain = box.drive(1.4, 1), turbo = bolt.drive(1.4, 1);
   assert.deepEqual(bolt.kinds, [], 'not yet');
   assert.ok(turbo > plain * 1.08, `turbo: ${turbo.toFixed(1)} against ${plain.toFixed(1)} units`);
@@ -308,10 +292,8 @@ test('in physics: the lightning pack on the starter\'s wheels is turbo, then spa
 });
 
 test('in physics: a flipper flips on the battery box and on the burst block; the burst block then fills up again (lesson 46)', async () => {
-  for (const source of ['power-aa', 'power-burst']) {
-    const data = BUILDS.flipperCar();
-    data.parts = data.parts.map(p => (p.part === 'power-aa' ? { ...p, part: source } : p));
-    const r = await rig(data), plate = r.limbs.joints.arm[0];
+  for (const [source, make] of [['power-aa', BUILDS.flipperCar], ['power-burst', POWER_BUILDS.burstFlipper]]) {
+    const r = await rig(make()), plate = r.limbs.joints.arm[0];
     r.drive(0.4, 0, () => r.limbs.reach('arm', Infinity, plate.key));
     const out = Math.abs(r.bot.angle(plate.key));
     assert.ok(out > 1.3, `${source}: the flipper is out (${out.toFixed(2)} rad)`);
@@ -326,6 +308,15 @@ test('in physics: a flipper flips on the battery box and on the burst block; the
       assert.equal(s.left, s.full);
     } else assert.deepEqual(r.kinds, []);
   }
+});
+
+test('the solar car crawls for ever in the light: slowly, never stopping (lesson 66, without the shade)', async () => {
+  const solar = await rig(POWER_BUILDS.solarCar()), box = await rig(starterRobot());
+  solar.drive(1, 1); box.drive(1, 1);
+  const crawl = solar.drive(20, 1), full = box.drive(3, 1) * 20 / 3;
+  console.log(`  20 s at top speed: the solar car ${crawl.toFixed(0)} units (the battery box would go ${full.toFixed(0)})`);
+  assert.deepEqual(solar.kinds, [], 'no fuse, never empty');
+  assert.ok(crawl > 0.3 * full && crawl < 0.75 * full, 'a slow, steady crawl');
 });
 
 test('the starter robot and every example robot work on their battery box: no sag, no fuse, no weak part – also with everything held at once', async () => {

@@ -409,10 +409,11 @@ function hallRoom() {
 
 /**
  * Build the test hall (in turn, see gfx/line.js). Needs the started renderer (to capture the hall into the environment map).
- * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, toyLooks, fx }: statics, spawn, toys, goal
+ * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, toyLooks, fx, hidden }: statics, spawn, toys, goal
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
  * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption,
- * fx.sparks(point) and fx.puff(point) the sparks and smoke of too much power (src/gfx/overload.js).
+ * fx.sparks(point) and fx.puff(point) the sparks and smoke of too much power (src/gfx/overload.js); hidden = things
+ * hidden now that show later (made ready ahead: main.js).
  */
 export async function createHall(renderer) {
   const scene = new Scene();
@@ -445,6 +446,7 @@ export async function createHall(renderer) {
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
     ...LAYOUT, scene, sun, toyLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff },
+    hidden: [overload.group],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
     // never come between it and the robot
