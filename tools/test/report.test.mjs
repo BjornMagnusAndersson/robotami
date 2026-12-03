@@ -4,11 +4,13 @@
      hint, one with Hannes's hint on screen) and plenty of noise → the day's first sentence names the fix he made
      himself, the other says "with a hint", nothing else claims anything;
    - a day without a fix tells facts only; an old (version 1) day tells counts only; no sentence claims an idea the
-     day has no fix of; the words a teacher wouldn't want (scores, grades, comparisons) are never used. Run: npm test */
+     day has no fix of; the words a teacher wouldn't want (scores, grades, comparisons) are never used;
+   - counts agree with their number as Icelandic counts: 1, 21, 31 … take the singular, 2, 5, 11, 111 … the plural. Run: npm test */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
-import { dayView, weekView, monthView, storyOf } from '../../src/core/report.js';
+import { dayView, weekView, monthView, storyOf, rawOf } from '../../src/core/report.js';
+import { isOne } from '../../src/text/count.js';
 import { createDiary, upgradeDiary } from '../../src/core/diary.js';
 import { freshLine } from '../../src/core/learn.js';
 import { robotFacts } from '../../src/workshop/facts.js';
@@ -35,7 +37,7 @@ test('the mockup\'s Thursday: the story, the best, the struggles, the question, 
   assert.deepEqual(v.best, { idea: 'Jafnvægi', text: 'Það valt í prófunarsalnum. Hann gerði vélmennið breiðara – og þá stóð það.', tags: ['í 2. tilraun', 'án ábendingar', 'sást í prófunarsalnum'] });
   assert.deepEqual(v.hard.map(h => [h.text, h.tries, h.end].filter(Boolean).join(' ')), [
     'Að grípa hlut með klónni (keila). Reyndi 5 sinnum náði á endanum.',
-    'Að hitta á hringina þegar hann setti Kúluhjól á. 3 sinnum utan við – svo tókst það.', 'Öryggið sló út. Ekki leyst enn.',
+    'Að hitta á hringina með hlut: Kúluhjól. 3 sinnum utan við – svo tókst það.', 'Öryggið sló út. Ekki leyst enn.',
   ], 'as in the mockup: the grab, the snap, the fuse');
   assert.equal(v.ask.q, '„Af hverju hætti vélmennið þitt að velta?“');
   assert.deepEqual(v.areas, [['Skilningur', 3], ['Lausnaleit', 2], ['Sköpun og tilraunir', 1], ['Þrautseigja', 3]]);
@@ -157,6 +159,16 @@ test('no sentence claims an idea the day has no fix of – over every day of ran
       if (view.story.some(p => p.includes(idea.lesson))) assert.ok(fixed.has(k), `${l.d}: "${idea.lesson}" without a fix`);
     }
   }
+});
+
+test('counts agree with their number as in Icelandic: 1, 21, 31, 101 take the singular; 2, 5, 11, 111 the plural', () => {
+  assert.deepEqual([1, 21, 31, 101, 2, 5, 11, 12, 111, 0].map(isOne), [true, true, true, true, false, false, false, false, false, false]);
+  /** The day's raw note line for driving n squares, without its time. */
+  const squares = n => rawOf({ 'squares:': [n, '14:05'] })[0].slice(7);
+  assert.deepEqual([1, 21, 2, 11].map(squares), ['Ók 1 reit', 'Ók 21 reit', 'Ók 2 reiti', 'Ók 11 reiti']);
+  /** What an old day (counts only) says when he played m minutes. */
+  const played = m => storyOf({ ...freshLine('2026-12-01'), old: true, min: { hall: m } })[1];
+  assert.deepEqual([21, 11].map(played), ['Hann lék sér í 21 mínútu.', 'Hann lék sér í 11 mínútur.']);
 });
 
 test('the words a parent reads never score, grade or compare', () => {

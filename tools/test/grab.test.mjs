@@ -6,7 +6,7 @@
    - The weight stays real: a held crate still pulls the long arm down and tips the robot ("too heavy"); the short arm
      lifts it without straining.
    - It is honest about fit: a gripper doesn't hold a pin (it falls between the jaws), a claw doesn't hold a crate, and
-     a claw whose fingers would close along a standing pin never aims at it (the starter robot's unturned claw); a
+     a claw whose fingers would close along a standing pin never aims at it (a claw left unturned on the arm); a
      crate never glows for a claw (too wide for it every way), but does for a gripper.
    - The glow and the creep: the nearest toy in reach is the one target; the robot creeps while one glows or the claw
      is down.
@@ -143,8 +143,8 @@ function roughRide(r, toy, half) {
   return toy.translation().y > half + 1;
 }
 
-test('aiming by eye: creeping up to a pin, "close now" always catches it, and it stays held while he drives', async () => {
-  const data = armWith('arm-short', 'claw'), sides = [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45];
+test('aiming by eye with the starter robot as it comes: creeping up to a pin, "close now" always catches it, and it stays held while he drives', async () => {
+  const data = starterRobot(), sides = [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45];
   const count = { readies: 0, misled: 0, caught: 0, kept: 0, alone: 0, aloneKept: 0 };
   for (const dx of sides) {
     const r = await driveIn(data, dx);
@@ -271,8 +271,8 @@ test('honest fit: a gripper drops a pin, a claw can\'t hold a crate, fingers clo
     assert.ok(!crate.rose && crate.grab.tools[0].held < 0 && !crate.events.some(e => e.includes('grab')), 'a crate is too big for the claw');
     crate.w.dispose();
   }
-  // the starter robot as it comes: its claw closes up and down with the arm out, along a standing pin
-  const r = await rig(starterRobot());
+  // a claw left unturned on the arm closes up and down with the arm out, along a standing pin
+  const r = await rig(armWith('arm-short', 'claw', 0));
   r.run(2, () => r.limbs.reach('arm', 1.9, r.shoulder.key));
   const at = r.grab.tools[0].at;
   r.add('pin', [at.x, HALF.pin, at.z + 0.6]);
@@ -326,19 +326,24 @@ test('the same steps give the same grab, hold and drop', async () => {
   assert.deepEqual(await play(), await play());
 });
 
-test('the starter robot\'s claw as it comes (not turned): what it picks up now (LESSON-REVIEW S3)', async () => {
-  const data = starterRobot(), spots = [-0.4, 0, 0.4];
-  let standing = 0, lying = 0;
-  for (const dx of spots) {
-    for (const dz of spots) {
-      const s = await pickUp(data, 'pin', dx, dz);
-      standing += s.rose ? 1 : 0;
-      s.w.dispose();
-      const l = await pickUp(data, 'pin', dx, dz, { height: 0.6, lying: true });
-      lying += l.rose ? 1 : 0;
-      l.w.dispose();
+test('the starter robot as it comes, its claw turned a quarter, lifts standing pins; unturned it lifts none (LESSON-REVIEW S3)', async () => {
+  // (driving up to a pin by eye with it: the "aiming by eye" test above)
+  /** How many of 9 pins (standing, or lying across its way) a robot lifts, lowered onto them up to 0.4 off. */
+  const lifts = async (data, lying) => {
+    let n = 0;
+    for (const dx of [-0.4, 0, 0.4]) {
+      for (const dz of [-0.4, 0, 0.4]) {
+        const s = await pickUp(data, 'pin', dx, dz, lying ? { height: 0.6, lying: true } : {});
+        n += s.rose ? 1 : 0;
+        s.w.dispose();
+      }
     }
-  }
-  console.log(`  the unturned starter claw lifts ${standing} of 9 standing pins and ${lying} of 9 lying across its way`);
-  assert.equal(standing, 0, 'a standing pin: its fingers close along it (turn the claw – the lesson stays true)');
+    return n;
+  };
+  const unturned = armWith('arm-short', 'claw', 0);
+  const [standing, lying, standingUnturned] = [await lifts(starterRobot(), false), await lifts(starterRobot(), true), await lifts(unturned, false)];
+  console.log(`  the starter as it comes, lowered onto pins up to 0.4 off: it lifts ${standing} of 9 standing and ${lying} of 9 lying across its way; unturned, ${standingUnturned} of 9 standing`);
+  assert.equal(starterRobot().parts.find(p => p.part === 'claw').turn, 1, 'the starter\'s claw comes turned a quarter');
+  assert.ok(standing >= 5, 'lowered onto a standing pin up to 0.4 off, it lifts most of them');
+  assert.equal(standingUnturned, 0, 'unturned, the fingers close along a standing pin: nothing lifts (the claw grips across)');
 });

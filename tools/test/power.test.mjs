@@ -395,7 +395,8 @@ test('the starter robot and every example robot work on their own source: no sag
     r.boost(false);
     r.drive(2, -1, hold(0));
     assert.deepEqual(r.kinds, [], name);
-    assert.deepEqual([...states].sort(), r.power.users.some(u => u.state === 'off') ? ['off', 'ok'] : ['ok'], name);
+    const { users } = r.power;                             // (the free-wheel cart has none: it uses no power at all)
+    assert.deepEqual([...states].sort(), !users.length ? [] : users.some(u => u.state === 'off') ? ['off', 'ok'] : ['ok'], name);
     assert.ok(r.power.sources.every(s => s.left > 0.9 * s.full), `${name}: four seconds of play use little energy`);
   }
 });

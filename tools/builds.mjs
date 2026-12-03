@@ -22,6 +22,18 @@ export const BUILDS = {
       { n: 4, part: 'mover-caster', on: [1, 'bottom-front'], turn: 0 },
     ], { brain: 'top-front', power: 'top-back', wired: [2, 3] }),
   }),
+  /**
+   * A cart (lesson 63's): a build plate on four Frjáls hjól with a brain on top – no motor, no battery, no wire. Pushed,
+   * towed or let go on a slope it rolls.
+   */
+  freeCart: () => ({
+    id: 'free-cart', v: 1, name: '', wires: [],
+    parts: [
+      { n: 1, part: 'chassis-plate', paint: { main: 'peridot', metal: 'steel', stripe: { pattern: 'chevron', color: 'pearl' } } },
+      ...['left', 'right', 'left-front', 'right-front'].map((on, i) => ({ n: i + 2, part: 'mover-wheel-free', on: [1, on], turn: 0 })),
+      { n: 6, part: 'brain', on: [1, 'top'], turn: 0 },
+    ],
+  }),
   /** The ready 4-wheeler with a brain and a battery box: the battery on its back, wired to the car. */
   car4: () => ({
     id: 'car4', v: 1, name: '',

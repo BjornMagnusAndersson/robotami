@@ -75,7 +75,7 @@ test('mirroring the arm: a mirror image on the other side, wired like the origin
   assert.equal(mirrorSpot(r, 3), null, 'the battery sits on the back');
   const { robot, ns } = mirrorPart(r, 4);
   assert.deepEqual(ns, [7, 8, 9]);
-  assert.deepEqual(robot.parts.slice(6).map(p => [p.part, p.on, p.turn]), [['servo-disk', [2, 'right'], 1], ['arm-short', [7, 'horn'], 0], ['claw', [8, 'end'], 0]]);
+  assert.deepEqual(robot.parts.slice(6).map(p => [p.part, p.on, p.turn]), [['servo-disk', [2, 'right'], 1], ['arm-short', [7, 'horn'], 0], ['claw', [8, 'end'], 3]]);
   assert.deepEqual(robot.wires.slice(3), [{ from: 3, to: 7 }, { from: 3, to: 9 }]);
   const at = spots(robot);
   for (const [a, b] of [[4, 7], [5, 8], [6, 9]]) {

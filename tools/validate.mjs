@@ -85,7 +85,8 @@ function turned(bot, key, axis) {
 
 /**
  * Motion, in headless physics with the part held still (its fixed piece pinned in the air): wheels spin when driven,
- * spinners spin with power, servos reach an angle, claw fingers reach both limits, and nothing goes wild.
+ * a free wheel given a spin by hand turns on (a little slower), spinners spin with power, servos reach an angle, claw
+ * fingers reach both limits, and nothing goes wild.
  */
 export async function motionFindings(def) {
   const links = Object.entries(def.links);
@@ -97,11 +98,18 @@ export async function motionFindings(def) {
   const run = seconds => { for (let i = 0; i < seconds / STEP; i++) w.step(); };
   for (const [name, link] of links) {
     const key = `1:${name}`, axis = new Vector3(...link.axis);
+    /** How fast the link turns about its axis now (radians per second). */
+    const spin = () => { const v = bot.body(key).angvel(); return Math.abs(v.x * axis.x + v.y * axis.y + v.z * axis.z); };
+    if (link.joint === 'free') {
+      bot.body(key).setAngvel({ x: axis.x * 10, y: axis.y * 10, z: axis.z * 10 }, true);
+      run(0.25);
+      if (!(spin() > 5 && spin() < 10)) out.push(`${def.id} ${name}: given a spin by hand it doesn't turn on freely (${spin().toFixed(2)} rad/s after 0.25 s of 10)`);
+      continue;
+    }
     if (link.joint === 'motor' || link.joint === 'spin') {
       if (link.joint === 'motor') bot.drive(1, 0);           // a spinner spins by itself: it has power
       run(0.5);
-      const v = bot.body(key).angvel(), spin = Math.abs(v.x * axis.x + v.y * axis.y + v.z * axis.z);
-      if (spin < 1) out.push(`${def.id} ${name}: it doesn't spin ${link.joint === 'motor' ? 'when driven' : 'with power'} (${spin.toFixed(2)} rad/s)`);
+      if (spin() < 1) out.push(`${def.id} ${name}: it doesn't spin ${link.joint === 'motor' ? 'when driven' : 'with power'} (${spin().toFixed(2)} rad/s)`);
       bot.drive(0, 0);
       continue;
     }

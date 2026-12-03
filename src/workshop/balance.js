@@ -24,6 +24,7 @@
    real physics (tools/test/balance.test.mjs).
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import { isWheel } from '../parts/registry.js';
 
 const TOUCH = 0.08;                               // points this close to the lowest one (units) stand on the floor
 // …and so do points it reaches by leaning: up to 3° for bodywork, up to 10° for wheels and casters ([bodywork, foot])
@@ -127,7 +128,7 @@ const verdictOf = (margin, slack) => (margin <= 0 ? 'red' : slack < SAFE ? 'ambe
 export function balanceOf(built) {
   const index = new Map(built.bodies.map((b, i) => [b.key, i]));
   const bodies = built.bodies.map(b => {
-    const com = new Vector3(), p = new Vector3(), wheel = b.joint?.link.joint === 'motor';
+    const com = new Vector3(), p = new Vector3(), wheel = !!b.joint && isWheel(b.joint.link);
     let mass = 0;
     const shapes = b.colliders.map(c => {
       const m = new Matrix4().multiplyMatrices(b.frame, c.matrix);

@@ -35,6 +35,7 @@
    Works with fingers and the mouse (pointer events).
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
+import { byCount } from '../text/count.js';
 import { ICONS, iconSvg } from './icons.js';
 import { servoColor } from '../gfx/paint.js';
 
@@ -88,7 +89,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 <div id="gravity" role="group" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
   `<button class="planet" data-planet="${key}" aria-pressed="false">${iconSvg(key)}<span>${T.planets[key]}</span></button>`).join('')}</div>
 <div id="cells" role="group" aria-label="${T.drive.power}"></div>
-<div id="odometer" data-squares="0">${iconSvg('wheel')}<b>0</b><span>${T.drive.squares}</span></div>
+<div id="odometer" data-squares="0">${iconSvg('wheel')}<b>0</b><span>${byCount(T.drive.squares, 0)}</span></div>
 <div class="plugs"></div>`;
   document.getElementById('stage').after(root);
 
@@ -193,7 +194,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       if (String(n) === odometer.dataset.squares) return;
       odometer.dataset.squares = n;
       count.textContent = n;
-      word.textContent = n % 10 === 1 && n % 100 !== 11 ? T.drive.square : T.drive.squares;   // 1, 21 … reitur
+      word.textContent = byCount(T.drive.squares, n);         // 1, 21 … reitur; 0, 2, 11 … reitir
     },
 
     /** Make the servo picker: one button per servo (numbers 1 … count, each in its colour); fewer than 2: no picker. */

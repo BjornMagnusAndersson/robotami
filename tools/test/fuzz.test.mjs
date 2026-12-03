@@ -43,12 +43,12 @@ const CABLES_PER_ROBOT = 0.4;
 // new part or socket sinks in: look at it on its spacer (npm run parts -- spacers) before adding it. (The gift parts:
 // the monster wheel wherever the big wheel is, the wide light bar on the cars' sides and corners, and the Kraftservó's
 // wide flange on the 3-wheeler's sides and back corners. The horn's bell hangs out over its foot, so it is lifted there
-// too.)
+// too. The free wheel is a Hjól's tyre on an axle: where the Hjól is.)
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner'];
 const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
-const SIDE = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'claw', ...TOOLS, 'light-bar', 'horn'];
-const CORNER3 = [...BODIES, 'brain', ...BIG], BACK3 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, ...TOOLS, 'light-bar', 'horn'];
+const SIDE = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', 'claw', ...TOOLS, 'light-bar', 'horn'];
+const CORNER3 = [...BODIES, 'brain', ...BIG], BACK3 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', ...TOOLS, 'light-bar', 'horn'];
 const CORNER4 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'light-bar', 'horn'];
 const SPACED = {
   'chassis-car3.top': BODIES,

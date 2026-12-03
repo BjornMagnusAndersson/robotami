@@ -23,6 +23,7 @@
    Bold parts of a sentence are marked **like this**.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
+import { byCount } from '../text/count.js';
 import { IDEAS, dayNumber } from './learn.js';
 import { ROOMS, mondayOf } from './diary.js';
 
@@ -54,10 +55,10 @@ const small = s => s.charAt(0).toLowerCase() + s.slice(1);
 const big = s => s.charAt(0).toUpperCase() + s.slice(1);
 /** A list in words: "a, b og c". @param {string[]} items */
 export const andList = items => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} og ${items.at(-1)}`);
-/** How many times, in words: "einu sinni", "3 sinnum". */
-const times = n => (n === 1 ? R.once : fill(R.times, { n }));
-/** One of a [one, many] pair of templates, filled with n. @param {string[]} pair @param {number} n */
-const count = (pair, n) => fill(pair[n === 1 ? 0 : 1], { n });
+/** One of a [one, many] pair of templates, the one that fits the number n in Icelandic, filled with n. @param {readonly string[]} pair @param {number} n */
+const count = (pair, n) => fill(byCount(pair, n), { n });
+/** How many times, in words: "einu sinni", "3 sinnum", "21 sinni". */
+const times = n => (n === 1 ? R.once : count(R.times, n));
 /** A part's name. */
 const partName = id => T.parts[id] ?? id;
 
@@ -118,14 +119,14 @@ const triedOf = l => [...l.new.map(partName), ...(l.robots ? [R.madeRobot] : [])
  * @param {DayLine} l
  */
 export function storyOf(l) {
-  if (l.old) return [R.old, fill(R.played, { n: totalOf(l) })];
+  if (l.old) return [R.old, count(R.played, totalOf(l))];
   const best = ranked(l).filter(claim).slice(0, 3), fixes = best.filter(e => e[6]);
   if (best.length) return [...fixes, ...best.filter(e => !e[6])].map((e, i) => told(e, i === 0 && !!fixes.length));
   const out = [], met = ranked(l).find(e => e[1] === 'met'), tried = triedOf(l);
   if (met) out.push(fill(R.met, { problem: small(problemOf(met[6])) }));
   if (tried.length) out.push(fill(R.tried, { what: andList(tried) }));
   if (l.loops) out.push(fill(R.loops, { times: times(l.loops) }));
-  if (!out.length) out.push(totalOf(l) ? fill(R.played, { n: totalOf(l) }) : R.moment);
+  if (!out.length) out.push(totalOf(l) ? count(R.played, totalOf(l)) : R.moment);
   return out;
 }
 
@@ -163,11 +164,11 @@ export function momentsOf(l) {
 function hardOf(l) {
   const out = [];
   for (const e of l.ep) {
-    if (e[0] === 'snap') { out.push({ text: fill(R.snap, { part: partName(e[2]) }), tries: '', end: fill(R.snapEnd, { n: e[3] }), ok: true }); continue; }
-    if (e[0] === 'grip') { out.push({ text: fill(R.grip, { toy: T.diary.what[e[2]] ?? e[2] }), tries: fill(R.tries, { n: e[3] + 1 }), end: R.gripEnd, ok: true }); continue; }
+    if (e[0] === 'snap') { out.push({ text: fill(R.snap, { part: partName(e[2]) }), tries: '', end: count(R.snapEnd, e[3]), ok: true }); continue; }
+    if (e[0] === 'grip') { out.push({ text: fill(R.grip, { toy: T.diary.what[e[2]] ?? e[2] }), tries: count(R.tries, e[3] + 1), end: R.gripEnd, ok: true }); continue; }
     const ok = CLAIMS.includes(e[1]);
     if (!ofIdea(e) || !e[6] || e[5] || e[1] === 'known' || (ok && e[3] < 2)) continue;
-    out.push({ text: problemOf(e[6]) + '.', tries: e[3] >= 2 ? fill(R.tries, { n: e[3] + 1 }) : '', end: ok ? R.solved : flag(e, 's') ? R.aside : R.open, ok });
+    out.push({ text: problemOf(e[6]) + '.', tries: e[3] >= 2 ? count(R.tries, e[3] + 1) : '', end: ok ? R.solved : flag(e, 's') ? R.aside : R.open, ok });
   }
   const got = { missed: l.ep.some(e => e[0] === 'snap'), grabMiss: l.ep.some(e => e[0] === 'grip') };   // told above already
   for (const [kind] of l.hard) if (R.stuck[kind] && !got[kind]) out.push({ text: R.stuck[kind], tries: '', end: '', ok: false });
@@ -200,7 +201,7 @@ export function dayView(book, day) {
     hard: l.old ? [] : hardOf(l),
     ask: l.old ? null : top ? { q: R.ideas[top[0]].ask[0], note: R.ideas[top[0]].ask[1] } : R.askAny,
     areas: AREAS.filter(a => m[a]).map(a => [R.areas[a][0], m[a]]),
-    hints: l.goals[0] ? fill(R.hints, { done: l.goals[1], shown: l.goals[0] }) : '',
+    hints: l.goals[0] ? fill(byCount(R.hints, l.goals[0]), { done: l.goals[1], shown: l.goals[0] }) : '',
     raw: notes ? rawOf(notes, l) : [],
   };
 }
@@ -218,7 +219,7 @@ export function rawOf(notes, l) {
     const [kind, detail] = key.split(':');
     if (kind === 'time') return `${at}  ${detail === 'shop' ? R.workshop : R.rooms[detail] ?? name(detail)}: ${fill(R.min, { m: Math.round(n / 60) })}`;
     if (kind === 'session') return `${at}  ${R.started}${n > 1 ? ` ×${n}` : ''}`;
-    const text = T.diary.kinds[kind] ?? kind;
+    const words = T.diary.kinds[kind] ?? kind, text = typeof words === 'string' ? words : byCount(words, n);   // a count is a [one, many] pair
     return `${at}  ${text.replace('{what}', name(detail)).replace('{n}', String(n))}${n > 1 && !text.includes('{n}') ? ` ×${n}` : ''}`;
   });
   for (const e of l?.ep ?? []) if (ofIdea(e)) lines.push(`→ ${R.ideas[e[0]].name}: ${R.outcomes[e[1]] ?? e[1]}${e[2] && e[1] !== 'met' ? ` (${howOf(e[2])})` : ''}`);
@@ -251,16 +252,16 @@ export function weekView(book, day, today = day) {
     open.add(e[6]);
     struggled.push(fill(R.openLine, { problem: problemOf(e[6]) }));
   });
-  for (const [what, words] of [['snap', R.snapLine], ['grip', R.gripLine]]) {
+  for (const [what, words] of /** @type {const} */ ([['snap', R.snapLine], ['grip', R.gripLine]])) {
     const tries = all.filter(({ e }) => e[0] === what).reduce((n, { e }) => n + e[3], 0);
-    if (tries) struggled.push(fill(words, { n: tries }));
+    if (tries) struggled.push(count(words, tries));
   }
   /** The week's sum of a number in its day lines. */
   const sum = key => lines.reduce((n, l) => n + (l?.[key] ?? 0), 0);
   const news = [...new Set(lines.flatMap(l => l?.new ?? []))];
   const ex = [...new Set(lines.flatMap(l => l?.ex ?? []))];
   const tried = [
-    ...(sum('robots') ? [fill(sum('robots') > 1 ? R.robotsLine : R.robotLine, { n: sum('robots') })] : []), ...(sum('loops') ? [fill(R.loopsLine, { times: times(sum('loops')) })] : []),
+    ...(sum('robots') ? [sum('robots') > 1 ? count(R.robotsLine, sum('robots')) : R.robotLine] : []), ...(sum('loops') ? [fill(R.loopsLine, { times: times(sum('loops')) })] : []),
     ...(news.length ? [fill(R.newLine, { parts: andList(news.map(partName)) })] : []), ...(ex.length ? [fill(R.exLine, { what: andList(ex.map(k => R.ex[k] ?? k)) })] : []),
   ];
   const moments = lines.map(l => (l ? momentsOf(l) : null));
@@ -317,7 +318,7 @@ export function monthView(book, day) {
   const robots = sum(l => l.robots), parts = sum(l => l.new.length);
   const texts = {
     understand: understood.length ? fill(A.understand, { ideas: big(andList(understood)) }) : '',
-    solve: [fixes.length ? `${count(A.solve, fixes.length)}, ${fill(A.free, { n: fixes.filter(e => !flag(e, 'h')).length })}.` : '', own ? fill(A.own, { times: times(own) }) : ''].filter(Boolean).join(' '),
+    solve: [fixes.length ? `${fill(A.solve, { n: fixes.length })}, ${fill(A.free, { n: fixes.filter(e => !flag(e, 'h')).length })}.` : '', own ? fill(A.own, { times: times(own) }) : ''].filter(Boolean).join(' '),
     create: big(andList([robots ? count(A.robots, robots) : '', parts ? count(A.parts, parts) : '', loops ? fill(A.loops, { times: times(loops) }) : ''].filter(Boolean))) + '.',
     persist: [back ? fill(A.persist, { times: times(back) }) : '', snaps ? fill(A.persistSnap, { times: times(snaps) }) : '', grips ? fill(A.persistGrip, { times: times(grips) }) : ''].filter(Boolean).join(' '),
   };

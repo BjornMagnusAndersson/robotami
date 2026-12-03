@@ -40,8 +40,8 @@ export const T = {
     powerEmpty: 'Rafhlaðan er tóm. Stoppaðu smá!',  // CHECK  "the battery is empty. Stop for a bit!" (its parts crawl until the robot has stood still ~3 s)
     powerEmptyWhy: 'Hún fyllist þegar vélmennið hvílist.', // CHECK  the why: "it fills up while the robot rests"
     powerEmptySolar: 'Sólarsellan safnar ljósi. Bíddu aðeins.', // CHECK  the why for a solar cell: "the solar cell gathers light. Wait a little."
-    tipped: 'Valt! Ýttu á hringinn til að reisa.', // CHECK  the robot lies on its side (the start-again button)
-    wild: 'Úps! Ég setti vélmennið aftur á byrjun.', // CHECK  the physics went wild and the robot was put back
+    tipped: 'Valt! Ýttu á hringinn – þá stendur það.', // CHECK  "tipped! press the ring – then it stands" – the robot lies on its side (the start-again button); 7 words
+    wild: 'Úps! Ég setti vélmennið aftur á byrjunarreit.', // CHECK  "oops! I put the robot back on the start square" – the physics went wild and the robot was put back
     tooHeavy: 'Of þungt fyrir þennan arm.',          // CHECK  "too heavy for this arm" (a servo strains to lift, or the robot tips over instead)
     tooHeavyLong: 'Langur armur = þungt að halda. Prófaðu styttri arm.', // CHECK  the why, after it: the arm is a long arm (lesson 33 "Stuttur eða langur?")
     tooHeavyFar: 'Þungt langt úti. Lyftu léttari hlut.', // CHECK  the why, after it, for any other arm: "heavy far out – lift something lighter"
@@ -128,8 +128,7 @@ export const T = {
     danceStop: 'Stoppa',                            // CHECK  the same button while it dances
     back: 'Verkstæði',                              // CHECK  back to the workshop
     reset: 'Aftur á byrjunarreit',                  // CHECK  the robot back on its wheels on the start pad
-    square: 'reitur',                               // CHECK  1 reitur (also 21, 31 …)
-    squares: 'reitir',                              // CHECK  0, 2, 3 … reitir (squares driven)
+    squares: ['reitur', 'reitir'],                  // CHECK  squares driven: 1, 21, 31 … reitur / 0, 2, 3 … reitir
     plug: 'Rafmagnssnúra',                          // CHECK  a power plug on the robot (tap: unplug / plug in)
     tidy: 'Raða aftur',                             // CHECK  every toy in the test hall back in its place
     gravity: 'Þyngdarafl',                          // CHECK  the gravity switch (for screen readers)
@@ -260,6 +259,7 @@ export const T = {
     'mover-wheel': 'Hjól með mótor – keyrir vélmennið.', // CHECK  "a wheel with a motor – drives the robot"
     'mover-wheel-big': 'Stórt hjól – kemst yfir hluti.', // CHECK  "a big wheel – gets over things"
     'mover-caster': 'Rúllar með – enginn mótor.',   // CHECK  "rolls along – no motor"
+    'mover-wheel-free': 'Hjól án mótors – rúllar frjálst.', // CHECK  "a wheel without a motor – rolls freely" (a cart's wheel)
     'arm-short': 'Stuttur og sterkur – lyftir þungu.', // CHECK  "short and strong – lifts heavy things"
     'arm-long': 'Nær langt – en lyftir minna.',     // CHECK  "reaches far – but lifts less"
     claw: 'Grípur og heldur á hlutum.',             // CHECK  "grabs and holds things"
@@ -335,7 +335,7 @@ export const T = {
     'gift-eyes': 'Ný ljós! Fjórir litir á augun.',                  // CHECK  "new lights! four colours for the eyes"
     'gift-cobalt': 'Kóbalt! Blár og glansandi málmur.',             // CHECK  "cobalt! a blue and shiny metal"
     'gift-opal': 'Ópall! Hann skiptir um lit.',                     // CHECK  "opal! it changes colour"
-    'gift-zigzag': 'Eldingar! Sikksakk rendur.',                    // CHECK  "lightning! zigzag stripes"
+    'gift-zigzag': 'Eldingar! Sikksakkrendur.',                     // CHECK  "lightning! zigzag stripes"
     'gift-lava': 'Tröllahjól! Og hraun með glóandi sprungum.',      // CHECK  "troll wheels! and lava with glowing cracks" (the monster wheel + the lava coat)
     'gift-rose-gold': 'Rósagull! Bleikur og fínn málmur.',          // CHECK  "rose gold! a pink and fine metal"
     'gift-plasma': 'Loftþota! Og plasma sem iðar.',                 // CHECK  "an air jet! and plasma that swirls" (the booster + the plasma coat)
@@ -401,7 +401,7 @@ export const T = {
       armLimit: 'Hélt armtakka inni þótt armurinn kæmist ekki lengra: {what}', // CHECK  "held an arm button though the arm could go no further: …"
       heavy: 'Armurinn réð ekki við þungann',       // CHECK  "the arm couldn't manage the weight"
       noPower: 'Vantaði rafmagn: {what}',           // CHECK  "had no power: …"
-      sag: 'Of margir hlutar á einni rafhlöðu (allt varð hægt)', // CHECK  "too many parts on one battery (everything got slow)"
+      sag: 'Of margir hlutir á einni rafhlöðu (allt varð hægt)', // CHECK  "too many parts on one battery (everything got slow)"
       fuse: 'Öryggið sló út (allt of mikið í einu)', // CHECK  "the fuse tripped (far too much at once)"
       empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
       hot: 'Hlutur hitnaði: of sterkt rafmagn fyrir hann', // CHECK  "a part got hot: too strong power for it"
@@ -422,7 +422,7 @@ export const T = {
       robotNamed: 'Gaf vélmenni nafn',              // CHECK  "gave a robot a name"
       robotBinned: 'Henti vélmenni í ruslið',       // CHECK  "threw a robot in the bin"
       gift: 'Opnaði gjöf: {what}',                  // CHECK  "opened a gift: …"
-      squares: 'Ók {n} reiti',                      // CHECK  "drove … squares"
+      squares: ['Ók {n} reit', 'Ók {n} reiti'],     // CHECK  "drove n squares" (1, 21 … / 2, 5 …)
       dance: 'Lét vélmennið dansa',                 // CHECK  "made the robot dance"
       goal: 'Skoraði mark',                         // CHECK  "scored a goal"
       grab: 'Greip: {what}',                        // CHECK  "grabbed: …" (a claw caught a toy and held it)
@@ -466,8 +466,8 @@ export const T = {
     tried: 'Hann prófaði nýtt: {what}.',            // CHECK  "he tried something new: …"
     loops: 'Hann smíðaði og prófaði til skiptis, {times}.', // CHECK  "he built and tested by turns, n times"
     once: 'einu sinni',                             // CHECK  "once" ({times} for 1)
-    times: '{n} sinnum',                            // CHECK  "n times" ({times} for more)
-    played: 'Hann lék sér í {n} mínútur.',          // CHECK  "he played for n minutes"
+    times: ['{n} sinni', '{n} sinnum'],             // CHECK  "n times" ({times} for more; 21 sinni, 2 sinnum)
+    played: ['Hann lék sér í {n} mínútu.', 'Hann lék sér í {n} mínútur.'], // CHECK  "he played for n minutes" (1, 21 … / 2, 5 …)
     moment: 'Hann lék sér í smástund.',             // CHECK  "he played for a little while" (under a minute)
     madeRobot: 'nýtt vélmenni',                     // CHECK  "a new robot" (in the "tried something new" list)
     // the day
@@ -485,12 +485,12 @@ export const T = {
     tagBack: 'kom aftur að því',                    // CHECK  "came back to it"
     tagOwn: 'eigin leið',                           // CHECK  "his own way"
     hard: 'Var að glíma við',                       // CHECK  "was working on" (was "Gekk illa")
-    tries: 'Reyndi {n} sinnum',                     // CHECK  "tried n times"
+    tries: ['Reyndi {n} sinni', 'Reyndi {n} sinnum'], // CHECK  "tried n times" (21 sinni / 3 sinnum)
     solved: 'og fann út úr því.',                   // CHECK  "and figured it out"
     open: 'Ekki leyst enn.',                        // CHECK  "not solved yet"
     aside: 'Lagði það til hliðar.',                 // CHECK  "put it aside" (another robot from then on – never a failure)
-    snap: 'Að hitta á hringina þegar hann setti {part} á.', // CHECK  "hitting the rings when he put <part> on"
-    snapEnd: '{n} sinnum utan við – svo tókst það.', // CHECK  "n times off – then it worked"
+    snap: 'Að hitta á hringina með hlut: {part}.',  // CHECK  "hitting the rings with a part: <part>" (the part's name as it is, so no case to change)
+    snapEnd: ['{n} sinni utan við – svo tókst það.', '{n} sinnum utan við – svo tókst það.'], // CHECK  "n times off – then it worked" (21 sinni / 2 sinnum)
     grip: 'Að grípa hlut með klónni ({toy}).',      // CHECK  "grabbing a thing with the claw (…)" (signal 14: caught after misses)
     gripEnd: 'náði á endanum.',                     // CHECK  "got it in the end"
     // stuck moments without an episode, as struggles (counts only)
@@ -506,7 +506,8 @@ export const T = {
     ask: 'Spurðu hann',                             // CHECK  "ask him"
     askAny: { q: 'Hvað smíðaðir þú í dag?', note: 'Að segja frá því sem hann gerði festir það í minni.' }, // CHECK  "what did you build today? – telling about it makes it stick"
     seen: 'Hvar það sást í dag',                    // CHECK  "where it showed today"
-    hints: 'Fór eftir {done} af {shown} ábendingum Hannesar. Leikurinn sér ekki hvort hann las þær sjálfur eða einhver las fyrir hann.', // CHECK  "followed d of s of Hannes's hints; the game can't see whether he read them himself or someone read them to him"
+    hints: ['Fór eftir {done} af {shown} ábendingu Hannesar. Leikurinn sér ekki hvort hann las þær sjálfur eða einhver las fyrir hann.',
+      'Fór eftir {done} af {shown} ábendingum Hannesar. Leikurinn sér ekki hvort hann las þær sjálfur eða einhver las fyrir hann.'], // CHECK  "followed d of s of Hannes's hints; the game can't see whether he read them himself or someone read them to him" (s = 1, 21 … / 2, 5 …)
     all: 'Sýna allt',                               // CHECK  "show all" (the day's raw notes)
     allOld: 'Smáatriði eru geymd í 7 daga.',        // CHECK  "details are kept for 7 days"
     // the week
@@ -520,10 +521,10 @@ export const T = {
     learnedLine: '{lesson} ({day}{hint}).',          // CHECK  "<the lesson> (<day>, with Hannes's hint)"
     hintShort: ', með ábendingu Hannesar',          // CHECK  ", with Hannes's hint"
     openLine: '{problem} – ekki leyst enn.',        // CHECK  "<the problem> – not solved yet"
-    snapLine: 'Að hitta á hringina: {n} tilraunir.', // CHECK  "hitting the rings: n tries"
-    gripLine: 'Að grípa með klónni: {n} tilraunir.', // CHECK  "grabbing with the claw: n tries"
+    snapLine: ['Að hitta á hringina: {n} tilraun.', 'Að hitta á hringina: {n} tilraunir.'], // CHECK  "hitting the rings: n tries" (1, 21 … / 2, 5 …)
+    gripLine: ['Að grípa með klónni: {n} tilraun.', 'Að grípa með klónni: {n} tilraunir.'], // CHECK  "grabbing with the claw: n tries" (1, 21 … / 2, 5 …)
     robotLine: 'Smíðaði nýtt vélmenni.',            // CHECK  "built a new robot"
-    robotsLine: 'Smíðaði {n} ný vélmenni.',         // CHECK  "built n new robots"
+    robotsLine: ['Smíðaði {n} nýtt vélmenni.', 'Smíðaði {n} ný vélmenni.'], // CHECK  "built n new robots" (more than 1: 21, 31 … / 2, 5 …)
     loopsLine: 'Smíða → prófa {times}.',            // CHECK  "build → test n times"
     newLine: 'Notaði í fyrsta sinn: {parts}.',      // CHECK  "used for the first time: …"
     exLine: 'Gerði tilraunir: {what}.',             // CHECK  "experimented: …"
@@ -540,11 +541,11 @@ export const T = {
     areasTitle: 'Svið – augnablik á viku',          // CHECK  "areas – moments a week"
     areaLines: {
       understand: '{ideas}.',                       // CHECK  the ideas he showed
-      solve: ['Einn vandi leystur', '{n} vandar leystir'], // CHECK  "one problem solved" / "n problems solved"
+      solve: '{n} vandamál leyst',                  // CHECK  "n problems solved" (vandamál and leyst are the same for 1 and for more)
       free: '{n} án ábendingar',                    // CHECK  "n without a hint"
       own: 'Fór {times} aðra leið en Hannes stakk upp á.', // CHECK  "went another way than Hannes suggested n times"
-      robots: ['eitt nýtt vélmenni', '{n} ný vélmenni'], // CHECK  "one new robot" / "n new robots"
-      parts: ['einn hlutur notaður í fyrsta sinn', '{n} hlutir notaðir í fyrsta sinn'], // CHECK  "one part used for the first time" / "n parts …"
+      robots: ['{n} nýtt vélmenni', '{n} ný vélmenni'], // CHECK  "n new robots" (1, 21 … / 2, 5 …)
+      parts: ['{n} hlutur notaður í fyrsta sinn', '{n} hlutir notaðir í fyrsta sinn'], // CHECK  "n parts used for the first time" (1, 21 … / 2, 5 …)
       loops: 'smíða → prófa {times}',               // CHECK  "build → test n times"
       persist: 'Kom {times} aftur að vanda annan dag og leysti hann.', // CHECK  "came back to a problem on another day n times and solved it"
       persistSnap: 'Hélt áfram að reyna þar til hluturinn small á, {times}.', // CHECK  "kept trying until the part snapped on, n times"
@@ -601,7 +602,7 @@ export const T = {
       weaker: 'setti{h} veikari rafhlöðu',          // CHECK  "put on a weaker battery"
     },
     // the experiments he tried (the hall)
-    ex: { moon: 'keyrði á Tunglinu', mars: 'keyrði á Mars', geysir: 'lét Geysi skjóta sér upp', boost: 'flaug með loftþotu', lift: 'sneri servói svo armurinn lyftir' }, // CHECK
+    ex: { moon: 'keyrði á Tunglinu', mars: 'keyrði á Mars', geysir: 'lét Geysi skjóta sér upp', boost: 'flaug með loftþotu', lift: 'sneri servói svo armurinn lyftist' }, // CHECK  … lift: "turned a servo so the arm lifts"
     // a day before an earlier one: "frá mánudeginum" ("from Monday")
     fromDay: ['sunnudeginum', 'mánudeginum', 'þriðjudeginum', 'miðvikudeginum', 'fimmtudeginum', 'föstudeginum', 'laugardeginum'], // CHECK
     dayShort: ['sun', 'mán', 'þri', 'mið', 'fim', 'fös', 'lau'], // CHECK
@@ -636,6 +637,7 @@ export const T = {
     'mover-wheel': 'Hjól',                          // CHECK
     'mover-wheel-big': 'Stórhjól',                  // CHECK
     'mover-caster': 'Kúluhjól',                     // CHECK
+    'mover-wheel-free': 'Frjálst hjól',             // CHECK  "free wheel": a wheel with no motor (a cart's wheel)
     'arm-short': 'Stuttur armur',                   // CHECK
     claw: 'Kló',                                    // CHECK
     'arm-long': 'Langur armur',                     // CHECK
