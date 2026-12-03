@@ -208,6 +208,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   ui.plugs(built.robot.wires.length);
   ui.servos(picker ? servos.length : 0);
   ui.cells(power.sources.map(s => s.level));
+  ui.limbs(limbs.joints.arm.length, limbs.joints.claw.length);
   ui.boosters(boosters.jets.length);
   ui.horns(gadgets.horns);
   pick(servo, false);
