@@ -27,7 +27,7 @@
 import { MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, DoubleSide } from 'three/webgpu';
 import {
   uniform, uv, positionWorld, positionLocal, normalLocal, normalView, positionViewDirection, vec2, float, floor, fract,
-  abs, max, min, mix, step, smoothstep, length, atan, sin, exp, select, hash, color, mx_noise_float, attribute,
+  abs, max, min, mix, step, smoothstep, saturate, length, atan, sin, exp, select, hash, color, mx_noise_float, attribute,
 } from 'three/tsl';
 import { circle, segment, box } from './blueprint.js';
 import { ink, toLine } from './lines.js';
@@ -234,7 +234,8 @@ export function scanRing(on, bottom, height, cycle) {
  * the steady glow (not the flash): a whole robot as a hologram (wiring) is fainter, so its ports stand out.
  */
 export function hologram(flash, at, reach, strength = 1) {
-  const rim = float(1).sub(abs(normalView.dot(positionViewDirection))).pow(3);
+  // (saturate first: a normal a hair longer than 1 makes the base under 0, its power NaN, and one NaN pixel blacks out the picture)
+  const rim = saturate(float(1).sub(abs(normalView.dot(positionViewDirection)))).pow(3);
   const lines = fract(positionWorld.y.mul(4).sub(clock.mul(1.6))).pow(4);
   const near = float(1).sub(smoothstep(reach.mul(0.8), reach.mul(1.25), positionWorld.sub(at).length()));
   const m = new MeshBasicNodeMaterial({ color: 0x000000, transparent: true, depthWrite: false, blending: AdditiveBlending });
