@@ -29,8 +29,9 @@
    the screen, at least 72 px, not overlapping another, and no text under 16 px; a pinch zooms, and so does a tap on
    the magnifier button), WebGPU failing at the start (a
    too-small GPU buffer, as on an iPad 9: logged as RA-G05, the game starts again on WebGL 2), and at the end a short
-   pass of the monkey; before it the play diary (a part that misses 3 times, an undo storm and a drive show in the
-   grown-up menu's Dagbók, the diary has its own storage key, save as a file, clear)
+   pass of the monkey; before it the play diary and the learning report (a part that misses 3 times, an undo storm
+   and a drive: Námsferill in the grown-up menu shows the day, its notes under "Sýna allt", a week and a month; the
+   diary has its own storage key, save as a file, clear)
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
    Every page's clock is moved to a chosen calendar day (QUIET_DAY: before any gift), so the test plays the same
    whatever day it is run.
@@ -1562,9 +1563,10 @@ try {
   ok(info.includes('WebGPU') && info.includes('high (?tier) (hæst low)'), `the grown-up menu shows the renderer, the tier and the ceiling (${info})`);
   await page.context().close();
 
-  // 24b. the play diary (src/core/diary.js): a little play – a part let go off every ring 3 times, a few paints and 4 quick
-  //      undos, a short drive – then the grown-up menu's Dagbók shows it in sentences and as the raw list; the diary has
-  //      its own storage key and the save keeps its shape; save as a file; clear asks first
+  // 24b. the play diary (src/core/diary.js) and Námsferill (src/ui/report.js): a little play – a part let go off every
+  //      ring 3 times, a few paints and 4 quick undos, a short drive – then the grown-up menu's Námsferill opens on today:
+  //      a day line with its minutes, the story, the raw notes under "Sýna allt"; the week and month tabs draw; the
+  //      diary has its own storage key and the save keeps its shape; save as a file; clear asks first
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
   await start(page);
@@ -1590,25 +1592,40 @@ try {
   await page.click('#back');
   await settled(page, 'shop');
   await holdGear(page);
-  const diaryDays = await page.locator('#diaryDays').innerText(), diaryList = await page.locator('#diaryList').textContent();
-  ok(diaryDays.includes(T.diary.kinds.missed.replace('{what}', T.parts.claw)) && diaryDays.includes(T.diary.kinds.undoStorm)
-    && diaryDays.includes(T.diary.kinds.squares.replace('{n}', String(diarySquares))) && new RegExp(`${T.diary.kinds.paint} ×[45]`).test(diaryDays),
-  `the diary tells of the part that missed 3 times, the undo storm, the paints and the ${diarySquares} squares driven (${diaryDays.replace(/\s+/g, ' ').slice(0, 260)})`);
-  ok(['missed:claw', 'undoStorm', 'undo ×4', `squares ×${diarySquares}`, 'time:shop', 'time:hall', 'session'].every(line => diaryList.includes(line)),
-    `and the raw list under it has the same notes (${diaryList.split('\n').join(' | ').slice(0, 300)})`);
+  ok(await page.locator('#reportOpen').textContent() === T.diaryOpen, `the grown-up menu has Námsferill (${await page.locator('#reportOpen').textContent()})`);
+  await page.click('#reportOpen');
+  const story = await page.locator('#report .rp-story').innerText(), dayTitle = await page.locator('#report .rp-nav b').textContent();
+  ok(await page.locator('#menu').isHidden() && await page.locator('#report').isVisible() && /\d+\. desember/.test(dayTitle) && story.includes(T.report.today),
+    `Námsferill opens on today, over the menu (${dayTitle}: ${story.replace(/\s+/g, ' ').slice(0, 160)})`);
+  ok(!/fann (hann|líka) út/.test(story), 'a day with no fix claims nothing');
+  await page.click('#report .rp-all summary');
+  const rawNotes = await page.locator('#report .rp-all pre').textContent();
+  ok(rawNotes.includes(T.diary.kinds.missed.replace('{what}', T.parts.claw)) && rawNotes.includes(T.diary.kinds.undoStorm)
+    && rawNotes.includes(T.diary.kinds.squares.replace('{n}', String(diarySquares))) && new RegExp(`${T.diary.kinds.paint} ×[45]`).test(rawNotes),
+  `"Sýna allt" has the part that missed 3 times, the undo storm, the paints and the ${diarySquares} squares driven (${rawNotes.split('\n').join(' | ').slice(0, 260)})`);
+  const book = await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')));
+  ok(book.v === 2 && book.days.length === 1 && book.days[0].min && Object.values(book.days[0].min).some(m => m >= 0) && book.detail[0].notes['missed:claw'],
+    `the diary keeps a line for the day and its notes (${JSON.stringify(book.days[0]).slice(0, 200)})`);
+  await page.click('#report [data-view="week"]');
+  ok(await page.locator('#report .rp-bars svg').count() === 1 && await page.locator('#report .rp-daytable > div').count() === 7, 'the week: seven days of bars');
+  await page.click('#report [data-view="month"]');
+  ok(await page.locator('#report .rp-ideas tr').count() === 6, 'the month: the idea map');
   const stores = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith(RA.home + '.')).sort());
   const diarySave = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
   ok(stores.includes('robotami.diary') && JSON.stringify(Object.keys(diarySave)) === JSON.stringify(Object.keys(freshState())) && !JSON.stringify(diarySave).includes('missed'),
     `the diary has its own storage key, and the save keeps its shape (${stores})`);
+  await page.click('#report .rp-all summary');
   const [diaryDownload] = await Promise.all([page.waitForEvent('download'), page.click('#diarySave')]);
   const diaryFile = JSON.parse(readFileSync(await diaryDownload.path(), 'utf8'));
-  ok(/^robotami-dagbok-\d{4}-\d\d-\d\d\.json$/.test(diaryDownload.suggestedFilename()) && diaryFile.game === 'robotami-diary' && 'missed:claw' in diaryFile.days[0].notes,
+  ok(/^robotami-namsferill-\d{4}-\d\d-\d\d\.json$/.test(diaryDownload.suggestedFilename()) && diaryFile.game === 'robotami-diary' && 'missed:claw' in diaryFile.detail[0].notes,
     `"Vista sem skrá" hands over the diary as a file (${diaryDownload.suggestedFilename()})`);
   await page.click('#diaryClear');
-  ok(await page.locator('#diaryClear').textContent() === T.diary.sure && await page.locator('#diaryDays .day').count() === 1, 'Hreinsa asks first: one tap clears nothing');
+  ok(await page.locator('#diaryClear').textContent() === T.diary.sure
+    && await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')).detail.length) === 1, 'Hreinsa asks first: one tap clears nothing');
   await page.click('#diaryClear');
-  ok(await page.locator('#diaryDays .day').count() === 0 && await page.locator('#diaryList').textContent() === T.diary.none
-    && await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')).days.length) === 0, 'a second tap empties the diary');
+  ok(await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')).detail.length) === 0 && await page.locator('#report').isVisible(), 'a second tap empties the diary');
+  await page.click('#report .rp-close');
+  ok(await page.locator('#report').isHidden() && await page.locator('#menu').isVisible(), '"Til baka" goes back to the menu');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the diary: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
