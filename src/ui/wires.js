@@ -138,8 +138,9 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
       return ring;
     });
     // the ring chosen first (tap-tap) and a finger already down on a ring carry over to the new rings of the same ports
+    // (a port that is gone lets go of them)
     if (chosen) chosen = again(chosen);
-    if (press) press.ring = again(press.ring);
+    if (press) { const ring = again(press.ring); press = ring && { ...press, ring }; }
     chosen?.el.classList.add('chosen');
     pick(null);
     if (open) xray(true);
