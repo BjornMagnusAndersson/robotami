@@ -415,7 +415,8 @@ function hallRoom() {
  * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, toyLooks, fx, hidden }: statics, spawn, toys, goal
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
  * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption,
- * fx.sparks(point) and fx.puff(point) the sparks and smoke of too much power (src/gfx/overload.js); hidden = things
+ * fx.sparks(point) and fx.puff(point) the sparks and smoke of a tripped fuse, fx.fizz(point) and fx.glow(i, point, level)
+ * a part running hot (src/gfx/overload.js); hidden = things
  * hidden now that show later (made ready ahead: main.js).
  */
 export async function createHall(renderer) {
@@ -448,7 +449,7 @@ export async function createHall(renderer) {
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    ...LAYOUT, scene, sun, toyLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff },
+    ...LAYOUT, scene, sun, toyLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow },
     hidden: [overload.group],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
@@ -457,7 +458,7 @@ export async function createHall(renderer) {
       target: new Vector3(sx, lift, sz), eye: new Vector3(sx + 6, lift + 8, sz + 15), arc: Infinity, lowest: 1.3, far: 30,
       bounds: { min: new Vector3(-reach, 0, -reach), max: new Vector3(reach, ROOM.height, reach) },
     },
-    /** Every frame (dt = seconds since the last one): the goal's flash and sparks, the Geysir's steam, an overload's sparks and smoke. */
+    /** Every frame (dt = seconds since the last one): the goal's flash and sparks, the Geysir's steam, an overload's sparks, smoke and fizz. */
     update(t, dt) { goal.update(dt); geysir.update(dt); overload.update(dt); },
   };
 }

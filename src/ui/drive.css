@@ -179,7 +179,8 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 
 /* the power meters (one per power source), top left under Hannes: ⚡ strength, a battery that empties (Orka) and a bar
    of how much is asked of it now (Afl) with a mark where it is full. Sagging: amber. A resting fuse: red, the bar
-   counts down. Empty: dim, Zzz. Nothing here is a button. */
+   counts down. Empty (tired, its parts crawl): grey, the ⚡ dimmed, a Zzz badge breathing slowly like a sleeper; its
+   battery fills again while the robot stands still. Nothing here is a button. */
 #cells { position: absolute; left: var(--edge); top: calc(max(20px, env(safe-area-inset-top)) + 196px); display: grid; gap: 10px; justify-items: start; }
 #drive .cell {
   --tone: var(--cyan); position: relative; display: grid; grid-template-columns: auto 124px; grid-template-rows: 30px 14px; align-items: center; gap: 8px 12px;
@@ -203,7 +204,7 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive .cell > .icon { position: absolute; right: -16px; top: -16px; width: 40px; height: 40px; padding: 5px; border-radius: 50%; background: var(--panel); color: var(--cyan-hi); border: 2px solid var(--cyan); display: none; }
 #drive .cell[data-state=sag] { --tone: var(--warning); }
 #drive .cell[data-state=rest] { --tone: var(--overload); animation: cell-rest .5s ease-in-out infinite alternate; }
-#drive .cell[data-state=asleep] { --tone: #7f8ea3; }
-#drive .cell[data-state=asleep] > .icon { display: block; animation: cell-rest 1s ease-in-out infinite alternate; }
-#drive .cell[data-state=asleep] .c-lv { opacity: .35; filter: none; }
+#drive .cell[data-state=tired] { --tone: #7f8ea3; }
+#drive .cell[data-state=tired] > .icon { display: block; animation: cell-rest 1.6s ease-in-out infinite alternate; }
+#drive .cell[data-state=tired] .c-lv { opacity: .35; filter: none; }
 @keyframes cell-rest { to { box-shadow: 0 4px 14px rgba(0, 0, 0, .4), 0 0 22px color-mix(in srgb, var(--tone) 70%, transparent), inset 0 0 14px color-mix(in srgb, var(--tone) 30%, transparent); } }

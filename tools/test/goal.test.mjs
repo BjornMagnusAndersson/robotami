@@ -1,5 +1,6 @@
 /* Unit tests for the build screen's next goal (src/workshop/goal.js): what Hannes suggests building next, asked with
-   nothing chosen – an arm, then a tool on it, then wires, then a drive. Uses the real part catalogue. */
+   nothing chosen – an arm, then a tool on it, then wires, then a drive – and when he says that a robot would tip (not
+   while he is still adding parts, D-076). Uses the real part catalogue and the real weight view. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
@@ -7,7 +8,9 @@ import { PARTS } from '../../src/parts/registry.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { addPart, addWire, removePart } from '../../src/workshop/edit.js';
 import { newRobot } from '../../src/workshop/garage.js';
-import { nextGoal, isArm } from '../../src/workshop/goal.js';
+import { nextGoal, isArm, createTipWatch, TIP_WAIT } from '../../src/workshop/goal.js';
+import { buildRobot } from '../../src/parts/build.js';
+import { balanceOf } from '../../src/workshop/balance.js';
 import { T } from '../../src/text/is.js';
 import { BUILDS } from '../builds.mjs';
 
@@ -44,4 +47,45 @@ test('every goal is something Hannes can say, in at most 7 words', () => {
     const line = T.hannesSays[key];
     assert.ok(line && line.split(/\s+/).filter(w => /\p{L}/u.test(w)).length <= 7, `${key}: "${line}"`);
   }
+});
+
+test('the tipping warning waits while he builds: a plate with one wheel, then the other, then a caster – Hannes says nothing until he pauses or presses Prófa', () => {
+  const watch = createTipWatch();
+  /** The robot was changed to `robot`: weighed as the build screen does it. */
+  const change = robot => watch.weighed(balanceOf(buildRobot(robot, () => {})).worst.verdict === 'red');
+  /** `seconds` in the build screen, a frame every 1/30 s (holding: a part in his finger); true if Hannes spoke. */
+  const wait = (seconds, holding = false) => {
+    let said = false;
+    for (let t = 0; t < seconds * 30; t++) said = watch.wait(1 / 30, holding) || said;
+    return said;
+  };
+  let robot = newRobot('chassis-plate', { id: 'r', name: 'r' });
+  change(robot);
+  assert.equal(wait(60), false, 'a bare plate stands: nothing to say');
+  ({ robot } = addPart(robot, { part: 'mover-wheel', on: [1, 'left'] }));
+  change(robot);
+  assert.equal(wait(8), false, 'one wheel on (it would tip): he is still building – not a word');
+  assert.equal(wait(30, true), false, 'dragging the next part about for a long time is not a pause');
+  ({ robot } = addPart(robot, { part: 'mover-wheel', on: [1, 'right'] }));
+  change(robot);
+  assert.equal(wait(TIP_WAIT - 1), false, 'two wheels (still tips): a little under the wait – not yet');
+  ({ robot } = addPart(robot, { part: 'mover-caster', on: [1, 'bottom-front'] }));
+  change(robot);
+  assert.equal(wait(120) || watch.test(), false, 'a caster under its front: it stands – never a word');
+  // he takes the caster off again and leaves it like that: after the wait Hannes says it, once
+  robot = removePart(robot, robot.parts.find(p => p.part === 'mover-caster').n).robot;
+  change(robot);
+  assert.equal(wait(TIP_WAIT + 1), true, `${TIP_WAIT} s without a change: Hannes says it`);
+  assert.equal(wait(60) || watch.test(), false, 'once: not again, not on Prófa');
+  change(robot);
+  assert.equal(watch.test(), false, 'not after another change that still tips');
+  // a robot that tips taken straight to the hall: Hannes says it on Prófa, once
+  const other = createTipWatch();
+  other.weighed(true);
+  assert.equal(other.wait(3, false), false);
+  assert.equal(other.test(), true, 'Prófa with a robot that would tip');
+  assert.equal(other.test(), false, 'Prófa again: once is enough');
+  other.weighed(false);
+  other.weighed(true);
+  assert.equal(other.test(), true, 'it stood in between and tips anew: worth saying again');
 });
