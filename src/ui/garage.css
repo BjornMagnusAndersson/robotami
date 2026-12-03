@@ -1,6 +1,9 @@
 /* The garage (built by ui/garage.js): the "Bílskúr" button, the hologram shelf with a card per robot, the views for a
-   new robot, the bin and share codes, and the name plate in the shop. --gcard is one card's width (a touch target). */
-:root { --gcard: 140px; }
+   new robot, the bin and share codes, and the name plate in the shop. --gcard is one card's width (a touch target).
+   --gcard-h is its height: as tall as lets two whole rows stand on the shelf when the iPad is held sideways (1080 × 810,
+   1180 × 820, even 1024 × 768; B-058), at most 176 px. 504 px is everything over, under and between the two rows: the
+   gear's row, the panel's head, buttons, gaps and padding, the shelf's line of light and the Búið button. */
+:root { --gcard: 140px; --gcard-h: clamp(130px, (100vh - 504px) / 2, 176px); }
 
 .gr-ico { flex: none; width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 .gr-ico .f { fill: currentColor; stroke: none; }
@@ -92,7 +95,7 @@ body[data-show] #robotName, body:has(.panel:not([hidden])) #robotName { display:
 .gr-cards { display: grid; grid-template-columns: repeat(auto-fill, var(--gcard)); gap: 18px 10px; justify-content: center; }
 .gr-card {
   position: relative; display: grid; grid-template-rows: 1fr auto auto; justify-items: center; align-items: end; gap: 1px;
-  width: var(--gcard); height: 176px; min-width: 0; min-height: 0; padding: 4px 6px 9px; border-radius: 10px;
+  width: var(--gcard); height: var(--gcard-h); min-width: 0; min-height: 0; padding: 4px 6px 9px; border-radius: 10px;
   border: 1px solid rgba(63, 216, 255, .28); color: var(--text);
   background:
     radial-gradient(ellipse 58% 13% at 50% 66%, rgba(63, 216, 255, .55), transparent 70%),
@@ -105,7 +108,7 @@ body[data-show] #robotName, body:has(.panel:not([hidden])) #robotName { display:
 }
 .gr-card b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 19px/1.2 var(--title); color: var(--cyan-hi); }
 .gr-card small { font: 800 15px/1.2 var(--read); color: rgba(232, 251, 255, .7); }
-.gr-pic { position: relative; display: grid; place-items: center; width: 118px; height: 118px; }
+.gr-pic { position: relative; display: grid; place-items: center; width: calc(var(--gcard-h) - 58px); height: calc(var(--gcard-h) - 58px); }
 .gr-pic img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .7)); }
 .gr-pic::after {                     /* faint scanlines: the robots on the shelf are holograms */
   content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;

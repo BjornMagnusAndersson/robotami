@@ -97,13 +97,14 @@ export const ICONS = {
   // the delivery crate: a chunky box with a lid, seen from a corner
   crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
   // the garage: the building with its roll-up door; a new robot (+), copy (two cards), share (out of a box), the
-  // recycle bin, back, a code (</>), paste (a clipboard), the name machine (two wheels and a lever), a pencil (the
-  // name) and a robot this game doesn't know (?)
+  // recycle bin (Ruslið), throw away (Henda: an arrow down into an open bin), back, a code (</>), paste (a clipboard),
+  // the name machine (two wheels and a lever), a pencil (the name) and a robot this game doesn't know (?)
   garage: '<path class="thick" d="M4 21L24 7l20 14"/><path d="M9 18v24h30V18"/><path d="M15 42V25h18v17M15 30.5h18M15 36h18"/>',
   plus: '<path class="thick" d="M24 9v30M9 24h30"/>',
   copy: '<rect x="15" y="15" width="25" height="27" rx="5"/><path d="M33 15v-4a5 5 0 0 0-5-5H13a5 5 0 0 0-5 5v19a5 5 0 0 0 5 5h2"/>',
   share: '<path d="M16 20h-5v22h26V20h-5"/><path class="thick" d="M24 31V5M16.5 12.5L24 5l7.5 7.5"/>',
   trash: '<path d="M7 12h34M19 12V7h10v5M11.5 12l2.5 30h20l2.5-30M20 19v16M28 19v16"/>',
+  toss: '<path d="M7 24h34M11.5 24l2 19h21l2-19M20 30v7M28 30v7"/><path class="thick" d="M24 3v15M17 11.5l7 7 7-7"/>',
   back: '<path class="thick" d="M40 24H10M20 13L9 24l11 11"/>',
   code: '<path class="thick" d="M15 14L5 24l10 10M33 14l10 10-10 10M27.5 9l-7 30"/>',
   paste: '<rect x="9" y="8" width="30" height="36" rx="5"/><rect class="f" x="17" y="4" width="14" height="8" rx="3"/><path d="M16 22h16M16 29h16M16 36h10"/>',

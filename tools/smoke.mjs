@@ -1368,6 +1368,24 @@ try {
   ok((await otherCodes('RA-S06')).length === 0 && consoleErrors(page).length === 0, `the limits and the unknown robot cause no other error codes or console errors (${await otherCodes('RA-S06')} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
+  // 21b. the shelf on an iPad held sideways (B-058): five robots and "Nýtt" stand in two whole rows, the second row's
+  //      line of light inside the shelf (it used to be cut off at these sizes); Ruslið and Henda have icons of their own
+  for (const [width, height] of [[1080, 810], [1180, 820]]) {
+    page = await newPage(browser, { width, height, date: QUIET_DAY });
+    const five = freshState();
+    five.robots = Array.from({ length: 5 }, (_, i) => ({ ...starterRobotData(), id: `r${i + 10}`, name: `B${i}` }));
+    await seed(page, url, { [KEY]: JSON.stringify(five) });
+    await start(page);
+    await page.click('#garageOpen');
+    const cut = await page.evaluate(() => {
+      const body = document.querySelector('#garage .gr-body').getBoundingClientRect();
+      return Math.round(Math.max(...[...document.querySelectorAll('#garage .gr-card')].map(c => c.getBoundingClientRect().bottom)) + 8 - body.bottom);
+    });
+    ok(cut <= 0, `${width}×${height}: the shelf shows two whole rows (${cut > 0 ? `cut by ${cut} px` : 'nothing cut'})`);
+    ok(await page.locator('#garageBin svg').innerHTML() !== await page.locator('#garage [data-act="remove"] svg').innerHTML(), `${width}×${height}: Ruslið and Henda look different`);
+    await page.context().close();
+  }
+
   // 22. B-026: making materials ready (a compile) and capturing a room's environment (as building a place does) go one at
   //     a time (src/gfx/line.js). three.js still needs that: a capture in the middle of a compile breaks its next steps.
   //     B-033: a room's capture keeps its shadow whole. B-037: the warmed-up picture pipeline still draws its AO first
