@@ -18,6 +18,10 @@
 
    The diary has its own storage key, apart from the save, so it can
    never damage a robot; a diary that can't be read is just emptied.
+   It travels in the grown-up's backup file as a part of its own beside
+   the save (diaryPart: the same as the diary file a grown-up can save),
+   and loading a backup reads that part on its own (readDiary, restore):
+   a part that can't be read leaves the diary as it was.
    A diary from before the report (version 1: counts per day) is
    upgraded once when read (upgradeDiary): its text is copied to
    `<key>.v1` first (kept 60 days), its days keep their counts and get
@@ -409,6 +413,16 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
   /** Tell the learning watcher something (fn(watcher)), and write it a moment later. */
   const tell = fn => { fn(learn()); changed(); };
 
+  /** Start again from book `b` (empty, or loaded from a backup): written now; the time on screens counts from now. @param {DiaryBook} b */
+  function begin(b) {
+    book = b;
+    const t = now().getTime();
+    for (const o of open.values()) if (o.since !== null) o.since = t;
+    learner = null;
+    ask(() => storage?.removeItem(COPY));
+    write();
+  }
+
   return /** @satisfies {Sealed} */ ({
     note,
 
@@ -498,30 +512,56 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
     old() { return all().v1 ? ask(() => storage?.getItem(COPY)) ?? null : null; },
 
     /** Empty the diary, its old copy too (the "Hreinsa" button in the grown-up menu); the time on screens counts from now. */
-    clear() {
-      book = freshBook();
-      const t = now().getTime();
-      for (const o of open.values()) if (o.since !== null) o.since = t;
-      learner = null;
-      ask(() => storage?.removeItem(COPY));
-      write();
+    clear() { begin(freshBook()); },
+
+    /**
+     * Take Námsferill from a backup file's part (see readDiary) in place of this one – the old copy goes, it isn't
+     * this book's. Returns false, and changes nothing, when the part can't be read.
+     * @param {any} part
+     */
+    restore(part) {
+      const loaded = readDiary(part, dayOf(now()));
+      if (!loaded) return false;
+      begin({ ...loaded, v1: '' });
+      return true;
     },
   });
 }
 
 /**
- * The text of a diary file a grown-up can save and send: everything kept (the book), the version 1 diary it was
- * upgraded from (while its copy is kept) and what each kind of note means.
+ * What a diary file holds (also Námsferill's part of a backup file): everything kept (the book, with its storage
+ * version `v`), the version 1 diary it was upgraded from (while its copy is kept) and what each kind of note means.
  * @param {DiaryBook} book
  * @param {string | null} old  the version 1 diary's text, or null
  * @param {string} version  the game's version
  * @param {Date} [now]
  */
-export function diaryFile(book, old, version, now = new Date()) {
+export function diaryPart(book, old, version, now = new Date()) {
   const kinds = Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, k.about]));
   let before = null;
   try { before = JSON.parse(old ?? 'null'); } catch (e) { before = old; }
-  return JSON.stringify({ game: FILE_MARK, savedAt: now.toISOString(), version, ...book, before, kinds }, null, 1);
+  return { game: FILE_MARK, savedAt: now.toISOString(), version, ...book, before, kinds };
+}
+
+/**
+ * The text of a diary file a grown-up can save and send (what diaryPart holds).
+ * @param {DiaryBook} book
+ * @param {string | null} old
+ * @param {string} version
+ * @param {Date} [now]
+ */
+export const diaryFile = (book, old, version, now = new Date()) => JSON.stringify(diaryPart(book, old, version, now), null, 1);
+
+/**
+ * The book in a diary file's contents (a backup's Námsferill part), upgraded as a stored diary is (upgradeDiary), or
+ * null when it isn't one: not ours, or from a storage version this game doesn't know (a newer game's).
+ * @param {any} part
+ * @param {string} today
+ * @returns {DiaryBook | null}
+ */
+export function readDiary(part, today) {
+  if (!isObj(part) || part.game !== FILE_MARK || !Number.isInteger(part.v) || part.v < 1 || part.v > VERSION) return null;
+  return upgradeDiary(part, today);
 }
 
 /** The game's own diary. Until startDiary() gives it a storage it keeps nothing (so the tests of other files write nowhere). */

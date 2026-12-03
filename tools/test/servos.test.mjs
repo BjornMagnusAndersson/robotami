@@ -15,6 +15,7 @@ import { createLimbs, ARM } from '../../src/sim/limbs.js';
 import { servoColor } from '../../src/gfx/paint.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { BUILDS } from '../builds.mjs';
+import { ROBOTS } from './robots.mjs';
 
 const QUARTER = Math.PI / 2, SWING = Math.PI * 0.75;
 
@@ -64,6 +65,17 @@ test('servos are numbered by part, each with its own colour; the buttons move on
   for (let i = 0; i < 200; i++) limbs.reach('arm', ARM.down);
   assert.ok(Math.abs(aimed.get('4:disk') - ARM.down) < 1e-9, 'a program\'s "arm down" puts the shoulder a quarter turn forward');
   assert.ok(Math.abs(aimed.get('6:disk')) < 1e-9, 'and the wrist, which lifts nothing, back to how it was built');
+});
+
+test('the floor place: where each robot\'s arm brings its tool down to the floor – a longer arm gets there sooner', () => {
+  const [starter] = armOf(starterRobot()).arm, [long] = armOf(ROBOTS.longArm()).arm;
+  console.log(`  floor place: starter ${starter.floor.toFixed(2)} rad from up, long arm ${long.floor.toFixed(2)} (all the way down: ${starter.span.toFixed(2)})`);
+  assert.ok(starter.floor > ARM.down && starter.floor < starter.span, 'the starter\'s claw meets the floor past "down", before the end of its way');
+  assert.ok(long.floor < starter.floor, 'the long arm meets it sooner');
+  const { limbs, aimed, arm: [table] } = armOf(BUILDS.crane());
+  assert.equal(table.floor, Infinity, 'a turntable lifts nothing: it has no floor place…');
+  for (let i = 0; i < 200; i++) limbs.reach('arm', 'floor');
+  assert.ok(!aimed.has(table.key), '…and "arm to the floor" leaves it as it was built');
 });
 
 /**

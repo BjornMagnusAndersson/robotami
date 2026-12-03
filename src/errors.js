@@ -31,6 +31,7 @@
     'RA-S05': ['Gat ekki búið til afrit', 'Exporting the backup file failed. exportBackup in src/ui/menu.js.'],
     'RA-S06': ['Hlutur er ekki lengur til', 'A saved id (part, socket, colour, stripe pattern, block) no longer exists and was skipped. Ids must never be renamed.'],
     'RA-S07': ['Vélmennakóðinn virkaði ekki', 'A robot share code pasted into the garage could not be read (cut off, damaged or from a newer version). Detail = why (no code, code version N, …). decodeRobot in src/core/share.js, fromCode in src/ui/garage.js.'],
+    'RA-S08': ['Námsferill í afritinu var ekki réttur', 'The Námsferill part of a backup file: on import it could not be read (damaged, not ours, or from a newer version) – the diary was left as it was and the save in the file loaded all the same (detail = the file name); or on export it could not be made – the file was saved with the save alone (detail = "export"). readDiary and diaryPart in src/core/diary.js, the backup buttons in src/ui/menu.js.'],
     // G: graphics (src/gfx/)
     'RA-G01': ['Þrívíddin fór ekki í gang', '3D could not start (neither WebGPU nor WebGL2). startRenderer in src/gfx/renderer.js.'],
     'RA-G02': ['Þrívíddin datt út', 'The graphics device was lost (memory pressure) and the game restarts it, one quality tier lower for good (unless it happened while the page was out of view). src/gfx/renderer.js, restart in src/main.js, lost() in src/gfx/quality.js.'],

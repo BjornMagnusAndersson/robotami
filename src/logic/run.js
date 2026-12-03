@@ -12,7 +12,8 @@
      { b: 'forward', squares: 1 }      drive forward that many floor squares (1 square = 2 units)
      { b: 'back', squares: 1 }         drive backwards
      { b: 'turn', dir: 'left' | 'right', amount: 'eighth' | 'quarter' | 'half' | 'full' }   turn on the spot
-     { b: 'arm', to: 'up' | 'middle' | 'down' }      the arm: up, half way down, down a quarter turn (forward)
+     { b: 'arm', to: 'up' | 'middle' | 'down' | 'floor' }   the arm: up, half way down, down a quarter turn (forward),
+                                       or down to where the tool meets the floor (each robot its own: src/sim/limbs.js)
      { b: 'claw', open: true | false }
      { b: 'wait', beats: 1 }           stand still (a beat is half a second unless the program has its own)
      { b: 'lights', color: 'ruby' }    the colour of the robot's lights (a gem colour key from src/gfx/paint.js)
@@ -45,7 +46,8 @@ import { ARM } from '../sim/limbs.js';
 export const SQUARE = 2;                 // one floor square (reitur) is 2 units
 const BEAT = 30;                         // physics steps in a beat when the program gives none (half a second)
 const TURNS = { eighth: Math.PI / 4, quarter: Math.PI / 2, half: Math.PI, full: Math.PI * 2 };
-const ARM_TO = { up: 0, middle: ARM.middle, down: ARM.down };   // places along the arm's way (src/sim/limbs.js)
+/** Places along the arm's way (src/sim/limbs.js): radians from up, or the robot's own floor place. */
+const ARM_TO = { up: 0, middle: ARM.middle, down: ARM.down, floor: /** @type {const} */ ('floor') };
 
 // Driving a distance. Speeds are shares of top speed (the `forward` of drive). It speeds up gently (`ramp` per step)
 // and slows down in time to stop on the spot: the speed allowed is √(`brake` × units to go), never under `creep`;
@@ -70,7 +72,8 @@ const amount = (v, max) => Number.isFinite(v) && v > 0 && v <= max;
  *   main            the robot's main physics body (read every step: it changes when the robot is reset)
  *   standing(out)   write where the robot stands on the floor into out.x and out.z (src/sim/robot.js)
  *   drive(f, t)     set the wheels, as drive() of src/sim/robot.js with firm = true (moves are measured)
- *   reach(limb, p)  move 'arm' or 'claw' one step towards place p (0 = up or closed); true when it is there (src/sim/limbs.js)
+ *   reach(limb, p)  move 'arm' or 'claw' one step towards place p (0 = up or closed, 'floor' = down to the floor); true
+ *                   when it is there (src/sim/limbs.js)
  *   lights(color)   set the lights to a gem colour; false if it doesn't know the colour
  *   beep(note)      play a note; false if it doesn't know the note
  * report(code, detail) logs an error code (RA.report in the game).
@@ -89,6 +92,8 @@ export function createRunner(rig, report) {
   const real = { x: 0, z: 0 };           // where it really stands (read with rig.standing)
   // what the running block measures
   let goal = 0, side = 1, patience = 0;  // how far to go (units or radians), which way (1 or −1), when to give up
+  /** @type {number | 'floor'} */
+  let place = 0;                         // arm and claw: the place to go to (see reach)
   let dirX = 0, dirZ = 0;                // forward / back: the way the robot faces while it drives
   let headingBefore = 0, turned = 0;     // turn: the heading one step ago, and how far it has turned
 
@@ -154,11 +159,11 @@ export function createRunner(rig, report) {
         return true;
       case 'arm':
         if (!Object.hasOwn(ARM_TO, b.to)) return skip(b);
-        goal = ARM_TO[b.to];
+        place = ARM_TO[b.to];
         return true;
       case 'claw':
         if (typeof b.open !== 'boolean') return skip(b);
-        goal = b.open ? Infinity : 0;            // as open as it goes, or closed
+        place = b.open ? Infinity : 0;           // as open as it goes, or closed
         return true;
       case 'wait':
         if (!amount(b.beats, MAX.beats)) return skip(b);
@@ -208,8 +213,7 @@ export function createRunner(rig, report) {
         side * Math.min(SPIN.cruise, age * SPIN.ramp, Math.max(SPIN.creep, Math.sqrt(togo * SPIN.brake))));
       return false;
     }
-    if (b.b === 'arm') return rig.reach('arm', goal) || age > PATIENCE.limb;
-    if (b.b === 'claw') return rig.reach('claw', goal) || age > PATIENCE.limb;
+    if (b.b === 'arm' || b.b === 'claw') return rig.reach(b.b, place) || age > PATIENCE.limb;
     return age >= goal;                  // wait
   }
 
