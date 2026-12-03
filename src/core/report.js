@@ -123,7 +123,7 @@ export function storyOf(l) {
   if (met) out.push(fill(R.met, { problem: small(problemOf(met[6])) }));
   if (tried.length) out.push(fill(R.tried, { what: andList(tried) }));
   if (l.loops) out.push(fill(R.loops, { times: times(l.loops) }));
-  if (!out.length) out.push(fill(R.played, { n: totalOf(l) }));
+  if (!out.length) out.push(totalOf(l) ? fill(R.played, { n: totalOf(l) }) : R.moment);
   return out;
 }
 

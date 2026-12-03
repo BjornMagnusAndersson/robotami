@@ -456,6 +456,7 @@ export const T = {
     once: 'einu sinni',                             // CHECK  "once" ({times} for 1)
     times: '{n} sinnum',                            // CHECK  "n times" ({times} for more)
     played: 'Hann lék sér í {n} mínútur.',          // CHECK  "he played for n minutes"
+    moment: 'Hann lék sér í smástund.',             // CHECK  "he played for a little while" (under a minute)
     madeRobot: 'nýtt vélmenni',                     // CHECK  "a new robot" (in the "tried something new" list)
     // the day
     time: 'Tíminn í dag',                           // CHECK  "the time today"

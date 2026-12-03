@@ -194,7 +194,8 @@ export function createReport({ toast, download, onClose }) {
       if (!('sure' in b.dataset)) { b.dataset.sure = ''; b.textContent = T.diary.sure; sureTimer = window.setTimeout(unsure, SURE_MS); return; }
       diary.clear();
       toast(T.diary.cleared);
-      open(view);
+      book = diary.book();
+      draw();
     }
   });
 

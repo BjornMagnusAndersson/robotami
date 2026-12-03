@@ -494,9 +494,11 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
     /** The version 1 diary as it was before the upgrade (its copy, while kept), or null. */
     old() { return all().v1 ? ask(() => storage?.getItem(COPY)) ?? null : null; },
 
-    /** Empty the diary, its old copy too (the "Hreinsa" button in the grown-up menu). */
+    /** Empty the diary, its old copy too (the "Hreinsa" button in the grown-up menu); the time on screens counts from now. */
     clear() {
       book = freshBook();
+      const t = now().getTime();
+      for (const o of open.values()) if (o.since !== null) o.since = t;
       learner = null;
       ask(() => storage?.removeItem(COPY));
       write();

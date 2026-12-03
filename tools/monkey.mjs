@@ -36,6 +36,7 @@ import { createRng } from '../src/core/rng.js';
 import { KEY, BIN_SIZE } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 import { storyOf } from '../src/core/report.js';
+import { upgradeDiary } from '../src/core/diary.js';
 
 const OUT = fileURLToPath(new URL('./out/monkey/', import.meta.url));
 const SIZES = [[1180, 820], [820, 1180], [1024, 768], [768, 1024], [1366, 1024]];   // iPads, landscape and portrait
@@ -388,8 +389,9 @@ async function driveCheck(run) {
  * @param {number} seconds
  */
 async function learningCheck(page, seconds) {
-  const book = await page.evaluate(() => JSON.parse(localStorage.getItem(RA.home + '.diary') || 'null'));
-  if (!book?.days) return 'report: no diary';
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem(RA.home + '.diary') || 'null'));
+  if (!stored) return 'report: no diary';
+  const book = upgradeDiary(stored, new Date().toISOString().slice(0, 10));   // (read the way the game reads it: lines are stored packed)
   const claims = book.days.flatMap(l => l.ep.filter(e => ['fixed', 'confirmed', 'known'].includes(e[1]) && e[0] !== 'snap').map(e => ({ e, d: l.d })));
   const most = Math.max(1, Math.ceil(seconds / 600));
   if (claims.length > most) throw new Failure(`the learning report claims ${claims.length} fixes after ${Math.round(seconds / 60)} minutes of random play (at most ${most}): ${JSON.stringify(claims.map(c => c.e))}`);

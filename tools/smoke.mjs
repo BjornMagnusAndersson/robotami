@@ -1594,7 +1594,7 @@ try {
   await holdGear(page);
   ok(await page.locator('#reportOpen').textContent() === T.diaryOpen, `the grown-up menu has Námsferill (${await page.locator('#reportOpen').textContent()})`);
   await page.click('#reportOpen');
-  const story = await page.locator('#report .rp-story').innerText(), dayTitle = await page.locator('#report .rp-nav b').textContent();
+  const story = await page.locator('#report .rp-story').textContent(), dayTitle = await page.locator('#report .rp-nav b').textContent();
   ok(await page.locator('#menu').isHidden() && await page.locator('#report').isVisible() && /\d+\. desember/.test(dayTitle) && story.includes(T.report.today),
     `Námsferill opens on today, over the menu (${dayTitle}: ${story.replace(/\s+/g, ' ').slice(0, 160)})`);
   ok(!/fann (hann|líka) út/.test(story), 'a day with no fix claims nothing');
@@ -1604,7 +1604,7 @@ try {
     && rawNotes.includes(T.diary.kinds.squares.replace('{n}', String(diarySquares))) && new RegExp(`${T.diary.kinds.paint} ×[45]`).test(rawNotes),
   `"Sýna allt" has the part that missed 3 times, the undo storm, the paints and the ${diarySquares} squares driven (${rawNotes.split('\n').join(' | ').slice(0, 260)})`);
   const book = await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')));
-  ok(book.v === 2 && book.days.length === 1 && book.days[0].min && Object.values(book.days[0].min).some(m => m >= 0) && book.detail[0].notes['missed:claw'],
+  ok(book.v === 2 && book.days.length === 1 && book.days[0].d === book.detail[0].day && book.detail[0].notes['missed:claw'],
     `the diary keeps a line for the day and its notes (${JSON.stringify(book.days[0]).slice(0, 200)})`);
   await page.click('#report [data-view="week"]');
   ok(await page.locator('#report .rp-bars svg').count() === 1 && await page.locator('#report .rp-daytable > div').count() === 7, 'the week: seven days of bars');
