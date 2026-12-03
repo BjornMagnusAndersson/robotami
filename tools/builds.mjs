@@ -192,6 +192,22 @@ export const BUILDS = {
       { n: 5, part: 'booster', on: [1, 'back'], turn: 0 },
     ], { brain: 'top-front', power: 'top-back', wired: [2, 3, 5] }),
   }),
+  /**
+   * The strong arm (a gift part): the starter robot with a Kraftservó in its Servó's place, on a Hleðslupakki in its
+   * battery box's place – the Kraftservó wants ⚡2.
+   */
+  strongArm: () => ({
+    id: 'strong-arm', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: { main: 'garnet', metal: 'gunmetal', stripe: { pattern: 'checker', color: 'pearl' } } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'garnet', metal: 'steel', stripe: null } },
+      { n: 3, part: 'power-pack', on: [1, 'back'], turn: 0 },
+      { n: 4, part: 'servo-strong', on: [2, 'left'], turn: 3 },
+      { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0, paint: { main: 'pearl', metal: 'steel', stripe: null } },
+      { n: 6, part: 'claw', on: [5, 'end'], turn: 0, paint: { main: 'pearl', metal: 'steel', stripe: null } },
+    ],
+    wires: [1, 4, 6].map(to => ({ from: 3, to })),
+  }),
   /** A party car (two gift parts): a box on four Hjól with a Ljósaborði across its front and a Sápukúlublásari on its back corner. */
   partyCar: () => ({
     id: 'party-car', v: 1, name: '',
@@ -257,7 +273,7 @@ const starterOn = (id, source) => ({
 
 /**
  * Robots that show what power does (src/sim/power.js), for tools/test/power.test.mjs, the smoke test and pictures
- * (`npm run shot -- --hall --robot=hungryCar`). They are not in BUILDS: those all work comfortably on a battery box.
+ * (`npm run shot -- --hall --robot=hungryCar`). They are not in BUILDS: those all work comfortably on their own source (a battery box, or the strong arm's pack).
  */
 export const POWER_BUILDS = {
   /** Too many motors on one battery box (6 bolts of its 5): everything sags. */

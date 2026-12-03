@@ -44,6 +44,7 @@ import { createBuild } from './ui/build.js';
 import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
+import { isLocked } from './rewards/gifts.js';
 import { createGarage } from './ui/garage.js';
 import { createZoom } from './ui/zoom.js';
 import { createPictures } from './workshop/pictures.js';
@@ -321,7 +322,9 @@ async function boot() {
     const robotData = bench.robot;
     if (hall.drive?.robotData === robotData) return;
     hall.drive?.dispose();
-    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm });
+    /** True while part id is still in a gift he hasn't opened. */
+    const locked = id => isLocked(game.state.gifts.opened, 'part', id);
+    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked });
   }
 
   /**

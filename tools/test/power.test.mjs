@@ -8,11 +8,11 @@
      visibly slower, and a power pack or a second battery fixes it; the lightning pack on the starter's wheels is
      turbo, then runs hot, cools, and works again; a flipper flips a crate on the battery box and on the burst block,
      which then needs a rest;
-   - the starter robot and every example robot (tools/builds.mjs) work on their battery box without sagging. */
+   - the starter robot and every example robot (tools/builds.mjs) work on their own source without sagging (a battery
+     box; the strong arm's Kraftservó wants the Hleðslupakki). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PARTS } from '../../src/parts/index.js';
-import { box } from '../../src/gfx/shapes.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
@@ -21,15 +21,6 @@ import { createLimbs } from '../../src/sim/limbs.js';
 import { createBoosters } from '../../src/sim/boost.js';
 import { createPower, heatOf, POWER } from '../../src/sim/power.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
-
-// a part that wants strong power (⚡⚡), to test "too weak": the catalogue has none yet
-PARTS.add({
-  id: 'test-strong-motor', family: 'look', power: 'tool', level: 2, draw: 1, mass: 0.2, size: [1, 1, 1],
-  paint: { main: 'onyx', metal: 'steel' }, sockets: [], collider: [{ type: 'box', size: [1, 1, 1], pos: [0, 0.5, 0] }],
-  port: [0, 0.5, 0.5], portDir: [0, 0, 1], sparkPoint: [0, 1, 0], smokePoint: [0, 1, 0],
-  /** The test motor. */
-  build: () => box(1, 1, 1),
-});
 
 /** A robot for the model alone: `sources` and `users` are part ids (numbered 1, 2 … in that order), wires = [from, to] pairs. */
 const robotOf = (sources, users, wires) => ({
@@ -141,17 +132,17 @@ test('energy: a big build (4-wheeler + servo, 4 bolts) lasts 2 minutes on the ba
 
 test('strength: too weak a source → the part works weakly; the same or one step stronger → fully', () => {
   for (const [source, gain, state] of [['power-aa', 0.5, 'weak'], ['power-pack', 1, 'ok'], ['power-lightning', 1, 'ok']]) {
-    const power = createPower(robotOf([source], ['test-strong-motor'], [[1, 2]]));
+    const power = createPower(robotOf([source], ['servo-strong'], [[1, 2]]));   // the Kraftservó wants ⚡⚡
     run(power, 200, [2]);
     assert.equal(power.gains.get(2), gain, source);
     assert.equal(power.users[0].state, state, source);
   }
-  // every part of the catalogue that uses power works fully on the battery box and on the power pack
-  for (const def of PARTS.all().filter(d => d.port && d.power !== 'source' && !d.id.startsWith('test-'))) {
+  // every part of the catalogue that uses power works fully on the power pack, and on the battery box unless it wants ⚡⚡
+  for (const def of PARTS.all().filter(d => d.port && d.power !== 'source')) {
     for (const source of ['power-aa', 'power-pack']) {
       const power = createPower(robotOf([source], [def.id], [[1, 2]]));
       run(power, 200, [2]);
-      assert.equal(power.gains.get(2), 1, `${def.id} on ${source}`);
+      assert.equal(power.gains.get(2), Math.min(1, PARTS.get(source).level / (def.level ?? 1)), `${def.id} on ${source}`);
     }
   }
 });
@@ -192,9 +183,9 @@ test('two sources: a part on both asks each for half and takes the stronger stre
   run(two, 60, [3, 4, 5]);
   assert.deepEqual([...two.gains.values()], [1, 1, 1], 'the big wheels on their own box: no sag');
   assert.deepEqual(two.sources.map(s => s.load), [2, 4]);
-  const shared = createPower(robotOf(['power-aa', 'power-pack'], ['test-strong-motor'], [[1, 3], [2, 3]]));
+  const shared = createPower(robotOf(['power-aa', 'power-pack'], ['servo-strong'], [[1, 3], [2, 3]]));
   run(shared, 10, [3]);
-  assert.deepEqual(shared.sources.map(s => s.load), [0.5, 0.5]);
+  assert.deepEqual(shared.sources.map(s => s.load), [1, 1]);
   assert.equal(shared.gains.get(3), 1, 'the pack\'s ⚡⚡ counts');
   shared.plug([{ from: 1, to: 3 }]);
   run(shared, 1, [3]);
@@ -390,7 +381,7 @@ test('the solar car crawls for ever in the light: slowly, never stopping (lesson
   assert.ok(crawl > 0.3 * full && crawl < 0.75 * full, 'a slow, steady crawl');
 });
 
-test('the starter robot and every example robot work on their battery box: no sag, no fuse, no weak part – also with everything held at once', async () => {
+test('the starter robot and every example robot work on their own source: no sag, no fuse, no weak part – also with everything held at once', async () => {
   for (const [name, make] of Object.entries({ starter: starterRobot, ...BUILDS })) {
     const r = await rig(make()), states = new Set();
     /** Hold the arm and claw buttons (down and open, then up and closed) while it drives, and note every part's state. */

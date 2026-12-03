@@ -41,13 +41,14 @@ const CABLES_PER_ROBOT = 0.4;
 // into its antenna (src/parts/seat.js). (The scoop on the cars' sides and corners, and the 3-wheeler on the
 // 4-wheeler's back, were on that list by a hair: they reach in 0.20 at most, which is allowed.) A new pair here means a
 // new part or socket sinks in: look at it on its spacer (npm run parts -- spacers) before adding it. (The gift parts:
-// the monster wheel wherever the big wheel is, and the wide light bar on the cars' sides and corners. The horn's bell
-// hangs out over its foot, so it is lifted there too.)
+// the monster wheel wherever the big wheel is, the wide light bar on the cars' sides and corners, and the Kraftservó's
+// wide flange on the 3-wheeler's sides and back corners. The horn's bell hangs out over its foot, so it is lifted there
+// too.)
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner'];
 const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
-const SIDE = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'mover-wheel', ...BIG, 'claw', ...TOOLS, 'light-bar', 'horn'];
-const CORNER3 = [...BODIES, 'brain', ...BIG], BACK3 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'mover-wheel', ...BIG, ...TOOLS, 'light-bar', 'horn'];
+const SIDE = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'claw', ...TOOLS, 'light-bar', 'horn'];
+const CORNER3 = [...BODIES, 'brain', ...BIG], BACK3 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, ...TOOLS, 'light-bar', 'horn'];
 const CORNER4 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'light-bar', 'horn'];
 const SPACED = {
   'chassis-car3.top': BODIES,
@@ -169,9 +170,10 @@ test('the checks catch a robot that breaks the rules', () => {
 test('a robot starts on the start pad, or on the nearest clear spot when it is too big for it (B-018)', () => {
   const spawn = { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] };
   assert.deepEqual(clearSpot(buildRobot(starterRobot(), () => {}), spawn, LAYOUT.statics), spawn.pos, 'the starter robot: on the pad');
-  // case 1:23 is too big for the pad: there it would reach into something fixed
-  const wide = buildRobot(randomRobot('1:23').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
-  assert.notDeepEqual(spot, spawn.pos, "case 1:23 doesn't fit on the pad");
+  // case 2:38 is too big for the pad: there it would reach into something fixed (the fuzz draws from the whole catalogue:
+  // a new part draws other robots, so pick a new case then)
+  const wide = buildRobot(randomRobot('2:38').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
+  assert.notDeepEqual(spot, spawn.pos, "case 2:38 doesn't fit on the pad");
   assert.ok(Math.abs(spot[0]) <= LAYOUT.spawn.area && Math.abs(spot[2]) <= LAYOUT.spawn.area && spot[1] === spawn.pos[1], `inside the driving area (${spot})`);
   assert.ok(Math.hypot(spot[0] - spawn.pos[0], spot[2] - spawn.pos[2]) < 5, `and near the pad (${spot})`);
   assert.deepEqual(clearSpot(wide, { ...spawn, pos: spot }, LAYOUT.statics), spot, 'where it was put, it fits');
