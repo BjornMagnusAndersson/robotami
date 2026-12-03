@@ -17,7 +17,7 @@
    ===================================================================== */
 (function (root) {
   'use strict';
-  const HOME = 'HOME';          // filled in by tools/build.mjs: 'robotami' (the live game) or 'robotami-preview'
+  const HOME = 'HOME';          // filled in by tools/build.mjs: 'robotami' (the live game), 'robotami-preview' or 'robotami-preview-<idea>'
   const LOG_KEY = HOME + '.errors';
   const MAX = 40;
 
