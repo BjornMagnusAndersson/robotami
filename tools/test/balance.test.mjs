@@ -126,7 +126,7 @@ test('weight on the other side fixes a lopsided robot', () => {
 test('a robot that leans onto more wheels stands; one that would land on its bodywork tips', () => {
   for (const name of ['bigWheelCar', 'monsterCar']) assert.equal(balanceOf(buildRobot(BUILDS[name](), () => {})).verdict, 'green', name);
   const strip = balanceOf(buildRobot(OURS.noCaster(), () => {})).support.map(p => p[1]);
-  assert.ok(Math.max(...strip) - Math.min(...strip) < 0.2, 'two wheels: the support is only a strip under their axle (the plate's edge doesn't count)');
+  assert.ok(Math.max(...strip) - Math.min(...strip) < 0.2, 'two wheels: the support is only a strip under their axle (the edge of the plate does not count)');
 });
 
 test('the worst pose never pushes an arm into the floor, and the same robot gives the same answer', () => {
