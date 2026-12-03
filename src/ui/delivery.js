@@ -69,7 +69,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, build
   const aim = crate.over(new Vector3(), 0.4);          // where the camera looks during the show: between the crate and the gift
   let waiting = [];                 // the gifts in the crate now, oldest first
   let gift = null;                  // the gift being unpacked or shown on the card
-  let arrived = null;               // the id the robot it gave got in his garage (null: it gave none)
+  let arrived = null;               // the robot the gift gave, as it joined his garage (null: it gave none)
   let next = null;                  // the next gift in the crate, made ready ahead of the tap: { gift, token, ready (a promise) }
   let touch = null;                 // a finger down on the 3D view: { x, y, time }
   let badgeX = -1, badgeY = -1;     // where the badge was last put (pixels)
