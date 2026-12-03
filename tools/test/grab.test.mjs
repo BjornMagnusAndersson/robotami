@@ -6,7 +6,8 @@
    - The weight stays real: a held crate still pulls the long arm down and tips the robot ("too heavy"); the short arm
      lifts it without straining.
    - It is honest about fit: a gripper doesn't hold a pin (it falls between the jaws), a claw doesn't hold a crate, and
-     a claw whose fingers would close along a standing pin never aims at it (the starter robot's unturned claw).
+     a claw whose fingers would close along a standing pin never aims at it (the starter robot's unturned claw); a
+     crate never glows for a claw (too wide for it every way), but does for a gripper.
    - The glow and the creep: the nearest toy in reach is the one target; the robot creeps while one glows or the claw
      is down.
    - The same steps give the same result. */
@@ -278,6 +279,19 @@ test('honest fit: a gripper drops a pin, a claw can\'t hold a crate, fingers clo
   r.run(0.5);
   assert.equal(r.grab.target, -1, 'no glow: the fingers would close along it');
   r.w.dispose();
+});
+
+test('honest glow: a crate right under a claw never glows (a claw can never hold one); under a gripper it does', async () => {
+  for (const [tool, glows] of [['claw', false], ['gripper', true]]) {
+    const data = armWith('arm-short', tool), { place, at } = await comesDown(data, 1);
+    const r = await rig(data);
+    r.run(1, () => r.limbs.reach('claw', Infinity));
+    r.add('crate', [at.x, HALF.crate, at.z]);
+    let glowed = false;                              // lowered onto the crate, open: did it ever glow?
+    r.run(2.5, () => { r.limbs.reach('arm', place, r.shoulder.key); r.limbs.reach('claw', Infinity); glowed ||= r.grab.target === 0; });
+    assert.equal(glowed, glows, `${tool}: ${glows ? 'the crate glows' : 'no glow for a crate'} (its knuckles ${r.grab.tools[0].widest.toFixed(2)} apart)`);
+    r.w.dispose();
+  }
 });
 
 test('the glow and the creep: one target, the nearest; the robot creeps with a toy in reach or the claw down', async () => {

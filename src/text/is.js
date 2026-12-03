@@ -62,7 +62,7 @@ export const T = {
     tapRing: 'Pikkaðu nú á glóandi hring.',          // CHECK  "now tap a glowing ring" (he tapped a part in the tray instead of dragging it)
     partOn: 'Smellur! Nýi hluturinn er kominn á.',   // CHECK  "click! the new part is on" (after the first part he adds)
     full: 'Vélmennið er fullsmíðað! 30 hlutir.',     // CHECK  "the robot is fully built! 30 parts" (the part limit)
-    ports: 'Heilinn er fullur – 6 tengi.',           // CHECK  "the brain is full – 6 ports" (7th part that uses power)
+    ports: 'Heilinn er fullur – 8 tengi.',           // CHECK  "the brain is full – 8 ports" (9th part that uses power)
     oneBrain: 'Eitt vélmenni, einn heili!',          // CHECK  "one robot, one brain!" (a second brain)
     noSide: 'Hinum megin er ekkert laust pláss.',    // CHECK  "there's no free spot on the other side" (mirror can't)
     socketTaken: 'Eitthvað situr þarna nú þegar.',   // CHECK  "something already sits there"

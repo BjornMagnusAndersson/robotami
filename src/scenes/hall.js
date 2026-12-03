@@ -454,7 +454,7 @@ export async function createHall(renderer) {
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
     // never come between it and the robot
     view: {
-      target: new Vector3(sx, lift, sz), eye: new Vector3(sx + 6, lift + 8, sz + 15), arc: Infinity, lowest: 1.3, far: 30,
+      target: new Vector3(sx, lift, sz), eye: new Vector3(sx + 6, lift + 8, sz + 15), arc: Infinity, lowest: 1.3, far: 37,
       bounds: { min: new Vector3(-reach, 0, -reach), max: new Vector3(reach, ROOM.height, reach) },
     },
     /** Every frame (dt = seconds since the last one): the goal's flash and sparks, the Geysir's steam, an overload's sparks and smoke. */

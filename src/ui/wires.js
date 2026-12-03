@@ -125,20 +125,36 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     for (const r of rings) r.el.remove();
     rings = ports.list.map(({ n, kind }) => {
       const part = built.parts.find(p => p.n === n);
-      const el = Object.assign(document.createElement('button'), { className: 'w-port' });
+      const el = Object.assign(document.createElement('button'), { className: 'w-port', hidden: true });
       Object.assign(el.dataset, { n, kind, wired: built.robot.wires.filter(w => w[kind === 'out' ? 'from' : 'to'] === n).length });
       el.setAttribute('aria-label', `${T.parts[part.def.id] ?? ''} – ${kind === 'out' ? T.portOut : T.portIn}`);
       el.classList.toggle('dead', missing.has(n));
       unplug.before(el);
-      return {
+      const ring = {
         n, kind, el, x: 0, y: 0, seen: false,
         pos: new Vector3(...part.def.port).applyMatrix4(part.matrix), dir: new Vector3(...part.def.portDir).transformDirection(part.matrix),
       };
+      place(ring);                       // on its port at once: the next frame may be slow, and a finger may come first
+      return ring;
     });
-    if (chosen) chosen = rings.find(r => r.n === chosen.n && r.kind === chosen.kind) ?? null;
+    // the ring chosen first (tap-tap) and a finger already down on a ring carry over to the new rings of the same ports
+    // (a port that is gone lets go of them)
+    if (chosen) chosen = again(chosen);
+    if (press) { const ring = again(press.ring); press = ring && { ...press, ring }; }
     chosen?.el.classList.add('chosen');
     pick(null);
     if (open) xray(true);
+  }
+
+  /** The ring of the same port as ring r among the rings made now (after the robot was built again), or null. */
+  const again = r => rings.find(q => q.n === r.n && q.kind === r.kind) ?? null;
+
+  /** Put ring r over its port where it is on the screen now (hidden while the port is behind the camera). */
+  function place(r) {
+    ports.point(r.n, at).project(camera);
+    const seen = at.z < 1, x = Math.round((at.x + 1) / 2 * innerWidth), y = Math.round((1 - at.y) / 2 * innerHeight);
+    if (seen !== r.seen) { r.seen = seen; r.el.hidden = !seen; }
+    if (x !== r.x || y !== r.y) { r.x = x; r.y = y; r.el.style.transform = `translate(${x}px, ${y}px)`; }
   }
 
   /** Show the "Taka úr sambandi" button for wire { from, to } (or take it away: null). */
@@ -373,12 +389,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
       sparks.update(dt);
       if (!open) return;
       flash.value = Math.max(0, flash.value - dt * 1.4);
-      for (const r of rings) {
-        ports.point(r.n, at).project(camera);
-        const seen = at.z < 1, x = Math.round((at.x + 1) / 2 * innerWidth), y = Math.round((1 - at.y) / 2 * innerHeight);
-        if (seen !== r.seen) { r.seen = seen; r.el.hidden = !seen; }
-        if (x !== r.x || y !== r.y) { r.x = x; r.y = y; r.el.style.transform = `translate(${x}px, ${y}px)`; }
-      }
+      for (const r of rings) place(r);
       if (picked) {
         cables.plugPoint(picked.i, at).project(camera);
         const x = Math.min(innerWidth - unplug.offsetWidth - 16, Math.max(16, (at.x + 1) / 2 * innerWidth + 40));

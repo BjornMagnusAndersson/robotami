@@ -65,6 +65,8 @@ export const ICONS = {
   shop: '<path class="thick" d="M5 22L24 7l19 15"/><path d="M10 18.5V42h28V18.5"/><circle cx="24" cy="30" r="5.5"/><path d="M24 21v3M24 36v3M15 30h3M30 30h3"/>',
   // the paint screen: done, the whole robot, its three tabs (gem coat, metal, stripes) and a lock on colours earned later
   done: '<path class="thick" d="M9 25l10 10 20-23"/>',
+  // close a panel (the grown-up menu's X)
+  close: '<path class="thick" d="M12 12l24 24M36 12L12 36"/>',
   robot: '<rect x="9" y="15" width="30" height="24" rx="7"/><circle class="f" cx="18" cy="27" r="3.2"/><circle class="f" cx="30" cy="27" r="3.2"/><path d="M24 15V8M3.5 24v8M44.5 24v8"/><circle class="f" cx="24" cy="6.5" r="3"/>',
   main: '<path d="M14 8h20l9 11-19 22L5 19Z"/><path d="M5 19h38M14 8l5 11 5 22 5-22 5-11M19 19l5-11 5 11"/>',
   metal: '<path d="M24 5l16.5 9.5v19L24 43 7.5 33.5v-19Z"/><circle cx="24" cy="24" r="7"/>',

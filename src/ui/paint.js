@@ -105,11 +105,12 @@ export function paintChip(slot, key) {
 /**
  * Build the paint screen and wire it up. Its button shows only in the shop (CSS: body[data-place=shop]).
  * game: { state }; bench: the workbench (his robot on the pad, src/workshop/bench.js); camera and orbit
- * (src/gfx/camera.js); hannes: the helper; modes: one mode at a time (src/ui/modes.js).
+ * (src/gfx/camera.js); hannes: the helper; modes: one mode at a time (src/ui/modes.js); calm(): true while motion
+ * should be calm (no sparkles then).
  * Returns { unlocked(), show(slot, key) }.
- * @param {{ game: Game, bench: Bench, camera: import('three/webgpu').PerspectiveCamera, orbit: Orbit, hannes: Hannes, modes: Modes }} options
+ * @param {{ game: Game, bench: Bench, camera: import('three/webgpu').PerspectiveCamera, orbit: Orbit, hannes: Hannes, modes: Modes, calm: () => boolean }} options
  */
-export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
+export function createPaint({ game, bench, camera, orbit, hannes, modes, calm }) {
   const bar = Object.assign(document.createElement('div'), { id: 'paintBar' });
   bar.innerHTML = `<button id="paintOpen"></button><button id="paintAll" hidden>${ICONS.robot}${T.paintAll}</button><span id="paintPart" role="status" hidden></span>`;
   const panel = Object.assign(document.createElement('section'), { id: 'paint', className: 'panel', hidden: true });
@@ -207,7 +208,7 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes }) {
 
   /** Pop sparkles on the parts with these numbers: where they are on the screen right now. */
   function sparkle(ns) {
-    if (game.state.settings.reducedMotion) return;
+    if (calm()) return;
     const parts = shown(ns), each = parts.length > 2 ? 2 : SPOTS.length;
     parts.slice(0, stars.length / each).forEach((n, i) => {
       partBox(bench.built.group, n, box);

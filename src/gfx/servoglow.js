@@ -9,17 +9,18 @@
    ring's vertices), so a new colour needs no new shader.
    --------------------------------------------------------------- */
 import { Color, Float32BufferAttribute, Mesh, MeshStandardNodeMaterial, Quaternion, TorusGeometry, Vector3 } from 'three/webgpu';
-import { attribute, time } from 'three/tsl';
+import { attribute } from 'three/tsl';
 import { servoColor } from './paint.js';
+import { motionTime } from './motion.js';
 
 const RING = { margin: 0.25, tube: 0.1, least: 0.5, most: 2.2 };   // units: how far outside the disk, how thick, smallest, biggest
 let material = null;
 
-/** The rings' glow: their vertex colour, breathing brighter and dimmer about every 1.5 seconds. */
+/** The rings' glow: their vertex colour, breathing brighter and dimmer about every 1.5 seconds (steady with calm motion). */
 function ringGlow() {
   if (material) return material;
   material = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.4 });
-  material.emissiveNode = attribute('color', 'vec3').mul(time.mul(4).sin().mul(1.5).add(4));
+  material.emissiveNode = attribute('color', 'vec3').mul(motionTime.mul(4).sin().mul(1.5).add(4));
   return material;
 }
 

@@ -96,6 +96,25 @@ export const BUILDS = {
     wires: [1, 4, 6, 7].map(to => ({ from: 3, to })),
   }),
   /**
+   * The robot the owner couldn't build on a 6-port brain (play test, 3 Dec): a box on four Hjól with a two-joint arm –
+   * servo, short arm, servo, claw – on the brain's ear: 7 parts that use power, on a power pack (8 bolts: everything
+   * at once). On one battery box (5) it drives, but sags while it drives, lifts and closes at once (power.test.mjs).
+   */
+  armBoxCar: () => ({
+    id: 'arm-box-car', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-box' },
+      ...['left', 'right', 'left-front', 'right-front'].map((on, i) => ({ n: i + 2, part: 'mover-wheel', on: [1, on], turn: 0 })),
+      { n: 6, part: 'brain', on: [1, 'top'], turn: 0 },
+      { n: 7, part: 'power-pack', on: [1, 'back'], turn: 0 },
+      { n: 8, part: 'servo-disk', on: [6, 'left'], turn: 3 },
+      { n: 9, part: 'arm-short', on: [8, 'horn'], turn: 0 },
+      { n: 10, part: 'servo-disk', on: [9, 'end'], turn: 0 },
+      { n: 11, part: 'claw', on: [10, 'disk'], turn: 0 },
+    ],
+    wires: [2, 3, 4, 5, 8, 10, 11].map(to => ({ from: 7, to })),
+  }),
+  /**
    * A crate lifter (B-042, the obvious build for a crate): the starter robot with the claw swapped for a gripper, turned a
    * quarter turn on the short arm's end so its jaws close left–right round a crate's sides (unturned they close in the
    * arm's swing plane). The battery feeds the car, the servo and the gripper.
