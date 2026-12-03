@@ -30,8 +30,10 @@ export function areaOf(hull) {
 /**
  * The facts of a built robot (see the top of this file): { verdict (the worst as its servos turn: green, amber, red),
  * height (of its weight over the floor, as built), area (of the shape it stands on), mass, sources: [{ n, part, level,
- * cap, energy, need }], unpowered: [n] (parts that use power, no wire), hot: [n] (on a source two ⚡ too strong),
- * arms: [{ n (the servo), lifts, load }], ids (its part ids, sorted), wires (how many), goal (Hannes's next goal) }.
+ * cap, energy, need }], users: [n] (parts that use power), unpowered: [n] (of those, the ones with no wire), hot: [n]
+ * (on a source two ⚡ too strong), arms: [{ n (the servo), lifts, load }], ids (its part ids, sorted), wires (how
+ * many), shape (its parts, where they sit and its wires as one text, paint left out: the same text = the same robot),
+ * goal (Hannes's next goal) }.
  * balance: the built robot's balanceOf, when it has been worked out already.
  * @param {Built} built
  * @param {ReturnType<typeof balanceOf>} [balance]
@@ -44,6 +46,7 @@ export function factsOf(built, balance = balanceOf(built)) {
     area: areaOf(balance.support),
     mass: balance.mass,
     sources: power.sources,
+    users: power.users.map(u => u.n),
     unpowered: power.users.filter(u => u.state === 'off').map(u => u.n),
     hot: power.users.filter(u => u.state === 'hot').map(u => u.n),
     arms: built.bodies.filter(b => b.joint?.link.joint === 'servo').map(b => {
@@ -52,6 +55,7 @@ export function factsOf(built, balance = balanceOf(built)) {
     }),
     ids: robot.parts.map(p => p.part).sort(),
     wires: robot.wires.length,
+    shape: JSON.stringify([robot.parts.map(p => [p.n, p.part, p.on, p.turn]), robot.wires]),
     goal: nextGoal(robot, verdict === 'red'),
   };
 }

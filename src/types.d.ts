@@ -118,6 +118,29 @@ type GameState = {
  */
 type DiaryDay = { day: string; notes: Record<string, [number, string]> };
 
+/** A robot's facts for the learning report (src/workshop/facts.js). */
+type RobotFacts = ReturnType<typeof import('./workshop/facts.js').factsOf>;
+
+/**
+ * One episode the learning watcher keeps open (src/core/learn.js): its idea (k), robot id (r), the day it opened (d),
+ * the day of its entry in a day line (on) and where (i), the line that opened it (by), what showed the problem (b),
+ * tries so far (t), the hint shown last (h: a key, or ''), asked for help (a), set aside for another robot (s).
+ */
+type Episode = { k: string; r: string; d: string; on: string; i: number; by: string; b: Record<string, any>; t: number; h: string; a: number; s: number };
+
+/** What the learning watcher keeps between days: each idea's stage days [met, solved, known] ('' = not yet), the open episodes, every part id ever used. */
+type LearnMind = { ideas: Record<string, string[]>; open: Episode[]; seen: string[] };
+
+/**
+ * One day of the learning report, in a line (src/core/diary.js, src/core/learn.js): the day, minutes per room, sessions,
+ * the episodes [idea, outcome, how, tries, flags, since, by], part ids used for the first time, experiments,
+ * build → test → change loops, robots made, the stuck moments [kind, count], Hannes's goals [shown, done].
+ */
+type DayLine = {
+  d: string; min: Record<string, number>; s: number; ep: [string, string, string, number, string, string, string][];
+  new: string[]; ex: string[]; loops: number; robots: number; hard: [string, number][]; goals: [number, number];
+};
+
 /** How much Hannes helps (src/core/help.js): the grown-up's level, whether he rests, how often he did each tip's thing himself. */
 type Help = { level: string; rest: boolean; done: Record<string, number> };
 
