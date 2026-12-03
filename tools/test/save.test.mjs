@@ -59,7 +59,7 @@ test('upgrade repairs strange values field by field', () => {
 
 test('a backup file round-trips, and other files are refused', () => {
   const s = freshState(); s.settings.mathLevel = 3;
-  assert.deepEqual(readBackup(backupText(s)), s);
+  assert.deepEqual(readBackup(backupText(s)), { state: s, diary: null });
   assert.equal(readBackup('{"game":"other","state":{}}'), null);
   assert.equal(readBackup('not json'), null);
 });

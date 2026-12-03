@@ -77,6 +77,78 @@ PARTS.add({
 });
 
 /*
+ * Kraftservó (the strong servo, a gift part): the Servó's big brother – twice as strong (its disk's `strength`: it
+ * lifts what makes a Servó strain, D-078), a little heavier, and it wants ⚡2: on the battery box (⚡1) it runs weak,
+ * on the Hleðslupakki at full speed (src/sim/power.js). The same family look, beefed up: a wider body with armour
+ * cheeks on both sides, a deeper stack of cooling fins, two fat pistons on the back, a deep glowing bearing, a
+ * wider flange; the disk is bigger with six bolts round its gold face, and the horn is longer and thicker with
+ * a rib on top. Its rings sit where a Servó's do (disk on top, horn out in front), a little higher and further out.
+ * Paint: main = body, disk cap and the plates on the horn; metal = flange, cheeks, fins, pistons, disk, horn, rib and
+ * bolts; stripe = up the front of the body and over its top.
+ */
+const STRONG = { size: [1.4, 1.0, 1.4], bevel: 0.26, run: 'y', face: 'z', loop: false };   // the cheeks cover its sides
+const STRONG_PIVOT = 1.26;                 // the disk turns on top of the body and its glowing bearing, this high
+
+/** The strong servo's fixed shapes. */
+function strongBodyShapes(paint) {
+  const g = new Group();
+  g.add(at(roundBox(1.9, 0.18, 1.2, paint.metal, 0.07, 1), 0, 0.09, 0));                 // flange
+  g.add(at(roundBox(...STRONG.size, paint.main, STRONG.bevel, 2), 0, 0.64, 0));          // body
+  for (const x of [0.62, -0.62]) g.add(at(roundBox(0.2, 0.84, 1.06, paint.metal, 0.08, 1), x, 0.62, 0));   // armour cheeks
+  for (const y of [0.34, 0.5, 0.66, 0.82]) g.add(at(box(0.14, 0.08, 0.9, paint.metal), 0.78, y, 0));   // cooling fins
+  for (const x of [0.32, -0.32]) g.add(piston([x, 0.18, -0.76], [x, 1.04, -0.76], 0.095, paint.metal, metal('chrome')));
+  g.add(at(cylinder(0.6, 0.11, glow(CYAN, 3), 16), 0, 1.195, 0));                       // a deep glowing bearing
+  g.add(at(cylinder(0.15, 0.22, paint.metal, 12), -0.79, 0.6, 0, 0, 0, QUARTER));       // cable gland (power in), on the side
+  g.add(bolts([[0.8, 0.18, 0.4], [-0.8, 0.18, 0.4], [0.8, 0.18, -0.4], [-0.8, 0.18, -0.4]], paint.metal, 0.11));
+  return g;
+}
+
+/** The strong servo's disk round its pivot: a big disk, gold face with six bolts, candy cap, a heavy horn with a rib. */
+function strongDiskShapes(paint) {
+  const g = new Group(), spots = [];
+  g.add(at(roundCylinder(0.72, 0.32, paint.metal, 0.1, 16), 0, 0.18, 0));
+  g.add(at(cylinder(0.56, 0.02, metal('gold'), 12), 0, 0.345, 0));                      // gold face
+  g.add(at(cylinder(0.22, 0.04, paint.main, 12), 0, 0.35, 0));                           // centre cap
+  g.add(at(roundBox(0.8, 0.32, 1.25, paint.metal, 0.14, 1), 0, 0.18, 0.625));            // horn
+  g.add(at(box(0.24, 0.1, 0.8, paint.metal), 0, 0.37, 0.72));                           // the rib along it
+  for (const x of [0.25, -0.25]) g.add(at(box(0.2, 0.05, 0.62, paint.main), x, 0.345, 0.82));   // the plates beside the rib
+  for (let i = 0; i < 6; i++) {
+    const t = Math.PI / 2 + ((i + 0.5) / 6) * Math.PI * 2;
+    spots.push([Math.cos(t) * 0.44, 0.35, Math.sin(t) * 0.44]);
+  }
+  g.add(bolts(spots, paint.metal, 0.075));
+  return g;
+}
+
+const STRONG_LINKS = {
+  disk: {
+    pos: [0, STRONG_PIVOT, 0], axis: [0, 1, 0], joint: 'servo', mass: 0.18, limits: [-SWING, SWING], strength: 2,
+    collider: [{ type: 'cylinder', r: 0.72, h: 0.32, pos: [0, 0.18, 0] }, { type: 'box', size: [0.8, 0.32, 1.25], pos: [0, 0.18, 0.625] }],
+  },
+};
+PARTS.add({
+  id: 'servo-strong', family: 'mover', tab: 'arm', mass: 0.5, power: 'servo', level: 2, draw: 2,
+  paint: { main: 'garnet', metal: 'steel', stripe: null },
+  stripeZones: ['band'],
+  size: [1.9, 1.7, 2.6],
+  sockets: [
+    { id: 'disk', pos: [0, STRONG_PIVOT + 0.36, 0], normal: [0, 1, 0], size: 's', link: 'disk' },
+    { id: 'horn', pos: [0, STRONG_PIVOT + 0.18, 1.25], normal: [0, 0, 1], size: 's', link: 'disk' },
+  ],
+  collider: [{ type: 'box', size: [1.4, 1.14, 1.4], pos: [0, 0.57, 0] }, { type: 'box', size: [1.9, 0.18, 1.2], pos: [0, 0.09, 0] }],
+  links: STRONG_LINKS,
+  port: [-0.9, 0.6, 0], portDir: [-1, 0, 0],
+  sparkPoint: [0, 1.05, 0.6], smokePoint: [0, 1.25, -0.5],
+  /** The strong servo's meshes; the disk and horn go in the child named 'disk'. */
+  build(look) {
+    const g = bakePiece('servo-strong', strongBodyShapes, look);
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, STRONG), 0, 0.64, 0));
+    g.add(linkGroup('disk', STRONG_LINKS.disk).add(bakePiece('servo-strong:disk', strongDiskShapes, look)));
+    return g;
+  },
+});
+
+/*
  * Loose driven wheels (Hjól, Stórhjól): a wheel with its motor in the hub, to put on any socket. On the side of a
  * body (the socket faces ±X) it rolls the robot forward; on top it just spins like a turntable – weird is allowed.
  * The fixed piece is a bolted metal flange with a short candy motor drum, a glowing cyan ring round it and a cable

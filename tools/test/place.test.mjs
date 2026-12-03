@@ -26,7 +26,7 @@ test('the tray: every part once, under its tab, tabs in their order, none empty'
 test("the tray goes by job: wheels alone, the servo next to the turntable with the arms, the tools for an arm's end", () => {
   const ids = tab => trayOf(PARTS.all()).find(g => g.tab === tab).parts.map(d => d.id);
   assert.deepEqual(ids('mover'), ['mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-caster', 'booster']);
-  assert.deepEqual(ids('arm'), ['servo-disk', 'turntable', 'arm-short', 'arm-long']);
+  assert.deepEqual(ids('arm'), ['servo-disk', 'servo-strong', 'turntable', 'arm-short', 'arm-long']);
   assert.deepEqual(ids('tool').sort(), ['claw', 'flipper', 'gripper', 'scoop', 'spinner']);
   assert.deepEqual(ids('look'), ['light-bar', 'bubbles', 'light', 'horn', 'antenna', 'flag', 'eye-screen'], 'the parts for show have their own tab');
   assert.equal(PARTS.get('servo-disk').family, 'mover', 'only the tray changes: the family stays');
@@ -111,7 +111,7 @@ test('paint of a new part: the colours of the part it goes on; a power source ke
 });
 
 test('info card facts: weight with the moving pieces, its ⚡, whether it uses or gives power, its Afl and Orka', () => {
-  assert.deepEqual(factsOf(PARTS.get('power-aa')), { weight: 0.8, level: 1, power: 'gives', afl: 5, orka: 5 });
+  assert.deepEqual(factsOf(PARTS.get('power-aa')), { weight: 0.8, level: 1, power: 'gives', afl: 5, orka: 8 });
   assert.deepEqual(factsOf(PARTS.get('brain')), { weight: 0.8, level: 1, power: 'none', afl: null, orka: null });
   assert.deepEqual(factsOf(PARTS.get('power-solar')), { weight: 0.4, level: 1, power: 'gives', afl: 1.5, orka: Infinity }, 'a solar cell never runs out in the light');
   assert.equal(factsOf(PARTS.get('servo-disk')).afl, 1, 'a part that uses power: what it uses while it works');

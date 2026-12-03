@@ -22,11 +22,16 @@
    wrist built upright) goes from one limit (up) to the other (down). Places along the way are measured
    from up: 0 = up, `span` = all the way down. A claw the same way:
    0 = closed, `span` = as open as it goes.
+   The floor: every servo also knows the place where what it turns
+   first comes down to the floor the robot stands on (floorPlace) – a
+   program's "arm to the floor" goes there, so the starter's claw
+   reaches a crate on the floor whatever arm and tool it has.
    Every servo-type joint has a number (1, 2, 3 … by part number): the
    picker in the hall shows it, and the same number will name the
    servo in the program blocks later.
    --------------------------------------------------------------- */
-import { Vector3 } from 'three/webgpu';
+import { Matrix4, Vector3 } from 'three/webgpu';
+import { lowPoint } from './robot.js';
 
 /** The arm: its speed (radians per second, for a joint of speed 1) and the program blocks' places, in radians from up. */
 export const ARM = { rate: 1.6, middle: 0.75, down: 1.5 };
@@ -41,6 +46,7 @@ export const CLAW = { min: -0.1, max: 0.6, rate: 2.2 };
 export const STRAIN = { gap: 0.3, up: 0.82, ticks: 45 };
 const FLAT = 0.05;                       // units: a load that can rise less than this is lifted by nothing
 const TIE = 1e-6;                        // heights closer than this (per unit of lever) count as the same
+const FLOOR = { step: 0.01, gap: 0.1 };  // floorPlace: radians per look, and units above the floor it stops
 
 /**
  * Where up and down are for servo-type body `b` of a built robot: { up, down } angles in radians inside its limits,
@@ -93,6 +99,47 @@ export function strain(count, { lifting, behind, up }) {
   return lifting && (behind > STRAIN.gap || up < STRAIN.up) ? count + 1 : 0;
 }
 
+/**
+ * True when a straining servo is itself too weak for its load: it is far behind its place while the robot still stands
+ * upright (see STRAIN) – a stronger servo would lift it. A robot that leans over instead needs its weight nearer or
+ * lower; no servo helps that.
+ * @param {{ behind: number, up: number }} now
+ */
+export function tooWeak({ behind, up }) {
+  return behind > STRAIN.gap && up >= STRAIN.up;
+}
+
+/**
+ * The floor place of servo-type body `b` of a built robot whose way goes from angle `from` to angle `to` (up to down):
+ * how far along that way the lowest point of what it turns first comes down to the floor the rest of the robot stands
+ * on (the lowest point of the rest of it, as built) – all the way down if it never gets there. Looked for in small
+ * steps (`FLOOR.step` radians), stopping `FLOOR.gap` above the floor so the tool doesn't drag.
+ * @param {Built} built
+ * @param {Built['bodies'][number]} b
+ * @param {number} from
+ * @param {number} to
+ */
+export function floorPlace(built, b, from, to) {
+  const dir = to < from ? -1 : 1, span = Math.abs(to - from);
+  const turning = hanging(built, b.key), keys = new Set(turning.map(t => t.key)), m = new Matrix4();
+  let floor = Infinity;
+  for (const body of built.bodies) {
+    if (keys.has(body.key)) continue;
+    for (const c of body.colliders) floor = Math.min(floor, lowPoint(c, m.multiplyMatrices(body.frame, c.matrix)));
+  }
+  const pivot = new Vector3().setFromMatrixPosition(b.frame), axis = b.joint.axis.clone().normalize();
+  const turn = new Matrix4(), round = new Matrix4(), back = new Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z);
+  /** The height of the lowest point of what it turns, at place p. */
+  const lowest = p => {
+    turn.makeTranslation(pivot.x, pivot.y, pivot.z).multiply(round.makeRotationAxis(axis, from + dir * p)).multiply(back);
+    let low = Infinity;
+    for (const body of turning) for (const c of body.colliders) low = Math.min(low, lowPoint(c, m.multiplyMatrices(turn, body.frame).multiply(c.matrix)));
+    return low;
+  };
+  for (let p = 0; p < span; p += FLOOR.step) if (lowest(p) <= floor + FLOOR.gap) return p;
+  return span;
+}
+
 /** Body `key` of a built robot and every body hanging from it (what turns when it turns). @param {Built} built @param {string} key */
 export function hanging(built, key) {
   const out = built.bodies.filter(b => b.key === key);
@@ -113,19 +160,22 @@ export function createLimbs(bot, built, dt) {
   /**
    * The moving pieces of one kind of joint ('motor', 'servo', 'finger'), by part number: key, part n, the angle at
    * place 0 (from), which way the angle grows along the way (dir), how far the way goes (span), whether its turning
-   * lifts anything, the place it is at when built (home) and is told to hold now (at), and how far one step moves it
-   * (its link's speed times the limb's rate).
+   * lifts anything, the place it is at when built (home) and is told to hold now (at), the place where it reaches the
+   * floor (all the way along for what doesn't), and how far one step moves it (its link's speed times the limb's rate).
    */
   const pieces = (kind, way, rate) => built.bodies
     .filter(b => b.joint?.link.joint === kind)
     .sort((a, b) => a.joint.n - b.joint.n || (a.key < b.key ? -1 : 1))
     .map(b => {
-      const { from, to, lifts } = way(b), dir = to < from ? -1 : 1, span = Math.abs(to - from);
+      const { from, to, lifts, floor = Infinity } = way(b), dir = to < from ? -1 : 1, span = Math.abs(to - from);
       const home = Math.min(span, Math.max(0, -from * dir));            // the place of the angle it was built at (0)
-      return { key: b.key, n: b.joint.n, from, dir, span, lifts, home, at: home, step: rate * (b.joint.link.speed ?? 1) * dt };
+      return { key: b.key, n: b.joint.n, from, dir, span, lifts, home, at: home, floor, step: rate * (b.joint.link.speed ?? 1) * dt };
     });
-  /** A servo's way: from up to down. */
-  const armWay = b => { const { up, down, lifts } = upAndDown(built, b); return { from: up, to: down, lifts }; };
+  /** A servo's way: from up to down, and where on it the floor is. */
+  const armWay = b => {
+    const { up, down, lifts } = upAndDown(built, b);
+    return { from: up, to: down, lifts, floor: lifts ? floorPlace(built, b, up, down) : Infinity };
+  };
   /** A finger's way: from closed to open, inside its own limits. */
   const clawWay = b => {
     const [lo, hi] = b.joint.link.limits ?? [-Infinity, Infinity];
@@ -142,18 +192,19 @@ export function createLimbs(bot, built, dt) {
 
     /**
      * Move the joints of a limb ('arm' or 'claw') one step towards a place along their way (0 = up or closed;
-     * Infinity = all the way down or open; kept inside each joint's way). only = the key of the one joint to move
-     * (the servo he picked); without it every joint moves – then a servo whose turning lifts nothing goes back to how
-     * it was built (a program's arm blocks lift and lower). Returns true when they are all there (nothing moved).
+     * Infinity = all the way down or open; 'floor' = each servo's own floor place; kept inside each joint's way).
+     * only = the key of the one joint to move (the servo he picked); without it every joint moves – then a servo whose
+     * turning lifts nothing goes back to how it was built (a program's arm blocks lift and lower). Returns true when
+     * they are all there (nothing moved).
      * @param {'arm' | 'claw'} limb
-     * @param {number} place
+     * @param {number | 'floor'} place
      * @param {string | null} [only]
      */
     reach(limb, place, only = null) {
       let there = true;
       for (const j of joints[limb]) {
         if (only !== null && j.key !== only) continue;
-        const want = only === null && !j.lifts ? j.home : Math.min(j.span, Math.max(0, place));
+        const want = only === null && !j.lifts ? j.home : Math.min(j.span, Math.max(0, place === 'floor' ? j.floor : place));
         const gap = want - j.at;
         if (gap === 0) continue;
         there = false;

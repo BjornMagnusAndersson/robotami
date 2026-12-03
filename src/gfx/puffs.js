@@ -16,6 +16,7 @@
 import { Sprite, SpriteNodeMaterial, InstancedBufferAttribute } from 'three/webgpu';
 import { instancedDynamicBufferAttribute, uniform, float, vec2, vec3, uv, sin, cos, atan, mix, smoothstep, color } from 'three/tsl';
 import { rainbow } from './paint.js';
+import { lively } from './motion.js';
 
 /**
  * Make a kind of puff. count = how many can be in the air at once; life = the longest a puff lives (seconds);
@@ -91,18 +92,20 @@ export const createAir = () => createPuffs(96, 0.75, (m, { from, push, seed, age
 /**
  * Soap bubbles: each is blown out, then drifts up slowly and sways, wobbling; after three or four seconds it swells
  * a little and pops. A bubble is a thin ring in rainbow colours that wander round it, almost clear inside, with a
- * bright glint of the lamps up on one side and a small one down on the other.
+ * bright glint of the lamps up on one side and a small one down on the other. With calm motion a bubble still rises
+ * and pops, but doesn't sway, wobble or change its colours.
  */
 export const createBubbles = () => createPuffs(80, 4.4, (m, { from, push, seed, age }) => {
   const f = age.div(seed.mul(1.6).add(2.6)).clamp();                           // 0 = born … 1 = popped (2.6–4.2 s)
-  const sway = vec3(sin(age.mul(1.7).add(seed.mul(40))), 0, cos(age.mul(1.3).add(seed.mul(23)))).mul(age.min(1.5)).mul(0.3);
+  const wave = age.mul(lively);                                                // the clock of its sway, wobble and colours
+  const sway = vec3(sin(wave.mul(1.7).add(seed.mul(40))), 0, cos(wave.mul(1.3).add(seed.mul(23)))).mul(wave.min(1.5)).mul(0.3);
   m.positionNode = from.add(push.mul(age.div(age.mul(1.6).add(1)))).add(vec3(0, age.mul(0.8), 0)).add(sway);
   const pop = smoothstep(0.96, 1, f);
   m.scaleNode = seed.mul(seed).mul(0.75).add(0.35).mul(smoothstep(0, 0.1, f)).mul(pop.mul(0.6).add(1))
-    .mul(sin(age.mul(8).add(seed.mul(60))).mul(0.05).add(1));
+    .mul(sin(wave.mul(8).add(seed.mul(60))).mul(0.05).add(1));
   const p = uv().sub(0.5).mul(2), d = p.length();
   const round = float(1).sub(smoothstep(0.93, 1, d)), rim = smoothstep(0.68, 0.92, d).mul(round);
-  const film = mix(rainbow(atan(p.y, p.x).div(Math.PI * 2).add(d.mul(0.7)).add(seed.mul(5)).add(age.mul(0.12))), vec3(1), 0.3);
+  const film = mix(rainbow(atan(p.y, p.x).div(Math.PI * 2).add(d.mul(0.7)).add(seed.mul(5)).add(wave.mul(0.12))), vec3(1), 0.3);
   const glint = float(1).sub(smoothstep(0.02, 0.24, p.sub(vec2(-0.4, 0.42)).length()));
   const glint2 = float(1).sub(smoothstep(0.02, 0.13, p.sub(vec2(0.4, -0.44)).length())).mul(0.6);
   m.colorNode = film.mul(rim.mul(1.2).add(0.5)).add(glint.add(glint2).mul(2.5));

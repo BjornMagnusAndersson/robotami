@@ -9,6 +9,8 @@
      one at a time for the whole robot. A toy that can only be held
      across its length (a pin) is no target while the fingers would
      close along it – that is real: they can't get round it that way;
+     nor is a toy wider every way than the tool's knuckles are apart
+     (a crate for a claw, the big ball): its fingers never get round it;
    - when the fingers close on a toy in the tool's mouth, it is caught:
      drawn gently to the middle while they close, and once they squeeze
      it from both sides it is held there (a ball joint at the tool's
@@ -50,9 +52,18 @@ export const GRAB = {
 const MIDDLE = { line: [[0, 0, 0], [0, 0, 0]], round: 0 };   // where a toy without its own `grab` is held: by its middle
 
 /**
+ * How wide a toy is its narrowest way across (units), from its shape (src/sim/world.js addLoose): a box's smallest
+ * side, a ball's or a cylinder's width. A toy of several shapes (a pin) gives 0: it is held by its slim part along its
+ * grab line, which GRAB.along looks after.
+ * @param {any} shape
+ */
+const narrowest = shape => (Array.isArray(shape) ? 0 : shape.type === 'box' ? Math.min(...shape.size) : 2 * shape.r);
+
+/**
  * The tools of a built robot: one per part with fingers. Each: n (the part), palm (the key of the body the fingers
- * hang on), fingers (their keys), grip (the middle between the fingers as built, in the palm body's own frame) and
- * armed (it hangs on a servo that lifts: it can be lowered to the ground).
+ * hang on), fingers (their keys), grip (the middle between the fingers as built, in the palm body's own frame), armed
+ * (it hangs on a servo that lifts: it can be lowered to the ground) and widest (how far apart its two fingers' knuckles
+ * are: it can never close round a toy wider than that every way; Infinity for a tool with another number of fingers).
  * @param {Built} built
  * @param {{ joints: { arm: { key: string, lifts: boolean }[], claw: { key: string, n: number }[] } }} limbs
  */
@@ -67,7 +78,9 @@ export function toolsOf(built, limbs) {
     for (const b of bodies) for (const c of b.colliders) { grip.add(at.setFromMatrixPosition(m.multiplyMatrices(b.frame, c.matrix))); count++; }
     grip.divideScalar(count).applyMatrix4(m.copy(built.bodies.find(b => b.key === palm).frame).invert());
     const armed = limbs.joints.arm.some(j => j.lifts && hanging(built, j.key).some(b => b.key === palm));
-    return { n, palm, fingers, grip, armed };
+    const knuckles = bodies.map(b => new Vector3().setFromMatrixPosition(b.frame));
+    const widest = knuckles.length === 2 ? knuckles[0].distanceTo(knuckles[1]) : Infinity;
+    return { n, palm, fingers, grip, armed, widest };
   });
 }
 
@@ -138,6 +151,7 @@ export function createGrab(w, bot, built, limbs, toys) {
       if (held.has(i)) continue;
       const c = toys[i].body.translation();
       if (Math.abs(c.x - tool.at.x) > GRAB.reach + 2 || Math.abs(c.z - tool.at.z) > GRAB.reach + 2) continue;   // far off: skip the sums
+      if (narrowest(toys[i].toy.shape) > tool.widest) continue;                // too wide for its fingers every way
       const gap = nearest(i, tool.at), two = tool.fingers.length === 2;
       if (gap >= Math.min(tool.gap, GRAB.reach) || (two && Math.abs(d.dot(tool.across)) > GRAB.along)) continue;
       tool.target = i; tool.gap = gap;

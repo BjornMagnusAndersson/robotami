@@ -50,7 +50,7 @@ function cellShapes(paint) {
 }
 
 PARTS.add({
-  id: 'power-aa', family: 'power', mass: 0.8, power: 'source', level: 1, capacity: 5, energy: 5, refill: 30,
+  id: 'power-aa', family: 'power', mass: 0.8, power: 'source', level: 1, capacity: 5, energy: 8, refill: 30,
   paint: { main: 'sapphire', metal: 'steel', stripe: null },
   stripeZones: ['band'],
   size: [2.1, 1.05, 1.7],
@@ -93,7 +93,7 @@ function packShapes(paint) {
 }
 
 PARTS.add({
-  id: 'power-pack', family: 'power', mass: 1.6, power: 'source', level: 2, capacity: 8, energy: 10, refill: 40,
+  id: 'power-pack', family: 'power', mass: 1.6, power: 'source', level: 2, capacity: 8, energy: 16, refill: 40,
   paint: { main: 'aquamarine', metal: 'steel', stripe: null },
   stripeZones: ['band'],
   size: [2.3, 1.9, 1.8],

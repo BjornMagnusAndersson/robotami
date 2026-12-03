@@ -35,9 +35,9 @@ export const T = {
     powerFuseWhy: 'Of mikið í einu. Bættu við rafhlöðu.', // CHECK  the why: "too much at once. Add a battery."
     powerWeak: 'Þessi hluti er máttlaus.',          // CHECK  "this part is feeble" (its source's ⚡ is lower than the part's)
     powerWeakWhy: 'Hann þarf sterkari rafhlöðu.',   // CHECK  the why: "it needs a stronger battery"
-    powerHot: 'Neistar! Of sterkt rafmagn.',        // CHECK  "sparks! the power is too strong" (a source two ⚡ over the part: it rests for 5 s; lesson 64)
+    powerHot: 'Heitt! Of sterkt rafmagn.',          // CHECK  "hot! the power is too strong" (a source two ⚡ over the part: turbo, then it runs hot and cools for 2 s; lesson 64)
     powerHotWhy: 'Veikari rafhlaða passar betur.',  // CHECK  the why: "a weaker battery fits better"
-    powerEmpty: 'Rafhlaðan er tóm. Zzz …',          // CHECK  "the battery is empty. Zzz…" (it sleeps until it has filled up a little)
+    powerEmpty: 'Rafhlaðan er tóm. Stoppaðu smá!',  // CHECK  "the battery is empty. Stop for a bit!" (its parts crawl until the robot has stood still ~3 s)
     powerEmptyWhy: 'Hún fyllist þegar vélmennið hvílist.', // CHECK  the why: "it fills up while the robot rests"
     powerEmptySolar: 'Sólarsellan safnar ljósi. Bíddu aðeins.', // CHECK  the why for a solar cell: "the solar cell gathers light. Wait a little."
     tipped: 'Valt! Ýttu á hringinn til að reisa.', // CHECK  the robot lies on its side (the start-again button)
@@ -45,6 +45,8 @@ export const T = {
     tooHeavy: 'Of þungt fyrir þennan arm.',          // CHECK  "too heavy for this arm" (a servo strains to lift, or the robot tips over instead)
     tooHeavyLong: 'Langur armur = þungt að halda. Prófaðu styttri arm.', // CHECK  the why, after it: the arm is a long arm (lesson 33 "Stuttur eða langur?")
     tooHeavyFar: 'Þungt langt úti. Lyftu léttari hlut.', // CHECK  the why, after it, for any other arm: "heavy far out – lift something lighter"
+    strongServoSoon: 'Kannski kemur sterkara servó í kassanum!', // CHECK  the third step after a Servó fell behind (too weak, not tipping), while the Kraftservó's gift is still ahead: "maybe a stronger servo comes in the crate!"
+    strongServoTry: 'Prófaðu Kraftservóið!',         // CHECK  …and once its gift is opened: "try the strong servo!"
     dance: 'Diskó! Vélmennið þitt kann að dansa!', // CHECK  he tapped the dance button
     hallClosed: 'Prófunarsalurinn opnast ekki núna.', // CHECK  the physics engine could not start (RA-F01)
     goal: 'Mark! Boltinn fór inn!',                 // CHECK  the ball went into the goal in the test hall
@@ -62,7 +64,7 @@ export const T = {
     tapRing: 'Pikkaðu nú á glóandi hring.',          // CHECK  "now tap a glowing ring" (he tapped a part in the tray instead of dragging it)
     partOn: 'Smellur! Nýi hluturinn er kominn á.',   // CHECK  "click! the new part is on" (after the first part he adds)
     full: 'Vélmennið er fullsmíðað! 30 hlutir.',     // CHECK  "the robot is fully built! 30 parts" (the part limit)
-    ports: 'Heilinn er fullur – 6 tengi.',           // CHECK  "the brain is full – 6 ports" (7th part that uses power)
+    ports: 'Heilinn er fullur – 8 tengi.',           // CHECK  "the brain is full – 8 ports" (9th part that uses power)
     oneBrain: 'Eitt vélmenni, einn heili!',          // CHECK  "one robot, one brain!" (a second brain)
     noSide: 'Hinum megin er ekkert laust pláss.',    // CHECK  "there's no free spot on the other side" (mirror can't)
     socketTaken: 'Eitthvað situr þarna nú þegar.',   // CHECK  "something already sits there"
@@ -254,6 +256,7 @@ export const T = {
     'power-burst': 'Gefur mikið í einu, stutta stund.',   // CHECK  "gives a lot at once, for a short while"
     'power-solar': 'Býr til rafmagn úr ljósi.',     // CHECK  "makes power out of light"
     'servo-disk': 'Lyftir armi upp og niður.',      // CHECK  "lifts an arm up and down"
+    'servo-strong': 'Tvöfalt sterkara servó. Vill Hleðslupakka.', // CHECK  "a twice as strong servo. Wants the power pack." (gift part, ⚡2)
     turntable: 'Snýst í hring eins og hringekja.',  // CHECK  "turns round like a carousel"
     'mover-wheel': 'Hjól með mótor – keyrir vélmennið.', // CHECK  "a wheel with a motor – drives the robot"
     'mover-wheel-big': 'Stórt hjól – kemst yfir hluti.', // CHECK  "a big wheel – gets over things"
@@ -279,6 +282,7 @@ export const T = {
   // when asked about the part)
   partHow: {
     'servo-disk': 'Settu arm á hringinn með örvunum!', // CHECK  "put an arm on the ring with the arrows!" (the horn's ring wears curved arrows)
+    'servo-strong': 'Tengdu það við Hleðslupakka – ⚡2!', // CHECK  "wire it to the power pack – ⚡2!" (on the battery box, ⚡1, it runs weak)
     turntable: 'Viltu lyfta armi? Notaðu Servó.',   // CHECK  "want to lift an arm? use the Servo"
     gripper: 'Nær hann ekki taki? Snúðu honum!',    // CHECK  "can't it get a hold? turn it!" (on an arm its jaws must close across the swing to clamp a crate)
     booster: 'Settu hana aftan á – stúturinn aftur!', // CHECK  "put it on the back – the nozzle backwards!" (it pushes away from where its nozzle points)
@@ -328,7 +332,7 @@ export const T = {
   gifts: {
     'gift-chrome': 'Króm! Það speglar allt.',                       // CHECK  "chrome! it mirrors everything"
     'gift-stardust': 'Stjörnuryk! Málning sem glitrar.',            // CHECK  "stardust! paint that glitters"
-    'gift-checker': 'Köflóttar rendur, eins og kappakstursfáni!',   // CHECK  "chequered stripes, like a racing flag"
+    'gift-checker': 'Kraftservó! Og köflóttar rendur.',              // CHECK  "a strong servo! and chequered stripes" (the strong servo + the checker stripes)
     'gift-eyes': 'Ný ljós! Fjórir litir á augun.',                  // CHECK  "new lights! four colours for the eyes"
     'gift-cobalt': 'Kóbalt! Blár og glansandi málmur.',             // CHECK  "cobalt! a blue and shiny metal"
     'gift-opal': 'Ópall! Hann skiptir um lit.',                     // CHECK  "opal! it changes colour"
@@ -401,7 +405,7 @@ export const T = {
       sag: 'Of margir hlutar á einni rafhlöðu (allt varð hægt)', // CHECK  "too many parts on one battery (everything got slow)"
       fuse: 'Öryggið sló út (allt of mikið í einu)', // CHECK  "the fuse tripped (far too much at once)"
       empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
-      hot: 'Neistar: of sterkt rafmagn fyrir hlut', // CHECK  "sparks: too strong power for a part"
+      hot: 'Hlutur hitnaði: of sterkt rafmagn fyrir hann', // CHECK  "a part got hot: too strong power for it"
       tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
       grabMiss: 'Greip í tómt þrisvar í röð: {what}', // CHECK  "grabbed at nothing three times in a row: …" (a toy was in reach)
       helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
@@ -570,7 +574,7 @@ export const T = {
       wire: { name: 'Vír ber rafmagn', about: 'rafmagn', lesson: 'hlutur virkar bara ef vír liggur til hans frá rafhlöðu', then: 'og þá virkaði hann', ask: ['„Hvernig fær hjólið rafmagn?“', 'Ef hann bendir á vírinn frá rafhlöðunni hefur hann skilið það.'] }, // CHECK
       armLoad: { name: 'Þungi langt úti á armi', about: 'þunga á armi', lesson: 'þungi langt úti á armi er erfiðari fyrir servóið', then: 'og þá lyfti það', ask: ['„Af hverju er auðveldara að lyfta með stuttum armi?“', 'Prófið saman: haldið á bók með beinum handlegg og svo nær ykkur.'] }, // CHECK
       energy: { name: 'Orka tæmist og fyllist', about: 'rafmagn', lesson: 'stærri rafhlaða endist lengur', then: 'og þá entist það lengur', ask: ['„Hvað gerist þegar rafhlaðan tæmist?“', 'Ef hann segir að hún fyllist aftur í hvíld hefur hann tekið eftir því.'] }, // CHECK
-      powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hættu neistarnir', ask: ['„Af hverju komu neistar?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
+      powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
     },
     problems: {
       tipped: 'Það valt í prófunarsalnum',          // CHECK  "it tipped over in the test hall"
@@ -580,7 +584,7 @@ export const T = {
       noPower: 'Hlutur fékk ekki rafmagn',          // CHECK  "a part got no power" (noPower…, needWire…)
       tooHeavy: 'Armurinn réð ekki við þungann',    // CHECK  "the arm couldn't manage the weight"
       powerEmpty: 'Rafhlaðan tæmdist',              // CHECK  "the battery ran empty"
-      powerHot: 'Neistar flugu – of sterkt rafmagn', // CHECK  "sparks flew – too strong power"
+      powerHot: 'Hlutur hitnaði – of sterkt rafmagn', // CHECK  "a part got hot – too strong power"
     },
     // how he fixed it ({h}: see above)
     how: {
@@ -594,6 +598,7 @@ export const T = {
       shorter: 'skipti{h} langa arminum út fyrir stuttan', // CHECK  "swapped the long arm for a short one"
       lighter: 'létti{h} á arminum',                // CHECK  "made the arm lighter"
       nearer: 'færði{h} þungann nær',               // CHECK  "moved the weight nearer"
+      stronger: 'setti{h} sterkara servó',          // CHECK  "put on a stronger servo" (the Kraftservó in the strained servo's place)
       weaker: 'setti{h} veikari rafhlöðu',          // CHECK  "put on a weaker battery"
     },
     // the experiments he tried (the hall)
@@ -632,6 +637,7 @@ export const T = {
     'power-burst': 'Skotkubbur',                    // CHECK  burst block
     'power-solar': 'Sólarsella',                    // CHECK  solar cell
     'servo-disk': 'Servó',                          // CHECK
+    'servo-strong': 'Kraftservó',                   // CHECK  "power servo": the strong servo (gift part, ⚡2)
     'mover-wheel': 'Hjól',                          // CHECK
     'mover-wheel-big': 'Stórhjól',                  // CHECK
     'mover-caster': 'Kúluhjól',                     // CHECK

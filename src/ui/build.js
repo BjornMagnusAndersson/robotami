@@ -35,9 +35,12 @@
      src/workshop/balance.js); a tap turns the weight view on or off
      (src/workshop/weight.js: the support shape on the pad, the centre
      of weight and its plumb point). It is worked out again after every
-     change; when a change makes the robot tip, Hannes says so.
+     change. A robot that would tip is not nagged about while he is
+     still adding parts: Hannes says so after a pause without a change
+     here, or as the hall opens when he presses Prófa (createTipWatch
+     in src/workshop/goal.js).
    - Undo is the workshop's shared ↶ button (src/ui/modes.js).
-   - Limits (30 parts, 6 parts that use power, one brain, the base
+   - Limits (30 parts, 8 parts that use power, one brain, the base
      stays, no free spot on the other side) are explained by Hannes,
      never a bare "no".
    - Asked (woken, or "Útskýrðu aftur"), Hannes explains the part chosen
@@ -72,7 +75,7 @@ import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance } 
 import { createHolograms } from '../workshop/ghost.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 import { createMotion, motionThere } from '../workshop/motion.js';
-import { nextGoal, isArm } from '../workshop/goal.js';
+import { nextGoal, isArm, createTipWatch } from '../workshop/goal.js';
 import { balanceOf } from '../workshop/balance.js';
 import { robotFacts } from '../workshop/facts.js';
 import { createWeightView } from '../workshop/weight.js';
@@ -140,6 +143,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   let show = null;                  // the assembly show of the last change (it may still be playing)
   let balance = null;               // where the robot's weight is and whether it tips (balanceOf in balance.js), as it is now
   let weighing = false;             // he has turned the weight view on (it stays on while the game is open)
+  const tipWatch = createTipWatch(); // when Hannes says that the robot would tip
 
   /** Show a piece of state on the panel as a data- attribute (null takes it away). */
   const state = (name, value) => { if (value === null) delete tray.dataset[name]; else tray.dataset[name] = value; };
@@ -282,19 +286,25 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   }
 
   /**
-   * Weigh the robot as it is now: the button shows its weight in its verdict's colour, the weight view (if it is on)
-   * is drawn again, and – with tell, after a change – Hannes says so when the change made the robot tip: as built
-   * (heavy on one side), or once an arm swings out.
+   * Weigh the robot as it is now (after a change, or as the build screen opens): the button shows its weight in its
+   * verdict's colour, the weight view (if it is on) is drawn again, and the tipping warning waits again.
    */
-  function weigh(tell = false) {
-    const was = balance?.worst.verdict;
+  function weigh() {
     balance = balanceOf(bench.built);
     const { verdict } = balance.worst;
     weighButton.querySelector('b').textContent = kilos(balance.mass);
     weighButton.dataset.verdict = verdict;
     state('weight', open && weighing ? verdict : null);
     if (open && weighing) weightView.show(bench.built, balance); else weightView.clear();
-    if (tell && open && verdict === 'red' && was !== 'red') hannes.say('warning', balance.verdict === 'red' ? 'tipsRest' : 'tipsArm', { icon: 'weight', target: weightTarget() });
+    tipWatch.weighed(verdict === 'red');
+  }
+
+  /**
+   * Hannes says the robot would tip: heavy on one side as built, or once an arm swings out (his line points at the
+   * weight view while the build screen is open).
+   */
+  function warnTip() {
+    hannes.say('warning', balance.verdict === 'red' ? 'tipsRest' : 'tipsArm', { icon: 'weight', target: open ? weightTarget() : null });
   }
 
   /** Turn the weight view on or off (his tap on the weight button, or Hannes showing it); the first times Hannes says how to read it. */
@@ -516,7 +526,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     holograms.follow(built);
     if (motion.busy) { motion.clear(); state('motion', null); state('preview', null); }
     state('parts', bench.robot.parts.length);
-    weigh(true);
+    weigh();
     diary.robot(bench.robot.id, robotFacts(built, balance), why);
     if (!open) return;
     if (menuN !== null && !built.parts.some(p => p.n === menuN)) closeMenu();
@@ -628,13 +638,19 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
       const goal = nextGoal(bench.robot, balance.worst.verdict === 'red'), [name, where] = GOALS[goal], button = document.querySelector(where);
       return { level: 'info', key: goal, icon: name, fresh: true, target: button && pointAt(button), act: () => { if (goal === 'goalBalance' && open && !weighing) setWeighing(true); } };
     },
-    /** Every frame (in the shop): the holograms move, the round menu follows its part. */
+    /** He pressed Prófa and the hall has opened: Hannes says the robot would tip, if it would (and he hasn't yet). */
+    testing() { if (tipWatch.test()) warnTip(); },
+    /**
+     * Every frame (in the shop; dt = seconds since the last one): the holograms move, the round menu follows its part;
+     * after a pause in the build screen without a change, Hannes says the robot would tip (if it would).
+     */
     update(dt) {
       holograms.update(dt);
       motion.update(dt);
       weightView.update(dt);
       if (motion.showing === null && 'motion' in tray.dataset) state('motion', null);
       if (!open) return;
+      if (tipWatch.wait(dt, !!press?.dragging)) warnTip();
       if (menuN !== null) placeMenu();
       const busy = !!show?.running;
       if (busy !== ('busy' in tray.dataset)) state('busy', busy ? '' : null);

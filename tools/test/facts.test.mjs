@@ -22,11 +22,12 @@ const worstShare = f => Math.max(0, ...f.sources.map(s => s.need / s.cap));
 
 test('the starter robot: one battery box asked for less than it gives, everything wired, one servo that lifts, ready to drive', () => {
   const f = facts(starterRobot());
-  assert.deepEqual(f.sources.map(s => [s.part, s.cap, s.energy]), [['power-aa', 5, 5]]);
+  assert.deepEqual(f.sources.map(s => [s.part, s.cap, s.energy]), [['power-aa', 5, 8]]);
   assert.ok(f.sources[0].need > 0 && f.sources[0].need <= 5, `it asks ${f.sources[0].need}`);
   assert.deepEqual([f.unpowered, f.hot, f.goal, f.wires], [[], [], 'goalDrive', 3]);
   assert.equal(f.arms.length, 1);
   assert.ok(f.arms[0].lifts && f.arms[0].load > 0);
+  assert.deepEqual([f.arms[0].at, f.arms[0].strength], ['2:left', 1], "the servo on the brain's left ear, a plain Servó");
   assert.notEqual(f.verdict, 'red');
   assert.ok(f.height > 0 && f.area > 0 && f.mass > 0);
   assert.deepEqual(f.ids, [...f.ids].sort(), 'the part ids, sorted');

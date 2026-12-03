@@ -44,6 +44,7 @@ import { createBuild } from './ui/build.js';
 import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
+import { isLocked } from './rewards/gifts.js';
 import { createGarage } from './ui/garage.js';
 import { createZoom } from './ui/zoom.js';
 import { createPictures } from './workshop/pictures.js';
@@ -149,7 +150,7 @@ async function boot() {
   applySettings(game.state.settings);
   applyFont(game.state.settings.font);
   setupMenu(game);
-  const hannes = createHannes({ game, reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
+  const hannes = createHannes({ game, calm, onSay: level => play(HANNES_SOUND[level]) });
   loadPhysics();                                        // the physics engine downloads meanwhile (the test hall needs it)
 
   const switches = takeSwitches();
@@ -230,7 +231,7 @@ async function boot() {
   progress('graphics');
   const warmed = newPipeline(k => progress('graphics', 0.95 * k));
   const modes = createModes();                          // one workshop mode at a time (paint, build, wires, garage)
-  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes });
+  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes, calm });
   const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
 
   /**
@@ -243,7 +244,7 @@ async function boot() {
   // the build screen, wiring mode and the undo button they share with painting; the garage
   const build = createBuild({ game, bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row, calm });
   const wiring = createWiring({ bench, shop, camera, orbit: places.shop.orbit, hannes, modes, row });
-  createUndo({ bench, row });
+  createUndo({ bench, row, modes });
   createGarage({ game, bench, hannes, pictures, orbit: places.shop.orbit, calm, modes });
 
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
@@ -335,7 +336,9 @@ async function boot() {
     const robotData = bench.robot;
     if (hall.drive?.robotData === robotData) return;
     hall.drive?.dispose();
-    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm });
+    /** True while part id is still in a gift he hasn't opened. */
+    const locked = id => isLocked(game.state.gifts.opened, 'part', id);
+    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked });
   }
 
   /**
@@ -509,7 +512,12 @@ async function boot() {
     intro.play();
   });
   $('skip').addEventListener('pointerdown', () => intro.skip());
-  $('test').addEventListener('click', () => { hannes.did('pressTest'); go('hall'); });
+  // Prófa: to the hall; a robot that would tip gets Hannes's warning as the hall opens (not while he was still building)
+  $('test').addEventListener('click', async () => {
+    hannes.did('pressTest');
+    await go('hall');
+    if (here === places.hall) build.testing();
+  });
   document.body.classList.add('ready');
   RA.started();
 }

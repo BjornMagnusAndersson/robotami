@@ -9,6 +9,9 @@
    Rules: never rename an id that a save stores; a new field gets a
    default in freshState() and is read carefully in upgrade(); bump
    SAVE_VERSION only together with a migration in upgrade().
+   A backup file (the grown-up menu) carries the save and, as a part
+   of its own, Námsferill (src/core/diary.js); each part is read on its
+   own, so a missing or damaged Námsferill part never touches the save.
    The storage and the error reporter are passed in, so tests can run
    this file without a browser.
    --------------------------------------------------------------- */
@@ -120,22 +123,26 @@ export function createStore(storage, report, saveKey = KEY) {
 }
 
 /**
- * The text of a backup file for this state.
+ * The text of a backup file: the save (`state`) and Námsferill's part beside it (`diary`: what a diary file holds,
+ * diaryPart in src/core/diary.js, with its own version; left out when null).
  * @param {GameState} state
+ * @param {object | null} [diary]
  * @param {Date} [now]
  */
-export function backupText(state, now = new Date()) {
-  return JSON.stringify({ game: BACKUP_MARK, savedAt: now.toISOString(), state }, null, 1);
+export function backupText(state, diary = null, now = new Date()) {
+  return JSON.stringify({ game: BACKUP_MARK, savedAt: now.toISOString(), state, ...(diary && { diary }) }, null, 1);
 }
 
 /**
- * The state inside a backup file's text, or null if it isn't one of ours (the caller logs RA-S04).
+ * What a backup file's text holds: { state (the save, upgraded), diary (Námsferill's part as it is in the file – the
+ * diary reads it itself: readDiary in src/core/diary.js – or null when the file has none) }, or null if it isn't one
+ * of ours (the caller logs RA-S04). A backup from before Námsferill travelled has no diary part.
  * @param {string} text
- * @returns {GameState | null}
+ * @returns {{ state: GameState, diary: any } | null}
  */
 export function readBackup(text) {
   try {
     const f = JSON.parse(text);
-    return isObj(f) && f.game === BACKUP_MARK && isObj(f.state) ? upgrade(f.state) : null;
+    return isObj(f) && f.game === BACKUP_MARK && isObj(f.state) ? { state: upgrade(f.state), diary: f.diary ?? null } : null;
   } catch (e) { return null; }
 }

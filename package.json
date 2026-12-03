@@ -14,6 +14,7 @@
     "fuzz": "node tools/fuzz.mjs",
     "monkey": "node tools/monkey.mjs",
     "sweep": "node tools/sweep.mjs",
+    "words": "node tools/words.mjs",
     "music": "node tools/music.mjs",
     "preview": "node tools/preview.mjs"
   },

@@ -10,6 +10,7 @@
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { backupText, readBackup } from '../core/save.js';
+import { diary, diaryPart } from '../core/diary.js';
 import { play, unlock } from '../core/sound.js';
 import { playFanfare } from '../core/music.js';
 import { applySettings, canVibrate, feel } from '../core/feel.js';
@@ -52,7 +53,9 @@ export function setupMenu(game) {
   };
   gear.addEventListener('pointerup', cancel);
   gear.addEventListener('pointerleave', cancel);
-  $('menuClose').addEventListener('click', () => { menu.hidden = true; });
+  // two ways to close it: the X in the top corner (stays in sight while the menu scrolls) and "Loka" at the bottom
+  $('menuX').setAttribute('aria-label', T.menuClose);
+  for (const id of ['menuX', 'menuClose']) $(id).addEventListener('click', () => { menu.hidden = true; });
 
   const showSettings = setupSettings(game);
   const report = createReport({ toast, download, onClose: () => { menu.hidden = false; } });
@@ -79,11 +82,12 @@ export function setupMenu(game) {
   $('errorsCopy').addEventListener('click', () => navigator.clipboard?.writeText(RA.asText()).catch(() => {}));
   $('errorsClear').addEventListener('click', () => { RA.clear(); showErrors(); });
 
-  // backup: a small JSON file the grown-up keeps
+  // backup: a small JSON file the grown-up keeps – the save, and Námsferill as a part of its own
   $('backupExport').addEventListener('click', () => {
     try {
       game.state.lastBackup = new Date().toISOString();
-      download(backupText(game.state), `robotami-${game.state.lastBackup.slice(0, 10)}.json`);
+      const part = RA.guard('RA-S08', 'export', () => diaryPart(diary.book(), diary.old(), RA.version), null);   // without it, the save alone
+      download(backupText(game.state, part), `robotami-${game.state.lastBackup.slice(0, 10)}.json`);
       game.persist();
       toast(T.backupDone);
     } catch (e) { RA.report('RA-S05', '', e); }
@@ -93,9 +97,10 @@ export function setupMenu(game) {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    const state = readBackup(await file.text());
-    if (!state) { RA.report('RA-S04', file.name.slice(0, 60)); showErrors(); return; }
-    game.replaceState(state);
+    const backup = readBackup(await file.text());
+    if (!backup) { RA.report('RA-S04', file.name.slice(0, 60)); showErrors(); return; }
+    if (backup.diary && !diary.restore(backup.diary)) RA.report('RA-S08', file.name.slice(0, 60));   // the save loads all the same
+    game.replaceState(backup.state);
     toast(T.backupLoaded);
   });
 }

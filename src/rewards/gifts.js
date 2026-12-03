@@ -20,7 +20,9 @@
    driven like any other – nothing he has is ever taken away.
 
    The December set: one gift each night from the 12th to the 24th, and
-   a special one on the 24th. Nothing in the game shows a holiday.
+   a special one on the 24th. The only holiday look is the red ribbon and
+   bow their crate wears (wrapped, D-088); a gift for another day comes in
+   the plain crate.
 
    Plain data and plain functions (no drawing, no clock of their own:
    the date is passed in), so they are unit-tested in Node.
@@ -29,7 +31,8 @@
 export const GIFTS = [
   { id: 'gift-chrome', from: '2026-12-12', gives: [{ slot: 'metal', key: 'chrome' }] },
   { id: 'gift-stardust', from: '2026-12-13', gives: [{ slot: 'gem', key: 'stardust' }] },
-  { id: 'gift-checker', from: '2026-12-14', gives: [{ slot: 'stripe', key: 'checker' }] },
+  // the strong servo came later to the checker day (D-078): the gift keeps its id and its stripes
+  { id: 'gift-checker', from: '2026-12-14', gives: [{ slot: 'part', key: 'servo-strong' }, { slot: 'stripe', key: 'checker' }] },
   { id: 'gift-eyes', from: '2026-12-15', gives: [{ slot: 'glow', key: 'red' }, { slot: 'glow', key: 'lime' }, { slot: 'glow', key: 'pink' }, { slot: 'glow', key: 'violet' }] },
   { id: 'gift-cobalt', from: '2026-12-16', gives: [{ slot: 'metal', key: 'cobalt' }] },
   { id: 'gift-opal', from: '2026-12-17', gives: [{ slot: 'gem', key: 'opal' }] },
@@ -43,6 +46,9 @@ export const GIFTS = [
   // the special one: a whole golden set
   { id: 'gift-gold-set', from: '2026-12-24', big: true, gives: [{ slot: 'metal', key: 'gold' }, { slot: 'gem', key: 'sunstone' }, { slot: 'glow', key: 'gold' }] },
 ];
+
+/** True for a Christmas gift (its day is 12–24 December): its crate comes wrapped in a red ribbon and bow (D-088). */
+export const wrapped = gift => gift.from.slice(5) >= '12-12' && gift.from.slice(5) <= '12-24';
 
 /** A date as the calendar day on this device: 'YYYY-MM-DD' (his own time zone – a gift arrives at his midnight). */
 export function dayOf(date) {

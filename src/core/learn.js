@@ -61,8 +61,18 @@ export const LEARN = { keep: 7, open: 12, loop: 20, loopDrive: 10, small: 3, low
 const most = list => Math.max(0, ...list);
 /** How far over its capacity the most loaded source would be at full use (1 = all it can give). */
 const share = f => most(f.sources.map(s => s.need / s.cap));
-/** The heaviest load an arm that lifts holds (0: no such arm). */
-const load = f => most(f.arms.filter(a => a.lifts).map(a => a.load));
+/** How hard an arm's load is for its servo: the load over the servo's strength (a Kraftservó holds twice as much). */
+const effort = a => a.load / a.strength;
+/** The arm (servo) whose load is hardest for it, or undefined when no arm lifts. */
+const heaviest = f => f.arms.filter(a => a.lifts).sort((a, b) => effort(b) - effort(a))[0];
+/**
+ * The servo an arm-load episode (base b) follows, now: the same servo (its number), or a stronger servo put in its place
+ * (the same socket of the same part) that carries about the load it had – a Servó swapped for a Kraftservó, the arm put
+ * back. Undefined when neither lifts anything.
+ */
+const servoOf = (f, b) => f.arms.find(a => a.lifts && (a.n === b.s || (a.at === b.at && a.strength > strengthOf(b) && a.load >= LEARN.lighter * b.l)));
+/** The strength of the servo an arm-load episode began with (an episode kept from before servos had one: 1). */
+const strengthOf = b => b.k ?? 1;
 /** How many of a part id a robot has. */
 const count = (f, id) => f.ids.filter(i => i === id).length;
 /** The parts that have power (numbers). */
@@ -102,10 +112,19 @@ export const IDEAS = {
   },
   armLoad: {
     opens: ['tooHeavy'],
-    hints: ['tooHeavyLong', 'tooHeavyFar'],
-    suggests: { tooHeavyLong: ['shorter'] },
-    base: f => (load(f) ? { l: load(f), g: count(f, 'arm-long'), n: f.ids.length } : null),
-    fix: (b, f) => (!load(f) || load(f) > LEARN.lighter * b.l ? '' : count(f, 'arm-long') < b.g ? 'shorter' : f.ids.length < b.n ? 'lighter' : 'nearer'),
+    hints: ['tooHeavyLong', 'tooHeavyFar', 'strongServoSoon', 'strongServoTry'],
+    suggests: { tooHeavyLong: ['shorter'], strongServoTry: ['stronger'] },
+    // the arm that strained is the one followed (servoOf): another arm put on, or this one taken off, fixes nothing; it is
+    // fixed when its load is a lighter task for its servo – a lighter or nearer load, or a stronger servo
+    base: f => {
+      const a = heaviest(f);
+      return a ? { s: a.n, at: a.at, l: a.load, k: a.strength, g: count(f, 'arm-long'), n: f.ids.length } : null;
+    },
+    fix: (b, f) => {
+      const a = servoOf(f, b);
+      if (!a || effort(a) > LEARN.lighter * (b.l / strengthOf(b))) return '';
+      return a.strength > strengthOf(b) ? 'stronger' : count(f, 'arm-long') < b.g ? 'shorter' : f.ids.length < b.n ? 'lighter' : 'nearer';
+    },
     seen: (d, said) => d.lift >= 1 && !said.has('tooHeavy'),
   },
   energy: {

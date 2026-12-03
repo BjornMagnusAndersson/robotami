@@ -14,7 +14,7 @@
 import { PARTS } from '../parts/registry.js';
 import { MAX_PARTS } from '../parts/robot.js';
 
-export const BRAIN_PORTS = 6;        // how many parts that use power one brain can run (DESIGN.md "Limits")
+export const BRAIN_PORTS = 8;        // how many parts that use power one brain can run (DESIGN.md "Limits")
 const UNDO_STEPS = 40;               // how many changes undo remembers
 
 /** True for a plain object. */

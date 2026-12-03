@@ -6,7 +6,8 @@
      it closes left–right). A short arm with a gripper lifts a crate; a long arm mostly tips the robot over; the claw
      is too small for a crate; nothing lifts the big ball (it is for pushing).
    - Straining (src/sim/limbs.js strain): a servo told to lift that falls far behind, or whose robot tips over instead,
-     is noticed after ¾ s – the test hall then says why (src/scenes/testdrive.js). */
+     is noticed after ¾ s – the test hall then says why (src/scenes/testdrive.js); a servo far behind with its robot
+     upright is itself too weak (tooWeak: Hannes then points at a stronger servo). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three/webgpu';
@@ -15,7 +16,7 @@ import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
-import { createLimbs, strain, STRAIN } from '../../src/sim/limbs.js';
+import { createLimbs, strain, tooWeak, STRAIN } from '../../src/sim/limbs.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { BUILDS } from '../builds.mjs';
 
@@ -196,6 +197,8 @@ test('strain: a servo told to lift that falls far behind, or whose robot leans o
   assert.equal(after([...Array(30).fill(stuck), fine, ...Array(30).fill(stuck)]), 30, 'a step without strain starts the count again');
   assert.equal(after(Array(100).fill({ ...stuck, lifting: false })), 0, 'not told to lift (pushed down into the floor, let go): never');
   assert.equal(after([...Array(STRAIN.ticks - 1).fill(tipping)]), STRAIN.ticks - 1, 'not yet before ¾ s');
+  assert.ok(tooWeak(stuck), 'far behind with the robot upright: the servo itself is too weak (a stronger one would lift it)');
+  assert.ok(!tooWeak(tipping) && !tooWeak({ ...stuck, up: 0.5 }), 'a robot leaning over is not helped by a stronger servo');
 });
 
 /**
