@@ -65,6 +65,19 @@ function additive(glowNode) {
 }
 
 /**
+ * A glowing mark laid over what is behind it in its own colour `tint` (a colour node), `strength` (a node, 0–1 and up)
+ * strong: how much of it covers what is behind, and how much it glows. On a bright floor added light turns white; this
+ * stays its colour (the test hall's aim marks, src/gfx/aim.js).
+ */
+export function overlay(tint, strength) {
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  m.colorNode = tint;
+  m.opacityNode = strength.clamp(0, 1);
+  m.emissiveNode = tint.mul(strength).mul(0.6);
+  return m;
+}
+
+/**
  * The assembly pad round the turntable (a flat ring, centred on the robot): dark glossy glass with light rings, dial
  * ticks, four amber alignment brackets, a radar sweep going round and a pulse running outwards every few seconds.
  */
