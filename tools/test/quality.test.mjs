@@ -96,7 +96,7 @@ test('a new device starts in the middle and climbs a tier after 20 s of quick fr
   assert.equal(next.q.tier.name, 'high', 'the next start begins where it settled');
 });
 
-test("a small iPad (2–3 GB) starts at 'low' and may climb from there, up to its ceiling', () => {
+test("a small iPad (2–3 GB) starts at 'low' and may climb from there, up to its ceiling", () => {
   assert.deepEqual([IPAD9, { width: 768, height: 1024 }, { width: 834, height: 1112 }, { ...DESK, memory: 4 }].map(smallDevice), [true, true, true, true]);
   assert.deepEqual([IPAD10, PHONE, DESK, { width: 1024, height: 1366 }].map(smallDevice), [false, false, false, false]);
   const { q, applied } = controller(IPAD9);
