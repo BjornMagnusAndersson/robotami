@@ -617,6 +617,14 @@ export const T = {
     // what an episode came to, in "Sýna allt"
     outcomes: { met: 'kynntist', fixed: 'lagað', confirmed: 'lagað, staðfest', known: 'notar sjálfur', undone: 'tekið til baka' }, // CHECK
   },
+  // the licences page in the grown-up menu (src/ui/licences.js): what the game uses that others made, and their licences
+  licencesTitle: 'Leyfi',                           // CHECK  "licences" (the menu's heading and the page's title)
+  licencesAbout: 'Leikurinn notar opinn hugbúnað og letur sem aðrir gerðu. Hér eru leyfin þeirra í heild.', // CHECK  "the game uses open software and fonts that others made. here are their licences in full."
+  licencesOpen: 'Opna leyfi',                       // CHECK  "open the licences" (the menu's button)
+  licences: {
+    uses: { graphics: 'þrívíddin', physics: 'eðlisfræðin', font: 'letur' }, // CHECK  what each does in the game: "the 3D", "the physics", "a font" (after its name: "three.js – þrívíddin")
+    missing: 'Leyfin náðust ekki. Opnaðu aftur með netsambandi.', // CHECK  "the licences couldn't be fetched. open again with an internet connection."
+  },
   quality: 'Myndgæði',                              // CHECK
   qualityTop: 'hæst',                               // CHECK  the best quality tier this device may climb to
   screen: 'Skjár',                                  // CHECK  "screen" (its size in the info line: which iPad this is)

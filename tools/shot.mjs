@@ -27,7 +27,8 @@
    card has its picture.
    --diary writes a sample diary first (tools/diary-sample.mjs: the mockup's week, 18–24 Jan 2027 – use it with
    --date=2027-01-21) and, with --menu, opens Námsferill (the learning report); --report=week (or month) picks its tab,
-   --all opens its "Sýna allt", --scroll=px scrolls it down.
+   --all opens its "Sýna allt", --scroll=px scrolls it down. --licences with --menu opens Leyfi (the licences page;
+   --scroll=px scrolls it too).
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
 import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild, sweepSockets, OLD_IPAD } from './browser.mjs';
 import '../src/parts/index.js';
@@ -113,6 +114,12 @@ try {
     if (arg('report')) await page.click(`#report [data-view="${arg('report')}"]`);
     if (flag('all')) for (const summary of await page.locator('#report details summary').all()) await summary.click();
     await page.locator('#report').evaluate((el, y) => { el.scrollTop = y; }, Number(arg('scroll', 0)));
+    await page.waitForTimeout(300);
+  }
+  if (flag('licences') && flag('menu')) {
+    await page.click('#licencesOpen');
+    await page.waitForSelector('#licences .lc-entry, #licences .lc-list p');
+    await page.locator('#licences').evaluate((el, y) => { el.scrollTop = y; }, Number(arg('scroll', 0)));
     await page.waitForTimeout(300);
   }
   await page.screenshot({ path: out });
