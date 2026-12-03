@@ -373,3 +373,13 @@ test('the file: everything kept, the old diary while it is kept, the kinds expla
   assert.equal(file.kinds.missed, KINDS.missed.about);
   assert.ok('paint:' in file.detail.at(-1).notes);
 });
+
+test('open for the lessons: a skill with a range, a new outcome and a flag for how he worked are kept as they are', () => {
+  const stored = { v: 2, days: [{ d: '2027-03-01', ep: [['plus.20', 'lesson', '', 1, 'hy', '', ''], ['loop', 'known', '', 0, 't', '', '']] }],
+    ideas: { 'plus.20': ['2027-02-01', '2027-03-01', ''] }, open: [{ k: 'minus.cross10', r: '', d: '2027-03-01', b: { n: 3 } }] };
+  const book = upgradeDiary(stored, '2027-03-02');
+  assert.deepEqual(book.days[0].ep, stored.days[0].ep);
+  assert.deepEqual(book.ideas, stored.ideas);
+  assert.equal(book.open[0].k, 'minus.cross10');
+  assert.deepEqual(upgradeDiary(JSON.parse(JSON.stringify(book)), '2027-03-02'), book);
+});

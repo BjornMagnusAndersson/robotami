@@ -34,6 +34,14 @@
    h (hint shown) a (asked for help) l (a later day) o (his own way)
    s (set aside for another robot); since = the day it opened (when
    earlier); by = the line (or 'red') that opened it.
+   Open for the lessons (M2.5, not built): a lesson adds its skills as
+   ideas of their own – a key may carry a range after a dot ('plus.20',
+   'minus.cross10', 'loop') – writes an entry with outcome 'lesson'
+   (finished) or 'known' (a warm-up on a later day), and may add a flag
+   letter for how he worked (e.g. 'y' one change at a time, 't' many
+   things at once); the stages, the day lines and the week lines keep
+   them as they are, and the report (src/core/report.js) gets an area
+   for them (Stærðfræði, Rökhugsun) – no change to the stored format.
    Pure: events in, data out. No clock of its own – now() is passed in
    (the day and the minute), nothing is drawn or saved here, and the
    game never reads any of it back.

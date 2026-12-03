@@ -110,6 +110,9 @@ const text = (v, re, or = '') => (typeof v === 'string' && re.test(v) ? v : or);
 /** The items of list v that `keep` accepts (made by it; null = left out), at most `most` of the newest. */
 const list = (v, keep, most = Infinity) => (Array.isArray(v) ? v.map(keep).filter(x => x !== null) : []).slice(-most);
 const DAY = /^\d{4}-\d\d-\d\d$/, ID = /^[A-Za-z0-9-]{1,24}$/, WORD = /^[A-Za-z0-9-]{0,24}$/;
+// an idea's key: an id, or an id with a part after a dot (a skill and its range, for the lessons later: 'plus.20');
+// flags: one letter each (h a l o s now; room for more, e.g. how he worked)
+const IDEA = /^[A-Za-z0-9-]{1,24}(\.[A-Za-z0-9-]{1,16})?$/, FLAGS = /^[a-z]{0,16}$/;
 /** A day, or '' (a stage not reached). */
 const dayOr = v => text(v, DAY);
 /** A number as two digits: 7 → '07'. @param {number} n */
@@ -142,8 +145,8 @@ function cleanLine(l) {
   /** @type {DayLine} */
   const line = {
     d: l.d, min: Object.fromEntries(pairs(l.min)), s: int(l.s),
-    ep: list(l.ep, e => (Array.isArray(e) && ID.test(e[0]) && ID.test(e[1])
-      ? /** @type {DayLine['ep'][number]} */ ([e[0], e[1], text(e[2], WORD), int(e[3]), text(e[4], /^[a-z]{0,6}$/), dayOr(e[5]), text(e[6], WORD)]) : null), 40),
+    ep: list(l.ep, e => (Array.isArray(e) && IDEA.test(e[0]) && ID.test(e[1])
+      ? /** @type {DayLine['ep'][number]} */ ([e[0], e[1], text(e[2], WORD), int(e[3]), text(e[4], FLAGS), dayOr(e[5]), text(e[6], WORD)]) : null), 40),
     new: list(l.new, id => text(id, ID, null), 40), ex: list(l.ex, k => text(k, ID, null), 20), loops: int(l.loops), robots: int(l.robots),
     hard: pairs(l.hard), goals: [int(l.goals?.[0]), int(l.goals?.[1])],
   };
@@ -156,7 +159,7 @@ function cleanWeek(w) {
   if (!isObj(w) || !DAY.test(w.w)) return null;
   return {
     w: w.w, n: int(w.n), min: Object.fromEntries(pairs(w.min)), s: int(w.s),
-    ep: Object.fromEntries((isObj(w.ep) ? Object.entries(w.ep) : []).filter(([k, n]) => /^[A-Za-z0-9-]{1,24}:[a-z]{1,12}$/.test(k) && int(n) > 0).map(([k, n]) => [k, int(n)])),
+    ep: Object.fromEntries((isObj(w.ep) ? Object.entries(w.ep) : []).filter(([k, n]) => IDEA.test(k.split(':')[0]) && /^[a-z]{1,12}$/.test(k.split(':')[1] ?? '') && int(n) > 0).map(([k, n]) => [k, int(n)])),
     new: list(w.new, id => text(id, ID, null), 60), ex: list(w.ex, k => text(k, ID, null), 20), loops: int(w.loops), robots: int(w.robots),
     hard: pairs(w.hard), goals: [int(w.goals?.[0]), int(w.goals?.[1])],
   };
@@ -164,7 +167,7 @@ function cleanWeek(w) {
 
 /** A stored open episode, cleaned; null when it isn't one. @returns {Episode | null} */
 function cleanEpisode(e) {
-  if (!isObj(e) || !ID.test(e.k) || typeof e.r !== 'string' || !DAY.test(e.d) || !isObj(e.b)) return null;
+  if (!isObj(e) || !IDEA.test(e.k) || typeof e.r !== 'string' || !DAY.test(e.d) || !isObj(e.b)) return null;
   const b = Object.fromEntries(Object.entries(e.b).filter(([, v]) => typeof v === 'string' || Number.isFinite(v) || (Array.isArray(v) && v.every(Number.isFinite))));
   return { k: e.k, r: e.r.slice(0, 40), d: e.d, on: text(e.on, DAY, e.d), i: int(e.i), by: text(e.by, WORD), b, t: int(e.t), h: text(e.h, WORD), a: e.a ? 1 : 0, s: e.s ? 1 : 0 };
 }
@@ -240,7 +243,7 @@ export function upgradeDiary(stored, today) {
   if (isObj(stored) && stored.v === VERSION) {
     Object.assign(book, {
       detail: cleanDays(stored.detail).slice(-DETAIL_DAYS), days: list(stored.days, cleanLine), weeks: list(stored.weeks, cleanWeek),
-      ideas: Object.fromEntries(Object.entries(isObj(stored.ideas) ? stored.ideas : {}).filter(([k, v]) => ID.test(k) && Array.isArray(v)).map(([k, v]) => [k, [0, 1, 2].map(i => dayOr(v[i]))])),
+      ideas: Object.fromEntries(Object.entries(isObj(stored.ideas) ? stored.ideas : {}).filter(([k, v]) => IDEA.test(k) && Array.isArray(v)).map(([k, v]) => [k, [0, 1, 2].map(i => dayOr(v[i]))])),
       open: list(stored.open, cleanEpisode, 12), seen: list(stored.seen, id => text(id, ID, null)), v1: dayOr(stored.v1),
     });
   } else if (isObj(stored)) {
