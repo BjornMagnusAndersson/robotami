@@ -27,6 +27,8 @@
      sparkPoint, smokePoint   positions for the effects
      hitZone             fight tools: where they hit, a ball { pos, r } in part units
                          (on a moving piece when it names its `link`), for the arena later
+     mows                a mower's blade: { link, r } – the moving piece that spins it (a 'spin' link) and the radius
+                         of the circle it cuts, round that link's pivot, across its axis (src/sim/garden.js)
      keepClear           where cables never run (shapes like collider): its face, a tool's working end
      jet                 an air-jet booster's nozzle: { pos, dir (a unit [x, y, z]) } – the air leaves pos along dir
                          and pushes the robot the other way (src/sim/boost.js)
@@ -112,6 +114,7 @@ export function partProblems(def) {
     !Array.isArray(def.sockets) && 'sockets must be a list',
     ...shapeProblems('part', def.collider),
     def.hitZone && !(isVec(def.hitZone.pos) && def.hitZone.r > 0 && (!def.hitZone.link || links[def.hitZone.link])) && 'hitZone needs { pos: [x, y, z], r } and, if it names one, a link that exists',
+    def.mows && !(def.mows.r > 0 && links[def.mows.link]?.joint === 'spin') && 'mows needs { link: a spin link of this part, r }',
     ...(def.keepClear ? shapeProblems('keepClear', def.keepClear) : []),
     ...['jet', 'blower'].map(k => def[k] && !(isVec(def[k].pos) && isVec(def[k].dir) && Math.abs(Math.hypot(...def[k].dir) - 1) < 1e-6) && `${k} needs { pos: [x, y, z], dir: a unit [x, y, z] }`),
     def.port && !(isVec(def.port) && isVec(def.portDir) && Math.abs(Math.hypot(...def.portDir) - 1) < 1e-6) && 'port needs [x, y, z] and a unit portDir (the way the cable leaves)',

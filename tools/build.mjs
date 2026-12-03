@@ -2,6 +2,7 @@
 
      npm run build              the live game → docs/
      npm run build -- --preview the preview → preview/ (npm run preview publishes it; tools/preview.mjs)
+     npm run build -- --preview=mowing   an idea branch's own preview → preview/, named 'robotami-preview-mowing' (D-079)
 
    Writes docs/, the installable web app GitHub Pages serves:
      index.html     the small page: the error log (inline, runs first) and links to the game files
@@ -23,7 +24,9 @@
 
    The preview is the same game under another name ('robotami-preview'): its save, settings, error log and offline
    caches are named after it, so on a device that has both (they share one website) it never touches the live game's.
-   Its home-screen name and title say "prufa" (test). */
+   Its home-screen name and title say "prufa" (test). An idea branch's preview (--preview=<name>) has a name of its
+   own as well ('robotami-preview-<name>', "RobotAmI prufa <name>"), so it never touches the main preview's save or
+   another idea's either. */
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, rmSync, copyFileSync, mkdirSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -36,10 +39,15 @@ const read = f => readFileSync(path(f), 'utf8');
 const write = (f, text) => writeFileSync(path(f), text);
 const sha = (algo, text) => createHash(algo).update(text);
 const pkg = JSON.parse(read('package.json'));
-const PREVIEW = process.argv.includes('--preview');
+// --preview (the main preview) or --preview=<name> (an idea branch's own preview: lowercase letters, digits and -)
+const previewArg = process.argv.find(a => a === '--preview' || a.startsWith('--preview='));
+const PREVIEW = previewArg !== undefined;
+const IDEA = previewArg?.slice('--preview='.length) ?? '';
+if (IDEA && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(IDEA)) throw new Error(`build: a preview's name is lowercase letters, digits and -, not "${IDEA}"`);
 const OUT = PREVIEW ? 'preview/' : 'docs/';                       // the folder the built game goes into
-const HOME = PREVIEW ? 'robotami-preview' : 'robotami';           // this copy's name: its storage keys and caches start with it
-const TITLE = PREVIEW ? 'RobotAmI prufa' : 'RobotAmI';            // its name on the home screen and the browser tab
+// this copy's name: its storage keys and caches start with it
+const HOME = !PREVIEW ? 'robotami' : IDEA ? `robotami-preview-${IDEA}` : 'robotami-preview';
+const TITLE = !PREVIEW ? 'RobotAmI' : IDEA ? `RobotAmI prufa ${IDEA}` : 'RobotAmI prufa';   // its name on the home screen and the browser tab
 const ICONS = ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const WEB_FILES = ['manifest.webmanifest', ...ICONS];
 

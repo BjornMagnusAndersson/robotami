@@ -66,7 +66,7 @@ export function setupMenu(game) {
     const i = game.info();
     const floats = i.floats === null || i.floats === undefined ? '' : ` (${T.floats} ${i.floats ? '✓' : '✗'})`;
     const device = [i.small && T.smallIPad, i.old && T.oldSafari].filter(Boolean).join(', ');
-    $('menuInfo').textContent = `${T.version} ${RA.version}${RA.home === 'robotami' ? '' : ' ' + T.preview} · ${RA.build} · ${i.backend}${floats} · ` +
+    $('menuInfo').textContent = `${T.version} ${RA.version}${RA.home === 'robotami' ? '' : ' ' + RA.home.replace('robotami-preview', T.preview).replace('-', ' ')} · ${RA.build} · ${i.backend}${floats} · ` +
       `${T.quality}: ${i.tier} (${T.qualityTop} ${i.ceiling}) · ${i.fps || '–'} fps · CPU ${i.cpu?.toFixed(1) ?? '–'} ms · ${i.calls ?? '–'} ${T.draws}` +
       ` · ${T.screen} ${i.screen ?? '–'}${device ? ' (' + device + ')' : ''} · ${T.startTime} ${i.startSeconds ?? '–'} s · ${T.lostTimes} ${i.lost ?? 0}×`;
     showSettings();

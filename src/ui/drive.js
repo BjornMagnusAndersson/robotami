@@ -19,8 +19,10 @@
      dance (a program); tap again to stop. While it dances the hold
      buttons rest, and a round chip shows the block that is running.
    - a "start again" button (the robot back on its wheels on the start
-     pad), a "tidy up" button (every toy back in its place) and the way
-     back to the workshop, top right under the gear.
+     pad), a "tidy up" button (every toy back in its place), the garden
+     button (opens the garden's card, src/ui/garden.js; three small
+     pips under it light up with this round's stars) and the way back
+     to the workshop, top right under the gear.
    - the gravity switch: three big planets – Earth, the Moon, Mars –
      the chosen one glows (bottom middle; on the right when upright).
    - a meter: how many squares (reitir) the robot has driven.
@@ -62,13 +64,14 @@ function blockIcon(block) {
  * Build the drive buttons (hidden until the hall shows). onReset() is called by the start-again button, onBack()
  * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button, onTidy() by the tidy-up
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
- * in the picker (0, 1 …).
+ * in the picker (0, 1 …), onGarden() by the garden button.
  * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), boosters(count),
- * horns(count), air(level), plugs(count), placePlug(i, point | null, plugged), cells(levels), cell(i, orka, load, state) }:
+ * horns(count), air(level), plugs(count), placePlug(i, point | null, plugged), cells(levels), cell(i, orka, load, state),
+ * garden(stars) }:
  * input = { forward, turn, arm, claw } from -1 to 1 and boost and horn (0 or 1), kept up to date while buttons are
  * held (the game reads it every physics step).
  */
-export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo }) {
+export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden }) {
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
@@ -84,7 +87,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 </div>
 <div class="corner">
   <button id="back" class="word">${iconSvg('shop')}<span>${T.drive.back}</span></button>
-  <div class="pair"><button id="tidy" aria-label="${T.drive.tidy}">${iconSvg('tidy')}</button><button id="reset" aria-label="${T.drive.reset}">${iconSvg('reset')}</button></div>
+  <div class="pair"><button id="garden" aria-label="${T.garden.open}">${iconSvg('flower')}<span class="gd-round">${iconSvg('star').repeat(3)}</span></button><button id="tidy" aria-label="${T.drive.tidy}">${iconSvg('tidy')}</button><button id="reset" aria-label="${T.drive.reset}">${iconSvg('reset')}</button></div>
 </div>
 <div id="gravity" role="group" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
   `<button class="planet" data-planet="${key}" aria-pressed="false">${iconSvg(key)}<span>${T.planets[key]}</span></button>`).join('')}</div>
@@ -138,6 +141,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   danceButton.addEventListener('click', onDance);
   root.querySelector('#reset').addEventListener('click', onReset);
   root.querySelector('#tidy').addEventListener('click', onTidy);
+  root.querySelector('#garden').addEventListener('click', onGarden);
+  const pips = [...root.querySelectorAll('#garden .gd-round .icon')];
   const planets = [...root.querySelectorAll('.planet')];
   for (const b of planets) b.addEventListener('click', () => onGravity(b.dataset.planet));
   root.querySelector('#back').addEventListener('click', onBack);
@@ -242,6 +247,9 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       c.orka.style.transform = `scaleX(${o / STEPS})`;
       c.load.style.transform = `scaleX(${l / STEPS})`;
     },
+
+    /** Light the garden button's pips for the stars of this round (0–3). */
+    garden(stars) { pips.forEach((pip, i) => pip.classList.toggle('on', i < stars)); },
 
     /** Show the boost button for a robot with boosters (count > 0), or take it away. */
     boosters(count) { boost.hidden = count < 1; },

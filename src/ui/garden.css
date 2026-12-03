@@ -1,0 +1,57 @@
+/* The garden in the test hall (ui/garden.js): its card with the three stars and the big start button, and the "Æ!"
+   bubble over a flower the blade went over. The garden button itself sits with the hall's corner buttons (drive.css). */
+
+/* the card: in the middle of the screen; three rows of stars, the ones he has earned glowing gold */
+#gardenCard {
+  inset: 50% auto auto 50%; translate: -50% -50%; width: min(600px, calc(100vw - 2 * var(--edge))); max-height: calc(100vh - 40px);
+  display: grid; gap: 18px; justify-items: center; padding: 24px 28px 28px; z-index: 6;
+  animation: gd-card .35s cubic-bezier(.3, 1.4, .5, 1);
+}
+@keyframes gd-card { from { opacity: 0; transform: scale(.88); } }
+#gardenCard h2 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 38px; color: #9bea4a; text-shadow: 0 0 14px rgba(120, 230, 80, .45); }
+#gardenCard h2 .icon { width: 54px; height: 54px; }
+.gd-close {
+  position: absolute; right: 12px; top: 12px; width: 80px; height: 80px; min-width: 0; min-height: 0; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; color: var(--cyan-hi); background: none;
+}
+.gd-close .icon { width: 44px; height: 44px; }
+.gd-stars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: 100%; }
+.gd-stars li {
+  display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 14px; padding: 8px 14px; border-radius: 14px;
+  border: 2px solid rgba(63, 216, 255, .25); font: 800 28px/1.2 var(--read); color: var(--text); opacity: .75;
+}
+.gd-pips { display: flex; justify-content: center; color: rgba(159, 240, 255, .35); }
+.gd-pips .icon { width: 46px; height: 46px; margin: 0 -2px; }
+.gd-stars li.on { opacity: 1; border-color: var(--gold); background: rgba(60, 44, 8, .45); box-shadow: inset 0 0 18px rgba(255, 194, 71, .2); }
+.gd-stars li.on .gd-pips { color: var(--gold); filter: drop-shadow(0 0 8px rgba(255, 194, 71, .8)); }
+#gardenGo {
+  display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 104px; padding: 0 40px 0 28px;
+  font: 700 34px var(--title); color: var(--gold); border-color: var(--gold);
+  box-shadow: 0 0 22px rgba(255, 194, 71, .35), inset 0 0 18px rgba(255, 194, 71, .15);
+}
+#gardenGo .icon { width: 62px; height: 62px; }
+body:not([data-place=hall]) #gardenCard { display: none; }
+
+/* "Æ!": a round speech bubble that pops up over the flower, floats up and fades */
+.gd-bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.gd-bubbles b {
+  position: absolute; padding: 6px 18px; border-radius: 26px; background: #fff7e8; color: #c4123a; font: 800 40px/1.1 var(--title);
+  border: 3px solid #c4123a; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); animation: gd-ouch 1.8s ease-out forwards;
+}
+@keyframes gd-ouch {
+  0% { opacity: 0; transform: translate(-50%, -100%) scale(.3); }
+  14% { opacity: 1; transform: translate(-50%, -130%) scale(1.15); }
+  24% { transform: translate(-50%, -125%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -260%) scale(.95); }
+}
+
+/* the garden button, top right with "tidy" and "start again": green, with this round's stars as three small pips */
+#garden {
+  position: relative; width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  color: #9bea4a; border-color: #6fd04a; background: var(--panel); box-shadow: 0 0 18px rgba(120, 230, 80, .3);
+}
+#garden .icon { width: 58px; height: 58px; }
+#garden .gd-round { position: absolute; bottom: -14px; left: 50%; translate: -50% 0; display: flex; gap: 1px; }
+#garden .gd-round .icon { width: 26px; height: 26px; color: rgba(159, 240, 255, .4); filter: drop-shadow(0 1px 2px #000); }
+#garden .gd-round .icon.on { color: var(--gold); filter: drop-shadow(0 0 5px rgba(255, 194, 71, .9)); }

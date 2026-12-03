@@ -37,6 +37,7 @@ export function freshState() {
     lastBackup: '',            // when a grown-up last saved a backup file (ISO time)
     gifts: { opened: [] },     // the ids of the gifts he has opened (src/rewards/gifts.js); an opened gift stays his
     help: freshHelp(),         // Hannes's help: the grown-up's level, resting or not, what he did himself (src/core/help.js)
+    garden: { stars: 0 },      // the most stars he has earned in the test hall's garden, 0–3 (src/sim/garden.js)
   };
 }
 
@@ -82,6 +83,7 @@ export function upgrade(d) {
   // opened gifts: every id-like text is kept, also one this version doesn't know (a save from a newer version)
   if (Array.isArray(d.gifts?.opened)) s.gifts.opened = [...new Set(d.gifts.opened.filter(id => typeof id === 'string' && /^[a-z0-9-]{1,40}$/.test(id)))].slice(0, 400);
   s.help = cleanHelp(d.help);                 // a save from before 0.3.4 has none: the defaults
+  s.garden.stars = Math.round(num(d.garden?.stars, 0, 3, 0));   // a save from before the garden has none: no stars yet
   return s;
 }
 

@@ -54,6 +54,9 @@ export const ICONS = {
   reset: '<path class="thick" d="M38.5 26A14.5 14.5 0 1 1 33 12.6"/><path class="f" d="M36.5 3.5l1.5 14-14-1.5Z"/><circle class="f" cx="24" cy="26" r="4"/>',
   // the test hall's toys: put them all back (three pins standing, with a sparkle); the Geysir's steam
   tidy: `${pin(9)}${pin(22)}${pin(35)}<path class="f" d="M41 1.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z"/>`,
+  // the garden: a flower (round head with petals on a stem with a leaf), and a mower (a dome on a boom, grass under it)
+  flower: `${Array.from({ length: 6 }, (_, i) => `<circle class="f" transform="rotate(${i * 60} 24 17)" cx="24" cy="7.5" r="5"/>`).join('')}<circle cx="24" cy="17" r="5"/><path class="thick" d="M24 26v18"/><path class="f" d="M24 38c-2-6-8-8-13-7 1 5 7 8 13 7Z"/>`,
+  mower: '<path class="thick" d="M6 14h14l6 8"/><path class="f" d="M14 32a14 9 0 0 1 28 0Z"/><path class="thick" d="M10 36h36"/><path d="M14 43l2-5M22 43l2-5M30 43l2-5M38 43l2-5"/>',
   horn: '<circle cx="10" cy="26" r="6"/><path d="M16 23l15-9v24l-15-9Z"/><path class="thick" d="M37 19l6-4M38 26h7M37 33l6 4"/>',
   jet: '<path d="M4 15h13l9 6v6l-9 6H4Z"/><path d="M10 15v18"/><path class="thick" d="M32 24h12M31 14.5l9-4.5M31 33.5l9 4.5"/>',
   steam: '<path d="M7 43h34"/><path class="thick" d="M15 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M24 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M33 36c-4-4.5 4-8 0-12.5s4-8 0-12.5"/>',

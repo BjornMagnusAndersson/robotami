@@ -83,6 +83,15 @@
    robot and lifted with power (the learning report checks a fix by
    it); it hears the rest from what Hannes says. Nothing here reads the
    diary.
+   The garden (Garðsláttur, src/sim/garden.js – it belongs to the hall,
+   so it stays as he left it): every step each mower's blade that spins
+   cuts the grass under it, and a flower it goes over looks shocked
+   ("Æ!"), droops and grows back after a while; Hannes says why (slower,
+   go round). Every star earned makes the flowers sing and is kept in
+   the save (the most he has earned). The garden button opens its card;
+   "Byrja" puts the robot in front of the garden with the grass grown
+   back and the camera behind it – a robot without a mower gets one
+   lent (the game builds a new test drive with it: onLend).
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
@@ -100,6 +109,7 @@ import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
 import { createGrab, GRAB } from '../sim/grab.js';
+import { mowersOf, bladeOf, GARDEN } from '../sim/garden.js';
 import { createPower, heatOf, POWER } from '../sim/power.js';
 import { createRunner, SQUARE } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
@@ -109,6 +119,8 @@ import { createServoGlow } from '../gfx/servoglow.js';
 import { createGadgets } from '../gfx/gadgets.js';
 import { createAim } from '../gfx/aim.js';
 import { createDriveUI } from '../ui/drive.js';
+import { createGardenCard } from '../ui/garden.js';
+import { createRng } from '../core/rng.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 
@@ -138,6 +150,13 @@ const POWER_SAYS = {
   sag: { key: 'powerSag', why: 'powerSagWhy', level: 'warning', icon: 'battery' },
   weak: { key: 'powerWeak', why: 'powerWeakWhy', level: 'warning', icon: 'bolt' },
 };
+// the garden: Hannes's line for each star; a mower over the bed that cuts nothing this many steps (2 s) gets a why;
+// grass clippings and the cutting sound go on this many steps after the last tuft was cut; the camera behind the robot,
+// high enough to look over it into the bed
+const STAR_SAYS = ['mowStar1', 'mowStar2', 'mowStar3'];
+const IDLE_MOWER = 120;
+const CLIPPING = { ticks: 4, snip: 7 };
+const BEHIND = { back: 12, up: 15 };
 const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravityMars' };   // Hannes's fact per world
 // a servo too weak for its load → the stronger one, and Hannes's third step: while its gift is ahead, once it is his
 const STRONGER = { 'servo-disk': { part: 'servo-strong', soon: 'strongServoSoon', now: 'strongServoTry' } };
@@ -147,10 +166,12 @@ const picked = new Map();                            // the servo the arm button
  * Start the test drive in a built hall. physics = the physics module (src/sim/world.js), robotData = a saved robot,
  * hannes = the helper, camera = the camera, orbit = the hall's camera control, onBack() = back to the workshop,
  * calm() = true when motion should be calm (reduced motion: a gentler slow motion), locked(id) = true while part id is
- * still locked in a gift he hasn't opened (src/rewards/gifts.js).
- * Returns { enter(), leave(), frame(dt), still, busy, robotData, dispose() }.
+ * still locked in a gift he hasn't opened (src/rewards/gifts.js), garden = { best: the most stars he has earned in
+ * the garden (0–3), earned(stars): he has earned that many in a round now (kept if more) }, onLend() = his robot has
+ * no mower and he started the garden: the game lends it one (a new test drive, then toGarden(true)).
+ * Returns { enter(), leave(), frame(dt), toGarden(lent), still, busy, robotData, dispose() }.
  */
-export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked }) {
+export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend }) {
   const { STEP, PLANETS } = physics, w = await physics.createWorld();
   w.addStatics(hall.statics);
   const built = buildRobot(robotData, RA.report);
@@ -204,12 +225,21 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /** Every plugged-in cable glows while its source gives power, and goes dark while its fuse rests. */
   function relight() { built.robot.wires.forEach((wire, i) => wires.live(i, sourceOf.get(wire.from)?.live ?? true)); }
 
-  const ui = createDriveUI({ onReset: reset, onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick });
+  // the garden: its grass and flowers (the hall's), this robot's mowers, the card, the clippings' own random numbers
+  const { lawn, lawnLooks } = hall;
+  const mowers = mowersOf(built), blades = mowers.map(() => ({ x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, r: 0 })), cutting = [];
+  const card = createGardenCard({ onGo: () => (mowers.length ? toGarden(false) : onLend()) });
+  const clipRng = createRng('clippings'), chute = new Vector3(), push = new Vector3(), flowerAt = new Vector3();
+  const startSpot = { pos: clearSpot(built, { ...hall.garden.start, pos: [hall.garden.start.pos[0], 0.05, hall.garden.start.pos[2]], area: hall.spawn.area }, hall.statics), yaw: hall.garden.start.yaw };
+
+  const ui = createDriveUI({ onReset: () => reset(), onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick,
+    onGarden: () => card.open(garden.best, lawn.share > 0) });
   ui.plugs(built.robot.wires.length);
   ui.servos(picker ? servos.length : 0);
   ui.cells(power.sources.map(s => s.level));
   ui.boosters(boosters.jets.length);
   ui.horns(gadgets.horns);
+  ui.garden(lawn.stars);
   pick(servo, false);
 
   /** Servo i (0, 1 …) is the one the arm buttons move now: its button and its ring light up. himself = he tapped it. */
@@ -240,6 +270,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     heavyAt: -Infinity, then: [], whyAt: Infinity,    // when Hannes last said "too heavy" or "it leans"; the lines he says next (its why …), the first at step whyAt
     faint: 0, shine: 1,                               // steps a part has worked badly on its power; how bright the robot's lights are (0–1)
     glows: 0,                                         // hot parts glowing in the last frame
+    cutAt: -Infinity, mowIdle: 0, snipAt: -Infinity,  // the last step a tuft was cut; steps a mower over the bed has cut nothing; the last snip sound
   };
   const saidAt = new Map();                             // the consequences Hannes has explained → the step he last did
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
@@ -375,6 +406,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
     grabbed(grab.step());
     if (toys.step(tick)) scored();
+    mow(tick);
     if (geysir.step(bot, w.gravity)) thrown();
     flying();
 
@@ -405,13 +437,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /**
    * Hannes says a consequence (`key`, at `level`) and, a moment later, its why (see WHY) – unless he said the same one
-   * in the last half minute. `why` may be a list: its why and what to try next, each a moment after the one before.
-   * Returns true when he said it.
+   * in the last half minute. `why` may be a list: its why and what to try next, each a moment after the one before;
+   * null when the line says it all. Returns true when he said it.
    */
   function explain(tick, key, why, level, options) {
     if (tick - (saidAt.get(key) ?? -Infinity) < WHY.again) return false;
     saidAt.set(key, tick);
     hannes.say(level, key, options);
+    if (why === null) return true;
     state.then = [why].flat();
     state.whyAt = tick + WHY.after;
     return true;
@@ -535,6 +568,100 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
   }
 
+  /** The screen point over flower i (written into out), or null when it is behind the camera. */
+  function flowerPoint(i, out) {
+    const f = lawn.flowers[i];
+    return toScreen(flowerAt.set(f.x, GARDEN.flower.h, f.z), out);
+  }
+
+  /**
+   * After every step: the garden (src/sim/garden.js). Each mower whose blade spins cuts what it goes over; a flower
+   * hit looks shocked with an "Æ!", Hannes says why (slow down, go round – once in half a minute); a flower grows back
+   * with a pop; a star makes the flowers sing. A mower over the bed that cuts nothing tells why after a while.
+   */
+  function mow(tick) {
+    cutting.length = 0;
+    for (let i = 0; i < mowers.length; i++) if (bladeOf(bot, mowers[i], blades[i])) cutting.push(blades[i]);
+    lawn.step(tick, cutting);
+    for (const e of lawn.events) {
+      if (e.kind === 'cut') state.cutAt = tick;
+      else if (e.kind === 'hit') {
+        lawnLooks.hit(e.i);
+        play('ouch');
+        feel('bump');
+        const at = flowerPoint(e.i, { x: 0, y: 0 });
+        if (at) card.ouch(at);
+        explain(tick, 'mowHit', 'mowHitWhy', 'warning', { icon: 'flower', target: out => flowerPoint(e.i, out) });
+      } else if (e.kind === 'regrow') { lawnLooks.regrow(e.i); play('pop', 0.6); }
+      else starred(e.stars);
+    }
+    idleMower(tick);
+  }
+
+  /**
+   * A mower over the bed that has cut nothing for a while: without power Hannes says so (once, until it is fixed);
+   * spinning but held too high, he says the blade doesn't reach the grass (once in half a minute).
+   */
+  function idleMower(tick) {
+    let over = null;
+    for (const m of mowers) {
+      const t = bot.body(m.key).translation();
+      if (t.x > lawn.x0 && t.x < lawn.x0 + lawn.cols * GARDEN.cell && t.z > lawn.z0 && t.z < lawn.z0 + lawn.rows * GARDEN.cell) over = m;
+    }
+    state.mowIdle = over && tick - state.cutAt > 1 ? state.mowIdle + 1 : 0;
+    if (state.mowIdle !== IDLE_MOWER) return;
+    if (!on(over.n)) {
+      if (!warned.has('mower')) hannes.say('warning', 'noPowerMower', { icon: 'plug', target: plugTarget(over.n) });
+      warned.add('mower');
+    } else if (bot.body(over.key).translation().y >= GARDEN.grass) explain(tick, 'mowHigh', null, 'tip', { icon: 'mower' });
+  }
+
+  /** A star in the garden: the flowers sing, it feels like a win, Hannes cheers, the button's pips light and the save keeps it. */
+  function starred(stars) {
+    ui.garden(stars);
+    card.stars(Math.max(garden.best, stars));
+    lawnLooks.sing();
+    play('sing');
+    feel('win');
+    hannes.say('success', STAR_SAYS[stars - 1], { icon: 'star' });
+    garden.earned(stars);
+  }
+
+  /**
+   * "Byrja" on the garden's card: the grass grows back and every flower stands, the robot stands in front of the garden
+   * looking in, with the camera behind it, and Hannes says what to do – first that a mower was lent, when it was.
+   */
+  function toGarden(lent) {
+    lawn.reset();
+    lawnLooks.show();
+    ui.garden(0);
+    reset(startSpot);
+    const [x, , z] = startSpot.pos, yaw = startSpot.yaw;
+    orbit.place(new Vector3(x - Math.sin(yaw) * BEHIND.back, lift + BEHIND.up, z - Math.cos(yaw) * BEHIND.back));
+    if (lent) {
+      hannes.say('success', 'mowLent', { icon: 'mower' });
+      state.then = ['mowStart'];
+      state.whyAt = state.tick + WHY.after;
+    } else hannes.say('info', 'mowStart', { icon: 'flower' });
+  }
+
+  /**
+   * Every drawn frame while a blade has cut in the last few steps: a bit of grass flies out of each cutting mower's chute
+   * (its smokePoint, thrown out sideways and up), with a leafy snip now and then.
+   */
+  function clippings() {
+    if (loop.tick - state.cutAt > CLIPPING.ticks) return;
+    for (const m of mowers) {
+      const { def } = partOf.get(m.n);
+      partPoint(m.n, def.smokePoint, chute);
+      const b = bot.body(m.key).translation();
+      push.set(chute.x - b.x, 0, chute.z - b.z).setLength(3 + clipRng.next() * 2);
+      push.x += clipRng.range(-1, 1); push.z += clipRng.range(-1, 1); push.y = 3 + clipRng.next() * 3;
+      lawnLooks.clip(chute, push);
+    }
+    if (loop.tick - state.snipAt >= CLIPPING.snip) { state.snipAt = loop.tick; play('snip', 0.5); }
+  }
+
   /** The ball went into the goal: the goal's lights burst, it feels like a win and Hannes cheers. */
   function scored() {
     hall.fx.goal();
@@ -579,12 +706,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.noted = squares;
   }
 
-  /** Put the robot back on its wheels on the start pad, arm up and claw as built, every power source full, the squares counter back to 0. */
-  function reset() {
+  /**
+   * Put the robot back on its wheels on the start pad (or at another spot { pos, yaw }: the garden's), arm up and claw
+   * as built, every power source full, the squares counter back to 0.
+   */
+  function reset(at = spawn) {
     halt();
     noteSquares();
     grab.reset();
-    bot.reset(spawn.pos, spawn.yaw);
+    bot.reset(at.pos, at.yaw);
     limbs.reset();
     boosters.reset();
     geysir.reset();
@@ -708,6 +838,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     gadgets.update(dt * state.pace, power.gains);
     drawToys(alpha);
     drawAim(alpha, dt);
+    if (state.cutAt > loop.tick - 2) lawnLooks.show();   // tufts cut since the last frame
+    clippings();
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));
     ui.squares(Math.floor(state.driven / SQUARE));
     meters();
@@ -730,6 +862,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     /** Back to the workshop: end any dance, tell the diary about the drive, hide the buttons, stop the hum, take away any message about the hall, put out any hot glow. */
     leave() {
       halt();
+      card.close();
       heat(false);
       noteSquares();
       diary.drive(robotData.id, { seconds: state.used * STEP, lift: state.lifted * STEP });
@@ -751,6 +884,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */
     dispose() {
       ui.remove();
+      card.remove();
       gadgets.dispose();
       aim.dispose();
       lights.dispose();
@@ -758,5 +892,6 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       w.dispose();
     },
     frame,
+    toGarden,
   });
 }
