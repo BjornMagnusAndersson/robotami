@@ -47,7 +47,7 @@ const QUARTER = Math.PI / 2;
 const LID_OPEN = -1.95;                  // how far the lid swings back (radians)
 const RISE = 2.2;                        // how high over the rim the token floats
 const PART_FIT = 1.7;                     // a part as a token is made this big (the radius of the ball round it)
-const ROBOT_FIT = 2.2;                    // a whole robot as a token: a little bigger
+const ROBOT_FIT = 2.6;                    // a whole robot as a token: a little bigger
 const SPARKS = 120;
 
 // the opening show, in seconds from the tap: when the lid pops, how long the lid and the token take, when the token

@@ -5,7 +5,7 @@ import { Group } from 'three/webgpu';
 import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, rod, tyre, lathe, ball } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
-import { glow, metal, rubber } from '../gfx/paint.js';
+import { glow, metal, rubber, gem } from '../gfx/paint.js';
 import { PARTS, linkGroup } from './registry.js';
 
 const QUARTER = Math.PI / 2;
@@ -163,17 +163,17 @@ PARTS.add({
 /*
  * Kolkrabbaarmur (tentacle arm, a gift part): a bendy arm like an octopus's – a metal collar with a glowing ring, then
  * a chain of four plump candy segments on round metal knuckles, thinner towards the tip, with a pair of suckers down
- * one side of each. Each segment is its own moving piece on a springy joint (`bend`, src/sim/robot.js) that nothing
+ * one side of each (pale pearl rims round dark cups). Each segment is its own moving piece on a springy joint (`bend`, src/sim/robot.js) that nothing
  * drives: it hangs from the one before it, so the arm curls down under its own weight, more with a tool on its tip,
  * and swings and wobbles when the servo it sits on turns. Only four joints (not dozens), so it costs the physics
  * little. It is built straight, so a claw on its tip points the way the arm does and grabs like one on an arm. The
  * tip has a socket for a claw or anything else. Paint: main = the segments, the collar's neck and the round tip;
- * metal = collar, knuckles, sucker rims, tip plate and bolts.
+ * metal = collar, knuckles, tip plate and bolts.
  */
 const TENTACLE = {
-  base: 0.32,                                 // the collar, under the first knuckle
+  base: 0.45,                                 // the collar and its neck, under the first knuckle
   length: 0.58,                               // each segment, knuckle to knuckle
-  radii: [0.34, 0.3, 0.26, 0.22, 0.18],       // the segments' thickness at each knuckle, from the collar to the tip
+  radii: [0.44, 0.39, 0.34, 0.29, 0.23],      // the segments' thickness at each knuckle, from the collar to the tip
   stiff: [1, 0.75, 0.55, 0.35],               // each knuckle's spring (× a bend's), softer towards the tip
   limits: [-0.7, 0.7],                        // how far a knuckle bends either way (radians)
 };
@@ -193,30 +193,30 @@ const TENTACLE_LINKS = Object.fromEntries(SEGMENTS.map((s, i) => [s.name, {
 /** The collar's shapes (the fixed piece): a metal collar with its light ring, a candy neck up to the first knuckle, bolts. */
 function collarShapes(paint) {
   const g = new Group(), r = TENTACLE.radii[0];
-  g.add(at(roundCylinder(0.44, 0.2, paint.metal, 0.07, 16), 0, 0.1, 0));                // collar
-  g.add(at(cylinder(0.4, 0.03, glow(CYAN, 2), 16), 0, 0.21, 0));                         // its light ring
-  g.add(lathe([[0.36, 0.2], [r * 1.02, 0.26], [r * 0.8, TENTACLE.base]], paint.main, 14));   // neck
-  g.add(bolts([[0.3, 0.2, 0.3], [-0.3, 0.2, 0.3], [0.3, 0.2, -0.3], [-0.3, 0.2, -0.3]], paint.metal, 0.07));
+  g.add(at(roundCylinder(0.5, 0.2, paint.metal, 0.07, 16), 0, 0.1, 0));                 // collar
+  g.add(at(cylinder(0.46, 0.03, glow(CYAN, 2), 16), 0, 0.21, 0));                        // its light ring
+  g.add(lathe([[0.42, 0.2], [r * 1.02, 0.26], [r * 0.8, TENTACLE.base]], paint.main, 14));   // neck
+  g.add(bolts([[0.33, 0.2, 0.33], [-0.33, 0.2, 0.33], [0.33, 0.2, -0.33], [-0.33, 0.2, -0.33]], paint.metal, 0.07));
   return g;
 }
 
 /**
- * Segment s's shapes round its knuckle: the metal knuckle ball, a plump candy body that thins towards the next
- * knuckle, two suckers (a metal rim round a dark rubber cup) down its front (+Z) – and on the last one a round candy
- * tip with a metal plate on its end.
+ * Segment s's shapes round its knuckle: the metal knuckle ball, a plump candy body that overlaps the next one a little
+ * (so the arm reads as one bendy limb) and thins towards it, two suckers (a pearl rim round a dark rubber cup) down its front (+Z) – and on the
+ * last one a round candy tip with a metal plate on its end.
  */
 function segmentShapes(paint, s) {
   const g = new Group(), L = TENTACLE.length, mid = (s.r0 + s.r1) / 2;
-  g.add(ball(s.r0 * 1.04, paint.metal, 10));                                             // knuckle
-  g.add(lathe([[s.r0 * 0.72, 0.04], [s.r0 * 0.98, 0.16 * L], [mid * 1.08, 0.5 * L], [s.r1, 0.86 * L], [s.r1 * 0.7, L - 0.02]], paint.main, 12));
+  g.add(ball(s.r0 * 0.9, paint.metal, 8));                                               // knuckle
+  g.add(lathe([[s.r0 * 0.8, -0.04], [s.r0 * 1.02, 0.12 * L], [mid * 1.1, 0.5 * L], [s.r1 * 1.02, 0.88 * L], [s.r1 * 0.8, L + 0.02]], paint.main, 12));
   for (const k of [0.34, 0.68]) {
     const r = s.r0 + (s.r1 - s.r0) * k;                                                   // the body's thickness there
-    g.add(at(cylinder(r * 0.36, 0.06, paint.metal, 8), 0, k * L, r * 1.02, QUARTER, 0, 0));   // sucker rim
-    g.add(at(cylinder(r * 0.22, 0.07, rubber(), 6), 0, k * L, r * 1.03, QUARTER, 0, 0));      // its cup
+    g.add(at(cylinder(r * 0.42, 0.08, gem('pearl'), 8), 0, k * L, r * 1.04, QUARTER, 0, 0));  // sucker rim (pale, as an octopus's)
+    g.add(at(cylinder(r * 0.26, 0.09, rubber(), 6), 0, k * L, r * 1.05, QUARTER, 0, 0));      // its cup
   }
   if (s === TIP) {
     g.add(at(ball(s.r1 * 1.02, paint.main, 10), 0, L, 0));                                // round tip
-    g.add(at(roundCylinder(0.17, TIP_PLATE, paint.metal, 0.03, 12), 0, TIP_AT - s.y - TIP_PLATE / 2, 0));   // tip plate
+    g.add(at(roundCylinder(0.2, TIP_PLATE, paint.metal, 0.03, 12), 0, TIP_AT - s.y - TIP_PLATE / 2, 0));    // tip plate
   }
   return g;
 }
@@ -224,7 +224,7 @@ function segmentShapes(paint, s) {
 PARTS.add({
   id: 'arm-tentacle', family: 'tool', tab: 'arm', mass: 0.1, power: 'none',
   paint: { main: 'emerald', metal: 'gunmetal', stripe: null },
-  size: [0.9, TIP_AT, 0.9],
+  size: [1.05, TIP_AT, 1.05],
   sockets: [{ id: 'end', pos: [0, TIP_AT, 0], normal: [0, 1, 0], size: 's', link: TIP.name }],
   collider: [{ type: 'cylinder', r: 0.44, h: TENTACLE.base, pos: [0, TENTACLE.base / 2, 0] }],
   links: TENTACLE_LINKS,

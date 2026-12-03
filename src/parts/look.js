@@ -302,15 +302,15 @@ PARTS.add({
  * (they are for looks, not for hitting). On a servo's disk they turn with the arm, like a shoulder. Paint: main = the
  * dome and the spikes; metal = the pad, the spikes' collars and the rivets.
  */
-const SPIKES = [{ x: 0, h: 0.66, lean: 0 }, { x: 0.3, h: 0.46, lean: -0.38 }, { x: -0.3, h: 0.46, lean: 0.38 }];   // place, height, lean out
+const SPIKES = [{ x: 0, h: 0.75, lean: 0 }, { x: 0.32, h: 0.55, lean: -0.42 }, { x: -0.32, h: 0.55, lean: 0.42 }];   // place, height, lean out
 const SPIKE_BASE = 0.27;                   // the spikes stand on the dome this high
 
-/** One spike, h tall from its foot, standing up: a fat round cone with a round tip. */
+/** One spike, h tall from its foot, standing up: a fat, bulging cone with a big round tip – a toy's, not a blade's. */
 function spike(paint, h) {
-  const g = new Group(), tip = 0.075;
-  g.add(lathe([[0.17, 0], [0.16, 0.1 * h], [0.11, 0.5 * h], [0.065, h - tip]], paint.main, 12));
+  const g = new Group(), tip = 0.1;
+  g.add(lathe([[0.2, 0], [0.21, 0.15 * h], [0.17, 0.45 * h], [0.12, 0.75 * h], [0.085, h - tip]], paint.main, 12));
   g.add(at(ball(tip, paint.main, 10), 0, h - tip, 0));                                   // its round tip
-  g.add(at(roundCylinder(0.19, 0.08, paint.metal, 0.03, 12), 0, 0.03, 0));               // its collar
+  g.add(at(roundCylinder(0.23, 0.09, paint.metal, 0.03, 12), 0, 0.03, 0));               // its collar
   return g;
 }
 
@@ -326,10 +326,10 @@ function spikeShapes(paint) {
 
 PARTS.add({
   id: 'shoulder-spikes', family: 'look', mass: 0.15, power: 'none',
-  paint: { main: 'onyx', metal: 'gunmetal', stripe: null },
-  size: [1.15, 0.95, 1.15],
+  paint: { main: 'onyx', metal: 'steel', stripe: null },
+  size: [1.25, 1.05, 1.15],
   sockets: [],
-  collider: [{ type: 'cylinder', r: 0.56, h: 0.3, pos: [0, 0.15, 0] }, { type: 'box', size: [0.95, 0.6, 0.34], pos: [0, 0.6, 0] }],
+  collider: [{ type: 'cylinder', r: 0.56, h: 0.3, pos: [0, 0.15, 0] }, { type: 'box', size: [1.1, 0.75, 0.4], pos: [0, 0.65, 0] }],
   /** The spikes' meshes (no moving pieces). */
   build: look => bakePiece('shoulder-spikes', spikeShapes, look),
 });
@@ -339,30 +339,30 @@ PARTS.add({
  * a row of fat metal rivets round its edge. For a robot's sides, front or top; it has a socket in its middle, so
  * spikes or a light can go on it. Paint: main = the plate and its panel; metal = the rivets; stripe = over the plate.
  */
-const PLATE = { size: /** @type {Vec3} */ ([1.4, 0.16, 1.4]), bevel: 0.07, run: 'z', face: 'y' };   // the plate (and its stripes' zone)
-const PANEL = 0.07;                        // how far the middle panel stands up from the plate
+const PLATE = { size: /** @type {Vec3} */ ([1.4, 0.2, 1.4]), bevel: 0.08, run: 'z', face: 'y' };    // the plate (and its stripes' zone)
+const PANEL = 0.1;                        // how far the middle panel stands up from the plate
 
 /** The plate's shapes: plate, raised panel, rivets round the edge. */
 function plateShapes(paint) {
   const g = new Group(), [w, h] = PLATE.size, edge = w / 2 - 0.15, spots = [];
   g.add(at(roundBox(...PLATE.size, paint.main, PLATE.bevel, 2), 0, h / 2, 0));           // plate
-  g.add(at(roundBox(0.72, PANEL + 0.06, 0.72, paint.main, 0.05, 2), 0, h + PANEL / 2 - 0.03, 0));   // raised panel
+  g.add(at(roundBox(0.8, PANEL + 0.06, 0.8, paint.main, 0.06, 2), 0, h + PANEL / 2 - 0.03, 0));    // raised panel
   for (const t of [-1, -0.5, 0, 0.5, 1]) {
     for (const [x, z] of [[t * edge, edge], [t * edge, -edge], [edge, t * edge], [-edge, t * edge]]) {
       if (!spots.some(p => p[0] === x && p[2] === z)) spots.push([x, h, z]);
     }
   }
-  g.add(bolts(spots, paint.metal, 0.07));
+  g.add(bolts(spots, paint.metal, 0.1));
   return g;
 }
 
 PARTS.add({
   id: 'plate-riveted', family: 'look', mass: 0.3, power: 'none',
-  paint: { main: 'emerald', metal: 'gunmetal', stripe: null },
+  paint: { main: 'emerald', metal: 'steel', stripe: null },
   stripeZones: ['top'],
-  size: [PLATE.size[0], PLATE.size[1] + PANEL + 0.05, PLATE.size[2]],
+  size: [1.4, 0.35, 1.4],                    // the plate, its raised panel and its rivets' heads
   sockets: [{ id: 'face', pos: [0, PLATE.size[1] + PANEL, 0], normal: [0, 1, 0], size: 's' }],
-  collider: [{ type: 'box', size: PLATE.size, pos: [0, PLATE.size[1] / 2, 0] }, { type: 'box', size: [0.72, PANEL, 0.72], pos: [0, PLATE.size[1] + PANEL / 2, 0] }],
+  collider: [{ type: 'box', size: PLATE.size, pos: [0, PLATE.size[1] / 2, 0] }, { type: 'box', size: [0.8, PANEL, 0.8], pos: [0, PLATE.size[1] + PANEL / 2, 0] }],
   /** The plate's meshes (no moving pieces); its stripes lie over the plate. */
   build(look) {
     const g = bakePiece('plate-riveted', plateShapes, look);

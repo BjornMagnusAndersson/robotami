@@ -323,16 +323,19 @@ function feetShapes(paint) {
     g.add(at(cylinder(0.22, 0.04, ring, 10), x, 0.3, 0));                                  // its light ring
     g.add(at(roundBox(FEET.w, 0.2, FEET.d, paint.main, 0.09, 2), x, y - 0.1, 0));          // block
     g.add(at(roundBox(FEET.w - 0.08, 0.16, 0.18, paint.metal, 0.06, 1), x, y - 0.1, FEET.d / 2 - 0.04));   // toe cap
+    g.add(at(box(FEET.w - 0.3, 0.04, 0.03, ring), x, y - 0.1, FEET.d / 2 + 0.055));       // a light slit across the toe
     g.add(at(roundBox(FEET.w + 0.04, FEET.sole, FEET.d + 0.04, paint.metal, 0.03, 1), x, CASTER_H - FEET.sole / 2, 0));   // sole
   }
-  g.add(bolts([[0.27, 0.1, 0.27], [-0.27, 0.1, 0.27], [0.27, 0.1, -0.27], [-0.27, 0.1, -0.27]], paint.metal, 0.07));
+  const spots = [[0.27, 0.1, 0.27], [-0.27, 0.1, 0.27], [0.27, 0.1, -0.27], [-0.27, 0.1, -0.27]];
+  for (const x of [FEET.x, -FEET.x]) for (const dx of [0.26, -0.26]) for (const z of [0.4, -0.4]) spots.push([x + dx, y - 0.2, z]);   // on the blocks
+  g.add(bolts(spots, paint.metal, 0.07));
   return g;
 }
 
 PARTS.add({
   id: 'mover-feet', family: 'mover', mass: 0.5, power: 'none',
-  paint: { main: 'onyx', metal: 'gunmetal', stripe: null },
-  size: [2 * FEET.x + FEET.w + 0.1, CASTER_H, FEET.d + 0.15],
+  paint: { main: 'onyx', metal: 'steel', stripe: null },
+  size: [2.7, CASTER_H, 1.35],                          // both feet, the toes' light slits a little out in front
   sockets: [],
   // the bar, and each foot as one block from its ankle to its sole: smooth metal, it glides (so the weight view counts
   // it as a foot)
