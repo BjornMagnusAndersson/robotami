@@ -164,6 +164,10 @@ export const LAYOUT = {
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
   geysir: GEYSIR,
+  // the flat top of the ramp hill ([x, z] corners) and how high it is; the start pad (middle [x, z], half its width):
+  // where the hall sees a robot up on the hill, or a crate pushed onto the pad (src/sim/feats.js)
+  hill: { min: [RAMP.x - RAMP.width / 2, RAMP.profile[2][0]], max: [RAMP.x + RAMP.width / 2, RAMP.profile[1][0]], height: RAMP.profile[1][1] },
+  pad: PAD,
 };
 
 

@@ -26,6 +26,7 @@ import { T } from '../text/is.js';
 import { byCount } from '../text/count.js';
 import { IDEAS, dayNumber } from './learn.js';
 import { ROOMS, mondayOf } from './diary.js';
+import { TRIED } from '../rewards/wishes.js';
 
 const R = T.report;
 const CLAIMS = ['fixed', 'confirmed', 'known'];
@@ -61,6 +62,8 @@ const count = (pair, n) => fill(byCount(pair, n), { n });
 const times = n => (n === 1 ? R.once : count(R.times, n));
 /** A part's name. */
 const partName = id => T.parts[id] ?? id;
+/** An experiment in words: one of the hall's, or Hannes's wish of the day done ('wish-hill' → "keyrði upp brekkuna (ósk Hannesar)"). */
+const exName = k => R.ex[k] ?? (k.startsWith(TRIED) && R.wishes[k.slice(TRIED.length)] ? fill(R.wishOf, { what: R.wishes[k.slice(TRIED.length)] }) : k);
 
 /** A day as a date, at noon UTC (so a weekday never slips). @param {string} day */
 const dateOf = day => new Date(dayNumber(day) * 86400000 + 43200000);
@@ -111,7 +114,7 @@ function told(e, first) {
 }
 
 /** The things he tried for the first time that day, in words (new parts, a new robot, experiments). @param {DayLine} l */
-const triedOf = l => [...l.new.map(partName), ...(l.robots ? [R.madeRobot] : []), ...l.ex.map(k => R.ex[k] ?? k)];
+const triedOf = l => [...l.new.map(partName), ...(l.robots ? [R.madeRobot] : []), ...l.ex.map(exName)];
 
 /**
  * The story of a day: paragraphs (1–3) of its strongest episodes – the fixes first, strongest first, so it opens with
@@ -262,7 +265,7 @@ export function weekView(book, day, today = day) {
   const ex = [...new Set(lines.flatMap(l => l?.ex ?? []))];
   const tried = [
     ...(sum('robots') ? [sum('robots') > 1 ? count(R.robotsLine, sum('robots')) : R.robotLine] : []), ...(sum('loops') ? [fill(R.loopsLine, { times: times(sum('loops')) })] : []),
-    ...(news.length ? [fill(R.newLine, { parts: andList(news.map(partName)) })] : []), ...(ex.length ? [fill(R.exLine, { what: andList(ex.map(k => R.ex[k] ?? k)) })] : []),
+    ...(news.length ? [fill(R.newLine, { parts: andList(news.map(partName)) })] : []), ...(ex.length ? [fill(R.exLine, { what: andList(ex.map(exName)) })] : []),
   ];
   const moments = lines.map(l => (l ? momentsOf(l) : null));
   const moved = Object.keys(IDEAS).flatMap(k => {

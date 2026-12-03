@@ -150,6 +150,19 @@ export const SONGS = {
     order: 'G',
     end: { chord: 'Cadd9', lead: 'E6' },
   },
+
+  // fanfare: Hannes's wish of the day came true (I – vi – IV – V, a little twinkle that climbs and lands high)
+  wish: {
+    bpm: 136, level: 1, rounds: 1, shift: { arp: 12 },
+    sections: {
+      W: {
+        bars: 1, chords: 'C Am F G', kick: 'x...x...x...x...', hat: '..x...x...x...x.', bass: '1...1...1...1...',
+        pad: 'x---x---x---x---', arp: '1358135813581358', lead: 'G5 . C6 . E6 . C6 . A5 . C6 . D6 - B5 -',
+      },
+    },
+    order: 'W',
+    end: { chord: 'C', lead: 'C6' },
+  },
 };
 
 // the music of each place (the keys of document.body.dataset.place)

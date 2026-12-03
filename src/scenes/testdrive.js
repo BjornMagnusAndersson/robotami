@@ -76,6 +76,10 @@
    in the claw's mouth catch it, draw it to the middle and hold it
    (with a clunk and a flash of the ring) until they open again; its
    weight still pulls on the arm.
+   What the hall sees for sure that he did (src/sim/feats.js: the
+   squares driven, the robot up on the hill, pins down, a goal …) is
+   handed to watch(feats) after every step: Hannes's wish of the day
+   looks there (src/ui/wish.js).
    The play diary (src/core/diary.js) is told of the squares driven, of
    an arm button held on with the arm as far as it goes, of every grab,
    drop and missed grab, of experiments (the Moon or Mars, the Geysir,
@@ -100,8 +104,9 @@ import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
 import { createGrab, GRAB } from '../sim/grab.js';
+import { createFeats } from '../sim/feats.js';
 import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
-import { createRunner, SQUARE } from '../logic/run.js';
+import { createRunner } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
@@ -147,10 +152,11 @@ const picked = new Map();                            // the servo the arm button
  * Start the test drive in a built hall. physics = the physics module (src/sim/world.js), robotData = a saved robot,
  * hannes = the helper, camera = the camera, orbit = the hall's camera control, onBack() = back to the workshop,
  * calm() = true when motion should be calm (reduced motion: a gentler slow motion), locked(id) = true while part id is
- * still locked in a gift he hasn't opened (src/rewards/gifts.js).
+ * still locked in a gift he hasn't opened (src/rewards/gifts.js), watch(feats) = called after every physics step with
+ * what the hall saw him do (src/sim/feats.js).
  * Returns { enter(), leave(), frame(dt), still, busy, robotData, dispose() }.
  */
-export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked }) {
+export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, watch }) {
   const { STEP, PLANETS } = physics, w = await physics.createWorld();
   w.addStatics(hall.statics);
   const built = buildRobot(robotData, RA.report);
@@ -187,6 +193,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const grab = createGrab(w, bot, built, limbs, toys.list), aim = createAim(grab.tools.length);
   hall.scene.add(aim.group);
   const palms = grab.tools.map(t => built.bodies.find(b => b.key === t.palm).node);   // the drawn body each tool's fingers hang on
+  const feats = createFeats({ bot, built, toys: toys.list, grab, layout: hall, step: STEP });   // what the hall sees him do (the odometer too)
   const gripAt = new Vector3(), shellPose = new Object3D();
 
   const wires = createWires(built);
@@ -226,7 +233,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const follow = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), servoAt = new Vector3(), spot = { x: 0, y: 0 };
   const partAt = new Vector3(), toBody = new Matrix4();
   const state = {
-    tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0, dancing: false,
+    tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, dancing: false, planet: 'earth',
     song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
     ground: null, air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,   // ground: the clearance when it stands
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
@@ -245,7 +252,6 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const saidAt = new Map();                             // the consequences Hannes has explained → the step he last did
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
   const noSource = needsBattery(built.robot);           // parts that use power, but no power source at all
-  const last = new Vector3().copy(bot.main.translation());
 
   /** The screen point of world point p (written into out, an { x, y } object), or null when it is behind the camera. */
   function toScreen(p, out) {
@@ -353,7 +359,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (runner.running && !state.dancing && pressing) runner.stop();      // he takes over while the robot tidies up
     if (runner.running) {
       runner.step();
-      if (!runner.running) dance(false);                                 // danced to the end
+      if (!runner.running) { dance(false); feats.note('dance'); }        // danced to the end
     } else {
       const creep = grab.creep ? GRAB.creep : 1;                         // near a toy, or the claw down: he creeps
       drive(input.forward * creep, input.turn * HAND_SPIN * creep, false);
@@ -369,7 +375,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
 
     boost(jets);
-    if (input.horn && !state.honking && gadgets.horns) { gadgets.honk(); feel('honk'); }
+    if (input.horn && !state.honking && gadgets.horns) { gadgets.honk(); feel('honk'); feats.note('honk'); }
     state.honking = !!input.horn;
     if (power.step(bot.work)) regain();                // (the hall is lit everywhere: a solar cell always fills)
     w.step();
@@ -388,14 +394,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     flying();
 
     // a hard hit: the robot loses a lot of speed in one step
-    const p = bot.main.translation(), v = bot.main.linvel(), speed = Math.hypot(v.x, v.z);
+    const v = bot.main.linvel(), speed = Math.hypot(v.x, v.z);
     if (state.speed - speed > BUMP.drop && tick - state.bumpAt > BUMP.ticks) { state.bumpAt = tick; feel('bump'); }
     state.speed = speed;
-
-    // squares driven: the path along the floor, counted in whole squares
-    const along = Math.hypot(p.x - last.x, p.z - last.z);
-    if (along > 0.001) state.driven += along;
-    last.set(p.x, p.y, p.z);
+    feats.step({ planet: state.planet, gains: power.gains, boosting: state.boosting });   // (the squares driven, too)
 
     const r = bot.main.rotation(), up = 1 - 2 * (r.x * r.x + r.z * r.z);      // how much the robot's top points up
     leaning(tick, heavy(tick, up));
@@ -409,6 +411,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       hannes.say('tip', 'tipped', { icon: 'reset', target: pointAt(document.getElementById('reset')) });
     }
     if (up > 0.9) state.told = false;
+    watch(feats);
   }
   const loop = createLoop({ step, hz: 1 / STEP });
 
@@ -562,6 +565,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /** The ball went into the goal: the goal's lights burst, it feels like a win and Hannes cheers. */
   function scored() {
+    feats.note('goal');
     hall.fx.goal();
     feel('win');
     hannes.say('success', 'goal', { icon: 'star' });
@@ -570,6 +574,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /** The Geysir threw the robot up: steam and a whoosh; the first time Hannes says what happened. */
   function thrown() {
     state.thrown = true;
+    feats.note('geysir');
     hall.fx.geysir();
     feel('launch');
     if (!state.steamTold) { hannes.say('info', 'geysir', { icon: 'steam' }); diary.tried('geysir'); }
@@ -588,6 +593,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (!up && state.thrown && Math.abs(bot.main.linvel().y) < 1) state.thrown = false;
     if (state.air !== AIR.ticks || state.thrown) return;
     state.slow = SLOW.seconds;
+    feats.note('air');
     hannes.say('success', 'wow', { icon: 'star' });
   }
 
@@ -599,9 +605,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /** Tell the play diary of the squares driven since it was last told. */
   function noteSquares() {
-    const squares = Math.floor(state.driven / SQUARE);
-    diary.note('squares', '', squares - state.noted);
-    state.noted = squares;
+    diary.note('squares', '', feats.squares - state.noted);
+    state.noted = feats.squares;
   }
 
   /** Put the robot back on its wheels on the start pad, arm up and claw as built, every power source full, the squares counter back to 0. */
@@ -615,8 +620,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     geysir.reset();
     power.reset();
     relight();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, noted: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
-    last.copy(bot.main.translation());
+    feats.reset();
+    Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     play('blip');
   }
 
@@ -633,6 +638,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    */
   function planet(key, tell = true) {
     w.setGravity(PLANETS[key]);
+    state.planet = key;
     ui.gravity(key);
     if (tell) hannes.say('info', PLANET_SAYS[key], { icon: key });
     if (tell && key !== 'earth') diary.tried(key);
@@ -734,7 +740,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     drawToys(alpha);
     drawAim(alpha, dt);
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));
-    ui.squares(Math.floor(state.driven / SQUARE));
+    ui.squares(feats.squares);
     meters();
     heat();
     if (state.dancing) ui.block(runner.block);

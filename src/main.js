@@ -44,6 +44,7 @@ import { createBuild } from './ui/build.js';
 import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
+import { createWish } from './ui/wish.js';
 import { isLocked } from './rewards/gifts.js';
 import { createGarage } from './ui/garage.js';
 import { createZoom } from './ui/zoom.js';
@@ -249,6 +250,8 @@ async function boot() {
 
   // the delivery crate with its gifts (a robot it gives joins the garage); a new gift's materials are made ready before they are shown
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, build, garage, pictures, modes, calm, prepare });
+  // Hannes's wish of the day: its star by the magnifier; the hall and his changes tell it when it is done
+  const wish = createWish({ game, hannes, bench, calm });
 
   // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken from calm, with a fresh
   // explanation or nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the
@@ -272,7 +275,8 @@ async function boot() {
 
   /**
    * The opening show is over (skipped = he cut it short with a tap): the workshop's buttons appear, and Hannes's
-   * first tips follow – the crate, when a gift is waiting in it, then the test button.
+   * first tips follow – the crate, when a gift is waiting in it, then the test button, or (once he knows it) the
+   * wish of the day.
    */
   function showOver(skipped) {
     $('skip').hidden = true;
@@ -281,7 +285,10 @@ async function boot() {
     if (!skipped) { hannes.say('success', 'assembled', { icon: 'robot' }); playFanfare('built'); }
     placeMusic('shop');                                  // the workshop radio (after the fanfare)
     setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
-    setTimeout(() => { if (here === places.shop && !modes.now && !delivery.count) hannes.tip('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+    setTimeout(() => {
+      if (here !== places.shop || modes.now || delivery.count) return;
+      if (!hannes.tip('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) })) wish.arrived();
+    }, 7000);
   }
 
   let pace = paceFor(0);                                // how calmly the place is drawn right now (core/pace.js)
@@ -339,7 +346,7 @@ async function boot() {
     hall.drive?.dispose();
     /** True while part id is still in a gift he hasn't opened. */
     const locked = id => isLocked(game.state.gifts.opened, 'part', id);
-    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked });
+    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked, watch: wish.hall });
   }
 
   /**
@@ -369,6 +376,7 @@ async function boot() {
     } else hannes.say('warning', 'hallClosed');
     await veil(false);
     moving = false;
+    if (here === places.shop) wish.arrived();             // (the wish of the day, if he hasn't heard it yet today)
   }
 
   const timer = new Timer(), idle = createIdle(camera);
