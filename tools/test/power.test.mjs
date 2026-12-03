@@ -1,10 +1,13 @@
 /* The power model (src/sim/power.js) and what it does to robots in physics:
-   - pure: capacity (sag, the fuse that rests and comes back), energy (runs down, sleeps, fills up, "start again"),
-     strength (too weak, fine, too strong: turbo, sparks, a rest), two sources sharing, a solar cell in light and shade,
-     the burst block, unplugged wires, the same steps twice;
-   - in physics (D-064: the lessons' jobs can be done): too many motors on one battery box drive visibly slower, and a
-     power pack or a second battery fixes it; the lightning pack on the starter's wheels is turbo, then sparks, then
-     works again; a flipper flips a crate on the battery box and on the burst block, which then needs to fill up;
+   - pure: capacity (sag, the fuse that rests and comes back), energy (runs down, is tired – a crawl, fills up while
+     nothing is asked, "start again"; how many minutes a battery box and a power pack last), strength (too weak, fine,
+     too strong: turbo while it warms, then it runs hot and cools a moment), two sources sharing, a solar cell in light
+     and shade, the burst block, unplugged wires, the same steps twice;
+   - in physics (D-064: the lessons' jobs can be done): the starter drives about 4 minutes on its battery box, then
+     crawls, and a few seconds of standing still bring it back (D-076); too many motors on one battery box drive
+     visibly slower, and a power pack or a second battery fixes it; the lightning pack on the starter's wheels is
+     turbo, then runs hot, cools, and works again; a flipper flips a crate on the battery box and on the burst block,
+     which then needs a rest;
    - the starter robot and every example robot (tools/builds.mjs) work on their battery box without sagging. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +19,7 @@ import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { createLimbs } from '../../src/sim/limbs.js';
 import { createBoosters } from '../../src/sim/boost.js';
-import { createPower, POWER } from '../../src/sim/power.js';
+import { createPower, heatOf, POWER } from '../../src/sim/power.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 
 // a part that wants strong power (⚡⚡), to test "too weak": the catalogue has none yet
@@ -87,21 +90,28 @@ test('capacity: far over it for half a second the fuse rests, for three seconds,
   assert.deepEqual([...pack.gains.values()], [1, 1, 1, 1]);
 });
 
-test('energy: a source runs down while its parts work, sleeps when empty, fills up at rest and wakes; "start again" fills it', () => {
+test('energy: a source runs down while its parts work, is tired when empty (they crawl), fills up while nothing is asked and is fresh again; "start again" fills it', () => {
   const power = createPower(robotOf(['power-aa'], ['chassis-car3'], [[1, 2]])), s = power.sources[0];
-  const lasts = AA.energy * POWER.orka / 2;                // steps of full driving (2 bolts): 2½ minutes
-  assert.equal(lasts, 9000);
+  const lasts = AA.energy * POWER.orka / 2;                // steps of full driving (2 bolts): 4 minutes
+  assert.equal(lasts, 4 * 60 * 60);
   assert.deepEqual(run(power, lasts - 1, [2]), []);
   assert.ok(s.left > 0 && s.left <= 2 && power.gains.get(2) === 1, 'it works fully to the last drop');
   assert.deepEqual(run(power, 1, [2]), ['empty 1']);
-  assert.equal(power.gains.get(2), 0);
-  assert.equal(power.users[0].state, 'rest');
-  // asleep it fills up whether he holds the button or not, and wakes with a fifth: 0.2 × 30 s
+  assert.equal(power.gains.get(2), POWER.tired, 'empty: the car crawls at a quarter of its speed');
+  assert.equal(power.users[0].state, 'tired');
+  assert.ok(s.live && s.tired, 'the battery still gives a trickle');
+  // tired, it never fills while he holds the button: a minute of crawling changes nothing
+  assert.deepEqual(run(power, 3600, [2]), []);
+  assert.equal(s.left, 0);
+  assert.equal(power.gains.get(2), POWER.tired);
+  // standing still it fills up and is fresh again with a tenth: 0.1 × 30 s = 3 s
   const nap = POWER.wake * AA.refill * 60;
-  assert.deepEqual(run(power, nap - 1, [2]), []);
-  assert.deepEqual(run(power, 1, [2]), ['awake 1']);
+  assert.equal(nap, 180);
+  assert.deepEqual(run(power, nap - 1, []), []);
+  assert.deepEqual(run(power, 1, []), ['awake 1']);
   run(power, 1, [2]);
-  assert.equal(power.gains.get(2), 1, 'and drives on');
+  assert.equal(power.gains.get(2), 1, 'and drives on at full speed');
+  assert.equal(power.users[0].state, 'ok');
   // resting fills it all the way (and never past full); working stops the filling
   run(power, AA.refill * 60, []);
   assert.equal(s.left, s.full);
@@ -109,10 +119,24 @@ test('energy: a source runs down while its parts work, sleeps when empty, fills 
   assert.equal(s.left, s.full - 200);
   // "start again": full at once, even from empty
   run(power, lasts, [2]);
-  assert.ok(s.asleep);
+  assert.ok(s.tired);
   power.reset();
   run(power, 1, [2]);
-  assert.ok(s.live && s.left === s.full - 2 && power.gains.get(2) === 1);
+  assert.ok(s.live && !s.tired && s.left === s.full - 2 && power.gains.get(2) === 1);
+});
+
+test('energy: a big build (4-wheeler + servo, 4 bolts) lasts 2 minutes on the battery box and twice that on the power pack', () => {
+  /** Minutes until the source runs empty with every part working fully. */
+  const minutes = source => {
+    const power = createPower(robotOf([source], ['chassis-car4', 'servo-disk'], [[1, 2], [1, 3]]));
+    for (let i = 1; i < 60 * 60 * 10; i++) {
+      power.step(() => 1);
+      if (power.events.some(e => e.kind === 'empty')) return i / 3600;
+    }
+    return Infinity;
+  };
+  assert.equal(minutes('power-aa'), 2);
+  assert.equal(minutes('power-pack'), 4);
 });
 
 test('strength: too weak a source → the part works weakly; the same or one step stronger → fully', () => {
@@ -132,18 +156,26 @@ test('strength: too weak a source → the part works weakly; the same or one ste
   }
 });
 
-test('strength: two steps too strong is turbo, then sparks and a rest – and then it works again; short uses never spark', () => {
-  const power = createPower(robotOf(['power-lightning'], ['servo-disk'], [[1, 2]]));
-  assert.equal(power.users[0].state, 'hot');
-  assert.deepEqual(run(power, POWER.heat - 1, [2]), []);
+test('strength: two steps too strong is turbo while it warms up, then it runs hot and cools for 2 s – and then it works again; short uses never overheat', () => {
+  const power = createPower(robotOf(['power-lightning'], ['servo-disk'], [[1, 2]])), u = power.users[0];
+  assert.equal(u.state, 'hot');
+  assert.equal(heatOf(u), 0, 'cold at first');
+  assert.deepEqual(run(power, POWER.heat / 2, [2]), []);
+  assert.equal(heatOf(u), 0.5, 'warming up while it works');
+  assert.deepEqual(run(power, POWER.heat / 2 - 1, [2]), []);
   assert.equal(power.gains.get(2), POWER.turbo, 'turbo while it lasts');
-  assert.deepEqual(run(power, 1, [2]), ['spark 2']);
+  assert.deepEqual(run(power, 1, [2]), ['overheat 2']);
   assert.equal(power.gains.get(2), 0);
-  assert.deepEqual(run(power, POWER.cool - 1, [2]), [], 'it cools for 5 s');
-  assert.equal(power.users[0].state, 'rest');
+  assert.equal(heatOf(u), 1, 'as hot as it gets');
+  assert.equal(POWER.cool, 120);
+  assert.deepEqual(run(power, POWER.cool / 2, [2]), []);
+  assert.equal(heatOf(u), 0.5, 'cooling down');
+  assert.deepEqual(run(power, POWER.cool / 2 - 1, [2]), [], 'it cools for 2 s');
+  assert.equal(u.state, 'rest');
   assert.deepEqual(run(power, 1, [2]), ['cooled 2']);
   assert.equal(power.gains.get(2), POWER.turbo, 'and works again');
-  // half a second on, half a second off: it cools in between and never sparks
+  assert.equal(heatOf(u), 1 / POWER.heat, 'from cold');
+  // half a second on, half a second off: it cools in between and never overheats
   power.reset();
   const kinds = [];
   for (let i = 0; i < 20; i++) kinds.push(...run(power, 30, [2]), ...run(power, 30, []));
@@ -167,6 +199,14 @@ test('two sources: a part on both asks each for half and takes the stronger stre
   shared.plug([{ from: 1, to: 3 }]);
   run(shared, 1, [3]);
   assert.equal(shared.gains.get(3), 0.5, 'the pack unplugged: only the box\'s ⚡');
+  // two battery boxes on one car, one of them empty: the full one carries it at full speed, the empty one rests and fills
+  const spare = createPower(robotOf(['power-aa', 'power-aa'], ['chassis-car3'], [[1, 3], [2, 3]])), [empty, full] = spare.sources;
+  empty.left = 1;
+  assert.deepEqual(run(spare, 1, [3]), ['empty 1']);
+  run(spare, 60, [3]);
+  assert.deepEqual(spare.sources.map(s => s.load), [0, 2]);
+  assert.equal(spare.gains.get(3), 1, 'no crawl while a fresh battery is wired too');
+  assert.ok(empty.left > 0 && full.left === full.full - 2 * 61 + 1, 'the empty one fills, the full one pays');
 });
 
 test('wires: a part works only while a plugged-in wire from a source reaches it', () => {
@@ -202,11 +242,11 @@ test('the solar cell never runs down in the light, runs down in the shade and wa
 test('the burst block gives a great deal at once for a moment, then fills up again in seconds', () => {
   const power = createPower(robotOf(['power-burst'], ['flipper', 'chassis-car4', 'mover-wheel-big', 'mover-wheel-big'], [[1, 2], [1, 3], [1, 4], [1, 5]]));
   const all = [2, 3, 4, 5], lasts = PARTS.get('power-burst').energy * POWER.orka / 9;    // 2 + 3 + 2 + 2 = 9 bolts: 8 steps
-  assert.deepEqual(run(power, lasts - 1, all).filter(k => k !== 'spark 2'), [], 'nine bolts at once: no sag, no fuse');
+  assert.deepEqual(run(power, lasts - 1, all), [], 'nine bolts at once: no sag, no fuse');
   assert.ok(run(power, 2, all).includes('empty 1'));
   const filling = run(power, 3 * 60, []);
-  assert.deepEqual(filling.filter(k => k.endsWith(' 1')), ['awake 1'], 'awake again within a second');
-  assert.equal(power.sources[0].left, power.sources[0].full, 'and full in three');
+  assert.deepEqual(filling.filter(k => k.endsWith(' 1')), ['awake 1'], 'fresh again within a second');
+  assert.ok(power.sources[0].full - power.sources[0].left < 1e-9, 'and full in three');
 });
 
 test('the same steps give the same result, and a step makes nothing new when nothing happens', () => {
@@ -218,7 +258,7 @@ test('the same steps give the same result, and a step makes nothing new when not
       power.step(n => ((i >> n) & 1 ? 1 : (i % 7) / 7));
       log.push(...power.events.map(e => `${i} ${e.kind} ${e.n}`));
     }
-    return JSON.stringify([log, power.sources.map(s => [s.left, s.rest, s.asleep]), [...power.gains]]);
+    return JSON.stringify([log, power.sources.map(s => [s.left, s.rest, s.tired]), [...power.gains]]);
   };
   assert.equal(play(), play());
   const power = createPower(starterRobot()), events = power.events, gains = power.gains;
@@ -266,6 +306,32 @@ async function rig(data) {
   };
 }
 
+test('in physics: the starter on full speed nonstop drives about 4 minutes on its battery box, then crawls; 3 s of standing still bring it back (D-076)', async () => {
+  const r = await rig(starterRobot()), s = r.power.sources[0];
+  const speed = () => Math.hypot(r.bot.main.linvel().x, r.bot.main.linvel().z);
+  let seconds = 0;
+  for (let way = 1; !r.kinds.includes('empty') && seconds < 600; way = -way, seconds += 10) r.drive(10, way);   // back and forth
+  assert.ok(r.kinds.includes('empty'));
+  // when: the battery box's energy over the car's 2 bolts (it ran empty in the last 10 s stretch)
+  const lasts = AA.energy * POWER.orka / 2 / 60;
+  assert.ok(seconds >= lasts && seconds - 10 < lasts, `empty after ${lasts} s of driving (in the stretch up to ${seconds} s)`);
+  const other = await rig(starterRobot());
+  other.drive(1, 1);
+  const fresh = other.drive(1, 1);                         // a fresh one's speed (units in a second)
+  r.drive(2, 1);                                           // still holding the button: it crawls on
+  const tired = r.drive(1, 1);
+  console.log(`  full speed ${fresh.toFixed(1)} units/s for ${lasts / 60} minutes, then a crawl at ${tired.toFixed(1)} units/s (${(tired / fresh * 100).toFixed(0)} %)`);
+  assert.ok(tired > 0.15 * fresh && tired < 0.35 * fresh, 'tired: it crawls at about a quarter of its speed – it never just stops');
+  assert.ok(s.tired && r.kinds.filter(k => k === 'empty').length === 1, 'and stays tired while he drives on');
+  r.drive(2.9, 0);
+  assert.ok(s.tired, 'standing still a little under 3 s: not yet');
+  r.drive(0.2, 0);
+  assert.ok(!s.tired && r.kinds.includes('awake'), 'about 3 s: fresh again');
+  r.drive(1, 1);
+  const again = r.drive(1, 1);
+  assert.ok(again > 0.9 * fresh, `and off at full speed (${again.toFixed(1)} units/s)`);
+});
+
 test('in physics: too many motors on one battery box drive visibly slower; a power pack or a second battery fixes it (lesson 65)', async () => {
   const went = {};
   for (const [name, make] of Object.entries({ box: POWER_BUILDS.hungryCar, pack: POWER_BUILDS.packCar, two: POWER_BUILDS.twoBoxCar })) {
@@ -280,18 +346,18 @@ test('in physics: too many motors on one battery box drive visibly slower; a pow
   assert.ok(went.box > 0.3 * went.pack, 'but it still drives');
 });
 
-test('in physics: the lightning pack on the starter\'s wheels is turbo, then sparks, a rest, and it drives again (lesson 64)', async () => {
+test('in physics: the lightning pack on the starter\'s wheels is turbo, then runs hot, cools a moment, and it drives again (lesson 64)', async () => {
   const box = await rig(starterRobot()), bolt = await rig(POWER_BUILDS.lightningCar());
   const plain = box.drive(1.4, 1), turbo = bolt.drive(1.4, 1);
   assert.deepEqual(bolt.kinds, [], 'not yet');
   assert.ok(turbo > plain * 1.08, `turbo: ${turbo.toFixed(1)} against ${plain.toFixed(1)} units`);
   bolt.drive(0.2, 1);
-  assert.deepEqual(bolt.kinds, ['spark']);
-  bolt.drive(1.5, 1);
+  assert.deepEqual(bolt.kinds, ['overheat']);
+  bolt.drive(1.2, 1);
   const speed = () => Math.hypot(bolt.bot.main.linvel().x, bolt.bot.main.linvel().z);
   assert.ok(speed() < 0.5, 'it stands still while the wheels cool');
-  bolt.drive(4.5, 1);
-  assert.ok(bolt.kinds.includes('cooled') && speed() > 5, 'and drives again by itself');
+  bolt.drive(2, 1);
+  assert.ok(bolt.kinds.includes('cooled') && speed() > 5, 'and drives again by itself, within 2 s of running hot');
   assert.ok(bolt.upright() > 0.9 && box.upright() > 0.9);
   assert.deepEqual(box.kinds, [], 'the battery box: nothing ever happens');
 });
@@ -303,14 +369,14 @@ test('in physics: a flipper flips on the battery box and on the burst block; the
     const out = Math.abs(r.bot.angle(plate.key));
     assert.ok(out > 1.3, `${source}: the flipper is out (${out.toFixed(2)} rad)`);
     if (source === 'power-burst') {
-      // a flip takes a good part of what the block holds: flipping on and on empties it within seconds; it wakes by
-      // itself, and after three seconds of rest it is full again
+      // a flip takes a good part of what the block holds: flipping on and on empties it within seconds (then the
+      // flipper only crawls); a moment of rest makes it fresh again, and after three seconds it is full
       const s = r.power.sources[0];
       let i = 0;
       r.drive(3, 0, () => r.limbs.reach('arm', Math.floor(i++ / 12) % 2 ? Infinity : 0, plate.key));
-      assert.ok(r.kinds.includes('empty') && r.kinds.includes('awake'), 'it runs out, and wakes again');
+      assert.ok(r.kinds.includes('empty') && s.tired, 'it runs out');
       r.drive(3.2, 0);
-      assert.equal(s.left, s.full);
+      assert.ok(r.kinds.includes('awake') && s.left === s.full, 'resting, it is fresh again and fills up');
     } else assert.deepEqual(r.kinds, []);
   }
 });

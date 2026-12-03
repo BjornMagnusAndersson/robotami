@@ -154,6 +154,15 @@ export const SOUNDS = {
       tone(ac, out, t + 0.08, { type: 'sawtooth', f0: 1400, f1: 120, glide: 0.45, peak: 0.1, decay: 0.5, lowpass: 2600 });
     },
   },
+  // a part runs hot (too strong a source): a soft hiss, like a drop on a hot pan, with a few crackles
+  sizzle: {
+    len: 0.5,
+    /** A falling hiss + three small crackles. */
+    play(ac, out, t) {
+      noise(ac, out, t, { type: 'highpass', freq: 5200, to: 2400, q: 0.6, peak: 0.1, attack: 0.02, decay: 0.45 });
+      for (let i = 0; i < 3; i++) noise(ac, out, t + 0.04 + i * 0.07, { freq: 4200 - i * 600, q: 5, peak: 0.07, decay: 0.025 });
+    },
+  },
   // the power sags or a battery is empty: a motor winding down, sleepily
   droop: {
     len: 0.7,

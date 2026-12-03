@@ -35,9 +35,9 @@ export const T = {
     powerFuseWhy: 'Of mikið í einu. Bættu við rafhlöðu.', // CHECK  the why: "too much at once. Add a battery."
     powerWeak: 'Þessi hluti er máttlaus.',          // CHECK  "this part is feeble" (its source's ⚡ is lower than the part's)
     powerWeakWhy: 'Hann þarf sterkari rafhlöðu.',   // CHECK  the why: "it needs a stronger battery"
-    powerHot: 'Neistar! Of sterkt rafmagn.',        // CHECK  "sparks! the power is too strong" (a source two ⚡ over the part: it rests for 5 s; lesson 64)
+    powerHot: 'Heitt! Of sterkt rafmagn.',          // CHECK  "hot! the power is too strong" (a source two ⚡ over the part: turbo, then it runs hot and cools for 2 s; lesson 64)
     powerHotWhy: 'Veikari rafhlaða passar betur.',  // CHECK  the why: "a weaker battery fits better"
-    powerEmpty: 'Rafhlaðan er tóm. Zzz …',          // CHECK  "the battery is empty. Zzz…" (it sleeps until it has filled up a little)
+    powerEmpty: 'Rafhlaðan er tóm. Stoppaðu smá!',  // CHECK  "the battery is empty. Stop for a bit!" (its parts crawl until the robot has stood still ~3 s)
     powerEmptyWhy: 'Hún fyllist þegar vélmennið hvílist.', // CHECK  the why: "it fills up while the robot rests"
     powerEmptySolar: 'Sólarsellan safnar ljósi. Bíddu aðeins.', // CHECK  the why for a solar cell: "the solar cell gathers light. Wait a little."
     tipped: 'Valt! Ýttu á hringinn til að reisa.', // CHECK  the robot lies on its side (the start-again button)
@@ -400,7 +400,7 @@ export const T = {
       sag: 'Of margir hlutar á einni rafhlöðu (allt varð hægt)', // CHECK  "too many parts on one battery (everything got slow)"
       fuse: 'Öryggið sló út (allt of mikið í einu)', // CHECK  "the fuse tripped (far too much at once)"
       empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
-      hot: 'Neistar: of sterkt rafmagn fyrir hlut', // CHECK  "sparks: too strong power for a part"
+      hot: 'Hlutur hitnaði: of sterkt rafmagn fyrir hann', // CHECK  "a part got hot: too strong power for it"
       tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
       grabMiss: 'Greip í tómt þrisvar í röð: {what}', // CHECK  "grabbed at nothing three times in a row: …" (a toy was in reach)
       helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
@@ -569,7 +569,7 @@ export const T = {
       wire: { name: 'Vír ber rafmagn', about: 'rafmagn', lesson: 'hlutur virkar bara ef vír liggur til hans frá rafhlöðu', then: 'og þá virkaði hann', ask: ['„Hvernig fær hjólið rafmagn?“', 'Ef hann bendir á vírinn frá rafhlöðunni hefur hann skilið það.'] }, // CHECK
       armLoad: { name: 'Þungi langt úti á armi', about: 'þunga á armi', lesson: 'þungi langt úti á armi er erfiðari fyrir servóið', then: 'og þá lyfti það', ask: ['„Af hverju er auðveldara að lyfta með stuttum armi?“', 'Prófið saman: haldið á bók með beinum handlegg og svo nær ykkur.'] }, // CHECK
       energy: { name: 'Orka tæmist og fyllist', about: 'rafmagn', lesson: 'stærri rafhlaða endist lengur', then: 'og þá entist það lengur', ask: ['„Hvað gerist þegar rafhlaðan tæmist?“', 'Ef hann segir að hún fyllist aftur í hvíld hefur hann tekið eftir því.'] }, // CHECK
-      powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hættu neistarnir', ask: ['„Af hverju komu neistar?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
+      powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
     },
     problems: {
       tipped: 'Það valt í prófunarsalnum',          // CHECK  "it tipped over in the test hall"
@@ -579,7 +579,7 @@ export const T = {
       noPower: 'Hlutur fékk ekki rafmagn',          // CHECK  "a part got no power" (noPower…, needWire…)
       tooHeavy: 'Armurinn réð ekki við þungann',    // CHECK  "the arm couldn't manage the weight"
       powerEmpty: 'Rafhlaðan tæmdist',              // CHECK  "the battery ran empty"
-      powerHot: 'Neistar flugu – of sterkt rafmagn', // CHECK  "sparks flew – too strong power"
+      powerHot: 'Hlutur hitnaði – of sterkt rafmagn', // CHECK  "a part got hot – too strong power"
     },
     // how he fixed it ({h}: see above)
     how: {

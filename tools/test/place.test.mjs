@@ -111,7 +111,7 @@ test('paint of a new part: the colours of the part it goes on; a power source ke
 });
 
 test('info card facts: weight with the moving pieces, its ⚡, whether it uses or gives power, its Afl and Orka', () => {
-  assert.deepEqual(factsOf(PARTS.get('power-aa')), { weight: 0.8, level: 1, power: 'gives', afl: 5, orka: 5 });
+  assert.deepEqual(factsOf(PARTS.get('power-aa')), { weight: 0.8, level: 1, power: 'gives', afl: 5, orka: 8 });
   assert.deepEqual(factsOf(PARTS.get('brain')), { weight: 0.8, level: 1, power: 'none', afl: null, orka: null });
   assert.deepEqual(factsOf(PARTS.get('power-solar')), { weight: 0.4, level: 1, power: 'gives', afl: 1.5, orka: Infinity }, 'a solar cell never runs out in the light');
   assert.equal(factsOf(PARTS.get('servo-disk')).afl, 1, 'a part that uses power: what it uses while it works');
