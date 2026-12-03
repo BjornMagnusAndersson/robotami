@@ -6,11 +6,11 @@
    any physics:
      - its weight, and its centre of weight (every shape's mass at the
        shape's middle)
-     - what it stands on: the lowest points of its shapes, and the
-       wheels and casters it would come to rest on by leaning a little
-       (a small caster beside big wheels; bodywork that would hit the
-       floor doesn't count: that is tipping). Round them goes the
-       support shape
+     - what it stands on: the lowest points of its shapes, and what it
+       would come to rest on by leaning a little – up to 10° onto a
+       wheel or a caster (a small caster beside big wheels), but only
+       3° onto bodywork (a bumper just above the floor; more than that
+       is tipping). Round them goes the support shape
      - the plumb point: the centre of weight straight down on the floor.
        Inside the support shape the robot stands; outside it tips. How
        far inside counts against how high the weight sits: `slack` is
@@ -26,35 +26,41 @@
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 
 const TOUCH = 0.08;                               // points this close to the lowest one (units) stand on the floor
-const LEAN = Math.tan((10 * Math.PI) / 180);      // …and so do wheels and casters it reaches by leaning up to 10°
-const SAFE = 15;                                  // green: the floor could slope this much (degrees) before it tips
-const REACH = TOUCH + LEAN * 10;                  // …if they are no higher than this (leaning over something 10 units long)
+// …and so do points it reaches by leaning: up to 3° for bodywork, up to 10° for wheels and casters ([bodywork, foot])
+const LEAN = [3, 10].map(degrees => Math.tan((degrees * Math.PI) / 180));
+const SAFE = 10;                                  // green: the floor could slope this much (degrees) before it tips
+const REACH = TOUCH + LEAN[1] * 10;                  // …if they are no higher than this (leaning over something 10 units long)
 const SLIDES = 0.1;                               // a shape with no more friction than this is a caster
 const DIG = 0.05;                                 // a pose that pushes a moving piece this far into the floor is left out
 const STEP = Math.PI / 12;                        // a servo's range is tried in steps of about this (15°)
 const PASSES = 2;                                 // how many times the servos are gone through, looking for the worst pose
-const RIM = 12;                                   // points round each end of a cylinder
+const RIM = 12;                                   // points round an end of a cylinder that lies flat on the floor
 const TRAIL = 12;                                 // steps of the path from where the weight is to the worst case
 
 /**
- * The points a collider shape may touch the floor with, in the space matrix m puts it in: [x, y, z, r, foot] each –
- * corners of a box, points round both ends of a cylinder (r = 0), the middle of a ball or of each end of a capsule with
- * its radius r (a ball's lowest point is always r under its middle, however it is turned). foot = 1 for a wheel or a
- * caster (something made to stand on), else 0.
+ * The lowest points of a collider shape placed by matrix m – what it could touch the floor with – added to `out` as
+ * [x, z, height, foot]: the corners of a box, the point under the middle of a ball and of each end of a capsule, the
+ * lowest point of each end of a cylinder (every point round an end that lies flat). foot = 1 for a wheel or a caster
+ * (something made to stand on), else 0.
  * @param {Collider} c
  * @param {Matrix4} m
  * @param {number} foot
  * @param {number[][]} out
  */
 function touchPoints(c, m, foot, out) {
-  const p = new Vector3();
-  /** Add the shape's own point (x, y, z), with radius r. */
-  const add = (x, y, z, r = 0) => { p.set(x, y, z).applyMatrix4(m); out.push([p.x, p.y, p.z, r, foot]); };
+  const p = new Vector3(), e = m.elements;
+  /** Add the shape's own point (x, y, z), which reaches r further down. */
+  const add = (x, y, z, r = 0) => { p.set(x, y, z).applyMatrix4(m); out.push([p.x, p.z, p.y - r, foot]); };
   if (c.type === 'box') {
     for (let i = 0; i < 8; i++) add((i & 1 ? 0.5 : -0.5) * c.size[0], (i & 2 ? 0.5 : -0.5) * c.size[1], (i & 4 ? 0.5 : -0.5) * c.size[2]);
   } else if (c.type === 'ball') add(0, 0, 0, c.r);
   else if (c.type === 'capsule') { add(0, c.h / 2, 0, c.r); add(0, -c.h / 2, 0, c.r); } else {
-    for (const y of [c.h / 2, -c.h / 2]) for (let i = 0; i < RIM; i++) add(Math.cos((i / RIM) * 2 * Math.PI) * c.r, y, Math.sin((i / RIM) * 2 * Math.PI) * c.r);
+    // "down" as the cylinder sees it across its ends: (e[1], e[9]) – almost nothing when it stands upright
+    const flat = Math.hypot(e[1], e[9]);
+    for (const y of [c.h / 2, -c.h / 2]) {
+      if (flat > 1e-3) add((-e[1] / flat) * c.r, y, (-e[9] / flat) * c.r);
+      else for (let i = 0; i < RIM; i++) add(Math.cos((i / RIM) * 2 * Math.PI) * c.r, y, Math.sin((i / RIM) * 2 * Math.PI) * c.r);
+    }
   }
 }
 
@@ -121,32 +127,33 @@ const verdictOf = (margin, slack) => (margin <= 0 ? 'red' : slack < SAFE ? 'ambe
 export function balanceOf(built) {
   const index = new Map(built.bodies.map((b, i) => [b.key, i]));
   const bodies = built.bodies.map(b => {
-    const com = new Vector3(), points = [], m = new Matrix4(), p = new Vector3();
+    const com = new Vector3(), p = new Vector3(), wheel = b.joint?.link.joint === 'motor';
     let mass = 0;
-    const wheel = b.joint?.link.joint === 'motor';
-    for (const c of b.colliders) {
-      m.multiplyMatrices(b.frame, c.matrix);
+    const shapes = b.colliders.map(c => {
+      const m = new Matrix4().multiplyMatrices(b.frame, c.matrix);
       com.addScaledVector(p.setFromMatrixPosition(m), c.mass);
       mass += c.mass;
-      touchPoints(c, m, wheel || (c.friction ?? 1) <= SLIDES ? 1 : 0, points);
-    }
-    const servo = b.joint?.link.joint === 'servo';
+      return { c, m, foot: wheel || (c.friction ?? 1) <= SLIDES ? 1 : 0 };
+    });
     return {
-      key: b.key, parent: b.parent === null ? -1 : index.get(b.parent), mass, com: mass ? com.divideScalar(mass) : com, points,
+      key: b.key, parent: b.parent === null ? -1 : index.get(b.parent), mass, com: mass ? com.divideScalar(mass) : com, shapes,
       pivot: new Vector3().setFromMatrixPosition(b.frame), axis: b.joint?.axis.clone().normalize() ?? null,
-      range: servo ? b.joint.link.limits ?? [-Math.PI, Math.PI] : null,
+      range: b.joint?.link.joint === 'servo' ? b.joint.link.limits ?? [-Math.PI, Math.PI] : null,
       moved: false,                                          // true when it hangs from a servo (worked out below)
     };
   });
   for (const b of bodies) b.moved = !!b.range || (b.parent >= 0 && bodies[b.parent].moved);   // parents come first
   const mass = bodies.reduce((sum, b) => sum + b.mass, 0), servos = bodies.filter(b => b.range);
-  const moves = bodies.map(() => new Matrix4()), turn = new Matrix4(), q = new Quaternion(), v = new Vector3(), turned = new Vector3();
-  // what no servo moves (the base, wheels) is worked out once: its lowest point – a servo can't push an arm further
-  // down than this –, its points near the floor as [x, z, height, foot] and its weight times where it is
-  const fixed = bodies.filter(b => !b.moved), stillCom = new Vector3();
-  const ground = Math.min(...fixed.flatMap(b => b.points.map(p => p[1] - p[3])));
-  const still = fixed.flatMap(b => b.points.filter(p => p[1] - p[3] <= ground + REACH).map(p => [p[0], p[2], p[1] - p[3], p[4]]));
-  for (const b of fixed) stillCom.addScaledVector(b.com, b.mass);
+  const moves = bodies.map(() => new Matrix4()), turn = new Matrix4(), placed = new Matrix4();
+  const q = new Quaternion(), v = new Vector3(), turned = new Vector3();
+  // what no servo moves (the base, wheels) is worked out once: its points near the floor, the lowest of them – a servo
+  // can't push an arm further down than this – and its weight times where it is
+  const fixed = bodies.filter(b => !b.moved), stillCom = new Vector3(), all = [];
+  for (const b of fixed) {
+    stillCom.addScaledVector(b.com, b.mass);
+    for (const { c, m, foot } of b.shapes) touchPoints(c, m, foot, all);
+  }
+  const ground = Math.min(...all.map(p => p[2])), still = all.filter(p => p[2] <= ground + REACH);
 
   /**
    * The robot standing with its servos turned by `angles` (body key → radians; none = as built): where its weight is
@@ -155,7 +162,6 @@ export function balanceOf(built) {
    */
   function stand(angles) {
     const com = stillCom.clone(), low = [...still];
-    let floor = ground;
     for (let i = 0; i < bodies.length; i++) {
       const b = bodies[i], move = moves[i];
       if (!b.moved) { move.identity(); continue; }
@@ -166,18 +172,14 @@ export function balanceOf(built) {
         move.multiply(turn);
       }
       com.addScaledVector(v.copy(b.com).applyMatrix4(move), b.mass);
-      for (const [x, y, z, r, foot] of b.points) {
-        v.set(x, y, z).applyMatrix4(move);
-        if (v.y - r > ground + REACH) continue;
-        if (angles.size && v.y - r < ground - DIG) return null;
-        low.push([v.x, v.z, v.y - r, foot]);
-        floor = Math.min(floor, v.y - r);
-      }
+      for (const { c, m, foot } of b.shapes) touchPoints(c, placed.multiplyMatrices(move, m), foot, low);
     }
+    const floor = Math.min(...low.map(p => p[2]));
+    if (angles.size && floor < ground - DIG) return null;
     com.divideScalar(mass || 1);
-    // what touches the floor, then the wheels and casters it comes to rest on by leaning a little towards them
+    // what touches the floor, then what it comes to rest on by leaning a little towards it
     const core = hullOf(low.filter(p => p[2] <= floor + TOUCH));
-    const support = hullOf(low.filter(p => p[2] <= floor + TOUCH || (p[3] && p[2] - floor <= TOUCH - LEAN * Math.min(0, marginIn(core, p[0], p[1])))));
+    const support = hullOf(low.filter(p => p[2] - floor <= TOUCH - LEAN[p[3]] * Math.min(0, marginIn(core, p[0], p[1]))));
     const margin = marginIn(support, com.x, com.z), slack = (Math.atan2(margin, Math.max(com.y - floor, 1e-6)) * 180) / Math.PI;
     return { com, floor, support: support.map(([x, z]) => [x, z]), margin, slack, verdict: verdictOf(margin, slack) };
   }

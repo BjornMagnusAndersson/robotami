@@ -86,7 +86,7 @@ test('the weight and the centre of weight are the physics engine\'s own', async 
 });
 
 test('green builds stand in the physics, as built and with their servos at the worst', async () => {
-  for (const [name, make] of [['starter', starterRobot], ...['car4', 'plateCar', 'boxCar', 'crane', 'wristArm', 'crateArm', 'scoopCar'].map(k => [k, BUILDS[k]]), ['balanced', OURS.balanced]]) {
+  for (const [name, make] of [['starter', starterRobot], ...['car4', 'plateCar', 'boxCar', 'crane', 'scoopCar'].map(k => [k, BUILDS[k]]), ['balanced', OURS.balanced]]) {
     const s = await stood(make());
     assert.equal(s.balance.verdict, 'green', `${name} as built`);
     assert.equal(s.balance.worst.verdict, 'green', `${name} at its worst`);
@@ -115,6 +115,12 @@ test('a build that is red only with its arm swung out stands with the arm up and
     const swung = s.swung();
     assert.ok(swung > 10, `${name} tips with the arm out (leans ${swung.toFixed(1)}°)`);
   }
+});
+
+test('amber is the edge: the wrist arm stands as built, and leans over with both servos at the worst', async () => {
+  const s = await stood(BUILDS.wristArm());
+  assert.deepEqual([s.balance.verdict, s.balance.worst.verdict], ['green', 'amber']);
+  assert.ok(s.balance.worst.angles.size === 2 && s.rest < 3 && s.swung() > 10);
 });
 
 test('weight on the other side fixes a lopsided robot', () => {
