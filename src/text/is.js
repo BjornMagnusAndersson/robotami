@@ -238,7 +238,7 @@ export const T = {
     spinner: 'Snýst hratt og slær frá sér.',        // CHECK  "spins fast and hits out"
     'mover-wheel-monster': 'Risahjól – klifrar yfir hindranir.', // CHECK  "a giant wheel – climbs over obstacles" (gift part)
     booster: 'Blæs lofti og ýtir vélmenninu áfram.', // CHECK  "blows air and pushes the robot forward" (gift part)
-    'light-bar': 'Ljós sem hlaupa fram og til baka.', // CHECK  "lights that run back and forth" (gift part)
+    'light-bar': 'Ljós sem hlaupa eftir borðanum.',     // CHECK  "lights that run along the bar"
     bubbles: 'Blæs sápukúlum út í loftið.',         // CHECK  "blows soap bubbles into the air" (gift part)
   },
   // how to use a part where that is easy to get wrong, in at most 7 words (the info card's second line; Hannes says it
