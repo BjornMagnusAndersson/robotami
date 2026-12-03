@@ -56,7 +56,9 @@ const ARM_TO = { up: 0, middle: ARM.middle, down: ARM.down, floor: /** @type {co
 const DRIVE = { cruise: 0.7, creep: 0.05, brake: 0.12, ramp: 0.05, near: 0.02, hold: 8, steer: 0.3, pull: 0.3, lean: 0.12 };
 // Turning on the spot, the same way: speeds are shares of the full turning speed (the `turn` of drive), in radians.
 // Pushed off its spot while it turns, it drives back a little: `pull` (share of top speed per unit off), `push` at most.
-const SPIN = { cruise: 1, creep: 0.05, brake: 1.2, ramp: 0.08, near: 0.006, pull: 1.2, push: 0.15 };
+// `brake` is as hard as the tyres can stop the robot's own turning (its arm swings round with it): harder (1.2) and the
+// starter robot slid on past the end of a quarter turn by up to 7°, which nothing after the last block corrects
+const SPIN = { cruise: 1, creep: 0.05, brake: 0.9, ramp: 0.08, near: 0.006, pull: 1.2, push: 0.15 };
 const LOST = { turn: 0.2, way: 0.5 };    // further off than this (radians, units) from where it should be: start from where it really is
 const PATIENCE = { start: 90, perSquare: 60, perQuarter: 75, limb: 150 };   // steps before a block gives up
 const MAX = { squares: 50, times: 99, beats: 120, depth: 8, instant: 64 };
