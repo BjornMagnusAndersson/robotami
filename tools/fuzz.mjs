@@ -34,7 +34,7 @@ import { createRng } from '../src/core/rng.js';
 import { createWorld, GRAVITY } from '../src/sim/world.js';
 import { addRobot, clearSpot, lowPoint } from '../src/sim/robot.js';
 import { createBoosters } from '../src/sim/boost.js';
-import { needsPower, poweredParts } from '../src/sim/power.js';
+import { needsPower, createPower, POWER } from '../src/sim/power.js';
 import { wireRoutes } from '../src/parts/wires.js';
 import { LAYOUT } from '../src/scenes/hall.js';
 import { addToys } from '../src/sim/toys.js';
@@ -348,7 +348,11 @@ async function play(data, script) {
   const built = buildRobot(data, () => {});
   const spawn = { pos: clearSpot(built, { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] }, LAYOUT.statics), yaw: LAYOUT.spawn.yaw };
   const bot = addRobot(w, built, spawn), boosters = createBoosters(bot, built, w.world.timestep);
-  let boost = false, powered = null;                                     // the boost button; the parts with power (null: all)
+  // its power, as in the game (src/sim/power.js): parts work on what their sources give; a source that rests or sleeps
+  // must come back by itself – `out` counts each one's steps in a row without giving power
+  const power = createPower(built.robot), out = power.sources.map(() => 0), driving = { forward: 0, turn: 0 };
+  bot.power(power.gains);
+  let boost = false;                                                     // the boost button
   const frames = new Map(built.bodies.map(b => [b.key, new Vector3().setFromMatrixPosition(b.frame)]));
   const first = new Map(built.bodies.map(b => [b.key, new Vector3().copy(bot.body(b.key).translation())]));   // where each body starts
   const off = new Map(built.bodies.map(b => [b.key, 0]));                // per body: steps in a row away from its pivot
@@ -379,13 +383,20 @@ async function play(data, script) {
   for (let step = 0, next = 0; step < STEPS; step++) {
     for (; next < script.length && script[next].at <= step; next++) {
       const e = script[next];
-      if (e.kind === 'drive') bot.drive(e.forward, e.turn);
+      if (e.kind === 'drive') Object.assign(driving, { forward: e.forward, turn: e.turn });
       else if (e.kind === 'aim') bot.aim(e.key, e.angle);
-      else if (e.kind === 'power') bot.power(powered = e.wires && poweredParts(built.robot, e.wires));
+      else if (e.kind === 'power') power.plug(e.wires ?? built.robot.wires);
       else if (e.kind === 'boost') boost = e.held;
-      else { bot.reset(spawn.pos, spawn.yaw); boosters.reset(); for (const key of off.keys()) off.set(key, 0); }
+      else { bot.reset(spawn.pos, spawn.yaw); boosters.reset(); power.reset(); for (const key of off.keys()) off.set(key, 0); }
     }
-    boosters.step(boost, powered);
+    bot.drive(driving.forward, driving.turn);              // every step, as the buttons do: the wheels follow their power
+    boosters.step(boost);
+    if (power.step(bot.work)) bot.power(power.gains);
+    power.sources.forEach((src, i) => {
+      out[i] = src.live ? 0 : out[i] + 1;
+      // the longest a source may be away: its fuse's rest, or the time an empty one takes to fill up enough to wake
+      if (out[i] > POWER.rest + Math.ceil(POWER.wake * src.full / src.refill) + 2) findings.add(`power: source ${src.n} gave no power for ${out[i]} steps at step ${step} (stuck)`);
+    });
     w.step();
     bot.remember();
     if (bot.isWild()) { findings.add(`wild: the physics went wild at step ${step} (broken numbers or flown off)`); break; }
@@ -393,10 +404,13 @@ async function play(data, script) {
   }
   const end = built.bodies.map(b => { read(b.key); return [...at.toArray(), ...turn.toArray()].join(); }).join(';');
 
-  // "start again": every body back where it started, standing still; left alone for a second nothing throws it
-  // (it may fall over – physics decides – but never faster than falling from its own height)
+  // "start again": every body back where it started, standing still, every source giving power; left alone
+  // for a second nothing throws it (it may fall over – physics decides – but never faster than falling from its own height)
   bot.drive(0, 0);
   bot.reset(spawn.pos, spawn.yaw);
+  power.reset();
+  power.step(bot.work);
+  for (const src of power.sources) if (!src.live) findings.add(`reset: after "start again" source ${src.n} gives no power`);
   for (const b of built.bodies) {
     const body = read(b.key), v = body.linvel(), a = body.angvel();
     const away = at.distanceTo(first.get(b.key)), still = Math.hypot(v.x, v.y, v.z, a.x, a.y, a.z);

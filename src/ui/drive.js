@@ -22,6 +22,11 @@
    - the gravity switch: three big planets – Earth, the Moon, Mars –
      the chosen one glows (bottom middle; on the right when upright).
    - a meter: how many squares (reitir) the robot has driven.
+   - the power meters, top left under Hannes: one small card per power
+     source (src/sim/power.js) with its strength (⚡), its energy (Orka:
+     a battery that empties) and how much is asked of it now (Afl: a
+     bar with a mark where it is full – over the mark everything sags).
+     A resting fuse shows a bar that counts down; an empty source Zzz.
    - a ring round each power plug on the robot: tap it to unplug the
      wire or plug it back in (the rings follow the plugs on screen).
    Works with fingers and the mouse (pointer events).
@@ -29,6 +34,10 @@
 import { T } from '../text/is.js';
 import { ICONS, iconSvg } from './icons.js';
 import { servoColor } from '../gfx/paint.js';
+
+const MOST_CELLS = 4;                                    // the most power meters shown
+const STEPS = 20;                                        // a meter's bars move in this many steps (the page changes only then)
+const OVER = 1.5;                                        // the Afl bar is this many times the capacity long (the fuse's limit: src/sim/power.js)
 
 /** A hold button: icon `name`, data-hold key, label for screen readers. */
 const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" aria-label="${T.drive[key]}">${iconSvg(icon)}</button>`;
@@ -51,7 +60,7 @@ function blockIcon(block) {
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
  * in the picker (0, 1 …).
  * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), boosters(count),
- * air(level), plugs(count), placePlug(i, point | null, plugged) }:
+ * air(level), plugs(count), placePlug(i, point | null, plugged), cells(levels), cell(i, orka, load, state) }:
  * input = { forward, turn, arm, claw } from -1 to 1 and boost (0 or 1), kept up to date while buttons are held (the
  * game reads it every physics step).
  */
@@ -75,6 +84,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 </div>
 <div id="gravity" role="group" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
   `<button class="planet" data-planet="${key}" aria-pressed="false">${iconSvg(key)}<span>${T.planets[key]}</span></button>`).join('')}</div>
+<div id="cells" role="group" aria-label="${T.drive.power}"></div>
 <div id="odometer" data-squares="0">${iconSvg('wheel')}<b>0</b><span>${T.drive.squares}</span></div>
 <div class="plugs"></div>`;
   document.getElementById('stage').after(root);
@@ -130,7 +140,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');
   const picker = root.querySelector('#servos'), boost = root.querySelector('[data-hold=boost]');
   boost.hidden = true;
-  const plugLayer = root.querySelector('.plugs');
+  const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells');
+  let cells = [];                                        // per power meter: its element and its two bars' (orka, load), and what they show now (o, l, state)
   let rings = [];                                        // per plug: { el, x, y, plugged } as last shown
 
   return {
@@ -197,6 +208,34 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     /** Mark servo i (0, 1 …) as the chosen one in the picker. */
     servo(i) {
       for (const b of picker.querySelectorAll('button')) b.setAttribute('aria-pressed', String(Number(b.dataset.servo) === i));
+    },
+
+    /**
+     * Make the power meters: one per power source, given each one's strength (levels: ⚡ 1–3). At most MOST_CELLS
+     * are shown (a robot with more batteries than that is a joke robot: the first ones tell the story).
+     */
+    cells(levels) {
+      cellBox.innerHTML = levels.slice(0, MOST_CELLS).map(level => `<div class="cell" data-state="ok" data-orka="${STEPS}" data-load="0">
+  <span class="c-lv">${iconSvg('bolt').repeat(level)}</span>
+  <span class="c-orka"><i></i></span>${iconSvg('sleep')}
+  <span class="c-afl"><i></i></span></div>`).join('');
+      cells = [...cellBox.children].map(el => ({ el, orka: el.querySelector('.c-orka i'), load: el.querySelector('.c-afl i'), o: STEPS, l: 0, state: 'ok' }));
+    },
+
+    /**
+     * Show power meter i: orka = its energy (0–1 of full), load = what is asked of it (0 = nothing, 1 = all it can
+     * give; more = sagging) – or, while its fuse rests, how much of the rest is left (1 → 0) – and state: 'ok',
+     * 'sag', 'rest' (the fuse) or 'asleep' (empty). Touches the page only when what it shows changes.
+     */
+    cell(i, orka, load, state) {
+      const c = cells[i];
+      if (!c) return;
+      const o = Math.ceil(orka * STEPS - 1e-6), l = Math.round(Math.min(load, OVER) / OVER * STEPS);
+      if (o === c.o && l === c.l && state === c.state) return;
+      c.o = o; c.l = l; c.state = state;
+      c.el.dataset.state = state; c.el.dataset.orka = String(o); c.el.dataset.load = String(l);
+      c.orka.style.transform = `scaleX(${o / STEPS})`;
+      c.load.style.transform = `scaleX(${l / STEPS})`;
     },
 
     /** Show the boost button for a robot with boosters (count > 0), or take it away. */

@@ -52,6 +52,7 @@ import { GIFTS, isLocked } from '../src/rewards/gifts.js';
 import { BUILDS } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
+import { POWER_BUILDS } from './builds.mjs';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
 const TRAY = PARTS.all().filter(d => !isLocked([], 'part', d.id));      // the parts in the build tray before any gift is opened
@@ -1590,6 +1591,50 @@ try {
     ok(monkey.ok, `the monkey played for ${seconds} s and the game stayed healthy${monkey.ok ? '' : ` – ${monkey.failure} (saved in ${monkey.folder})`}`);
     ok(['shop', 'hall'].every(p => monkey.places.includes(p)), `the monkey was in the shop and in the hall (${monkey.places})`);
   }
+
+  // 26. power (src/sim/power.js) in the hall: a meter for each power source. The starter robot's shows what is asked
+  //     of it while it drives, and never sags. A car with too many motors on one battery box sags: the meter turns,
+  //     Hannes says so and then why. With far too many the fuse rests (Hannes, a count-down) and comes back by itself
+  page = await newPage(browser, { date: QUIET_DAY });
+  /** The first power meter as the page shows it: how many meters there are, its state and its two bars (0–20). */
+  const meter = () => page.evaluate(() => {
+    const c = /** @type {HTMLElement} */ (document.querySelector('#cells .cell'));
+    return { count: document.querySelectorAll('#cells .cell').length, state: c?.dataset.state, load: Number(c?.dataset.load), orka: Number(c?.dataset.orka) };
+  });
+  /** Open the hall with this robot and hold ⬆ (it stays held): the meter before, and the meter and Hannes's words after ms. */
+  const drivingOn = async (robot, ms) => {
+    await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...robot, id: 'r000', name: 'Prufa' }] }) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#test');
+    await settled(page, 'hall');
+    const before = await meter(), box = await page.locator('#drive [data-hold="up"]').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(ms);
+    return { before, held: await meter(), says: await page.locator('#hannesText').textContent() };
+  };
+  const calmCar = await drivingOn(starterRobotData(), 1000);
+  await page.mouse.up();
+  ok(calmCar.before.count === 1 && calmCar.before.state === 'ok' && calmCar.before.load === 0 && calmCar.before.orka === 20,
+    `the starter robot has one power meter: full, nothing asked of it (${JSON.stringify(calmCar.before)})`);
+  ok(calmCar.held.state === 'ok' && calmCar.held.load > 0 && calmCar.held.load < 13 && calmCar.says === T.hannesSays.driveTip,
+    `driving, the meter shows what is asked of the battery, within what it can give (${JSON.stringify(calmCar.held)})`);
+  const hungry = await drivingOn(POWER_BUILDS.hungryCar(), 1500);
+  ok(hungry.held.state === 'sag' && hungry.held.load > 13 && hungry.says === T.hannesSays.powerSag,
+    `too many motors on one battery box: the meter shows the sag and Hannes says "${T.hannesSays.powerSag}" (${JSON.stringify(hungry.held)}, "${hungry.says}")`);
+  await page.waitForFunction(why => document.getElementById('hannesText').textContent === why, T.hannesSays.powerSagWhy, { timeout: 5000 }).catch(() => {});
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.powerSagWhy, `and a moment later why: "${T.hannesSays.powerSagWhy}"`);
+  await page.mouse.up();
+  const fuse = await drivingOn(POWER_BUILDS.fuseCar(), 1500);
+  ok(fuse.held.state === 'rest' && fuse.says === T.hannesSays.powerFuse && await page.locator('#hannes .h-callout.on').count() === 1,
+    `far too many: the fuse rests, the meter counts down and Hannes says "${T.hannesSays.powerFuse}" with a line to the battery (${JSON.stringify(fuse.held)}, "${fuse.says}")`);
+  await page.mouse.up();
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.querySelector('#cells .cell')).dataset.state === 'ok', null, { timeout: 8000 }).catch(() => {});
+  ok((await meter()).state === 'ok', 'a few seconds later the fuse is back by itself');
+  await page.click('#reset');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `power: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
 } finally { await chrome.close(); }
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

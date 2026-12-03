@@ -110,9 +110,11 @@ test('paint of a new part: the colours of the part it goes on; a power source ke
   assert.equal(cleanRobot(added.robot, strict).parts.at(-1).paint.main, 'emerald', 'the paint is one the game knows');
 });
 
-test('info card facts: weight with the moving pieces, its ⚡, whether it uses or gives power', () => {
-  assert.deepEqual(factsOf(PARTS.get('power-aa')), { weight: 0.8, level: 1, power: 'gives' });
-  assert.deepEqual(factsOf(PARTS.get('brain')), { weight: 0.8, level: 1, power: 'none' });
+test('info card facts: weight with the moving pieces, its ⚡, whether it uses or gives power, its Afl and Orka', () => {
+  assert.deepEqual(factsOf(PARTS.get('power-aa')), { weight: 0.8, level: 1, power: 'gives', afl: 5, orka: 5 });
+  assert.deepEqual(factsOf(PARTS.get('brain')), { weight: 0.8, level: 1, power: 'none', afl: null, orka: null });
+  assert.deepEqual(factsOf(PARTS.get('power-solar')), { weight: 0.4, level: 1, power: 'gives', afl: 1.5, orka: Infinity }, 'a solar cell never runs out in the light');
+  assert.equal(factsOf(PARTS.get('servo-disk')).afl, 1, 'a part that uses power: what it uses while it works');
   const car = PARTS.get('chassis-car3'), wheels = Object.values(car.links).reduce((s, l) => s + l.mass, 0);
   assert.equal(factsOf(car).weight, Math.round((car.mass + wheels) * 10) / 10);
   assert.equal(factsOf(PARTS.get('servo-disk')).power, 'needs');

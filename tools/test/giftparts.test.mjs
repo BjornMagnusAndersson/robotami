@@ -57,22 +57,24 @@ test('monster wheels climb over a step half a unit high that stops the starter r
 
 /**
  * The booster car on a big floor with its boosters: settled, driven at `forward` for a second, then `steps` physics
- * steps with the boost button held as held(i) says (powered = the parts with power, null for all). Returns how far it
+ * steps with the boost button held as held(i) says (gains = how well each part works on its power: a Map of part
+ * number → gain as the power model gives it, null for all fully). Returns how far it
  * went in those steps, its fastest forward speed, how upright it stayed, the tank's level after each step, and where
  * every body ended up (as text, to compare two drives).
  */
-async function boosted(data, { forward = 1, steps = 120, held = i => i < 60, powered = null } = {}) {
+async function boosted(data, { forward = 1, steps = 120, held = i => i < 60, gains = null } = {}) {
   const w = await createWorld();
   w.addFloor(400, 400);
   const built = buildRobot(data, () => {});
   const bot = addRobot(w, built, { pos: [0, 0.05, 0] }), boosters = createBoosters(bot, built, STEP);
+  bot.power(gains);
   for (let i = 0; i < 0.5 / STEP; i++) w.step();
   bot.drive(forward, 0);
   for (let i = 0; i < 1 / STEP; i++) w.step();
   const from = bot.main.translation().z, levels = [];
   let fastest = 0, least = 1, blew = 0;
   for (let i = 0; i < steps; i++) {
-    if (boosters.step(held(i), powered)) blew++;
+    if (boosters.step(held(i))) blew++;
     w.step();
     levels.push(boosters.level);
     fastest = Math.max(fastest, bot.main.linvel().z);
@@ -114,9 +116,14 @@ test('the tank: a held button blows for BOOST.ticks steps, then nothing; it fill
   assert.equal(taps.blew, BOOST.ticks + 1, 'and blows again at the next press');
 });
 
-test('a booster without power does not push, and the same presses give the same drive', async () => {
-  const data = BUILDS.boosterCar(), wheelsOnly = new Set([...poweredParts(data)].filter(n => PARTS.get(data.parts.find(p => p.n === n).part).id !== 'booster'));
-  const plain = await boosted(data, { held: () => false }), dead = await boosted(data, { powered: wheelsOnly });
+test('a booster without power does not push, on sagging power it pushes less, and the same presses give the same drive', async () => {
+  const data = BUILDS.boosterCar(), all = [...poweredParts(data)], jet = all.find(n => PARTS.get(data.parts.find(p => p.n === n).part).id === 'booster');
+  /** Every wired part working fully, the booster on this much of its power. */
+  const jetOn = gain => new Map(all.map(n => [n, n === jet ? gain : 1]));
+  const plain = await boosted(data, { held: () => false, gains: jetOn(1) }), dead = await boosted(data, { gains: jetOn(0) });
+  const half = await boosted(data, { gains: jetOn(0.5) }), whole = await boosted(data, { gains: jetOn(1) });
+  assert.ok(half.blew === whole.blew && half.fastest > plain.fastest * 1.2 && half.fastest < whole.fastest * 0.85,
+    `on half its power it pushes less (fastest ${half.fastest.toFixed(1)} against ${whole.fastest.toFixed(1)}; without a boost ${plain.fastest.toFixed(1)})`);
   assert.equal(dead.blew, 0);
   assert.equal(dead.end, plain.end, 'without power it drives exactly as if the button was never held');
   assert.equal(dead.levels.at(-1), 1, 'and no air is used');
@@ -148,11 +155,15 @@ test("the light bar's lamps are the robot's own lights: a program recolours them
   assert.equal(lamp(eyes).emissive.getHex(), GEMS.ruby);
   lights.set(null);
   assert.equal(lamp(bar).emissive.getHex(), GLOWS.cyan);
-  lights.power(new Set([2, 3, 4, 5]));                       // only the wheels have power
+  lights.power(new Map([2, 3, 4, 5].map(n => [n, 1])));      // only the wheels have power
   assert.ok(lamp(bar).emissiveIntensity < lit * 0.1, 'without power the lamps are dark');
   assert.equal(lamp(eyes).emissiveIntensity, eyesLit, "the brain's eyes need no wire");
-  lights.power(poweredParts(BUILDS.partyCar()));
-  assert.equal(lamp(bar).emissiveIntensity, lit, 'with power they glow again');
+  lights.power(new Map([[6, 0.5]]));
+  assert.equal(lamp(bar).emissiveIntensity, lit / 2, 'on sagging power they are dimmer');
+  lights.power(new Map([[6, 1.25]]));
+  assert.equal(lamp(bar).emissiveIntensity, lit, 'with power they glow again (never brighter than their own glow)');
+  lights.dim(0.5);
+  assert.ok(lamp(eyes).emissiveIntensity === eyesLit / 2 && lamp(bar).emissiveIntensity === lit, "the brain's eyes dim with the robot's power as a whole; the bar follows its own wire");
   lights.dispose();
 });
 
@@ -165,7 +176,7 @@ test('bubbles are blown while the blower has power, air puffs while a booster pu
   };
   const bubbles = createGadgets(buildRobot(BUILDS.partyCar(), () => {}), []);
   assert.equal(bubbles.group.children.length, 1, 'a robot with a blower gets the bubbles');
-  assert.equal(blew(bubbles, () => bubbles.update(1, new Set([2, 3, 4, 5]))), false, 'no power, no bubbles');
+  assert.equal(blew(bubbles, () => bubbles.update(1, new Map([2, 3, 4, 5].map(n => [n, 1])))), false, 'no power, no bubbles');
   assert.equal(blew(bubbles, () => bubbles.update(1, null)), true, 'with power it blows');
   bubbles.dispose();
   const car = buildRobot(BUILDS.boosterCar(), () => {}), jets = createBoosters(null, car, STEP).jets;

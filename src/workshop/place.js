@@ -132,13 +132,20 @@ export function paintFor(robot, parentN, def) {
 }
 
 /**
- * The facts on a part's info card: weight (kg, with its moving pieces, to one decimal), level (its ⚡) and power:
- * 'needs' (it uses power), 'gives' (a power source) or 'none'.
+ * The facts on a part's info card: weight (kg, with its moving pieces, to one decimal), level (its ⚡), power:
+ * 'needs' (it uses power), 'gives' (a power source) or 'none', afl (the bolts a source gives at once, or a part uses
+ * while it works; null for a part without power) and orka (how long a source lasts: Infinity for a solar cell in the
+ * light; null for other parts). See src/sim/power.js.
  * @param {PartDef} def
  */
 export function factsOf(def) {
   const weight = def.mass + Object.values(def.links).reduce((sum, link) => sum + (link.mass ?? 0), 0);
-  return { weight: Math.round(weight * 10) / 10, level: def.level, power: def.power === 'none' ? 'none' : def.power === 'source' ? 'gives' : 'needs' };
+  const power = def.power === 'none' ? 'none' : def.power === 'source' ? 'gives' : 'needs';
+  return {
+    weight: Math.round(weight * 10) / 10, level: def.level, power,
+    afl: power === 'gives' ? def.capacity : power === 'needs' ? def.draw : null,
+    orka: power !== 'gives' ? null : def.light ? Infinity : def.energy,
+  };
 }
 
 /**

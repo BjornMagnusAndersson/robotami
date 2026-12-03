@@ -170,3 +170,34 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive .plug:active { background: rgba(255, 194, 71, .15); }
 #drive .plug.out { border: 3px solid var(--cyan); box-shadow: 0 0 16px rgba(63, 216, 255, .6), inset 0 0 12px rgba(63, 216, 255, .4); animation: plug-call 1.4s ease-in-out infinite; }
 @keyframes plug-call { 50% { border-color: var(--cyan-hi); box-shadow: 0 0 28px rgba(63, 216, 255, .9), inset 0 0 18px rgba(63, 216, 255, .6); } }
+
+/* the power meters (one per power source), top left under Hannes: ⚡ strength, a battery that empties (Orka) and a bar
+   of how much is asked of it now (Afl) with a mark where it is full. Sagging: amber. A resting fuse: red, the bar
+   counts down. Empty: dim, Zzz. Nothing here is a button. */
+#cells { position: absolute; left: var(--edge); top: calc(max(20px, env(safe-area-inset-top)) + 196px); display: grid; gap: 10px; justify-items: start; }
+#drive .cell {
+  --tone: var(--cyan); position: relative; display: grid; grid-template-columns: auto 124px; grid-template-rows: 30px 14px; align-items: center; gap: 8px 12px;
+  padding: 11px 20px 11px 12px; background: var(--panel); border: 2px solid color-mix(in srgb, var(--tone) 60%, transparent); border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .4), inset 0 0 14px color-mix(in srgb, var(--tone) 14%, transparent); transition: border-color .2s ease, box-shadow .2s ease;
+}
+#drive .c-lv { grid-row: 1 / 3; display: flex; color: var(--gold); filter: drop-shadow(0 0 5px rgba(255, 194, 71, .5)); }
+#drive .c-lv .icon { width: 30px; height: 44px; margin: 0 -6px; stroke-width: 2; }
+/* Orka: a little battery with a knob; its filling shrinks to the left */
+#drive .c-orka { position: relative; height: 30px; border: 2.5px solid var(--cyan-hi); border-radius: 7px; padding: 3px; }
+#drive .c-orka::after { content: ''; position: absolute; right: -8px; top: 7px; width: 5px; height: 11px; border-radius: 0 3px 3px 0; background: var(--cyan-hi); }
+#drive .c-orka i {
+  --fill: var(--cyan); display: block; height: 100%; border-radius: 3px; transform-origin: left; transition: transform .25s linear;
+  background: repeating-linear-gradient(90deg, var(--fill) 0 19px, transparent 19px 22.4px); box-shadow: 0 0 10px color-mix(in srgb, var(--fill) 60%, transparent);
+}
+#drive .cell:is([data-orka="0"], [data-orka="1"], [data-orka="2"], [data-orka="3"], [data-orka="4"]) .c-orka i { --fill: var(--warning); }
+/* Afl: a bar; the white mark at two thirds is all the source can give */
+#drive .c-afl { position: relative; height: 14px; border-radius: 7px; background: rgba(159, 240, 255, .2); overflow: hidden; }
+#drive .c-afl::after { content: ''; position: absolute; left: 66.7%; top: 0; width: 3px; height: 100%; background: #fff; }
+#drive .c-afl i { display: block; height: 100%; background: var(--tone); transform-origin: left; transform: scaleX(0); transition: transform .12s linear; box-shadow: 0 0 8px var(--tone); }
+#drive .cell > .icon { position: absolute; right: -16px; top: -16px; width: 40px; height: 40px; padding: 5px; border-radius: 50%; background: var(--panel); color: var(--cyan-hi); border: 2px solid var(--cyan); display: none; }
+#drive .cell[data-state=sag] { --tone: var(--warning); }
+#drive .cell[data-state=rest] { --tone: var(--overload); animation: cell-rest .5s ease-in-out infinite alternate; }
+#drive .cell[data-state=asleep] { --tone: #7f8ea3; }
+#drive .cell[data-state=asleep] > .icon { display: block; animation: cell-rest 1s ease-in-out infinite alternate; }
+#drive .cell[data-state=asleep] .c-lv { opacity: .35; filter: none; }
+@keyframes cell-rest { to { box-shadow: 0 4px 14px rgba(0, 0, 0, .4), 0 0 22px color-mix(in srgb, var(--tone) 70%, transparent), inset 0 0 14px color-mix(in srgb, var(--tone) 30%, transparent); } }

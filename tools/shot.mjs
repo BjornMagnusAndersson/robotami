@@ -19,7 +19,7 @@
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it).
    --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks
    that part up and holds it over the robot, snapped onto a socket (--socket=n:socket chooses which; none: floating free), for the picture.
-   --robot=name puts another robot on the pad: an example build from tools/builds.mjs (crane, plateCar …) or a weird
+   --robot=name puts another robot on the pad: an example build from tools/builds.mjs (crane, plateCar … hungryCar, lightningCar …) or a weird
    fuzz robot (fuzz:1:23, see tools/fuzz.mjs).
    --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
@@ -32,7 +32,7 @@ import { freshState, KEY } from '../src/core/save.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { bases, newRobot } from '../src/workshop/garage.js';
 import { withPaint } from '../src/workshop/repaint.js';
-import { BUILDS } from './builds.mjs';
+import { BUILDS, POWER_BUILDS } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
 
 const COATS = ['ruby', 'sapphire', 'amethyst', 'citrine', 'turquoise', 'onyx', 'pearl', 'garnet', 'emerald', 'topaz', 'aquamarine', 'rose-quartz'];
@@ -70,7 +70,7 @@ try {
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
   if (arg('robots') || arg('robot')) {                   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
-    const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : BUILDS[arg('robot')]?.();
+    const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
     const state = { ...freshState(), robots: arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : garageOf(Number(arg('robots'))) };
     await page.evaluate(([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }, [KEY, JSON.stringify(state)]);
   }

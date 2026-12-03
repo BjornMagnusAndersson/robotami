@@ -24,7 +24,7 @@ let air = null, soap = null;                             // the two kinds of puf
 /**
  * The gadgets' puffs for a built robot. jets = its boosters (createBoosters().jets: nozzles with a `firing` flag).
  * Returns { group, update(dt, powered), dispose() }: add group to the scene; update every frame, after the robot is
- * drawn where it is (powered = the numbers of the parts that get power: a Set, or null for all).
+ * drawn where it is (gains = how well each part works on its power: a Map of part number → gain, or null for all fully).
  * @param {Built} built
  * @param {(ReturnType<typeof nozzleOn> & { firing: boolean })[]} jets
  */
@@ -54,9 +54,9 @@ export function createGadgets(built, jets) {
   return {
     group,
     /** Every frame: the boosters that push blow air, the blowers with power blow bubbles, and all puffs live on. */
-    update(dt, powered) {
+    update(dt, gains) {
       for (const jet of jets) if (jet.firing) blow(air, jet, AIR, dt);
-      for (const blower of blowers) if (!powered || powered.has(blower.n)) blow(soap, blower, SOAP, dt);
+      for (const blower of blowers) if (!gains || gains.get(blower.n) > 0) blow(soap, blower, SOAP, dt);
       if (jets.length) air.update(dt);
       if (blowers.length) soap.update(dt);
     },

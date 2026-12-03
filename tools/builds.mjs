@@ -191,3 +191,51 @@ export const BUILDS = {
     ], { brain: 'top', power: 'back', wired: [1] }),
   }),
 };
+
+/** The ready 3-wheeler with a brain and two Stórhjól on its sides too (2 + 2 + 2 bolts), with `sources` (part ids) on its back and front, wired by `wires` ([source 0 or 1, part n]). */
+const sixBolts = (id, sources, wires) => ({
+  id, v: 1, name: '',
+  parts: [
+    { n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+    { n: 3, part: 'mover-wheel-big', on: [1, 'left'], turn: 0 }, { n: 4, part: 'mover-wheel-big', on: [1, 'right'], turn: 0 },
+    ...sources.map((part, i) => ({ n: 5 + i, part, on: [1, ['back', 'front'][i]], turn: 0 })),
+  ],
+  wires: wires.map(([source, to]) => ({ from: 5 + source, to })),
+});
+
+/** The starter robot's shape with another power source in the battery box's place. */
+const starterOn = (id, source) => ({
+  id, v: 1, name: '',
+  parts: [
+    { n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 }, { n: 3, part: source, on: [1, 'back'], turn: 0 },
+    { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0 }, { n: 6, part: 'claw', on: [5, 'end'], turn: 0 },
+  ],
+  wires: [1, 4, 6].map(to => ({ from: 3, to })),
+});
+
+/**
+ * Robots that show what power does (src/sim/power.js), for tools/test/power.test.mjs, the smoke test and pictures
+ * (`npm run shot -- --hall --robot=hungryCar`). They are not in BUILDS: those all work comfortably on a battery box.
+ */
+export const POWER_BUILDS = {
+  /** Too many motors on one battery box (6 bolts of its 5): everything sags. */
+  hungryCar: () => sixBolts('hungry-car', ['power-aa'], [[0, 1], [0, 3], [0, 4]]),
+  /** The same with two Hjól on its top as well (8 bolts: far too many): the battery box's fuse rests, again and again. */
+  fuseCar: () => {
+    const car = sixBolts('fuse-car', ['power-aa'], [[0, 1], [0, 3], [0, 4], [0, 7], [0, 8]]);
+    return { ...car, parts: [...car.parts, { n: 7, part: 'mover-wheel', on: [1, 'top-front-left'], turn: 0 }, { n: 8, part: 'mover-wheel', on: [1, 'top-front-right'], turn: 0 }] };
+  },
+  /** The same on a power pack (8): fine. */
+  packCar: () => sixBolts('pack-car', ['power-pack'], [[0, 1], [0, 3], [0, 4]]),
+  /** The same with the big wheels on a battery box of their own: fine. */
+  twoBoxCar: () => sixBolts('two-box-car', ['power-aa', 'power-aa'], [[0, 1], [1, 3], [1, 4]]),
+  /** The starter robot on a lightning pack: far too strong for its parts – turbo, then sparks. */
+  lightningCar: () => starterOn('lightning-car', 'power-lightning'),
+  /** The starter robot on a solar cell: a slow crawler that never runs out in the light. */
+  solarCar: () => starterOn('solar-car', 'power-solar'),
+  /** The flipper car (BUILDS) on a burst block. */
+  burstFlipper: () => {
+    const car = BUILDS.flipperCar();
+    return { ...car, id: 'burst-flipper', parts: car.parts.map(p => (p.part === 'power-aa' ? { ...p, part: 'power-burst' } : p)) };
+  },
+};

@@ -32,7 +32,7 @@ function triangles(obj) {
 }
 
 test('every part follows the part standard and has an Icelandic name', () => {
-  assert.deepEqual(parts.map(p => p.id), ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box', 'brain', 'power-aa',
+  assert.deepEqual(parts.map(p => p.id), ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box', 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar',
     'servo-disk', 'mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-caster', 'booster', 'arm-short', 'claw', 'arm-long', 'turntable',
     'gripper', 'scoop', 'flipper', 'spinner', 'light-bar', 'bubbles']);
   for (const def of parts) {
@@ -180,7 +180,7 @@ test('a servo told to jump swings a long arm, but has not the strength to whip i
 test('without power the wheels hold still and the servo ignores its orders; with power they work again', async () => {
   const s = await starter();
   const start = pose(s.bot).p;
-  s.bot.power(new Set([6]));                              // only the claw has power: no wheels, no servo
+  s.bot.power(new Map([[6, 1]]));                              // only the claw has power: no wheels, no servo
   s.bot.drive(1, 0);
   s.bot.aim('4:disk', 0.8);
   run(s, 1);
