@@ -93,6 +93,11 @@ export const T = {
     goalTool: 'Settu kló á endann!',                 // CHECK  "put a claw on the end!" (an arm with nothing on its end)
     goalWire: 'Tengdu vír í Víra!',                  // CHECK  "connect a wire in Víra!" (a part that uses power has no wire)
     goalDrive: 'Prófaðu að keyra!',                  // CHECK  "try driving!" (nothing missing)
+    goalBalance: 'Komdu punktinum inn í formið!',    // CHECK  "get the dot into the shape!" (the robot tips: the weight view opens with it)
+    // the weight view in the build screen (src/workshop/weight.js)
+    weightTip: 'Punkturinn inni í forminu? Þá stendur það!', // CHECK  "the dot inside the shape? then it stands!" (the first times he opens the weight view)
+    tipsRest: 'Þungt öðrum megin – það veltur!',     // CHECK  "heavy on one side – it tips!" (a change made the robot tip as it stands)
+    tipsArm: 'Armurinn getur velt vélmenninu!',      // CHECK  "the arm can tip the robot over!" (a change made it tip once an arm swings out)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -125,6 +130,7 @@ export const T = {
     servo: 'Servó',                                 // CHECK  the servo picker and its buttons: "Servó 1", "Servó 2" (screen readers)
     power: 'Rafmagn',                               // CHECK  the power meters in the hall (screen readers)
     boost: 'Loftþota',                              // CHECK  the boost button (for screen readers): the boosters blow while it is held
+    horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
   },
   // the gravity switch's three worlds (captions under the drawn planets)
   planets: { earth: 'Jörðin', moon: 'Tunglið', mars: 'Mars' }, // CHECK
@@ -258,6 +264,11 @@ export const T = {
     booster: 'Blæs lofti og ýtir vélmenninu áfram.', // CHECK  "blows air and pushes the robot forward" (gift part)
     'light-bar': 'Ljós sem hlaupa eftir borðanum.',     // CHECK  "lights that run along the bar"
     bubbles: 'Blæs sápukúlum út í loftið.',         // CHECK  "blows soap bubbles into the air" (gift part)
+    light: 'Lýsir í lit vélmennisins.',             // CHECK  "shines in the robot's colour"
+    horn: 'Flautar hátt – bíbb, bíbb!',             // CHECK  "honks loudly – beep, beep!"
+    antenna: 'Sveiflast þegar vélmennið keyrir.',   // CHECK  "sways when the robot drives"
+    flag: 'Blaktir í litum vélmennisins.',          // CHECK  "flutters in the robot's colours"
+    'eye-screen': 'Augu sem blikka og horfa í kring.', // CHECK  "eyes that blink and look around"
   },
   // how to use a part where that is easy to get wrong, in at most 7 words (the info card's second line; Hannes says it
   // when asked about the part)
@@ -447,5 +458,10 @@ export const T = {
     booster: 'Loftþota',                            // CHECK  "air jet": the booster (gift part)
     'light-bar': 'Ljósaborði',                      // CHECK  "light ribbon": the light bar (gift part)
     bubbles: 'Sápukúlu­blásari',                    // CHECK  "soap-bubble blower" (gift part; ­: an invisible hyphen, so the long word can break on a tile)
+    light: 'Ljós',                                  // CHECK  "light": a lamp
+    horn: 'Flauta',                                 // CHECK  "horn"
+    antenna: 'Loftnet',                             // CHECK  "antenna"
+    flag: 'Fáni',                                   // CHECK  "flag"
+    'eye-screen': 'Augnaskjár',                     // CHECK  "eye screen"
   },
 };

@@ -51,6 +51,12 @@ export const roundBox = (w, h, d, material, bevel = 0.18, segments = 4) =>
 /** A plain box with sharp edges: 12 triangles, for small bits (slats, tread blocks, thin light strips). */
 export const box = (w, h, d, material) => mesh(geo(`bx:${w}:${h}:${d}`, () => new BoxGeometry(w, h, d)), material);
 
+/**
+ * A sheet of cloth standing on its edge along the Z axis: a thin box w thick, h tall and d long, in `steps` pieces
+ * along its length, so a material can make it wave (a flag: waving() in paint.js).
+ */
+export const sheet = (w, h, d, material, steps = 12) => mesh(geo(`sh:${w}:${h}:${d}:${steps}`, () => new BoxGeometry(w, h, d, 1, 1, steps)), material);
+
 /** A cylinder standing on the Y axis (axles, servo disks, rods). */
 export const cylinder = (r, h, material, sides = 40) =>
   mesh(geo(`cy:${r}:${h}:${sides}`, () => new CylinderGeometry(r, r, h, sides)), material);

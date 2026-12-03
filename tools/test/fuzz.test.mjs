@@ -41,13 +41,14 @@ const CABLES_PER_ROBOT = 0.4;
 // into its antenna (src/parts/seat.js). (The scoop on the cars' sides and corners, and the 3-wheeler on the
 // 4-wheeler's back, were on that list by a hair: they reach in 0.20 at most, which is allowed.) A new pair here means a
 // new part or socket sinks in: look at it on its spacer (npm run parts -- spacers) before adding it. (The gift parts:
-// the monster wheel wherever the big wheel is, and the wide light bar on the cars' sides and corners.)
+// the monster wheel wherever the big wheel is, and the wide light bar on the cars' sides and corners. The horn's bell
+// hangs out over its foot, so it is lifted there too.)
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner'];
 const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
-const SIDE = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'mover-wheel', ...BIG, 'claw', ...TOOLS, 'light-bar'];
-const CORNER3 = [...BODIES, 'brain', ...BIG], BACK3 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'mover-wheel', ...BIG, ...TOOLS, 'light-bar'];
-const CORNER4 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'light-bar'];
+const SIDE = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'mover-wheel', ...BIG, 'claw', ...TOOLS, 'light-bar', 'horn'];
+const CORNER3 = [...BODIES, 'brain', ...BIG], BACK3 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'mover-wheel', ...BIG, ...TOOLS, 'light-bar', 'horn'];
+const CORNER4 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'light-bar', 'horn'];
 const SPACED = {
   'chassis-car3.top': BODIES,
   'chassis-car3.left': SIDE,

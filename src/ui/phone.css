@@ -201,7 +201,8 @@
   #drive .cap { font-size: 16px; }
   #dance { min-height: 72px; padding: 0 12px 0 8px; gap: 6px; font-size: 20px; }
   #dance .icon { width: 40px; height: 40px; }
-  #nowBlock, #drive [data-hold=boost] { width: 72px; height: 72px; }
+  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { width: 72px; height: 72px; }
+  #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 100px); }
   #nowBlock { padding: 14px; }
   #tidy, #reset { width: 72px; height: 72px; }
   #tidy .icon, #reset .icon, #back .icon { width: 44px; height: 44px; }
@@ -275,7 +276,8 @@
     position: fixed; left: var(--edge); top: calc(var(--top) + 80px); width: var(--key); padding: 2px 0;
     flex-direction: column; gap: 0; font-size: 16px;
   }
-  #nowBlock, #drive [data-hold=boost] { position: fixed; left: calc(var(--edge) + var(--key) + 8px); top: calc(var(--top) + 80px); right: auto; }
+  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { position: fixed; left: calc(var(--edge) + var(--key) + 8px); top: calc(var(--top) + 80px); right: auto; }
+  #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { left: calc(var(--edge) + var(--key) + 88px); right: auto; }
   #odometer { left: var(--edge); right: auto; top: calc(var(--top) + 160px); bottom: auto; transform: none; }
   #cells { top: calc(var(--top) + 212px); }          /* the power meters: a column under the squares meter */
   #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back, tidy, start again: a column under the magnifier */

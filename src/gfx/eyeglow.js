@@ -1,13 +1,14 @@
 // @ts-check
 /* ---------------------------------------------------------------
    A robot's own lights: the glowing eyes, core ring and antenna tip of
-   its brain (src/parts/brain.js names them) and the lamps of a light
-   bar (src/parts/look.js). In the test hall they can change colour –
-   the "lights" block of a program (src/logic/run.js). The lamps of a
+   its brain (src/parts/brain.js names them) and the lights of the look
+   parts (src/parts/look.js: a light bar's lamps, a lamp, an antenna's
+   tip, an eye screen's face). In the test hall they can change colour –
+   the "lights" block of a program (src/logic/run.js). The lights of a
    part that uses power shine as well as that part gets power
    (src/sim/power.js): dimmer when it sags, dark with no wire or while
-   its source rests. The brain's own lights (it needs no wire) go dim
-   when the robot's power as a whole sags.
+   its source rests. The lights of a part that needs no wire (the
+   brain, an antenna) go dim when the robot's power as a whole sags.
    Glow materials are shared by every robot (src/gfx/paint.js), so this
    robot gets its own copies, one for each part's lights; changing
    their colour or brightness afterwards is only a number for the GPU
@@ -17,7 +18,7 @@ import { GEMS } from './paint.js';
 import { needsPower } from '../sim/power.js';
 
 /** The names of a robot's lights (its parts name them): they stay meshes of their own when it is built. */
-export const LIGHTS = ['eyes', 'coreRing', 'antennaTip', 'lightBar'];
+export const LIGHTS = ['eyes', 'coreRing', 'antennaTip', 'lightBar', 'lamp', 'eyeScreen'];
 const DARK = 0.03;                                         // how much of its glow a lamp without power keeps (a faint ember)
 
 /**

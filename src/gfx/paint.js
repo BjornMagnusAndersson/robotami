@@ -7,8 +7,8 @@
    --------------------------------------------------------------- */
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
-  normalView, normalViewGeometry, positionGeometry, positionViewDirection, hash, vec3, float, floor, fract, dot, color, time, mix, step, smoothstep,
-  mx_noise_float, materialEmissive,
+  normalView, normalViewGeometry, positionGeometry, positionViewDirection, hash, vec2, vec3, float, floor, fract, dot, color, time, mix, step, smoothstep,
+  mx_noise_float, materialEmissive, uv, userData,
 } from 'three/tsl';
 
 /**
@@ -130,8 +130,8 @@ const FINISHES = {
   sunstone(m) { m.metalness = 0.75; m.roughness = 0.24; m.normalNode = flakeNormal(70, 0.35); m.emissiveNode = glitter(24, 0xffe9a8, 0.07); },
 };
 
-/** The gem coat: tinted metallic base with sparkling flakes under a glossy clear coat (car paint), or a special finish. */
-export const gem = key => cached('gem:' + key, () => {
+/** A new gem coat material (see gem). */
+function gemCoat(key) {
   const m = new MeshPhysicalNodeMaterial({
     color: GEMS[key] ?? GEMS.emerald, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03,
   });
@@ -139,19 +139,25 @@ export const gem = key => cached('gem:' + key, () => {
   m.clearcoatNormalNode = normalViewGeometry;
   if (Object.hasOwn(FINISHES, key)) FINISHES[key](m);
   return m;
-});
+}
+
+/** The gem coat: tinted metallic base with sparkling flakes under a glossy clear coat (car paint), or a special finish. */
+export const gem = key => cached('gem:' + key, () => gemCoat(key));
 
 /**
  * A metal: steel, brass … with a faint brushed roughness variation so highlights aren't flat.
  * The rainbow metal is every colour at once: which one shows depends on how the surface faces the eye.
  */
-export const metal = key => cached('metal:' + key, () => {
+export const metal = key => cached('metal:' + key, () => bareMetal(key));
+
+/** A new metal material (see metal). */
+function bareMetal(key) {
   const [hex, rough, shine = 1] = METALS[key] ?? METALS.steel;
   const m = new MeshStandardNodeMaterial({ metalness: 1, roughness: rough });
   m.roughnessNode = float(rough).add(mx_noise_float(positionGeometry.mul(vec3(40, 2, 40))).mul(0.06));
   m.colorNode = (key === 'rainbow' ? mix(rainbow(facing.mul(1.1).add(positionGeometry.y.mul(0.22))), vec3(1), 0.2) : color(hex)).mul(shine);
   return m;
-});
+}
 
 /** Glowing parts (eyes, lights, the tip of an antenna). Strength > 1 makes them bloom. */
 export const glow = (hex, strength = 4) => cached(`glow:${hex}:${strength}`, () =>
@@ -176,6 +182,44 @@ export const chase = (hex, pitch = 0.4) => cached(`chase:${hex}:${pitch}`, () =>
   return m;
 });
 
+/**
+ * The face of an eye screen: two round eyes of light with dark pupils and a glint, on a w × h screen (units; drawn on
+ * a shape's 0–1 picture coordinates). They blink now and then, wander a little by themselves, and look the way the
+ * mesh's own userData.gaze says (a Vector2 from −1 to 1: x = to the screen's own +X side, y = up) – so each screen
+ * looks its own way with one shared material. The colour is the material's own glow colour, like chase().
+ */
+export const eyes = (hex, w, h) => cached(`eyes:${hex}:${w}:${h}`, () => {
+  const m = new MeshStandardNodeMaterial({ color: 0x000000, emissive: hex, emissiveIntensity: 2.2, roughness: 0.3 });
+  const p = uv().sub(0.5).mul(vec2(w, h));
+  const wander = vec2(time.mul(0.63).sin().mul(time.mul(0.21).add(1).sin()), time.mul(0.47).add(2).sin().mul(0.6)).mul(0.4);
+  const look = /** @type {any} */ (userData('gaze', 'vec2')).add(wander).clamp(-1, 1).mul(vec2(0.075, 0.06));
+  const blink = smoothstep(0.93, 0.985, fract(time.div(3.7)).sub(0.5).abs().mul(2));          // 1 for a moment every 3.7 s
+  const open = float(1).sub(blink.mul(0.9));
+  /** One eye, its middle x units from the screen's: the lit round, the dark pupil where it looks, a glint on the pupil. */
+  const eye = x => {
+    const q = p.sub(vec2(x, 0)), white = float(1).sub(smoothstep(0.2, 0.225, vec2(q.x, q.y.div(open)).length()));
+    const pupil = smoothstep(0.105, 0.125, q.sub(look).length());
+    const glint = float(1).sub(smoothstep(0.02, 0.035, q.sub(look).sub(vec2(0.035, 0.04)).length()));
+    return white.mul(pupil.mul(0.97).add(0.03).add(glint));
+  };
+  const lit = eye(-0.29).add(eye(0.29));
+  const lines = step(0.5, fract(uv().y.mul(24))).mul(0.2).add(0.8);                           // fine screen lines
+  m.emissiveNode = materialEmissive.mul(lit.mul(lines).add(0.035));
+  return m;
+});
+
+/**
+ * Paint that waves like cloth in the wind: the gem coat or metal of colour `key`, on a sheet `length` long along Z
+ * (sheet() in shapes.js) that is held along its +Z end – the further from there, the more it sways from side to side.
+ * One per colour and length; only the picture moves (the shape itself and its box stay).
+ */
+export const waving = (key, length) => cached(`waving:${key}:${length}`, () => {
+  const m = Object.hasOwn(GEMS, key) ? gemCoat(key) : bareMetal(key), free = positionGeometry.z.negate().add(length / 2).div(length);
+  const sway = free.mul(5.5).sub(time.mul(4.2)).add(positionGeometry.y.mul(1.4)).sin().mul(free).mul(0.15);
+  m.positionNode = positionGeometry.add(vec3(sway, 0, 0));
+  return m;
+});
+
 /** Black rubber for tyres. */
 export const rubber = () => cached('rubber', () => new MeshStandardNodeMaterial({ color: 0x141416, roughness: 0.85 }));
 
@@ -186,10 +230,12 @@ export const glass = () => cached('glass', () =>
 /**
  * The materials a part paints itself with: main (gem coat or bare metal), metal (joints, trim), stripe (the
  * stripes' gem, or null for none), `pattern`, the stripes' pattern key (see src/gfx/stripes.js) – and `glow`, the
- * colour (a number) of the part's own lights, for parts that have some (the brain's eyes).
+ * colour (a number) of the part's own lights, for parts that have some (the brain's eyes) – and `keys`, the colour
+ * keys of main and stripe (null: no stripes), for a part that makes its own kind of paint from them (a flag's cloth).
  * @param {Paint} paint
  */
 export const lookOf = paint => ({
+  keys: { main: paint.main, stripe: paint.stripe?.color ?? null },
   main: Object.hasOwn(GEMS, paint.main) ? gem(paint.main) : metal(paint.main),
   metal: metal(paint.metal),
   stripe: paint.stripe ? gem(paint.stripe.color) : null,

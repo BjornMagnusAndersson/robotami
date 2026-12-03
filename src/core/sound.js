@@ -215,6 +215,20 @@ export const SOUNDS = {
       tone(ac, out, t, { f0: pitch * 2, peak: 0.06, decay: 0.07 });
     },
   },
+  // a squeeze horn (the part "Flauta"): two reedy notes a little apart buzzing together – "mööp!" – sagging at the end,
+  // with a puff of air at the start; at any pitch (a program's notes honk their tune)
+  honk: {
+    len: 0.44,
+    /** Three overlapping buzzes of two reeds (so it holds on like a honk), sliding down a little, and a puff of air. */
+    play(ac, out, t, pitch = 311) {
+      for (let i = 0; i < 3; i++) {
+        const from = pitch * (1.03 - i * 0.03), at = t + i * 0.085;
+        tone(ac, out, at, { type: 'sawtooth', f0: from, f1: from * 0.96, glide: 0.2, peak: 0.15, attack: 0.012, decay: 0.21, lowpass: 2100 });
+        tone(ac, out, at, { type: 'square', f0: from * 1.26, f1: from * 1.21, glide: 0.2, peak: 0.07, attack: 0.012, decay: 0.21, lowpass: 2600 });
+      }
+      noise(ac, out, t, { freq: 800, q: 0.8, peak: 0.07, attack: 0.004, decay: 0.09 });
+    },
+  },
   // the Geysir erupts: a rushing whoosh that rises, a deep rumble under it and a hiss of steam
   whoosh: {
     len: 0.95,

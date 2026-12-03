@@ -15,7 +15,8 @@
    pieces' own meshes stay where they are, hidden: a finger still finds
    a part by them (workshop/select.js) and copies of a part are made
    from them. The robot's lights stay meshes of their own (a place
-   blinks and recolours them: gfx/eyeglow.js). A part that sits on a
+   blinks and recolours them: gfx/eyeglow.js), and so does cloth (a
+   flag's material makes it wave: waving() in gfx/paint.js). A part that sits on a
    spacer (src/parts/seat.js) has the spacer's shapes among its own and
    the spacer's physics shape in the body of the socket it stands on.
    --------------------------------------------------------------- */
@@ -42,8 +43,10 @@ export function partMeshes(p) {
   return mesh;
 }
 
-/** True for a mesh that is (or is inside) one of the robot's lights. */
-const isLight = mesh => { for (let o = mesh; o; o = o.parent) if (LIGHTS.includes(o.name)) return true; return false; };
+const OWN = [...LIGHTS, 'cloth'];                     // the names of what stays a mesh of its own when a robot is glued together
+
+/** True for a mesh that is (or is inside) something with one of these names. */
+const named = (mesh, names) => { for (let o = mesh; o; o = o.parent) if (names.includes(o.name)) return true; return false; };
 
 /** Copy a matrix into an object's position, rotation and scale. */
 const setMatrix = (obj, m) => m.decompose(obj.position, obj.quaternion, obj.scale);
@@ -104,7 +107,7 @@ export function buildRobot(data, report) {
   }
   // every piece (a part, or a moving piece of one, straight in a body node; always a group) is a bone of the batches
   const pieces = [...bodies.values()].flatMap(b => b.node.children.filter(piece => piece.userData.n));
-  const batches = bakeSkinned(group, pieces, { keep: true, skip: isLight });
+  const batches = bakeSkinned(group, pieces, { keep: true, skip: mesh => named(mesh, OWN) });
   for (const mesh of batches) {
     mesh.userData.own = true;                         // made for this robot alone: freed with it (disposeRobot)
     mesh.raycast = () => {};                          // a finger finds parts by their own (hidden) meshes
@@ -112,12 +115,20 @@ export function buildRobot(data, report) {
   if (batches.length) group.add(...batches);
   const lights = [];
   group.traverse(o => {
-    if (!(/** @type {import('three/webgpu').Mesh} */ (o).isMesh && isLight(o))) return;
+    if (!(/** @type {import('three/webgpu').Mesh} */ (o).isMesh && named(o, LIGHTS))) return;
     o.castShadow = false;                             // a glowing light casts no shadow (and costs no draws there)
     lights.push(o);
   });
   return { robot, group, parts, bodies: [...bodies.values()], batches, lights };
 }
+
+/**
+ * The drawn piece of a part of a built robot: the group that holds the part's own (fixed) meshes, inside the node of
+ * the body it moves with. Turning or scaling it moves the part's shapes (it is a bone of the batches).
+ * @param {Built} built
+ * @param {PlacedPart} part
+ */
+export const pieceOf = (built, part) => built.bodies.find(b => b.key === part.group).node.children.find(piece => piece.userData.n === part.n);
 
 /**
  * Where a part's nozzle (its def's `jet` or `blower`: { pos, dir }) is on the rigid body the part moves with:

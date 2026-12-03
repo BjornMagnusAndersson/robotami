@@ -28,7 +28,7 @@ test("the tray goes by job: wheels alone, the servo next to the turntable with t
   assert.deepEqual(ids('mover'), ['mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-caster', 'booster']);
   assert.deepEqual(ids('arm'), ['servo-disk', 'turntable', 'arm-short', 'arm-long']);
   assert.deepEqual(ids('tool').sort(), ['claw', 'flipper', 'gripper', 'scoop', 'spinner']);
-  assert.deepEqual(ids('look'), ['light-bar', 'bubbles'], 'the parts for show have their own tab');
+  assert.deepEqual(ids('look'), ['light-bar', 'bubbles', 'light', 'horn', 'antenna', 'flag', 'eye-screen'], 'the parts for show have their own tab');
   assert.equal(PARTS.get('servo-disk').family, 'mover', 'only the tray changes: the family stays');
 });
 

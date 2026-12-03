@@ -244,9 +244,9 @@ export function swingMark(ring, { pivot, axis }) {
 
 /**
  * Add a tube of radius r and colour rgb to `out` along a path: angles (or any numbers) `steps`, each put on the path
- * by point(s); motion(s) is the `motion` the vertices there carry.
+ * by point(s); motion(s) is the `motion` the vertices there carry. (The weight view draws its lines with it too.)
  */
-function tube(out, steps, point, motion, r, rgb) {
+export function tube(out, steps, point, motion, r, rgb) {
   const sides = 8, start = out.pos.length / 3, along = new Vector3(), a = new Vector3(), b = new Vector3();
   const points = steps.map(point);
   points.forEach((p, i) => {
@@ -285,7 +285,7 @@ function cone(out, base, tip, r, motion, rgb) {
 }
 
 /** A geometry from lists of positions, colours, motion numbers and triangle corners. */
-function geometry({ pos, color, motion, index }) {
+export function geometry({ pos, color, motion, index }) {
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new Float32BufferAttribute(color, 3));

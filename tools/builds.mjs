@@ -182,6 +182,28 @@ export const BUILDS = {
       { n: 7, part: 'bubbles', on: [1, 'top-back-left'], turn: 0 },
     ], { brain: 'top', power: 'back', wired: [2, 3, 4, 5, 6, 7] }),
   }),
+  /**
+   * A show car (the look parts): the starter robot dressed up – an Augnaskjár on the brain's top, a Ljós and a Flauta on
+   * the car's front corners, a Loftnet and a Fáni on its back corners. The battery box feeds the car, the servo, the
+   * claw, the lamp and the eye screen: with everything held at once that is all it can give, and nothing sags.
+   */
+  showCar: () => ({
+    id: 'show-car', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: { main: 'amethyst', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'citrine' } } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'amethyst', metal: 'steel', stripe: { pattern: 'racing', color: 'citrine' } } },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 },
+      { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0, paint: { main: 'amethyst', metal: 'steel', stripe: null } },
+      { n: 6, part: 'claw', on: [5, 'end'], turn: 0, paint: { main: 'amethyst', metal: 'steel', stripe: null } },
+      { n: 7, part: 'eye-screen', on: [2, 'top'], turn: 0, paint: { main: 'amethyst', metal: 'steel', stripe: null } },
+      { n: 8, part: 'light', on: [1, 'top-front-left'], turn: 0 },
+      { n: 9, part: 'horn', on: [1, 'top-front-right'], turn: 0 },
+      { n: 10, part: 'antenna', on: [1, 'top-back-left'], turn: 0 },
+      { n: 11, part: 'flag', on: [1, 'top-back-right'], turn: 0, paint: { main: 'amethyst', metal: 'steel', stripe: { pattern: 'racing', color: 'citrine' } } },
+    ],
+    wires: [1, 4, 6, 7, 8].map(to => ({ from: 3, to })),
+  }),
   /** The ready 3-wheeler with a scoop on its front for pushing the ball about. */
   scoopCar: () => ({
     id: 'scoop-car', v: 1, name: '',
