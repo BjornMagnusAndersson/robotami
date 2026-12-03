@@ -237,7 +237,7 @@ async function resizeAfterWarmUp(page) {
     const box = new T3.Mesh(new T3.BoxGeometry(2, 2, 2), new T3.MeshStandardNodeMaterial());
     box.castShadow = box.receiveShadow = true;
     scene.add(sun, sun.target, new T3.HemisphereLight(0xffffff, 0x444444, 1), unlit, box);
-    const pipeline = T3.createPipeline(renderer, scene, camera, sun, { rays: 0xffffff, shafts: 0, bloom: 0.5, ssr: 0.5 }, { effects: 1, shadow: 512, ssr: true });
+    const pipeline = T3.createPipeline(renderer, scene, camera, sun, { rays: 0xffffff, shafts: 0, bloom: 0.5, ssr: 0.5 }, { effects: 1, shadow: 512, ssr: true, aoSamples: 16 });
     await pipeline.warmUp();
     /** Draw one frame of an animation loop (three.js draws the AO once a frame) and wait until the graphics chip has done it. */
     const frame = () => new Promise(done => renderer.setAnimationLoop(() => { renderer.setAnimationLoop(null); pipeline.render(); done(); }))
@@ -254,7 +254,7 @@ async function resizeAfterWarmUp(page) {
     camera.aspect = 3 / 4;
     camera.updateProjectionMatrix();
     await frame();
-    pipeline.setQuality({ effects: 0.5, shadow: 256 });
+    pipeline.setQuality({ effects: 0.5, shadow: 256, aoSamples: 8 });   // (fewer AO samples, as 'floor': its shader is made again)
     await frame();
     await new Promise(done => setTimeout(done, 100));     // the chip's errors are reported after its work
     pipeline.dispose();
