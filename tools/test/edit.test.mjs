@@ -6,6 +6,7 @@ import { Vector3 } from 'three/webgpu';
 import '../../src/parts/index.js';
 import { cleanRobot, placeParts, MAX_PARTS } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
+import { BUILDS } from '../builds.mjs';
 import {
   nextN, branchOf, freeSockets, whyNot, addPart, removePart, turnPart, mirrorSpot, mirrorPart, addWire, removeWire,
   createHistory, otherSide, BRAIN_PORTS,
@@ -84,11 +85,15 @@ test('mirroring the arm: a mirror image on the other side, wired like the origin
   assert.equal(mirrorPart(robot, 4).why, 'side', 'the other side is taken now');
 });
 
-test('limits: 30 parts, six parts that use power, one brain', () => {
+test('limits: 30 parts, eight parts that use power, one brain', () => {
   assert.equal(whyNot(starterRobot(), ['claw']), null);
   assert.equal(whyNot(starterRobot(), ['brain']), 'brain');
   let r = starterRobot();
-  for (const s of ['left', 'right', 'front']) r = addPart(r, { part: 'servo-disk', on: [1, s] }).robot;
+  for (const s of ['left', 'right', 'front', 'top-front-left', 'top-front-right']) {
+    const added = addPart(r, { part: 'servo-disk', on: [1, s] });
+    assert.equal(added.why, undefined, `servo on ${s} fits`);
+    r = added.robot;
+  }
   assert.equal(addPart(r, { part: 'servo-disk', on: [2, 'right'] }).why, 'ports', `the brain runs ${BRAIN_PORTS}`);
   assert.equal(addPart(r, { part: 'arm-short', on: [2, 'right'] }).why, undefined, 'a part without power still fits');
   const many = { ...starterRobot(), parts: Array.from({ length: MAX_PARTS }, (_, i) => ({ n: i + 1, part: 'arm-short', on: i ? [i, 'end'] : undefined })) };
@@ -127,4 +132,19 @@ test('undo gives the robots back newest first, and forgets very old ones', () =>
   let count = 0;
   while (h.undo()) count++;
   assert.equal(count, 40);
+});
+
+test('the owner\'s robot from the play test – four Hjól, servo, arm, servo, claw (7 parts that use power) – can be built, part by part', () => {
+  const want = BUILDS.armBoxCar();
+  let r = { ...want, parts: [want.parts[0]], wires: [], lastN: 1 };
+  for (const { part, on, turn } of want.parts.slice(1)) {
+    const added = addPart(r, { part, on, turn });
+    assert.equal(added.why, undefined, `${part} on ${on} fits`);
+    r = added.robot;
+  }
+  for (const { from, to } of want.wires) r = addWire(r, from, to);
+  assert.equal(r.wires.length, 7, 'every part that uses power has its wire');
+  assert.equal(addPart(r, { part: 'servo-disk', on: [6, 'right'] }).why, undefined, 'an 8th still fits');
+  const full = addPart(r, { part: 'servo-disk', on: [6, 'right'] }).robot;
+  assert.equal(addPart(full, { part: 'claw', on: [6, 'front'] }).why, 'ports', 'a 9th is one too many');
 });

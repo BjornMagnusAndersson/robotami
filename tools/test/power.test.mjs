@@ -366,3 +366,24 @@ test('the gift parts on the model: the booster asks for power only while it blow
   const wheel = PARTS.get('mover-wheel'), monster = PARTS.get('mover-wheel-monster');
   assert.equal(monster.draw / wheel.draw, monster.links.wheel.strength / (wheel.links.wheel.strength ?? 1));
 });
+
+test('in physics: the owner\'s robot (four Hjól, servo, arm, servo, claw – 7 parts on an 8-port brain) drives on one battery box too; driving, lifting and closing all at once it sags there (the power pack runs it all: the test above)', async () => {
+  const onBox = BUILDS.armBoxCar();
+  onBox.parts = onBox.parts.map(p => (p.part === 'power-pack' ? { ...p, part: 'power-aa' } : p));
+  const bot = await rig(onBox);
+  const { wheel, arm, claw } = bot.limbs.joints;
+  assert.deepEqual([wheel.length, arm.length, new Set(claw.map(j => j.n)).size], [4, 2, 1], 'four wheels, two arm joints, a claw');
+  bot.drive(1, 1);
+  const went = bot.drive(2, 1);
+  assert.deepEqual(bot.kinds, [], 'no fuse, nothing empty');
+  assert.ok(bot.power.users.every(u => u.state === 'ok'), `driving alone, every part has power (${bot.power.users.map(u => u.state)})`);
+  assert.ok(bot.upright() > 0.9, 'it stays on its wheels');
+  assert.ok(went > 3, `and it gets somewhere (${went.toFixed(1)} units in 2 s)`);
+  let sagged = false;
+  bot.drive(2, -1, () => {
+    for (const j of arm) bot.limbs.reach('arm', Infinity, j.key);
+    bot.limbs.reach('claw', 0);
+    sagged ||= bot.power.users.some(u => u.state === 'sag');
+  });
+  assert.ok(sagged && !bot.kinds.includes('fuse'), 'everything at once on one battery box: it sags (slower), no fuse');
+});

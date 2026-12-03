@@ -37,7 +37,7 @@
      of weight and its plumb point). It is worked out again after every
      change; when a change makes the robot tip, Hannes says so.
    - Undo is the workshop's shared ↶ button (src/ui/modes.js).
-   - Limits (30 parts, 6 parts that use power, one brain, the base
+   - Limits (30 parts, 8 parts that use power, one brain, the base
      stays, no free spot on the other side) are explained by Hannes,
      never a bare "no".
    - Asked (woken, or "Útskýrðu aftur"), Hannes explains the part chosen
