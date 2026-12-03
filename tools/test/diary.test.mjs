@@ -1,11 +1,13 @@
 /* Unit tests for the play diary (src/core/diary.js): notes and their rules, time per screen, the storage (version 2:
    detailed days, day lines, week lines; never the save's key), the upgrade of a version 1 diary (the same minutes and
    stuck moments, no episodes made up, its copy kept 60 days, a broken one emptied), the size of a year, the learning
-   watcher fed through the diary, the file. Run: node --test tools/test/diary.test.mjs */
+   watcher fed through the diary, the file, and its part of the grown-up's backup file (each part loaded on its own).
+   Run: node --test tools/test/diary.test.mjs */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
-import { createDiary, KINDS, robotChange, diaryFile, upgradeDiary, countsOf, mondayOf } from '../../src/core/diary.js';
+import { createDiary, KINDS, robotChange, diaryFile, diaryPart, upgradeDiary, countsOf, mondayOf } from '../../src/core/diary.js';
+import { backupText, readBackup, freshState, upgrade } from '../../src/core/save.js';
 import { robotFacts } from '../../src/workshop/facts.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
@@ -382,4 +384,69 @@ test('open for the lessons: a skill with a range, a new outcome and a flag for h
   assert.deepEqual(book.ideas, stored.ideas);
   assert.equal(book.open[0].k, 'minus.cross10');
   assert.deepEqual(upgradeDiary(JSON.parse(JSON.stringify(book)), '2027-03-02'), book);
+});
+
+/** A save with something in it: a robot, a setting and an opened gift. */
+function someState() {
+  const state = freshState();
+  Object.assign(state, { robots: [starterRobot()], gifts: { opened: ['dec-12'] } });
+  state.settings.volume = 0.4;
+  return state;
+}
+
+/** The diary as a backup file carries it (the grown-up menu's backup). */
+const partOf = (diary, now = new Date('2026-12-02T15:00:00Z')) => diaryPart(diary.book(), diary.old(), '0.3.9', now);
+
+/** What a device's diary keeps, as text (to see that nothing changed). */
+const kept = (diary, storage) => JSON.stringify([diary.book(), [...storage.map.entries()]]);
+
+test('the backup carries the save and Námsferill: loaded on another device, both are as they were', () => {
+  const a = setup();
+  a.diary.note('partOn', 'claw');
+  a.diary.note('squares', '', 40);
+  const state = someState(), text = backupText(state, partOf(a.diary));
+  const b = setup();
+  b.diary.note('paint');                                           // the other device's own diary, replaced by the file's
+  const backup = readBackup(text);
+  assert.deepEqual(backup.state, upgrade(state), 'the save, as it was');
+  assert.equal(b.diary.restore(backup.diary), true);
+  assert.deepEqual(b.diary.book(), a.diary.book(), 'Námsferill, as it was');
+  assert.deepEqual(b.stored().detail, a.diary.book().detail, 'and written down on the new device at once');
+});
+
+test('an old backup (no Námsferill part) loads its save exactly as before, and has no diary part to load', () => {
+  const state = someState();
+  const old = JSON.stringify({ game: 'robotami-backup', savedAt: '2026-11-30T10:00:00.000Z', state }, null, 1);   // as 0.3.9 wrote it
+  assert.deepEqual(readBackup(old), { state: upgrade(state), diary: null });
+  assert.equal(backupText(state, null, new Date('2026-11-30T10:00:00Z')), old, 'without a diary the file is the same as before');
+});
+
+test('a damaged Námsferill part never touches the save, and leaves the diary as it was', () => {
+  const from = setup(), state = someState();
+  from.diary.note('partOn', 'claw');
+  const good = partOf(from.diary);
+  for (const part of ['text', 7, [], { ...good, game: 'other' }, { ...good, v: 3 }, { ...good, v: '2' }, (({ v, ...rest }) => rest)(good)]) {
+    const backup = readBackup(backupText(state, part));
+    assert.deepEqual(backup.state, upgrade(state), `the save loads: ${JSON.stringify(part).slice(0, 40)}`);
+    const { diary, storage } = setup();
+    diary.note('paint');
+    const before = kept(diary, storage);
+    assert.equal(diary.restore(backup.diary), false, 'the part is refused');
+    assert.equal(kept(diary, storage), before, 'and the diary is just as it was');
+  }
+  const backup = readBackup(backupText(state, { game: 'robotami-diary', v: 2, days: 'cut', detail: good.detail }));
+  assert.deepEqual(backup.state, upgrade(state), 'a part damaged inside still leaves the save whole');
+  const { diary } = setup();
+  assert.equal(diary.restore(backup.diary), true, 'and what can be read of it is loaded, field by field');
+  assert.ok(good.detail.length === 1 && good.days.length === 1);
+  assert.deepEqual([diary.book().days, diary.book().detail], [[], good.detail], 'the cut day lines are left out, the notes kept');
+});
+
+test('a Námsferill part from an older storage version goes through upgradeDiary', () => {
+  const { diary } = setup();
+  assert.equal(diary.restore({ game: 'robotami-diary', savedAt: '2026-12-01T18:00:00.000Z', version: '0.3.6', ...V1 }), true);
+  const book = diary.book();
+  assert.deepEqual(book, { ...upgradeDiary(V1, '2026-12-02'), v1: '' }, 'the same as a version 1 diary upgraded on this device');
+  assert.ok(book.days.every(l => l.old === 1 && l.ep.length === 0), 'old days: counts only');
+  assert.equal(diary.old(), null, 'no copy of the old diary is claimed on this device');
 });
