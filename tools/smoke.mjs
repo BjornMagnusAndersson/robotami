@@ -929,7 +929,9 @@ try {
     && await page.locator(`${monster}.new[aria-pressed="true"]`).isVisible() && await page.locator('#build').getAttribute('data-chosen') === 'mover-wheel-monster',
     '"Prófa núna" opens the build tray on the wheels, the new part pulsing and chosen');
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.tapRing, 'Hannes says to tap a glowing ring');
-  ok((await openedGifts()).includes('gift-lava') && await page.locator('#build .b-tile').count() === TRAY.length + 1, 'the gift is saved as opened; the tray has one more part');
+  // (the tray then holds every part the opened gifts gave – the 14th's Kraftservó too – and the Tröllahjól)
+  const trayNow = PARTS.all().filter(d => !isLocked([...before19.gifts.opened, 'gift-lava'], 'part', d.id)).length;
+  ok((await openedGifts()).includes('gift-lava') && await page.locator('#build .b-tile').count() === trayNow, `the gift is saved as opened; the tray has its part (${await page.locator('#build .b-tile').count()} tiles)`);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `a gift with a part causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.reload();
   await waitReady(page);

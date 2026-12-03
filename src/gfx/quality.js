@@ -156,7 +156,7 @@ export function ceilingOf(device) {
  * old Safari on a touch screen (old: see oldIPad).
  * @returns {Device}
  */
-export const deviceOf = () => ({
+const deviceOf = () => ({
   width: globalThis.screen?.width ?? 0, height: globalThis.screen?.height ?? 0,
   dpr: globalThis.devicePixelRatio ?? 1, memory: /** @type {any} */ (globalThis.navigator)?.deviceMemory,
   old: oldSafari() && globalThis.navigator.maxTouchPoints > 1,
