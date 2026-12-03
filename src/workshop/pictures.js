@@ -73,13 +73,15 @@ function neutral(c) {
 }
 
 /**
- * Set up the picture maker. renderer = the game's renderer; environment = the bay's reflections (the shop scene's
- * environment map); after = a promise: no picture is drawn before it is fulfilled (main.js: the opening show is over).
- * Returns { of(def, first), into(def, img), robot(data) }: promises of pictures as image addresses (or null if one couldn't be made: RA-G04).
+ * Set up the picture maker. after = a promise: no picture is drawn before it is fulfilled (main.js: the opening show
+ * is over) – nor before use() gave it the game's renderer and the bay's reflections (the shop scene's environment map).
+ * Returns { of(def, first), into(def, img), robot(data) }: promises of pictures as image addresses (or null if one
+ * couldn't be made: RA-G04), and use(renderer, environment): the graphics are there, lost (null) or built again.
  */
-export function createPictures({ renderer, environment, after }) {
+export function createPictures({ after }) {
+  /** @type {any} */
+  let renderer = null;                                 // the game's renderer (use): null until the shop is built, and while the graphics are lost
   const scene = new Scene();
-  scene.environment = environment;
   const key = new DirectionalLight(0xfff0dc, 3.2), rim = new DirectionalLight(0x9fdcff, 2.4);
   key.position.set(5, 8, 7);
   rim.position.set(-7, 4, -6);
@@ -92,6 +94,9 @@ export function createPictures({ renderer, environment, after }) {
   const waiting = [];                                  // picture jobs not started yet: { detail, job, done, first }
   let busy = false;                                    // a picture is being made (one at a time)
   let fitted = null;                                   // the canvas a robot's picture is cut and shrunk into (made the first time)
+  /** @type {(value?: any) => void} */
+  let cameBack = () => {};
+  let back = new Promise(done => { cameBack = done; });   // while there are no graphics: a promise use() fulfils when there are
 
   /** The render target and canvas for pictures `size` pixels across (made the first time). */
   function sheet(size) {
@@ -177,13 +182,39 @@ export function createPictures({ renderer, environment, after }) {
     });
   }
 
-  /** Make the next picture in the line, if none is being made now. */
+  /**
+   * The graphics are there (next = the renderer, bay = the bay's reflections), were lost (next = null: pictures wait)
+   * or were built again (the new renderer and reflections).
+   * @param {any} next
+   * @param {any} [bay]
+   */
+  function use(next, bay = null) {
+    if (!next) { if (renderer) back = new Promise(done => { cameBack = done; }); } else { scene.environment = bay; cameBack(); }
+    renderer = next;
+  }
+
+  /**
+   * Make the next picture in the line, if none is being made now (nor while the graphics are lost). One the graphics
+   * were lost under (use, or lost before the game heard of it: then the pictures wait for use too, instead of trying
+   * again and again in a page that never gets to hear) is blank or broken, so it goes back to the front of the line
+   * instead – never kept.
+   */
   async function next() {
     if (busy || !waiting.length) return;
     busy = true;
     await after;
-    const { detail, job, done } = waiting.shift();
-    try { done(await job()); } catch (e) { RA.report('RA-G04', detail, e); done(null); }
+    await back;
+    const waits = /** @type {typeof waiting[number]} */ (waiting.shift()), drawer = renderer;
+    /** True if the graphics were lost while the picture was made. */
+    const lostMeanwhile = () => renderer !== drawer || drawer.backend.gl?.isContextLost();
+    /** Back to the front of the line, to be made once the graphics are back (the game hasn't heard yet: wait for it). */
+    const again = () => { waiting.unshift(waits); if (renderer === drawer) use(null); };
+    try {
+      const picture = await waits.job();
+      if (lostMeanwhile()) again(); else waits.done(picture);
+    } catch (e) {
+      if (lostMeanwhile()) again(); else { RA.report('RA-G04', waits.detail, e); waits.done(null); }
+    }
     busy = false;
     next();
   }
@@ -222,6 +253,7 @@ export function createPictures({ renderer, environment, after }) {
   }
 
   return /** @satisfies {Sealed} */ ({
+    use,
     /**
      * A promise of part `def`'s picture (an image address, or null if it couldn't be made); each is made once.
      * first = true: when it still has to be drawn, it goes ahead of the pictures waiting (a gift's part, for its card).

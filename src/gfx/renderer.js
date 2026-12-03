@@ -1,14 +1,17 @@
 // @ts-check
 /* ---------------------------------------------------------------
    The renderer: three.js WebGPURenderer. It uses WebGPU where the
-   browser has it (Safari on iPadOS 26, Chrome) and falls back to
-   WebGL 2 by itself. A small iPad (2–3 GB, gfx/quality.js) starts on
-   WebGL 2 straight away: on an iPad 9, WebGPU made the start's programs
-   so slowly that a first start took over a minute. Add ?webgl to the
+   browser has it (Safari on iPadOS 26, Chrome) and WebGL 2 where it
+   doesn't (Safari 16 and older: the oldest iPads, D-085). A small
+   iPad (2–3 GB, gfx/quality.js) starts on WebGL 2 straight away: on
+   an iPad 9, WebGPU made the start's programs so slowly that a first
+   start took over a minute. Add ?webgl to the
    address to force WebGL 2 (for testing), or ?webgpu to try WebGPU
    (on a small iPad too, and forgetting that WebGPU failed here).
-   If the graphics device is lost (the iPad ran short of memory) the
-   game logs RA-G02 and calls onLost so it can restart.
+   If the graphics are lost (the iPad ran short of memory, or – iPadOS
+   16 – it was locked and woken again) the game logs RA-G02 and calls
+   onLost, which builds them again on the same canvas once they can be
+   had (regained) – in place: he stays where he was.
    If WebGPU fails on a device while the game starts (an uncaught error,
    a start that stops moving on, or first frames that throw – seen on an
    iPad 9: a GPU buffer came back too small, most likely short of
@@ -24,6 +27,7 @@ import { smallDevice } from './quality.js';
 const webglKey = () => RA.home + '.webgl';
 const RETRY = 'retry';                   // … or 'retry' after it failed once: the next start tries WebGPU again, a tier lower
 const STUCK_MS = 45000;                  // a start (with the page in view) that moves on no further for this long is stuck
+const RESTORE_MS = 10000;                // lost WebGL graphics that don't come back this long after the page is in view never will
 
 /** What this device remembered about WebGPU failing (null, RETRY or '1'). */
 function remembered() {
@@ -36,24 +40,48 @@ function forget() {
 }
 
 /**
- * Start the renderer inside `host`. tryWebGPU = the ?webgpu switch (try WebGPU, also on a small iPad, and forget a
+ * Start the renderer on `canvas` (also to build the graphics again after they were lost: the same canvas, so
+ * everything that listens to it stays). tryWebGPU = the ?webgpu switch (try WebGPU, also on a small iPad, and forget a
  * WebGPU failure first). Returns { renderer, backend } or throws if 3D can't start (caller logs RA-G01).
  */
-export async function startRenderer(host, onLost, tryWebGPU = false) {
+export async function startRenderer(canvas, onLost, tryWebGPU = false) {
   if (tryWebGPU) forget();
-  const webgl = new URLSearchParams(location.search).has('webgl') || remembered() === '1' || (smallDevice() && !tryWebGPU);
+  // a browser without WebGPU goes straight to WebGL 2 (three.js would get there too, after a try that fails)
+  const webgl = !('gpu' in navigator) || new URLSearchParams(location.search).has('webgl') || remembered() === '1' || (smallDevice() && !tryWebGPU);
   // no depth buffer for the screen itself: the picture pipeline draws the scenes into its own pictures (with depth) and
   // only the finished picture goes to the screen – a screen-sized depth buffer would be cleared and written for nothing.
   // The pipeline also makes the colours ready for the screen (gfx/pipeline.js), so the renderer is told to leave them
   // as they are: otherwise it keeps a screen-sized picture of its own for that (made when materials are compiled).
-  const renderer = new WebGPURenderer({ antialias: false, depth: false, forceWebGL: webgl });
+  const renderer = new WebGPURenderer({ canvas, antialias: false, depth: false, forceWebGL: webgl });
   renderer.outputColorSpace = LinearSRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.setSize(innerWidth, innerHeight);
   await renderer.init();
-  host.appendChild(renderer.domElement);
   renderer.onDeviceLost = info => { RA.report('RA-G02', info.api, info.message); onLost(); };
   return { renderer, backend: /** @type {any} */ (renderer.backend).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' };
+}
+
+/**
+ * After the graphics were lost: a promise that is true once they can be had again – on WebGL 2 when the browser gives
+ * the canvas its context back (three.js asked it to; on an iPad that is when it is woken and in view), on WebGPU at
+ * once (a new device is asked for) – or false if WebGL 2 didn't come back within RESTORE_MS of the page being in view.
+ * Call it as soon as they are lost (before the renderer is disposed), so the moment they come back isn't missed.
+ */
+export function regained(renderer) {
+  const gl = renderer.backend.gl;
+  if (!gl?.isContextLost()) return Promise.resolve(true);
+  const canvas = renderer.domElement;
+  return new Promise(done => {
+    let timer = 0;
+    /** Stop waiting: back (true) or given up (false). */
+    const finish = back => { clearTimeout(timer); canvas.removeEventListener('webglcontextrestored', onBack); done(back); };
+    /** The context is back. */
+    const onBack = () => finish(true);
+    /** Time is up – unless the page was out of view (then it can't come back: wait again). */
+    const arm = () => { timer = setTimeout(() => (document.hidden ? arm() : finish(false)), RESTORE_MS); };
+    canvas.addEventListener('webglcontextrestored', onBack);
+    arm();
+  });
 }
 
 /**

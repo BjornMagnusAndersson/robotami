@@ -165,7 +165,7 @@ async function roomCaptureShadow(page) {
       for (let i = 0; i < px.length; i += 4) sum += px[i];
       return sum / (px.length / 4);
     };
-    const game = await floor(await T3.captureRoom(renderer, room, 60, new T3.Vector3()));
+    const game = await floor(await T3.captureRoom(renderer, room, { far: 60, position: new T3.Vector3(), room: [...room.children] }));
     sun.shadow.needsUpdate = true;
     const pmrem = new T3.PMREMGenerator(renderer), plain = await floor(pmrem.fromScene(room, 0.02, 0.1, 60).texture);
     renderer.dispose();
@@ -1596,7 +1596,8 @@ try {
   await holdGear(page);
   const info = await page.locator('#menuInfo').textContent();
   ok(info.includes('WebGPU') && info.includes('high (?tier) (hæst low)'), `the grown-up menu shows the renderer, the tier and the ceiling (${info})`);
-  ok(new RegExp(`${T.screen} 1180×820 @1 · ${T.startTime} [0-9.]+ s$`).test(info), `… and the screen (no small iPad here) and how long the start took (${info})`);
+  ok(new RegExp(`${T.screen} 1180×820 @1 · ${T.startTime} [0-9.]+ s · ${T.lostTimes} 0×$`).test(info) && !info.includes(T.oldSafari) && !info.includes(T.floats),
+    `… and the screen (no small iPad or old Safari here), how long the start took and how often the graphics were lost (${info})`);
   await page.context().close();
 
   // 24b. the play diary (src/core/diary.js) and Námsferill (src/ui/report.js): a little play – a part let go off every

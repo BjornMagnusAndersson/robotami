@@ -25,7 +25,11 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
   font: 700 clamp(36px, 6vw, 72px) var(--title); letter-spacing: .05em; color: var(--cyan-hi);
   text-shadow: 0 0 8px rgba(63, 216, 255, .6), 0 4px 30px rgba(0, 0, 0, .6);
 }
-#veil b::after { content: ''; display: block; height: 4px; margin: 14px auto 0; width: 40%; background: var(--gold); box-shadow: 0 0 14px rgba(255, 194, 71, .7); }
+/* under the name, how far the next place's graphics have come (--k, 0–1, set by main.js; full when nothing is said) */
+#veil b::after {
+  content: ''; display: block; height: 4px; margin: 14px auto 0; width: 40%; box-shadow: 0 0 14px rgba(255, 194, 71, .7);
+  background: linear-gradient(to right, var(--gold) calc(var(--k, 1) * 100%), rgba(255, 194, 71, .25) 0);
+}
 
 /* The drive buttons: hidden until the hall shows */
 #drive { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }

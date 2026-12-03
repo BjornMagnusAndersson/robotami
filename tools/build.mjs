@@ -72,7 +72,9 @@ const { metafile } = await build({
   entryPoints: { game: path('src/main.js'), app: path('src/app.css') },
   outdir: path(OUT + 'assets'), entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', assetNames: '[name]-[hash]',
   bundle: true, format: 'esm', splitting: true, minify: true, metafile: true, loader: { '.woff2': 'file' },
-  target: ['safari17', 'chrome120'], legalComments: 'eof', charset: 'utf8', plugins: [rapierWasm],
+  // safari16: the oldest iPads the game runs on (iPadOS 16, no WebGPU: D-085); it only lowers three.js's class static
+  // blocks, which Safari learnt in 16.4 – without that an iPad on 16.0–16.3 couldn't even read the game's code
+  target: ['safari16', 'chrome120'], legalComments: 'eof', charset: 'utf8', plugins: [rapierWasm],
 });
 
 /** The published name of an output file (docs/assets/x.js → assets/x.js). */

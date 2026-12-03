@@ -160,6 +160,7 @@ type TipSession = { shown: Set<string>; last: number };
 type DrawInfo = {
   backend: string; tier: string; ceiling: string; fps: number; mb?: number; cpu?: number; calm?: number; calls?: number; triangles?: number;
   screen?: string; small?: boolean; startSeconds?: number | null;   // the screen (CSS px × ratio), a small iPad, how long the start took
+  old?: boolean; floats?: boolean | null; lost?: number;              // Safari 16 or older; WebGL 2 can draw into half floats (null on WebGPU); graphics lost
 };
 
 /** The game as the screens share it (made in src/main.js): the state and how to save it. */
@@ -205,7 +206,7 @@ type Shop = Awaited<ReturnType<typeof import('./scenes/shop.js').createShop>>;
 /** A quality tier: how sharp the picture and its effects are drawn (src/gfx/quality.js). */
 type Tier = (typeof import('./gfx/quality.js').TIERS)[number];
 /** A screen, for the quality tiers' memory budget (gfx/quality.js): CSS size, pixel ratio, memory in GB if known. */
-type Device = { width: number, height: number, dpr: number, memory?: number };
+type Device = { width: number, height: number, dpr: number, memory?: number, old?: boolean };
 
 /** The orbit camera control of a place (src/gfx/camera.js). */
 type Orbit = ReturnType<typeof import('./gfx/camera.js').createOrbit>;
@@ -243,6 +244,7 @@ type Place = {
   update(time: number, dt: number, reducedMotion: boolean): void;
   stirs?(): boolean;
   later?(): import('three/webgpu').Object3D[];
+  relight(renderer: any, onStep?: (k: number) => void): Promise<void>;
   look: PlaceLook;
   orbit: Orbit;
   physics?: typeof import('./sim/world.js');
