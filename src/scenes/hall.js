@@ -75,8 +75,9 @@ const TOY = {
   ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },
 };
 // the garden behind the pad: a bed of grass (centre, half its size) with flowers in it ([x, z] from the bed's middle);
-// the robot starts in front of it on the pad's left, looking in (+z), the camera behind it
-const BED = { centre: [-2, 19.75], half: [7, 3.75], flowers: [[-4.6, -1.4], [-1.2, 1.7], [1.6, -1.6], [4.7, 1.0], [-5.8, 2.3]] };
+// the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
+// lane between the flowers (the first try goes well – the flowers wait to the sides)
+const BED = { centre: [-2, 19.75], half: [7, 3.75], flowers: [[-4.6, -1.4], [-2.4, 1.6], [1.6, -1.6], [4.7, 1.0], [-5.8, 2.3]] };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */

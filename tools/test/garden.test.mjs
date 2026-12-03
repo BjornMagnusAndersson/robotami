@@ -3,8 +3,8 @@
    - The blade cuts the grass under its circle and not beside it; held over the grass's top it cuts nothing.
    - A flower under the blade is hit (once), and stands up again exactly GARDEN.regrow steps later.
    - Stars: ★ for some grass, ★★ for (nearly) all of it, ★★★ only with no flower hurt; "Byrja aftur" starts over.
-   - In physics: the starter robot with a lent mower, driven in from the garden's start, cuts a lane of grass – and
-     the flower in its way (the point of the game: go round it). The same steps cut the same tufts. Without power the
+   - In physics: the starter robot with a lent mower, driven straight in from the garden's start, cuts a lane of grass
+     between the flowers; turning on the spot in the bed swings the mower over one (the point: plan the turns). The same steps cut the same tufts. Without power the
      blade coasts to a stop and stops cutting; a blade on its side cuts nothing.
    - Lending: the mower goes on the robot's front with a wire from its battery; nothing facing forward free → none.
    - The save keeps the most stars (0–3) and reads an old save as none.
@@ -115,18 +115,20 @@ async function inGarden(data) {
   };
 }
 
-test('in physics: the lent mower cuts a lane of grass driving in from the start – and the flower in its way; the same steps cut the same tufts', async () => {
+test('in physics: the lent mower cuts a lane of grass driving straight in from the start, between the flowers; turning in it hits one; the same steps cut the same tufts', async () => {
   const runs = [];
   for (let k = 0; k < 2; k++) {
     const r = await inGarden(BUILDS.mowerCar());
     assert.equal(r.mowers.length, 1);
     r.drive(0, 0, 30);                                       // the blade spins up
-    const events = r.drive(0.35, 0, 150);
+    const straight = r.drive(0.35, 0, 150).filter(e => e.kind === 'hit').map(e => e.i);
+    const turned = r.drive(0, 0.6, 90).filter(e => e.kind === 'hit').map(e => e.i);
     r.w.dispose();
-    runs.push({ cut: [...r.g.cut], hits: events.filter(e => e.kind === 'hit').map(e => e.i), share: r.g.share });
+    runs.push({ cut: [...r.g.cut], straight, turned, share: r.g.share });
   }
   assert.ok(runs[0].share > 0.05, `it cut ${(runs[0].share * 100).toFixed(1)} % of the grass`);
-  assert.deepEqual(runs[0].hits, [1], 'the flower in the middle lane is hit: he has to go round it');
+  assert.deepEqual(runs[0].straight, [], 'straight in: no flower hit (the first try goes well)');
+  assert.ok(runs[0].turned.length > 0, 'turning on the spot in the bed swings the mower over a flower: he has to plan');
   assert.deepEqual(runs[1], runs[0], 'the same steps: the same tufts and flowers');
 });
 
