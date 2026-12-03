@@ -1,20 +1,27 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   The play diary. The game quietly notes, on this device only, the
-   moments that show where the player got stuck or gave up, and what
-   was made and done – so a grown-up who couldn't watch can look at it
-   in the grown-up menu (src/ui/menu.js), or save it as a file.
-   Nothing here ever leaves the device by itself.
-
-   What is kept: for each day played, a count per kind of moment (and
-   what it was about: a part id, a screen …) with the time it last
-   happened. Never a name or anything typed: a detail is an id from
-   the game's own code, cut down to letters, digits and hyphens.
-   It stays small: the newest MAX_DAYS days, at most MAX_NOTES
-   different notes a day (the rest are counted together as "more").
+   The play diary behind the parents' learning report (Námsferill in
+   the grown-up menu, src/ui/report.js). On this device only, it keeps:
+   - the notes of the newest days in detail (`detail`, DETAIL_DAYS):
+     a count per kind of moment (and what it was about: a part id, a
+     screen …) with the time it last happened – "Sýna allt";
+   - one short line per day (`days`, DAY_WEEKS weeks): minutes per
+     room, sessions, robots made, the stuck moments, and what the
+     learning watcher (src/core/learn.js) saw – the episodes of a
+     problem met and fixed, new parts, experiments, loops, goals;
+   - older days merged into one line per week (`weeks`), kept;
+   - the watcher's mind: each idea's stages, the open episodes, the
+     part ids ever used.
+   About 5 KB a month. Never a name or anything typed: a detail is an
+   id from the game's own code, cut down to letters, digits and
+   hyphens.
 
    The diary has its own storage key, apart from the save, so it can
    never damage a robot; a diary that can't be read is just emptied.
+   A diary from before the report (version 1: counts per day) is
+   upgraded once when read (upgradeDiary): its text is copied to
+   `<key>.v1` first (kept 60 days), its days keep their counts and get
+   no episodes – counts have no order, so nothing is made up.
    Notes are made by the screens (never by the simulation: nothing in
    the game reads the diary back), and written a moment later, several
    at once. The storage, the clock and the wait are passed in, so the
@@ -24,15 +31,19 @@
    T.diary.kinds (src/text/is.js), and one line where it happens:
    diary.note('kind', detail).
    --------------------------------------------------------------- */
+import { createLearner, freshMind, freshLine, dayOf, dayNumber } from './learn.js';
 
-const VERSION = 1;
+const VERSION = 2;
 const FILE_MARK = 'robotami-diary';           // marks a saved diary file as ours
-const MAX_DAYS = 60, MAX_NOTES = 60;          // days kept (the oldest are dropped); different notes kept per day
+const DETAIL_DAYS = 7, DAY_WEEKS = 13;        // days kept in detail; weeks of day lines (older days are merged per week)
+const KEEP_V1 = 60;                           // days the copy of a version 1 diary is kept
+const MAX_NOTES = 60;                         // different notes kept per day (the rest are counted together as "more")
 const MAX_COUNT = 99999;                      // no count grows past this
+const HARD = 4;                               // the kinds of stuck moment a day line keeps (the most frequent)
 const QUICK = 10;                             // seconds: a screen closed sooner than this was "left at once"
 const HOME = 'shop';                          // the place he is in whenever he isn't elsewhere: leaving it quickly says nothing
 const WRITE_MS = 2000;                        // notes are written this long after the first one (several in one write)
-const TOP_STUCK = 5;                          // the summary shows this many stuck moments a day (the most frequent)
+export const ROOMS = ['build', 'hall', 'wires', 'paint', 'garage', 'shop'];   // the rooms whose minutes a day line keeps (shop: the rest of the workshop)
 
 /**
  * Every kind of moment the diary notes. group: 'stuck' (a sign he was stuck or gave up), 'made' (what he made and
@@ -50,6 +61,7 @@ export const KINDS = {
   sag: { group: 'stuck', about: 'Hannes said everything gets slow: the parts asked a power source for more than it can give at once.' },
   fuse: { group: 'stuck', about: 'Hannes said the fuse rests: far too much was asked of a power source at once.' },
   empty: { group: 'stuck', about: 'Hannes said a power source is empty: it slept until it had filled up a little.' },
+  hot: { group: 'stuck', about: 'Hannes said sparks: a power source two steps too strong for a part, which rested until it cooled.' },
   tipped: { group: 'stuck', about: 'The robot lay on its side until Hannes said how to stand it up.' },
   helpWake: { group: 'stuck', about: 'The resting Hannes was woken for help. Detail = the screen.' },
   helpAgain: { group: 'stuck', about: '"Útskýrðu aftur" (explain again) was tapped. Detail = the screen.' },
@@ -80,38 +92,173 @@ export const KINDS = {
 const SAID = {
   tooHeavy: ['heavy'], tipped: ['tipped'],
   noPowerWheels: ['noPower', 'wheels'], noPowerArm: ['noPower', 'servo'], noPowerClaw: ['noPower', 'fingers'],
-  powerSag: ['sag'], powerFuse: ['fuse'], powerEmpty: ['empty'],
+  powerSag: ['sag'], powerFuse: ['fuse'], powerEmpty: ['empty'], powerHot: ['hot'],
   dance: ['dance'], goal: ['goal'], wow: ['bigAir'],
   newRobot: ['robotNew'], copied: ['robotCopy'], codeIn: ['robotCode'], nameNew: ['robotNamed'], binned: ['robotBinned'],
   ...Object.fromEntries(['full', 'ports', 'oneBrain', 'noSide', 'socketTaken', 'baseStays', 'wireSame', 'garageFull', 'lastRobot', 'codeBad'].map(key => [key, ['told', key]])),
 };
 
+// a version 1 diary's stuck kinds tell which ideas he met (and when): he met them, nothing more is claimed
+const MET_BY = { noPower: 'wire', fuse: 'powerShare', sag: 'powerShare', tipped: 'balance', heavy: 'armLoad', empty: 'energy', hot: 'powerLevel' };
+
 /** True for a plain object (not null, not a list). */
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
-
+/** A whole number 0 … MAX_COUNT made of v (anything else: 0). */
+const int = v => (Number.isFinite(v) ? Math.min(MAX_COUNT, Math.max(0, Math.floor(v))) : 0);
+/** v when it is a text matching `re`, else `or`. */
+const text = (v, re, or = '') => (typeof v === 'string' && re.test(v) ? v : or);
+/** The items of list v that `keep` accepts (made by it; null = left out), at most `most` of the newest. */
+const list = (v, keep, most = Infinity) => (Array.isArray(v) ? v.map(keep).filter(x => x !== null) : []).slice(-most);
+const DAY = /^\d{4}-\d\d-\d\d$/, ID = /^[A-Za-z0-9-]{1,24}$/, WORD = /^[A-Za-z0-9-]{0,24}$/;
+/** A day, or '' (a stage not reached). */
+const dayOr = v => text(v, DAY);
 /** A number as two digits: 7 → '07'. @param {number} n */
 const two = n => String(n).padStart(2, '0');
+/** [key, count] pairs from a plain object of counts (or such a list): ids and counts over 0 only. @returns {[string, number][]} */
+const pairs = v => (isObj(v) ? Object.entries(v) : Array.isArray(v) ? v : []).filter(p => Array.isArray(p) && ID.test(p[0]) && int(p[1]) > 0).map(p => [p[0], int(p[1])]);
 
 /**
- * Whatever was stored, as a valid list of days (oldest first): anything that isn't a day or a note is left out, so a
- * damaged diary is simply shorter – or empty.
- * @param {any} stored
+ * Whatever was stored as a list of detailed days (v1 days or v2 `detail`), cleaned: anything that isn't a day or a
+ * note is left out, so a damaged diary is simply shorter – or empty.
+ * @param {any} days
  * @returns {DiaryDay[]}
  */
-function cleanDays(stored) {
-  if (!isObj(stored) || !Array.isArray(stored.days)) return [];
-  const days = [];
-  for (const d of stored.days) {
-    if (!isObj(d) || !/^\d{4}-\d\d-\d\d$/.test(d.day) || !isObj(d.notes)) continue;
+function cleanDays(days) {
+  return list(days, d => {
+    if (!isObj(d) || !DAY.test(d.day) || !isObj(d.notes)) return null;
     /** @type {DiaryDay} */
     const day = { day: d.day, notes: {} };
     for (const [key, v] of Object.entries(d.notes).slice(0, MAX_NOTES + 1)) {
       if (!/^[A-Za-z]{1,12}:[A-Za-z0-9-]{0,24}$/.test(key) || !Array.isArray(v) || !(v[0] >= 1) || !/^\d\d:\d\d$/.test(v[1])) continue;
       day.notes[key] = [Math.min(MAX_COUNT, Math.floor(v[0])), v[1]];
     }
-    days.push(day);
+    return day;
+  });
+}
+
+/** A stored day line, cleaned (see DayLine in src/types.d.ts); null when it isn't one. @returns {DayLine | null} */
+function cleanLine(l) {
+  if (!isObj(l) || !DAY.test(l.d)) return null;
+  /** @type {DayLine} */
+  const line = {
+    d: l.d, min: Object.fromEntries(pairs(l.min)), s: int(l.s),
+    ep: list(l.ep, e => (Array.isArray(e) && ID.test(e[0]) && ID.test(e[1])
+      ? /** @type {DayLine['ep'][number]} */ ([e[0], e[1], text(e[2], WORD), int(e[3]), text(e[4], /^[a-z]{0,6}$/), dayOr(e[5]), text(e[6], WORD)]) : null), 40),
+    new: list(l.new, id => text(id, ID, null), 40), ex: list(l.ex, k => text(k, ID, null), 20), loops: int(l.loops), robots: int(l.robots),
+    hard: pairs(l.hard), goals: [int(l.goals?.[0]), int(l.goals?.[1])],
+  };
+  if (l.old) line.old = 1;
+  return line;
+}
+
+/** A stored week line, cleaned (see WeekLine in src/types.d.ts); null when it isn't one. @returns {WeekLine | null} */
+function cleanWeek(w) {
+  if (!isObj(w) || !DAY.test(w.w)) return null;
+  return {
+    w: w.w, n: int(w.n), min: Object.fromEntries(pairs(w.min)), s: int(w.s),
+    ep: Object.fromEntries((isObj(w.ep) ? Object.entries(w.ep) : []).filter(([k, n]) => /^[A-Za-z0-9-]{1,24}:[a-z]{1,12}$/.test(k) && int(n) > 0).map(([k, n]) => [k, int(n)])),
+    new: list(w.new, id => text(id, ID, null), 60), ex: list(w.ex, k => text(k, ID, null), 20), loops: int(w.loops), robots: int(w.robots),
+    hard: pairs(w.hard), goals: [int(w.goals?.[0]), int(w.goals?.[1])],
+  };
+}
+
+/** A stored open episode, cleaned; null when it isn't one. @returns {Episode | null} */
+function cleanEpisode(e) {
+  if (!isObj(e) || !ID.test(e.k) || typeof e.r !== 'string' || !DAY.test(e.d) || !isObj(e.b)) return null;
+  const b = Object.fromEntries(Object.entries(e.b).filter(([, v]) => typeof v === 'string' || Number.isFinite(v) || (Array.isArray(v) && v.every(Number.isFinite))));
+  return { k: e.k, r: e.r.slice(0, 40), d: e.d, on: text(e.on, DAY, e.d), i: int(e.i), by: text(e.by, WORD), b, t: int(e.t), h: text(e.h, WORD), a: e.a ? 1 : 0, s: e.s ? 1 : 0 };
+}
+
+/** A day or week line without its empty fields (0, '', [], {}), as it is stored – cleanLine and cleanWeek put them back. */
+const pack = l => Object.fromEntries(Object.entries(l).filter(([, v]) => !(v === 0 || v === '' || (Array.isArray(v) ? !v.length || v.every(x => x === 0) : isObj(v) && !Object.keys(v).length))));
+
+/** An empty diary (version 2). @returns {DiaryBook} */
+export const freshBook = () => ({ v: VERSION, detail: [], days: [], weeks: [], ...freshMind(), v1: '' });
+
+/** The Monday of a day's week, as a day. @param {string} day */
+export function mondayOf(day) {
+  const at = dayNumber(day);
+  return new Date((at - ((new Date(at * 86400000).getUTCDay() + 6) % 7)) * 86400000).toISOString().slice(0, 10);
+}
+
+/**
+ * Day lines older than DAY_WEEKS weeks (counted from `today`) are merged into their week's line: minutes, sessions,
+ * episodes per idea and outcome, new part ids, experiments, loops, robots, stuck moments and goals summed.
+ * @param {DiaryBook} book
+ * @param {string} today
+ */
+function roll(book, today) {
+  const t = dayNumber(today);
+  while (book.days.length && t - dayNumber(book.days[0].d) >= DAY_WEEKS * 7) {
+    const day = book.days.shift(), w = mondayOf(day.d);
+    let week = book.weeks.find(x => x.w === w);
+    if (!week) { week = { w, n: 0, min: {}, s: 0, ep: {}, new: [], ex: [], loops: 0, robots: 0, hard: [], goals: [0, 0] }; book.weeks.push(week); }
+    week.n++;
+    for (const [room, m] of Object.entries(day.min)) week.min[room] = (week.min[room] ?? 0) + m;
+    for (const [idea, outcome] of day.ep) week.ep[`${idea}:${outcome}`] = (week.ep[`${idea}:${outcome}`] ?? 0) + 1;
+    week.new.push(...day.new);
+    week.ex.push(...day.ex.filter(k => !week.ex.includes(k)));
+    for (const [kind, n] of day.hard) { const h = week.hard.find(p => p[0] === kind); if (h) h[1] += n; else week.hard.push([kind, n]); }
+    Object.assign(week, { s: week.s + day.s, loops: week.loops + day.loops, robots: week.robots + day.robots, goals: [week.goals[0] + day.goals[0], week.goals[1] + day.goals[1]] });
   }
-  return days.slice(-MAX_DAYS);
+  book.weeks.sort((a, b) => (a.w < b.w ? -1 : 1));
+}
+
+/**
+ * A day's counts from its detailed notes, for its day line: minutes per room (the workshop's own: its time without
+ * the modes inside it), sessions, robots made, and the stuck moments per kind (the HARD most frequent, most first).
+ * @param {DiaryDay['notes']} notes
+ */
+export function countsOf(notes) {
+  /** @type {Record<string, number>} */
+  const seconds = {}, hard = {};
+  let s = 0, robots = 0;
+  for (const [key, [n]] of Object.entries(notes)) {
+    const [kind, detail] = key.split(':');
+    if (kind === 'time') seconds[detail] = n;
+    else if (kind === 'session') s = n;
+    else if (['robotNew', 'robotCopy', 'robotCode'].includes(kind)) robots += n;
+    else if (KINDS[kind]?.group === 'stuck') hard[kind] = (hard[kind] ?? 0) + n;
+  }
+  seconds.shop = Math.max(0, (seconds.shop ?? 0) - ['build', 'wires', 'paint', 'garage'].reduce((sum, mode) => sum + (seconds[mode] ?? 0), 0));
+  const min = Object.fromEntries(ROOMS.map(room => /** @type {[string, number]} */ ([room, Math.round((seconds[room] ?? 0) / 60)])).filter(([, m]) => m > 0));
+  return { min, s, robots, hard: /** @type {[string, number][]} */ (Object.entries(hard).sort((a, b) => b[1] - a[1]).slice(0, HARD)) };
+}
+
+/**
+ * Any stored diary as version 2 (see the top of this file). A version 2 diary is cleaned (reading it twice gives the
+ * same); a version 1 diary is upgraded: its newest days stay in detail, every day gets a line from its counts (minutes,
+ * sessions, robots, stuck moments, part ids used for the first time) marked `old` – no episodes, nothing claimed –
+ * and the ideas he met get their first day from the stuck moments. Anything else is an empty diary. today: for the
+ * week lines.
+ * @param {any} stored
+ * @param {string} today
+ * @returns {DiaryBook}
+ */
+export function upgradeDiary(stored, today) {
+  const book = freshBook();
+  if (isObj(stored) && stored.v === VERSION) {
+    Object.assign(book, {
+      detail: cleanDays(stored.detail).slice(-DETAIL_DAYS), days: list(stored.days, cleanLine), weeks: list(stored.weeks, cleanWeek),
+      ideas: Object.fromEntries(Object.entries(isObj(stored.ideas) ? stored.ideas : {}).filter(([k, v]) => ID.test(k) && Array.isArray(v)).map(([k, v]) => [k, [0, 1, 2].map(i => dayOr(v[i]))])),
+      open: list(stored.open, cleanEpisode, 12), seen: list(stored.seen, id => text(id, ID, null)), v1: dayOr(stored.v1),
+    });
+  } else if (isObj(stored)) {
+    const days = cleanDays(stored.days);
+    for (const day of days) {
+      const line = { ...freshLine(day.day), ...countsOf(day.notes), old: 1 };
+      for (const key of Object.keys(day.notes)) {
+        const [kind, detail] = key.split(':');
+        if (kind === 'partOn' && detail && !book.seen.includes(detail)) { book.seen.push(detail); line.new.push(detail); }
+        if (MET_BY[kind]) book.ideas[MET_BY[kind]] ??= [day.day, '', ''];
+      }
+      book.days.push(line);
+    }
+    book.detail = days.slice(-DETAIL_DAYS);
+  }
+  book.days.sort((a, b) => (a.d < b.d ? -1 : 1));
+  roll(book, today);
+  return book;
 }
 
 /**
@@ -142,28 +289,64 @@ export function robotChange(before, after) {
 /**
  * Make a diary. storage: where it is kept (localStorage in the game, a fake in the tests; none: it only lasts until
  * the page closes); key: its storage key; now(): the clock; later(fn): run fn a moment later (the delayed write).
- * @param {{ storage?: Pick<Storage, 'getItem' | 'setItem'> | null, key?: string, now?: () => Date, later?: (fn: () => void) => void }} [options]
+ * @param {{ storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null, key?: string, now?: () => Date, later?: (fn: () => void) => void }} [options]
  */
 export function createDiary({ storage = null, key = '', now = () => new Date(), later = fn => { setTimeout(fn, WRITE_MS); } } = {}) {
-  /** @type {DiaryDay[] | null} */
-  let days = null;                         // the days, oldest first (read from the storage the first time they are needed)
+  /** @type {DiaryBook | null} */
+  let book = null;                         // everything kept (read from the storage the first time it is needed)
+  /** @type {ReturnType<typeof createLearner> | null} */
+  let learner = null;                      // the learning watcher, on the book's mind and today's line
   let waiting = false;                     // a write is on its way
   /** @type {Record<string, number[]>} */
   const rows = {};                         // per kind with `after`: when each of the last times in a row happened (ms)
   /** @type {Map<string, { since: number | null, spent: number }>} */
   const open = new Map();                  // the screens open now: since when it has been counting (ms; null while paused), ms counted before
+  const COPY = key + '.v1';                // where a version 1 diary is kept for a while, as it was
 
-  /** The days (read once; a diary that can't be read is empty). */
+  /** Ask the storage, quietly: a storage that refuses is never worth a problem (null then). */
+  const ask = fn => { try { return fn(); } catch (e) { return null; } };
+
+  /**
+   * The book (read and upgraded once; a diary that can't be read is empty). A version 1 diary is first copied, as it
+   * was, to its own key; the copy goes after KEEP_V1 days.
+   */
   function all() {
-    if (days) return days;
-    try { days = cleanDays(JSON.parse(storage?.getItem(key) || 'null')); } catch (e) { days = []; }
-    return days;
+    if (book) return book;
+    const today = dayOf(now()), stored = ask(() => storage?.getItem(key)) ?? null;
+    let parsed = null;
+    try { parsed = JSON.parse(stored || 'null'); } catch (e) { /* unreadable: an empty diary */ }
+    book = upgradeDiary(parsed, today);
+    if (stored && parsed?.v !== VERSION) {
+      if (ask(() => storage.getItem(COPY)) === null) ask(() => storage.setItem(COPY, stored));
+      book.v1 = today;
+      changed();
+    }
+    if (book.v1 && dayNumber(today) - dayNumber(book.v1) > KEEP_V1) { ask(() => storage?.removeItem(COPY)); book.v1 = ''; changed(); }
+    return book;
   }
 
-  /** Write the diary now (quietly gives up when the browser refuses: the diary is never worth a problem). */
+  /** Today's day line (a new one when the day is new; the oldest are merged into weeks, with their counts final). */
+  function line() {
+    const b = all(), today = dayOf(now());
+    if (b.days.at(-1)?.d !== today) { refresh(); b.days.push(freshLine(today)); roll(b, today); }
+    return b.days.at(-1);
+  }
+
+  /** The learning watcher, on this diary's book. */
+  const learn = () => (learner ??= createLearner({ mind: all(), line, now }));
+
+  /** Bring the day lines of the detailed days up to date with their counts. */
+  function refresh() {
+    const b = all();
+    for (const day of b.detail) { const l = b.days.find(x => x.d === day.day); if (l) Object.assign(l, countsOf(day.notes)); }
+  }
+
+  /** Write the diary now, its lines packed (quietly gives up when the browser refuses: the diary is never worth a problem). */
   function write() {
     waiting = false;
-    try { storage?.setItem(key, JSON.stringify({ v: VERSION, days: all() })); } catch (e) { /* a full or blocked storage: it is only kept until the page closes */ }
+    refresh();
+    const b = all();
+    ask(() => storage?.setItem(key, JSON.stringify({ ...b, days: b.days.map(pack), weeks: b.weeks.map(pack) })));
   }
 
   /** Something changed: write it a moment later (one write for everything noted meanwhile). */
@@ -175,10 +358,9 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
 
   /** Count `amount` more of `kind` (about `detail`) on today's page. */
   function count(kind, detail, amount) {
-    const at = now(), today = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
-    const list = all();
-    if (list.at(-1)?.day !== today) { list.push({ day: today, notes: {} }); list.splice(0, list.length - MAX_DAYS); }
-    const notes = list.at(-1).notes;
+    const at = now(), today = dayOf(at), b = all();
+    if (b.detail.at(-1)?.day !== today) { refresh(); b.detail.push({ day: today, notes: {} }); b.detail.splice(0, b.detail.length - DETAIL_DAYS); line(); }
+    const notes = b.detail.at(-1).notes;
     let name = `${kind}:${String(detail).replace(/[^A-Za-z0-9-]/g, '').slice(0, 24)}`;
     if (!notes[name] && Object.keys(notes).length >= MAX_NOTES) name = 'more:';
     notes[name] = [Math.min(MAX_COUNT, (notes[name]?.[0] ?? 0) + amount), `${two(at.getHours())}:${two(at.getMinutes())}`];
@@ -187,7 +369,8 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
 
   /**
    * Note a moment: a kind from KINDS, what it was about (an id from the game's code – never anything he typed) and
-   * how many (1; a sum for squares and seconds). A kind with `after` is only written when its row is full.
+   * how many (1; a sum for squares and seconds). A kind with `after` is only written when its row is full. A part
+   * let go away from the rings, and help asked for, are told to the learning watcher too.
    * @param {string} kind
    * @param {string} [detail]
    * @param {number} [amount]
@@ -196,6 +379,8 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
     const rule = KINDS[kind];
     amount = Math.round(amount);
     if (!rule || !(amount >= 1)) return;
+    if (kind === 'missed') learn().missed();
+    if (kind === 'helpWake' || kind === 'helpAgain') learn().asked();
     if (rule.after) {
       const t = now().getTime(), row = (rows[kind] ??= []);
       row.push(t);
@@ -215,14 +400,31 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
     note('time', screen, stretch / 1000);
   }
 
+  /** Tell the learning watcher something (fn(watcher)), and write it a moment later. */
+  const tell = fn => { fn(learn()); changed(); };
+
   return /** @satisfies {Sealed} */ ({
     note,
 
-    /** It went well this time: the row of `kind` (a kind with `after`) starts again. @param {string} kind */
-    ok(kind) { delete rows[kind]; },
+    /**
+     * It went well this time: the row of `kind` (a kind with `after`) starts again; a part (id) that snapped onto a
+     * ring after misses is told to the learning watcher.
+     * @param {string} kind
+     * @param {string} [detail]
+     */
+    ok(kind, detail = '') {
+      delete rows[kind];
+      if (kind === 'missed') tell(l => l.snapped(detail));
+    },
 
-    /** Hannes said the line with this key: noted when the line is a sign of something (SAID). @param {string} key */
-    said(key) { if (Object.hasOwn(SAID, key)) note(SAID[key][0], SAID[key][1]); },
+    /** Hannes said the line with this key: noted when it is a sign of something (SAID); the watcher hears every line. @param {string} key */
+    said(key) {
+      if (Object.hasOwn(SAID, key)) note(SAID[key][0], SAID[key][1]);
+      tell(l => l.said(key));
+    },
+
+    /** Hannes's line with this key was on screen (he could read it). @param {string} key */
+    shown(key) { tell(l => l.shown(key)); },
 
     /**
      * His robot changed from `before` to `after`: note the parts, wires and paint (see robotChange).
@@ -231,8 +433,29 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
      */
     change(before, after) { for (const n of robotChange(before, after)) note(...n); },
 
+    /**
+     * The robot on the pad was built: its id, facts (src/workshop/facts.js) and why ('change', 'undo', 'show').
+     * @param {string} id
+     * @param {RobotFacts} facts
+     * @param {Rebuilt} why
+     */
+    robot(id, facts, why) { tell(l => l.robot(id, facts, why)); },
+
+    /**
+     * He left the hall after driving robot `id`: seconds he drove or moved it, seconds it lifted with power.
+     * @param {string} id
+     * @param {{ seconds: number, lift: number }} stats
+     */
+    drive(id, stats) { tell(l => l.drive(id, stats)); },
+
+    /** An experiment in the hall ('moon', 'mars', 'geysir', 'boost' …). @param {string} kind */
+    tried(kind) { tell(l => l.tried(kind)); },
+
     /** A screen (a place: shop, hall; a workshop mode: build, paint, wires, garage) opens: its time starts. @param {string} screen */
-    opened(screen) { if (!open.has(screen)) open.set(screen, { since: now().getTime(), spent: 0 }); },
+    opened(screen) {
+      if (!open.has(screen)) open.set(screen, { since: now().getTime(), spent: 0 });
+      if (screen === 'hall') tell(l => l.hall());
+    },
 
     /** A screen closes: its time is noted, and that it was left at once when it was. @param {string} screen */
     closed(screen) {
@@ -259,72 +482,38 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
       for (const o of open.values()) o.since ??= t;
     },
 
-    /** The days noted, oldest first (a copy: changing it changes nothing). @returns {DiaryDay[]} */
-    days() { return structuredClone(all()); },
+    /** Everything kept, up to date (a copy: changing it changes nothing). @returns {DiaryBook} */
+    book() {
+      refresh();
+      return structuredClone(all());
+    },
 
-    /** Empty the diary (the "Hreinsa" button in the grown-up menu). */
-    clear() { days = []; write(); },
+    /** The version 1 diary as it was before the upgrade (its copy, while kept), or null. */
+    old() { return all().v1 ? ask(() => storage?.getItem(COPY)) ?? null : null; },
+
+    /** Empty the diary, its old copy too (the "Hreinsa" button in the grown-up menu). */
+    clear() {
+      book = freshBook();
+      learner = null;
+      ask(() => storage?.removeItem(COPY));
+      write();
+    },
   });
 }
 
 /**
- * One day in short, for a grown-up: { day, minutes: per place (shop, hall), sessions, made: [kind, detail, count]
- * for everything he made and did, stuck: the same for the day's most frequent stuck moments (at most TOP_STUCK) }.
- * @param {DiaryDay} day
- */
-export function summary(day) {
-  /** @type {Record<string, [string, string, number][]>} */
-  const groups = { stuck: [], made: [], time: [] };
-  let sessions = 0;
-  for (const [key, [n]] of Object.entries(day.notes)) {
-    const [kind, detail] = key.split(':');
-    if (kind === 'session') sessions = n; else groups[KINDS[kind]?.group ?? 'made'].push([kind, detail, n]);
-  }
-  /** The whole minutes of a place that day. @param {string} place */
-  const minutes = place => Math.round((groups.time.find(t => t[1] === place)?.[2] ?? 0) / 60);
-  return {
-    day: day.day, sessions, minutes: { shop: minutes('shop'), hall: minutes('hall') }, made: groups.made,
-    stuck: groups.stuck.sort((a, b) => b[2] - a[2]).slice(0, TOP_STUCK),
-  };
-}
-
-/**
- * A day's summary as sentences. words: the diary's texts (T.diary in src/text/is.js – `played` and a sentence per
- * kind in `kinds`, with {what} for the detail and {n} for the count); name(detail): the detail in words.
- * Returns { played, made: [sentences], stuck: [sentences] }.
- * @param {ReturnType<typeof summary>} s
- * @param {{ played: string, kinds: Record<string, string> }} words
- * @param {(detail: string) => string} name
- */
-export function sentences(s, words, name) {
-  /** One note as a sentence; a count over 1 that the sentence doesn't say itself follows as ×n. @param {[string, string, number]} note */
-  const line = ([kind, detail, n]) => {
-    const text = words.kinds[kind] ?? kind;
-    return text.replace('{what}', name(detail)).replace('{n}', String(n)) + (n > 1 && !text.includes('{n}') ? ` ×${n}` : '');
-  };
-  return {
-    played: words.played.replace('{shop}', String(s.minutes.shop)).replace('{hall}', String(s.minutes.hall)),
-    made: s.made.map(line), stuck: s.stuck.map(line),
-  };
-}
-
-/**
- * The whole diary as plain lines, newest day first: "2026-12-02 14:05  missed:arm-short ×2" (the raw list).
- * @param {DiaryDay[]} days
- */
-export function rawText(days) {
-  return [...days].reverse().flatMap(d => Object.entries(d.notes).map(([key, [n, at]]) => `${d.day} ${at}  ${key.replace(/:$/, '')}${n > 1 ? ' ×' + n : ''}`)).join('\n');
-}
-
-/**
- * The text of a diary file a grown-up can save and send: the days as noted, and what each kind means.
- * @param {DiaryDay[]} days
+ * The text of a diary file a grown-up can save and send: everything kept (the book), the version 1 diary it was
+ * upgraded from (while its copy is kept) and what each kind of note means.
+ * @param {DiaryBook} book
+ * @param {string | null} old  the version 1 diary's text, or null
  * @param {string} version  the game's version
  * @param {Date} [now]
  */
-export function diaryFile(days, version, now = new Date()) {
+export function diaryFile(book, old, version, now = new Date()) {
   const kinds = Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, k.about]));
-  return JSON.stringify({ game: FILE_MARK, savedAt: now.toISOString(), version, days, kinds }, null, 1);
+  let before = null;
+  try { before = JSON.parse(old ?? 'null'); } catch (e) { before = old; }
+  return JSON.stringify({ game: FILE_MARK, savedAt: now.toISOString(), version, ...book, before, kinds }, null, 1);
 }
 
 /** The game's own diary. Until startDiary() gives it a storage it keeps nothing (so the tests of other files write nowhere). */
@@ -332,7 +521,7 @@ export let diary = createDiary();
 
 /**
  * Start the game's diary on this storage and key (src/main.js, once). Returns it.
- * @param {Pick<Storage, 'getItem' | 'setItem'>} storage
+ * @param {Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>} storage
  * @param {string} key
  */
 export function startDiary(storage, key) {

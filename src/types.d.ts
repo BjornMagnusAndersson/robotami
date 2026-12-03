@@ -118,6 +118,9 @@ type GameState = {
  */
 type DiaryDay = { day: string; notes: Record<string, [number, string]> };
 
+/** Why the robot on the pad was built again (src/workshop/bench.js): his edit, an undo, or put on the pad (the start, the garage). */
+type Rebuilt = 'change' | 'undo' | 'show';
+
 /** A robot's facts for the learning report (src/workshop/facts.js). */
 type RobotFacts = ReturnType<typeof import('./workshop/facts.js').factsOf>;
 
@@ -138,8 +141,14 @@ type LearnMind = { ideas: Record<string, string[]>; open: Episode[]; seen: strin
  */
 type DayLine = {
   d: string; min: Record<string, number>; s: number; ep: [string, string, string, number, string, string, string][];
-  new: string[]; ex: string[]; loops: number; robots: number; hard: [string, number][]; goals: [number, number];
+  new: string[]; ex: string[]; loops: number; robots: number; hard: [string, number][]; goals: [number, number]; old?: number;
 };
+
+/** Days older than 13 weeks, merged into one line per week (src/core/diary.js): its Monday (w), days played (n), the sums, episodes per 'idea:outcome'. */
+type WeekLine = Omit<DayLine, 'd' | 'ep' | 'old'> & { w: string; n: number; ep: Record<string, number> };
+
+/** The whole diary (version 2, src/core/diary.js): detailed days, day lines, week lines, the learning watcher's mind, the day a v1 diary was copied. */
+type DiaryBook = LearnMind & { v: number; detail: DiaryDay[]; days: DayLine[]; weeks: WeekLine[]; v1: string };
 
 /** How much Hannes helps (src/core/help.js): the grown-up's level, whether he rests, how often he did each tip's thing himself. */
 type Help = { level: string; rest: boolean; done: Record<string, number> };

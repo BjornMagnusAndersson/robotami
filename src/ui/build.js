@@ -47,7 +47,9 @@
      the weight view opens). The first times he picks up an arm, a tip
      says that a ring with arrows lifts it (pointing at one).
    - A part that misses every ring three times in a row is noted in
-     the play diary (src/core/diary.js).
+     the play diary (src/core/diary.js), and so are the robot's facts
+     each time it is built again (src/workshop/facts.js: what the
+     learning report compares to tell a fix).
    - While an assembly show plays, a tap on the 3D view skips it, and a
      new change ends it first: one change at a time.
    Every change goes through the workbench (src/workshop/bench.js).
@@ -72,6 +74,7 @@ import { partAt, partBox, createMarker } from '../workshop/select.js';
 import { createMotion, motionThere } from '../workshop/motion.js';
 import { nextGoal, isArm } from '../workshop/goal.js';
 import { balanceOf } from '../workshop/balance.js';
+import { factsOf } from '../workshop/facts.js';
 import { createWeightView } from '../workshop/weight.js';
 import { diary } from '../core/diary.js';
 
@@ -322,7 +325,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     const def = PARTS.get(id);
     const { robot, n, why } = addPart(bench.robot, { part: id, on: [spot.n, spot.socket], paint: paintFor(bench.robot, spot.n, def) });
     if (explain(why)) return;
-    diary.ok('missed');
+    diary.ok('missed', id);
     hannes.did('buildTip');
     if (isArm(def) && spot.swing) hannes.did('armTip');
     show = bench.change(robot, {
@@ -503,12 +506,18 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     if (need > camera.position.distanceTo(orbit.controls.target) + 0.1) orbit.zoomTo(need);
   }
 
-  /** The robot on the pad was built again (a change, an undo): the holograms, menu and buttons follow it. */
-  function rebuilt(built) {
+  /**
+   * The robot on the pad was built again (why: a change, an undo, or put on the pad): the holograms, menu and buttons
+   * follow it; the play diary hears its facts (the learning report).
+   * @param {Built} built
+   * @param {Rebuilt} why
+   */
+  function rebuilt(built, why) {
     holograms.follow(built);
     if (motion.busy) { motion.clear(); state('motion', null); state('preview', null); }
     state('parts', bench.robot.parts.length);
     weigh(true);
+    diary.robot(bench.robot.id, factsOf(built, balance), why);
     if (!open) return;
     if (menuN !== null && !built.parts.some(p => p.n === menuN)) closeMenu();
     else if (menuN !== null) markMenu();
@@ -586,6 +595,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   state('parts', bench.robot.parts.length);
   fill();
   weigh();
+  diary.robot(bench.robot.id, factsOf(bench.built, balance), 'show');
   refresh();
   openButton.innerHTML = `${icon('build')}<span>${T.build}</span>`;
   return /** @satisfies {Sealed} */ ({

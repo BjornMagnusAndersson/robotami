@@ -395,6 +395,7 @@ export const T = {
       sag: 'Of margir hlutar á einni rafhlöðu (allt varð hægt)', // CHECK  "too many parts on one battery (everything got slow)"
       fuse: 'Öryggið sló út (allt of mikið í einu)', // CHECK  "the fuse tripped (far too much at once)"
       empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
+      hot: 'Neistar: of sterkt rafmagn fyrir hlut', // CHECK  "sparks: too strong power for a part"
       tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
       helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
       helpAgain: 'Bað Hannes að útskýra aftur: {what}', // CHECK  "asked Hannes to explain again: …"

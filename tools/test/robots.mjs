@@ -1,9 +1,13 @@
 /* Robots made for the tests (saved-robot data, a fresh copy every call): builds that tip and their fixed twins, for the
    weight view's sums (balance.test.mjs), a robot's facts (facts.test.mjs) and the learning report (learn.test.mjs).
-   The player's kind of builds that all work live in tools/builds.mjs. */
+   The player's kind of builds that all work live in tools/builds.mjs. And powerDrive: a robot driven in physics. */
 import '../../src/parts/index.js';
 import { PARTS } from '../../src/parts/registry.js';
 import { starterRobot } from '../../src/parts/starter.js';
+import { buildRobot } from '../../src/parts/build.js';
+import { createWorld, STEP } from '../../src/sim/world.js';
+import { addRobot } from '../../src/sim/robot.js';
+import { createPower } from '../../src/sim/power.js';
 import { BUILDS } from '../builds.mjs';
 
 /** `count` long arms in a row out from socket `socket` of part `from`, numbered from n, with part `end` on the last one. */
@@ -31,3 +35,22 @@ export const ROBOTS = {
   /** The starter robot with a long arm in place of its short one. */
   longArm: () => ({ ...starterRobot(), parts: starterRobot().parts.map(p => (p.part === 'arm-short' ? { ...p, part: 'arm-long' } : p)) }),
 };
+
+/**
+ * Drive a robot full ahead in physics for `seconds`, with its power model, the way the hall does it
+ * (src/scenes/testdrive.js); returns the power events' kinds, in order ('trip', 'empty' …).
+ */
+export async function powerDrive(data, seconds) {
+  const w = await createWorld();
+  w.addFloor(800, 800);
+  const built = buildRobot(data, () => {}), bot = addRobot(w, built, { pos: [0, 0.05, 0] }), power = createPower(built.robot), kinds = [];
+  bot.power(power.gains);
+  for (let i = 0; i < seconds / STEP; i++) {
+    bot.drive(1, 0);
+    if (power.step(bot.work)) bot.power(power.gains);
+    kinds.push(...power.events.map(e => e.kind));
+    w.step();
+    bot.remember();
+  }
+  return kinds;
+}

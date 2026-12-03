@@ -25,7 +25,7 @@ import { diary } from '../core/diary.js';
  */
 export function createBench({ game, shop, calm }) {
   const history = createHistory();
-  /** @type {((built: Built) => void)[]} */
+  /** @type {((built: Built, why: Rebuilt) => void)[]} */
   const listeners = [];                    // who wants to hear when the robot on the pad is built again (onChange)
   /** @type {SavedRobot} */
   let readyCar = null;                     // the starter robot's data, made once (the same object every time)
@@ -37,17 +37,19 @@ export function createBench({ game, shop, calm }) {
   const robot = () => game.state.robots[0] ?? (readyCar ??= starterRobot());
 
   /**
-   * Build the robot on the pad again; `added` parts (numbers) arrive with the assembly show – all of them when it is
-   * null. Tell the listeners. Returns the show (or null).
+   * Build the robot on the pad again – why: 'change' (his edit), 'undo', or 'show' (put on the pad) – and tell the
+   * listeners. `added` parts (numbers) arrive with the assembly show – all of them when it is null. Returns the show
+   * (or null).
+   * @param {Rebuilt} why
    * @param {number[] | null} [added]
    * @param {() => void} [onDone]
    */
-  function rebuild(added = [], onDone) {
+  function rebuild(why, added = [], onDone) {
     leaving = null;                        // (a take-off show still on is ended by showRobot: this build replaces it)
     built = shop.showRobot(robot());
     const show = added === null || added.length ? shop.assemble(built, { parts: added, calm: calm(), onDone }) : null;
     if (!show) onDone?.();
-    for (const fn of listeners) fn(built);
+    for (const fn of listeners) fn(built, why);
     return show;
   }
 
@@ -60,7 +62,7 @@ export function createBench({ game, shop, calm }) {
     get canUndo() { return history.canUndo; },
 
     /** Put his robot on the pad (at the start). Returns what was built. */
-    show() { rebuild(); return built; },
+    show() { rebuild('show'); return built; },
 
     /**
      * Change his robot to `next` (made by the functions in edit.js or repaint.js from bench.robot). The old one is
@@ -78,10 +80,10 @@ export function createBench({ game, shop, calm }) {
       diary.change(robot(), next);         // the play diary: parts on and off, wires, paint
       keepRobot(game.state.robots, next, freshId);
       game.persist();
-      if (!removed.length) return rebuild(added, onDone);
+      if (!removed.length) return rebuild('change', added, onDone);
       const show = leaving = shop.assemble(built, {
         parts: removed, reverse: true, calm: calm(),
-        onDone: () => { if (leaving === show) rebuild([], onDone); },
+        onDone: () => { if (leaving === show) rebuild('change', [], onDone); },
       });
       return show;
     },
@@ -92,7 +94,7 @@ export function createBench({ game, shop, calm }) {
       if (!before) return false;
       game.state.robots[0] = { ...before, id: robot().id, name: robot().name };
       game.persist();
-      rebuild();
+      rebuild('undo');
       return true;
     },
 
@@ -109,10 +111,10 @@ export function createBench({ game, shop, calm }) {
      */
     bring(onDone) {
       history.clear();
-      return rebuild(null, onDone);
+      return rebuild('show', null, onDone);
     },
 
-    /** Call fn(built) every time the robot on the pad is built again. @param {(built: Built) => void} fn */
+    /** Call fn(built, why) every time the robot on the pad is built again (why: 'change', 'undo' or 'show'). @param {(built: Built, why: Rebuilt) => void} fn */
     onChange(fn) { listeners.push(fn); },
   });
 }

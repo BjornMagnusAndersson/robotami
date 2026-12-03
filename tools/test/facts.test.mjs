@@ -9,13 +9,11 @@ import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { buildRobot } from '../../src/parts/build.js';
-import { createWorld, STEP } from '../../src/sim/world.js';
-import { addRobot } from '../../src/sim/robot.js';
-import { createPower, POWER } from '../../src/sim/power.js';
+import { POWER } from '../../src/sim/power.js';
 import { factsOf, areaOf } from '../../src/workshop/facts.js';
 import { removeWire } from '../../src/workshop/edit.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
-import { ROBOTS } from './robots.mjs';
+import { ROBOTS, powerDrive } from './robots.mjs';
 
 /** The facts of a saved robot. */
 const facts = data => factsOf(buildRobot(data, () => {}));
@@ -43,28 +41,12 @@ test('every example robot is wired and never asks enough to trip a fuse – not 
   }
 });
 
-/** Drive a robot full ahead in physics for `seconds`, the way the hall does it; returns the power events' kinds. */
-async function drive(data, seconds) {
-  const w = await createWorld();
-  w.addFloor(800, 800);
-  const built = buildRobot(data, () => {}), bot = addRobot(w, built, { pos: [0, 0.05, 0] }), power = createPower(built.robot), kinds = [];
-  bot.power(power.gains);
-  for (let i = 0; i < seconds / STEP; i++) {
-    bot.drive(1, 0);
-    if (power.step(bot.work)) bot.power(power.gains);
-    kinds.push(...power.events.map(e => e.kind));
-    w.step();
-    bot.remember();
-  }
-  return kinds;
-}
-
 test('demandOf agrees with the power model: over 1.5 × the capacity the fuse really rests; on a power pack it does not', async () => {
   const fuse = POWER_BUILDS.fuseCar(), fixed = { ...fuse, parts: fuse.parts.map(p => (p.part === 'power-aa' ? { ...p, part: 'power-pack' } : p)) };
   assert.ok(worstShare(facts(fuse)) > POWER.trip, `the fuse car asks ${worstShare(facts(fuse)).toFixed(2)} × its battery box`);
-  assert.ok((await drive(fuse, 3)).includes('trip'), 'and its fuse trips when it drives');
+  assert.ok((await powerDrive(fuse, 3)).includes('trip'), 'and its fuse trips when it drives');
   assert.ok(worstShare(facts(fixed)) <= 1, `on a power pack it asks ${worstShare(facts(fixed)).toFixed(2)} ×`);
-  assert.deepEqual(await drive(fixed, 3), [], 'and nothing trips');
+  assert.deepEqual(await powerDrive(fixed, 3), [], 'and nothing trips');
   const sag = facts(POWER_BUILDS.hungryCar());
   assert.ok(worstShare(sag) > 1 && worstShare(sag) <= POWER.trip, 'the hungry car sags but stays under the fuse');
   assert.deepEqual(facts(POWER_BUILDS.lightningCar()).hot.length, 3, 'the lightning pack is too strong for all three parts');

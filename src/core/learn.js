@@ -271,7 +271,7 @@ export function createLearner({ mind, line, now }) {
      * build → test → change loop, notes new parts, experiments (an arm turned to lift) and a goal done.
      * @param {string} id
      * @param {RobotFacts} f
-     * @param {'change' | 'undo' | 'show'} why
+     * @param {Rebuilt} why
      */
     robot(id, f, why) {
       if (why === 'show') {
@@ -368,9 +368,9 @@ export function createLearner({ mind, line, now }) {
     /** A part was let go away from every ring. */
     missed() { misses++; },
 
-    /** A part snapped onto a ring: after LEARN.misses misses or more, that he kept at it is today's. */
-    snapped() {
-      if (misses >= LEARN.misses) entry('snap', 'fixed', '', misses);
+    /** Part `id` snapped onto a ring: after LEARN.misses misses or more, that he kept at it is today's. @param {string} [id] */
+    snapped(id = '') {
+      if (misses >= LEARN.misses) entry('snap', 'fixed', id, misses);
       misses = 0;
     },
 

@@ -59,9 +59,12 @@
    the same steps, only fewer per second – so it changes nothing.
    Gravity switch: Earth, Moon or Mars pull the robot and the toys;
    the hall always opens on Earth (it is not saved).
-   The play diary (src/core/diary.js) is told of the squares driven and
-   of an arm button held on with the arm as far as it goes; it hears the
-   rest from what Hannes says. Nothing here reads the diary.
+   The play diary (src/core/diary.js) is told of the squares driven, of
+   an arm button held on with the arm as far as it goes, of experiments
+   (the Moon or Mars, the Geysir, the boosters) and, when he leaves,
+   how long he drove or moved the robot and lifted with power (the
+   learning report checks a fix by it); it hears the rest from what
+   Hannes says. Nothing here reads the diary.
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
@@ -198,6 +201,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
     held: 0,                                          // steps an arm button has been held with the arm already as far as it goes
     noted: 0,                                         // the squares of this drive the play diary has been told of
+    used: 0, lifted: 0,                               // steps of this visit he drove or moved it (or it danced); steps its arm lifted with power
     driving: false, boosting: false,                  // a drive button was held last step (letting go may bring the boost tip); the boosters blew
     honking: false,                                   // the horn button was held last step (a honk comes when it goes down)
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
@@ -300,6 +304,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const { input } = ui, pressing = input.forward || input.turn || input.arm || input.claw || input.boost;
     let jets = false;                                                     // the boost button counts (a program has no boost block)
     state.tick = tick;
+    if (pressing || state.dancing) state.used++;
     if (runner.running && !state.dancing && pressing) runner.stop();      // he takes over while the robot tidies up
     if (runner.running) {
       runner.step();
@@ -382,6 +387,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const j = servos[servo], { input } = ui;
     if (input.arm > 0 && !runner.running) state.liftAt = tick;
     const lifting = !!j?.lifts && on(j.n) && tick - state.liftAt < STRAIN.ticks;   // (a turntable or a wrist lifts nothing)
+    if (lifting) state.lifted++;
     state.strain = strain(state.strain, { lifting, behind: lifting ? limbs.behind(j.key) : 0, up });
     if (tick >= state.whyAt) {
       state.whyAt = Infinity;
@@ -449,7 +455,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   function boost(held) {
     if (!boosters.jets.length) return;
     const blew = boosters.step(held && hasPower('boost'));
-    if (blew && !state.boosting) { feel('boost'); hannes.did('boostTip'); }
+    if (blew && !state.boosting) { feel('boost'); hannes.did('boostTip'); diary.tried('boost'); }
     state.boosting = blew;
     const driving = !!(ui.input.forward || ui.input.turn);
     if (state.driving && !driving) hannes.tip('tip', 'boostTip', { icon: 'jet', target: pointAt(document.querySelector('#drive [data-hold=boost]')) });
@@ -468,7 +474,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.thrown = true;
     hall.fx.geysir();
     feel('launch');
-    if (!state.steamTold) hannes.say('info', 'geysir', { icon: 'steam' });
+    if (!state.steamTold) { hannes.say('info', 'geysir', { icon: 'steam' }); diary.tried('geysir'); }
     state.steamTold = true;
   }
 
@@ -529,6 +535,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     w.setGravity(PLANETS[key]);
     ui.gravity(key);
     if (tell) hannes.say('info', PLANET_SAYS[key], { icon: key });
+    if (tell && key !== 'earth') diary.tried(key);
   }
 
   /** Tap on plug ring i: pull wire i's plug out, or push it back in. */
@@ -607,16 +614,18 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   frame(0);
 
   return /** @satisfies {Sealed} */ ({
-    /** The hall is on screen: show the buttons, on Earth; Hannes says how to drive (when his manners allow: help.js). */
+    /** The hall is on screen: show the buttons, on Earth, a new visit's counts; Hannes says how to drive (when his manners allow: help.js). */
     enter() {
       planet('earth', false);
+      Object.assign(state, { used: 0, lifted: 0 });
       ui.show(true);
       hannes.tip('tip', 'driveTip', { icon: 'wheel' });
     },
-    /** Back to the workshop: end any dance, hide the buttons, stop the hum, take away any message about the hall. */
+    /** Back to the workshop: end any dance, tell the diary about the drive, hide the buttons, stop the hum, take away any message about the hall. */
     leave() {
       halt();
       noteSquares();
+      diary.drive(robotData.id, { seconds: state.used * STEP, lift: state.lifted * STEP });
       ui.show(false);
       hum.set(0);
       hannes.hide();

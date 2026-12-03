@@ -19,7 +19,8 @@ import { addPart, addWire, removePart, removeWire, turnPart, freeSockets } from 
 import { createLearner, freshMind, freshLine, dayOf, IDEAS, LEARN } from '../../src/core/learn.js';
 import { createRng } from '../../src/core/rng.js';
 import { POWER_BUILDS, BUILDS } from '../builds.mjs';
-import { ROBOTS } from './robots.mjs';
+import { ROBOTS, powerDrive } from './robots.mjs';
+import { createDiary } from '../../src/core/diary.js';
 
 /** The facts of a saved robot. */
 const F = data => factsOf(buildRobot(data, () => {}));
@@ -126,6 +127,24 @@ test('the fuse → a power pack in place of the battery box → a good drive: co
   t.drive(20, 0, ['powerSag']);
   assert.equal(t.ep()[0][1], 'fixed', 'it still sags: the drive confirms nothing');
   assert.equal(t.ep().at(-1)[0], 'powerShare', '…and the sag is met');
+});
+
+test('in physics, through the diary: the fuse car trips its fuse, gets a power pack, drives 20 s without a trip – confirmed', async () => {
+  const store = new Map(), clock = new Date('2027-01-18T14:00:00');
+  const diary = createDiary({ storage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }, key: 'd', now: () => clock, later: fn => fn() });
+  const fuse = POWER_BUILDS.fuseCar(), pack = { ...fuse, parts: fuse.parts.map(p => (p.part === 'power-aa' ? { ...p, part: 'power-pack' } : p)) };
+  diary.robot(fuse.id, F(fuse), 'show');
+  diary.opened('hall');
+  for (const kind of await powerDrive(fuse, 3)) if (kind === 'trip') diary.said('powerFuse');   // (the hall's POWER_SAYS: a trip → "powerFuse")
+  diary.closed('hall');
+  diary.drive(fuse.id, { seconds: 3, lift: 0 });
+  diary.robot(pack.id, F(pack), 'change');
+  diary.opened('hall');
+  for (const kind of await powerDrive(pack, 20)) if (kind === 'trip') diary.said('powerFuse');
+  diary.drive(pack.id, { seconds: 20, lift: 0 });
+  const book = JSON.parse(store.get('d'));
+  assert.deepEqual(book.days.at(-1).ep, [['powerShare', 'confirmed', 'bigger', 0, '', '', 'powerFuse']]);
+  assert.ok(book.detail.at(-1).notes['fuse:'][0] >= 1, 'the fuse is noted too');
 });
 
 test('his own way: the fuse hint says "add a battery", he took parts off', () => {
