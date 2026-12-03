@@ -23,9 +23,11 @@
    Drawing: after every physics step the body poses are remembered,
    and sync(alpha) draws in between the last two steps, so motion looks
    smooth at any screen rate (src/core/loop.js gives alpha).
-   Power: power(parts) says which parts get power (src/sim/power.js);
-   a wheel without power holds still and a servo without power stays
-   where it is.
+   Power: power(gains) says how well each part works on the power it
+   gets (src/sim/power.js: 0 = no power, 1 = fully, in between = weak
+   or sagging, more = turbo); a wheel without power holds still and a
+   servo without power stays where it is; on less power they are
+   slower. work(n) tells the power model how hard part n works now.
    Flying: lift(speed) throws the whole robot upwards (the test hall's
    geysir), and clearance() tells how high it is over whatever is
    under it (to notice a big jump).
@@ -158,12 +160,13 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
   const list = built.bodies.map(b => ({ b, body: null }));
   const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built);   // how far it reaches under its base
-  /** True when part n gets power. */
-  const on = n => !powered || powered.has(n);
-  let wheels = [], servos = new Map(), spinners = [], place = { pos, yaw }, powered = null;   // powered: part numbers with power (null = all)
+  /** How well part n works on the power it gets (0 = it has none, 1 = fully). */
+  const gain = n => (powered ? powered.get(n) ?? 0 : 1);
+  let wheels = [], servos = new Map(), spinners = [], place = { pos, yaw }, powered = null;   // powered: part number → gain (null = all work fully)
   // the last drive order, so an unchanged one isn't given again: every motor change wakes the robot, and a robot that is
   // woken every step never falls asleep (then the physics and the picture never get to rest)
   let lastDrive = null;
+  let moving = [];                       // the servos and fingers as a list (work() and gears() go through them every step)
   let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
 
   /**
@@ -192,27 +195,32 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         joint.configureMotorVelocity(0, MOTOR_BRAKE);         // a geared motor holds its wheel still until it drives
         // sign: which way is "forward" for this wheel (spinning about +X rolls the robot forward, +Z); left: it sits on
         // the robot's left (+X) half. speed: the speed its gearbox gives it now, want: the speed it was told (units per
-        // second at the tyre), grip: how firmly, top: its top speed, shift: how much its speed may change in one step
+        // second at the tyre), throttle: how hard it is told to work (−1 to 1), grip: how firmly, top: its top speed,
+        // shift: how much its speed may change in one step
         wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1,
-          left: b.frame.elements[12] > 0, speed: 0, want: 0, grip: MOTOR_GRIP, top, shift: SPIN_UP * strength * world.timestep });
+          left: b.frame.elements[12] > 0, speed: 0, want: 0, throttle: 0, grip: MOTOR_GRIP, top, shift: SPIN_UP * strength * world.timestep });
       } else if (link.joint === 'spin') {
         joint.setMotorMaxForce(SPIN.force * (link.strength ?? 1));
-        spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1) });
+        spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
         const hold = HOLD[link.joint];
         joint.setMotorMaxForce(hold.force * (link.strength ?? 1));
         joint.configureMotorPosition(0, hold.stiff, hold.damp);
-        servos.set(b.key, { joint, hold, n: b.joint.n, target: 0, limits: link.limits ?? [-Infinity, Infinity] });
+        servos.set(b.key, { joint, hold, n: b.joint.n, target: 0, moved: false, limits: link.limits ?? [-Infinity, Infinity] });
       }
     }
+    moving = [...servos.values()];
     spinUp();
   }
 
-  /** Every spinner with power spins up to its top speed; one without coasts to a stop. */
+  /** Every spinner with power spins up to its top speed (slower on less power); one without coasts to a stop. */
   function spinUp() {
     for (const s of spinners) {
-      if (on(s.n)) s.joint.configureMotorVelocity(s.top, SPIN.grip);
+      const g = gain(s.n);
+      if (g === s.gain) continue;                            // nothing new for this one: let it sleep
+      s.gain = g;
+      if (g) s.joint.configureMotorVelocity(s.top * g, SPIN.grip);
       else s.joint.configureMotorVelocity(0, SPIN.coast);
       s.body.wakeUp();
     }
@@ -222,8 +230,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   /**
    * Before every physics step: each wheel's gearbox brings its speed a little closer to the speed it was told (at most
    * SPIN_UP a second, times its strength). A wheel that has stopped and is told to stay stopped gets the brake.
+   * The servos' "moved" marks start again: they tell the power model which servos were moved since the last step.
    */
   function gears() {
+    for (const s of moving) s.moved = false;
     if (!shifting) return;
     shifting = false;
     for (const wh of wheels) {
@@ -265,7 +275,8 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       if (lastDrive && lastDrive.forward === forward && lastDrive.turn === turn && lastDrive.firm === firm) return;
       lastDrive = { forward, turn, firm };
       for (const wh of wheels) {
-        wh.want = on(wh.n) ? wh.top * Math.max(-1, Math.min(1, forward + (wh.left ? -turn : turn) * 0.6)) : 0;
+        wh.throttle = Math.max(-1, Math.min(1, forward + (wh.left ? -turn : turn) * 0.6));
+        wh.want = wh.top * wh.throttle * gain(wh.n);
         wh.grip = firm || !wh.want ? MOTOR_FIRM : MOTOR_GRIP;   // slowing to a stop is always firm: the wheel is still when the brake takes it
       }
       shifting = wheels.length > 0;
@@ -278,10 +289,11 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
      */
     aim(key, angle) {
       const servo = servos.get(key);
-      if (!servo || !on(servo.n) || Number.isNaN(angle)) return;
+      if (!servo || !gain(servo.n) || Number.isNaN(angle)) return;
       const to = Math.max(servo.limits[0], Math.min(servo.limits[1], angle));
       if (servo.target === to) return;                                  // the same order again changes nothing
       servo.target = to;
+      servo.moved = true;
       servo.joint.configureMotorPosition(to, servo.hold.stiff, servo.hold.damp);
       list[0].body.wakeUp();
     },
@@ -339,10 +351,28 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       return low;
     },
 
-    /** Which parts get power from now on: a Set of part numbers (src/sim/power.js), or null for all of them. */
-    power(parts) {
-      powered = parts; lastDrive = null;
+    /**
+     * How well each part works from now on: a Map of part number → gain (src/sim/power.js; a part that isn't in it
+     * gets no power), or null when all of them work fully. Call it again whenever a gain in the Map has changed.
+     */
+    power(gains) {
+      powered = gains; lastDrive = null;
       spinUp();
+    },
+
+    /** How well part n works on the power it gets now (0 = it has none, 1 = fully): the arm and claw walk slower on less. */
+    gain,
+
+    /**
+     * How hard part n works right now, 0–1, for the power model: a wheel as hard as it is told to drive, a servo or a
+     * finger fully while it is being moved (since the last physics step), a spinner all the time.
+     */
+    work(n) {
+      let most = 0;
+      for (const wh of wheels) if (wh.n === n) most = Math.max(most, Math.abs(wh.throttle));
+      for (const s of moving) if (s.n === n && s.moved) most = 1;
+      for (const s of spinners) if (s.n === n) most = 1;
+      return most;
     },
 
     /**

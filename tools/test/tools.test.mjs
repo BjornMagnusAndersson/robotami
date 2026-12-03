@@ -188,7 +188,7 @@ test('a spinner spins while it has power and knocks a light toy away; without po
   // a box with a spinner on its front (its bar spins up and down in front of it), a light ball where the bar sweeps
   const data = { id: 'spin', v: 1, name: '', parts: [{ n: 1, part: 'chassis-box' }, { n: 2, part: 'spinner', on: [1, 'front'], turn: 0 }], wires: [] };
   const knock = {};
-  for (const power of [null, new Set()]) {
+  for (const power of [null, new Map()]) {
     const r = await rig(data, { power });
     const rotor = r.at('2:rotor'), spot = new Vector3(rotor.x, 0.32, rotor.z + 0.16);
     const ball = r.w.addLoose({ shape: { type: 'ball', r: 0.3 }, pos: spot.toArray(), mass: 0.15, friction: 0.6 });
@@ -200,7 +200,7 @@ test('a spinner spins while it has power and knocks a light toy away; without po
     if (power) {                                             // and a spinning spinner whose wire is pulled out coasts to a stop
       r.bot.power(null);
       r.run(1);
-      r.bot.power(new Set());
+      r.bot.power(new Map());
       r.run(2);
       knock.coast = new Vector3().copy(r.bot.body('2:rotor').angvel()).length();
     }

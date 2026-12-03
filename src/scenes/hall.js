@@ -32,6 +32,7 @@ import {
 import { roundBox, ball, merged } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { createToyLooks, createGoal, createGeysirPad } from './hall-toys.js';
+import { createOverload } from '../gfx/overload.js';
 import { gem, metal, glow, glass } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
 
@@ -410,7 +411,8 @@ function hallRoom() {
  * Build the test hall (in turn, see gfx/line.js). Needs the started renderer (to capture the hall into the environment map).
  * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, toyLooks, fx }: statics, spawn, toys, goal
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
- * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption.
+ * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption,
+ * fx.sparks(point) and fx.puff(point) the sparks and smoke of too much power (src/gfx/overload.js).
  */
 export async function createHall(renderer) {
   const scene = new Scene();
@@ -436,13 +438,13 @@ export async function createHall(renderer) {
   scene.environment = await captureRoom(renderer, scene, 200, new Vector3(0, 8, 0));
   scene.environmentIntensity = 0.8;
 
-  const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR);
-  scene.add(toyLooks.group, goal.group, geysir.group);
+  const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR), overload = createOverload();
+  scene.add(toyLooks.group, goal.group, geysir.group, overload.group);
 
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    ...LAYOUT, scene, sun, toyLooks, fx: { goal: goal.score, geysir: geysir.erupt },
+    ...LAYOUT, scene, sun, toyLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff },
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
     // never come between it and the robot
@@ -450,7 +452,7 @@ export async function createHall(renderer) {
       target: new Vector3(sx, lift, sz), eye: new Vector3(sx + 6, lift + 8, sz + 15), arc: Infinity, lowest: 1.3, far: 30,
       bounds: { min: new Vector3(-reach, 0, -reach), max: new Vector3(reach, ROOM.height, reach) },
     },
-    /** Every frame (dt = seconds since the last one): the goal's flash and sparks, the Geysir's steam. */
-    update(t, dt) { goal.update(dt); geysir.update(dt); },
+    /** Every frame (dt = seconds since the last one): the goal's flash and sparks, the Geysir's steam, an overload's sparks and smoke. */
+    update(t, dt) { goal.update(dt); geysir.update(dt); overload.update(dt); },
   };
 }

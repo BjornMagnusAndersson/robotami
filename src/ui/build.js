@@ -98,7 +98,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   menu.innerHTML = Object.entries(MENU).map(([what, name]) => `<button data-do="${what}">${icon(name)}<span>${T.partMenu[what]}</span></button>`).join('');
   const card = Object.assign(document.createElement('section'), { id: 'buildInfo', className: 'panel', hidden: true });
   card.innerHTML = `<div class="b-card"><i class="b-pic"><img alt="" draggable="false" hidden></i><div><h2></h2><p class="b-does"></p>
-    <p class="b-how">${icon('bulb')}<span></span></p><p class="b-facts"><span class="b-power"></span><span class="b-weight">${icon('weight')}<b></b></span></p></div></div>
+    <p class="b-how">${icon('bulb')}<span></span></p><p class="b-facts"><span class="b-power"></span><span class="b-afl">${icon('plug')}${T.partInfo.afl}<b></b></span><span class="b-orka">${icon('battery')}${T.partInfo.orka}<b></b></span><span class="b-weight">${icon('weight')}<b></b></span></p></div></div>
     <button class="b-close">${icon('done')}<span>${T.menuClose}</span></button>`;
   document.getElementById('gear').before(tray, menu, card);
 
@@ -364,7 +364,7 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     menu.style.transform = `translate(${x}px, ${y}px)`;
   }
 
-  /** The info card of part n: its picture, name, what it is for (and how to use it), its ⚡ and its weight – and how it moves (the arrow). */
+  /** The info card of part n: its picture, name, what it is for (and how to use it), its ⚡, Afl and Orka (src/sim/power.js) and its weight – and how it moves (the arrow). */
   function showInfo(n) {
     const def = PARTS.get(savedPart(n)?.part);
     if (!def) return;
@@ -378,6 +378,11 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     card.querySelector('.b-power').innerHTML = `${facts.power === 'none' ? '' : icon('bolt').repeat(facts.level)}<b>${T.partInfo[facts.power]}</b>`;
     card.querySelector('.b-power').classList.toggle('gives', facts.power === 'gives');
     card.querySelector('.b-weight b').textContent = kilos(facts.weight);
+    for (const fact of ['afl', 'orka']) {                  // the power numbers: only for parts that have them
+      const span = card.querySelector(`.b-${fact}`);
+      span.hidden = facts[fact] === null;
+      span.querySelector('b').textContent = facts[fact] === Infinity ? '∞' : String(facts[fact]).replace('.', ',');
+    }
     img.hidden = true;
     pictures.of(def).then(url => { if (url && card.dataset.part === def.id) { img.src = url; img.hidden = false; } });
     card.hidden = false;

@@ -22,6 +22,7 @@ test('only parts that use power need a wire: motors, servos, claws and tools do;
   const needs = Object.fromEntries(PARTS.all().map(p => [p.id, needsPower(p)]));
   assert.deepEqual(needs, {
     'chassis-car3': true, 'chassis-car4': true, 'chassis-plate': false, 'chassis-box': false, brain: false, 'power-aa': false,
+    'power-pack': false, 'power-lightning': false, 'power-burst': false, 'power-solar': false,
     'servo-disk': true, 'mover-wheel': true, 'mover-wheel-big': true, 'mover-caster': false, 'arm-short': false, claw: true,
     'arm-long': false, turntable: true, gripper: true, scoop: false, flipper: true, spinner: true,
   });
@@ -183,7 +184,7 @@ test('weird robots (50 fuzzed): cables mostly tidy', () => {
     robots += found.length > 0;
   }
   console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
-  // measured 25 findings on 8 robots (29 on 9 before the looms and hollow joints): 30-part robots whose cables have
-  // to cross a crowd of moving pieces
-  assert.ok(findings <= 28 && robots <= 9, `${findings} findings on ${robots} robots`);
+  // measured 24 findings on 11 robots (20 on 8 while the catalogue had one power source: with five, the weird robots
+  // carry more sources and so more cables): 30-part robots whose cables have to cross a crowd of moving pieces
+  assert.ok(findings <= 28 && robots <= 12, `${findings} findings on ${robots} robots`);
 });
