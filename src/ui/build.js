@@ -30,6 +30,12 @@
      such ring) – a small twist in the middle of a servo's disk, the big
      swing on its edge. Rings off a joint's axis (what goes on them
      swings) wear a curved-arrow mark (src/workshop/ghost.js).
+   - The weight button (last among the tabs) shows what the robot
+     weighs, in the colour of whether it will tip (green, amber, red:
+     src/workshop/balance.js); a tap turns the weight view on or off
+     (src/workshop/weight.js: the support shape on the pad, the centre
+     of weight and its plumb point). It is worked out again after every
+     change; when a change makes the robot tip, Hannes says so.
    - Undo is the workshop's shared ↶ button (src/ui/modes.js).
    - Limits (30 parts, 6 parts that use power, one brain, the base
      stays, no free spot on the other side) are explained by Hannes,
@@ -37,7 +43,8 @@
    - Asked (woken, or "Útskýrðu aftur"), Hannes explains the part chosen
      on the robot or in the tray – how to use it, or what it is for –
      or, with nothing chosen, suggests one small next goal
-     (src/workshop/goal.js). The first times he picks up an arm, a tip
+     (src/workshop/goal.js; for a robot that tips: its balance, and
+     the weight view opens). The first times he picks up an arm, a tip
      says that a ring with arrows lifts it (pointing at one).
    - A part that misses every ring three times in a row is noted in
      the play diary (src/core/diary.js).
@@ -47,7 +54,7 @@
    The tray, menu and card are DOM + CSS (styles in build.css); the
    holograms in the bay are src/workshop/ghost.js. The state a player
    can see is also on the panel as data- attributes (parts, chosen,
-   snap, menu, busy, motion, preview) for the browser tests.
+   snap, menu, busy, motion, preview, weight) for the browser tests.
    --------------------------------------------------------------- */
 import { Box3, Plane, Raycaster, Sphere, Vector2, Vector3 } from 'three/webgpu';
 import { T } from '../text/is.js';
@@ -64,6 +71,8 @@ import { createHolograms } from '../workshop/ghost.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 import { createMotion, motionThere } from '../workshop/motion.js';
 import { nextGoal, isArm } from '../workshop/goal.js';
+import { balanceOf } from '../workshop/balance.js';
+import { createWeightView } from '../workshop/weight.js';
 import { diary } from '../core/diary.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
@@ -73,15 +82,15 @@ const FIRST_TAB = 'arm';              // the tab the tray opens on (servos and a
 // each tab's icon (TABS in src/parts/registry.js; its name is T.tabs, its colour .f-<tab> in build.css)
 const TAB_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', arm: 'arm', tool: 'clawOpen', sensor: 'glow', look: 'star' };
 // Hannes's next goals (goal.js): the icon he shows with each, and the button his line points at
-const GOALS = { goalArm: ['arm', '#build [data-tab="arm"]'], goalTool: ['clawOpen', '#build [data-tab="tool"]'], goalWire: ['plug', '#wireOpen'], goalDrive: ['wheel', '#test'] };
+const GOALS = { goalBalance: ['weight', '#weightOpen'], goalArm: ['arm', '#build [data-tab="arm"]'], goalTool: ['clawOpen', '#build [data-tab="tool"]'], goalWire: ['plug', '#wireOpen'], goalDrive: ['wheel', '#test'] };
 // why a change can't be made (whyNot and mirrorPart in edit.js; 'base' = the robot's first part): what Hannes says, with which icon
 const REASONS = { full: ['full', 'robot'], ports: ['ports', 'plug'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
 
 /** An icon drawing for this screen's buttons (lines take the text colour). */
 const icon = name => `<svg class="b-ico" viewBox="0 0 48 48" aria-hidden="true">${ICONS[name] ?? ICONS.gear}</svg>`;
 
-/** A weight the Icelandic way, with a decimal comma: 4.5 → '4,5 kg'. */
-const kilos = kg => `${String(kg).replace('.', ',')} kg`;
+/** A weight the Icelandic way, to one decimal with a decimal comma: 4.5 → '4,5 kg'. */
+const kilos = kg => `${String(Math.round(kg * 10) / 10).replace('.', ',')} kg`;
 
 /** A number kept between a lowest and a highest value. */
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
@@ -105,9 +114,12 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     <p class="b-how">${icon('bulb')}<span></span></p><p class="b-facts"><span class="b-power"></span><span class="b-weight">${icon('weight')}<b></b></span></p></div></div>
     <button class="b-close">${icon('done')}<span>${T.menuClose}</span></button>`;
   document.getElementById('gear').before(tray, menu, card);
+  const weighButton = Object.assign(document.createElement('button'), { id: 'weightOpen', innerHTML: `${icon('weight')}<b></b>` });
+  weighButton.setAttribute('aria-label', T.partInfo.weight);
+  weighButton.setAttribute('aria-pressed', 'false');
 
   const canvas = document.querySelector('#stage canvas'), tiles = tray.querySelector('.b-tiles');
-  const holograms = createHolograms(), marker = createMarker(), motion = createMotion({ calm });
+  const holograms = createHolograms(), marker = createMarker(), motion = createMotion({ calm }), weightView = createWeightView();
   const raycaster = new Raycaster(), ndc = new Vector2(), plane = new Plane(), point = new Vector3(), dir = new Vector3(), eye = new Vector3();
   const box = new Box3(), ball = new Sphere(), aim = new Vector3(), menuAt = { x: 0, y: 0 };
 
@@ -123,6 +135,8 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   let menuEdge = 0;                 // how far the round menu reaches from its middle (pixels): its buttons stand --r across
                                     // and --r down from it (build.css, phone.css), their words hang under them
   let show = null;                  // the assembly show of the last change (it may still be playing)
+  let balance = null;               // where the robot's weight is and whether it tips (balanceOf in balance.js), as it is now
+  let weighing = false;             // he has turned the weight view on (it stays on while the game is open)
 
   /** Show a piece of state on the panel as a data- attribute (null takes it away). */
   const state = (name, value) => { if (value === null) delete tray.dataset[name]; else tray.dataset[name] = value; };
@@ -152,6 +166,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     const groups = trayOf(PARTS.all().filter(d => !isLocked(game.state.gifts.opened, 'part', d.id)));
     tab = [tab, FIRST_TAB, groups[0]?.tab].find(t => groups.some(g => g.tab === t)) ?? null;
     tray.querySelector('.b-tabs').innerHTML = groups.map(g => `<button class="f-${g.tab}" data-tab="${g.tab}" aria-label="${T.tabs[g.tab] ?? g.tab}">${icon(TAB_ICONS[g.tab])}</button>`).join('');
+    tray.querySelector('.b-tabs').append(weighButton);
     tiles.innerHTML = groups.flatMap(g => g.parts.map(d => `<button class="b-tile f-${g.tab}" data-part="${d.id}"><i class="b-pic"><img alt="" draggable="false" hidden></i><span>${T.parts[d.id] ?? d.id}</span></button>`)).join('');
     for (const tile of tiles.children) pictures.into(PARTS.get(tile.dataset.part), tile.querySelector('img'));
   }
@@ -255,6 +270,42 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
       if (!armTip(id) && !hinted) { hannes.say('tip', 'tapRing', { icon: 'build' }); hinted = true; }
     } else hideRings();
     refresh();
+  }
+
+  /** Hannes's line to the weight view: at the plumb point of the worst case on the pad while it shows, else at its button. */
+  function weightTarget() {
+    if (!weighing) return pointAt(weighButton);
+    return out => toScreen(point.set(balance.worst.com.x, balance.floor, balance.worst.com.z).applyMatrix4(bench.built.group.matrixWorld), out);
+  }
+
+  /**
+   * Weigh the robot as it is now: the button shows its weight in its verdict's colour, the weight view (if it is on)
+   * is drawn again, and – with tell, after a change – Hannes says so when the change made the robot tip: as built
+   * (heavy on one side), or once an arm swings out.
+   */
+  function weigh(tell = false) {
+    const was = balance?.worst.verdict;
+    balance = balanceOf(bench.built);
+    const { verdict } = balance.worst;
+    weighButton.querySelector('b').textContent = kilos(balance.mass);
+    weighButton.dataset.verdict = verdict;
+    state('weight', open && weighing ? verdict : null);
+    if (open && weighing) weightView.show(bench.built, balance); else weightView.clear();
+    if (tell && open && verdict === 'red' && was !== 'red') hannes.say('warning', balance.verdict === 'red' ? 'tipsRest' : 'tipsArm', { icon: 'weight', target: weightTarget() });
+  }
+
+  /** Turn the weight view on or off (his tap on the weight button, or Hannes showing it); the first times Hannes says how to read it. */
+  function setWeighing(on) {
+    weighing = on;
+    weighButton.setAttribute('aria-pressed', String(on));
+    if (on) {
+      weigh();
+      hannes.tip('info', 'weightTip', { icon: 'weight', target: weightTarget() });
+      hannes.did('weightTip');
+    } else {
+      weightView.hide();
+      state('weight', null);
+    }
   }
 
   /** Show how part n moves (the motion arrow and a wiggle), if it does; the panel says which part it is for. */
@@ -452,6 +503,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     holograms.follow(built);
     if (motion.busy) { motion.clear(); state('motion', null); state('preview', null); }
     state('parts', bench.robot.parts.length);
+    weigh(true);
     if (!open) return;
     if (menuN !== null && !built.parts.some(p => p.n === menuN)) closeMenu();
     else if (menuN !== null) markMenu();
@@ -472,9 +524,11 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     tray.hidden = !on;
     openButton.innerHTML = on ? `${icon('done')}<span>${T.paintDone}</span>` : `${icon('build')}<span>${T.build}</span>`;
     shop.turn(!on);
+    if (on) weigh(); else weightView.hide();
     if (!on) {
       motion.clear();
       state('motion', null);
+      state('weight', null);
       if (press?.dragging) endDrag(false);
       press = null;
       choose(null);
@@ -492,7 +546,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   tray.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || dragged) return;
-    if (b.dataset.tab) { tab = b.dataset.tab; play('beep'); refresh(); } else if (b.dataset.part) choose(chosen === b.dataset.part ? null : b.dataset.part);
+    if (b === weighButton) { play('beep'); setWeighing(!weighing); } else if (b.dataset.tab) { tab = b.dataset.tab; play('beep'); refresh(); } else if (b.dataset.part) choose(chosen === b.dataset.part ? null : b.dataset.part);
   });
   // dragging a tile: once the finger has moved a little, the part's hologram floats above it (see startDrag)
   tray.addEventListener('pointerdown', e => {
@@ -523,14 +577,15 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
 
   bench.onChange(rebuilt);
   holograms.follow(bench.built);
-  prepare(holograms.samples, motion.samples);
+  prepare(holograms.samples, motion.samples, weightView.samples);
   state('parts', bench.robot.parts.length);
   fill();
+  weigh();
   refresh();
   openButton.innerHTML = `${icon('build')}<span>${T.build}</span>`;
   return /** @satisfies {Sealed} */ ({
-    /** True while its holograms move (a ghost drifting back, a motion arrow): the picture is then drawn at full speed. */
-    get busy() { return holograms.busy || motion.busy; },
+    /** True while its holograms move (a ghost drifting back, a motion arrow, the weight view fading): the picture is then drawn at full speed. */
+    get busy() { return holograms.busy || motion.busy || weightView.busy; },
     /** A gift has brought a new part: put it in the tray. */
     unlocked() { fill(); refresh(); },
     /**
@@ -549,19 +604,20 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     /**
      * What Hannes says when asked about the build screen (always fresh: it is about what is chosen now): the part chosen
      * on the robot – how to use it or what it is for, with its motion arrow – or in the tray, or else one small next
-     * goal (goal.js), his line pointing at where to start.
+     * goal (goal.js), his line pointing at where to start; for a robot that tips the weight view opens with it.
      * @returns {Said}
      */
     explain() {
       const n = menuN, def = PARTS.get(savedPart(n)?.part) ?? PARTS.get(chosen);
       if (def) return { level: 'info', key: T.partHow[def.id] ?? T.partDoes[def.id], icon: 'info', fresh: true, act: () => { if (n !== null && menuN === n) showMotion(n); } };
-      const goal = nextGoal(bench.robot), [name, where] = GOALS[goal], button = document.querySelector(where);
-      return { level: 'info', key: goal, icon: name, fresh: true, target: button && pointAt(button) };
+      const goal = nextGoal(bench.robot, balance.worst.verdict === 'red'), [name, where] = GOALS[goal], button = document.querySelector(where);
+      return { level: 'info', key: goal, icon: name, fresh: true, target: button && pointAt(button), act: () => { if (goal === 'goalBalance' && open && !weighing) setWeighing(true); } };
     },
     /** Every frame (in the shop): the holograms move, the round menu follows its part. */
     update(dt) {
       holograms.update(dt);
       motion.update(dt);
+      weightView.update(dt);
       if (motion.showing === null && 'motion' in tray.dataset) state('motion', null);
       if (!open) return;
       if (menuN !== null) placeMenu();

@@ -82,6 +82,11 @@ export const T = {
     goalTool: 'Settu kló á endann!',                 // CHECK  "put a claw on the end!" (an arm with nothing on its end)
     goalWire: 'Tengdu vír í Víra!',                  // CHECK  "connect a wire in Víra!" (a part that uses power has no wire)
     goalDrive: 'Prófaðu að keyra!',                  // CHECK  "try driving!" (nothing missing)
+    goalBalance: 'Komdu punktinum inn í formið!',    // CHECK  "get the dot into the shape!" (the robot tips: the weight view opens with it)
+    // the weight view in the build screen (src/workshop/weight.js)
+    weightTip: 'Punkturinn inni í forminu? Þá stendur það!', // CHECK  "the dot inside the shape? then it stands!" (the first times he opens the weight view)
+    tipsRest: 'Þungt öðrum megin – það veltur!',     // CHECK  "heavy on one side – it tips!" (a change made the robot tip as it stands)
+    tipsArm: 'Armurinn getur velt vélmenninu!',      // CHECK  "the arm can tip the robot over!" (a change made it tip once an arm swings out)
   },
 
   // the places' names, shown while the screen wipes from one to the other

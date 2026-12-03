@@ -15,6 +15,8 @@
      motionLine / motionFan  the motion arrow round a joint's axis
                 (src/workshop/motion.js): its arc, heads and axis, and
                 the swept fan inside the arc
+     weightFill the weight view's shapes of light on the pad
+                (src/workshop/weight.js)
      hazard     yellow and black warning stripes
    Everything that moves runs on one clock (bay time) that the shop
    moves on each frame – slower when reduced motion is on – instead of
@@ -257,6 +259,17 @@ export function motionFan(fade, reveal) {
   const ticks = ink(toLine(m.y, 0.3), 0.014).mul(smoothstep(0.78, 0.86, m.w));
   const off = m.z.sub(fract(clock.mul(0.45))).mul(7), sweep = exp(off.mul(off).negate()).mul(m.w);
   return additive(color(CYAN).mul(m.w.pow(6).mul(0.2).add(0.012).add(ticks.mul(0.7)).add(sweep.mul(0.14))).mul(step(m.z, reveal)).mul(fade));
+}
+
+/**
+ * The weight view's shapes of light on the pad (src/workshop/weight.js: the support shape, the plumb point's disc), in
+ * their vertex colour: faint in the middle and brighter towards the rim (the geometry's fourth `motion` number: 0 in
+ * the middle … 1 at the rim), with fine lines across, breathing gently on bay time. fade (0–1 uniform) shows and hides it.
+ */
+export function weightFill(fade) {
+  const rim = attribute('motion', 'vec4').w, hatch = ink(toLine(positionLocal.x.add(positionLocal.z), 0.5), 0.03);
+  const breath = sin(clock.mul(2.2)).mul(0.15).add(1);
+  return additive(attribute('color', 'vec3').mul(rim.pow(4).mul(0.22).add(0.045).add(hatch.mul(0.07))).mul(breath).mul(fade));
 }
 
 /** Yellow and black warning stripes, diagonal on every face, with a little wear. */

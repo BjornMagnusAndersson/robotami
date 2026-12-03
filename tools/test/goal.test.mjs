@@ -28,6 +28,7 @@ test('one goal at a time: an arm, a tool on its end, the wires, then a drive', (
   assert.equal(nextGoal(robot), 'goalDrive', 'all wired: go and drive');
   assert.equal(nextGoal(starterRobot()), 'goalDrive', 'the starter robot is ready to drive');
   assert.equal(nextGoal(removePart(starterRobot(), 6).robot), 'goalTool', 'the starter without its claw');
+  assert.equal(nextGoal(starterRobot(), true), 'goalBalance', 'a robot that tips: its balance comes first');
 });
 
 test('a tool anywhere but on an arm does not count; a new base with a brain wants an arm first', () => {
@@ -39,7 +40,7 @@ test('a tool anywhere but on an arm does not count; a new base with a brain want
 });
 
 test('every goal is something Hannes can say, in at most 7 words', () => {
-  for (const key of ['goalArm', 'goalTool', 'goalWire', 'goalDrive']) {
+  for (const key of ['goalBalance', 'goalArm', 'goalTool', 'goalWire', 'goalDrive']) {
     const line = T.hannesSays[key];
     assert.ok(line && line.split(/\s+/).filter(w => /\p{L}/u.test(w)).length <= 7, `${key}: "${line}"`);
   }
