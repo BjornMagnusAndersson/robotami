@@ -44,5 +44,6 @@ body[data-place=shop] #crateBadge { display: grid; }
 /* the pictures of the gift's paints on the card: the paint panel's own jewels, discs, lamps and stripe drawings */
 .p-chip { display: inline-grid; place-items: center; flex: none; }
 .p-chip.p-pat { border: 2px solid var(--cyan); border-radius: 14px; }
+.g-part { flex: none; }                                 /* a gift's part: the build tray's picture of it (.b-pic, build.css) */
 /* the card belongs to the workshop: in the test hall it waits out of sight (it is there again when he comes back) */
 body:not([data-place=shop]) #giftCard { display: none; }

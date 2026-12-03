@@ -8,7 +8,7 @@
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   normalView, normalViewGeometry, positionGeometry, positionViewDirection, hash, vec3, float, floor, fract, dot, color, time, mix, step, smoothstep,
-  mx_noise_float,
+  mx_noise_float, materialEmissive,
 } from 'three/tsl';
 
 /**
@@ -81,7 +81,7 @@ const glitter = (size, tint, amount) => {
 };
 
 /** Every colour of the rainbow in turn as t goes from 0 to 1 (and round again). */
-const rainbow = t => vec3(0, 0.33, 0.67).add(t).mul(Math.PI * 2).cos().mul(0.5).add(0.5);
+export const rainbow = t => vec3(0, 0.33, 0.67).add(t).mul(Math.PI * 2).cos().mul(0.5).add(0.5);
 
 /** How squarely the surface faces the eye: 1 = straight on, 0 = at its edge. Colours that depend on it shimmer as the robot turns. */
 const facing = normalView.dot(positionViewDirection).clamp();
@@ -161,6 +161,18 @@ export const glow = (hex, strength = 4) => cached(`glow:${hex}:${strength}`, () 
 export const pulse = hex => cached('pulse:' + hex, () => {
   const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.4 });
   m.emissiveNode = color(hex).mul(time.mul(4).sin().mul(1.5).add(4));
+  return m;
+});
+
+/**
+ * The light of a row of lamps with a wave chasing along it (the light bar): how bright a lamp is depends on where it
+ * sits along the row (x on the shape as it was made; a lamp every `pitch` units) and on the time. The colour is the
+ * material's own glow colour, so a robot's copy of it can be recoloured and put out (src/gfx/eyeglow.js).
+ */
+export const chase = (hex, pitch = 0.4) => cached(`chase:${hex}:${pitch}`, () => {
+  const m = new MeshStandardNodeMaterial({ color: 0x000000, emissive: hex, emissiveIntensity: 6, roughness: 0.3 });
+  const wave = positionGeometry.x.div(pitch).round().mul(1.25).sub(time.mul(5)).sin().mul(0.5).add(0.5).pow(3);
+  m.emissiveNode = materialEmissive.mul(wave.add(0.12));
   return m;
 });
 

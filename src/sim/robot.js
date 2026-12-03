@@ -29,6 +29,10 @@
    Flying: lift(speed) throws the whole robot upwards (the test hall's
    geysir), and clearance() tells how high it is over whatever is
    under it (to notice a big jump).
+   Coasting: coast(true) makes the wheel motors let go, like a clutch,
+   so the wheels roll freely while an air jet pushes the robot
+   (src/sim/boost.js) – motors holding their speed would brake the
+   push away.
    --------------------------------------------------------------- */
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { createPoses } from './poses.js';
@@ -165,6 +169,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   // woken every step never falls asleep (then the physics and the picture never get to rest)
   let lastDrive = null;
   let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
+  let coasting = false;                  // true while the wheel motors have let go (coast)
 
   /**
    * Make the bodies, colliders and joints at the robot's place, standing still with servos straight. reset() calls it
@@ -178,7 +183,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
-    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false;
+    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false;
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
@@ -192,9 +197,11 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         joint.configureMotorVelocity(0, MOTOR_BRAKE);         // a geared motor holds its wheel still until it drives
         // sign: which way is "forward" for this wheel (spinning about +X rolls the robot forward, +Z); left: it sits on
         // the robot's left (+X) half. speed: the speed its gearbox gives it now, want: the speed it was told (units per
-        // second at the tyre), grip: how firmly, top: its top speed, shift: how much its speed may change in one step
+        // second at the tyre), grip: how firmly, top: its top speed, shift: how much its speed may change in one step,
+        // torque: the most its motor can push
         wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1,
-          left: b.frame.elements[12] > 0, speed: 0, want: 0, grip: MOTOR_GRIP, top, shift: SPIN_UP * strength * world.timestep });
+          left: b.frame.elements[12] > 0, speed: 0, want: 0, grip: MOTOR_GRIP, top, shift: SPIN_UP * strength * world.timestep,
+          torque: MOTOR_TORQUE * strength });
       } else if (link.joint === 'spin') {
         joint.setMotorMaxForce(SPIN.force * (link.strength ?? 1));
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1) });
@@ -246,6 +253,15 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
 
   const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by clearance()
   const spin = new Vector3(), axis = new Vector3(), facing = new Quaternion(), held = new Quaternion();
+  /**
+   * How fast a wheel's tyre runs against the robot's body, in its forward way (units per second; backwards below 0).
+   * A wheel pushed round by hand counts too.
+   */
+  function rolling(wh) {
+    const r = list[0].body.rotation(), m = list[0].body.angvel(), v = wh.body.angvel();
+    spin.set(v.x - m.x, v.y - m.y, v.z - m.z);
+    return spin.dot(axis.copy(wh.axis).applyQuaternion(facing.set(r.x, r.y, r.z, r.w))) * wh.r * wh.sign;
+  }
   return {
     /** The main body (the root part's group). It changes when the robot is reset. */
     get main() { return list[0].body; },
@@ -351,15 +367,23 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
      */
     wheelSpeed() {
       if (!wheels.length) return 0;
-      const r = list[0].body.rotation(), m = list[0].body.angvel();
-      facing.set(r.x, r.y, r.z, r.w);
       let sum = 0;
-      for (const wh of wheels) {
-        const v = wh.body.angvel();
-        spin.set(v.x - m.x, v.y - m.y, v.z - m.z);
-        sum += Math.abs(spin.dot(axis.copy(wh.axis).applyQuaternion(facing))) * wh.r;
-      }
+      for (const wh of wheels) sum += Math.abs(rolling(wh));
       return Math.min(1, sum / wheels.length / TOP_SPEED);
+    },
+
+    /**
+     * Let the wheels roll freely (on = true: their motors let go, like a clutch), or let the motors take hold again:
+     * then each gearbox starts from the speed its wheel rolls at now, and brings it back to the speed it was told.
+     */
+    coast(on) {
+      if (on === coasting) return;
+      coasting = on;
+      for (const wh of wheels) {
+        wh.joint.setMotorMaxForce(on ? 0 : wh.torque);
+        if (!on) wh.speed = rolling(wh);
+      }
+      shifting = !on && wheels.length > 0;
     },
 
     /** Remember the poses: call after every physics step. */

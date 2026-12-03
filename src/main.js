@@ -202,13 +202,13 @@ async function boot() {
   /** @type {(value?: any) => void} */
   let showDone = () => {};
   const pictures = createPictures({ renderer, environment: shop.scene.environment, after: new Promise(done => { showDone = done; }) });
-  const build = createBuild({ bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row, calm });
+  const build = createBuild({ game, bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row, calm });
   const wiring = createWiring({ bench, shop, camera, orbit: places.shop.orbit, hannes, modes, row });
   createUndo({ bench, row });
   createGarage({ game, bench, hannes, pictures, orbit: places.shop.orbit, calm, modes });
 
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
-  const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, modes, calm, prepare });
+  const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, build, pictures, modes, calm, prepare });
 
   // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken, or "Útskýrðu aftur" with
   // nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the

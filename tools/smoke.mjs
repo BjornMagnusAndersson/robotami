@@ -47,11 +47,13 @@ import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
-import { GIFTS } from '../src/rewards/gifts.js';
+import { GIFTS, isLocked } from '../src/rewards/gifts.js';
+import { BUILDS } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
+const TRAY = PARTS.all().filter(d => !isLocked([], 'part', d.id));      // the parts in the build tray before any gift is opened
 
 let fails = 0;
 /** Print one check's result. */
@@ -881,6 +883,35 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the calm show causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
+  // 17b. a gift with a part: on 19 December (the earlier gifts opened) the crate holds the Tröllahjól and the lava
+  //      coat. Before, the part is not in the build tray; the card shows its picture and the paint; "Prófa núna" opens
+  //      the tray on its tab with the new tile pulsing and chosen, the rings glowing on the robot; it stays after a reload
+  page = await newPage(browser, { date: '2026-12-19' });
+  const before19 = freshState();
+  before19.gifts.opened = GIFTS.filter(g => g.from < '2026-12-19').map(g => g.id);
+  await seed(page, url, { [KEY]: JSON.stringify(before19) });
+  await start(page);
+  const monster = '#build [data-part="mover-wheel-monster"]';
+  ok(await badgeSays(1) && await page.locator(monster).count() === 0, 'on 19 December one gift waits; its part is not in the build tray yet');
+  await page.click('#crateBadge');
+  ok(await cardShown(true) && await page.locator('#giftText').textContent() === T.gifts['gift-lava']
+    && await page.locator('#giftCard .g-part').count() === 1 && await page.locator('#giftCard .p-chip').count() === 1,
+    `the card says what it is, with a picture of the part and of the paint (${await page.locator('#giftText').textContent()})`);
+  await page.waitForFunction(() => { const img = document.querySelector('#giftCard .g-part img'); return !img.hidden && img.naturalWidth > 0; }, null, { timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#giftCard .g-part img').evaluate(img => !img.hidden && img.naturalWidth > 0), "the part's picture shows on the card");
+  await page.click('#giftTry');
+  ok(await cardShown(false) && await page.locator('#build').isVisible() && await page.locator('#build [data-tab="mover"]').getAttribute('aria-pressed') === 'true'
+    && await page.locator(`${monster}.new[aria-pressed="true"]`).isVisible() && await page.locator('#build').getAttribute('data-chosen') === 'mover-wheel-monster',
+    '"Prófa núna" opens the build tray on the wheels, the new part pulsing and chosen');
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.tapRing, 'Hannes says to tap a glowing ring');
+  ok((await openedGifts()).includes('gift-lava') && await page.locator('#build .b-tile').count() === TRAY.length + 1, 'the gift is saved as opened; the tray has one more part');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `a gift with a part causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.reload();
+  await waitReady(page);
+  await start(page);
+  ok(await page.locator(monster).count() === 1 && await page.locator('#crateBadge').isHidden(), 'after a reload the part is still in the tray, and the crate is gone');
+  await page.context().close();
+
   // 19. the build screen: "Smíða" opens the tray (one mode at a time: it steps aside while painting); a part dragged
   //     onto a glowing ring is added with the assembly show and saved; let go elsewhere it floats back; tap-tap; the
   //     round menu on a part turns, mirrors and takes off (the base stays: Hannes says why); undo; a limit (one
@@ -917,9 +948,9 @@ try {
   await openBuild(page);
   ok(await page.locator('#build').isVisible() && await page.locator('#paint').isHidden() && await says() === T.hannesSays.buildTip,
     'Smíða opens the tray, and Hannes gives the tip');
-  const tabs = new Set(PARTS.all().map(tabOf));
-  ok(await page.locator('#build [data-tab]').count() === tabs.size && await page.locator('#build .b-tile').count() === PARTS.all().length,
-    `a tab for each job with parts (${tabs.size}) and a tile for every part (${PARTS.all().length})`);
+  const tabs = new Set(TRAY.map(tabOf));
+  ok(await page.locator('#build [data-tab]').count() === tabs.size && await page.locator('#build .b-tile').count() === TRAY.length,
+    `a tab for each job with parts (${tabs.size}) and a tile for every part but the gifts' (${TRAY.length} of ${PARTS.all().length})`);
   ok(await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)), 'every tile shows a picture of its part');
   ok(await built('parts') === '6' && await page.locator('#undo').isDisabled(), 'the starter robot has 6 parts, and there is nothing to undo yet');
 
@@ -1019,8 +1050,8 @@ try {
   ok(await built('parts') === '9' && JSON.stringify(reloaded) === JSON.stringify(saved.parts),
     `after a reload the built robot is still saved, part for part (built ${await built('parts')}, saved ${reloaded.length} parts)`);
   const kept = await page.evaluate(async () => (await (await caches.open(RA.home + '-pictures')).keys()).filter(r => r.url.includes(`/pictures/${RA.build}/`)).length);
-  ok(kept === PARTS.all().length && await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)),
-    `the tray's pictures are kept between starts, one per part of this build (${kept}), and shown again after the reload`);
+  ok(kept === TRAY.length && await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)),
+    `the tray's pictures are kept between starts, one per part in the tray of this build (${kept}), and shown again after the reload`);
   // the motion arrow: a servo put on shows how it turns (the arrow round its axis and a wiggle), only to look at – the
   // save stays as it was – and fades by itself; asked, Hannes explains the chosen part with the same arrow
   const servoSpots = await sweepSockets(page, 'servo-disk');
@@ -1407,6 +1438,7 @@ try {
     await settled(page, 'hall');
     const chosen = () => page.locator('#servos [aria-pressed=true]').getAttribute('data-servo');
     ok(await page.locator('#servos .servo').count() === 2 && await chosen() === '0', `${size}: two servos, a picker with 1 and 2, servo 1 chosen`);
+    ok(await page.locator('#drive [data-hold=boost]').isHidden(), `${size}: a robot without a booster has no boost button`);
     await hold(page, 'armDown', 500);
     ok(await page.locator('#hannesText').textContent() === T.hannesSays.servoTip, `${size}: after moving the arm Hannes says how to pick a servo`);
     await page.click('#servos [data-servo="1"]');
@@ -1418,6 +1450,33 @@ try {
       ok(p.length === 0, `${size} the hall with the picker: buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
     }
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 23c. the boost button (the gift part Loftþota): a robot with a booster gets a boost button on the iPad and on
+  //      phones; held, the boosters push the parked robot off (the squares meter counts) and the tank on the button
+  //      empties; let go, it fills up again; everything fits on a phone
+  for (const [width, height] of [[1180, 820], [390, 844], [844, 390]]) {
+    const size = `${width}×${height}`;
+    page = await newPage(browser, { width, height, touch: width < 1000, date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...BUILDS.boosterCar(), id: 'r000', name: 'Prufa' }] }) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#test');
+    await settled(page, 'hall');
+    const air = () => page.locator('#drive [data-hold=boost]').getAttribute('data-air').then(Number);
+    ok(await page.locator('#drive [data-hold=boost]').isVisible() && await air() === 1, `${size}: a robot with a booster has a boost button, its tank full`);
+    await holdDrive(page, 'boost', 1200);
+    const empty = await air();
+    await page.waitForTimeout(600);
+    ok(empty <= 0.2 && await squares(page) >= 2, `${size}: held, the boost pushes the robot off (${await squares(page)} squares) and empties the tank (${empty})`);
+    await page.waitForTimeout(1600);
+    ok(await air() === 1, `${size}: let go, the tank fills up again (${await air()})`);
+    if (width < 1000) {
+      const p = await layoutProblems(page);
+      ok(p.length === 0, `${size} the hall with the boost button: buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    }
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: boosting causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
 

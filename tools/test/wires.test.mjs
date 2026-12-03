@@ -18,12 +18,13 @@ import { randomRobot } from '../fuzz.mjs';
 const starter = buildRobot(starterRobot(), () => {});
 const examples = { starter: starterRobot, ...BUILDS };
 
-test('only parts that use power need a wire: motors, servos, claws and tools do; the brain, bodies, casters, arms, scoops and batteries do not', () => {
+test('only parts that use power need a wire: motors, servos, claws, tools and lights do; the brain, bodies, casters, arms, scoops and batteries do not', () => {
   const needs = Object.fromEntries(PARTS.all().map(p => [p.id, needsPower(p)]));
   assert.deepEqual(needs, {
     'chassis-car3': true, 'chassis-car4': true, 'chassis-plate': false, 'chassis-box': false, brain: false, 'power-aa': false,
     'servo-disk': true, 'mover-wheel': true, 'mover-wheel-big': true, 'mover-caster': false, 'arm-short': false, claw: true,
     'arm-long': false, turntable: true, gripper: true, scoop: false, flipper: true, spinner: true,
+    'mover-wheel-monster': true, booster: true, 'light-bar': true, bubbles: true,
   });
 });
 

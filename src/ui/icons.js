@@ -54,6 +54,7 @@ export const ICONS = {
   reset: '<path class="thick" d="M38.5 26A14.5 14.5 0 1 1 33 12.6"/><path class="f" d="M36.5 3.5l1.5 14-14-1.5Z"/><circle class="f" cx="24" cy="26" r="4"/>',
   // the test hall's toys: put them all back (three pins standing, with a sparkle); the Geysir's steam
   tidy: `${pin(9)}${pin(22)}${pin(35)}<path class="f" d="M41 1.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z"/>`,
+  jet: '<path d="M4 15h13l9 6v6l-9 6H4Z"/><path d="M10 15v18"/><path class="thick" d="M32 24h12M31 14.5l9-4.5M31 33.5l9 4.5"/>',
   steam: '<path d="M7 43h34"/><path class="thick" d="M15 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M24 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M33 36c-4-4.5 4-8 0-12.5s4-8 0-12.5"/>',
   // the gravity switch: Earth (land on a globe), the Moon (craters), Mars (an ice cap and dunes)
   earth: '<circle cx="24" cy="24" r="18.5"/><path class="f" d="M13.5 11.5c4.5-2.5 10-1.5 11 2.5s-3 5.5-2 9.5-4 6.5-7.5 3.5-1-6-3.5-8.5.2-5.3 2-7Z"/><path class="f" d="M30 26.5c3.5-1.2 7.5.2 7.3 3.4s-3.3 6.6-6.3 7.6-3.4-3-2.4-6-1.1-4 1.4-5Z"/>',

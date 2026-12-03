@@ -9,5 +9,6 @@ import './brain.js';
 import './power.js';
 import './mover.js';
 import './tool.js';
+import './look.js';
 
 export { PARTS } from './registry.js';

@@ -1,0 +1,178 @@
+/* Unit tests for the four gift parts in headless physics (the example robots are in tools/builds.mjs):
+   - Tröllahjól (src/parts/mover.js): the monster car drives straight and turns, and climbs over a step that stops
+     the starter robot;
+   - Loftþota (src/sim/boost.js): a boost is a short burst of speed – the tank empties and fills up again only when
+     the button is let go; no power, no push; the push fades at the air's speed; the same presses, the same drive;
+   - Ljósaborði (src/gfx/eyeglow.js): its lamps are the robot's own lights, dark without power;
+   - Sápukúlublásari and the booster's air (src/gfx/gadgets.js): puffs are let go while they blow, and only then. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PARTS } from '../../src/parts/index.js';
+import { buildRobot } from '../../src/parts/build.js';
+import { starterRobot } from '../../src/parts/starter.js';
+import { createWorld, STEP } from '../../src/sim/world.js';
+import { addRobot } from '../../src/sim/robot.js';
+import { createBoosters, BOOST } from '../../src/sim/boost.js';
+import { poweredParts } from '../../src/sim/power.js';
+import { createRobotLights } from '../../src/gfx/eyeglow.js';
+import { createGadgets } from '../../src/gfx/gadgets.js';
+import { GEMS, GLOWS } from '../../src/gfx/paint.js';
+import { driveFindings, wireFindings } from '../validate.mjs';
+import { BUILDS } from '../builds.mjs';
+
+/** How upright a robot stands: 1 = upright, 0 = on its side. */
+const upright = bot => { const r = bot.main.rotation(); return 1 - 2 * (r.x * r.x + r.z * r.z); };
+
+/**
+ * Put a robot down in front of a step `height` high (a long box across its way, 3 units deep, 6.5 units ahead), drive
+ * it forward for 4 s and say how far it got (z) and how upright it stayed.
+ */
+async function climb(data, height) {
+  const w = await createWorld();
+  w.addStatics([{ size: [400, 1, 400], pos: [0, -0.5, 0] }, { size: [12, height, 3], pos: [0, height / 2, 8] }]);
+  const bot = addRobot(w, buildRobot(data, () => {}), { pos: [0, 0.05, 0] });
+  for (let i = 0; i < 0.5 / STEP; i++) w.step();
+  bot.drive(1, 0);
+  let least = 1;
+  for (let i = 0; i < 4 / STEP; i++) { w.step(); least = Math.min(least, upright(bot)); }
+  const out = { z: bot.main.translation().z, least, wild: bot.isWild() };
+  w.dispose();
+  return out;
+}
+
+test('the monster car: drives straight and turns both ways on its four driven wheels, wired sensibly', async () => {
+  // (it leans a little: the monster wheels reach lower than the car's own, so it doesn't rest level on its origin)
+  assert.deepEqual((await driveFindings(BUILDS.monsterCar())).filter(f => !f.startsWith('rests at')), []);
+  assert.deepEqual(wireFindings(BUILDS.monsterCar(), PARTS.get), []);
+  assert.equal(buildRobot(BUILDS.monsterCar(), () => assert.fail('nothing reported')).robot.parts.length, 5);
+});
+
+test('monster wheels climb over a step half a unit high that stops the starter robot and the home-made car', async () => {
+  const [starter, plate, monster] = [await climb(starterRobot(), 0.5), await climb(BUILDS.plateCar(), 0.5), await climb(BUILDS.monsterCar(), 0.5)];
+  console.log(`  after 4 s: the starter is at ${starter.z.toFixed(1)}, the plate car at ${plate.z.toFixed(1)}, the monster car at ${monster.z.toFixed(1)} (the step is from 6.5 to 9.5)`);
+  assert.ok(starter.z < 6.5 && plate.z < 6.5, 'plain wheels stop at the step');
+  assert.ok(monster.z > 20, `the monster car is over it and away (${monster.z.toFixed(1)})`);
+  assert.ok(monster.least > 0.8 && !monster.wild, `and stays on its wheels (${monster.least.toFixed(2)})`);
+});
+
+/**
+ * The booster car on a big floor with its boosters: settled, driven at `forward` for a second, then `steps` physics
+ * steps with the boost button held as held(i) says (powered = the parts with power, null for all). Returns how far it
+ * went in those steps, its fastest forward speed, how upright it stayed, the tank's level after each step, and where
+ * every body ended up (as text, to compare two drives).
+ */
+async function boosted(data, { forward = 1, steps = 120, held = i => i < 60, powered = null } = {}) {
+  const w = await createWorld();
+  w.addFloor(400, 400);
+  const built = buildRobot(data, () => {});
+  const bot = addRobot(w, built, { pos: [0, 0.05, 0] }), boosters = createBoosters(bot, built, STEP);
+  for (let i = 0; i < 0.5 / STEP; i++) w.step();
+  bot.drive(forward, 0);
+  for (let i = 0; i < 1 / STEP; i++) w.step();
+  const from = bot.main.translation().z, levels = [];
+  let fastest = 0, least = 1, blew = 0;
+  for (let i = 0; i < steps; i++) {
+    if (boosters.step(held(i), powered)) blew++;
+    w.step();
+    levels.push(boosters.level);
+    fastest = Math.max(fastest, bot.main.linvel().z);
+    least = Math.min(least, upright(bot));
+  }
+  const end = built.bodies.map(b => Object.values(bot.body(b.key).translation()).join()).join(';');
+  const out = { went: bot.main.translation().z - from, fastest, least, levels, blew, end, speed: bot.main.linvel().z, wild: bot.isWild() };
+  w.dispose();
+  return out;
+}
+
+test('the booster car drives like the home-made car it is, wired sensibly', async () => {
+  assert.deepEqual(await driveFindings(BUILDS.boosterCar()), []);
+  assert.deepEqual(wireFindings(BUILDS.boosterCar(), PARTS.get), []);
+});
+
+test('a boost is a short burst of speed: well past top speed and much further, on its wheels, and back to driving speed after', async () => {
+  const plain = await boosted(BUILDS.boosterCar(), { held: () => false }), boost = await boosted(BUILDS.boosterCar());
+  console.log(`  2 s of driving: ${plain.went.toFixed(1)} units (fastest ${plain.fastest.toFixed(1)}); with a boost ${boost.went.toFixed(1)} (fastest ${boost.fastest.toFixed(1)}), then back to ${boost.speed.toFixed(1)}`);
+  assert.ok(boost.fastest > plain.fastest * 1.6 && boost.fastest < BOOST.top, `the boost makes it much faster (${boost.fastest.toFixed(1)} against ${plain.fastest.toFixed(1)}), never faster than the air`);
+  assert.ok(boost.went > plain.went + 8, `and it gets further (${boost.went.toFixed(1)} against ${plain.went.toFixed(1)})`);
+  assert.ok(boost.least > 0.95 && !boost.wild, `it stays on its wheels (${boost.least.toFixed(2)})`);
+  assert.ok(Math.abs(boost.speed - plain.speed) < 1, `afterwards the wheels take hold again: back to driving speed (${boost.speed.toFixed(1)})`);
+});
+
+test('a parked robot is pushed off by a boost and brakes to a stop again', async () => {
+  const push = await boosted(BUILDS.boosterCar(), { forward: 0, steps: 240 });
+  assert.ok(push.went > 5 && push.fastest > 10, `it shoots forward (${push.went.toFixed(1)} units, ${push.fastest.toFixed(1)} units/s)`);
+  assert.ok(Math.abs(push.speed) < 0.5 && push.least > 0.95, `and stands still again (${push.speed.toFixed(2)} units/s)`);
+});
+
+test('the tank: a held button blows for BOOST.ticks steps, then nothing; it fills up only when the button is let go', async () => {
+  const hold = await boosted(BUILDS.boosterCar(), { steps: 200, held: () => true });
+  assert.equal(hold.blew, BOOST.ticks, 'a full tank lasts BOOST.ticks steps');
+  assert.equal(hold.levels.at(-1), 0, 'held on, the tank stays empty');
+  const taps = await boosted(BUILDS.boosterCar(), { steps: 200, held: i => i < BOOST.ticks || i >= 199 });
+  assert.equal(taps.levels[BOOST.ticks - 1], 0);
+  assert.equal(taps.levels[BOOST.ticks + BOOST.ticks * BOOST.refill - 1], 1, 'let go, it is full again after BOOST.ticks × BOOST.refill steps');
+  assert.equal(taps.blew, BOOST.ticks + 1, 'and blows again at the next press');
+});
+
+test('a booster without power does not push, and the same presses give the same drive', async () => {
+  const data = BUILDS.boosterCar(), wheelsOnly = new Set([...poweredParts(data)].filter(n => PARTS.get(data.parts.find(p => p.n === n).part).id !== 'booster'));
+  const plain = await boosted(data, { held: () => false }), dead = await boosted(data, { powered: wheelsOnly });
+  assert.equal(dead.blew, 0);
+  assert.equal(dead.end, plain.end, 'without power it drives exactly as if the button was never held');
+  assert.equal(dead.levels.at(-1), 1, 'and no air is used');
+  const [a, b] = [await boosted(data), await boosted(data)];
+  assert.equal(a.end, b.end, 'two boosts with the same presses end in the same place');
+});
+
+test('a booster anywhere is safe: pointing up it presses the robot down, two under a bare plate make it hop – nothing goes wild', async () => {
+  const down = starterRobot();
+  down.parts.push({ n: 7, part: 'booster', on: [1, 'top-back-left'], turn: 0 });
+  const pressed = await boosted(down);
+  assert.ok(pressed.least > 0.95 && !pressed.wild && pressed.fastest < 16, 'a booster pointing up changes nothing much');
+  const hop = await boosted({ id: 'hop', parts: [{ n: 1, part: 'chassis-plate' }, { n: 2, part: 'booster', on: [1, 'bottom-front'], turn: 0 },
+    { n: 3, part: 'booster', on: [1, 'bottom-back'], turn: 0 }], wires: [] }, { forward: 0, steps: 300 });
+  assert.ok(!hop.wild, 'a plate on two boosters hops about, but stays in the world');
+});
+
+test("the light bar's lamps are the robot's own lights: a program recolours them, and without power they are dark", () => {
+  const built = buildRobot(BUILDS.partyCar(), () => {}), lights = createRobotLights(built);
+  const bar = built.group.getObjectByName('lightBar'), eyes = built.group.getObjectByName('eyes');
+  /** The (first) glow material of a named light. */
+  const lamp = light => { let m = null; light.traverse(o => { m ??= o.material; }); return m; };
+  assert.ok(bar && built.lights.some(mesh => mesh.parent === bar), 'the lamps stay meshes of their own');
+  assert.equal(lamp(bar).emissive.getHex(), GLOWS.cyan);
+  const lit = lamp(bar).emissiveIntensity, eyesLit = lamp(eyes).emissiveIntensity;
+  assert.ok(lit > 1 && lamp(bar).emissiveNode, 'they glow, with the chase wave');
+  assert.equal(lights.set('ruby'), true);
+  assert.equal(lamp(bar).emissive.getHex(), GEMS.ruby, 'the lights block recolours the lamps');
+  assert.equal(lamp(eyes).emissive.getHex(), GEMS.ruby);
+  lights.set(null);
+  assert.equal(lamp(bar).emissive.getHex(), GLOWS.cyan);
+  lights.power(new Set([2, 3, 4, 5]));                       // only the wheels have power
+  assert.ok(lamp(bar).emissiveIntensity < lit * 0.1, 'without power the lamps are dark');
+  assert.equal(lamp(eyes).emissiveIntensity, eyesLit, "the brain's eyes need no wire");
+  lights.power(poweredParts(BUILDS.partyCar()));
+  assert.equal(lamp(bar).emissiveIntensity, lit, 'with power they glow again');
+  lights.dispose();
+});
+
+test('bubbles are blown while the blower has power, air puffs while a booster pushes – and only then', () => {
+  /** True when a robot's puffs came into the air while fn ran: their sprite, hidden before, shows. */
+  const blew = (gadgets, fn) => {
+    const [sprite] = gadgets.group.children, before = sprite.visible;
+    fn();
+    return sprite.visible && !before;
+  };
+  const bubbles = createGadgets(buildRobot(BUILDS.partyCar(), () => {}), []);
+  assert.equal(bubbles.group.children.length, 1, 'a robot with a blower gets the bubbles');
+  assert.equal(blew(bubbles, () => bubbles.update(1, new Set([2, 3, 4, 5]))), false, 'no power, no bubbles');
+  assert.equal(blew(bubbles, () => bubbles.update(1, null)), true, 'with power it blows');
+  bubbles.dispose();
+  const car = buildRobot(BUILDS.boosterCar(), () => {}), jets = createBoosters(null, car, STEP).jets;
+  const air = createGadgets(car, jets);
+  assert.equal(blew(air, () => air.update(0.1, null)), false, 'a booster at rest blows no air');
+  jets[0].firing = true;
+  assert.equal(blew(air, () => air.update(0.1, null)), true, 'a booster that pushes does');
+  air.dispose();
+  assert.equal(createGadgets(buildRobot(starterRobot(), () => {}), []).group.children.length, 0, 'a robot without gadgets gets no puffs');
+});
