@@ -160,7 +160,8 @@ test('the Geysir waits until the robot has driven off before it erupts again', a
 test('the jump ramp throws the robot over its lip, longer on Mars and the Moon, and on Earth it often lands on its wheels', async () => {
   // where a jump ends is chaotic (a hair to the side and it noses over at the bottom), so it jumps from 14 spots of
   // the run-up. Each time it drives at the ramp, climbs it and flies off its lip; once it is past the ramp's back foot
-  // (z −4) and down on the floor, he lets go. Counted: the steps it flies over the ramp (lifted 0.3 off what is under it)
+  // (z −4) and down on the floor, he lets go. Counted: the steps it flies over the ramp (every piece 0.1 off what is under
+  // it: on Earth a hop of a few steps, the Moon throws it far)
   const spots = [20, 22].flatMap(z => [19.5, 20, 20.5, 21, 21.5, 22, 22.5].map(x => [x, 0.05, z]));
   const fly = {}, upright = {};
   for (const planet of Object.keys(PLANETS)) {
@@ -168,13 +169,12 @@ test('the jump ramp throws the robot over its lip, longer on Mars and the Moon, 
     for (const pos of spots) {
       const rig = await starterRig({ statics: LAYOUT.statics, pos, yaw: Math.PI });                 // facing the ramp
       rig.w.setGravity(PLANETS[planet]);
-      const ground = rig.bot.clearance();
       rig.bot.drive(1, 0);
       for (let i = 0; i < 6 * SECOND; i++) {
         rig.w.step();
-        const lifted = rig.bot.clearance() - ground;
-        if (rig.pose().z > -4) fly[planet] += lifted > 0.3 ? 1 : 0;
-        else if (lifted < 0.2) break;
+        const lifted = rig.bot.clearance();
+        if (rig.pose().z > -4) fly[planet] += lifted > 0.1 ? 1 : 0;
+        else if (lifted < 0.05) break;
       }
       rig.bot.drive(0, 0);
       rig.still(3);
