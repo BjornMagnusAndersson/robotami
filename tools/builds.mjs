@@ -151,14 +151,15 @@ export const BUILDS = {
   /**
    * The monster upgrade (a gift part): the ready 3-wheeler with a Tröllahjól on each side. They sit on spacers outside
    * its front corners and reach lower than its own wheels, so it stands on four driven wheels, its nose caster in the air.
-   * (The right one is turned half round, so its cable gland faces forward: its cable then runs clear of the car's own wheel.)
+   * (The right one is the left one mirrored, as "Spegla" gives it: its cable gland faces back, into the slot between it
+   * and the car's own wheel, and its cable climbs out of that slot.)
    */
   monsterCar: () => ({
     id: 'monster-car', v: 1, name: '',
     ...kit([
       { n: 1, part: 'chassis-car3', paint: { main: 'peridot', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
       { n: 2, part: 'mover-wheel-monster', on: [1, 'left'], turn: 0, paint: { main: 'peridot', metal: 'gunmetal', stripe: null } },
-      { n: 3, part: 'mover-wheel-monster', on: [1, 'right'], turn: 2, paint: { main: 'peridot', metal: 'gunmetal', stripe: null } },
+      { n: 3, part: 'mover-wheel-monster', on: [1, 'right'], turn: 0, paint: { main: 'peridot', metal: 'gunmetal', stripe: null } },
     ], { brain: 'top', power: 'back', wired: [1, 2, 3] }),
   }),
   /** The home-made plate car with a Loftþota (a gift part) on its back, its nozzle pointing backwards: it pushes forward. */
