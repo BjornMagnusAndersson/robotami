@@ -36,7 +36,11 @@
    Too heavy (B-042): when the servo he lifts with can't – it falls
    far behind, or the robot tips over instead (src/sim/limbs.js
    strain) – the arm shakes and rattles, Hannes says it is too heavy,
-   and a moment later why (a long arm, or a heavy thing far out).
+   and a moment later why (a long arm, or a heavy thing far out). When
+   a Servó itself was too weak (it fell behind while the robot stood
+   upright – a stronger servo is no help to a robot tipping over), a
+   moment after that the Kraftservó (D-078): maybe it comes in a crate
+   (while its gift is still ahead), or "try it" once it is his.
    Power (src/sim/power.js), each with a line from Hannes and, a
    moment later, its why – the same line at most once in half a minute:
    - sag (the parts ask a source for more than it can give): everything
@@ -86,7 +90,7 @@ import { danceMusic } from '../core/music.js';
 import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot, clearSpot } from '../sim/robot.js';
-import { createLimbs, hanging, strain, STRAIN } from '../sim/limbs.js';
+import { createLimbs, hanging, strain, tooWeak, STRAIN } from '../sim/limbs.js';
 import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
@@ -130,15 +134,18 @@ const POWER_SAYS = {
   weak: { key: 'powerWeak', why: 'powerWeakWhy', level: 'warning', icon: 'bolt' },
 };
 const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravityMars' };   // Hannes's fact per world
+// a servo too weak for its load → the stronger one, and Hannes's third step: while its gift is ahead, once it is his
+const STRONGER = { 'servo-disk': { part: 'servo-strong', soon: 'strongServoSoon', now: 'strongServoTry' } };
 const picked = new Map();                            // the servo the arm buttons move, per robot id, while the game is open
 
 /**
  * Start the test drive in a built hall. physics = the physics module (src/sim/world.js), robotData = a saved robot,
  * hannes = the helper, camera = the camera, orbit = the hall's camera control, onBack() = back to the workshop,
- * calm() = true when motion should be calm (reduced motion: a gentler slow motion).
+ * calm() = true when motion should be calm (reduced motion: a gentler slow motion), locked(id) = true while part id is
+ * still locked in a gift he hasn't opened (src/rewards/gifts.js).
  * Returns { enter(), leave(), frame(dt), still, busy, robotData, dispose() }.
  */
-export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm }) {
+export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked }) {
   const { STEP, PLANETS } = physics, w = await physics.createWorld();
   w.addStatics(hall.statics);
   const built = buildRobot(robotData, RA.report);
@@ -224,7 +231,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     driving: false, boosting: false,                  // a drive button was held last step (letting go may bring the boost tip); the boosters blew
     honking: false,                                   // the horn button was held last step (a honk comes when it goes down)
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
-    heavyAt: -Infinity, why: '', whyAt: Infinity,     // when Hannes last said "too heavy", and the why he says next, at step whyAt
+    heavyAt: -Infinity, then: [], whyAt: Infinity,    // when Hannes last said "too heavy"; the lines he says next (its why …), the first at step whyAt
     faint: 0, shine: 1,                               // steps a part has worked badly on its power; how bright the robot's lights are (0–1)
     glows: 0,                                         // hot parts glowing in the last frame
   };
@@ -389,13 +396,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /**
    * Hannes says a consequence (`key`, at `level`) and, a moment later, its why (see WHY) – unless he said the same one
-   * in the last half minute. Returns true when he said it.
+   * in the last half minute. `why` may be a list: its why and what to try next, each a moment after the one before.
+   * Returns true when he said it.
    */
   function explain(tick, key, why, level, options) {
     if (tick - (saidAt.get(key) ?? -Infinity) < WHY.again) return false;
     saidAt.set(key, tick);
     hannes.say(level, key, options);
-    state.why = why;
+    state.then = [why].flat();
     state.whyAt = tick + WHY.after;
     return true;
   }
@@ -403,7 +411,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /**
    * After every step: is the picked servo straining to lift (src/sim/limbs.js strain)? While it does, its arm rattles
    * now and then (the shaking is drawn in frame); the first time in a while Hannes says it is too heavy (unless he is
-   * telling how to stand up again), and a moment later why. up = how upright the robot stands.
+   * telling how to stand up again), a moment later why, and – when a servo that has a stronger one was itself too weak
+   * (limbs.js tooWeak) – the stronger one: still to come in a crate, or his to try. up = how upright the robot stands.
    */
   function heavy(tick, up) {
     const j = servos[servo], { input } = ui;
@@ -412,15 +421,17 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (lifting) state.lifted++;
     state.strain = strain(state.strain, { lifting, behind: lifting ? limbs.behind(j.key) : 0, up });
     if (tick >= state.whyAt) {
-      state.whyAt = Infinity;
-      hannes.say('tip', state.why, { icon: 'bulb' });
+      hannes.say('tip', state.then.shift(), { icon: 'bulb' });
+      state.whyAt = state.then.length ? tick + WHY.after : Infinity;
     }
     if (state.strain < STRAIN.ticks) return;
     if ((state.strain - STRAIN.ticks) % HEAVY.rattle === 0) feel('rattle');
     if (state.strain > STRAIN.ticks || state.told) return;
     const pieces = new Set(hanging(built, j.key).map(b => b.key));
     const why = built.parts.some(p => pieces.has(p.group) && p.def.id === 'arm-long') ? 'tooHeavyLong' : 'tooHeavyFar';
-    const said = explain(tick, 'tooHeavy', why, 'warning', { icon: 'weight', target: out => toScreen(shaking(j)[0].getWorldPosition(servoAt), out) });
+    const stronger = STRONGER[partOf.get(j.n).def.id], weak = stronger && tooWeak({ behind: limbs.behind(j.key), up });
+    const next = weak ? [why, locked(stronger.part) ? stronger.soon : stronger.now] : why;
+    const said = explain(tick, 'tooHeavy', next, 'warning', { icon: 'weight', target: out => toScreen(shaking(j)[0].getWorldPosition(servoAt), out) });
     if (said) state.heavyAt = tick;
   }
 

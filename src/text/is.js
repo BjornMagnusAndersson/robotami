@@ -45,6 +45,8 @@ export const T = {
     tooHeavy: 'Of þungt fyrir þennan arm.',          // CHECK  "too heavy for this arm" (a servo strains to lift, or the robot tips over instead)
     tooHeavyLong: 'Langur armur = þungt að halda. Prófaðu styttri arm.', // CHECK  the why, after it: the arm is a long arm (lesson 33 "Stuttur eða langur?")
     tooHeavyFar: 'Þungt langt úti. Lyftu léttari hlut.', // CHECK  the why, after it, for any other arm: "heavy far out – lift something lighter"
+    strongServoSoon: 'Kannski kemur sterkara servó í kassanum!', // CHECK  the third step after a Servó fell behind (too weak, not tipping), while the Kraftservó's gift is still ahead: "maybe a stronger servo comes in the crate!"
+    strongServoTry: 'Prófaðu Kraftservóið!',         // CHECK  …and once its gift is opened: "try the strong servo!"
     dance: 'Diskó! Vélmennið þitt kann að dansa!', // CHECK  he tapped the dance button
     hallClosed: 'Prófunarsalurinn opnast ekki núna.', // CHECK  the physics engine could not start (RA-F01)
     goal: 'Mark! Boltinn fór inn!',                 // CHECK  the ball went into the goal in the test hall
@@ -253,6 +255,7 @@ export const T = {
     'power-burst': 'Gefur mikið í einu, stutta stund.',   // CHECK  "gives a lot at once, for a short while"
     'power-solar': 'Býr til rafmagn úr ljósi.',     // CHECK  "makes power out of light"
     'servo-disk': 'Lyftir armi upp og niður.',      // CHECK  "lifts an arm up and down"
+    'servo-strong': 'Tvöfalt sterkara servó. Vill Hleðslupakka.', // CHECK  "a twice as strong servo. Wants the power pack." (gift part, ⚡2)
     turntable: 'Snýst í hring eins og hringekja.',  // CHECK  "turns round like a carousel"
     'mover-wheel': 'Hjól með mótor – keyrir vélmennið.', // CHECK  "a wheel with a motor – drives the robot"
     'mover-wheel-big': 'Stórt hjól – kemst yfir hluti.', // CHECK  "a big wheel – gets over things"
@@ -278,6 +281,7 @@ export const T = {
   // when asked about the part)
   partHow: {
     'servo-disk': 'Settu arm á hringinn með örvunum!', // CHECK  "put an arm on the ring with the arrows!" (the horn's ring wears curved arrows)
+    'servo-strong': 'Tengdu það við Hleðslupakka – ⚡2!', // CHECK  "wire it to the power pack – ⚡2!" (on the battery box, ⚡1, it runs weak)
     turntable: 'Viltu lyfta armi? Notaðu Servó.',   // CHECK  "want to lift an arm? use the Servo"
     gripper: 'Nær hann ekki taki? Snúðu honum!',    // CHECK  "can't it get a hold? turn it!" (on an arm its jaws must close across the swing to clamp a crate)
     booster: 'Settu hana aftan á – stúturinn aftur!', // CHECK  "put it on the back – the nozzle backwards!" (it pushes away from where its nozzle points)
@@ -327,7 +331,7 @@ export const T = {
   gifts: {
     'gift-chrome': 'Króm! Það speglar allt.',                       // CHECK  "chrome! it mirrors everything"
     'gift-stardust': 'Stjörnuryk! Málning sem glitrar.',            // CHECK  "stardust! paint that glitters"
-    'gift-checker': 'Köflóttar rendur, eins og kappakstursfáni!',   // CHECK  "chequered stripes, like a racing flag"
+    'gift-checker': 'Kraftservó! Og köflóttar rendur.',              // CHECK  "a strong servo! and chequered stripes" (the strong servo + the checker stripes)
     'gift-eyes': 'Ný ljós! Fjórir litir á augun.',                  // CHECK  "new lights! four colours for the eyes"
     'gift-cobalt': 'Kóbalt! Blár og glansandi málmur.',             // CHECK  "cobalt! a blue and shiny metal"
     'gift-opal': 'Ópall! Hann skiptir um lit.',                     // CHECK  "opal! it changes colour"
@@ -593,6 +597,7 @@ export const T = {
       shorter: 'skipti{h} langa arminum út fyrir stuttan', // CHECK  "swapped the long arm for a short one"
       lighter: 'létti{h} á arminum',                // CHECK  "made the arm lighter"
       nearer: 'færði{h} þungann nær',               // CHECK  "moved the weight nearer"
+      stronger: 'setti{h} sterkara servó',          // CHECK  "put on a stronger servo" (the Kraftservó in the strained servo's place)
       weaker: 'setti{h} veikari rafhlöðu',          // CHECK  "put on a weaker battery"
     },
     // the experiments he tried (the hall)
@@ -627,6 +632,7 @@ export const T = {
     'power-burst': 'Skotkubbur',                    // CHECK  burst block
     'power-solar': 'Sólarsella',                    // CHECK  solar cell
     'servo-disk': 'Servó',                          // CHECK
+    'servo-strong': 'Kraftservó',                   // CHECK  "power servo": the strong servo (gift part, ⚡2)
     'mover-wheel': 'Hjól',                          // CHECK
     'mover-wheel-big': 'Stórhjól',                  // CHECK
     'mover-caster': 'Kúluhjól',                     // CHECK

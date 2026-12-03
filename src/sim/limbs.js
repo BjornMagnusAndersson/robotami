@@ -100,6 +100,16 @@ export function strain(count, { lifting, behind, up }) {
 }
 
 /**
+ * True when a straining servo is itself too weak for its load: it is far behind its place while the robot still stands
+ * upright (see STRAIN) – a stronger servo would lift it. A robot that leans over instead needs its weight nearer or
+ * lower; no servo helps that.
+ * @param {{ behind: number, up: number }} now
+ */
+export function tooWeak({ behind, up }) {
+  return behind > STRAIN.gap && up >= STRAIN.up;
+}
+
+/**
  * The floor place of servo-type body `b` of a built robot whose way goes from angle `from` to angle `to` (up to down):
  * how far along that way the lowest point of what it turns first comes down to the floor the rest of the robot stands
  * on (the lowest point of the rest of it, as built) – all the way down if it never gets there. Looked for in small

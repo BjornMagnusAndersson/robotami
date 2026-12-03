@@ -1,5 +1,6 @@
 /* Robots made for the tests (saved-robot data, a fresh copy every call): builds that tip and their fixed twins, for the
-   weight view's sums (balance.test.mjs), a robot's facts (facts.test.mjs) and the learning report (learn.test.mjs).
+   weight view's sums (balance.test.mjs), a robot's facts (facts.test.mjs), the learning report (learn.test.mjs) and the
+   Kraftservó's crane (giftparts.test.mjs).
    The player's kind of builds that all work live in tools/builds.mjs. And powerDrive: a robot driven in physics. */
 import '../../src/parts/index.js';
 import { PARTS } from '../../src/parts/registry.js';
@@ -32,6 +33,20 @@ export const ROBOTS = {
   longReach: () => robot([...car3, { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, ...arms(4, 'horn', 10, 2, 'power-aa')], 3),
   /** …and with three long arms. */
   longerReach: () => robot([...car3, { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, ...arms(4, 'horn', 10, 3, 'power-aa')], 3),
+  /**
+   * A crane as he might build one for a crate far out: the ready 4-wheeler with `servo` on the brain's left ear lifting a
+   * long arm, a short arm on its end and a gripper (turned so it closes across the swing), all on `source`. A crate that
+   * far out (about 7 units) is too heavy for a Servó; a Kraftservó lifts it, and the car stays on its wheels.
+   */
+  crane: (servo = 'servo-strong', source = 'power-pack') => ({
+    id: 'crane', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car4' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 }, { n: 3, part: source, on: [1, 'back'], turn: 0 },
+      { n: 4, part: servo, on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-long', on: [4, 'horn'], turn: 0 },
+      { n: 6, part: 'arm-short', on: [5, 'end'], turn: 0 }, { n: 7, part: 'gripper', on: [6, 'end'], turn: 1 },
+    ],
+    wires: [1, 4, 7].map(to => ({ from: 3, to })),
+  }),
   /** The starter robot with a long arm in place of its short one. */
   longArm: () => ({ ...starterRobot(), parts: starterRobot().parts.map(p => (p.part === 'arm-short' ? { ...p, part: 'arm-long' } : p)) }),
 };

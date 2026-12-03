@@ -13,6 +13,9 @@
                waits again, or shrinks away when nothing is left in it
    With calm motion (reduced motion) nothing rattles, flashes or spins:
    the lid opens gently and the token simply appears.
+   A Christmas gift (D-088) comes wrapped: a glossy red ribbon round
+   the box both ways and a chunky bow on the lid. The cross and the bow
+   ride on the lid, so they open with it; nothing else is festive.
    Its glow, light beam and sparkles are maths on the GPU; the frame
    loop only moves a few numbers. Nothing is made while it plays.
 
@@ -23,7 +26,7 @@ import {
 } from 'three/webgpu';
 import { instanceIndex, hash, uniform, uv, vec3, float, sin, cos } from 'three/tsl';
 import { motionTime } from '../gfx/motion.js';
-import { roundBox, cylinder, roundCylinder, capsule, ball, bolts, at, release } from '../gfx/shapes.js';
+import { roundBox, cylinder, roundCylinder, capsule, ball, ring, bolts, at, release } from '../gfx/shapes.js';
 import { gem, metal, glow, pulse, rubber, glass, lookOf, GLOWS } from '../gfx/paint.js';
 import { PARTS } from '../parts/index.js';
 import { isLooseWheel } from '../parts/registry.js';
@@ -101,6 +104,39 @@ function lidSeams(material) {
   return g;
 }
 
+// a wrapped crate's ribbon: its width, thickness and how far out it sits from the box; how high its bow stands over the lid
+const RIBBON = { w: 0.5, t: 0.06, out: 0.075, bow: 0.9 };
+
+/** The ribbon round the box, both ways: a band down the middle of the front and back, and of each side (under the handles). */
+function boxRibbon() {
+  const g = new Group(), red = gem('ruby'), h = H - 0.04, mid = FEET + 0.04 + h / 2;
+  for (const side of [1, -1]) {
+    g.add(at(roundBox(RIBBON.w, h, RIBBON.t, red, 0.025, 1), 0, mid, side * (D / 2 + RIBBON.out)));
+    g.add(at(roundBox(RIBBON.t, h, RIBBON.w, red, 0.025, 1), side * (W / 2 + RIBBON.out), mid, 0));
+  }
+  return g;
+}
+
+/**
+ * The ribbon on the lid (round its hinge, like lidParts): a cross over its top, down its four edges to meet the box's
+ * bands, and the bow – a fat knot with a loop on each side and two tails lying forward on the lid.
+ */
+function lidRibbon() {
+  const g = new Group(), red = gem('ruby'), z = D / 2, top = LID + 0.04, edge = 0.06 + RIBBON.t / 2;
+  g.add(at(roundBox(W + 0.24, 0.1, RIBBON.w, red, 0.04, 1), 0, top, z));
+  g.add(at(roundBox(RIBBON.w, 0.1, D + 0.24, red, 0.04, 1), 0, top, z));
+  for (const side of [1, -1]) {
+    g.add(at(roundBox(RIBBON.t, LID, RIBBON.w, red, 0.025, 1), side * (W / 2 + edge), LID / 2 + 0.05, z));
+    g.add(at(roundBox(RIBBON.w, LID, RIBBON.t, red, 0.025, 1), 0, LID / 2 + 0.05, z + side * (D / 2 + edge)));
+    const loop = at(ring(0.36, 0.12, red, 28), side * 0.4, top + 0.38, z, QUARTER, side * 0.35, side * 0.5);
+    loop.scale.set(1, 1, 0.8);
+    g.add(loop);
+    g.add(at(roundBox(0.26, 0.05, 0.85, red, 0.02, 1), side * 0.32, top + 0.07, z + 0.5, 0, side * 0.45, 0));
+  }
+  g.add(at(roundBox(0.44, 0.34, 0.44, red, 0.13, 2), 0, top + 0.2, z));
+  return g;
+}
+
 /**
  * The light that pours out of the open crate: a see-through cone that fades upwards. `power` (a uniform, 0–1) is
  * its brightness, `tint` (a uniform colour) its colour.
@@ -162,11 +198,16 @@ function tokenOf({ slot, key }) {
 
 /**
  * A part a gift gives, as a model: the real part (what its own build() makes) wearing the paints the same gift gives –
- * its new coat or metal – made to fit over the crate and tipped towards the eye (a loose wheel shows its face).
+ * its new coat, metal or stripes (in the part's own stripe colour, or pearl) – made to fit over the crate and tipped
+ * towards the eye (a loose wheel shows its face).
  */
 function partToken(id, gives) {
   const def = PARTS.get(id), paint = { ...def.paint };
-  for (const { slot, key } of gives) { if (slot === 'gem') paint.main = key; else if (slot === 'metal') paint.metal = key; }
+  for (const { slot, key } of gives) {
+    if (slot === 'gem') paint.main = key;
+    else if (slot === 'metal') paint.metal = key;
+    else if (slot === 'stripe') paint.stripe = { pattern: key, color: paint.stripe?.color ?? 'pearl' };
+  }
   const part = def.build(lookOf(paint)), round = new Box3().setFromObject(part).getBoundingSphere(new Sphere());
   part.position.copy(round.center).negate();
   const token = new Group().add(part), wheel = isLooseWheel(def);
@@ -200,16 +241,20 @@ export function createCrate(place) {
   const group = new Group(), box = new Group(), lid = new Group(), holder = new Group();
   const seamGlow = { false: pulse(CYAN), true: pulse(GOLD) };          // by "is it a special gift?"
   const seams = [bake(boxSeams(seamGlow.false)).children[0], bake(lidSeams(seamGlow.false)).children[0]];
+  const ribbons = [bake(boxRibbon()), bake(lidRibbon())];             // shown only for a Christmas gift (see show)
+  for (const ribbon of ribbons) ribbon.visible = false;
   const power = uniform(0), blaze = uniform(0), age = uniform(99), tint = uniform(new Color(CYAN));
   lid.position.set(0, TOP, -D / 2);
-  lid.add(bake(lidParts()), seams[1]);
+  lid.add(bake(lidParts()), seams[1], ribbons[1]);
   // under the lid the box is full of warm light (the lid hides it until it opens)
-  box.add(bake(boxParts()), seams[0], lid, at(roundBox(W - 0.5, 0.1, D - 0.5, glow(0xfff1c4, 5), 0.04, 1), 0, TOP - 0.03, 0));
+  box.add(bake(boxParts()), seams[0], ribbons[0], lid, at(roundBox(W - 0.5, 0.1, D - 0.5, glow(0xfff1c4, 5), 0.04, 1), 0, TOP - 0.03, 0));
   holder.add(blazeOf(uniform(0.55), tint, 6.5));                        // a halo behind the gift, so its outline shows
   group.add(box, lightBeam(power, tint), at(blazeOf(blaze, tint, 1.5, 5), 0, TOP + 0.3, 0), sparksOf(age, tint), holder);
   group.position.copy(place);
   group.visible = false;
-  const hit = new Box3().setFromCenterAndSize(new Vector3(place.x, place.y + (TOP + LID) / 2, place.z), new Vector3(W + 0.5, TOP + LID + 0.2, D + 0.5));
+  const hit = new Box3();                                               // the box round it for taps (set by show: a bow is tapped too)
+  /** How high the crate reaches over the bench: its lid, or the top of its bow when it wears one. */
+  const height = () => TOP + LID + (ribbons[1].visible ? RIBBON.bow : 0);
 
   let state = 'hidden';          // hidden | waiting | opening | shown | closing | leaving
   let clock = 0;                 // seconds in this state
@@ -241,11 +286,16 @@ export function createCrate(place) {
     /** True while it is doing something that should be drawn at full speed (not at the calm 30 frames a second). */
     get busy() { return state !== 'hidden' && state !== 'waiting'; },
     hit,                           // the box round the crate where it stands (for taps)
-    /** A point `above` units over the crate's lid (for its number badge and the camera). Returns `out`. */
-    over(out, above) { return out.set(place.x, place.y + TOP + LID + above, place.z); },
-    /** Make it stand there waiting. big = the next gift in it is a special one: its seams and its light are gold. */
-    show(big) {
+    /** A point `above` units over the crate's lid – over its bow, when it wears one (for its number badge and the camera). Returns `out`. */
+    over(out, above) { return out.set(place.x, place.y + height() + above, place.z); },
+    /**
+     * Make it stand there waiting. big = the next gift in it is a special one: its seams and its light are gold;
+     * wrapped = it is a Christmas gift: the crate wears its red ribbon and bow (on the gold crate too).
+     */
+    show(big, wrapped) {
       for (const seam of seams) seam.material = seamGlow[big];
+      for (const ribbon of ribbons) ribbon.visible = wrapped;
+      hit.setFromCenterAndSize(new Vector3(place.x, place.y + (height() + 0.2) / 2, place.z), new Vector3(W + 0.5, height() + 0.2, D + 0.5));
       tint.value.set(big ? GOLD : CYAN);
       if (state === 'hidden' || state === 'leaving') { group.visible = true; go('waiting'); }
     },

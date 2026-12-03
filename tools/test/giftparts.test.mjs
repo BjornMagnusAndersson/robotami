@@ -1,4 +1,7 @@
-/* Unit tests for the four gift parts in headless physics (the example robots are in tools/builds.mjs):
+/* Unit tests for the five gift parts in headless physics (the example robots are in tools/builds.mjs):
+   - Kraftservó (src/parts/mover.js): on a crane (tools/test/robots.mjs) a crate about 7 units out is too heavy for a Servó – it falls
+     behind while the car stands upright, so Hannes points at a stronger servo (tooWeak) – and the Kraftservó lifts it
+     high with the car on its wheels; on a battery box (⚡1) it is weak and slow, on the Hleðslupakki (⚡2) it is not;
    - Tröllahjól (src/parts/mover.js): the monster car drives straight and turns, and climbs over a step that stops
      the starter robot;
    - Loftþota (src/sim/boost.js): a boost is a short burst of speed – the tank empties and fills up again only when
@@ -7,18 +10,23 @@
    - Sápukúlublásari and the booster's air (src/gfx/gadgets.js): puffs are let go while they blow, and only then. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three/webgpu';
 import { PARTS } from '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { createBoosters, BOOST } from '../../src/sim/boost.js';
-import { poweredParts } from '../../src/sim/power.js';
+import { createPower, poweredParts } from '../../src/sim/power.js';
+import { createLimbs, strain, tooWeak, STRAIN } from '../../src/sim/limbs.js';
+import { createGrab } from '../../src/sim/grab.js';
+import { LAYOUT } from '../../src/scenes/hall.js';
 import { createRobotLights } from '../../src/gfx/eyeglow.js';
 import { createGadgets } from '../../src/gfx/gadgets.js';
 import { GEMS, GLOWS } from '../../src/gfx/paint.js';
 import { driveFindings, wireFindings } from '../validate.mjs';
 import { BUILDS } from '../builds.mjs';
+import { ROBOTS } from './robots.mjs';
 
 /** How upright a robot stands: 1 = upright, 0 = on its side. */
 const upright = bot => { const r = bot.main.rotation(); return 1 - 2 * (r.x * r.x + r.z * r.z); };
@@ -39,6 +47,84 @@ async function climb(data, height) {
   w.dispose();
   return out;
 }
+
+/**
+ * The crane (tools/test/robots.mjs) with `servo` on `source` lifts a hall crate as he does it, with the power model on
+ * and the grab help holding what the gripper closes on (as in the hall): the gripper open, the arm down a little at a
+ * time until the grip is at a crate's middle, the arm back up, the crate put there, the arm down round it, the gripper
+ * closed, then the arm-up button held for 3 s. Returns the most steps the servo strained in a row, whether it was
+ * itself too weak when it began to strain, how far the crate rose, how upright the car stayed, the step the arm was
+ * all the way up (Infinity: never) and the servo's power state.
+ */
+async function craneLift(servo, source) {
+  const data = ROBOTS.crane(servo, source), w = await createWorld();
+  w.addFloor(400, 400);
+  const built = buildRobot(data, () => assert.fail('nothing reported'));
+  const bot = addRobot(w, built, { pos: [0, 0.05, 0] }), limbs = createLimbs(bot, built, STEP), power = createPower(built.robot);
+  const [shoulder] = limbs.joints.arm;
+  /** The middle of the gripper's jaws. */
+  const grip = () => {
+    const at = new Vector3();
+    let n = 0;
+    for (const { key } of limbs.joints.claw) {
+      const body = bot.body(key);
+      for (let i = 0; i < body.numColliders(); i++, n++) at.add(new Vector3().copy(body.collider(i).translation()));
+    }
+    return at.multiplyScalar(1 / n);
+  };
+  let grab = null;
+  bot.power(power.gains);
+  /** Run `seconds` of play, calling each(i) before step i: the power model, the physics, the grab help. */
+  const run = (seconds, each) => {
+    for (let i = 0; i < seconds / STEP; i++) {
+      each?.(i);
+      if (power.step(bot.work)) bot.power(power.gains);
+      w.step();
+      grab?.step();
+      bot.remember();
+    }
+  };
+  run(1, () => limbs.reach('claw', Infinity));
+  let place = 0;
+  while (grip().y > 1 && place < shoulder.span) {
+    place += 0.02;
+    run(0.35, () => { limbs.reach('arm', place, shoulder.key); limbs.reach('claw', Infinity); });
+  }
+  const { x, z } = grip(), toy = { ...LAYOUT.toys.find(t => t.kind === 'crate'), pos: [x, 1, z + 0.1] }, crate = w.addLoose(toy);
+  grab = createGrab(w, bot, built, limbs, [{ toy, body: crate }]);
+  run(3, () => { limbs.reach('arm', place, shoulder.key); limbs.reach('claw', Infinity); });
+  run(1.2, () => limbs.reach('claw', 0));
+  /** How upright the car stands (1 = upright, 0 = on its side). */
+  const upright = () => { const r = bot.main.rotation(); return 1 - 2 * (r.x * r.x + r.z * r.z); };
+  let count = 0, most = 0, weak = false, least = 1, upAt = Infinity, state = '';
+  run(3, i => {
+    limbs.reach('claw', 0);
+    if (limbs.reach('arm', 0, shoulder.key)) upAt = Math.min(upAt, i);
+    const now = { lifting: true, behind: limbs.behind(shoulder.key), up: upright() };
+    count = strain(count, now);
+    if (count === STRAIN.ticks) weak = tooWeak(now);
+    most = Math.max(most, count);
+    least = Math.min(least, now.up);
+    if (bot.work(shoulder.n)) state = power.users.find(u => u.n === shoulder.n).state;
+  });
+  const out = { most, weak, rose: crate.translation().y - 1, least, upAt, state, wild: bot.isWild() };
+  w.dispose();
+  return out;
+}
+
+test('Kraftservó: a crate too heavy for a Servó that far out (it falls behind, the car upright) – the Kraftservó lifts it', async () => {
+  const plain = await craneLift('servo-disk', 'power-pack'), strong = await craneLift('servo-strong', 'power-pack');
+  const weak = await craneLift('servo-strong', 'power-aa');
+  console.log(`  a Servó strained ${plain.most} steps (too weak: ${plain.weak}), the crate rose ${plain.rose.toFixed(1)}; the Kraftservó `
+    + `on the pack strained ${strong.most}, the crate rose ${strong.rose.toFixed(1)}, the car stood ${strong.least.toFixed(2)}, up after `
+    + `${strong.upAt} steps; on the battery box it was ${weak.state}, up after ${weak.upAt} steps`);
+  assert.ok(plain.most >= STRAIN.ticks && plain.weak, 'the Servó strains because it is too weak: Hannes may point at a stronger servo');
+  assert.ok(plain.rose < 1 && plain.least > STRAIN.up, `the crate stays down and the car stands (${plain.rose.toFixed(2)})`);
+  assert.ok(strong.most < STRAIN.ticks && strong.state === 'ok', 'on the Hleðslupakki the Kraftservó never strains');
+  assert.ok(strong.rose > 6 && strong.least > 0.9 && !strong.wild, `it lifts the crate high (${strong.rose.toFixed(1)}), the car on its wheels`);
+  assert.equal(weak.state, 'weak', 'on the battery box (⚡1) it is weak – Hannes says it needs a stronger battery');
+  assert.ok(weak.upAt > 1.6 * strong.upAt, `and slow: it takes about twice as long to get up (${weak.upAt} against ${strong.upAt} steps)`);
+});
 
 test('the monster car: drives straight and turns both ways on its four driven wheels, wired sensibly', async () => {
   // (it leans a little: the monster wheels reach lower than the car's own, so it doesn't rest level on its origin)

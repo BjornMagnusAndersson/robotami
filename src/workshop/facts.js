@@ -9,8 +9,9 @@
      - its power at full use (demandOf in src/sim/power.js): per source
        what all its parts ask and what it can give; which parts have
        no wire; which get a source two ⚡ too strong
-     - its arms: per servo, whether it lifts anything and how hard its
-       load is to hold (mass × reach from the axis, src/sim/limbs.js)
+     - its arms: per servo, where it sits, whether it lifts anything,
+       how hard its load is to hold (mass × reach from the axis,
+       src/sim/limbs.js) and how strong it is (its link's strength)
      - its parts (ids), wires, and Hannes's next goal for it (goal.js)
    Facts are plain data (numbers, ids and lists), so they can be
    compared, kept in an episode and tested in Node.
@@ -31,9 +32,9 @@ export function areaOf(hull) {
  * The facts of a built robot (see the top of this file): { verdict (the worst as its servos turn: green, amber, red),
  * height (of its weight over the floor, as built), area (of the shape it stands on), mass, sources: [{ n, part, level,
  * cap, energy, need }], users: [n] (parts that use power), unpowered: [n] (of those, the ones with no wire), hot: [n]
- * (on a source two ⚡ too strong), arms: [{ n (the servo), lifts, load }], ids (its part ids, sorted), wires (how
- * many), shape (its parts, where they sit and its wires as one text, paint left out: the same text = the same robot),
- * goal (Hannes's next goal) }.
+ * (on a source two ⚡ too strong), arms: [{ n (the servo), at (where it sits: 'parent n:socket', '' for the base), lifts,
+ * load, strength }], ids (its part ids, sorted), wires (how many), shape (its parts, where they sit and its wires as one
+ * text, paint left out: the same text = the same robot), goal (Hannes's next goal) }.
  * balance: the built robot's balanceOf, when it has been worked out already.
  * @param {Built} built
  * @param {ReturnType<typeof balanceOf>} [balance]
@@ -50,8 +51,8 @@ export function robotFacts(built, balance = balanceOf(built)) {
     unpowered: power.users.filter(u => u.state === 'off').map(u => u.n),
     hot: power.users.filter(u => u.state === 'hot').map(u => u.n),
     arms: built.bodies.filter(b => b.joint?.link.joint === 'servo').map(b => {
-      const { lifts, load } = upAndDown(built, b);
-      return { n: b.joint.n, lifts, load };
+      const { lifts, load } = upAndDown(built, b), on = robot.parts.find(p => p.n === b.joint.n)?.on;
+      return { n: b.joint.n, at: on ? on.join(':') : '', lifts, load, strength: b.joint.link.strength ?? 1 };
     }),
     ids: robot.parts.map(p => p.part).sort(),
     wires: robot.wires.length,

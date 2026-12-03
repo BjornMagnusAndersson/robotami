@@ -62,14 +62,15 @@ function session(start = '2027-01-18T14:00:00') {
 /**
  * For the random play: is the robot with facts b better at the idea than it was with facts a (when he met the
  * problem), worked out here on its own – the verdict brighter, less asked of the sources, a part without power
- * wired, an arm that lifted then lifts a lighter load now (the same servo), a source that lasts longer, fewer parts
- * on too strong power.
+ * wired, an arm that lifted then has a lighter task now (its load over its servo's strength – the same servo, or a
+ * stronger one in its place), a source that lasts longer, fewer parts on too strong power.
  */
 const BETTER = {
   balance: (a, b) => ['red', 'amber', 'green'].indexOf(b.verdict) > ['red', 'amber', 'green'].indexOf(a.verdict),
   powerShare: (a, b) => Math.max(...b.sources.map(x => x.need / x.cap)) < Math.max(...a.sources.map(x => x.need / x.cap)),
   wire: (a, b) => a.unpowered.some(n => b.users.includes(n) && !b.unpowered.includes(n)),
-  armLoad: (a, b) => a.arms.some(x => x.lifts && b.arms.some(y => y.n === x.n && y.lifts && y.load < x.load)),
+  armLoad: (a, b) => a.arms.some(x => x.lifts && b.arms.some(y => y.lifts && (y.n === x.n || (y.at === x.at && y.strength > x.strength))
+    && y.load / y.strength < x.load / x.strength)),
   energy: (a, b) => Math.max(...b.sources.map(x => x.energy)) > Math.max(...a.sources.map(x => x.energy)),
   powerLevel: (a, b) => b.hot.length < a.hot.length,
 };
@@ -217,6 +218,37 @@ test('too heavy → lifting something lighter (no change) stays open; a short ar
   assert.equal(s.ep()[0][1], 'confirmed');
 });
 
+test('too heavy for a Servó → a Kraftservó in its place (taken off, put on, the arms back): fixed by a stronger servo', () => {
+  const s = session();
+  s.show(ROBOTS.longReach());
+  s.drive(10, 1, ['tooHeavy', 'tooHeavyFar', 'strongServoTry']);
+  const servo = s.robot.parts.find(p => p.part === 'servo-disk'), arms = s.robot.parts.filter(p => p.n > servo.n);
+  /** Put servo `part` where the Servó was, then its arms and their load back on it, as he does it: one part at a time. */
+  const rebuild = part => {
+    const added = addPart(s.robot, { part, on: servo.on, turn: servo.turn }), now = new Map([[servo.n, added.n]]);
+    s.change(added.robot);
+    if (part === 'servo-strong') assert.equal(s.mind.open.length, 1, 'a bare Kraftservó carries nothing yet: not a fix');
+    for (const a of arms) {
+      const arm = addPart(s.robot, { part: a.part, on: [now.get(a.on[0]), a.on[1]], turn: a.turn });
+      now.set(a.n, arm.n);
+      s.change(arm.robot);
+    }
+    return added.n;
+  };
+  s.change(removePart(s.robot, servo.n).robot);
+  assert.equal(s.mind.open.length, 1, 'the servo and its arms taken off: no servo lifts there, nothing is fixed');
+  rebuild('servo-disk');
+  assert.equal(s.mind.open.length, 1, 'a Servó again with the same arms: still open');
+  for (let i = 0; i <= arms.length; i++) s.undo();
+  const n = rebuild('servo-strong');
+  const load = () => s.ep().find(e => e[0] === 'armLoad');
+  assert.deepEqual(load().slice(0, 3), ['armLoad', 'fixed', 'stronger'], 'a Kraftservó where the Servó was, carrying the same arms: a stronger servo');
+  assert.equal(load()[4], 'h', 'as Hannes said (not his own way)');
+  s.drive(10, 2);
+  assert.equal(load()[1], 'confirmed', 'it lifts on the next drive without "too heavy"');
+  assert.equal(F(s.robot).arms.find(a => a.n === n).strength, 2);
+});
+
 test('build → test → change loops, new parts, an arm turned to lift, goals shown and done, a snap and a grip after misses', () => {
   const s = session();
   s.show(starterRobot());
@@ -284,7 +316,7 @@ test('stages only move forward, and the ideas the watcher knows all have their l
 
 test('random play: every claim has a change behind it that fixes the problem in the facts, none comes from undo', () => {
   const LINES = ['tipped', 'powerFuse', 'powerSag', 'tooHeavy', 'powerEmpty', 'noPowerWheels', 'noPowerArm', 'tipsRest', 'powerFuseWhy', 'goalWire'];
-  const PARTS_TO_ADD = ['mover-wheel', 'mover-caster', 'servo-disk', 'arm-long', 'arm-short', 'claw', 'power-aa', 'power-pack'];
+  const PARTS_TO_ADD = ['mover-wheel', 'mover-caster', 'servo-disk', 'servo-strong', 'arm-long', 'arm-short', 'claw', 'power-aa', 'power-pack'];
   let total = 0;
   const SEEDS = 8;
   for (let seed = 1; seed <= SEEDS; seed++) {

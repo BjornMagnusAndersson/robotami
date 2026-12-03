@@ -27,7 +27,7 @@ import { cssNumber } from './layout.js';
 import { paintChip } from './paint.js';
 import { PARTS } from '../parts/registry.js';
 import { createCrate, giftToken } from '../scenes/crate.js';
-import { waitingGifts, openGift, dayOf } from '../rewards/gifts.js';
+import { waitingGifts, openGift, dayOf, wrapped } from '../rewards/gifts.js';
 import { diary } from '../core/diary.js';
 import { feel } from '../core/feel.js';
 import { play } from '../core/sound.js';
@@ -86,7 +86,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, build
     number.textContent = waiting.length;
     badge.setAttribute('aria-label', `${T.crate}: ${waiting.length}`);
     if (!waiting.length) { next = null; crate.hide(); return; }
-    crate.show(!!waiting[0].big);
+    crate.show(!!waiting[0].big, wrapped(waiting[0]));
     if (next?.gift === waiting[0]) return;
     const token = giftToken(waiting[0]), part = partOf(waiting[0]);
     next = { gift: waiting[0], token, ready: prepare(token) };
