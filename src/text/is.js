@@ -25,6 +25,17 @@ export const T = {
     noPowerBoost: 'Loftþotan fær ekki rafmagn!',   // CHECK  "the air jet gets no power": he holds the boost button, no booster has a wire
     boostTip: 'Haltu þotunni inni – vúúss!',        // CHECK  "hold the jet button – whoosh!" (the first times in the hall with a booster)
     powerBack: 'Rafmagnið er komið! Vel gert.',     // CHECK  a wire plugged back in
+    powerSag: 'Úff! Allt verður hægt.',             // CHECK  "oof! everything gets slow" (the parts ask a source for more than it can give at once)
+    powerSagWhy: 'Of margir drekka úr sömu rafhlöðu.', // CHECK  the why, after it: "too many drink from the same battery" (lesson 65)
+    powerFuse: 'Púff! Öryggið hvílir sig.',         // CHECK  "poof! the fuse is resting" (far too much at once: the source rests for 3 s)
+    powerFuseWhy: 'Of mikið í einu. Bættu við rafhlöðu.', // CHECK  the why: "too much at once. Add a battery."
+    powerWeak: 'Þessi hluti er máttlaus.',          // CHECK  "this part is feeble" (its source's ⚡ is lower than the part's)
+    powerWeakWhy: 'Hann þarf sterkari rafhlöðu.',   // CHECK  the why: "it needs a stronger battery"
+    powerHot: 'Neistar! Of sterkt rafmagn.',        // CHECK  "sparks! the power is too strong" (a source two ⚡ over the part: it rests for 5 s; lesson 64)
+    powerHotWhy: 'Veikari rafhlaða passar betur.',  // CHECK  the why: "a weaker battery fits better"
+    powerEmpty: 'Rafhlaðan er tóm. Zzz …',          // CHECK  "the battery is empty. Zzz…" (it sleeps until it has filled up a little)
+    powerEmptyWhy: 'Hún fyllist þegar vélmennið hvílist.', // CHECK  the why: "it fills up while the robot rests"
+    powerEmptySolar: 'Sólarsellan safnar ljósi. Bíddu aðeins.', // CHECK  the why for a solar cell: "the solar cell gathers light. Wait a little."
     tipped: 'Valt! Ýttu á hringinn til að reisa.', // CHECK  the robot lies on its side (the start-again button)
     wild: 'Úps! Ég setti vélmennið aftur á byrjun.', // CHECK  the physics went wild and the robot was put back
     tooHeavy: 'Of þungt fyrir þennan arm.',          // CHECK  "too heavy for this arm" (a servo strains to lift, or the robot tips over instead)
@@ -117,6 +128,7 @@ export const T = {
     tidy: 'Raða aftur',                             // CHECK  every toy in the test hall back in its place
     gravity: 'Þyngdarafl',                          // CHECK  the gravity switch (for screen readers)
     servo: 'Servó',                                 // CHECK  the servo picker and its buttons: "Servó 1", "Servó 2" (screen readers)
+    power: 'Rafmagn',                               // CHECK  the power meters in the hall (screen readers)
     boost: 'Loftþota',                              // CHECK  the boost button (for screen readers): the boosters blow while it is held
     horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
   },
@@ -220,6 +232,8 @@ export const T = {
     gives: 'Gefur rafmagn',                         // CHECK  "gives power" (a power source)
     none: 'Notar ekki rafmagn',                     // CHECK  "uses no power"
     weight: 'Þyngd',                                // CHECK  "weight"
+    afl: 'Afl',                                     // CHECK  capacity: how much a source gives at once, or a part uses while it works (a number)
+    orka: 'Orka',                                   // CHECK  energy: how long a source lasts (a number; ∞ for a solar cell)
   },
   // what each part is for, in at most 7 words (the info card, and Hannes when he is asked about a chosen part);
   // every part has its own line (a unit test checks)
@@ -230,6 +244,10 @@ export const T = {
     'chassis-box': 'Hár kassi – byggðu upp á við.', // CHECK  "a tall box – build upwards"
     brain: 'Hugsar og stjórnar vélmenninu.',        // CHECK  "thinks and runs the robot"
     'power-aa': 'Gefur hinum hlutunum rafmagn.',    // CHECK  "gives the other parts power"
+    'power-pack': 'Stór rafhlaða. Endist lengi.',   // CHECK  "a big battery. Lasts long."
+    'power-lightning': 'Mjög sterkt rafmagn. Tæmist fljótt.',   // CHECK  "very strong power. Empties quickly."
+    'power-burst': 'Gefur mikið í einu, stutta stund.',   // CHECK  "gives a lot at once, for a short while"
+    'power-solar': 'Býr til rafmagn úr ljósi.',     // CHECK  "makes power out of light"
     'servo-disk': 'Lyftir armi upp og niður.',      // CHECK  "lifts an arm up and down"
     turntable: 'Snýst í hring eins og hringekja.',  // CHECK  "turns round like a carousel"
     'mover-wheel': 'Hjól með mótor – keyrir vélmennið.', // CHECK  "a wheel with a motor – drives the robot"
@@ -374,6 +392,9 @@ export const T = {
       armLimit: 'Hélt armtakka inni þótt armurinn kæmist ekki lengra: {what}', // CHECK  "held an arm button though the arm could go no further: …"
       heavy: 'Armurinn réð ekki við þungann',       // CHECK  "the arm couldn't manage the weight"
       noPower: 'Vantaði rafmagn: {what}',           // CHECK  "had no power: …"
+      sag: 'Of margir hlutar á einni rafhlöðu (allt varð hægt)', // CHECK  "too many parts on one battery (everything got slow)"
+      fuse: 'Öryggið sló út (allt of mikið í einu)', // CHECK  "the fuse tripped (far too much at once)"
+      empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
       tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
       helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
       helpAgain: 'Bað Hannes að útskýra aftur: {what}', // CHECK  "asked Hannes to explain again: …"
@@ -417,6 +438,10 @@ export const T = {
     'chassis-box': 'Kassi',                         // CHECK
     brain: 'Heili',                                 // CHECK
     'power-aa': 'Rafhlöðubox',                      // CHECK
+    'power-pack': 'Hleðslupakki',                   // CHECK  power pack
+    'power-lightning': 'Eldingarpakki',             // CHECK  lightning pack
+    'power-burst': 'Skotkubbur',                    // CHECK  burst block
+    'power-solar': 'Sólarsella',                    // CHECK  solar cell
     'servo-disk': 'Servó',                          // CHECK
     'mover-wheel': 'Hjól',                          // CHECK
     'mover-wheel-big': 'Stórhjól',                  // CHECK

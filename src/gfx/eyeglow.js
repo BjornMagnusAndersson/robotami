@@ -4,8 +4,11 @@
    its brain (src/parts/brain.js names them) and the lights of the look
    parts (src/parts/look.js: a light bar's lamps, a lamp, an antenna's
    tip, an eye screen's face). In the test hall they can change colour –
-   the "lights" block of a program (src/logic/run.js) – and the lamps
-   of a part that uses power are dark while no wire feeds it.
+   the "lights" block of a program (src/logic/run.js). The lights of a
+   part that uses power shine as well as that part gets power
+   (src/sim/power.js): dimmer when it sags, dark with no wire or while
+   its source rests. The lights of a part that needs no wire (the
+   brain, an antenna) go dim when the robot's power as a whole sags.
    Glow materials are shared by every robot (src/gfx/paint.js), so this
    robot gets its own copies, one for each part's lights; changing
    their colour or brightness afterwards is only a number for the GPU
@@ -19,9 +22,9 @@ export const LIGHTS = ['eyes', 'coreRing', 'antennaTip', 'lightBar', 'lamp', 'ey
 const DARK = 0.03;                                         // how much of its glow a lamp without power keeps (a faint ember)
 
 /**
- * Give a built robot (from buildRobot) its own lights. Returns { set(color), power(powered), dispose() }: color = a gem
- * colour key (GEMS in src/gfx/paint.js) or null for the colour it was built with; set() returns false for an unknown
- * colour. A robot without lights still answers, nothing shows.
+ * Give a built robot (from buildRobot) its own lights. Returns { set(color), power(gains), dim(share), dispose() }:
+ * color = a gem colour key (GEMS in src/gfx/paint.js) or null for the colour it was built with; set() returns false for
+ * an unknown colour. A robot without lights still answers, nothing shows.
  * @param {Built} built
  */
 export function createRobotLights(built) {
@@ -48,13 +51,15 @@ export function createRobotLights(built) {
       return true;
     },
     /**
-     * Which parts get power now (a Set of part numbers, or null for all): the lights of a part that uses power glow
-     * only while it gets some.
-     * @param {Set<number> | null} powered
+     * How well each part works on its power now (a Map of part number → gain, src/sim/power.js; null: all fully): the
+     * lights of a part that uses power glow as much (never more than fully), and are dark when it gets none.
+     * @param {Map<number, number> | null} gains
      */
-    power(powered) {
-      for (const lamp of lamps) lamp.material.emissiveIntensity = lamp.strength * (!lamp.wired || !powered || powered.has(lamp.n) ? 1 : DARK);
+    power(gains) {
+      for (const lamp of lamps) if (lamp.wired) lamp.material.emissiveIntensity = lamp.strength * Math.max(DARK, Math.min(1, gains ? gains.get(lamp.n) ?? 0 : 1));
     },
+    /** The lights of the parts that need no wire (the brain's) shine with this share (0–1) of their own brightness. */
+    dim(share) { for (const lamp of lamps) if (!lamp.wired) lamp.material.emissiveIntensity = lamp.strength * share; },
     /** The robot is gone: free its own copies of the glow materials. */
     dispose() { for (const lamp of lamps) lamp.material.dispose(); },
   };

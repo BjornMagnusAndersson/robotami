@@ -5,9 +5,9 @@
    wires (src/gfx/cable.js).
 
    Physics runs in fixed steps of 1/60 s (src/core/loop.js). Every step
-   reads the buttons, drives the wheels and moves the arm and claw
-   (only parts that get power move – src/sim/power.js), steps the
-   world, and notes the poses; every frame draws in between the last
+   reads the buttons, drives the wheels and moves the arm and claw,
+   asks the power model what every part gets (src/sim/power.js), steps
+   the world, and notes the poses; every frame draws in between the last
    two steps and the camera follows the robot.
    With more than one servo, the picker beside the arm buttons chooses
    which one they move (D-062): it glows in its own colour on the
@@ -37,6 +37,19 @@
    far behind, or the robot tips over instead (src/sim/limbs.js
    strain) – the arm shakes and rattles, Hannes says it is too heavy,
    and a moment later why (a long arm, or a heavy thing far out).
+   Power (src/sim/power.js), each with a line from Hannes and, a
+   moment later, its why – the same line at most once in half a minute:
+   - sag (the parts ask a source for more than it can give): everything
+     on it slows, the robot's lights go dim, a winding-down sound;
+   - the fuse (far too much): sparks and smoke at the source, it rests
+     for a few seconds (its cables go dark, its meter counts down) and
+     comes back by itself;
+   - too weak a source: the part is slow and its arm shakes;
+   - too strong a source: turbo, then sparks and smoke at the part,
+     which rests until it has cooled;
+   - an empty source sleeps until it has filled up a little.
+   The meters top left show each source (src/ui/drive.js). "Start
+   again" fills every source and wakes every fuse.
    The toys (src/sim/toys.js): pins, dominoes, crates and the ball are
    loose bodies drawn where physics puts them; a goal plays a light
    burst and Hannes cheers; the Geysir throws the robot up in a column
@@ -52,7 +65,7 @@
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
-import { Vector3, Object3D } from 'three/webgpu';
+import { Vector3, Object3D, Matrix4 } from 'three/webgpu';
 import '../parts/index.js';
 import { createLoop } from '../core/loop.js';
 import { play, hum, NOTES } from '../core/sound.js';
@@ -64,7 +77,7 @@ import { createLimbs, hanging, strain, STRAIN } from '../sim/limbs.js';
 import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
-import { poweredParts } from '../sim/power.js';
+import { createPower, POWER } from '../sim/power.js';
 import { createRunner, SQUARE } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
@@ -85,9 +98,21 @@ const DANCE = DANCES[0];                             // the dance the button pla
 const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
 const AIR = { height: 0.5, ticks: 8 };               // big air: this much higher over the ground than when it stands, this many steps
 const SLOW = { pace: 0.25, calm: 0.5, seconds: 1.2, ease: 10 };   // slow motion: speed (calm = with reduced motion), at most this long (real s)
-// too heavy: the why comes this many steps after "too heavy" (2 s), Hannes says it again only after this many (30 s);
-// while it strains the arm rattles every `rattle` steps and shakes this far (units) this many times a second
-const HEAVY = { why: 120, again: 1800, rattle: 60, shake: 0.04, hz: 14 };
+// a consequence Hannes explains (too heavy, the power lines): the why comes this many steps after it (2 s), and he
+// says the same one again only after this many (30 s)
+const WHY = { after: 120, again: 1800 };
+// too heavy: while it strains the arm rattles every `rattle` steps and shakes this far (units) this many times a second
+const HEAVY = { rattle: 60, shake: 0.04, hz: 14 };
+const SAG_TICKS = 30;                                // a part works badly on its power for this many steps (½ s): Hannes says so
+const DIM = { sag: 0.45, out: 0.12 };                // the robot's lights: this bright while the power sags / while no source gives any
+// what Hannes says when the power model reports something (src/sim/power.js events): the line, its level and icon
+const POWER_SAYS = {
+  trip: { key: 'powerFuse', why: 'powerFuseWhy', level: 'overload', icon: 'bolt' },
+  spark: { key: 'powerHot', why: 'powerHotWhy', level: 'overload', icon: 'bolt' },
+  empty: { key: 'powerEmpty', why: 'powerEmptyWhy', level: 'warning', icon: 'sleep' },
+  sag: { key: 'powerSag', why: 'powerSagWhy', level: 'warning', icon: 'battery' },
+  weak: { key: 'powerWeak', why: 'powerWeakWhy', level: 'warning', icon: 'bolt' },
+};
 const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravityMars' };   // Hannes's fact per world
 const picked = new Map();                            // the servo the arm buttons move, per robot id, while the game is open
 
@@ -131,20 +156,24 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   toyPoses.settle();
 
   const wires = createWires(built);
-  const powered = new Set();
-  /** Work out which parts get power from the wires plugged in now, and tell the robot. */
-  function repower() {
-    const plugged = built.robot.wires.filter((_, i) => wires.plugged(i));
-    powered.clear();
-    for (const n of poweredParts(built.robot, plugged)) powered.add(n);
-    bot.power(powered);
-    lights.power(powered);
-  }
-  repower();
+  // the power model: what every part gets from its sources, step by step; the robot's motors read its gains
+  const power = createPower(built.robot);
+  const userOf = new Map(power.users.map(u => [u.n, u])), sourceOf = new Map(power.sources.map(s => [s.n, s]));
+  const partOf = new Map(built.parts.map(p => [p.n, p]));
+  /** Tell the robot's motors and its wired lights how well each part works on its power now. */
+  function regain() { bot.power(power.gains); lights.power(power.gains); }
+  regain();
+  /** True when part n works now (it gets power, however little). */
+  const on = n => power.gains.get(n) > 0;
+  /** Tell the power model which wires are plugged in now. */
+  function repower() { power.plug(built.robot.wires.filter((_, i) => wires.plugged(i))); }
+  /** Every plugged-in cable glows while its source gives power, and goes dark while that rests or sleeps. */
+  function relight() { built.robot.wires.forEach((wire, i) => wires.live(i, sourceOf.get(wire.from)?.live ?? true)); }
 
   const ui = createDriveUI({ onReset: reset, onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick });
   ui.plugs(built.robot.wires.length);
   ui.servos(picker ? servos.length : 0);
+  ui.cells(power.sources.map(s => s.level));
   ui.boosters(boosters.jets.length);
   ui.horns(gadgets.horns);
   pick(servo, false);
@@ -160,6 +189,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   const lift = hall.view.target.y - hall.spawn.pos[1];  // the camera looks this far above the robot's feet
   const follow = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), servoAt = new Vector3(), spot = { x: 0, y: 0 };
+  const partAt = new Vector3(), toBody = new Matrix4();
   const state = {
     tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0, dancing: false,
     song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
@@ -172,7 +202,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     honking: false,                                   // the horn button was held last step (a honk comes when it goes down)
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
     heavyAt: -Infinity, why: '', whyAt: Infinity,     // when Hannes last said "too heavy", and the why he says next, at step whyAt
+    faint: 0, shine: 1,                               // steps a part has worked badly on its power; how bright the robot's lights are (0–1)
   };
+  const saidAt = new Map();                             // the consequences Hannes has explained → the step he last did
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
   const last = new Vector3().copy(bot.main.translation());
 
@@ -194,14 +226,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /**
    * True when at least one joint of this kind ('wheel', 'arm', 'claw' – or 'boost': the boosters) gets power – or just
    * joint `only` (a key). The ones without power simply stay still (the robot ignores them: src/sim/robot.js), so an
-   * extra wheel without a wire doesn't stop the wired ones; Hannes says why for a joint without power (once, until it
-   * is fixed).
+   * extra wheel without a wire doesn't stop the wired ones; Hannes says why for a joint without a wire (once, until it
+   * is fixed). A joint whose source only rests has its own lines (see told).
    */
   function hasPower(kind, only = null) {
     let dead = null, live = false;
     for (const j of kind === 'boost' ? boosters.jets : limbs.joints[kind]) {
       if (only !== null && j.key !== only) continue;
-      if (powered.has(j.n)) live = true; else dead = j;
+      if (on(j.n)) live = true; else if (userOf.get(j.n)?.state === 'off') dead = j;
     }
     if (dead && !warned.has(kind)) {
       warned.add(kind);
@@ -276,7 +308,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       drive(input.forward, input.turn * HAND_SPIN, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       const there = !!input.arm && reach('arm', input.arm > 0 ? 0 : Infinity, servos[servo]?.key ?? null);   // up or all the way down
-      state.held = there && powered.has(servos[servo]?.n) ? state.held + 1 : 0;
+      state.held = there && on(servos[servo]?.n) ? state.held + 1 : 0;
       if (state.held === HELD_TICKS) diary.note('armLimit', input.arm > 0 ? 'up' : 'down');
       if (input.claw) reach('claw', input.claw > 0 ? Infinity : 0);                   // open or closed
       if (picker && state.arming && !input.arm) hannes.tip('tip', 'servoTip', { icon: 'armUp', target: pointAt(document.getElementById('servos')) });
@@ -288,6 +320,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     boost(jets);
     if (input.horn && !state.honking && gadgets.horns) { gadgets.honk(); feel('honk'); }
     state.honking = !!input.horn;
+    if (power.step(bot.work)) regain();                // (the hall is lit everywhere: a solar cell always fills)
     w.step();
     bot.remember();
     noteToys();
@@ -314,17 +347,31 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
     const r = bot.main.rotation(), up = 1 - 2 * (r.x * r.x + r.z * r.z);      // how much the robot's top points up
     heavy(tick, up);
+    told(tick);
 
     // on its side for a while: Hannes points at the start-again button (once, until it stands again) – after the why
     // of "too heavy" has had time to be read, when that is what tipped it
     state.tipped = up < 0.35 ? state.tipped + 1 : 0;
-    if (state.tipped >= TIPPED_TICKS && !state.told && tick - state.heavyAt >= 2 * HEAVY.why) {
+    if (state.tipped >= TIPPED_TICKS && !state.told && tick - state.heavyAt >= 2 * WHY.after) {
       state.told = true;
       hannes.say('tip', 'tipped', { icon: 'reset', target: pointAt(document.getElementById('reset')) });
     }
     if (up > 0.9) state.told = false;
   }
   const loop = createLoop({ step, hz: 1 / STEP });
+
+  /**
+   * Hannes says a consequence (`key`, at `level`) and, a moment later, its why (see WHY) – unless he said the same one
+   * in the last half minute. Returns true when he said it.
+   */
+  function explain(tick, key, why, level, options) {
+    if (tick - (saidAt.get(key) ?? -Infinity) < WHY.again) return false;
+    saidAt.set(key, tick);
+    hannes.say(level, key, options);
+    state.why = why;
+    state.whyAt = tick + WHY.after;
+    return true;
+  }
 
   /**
    * After every step: is the picked servo straining to lift (src/sim/limbs.js strain)? While it does, its arm rattles
@@ -334,7 +381,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   function heavy(tick, up) {
     const j = servos[servo], { input } = ui;
     if (input.arm > 0 && !runner.running) state.liftAt = tick;
-    const lifting = !!j?.lifts && powered.has(j.n) && tick - state.liftAt < STRAIN.ticks;   // (a turntable or a wrist lifts nothing)
+    const lifting = !!j?.lifts && on(j.n) && tick - state.liftAt < STRAIN.ticks;   // (a turntable or a wrist lifts nothing)
     state.strain = strain(state.strain, { lifting, behind: lifting ? limbs.behind(j.key) : 0, up });
     if (tick >= state.whyAt) {
       state.whyAt = Infinity;
@@ -342,12 +389,50 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
     if (state.strain < STRAIN.ticks) return;
     if ((state.strain - STRAIN.ticks) % HEAVY.rattle === 0) feel('rattle');
-    if (state.strain > STRAIN.ticks || state.told || tick - state.heavyAt < HEAVY.again) return;
-    state.heavyAt = tick;
-    hannes.say('warning', 'tooHeavy', { icon: 'weight', target: out => toScreen(shaking(j)[0].getWorldPosition(servoAt), out) });
+    if (state.strain > STRAIN.ticks || state.told) return;
     const pieces = new Set(hanging(built, j.key).map(b => b.key));
-    state.why = built.parts.some(p => pieces.has(p.group) && p.def.id === 'arm-long') ? 'tooHeavyLong' : 'tooHeavyFar';
-    state.whyAt = tick + HEAVY.why;
+    const why = built.parts.some(p => pieces.has(p.group) && p.def.id === 'arm-long') ? 'tooHeavyLong' : 'tooHeavyFar';
+    const said = explain(tick, 'tooHeavy', why, 'warning', { icon: 'weight', target: out => toScreen(shaking(j)[0].getWorldPosition(servoAt), out) });
+    if (said) state.heavyAt = tick;
+  }
+
+  /** Where a point of part n (in the part's own units, like its sparkPoint) is in the hall now, written into out (a Vector3). */
+  function partPoint(n, point, out) {
+    const p = partOf.get(n), body = built.bodies.find(b => b.key === p.group);
+    out.set(point[0], point[1], point[2]).applyMatrix4(p.matrix).applyMatrix4(toBody.copy(body.frame).invert());
+    return body.node.localToWorld(out);
+  }
+
+  /** Hannes says what the power did (an entry of POWER_SAYS) with a callout to part n, and later why (`why`: another why than the entry's). */
+  function tell(tick, what, n, why = what.why) {
+    explain(tick, what.key, why, what.level, { icon: what.icon, target: out => toScreen(partPoint(n, partOf.get(n).def.sparkPoint, partAt), out) });
+  }
+
+  /**
+   * After every step: show and tell what the power model did in it (src/sim/power.js). A tripped fuse or a part on too
+   * strong a source throws sparks and smoke; an empty source winds down; a source that comes back zaps. A part that
+   * works for half a second on sagging or too weak power winds down too. Hannes explains each (see explain).
+   */
+  function told(tick) {
+    for (const e of power.events) {
+      if (e.kind === 'trip' || e.kind === 'spark') {
+        const { def } = partOf.get(e.n);
+        hall.fx.sparks(partPoint(e.n, def.sparkPoint, partAt));
+        hall.fx.puff(partPoint(e.n, def.smokePoint, partAt));
+        feel('overload');
+        tell(tick, POWER_SAYS[e.kind], e.n);
+      } else if (e.kind === 'empty') {
+        feel('sag');
+        tell(tick, POWER_SAYS.empty, e.n, sourceOf.get(e.n).light ? 'powerEmptySolar' : POWER_SAYS.empty.why);
+      } else if (e.kind !== 'cooled') feel('zap');       // a fuse is back, a source has woken
+    }
+    if (power.events.length) relight();
+    let worst = null;                                    // the working part that gets the least of what it needs
+    for (const u of power.users) if (u.work && (u.state === 'sag' || u.state === 'weak') && !(worst?.gain <= u.gain)) worst = u;
+    state.faint = worst ? state.faint + 1 : 0;
+    if (state.faint !== SAG_TICKS) return;
+    feel('sag');
+    tell(tick, POWER_SAYS[worst.state], worst.n);
   }
 
   const shakers = new Map();                          // the drawn pieces that shake with each servo (its disk and all on it)
@@ -363,7 +448,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    */
   function boost(held) {
     if (!boosters.jets.length) return;
-    const blew = boosters.step(held && hasPower('boost'), powered);
+    const blew = boosters.step(held && hasPower('boost'));
     if (blew && !state.boosting) { feel('boost'); hannes.did('boostTip'); }
     state.boosting = blew;
     const driving = !!(ui.input.forward || ui.input.turn);
@@ -415,7 +500,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.noted = squares;
   }
 
-  /** Put the robot back on its wheels on the start pad, arm up and claw as built, the squares counter back to 0. */
+  /** Put the robot back on its wheels on the start pad, arm up and claw as built, every power source full, the squares counter back to 0. */
   function reset() {
     halt();
     noteSquares();
@@ -423,7 +508,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     limbs.reset();
     boosters.reset();
     geysir.reset();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, noted: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, whyAt: Infinity });
+    power.reset();
+    relight();
+    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, noted: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, whyAt: Infinity, faint: 0 });
     last.copy(bot.main.translation());
     play('blip');
   }
@@ -449,6 +536,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const on = !wires.plugged(i);
     wires.plug(i, on);
     repower();
+    relight();
     if (on) {
       feel('zap');
       warned.clear();
@@ -481,19 +569,36 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     hall.toyLooks.flush();
   }
 
+  /**
+   * Every drawn frame: the power meters (energy, what is asked of each source – or how long its fuse still rests), and
+   * the robot's own lights, dim while the power sags and almost dark while no source gives any.
+   */
+  function meters() {
+    let live = power.sources.length === 0, sag = false;
+    for (let i = 0; i < power.sources.length; i++) {
+      const s = power.sources[i], over = s.load > s.capacity;
+      live ||= s.live; sag ||= over;
+      ui.cell(i, s.left / s.full, s.rest ? s.rest / POWER.rest : s.load / s.capacity, s.rest ? 'rest' : s.asleep ? 'asleep' : over ? 'sag' : 'ok');
+    }
+    const shine = !live ? DIM.out : sag ? DIM.sag : 1;
+    if (shine !== state.shine) lights.dim(state.shine = shine);
+  }
+
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings. */
   function frame(dt) {
     const alpha = loop.advance(pace(dt));
     state.song?.follow(loop.tick - state.danceTick + alpha);
     bot.sync(alpha);
-    if (state.strain >= STRAIN.ticks && !calm()) {     // a straining servo shakes its arm a little (drawn only)
+    const picked = userOf.get(servos[servo]?.n), faint = !!picked?.work && (picked.state === 'sag' || picked.state === 'weak');
+    if ((state.strain >= STRAIN.ticks || faint) && !calm()) {   // a servo that strains, or moves on too little power, shakes its arm a little (drawn only)
       const off = HEAVY.shake * Math.sin((loop.tick + alpha) * STEP * HEAVY.hz * 2 * Math.PI);
       for (const node of shaking(servos[servo])) node.position.x += off;
     }
-    gadgets.update(dt * state.pace, powered);
+    gadgets.update(dt * state.pace, power.gains);
     drawToys(alpha);
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));
     ui.squares(Math.floor(state.driven / SQUARE));
+    meters();
     if (state.dancing) ui.block(runner.block);
     ui.air(boosters.level);
     for (let i = 0; i < built.robot.wires.length; i++) ui.placePlug(i, toScreen(wires.plugPoint(i, plugAt), spot), wires.plugged(i));

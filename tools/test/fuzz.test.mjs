@@ -46,9 +46,9 @@ const CABLES_PER_ROBOT = 0.4;
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner'];
 const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
-const SIDE = [...BODIES, 'brain', 'power-aa', 'mover-wheel', ...BIG, 'claw', ...TOOLS, 'light-bar', 'horn'];
-const CORNER3 = [...BODIES, 'brain', ...BIG], BACK3 = [...BODIES, 'brain', 'power-aa', 'mover-wheel', ...BIG, ...TOOLS, 'light-bar', 'horn'];
-const CORNER4 = [...BODIES, 'brain', 'power-aa', ...BIG, ...TOOLS, 'light-bar', 'horn'];
+const SIDE = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'mover-wheel', ...BIG, 'claw', ...TOOLS, 'light-bar', 'horn'];
+const CORNER3 = [...BODIES, 'brain', ...BIG], BACK3 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'mover-wheel', ...BIG, ...TOOLS, 'light-bar', 'horn'];
+const CORNER4 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'light-bar', 'horn'];
 const SPACED = {
   'chassis-car3.top': BODIES,
   'chassis-car3.left': SIDE,
@@ -63,7 +63,7 @@ const SPACED = {
   'chassis-car4.top-front-right': CORNER4,
   'chassis-car4.top-back-left': CORNER4,
   'chassis-car4.top-back-right': CORNER4,
-  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', 'brain', ...BIG],
+  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', 'brain', 'power-pack', 'power-solar', ...BIG],
 };
 
 test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`, async () => {

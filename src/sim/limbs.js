@@ -156,7 +156,8 @@ export function createLimbs(bot, built, dt) {
         const gap = want - j.at;
         if (gap === 0) continue;
         there = false;
-        j.at += Math.abs(gap) <= j.step ? gap : Math.sign(gap) * j.step;
+        const step = j.step * bot.gain(j.n);                             // on less power it walks slower
+        j.at += Math.abs(gap) <= step ? gap : Math.sign(gap) * step;
         bot.aim(j.key, j.from + j.dir * j.at);
       }
       return there;

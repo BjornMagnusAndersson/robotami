@@ -143,6 +143,26 @@ export const SOUNDS = {
       noise(ac, out, t, { type: 'highpass', freq: 4000, q: 0.7, peak: 0.12, decay: 0.08 });
     },
   },
+  // too much power: a sharp pop, a long crackle and a falling fizz (sparks and smoke)
+  fizz: {
+    len: 0.7,
+    /** Pop + crackle + a falling buzz. */
+    play(ac, out, t) {
+      tone(ac, out, t, { f0: 220, f1: 60, glide: 0.08, peak: 0.3, decay: 0.12 });
+      noise(ac, out, t, { type: 'highpass', freq: 3000, q: 0.7, peak: 0.16, decay: 0.1 });
+      for (let i = 0; i < 5; i++) noise(ac, out, t + 0.1 + i * 0.08, { freq: 5200 - i * 500, q: 4, peak: 0.12, decay: 0.03 });
+      tone(ac, out, t + 0.08, { type: 'sawtooth', f0: 1400, f1: 120, glide: 0.45, peak: 0.1, decay: 0.5, lowpass: 2600 });
+    },
+  },
+  // the power sags or a battery is empty: a motor winding down, sleepily
+  droop: {
+    len: 0.7,
+    /** Two slightly detuned falling buzzes. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'sawtooth', f0: 330, f1: 70, glide: 0.6, peak: 0.16, attack: 0.02, decay: 0.66, lowpass: 900 });
+      tone(ac, out, t, { type: 'triangle', f0: 336, f1: 72, glide: 0.6, peak: 0.14, attack: 0.02, decay: 0.66 });
+    },
+  },
   // a servo turning: a soft rising buzz
   whirr: {
     len: 0.42,

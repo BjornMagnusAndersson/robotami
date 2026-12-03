@@ -31,7 +31,7 @@ function wristRobot() {
 /** The arm joints of a robot (no physics: the joints only remember where they were told to go). */
 function armOf(data) {
   const aimed = new Map();
-  const limbs = createLimbs({ aim: (key, angle) => aimed.set(key, angle) }, buildRobot(data, () => {}), STEP);
+  const limbs = createLimbs({ aim: (key, angle) => aimed.set(key, angle), gain: () => 1 }, buildRobot(data, () => {}), STEP);
   return { limbs, aimed, arm: limbs.joints.arm };
 }
 

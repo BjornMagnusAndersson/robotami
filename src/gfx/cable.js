@@ -304,6 +304,9 @@ export function createWires(built) {
     return [key, kit];
   }));
 
+  /** Light wire i's cable (on = true: power flows) or let it go dark, on every body it runs over. */
+  function setLive(i, on) { for (const k of kits.values()) k.live(i, on); }
+
   /** Draw wire i plugged into its port (into = true) or pulled out of it, its cable lit or dark. */
   function setPlug(i, into) {
     const w = wires[i], kit = kits.get(w.key);       // a wire's last piece of cable lies in its plug's body
@@ -311,7 +314,7 @@ export function createWires(built) {
     kit.write(w.last);
     plugPieces(w.last.tube.points.at(-1), w.dir).forEach((piece, k) => { w.ends[k].matrix = piece.matrix; kit.write(w.ends[k]); });
     kit.bound();
-    for (const k of kits.values()) k.live(i, into);
+    setLive(i, into);
   }
 
   return {
@@ -323,6 +326,8 @@ export function createWires(built) {
       wires[i].plugged = on;
       setPlug(i, on);
     },
+    /** Wire i carries power (on = true: it glows and its pulses run) or its source rests (dark); only for a plugged-in wire. */
+    live(i, on) { if (wires[i].plugged) setLive(i, on); },
     /** Where wire i's plug is in the world now (written into out, a Vector3, and returned). */
     plugPoint(i, out) {
       const w = wires[i], node = bodies.get(w.key).node;

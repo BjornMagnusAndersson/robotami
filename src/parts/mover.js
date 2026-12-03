@@ -170,7 +170,7 @@ looseWheel({ id: 'mover-wheel-big', mass: 0.3, wheelMass: 0.6, level: 1, draw: 2
   speed: 1.4, strength: 0.5, spoked: true, paint: { main: 'ruby', metal: 'steel', stripe: null } });
 // Tröllahjól (the monster wheel, a gift part): huge and knobbly, with a stronger motor – as fast as a Hjól (so the two
 // can drive one robot together), but it pushes harder and climbs over things a plain wheel stops at
-looseWheel({ id: 'mover-wheel-monster', mass: 0.4, wheelMass: 0.9, level: 2, draw: 3, r: 1.6, w: 1.3, treads: 14, lug: 2.2,
+looseWheel({ id: 'mover-wheel-monster', mass: 0.4, wheelMass: 0.9, level: 1, draw: 1.5, r: 1.6, w: 1.3, treads: 14, lug: 2.2,
   strength: 1.5, ringed: true, paint: { main: 'citrine', metal: 'gunmetal', stripe: null } });
 
 /*
@@ -237,7 +237,7 @@ function boosterShapes(paint) {
 }
 
 PARTS.add({
-  id: 'booster', family: 'mover', mass: 0.5, power: 'tool', level: 2, draw: 3,
+  id: 'booster', family: 'mover', mass: 0.5, power: 'tool', level: 1, draw: 3,
   paint: { main: 'aquamarine', metal: 'steel', stripe: null },
   size: [1.15, JET, 1.3],
   sockets: [],

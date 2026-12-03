@@ -44,7 +44,7 @@ function lampShapes(paint) {
 }
 
 PARTS.add({
-  id: 'light-bar', family: 'look', mass: 0.15, power: 'light', level: 1, draw: 1,
+  id: 'light-bar', family: 'look', mass: 0.15, power: 'light', level: 1, draw: 0.5,
   paint: { main: 'amethyst', metal: 'steel', stripe: null },
   size: [2.45, 0.75, 0.75],
   sockets: [],
@@ -87,7 +87,7 @@ function blowerShapes(paint) {
 }
 
 PARTS.add({
-  id: 'bubbles', family: 'look', mass: 0.2, power: 'tool', level: 1, draw: 1,
+  id: 'bubbles', family: 'look', mass: 0.2, power: 'tool', level: 1, draw: 0.5,
   paint: { main: 'rose-quartz', metal: 'steel', stripe: null },
   size: [1.05, 1.4, 1.2],
   sockets: [],
@@ -125,7 +125,7 @@ function lampCage(paint) {
 }
 
 PARTS.add({
-  id: 'light', family: 'look', mass: 0.15, power: 'light', level: 1, draw: 1,
+  id: 'light', family: 'look', mass: 0.15, power: 'light', level: 1, draw: 0.5,
   paint: { main: 'citrine', metal: 'steel', stripe: null },
   size: [0.95, 1.1, 1.15],
   sockets: [],
@@ -275,7 +275,7 @@ function monitorShapes(paint) {
 }
 
 PARTS.add({
-  id: 'eye-screen', family: 'look', mass: 0.2, power: 'light', level: 1, draw: 1,
+  id: 'eye-screen', family: 'look', mass: 0.2, power: 'light', level: 1, draw: 0.5,
   paint: { main: 'sapphire', metal: 'steel', stripe: null },
   size: [1.75, 1.5, 0.95],
   sockets: [],

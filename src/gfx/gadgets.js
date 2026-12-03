@@ -42,9 +42,9 @@ let air = null, soap = null;                             // the two kinds of puf
 
 /**
  * The gadgets of a built robot. jets = its boosters (createBoosters().jets: nozzles with a `firing` flag).
- * Returns { group, horns, honk(), update(dt, powered), dispose() }: add group (the puffs) to the scene; update every
- * frame, after the robot is drawn where it is (powered = the numbers of the parts that get power: a Set, or null for
- * all); horns = how many horns it has, honk() makes them jump.
+ * Returns { group, horns, honk(), update(dt, gains), dispose() }: add group (the puffs) to the scene; update every
+ * frame, after the robot is drawn where it is (gains = how well each part works on its power: a Map of part number →
+ * gain, or null for all fully); horns = how many horns it has, honk() makes them jump.
  * @param {Built} built
  * @param {(ReturnType<typeof nozzleOn> & { firing: boolean })[]} jets
  */
@@ -135,7 +135,7 @@ export function createGadgets(built, jets) {
      * Every frame: the boosters that push blow air, the blowers with power blow bubbles, and all puffs live on; the
      * antennas sway, the eye screens look about and a honking horn jumps.
      */
-    update(dt, powered) {
+    update(dt, gains) {
       const step = Math.min(dt, STEP);
       if (step > 0) {
         for (const whip of whips) sway(whip, step);
@@ -143,7 +143,7 @@ export function createGadgets(built, jets) {
         if (honking > 0) jump(step);
       }
       for (const jet of jets) if (jet.firing) blow(air, jet, AIR, dt);
-      for (const blower of blowers) if (!powered || powered.has(blower.n)) blow(soap, blower, SOAP, dt);
+      for (const blower of blowers) if (!gains || gains.get(blower.n) > 0) blow(soap, blower, SOAP, dt);
       if (jets.length) air.update(dt);
       if (blowers.length) soap.update(dt);
     },

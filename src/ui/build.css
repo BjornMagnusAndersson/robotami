@@ -142,6 +142,8 @@ body:has(#buildInfo:not([hidden])) #buildMenu { display: none; }
 .b-facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; font: 800 22px var(--read); color: var(--cyan-hi); }
 .b-facts > span { display: flex; align-items: center; gap: 4px; }
 .b-facts b { margin-left: 6px; }
+.b-facts > span[hidden] { display: none; }
+.b-facts :is(.b-afl, .b-orka) b { color: var(--gold); }
 .b-facts .b-ico { width: 34px; height: 34px; }
 .b-power .b-ico { color: var(--cyan); filter: drop-shadow(0 0 6px rgba(63, 216, 255, .7)); }
 .b-power.gives .b-ico { color: var(--gold); filter: drop-shadow(0 0 6px rgba(255, 194, 71, .7)); }

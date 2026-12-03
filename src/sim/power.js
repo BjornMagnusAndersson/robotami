@@ -1,19 +1,54 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   The power rule (M1, the smallest honest version of DESIGN.md
-   "Power and wires"): a part that uses power (a motor, servo, claw …)
-   works only when a wire from a power source reaches it. Parts that
-   use no power (an arm, the brain – it talks to the parts without
-   wires) always work. Strength (⚡), capacity (Afl) and energy (Orka)
-   come in M2.
+   The power model (DESIGN.md "Power and wires"): what every part of
+   a robot gets from the power sources its wires reach, one physics
+   step at a time. Three ideas, each with its own picture:
+
+   Styrkur – strength (⚡ 1–3, a source's and a part's `level`):
+     a part on a weaker source works weakly (source ⚡ / part ⚡ of its
+     speed, and it shakes); the same or one step stronger works; two
+     steps too strong is turbo for a moment, then the part gets hot,
+     throws sparks and rests until it has cooled.
+   Afl – capacity (how much a source can give at the same time, in
+     bolts): every working part asks for its `draw`. More than the
+     source's capacity → sag: everything on that source slows down.
+     Far more for half a second → its fuse rests for a few seconds,
+     then comes back by itself.
+   Orka – energy (how long a source lasts): one Orka is one bolt for
+     a minute. A source runs down while its parts work, and fills up
+     again while nothing asks it for anything (`refill` = seconds from
+     empty to full) – or, for a solar cell (`light`), all the time it
+     stands in the light. An empty source sleeps until it has a fifth
+     of its energy back. reset() fills everything.
+
+   A part that uses power (a motor, servo, claw …) works only while a
+   plugged-in wire from a source reaches it; a part fed by two sources
+   asks each for half, and takes the strength of the stronger one.
+   Parts that use no power (an arm, the brain – it talks to the parts
+   without wires) always work.
+
+   Pure and deterministic: no clock, no randomness, nothing drawn. The
+   same steps give the same result, so the hall, the tests and (later)
+   the fights share it.
    --------------------------------------------------------------- */
 import { PARTS } from '../parts/registry.js';
+
+/**
+ * The model's numbers. orka: bolt-steps in one Orka (one bolt for a minute of 60 steps a second). sag: the power of the
+ * sag (2 = at 1.25 × the capacity things run at 64 %, at 1.5 × at 44 % – clear to see). trip: this many times the
+ * capacity, for tripTicks steps (½ s), and the fuse rests for `rest` steps (3 s). wake: an empty source wakes with
+ * this share of its energy back. tooStrong: a source this many ⚡ over the part is too strong – the part runs at
+ * `turbo` speed for `heat` working steps (1.5 s), then sparks and cools for `cool` steps (5 s).
+ */
+export const POWER = { orka: 3600, sag: 2, trip: 1.5, tripTicks: 30, rest: 180, wake: 0.2, tooStrong: 2, turbo: 1.25, heat: 90, cool: 300 };
+
+const ALWAYS = new Set(['light', 'sensor']);   // parts that work whenever they have power (the rest: while they move)
 
 /** True when this part definition needs a power wire to work. */
 export const needsPower = def => def.power !== 'none' && def.power !== 'source';
 
 /**
- * The numbers (n) of the parts of a robot that need power and get it: a wire runs to them from a power source.
+ * The numbers (n) of the parts of a robot that need power and have a wire from a power source.
  * `wires` are the wires that are plugged in (the robot's own list unless some are unplugged).
  */
 export function poweredParts(robot, wires = robot.wires) {
@@ -21,4 +56,124 @@ export function poweredParts(robot, wires = robot.wires) {
   return new Set(wires
     .filter(w => kind.get(w.from)?.power === 'source' && kind.get(w.to) && needsPower(kind.get(w.to)))
     .map(w => w.to));
+}
+
+/** Nothing works: the first step of a new model only finds out what every part gets. */
+const idle = () => 0;
+
+/**
+ * The power model of one robot (saved-robot data). Returns { sources, users, gains, events, plug(wires),
+ * step(work, light), reset() }:
+ * - sources, one per power source: n, level, capacity, full and left (energy, in bolt-steps), load (bolts asked of it
+ *   now), rest (steps its fuse still rests), asleep (empty, filling up), live (it gives power now);
+ * - users, one per part that needs power: n, level, draw, gain (how well it works now: 0 = not at all, 1 = fully, more
+ *   = turbo), state ('off' no wire · 'rest' its source or the part itself rests · 'weak' · 'sag' · 'hot' too strong ·
+ *   'ok'), work (how hard it works now, 0–1), cool (steps it still cools);
+ * - gains: part n → gain, for the robot's motors (src/sim/robot.js power());
+ * - events: what happened in the last step – { kind, n } with kind 'trip', 'back' (a fuse), 'empty', 'awake' (a
+ *   source), 'spark', 'cooled' (a part);
+ * - plug(wires): the wires that are plugged in now (the parts feel it from the next step);
+ * - step(work, light): one physics step. work(n) = how hard part n works now, 0–1 (src/sim/robot.js work); light =
+ *   how much light falls on the robot, 0–1. Returns true when a gain changed (the motors must be told);
+ * - reset(): every source full, every fuse and part ready.
+ * @param {SavedRobot} robot
+ */
+export function createPower(robot) {
+  const sources = [], users = [], byN = new Map();
+  for (const p of robot.parts) {
+    const def = PARTS.get(p.part);
+    if (!def || byN.has(p.n)) continue;
+    if (def.power === 'source') {
+      const full = def.energy * POWER.orka;
+      // refill: bolt-steps back per step – a solar cell gets its capacity's worth in full light, the others fill in `refill` seconds of rest
+      sources.push({ n: p.n, level: def.level, capacity: def.capacity, full, left: full, light: !!def.light,
+        refill: def.light ? def.capacity : full / ((def.refill ?? 30) * 60), load: 0, over: 0, rest: 0, asleep: false, live: true });
+      byN.set(p.n, sources.at(-1));
+    } else if (needsPower(def)) {
+      users.push({ n: p.n, level: def.level ?? 1, draw: def.draw ?? 1, always: ALWAYS.has(def.power), from: [], work: 0, heat: 0, cool: 0, gain: 0, state: 'off' });
+      byN.set(p.n, users.at(-1));
+    }
+  }
+  const gains = new Map(users.map(u => [u.n, 0])), events = [];
+
+  /** Which wires are plugged in now: every part's list of sources is worked out again. */
+  function plug(wires) {
+    for (const u of users) u.from = [];
+    for (const w of wires) {
+      const from = byN.get(w?.from), to = byN.get(w?.to);
+      if (from && to && 'capacity' in from && 'draw' in to && !to.from.includes(from)) to.from.push(from);
+    }
+  }
+
+  /** One physics step of the model (see createPower). */
+  function step(work, light = 1) {
+    events.length = 0;
+    // 1. the fuses that rest come back
+    for (const s of sources) {
+      if (s.rest > 0 && --s.rest === 0) events.push({ kind: 'back', n: s.n });
+      s.live = !s.rest && !s.asleep;
+      s.load = 0;
+    }
+    // 2. every working part asks its live sources for its draw, shared evenly
+    for (const u of users) {
+      if (u.cool > 0 && --u.cool === 0) events.push({ kind: 'cooled', n: u.n });
+      let live = 0;
+      for (const s of u.from) if (s.live) live++;
+      u.work = u.cool || !live ? 0 : u.always ? 1 : Math.min(1, Math.abs(work(u.n)) || 0);
+      if (u.work) for (const s of u.from) if (s.live) s.load += u.draw * u.work / live;
+    }
+    // 3. each source: far too much trips its fuse; it gives what it can, fills up when it may, and sleeps when empty
+    for (const s of sources) {
+      s.over = s.live && s.load > s.capacity * POWER.trip ? s.over + 1 : 0;
+      if (s.over >= POWER.tripTicks) {
+        s.over = 0; s.rest = POWER.rest; s.live = false; s.load = 0;
+        events.push({ kind: 'trip', n: s.n });
+      }
+      if (s.live) s.left -= Math.min(s.load, s.capacity);
+      if (s.light) s.left += s.refill * light; else if (!s.load) s.left += s.refill;
+      if (s.left > s.full) s.left = s.full;
+      if (s.live && s.left <= 0) {
+        s.left = 0; s.asleep = true; s.live = false; s.load = 0;
+        events.push({ kind: 'empty', n: s.n });
+      } else if (s.asleep && s.left >= s.full * POWER.wake) {
+        s.asleep = false; s.live = true;
+        events.push({ kind: 'awake', n: s.n });
+      }
+    }
+    // 4. each part: how well it works on what its sources give now
+    let changed = false;
+    for (const u of users) {
+      let level = 0, share = 1;
+      for (const s of u.from) {
+        if (!s.live) continue;
+        level = Math.max(level, s.level);
+        if (s.load > s.capacity) share = Math.min(share, (s.capacity / s.load) ** POWER.sag);
+      }
+      let gain = share, state = share < 1 ? 'sag' : 'ok';
+      if (!u.from.length) { gain = 0; state = 'off'; }
+      else if (!level || u.cool) { gain = 0; state = 'rest'; }
+      else if (level < u.level) { gain *= level / u.level; state = 'weak'; }
+      else if (level - u.level >= POWER.tooStrong) {
+        gain *= POWER.turbo; state = 'hot';
+        if (u.work && ++u.heat >= POWER.heat) {
+          u.heat = 0; u.cool = POWER.cool; gain = 0; state = 'rest';
+          events.push({ kind: 'spark', n: u.n });
+        }
+      }
+      if (u.heat > 0 && !(state === 'hot' && u.work)) u.heat--;      // it cools whenever it isn't working too hot
+      u.state = state;
+      if (gain !== u.gain) { u.gain = gain; gains.set(u.n, gain); changed = true; }
+    }
+    return changed;
+  }
+
+  /** Everything as new: the sources full, no fuse resting, no part hot. */
+  function reset() {
+    for (const s of sources) Object.assign(s, { left: s.full, load: 0, over: 0, rest: 0, asleep: false, live: true });
+    for (const u of users) Object.assign(u, { heat: 0, cool: 0 });
+  }
+
+  plug(robot.wires ?? []);
+  step(idle);
+  return { sources, users, gains, events, plug, step, reset };
 }

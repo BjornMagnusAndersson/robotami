@@ -4,7 +4,10 @@
    of the nozzle pushes the robot the other way – Newton's third law,
    with air only.
    While the boost button is held, every booster with power pushes
-   its own body at its nozzle, against the way the air leaves: on the
+   its own body at its nozzle, against the way the air leaves – as hard
+   as its power lets it (src/sim/power.js: weaker while its source
+   sags, not at all while the fuse rests), and it tells the robot that
+   it is working (bot.busy), which is what the power model asks for: on the
    back of a car that is a burst of speed, under a light robot a hop,
    on its side a shove sideways (weird is allowed: physics decides).
    The push fades as the robot gets as fast as the air (BOOST.top), so
@@ -30,7 +33,7 @@ export const BOOST = { push: 420, top: 32, ticks: 40, refill: 2 };
 
 /**
  * The boosters of a robot in physics. bot = the robot (src/sim/robot.js), built = what buildRobot made, dt = seconds
- * per physics step. Returns { jets, level, step(held, powered), reset() }: jets lists the boosters as
+ * per physics step. Returns { jets, level, step(held), reset() }: jets lists the boosters as
  * { n, key, node, at, dir, firing } (see nozzleOn; firing = it blew in the last step).
  * @param {any} bot
  * @param {Built} built
@@ -50,24 +53,25 @@ export function createBoosters(bot, built, dt) {
     get level() { return tank / full; },
 
     /**
-     * One physics step (call it before the world steps): held = the boost button is held; powered = the numbers of the
-     * parts that get power (a Set, or null for all). Every booster with power pushes while there is air in the tank.
+     * One physics step (call it before the world steps): held = the boost button is held. Every booster with power
+     * pushes while there is air in the tank, as hard as its power lets it (the robot's gain for it).
      * Returns true when at least one blew.
      * @param {boolean} held
-     * @param {Set<number> | null} powered
      */
-    step(held, powered) {
+    step(held) {
       const air = held && tank >= BOOST.refill;
       let blew = false;
       for (const jet of jets) {
-        jet.firing = air && (!powered || powered.has(jet.n));
+        const gain = air ? bot.gain(jet.n) : 0;
+        jet.firing = gain > 0;
+        bot.busy(jet.n, jet.firing ? 1 : 0);
         if (!jet.firing) continue;
         blew = true;
         const body = bot.body(jet.key), r = body.rotation(), p = body.translation(), v = body.linvel();
         turn.set(r.x, r.y, r.z, r.w);
         way.copy(jet.dir).applyQuaternion(turn).negate();            // the push: against the way the air leaves
         arm.copy(jet.at).applyQuaternion(turn);
-        const push = BOOST.push * dt * Math.max(0, 1 - (v.x * way.x + v.y * way.y + v.z * way.z) / BOOST.top);
+        const push = BOOST.push * gain * dt * Math.max(0, 1 - (v.x * way.x + v.y * way.y + v.z * way.z) / BOOST.top);
         impulse.x = way.x * push; impulse.y = way.y * push; impulse.z = way.z * push;
         where.x = p.x + arm.x; where.y = p.y + arm.y; where.z = p.z + arm.z;
         body.applyImpulseAtPoint(impulse, where, true);
@@ -80,7 +84,7 @@ export function createBoosters(bot, built, dt) {
     /** The robot was put back as built: a full tank, nothing blowing. */
     reset() {
       tank = full;
-      for (const jet of jets) jet.firing = false;
+      for (const jet of jets) { jet.firing = false; bot.busy(jet.n, 0); }
     },
   };
 }

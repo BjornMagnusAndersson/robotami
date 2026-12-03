@@ -43,12 +43,18 @@ test('the lamp, the antenna\'s tip and the eye screen are the robot\'s own light
   assert.ok(cloth.children.length === 2 && cloth.children.every(m => m.visible && !built.lights.includes(m)), 'the cloth and its band: drawn by themselves');
   const plain = buildRobot({ parts: [{ n: 1, part: 'chassis-plate' }, { n: 2, part: 'flag', on: [1, 'top'], turn: 0, paint: { main: 'onyx', metal: 'gold', stripe: null } }] }, () => {});
   assert.equal(plain.group.getObjectByName('cloth').children.length, 1, 'without stripes: no band');
-  // without power the lamp and the eyes are dark; the antenna's tip needs none
+  // the lamp and the eyes shine by their own part's power: dark with none, dimmer when it sags; the antenna's tip needs
+  // no wire (it dims only with the robot's power as a whole)
   const lights = createRobotLights(built), lamp = built.lights.find(m => m.name === 'lamp'), eyes = built.lights.find(m => m.name === 'eyeScreen'), tip = built.lights.find(m => m.name === 'antennaTip' && m.parent.userData.n === 12);
-  const lit = [lamp, eyes, tip].map(m => m.material.emissiveIntensity);
-  lights.power(new Set());
+  const lit = [lamp, eyes, tip].map(m => m.material.emissiveIntensity), wired = [...poweredParts(data)];
+  lights.power(new Map());
   assert.ok(lamp.material.emissiveIntensity < lit[0] / 10 && eyes.material.emissiveIntensity < lit[1] / 10 && tip.material.emissiveIntensity === lit[2]);
-  lights.power(poweredParts(data));
+  lights.power(new Map(wired.map(n => [n, 0.5])));
+  assert.ok(Math.abs(lamp.material.emissiveIntensity - lit[0] / 2) < 1e-9 && Math.abs(eyes.material.emissiveIntensity - lit[1] / 2) < 1e-9, 'sagging: half as bright');
+  lights.dim(0.5);
+  assert.ok(Math.abs(tip.material.emissiveIntensity - lit[2] / 2) < 1e-9);
+  lights.power(new Map(wired.map(n => [n, 1])));
+  lights.dim(1);
   assert.deepEqual([lamp, eyes, tip].map(m => m.material.emissiveIntensity), lit);
   assert.ok(lights.set('ruby') && lamp.material.emissive.getHex() === eyes.material.emissive.getHex(), 'a program\'s lights block recolours them');
   lights.dispose();
