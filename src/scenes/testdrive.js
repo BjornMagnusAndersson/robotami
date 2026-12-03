@@ -17,6 +17,10 @@
    push it (src/sim/boost.js) with puffs of air, a bubble blower with
    power blows bubbles (src/gfx/gadgets.js), and a light bar is dark
    without power (src/gfx/eyeglow.js).
+   Look parts: the horn button honks the robot's horns (and they honk
+   a program's notes too), its antennas wobble and its eye screens look
+   about (all src/gfx/gadgets.js); lamps and eye screens are dark
+   without power.
    The dance button plays a ready-made program (src/logic/dances.js)
    through the block runner (src/logic/run.js), which takes the place
    of the buttons until the dance is over or he stops it; then the
@@ -142,6 +146,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   ui.plugs(built.robot.wires.length);
   ui.servos(picker ? servos.length : 0);
   ui.boosters(boosters.jets.length);
+  ui.horns(gadgets.horns);
   pick(servo, false);
 
   /** Servo i (0, 1 …) is the one the arm buttons move now: its button and its ring light up. himself = he tapped it. */
@@ -164,6 +169,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     held: 0,                                          // steps an arm button has been held with the arm already as far as it goes
     noted: 0,                                         // the squares of this drive the play diary has been told of
     driving: false, boosting: false,                  // a drive button was held last step (letting go may bring the boost tip); the boosters blew
+    honking: false,                                   // the horn button was held last step (a honk comes when it goes down)
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
     heavyAt: -Infinity, why: '', whyAt: Infinity,     // when Hannes last said "too heavy", and the why he says next, at step whyAt
   };
@@ -233,6 +239,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     beep(note) {
       if (!Object.hasOwn(NOTES, note)) return false;
       if (!state.song?.lead(NOTES[note], state.tick - state.danceTick)) play('note', 0.8, NOTES[note]);
+      if (gadgets.horns) { gadgets.honk(); play('honk', 0.5, NOTES[note] / 2); }       // its horns honk the tune an octave lower
       return true;
     },
   }, RA.report);
@@ -279,6 +286,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
 
     boost(jets);
+    if (input.horn && !state.honking && gadgets.horns) { gadgets.honk(); feel('honk'); }
+    state.honking = !!input.horn;
     w.step();
     bot.remember();
     noteToys();

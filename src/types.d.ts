@@ -89,7 +89,7 @@ type PartSpec = {
   port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
   keepClear?: Collider[];
-  jet?: Nozzle; blower?: Nozzle;
+  jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean;
   build(look: Look): import('three/webgpu').Object3D;
 };
 

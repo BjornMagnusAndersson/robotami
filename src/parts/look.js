@@ -1,12 +1,14 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   Look family (Skraut): parts that are for show – lights and other
-   fun. They carry nothing and move nothing; some use power.
+   Look family (Skraut): parts that are for show – lights, a horn, an
+   antenna, a flag, a screen with eyes and other fun. They carry
+   nothing and move nothing; some use power. What they do in the test
+   hall (wobble, honk, look about) is only a picture: src/gfx/gadgets.js.
    --------------------------------------------------------------- */
-import { Group } from 'three/webgpu';
-import { at, roundBox, cylinder, roundCylinder, ball, tyre, rod, capsule, bolts } from '../gfx/shapes.js';
+import { Group, Vector2 } from 'three/webgpu';
+import { at, roundBox, box, cylinder, roundCylinder, ball, tyre, ring, rod, capsule, lathe, sheet, bolts } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
-import { glow, chase, gem, glass } from '../gfx/paint.js';
+import { glow, chase, gem, glass, rubber, eyes, waving } from '../gfx/paint.js';
 import { PARTS } from './registry.js';
 
 const QUARTER = Math.PI / 2;
@@ -96,4 +98,199 @@ PARTS.add({
   sparkPoint: [0, 0.8, 0.3], smokePoint: [0, 0.9, -0.3],
   /** The bubble blower's meshes (no moving pieces). */
   build: look => bakePiece('bubbles', blowerShapes, look),
+});
+
+/** The four bolts of a part's flange: at its corners (x, z) either side of the middle, at height y. */
+const flangeBolts = (x, z, y, metal) => bolts([[x, y, z], [-x, y, z], [x, y, -z], [-x, y, -z]], metal, 0.07);
+
+/*
+ * Ljós (a lamp): a fat dome of light in a candy drum on a bolted flange, under a cage of two metal hoops with a cap
+ * where they cross – a workshop lamp made into a toy. The dome glows in the robot's light colour (look.glow) and is
+ * one of the robot's own lights (the mesh named 'lamp', src/gfx/eyeglow.js): a program's lights block recolours it,
+ * and in the test hall it is dark without power. Paint: main = the drum; metal = flange, collar, hoops, cap, gland
+ * and bolts; glow = the dome.
+ */
+/** The lamp's fixed shapes: flange, drum, collar, the two hoops and their cap, gland, bolts. */
+function lampCage(paint) {
+  const g = new Group();
+  g.add(at(roundBox(0.9, 0.12, 0.9, paint.metal, 0.05, 1), 0, 0.06, 0));                 // flange
+  g.add(at(roundCylinder(0.4, 0.36, paint.main, 0.1, 16), 0, 0.3, 0));                   // drum
+  g.add(at(roundCylinder(0.45, 0.1, paint.metal, 0.03, 16), 0, 0.5, 0));                 // collar
+  g.add(at(ring(0.4, 0.045, paint.metal, 14), 0, 0.55, 0, QUARTER, 0, 0));               // hoop, left to right
+  g.add(at(ring(0.4, 0.045, paint.metal, 14), 0, 0.55, 0, 0, 0, QUARTER));               // hoop, front to back
+  g.add(at(roundCylinder(0.13, 0.1, paint.metal, 0.03, 12), 0, 0.98, 0));                // cap where they cross
+  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.26, -0.46, QUARTER, 0, 0));        // cable gland (power in)
+  g.add(flangeBolts(0.34, 0.34, 0.12, paint.metal));
+  return g;
+}
+
+PARTS.add({
+  id: 'light', family: 'look', mass: 0.15, power: 'light', level: 1, draw: 1,
+  paint: { main: 'citrine', metal: 'steel', stripe: null },
+  size: [0.95, 1.1, 1.15],
+  sockets: [],
+  collider: [{ type: 'cylinder', r: 0.45, h: 1.0, pos: [0, 0.5, 0] }],
+  port: [0, 0.26, -0.54], portDir: [0, 0, -1],
+  sparkPoint: [0, 0.95, 0], smokePoint: [0, 1.0, 0],
+  /** The lamp's meshes (no moving pieces); the dome is the mesh named 'lamp', in the robot's light colour. */
+  build(look) {
+    const dome = at(ball(0.34, glow(look.glow, 6), 16), 0, 0.55, 0);
+    dome.name = 'lamp';                                                                  // one of the robot's own lights (eyeglow.js)
+    return bakePiece('light', lampCage, look).add(dome);
+  },
+});
+
+/*
+ * Flauta (a horn): a squeeze horn on a candy post – a fat black rubber bulb behind, a metal throat and a big flared
+ * bell in front (along the part's +Z), metal outside and candy inside. It needs no power: the test hall's horn
+ * button squeezes it (honks: true – a honk, and the whole horn jumps: src/gfx/gadgets.js). Paint: main = the post
+ * and the inside of the bell; metal = flange, throat, collar, the bell's outside and bolts.
+ */
+const HORN_Y = 0.72;                       // the height of the horn's middle line
+// the bell's side profiles ([radius, how far along]): the outside flaring out to the lip, the inside back in to the throat
+const BELL_OUT = [[0.16, 0], [0.18, 0.2], [0.26, 0.4], [0.4, 0.56], [0.56, 0.66], [0.6, 0.7]];
+const BELL_IN = [[0.6, 0.7], [0.53, 0.69], [0.38, 0.57], [0.24, 0.41], [0.14, 0.2], [0, 0.18]];
+
+/** The horn's shapes: flange, post, throat, collar, the bell (outside and inside), the rubber bulb, bolts. */
+function hornShapes(paint) {
+  const g = new Group();
+  g.add(at(roundBox(0.8, 0.12, 0.8, paint.metal, 0.05, 1), 0, 0.06, 0));                 // flange
+  g.add(at(roundBox(0.42, 0.5, 0.42, paint.main, 0.12, 2), 0, 0.36, 0));                 // post
+  g.add(at(roundCylinder(0.2, 0.52, paint.metal, 0.05, 14), 0, HORN_Y, -0.04, QUARTER, 0, 0));   // throat
+  g.add(at(roundCylinder(0.25, 0.12, paint.metal, 0.04, 14), 0, HORN_Y, -0.3, QUARTER, 0, 0));   // collar round the bulb's neck
+  g.add(at(lathe(BELL_OUT, paint.metal, 24), 0, HORN_Y, 0.15, QUARTER, 0, 0));           // the bell's outside
+  g.add(at(lathe(BELL_IN, paint.main, 24), 0, HORN_Y, 0.15, QUARTER, 0, 0));             // …and its inside
+  g.add(at(ball(0.34, rubber(), 16), 0, HORN_Y, -0.56));                                 // the rubber bulb
+  g.add(flangeBolts(0.3, 0.3, 0.12, paint.metal));
+  return g;
+}
+
+PARTS.add({
+  id: 'horn', family: 'look', mass: 0.2, power: 'none',
+  paint: { main: 'ruby', metal: 'brass', stripe: null },
+  size: [1.25, 1.4, 1.85],
+  sockets: [],
+  collider: [{ type: 'box', size: [1.0, 1.3, 1.7], pos: [0, 0.66, -0.02] }],
+  honks: true,
+  keepClear: [{ type: 'cylinder', r: 0.6, h: 0.9, pos: [0, HORN_Y, 1.3], rot: [QUARTER, 0, 0] }],   // in front of the bell
+  /** The horn's meshes (no moving pieces). */
+  build: look => bakePiece('horn', hornShapes, look),
+});
+
+/*
+ * Loftnet (an antenna): a tall springy whip on a coil spring, with two candy beads on it and a glowing ball on its
+ * tip in the robot's light colour (the mesh named 'antennaTip', one of the robot's own lights). It needs no power.
+ * In the test hall it wobbles as the robot starts, stops and turns (sways: true – only the picture leans,
+ * src/gfx/gadgets.js; in the physics it is a stiff rod). Paint: main = the beads; metal = foot, spring and whip;
+ * glow = the tip.
+ */
+const WHIP = 2.25;                         // the height of the middle of the antenna's tip
+
+/** The antenna's fixed shapes: foot, the spring's four coils, the whip and its two beads. */
+function whipShapes(paint) {
+  const g = new Group();
+  g.add(at(roundCylinder(0.3, 0.12, paint.metal, 0.04, 14), 0, 0.06, 0));                // foot
+  for (let i = 0; i < 4; i++) g.add(at(ring(0.15, 0.045, paint.metal, 12), 0, 0.17 + i * 0.1, 0));   // the spring's coils
+  g.add(rod([0, 0.1, 0], [0, WHIP, 0], 0.06, paint.metal, 8));                           // whip
+  g.add(at(ball(0.14, paint.main, 12), 0, 0.95, 0), at(ball(0.11, paint.main, 12), 0, 1.55, 0));   // beads
+  return g;
+}
+
+PARTS.add({
+  id: 'antenna', family: 'look', mass: 0.06, power: 'none',
+  paint: { main: 'topaz', metal: 'steel', stripe: null },
+  size: [0.65, 2.5, 0.65],
+  sockets: [],
+  collider: [{ type: 'capsule', r: 0.14, h: 2.0, pos: [0, 1.2, 0] }],
+  sways: true,
+  /** The antenna's meshes (no moving pieces); its tip is the mesh named 'antennaTip', in the robot's light colour. */
+  build(look) {
+    const tip = at(ball(0.17, glow(look.glow, 3), 12), 0, WHIP, 0);
+    tip.name = 'antennaTip';                                                             // one of the robot's own lights (eyeglow.js)
+    return bakePiece('antenna', whipShapes, look).add(tip);
+  },
+});
+
+/*
+ * Fáni (a flag): a metal pole on a round foot with a candy sleeve, a ball on top, and a thick cloth flag tied to it
+ * with two rings, flying backwards (along the part's −Z). The cloth wears the part's main paint, and its stripe
+ * colour as a band along its middle; it waves by itself (the group named 'cloth' stays out of the glued robot, and
+ * its material sways it: waving() in src/gfx/paint.js – only the picture moves). It needs no power. Paint: main = the
+ * sleeve and the cloth; metal = foot, pole, ball and rings; stripe = the band on the cloth.
+ */
+const CLOTH = { h: 0.8, length: 1.2, y: 1.82 };   // the cloth: its height and length, and the height of its middle
+
+/** The flag's fixed shapes: foot, sleeve, pole, the ball on top and the two rings that hold the cloth. */
+function poleShapes(paint) {
+  const g = new Group();
+  g.add(at(roundCylinder(0.3, 0.12, paint.metal, 0.04, 14), 0, 0.06, 0));                // foot
+  g.add(at(roundCylinder(0.15, 0.34, paint.main, 0.05, 12), 0, 0.28, 0));                // sleeve
+  g.add(rod([0, 0.1, 0], [0, 2.3, 0], 0.06, paint.metal, 8));                            // pole
+  g.add(at(ball(0.14, paint.metal, 12), 0, 2.36, 0));                                    // the ball on top
+  for (const y of [CLOTH.y - 0.3, CLOTH.y + 0.3]) g.add(at(ring(0.09, 0.035, paint.metal, 10), 0, y, 0));   // rings
+  return g;
+}
+
+PARTS.add({
+  id: 'flag', family: 'look', mass: 0.1, power: 'none',
+  paint: { main: 'ruby', metal: 'steel', stripe: { pattern: 'racing', color: 'pearl' } },
+  stripeZones: ['face'],
+  size: [0.65, 2.55, 2.65],
+  sockets: [],
+  collider: [
+    { type: 'capsule', r: 0.12, h: 2.1, pos: [0, 1.25, 0] },
+    { type: 'box', size: [0.1, CLOTH.h, CLOTH.length], pos: [0, CLOTH.y, -0.06 - CLOTH.length / 2] },
+  ],
+  /** The flag's meshes (no moving pieces); the cloth (and its band) is the group named 'cloth', which waves. */
+  build(look) {
+    const cloth = at(new Group(), 0, CLOTH.y, -0.06 - CLOTH.length / 2);
+    cloth.name = 'cloth';                                                                // stays a mesh of its own (build.js)
+    cloth.add(sheet(0.06, CLOTH.h, CLOTH.length, waving(look.keys.main, CLOTH.length)));
+    if (look.keys.stripe) cloth.add(sheet(0.075, 0.26, CLOTH.length, waving(look.keys.stripe, CLOTH.length)));
+    return bakePiece('flag', poleShapes, look).add(cloth);
+  },
+});
+
+/*
+ * Augnaskjár (an eye screen): a chunky little monitor on a neck – a candy case with metal ear knobs, a glossy black
+ * glass front and, on it, two big round eyes of light that blink, wander and look the way the robot turns (the mesh
+ * named 'eyeScreen', one of the robot's own lights, in the robot's light colour: eyes() in src/gfx/paint.js; where
+ * they look is set by src/gfx/gadgets.js – only a picture). In the test hall the screen is dark without power.
+ * Paint: main = the case; metal = flange, neck, ear knobs, back plate, gland and bolts; glow = the eyes.
+ */
+const FACE = { w: 1.16, h: 0.66, y: 0.92 };   // the eyes' picture: its width and height, and the height of its middle
+
+/** The eye screen's fixed shapes: flange, neck, case, glass, ear knobs, back plate, gland, bolts. */
+function monitorShapes(paint) {
+  const g = new Group();
+  g.add(at(roundBox(0.9, 0.12, 0.7, paint.metal, 0.05, 1), 0, 0.06, 0));                 // flange
+  g.add(at(roundCylinder(0.17, 0.34, paint.metal, 0.04, 12), 0, 0.27, 0));               // neck
+  g.add(at(roundBox(1.5, 1.0, 0.5, paint.main, 0.16, 3), 0, FACE.y, 0));                 // case
+  g.add(at(roundBox(1.26, 0.76, 0.08, glass(), 0.04, 1), 0, FACE.y, 0.23));              // glass
+  for (const s of [1, -1]) g.add(at(roundCylinder(0.17, 0.12, paint.metal, 0.04, 12), s * 0.78, FACE.y, 0, 0, 0, QUARTER));   // ear knobs
+  g.add(at(roundBox(0.8, 0.5, 0.1, paint.metal, 0.04, 1), 0, FACE.y, -0.27));            // back plate
+  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, FACE.y, -0.36, QUARTER, 0, 0));      // cable gland (power in)
+  g.add(flangeBolts(0.34, 0.24, 0.12, paint.metal));
+  return g;
+}
+
+PARTS.add({
+  id: 'eye-screen', family: 'look', mass: 0.2, power: 'light', level: 1, draw: 1,
+  paint: { main: 'sapphire', metal: 'steel', stripe: null },
+  size: [1.75, 1.5, 0.95],
+  sockets: [],
+  collider: [
+    { type: 'box', size: [1.5, 1.0, 0.5], pos: [0, FACE.y, 0] },
+    { type: 'cylinder', r: 0.3, h: 0.44, pos: [0, 0.22, 0] },
+  ],
+  keepClear: [{ type: 'box', size: [1.4, 0.9, 1.2], pos: [0, FACE.y, 0.9] }],            // its face, and the space in front of it
+  port: [0, FACE.y, -0.44], portDir: [0, 0, -1],
+  sparkPoint: [0.5, 1.4, 0], smokePoint: [-0.5, 1.4, 0],
+  /** The eye screen's meshes (no moving pieces); the eyes are the mesh named 'eyeScreen', in the robot's light colour. */
+  build(look) {
+    const face = at(box(FACE.w, FACE.h, 0.02, eyes(look.glow, FACE.w, FACE.h)), 0, FACE.y, 0.275);
+    face.name = 'eyeScreen';                                                             // one of the robot's own lights (eyeglow.js)
+    face.userData.gaze = new Vector2();                                                  // where its eyes look (gadgets.js)
+    return bakePiece('eye-screen', monitorShapes, look).add(face);
+  },
 });

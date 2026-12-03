@@ -13,6 +13,8 @@
      a booster, the part "Loftþota"): hold it and the boosters blow;
      the button shows how much air is left in the tank, and fills up
      again when it is let go (src/sim/boost.js).
+   - the horn button beside it (only for a robot with a horn, the part
+     "Flauta"): a press honks.
    - the dance button over them: tap it and the robot does a ready-made
      dance (a program); tap again to stop. While it dances the hold
      buttons rest, and a round chip shows the block that is running.
@@ -51,9 +53,9 @@ function blockIcon(block) {
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
  * in the picker (0, 1 …).
  * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), boosters(count),
- * air(level), plugs(count), placePlug(i, point | null, plugged) }:
- * input = { forward, turn, arm, claw } from -1 to 1 and boost (0 or 1), kept up to date while buttons are held (the
- * game reads it every physics step).
+ * horns(count), air(level), plugs(count), placePlug(i, point | null, plugged) }:
+ * input = { forward, turn, arm, claw } from -1 to 1 and boost and horn (0 or 1), kept up to date while buttons are
+ * held (the game reads it every physics step).
  */
 export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo }) {
   const root = document.createElement('div');
@@ -63,7 +65,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 <div class="acts">
   <button id="dance" class="word" aria-pressed="false">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
   <svg id="nowBlock" class="icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
-  ${holdButton('boost', 'jet')}
+  ${holdButton('boost', 'jet')}${holdButton('horn', 'horn')}
   <span class="cap">${T.drive.arm}</span><span class="cap">${T.drive.claw}</span>
   ${holdButton('armUp', 'armUp')}${holdButton('open', 'clawOpen')}
   ${holdButton('armDown', 'armDown')}${holdButton('close', 'clawClose')}
@@ -79,8 +81,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 <div class="plugs"></div>`;
   document.getElementById('stage').after(root);
 
-  const held = { up: 0, down: 0, left: 0, right: 0, armUp: 0, armDown: 0, open: 0, close: 0, boost: 0 };
-  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0 };
+  const held = { up: 0, down: 0, left: 0, right: 0, armUp: 0, armDown: 0, open: 0, close: 0, boost: 0, horn: 0 };
+  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0 };
   /** Work out the robot's input from the buttons held now. */
   function update() {
     input.forward = held.up - held.down;
@@ -88,6 +90,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     input.arm = held.armUp - held.armDown;
     input.claw = held.open - held.close;
     input.boost = held.boost;
+    input.horn = held.horn;
   }
 
   for (const button of root.querySelectorAll('.hold')) {
@@ -128,8 +131,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   root.querySelector('#back').addEventListener('click', onBack);
 
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');
-  const picker = root.querySelector('#servos'), boost = root.querySelector('[data-hold=boost]');
-  boost.hidden = true;
+  const picker = root.querySelector('#servos'), boost = root.querySelector('[data-hold=boost]'), horn = root.querySelector('[data-hold=horn]');
+  boost.hidden = horn.hidden = true;
   const plugLayer = root.querySelector('.plugs');
   let rings = [];                                        // per plug: { el, x, y, plugged } as last shown
 
@@ -201,6 +204,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 
     /** Show the boost button for a robot with boosters (count > 0), or take it away. */
     boosters(count) { boost.hidden = count < 1; },
+    /** Show the horn button for a robot with horns (count > 0), or take it away. */
+    horns(count) { horn.hidden = count < 1; },
 
     /**
      * Show how much air is left in the boosters' tank (level from 0 to 1) on the boost button: it fills from the

@@ -86,6 +86,12 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive [data-hold=boost][data-air="0"] { opacity: .45; }
 #drive.dancing [data-hold=boost] { opacity: 0; }
 
+/* the horn button (a robot with a horn): where the boost button is – or left of it, for a robot with both */
+#drive [data-hold=horn] { position: absolute; right: calc(100% + 16px); top: 0; width: 96px; height: 96px; border-radius: 50%; }
+#drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 124px); }
+#drive [data-hold=horn][hidden] { display: none; }
+#drive.dancing [data-hold=horn] { opacity: 0; }
+
 /* arm and claw, bottom right: a column each, with a gold caption */
 #drive .acts { position: absolute; right: var(--edge); bottom: var(--low); display: grid; grid-template-columns: repeat(2, var(--key)); gap: 8px 14px; justify-items: center; }
 #drive .cap { font: 700 22px var(--title); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 8px #000; }
