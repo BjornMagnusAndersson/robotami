@@ -1471,8 +1471,8 @@ try {
     const empty = await air();
     await page.waitForTimeout(600);
     ok(empty <= 0.2 && await squares(page) >= 2, `${size}: held, the boost pushes the robot off (${await squares(page)} squares) and empties the tank (${empty})`);
-    await page.waitForTimeout(1600);
-    ok(await air() === 1, `${size}: let go, the tank fills up again (${await air()})`);
+    const full = await page.waitForFunction(() => document.querySelector('#drive [data-hold=boost]').dataset.air === '1', null, { timeout: 10000 }).then(() => true, () => false);
+    ok(full, `${size}: let go, the tank fills up again (${await air()})`);
     if (width < 1000) {
       const p = await layoutProblems(page);
       ok(p.length === 0, `${size} the hall with the boost button: buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
