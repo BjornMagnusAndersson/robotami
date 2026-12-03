@@ -98,7 +98,7 @@ function cell(obj, scale, box, turn, plate) {
 /** Build the sheet, draw it, and mark the page done (tools/parts.mjs waits for that, then takes the picture). */
 async function main() {
   const list = await rows(), cols = VIEWS.length * list[0].paints.length, W = cols * PX, H = list.length * PX;
-  const { renderer } = await startRenderer(document.getElementById('stage'), () => {});
+  const { renderer } = await startRenderer(document.getElementById('stage').appendChild(document.createElement('canvas')), () => {});
   renderer.setSize(W, H);
   const scene = new Scene();
   scene.background = new Color(0x0a121b);

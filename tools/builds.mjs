@@ -1,6 +1,7 @@
 /* Example robots built from the wheels and bodies, the arms and tools and the gift parts (saved-robot data, see src/parts/robot.js),
    the way the player might build them: used by the drive and tool tests (tools/test/wheels.test.mjs,
    tools/test/tools.test.mjs) and the contact sheet (`npm run parts -- builds`). A fresh copy every call. */
+import { READY } from '../src/parts/ready.js';
 
 /** A brain on `on` and a battery box on `power` of part 1, the battery wired to every part numbered in `wired`. */
 function kit(parts, { brain, power, wired }) {
@@ -252,6 +253,24 @@ export const BUILDS = {
     ],
     wires: [1, 4, 6, 7, 8].map(to => ({ from: 3, to })),
   }),
+  /**
+   * A tentacle arm (a gift part): the starter robot with a Kolkrabbaarmur in its short arm's place, its claw on the
+   * tentacle's tip – the segments sag under the claw and wobble as the servo swings them.
+   */
+  tentacleClaw: () => ({
+    id: 'tentacle-claw', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: { main: 'emerald', metal: 'gunmetal', stripe: null } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'emerald', metal: 'steel', stripe: null } },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 },
+      { n: 5, part: 'arm-tentacle', on: [4, 'horn'], turn: 1 },
+      { n: 6, part: 'claw', on: [5, 'end'], turn: 1, paint: { main: 'emerald', metal: 'steel', stripe: null } },
+    ],
+    wires: [1, 4, 6].map(to => ({ from: 3, to })),
+  }),
+  /** The special robot of 24 December (src/parts/ready.js): tentacles, shoulder spikes, square feet, riveted plates. */
+  octopus: () => READY.octopus(),
   /** The ready 3-wheeler with a scoop on its front for pushing the ball about. */
   scoopCar: () => ({
     id: 'scoop-car', v: 1, name: '',

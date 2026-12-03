@@ -14,8 +14,8 @@ import { balanceOf } from '../../src/workshop/balance.js';
 import { T } from '../../src/text/is.js';
 import { BUILDS } from '../builds.mjs';
 
-test('arms are the short and the long arm (a servo or turntable moves them, they do not move by themselves)', () => {
-  assert.deepEqual(PARTS.all().filter(isArm).map(d => d.id), ['arm-short', 'arm-long']);
+test('arms are the short and the long arm and the tentacle (a servo or turntable moves them, they do not move by themselves)', () => {
+  assert.deepEqual(PARTS.all().filter(isArm).map(d => d.id), ['arm-short', 'arm-long', 'arm-tentacle']);
 });
 
 test('one goal at a time: an arm, a tool on its end, the wires, then a drive', () => {

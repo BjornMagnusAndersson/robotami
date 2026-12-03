@@ -170,10 +170,10 @@ test('the checks catch a robot that breaks the rules', () => {
 test('a robot starts on the start pad, or on the nearest clear spot when it is too big for it (B-018)', () => {
   const spawn = { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] };
   assert.deepEqual(clearSpot(buildRobot(starterRobot(), () => {}), spawn, LAYOUT.statics), spawn.pos, 'the starter robot: on the pad');
-  // case 2:38 is too big for the pad: there it would reach into something fixed (the fuzz draws from the whole catalogue:
+  // case 2:48 is too big for the pad: there it would reach into something fixed (the fuzz draws from the whole catalogue:
   // a new part draws other robots, so pick a new case then)
-  const wide = buildRobot(randomRobot('2:38').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
-  assert.notDeepEqual(spot, spawn.pos, "case 2:38 doesn't fit on the pad");
+  const wide = buildRobot(randomRobot('2:48').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
+  assert.notDeepEqual(spot, spawn.pos, "case 2:48 doesn't fit on the pad");
   assert.ok(Math.abs(spot[0]) <= LAYOUT.spawn.area && Math.abs(spot[2]) <= LAYOUT.spawn.area && spot[1] === spawn.pos[1], `inside the driving area (${spot})`);
   assert.ok(Math.hypot(spot[0] - spawn.pos[0], spot[2] - spawn.pos[2]) < 5, `and near the pad (${spot})`);
   assert.deepEqual(clearSpot(wide, { ...spawn, pos: spot }, LAYOUT.statics), spot, 'where it was put, it fits');
