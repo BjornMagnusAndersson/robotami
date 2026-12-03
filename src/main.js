@@ -21,7 +21,7 @@ import { startRenderer, watchStart } from './gfx/renderer.js';
 import { createPipeline } from './gfx/pipeline.js';
 import { createQuality } from './gfx/quality.js';
 import { createOrbit } from './gfx/camera.js';
-import { setCableCalm } from './gfx/cable.js';
+import { setMotionCalm } from './gfx/motion.js';
 import { createShop } from './scenes/shop.js';
 import { createHall } from './scenes/hall.js';
 import { createTestDrive } from './scenes/testdrive.js';
@@ -123,7 +123,8 @@ addEventListener('pagehide', () => diary.pause());
 navigator.storage?.persisted?.().then(p => p || navigator.storage.persist()).catch(() => {});
 
 /** True when motion should be calm: reduced motion in the grown-up menu or on the device. */
-const calm = () => game.state.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = () => game.state.settings.reducedMotion || deviceCalm.matches;
+const deviceCalm = matchMedia('(prefers-reduced-motion: reduce)');   // the device's own "reduce motion" setting
 
 /** Put the Icelandic text and the icons into the page (all words live in text/is.js, the drawings in ui/icons.js). */
 function fillPage() {
@@ -136,7 +137,6 @@ async function boot() {
   fillPage();
   applySettings(game.state.settings);
   applyFont(game.state.settings.font);
-  setCableCalm(calm());
   setupMenu(game);
   const hannes = createHannes({ game, reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
   $('status').textContent = T.loading;
@@ -358,7 +358,9 @@ async function boot() {
       shake = Math.max(0, shake - dt * 12);
     }
     hannes.update();
-    here.update(timer.getElapsed(), dt, game.state.settings.reducedMotion);
+    const still = calm();
+    setMotionCalm(still);                              // paints, lights and cables that move by themselves stand still
+    here.update(timer.getElapsed(), dt, still);
     if (here === places.shop) { delivery.update(dt); wiring.update(dt); }
     if (!pace.gap) quality.frame(sinceDrawn * 1000);     // only full-speed frames tell how fast the iPad is
     // the sun's shadow: every lively frame; when calm only while something in it still moves, 10 times a second

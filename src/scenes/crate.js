@@ -21,7 +21,8 @@
 import {
   Group, Mesh, Sprite, Box3, Sphere, Vector3, CylinderGeometry, MeshBasicNodeMaterial, SpriteNodeMaterial, AdditiveBlending, DoubleSide, Color,
 } from 'three/webgpu';
-import { instanceIndex, hash, uniform, uv, vec3, float, sin, cos, time } from 'three/tsl';
+import { instanceIndex, hash, uniform, uv, vec3, float, sin, cos } from 'three/tsl';
+import { motionTime } from '../gfx/motion.js';
 import { roundBox, cylinder, roundCylinder, capsule, ball, bolts, at, release } from '../gfx/shapes.js';
 import { gem, metal, glow, pulse, rubber, glass, lookOf, GLOWS } from '../gfx/paint.js';
 import { PARTS } from '../parts/index.js';
@@ -106,7 +107,7 @@ function lidSeams(material) {
  */
 function lightBeam(power, tint) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });
-  const fade = float(1).sub(uv().y).pow(1.6), streaks = sin(uv().x.mul(60).add(time.mul(1.5))).mul(0.2).add(0.8);
+  const fade = float(1).sub(uv().y).pow(1.6), streaks = sin(uv().x.mul(60).add(motionTime.mul(1.5))).mul(0.2).add(0.8);
   m.colorNode = tint.mul(3);
   m.opacityNode = fade.mul(streaks).mul(power).mul(0.55);
   const beam = new Mesh(new CylinderGeometry(1.35, 0.95, RISE + 0.6, 28, 1, true), m);

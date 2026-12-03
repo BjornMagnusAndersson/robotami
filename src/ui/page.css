@@ -66,6 +66,9 @@ h1 {
 #warmth { width: min(320px, 60vw); height: 4px; border-radius: 2px; background: rgba(63, 216, 255, .15); overflow: hidden; }
 #warmth i { display: block; height: 100%; width: calc(var(--k, 0) * 100%); background: var(--cyan-hi); box-shadow: 0 0 8px var(--cyan); transition: width .4s ease; }
 
+/* The grown-up's things and the toast lie over everything of the game – over Hannes's callout line too (hannes.css) */
+#gear, #gate, #menu, #toast, #fps { z-index: 2; }
+
 /* Gear (grown-up menu): hold for 1 s, the ring fills while holding */
 #gear {
   position: fixed; top: max(24px, env(safe-area-inset-top)); right: var(--edge); width: 72px; height: 72px;

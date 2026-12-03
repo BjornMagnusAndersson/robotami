@@ -13,6 +13,7 @@ import { needsPower, poweredParts } from '../../src/sim/power.js';
 import { wireRoutes, curvePoints, unpluggedPoints, span, insideRobot, densify, GAP, RADIUS, SPAN_SAMPLES, MAX_POINTS } from '../../src/parts/wires.js';
 import { cableFindings, coveredPort, tidyFindings } from '../validate.mjs';
 import { BUILDS } from '../builds.mjs';
+import { mirrorPart } from '../../src/workshop/edit.js';
 import { randomRobot } from '../fuzz.mjs';
 
 const starter = buildRobot(starterRobot(), () => {});
@@ -146,6 +147,18 @@ test('a part in the way: the cable goes round it instead of through it (B-012)',
 test("a part that covers a port: the cable can't help running into it there, and the check says so", () => {
   assert.match(cableFindings(carWithBrain('top-back-right', 1)).join(), /wire 2→1: the cable passes through the robot next to its port/);
   assert.deepEqual(cableFindings(carWithBrain('top-back-left', 0)), [], 'beside the port it is clean');
+});
+
+test('a port in a slot too narrow for the routing grid: the cable runs straight on out of the slot, not through a part (B-047)', () => {
+  // the monster car's right wheel is its left one mirrored ("Spegla"): its cable gland faces back, into the slot
+  // between the monster wheel and the car's own wheel (a third of a unit wide) – the cable ran through the car's tyre
+  const data = BUILDS.monsterCar(), { parts } = mirrorPart({ ...data, parts: data.parts.filter(p => p.n !== 3) }, 2).robot;
+  assert.deepEqual({ ...parts.at(-1), n: 3 }, data.parts.find(p => p.n === 3), 'the example build is the mirrored one');
+  const built = buildRobot(data, () => {});
+  assert.deepEqual(cableFindings(built), []);
+  const { points } = wireRoutes(built).find(r => r.to === 3).segments[0], plug = points.at(-1), turn = points.at(-2), out = points.at(-3);
+  assert.ok(turn.z < plug.z - 0.4 && Math.abs(turn.x - plug.x) < 1e-9, 'straight back out of the plug');
+  assert.ok(out.y > turn.y + 1 && Math.hypot(out.x - turn.x, out.z - turn.z) < 1e-9, `then straight up out of the slot (${(out.y - turn.y).toFixed(2)} units)`);
 });
 
 test("tidy cables (B-036): no cable over a face, a tool's working end or a moving piece's swing; no loops; not too long; cables going the same way run as a loom", () => {

@@ -21,17 +21,17 @@
    workshop: it is drawn again along new points while a finger moves.
    --------------------------------------------------------------- */
 import { BufferGeometry, BufferAttribute, Mesh, Vector3, Matrix4, Quaternion, Color, Shape, ExtrudeGeometry, CylinderGeometry, MeshStandardNodeMaterial } from 'three/webgpu';
-import { uv, time, fract, smoothstep, color, float, uniform, attribute, mix } from 'three/tsl';
+import { uv, fract, smoothstep, color, float, uniform, attribute, mix } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundCylinder, lathe, release } from './shapes.js';
 import { METALS } from './paint.js';
+import { motionTime } from './motion.js';
 import { wireRoutes, unpluggedPoints, curvePoints, SPAN_SAMPLES, MAX_POINTS, RADIUS, GAP, SLEEVE, PLUG } from '../parts/wires.js';
 
 const SIDES = 8;               // corners round the cable
 const PULSE = { spacing: 1.6, speed: 2.4 };   // gold pulses: one every 1.6 units, moving 2.4 units a second (1.5 a second pass a spot)
 const GOLD = 0xffc247, CYAN = 0x3fd8ff;
 const UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0);
-const flowing = uniform(1);    // 1 = the pulses move; 0 = they stand still (reduced motion)
 const lit = uniform(0);        // 0 = the live cable's steady glow is faint; 1 = it glows (wiring: cables stand out on the hologram)
 const RINGS = (MAX_POINTS - 1) * SPAN_SAMPLES + 1;   // the most rings a loose cable can have
 
@@ -65,16 +65,13 @@ function kitMaterial() {
     material.colorNode = attribute('tint', 'vec3');
     material.metalnessNode = finish.x;
     material.roughnessNode = finish.y;
-    const p = fract(uv().x.sub(time.mul(PULSE.speed).mul(flowing)).div(PULSE.spacing));
+    const p = fract(uv().x.sub(motionTime.mul(PULSE.speed)).div(PULSE.spacing));
     const comet = smoothstep(0.7, 0.96, p).mul(float(1).sub(smoothstep(0.96, 1, p)));   // a soft tail, a sharp head
     material.emissiveNode = attribute('glow', 'vec3').mul(mix(float(1), live, finish.w))
       .add(color(GOLD).mul(comet.mul(5).add(lit.mul(0.5))).mul(finish.z).mul(live));
   }
   return material;
 }
-
-/** Calm mode (reduced motion): the gold pulses stand still as a steady glow pattern. */
-export function setCableCalm(calm) { flowing.value = calm ? 0 : 1; }
 
 /** Make every live cable glow softly gold all along (on = true; wiring mode), or only where its pulses are. */
 export function setCableLit(on) { lit.value = on ? 1 : 0; }

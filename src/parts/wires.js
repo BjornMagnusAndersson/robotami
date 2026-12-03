@@ -294,6 +294,9 @@ function findRoutes(built) {
 /* ---------- the routing grid ---------- */
 
 const START = 6;                                   // the "way in" of a first cube (no way yet, so no turn)
+const OPEN = [[1, 0.01], [2, 0.01]];               // from a point with room: the cubes this many away, reached this cleanly (see around)
+const WAY_OUT = 3;                                 // a cable runs at most this far straight on out of a tight place (see waysOut)
+const WAYS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(w => new Vector3(...w));   // the grid's six ways
 const ON = 2, BESIDE = 1;                          // how an earlier cable lies by a cube (see crowded)
 const probe = new Vector3(), mid = new Vector3();
 
@@ -406,29 +409,62 @@ function skinGrid(built, key, list, ends) {
     return crowds.get(n);
   }
 
+  /** The cubes within r cubes of point p that a straight cable from p reaches (see clearLine for the slack): [{ n, cost }]. */
+  function reached(p, r, slack) {
+    const out = [];
+    for (const m of nearby(cubeAt(p), r)) {
+      const c = cube(m);
+      if (c && clearLine(p, c.at, slack)) out.push({ n: m, cost: p.distanceTo(c.at) * (c.off ? (c.cost * NEAR_OFF) / KEEP_OFF : c.cost) });   // at an end, in a no-go place: it can't help it
+    }
+    return out;
+  }
+
   /**
-   * The cubes round point p a cable can go to straight from it (or come from): [{ n, cost }] – the next ring of cubes
-   * too when none of the nearest can. From a point too near a part (a crowded port) the cable may brush past parts
-   * on its way out; from a point inside one (a part covers the port) it goes anyway, to the nearest free cubes up to
-   * a unit away.
+   * The ways out of a tight place (point p in a gap too narrow for the grid's cubes, like the slot between two wheels):
+   * the cable runs straight on along each of the grid's six ways for as long as it only brushes past the parts, up to
+   * WAY_OUT far, to the first spot with room (`via`), and from there to the cubes round that: [{ n, cost, via }].
+   */
+  function waysOut(p) {
+    const out = [];
+    for (const way of WAYS) {
+      for (let d = 0.1; d <= WAY_OUT; d += 0.1) {
+        const via = p.clone().addScaledVector(way, d), space = room(via);
+        if (space < -GAP) break;                       // a part in the way
+        if (space < 0) continue;                       // still in the tight place
+        for (const [r, slack] of OPEN) {
+          const cubes = reached(via, r, slack);
+          if (!cubes.length) continue;
+          out.push(...cubes.map(c => ({ n: c.n, cost: d * AIR + c.cost, via })));
+          break;
+        }
+        break;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The cubes round point p a cable can go to straight from it (or come from): [{ n, cost, via }] – the next ring of
+   * cubes too when none of the nearest can. From a point too near a part (a crowded port) the cable may brush past
+   * parts on its way out, or run straight on out of a tight place first (via: where it comes out, see waysOut); from a
+   * point inside a part (a part covers the port) it goes anyway, to the nearest free cubes up to a unit away.
    */
   function around(p) {
     const stuck = room(p) < 0;
-    for (const [r, slack] of stuck ? [[1, GAP], [2, GAP], [4, GAP], [4, Infinity]] : [[1, 0.01], [2, 0.01]]) {
-      const out = [];
-      for (const m of nearby(cubeAt(p), r)) {
-        const c = cube(m);
-        if (c && clearLine(p, c.at, slack)) out.push({ n: m, cost: p.distanceTo(c.at) * (c.off ? (c.cost * NEAR_OFF) / KEEP_OFF : c.cost) });   // at an end, in a no-go place: it can't help it
-      }
+    for (const [r, slack] of stuck ? [[1, GAP], [2, GAP], [4, GAP]] : OPEN) {
+      const out = reached(p, r, slack);
       if (out.length) return out;
     }
-    return [];
+    if (!stuck) return [];
+    const out = waysOut(p);
+    return out.length ? out : reached(p, 4, Infinity);
   }
 
   /**
    * The cheapest way over the grid from one of the points `froms` to one of the points `tos` (each { p, cost }: a point
    * and how much more it costs to start or end there; an A* search, each step remembers the way it came in, so turns
-   * can cost): { way (a list of cube numbers), from, to (which points) }, or null when there is none. A first search
+   * can cost): { way (a list of cube numbers), from, to (which points), vias (where the cable comes out of a tight place
+   * at each end, see around; else undefined) }, or null when there is none. A first search
    * looks for the cheapest way (nearly); when that takes too long (a big weird robot), a second one heads for the goal
    * more eagerly. Near the ports (`ports`) cables may lie on each other: they
    * all leave the battery's one port. Elsewhere a cable on top of an earlier one costs more, and one right beside it
@@ -436,11 +472,11 @@ function skinGrid(built, key, list, ends) {
    * port (or a joint's seam) that lies in one can't help it, and the cable gets out of it the shortest way.
    */
   function findWay(froms, tos, ports, ends) {
-    const goals = new Map();                         // cube number → { cost, to } (the cheapest way on to a goal point)
+    const goals = new Map();                         // cube number → { cost, to, via } (the cheapest way on to a goal point)
     tos.forEach(({ p, cost: extra }, to) => {
-      for (const { n, cost } of around(p)) if (cost + extra < (goals.get(n)?.cost ?? Infinity)) goals.set(n, { cost: cost + extra, to });
+      for (const { n, cost, via } of around(p)) if (cost + extra < (goals.get(n)?.cost ?? Infinity)) goals.set(n, { cost: cost + extra, to, via });
     });
-    const starts = froms.flatMap(({ p, cost: extra }, from) => around(p).map(s => ({ n: s.n, cost: s.cost + extra, from })));
+    const starts = froms.flatMap(({ p, cost: extra }, from) => around(p).map(s => ({ ...s, cost: s.cost + extra, from })));
     if (!starts.length || !goals.size) return null;
     const b = tos[0].p;                                // the goal the search heads for (the others lie close by)
     for (const [eager, budget] of SEARCHES) {
@@ -452,7 +488,7 @@ function skinGrid(built, key, list, ends) {
         back.set(s, prev);
         heap.push(g + eager * (Math.abs(at.x - b.x) + Math.abs(at.y - b.y) + Math.abs(at.z - b.z)), s);   // the grid's way: along x, y and z
       };
-      for (const { n, cost, from } of starts) reach(n * 8 + START, cost, -2 - from, cube(n).at);   // a start remembers its point as −2 − its number
+      starts.forEach(({ n, cost }, k) => reach(n * 8 + START, cost, -2 - k, cube(n).at));   // a first cube remembers its start as −2 − its number
       for (let looked = 0; heap.size && looked < budget;) {
         const s = heap.pop();
         if (done.has(s)) continue;
@@ -461,9 +497,10 @@ function skinGrid(built, key, list, ends) {
         if (s === GOAL) {
           const way = [];
           let t = back.get(GOAL);
-          const to = goals.get(Math.floor(t / 8)).to;
+          const goal = goals.get(Math.floor(t / 8));
           for (; t >= 0; t = back.get(t)) way.push(Math.floor(t / 8));
-          return { way: way.reverse(), from: -2 - t, to };
+          const start = starts[-2 - t];
+          return { way: way.reverse(), from: start.from, to: goal.to, vias: [start.via, goal.via] };
         }
         const n = Math.floor(s / 8), came = s % 8, g = best.get(s);
         if (goals.has(n)) reach(GOAL, g + goals.get(n).cost, s, b);
@@ -496,10 +533,13 @@ function skinGrid(built, key, list, ends) {
     A.took(leadsA[found.from].way);
     B.took(leadsB[found.to].way);
     const nodes = [{ p: A.pos.clone(), up: null }, { p: leadsA[found.from].p, up: null }];
+    const [outA, outB] = found.vias;                   // where it comes out of a tight place at each end, if it lies in one
+    if (outA) nodes.push({ p: outA, up: null });
     for (const n of found.way) {
       const { at, up } = cube(n);
       if (at.distanceTo(nodes.at(-1).p) > 0.03) nodes.push({ p: at, up });
     }
+    if (outB) nodes.push({ p: outB, up: null });
     nodes.push({ p: leadsB[found.to].p, up: null }, { p: B.pos.clone(), up: null });
     const { points, runs } = rounded(straighten(nodes), p => room(p) > -0.03);
     for (const p of densify(points, 0.1)) {            // later cables run beside this one, not on top of it
