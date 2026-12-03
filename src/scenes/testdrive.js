@@ -100,7 +100,7 @@ import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
 import { createGrab, GRAB } from '../sim/grab.js';
-import { createPower, heatOf, POWER } from '../sim/power.js';
+import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
 import { createRunner, SQUARE } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
@@ -237,12 +237,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     honking: false,                                   // the horn button was held last step (a honk comes when it goes down)
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
     lean: 0, movedAt: -Infinity,                      // steps the robot has leaned far over in a row (lean.js); the last step its wheels or boosters were driven
-    heavyAt: -Infinity, then: [], whyAt: Infinity,    // when Hannes last said "too heavy" or "it leans"; the lines he says next (its why …), the first at step whyAt
+    heavyAt: -Infinity, then: [], whyAt: Infinity,    // when Hannes last said "too heavy" or "it leans"; the lines he says next (its why …: { key, …options }), the first at step whyAt
     faint: 0, shine: 1,                               // steps a part has worked badly on its power; how bright the robot's lights are (0–1)
     glows: 0,                                         // hot parts glowing in the last frame
   };
   const saidAt = new Map();                             // the consequences Hannes has explained → the step he last did
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
+  const noSource = needsBattery(built.robot);           // parts that use power, but no power source at all
   const last = new Vector3().copy(bot.main.translation());
 
   /** The screen point of world point p (written into out, an { x, y } object), or null when it is behind the camera. */
@@ -275,7 +276,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (dead && !warned.has(kind)) {
       warned.add(kind);
       // no wheel at all gets power: the robot can't go anywhere – he hears that even from a calm Hannes (D-089)
-      hannes.say('warning', NO_POWER[kind], { icon: 'plug', target: plugTarget(dead.n), loud: kind === 'wheel' && !live });
+      const loud = kind === 'wheel' && !live;
+      hannes.say('warning', NO_POWER[kind], { icon: 'plug', target: plugTarget(dead.n), loud });
+      // a robot without any power source has no wire to fix: a moment later he says what is really missing, his line
+      // running to the way back to the workshop
+      if (noSource && !warned.has('battery')) {
+        warned.add('battery');
+        whyNext(state.tick, [{ key: 'goalBattery', icon: 'battery', loud, target: pointAt(document.getElementById('back')) }]);
+      }
     }
     return live;
   }
@@ -412,9 +420,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (tick - (saidAt.get(key) ?? -Infinity) < WHY.again) return false;
     saidAt.set(key, tick);
     hannes.say(level, key, options);
-    state.then = [why].flat();
-    state.whyAt = tick + WHY.after;
+    whyNext(tick, [why].flat().map(line => ({ key: line, icon: 'bulb' })));
     return true;
+  }
+
+  /** The lines Hannes says next (each { key, …its options }, said as tips), the first a moment (WHY.after) after step `tick`. */
+  function whyNext(tick, lines) {
+    state.then = lines;
+    state.whyAt = tick + WHY.after;
   }
 
   /**
@@ -431,7 +444,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (lifting) state.lifted++;
     state.strain = strain(state.strain, { lifting, behind: lifting ? limbs.behind(j.key) : 0, up });
     if (tick >= state.whyAt) {
-      hannes.say('tip', state.then.shift(), { icon: 'bulb' });
+      const { key, ...options } = state.then.shift();
+      hannes.say('tip', key, options);
       state.whyAt = state.then.length ? tick + WHY.after : Infinity;
     }
     if (state.strain < STRAIN.ticks) return lifting;
@@ -499,7 +513,17 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.faint = worst ? state.faint + 1 : 0;
     if (state.faint !== SAG_TICKS) return;
     feel('sag');
-    tell(tick, POWER_SAYS[worst.state], worst.n);
+    tell(tick, POWER_SAYS[worst.state], worst.n, faintWhy(worst));
+  }
+
+  /**
+   * The true why of part u working badly on its power ('sag' or 'weak'). A sag on a solar cell: it gives only a little
+   * at a time (the car base's motor alone asks more of it); any other source sags only when several parts drink from
+   * it at once (no part asks more than a battery gives – a unit test keeps it so).
+   */
+  function faintWhy(u) {
+    const solar = u.state === 'sag' && u.from.some(s => s.live && s.light && s.load > s.capacity);
+    return solar ? 'powerSagSolar' : POWER_SAYS[u.state].why;
   }
 
   const shakers = new Map();                          // the drawn pieces that shake with each servo (its disk and all on it)

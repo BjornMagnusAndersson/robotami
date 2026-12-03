@@ -4,6 +4,7 @@
    chosen, Hannes suggests the next thing to build from what the robot
    lacks – one idea at a time, in this order:
      it tips (the weight view says)  → get its balance right (goalBalance)
+     a part uses power, no source    → put a battery on (goalBattery)
      no arm yet                      → put an arm on (goalArm)
      no tool on an arm's end         → put a claw on its end (goalTool)
      a part that uses power, no wire → wire it in Víra (goalWire)
@@ -18,7 +19,7 @@
    keeps tipping. Seconds come in from the screen; no clock here.
    --------------------------------------------------------------- */
 import { PARTS, tabOf } from '../parts/registry.js';
-import { needsPower, poweredParts } from '../sim/power.js';
+import { needsBattery, needsPower, poweredParts } from '../sim/power.js';
 import { branchOf } from './edit.js';
 
 export const TIP_WAIT = 20;              // seconds without a change before Hannes says the robot would tip
@@ -31,11 +32,12 @@ export const isArm = def => tabOf(def) === 'arm' && !Object.keys(def.links).leng
  * says it tips over (balanceOf in balance.js). Parts this game doesn't know are left out.
  * @param {SavedRobot} robot
  * @param {boolean} [tips]
- * @returns {'goalBalance' | 'goalArm' | 'goalTool' | 'goalWire' | 'goalDrive'}
+ * @returns {'goalBalance' | 'goalBattery' | 'goalArm' | 'goalTool' | 'goalWire' | 'goalDrive'}
  */
 export function nextGoal(robot, tips = false) {
   if (tips) return 'goalBalance';
   const parts = robot.parts.map(p => ({ n: p.n, def: PARTS.get(p.part) })).filter(p => p.def);
+  if (needsBattery(robot)) return 'goalBattery';
   const arms = parts.filter(p => isArm(p.def));
   if (!arms.length) return 'goalArm';
   const onArms = new Set(arms.flatMap(a => [...branchOf(robot, a.n)]));

@@ -9,6 +9,13 @@ test('every tip key is something Hannes can say', () => {
   for (const key of Object.keys(TIPS)) assert.ok(T.hannesSays[key], key);
 });
 
+test('every line Hannes says is at most 7 words (dashes and signs are not words)', () => {
+  for (const [key, line] of Object.entries(T.hannesSays)) {
+    const words = line.split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
+    assert.ok(words <= 7, `${key}: "${line}" is ${words} words`);
+  }
+});
+
 test('an unasked tip comes once per session', () => {
   const help = freshHelp(), session = startSession(help);
   assert.equal(mayTip(help, session, 'buildTip', 0, false), true);

@@ -19,7 +19,9 @@ import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { createLimbs } from '../../src/sim/limbs.js';
 import { createBoosters } from '../../src/sim/boost.js';
-import { createPower, heatOf, POWER } from '../../src/sim/power.js';
+import { createPower, heatOf, needsBattery, POWER } from '../../src/sim/power.js';
+import { newRobot } from '../../src/workshop/garage.js';
+import { addPart } from '../../src/workshop/edit.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 
 /** A robot for the model alone: `sources` and `users` are part ids (numbered 1, 2 … in that order), wires = [from, to] pairs. */
@@ -228,6 +230,23 @@ test('the solar cell never runs down in the light, runs down in the shade and wa
   assert.deepEqual(shade, ['empty']);
   for (let i = 0; i < 600; i++) { power.step(() => 0, 0); assert.equal(power.events.length, 0, 'no light, no filling'); }
   assert.ok(run(power, 200, []).includes('awake 1'), 'back in the light it wakes');
+});
+
+test('Hannes’s sag whys are true: no part asks more than a battery gives, so a battery sags only with several parts on it; a solar cell sags with the car base alone', () => {
+  const all = PARTS.all(), batteries = all.filter(d => d.power === 'source' && !d.light);
+  const most = Math.max(...all.map(d => d.draw));
+  for (const b of batteries) assert.ok(most <= b.capacity, `${b.id} gives ${b.capacity} at once; the hungriest part asks ${most}`);
+  const power = createPower(robotOf(['power-solar'], ['chassis-car3'], [[1, 2]]));
+  power.step(() => 1);
+  assert.equal(power.users[0].state, 'sag', 'one car base on a solar cell sags: the cell is too weak, not too many drinking');
+});
+
+test('a robot needs a battery when a part uses power and it has no power source at all (a new robot from the garage on a car base)', () => {
+  const car = newRobot('chassis-car3', { id: 'r', name: 'r' });
+  assert.equal(needsBattery(car), true, 'a car base and a brain: the car’s motor has nothing to draw from');
+  assert.equal(needsBattery(addPart(car, { part: 'power-aa', on: [1, 'back'] }).robot), false, 'with a battery box on');
+  assert.equal(needsBattery(newRobot('chassis-plate', { id: 'p', name: 'p' })), false, 'a plate and a brain use no power');
+  assert.equal(needsBattery(starterRobot()), false);
 });
 
 test('the burst block gives a great deal at once for a moment, then fills up again in seconds', () => {

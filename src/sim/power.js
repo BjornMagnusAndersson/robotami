@@ -50,6 +50,16 @@ const ALWAYS = new Set(['light', 'sensor']);   // parts that work whenever they 
 export const needsPower = def => def.power !== 'none' && def.power !== 'source';
 
 /**
+ * True when a robot has a part that needs power but no power source at all: nothing of it can work until a battery is
+ * put on – there is nothing to lay a wire from. Parts this game doesn't know are left out.
+ * @param {SavedRobot} robot
+ */
+export function needsBattery(robot) {
+  const defs = robot.parts.map(p => PARTS.get(p.part)).filter(Boolean);
+  return defs.some(needsPower) && !defs.some(def => def.power === 'source');
+}
+
+/**
  * The numbers (n) of the parts of a robot that need power and have a wire from a power source.
  * `wires` are the wires that are plugged in (the robot's own list unless some are unplugged).
  */
