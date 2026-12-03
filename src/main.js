@@ -149,7 +149,7 @@ async function boot() {
   applySettings(game.state.settings);
   applyFont(game.state.settings.font);
   setupMenu(game);
-  const hannes = createHannes({ game, reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
+  const hannes = createHannes({ game, calm, onSay: level => play(HANNES_SOUND[level]) });
   loadPhysics();                                        // the physics engine downloads meanwhile (the test hall needs it)
 
   const switches = takeSwitches();
@@ -216,7 +216,7 @@ async function boot() {
   progress('graphics');
   const warmed = newPipeline(k => progress('graphics', 0.95 * k));
   const modes = createModes();                          // one workshop mode at a time (paint, build, wires, garage)
-  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes });
+  const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes, calm });
   const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
 
   /**

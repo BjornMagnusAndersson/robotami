@@ -96,18 +96,17 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
 /**
  * Build Hannes and put him on the page (hidden until his first message, or at once while he rests).
- * game: { state (its `help`), persist() }. reducedMotion: true keeps him still (no turning rings, no flying letters).
+ * game: { state (its `help`), persist() }. calm(): true while motion should be calm (the game's one test, main.js) –
+ * then he keeps still (no turning rings, no flying letters).
  * onSay(level): called for every message, so sounds can be played for it.
  * Returns { say, tip, did, hide, update, connect }.
- * @param {{ game: Game, reducedMotion?: boolean, onSay?: (level: string) => void }} options
+ * @param {{ game: Game, calm: () => boolean, onSay?: (level: string) => void }} options
  */
-export function createHannes({ game, reducedMotion = false, onSay = null }) {
-  const calm = reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function createHannes({ game, calm, onSay = null }) {
   const help = game.state.help, session = startSession(help);
   const root = document.createElement('div');
   root.id = 'hannes';
   root.hidden = true;
-  root.classList.toggle('calm', calm);
   root.innerHTML = `
 <div class="h-who"><button id="hannesOrb" class="h-ball-button" aria-label="${T.hannes}">${ORB}</button>
 <button id="hannesName" class="h-tag"><span class="h-name">${T.hannesMeaning.map(w => `<span class="h-word"><b>${w[0]}</b><span class="h-dot">.</span><span class="h-rest">${w.slice(1)}</span></span>`).join('')}</span></button></div>
@@ -116,7 +115,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
   document.getElementById('stage').after(root);
   // his callout line is a layer of its own: it lies over the workshop's panels (he points at things in them), which
   // his chip and orb stay under
-  root.insertAdjacentHTML('afterend', `<svg id="hannesLine" class="${calm ? 'calm' : ''}" aria-hidden="true"><line class="h-glow"/><line class="h-beam"/><circle class="h-from" r="3.5"/><circle class="h-ping" r="15"/><circle class="h-dot" r="6"/></svg>`);
+  root.insertAdjacentHTML('afterend', `<svg id="hannesLine" aria-hidden="true"><line class="h-glow"/><line class="h-beam"/><circle class="h-from" r="3.5"/><circle class="h-ping" r="15"/><circle class="h-dot" r="6"/></svg>`);
   const callout = /** @type {SVGSVGElement} */ (root.nextElementSibling);
 
   const orbButton = root.querySelector('#hannesOrb'), nameButton = root.querySelector('#hannesName');
@@ -232,7 +231,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
   function fold() {
     hide();
     clearTimeout(nextTimer);
-    if (calm) return;
+    if (calm()) return;
     chip.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-150px) scale(.15)' }],
       { duration: 240, easing: 'cubic-bezier(.5, 0, .9, .4)' });
     replay(orb, 'pulse');
@@ -303,9 +302,14 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
     nextTimer = window.setTimeout(() => { if (problem) show(problem); else explainNow(); }, WAKE_MS);
   }
 
-  /** Every frame: follow a rest the grown-up menu set; move the callout line from the nearest edge of the chip to the target. */
+  /**
+   * Every frame: follow a rest the grown-up menu set and calm motion (set there or on the device); move the callout
+   * line from the nearest edge of the chip to the target.
+   */
   function update() {
     if (help.rest !== resting) showRest();
+    const still = calm();
+    if (still !== root.classList.contains('calm')) { root.classList.toggle('calm', still); callout.classList.toggle('calm', still); }
     if (!aim) return;
     const p = aim(point);
     if (!p) { showLine(false); return; }
@@ -324,7 +328,7 @@ export function createHannes({ game, reducedMotion = false, onSay = null }) {
     const open = root.classList.toggle('open');
     nameButton.setAttribute('aria-expanded', open);
     nameButton.setAttribute('aria-label', open ? T.hannesMeaning.join(' ') : T.hannes);
-    if (calm) return;
+    if (calm()) return;
     words.forEach((word, i) => {
       const after = word.getBoundingClientRect();
       word.animate(

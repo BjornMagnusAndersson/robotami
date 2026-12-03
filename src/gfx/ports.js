@@ -9,15 +9,28 @@
    (see src/ui/wires.js).
    Each marker hangs in the node of the body its part moves with, so it
    goes wherever the part goes, and is freed with the robot.
+   Markers are drawn last, over everything (the robot, its cables, the
+   bay), so no camera angle hides one; a marker whose port points away
+   from the camera (round the back of the robot) is dimmer, so front and
+   back still read. With calm motion the no-wire blink holds on amber.
    --------------------------------------------------------------- */
 import { Group, Sprite, SpriteNodeMaterial, MeshStandardNodeMaterial, AdditiveBlending, Vector3 } from 'three/webgpu';
-import { color, float, uv, time, sin, mix } from 'three/tsl';
+import { color, float, uv, sin, mix, smoothstep, vec4, modelWorldMatrix, cameraPosition, positionWorld } from 'three/tsl';
 import { lathe, roundCylinder } from './shapes.js';
+import { motionTime, lively } from './motion.js';
 import { needsPower } from '../sim/power.js';
 
 export const GOLD = 0xffc247, CYAN = 0x3fd8ff, AMBER = 0xffa526;
 const UP = new Vector3(0, 1, 0);
-const blinking = sin(time.mul(2.2)).mul(0.5).add(0.5).pow(2);       // 0 … 1 and back about every three seconds
+const BEHIND = 0.4;                    // how bright a marker round the back of the robot is (1 = facing the camera)
+const ON_TOP = 10;                     // markers are drawn after everything else (renderOrder)
+// 0 … 1 and back about every three seconds; with calm motion it holds at 1 (amber)
+const blinking = mix(float(1), sin(motionTime.mul(2.2)).mul(0.5).add(0.5).pow(2), lively);
+// 1 where the marker's port points towards the camera, down to BEHIND where it points away (its +Y is out of the port)
+const facing = mix(float(BEHIND), float(1),
+  smoothstep(-0.2, 0.2, modelWorldMatrix.mul(vec4(0, 1, 0, 0)).xyz.normalize().dot(cameraPosition.sub(positionWorld).normalize())));
+// a marker's materials: drawn over everything (no depth test), so nothing in front of it hides it
+const OVER = { transparent: true, depthTest: false, depthWrite: false };
 
 const materials = new Map();
 /** One material per key, made the first time it is asked for. */
@@ -28,16 +41,16 @@ const tint = hex => (hex === AMBER ? mix(color(CYAN), color(AMBER), blinking) : 
 
 /** The ring and pin of a marker, glowing in the port's colour. */
 const lit = hex => cached('lit:' + hex, () => {
-  const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.4 });
-  m.emissiveNode = tint(hex).mul(hex === AMBER ? blinking.mul(2).add(3) : 3);
+  const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.4, ...OVER });
+  m.emissiveNode = tint(hex).mul(hex === AMBER ? blinking.mul(2).add(3) : 3).mul(facing);
   return m;
 });
 
 /** A soft round glow round a port that always faces the eye. */
 const halo = hex => cached('halo:' + hex, () => {
-  const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
+  const m = new SpriteNodeMaterial({ ...OVER, blending: AdditiveBlending });
   m.colorNode = tint(hex).mul(3);
-  m.opacityNode = float(1).sub(uv().sub(0.5).length().mul(2)).clamp().pow(2).mul(hex === AMBER ? blinking.mul(0.5).add(0.4) : 0.55);
+  m.opacityNode = float(1).sub(uv().sub(0.5).length().mul(2)).clamp().pow(2).mul(hex === AMBER ? blinking.mul(0.5).add(0.4) : 0.55).mul(facing);
   return m;
 });
 
@@ -62,7 +75,8 @@ export function createPorts(built) {
     glowing.scale.setScalar(1.8);
     glowing.position.y = 0.2;
     group.add(ring, pin, glowing);
-    group.traverse(o => { o.raycast = () => {}; o.castShadow = false; });   // never what a finger points at
+    // never what a finger points at; drawn last, and never left out for being near the edge of the view
+    group.traverse(o => { o.raycast = () => {}; o.castShadow = false; o.renderOrder = ON_TOP; o.frustumCulled = false; });
     // the port in the body's own frame (body frames are plain shifts), turned so +Y points out of it
     group.position.set(...p.def.port).applyMatrix4(p.matrix).sub(new Vector3().setFromMatrixPosition(body.frame));
     group.quaternion.setFromUnitVectors(UP, new Vector3(...p.def.portDir).transformDirection(p.matrix));
