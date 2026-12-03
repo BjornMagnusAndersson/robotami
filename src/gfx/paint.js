@@ -7,9 +7,10 @@
    --------------------------------------------------------------- */
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
-  normalView, normalViewGeometry, positionGeometry, positionViewDirection, hash, vec2, vec3, float, floor, fract, dot, color, time, mix, step, smoothstep,
+  normalView, normalViewGeometry, positionGeometry, positionViewDirection, hash, vec2, vec3, float, floor, fract, dot, color, mix, step, smoothstep,
   mx_noise_float, materialEmissive, uv, userData,
 } from 'three/tsl';
+import { lively, motionTime as time } from './motion.js';   // every paint that moves by itself stands still with calm motion
 
 /**
  * Gem colours: candy paint over metal. The last row are special finishes that arrive as gifts
@@ -178,22 +179,23 @@ export const pulse = hex => cached('pulse:' + hex, () => {
 export const chase = (hex, pitch = 0.4) => cached(`chase:${hex}:${pitch}`, () => {
   const m = new MeshStandardNodeMaterial({ color: 0x000000, emissive: hex, emissiveIntensity: 6, roughness: 0.3 });
   const wave = positionGeometry.x.div(pitch).round().mul(1.25).sub(time.mul(5)).sin().mul(0.5).add(0.5).pow(3);
-  m.emissiveNode = materialEmissive.mul(wave.add(0.12));
+  m.emissiveNode = materialEmissive.mul(mix(float(0.6), wave, lively).add(0.12));           // calm motion: every lamp shines steadily
   return m;
 });
 
 /**
  * The face of an eye screen: two round eyes of light with dark pupils and a glint, on a w × h screen (units; drawn on
- * a shape's 0–1 picture coordinates). They blink now and then, wander a little by themselves, and look the way the
+ * a shape's 0–1 picture coordinates). They blink now and then, wander a little by themselves (with calm motion they
+ * are open and look straight ahead), and look the way the
  * mesh's own userData.gaze says (a Vector2 from −1 to 1: x = to the screen's own +X side, y = up) – so each screen
  * looks its own way with one shared material. The colour is the material's own glow colour, like chase().
  */
 export const eyes = (hex, w, h) => cached(`eyes:${hex}:${w}:${h}`, () => {
   const m = new MeshStandardNodeMaterial({ color: 0x000000, emissive: hex, emissiveIntensity: 2.2, roughness: 0.3 });
   const p = uv().sub(0.5).mul(vec2(w, h));
-  const wander = vec2(time.mul(0.63).sin().mul(time.mul(0.21).add(1).sin()), time.mul(0.47).add(2).sin().mul(0.6)).mul(0.4);
-  const look = /** @type {any} */ (userData('gaze', 'vec2')).add(wander).clamp(-1, 1).mul(vec2(0.075, 0.06));
-  const blink = smoothstep(0.93, 0.985, fract(time.div(3.7)).sub(0.5).abs().mul(2));          // 1 for a moment every 3.7 s
+  const wander = vec2(time.mul(0.63).sin().mul(time.mul(0.21).add(1).sin()), time.mul(0.47).sin().mul(0.6)).mul(0.4);
+  const look = /** @type {any} */ (userData('gaze', 'vec2')).mul(lively).add(wander).clamp(-1, 1).mul(vec2(0.075, 0.06));
+  const blink = smoothstep(0.93, 0.985, float(1).sub(fract(time.div(3.7)).sub(0.5).abs().mul(2)));   // 1 for a moment every 3.7 s (open at time 0: calm motion)
   const open = float(1).sub(blink.mul(0.9));
   /** One eye, its middle x units from the screen's: the lit round, the dark pupil where it looks, a glint on the pupil. */
   const eye = x => {
