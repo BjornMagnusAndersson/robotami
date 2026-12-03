@@ -42,8 +42,17 @@ test('a tool anywhere but on an arm does not count; a new base with a brain want
   assert.equal(nextGoal({ ...fresh, parts: [...fresh.parts, { n: 99, part: 'part-from-the-future', on: [1, 'top'] }] }), 'goalArm', 'unknown parts are left out');
 });
 
+test('a robot whose parts need power but has no power source: a battery first (there is nothing to lay a wire from)', () => {
+  const car = newRobot('chassis-car3', { id: 'r', name: 'r' });
+  assert.equal(nextGoal(car), 'goalBattery', 'a new car from the garage: its motor needs a battery, not a wire');
+  const { robot } = addPart(car, { part: 'power-aa', on: [1, 'back'] });
+  assert.equal(nextGoal(robot), 'goalArm', 'with a battery box on: the next idea');
+  assert.equal(nextGoal(addPart(newRobot('chassis-plate', { id: 'p', name: 'p' }), { part: 'servo-disk', on: [1, 'top-front'] }).robot), 'goalBattery', 'a plate with a servo');
+  assert.equal(nextGoal(car, true), 'goalBalance', 'a robot that tips: its balance still comes first');
+});
+
 test('every goal is something Hannes can say, in at most 7 words', () => {
-  for (const key of ['goalBalance', 'goalArm', 'goalTool', 'goalWire', 'goalDrive']) {
+  for (const key of ['goalBalance', 'goalBattery', 'goalArm', 'goalTool', 'goalWire', 'goalDrive']) {
     const line = T.hannesSays[key];
     assert.ok(line && line.split(/\s+/).filter(w => /\p{L}/u.test(w)).length <= 7, `${key}: "${line}"`);
   }

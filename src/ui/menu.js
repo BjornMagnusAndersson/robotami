@@ -6,7 +6,8 @@
    loudness, vibration, the reading font, Hannes's help, backup
    export/import, the error log (copy / clear), Námsferill (the
    learning report, src/ui/report.js: it opens over the menu, and
-   back) and how to install on the iPad.
+   back), Leyfi (the licences of what others made, src/ui/licences.js:
+   the same way) and how to install on the iPad.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { backupText, readBackup } from '../core/save.js';
@@ -17,6 +18,7 @@ import { applySettings, canVibrate, feel } from '../core/feel.js';
 import { applyFont } from '../core/fonts.js';
 import { createGate } from './gate.js';
 import { createReport } from './report.js';
+import { createLicences } from './licences.js';
 
 const HOLD_MS = 1000;
 
@@ -60,6 +62,8 @@ export function setupMenu(game) {
   const showSettings = setupSettings(game);
   const report = createReport({ toast, download, onClose: () => { menu.hidden = false; } });
   $('reportOpen').addEventListener('click', () => { menu.hidden = true; report.open(); });
+  const licences = createLicences({ onClose: () => { menu.hidden = false; } });
+  $('licencesOpen').addEventListener('click', () => { menu.hidden = true; licences.open(); });
 
   /** Fill in the menu's live parts and show it. */
   function open() {

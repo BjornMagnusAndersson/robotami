@@ -95,7 +95,7 @@ export const IDEAS = {
   },
   powerShare: {
     opens: ['powerFuse', 'powerSag'],
-    hints: ['powerFuseWhy', 'powerSagWhy'],
+    hints: ['powerFuseWhy', 'powerSagWhy', 'powerSagSolar'],
     suggests: { powerFuseWhy: ['bigger', 'second'] },
     base: (f, by) => {
       const limit = by === 'powerFuse' ? POWER.trip : 1;
@@ -106,7 +106,7 @@ export const IDEAS = {
   },
   wire: {
     opens: ['noPowerWheels', 'noPowerArm', 'noPowerClaw', 'noPowerBoost', 'needWireWheels', 'needWireArm', 'needWireClaw', 'needWire'],
-    hints: ['noPowerWheels', 'noPowerArm', 'noPowerClaw', 'noPowerBoost', 'needWireWheels', 'needWireArm', 'needWireClaw', 'needWire', 'goalWire'],
+    hints: ['noPowerWheels', 'noPowerArm', 'noPowerClaw', 'noPowerBoost', 'needWireWheels', 'needWireArm', 'needWireClaw', 'needWire', 'goalWire', 'goalBattery'],
     base: f => (f.unpowered.length ? { u: f.unpowered } : null),
     fix: (b, f) => (b.u.some(n => f.users.includes(n)) && !b.u.some(n => f.unpowered.includes(n)) ? 'wired' : ''),
   },

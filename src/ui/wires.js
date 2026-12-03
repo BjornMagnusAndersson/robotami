@@ -17,7 +17,10 @@
      saved, undoable, the robot built again.
    In the whole workshop (any mode) the cables are drawn on the robot,
    and a part that needs power but has no wire blinks amber at its
-   port; when wiring opens, Hannes points at the first such part.
+   port; when wiring opens, Hannes points at the first such part – or,
+   when the robot has no power source at all (nothing to wire from),
+   says a battery goes on first, pointing at "Búið" (the way out to
+   the build screen).
    The page shows the robot's wire count (#wires[data-wires]) and each
    port ring's part, kind and wire count (data-n, data-kind, data-wired).
    Styles in wires.css.
@@ -35,7 +38,8 @@ import { createPorts } from '../gfx/ports.js';
 import { hologram } from '../gfx/holo.js';
 import { createBurst } from '../gfx/burst.js';
 import { span } from '../parts/wires.js';
-import { poweredParts, needsPower } from '../sim/power.js';
+import { poweredParts, needsPower, needsBattery } from '../sim/power.js';
+import { pointAt } from './hannes.js';
 
 const TAP_PX = 12, TAP_MS = 500;       // a finger that moves less and lifts sooner than this tapped
 const HIT = 48;                        // a finger this close (pixels) to a port's middle is on it (its ring is 96 wide)
@@ -50,7 +54,7 @@ const UP = new Vector3(0, 1, 0);
 /**
  * Build wiring mode and wire it up. bench: the workbench; shop: the shop scene (turn, assembling, scene); camera and
  * orbit: the shop's camera and its control; hannes: the helper; modes: one mode at a time (modes.js); row: the
- * workshop's button row (the "Víra" button goes just before "Mála"). Returns { later(), update(dt) }: call update every frame in the
+ * workshop's button row (the "Víra" button goes just before "Mála"). Returns { explain(), later(), update(dt) }: call update every frame in the
  * workshop. (It closes through modes, like every workshop mode.)
  */
 export function createWiring({ bench, shop, camera, orbit, hannes, modes, row }) {
@@ -321,13 +325,25 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     const target = orbit.controls.target, away = camera.position.distanceTo(target);
     const closer = Math.max(cover() / FILL, orbit.controls.minDistance / away);
     if (closer < 0.95) orbit.zoomTo(away * closer);
-    // Hannes points at the first part without power – or, the first time, says how wiring works
-    const first = rings.find(r => missing.has(r.n))?.n;
-    if (first) {
-      /** Where the port of that part is on the screen now (its ring), or null while it can't be seen or has a wire. */
-      const there = out => { const r = rings.find(q => q.n === first && q.kind === 'in'); return r?.seen && r.el.classList.contains('dead') ? Object.assign(out, { x: r.x, y: r.y }) : null; };
-      hannes.say('tip', NEED[bench.built.parts.find(p => p.n === first).def.power] ?? 'needWire', { icon: 'plug', target: there });
-    } else if (!hannes.tip('tip', 'wireTip', { icon: 'plug' })) play('beep');
+    // Hannes says what is missing – or, the first time, how wiring works
+    const need = missingNow();
+    if (need) hannes.say(need.level, need.key, need);
+    else if (!hannes.tip('tip', 'wireTip', { icon: 'plug' })) play('beep');
+  }
+
+  /**
+   * What is missing for the robot's power, as Hannes says it (pointing at where to fix it), or null when nothing is:
+   * no power source at all → put a battery on (his line runs to "Búið", the way out to the build screen); else the first part without a wire
+   * (his line runs to its port).
+   * @returns {Said | null}
+   */
+  function missingNow() {
+    if (needsBattery(bench.built.robot)) return { level: 'tip', key: 'goalBattery', icon: 'battery', target: pointAt(openButton) };
+    const missing = unwired(), first = rings.find(r => missing.has(r.n))?.n;
+    if (first === undefined) return null;
+    /** Where the port of that part is on the screen now (its ring), or null while it can't be seen or has a wire. */
+    const there = out => { const r = rings.find(q => q.n === first && q.kind === 'in'); return r?.seen && r.el.classList.contains('dead') ? Object.assign(out, { x: r.x, y: r.y }) : null; };
+    return { level: 'tip', key: NEED[bench.built.parts.find(p => p.n === first).def.power] ?? 'needWire', icon: 'plug', target: there };
   }
 
   openButton.addEventListener('click', () => setOpen(!open));
@@ -378,6 +394,8 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   openButton.innerHTML = iconSvg('plug') + T.wires;
 
   return /** @satisfies {Sealed} */ ({
+    /** What Hannes says when asked in wiring mode: what is missing for the robot's power (see missingNow), else how wiring works. */
+    explain: () => missingNow() ?? { level: 'info', key: 'wireTip', icon: 'plug' },
     /** What wiring draws in the shop, also while it is hidden (made ready on the GPU ahead: main.js). */
     later: () => [...cables.objects, ...ports.objects, sparks.sprite],
     /**

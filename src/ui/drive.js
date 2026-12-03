@@ -63,8 +63,8 @@ function blockIcon(block) {
  * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button, onTidy() by the tidy-up
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
  * in the picker (0, 1 …).
- * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), boosters(count),
- * horns(count), air(level), plugs(count), placePlug(i, point | null, plugged), cells(levels), cell(i, orka, load, state) }:
+ * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
+ * boosters(count), horns(count), air(level), plugs(count), placePlug(i, point | null, plugged), cells(levels), cell(i, orka, load, state) }:
  * input = { forward, turn, arm, claw } from -1 to 1 and boost and horn (0 or 1), kept up to date while buttons are
  * held (the game reads it every physics step).
  */
@@ -77,7 +77,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   <button id="dance" class="word" aria-pressed="false">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
   <svg id="nowBlock" class="icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
   ${holdButton('boost', 'jet')}${holdButton('horn', 'horn')}
-  <span class="cap">${T.drive.arm}</span><span class="cap">${T.drive.claw}</span>
+  <span class="cap" data-limb="arm">${T.drive.arm}</span><span class="cap" data-limb="claw">${T.drive.claw}</span>
   ${holdButton('armUp', 'armUp')}${holdButton('open', 'clawOpen')}
   ${holdButton('armDown', 'armDown')}${holdButton('close', 'clawClose')}
   <div id="servos" role="group" aria-label="${T.drive.servo}" hidden></div>
@@ -243,6 +243,15 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       c.load.style.transform = `scaleX(${l / STEPS})`;
     },
 
+    /**
+     * Show the arm buttons and their caption only for a robot with an arm joint (arms > 0: a servo or turntable), the
+     * claw's only for one with a claw (claws > 0) – else they would do nothing. Their places stay empty, so nothing
+     * else moves.
+     */
+    limbs(arms, claws) {
+      for (const el of root.querySelectorAll('[data-limb=arm], [data-hold=armUp], [data-hold=armDown]')) el.classList.toggle('gone', arms < 1);
+      for (const el of root.querySelectorAll('[data-limb=claw], [data-hold=open], [data-hold=close]')) el.classList.toggle('gone', claws < 1);
+    },
     /** Show the boost button for a robot with boosters (count > 0), or take it away. */
     boosters(count) { boost.hidden = count < 1; },
     /** Show the horn button for a robot with horns (count > 0), or take it away. */

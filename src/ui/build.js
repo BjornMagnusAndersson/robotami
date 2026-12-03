@@ -88,7 +88,7 @@ const FIRST_TAB = 'arm';              // the tab the tray opens on (servos and a
 // each tab's icon (TABS in src/parts/registry.js; its name is T.tabs, its colour .f-<tab> in build.css)
 const TAB_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', arm: 'arm', tool: 'clawOpen', sensor: 'glow', look: 'star' };
 // Hannes's next goals (goal.js): the icon he shows with each, and the button his line points at
-const GOALS = { goalBalance: ['weight', '#weightOpen'], goalArm: ['arm', '#build [data-tab="arm"]'], goalTool: ['clawOpen', '#build [data-tab="tool"]'], goalWire: ['plug', '#wireOpen'], goalDrive: ['wheel', '#test'] };
+const GOALS = { goalBalance: ['weight', '#weightOpen'], goalBattery: ['battery', '#build [data-tab="power"]'], goalArm: ['arm', '#build [data-tab="arm"]'], goalTool: ['clawOpen', '#build [data-tab="tool"]'], goalWire: ['plug', '#wireOpen'], goalDrive: ['wheel', '#test'] };
 // why a change can't be made (whyNot and mirrorPart in edit.js; 'base' = the robot's first part): what Hannes says, with which icon
 const REASONS = { full: ['full', 'robot'], ports: ['ports', 'plug'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
 
@@ -292,7 +292,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   function weigh() {
     balance = balanceOf(bench.built);
     const { verdict } = balance.worst;
-    weighButton.querySelector('b').textContent = kilos(balance.mass);
+    weighButton.querySelector('b').textContent = `${Math.round(balance.mass)} kg`;   // whole kilos for a 2nd-grader (true to the nearest kilo)
     weighButton.dataset.verdict = verdict;
     state('weight', open && weighing ? verdict : null);
     if (open && weighing) weightView.show(bench.built, balance); else weightView.clear();
