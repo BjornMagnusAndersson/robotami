@@ -266,7 +266,7 @@ export function createLearner({ mind, line, now }) {
 
   return /** @satisfies {Sealed} */ ({
     /**
-     * The robot on the pad was built: id, its facts (factsOf), and why – 'change' (his edit), 'undo', or 'show' (put
+     * The robot on the pad was built: id, its facts (robotFacts), and why – 'change' (his edit), 'undo', or 'show' (put
      * on the pad: the start, the garage). A change is checked against the open episodes, counts towards a
      * build → test → change loop, notes new parts, experiments (an arm turned to lift) and a goal done.
      * @param {string} id

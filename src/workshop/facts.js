@@ -38,7 +38,7 @@ export function areaOf(hull) {
  * @param {Built} built
  * @param {ReturnType<typeof balanceOf>} [balance]
  */
-export function factsOf(built, balance = balanceOf(built)) {
+export function robotFacts(built, balance = balanceOf(built)) {
   const robot = built.robot, power = demandOf(robot), verdict = balance.worst.verdict;
   return {
     verdict,

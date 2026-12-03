@@ -74,7 +74,7 @@ import { partAt, partBox, createMarker } from '../workshop/select.js';
 import { createMotion, motionThere } from '../workshop/motion.js';
 import { nextGoal, isArm } from '../workshop/goal.js';
 import { balanceOf } from '../workshop/balance.js';
-import { factsOf } from '../workshop/facts.js';
+import { robotFacts } from '../workshop/facts.js';
 import { createWeightView } from '../workshop/weight.js';
 import { diary } from '../core/diary.js';
 
@@ -517,7 +517,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     if (motion.busy) { motion.clear(); state('motion', null); state('preview', null); }
     state('parts', bench.robot.parts.length);
     weigh(true);
-    diary.robot(bench.robot.id, factsOf(built, balance), why);
+    diary.robot(bench.robot.id, robotFacts(built, balance), why);
     if (!open) return;
     if (menuN !== null && !built.parts.some(p => p.n === menuN)) closeMenu();
     else if (menuN !== null) markMenu();
@@ -595,7 +595,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   state('parts', bench.robot.parts.length);
   fill();
   weigh();
-  diary.robot(bench.robot.id, factsOf(bench.built, balance), 'show');
+  diary.robot(bench.robot.id, robotFacts(bench.built, balance), 'show');
   refresh();
   openButton.innerHTML = `${icon('build')}<span>${T.build}</span>`;
   return /** @satisfies {Sealed} */ ({

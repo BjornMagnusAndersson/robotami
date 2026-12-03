@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
 import { createDiary, KINDS, robotChange, diaryFile, upgradeDiary, countsOf, mondayOf } from '../../src/core/diary.js';
-import { factsOf } from '../../src/workshop/facts.js';
+import { robotFacts } from '../../src/workshop/facts.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { removeWire, addWire } from '../../src/workshop/edit.js';
@@ -104,8 +104,8 @@ test('it stays small: 7 days in detail, 60 different notes a day (the rest count
   // a year of busy play (45 minutes, parts, Hannes's lines in the hall, a drive, a fix) on 4 days a week: under 30 KB;
   // the same every single day of the year stays well under 50 KB
   for (const [days, most] of [[[0, 2, 5, 6], 30_000], [[0, 1, 2, 3, 4, 5, 6], 50_000]]) {
-    const year = setup(), robot = starterRobot(), facts = factsOf(buildRobot(robot, () => {}));
-    const cutFacts = factsOf(buildRobot(removeWire(robot, 3, 1), () => {}));
+    const year = setup(), robot = starterRobot(), facts = robotFacts(buildRobot(robot, () => {}));
+    const cutFacts = robotFacts(buildRobot(removeWire(robot, 3, 1), () => {}));
     for (let d = 0; d < 365; d++, year.clock.pass(24 * 3600)) {
       if (!days.includes(d % 7)) continue;
       const y = year.diary;
@@ -350,12 +350,12 @@ test('the copy of the old diary goes after 60 days', () => {
 test('the learning watcher through the diary: a robot, a line in the hall, a fix – in today\'s line, kept after a restart', () => {
   const { diary, run, storage } = setup();
   const cut = removeWire(starterRobot(), 3, 1);
-  diary.robot('starter', factsOf(buildRobot(cut, () => {})), 'show');
+  diary.robot('starter', robotFacts(buildRobot(cut, () => {})), 'show');
   diary.opened('hall');
   diary.said('noPowerWheels');
   diary.closed('hall');
   diary.drive('starter', { seconds: 5, lift: 0 });
-  diary.robot('r1', factsOf(buildRobot(addWire(cut, 3, 1), () => {})), 'change');
+  diary.robot('r1', robotFacts(buildRobot(addWire(cut, 3, 1), () => {})), 'change');
   run();
   const again = createDiary({ storage, key: KEY, later: () => {} }).book();
   assert.deepEqual(again.days.at(-1).ep, [['wire', 'fixed', 'wired', 0, '', '', 'noPowerWheels']], 'fixed – no hint: the line was said but not shown');

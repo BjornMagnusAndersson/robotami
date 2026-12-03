@@ -67,7 +67,7 @@ h1 {
 #warmth i { display: block; height: 100%; width: calc(var(--k, 0) * 100%); background: var(--cyan-hi); box-shadow: 0 0 8px var(--cyan); transition: width .4s ease; }
 
 /* The grown-up's things and the toast lie over everything of the game – over Hannes's callout line too (hannes.css) */
-#gear, #gate, #menu, #toast, #fps { z-index: 2; }
+#gear, #gate, #menu, #report, #toast, #fps { z-index: 2; }
 
 /* Gear (grown-up menu): hold for 1 s, the ring fills while holding */
 #gear {
@@ -90,7 +90,7 @@ h1 {
   color: var(--cyan-hi); background: var(--panel); border-color: rgba(63, 216, 255, .5);
 }
 body[data-place] #zoom { display: grid; }
-body[data-show] #zoom, body:has(:is(#gate, #menu, #giftCard):not([hidden])) #zoom { display: none; }
+body[data-show] #zoom, body:has(:is(#gate, #menu, #report, #giftCard):not([hidden])) #zoom { display: none; }
 #zoom .icon { width: 58px; height: 58px; pointer-events: none; }
 
 /* Hologram panel: dark glass with gold corner brackets and faint scanlines */
@@ -127,16 +127,6 @@ body[data-show] #zoom, body:has(:is(#gate, #menu, #giftCard):not([hidden])) #zoo
 .small { font-size: 18px; opacity: .85; }
 pre { white-space: pre-wrap; font: 15px/1.4 ui-monospace, Menlo, monospace; max-height: 30vh; overflow: auto; margin: 0;
   padding: 12px; background: rgba(0, 0, 0, .3); border-radius: 6px; -webkit-user-select: text; user-select: text; }
-
-/* The play diary in the grown-up menu: a box per day (date, minutes, what he made, the stuck moments in amber) */
-#diaryDays { display: grid; gap: 10px; margin: 12px 0; }
-#diaryDays .day { padding: 12px 16px; background: rgba(0, 0, 0, .3); border-left: 3px solid var(--cyan); border-radius: 6px; font-size: 18px; line-height: 1.4; }
-#diaryDays h4 { margin: 0; font: 700 20px var(--title); color: var(--gold); }
-#diaryDays p { margin: 4px 0; }
-#diaryDays .stuck { margin-top: 8px; font-weight: 700; color: var(--warning); }
-#diaryDays ul { margin: 0; padding-left: 22px; }
-#diaryList { max-height: 22vh; }
-#diaryClear[data-sure] { color: var(--warning); border-color: var(--warning); }
 
 /* Toast: a short message that fades */
 #toast {

@@ -188,6 +188,19 @@
   .seg.fonts button { font-size: 19px; }
   .font-sample { font-size: 20px; }
   .row { gap: 10px; }
+  /* Námsferill (report.css): the whole screen inside the safe area; tiles two by two, a smaller ring */
+  #report { inset: var(--top) var(--edge) var(--low); font-size: 17px; }
+  .rp-wrap { padding: 14px 14px 32px; }
+  .rp-head h2 { font-size: 24px; }
+  .rp-close { min-width: 0; padding: 0 16px; font-size: 18px; }
+  .rp-tabs button { font-size: 19px; }
+  .rp-nav b { font-size: 18px; }
+  .rp-tiles { grid-template-columns: repeat(2, 1fr); }
+  .rp-ringbox { grid-template-columns: 130px 1fr; gap: 12px; }
+  .rp-ringbox svg { width: 130px; height: 130px; }
+  .rp-card { padding: 14px; }
+  .rp-story p { font-size: 18px; }
+  .rp-grid7 { grid-template-columns: minmax(88px, 1.6fr) repeat(7, 1fr); font-size: 13.5px; }
 
   /* the wipe between places */
   #veil b { font-size: clamp(32px, 9vw, 56px); }

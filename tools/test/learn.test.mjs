@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { buildRobot } from '../../src/parts/build.js';
-import { factsOf } from '../../src/workshop/facts.js';
+import { robotFacts } from '../../src/workshop/facts.js';
 import { addPart, addWire, removePart, removeWire, turnPart, freeSockets } from '../../src/workshop/edit.js';
 import { createLearner, freshMind, freshLine, dayOf, IDEAS, LEARN } from '../../src/core/learn.js';
 import { createRng } from '../../src/core/rng.js';
@@ -23,7 +23,7 @@ import { ROBOTS, powerDrive } from './robots.mjs';
 import { createDiary } from '../../src/core/diary.js';
 
 /** The facts of a saved robot. */
-const F = data => factsOf(buildRobot(data, () => {}));
+const F = data => robotFacts(buildRobot(data, () => {}));
 
 /**
  * A little play session: a watcher with its mind and day lines, his robot as he edits it (with undo), the clock.

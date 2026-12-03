@@ -11,7 +11,7 @@ import '../../src/parts/index.js';
 import { dayView, weekView, monthView, storyOf } from '../../src/core/report.js';
 import { createDiary, upgradeDiary } from '../../src/core/diary.js';
 import { freshLine } from '../../src/core/learn.js';
-import { factsOf } from '../../src/workshop/facts.js';
+import { robotFacts } from '../../src/workshop/facts.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { addPart, removePart, addWire, removeWire, turnPart } from '../../src/workshop/edit.js';
 import { withPaint } from '../../src/workshop/repaint.js';
@@ -75,8 +75,8 @@ test('the proof: 30 minutes of scripted play with two real fixes – the first s
   const wait = minutes => { clock.at = new Date(clock.at.getTime() + minutes * 60000); };
   let robot = ROBOTS.noCaster(), past = [];
   /** His edit, the way the bench tells the diary (parts noted, then the facts of the robot built again). */
-  const change = next => { diary.change(robot, next); past.push(robot); robot = next; diary.robot(robot.id, factsOf(buildRobot(robot, () => {})), 'change'); };
-  const undo = () => { robot = past.pop(); diary.note('undo'); diary.robot(robot.id, factsOf(buildRobot(robot, () => {})), 'undo'); };
+  const change = next => { diary.change(robot, next); past.push(robot); robot = next; diary.robot(robot.id, robotFacts(buildRobot(robot, () => {})), 'change'); };
+  const undo = () => { robot = past.pop(); diary.note('undo'); diary.robot(robot.id, robotFacts(buildRobot(robot, () => {})), 'undo'); };
   /** Hannes says a line; awake, it is on screen. */
   const say = (key, awake = true) => { diary.said(key); if (awake) diary.shown(key); };
   /** A drive: the lines said in the hall, the seconds driven and lifted. */
@@ -89,7 +89,7 @@ test('the proof: 30 minutes of scripted play with two real fixes – the first s
 
   diary.note('session');
   diary.opened('shop');
-  diary.robot(robot.id, factsOf(buildRobot(robot, () => {})), 'show');
+  diary.robot(robot.id, robotFacts(buildRobot(robot, () => {})), 'show');
   diary.opened('paint');
   for (const gem of ['ruby', 'sapphire', 'emerald']) { change(withPaint(robot, robot.parts.map(p => p.n), { main: gem })); wait(0.5); }
   undo();

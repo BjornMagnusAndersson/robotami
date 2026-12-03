@@ -122,7 +122,7 @@ type DiaryDay = { day: string; notes: Record<string, [number, string]> };
 type Rebuilt = 'change' | 'undo' | 'show';
 
 /** A robot's facts for the learning report (src/workshop/facts.js). */
-type RobotFacts = ReturnType<typeof import('./workshop/facts.js').factsOf>;
+type RobotFacts = ReturnType<typeof import('./workshop/facts.js').robotFacts>;
 
 /**
  * One episode the learning watcher keeps open (src/core/learn.js): its idea (k), robot id (r), the day it opened (d),

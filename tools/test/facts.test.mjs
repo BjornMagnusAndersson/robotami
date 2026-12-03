@@ -10,13 +10,13 @@ import '../../src/parts/index.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { POWER } from '../../src/sim/power.js';
-import { factsOf, areaOf } from '../../src/workshop/facts.js';
+import { robotFacts, areaOf } from '../../src/workshop/facts.js';
 import { removeWire } from '../../src/workshop/edit.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 import { ROBOTS, powerDrive } from './robots.mjs';
 
 /** The facts of a saved robot. */
-const facts = data => factsOf(buildRobot(data, () => {}));
+const facts = data => robotFacts(buildRobot(data, () => {}));
 /** The most a source is asked for at full use, against what it can give. */
 const worstShare = f => Math.max(0, ...f.sources.map(s => s.need / s.cap));
 

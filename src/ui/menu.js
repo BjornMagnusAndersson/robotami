@@ -4,9 +4,9 @@
    accident, and a small sum comes first (the grown-up gate, ui/gate.js).
    Inside: version and graphics info, sound, volume, music and its
    loudness, vibration, the reading font, Hannes's help, backup
-   export/import, the error log (copy / clear), the play diary (what
-   the game noted about his play: a summary per day, the raw list,
-   save as a file / clear) and how to install on the iPad.
+   export/import, the error log (copy / clear), Námsferill (the
+   learning report, src/ui/report.js: it opens over the menu, and
+   back) and how to install on the iPad.
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { backupText, readBackup } from '../core/save.js';
@@ -15,11 +15,9 @@ import { playFanfare } from '../core/music.js';
 import { applySettings, canVibrate, feel } from '../core/feel.js';
 import { applyFont } from '../core/fonts.js';
 import { createGate } from './gate.js';
-import { diary, summary, sentences, rawText, diaryFile } from '../core/diary.js';
+import { createReport } from './report.js';
 
 const HOLD_MS = 1000;
-const DIARY_DAYS = 14;                // the diary shows this many days in sentences (the newest; the raw list has them all)
-const SURE_MS = 4000;                 // the diary's clear button asks "sure?" for this long
 
 /** Shorthand: the element with this id. */
 const $ = id => document.getElementById(id);
@@ -29,60 +27,6 @@ function download(text, name) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
-
-/** What a diary note was about, in words: a screen or joint, a part's name, Hannes's line, a gift's card – or the id itself. */
-const diaryName = detail => T.diary.what[detail] ?? T.parts[detail] ?? T.hannesSays[detail] ?? T.gifts[detail] ?? detail;
-
-/** A page element `tag` with this text (and class). */
-const el = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
-
-/**
- * The play diary's part of the menu: a summary per day (the newest DIARY_DAYS, newest first: the date, minutes per
- * place, what he made, the stuck moments), the raw list of every day under it, and its buttons – save as a file, and clear (a second tap confirms).
- * Returns show(), which fills it in.
- */
-function setupDiary() {
-  const clear = $('diaryClear');
-  let sureTimer = 0;
-
-  /** Put the clear button back to its own word (the "sure?" has passed, or it was done). */
-  const unsure = () => { clearTimeout(sureTimer); clear.textContent = T.diaryClear; delete clear.dataset.sure; };
-
-  /** Fill in the days and the raw list from the diary as it is now. */
-  function show() {
-    const days = diary.days();
-    unsure();
-    $('diaryList').textContent = days.length ? rawText(days) : T.diary.none;
-    $('diaryDays').replaceChildren(...days.slice(-DIARY_DAYS).reverse().map(day => {
-      const s = sentences(summary(day), T.diary, diaryName), box = el('section', '', 'day'), date = new Date(day.day + 'T12:00');
-      box.append(el('h4', `${T.diary.weekdays[date.getDay()]} ${date.getDate()}. ${T.diary.months[date.getMonth()]}`), el('p', s.played, 'small'));
-      if (s.made.length) box.append(el('p', `${T.diary.made} ${s.made.join(' · ')}`));
-      if (s.stuck.length) {
-        const list = el('ul', '');
-        list.append(...s.stuck.map(line => el('li', line)));
-        box.append(el('p', T.diary.stuck, 'stuck'), list);
-      }
-      return box;
-    }));
-  }
-
-  $('diarySave').addEventListener('click', () => {
-    download(diaryFile(diary.days(), RA.version), `robotami-dagbok-${new Date().toISOString().slice(0, 10)}.json`);
-    toast(T.diary.saved);
-  });
-  clear.addEventListener('click', () => {
-    if (!('sure' in clear.dataset)) {
-      clear.dataset.sure = '';
-      clear.textContent = T.diary.sure;
-      sureTimer = window.setTimeout(unsure, SURE_MS);
-      return;
-    }
-    diary.clear();
-    show();
-    toast(T.diary.cleared);
-  });
-  return show;
 }
 
 /**
@@ -110,7 +54,9 @@ export function setupMenu(game) {
   gear.addEventListener('pointerleave', cancel);
   $('menuClose').addEventListener('click', () => { menu.hidden = true; });
 
-  const showSettings = setupSettings(game), showDiary = setupDiary();
+  const showSettings = setupSettings(game);
+  const report = createReport({ toast, download, onClose: () => { menu.hidden = false; } });
+  $('reportOpen').addEventListener('click', () => { menu.hidden = true; report.open(); });
 
   /** Fill in the menu's live parts and show it. */
   function open() {
@@ -118,8 +64,6 @@ export function setupMenu(game) {
     $('menuInfo').textContent = `${T.version} ${RA.version}${RA.home === 'robotami' ? '' : ' ' + T.preview} · ${RA.build} · ${i.backend} · ${T.quality}: ${i.tier} (${T.qualityTop} ${i.ceiling}) · ${i.fps || '–'} fps`;
     showSettings();
     showErrors();
-    diary.pause(); diary.resume();      // the time played up to now is noted
-    showDiary();
     menu.hidden = false;
   }
 
