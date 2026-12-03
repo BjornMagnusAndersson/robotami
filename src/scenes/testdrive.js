@@ -13,6 +13,10 @@
    which one they move (D-062): it glows in its own colour on the
    robot. The choice is remembered for each robot while the game is
    open (not saved).
+   Gift parts: while the boost button is held the robot's boosters
+   push it (src/sim/boost.js) with puffs of air, a bubble blower with
+   power blows bubbles (src/gfx/gadgets.js), and a light bar is dark
+   without power (src/gfx/eyeglow.js).
    The dance button plays a ready-made program (src/logic/dances.js)
    through the block runner (src/logic/run.js), which takes the place
    of the buttons until the dance is over or he stops it; then the
@@ -66,6 +70,7 @@ import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot, clearSpot } from '../sim/robot.js';
 import { createLimbs, hanging, strain, STRAIN } from '../sim/limbs.js';
+import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
 import { createPower, POWER } from '../sim/power.js';
@@ -74,6 +79,7 @@ import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
 import { createServoGlow } from '../gfx/servoglow.js';
+import { createGadgets } from '../gfx/gadgets.js';
 import { createDriveUI } from '../ui/drive.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
@@ -83,7 +89,7 @@ const WHIRR_TICKS = 22;                              // the servo sound again af
 const BUMP = { drop: 5, ticks: 24 };                 // a felt bump: losing 5 units/s of speed in one step; at most every 0.4 s
 const HELD_TICKS = 120;                              // an arm button held this long (2 s) with the arm as far as it goes: a note in the play diary
 const TIPPED_TICKS = 90;                             // lying on its side this long (1.5 s): Hannes says how to get up
-const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw' };   // what Hannes says, per kind of joint
+const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw', boost: 'noPowerBoost' };   // what Hannes says, per kind of joint
 const DANCE = DANCES[0];                             // the dance the button plays
 const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
 const AIR = { height: 0.5, ticks: 8 };               // big air: this much higher over the ground than when it stands, this many steps
@@ -122,7 +128,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const bot = addRobot(w, built, spawn);
   const main = built.bodies[0].node;
   const limbs = createLimbs(bot, built, STEP);         // the arm and claw, and which joints belong to which part (for power)
-  const lights = createRobotLights(built.group);
+  const boosters = createBoosters(bot, built, STEP);  // its air jets (for the boost button)
+  const gadgets = createGadgets(built, boosters.jets);
+  hall.scene.add(gadgets.group);
+  const lights = createRobotLights(built);
   const servos = limbs.joints.arm, picker = servos.length > 1;           // more than one servo: he picks the one to move
   const glow = createServoGlow(built, picker ? servos : []);
   // the servo picked last time with this robot (if it still has it), else the first one that lifts something
@@ -147,7 +156,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const power = createPower(built.robot);
   const userOf = new Map(power.users.map(u => [u.n, u])), sourceOf = new Map(power.sources.map(s => [s.n, s]));
   const partOf = new Map(built.parts.map(p => [p.n, p]));
-  bot.power(power.gains);
+  /** Tell the robot's motors and its wired lights how well each part works on its power now. */
+  function regain() { bot.power(power.gains); lights.power(power.gains); }
+  regain();
   /** True when part n works now (it gets power, however little). */
   const on = n => power.gains.get(n) > 0;
   /** Tell the power model which wires are plugged in now. */
@@ -159,6 +170,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   ui.plugs(built.robot.wires.length);
   ui.servos(picker ? servos.length : 0);
   ui.cells(power.sources.map(s => s.level));
+  ui.boosters(boosters.jets.length);
   pick(servo, false);
 
   /** Servo i (0, 1 …) is the one the arm buttons move now: its button and its ring light up. himself = he tapped it. */
@@ -181,6 +193,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
     held: 0,                                          // steps an arm button has been held with the arm already as far as it goes
     noted: 0,                                         // the squares of this drive the play diary has been told of
+    driving: false, boosting: false,                  // a drive button was held last step (letting go may bring the boost tip); the boosters blew
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
     heavyAt: -Infinity, why: '', whyAt: Infinity,     // when Hannes last said "too heavy", and the why he says next, at step whyAt
     faint: 0, shine: 1,                               // steps a part has worked badly on its power; how bright the robot's lights are (0–1)
@@ -205,14 +218,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * True when at least one joint of this kind ('wheel', 'arm', 'claw') gets power – or just joint `only` (a key). The
-   * ones without power simply stay still (the robot ignores them: src/sim/robot.js), so an extra wheel without a wire
-   * doesn't stop the wired ones; Hannes says why for a joint without a wire (once, until it is fixed). A joint whose
-   * source only rests has its own lines (see told).
+   * True when at least one joint of this kind ('wheel', 'arm', 'claw' – or 'boost': the boosters) gets power – or just
+   * joint `only` (a key). The ones without power simply stay still (the robot ignores them: src/sim/robot.js), so an
+   * extra wheel without a wire doesn't stop the wired ones; Hannes says why for a joint without a wire (once, until it
+   * is fixed). A joint whose source only rests has its own lines (see told).
    */
   function hasPower(kind, only = null) {
     let dead = null, live = false;
-    for (const j of limbs.joints[kind]) {
+    for (const j of kind === 'boost' ? boosters.jets : limbs.joints[kind]) {
       if (only !== null && j.key !== only) continue;
       if (on(j.n)) live = true; else if (userOf.get(j.n)?.state === 'off') dead = j;
     }
@@ -277,7 +290,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /** One physics step: the program or the buttons → motors, step the world, then the checks (wild, bump, driven squares, tipped over). */
   function step(tick) {
-    const { input } = ui, pressing = input.forward || input.turn || input.arm || input.claw;
+    const { input } = ui, pressing = input.forward || input.turn || input.arm || input.claw || input.boost;
+    let jets = false;                                                     // the boost button counts (a program has no boost block)
     state.tick = tick;
     if (runner.running && !state.dancing && pressing) runner.stop();      // he takes over while the robot tidies up
     if (runner.running) {
@@ -292,10 +306,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       if (input.claw) reach('claw', input.claw > 0 ? Infinity : 0);                   // open or closed
       if (picker && state.arming && !input.arm) hannes.tip('tip', 'servoTip', { icon: 'armUp', target: pointAt(document.getElementById('servos')) });
       state.arming = !!input.arm;
+      jets = !!input.boost;
       if (!pressing) warned.clear();                                     // a new press may warn again
     }
 
-    if (power.step(bot.work)) bot.power(power.gains);   // (the hall is lit everywhere: a solar cell always fills)
+    boost(jets);
+    if (power.step(bot.work)) regain();                // (the hall is lit everywhere: a solar cell always fills)
     w.step();
     bot.remember();
     noteToys();
@@ -417,6 +433,20 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return shakers.get(j.key);
   }
 
+  /**
+   * One step of the boosters: while the boost button is held (and one of them has power) they push, with a whoosh when
+   * they start. A robot with boosters gets Hannes's tip about the button when he lets go of the drive buttons.
+   */
+  function boost(held) {
+    if (!boosters.jets.length) return;
+    const blew = boosters.step(held && hasPower('boost'));
+    if (blew && !state.boosting) { feel('boost'); hannes.did('boostTip'); }
+    state.boosting = blew;
+    const driving = !!(ui.input.forward || ui.input.turn);
+    if (state.driving && !driving) hannes.tip('tip', 'boostTip', { icon: 'jet', target: pointAt(document.querySelector('#drive [data-hold=boost]')) });
+    state.driving = driving;
+  }
+
   /** The ball went into the goal: the goal's lights burst, it feels like a win and Hannes cheers. */
   function scored() {
     hall.fx.goal();
@@ -467,6 +497,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     noteSquares();
     bot.reset(spawn.pos, spawn.yaw);
     limbs.reset();
+    boosters.reset();
     geysir.reset();
     power.reset();
     relight();
@@ -554,11 +585,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       const off = HEAVY.shake * Math.sin((loop.tick + alpha) * STEP * HEAVY.hz * 2 * Math.PI);
       for (const node of shaking(servos[servo])) node.position.x += off;
     }
+    gadgets.update(dt * state.pace, power.gains);
     drawToys(alpha);
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));
     ui.squares(Math.floor(state.driven / SQUARE));
     meters();
     if (state.dancing) ui.block(runner.block);
+    ui.air(boosters.level);
     for (let i = 0; i < built.robot.wires.length; i++) ui.placePlug(i, toScreen(wires.plugPoint(i, plugAt), spot), wires.plugged(i));
     hum.set(bot.wheelSpeed());
   }
@@ -585,14 +618,16 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      */
     get still() { return !state.dancing && state.pace === 1 && bot.main.isSleeping() && toys.still; },
     /** True while he drives (a button held) or the robot dances: Hannes keeps his unasked tips back. */
-    get busy() { const { input } = ui; return state.dancing || !!(input.forward || input.turn || input.arm || input.claw); },
+    get busy() { const { input } = ui; return state.dancing || !!(input.forward || input.turn || input.arm || input.claw || input.boost); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
-    /** What shows later in the hall and is made ready with it (the servos' rings). */
-    later: () => glow.rings,
+    /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs). */
+    later: () => [...glow.rings, ...gadgets.group.children],
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */
     dispose() {
       ui.remove();
+      gadgets.dispose();
+      lights.dispose();
       disposeRobot(built.group);
       w.dispose();
     },

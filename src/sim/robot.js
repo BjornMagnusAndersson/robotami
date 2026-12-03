@@ -27,10 +27,16 @@
    gets (src/sim/power.js: 0 = no power, 1 = fully, in between = weak
    or sagging, more = turbo); a wheel without power holds still and a
    servo without power stays where it is; on less power they are
-   slower. work(n) tells the power model how hard part n works now.
+   slower. work(n) tells the power model how hard part n works now;
+   a part that works without a motor of its own says so with busy()
+   (a booster while it blows; a bubble blower blows all the time).
    Flying: lift(speed) throws the whole robot upwards (the test hall's
    geysir), and clearance() tells how high it is over whatever is
    under it (to notice a big jump).
+   Coasting: coast(true) makes the wheel motors let go, like a clutch,
+   so the wheels roll freely while an air jet pushes the robot
+   (src/sim/boost.js) – motors holding their speed would brake the
+   push away.
    --------------------------------------------------------------- */
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { createPoses } from './poses.js';
@@ -167,7 +173,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   // woken every step never falls asleep (then the physics and the picture never get to rest)
   let lastDrive = null;
   let moving = [];                       // the servos and fingers as a list (work() and gears() go through them every step)
+  // how hard the parts without a motor of their own work now, 0–1 (see busy): a bubble blower blows whenever it has power
+  const busy = new Map(built.parts.filter(p => p.def.blower).map(p => [p.n, 1]));
   let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
+  let coasting = false;                  // true while the wheel motors have let go (coast)
 
   /**
    * Make the bodies, colliders and joints at the robot's place, standing still with servos straight. reset() calls it
@@ -181,7 +190,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
-    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false;
+    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false;
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
@@ -196,9 +205,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         // sign: which way is "forward" for this wheel (spinning about +X rolls the robot forward, +Z); left: it sits on
         // the robot's left (+X) half. speed: the speed its gearbox gives it now, want: the speed it was told (units per
         // second at the tyre), throttle: how hard it is told to work (−1 to 1), grip: how firmly, top: its top speed,
-        // shift: how much its speed may change in one step
+        // shift: how much its speed may change in one step, torque: the most its motor can push
         wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1,
-          left: b.frame.elements[12] > 0, speed: 0, want: 0, throttle: 0, grip: MOTOR_GRIP, top, shift: SPIN_UP * strength * world.timestep });
+          left: b.frame.elements[12] > 0, speed: 0, want: 0, throttle: 0, grip: MOTOR_GRIP, top, shift: SPIN_UP * strength * world.timestep,
+          torque: MOTOR_TORQUE * strength });
       } else if (link.joint === 'spin') {
         joint.setMotorMaxForce(SPIN.force * (link.strength ?? 1));
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on
@@ -256,6 +266,15 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
 
   const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by clearance()
   const spin = new Vector3(), axis = new Vector3(), facing = new Quaternion(), held = new Quaternion();
+  /**
+   * How fast a wheel's tyre runs against the robot's body, in its forward way (units per second; backwards below 0).
+   * A wheel pushed round by hand counts too.
+   */
+  function rolling(wh) {
+    const r = list[0].body.rotation(), m = list[0].body.angvel(), v = wh.body.angvel();
+    spin.set(v.x - m.x, v.y - m.y, v.z - m.z);
+    return spin.dot(axis.copy(wh.axis).applyQuaternion(facing.set(r.x, r.y, r.z, r.w))) * wh.r * wh.sign;
+  }
   return {
     /** The main body (the root part's group). It changes when the robot is reset. */
     get main() { return list[0].body; },
@@ -360,15 +379,22 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       spinUp();
     },
 
+    /**
+     * Part n, which has no motor of its own here (a booster: src/sim/boost.js), works this hard now (0–1), until it
+     * says otherwise: the power model asks for it through work().
+     */
+    busy(n, share) { busy.set(n, share); },
+
     /** How well part n works on the power it gets now (0 = it has none, 1 = fully): the arm and claw walk slower on less. */
     gain,
 
     /**
      * How hard part n works right now, 0–1, for the power model: a wheel as hard as it is told to drive, a servo or a
-     * finger fully while it is being moved (since the last physics step), a spinner all the time.
+     * finger fully while it is being moved (since the last physics step), a spinner all the time, a part without a
+     * motor as hard as it said (busy).
      */
     work(n) {
-      let most = 0;
+      let most = busy.get(n) ?? 0;
       for (const wh of wheels) if (wh.n === n) most = Math.max(most, Math.abs(wh.throttle));
       for (const s of moving) if (s.n === n && s.moved) most = 1;
       for (const s of spinners) if (s.n === n) most = 1;
@@ -381,15 +407,23 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
      */
     wheelSpeed() {
       if (!wheels.length) return 0;
-      const r = list[0].body.rotation(), m = list[0].body.angvel();
-      facing.set(r.x, r.y, r.z, r.w);
       let sum = 0;
-      for (const wh of wheels) {
-        const v = wh.body.angvel();
-        spin.set(v.x - m.x, v.y - m.y, v.z - m.z);
-        sum += Math.abs(spin.dot(axis.copy(wh.axis).applyQuaternion(facing))) * wh.r;
-      }
+      for (const wh of wheels) sum += Math.abs(rolling(wh));
       return Math.min(1, sum / wheels.length / TOP_SPEED);
+    },
+
+    /**
+     * Let the wheels roll freely (on = true: their motors let go, like a clutch), or let the motors take hold again:
+     * then each gearbox starts from the speed its wheel rolls at now, and brings it back to the speed it was told.
+     */
+    coast(on) {
+      if (on === coasting) return;
+      coasting = on;
+      for (const wh of wheels) {
+        wh.joint.setMotorMaxForce(on ? 0 : wh.torque);
+        if (!on) wh.speed = rolling(wh);
+      }
+      shifting = !on && wheels.length > 0;
     },
 
     /** Remember the poses: call after every physics step. */

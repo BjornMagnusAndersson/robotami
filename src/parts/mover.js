@@ -2,10 +2,10 @@
    Mover family (Hreyfing): motors, wheels, servo disks, joints.
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
-import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, lathe, ball } from '../gfx/shapes.js';
+import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, lathe, ball, tyre, rod } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
-import { glow, metal } from '../gfx/paint.js';
+import { glow, metal, rubber } from '../gfx/paint.js';
 import { PARTS, linkGroup } from './registry.js';
 import { wheelShapes } from './wheel-look.js';
 
@@ -81,8 +81,8 @@ PARTS.add({
  * body (the socket faces ±X) it rolls the robot forward; on top it just spins like a turntable – weird is allowed.
  * The fixed piece is a bolted metal flange with a short candy motor drum, a glowing cyan ring round it and a cable
  * gland at the back (the power port); the wheel turns about the part's +Y, out beyond the drum. Its look is the ready
- * cars' wheel (src/parts/wheel-look.js). Paint: main = motor drum and wheel rim; metal = flange, gland, hub, cap,
- * bolts and the big wheel's spokes.
+ * cars' wheel (src/parts/wheel-look.js). Paint: main = motor drum, wheel rim and the monster wheel's rim ring; metal =
+ * flange, gland, hub, cap, bolts and the big wheel's spokes.
  */
 const HUB = 0.3;                           // the flange and motor drum: the wheel starts this far out from the socket
 
@@ -111,11 +111,27 @@ function spokeShapes(paint, r, out) {
 }
 
 /**
+ * The monster wheel's rim ring: a broad candy ring bolted onto the tyre's outside face, round the glowing hub, with
+ * eight fat metal bolts (r = the tyre's radius, out = how far out from the pivot the tyre's face is).
+ */
+function rimRingShapes(paint, r, out) {
+  const g = new Group(), spots = [];
+  g.add(at(tyre(r * 0.7, 0.16, paint.main, 20), 0, out - 0.04, 0));
+  for (let i = 0; i < 8; i++) {
+    const t = (i / 8) * Math.PI * 2;
+    spots.push([Math.cos(t) * r * 0.57, out + 0.04, Math.sin(t) * r * 0.57]);
+  }
+  g.add(bolts(spots, paint.metal, 0.1));
+  return g;
+}
+
+/**
  * Register one loose wheel. r, w = its tyre's radius and width (the physics shape; the drawn tyre's tread blocks
  * reach r), mass = the hub's mass and wheelMass the wheel's, speed and strength = its motor's gearing (see
- * src/sim/robot.js), treads = tread blocks round the tyre, spoked = draw the big wheel's spokes.
+ * src/sim/robot.js), treads = tread blocks round the tyre and lug = how tall they are (1 = plain), spoked = draw the
+ * big wheel's spokes, ringed = draw the monster wheel's bolted rim ring.
  */
-function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, speed, strength, spoked }) {
+function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, lug, speed, strength, spoked, ringed }) {
   const pivot = HUB + w / 2 + 0.02;
   const links = {
     wheel: { pos: [0, pivot, 0], axis: [0, 1, 0], joint: 'motor', mass: wheelMass, speed, strength,
@@ -134,10 +150,11 @@ function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, spe
     /** The wheel's meshes: the hub stays on its socket, the wheel goes in the child named 'wheel'. */
     build(look) {
       const g = bakePiece('mover-hub', hubShapes, look);
-      /** The turning wheel's shapes (round its pivot): tyre, rim, hub, glow and cap, and the big wheel's spokes. */
+      /** The turning wheel's shapes (round its pivot): tyre, rim, hub, glow and cap, and the big wheels' spokes and ring. */
       const wheelOf = p => {
-        const wheel = wheelShapes(p, { r: r * 0.93, w, sides: 24, treads });
+        const wheel = wheelShapes(p, { r: r * 0.93, w, sides: 24, treads, lug });
         if (spoked) wheel.add(spokeShapes(p, r * 0.93, rimFace));
+        if (ringed) wheel.add(rimRingShapes(p, r * 0.93, w / 2));
         return wheel;
       };
       g.add(linkGroup('wheel', links.wheel).add(bakePiece(`${id}:wheel`, wheelOf, look)));
@@ -151,6 +168,10 @@ looseWheel({ id: 'mover-wheel', mass: 0.2, wheelMass: 0.3, level: 1, draw: 1, r:
 // the big wheel is geared for speed: 40 % faster at the top, but half the push, so it speeds up gently (src/sim/robot.js)
 looseWheel({ id: 'mover-wheel-big', mass: 0.3, wheelMass: 0.6, level: 1, draw: 2, r: 1.3, w: 0.9, treads: 14,
   speed: 1.4, strength: 0.5, spoked: true, paint: { main: 'ruby', metal: 'steel', stripe: null } });
+// Tröllahjól (the monster wheel, a gift part): huge and knobbly, with a stronger motor – as fast as a Hjól (so the two
+// can drive one robot together), but it pushes harder and climbs over things a plain wheel stops at
+looseWheel({ id: 'mover-wheel-monster', mass: 0.4, wheelMass: 0.9, level: 1, draw: 1.5, r: 1.6, w: 1.3, treads: 14, lug: 2.2,
+  strength: 1.5, ringed: true, paint: { main: 'citrine', metal: 'gunmetal', stripe: null } });
 
 /*
  * Kúluhjól (ball caster), a slider with no motor: a bolted metal plate, a candy dome with a glowing cyan ring, and a
@@ -183,4 +204,48 @@ PARTS.add({
   ],
   /** The caster's meshes (no moving pieces: the ball slides, it doesn't roll). */
   build: look => bakePiece('mover-caster', casterShapes, look),
+});
+
+/*
+ * Loftþota (air-jet booster, a gift part): a fat candy tank of squeezed air between two metal bands on a bolted
+ * flange, a pressure dial on its front, a pipe up each side and a chunky metal nozzle ring on top with a glowing
+ * throat. While its button is held it blows a puff of air out of the nozzle (along the part's +Y, away from the
+ * robot) and that pushes the robot the other way: on the back of a car it is a short burst of speed (the push and its
+ * tank: src/sim/boost.js; the puffs: src/gfx/puffs.js). Air only: nothing burns. Paint: main = the tank; metal =
+ * flange, bands, pipes, nozzle, gland and bolts.
+ */
+const JET = 1.5;                           // the nozzle's mouth, above the socket
+
+/** The booster's shapes: flange, tank with bands, dial, pipes, nozzle ring with its throat, gland, bolts. */
+function boosterShapes(paint) {
+  const g = new Group();
+  g.add(at(roundBox(1.1, 0.12, 1.1, paint.metal, 0.05, 1), 0, 0.06, 0));                 // flange
+  g.add(at(roundCylinder(0.5, 0.86, paint.main, 0.16, 20), 0, 0.55, 0));                 // air tank
+  for (const y of [0.3, 0.8]) g.add(at(cylinder(0.53, 0.1, paint.metal, 20), 0, y, 0));  // bands
+  g.add(at(cylinder(0.2, 0.08, paint.metal, 12), 0, 0.55, 0.5, QUARTER, 0, 0));          // pressure dial
+  g.add(at(cylinder(0.15, 0.03, glow(CYAN, 3), 12), 0, 0.55, 0.54, QUARTER, 0, 0));      // its glowing face
+  for (const x of [0.5, -0.5]) g.add(rod([x, 0.2, -0.22], [x * 0.84, 1.16, -0.22], 0.07, paint.metal, 8));   // pipes
+  g.add(at(roundCylinder(0.36, 0.22, paint.metal, 0.06, 16), 0, 1.07, 0));               // neck
+  g.add(at(cylinder(0.39, 0.04, glow(CYAN, 3), 16), 0, 1.16, 0));                        // its light ring
+  g.add(at(tyre(0.52, 0.36, paint.metal, 20), 0, JET - 0.18, 0));                        // nozzle ring
+  g.add(at(cylinder(0.36, 0.3, rubber(), 16), 0, JET - 0.2, 0));                         // dark throat
+  g.add(at(cylinder(0.13, 0.04, glow(CYAN, 3), 12), 0, JET - 0.05, 0));                  // the glow in its middle
+  for (let i = 0; i < 3; i++) g.add(at(box(0.36, 0.05, 0.09, paint.metal), 0, JET - 0.04, 0, 0, (i / 3) * Math.PI, 0));   // vanes across it
+  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.2, -0.55, QUARTER, 0, 0));         // cable gland (power in)
+  g.add(bolts([[0.42, 0.12, 0.42], [-0.42, 0.12, 0.42], [0.42, 0.12, -0.42], [-0.42, 0.12, -0.42]], paint.metal, 0.08));
+  return g;
+}
+
+PARTS.add({
+  id: 'booster', family: 'mover', mass: 0.5, power: 'tool', level: 1, draw: 3,
+  paint: { main: 'aquamarine', metal: 'steel', stripe: null },
+  size: [1.15, JET, 1.3],
+  sockets: [],
+  collider: [{ type: 'cylinder', r: 0.52, h: JET, pos: [0, JET / 2, 0] }],
+  jet: { pos: [0, JET, 0], dir: [0, 1, 0] },
+  keepClear: [{ type: 'cylinder', r: 0.6, h: 1.6, pos: [0, JET + 0.8, 0] }],             // the air it blows out
+  port: [0, 0.2, -0.63], portDir: [0, 0, -1],
+  sparkPoint: [0, 1.1, 0.4], smokePoint: [0, 1.2, -0.4],
+  /** The booster's meshes (no moving pieces: it pushes with air). */
+  build: look => bakePiece('booster', boosterShapes, look),
 });

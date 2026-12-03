@@ -66,12 +66,12 @@ export async function holdDrive(page, key, ms) {
   await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up();
 }
 
-/** Hold the gear for 1.1 s: the grown-up gate opens; unless answer is false, its sum is worked out and typed on the
-    pad, which opens the grown-up menu. */
+/** Hold the gear until the grown-up gate opens (1 s in the game; longer on a busy computer); unless answer is false,
+    its sum is worked out and typed on the pad, which opens the grown-up menu. */
 export async function holdGear(page, { answer = true } = {}) {
   const box = await page.locator('#gear').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down(); await page.waitForTimeout(1100); await page.mouse.up();
+  await page.mouse.down(); await page.locator('#gate').waitFor({ state: 'visible', timeout: 10000 }); await page.mouse.up();
   if (answer) await answerGate(page);
 }
 

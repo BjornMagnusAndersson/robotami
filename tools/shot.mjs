@@ -7,7 +7,7 @@
    quality tier (a new device starts at medium otherwise); --start presses "Byrja" (and skips the
    opening show with a tap); --show presses "Byrja" and lets the opening show play (--wait=2500 is the middle of it;
    --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --hold=key:ms,key:ms… then holds drive buttons one after
-   the other (keys: up down left right armUp armDown open close); --unplug=i taps plug ring i (before the holds);
+   the other (keys: up down left right armUp armDown open close boost); --unplug=i taps plug ring i (before the holds);
    --dance=ms taps the dance button (after the holds) and lets the robot dance that long;
    --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);

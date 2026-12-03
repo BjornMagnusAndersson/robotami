@@ -5,14 +5,19 @@
      { id, from: 'YYYY-MM-DD', gives: [{ slot, key }, …], big? }
    id     saved in his save when he opens it – NEVER rename or reuse one
    from   the first day it waits in the crate (his iPad's own calendar day)
-   gives  what opening it unlocks, each a paint: slot 'gem' (a coat), 'metal', 'stripe' (a pattern) or 'glow'
-          (an eye colour), and the paint's key (src/gfx/paint.js, STRIPES in src/parts/robot.js)
+   gives  what opening it unlocks, each a slot and a key: a paint – slot 'gem' (a coat), 'metal', 'stripe' (a
+          pattern) or 'glow' (an eye colour), and the paint's key (src/gfx/paint.js, STRIPES in src/parts/robot.js) –
+          or a part: slot 'part' and the part's id (src/parts/). A gift's part comes first: the crate shows
+          it, wearing the gift's paint, and "Prófa núna" opens the build tray on it
    big    a special gift: the crate glows gold and the show is grander
 
    Rules (DESIGN.md "Fun extras"): a gift waits from its day on and NEVER
    expires – if he misses days, every gift he hasn't opened waits in the
-   crate, oldest first. A paint that a gift gives is locked until he has
-   opened that gift; everything else is his from the start.
+   crate, oldest first. A paint or a part that a gift gives is locked
+   until he has opened that gift; everything else is his from the start.
+   A locked part is only kept out of the build tray: a robot that has
+   one all the same (from a friend's share code) is built, shown and
+   driven like any other – nothing he has is ever taken away.
 
    The December set: one gift each night from the 12th to the 24th, and
    a special one on the 24th. Nothing in the game shows a holiday.
@@ -29,11 +34,11 @@ export const GIFTS = [
   { id: 'gift-cobalt', from: '2026-12-16', gives: [{ slot: 'metal', key: 'cobalt' }] },
   { id: 'gift-opal', from: '2026-12-17', gives: [{ slot: 'gem', key: 'opal' }] },
   { id: 'gift-zigzag', from: '2026-12-18', gives: [{ slot: 'stripe', key: 'zigzag' }] },
-  { id: 'gift-lava', from: '2026-12-19', gives: [{ slot: 'gem', key: 'lava' }] },
+  { id: 'gift-lava', from: '2026-12-19', gives: [{ slot: 'part', key: 'mover-wheel-monster' }, { slot: 'gem', key: 'lava' }] },
   { id: 'gift-rose-gold', from: '2026-12-20', gives: [{ slot: 'metal', key: 'rose-gold' }] },
-  { id: 'gift-plasma', from: '2026-12-21', gives: [{ slot: 'gem', key: 'plasma' }] },
-  { id: 'gift-ice', from: '2026-12-22', gives: [{ slot: 'gem', key: 'ice' }] },
-  { id: 'gift-rainbow', from: '2026-12-23', gives: [{ slot: 'metal', key: 'rainbow' }] },
+  { id: 'gift-plasma', from: '2026-12-21', gives: [{ slot: 'part', key: 'booster' }, { slot: 'gem', key: 'plasma' }] },
+  { id: 'gift-ice', from: '2026-12-22', gives: [{ slot: 'part', key: 'light-bar' }, { slot: 'gem', key: 'ice' }] },
+  { id: 'gift-rainbow', from: '2026-12-23', gives: [{ slot: 'part', key: 'bubbles' }, { slot: 'metal', key: 'rainbow' }] },
   { id: 'gift-aurora', from: '2026-12-24', gives: [{ slot: 'gem', key: 'aurora' }] },
   // the special one: a whole golden set
   { id: 'gift-gold-set', from: '2026-12-24', big: true, gives: [{ slot: 'metal', key: 'gold' }, { slot: 'gem', key: 'sunstone' }, { slot: 'glow', key: 'gold' }] },
@@ -61,7 +66,10 @@ export function openGift(state, id) {
   return true;
 }
 
-/** True while a paint is still locked: some gift gives it, and he hasn't opened any gift that does. */
+/**
+ * True while a paint or a part is still locked: some gift gives it, and he hasn't opened any gift that does
+ * (slot and key as in a gift's `gives`).
+ */
 export function isLocked(opened, slot, key) {
   const givers = GIFTS.filter(g => g.gives.some(u => u.slot === slot && u.key === key));
   return givers.length > 0 && !givers.some(g => opened.includes(g.id));

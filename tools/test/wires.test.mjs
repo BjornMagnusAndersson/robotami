@@ -18,13 +18,14 @@ import { randomRobot } from '../fuzz.mjs';
 const starter = buildRobot(starterRobot(), () => {});
 const examples = { starter: starterRobot, ...BUILDS };
 
-test('only parts that use power need a wire: motors, servos, claws and tools do; the brain, bodies, casters, arms, scoops and batteries do not', () => {
+test('only parts that use power need a wire: motors, servos, claws, tools and lights do; the brain, bodies, casters, arms, scoops and batteries do not', () => {
   const needs = Object.fromEntries(PARTS.all().map(p => [p.id, needsPower(p)]));
   assert.deepEqual(needs, {
     'chassis-car3': true, 'chassis-car4': true, 'chassis-plate': false, 'chassis-box': false, brain: false, 'power-aa': false,
     'power-pack': false, 'power-lightning': false, 'power-burst': false, 'power-solar': false,
     'servo-disk': true, 'mover-wheel': true, 'mover-wheel-big': true, 'mover-caster': false, 'arm-short': false, claw: true,
     'arm-long': false, turntable: true, gripper: true, scoop: false, flipper: true, spinner: true,
+    'mover-wheel-monster': true, booster: true, 'light-bar': true, bubbles: true,
   });
 });
 
@@ -184,7 +185,7 @@ test('weird robots (50 fuzzed): cables mostly tidy', () => {
     robots += found.length > 0;
   }
   console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
-  // measured 24 findings on 11 robots (20 on 8 while the catalogue had one power source: with five, the weird robots
-  // carry more sources and so more cables): 30-part robots whose cables have to cross a crowd of moving pieces
-  assert.ok(findings <= 28 && robots <= 12, `${findings} findings on ${robots} robots`);
+  // measured 12 findings on 9 robots with the five power sources and the gift parts in the catalogue (25 on 8 before
+  // them; 29 on 9 before the looms and hollow joints): 30-part robots whose cables have to cross a crowd of moving pieces
+  assert.ok(findings <= 28 && robots <= 10, `${findings} findings on ${robots} robots`);
 });

@@ -47,6 +47,9 @@ export const KINDS = {
   armLimit: { group: 'stuck', about: 'An arm button was held for over 2 seconds with the arm already as far as it goes. Detail = up or down.' },
   heavy: { group: 'stuck', about: 'Hannes said "too heavy": the servo strained to lift, or the robot tipped instead.' },
   noPower: { group: 'stuck', about: 'A part was used without power (its wire missing or unplugged). Detail = wheels, servo or fingers (a claw).' },
+  sag: { group: 'stuck', about: 'Hannes said everything gets slow: the parts asked a power source for more than it can give at once.' },
+  fuse: { group: 'stuck', about: 'Hannes said the fuse rests: far too much was asked of a power source at once.' },
+  empty: { group: 'stuck', about: 'Hannes said a power source is empty: it slept until it had filled up a little.' },
   tipped: { group: 'stuck', about: 'The robot lay on its side until Hannes said how to stand it up.' },
   helpWake: { group: 'stuck', about: 'The resting Hannes was woken for help. Detail = the screen.' },
   helpAgain: { group: 'stuck', about: '"Útskýrðu aftur" (explain again) was tapped. Detail = the screen.' },
@@ -77,6 +80,7 @@ export const KINDS = {
 const SAID = {
   tooHeavy: ['heavy'], tipped: ['tipped'],
   noPowerWheels: ['noPower', 'wheels'], noPowerArm: ['noPower', 'servo'], noPowerClaw: ['noPower', 'fingers'],
+  powerSag: ['sag'], powerFuse: ['fuse'], powerEmpty: ['empty'],
   dance: ['dance'], goal: ['goal'], wow: ['bigAir'],
   newRobot: ['robotNew'], copied: ['robotCopy'], codeIn: ['robotCode'], nameNew: ['robotNamed'], binned: ['robotBinned'],
   ...Object.fromEntries(['full', 'ports', 'oneBrain', 'noSide', 'socketTaken', 'baseStays', 'wireSame', 'garageFull', 'lastRobot', 'codeBad'].map(key => [key, ['told', key]])),

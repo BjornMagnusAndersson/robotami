@@ -15,6 +15,7 @@ import { buildRobot } from '../../src/parts/build.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { createLimbs } from '../../src/sim/limbs.js';
+import { createBoosters } from '../../src/sim/boost.js';
 import { createPower, POWER } from '../../src/sim/power.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 
@@ -227,19 +228,21 @@ test('the same steps give the same result, and a step makes nothing new when not
 
 /**
  * A robot in physics with its power model, driven the way the hall does it (src/scenes/testdrive.js). Returns { bot,
- * power, limbs, kinds (every power event so far), drive(seconds, forward, each) → how far it went (units), upright() }.
+ * power, limbs, boosters, boost(held), kinds (every power event so far), drive(seconds, forward, each) → how far it went (units), upright() }.
  */
 async function rig(data) {
   const w = await createWorld();
   w.addFloor(800, 800);
   const built = buildRobot(data, () => assert.fail('nothing reported'));
   const bot = addRobot(w, built, { pos: [0, 0.05, 0] });
-  const limbs = createLimbs(bot, built, STEP), power = createPower(built.robot), kinds = [];
+  const limbs = createLimbs(bot, built, STEP), boosters = createBoosters(bot, built, STEP), power = createPower(built.robot), kinds = [];
+  let boost = false;                                     // the boost button
   bot.power(power.gains);
   /** One step: the order (if any), the power, the physics. */
   function tick(forward, each) {
     bot.drive(forward, 0);
     each?.();
+    boosters.step(boost);
     if (power.step(bot.work)) bot.power(power.gains);
     kinds.push(...power.events.map(e => e.kind));
     w.step();
@@ -247,7 +250,9 @@ async function rig(data) {
   }
   for (let i = 0; i < 30; i++) tick(0);
   return {
-    w, bot, built, power, limbs, kinds,
+    w, bot, built, power, limbs, boosters, kinds,
+    /** Hold the boost button (or let it go). */
+    boost(held) { boost = held; },
     /** Drive for `seconds` (forward −1 to 1), calling each() before every step; returns how far the robot went. */
     drive(seconds, forward, each) {
       const from = { ...bot.main.translation() };
@@ -328,10 +333,36 @@ test('the starter robot and every example robot work on their battery box: no sa
       r.limbs.reach('claw', place);
       for (const u of r.power.users) states.add(u.state);
     };
+    r.boost(true);                                         // (the boost button too, for the robots with a booster)
     r.drive(2, 1, hold(Infinity));
+    r.boost(false);
     r.drive(2, -1, hold(0));
     assert.deepEqual(r.kinds, [], name);
     assert.deepEqual([...states].sort(), r.power.users.some(u => u.state === 'off') ? ['off', 'ok'] : ['ok'], name);
     assert.ok(r.power.sources.every(s => s.left > 0.9 * s.full), `${name}: four seconds of play use little energy`);
   }
+});
+
+test('the gift parts on the model: the booster asks for power only while it blows, without a wire it does not push, the bubble blower and the light bar ask all the time', async () => {
+  const jet = await rig(BUILDS.boosterCar()), load = () => jet.power.sources[0].load;
+  jet.drive(0.5, 0);
+  assert.equal(load(), 0, 'at rest nothing is asked');
+  jet.boost(true);
+  jet.drive(0.2, 0);
+  assert.equal(load(), PARTS.get('booster').draw, 'blowing, the booster asks for its draw');
+  jet.drive(2, 0);
+  assert.equal(load(), 0, 'the tank is empty: it asks for nothing more');
+  jet.boost(false);
+  // the booster's wire pulled out: no push, nothing asked
+  jet.drive(3, 0);
+  jet.power.plug(jet.built.robot.wires.filter(w => w.to !== 5));
+  jet.drive(0.1, 0);
+  jet.boost(true);
+  assert.ok(jet.drive(0.5, 0) < 0.05 && load() === 0, 'without power it does not push');
+  const party = await rig(BUILDS.partyCar());
+  party.drive(0.5, 0);
+  assert.equal(party.power.sources[0].load, PARTS.get('light-bar').draw + PARTS.get('bubbles').draw, 'the light bar and the bubble blower work whenever they have power');
+  // the monster wheel's stronger motor (1.5 × a Hjól's push) asks for 1.5 × a Hjól's power
+  const wheel = PARTS.get('mover-wheel'), monster = PARTS.get('mover-wheel-monster');
+  assert.equal(monster.draw / wheel.draw, monster.links.wheel.strength / (wheel.links.wheel.strength ?? 1));
 });

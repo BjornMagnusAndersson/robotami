@@ -7,7 +7,7 @@
      shape     every part is drawn exactly where it was placed, sits on its socket or on its spacer (no gap, not sunk
                in), and each body's physics shapes cover its meshes (a spacer's too)
      wires     every wire gets a route of real numbers through bodies that exist
-     physics   a few seconds in the test hall with random driving, arm moves, plugs pulled and "start again": no
+     physics   a few seconds in the test hall with random driving, arm moves, boosts, plugs pulled and "start again": no
                broken numbers, nothing flies off or shoots away, nothing falls through the floor, joints hold, the
                same inputs give the same result, and "start again" puts it back on the start spot, standing still
 
@@ -33,6 +33,7 @@ import { GEMS, METALS } from '../src/gfx/paint.js';
 import { createRng } from '../src/core/rng.js';
 import { createWorld, GRAVITY } from '../src/sim/world.js';
 import { addRobot, clearSpot, lowPoint } from '../src/sim/robot.js';
+import { createBoosters } from '../src/sim/boost.js';
 import { needsPower, createPower, POWER } from '../src/sim/power.js';
 import { wireRoutes } from '../src/parts/wires.js';
 import { LAYOUT } from '../src/scenes/hall.js';
@@ -318,13 +319,16 @@ function notesOf(built) {
 /**
  * What happens to a robot during its drive, decided ahead from the seed so the very same drive can be played twice:
  * a list of { at (step), kind, … } – drive (forward, turn), aim (a servo or finger to an angle), power (which wires
- * are plugged in) and reset ("start again"). Mostly what the drive buttons do, sometimes what a wild program might:
- * angles far past a servo's limits, speeds above full, values that are not numbers.
+ * are plugged in), reset ("start again") and, for a robot with boosters, boost (the boost button held or let go).
+ * Mostly what the drive buttons do, sometimes what a wild program might: angles far past a servo's limits, speeds
+ * above full, values that are not numbers.
  */
 function randomScript(rng, built) {
   const joints = built.bodies.filter(b => ['servo', 'finger'].includes(b.joint?.link.joint)).map(b => b.key), script = [];
+  const jets = built.parts.some(p => p.def.jet);
   for (let at = 0; at < STEPS; at += rng.int(1, 40)) {
     const roll = rng.next();
+    if (jets && rng.chance(0.4)) script.push({ at, kind: 'boost', held: rng.chance(0.7) });
     if (roll < 0.45) script.push({ at, kind: 'drive', forward: rng.pick([-1, 0, 1, 1, 5, NaN, rng.range(-1, 1)]), turn: rng.pick([-1, 0, 0, 1, NaN, rng.range(-1, 1)]) });
     else if (roll < 0.8 && joints.length) script.push({ at, kind: 'aim', key: rng.pick(joints), angle: rng.pick([0, 1.5, -0.1, 0.6, rng.range(-2, 2), rng.range(-40, 40), NaN, Infinity]) });
     else if (roll < 0.93) script.push({ at, kind: 'power', wires: rng.chance(0.3) ? null : built.robot.wires.filter(() => rng.chance(0.6)) });
@@ -343,11 +347,12 @@ async function play(data, script) {
   addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
   const built = buildRobot(data, () => {});
   const spawn = { pos: clearSpot(built, { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] }, LAYOUT.statics), yaw: LAYOUT.spawn.yaw };
-  const bot = addRobot(w, built, spawn);
+  const bot = addRobot(w, built, spawn), boosters = createBoosters(bot, built, w.world.timestep);
   // its power, as in the game (src/sim/power.js): parts work on what their sources give; a source that rests or sleeps
   // must come back by itself – `out` counts each one's steps in a row without giving power
   const power = createPower(built.robot), out = power.sources.map(() => 0), driving = { forward: 0, turn: 0 };
   bot.power(power.gains);
+  let boost = false;                                                     // the boost button
   const frames = new Map(built.bodies.map(b => [b.key, new Vector3().setFromMatrixPosition(b.frame)]));
   const first = new Map(built.bodies.map(b => [b.key, new Vector3().copy(bot.body(b.key).translation())]));   // where each body starts
   const off = new Map(built.bodies.map(b => [b.key, 0]));                // per body: steps in a row away from its pivot
@@ -381,9 +386,11 @@ async function play(data, script) {
       if (e.kind === 'drive') Object.assign(driving, { forward: e.forward, turn: e.turn });
       else if (e.kind === 'aim') bot.aim(e.key, e.angle);
       else if (e.kind === 'power') power.plug(e.wires ?? built.robot.wires);
-      else { bot.reset(spawn.pos, spawn.yaw); power.reset(); for (const key of off.keys()) off.set(key, 0); }
+      else if (e.kind === 'boost') boost = e.held;
+      else { bot.reset(spawn.pos, spawn.yaw); boosters.reset(); power.reset(); for (const key of off.keys()) off.set(key, 0); }
     }
     bot.drive(driving.forward, driving.turn);              // every step, as the buttons do: the wheels follow their power
+    boosters.step(boost);
     if (power.step(bot.work)) bot.power(power.gains);
     power.sources.forEach((src, i) => {
       out[i] = src.live ? 0 : out[i] + 1;

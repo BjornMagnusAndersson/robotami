@@ -1,37 +1,45 @@
 // @ts-check
 /* ---------------------------------------------------------------
    A robot's own lights: the glowing eyes, core ring and antenna tip of
-   its brain (src/parts/brain.js names them) can change
-   colour – the "lights" block of a program (src/logic/run.js) – and
-   go dim when the robot's power sags (src/sim/power.js).
+   its brain (src/parts/brain.js names them) and the lamps of a light
+   bar (src/parts/look.js). In the test hall they can change colour –
+   the "lights" block of a program (src/logic/run.js). The lamps of a
+   part that uses power shine as well as that part gets power
+   (src/sim/power.js): dimmer when it sags, dark with no wire or while
+   its source rests. The brain's own lights (it needs no wire) go dim
+   when the robot's power as a whole sags.
    Glow materials are shared by every robot (src/gfx/paint.js), so this
-   robot gets its own copies; changing their colour afterwards is only
-   a number for the GPU (nothing is compiled or made while playing).
+   robot gets its own copies, one for each part's lights; changing
+   their colour or brightness afterwards is only a number for the GPU
+   (nothing is compiled or made while playing).
    --------------------------------------------------------------- */
 import { GEMS } from './paint.js';
+import { needsPower } from '../sim/power.js';
 
-/** The names of a robot's lights (src/parts/brain.js names them): they stay meshes of their own when it is built. */
-export const LIGHTS = ['eyes', 'coreRing', 'antennaTip'];
+/** The names of a robot's lights (its parts name them): they stay meshes of their own when it is built. */
+export const LIGHTS = ['eyes', 'coreRing', 'antennaTip', 'lightBar'];
+const DARK = 0.03;                                         // how much of its glow a lamp without power keeps (a faint ember)
 
 /**
- * Give the robot in `group` (from buildRobot) its own lights. Returns { set(color), dim(share) }: color = a gem colour
- * key (GEMS in src/gfx/paint.js) or null for the colour it was built with; set() returns false for an unknown colour.
- * dim(share) makes them shine with that share (0–1) of their brightness.
- * A robot without a brain has no lights: set() still answers, nothing shows.
+ * Give a built robot (from buildRobot) its own lights. Returns { set(color), power(gains), dim(share), dispose() }:
+ * color = a gem colour key (GEMS in src/gfx/paint.js) or null for the colour it was built with; set() returns false for
+ * an unknown colour. A robot without lights still answers, nothing shows.
+ * @param {Built} built
  */
-export function createRobotLights(group) {
-  const lamps = [];                                        // per glow material of this robot: { material, home colour, own brightness }
-  const copies = new Map();                                // shared material → this robot's copy
-  for (const name of LIGHTS) {
-    group.getObjectByName(name)?.traverse(mesh => {
-      if (!mesh.isMesh) return;
-      if (!copies.has(mesh.material)) {
-        const material = mesh.material.clone();
-        copies.set(mesh.material, material);
-        lamps.push({ material, home: material.emissive.getHex(), bright: material.emissiveIntensity });
-      }
-      mesh.material = copies.get(mesh.material);
-    });
+export function createRobotLights(built) {
+  const lamps = [];                                        // per glow material and part: { shared, material, home, strength, n, wired }
+  for (const mesh of built.lights) {
+    let part = mesh;
+    while (!part.userData.n) part = part.parent;           // the part (or moving piece of one) the light belongs to
+    const n = part.userData.n;
+    let lamp = lamps.find(l => l.shared === mesh.material && l.n === n);
+    if (!lamp) {
+      const material = mesh.material.clone();
+      lamp = { shared: mesh.material, material, home: material.emissive.getHex(), strength: material.emissiveIntensity, n,
+        wired: needsPower(built.parts.find(p => p.n === n).def) };
+      lamps.push(lamp);
+    }
+    mesh.material = lamp.material;
   }
 
   return {
@@ -41,7 +49,17 @@ export function createRobotLights(group) {
       for (const lamp of lamps) lamp.material.emissive.setHex(color === null ? lamp.home : GEMS[color]);
       return true;
     },
-    /** The lights shine with this share (0–1) of their own brightness. */
-    dim(share) { for (const lamp of lamps) lamp.material.emissiveIntensity = lamp.bright * share; },
+    /**
+     * How well each part works on its power now (a Map of part number → gain, src/sim/power.js; null: all fully): the
+     * lights of a part that uses power glow as much (never more than fully), and are dark when it gets none.
+     * @param {Map<number, number> | null} gains
+     */
+    power(gains) {
+      for (const lamp of lamps) if (lamp.wired) lamp.material.emissiveIntensity = lamp.strength * Math.max(DARK, Math.min(1, gains ? gains.get(lamp.n) ?? 0 : 1));
+    },
+    /** The lights of the parts that need no wire (the brain's) shine with this share (0–1) of their own brightness. */
+    dim(share) { for (const lamp of lamps) if (!lamp.wired) lamp.material.emissiveIntensity = lamp.strength * share; },
+    /** The robot is gone: free its own copies of the glow materials. */
+    dispose() { for (const lamp of lamps) lamp.material.dispose(); },
   };
 }

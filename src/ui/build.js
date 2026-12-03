@@ -6,7 +6,10 @@
      for each job that has parts (TABS in src/parts/registry.js: wheels,
      arms, tools …), and a tile for each part with its picture
      (src/workshop/pictures.js) and its name. It lists the whole
-     catalogue (PARTS.all()), so a new part appears by itself.
+     catalogue (PARTS.all()), so a new part appears by itself – but a
+     part that comes as a gift (src/rewards/gifts.js) only once he has
+     opened that gift; then "Prófa núna" on the gift's card opens the
+     tray on it, chosen, its tile pulsing.
    - Drag a tile: a hologram of the part floats above the finger, the
      free sockets glow as rings on the robot, and near a ring the
      hologram snaps on and shows exactly how the part will sit. Let go
@@ -51,6 +54,7 @@ import { T } from '../text/is.js';
 import { ICONS } from './icons.js';
 import { pointAt } from './hannes.js';
 import { PARTS, tabOf } from '../parts/registry.js';
+import { isLocked } from '../rewards/gifts.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
 import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot } from '../workshop/edit.js';
@@ -84,12 +88,12 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
 /**
  * Build the build screen and wire it up. Its button sits first in the workshop's button row `row` (so it shows only
- * in the shop). bench: the workbench; shop: the shop scene (turn(), view, scene); camera and orbit
+ * in the shop). game: { state } (which gifts he has opened); bench: the workbench; shop: the shop scene (turn(), view, scene); camera and orbit
  * (src/gfx/camera.js); hannes: the helper; pictures: the picture maker (src/workshop/pictures.js) for the tray's tiles;
  * prepare(...objects): makes the holograms ready on the GPU (in the background); modes: one mode at a time (src/ui/modes.js);
- * calm(): true when motion should be calm. Returns { busy, explain(), update(dt) }.
+ * calm(): true when motion should be calm. Returns { busy, unlocked(), show(id), explain(), update(dt) }.
  */
-export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prepare, modes, row, calm }) {
+export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures, prepare, modes, row, calm }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'buildOpen' });
   row.querySelector('#paintOpen').before(openButton);
   const tray = Object.assign(document.createElement('section'), { id: 'build', className: 'panel', hidden: true });
@@ -140,18 +144,16 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
     show = null;
   }
 
-  /** Fill the tray: a tab per job with parts, a tile per part. The pictures come in as they are made. */
+  /**
+   * Fill the tray: a tab per job with parts, a tile per part – all but the parts of gifts he hasn't opened yet. The
+   * pictures come in as they are made.
+   */
   function fill() {
-    const groups = trayOf(PARTS.all());
+    const groups = trayOf(PARTS.all().filter(d => !isLocked(game.state.gifts.opened, 'part', d.id)));
     tab = [tab, FIRST_TAB, groups[0]?.tab].find(t => groups.some(g => g.tab === t)) ?? null;
     tray.querySelector('.b-tabs').innerHTML = groups.map(g => `<button class="f-${g.tab}" data-tab="${g.tab}" aria-label="${T.tabs[g.tab] ?? g.tab}">${icon(TAB_ICONS[g.tab])}</button>`).join('');
     tiles.innerHTML = groups.flatMap(g => g.parts.map(d => `<button class="b-tile f-${g.tab}" data-part="${d.id}"><i class="b-pic"><img alt="" draggable="false" hidden></i><span>${T.parts[d.id] ?? d.id}</span></button>`)).join('');
-    for (const tile of tiles.children) {
-      pictures.of(PARTS.get(tile.dataset.part)).then(url => {
-        const img = tile.querySelector('img');
-        if (url) { img.src = url; img.hidden = false; }
-      });
-    }
+    for (const tile of tiles.children) pictures.into(PARTS.get(tile.dataset.part), tile.querySelector('img'));
   }
 
   /** Show the chosen tab's tiles; mark the chosen tab, and the tile chosen for tap-tap in gold. */
@@ -534,6 +536,21 @@ export function createBuild({ bench, shop, camera, orbit, hannes, pictures, prep
   return /** @satisfies {Sealed} */ ({
     /** True while its holograms move (a ghost drifting back, a motion arrow): the picture is then drawn at full speed. */
     get busy() { return holograms.busy || motion.busy; },
+    /** A gift has brought a new part: put it in the tray. */
+    unlocked() { fill(); refresh(); },
+    /**
+     * Open the tray on part `id` (a gift's new part): its tab shows, its tile pulses and is scrolled into view, and it
+     * is chosen for tap-tap – the rings glow on the robot, ready for it.
+     * @param {string} id
+     */
+    show(id) {
+      tab = tabOf(PARTS.get(id));
+      if (!open) setOpen(true);
+      choose(id);
+      const tile = tiles.querySelector(`[data-part="${id}"]`);
+      tile.classList.add('new');
+      tile.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    },
     /**
      * What Hannes says when asked about the build screen (always fresh: it is about what is chosen now): the part chosen
      * on the robot – how to use it or what it is for, with its motion arrow – or in the tray, or else one small next

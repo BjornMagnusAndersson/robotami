@@ -120,6 +120,19 @@ export function buildRobot(data, report) {
 }
 
 /**
+ * Where a part's nozzle (its def's `jet` or `blower`: { pos, dir }) is on the rigid body the part moves with:
+ * { n, key, node, at, dir } – the part's number, the body's key and drawn node, and the nozzle's place and direction in
+ * that body's own frame (they move with the body, in physics and in the picture).
+ * @param {Built} built
+ * @param {PlacedPart} part
+ * @param {Nozzle} nozzle
+ */
+export function nozzleOn(built, part, nozzle) {
+  const body = built.bodies.find(b => b.key === part.group), local = body.frame.clone().invert().multiply(part.matrix);
+  return { n: part.n, key: body.key, node: body.node, at: new Vector3(...nozzle.pos).applyMatrix4(local), dir: new Vector3(...nozzle.dir).transformDirection(local) };
+}
+
+/**
  * Take a built robot's group out of the scene and free what belongs to it alone: what the renderer kept for drawing
  * its meshes, its instanced bolt lists, and any geometry made just for it (shared shapes and materials stay cached).
  */

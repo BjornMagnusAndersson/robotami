@@ -22,6 +22,8 @@ export const T = {
     noPowerWheels: 'Hjólin fá ekki rafmagn!',      // CHECK  he drives with the wheels' wire unplugged
     noPowerArm: 'Servóið fær ekki rafmagn!',       // CHECK  he moves the arm with the servo's wire unplugged
     noPowerClaw: 'Klóin fær ekki rafmagn!',        // CHECK  he moves the claw with its wire unplugged
+    noPowerBoost: 'Loftþotan fær ekki rafmagn!',   // CHECK  "the air jet gets no power": he holds the boost button, no booster has a wire
+    boostTip: 'Haltu þotunni inni – vúúss!',        // CHECK  "hold the jet button – whoosh!" (the first times in the hall with a booster)
     powerBack: 'Rafmagnið er komið! Vel gert.',     // CHECK  a wire plugged back in
     powerSag: 'Úff! Allt verður hægt.',             // CHECK  "oof! everything gets slow" (the parts ask a source for more than it can give at once)
     powerSagWhy: 'Of margir drekka úr sömu rafhlöðu.', // CHECK  the why, after it: "too many drink from the same battery" (lesson 65)
@@ -122,6 +124,7 @@ export const T = {
     gravity: 'Þyngdarafl',                          // CHECK  the gravity switch (for screen readers)
     servo: 'Servó',                                 // CHECK  the servo picker and its buttons: "Servó 1", "Servó 2" (screen readers)
     power: 'Rafmagn',                               // CHECK  the power meters in the hall (screen readers)
+    boost: 'Loftþota',                              // CHECK  the boost button (for screen readers): the boosters blow while it is held
   },
   // the gravity switch's three worlds (captions under the drawn planets)
   planets: { earth: 'Jörðin', moon: 'Tunglið', mars: 'Mars' }, // CHECK
@@ -251,6 +254,10 @@ export const T = {
     scoop: 'Mokar upp boltum og dóti.',             // CHECK  "scoops up balls and stuff"
     flipper: 'Slær hlutum upp í loftið.',           // CHECK  "flips things up into the air"
     spinner: 'Snýst hratt og slær frá sér.',        // CHECK  "spins fast and hits out"
+    'mover-wheel-monster': 'Risahjól – klifrar yfir hindranir.', // CHECK  "a giant wheel – climbs over obstacles" (gift part)
+    booster: 'Blæs lofti og ýtir vélmenninu áfram.', // CHECK  "blows air and pushes the robot forward" (gift part)
+    'light-bar': 'Ljós sem hlaupa eftir borðanum.',     // CHECK  "lights that run along the bar"
+    bubbles: 'Blæs sápukúlum út í loftið.',         // CHECK  "blows soap bubbles into the air" (gift part)
   },
   // how to use a part where that is easy to get wrong, in at most 7 words (the info card's second line; Hannes says it
   // when asked about the part)
@@ -258,6 +265,7 @@ export const T = {
     'servo-disk': 'Settu arm á hringinn með örvunum!', // CHECK  "put an arm on the ring with the arrows!" (the horn's ring wears curved arrows)
     turntable: 'Viltu lyfta armi? Notaðu Servó.',   // CHECK  "want to lift an arm? use the Servo"
     gripper: 'Nær hann ekki taki? Snúðu honum!',    // CHECK  "can't it get a hold? turn it!" (on an arm its jaws must close across the swing to clamp a crate)
+    booster: 'Settu hana aftan á – stúturinn aftur!', // CHECK  "put it on the back – the nozzle backwards!" (it pushes away from where its nozzle points)
   },
 
   // the garage (Bílskúr): a hologram shelf with his robots (src/ui/garage.js)
@@ -299,7 +307,7 @@ export const T = {
 
   // the delivery crate and its gifts (src/rewards/gifts.js): what the card says for each gift, at most 7 words
   crate: 'Sending',                                 // CHECK  the crate's number badge (for screen readers): "delivery"
-  giftTry: 'Prófa núna',                            // CHECK  "try it now": opens the paint panel on the new paint
+  giftTry: 'Prófa núna',                            // CHECK  "try it now": opens the build tray on the new part, or the paint panel on the new paint
   giftOk: 'Flott!',                                 // CHECK  closes the card: "cool!"
   gifts: {
     'gift-chrome': 'Króm! Það speglar allt.',                       // CHECK  "chrome! it mirrors everything"
@@ -309,11 +317,11 @@ export const T = {
     'gift-cobalt': 'Kóbalt! Blár og glansandi málmur.',             // CHECK  "cobalt! a blue and shiny metal"
     'gift-opal': 'Ópall! Hann skiptir um lit.',                     // CHECK  "opal! it changes colour"
     'gift-zigzag': 'Eldingar! Sikksakk rendur.',                    // CHECK  "lightning! zigzag stripes"
-    'gift-lava': 'Hraun! Með glóandi sprungum.',                    // CHECK  "lava! with glowing cracks"
+    'gift-lava': 'Tröllahjól! Og hraun með glóandi sprungum.',      // CHECK  "troll wheels! and lava with glowing cracks" (the monster wheel + the lava coat)
     'gift-rose-gold': 'Rósagull! Bleikur og fínn málmur.',          // CHECK  "rose gold! a pink and fine metal"
-    'gift-plasma': 'Plasma! Ljós sem iðar.',                        // CHECK  "plasma! light that swirls"
-    'gift-ice': 'Ís! Kaldur og glitrandi.',                         // CHECK  "ice! cold and glittering"
-    'gift-rainbow': 'Regnbogamálmur! Allir litir í einu.',          // CHECK  "rainbow metal! every colour at once"
+    'gift-plasma': 'Loftþota! Og plasma sem iðar.',                 // CHECK  "an air jet! and plasma that swirls" (the booster + the plasma coat)
+    'gift-ice': 'Ljósaborði! Og glitrandi ís.',                     // CHECK  "a light bar! and glittering ice" (the light bar + the ice coat)
+    'gift-rainbow': 'Sápukúlublásari! Og regnbogamálmur.',          // CHECK  "a bubble blower! and rainbow metal" (the bubble blower + the rainbow metal)
     'gift-aurora': 'Norðurljós! Þau dansa á vélmenninu.',           // CHECK  "northern lights! they dance on the robot"
     'gift-gold-set': 'Gullsettið! Gull, sólsteinn og gullið ljós.', // CHECK  the special one: "the gold set! gold, sunstone and a golden light"
   },
@@ -373,6 +381,9 @@ export const T = {
       armLimit: 'Hélt armtakka inni þótt armurinn kæmist ekki lengra: {what}', // CHECK  "held an arm button though the arm could go no further: …"
       heavy: 'Armurinn réð ekki við þungann',       // CHECK  "the arm couldn't manage the weight"
       noPower: 'Vantaði rafmagn: {what}',           // CHECK  "had no power: …"
+      sag: 'Of margir hlutar á einni rafhlöðu (allt varð hægt)', // CHECK  "too many parts on one battery (everything got slow)"
+      fuse: 'Öryggið sló út (allt of mikið í einu)', // CHECK  "the fuse tripped (far too much at once)"
+      empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
       tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
       helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
       helpAgain: 'Bað Hannes að útskýra aftur: {what}', // CHECK  "asked Hannes to explain again: …"
@@ -432,5 +443,9 @@ export const T = {
     scoop: 'Skófla',                                // CHECK
     flipper: 'Flipi',                               // CHECK
     spinner: 'Snúður',                              // CHECK
+    'mover-wheel-monster': 'Tröllahjól',            // CHECK  "troll wheel": the monster wheel (gift part)
+    booster: 'Loftþota',                            // CHECK  "air jet": the booster (gift part)
+    'light-bar': 'Ljósaborði',                      // CHECK  "light ribbon": the light bar (gift part)
+    bubbles: 'Sápukúlu­blásari',                    // CHECK  "soap-bubble blower" (gift part; ­: an invisible hyphen, so the long word can break on a tile)
   },
 };

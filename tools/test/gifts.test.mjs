@@ -1,5 +1,5 @@
 /* Unit tests for the gifts in the delivery crate (src/rewards/gifts.js): which wait on which day, that nothing
-   expires, that opening is saved and unlocks the paints – and that every gift gives something real.
+   expires, that opening is saved and unlocks the paints and the parts – and that every gift gives something real.
    Days are passed in, so no test depends on today's date. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,11 @@ import { GEMS, METALS, GLOWS, gem, metal, lookOf } from '../../src/gfx/paint.js'
 import { STRIPES, cleanRobot } from '../../src/parts/robot.js';
 import { stripes } from '../../src/gfx/stripes.js';
 import { starterRobot } from '../../src/parts/starter.js';
-import '../../src/parts/index.js';
+import { PARTS } from '../../src/parts/index.js';
+import { buildRobot } from '../../src/parts/build.js';
+import { trayOf } from '../../src/workshop/place.js';
+import { giftToken } from '../../src/scenes/crate.js';
+import { Box3, Sphere } from 'three/webgpu';
 import { T } from '../../src/text/is.js';
 
 /** A localStorage stand-in. */
@@ -95,8 +99,8 @@ test('a paint that a gift gives is locked until that gift is opened; other paint
   assert.equal(isLocked(GIFTS.map(g => g.id), 'gem', 'aurora'), false);
 });
 
-test('every gift is real: a unique id the save keeps, a valid day, paints that exist, and a card text of at most 7 words', () => {
-  const lists = { gem: Object.keys(GEMS), metal: Object.keys(METALS), stripe: STRIPES, glow: Object.keys(GLOWS) };
+test('every gift is real: a unique id the save keeps, a valid day, paints and parts that exist, and a card text of at most 7 words', () => {
+  const lists = { gem: Object.keys(GEMS), metal: Object.keys(METALS), stripe: STRIPES, glow: Object.keys(GLOWS), part: PARTS.all().map(d => d.id) };
   const seen = new Set(), given = new Set();
   for (const g of GIFTS) {
     assert.ok(!seen.has(g.id), `${g.id} appears twice`);
@@ -109,7 +113,7 @@ test('every gift is real: a unique id the save keeps, a valid day, paints that e
       assert.ok(lists[slot]?.includes(key), `${g.id}: ${slot} ${key} exists`);
       assert.ok(!given.has(`${slot}:${key}`), `${g.id}: ${slot} ${key} is given only once`);
       given.add(`${slot}:${key}`);
-      const names = { gem: T.gems, metal: T.metals, stripe: T.stripes, glow: T.glows }[slot];
+      const names = { gem: T.gems, metal: T.metals, stripe: T.stripes, glow: T.glows, part: T.parts }[slot];
       assert.ok(names[key], `${g.id}: ${slot} ${key} has an Icelandic name`);
     }
     const words = (T.gifts[g.id] ?? '').split(/\s+/).filter(Boolean);
@@ -119,7 +123,7 @@ test('every gift is real: a unique id the save keeps, a valid day, paints that e
 
 test('every gifted paint works on a robot: it is kept, builds its material, and nothing is reported', () => {
   const zone = { size: [2, 1, 2], bevel: 0.2, run: 'z', face: 'y' };
-  for (const { slot, key } of GIFTS.flatMap(g => g.gives)) {
+  for (const { slot, key } of GIFTS.flatMap(g => g.gives).filter(unlock => unlock.slot !== 'part')) {
     const paint = { gem: { main: key }, metal: { metal: key }, stripe: { stripe: { pattern: key, color: 'ruby' } }, glow: { glow: key } }[slot];
     const robot = starterRobot();
     robot.parts = robot.parts.map(p => ({ ...p, paint: { ...p.paint, ...paint } }));
@@ -132,6 +136,56 @@ test('every gifted paint works on a robot: it is kept, builds its material, and 
     if (slot === 'metal') assert.equal(look.metal, metal(key));
     if (slot === 'glow') assert.equal(look.glow, GLOWS[key]);
     if (slot === 'stripe') assert.ok(stripes(key, look.stripe, zone).geometry.index.count > 0, `${key} stripes have triangles`);
+  }
+});
+
+test('the four gift parts come on 19, 21, 22 and 23 December, each with the paint its gift always gave', () => {
+  const parts = GIFTS.filter(g => g.gives.some(u => u.slot === 'part')).map(g => [g.id, g.from, ...g.gives.map(u => `${u.slot}:${u.key}`)]);
+  assert.deepEqual(parts, [
+    ['gift-lava', '2026-12-19', 'part:mover-wheel-monster', 'gem:lava'],
+    ['gift-plasma', '2026-12-21', 'part:booster', 'gem:plasma'],
+    ['gift-ice', '2026-12-22', 'part:light-bar', 'gem:ice'],
+    ['gift-rainbow', '2026-12-23', 'part:bubbles', 'metal:rainbow'],
+  ]);
+});
+
+test('a gift part is locked until its gift is opened: it is kept out of the build tray, every other part is in it', () => {
+  /** The ids of the parts the tray shows for someone who has opened these gifts (as src/ui/build.js fills it). */
+  const tray = opened => trayOf(PARTS.all().filter(d => !isLocked(opened, 'part', d.id))).flatMap(g => g.parts.map(d => d.id));
+  const gifted = ['mover-wheel-monster', 'booster', 'light-bar', 'bubbles'];
+  for (const id of gifted) assert.equal(isLocked([], 'part', id), true, id);
+  for (const id of ['mover-wheel', 'claw', 'brain', 'spinner']) assert.equal(isLocked([], 'part', id), false, id);
+  assert.deepEqual(tray([]).filter(id => gifted.includes(id)), []);
+  assert.equal(tray([]).length, PARTS.all().length - 4);
+  assert.equal(isLocked(['gift-lava'], 'part', 'mover-wheel-monster'), false);
+  assert.deepEqual(tray(['gift-lava']).filter(id => gifted.includes(id)), ['mover-wheel-monster']);
+  assert.equal(tray(GIFTS.map(g => g.id)).length, PARTS.all().length);
+});
+
+test('a robot that has a locked part all the same (a friend sent its code) is kept whole and builds with nothing reported', () => {
+  const robot = starterRobot();
+  robot.parts.push({ n: 7, part: 'booster', on: [1, 'top-back-left'], turn: 0 }, { n: 8, part: 'light-bar', on: [1, 'front'], turn: 0 });
+  robot.wires.push({ from: 3, to: 7 });
+  const reported = [], built = buildRobot(robot, (code, detail) => reported.push(`${code} ${detail}`));
+  assert.deepEqual(reported, []);
+  assert.deepEqual(built.robot.parts.map(p => p.part).slice(-2), ['booster', 'light-bar']);
+  assert.deepEqual(built.robot.wires.at(-1), { from: 3, to: 7 });
+});
+
+test("a gift's token: its part alone, in the gift's new paint, made to fit over the crate; a gift of paints shows each paint", () => {
+  for (const gift of GIFTS) {
+    const token = giftToken(gift), part = gift.gives.find(u => u.slot === 'part');
+    assert.ok(!part || part === gift.gives[0], `${gift.id}: its part comes first`);
+    assert.equal(token.children.length, part ? 1 : gift.gives.length, gift.id);
+    if (!part) continue;
+    const used = new Set();
+    token.traverse(o => { if (o.isMesh) used.add(o.material); });
+    for (const { slot, key } of gift.gives) {
+      if (slot === 'gem') assert.ok(used.has(gem(key)), `${gift.id}: the part wears ${key}`);
+      if (slot === 'metal') assert.ok(used.has(metal(key)), `${gift.id}: the part wears ${key}`);
+    }
+    const round = new Box3().setFromObject(token).getBoundingSphere(new Sphere());
+    assert.ok(round.radius > 1.2 && round.radius < 3 && round.center.length() < 0.3, `${gift.id}: it fits over the crate (the ball round its box: radius ${round.radius.toFixed(2)})`);
   }
 });
 

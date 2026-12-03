@@ -6,7 +6,8 @@
      waiting   it stands there, its seams breathe, now and then it hops
      opening   it rattles, the lid pops open, light bursts out, sparkles
                fly, and the gift (a "token": a ball of the new paint, a
-               nut of the new metal …) rises out of it and spins
+               nut of the new metal, or the new part itself in its new
+               paint) rises out of it and spins
      shown     the token turns slowly over the open crate (the card is up)
      closing   the token shrinks away and the lid shuts; then the crate
                waits again, or shrinks away when nothing is left in it
@@ -18,11 +19,13 @@
    Units: 1 = 10 cm; the crate is about 30 cm wide.
    --------------------------------------------------------------- */
 import {
-  Group, Mesh, Sprite, Box3, Vector3, CylinderGeometry, MeshBasicNodeMaterial, SpriteNodeMaterial, AdditiveBlending, DoubleSide, Color,
+  Group, Mesh, Sprite, Box3, Sphere, Vector3, CylinderGeometry, MeshBasicNodeMaterial, SpriteNodeMaterial, AdditiveBlending, DoubleSide, Color,
 } from 'three/webgpu';
 import { instanceIndex, hash, uniform, uv, vec3, float, sin, cos, time } from 'three/tsl';
-import { roundBox, cylinder, roundCylinder, capsule, ball, bolts, at } from '../gfx/shapes.js';
-import { gem, metal, glow, pulse, rubber, glass, GLOWS } from '../gfx/paint.js';
+import { roundBox, cylinder, roundCylinder, capsule, ball, bolts, at, release } from '../gfx/shapes.js';
+import { gem, metal, glow, pulse, rubber, glass, lookOf, GLOWS } from '../gfx/paint.js';
+import { PARTS } from '../parts/index.js';
+import { isLooseWheel } from '../parts/registry.js';
 import { stripes } from '../gfx/stripes.js';
 import { bake } from '../gfx/merge.js';
 import { blazeOf } from '../gfx/burst.js';
@@ -35,6 +38,7 @@ const CYAN = 0x3fd8ff, GOLD = 0xffc247;  // the seams' glow: cyan, or gold for a
 const QUARTER = Math.PI / 2;
 const LID_OPEN = -1.95;                  // how far the lid swings back (radians)
 const RISE = 2.2;                        // how high over the rim the token floats
+const PART_FIT = 1.7;                     // a part as a token is made this big (the radius of the ball round it)
 const SPARKS = 120;
 
 // the opening show, in seconds from the tap: when the lid pops, how long the lid and the token take, when the token
@@ -156,13 +160,30 @@ function tokenOf({ slot, key }) {
 }
 
 /**
+ * A part a gift gives, as a model: the real part (what its own build() makes) wearing the paints the same gift gives –
+ * its new coat or metal – made to fit over the crate and tipped towards the eye (a loose wheel shows its face).
+ */
+function partToken(id, gives) {
+  const def = PARTS.get(id), paint = { ...def.paint };
+  for (const { slot, key } of gives) { if (slot === 'gem') paint.main = key; else if (slot === 'metal') paint.metal = key; }
+  const part = def.build(lookOf(paint)), round = new Box3().setFromObject(part).getBoundingSphere(new Sphere());
+  part.position.copy(round.center).negate();
+  const token = new Group().add(part), wheel = isLooseWheel(def);
+  token.scale.setScalar(PART_FIT / round.radius);
+  token.rotation.set(wheel ? QUARTER - 0.25 : 0.5, 0, wheel ? 0 : 0.2);
+  return token;
+}
+
+/**
  * Everything a gift gives, as one model to rise out of the crate: one thing in the middle, or several (smaller)
- * side by side in a circle that faces the front, so all of them show even when nothing turns (calm motion).
+ * side by side in a circle that faces the front, so all of them show even when nothing turns (calm motion). A gift
+ * with a part shows the part alone, in the gift's new paint.
  */
 export function giftToken(gift) {
-  const g = new Group(), n = gift.gives.length;
-  gift.gives.forEach((unlock, i) => {
-    const token = tokenOf(unlock), angle = Math.PI / 2 - Math.PI / n + (i / n) * Math.PI * 2;
+  const g = new Group(), part = gift.gives.find(unlock => unlock.slot === 'part');
+  const tokens = part ? [partToken(part.key, gift.gives)] : gift.gives.map(tokenOf), n = tokens.length;
+  tokens.forEach((token, i) => {
+    const angle = Math.PI / 2 - Math.PI / n + (i / n) * Math.PI * 2;
     if (n > 1) { token.position.set(Math.cos(angle) * 0.85, Math.sin(angle) * 0.85, 0); token.scale.setScalar(n > 3 ? 0.6 : 0.72); }
     g.add(token);
   });
@@ -276,7 +297,7 @@ export function createCrate(place) {
         holder.scale.setScalar(Math.max(0.001, 1 - k));
         lid.rotation.x = LID_OPEN * (1 - easeOut(k));
         power.value *= 1 - k;
-        if (k === 1) { token.removeFromParent(); token = null; go(left ? 'waiting' : 'leaving'); }
+        if (k === 1) { token.removeFromParent(); release(token); token = null; go(left ? 'waiting' : 'leaving'); }
       } else if (state === 'leaving' && grow === 0) { group.visible = false; go('hidden'); }
     },
   };
