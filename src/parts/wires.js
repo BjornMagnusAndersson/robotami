@@ -579,16 +579,18 @@ function skinGrid(built, key, list, ends) {
 
   /**
    * Make a way over the grid tidy: drop corners that only step along a curved surface (a small turn, and the line
-   * past it still hugs the skin) or stair-step through the air, then corners that lie on a straight line. The first
-   * two and last two nodes (the ports and the points straight out of them) stay.
+   * past it still hugs the skin), that double back on the skin (sharper than 120°: two cubes side by side pulled onto
+   * different shapes – a kink the grid's right-angled way never has; B-052) or that stair-step through the air, then
+   * corners that lie on a straight line. The first two and last two nodes (the ports and the points straight out of
+   * them) stay.
    */
   function straighten(nodes) {
-    /** How straight the cable goes on at node i: 1 straight on, 0 a right angle. */
+    /** How straight the cable goes on at node i: 1 straight on, 0 a right angle, −1 straight back. */
     const turn = i => nodes[i].p.clone().sub(nodes[i - 1].p).normalize().dot(nodes[i + 1].p.clone().sub(nodes[i].p).normalize());
     for (let pass = 0; pass < 3; pass++) {
       for (let i = 2; i < nodes.length - 2;) {
         const a = nodes[i - 1], b = nodes[i + 1];
-        const shorter = a.up && b.up ? turn(i) > 0.64 && hugs(a.p, b.p) : !nodes[i].up && clearLine(a.p, b.p) && calm(a.p, b.p);
+        const shorter = a.up && b.up ? (turn(i) > 0.64 || turn(i) < -0.5) && hugs(a.p, b.p) : !nodes[i].up && clearLine(a.p, b.p) && calm(a.p, b.p);
         if (shorter) nodes.splice(i, 1); else i++;
       }
     }
