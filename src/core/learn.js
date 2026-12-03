@@ -151,7 +151,7 @@ export function createLearner({ mind, line, now }) {
   const powered = new Map();               // robot id → the parts that had power when it was last driven or shown
   let current = '';                        // the robot on the pad (and in the hall)
   let wireHint = false;                    // a wire line was on screen since the robot on the pad was last driven or shown
-  let fixes = [];                          // fixes since the robot's last drive: { ep, entry, day, staged } (undo may take them back; the next drive may confirm them)
+  let fixes = [];                          // fixes since the robot's last drive: { ep, i (its entry), day, staged } (undo may take them back; the next drive may confirm them)
   let goal = null;                         // the goal Hannes showed last, not done yet: { key, r }
   let loop = null;                         // the last change: { r, at (minute), drove (a drive since) }
   let misses = 0;                          // parts let go away from every ring since the last snap

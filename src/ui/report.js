@@ -149,7 +149,7 @@ export function createReport({ toast, download, onClose }) {
 <div class="rp-body"></div><p class="rp-footer">${html(R.footer)}</p></div>`;
   document.getElementById('menu').after(panel);
   const body = panel.querySelector('.rp-body'), title = panel.querySelector('.rp-nav b');
-  let view = 'day', at = '', today = '', played = [], sureTimer = 0;
+  let view = 'day', at = '', today = '', played = [], first = '', sureTimer = 0;   // first: the oldest day kept (a week line's Monday, or a played day)
   /** @type {DiaryBook} */
   let book = null;
 
@@ -169,7 +169,7 @@ export function createReport({ toast, download, onClose }) {
   function target(way) {
     if (view === 'day') return (way < 0 ? played.filter(d => d < at).at(-1) : played.find(d => d > at)) ?? '';
     const next = addDays(at, way * STEP[view]);
-    return next > today || (played[0] && addDays(next, STEP[view]) < played[0]) || (!played[0] && way < 0) ? '' : next;
+    return next > today || addDays(next, STEP[view]) < first ? '' : next;
   }
 
   /** Put the clear button back to its own word (the "sure?" has passed, or it was done). */
@@ -205,6 +205,7 @@ export function createReport({ toast, download, onClose }) {
     today = dayOf(new Date());
     played = book.days.filter(l => l.d <= today && (Object.values(l.min).some(m => m > 0) || l.ep.length)).map(l => l.d);
     if (!played.includes(today)) played.push(today);
+    first = book.weeks[0]?.w ?? played[0];
     view = on;
     at = today;
     panel.hidden = false;
