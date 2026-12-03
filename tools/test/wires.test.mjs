@@ -25,6 +25,7 @@ test('only parts that use power need a wire: motors, servos, claws, tools and li
     'servo-disk': true, 'mover-wheel': true, 'mover-wheel-big': true, 'mover-caster': false, 'arm-short': false, claw: true,
     'arm-long': false, turntable: true, gripper: true, scoop: false, flipper: true, spinner: true,
     'mover-wheel-monster': true, booster: true, 'light-bar': true, bubbles: true,
+    light: true, horn: false, antenna: false, flag: false, 'eye-screen': true,
   });
 });
 

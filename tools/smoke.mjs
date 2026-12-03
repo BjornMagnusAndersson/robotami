@@ -954,6 +954,14 @@ try {
     `a tab for each job with parts (${tabs.size}) and a tile for every part but the gifts' (${TRAY.length} of ${PARTS.all().length})`);
   ok(await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)), 'every tile shows a picture of its part');
   ok(await built('parts') === '6' && await page.locator('#undo').isDisabled(), 'the starter robot has 6 parts, and there is nothing to undo yet');
+  // the weight button among the tabs: the robot's weight, green for the starter robot; a tap shows the weight view
+  // (Hannes says how to read it), another tap takes it away
+  ok(await page.locator('#weightOpen b').textContent() === '6,7 kg' && await page.locator('#weightOpen').getAttribute('data-verdict') === 'green',
+    `the weight button shows the starter robot's weight, in green (${await page.locator('#weightOpen').textContent()})`);
+  await page.click('#weightOpen');
+  ok(await built('weight') === 'green' && await says() === T.hannesSays.weightTip, `a tap shows the weight view, and Hannes says how to read it (${await says()})`);
+  await page.click('#weightOpen');
+  ok(await built('weight') === null, 'another tap takes the weight view away');
 
   // drag: the part snaps onto the rings it passes; let go on one and it is added (with the show) and saved
   const rings = await sweepSockets(page, 'arm-short');
