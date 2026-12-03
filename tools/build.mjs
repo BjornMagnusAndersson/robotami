@@ -28,6 +28,8 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, rmSync, copyFileSync, mkdirSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { T } from '../src/text/is.js';
+import { ICONS as DRAWINGS } from '../src/ui/icons.js';
 
 const path = f => fileURLToPath(new URL('../' + f, import.meta.url));
 const read = f => readFileSync(path(f), 'utf8');
@@ -102,6 +104,25 @@ const REGISTER = `if ('serviceWorker' in navigator) addEventListener('load', () 
   reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'redundant') RA.report('RA-A04', 'install'); }); })
 ).catch(e => RA.report('RA-A04', '', e)));`;
 
+/**
+ * Put the Icelandic words (src/text/is.js) and the drawings (src/ui/icons.js) into the page's own empty elements that
+ * ask for them (data-t="key", data-icon="name"), so the title and the first step of the start ("Sæki skrár…") show at
+ * once, before the game's files have arrived. The build stops on a key that doesn't exist or an element it can't fill.
+ */
+function fillPage(html) {
+  const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let filled = 0;
+  const out = html.replace(/(<(\w+)\b[^>]*\sdata-(t|icon)="([\w-]+)"[^>]*>)(<\/\2>)/g, (all, open, tag, kind, key, close) => {
+    const value = kind === 't' ? T[key] : DRAWINGS[key];
+    if (typeof value !== 'string') throw new Error(`build: the page asks for ${kind === 't' ? 'text' : 'icon'} "${key}", which doesn't exist`);
+    filled++;
+    return open + (kind === 't' ? escape(value) : value) + close;
+  });
+  const asked = html.match(/\sdata-(t|icon)="/g)?.length ?? 0;
+  if (filled !== asked) throw new Error(`build: ${asked - filled} of the page's data-t / data-icon elements are not empty, so they weren't filled`);
+  return out;
+}
+
 /** The page: errors.js runs first (it catches problems while the game starts), then the game module. */
 const page = `<!doctype html>
 <html lang="is">
@@ -120,7 +141,7 @@ const page = `<!doctype html>
 <link rel="stylesheet" href="${css.file}">
 ${preload.map(f => `<link rel="modulepreload" href="${f}">\n`).join('')}</head>
 <body>
-${read('src/index.html')}
+${fillPage(read('src/index.html'))}
 <script>${errors}</script>
 <script type="module" src="${game.file}"></script>
 <script>${REGISTER}</script>

@@ -12,6 +12,9 @@
    with the smaller screens (768 × 1024, 810 × 1080, 834 × 1112).
    If the graphics run out of memory anyway (or WebGPU fails to start),
    the tier below becomes this device's ceiling for good (lost()).
+   These small iPads also start light: on WebGL 2 (gfx/renderer.js; its
+   programs are made quicker than WebGPU's, which took an iPad 9 over a
+   minute) and at the cheapest tier, climbing from there.
 
    Then speed. A new device starts in the middle ('medium') and climbs a
    tier after a while of quick frames, as long as it stays under its
@@ -40,7 +43,7 @@ export const TIERS = [
   { name: 'low', pixelRatio: 1, effects: 0.5, shadow: 1024, ssr: false },
 ];
 const LOWEST = TIERS.length - 1;
-const START = 2;                // a new device starts at 'medium' (if its ceiling allows) and climbs when it is quick
+const START = 2;                // a new device starts at 'medium' (a small iPad at 'low'; never above its ceiling) and climbs when it is quick
 const PHONE_TOP = 1;            // phones go no higher than 'high': at 1.5 pixels per CSS pixel a phone is as sharp as an iPad at 2, and it heats up sooner
 
 const SLOW_MS = 1000 / 50;      // a window of frames averaging slower than 50 fps counts as slow
@@ -82,16 +85,22 @@ export function tierMB(tier, { width, height, dpr }) {
 }
 
 /**
- * How much graphics memory (MB) the game may use on this device. memory = navigator.deviceMemory (GB; Chrome tells,
- * Safari doesn't). An iPad with 2–3 GB (iPad 9 and older, iPad Air 3, iPad mini 5) has a screen of at most
- * 834 × 1112 CSS pixels; newer ones (4 GB and more) have bigger screens. The iPad 9 lost its graphics at about
- * 400 MB of pictures, so it gets 240 MB: room for the browser's own pages and buffers beside the game.
+ * How much graphics memory (MB) the game may use on this device. The iPad 9 lost its graphics at about 400 MB of
+ * pictures, so a small device gets 240 MB: room for the browser's own pages and buffers beside the game.
  * @param {Device} device
  */
-export function budgetMB({ width, height, memory }) {
-  if (memory) return memory <= 4 ? 240 : 400;
+export const budgetMB = device => (smallDevice(device) ? 240 : 400);
+
+/**
+ * True on a device with 2–3 GB of memory. memory = navigator.deviceMemory (GB; Chrome tells, Safari doesn't): 4 or
+ * less. Otherwise the screen tells: an iPad with 2–3 GB (iPad 9 and older, iPad Air 3, iPad mini 5) has a screen of at
+ * most 834 × 1112 CSS pixels; newer ones (4 GB and more) have bigger screens.
+ * @param {Device} [device] this screen by default
+ */
+export function smallDevice({ width, height, memory } = deviceOf()) {
+  if (memory) return memory <= 4;
   const short = Math.min(width, height), long = Math.max(width, height);
-  return short >= 744 && long <= 1112 ? 240 : 400;
+  return short >= 744 && long <= 1112;
 }
 
 /** True on a phone: the screen's short side is under 600 CSS pixels (an iPad's is 744 or more). @param {Device} device */
@@ -146,7 +155,7 @@ function remember(tier, ceiling) {
 export function createQuality(apply, { device = deviceOf(), pinned = null } = {}) {
   const known = recall(), hold = indexOf(pinned);
   const top = Math.max(ceilingOf(device), known.ceiling);           // the best tier allowed here (a bigger index is cheaper)
-  let index = hold ?? Math.max(top, known.tier ?? START);
+  let index = hold ?? Math.max(top, known.tier ?? (smallDevice(device) ? LOWEST : START));
   let sum = 0, count = 0, slowWindows = 0, quick = 0, age = 0, climbing = true;
   /** @type {{ from: number, up?: boolean, ms?: number, windows?: number } | null} */
   let trial = null;             // a step being tried: { from (the tier before it), up (a climb), ms (the slow frame time), windows }

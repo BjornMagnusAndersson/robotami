@@ -164,8 +164,9 @@ function room() {
  * Returns the scene, the sun (for the light shafts), the camera's view, `hidden` (things hidden now that show later),
  * showRobot(data), assemble(built, opts) (the assembly show, see assembly.js), assembling (true while it plays),
  * turn(on) (the turntable), where the delivery crate stands, and update(t, dt, reduced) for the small animations.
+ * onStep(k) tells how far the capture of the bay has come (0–1: the slow part, the first time on an iPad).
  */
-export async function createShop(renderer) {
+export async function createShop(renderer, onStep = undefined) {
   RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());       // lookup tables the area lights need
   const scene = new Scene();
   scene.background = new Color(0x0b0e12);
@@ -205,7 +206,7 @@ export async function createShop(renderer) {
 
   // capture the bay (without the robot, the scan ring and the dust) so shiny things reflect the real halo and window
   await drawBlueprints(renderer);
-  scene.environment = await captureRoom(renderer, scene, 130, new Vector3(0, 4, 0));
+  scene.environment = await captureRoom(renderer, scene, 130, new Vector3(0, 4, 0), onStep);
   scene.environmentIntensity = 1;
 
   const turntable = new Group();

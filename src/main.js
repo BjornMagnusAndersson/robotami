@@ -5,6 +5,9 @@
    2. Start the 3D renderer (WebGPU, or WebGL 2 as a fallback).
    3. Build the mechanics shop and its picture pipeline.
    4. Run the frame loop with adaptive quality.
+   The title shows how far the start has come (core/start.js): its
+   steps, a loading bar, and a note that tells the next start if this
+   one was cut off.
    The places: title → "Byrja" → the opening show (the bay assembles
    his robot; a tap skips it) → the shop → "Prófa" → the test hall
    (built the first time it is opened) → "Verkstæði" → the shop …
@@ -15,11 +18,12 @@
    --------------------------------------------------------------- */
 import { PerspectiveCamera, Timer, Vector3 } from 'three/webgpu';
 import { T } from './text/is.js';
+import { createStart, textOf } from './core/start.js';
 import { createStore } from './core/save.js';
 import { startDiary } from './core/diary.js';
 import { startRenderer, watchStart } from './gfx/renderer.js';
 import { createPipeline } from './gfx/pipeline.js';
-import { createQuality } from './gfx/quality.js';
+import { createQuality, smallDevice } from './gfx/quality.js';
 import { createOrbit } from './gfx/camera.js';
 import { setMotionCalm } from './gfx/motion.js';
 import { createShop } from './scenes/shop.js';
@@ -27,7 +31,6 @@ import { createHall } from './scenes/hall.js';
 import { createTestDrive } from './scenes/testdrive.js';
 import { createBench } from './workshop/bench.js';
 import { setupMenu } from './ui/menu.js';
-import { ICONS } from './ui/icons.js';
 import { play, unlock } from './core/sound.js';
 import { placeMusic, playFanfare } from './core/music.js';
 import { applySettings, onBump } from './core/feel.js';
@@ -96,23 +99,22 @@ function fitLens(camera) {
 /** Shorthand: the element with this id. */
 const $ = id => document.getElementById(id);
 
-/** Show on the title how far the start has come (k: 0–1). */
-const warmth = k => $('warmth').style.setProperty('--k', String(k));
-
 // how the picture pipeline is tuned per place: light-shaft colour and density, bloom, reflections (see gfx/pipeline.js)
 const LOOK = {
   shop: { rays: 0xffd9a8, shafts: 0.5, bloom: 0.8, ssr: 0.6 },
   hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
 };
 
+// the start note, first of all (core/start.js): if the last start was cut off, this logs where (RA-A08)
+const start = createStart(localStorage, RA.home + '.start', RA.report);
 const store = createStore(localStorage, RA.report, RA.home + '.v1');
 /** @type {Game} */
 const game = {
   state: store.load(),
   /** Save soon (several quick changes become one write). */
   persist() { clearTimeout(game.saveTimer); game.saveTimer = setTimeout(() => store.save(game.state), 300); },
-  /** Replace everything (an imported backup), save it now and start again with it. */
-  replaceState(next) { game.state = next; store.save(next); RA.leave(); location.reload(); },
+  /** Replace everything (an imported backup) and start again with it. */
+  replaceState(next) { game.state = next; reload(); },
   info: () => ({ backend: '–', tier: '–', ceiling: '–', fps: 0 }),
 };
 addEventListener('pagehide', () => store.save(game.state));
@@ -126,44 +128,65 @@ navigator.storage?.persisted?.().then(p => p || navigator.storage.persist()).cat
 const calm = () => game.state.settings.reducedMotion || deviceCalm.matches;
 const deviceCalm = matchMedia('(prefers-reduced-motion: reduce)');   // the device's own "reduce motion" setting
 
-/** Put the Icelandic text and the icons into the page (all words live in text/is.js, the drawings in ui/icons.js). */
-function fillPage() {
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
-  for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = ICONS[el.dataset.icon];
-}
-
-/** Start everything; shows a friendly message instead of a broken page if 3D can't start. */
+/**
+ * Start everything; shows a friendly message instead of a broken page if 3D can't start. (The page's own words and
+ * drawings are put in when it is built: tools/build.mjs.)
+ */
 async function boot() {
-  fillPage();
+  let watch = { alive() {}, done() {} };                // the watch on a WebGPU start (gfx/renderer.js), once there is one
+  /**
+   * The start has come a part k (0–1) of the way through a step (core/start.js): the step's words and the loading
+   * bar on the title, the start note, and a sign of life for the watch.
+   * @param {import('./core/start.js').Step} step
+   */
+  const progress = (step, k = 0) => {
+    if (restarting) return;                             // the title says why it starts again instead
+    $('status').textContent = T[textOf(step, start.why)];
+    $('warmth').style.setProperty('--k', start.step(step, k).toFixed(3));
+    watch.alive();
+  };
+  progress('workshop');
   applySettings(game.state.settings);
   applyFont(game.state.settings.font);
   setupMenu(game);
   const hannes = createHannes({ game, reducedMotion: game.state.settings.reducedMotion, onSay: level => play(HANNES_SOUND[level]) });
-  $('status').textContent = T.loading;
   loadPhysics();                                        // the physics engine downloads meanwhile (the test hall needs it)
 
   const switches = takeSwitches();
   let gfx, quality = null;
-  try { gfx = await startRenderer($('stage'), () => restart(quality), switches.webgpu); }
-  catch (e) { RA.report('RA-G01', '', e); $('status').textContent = T.noGraphics; RA.started(); return; }
+  try { gfx = await startRenderer($('stage'), () => lostGraphics(quality), switches.webgpu); }
+  catch (e) {
+    RA.report('RA-G01', '', e);
+    $('status').textContent = T.noGraphics;
+    $('warmth').hidden = true;
+    document.body.classList.add('failed');
+    start.done();
+    RA.started();
+    return;
+  }
   const { renderer, backend } = gfx;
+  progress('workshop', 0.1);
   // the quality tier (gfx/quality.js): the screen's resolution here, the effects' in the picture pipeline (made later)
   let pipeline = null, ready = false;                   // ready: the pipeline is warmed up (until then nothing is drawn)
   quality = createQuality(tier => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
     if (pipeline && pipeline.ssr !== tier.ssr) newPipeline(); else pipeline?.setQuality(tier);
   }, { pinned: switches.tier });
+  start.about(`${backend} ${quality.tier.name}`);
   // on WebGPU: if starting fails or gets stuck, or the first frames fail, start again a tier lower, then on WebGL 2
-  const watch = watchStart(renderer, { save: () => store.save(game.state), lower: () => quality.lost() });
-  let firstFrames = 5;                                  // the start counts as done once this many frames are drawn
+  watch = watchStart(renderer, { lower: () => quality.lost(), restart: () => restart(true) });
+  let firstFrames = 5;                                  // the start is done once this many frames are drawn
+  /** @type {(value?: any) => void} */
+  let drewFirst = () => {};
+  const firstDrawn = new Promise(done => { drewFirst = done; });
 
   const camera = new PerspectiveCamera(LENS, innerWidth / innerHeight, 0.3, 200);
   fitLens(camera);
   camera.position.set(8, 8.5, 17);
 
   // the places: each keeps its scene, camera control and look; the hall gets its test drive when first opened
-  const shop = await inTurn(() => createShop(renderer));
-  warmth(0.3);
+  const shop = await inTurn(() => createShop(renderer, k => progress('workshop', 0.1 + 0.8 * k)));
+  progress('workshop', 0.9);
   // his robot on the pad (every change to it goes through the bench): one the game can build (B-013)
   game.state.robots = padReady(game.state.robots, starterRobot(), freshId());
   const bench = createBench({ game, shop, calm });
@@ -188,8 +211,10 @@ async function boot() {
       try { await pipeline.warmUp(here.later?.() ?? [], onStep); } finally { ready = true; }   // (a warm-up that failed still lets it draw)
     });
   }
-  // the shop's warm-up starts as soon as everything below is set up (when boot() next waits)
-  const warmed = newPipeline(k => warmth(0.3 + 0.7 * k));
+  // the shop's warm-up starts as soon as everything below is set up (when boot() next waits); the first frames drawn
+  // after it are the graphics step's last bit
+  progress('graphics');
+  const warmed = newPipeline(k => progress('graphics', 0.95 * k));
   const modes = createModes();                          // one workshop mode at a time (paint, build, wires, garage)
   const paint = createPaint({ game, bench, camera, orbit: places.shop.orbit, hannes, modes });
   const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
@@ -251,9 +276,12 @@ async function boot() {
   let pace = paceFor(0);                                // how calmly the place is drawn right now (core/pace.js)
   // what the last picture cost: draw calls and triangles (all passes), and the processor's time for a frame (ms, smoothed)
   const drawn = { calls: 0, triangles: 0, cpu: 0 };
+  // (for the grown-up menu also the screen – CSS pixels × pixel ratio: it tells which iPad this is – whether it counts
+  // as a small iPad (the light start on WebGL 2), and how long this start took)
   game.info = () => ({
     backend, tier: quality.tier.name + (quality.pinned ? ' (?tier)' : ''), ceiling: quality.ceiling.name, mb: quality.mb,
     fps: quality.fps, calm: pace.fps, ...drawn,
+    screen: `${screen.width}×${screen.height} @${devicePixelRatio}`, small: smallDevice(), startSeconds: start.seconds,
   });
   if (new URLSearchParams(location.search).has('fps')) showSpeed();
 
@@ -368,13 +396,16 @@ async function boot() {
     if (shadowDue(!pace.gap, here.stirs?.() ?? false, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }
     sinceDrawn = 0;
     pipeline.render();
-    if (firstFrames && --firstFrames === 0) watch.done();
+    if (firstFrames && --firstFrames === 0) drewFirst();
     drawn.calls = renderer.info.render.drawCalls;
     drawn.triangles = renderer.info.render.triangles;
     drawn.cpu += (performance.now() - began - drawn.cpu) * 0.1;
   });
 
   await warmed;
+  await firstDrawn;
+  watch.done();
+  start.done();
   $('status').textContent = '';
   $('warmth').hidden = true;
   $('start').hidden = false;
@@ -454,19 +485,41 @@ function takeSwitches() {
 }
 
 let shownAt = -Infinity;   // when the page last came back into view (ms since it opened; in view from the start)
+let restarting = false;    // true once the game is about to start again by itself (restart)
 addEventListener('visibilitychange', () => { if (!document.hidden) shownAt = performance.now(); });
 
 /**
  * After a lost graphics device: one quality tier lower for good (gfx/quality.js) – unless it happened while the page
  * was out of view or just back (iPadOS may take the graphics of a page in the background: that says nothing about
- * the tier) – then save and reload the page (the simplest, most reliable recovery).
+ * the tier) – then start again (the simplest, most reliable recovery).
  */
-function restart(quality) {
-  if (!document.hidden && performance.now() - shownAt > 2000) quality?.lost();
-  $('status').textContent = T.restarting;
+function lostGraphics(quality) {
+  const lower = !!quality && !document.hidden && performance.now() - shownAt > 2000;
+  if (lower) quality.lost();
+  restart(lower);
+}
+
+/**
+ * Start the game again after its graphics failed, saying why on the title for a moment first (instead of the loading
+ * bar silently starting over), and on the next start too: lighter = the graphics were made lighter (a lower tier, or
+ * WebGL 2), so it tries again with lighter graphics.
+ */
+function restart(lighter) {
+  restarting = true;
+  $('status').textContent = lighter ? T.startLighter : T.restarting;
+  setTimeout(() => reload(lighter ? 'lighter' : 'again'), 1500);
+}
+
+/**
+ * Reload the page ourselves: save, leave the start note the reason (why: the next start says it; without one it
+ * just starts) – so the next start doesn't take this for a start that was cut off – and reload.
+ * @param {'lighter' | 'again' | ''} [why]
+ */
+function reload(why = '') {
   store.save(game.state);
+  start.leave(why);
   RA.leave();
-  setTimeout(() => location.reload(), 300);
+  location.reload();
 }
 
 // Safari: stop pinch-zooming the page itself (the 3D view handles pinch on its own)

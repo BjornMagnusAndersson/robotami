@@ -4,7 +4,11 @@
 export const T = {
   title: 'RobotAmI',
   start: 'Byrja',                                   // CHECK
-  loading: 'Ræsi vélarnar…',                        // CHECK  "starting the machines"
+  // the start's steps under the title (src/core/start.js), and why it starts again when the game had to restart itself
+  startFiles: 'Sæki skrár…',                        // CHECK  "fetching the files"
+  startWorkshop: 'Opna verkstæðið…',                // CHECK  "opening the workshop"
+  startGraphics: 'Undirbý grafík (fyrsta skiptið tekur smá stund)…', // CHECK  "preparing the graphics (the first time takes a little while)"
+  startLighter: 'Prófa léttari grafík…',            // CHECK  "trying lighter graphics" (the game restarts itself after the graphics failed)
   noGraphics: 'Þessi vafri getur ekki sýnt þrívídd.', // CHECK
   restarting: 'Endurræsi…',                         // CHECK
   hannes: 'H.A.N.N.E.S.',
@@ -426,6 +430,9 @@ export const T = {
   },
   quality: 'Myndgæði',                              // CHECK
   qualityTop: 'hæst',                               // CHECK  the best quality tier this device may climb to
+  screen: 'Skjár',                                  // CHECK  "screen" (its size in the info line: which iPad this is)
+  smallIPad: 'lítill iPad',                         // CHECK  "small iPad": a 2–3 GB iPad, started on WebGL 2 at the lowest tier
+  startTime: 'Ræsing',                              // CHECK  "start-up" (how long the last start took, in seconds)
   version: 'Útgáfa',
   preview: 'prufa',                                 // CHECK  marks the preview copy ("test") in the info line
   installHelp: 'Á iPad: Deila → Setja á heimaskjá. Þá geymast vélmennin örugglega.', // CHECK
