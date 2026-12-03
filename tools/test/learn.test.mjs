@@ -60,15 +60,16 @@ function session(start = '2027-01-18T14:00:00') {
 }
 
 /**
- * For the random play: did a change from facts a to facts b make the idea better, worked out here on its own –
- * the verdict brighter, less asked of the sources, a part without power wired, a lighter arm load, a source that lasts
- * longer, fewer parts on too strong power.
+ * For the random play: is the robot with facts b better at the idea than it was with facts a (when he met the
+ * problem), worked out here on its own – the verdict brighter, less asked of the sources, a part without power
+ * wired, an arm that lifted then lifts a lighter load now (the same servo), a source that lasts longer, fewer parts
+ * on too strong power.
  */
 const BETTER = {
   balance: (a, b) => ['red', 'amber', 'green'].indexOf(b.verdict) > ['red', 'amber', 'green'].indexOf(a.verdict),
   powerShare: (a, b) => Math.max(...b.sources.map(x => x.need / x.cap)) < Math.max(...a.sources.map(x => x.need / x.cap)),
   wire: (a, b) => a.unpowered.some(n => b.users.includes(n) && !b.unpowered.includes(n)),
-  armLoad: (a, b) => Math.max(0, ...b.arms.filter(x => x.lifts).map(x => x.load)) < Math.max(0, ...a.arms.filter(x => x.lifts).map(x => x.load)),
+  armLoad: (a, b) => a.arms.some(x => x.lifts && b.arms.some(y => y.n === x.n && y.lifts && y.load < x.load)),
   energy: (a, b) => Math.max(...b.sources.map(x => x.energy)) > Math.max(...a.sources.map(x => x.energy)),
   powerLevel: (a, b) => b.hot.length < a.hot.length,
 };
@@ -285,8 +286,10 @@ test('random play: every claim has a change behind it that fixes the problem in 
   const LINES = ['tipped', 'powerFuse', 'powerSag', 'tooHeavy', 'powerEmpty', 'noPowerWheels', 'noPowerArm', 'tipsRest', 'powerFuseWhy', 'goalWire'];
   const PARTS_TO_ADD = ['mover-wheel', 'mover-caster', 'servo-disk', 'arm-long', 'arm-short', 'claw', 'power-aa', 'power-pack'];
   let total = 0;
-  for (let seed = 1; seed <= 6; seed++) {
+  const SEEDS = 8;
+  for (let seed = 1; seed <= SEEDS; seed++) {
     const random = createRng(seed), rng = () => random.range(0, 1), s = session(), pick = list => list[Math.floor(rng() * list.length)], seen = new Set();
+    const met = new Map();                       // idea → the robot's facts when he last met it (a new 'met' entry)
     s.show(pick([starterRobot(), ROBOTS.noCaster(), POWER_BUILDS.fuseCar(), ROBOTS.longArm()]));
     for (let step = 0; step < 120; step++) {
       const was = s.robot, roll = rng();
@@ -303,18 +306,20 @@ test('random play: every claim has a change behind it that fixes the problem in 
       else if (roll < 0.8) { move = 'undo'; try { s.undo(); } catch { s.show(was); } }
       else if (roll < 0.95) { move = 'drive'; s.drive(rng() * 30, rng() * 3, [pick(LINES), pick(LINES)]); }
       else { move = 'say'; s.say(pick(LINES), rng() < 0.5); }
-      // every new claim: made by a change (never an undo or a line), and the robot's facts right before it showed the
-      // problem the facts right after it no longer show (checked again here, from the facts alone)
+      // every new claim: made by a change (never an undo or a line), and the robot is better at the idea than when he
+      // met the problem (checked again here, from the facts alone)
       s.ep().forEach((e, i) => {
         const key = `${i}:${e[1]}`;
-        if (seen.has(key) || !claims([e]).length) return;
+        if (seen.has(key)) return;
         seen.add(key);
+        if (e[1] === 'met') met.set(e[0], F(s.robot));
+        if (!claims([e]).length) return;
         total++;
         assert.equal(move, e[1] === 'confirmed' ? 'drive' : 'change', `seed ${seed} step ${step}: ${e}`);
-        if (e[1] === 'fixed') assert.ok(BETTER[e[0]](F(was), F(s.robot)), `seed ${seed} step ${step}: the change didn't make it better (${e})`);
+        if (e[1] === 'fixed') assert.ok(BETTER[e[0]](met.get(e[0]), F(s.robot)), `seed ${seed} step ${step}: not better than when he met it (${e})`);
       });
     }
     assert.ok(!s.ep().some(e => e[1] === 'known'), 'no "known" in one day of random play');
   }
-  console.log(`  random play: ${total} claims in 6 sessions of 120 moves, each with its change`);
+  console.log(`  random play: ${total} claims in ${SEEDS} sessions of 120 moves, each with its change`);
 });

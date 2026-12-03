@@ -61,8 +61,10 @@ export const LEARN = { keep: 7, open: 12, loop: 20, loopDrive: 10, small: 3, low
 const most = list => Math.max(0, ...list);
 /** How far over its capacity the most loaded source would be at full use (1 = all it can give). */
 const share = f => most(f.sources.map(s => s.need / s.cap));
-/** The heaviest load an arm that lifts holds (0: no such arm). */
-const load = f => most(f.arms.filter(a => a.lifts).map(a => a.load));
+/** The arm (servo) that lifts the heaviest load, or undefined when no arm lifts. */
+const heaviest = f => f.arms.filter(a => a.lifts).sort((a, b) => b.load - a.load)[0];
+/** The load servo n lifts now (0: it is gone, or it lifts nothing). */
+const loadOf = (f, n) => f.arms.find(a => a.n === n && a.lifts)?.load ?? 0;
 /** How many of a part id a robot has. */
 const count = (f, id) => f.ids.filter(i => i === id).length;
 /** The parts that have power (numbers). */
@@ -104,8 +106,9 @@ export const IDEAS = {
     opens: ['tooHeavy'],
     hints: ['tooHeavyLong', 'tooHeavyFar'],
     suggests: { tooHeavyLong: ['shorter'] },
-    base: f => (load(f) ? { l: load(f), g: count(f, 'arm-long'), n: f.ids.length } : null),
-    fix: (b, f) => (!load(f) || load(f) > LEARN.lighter * b.l ? '' : count(f, 'arm-long') < b.g ? 'shorter' : f.ids.length < b.n ? 'lighter' : 'nearer'),
+    // the arm that strained is the one followed (its servo's number): another arm put on, or this one taken off, fixes nothing
+    base: f => (heaviest(f) ? { s: heaviest(f).n, l: heaviest(f).load, g: count(f, 'arm-long'), n: f.ids.length } : null),
+    fix: (b, f) => (!loadOf(f, b.s) || loadOf(f, b.s) > LEARN.lighter * b.l ? '' : count(f, 'arm-long') < b.g ? 'shorter' : f.ids.length < b.n ? 'lighter' : 'nearer'),
     seen: (d, said) => d.lift >= 1 && !said.has('tooHeavy'),
   },
   energy: {
