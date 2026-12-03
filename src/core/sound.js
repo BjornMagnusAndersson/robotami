@@ -145,7 +145,7 @@ export const SOUNDS = {
   },
   // too much power: a sharp pop, a long crackle and a falling fizz (sparks and smoke)
   fizz: {
-    len: 0.6,
+    len: 0.7,
     /** Pop + crackle + a falling buzz. */
     play(ac, out, t) {
       tone(ac, out, t, { f0: 220, f1: 60, glide: 0.08, peak: 0.3, decay: 0.12 });

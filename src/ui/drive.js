@@ -134,7 +134,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');
   const picker = root.querySelector('#servos');
   const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells');
-  let cells = [];                                        // per power meter: { el, orka, load: the bars' elements, shown: what they show }
+  let cells = [];                                        // per power meter: its element and its two bars' (orka, load), and what they show now (o, l, state)
   let rings = [];                                        // per plug: { el, x, y, plugged } as last shown
 
   return {
@@ -212,7 +212,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   <span class="c-lv">${iconSvg('bolt').repeat(level)}</span>
   <span class="c-orka"><i></i></span>${iconSvg('sleep')}
   <span class="c-afl"><i></i></span></div>`).join('');
-      cells = [...cellBox.children].map(el => ({ el, orka: el.querySelector('.c-orka i'), load: el.querySelector('.c-afl i'), shown: '' }));
+      cells = [...cellBox.children].map(el => ({ el, orka: el.querySelector('.c-orka i'), load: el.querySelector('.c-afl i'), o: STEPS, l: 0, state: 'ok' }));
     },
 
     /**
@@ -223,9 +223,9 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     cell(i, orka, load, state) {
       const c = cells[i];
       if (!c) return;
-      const o = Math.ceil(orka * STEPS - 1e-6), l = Math.round(Math.min(load, OVER) / OVER * STEPS), shown = `${o}:${l}:${state}`;
-      if (shown === c.shown) return;
-      c.shown = shown;
+      const o = Math.ceil(orka * STEPS - 1e-6), l = Math.round(Math.min(load, OVER) / OVER * STEPS);
+      if (o === c.o && l === c.l && state === c.state) return;
+      c.o = o; c.l = l; c.state = state;
       c.el.dataset.state = state; c.el.dataset.orka = String(o); c.el.dataset.load = String(l);
       c.orka.style.transform = `scaleX(${o / STEPS})`;
       c.load.style.transform = `scaleX(${l / STEPS})`;
