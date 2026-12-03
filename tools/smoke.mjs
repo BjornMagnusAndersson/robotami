@@ -1496,7 +1496,7 @@ try {
     await settled(page, 'hall');
     const chosen = () => page.locator('#servos [aria-pressed=true]').getAttribute('data-servo');
     ok(await page.locator('#servos .servo').count() === 2 && await chosen() === '0', `${size}: two servos, a picker with 1 and 2, servo 1 chosen`);
-    ok(await page.locator('#drive [data-hold=boost]').isHidden(), `${size}: a robot without a booster has no boost button`);
+    ok(await page.locator('#drive [data-hold=boost]').isHidden() && await page.locator('#drive [data-hold=horn]').isHidden(), `${size}: a robot without a booster or a horn has no boost or horn button`);
     await hold(page, 'armDown', 500);
     ok(await page.locator('#hannesText').textContent() === T.hannesSays.servoTip, `${size}: after moving the arm Hannes says how to pick a servo`);
     await page.click('#servos [data-servo="1"]');
@@ -1537,6 +1537,26 @@ try {
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: boosting causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
+
+  // 23d. the horn button (the part Flauta): a robot with a horn gets it, and a press honks once – felt too (with
+  //      Titringur on, a phone buzzes the honk's pattern; navigator.vibrate is listened to here)
+  page = await newPage(browser, { date: QUIET_DAY });
+  await page.addInitScript(() => { window.buzzes = []; navigator.vibrate = pattern => { window.buzzes.push(pattern.join()); return true; }; });
+  const buzzing = freshState();
+  buzzing.settings.vibration = 2;
+  await seed(page, url, { [KEY]: JSON.stringify({ ...buzzing, robots: [{ ...BUILDS.showCar(), id: 'r000', name: 'Prufa' }] }) });
+  await start(page);
+  await page.waitForTimeout(800);
+  await page.click('#test');
+  await settled(page, 'hall');
+  ok(await page.locator('#drive [data-hold=horn]').isVisible(), 'a robot with a horn has a horn button');
+  await page.evaluate(() => { window.buzzes = []; });
+  await holdDrive(page, 'horn', 300);
+  await page.waitForTimeout(300);
+  const honks = await page.evaluate(() => window.buzzes.filter(b => b === '25,30,60').length);
+  ok(honks === 1, `a press on the horn button honks once (${honks}×)`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `honking causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
 
   // 24. WebGPU failing while the game starts (as on an iPad 9: a GPU buffer came back smaller than asked for, so three.js
   //     threw and the start never finished): the game logs RA-G05 and tries WebGPU again one quality tier lower (for

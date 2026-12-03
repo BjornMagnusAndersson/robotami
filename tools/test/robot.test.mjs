@@ -20,7 +20,7 @@ const box = (w, h, d) => new Mesh(new BoxGeometry(w, h, d));
 const wheel = pos => ({ pos, axis: [1, 0, 0], joint: 'motor', mass: 0.5, collider: [{ type: 'cylinder', r: 1, h: 0.85, rot: [0, 0, QUARTER] }] });
 
 PARTS.add({
-  id: 'test-car', family: 'chassis', power: 'motor', mass: 3, size: [5.2, 2, 4.2], paint: PAINT,
+  id: 'test-car', family: 'chassis', power: 'motor', draw: 2, mass: 3, size: [5.2, 2, 4.2], paint: PAINT,
   sockets: [{ id: 'top', pos: [0, 1.5, 0], normal: [0, 1, 0], size: 'l' }, { id: 'front', pos: [0, 1.05, 2], normal: [0, 0, 1], size: 'm' }],
   collider: [{ type: 'box', size: [3.4, 0.9, 4], pos: [0, 1.05, 0] }, { type: 'ball', r: 0.42, pos: [0, 0.42, 1.55], friction: 0.05 }],
   links: { wheelL: wheel([2.15, 1, -0.8]), wheelR: wheel([-2.15, 1, -0.8]) },
@@ -35,7 +35,7 @@ PARTS.add({
   },
 });
 PARTS.add({
-  id: 'test-servo', family: 'mover', power: 'servo', mass: 0.3, size: [1, 1, 1], paint: PAINT,
+  id: 'test-servo', family: 'mover', power: 'servo', draw: 1, mass: 0.3, size: [1, 1, 1], paint: PAINT,
   sockets: [{ id: 'disk', pos: [0, 0.8, 0], normal: [0, 1, 0], size: 's', link: 'disk' }],
   collider: [{ type: 'box', size: [1, 0.5, 1], pos: [0, 0.25, 0] }],
   links: { disk: { pos: [0, 0.6, 0], axis: [0, 1, 0], joint: 'servo', mass: 0.1, limits: [-QUARTER, QUARTER], collider: [{ type: 'cylinder', r: 0.5, h: 0.2 }] } },
@@ -49,7 +49,7 @@ PARTS.add({
   build: () => box(1, 1, 1),
 });
 PARTS.add({
-  id: 'test-battery', family: 'power', power: 'source', mass: 0.4, size: [1, 1, 1], paint: PAINT,
+  id: 'test-battery', family: 'power', power: 'source', capacity: 5, energy: 8, mass: 0.4, size: [1, 1, 1], paint: PAINT,
   sockets: [], collider: [{ type: 'box', size: [1, 1, 1], pos: [0, 0.5, 0] }],
   /** A battery whose build() throws, to test RA-D01. */
   build() { throw new Error('broken on purpose'); },
@@ -77,6 +77,10 @@ test('the test parts follow the part standard, and a bad part is refused', () =>
   const stuck = { ...PARTS.get('test-car').links.wheelL, strength: 0 };
   assert.throws(() => PARTS.add({ ...PARTS.get('test-car'), id: 'stuck-wheel', links: { wheelL: stuck } }), /gearing/);
   assert.throws(() => PARTS.add({ ...PARTS.get('test-box') }), /already used/);
+  // the power model needs these (B-048): a source without its Afl and Orka, a user without its draw, a Styrkur of 4
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-battery'), id: 'flat-battery', energy: undefined }), /capacity \(Afl\) and energy/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'free-servo', draw: undefined }), /draw/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'super-servo', level: 4 }), /level/);
 });
 
 test('a good robot comes through cleaning unchanged', () => {
