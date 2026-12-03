@@ -44,7 +44,8 @@ const TIE = 1e-6;                        // heights closer than this (per unit o
 
 /**
  * Where up and down are for servo-type body `b` of a built robot: { up, down } angles in radians inside its limits,
- * and lifts = false when its turning lifts nothing. See the top of this file.
+ * lifts = false when its turning lifts nothing, and load = how hard the load is to hold (its mass times how far out
+ * from the axis it sits). See the top of this file.
  * @param {Built} built
  * @param {Built['bodies'][number]} b
  */
@@ -61,14 +62,14 @@ export function upAndDown(built, b) {
       mass += c.mass;
     }
   }
-  const lever = out.length() / (mass || 1);                         // how far out from the axis the load sits
+  const load = out.length(), lever = load / (mass || 1);           // the load's mass × reach; how far out from the axis it sits
   out.normalize();
   const side = new Vector3().crossVectors(axis, out);                  // where `out` goes after a quarter turn
   /** How high the load is after turning by angle t (per unit of lever). */
   const rise = t => out.y * Math.cos(t) + side.y * Math.sin(t);
   /** How far forward (+Z) it is after turning by t. */
   const ahead = t => out.z * Math.cos(t) + side.z * Math.sin(t);
-  if (lever * Math.hypot(out.y, side.y) < FLAT) return { up: hi, down: lo, lifts: false };
+  if (lever * Math.hypot(out.y, side.y) < FLAT) return { up: hi, down: lo, lifts: false, load };
   // the highest and lowest places are at a limit or where the load is straight above or below the axis
   const peak = Math.atan2(side.y, out.y);
   const turns = [lo, hi, ...[-2, -1, 0, 1, 2].map(k => peak + k * Math.PI)].filter(t => t >= lo && t <= hi);
@@ -77,7 +78,7 @@ export function upAndDown(built, b) {
     const d = way * (rise(t) - rise(a));
     return d > TIE || (d > -TIE && ahead(t) > ahead(a)) ? t : a;
   });
-  return { up: best(1), down: best(-1), lifts: true };
+  return { up: best(1), down: best(-1), lifts: true, load };
 }
 
 /**
