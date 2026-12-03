@@ -234,7 +234,7 @@ async function boot() {
   const pictures = createPictures({ renderer, environment: shop.scene.environment, after: new Promise(done => { showDone = done; }) });
   const build = createBuild({ game, bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row, calm });
   const wiring = createWiring({ bench, shop, camera, orbit: places.shop.orbit, hannes, modes, row });
-  createUndo({ bench, row });
+  createUndo({ bench, row, modes });
   createGarage({ game, bench, hannes, pictures, orbit: places.shop.orbit, calm, modes });
 
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown

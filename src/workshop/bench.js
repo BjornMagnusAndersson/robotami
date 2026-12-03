@@ -86,6 +86,12 @@ export function createBench({ game, shop, calm }) {
       return show;
     },
 
+    /**
+     * Lock in the changes made so far: undo can't take them back any more (he left the room he made them in, see
+     * src/ui/modes.js). Undo is for this session only: nothing of it is saved.
+     */
+    lock() { history.clear(); },
+
     /** Undo the last change (the robot keeps its id and its name). Returns true if there was one. */
     undo() {
       const before = history.undo();
