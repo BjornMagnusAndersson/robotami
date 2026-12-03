@@ -1,10 +1,10 @@
 /* Unit tests for adaptive quality (src/gfx/quality.js): the memory each tier needs and the ceiling it gives a device,
-   the start in the middle and the climb when frames are quick, the step down when slow (and taking back a step that
+   the start in the middle (a small iPad at the cheapest tier) and the climb when frames are quick, the step down when slow (and taking back a step that
    didn't help: Low Power Mode's 30 fps cap), and stepping down for good when the graphics ran out of memory.
    Run: npm test. */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createQuality, TIERS, tierMB, budgetMB, ceilingOf } from '../../src/gfx/quality.js';
+import { createQuality, TIERS, tierMB, budgetMB, ceilingOf, smallDevice } from '../../src/gfx/quality.js';
 
 const stored = new Map();
 globalThis.localStorage = { getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, String(v)) };
@@ -48,17 +48,27 @@ test('the memory of each tier: the iPad 9 fits "high" in its budget but not "ult
 });
 
 test('a new device starts in the middle and climbs a tier after 20 s of quick frames, up to its ceiling', () => {
-  const { q, applied } = controller(IPAD9);
+  const { q, applied } = controller(PHONE);
   assert.equal(q.tier.name, 'medium');
   run(q, 1000 / 60, 3 + 18);
   assert.equal(q.tier.name, 'medium', 'not yet');
   run(q, 1000 / 60, 6);
   assert.equal(q.tier.name, 'high');
   run(q, 1000 / 60, 60);
-  assert.deepEqual(applied, ['medium', 'high'], 'the iPad 9 stops at its ceiling');
+  assert.deepEqual(applied, ['medium', 'high'], 'a phone stops at its ceiling');
   assert.deepEqual(kept(), { tier: 'high', ceiling: 'ultra' }, 'remembered (no memory ceiling learnt yet)');
-  const next = controller(IPAD9);
+  const next = controller(PHONE);
   assert.equal(next.q.tier.name, 'high', 'the next start begins where it settled');
+});
+
+test('a small iPad (2–3 GB) starts at the cheapest tier and may climb from there, up to its ceiling', () => {
+  assert.deepEqual([IPAD9, { width: 768, height: 1024 }, { width: 834, height: 1112 }, { ...DESK, memory: 4 }].map(smallDevice), [true, true, true, true]);
+  assert.deepEqual([IPAD10, PHONE, DESK, { width: 1024, height: 1366 }].map(smallDevice), [false, false, false, false]);
+  const { q, applied } = controller(IPAD9);
+  assert.equal(q.tier.name, 'low');
+  run(q, 1000 / 60, 3 + 21 + 3 + 21 + 60);
+  assert.deepEqual(applied, ['low', 'medium', 'high'], 'quick frames: it climbs, and stops at its ceiling');
+  assert.equal(controller(IPAD9).q.tier.name, 'high', 'the next start begins where it settled');
 });
 
 test('a climb that makes frames slow goes back, and is not tried again until the next start', () => {
@@ -128,5 +138,5 @@ test('?tier= starts at that tier and holds it (for testing), even above the ceil
   run(q, 40, 30);
   assert.deepEqual(applied, ['ultra']);
   assert.ok(q.fps > 0, 'it still measures');
-  assert.equal(controller(IPAD9, 'nonsense').q.tier.name, 'medium', 'an unknown name is ignored');
+  assert.equal(controller(IPAD9, 'nonsense').q.tier.name, 'low', 'an unknown name is ignored (a small iPad starts at low)');
 });

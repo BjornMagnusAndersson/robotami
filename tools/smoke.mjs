@@ -1,7 +1,8 @@
 /* End-to-end checks of the built web app (docs/) in real Chrome. Run after npm run build (npm test runs it).
 
    Covers: the way in (checked first, with the graphics chip's cache still cold: no frame gap over a second from
-   loading through the opening show, the start button within 12 s), a clean start (no errors, something drawn), pressing "Byrja" with sound on, Hannes the helper (hello chip,
+   loading through the opening show, the start button within 12 s), a clean start (no errors, something drawn), the start's steps (the page's own
+   "Sæki skrár…", the start note gone at the end, a start cut off in the middle logged as RA-A08), pressing "Byrja" with sound on, Hannes the helper (hello chip,
    the name unfolds, the chip folds into the orb, his panel: rest – saved – and wake, explaining the screen, "explain
    again"; the help setting "lítil" starts him resting), the test hall through the real buttons (drive, unplug and plug the wheels' wire, start again,
    the dance button: the dance plays to its end, a second tap stops it, the gravity switch (Moon, Mars, Earth: the
@@ -28,7 +29,8 @@
    and sideways: start, paint, build with tap-tap, wiring, the garage, the hall and back, with every button whole on
    the screen, at least 72 px, not overlapping another, and no text under 16 px; a pinch zooms, and so does a tap on
    the magnifier button), WebGPU failing at the start (a
-   too-small GPU buffer, as on an iPad 9: logged as RA-G05, the game starts again on WebGL 2), and at the end a short
+   too-small GPU buffer, as on an iPad 9: logged as RA-G05, the title says it tries lighter graphics, the game starts
+   again a tier lower, then on WebGL 2), and at the end a short
    pass of the monkey; before it the play diary (a part that misses 3 times, an undo storm and a drive show in the
    grown-up menu's Dagbók, the diary has its own storage key, save as a file, clear)
    (tools/monkey.mjs: chaotic play on a touch screen with health checks; MONKEY=seconds sets how long, 0 skips it).
@@ -373,6 +375,26 @@ try {
   ok(await physicsLoaded(page), 'the physics engine loads in the background (its own file)');
   const shot = await page.screenshot();
   ok(shot.length > 100000, `the 3D scene is drawn (screenshot ${Math.round(shot.length / 1024)} KB)`);
+
+  // 1b. the start's steps (src/core/start.js): the page itself shows its title and "Sæki skrár…" before the game's files
+  //     have arrived; the start note is gone once the start has finished; a start cut off in the middle (here: the
+  //     page opened again while it prepares the graphics, as when the iPad kills it) is logged by the next start as
+  //     RA-A08, with the step it reached, the renderer and tier, and the time
+  const html = await (await fetch(url)).text();
+  ok(html.includes(`<p id="status" data-t="startFiles">${T.startFiles}</p>`) && html.includes(`<h1 data-t="title">${T.title}</h1>`),
+    `the page shows its title and "${T.startFiles}" before the game's files arrive`);
+  ok(await page.evaluate(() => localStorage.getItem(RA.home + '.start')) === null, 'the start note is gone once the start has finished');
+  const cut = await newPage(browser, { date: QUIET_DAY });
+  await cut.goto(url + 'manifest.webmanifest');
+  await cut.evaluate(() => localStorage.clear());
+  await cut.goto(url);
+  await cut.waitForFunction(t => document.getElementById('status').textContent === t, T.startGraphics, { timeout: 60000 });
+  await cut.goto(url);
+  await waitReady(cut);
+  const cutLog = await cut.evaluate(() => RA.list().map(e => `${e.code} ${e.detail}`));
+  ok(cutLog.length === 1 && /^RA-A08 graphics \d+ % · WebGPU medium · \d+ s$/.test(cutLog[0]) && await cut.evaluate(() => localStorage.getItem(RA.home + '.start')) === null,
+    `a start cut off while preparing the graphics: the next start logs RA-A08 with the step (${cutLog})`);
+  await cut.context().close();
 
   // 2. a still shop calms down to 30 frames a second (the ?fps display says so) and wakes up when touched
   const calmPage = await newPage(browser, { date: QUIET_DAY });
@@ -1514,6 +1536,8 @@ try {
   // 24. WebGPU failing while the game starts (as on an iPad 9: a GPU buffer came back smaller than asked for, so three.js
   //     threw and the start never finished): the game logs RA-G05 and tries WebGPU again one quality tier lower (for
   //     good); if that fails too, it starts on WebGL 2 and stays on it; ?webgpu forgets that and tries WebGPU again.
+  //     Each time the title says why ("Prófa léttari grafík…") instead of starting over silently, and a restart on
+  //     purpose is not taken for a cut-off start (no RA-A08).
   //     The failure is made here by the browser's own WebGPU handing back an empty buffer, on the first `times` loads.
   /** A fresh page whose WebGPU fails on its first `times` loads of the game; it opens the game with ?fps and waits for "Byrja". */
   const brokenGPU = async times => {
@@ -1523,6 +1547,11 @@ try {
       const loads = Number(sessionStorage.getItem('broken-gpu-loads') || 0);
       sessionStorage.setItem('broken-gpu-loads', String(loads + 1));
       if (loads < n) GPUBuffer.prototype.getMappedRange = () => new ArrayBuffer(0);
+      // every text the title shows, across the game's own restarts
+      setInterval(() => {
+        const said = JSON.parse(sessionStorage.getItem('said') || '[]'), now = document.getElementById('status')?.textContent;
+        if (now && !said.includes(now)) sessionStorage.setItem('said', JSON.stringify([...said, now]));
+      }, 50);
     }, times);
     await p.goto(url + 'manifest.webmanifest');
     await p.evaluate(() => localStorage.clear());
@@ -1531,15 +1560,21 @@ try {
     await p.waitForTimeout(2500);
     return p;
   };
-  /** What the page remembers: the WebGPU flag, the quality tier and ceiling, and how often RA-G05 was logged. */
-  const gpuState = p => p.evaluate(() => ({
+  /**
+   * What the page remembers: the WebGPU flag, the quality tier and ceiling, how often RA-G05 was logged, any other
+   * codes, the start note, and whether the title said it tries lighter graphics.
+   */
+  const gpuState = p => p.evaluate(lighter => ({
     webgl: localStorage.getItem('robotami.webgl'), quality: localStorage.getItem('robotami.quality'),
-    g05: RA.list().find(e => e.code === 'RA-G05')?.n ?? 0,
-  }));
+    g05: RA.list().find(e => e.code === 'RA-G05')?.n ?? 0, others: RA.list().filter(e => e.code !== 'RA-G05').map(e => e.code),
+    note: localStorage.getItem(RA.home + '.start'), lighter: JSON.parse(sessionStorage.getItem('said') || '[]').includes(lighter),
+  }), T.startLighter);
   page = await brokenGPU(1);
   let gpu = await gpuState(page), line = await page.locator('#fps').textContent();
   ok(gpu.g05 === 1 && gpu.webgl === null && gpu.quality === '{"tier":"low","ceiling":"low"}' && line.startsWith('WebGPU · low/low'),
     `WebGPU failing once: logged (RA-G05), and it starts again on WebGPU a tier lower, for good (${JSON.stringify(gpu)} ${line.slice(0, 30)})`);
+  ok(gpu.lighter && gpu.note === null && !gpu.others.includes('RA-A08'),
+    `and the title said "${T.startLighter}"; no RA-A08 for a restart on purpose, and no start note left (${JSON.stringify(gpu)})`);
   await page.context().close();
   page = await brokenGPU(2);
   gpu = await gpuState(page); line = await page.locator('#fps').textContent();
@@ -1560,6 +1595,7 @@ try {
   await holdGear(page);
   const info = await page.locator('#menuInfo').textContent();
   ok(info.includes('WebGPU') && info.includes('high (?tier) (hæst low)'), `the grown-up menu shows the renderer, the tier and the ceiling (${info})`);
+  ok(new RegExp(`${T.screen} 1180×820 @1 · ${T.startTime} [0-9.]+ s$`).test(info), `… and the screen (no small iPad here) and how long the start took (${info})`);
   await page.context().close();
 
   // 24b. the play diary (src/core/diary.js): a little play – a part let go off every ring 3 times, a few paints and 4 quick

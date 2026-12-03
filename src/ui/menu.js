@@ -115,7 +115,8 @@ export function setupMenu(game) {
   /** Fill in the menu's live parts and show it. */
   function open() {
     const i = game.info();
-    $('menuInfo').textContent = `${T.version} ${RA.version}${RA.home === 'robotami' ? '' : ' ' + T.preview} · ${RA.build} · ${i.backend} · ${T.quality}: ${i.tier} (${T.qualityTop} ${i.ceiling}) · ${i.fps || '–'} fps`;
+    $('menuInfo').textContent = `${T.version} ${RA.version}${RA.home === 'robotami' ? '' : ' ' + T.preview} · ${RA.build} · ${i.backend} · ${T.quality}: ${i.tier} (${T.qualityTop} ${i.ceiling}) · ${i.fps || '–'} fps` +
+      ` · ${T.screen} ${i.screen ?? '–'}${i.small ? ' (' + T.smallIPad + ')' : ''} · ${T.startTime} ${i.startSeconds ?? '–'} s`;
     showSettings();
     showErrors();
     diary.pause(); diary.resume();      // the time played up to now is noted
