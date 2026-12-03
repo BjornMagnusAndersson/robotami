@@ -127,15 +127,15 @@ function rimRingShapes(paint, r, out) {
 
 /**
  * Register one loose wheel. r, w = its tyre's radius and width (the physics shape; the drawn tyre's tread blocks
- * reach r), mass = the hub's mass and wheelMass the wheel's, speed and strength = its motor's gearing (see
- * src/sim/robot.js), treads = tread blocks round the tyre and lug = how tall they are (1 = plain), spoked = draw the
- * big wheel's spokes, ringed = draw the monster wheel's bolted rim ring.
+ * reach r), mass = the hub's mass and wheelMass the wheel's, treads = tread blocks round the tyre and lug = how tall
+ * they are (1 = plain), strength = its hub motor's torque (× a Hjól's, default 1), spoked = draw the big wheel's
+ * spokes, ringed = draw the monster wheel's bolted rim ring. The tyre's size does the rest, as in real life (see
+ * src/sim/robot.js): the same motor makes a bigger wheel faster and its push weaker.
  */
-function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, lug, speed, strength, spoked, ringed }) {
+function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, lug, strength, spoked, ringed }) {
   const pivot = HUB + w / 2 + 0.02;
   const links = {
-    wheel: { pos: [0, pivot, 0], axis: [0, 1, 0], joint: 'motor', mass: wheelMass, speed, strength,
-             collider: [{ type: 'cylinder', r, h: w }] },
+    wheel: { pos: [0, pivot, 0], axis: [0, 1, 0], joint: 'motor', mass: wheelMass, strength, collider: [{ type: 'cylinder', r, h: w }] },
   };
   // in wheel-look.js the cap reaches 0.9 / 0.85 of the tyre's width out from the middle, the rim's face 0.76 / 0.85
   const out = pivot + (w * 0.9) / 1.7, rimFace = (w * 0.76) / 1.7;
@@ -165,11 +165,12 @@ function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, lug
 
 looseWheel({ id: 'mover-wheel', mass: 0.2, wheelMass: 0.3, level: 1, draw: 1, r: 0.9, w: 0.7, treads: 10,
   paint: { main: 'amber', metal: 'gunmetal', stripe: null } });
-// the big wheel is geared for speed: 40 % faster at the top, but half the push, so it speeds up gently (src/sim/robot.js)
+// the big wheel: the same motor turning a bigger wheel – faster at the top, but it pushes weaker and speeds up gently
 looseWheel({ id: 'mover-wheel-big', mass: 0.3, wheelMass: 0.6, level: 1, draw: 2, r: 1.3, w: 0.9, treads: 14,
-  speed: 1.4, strength: 0.5, spoked: true, paint: { main: 'ruby', metal: 'steel', stripe: null } });
-// Tröllahjól (the monster wheel, a gift part): huge and knobbly, with a stronger motor – as fast as a Hjól (so the two
-// can drive one robot together), but it pushes harder and climbs over things a plain wheel stops at
+  spoked: true, paint: { main: 'ruby', metal: 'steel', stripe: null } });
+// Tröllahjól (the monster wheel, a gift part): huge and knobbly with a stronger motor (1.5 × the torque, so it asks for
+// 1.5 × the power) – the fastest of the loose wheels (its size), it pushes more than a Stórhjól but less than a Hjól,
+// and climbs over a step a plain wheel stops at
 looseWheel({ id: 'mover-wheel-monster', mass: 0.4, wheelMass: 0.9, level: 1, draw: 1.5, r: 1.6, w: 1.3, treads: 14, lug: 2.2,
   strength: 1.5, ringed: true, paint: { main: 'citrine', metal: 'gunmetal', stripe: null } });
 

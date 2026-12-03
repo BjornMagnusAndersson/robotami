@@ -8,9 +8,15 @@
               smoothly (a full-throttle start doesn't tip the robot up)
               and, stopped, holds its wheel where it is (a parked robot
               doesn't roll down a slope). Its gearbox works before every
-              physics step (the world's beforeStep). A wheel part may be
-              geared differently (its link's speed and strength: the big
-              wheel is faster at the top but speeds up gently).
+              physics step (the world's beforeStep). Every wheel has the
+              same motor, like a small electric motor: it turns the wheel
+              at most so fast, and pushes hardest when it can't turn at
+              all (pushing a wall), less the faster it turns. The wheel's
+              size does the rest, as in real life: the tyre runs at
+              turning speed × radius and pushes the floor with torque ÷
+              radius, so a big wheel goes faster but pushes weaker – and
+              speeds up more slowly. (A link's speed and strength would
+              gear a motor: × its turning speed, × its torque.)
      'servo'  turns to an angle and holds it (springy, like a real servo)
      'finger' a claw finger: a servo with limits
      'spin'   a spinner: spins by itself while its part has power, and
@@ -41,16 +47,22 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { createPoses } from './poses.js';
 
-export const TOP_SPEED = 14;            // units per second at full forward (1.4 m/s: a fast toy), for a wheel of speed 1
-const MOTOR_GRIP = 80;                  // how hard a wheel motor holds its speed: a soft throttle (the drive buttons)
-const MOTOR_FIRM = 1000;                // …and when it must hold the speed exactly (programs): a slow wheel still turns
-// …and a stopped wheel: a brake so firm that a robot parked on a slope doesn't creep (a firm grip still lets it roll
-// down at ≈ 0.25 units/s, B-009). A brake only slows (no spring back to an angle), so a robot rocking while its arm
-// swings settles where it was instead of being pushed along
-const MOTOR_BRAKE = 100000;
-const MOTOR_TORQUE = 4000;              // the most a wheel motor of strength 1 can push
-// how fast a wheel's speed may change (units per second, each second; for a wheel of strength 1): top speed in about
-// half a second. Faster (≈ 35+) and a full-throttle start or stop tips the starter robot onto its back wheels (B-010)
+// A wheel motor: its top turning speed (radians per second: a ready car's wheel, radius 1, rolls at 14 units/s = 1.4 m/s,
+// a fast toy) and the most it pushes, stalled (its torque). Driven by the buttons it works like a plain electric motor:
+// full torque standing still, less and less towards its top speed (a soft throttle); programs hold the speed more firmly
+// (MOTOR_FIRM × as hard for each bit too slow, still never past the torque), so a slow wheel under a heavy robot still turns
+const TOP_SPIN = 14;
+const MOTOR_TORQUE = 270;
+const MOTOR_FIRM = 12.5;
+// A stopped wheel: its gearbox holds it (geared motors are hard to turn by hand), so a robot parked on a slope doesn't
+// creep (a firm grip still let it roll down at ≈ 0.25 units/s, B-009) – up to MOTOR_HOLD, far more than the motor pushes.
+// A brake only slows (no spring back to an angle), so a robot rocking while its arm swings settles where it was
+const MOTOR_BRAKE = 25000;
+const MOTOR_HOLD = 4000;
+// How fast a wheel's speed may change, at the tyre (units per second, each second), for a wheel of radius 1: top speed
+// in about half a second. The gearbox's soft start lets the motor use only part of its torque, and the push at the tyre
+// is torque ÷ radius: a bigger wheel speeds up more slowly. Faster (≈ 35+) and a full-throttle start or stop tips the
+// starter robot onto its back wheels (B-010)
 const SPIN_UP = 25;
 // How a servo and a claw finger hold their angle: stiff and damp (a spring, scaled by what they carry), and the most
 // they can push (B-002): a servo lifts a mass of about 5 held 2 units out (the starter's arm needs about 150 of its
@@ -198,17 +210,20 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       const joint = world.createImpulseJoint(RAPIER.JointData.revolute(anchor, { x: 0, y: 0, z: 0 }, b.joint.axis), parent.body, body, true);
       const { link } = b.joint;
       if (link.joint === 'motor') {
-        // its gearing: a faster wheel has a higher top speed; a weaker one pushes less and speeds up more gently
-        const top = TOP_SPEED * (link.speed ?? 1), strength = link.strength ?? 1;
-        joint.setMotorMaxForce(MOTOR_TORQUE * strength);
+        // the tyre's radius, how fast its motor turns it at most and how hard it pushes (a link may gear its motor)
+        const r = link.collider[0].r, spin = TOP_SPIN * (link.speed ?? 1), torque = MOTOR_TORQUE * (link.strength ?? 1);
+        joint.configureMotorModel(RAPIER.MotorModel.ForceBased);   // a torque, whatever the wheel weighs
+        joint.setMotorMaxForce(MOTOR_HOLD);
         joint.configureMotorVelocity(0, MOTOR_BRAKE);         // a geared motor holds its wheel still until it drives
         // sign: which way is "forward" for this wheel (spinning about +X rolls the robot forward, +Z); left: it sits on
         // the robot's left (+X) half. speed: the speed its gearbox gives it now, want: the speed it was told (units per
-        // second at the tyre), throttle: how hard it is told to work (−1 to 1), grip: how firmly, top: its top speed,
-        // shift: how much its speed may change in one step, torque: the most its motor can push
-        wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r: link.collider[0].r, sign: b.joint.axis.x < 0 ? -1 : 1,
-          left: b.frame.elements[12] > 0, speed: 0, want: 0, throttle: 0, grip: MOTOR_GRIP, top, shift: SPIN_UP * strength * world.timestep,
-          torque: MOTOR_TORQUE * strength });
+        // second at the tyre), throttle: how hard it is told to work (−1 to 1), soft: how much harder its motor pushes
+        // for each radian per second too slow (its torque spread down to its top speed), grip: that now (soft, or firm),
+        // top: its top speed at the tyre, shift: how much that may change in one step, torque: the most it pushes,
+        // most: the most it may push now (0 coasting, MOTOR_HOLD braked, else torque)
+        wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r, sign: b.joint.axis.x < 0 ? -1 : 1,
+          left: b.frame.elements[12] > 0, speed: 0, want: 0, throttle: 0, soft: torque / spin, grip: torque / spin, top: spin * r,
+          shift: (SPIN_UP * (link.strength ?? 1) / r) * world.timestep, torque, most: MOTOR_HOLD });
       } else if (link.joint === 'spin') {
         joint.setMotorMaxForce(SPIN.force * (link.strength ?? 1));
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on
@@ -250,8 +265,18 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       const gap = wh.want - wh.speed;
       wh.speed = Math.abs(gap) <= wh.shift ? wh.want : wh.speed + Math.sign(gap) * wh.shift;
       if (wh.speed !== wh.want) shifting = true;
-      wh.joint.configureMotorVelocity((wh.sign * wh.speed) / wh.r, wh.speed || wh.want ? wh.grip : MOTOR_BRAKE);
+      const braked = !wh.speed && !wh.want;
+      wh.joint.configureMotorVelocity((wh.sign * wh.speed) / wh.r, braked ? MOTOR_BRAKE : wh.grip);
+      limit(wh, braked);
     }
+  }
+
+  /** How hard wheel wh's motor may push now: nothing while coasting, the gearbox's hold while braked, else its torque. */
+  function limit(wh, braked) {
+    const most = coasting ? 0 : braked ? MOTOR_HOLD : wh.torque;
+    if (most === wh.most) return;                              // unchanged: leave the joint (and the robot) asleep
+    wh.most = most;
+    wh.joint.setMotorMaxForce(most);
   }
   const stopGears = w.beforeStep(gears);
 
@@ -296,7 +321,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       for (const wh of wheels) {
         wh.throttle = Math.max(-1, Math.min(1, forward + (wh.left ? -turn : turn) * 0.6));
         wh.want = wh.top * wh.throttle * gain(wh.n);
-        wh.grip = firm || !wh.want ? MOTOR_FIRM : MOTOR_GRIP;   // slowing to a stop is always firm: the wheel is still when the brake takes it
+        wh.grip = firm || !wh.want ? wh.soft * MOTOR_FIRM : wh.soft;   // slowing to a stop is always firm: the wheel is still when the brake takes it
       }
       shifting = wheels.length > 0;
       if (forward || turn) for (const e of list) e.body.wakeUp();
@@ -408,8 +433,8 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     wheelSpeed() {
       if (!wheels.length) return 0;
       let sum = 0;
-      for (const wh of wheels) sum += Math.abs(rolling(wh));
-      return Math.min(1, sum / wheels.length / TOP_SPEED);
+      for (const wh of wheels) sum += Math.abs(rolling(wh)) / wh.top;
+      return Math.min(1, sum / wheels.length);
     },
 
     /**
@@ -420,7 +445,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       if (on === coasting) return;
       coasting = on;
       for (const wh of wheels) {
-        wh.joint.setMotorMaxForce(on ? 0 : wh.torque);
+        limit(wh, false);
         if (!on) wh.speed = rolling(wh);
       }
       shifting = !on && wheels.length > 0;

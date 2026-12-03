@@ -1,8 +1,8 @@
 /* Unit tests for the wheels and bodies (src/parts/mover.js, chassis.js) driving in headless physics
    (src/sim/robot.js): a home-made car (a build plate on two loose wheels and a caster), the ready 4-wheeler and a box
    on four wheels drive straight and turn on the spot; a wheel on the left and one on the right both roll forward (the
-   game works out each wheel's side and spin from where it sits); a mirrored wheel works at once; the big wheel is
-   geared for speed; a wheel on top just spins. The example robots are in tools/builds.mjs. */
+   game works out each wheel's side and spin from where it sits); a mirrored wheel works at once; bigger wheels go faster
+   but push weaker (the same motor: real physics); a wheel on top just spins. The example robots are in tools/builds.mjs. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Euler, Quaternion } from 'three/webgpu';
@@ -70,14 +70,54 @@ test('a wheel mirrored to the other side in the workshop works at once: the car 
   assert.ok(went.z > 15 && Math.abs(went.yaw) < 0.15, `it drives straight (${went.z.toFixed(1)} units, turned ${went.yaw.toFixed(3)} rad)`);
 });
 
-test('the big wheel is geared for speed: it starts more gently but reaches a higher top speed', async () => {
-  const small = BUILDS.plateCar(), big = BUILDS.bigWheelCar();
-  const [s1, b1, s3, b3] = [await drive(small, 1, 0, 1), await drive(big, 1, 0, 1), await drive(small, 1, 0, 3), await drive(big, 1, 0, 3)];
-  console.log(`  after 1 s: Hjól ${s1.z.toFixed(1)}, Stórhjól ${b1.z.toFixed(1)} units; after 3 s: ${s3.z.toFixed(1)} and ${b3.z.toFixed(1)}; top speeds ${s3.fastest.toFixed(1)} and ${b3.fastest.toFixed(1)}`);
-  assert.ok(b1.z < s1.z - 1, 'after 1 s the big wheels are behind');
-  assert.ok(b3.z > s3.z + 5, 'after 3 s they are well ahead');
-  assert.ok(b3.fastest > s3.fastest * 1.25, 'their top speed is higher');
-  assert.ok(!b3.wild && Math.abs(b3.yaw) < 0.15, 'and they drive straight');
+/**
+ * A heavy ram (the player's kind of pusher): a build plate on two `wheel`s and a caster, a long arm sticking out of its
+ * front and nine battery boxes on its top as ballast, so its tyres grip and its motors are what it pushes with.
+ */
+const ram = wheel => ({ id: 'ram', v: 1, name: '', wires: [], parts: [
+  { n: 1, part: 'chassis-plate' }, { n: 2, part: wheel, on: [1, 'left'], turn: 0 }, { n: 3, part: wheel, on: [1, 'right'], turn: 0 },
+  { n: 4, part: 'mover-caster', on: [1, 'bottom-front'], turn: 0 }, { n: 5, part: 'arm-long', on: [1, 'front'], turn: 0 },
+  ...['top-back-left', 'top-back', 'top-back-right', 'top-left', 'top', 'top-right', 'top-front-left', 'top-front', 'top-front-right']
+    .map((on, i) => ({ n: 6 + i, part: 'power-aa', on: [1, on], turn: 0 })),
+] });
+
+/** Robot data driven full ahead with its arm against a wall 8 units ahead: how hard it pushes the wall (after 4–5 s). */
+async function push(data) {
+  const w = await createWorld();
+  w.addFloor(400, 400);
+  const wall = w.addStatics([{ size: [20, 6, 1], pos: [0, 3, 9] }]).collider(0);
+  const bot = addRobot(w, buildRobot(data, () => {}), { pos: [0, 0.05, 0] });
+  for (let i = 0; i < 0.5 / STEP; i++) w.step();
+  bot.drive(1, 0);
+  let force = 0;
+  for (let i = 0; i < 5 / STEP; i++) {
+    w.step();
+    if (i >= 4 / STEP) w.world.forEachCollider(c => w.world.contactPair(c, wall, m => { for (let j = 0; j < m.numContacts(); j++) force += m.contactImpulse(j); }));
+  }
+  w.dispose();
+  return force;                                          // impulses over one second: the average force
+}
+
+test('bigger wheels go faster but push weaker: the same motor turns every wheel, speed = turning × radius, push = torque ÷ radius', async () => {
+  const sizes = ['mover-wheel', 'mover-wheel-big', 'mover-wheel-monster'].map(id => {
+    const link = PARTS.get(id).links.wheel;
+    return { id, r: link.collider[0].r, torque: link.strength ?? 1 };   // the Tröllahjól's motor is stronger (1.5 ×)
+  });
+  for (const s of sizes) {
+    const car = BUILDS.plateCar();
+    car.parts = car.parts.map(p => (p.part === 'mover-wheel' ? { ...p, part: s.id } : p));
+    Object.assign(s, { top: (await drive(car, 1, 0, 3)).fastest, push: await push(ram(s.id)) });
+  }
+  console.log(`  ${sizes.map(s => `${s.id} (r ${s.r}): top speed ${s.top.toFixed(1)}, pushes a wall with ${s.push.toFixed(0)}`).join('; ')}`);
+  const [small, big, monster] = sizes;
+  assert.ok(small.top < big.top && big.top < monster.top, 'the bigger the wheel, the faster');
+  for (const s of sizes) assert.ok(Math.abs(s.top / s.r / (small.top / small.r) - 1) < 0.05, `${s.id}: its top speed is its radius × the motor's turning speed`);
+  assert.ok(big.push < small.push * 0.75, 'the big wheel pushes clearly weaker than a Hjól (the same motor)');
+  assert.ok(monster.push < small.push, 'the monster wheel pushes weaker than a Hjól too, with its stronger motor');
+  for (const s of sizes) {
+    const torque = (s.push * s.r) / s.torque, hjol = (small.push * small.r) / small.torque;
+    assert.ok(Math.abs(torque / hjol - 1) < 0.1, `${s.id}: its push × radius is its motor's torque (${torque.toFixed(0)} vs ${hjol.toFixed(0)})`);
+  }
 });
 
 test('a wheel on top of a body just spins like a turntable: the robot stays where it is', async () => {
