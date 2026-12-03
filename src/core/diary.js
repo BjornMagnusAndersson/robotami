@@ -67,9 +67,10 @@ export const KINDS = {
   empty: { group: 'stuck', about: 'Hannes said a power source is empty: its parts crawled until the robot had stood still a moment.' },
   hot: { group: 'stuck', about: 'Hannes said a part got hot: a power source two steps too strong for it, so it stopped until it cooled.' },
   tipped: { group: 'stuck', about: 'The robot lay on its side until Hannes said how to stand it up.' },
+  lean: { group: 'stuck', about: 'Hannes said the robot leaned far over on its wheels (past 25° for half a second) – driven fast, or a load far out.' },
   grabMiss: { group: 'stuck', after: 3, about: 'A claw closed with a toy in reach but did not get it, 3 times in a row (a grab starts the row again). Detail = the toy.' },
-  helpWake: { group: 'stuck', about: 'The resting Hannes was woken for help. Detail = the screen.' },
-  helpAgain: { group: 'stuck', about: '"Útskýrðu aftur" (explain again) was tapped. Detail = the screen.' },
+  helpWake: { group: 'stuck', about: 'Calm Hannes was woken for help. Detail = the screen.' },
+  helpAgain: { group: 'stuck', about: 'Calm Hannes glowed about a problem and he tapped him to hear it. Detail = the screen.' },
   told: { group: 'stuck', about: 'Hannes had to say that something can\'t be done. Detail = the key of his line.' },
   session: { group: 'made', about: 'The game was started ("Byrja").' },
   partOn: { group: 'made', about: 'A part was added to a robot. Detail = the part.' },
@@ -90,14 +91,14 @@ export const KINDS = {
   grab: { group: 'made', about: 'A claw (or gripper) caught a toy and held it. Detail = the toy.' },
   drop: { group: 'made', about: 'A claw opened and let go of a toy it held. Detail = the toy.' },
   bigAir: { group: 'made', about: 'A big jump off a ramp (the slow-motion moment).' },
-  helpRest: { group: 'made', about: 'Hannes was sent to rest. Detail = the screen.' },
+  helpRest: { group: 'made', about: 'Hannes was made calm (a tap on his face). Detail = the screen.' },
   time: { group: 'time', about: 'Seconds with a screen open, while he was playing. Detail = the screen (shop and hall are the places; the others are inside the shop).' },
   more: { group: 'made', about: 'Notes beyond the day\'s limit, counted together.' },
 };
 
 // what Hannes says (the key of his line) that is worth a note: [kind, detail]
 const SAID = {
-  tooHeavy: ['heavy'], tipped: ['tipped'],
+  tooHeavy: ['heavy'], tipped: ['tipped'], lean: ['lean'],
   noPowerWheels: ['noPower', 'wheels'], noPowerArm: ['noPower', 'servo'], noPowerClaw: ['noPower', 'fingers'],
   powerSag: ['sag'], powerFuse: ['fuse'], powerEmpty: ['empty'], powerHot: ['hot'],
   dance: ['dance'], goal: ['goal'], wow: ['bigAir'],

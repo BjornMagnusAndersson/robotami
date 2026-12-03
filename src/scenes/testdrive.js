@@ -33,6 +33,10 @@
    whirrs while it moves, a hard hit on a wall or a crate thumps.
    Hannes explains: no power (a wire unplugged), the robot on its
    side, and the robot put back when the physics went wild (RA-F02).
+   Leaning far over (src/sim/lean.js): on its wheels but past 25° for
+   half a second, Hannes says "Hann hallar!" and a moment later why
+   – it was driven fast (slow down, or build it lower), or a load sits
+   far out on an arm (try a shorter arm).
    Too heavy (B-042): when the servo he lifts with can't – it falls
    far behind, or the robot tips over instead (src/sim/limbs.js
    strain) – the arm shakes and rattles, Hannes says it is too heavy,
@@ -91,6 +95,7 @@ import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot, clearSpot } from '../sim/robot.js';
 import { createLimbs, hanging, strain, tooWeak, STRAIN } from '../sim/limbs.js';
+import { lean, leanWhy, LEAN } from '../sim/lean.js';
 import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
@@ -231,7 +236,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     driving: false, boosting: false,                  // a drive button was held last step (letting go may bring the boost tip); the boosters blew
     honking: false,                                   // the horn button was held last step (a honk comes when it goes down)
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
-    heavyAt: -Infinity, then: [], whyAt: Infinity,    // when Hannes last said "too heavy"; the lines he says next (its why …), the first at step whyAt
+    lean: 0, movedAt: -Infinity,                      // steps the robot has leaned far over in a row (lean.js); the last step its wheels or boosters were driven
+    heavyAt: -Infinity, then: [], whyAt: Infinity,    // when Hannes last said "too heavy" or "it leans"; the lines he says next (its why …), the first at step whyAt
     faint: 0, shine: 1,                               // steps a part has worked badly on its power; how bright the robot's lights are (0–1)
     glows: 0,                                         // hot parts glowing in the last frame
   };
@@ -268,15 +274,18 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
     if (dead && !warned.has(kind)) {
       warned.add(kind);
-      hannes.say('warning', NO_POWER[kind], { icon: 'plug', target: plugTarget(dead.n) });
+      // no wheel at all gets power: the robot can't go anywhere – he hears that even from a calm Hannes (D-089)
+      hannes.say('warning', NO_POWER[kind], { icon: 'plug', target: plugTarget(dead.n), loud: kind === 'wheel' && !live });
     }
     return live;
   }
 
   /** Set the wheels (forward and turn from −1 to 1; firm = hold the speed exactly: see drive() in src/sim/robot.js) – if they get power. */
   function drive(forward, turn, firm) {
-    if ((forward || turn) && hasPower('wheel')) bot.drive(forward, turn, firm);
-    else bot.drive(0, 0, firm);
+    if ((forward || turn) && hasPower('wheel')) {
+      bot.drive(forward, turn, firm);
+      state.movedAt = state.tick;
+    } else bot.drive(0, 0, firm);
   }
 
   /**
@@ -380,11 +389,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     last.set(p.x, p.y, p.z);
 
     const r = bot.main.rotation(), up = 1 - 2 * (r.x * r.x + r.z * r.z);      // how much the robot's top points up
-    heavy(tick, up);
+    leaning(tick, heavy(tick, up));
     told(tick);
 
     // on its side for a while: Hannes points at the start-again button (once, until it stands again) – after the why
-    // of "too heavy" has had time to be read, when that is what tipped it
+    // of "too heavy" or "it leans" has had time to be read, when that is what tipped it
     state.tipped = up < 0.35 ? state.tipped + 1 : 0;
     if (state.tipped >= TIPPED_TICKS && !state.told && tick - state.heavyAt >= 2 * WHY.after) {
       state.told = true;
@@ -413,6 +422,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    * now and then (the shaking is drawn in frame); the first time in a while Hannes says it is too heavy (unless he is
    * telling how to stand up again), a moment later why, and – when a servo that has a stronger one was itself too weak
    * (limbs.js tooWeak) – the stronger one: still to come in a crate, or his to try. up = how upright the robot stands.
+   * Returns true while the arm is being lifted.
    */
   function heavy(tick, up) {
     const j = servos[servo], { input } = ui;
@@ -424,15 +434,28 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       hannes.say('tip', state.then.shift(), { icon: 'bulb' });
       state.whyAt = state.then.length ? tick + WHY.after : Infinity;
     }
-    if (state.strain < STRAIN.ticks) return;
+    if (state.strain < STRAIN.ticks) return lifting;
     if ((state.strain - STRAIN.ticks) % HEAVY.rattle === 0) feel('rattle');
-    if (state.strain > STRAIN.ticks || state.told) return;
+    if (state.strain > STRAIN.ticks || state.told) return lifting;
     const pieces = new Set(hanging(built, j.key).map(b => b.key));
     const why = built.parts.some(p => pieces.has(p.group) && p.def.id === 'arm-long') ? 'tooHeavyLong' : 'tooHeavyFar';
     const stronger = STRONGER[partOf.get(j.n).def.id], weak = stronger && tooWeak({ behind: limbs.behind(j.key), up });
     const next = weak ? [why, locked(stronger.part) ? stronger.soon : stronger.now] : why;
     const said = explain(tick, 'tooHeavy', next, 'warning', { icon: 'weight', target: out => toScreen(shaking(j)[0].getWorldPosition(servoAt), out) });
     if (said) state.heavyAt = tick;
+    return lifting;
+  }
+
+  /**
+   * After every step: is the robot leaning far over on its wheels (src/sim/lean.js)? Half a second of it and
+   * Hannes says so – not while an arm lifts (heavy() watches that), nor within half a minute of "too heavy" – and a
+   * moment later why: it was driven fast, or its weight is far out. lifting = an arm is being lifted.
+   */
+  function leaning(tick, lifting) {
+    state.lean = lean(state.lean, { tilt: bot.tilt(), lifting });
+    if (state.lean !== LEAN.ticks || tick - state.heavyAt < WHY.again) return;
+    const why = leanWhy({ moved: tick - state.movedAt < LEAN.moved, arm: servos.some(j => j.lifts) });
+    if (explain(tick, 'lean', why, 'warning', { icon: 'lean', target: out => toScreen(main.position, out) })) state.heavyAt = tick;
   }
 
   /** Where a point of part n (in the part's own units, like its sparkPoint) is in the hall now, written into out (a Vector3). */
@@ -493,6 +516,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   function boost(held) {
     if (!boosters.jets.length) return;
     const blew = boosters.step(held && hasPower('boost'));
+    if (blew) state.movedAt = state.tick;
     if (blew && !state.boosting) { feel('boost'); hannes.did('boostTip'); diary.tried('boost'); }
     state.boosting = blew;
     const driving = !!(ui.input.forward || ui.input.turn);
@@ -566,7 +590,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     geysir.reset();
     power.reset();
     relight();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, noted: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, whyAt: Infinity, faint: 0 });
+    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, noted: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     last.copy(bot.main.translation());
     play('blip');
   }

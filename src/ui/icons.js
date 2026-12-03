@@ -90,6 +90,8 @@ export const ICONS = {
   battery: '<rect x="4.5" y="14" width="35" height="20" rx="4"/><path class="thick" d="M43.5 20.5v7"/><path class="f" d="M25 16.5l-10 9.5h6.5l-3 6 10.5-9.5h-6.5Z"/>',
   car: '<path d="M4.5 31v-8.5l7-7.5h17l8.5 7.5h6.5V31Z"/><path d="M15 15.5v7h20"/><circle class="f" cx="13" cy="33.5" r="5.5"/><circle class="f" cx="35" cy="33.5" r="5.5"/>',
   weight: '<path class="thick" d="M17 19.5a7 7 0 1 1 14 0"/><path class="f" d="M13.5 18h21l5 24h-31Z"/>',
+  // a car tipping onto one side, an arrow turning over: "it leans!"
+  lean: '<path class="thick" d="M3 44h42"/><g transform="rotate(-25 38 40)"><path d="M7 31v-8l7-7.5h16l8 7.5h6V31Z"/><circle class="f" cx="15" cy="34.5" r="5"/><circle class="f" cx="37" cy="34.5" r="5"/></g><path d="M5 22a20 20 0 0 1 8-13"/><path class="f" d="M9.5 5.5l7.5 1.5-5 5.5Z"/>',
   // wiring: a plug pulled out (a plug with a stroke through it)
   unplug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/><path class="thick" d="M7 7l34 34"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner
@@ -111,9 +113,7 @@ export const ICONS = {
   // the magnifier button: a tap goes nearer (+) or further away (−)
   zoomIn: `${lens}<path class="thick" d="M20 13v14M13 20h14"/>`,
   zoomOut: `${lens}<path class="thick" d="M13 20h14"/>`,
-  // a speech bubble with a round arrow in it: "say it again"
-  again: '<path d="M9 7h30a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H23l-10 8v-8H9a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4Z"/><path class="thick" d="M31 21a7 7 0 1 1-2.6-5.4"/><path class="f" d="M32.5 10.5l.6 8.4-8.2-1.6Z"/>',
-  // a sleepy Z, z, z rising: "have a rest"
+  // a sleepy Z, z, z rising: "have a rest" (an empty battery, a robot standing still)
   sleep: '<path class="thick" d="M6 26h14L6 42h14"/><path d="M24 15h10L24 27h10M37 5h7l-7 8h7"/>',
 };
 

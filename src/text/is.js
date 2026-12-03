@@ -14,8 +14,6 @@ export const T = {
   hannes: 'H.A.N.N.E.S.',
   hannesMeaning: ['Hraðvirkt', 'Aðstoðarkerfi:', 'Nákvæmni,', 'Neistar,', 'Eðlisfræði,', 'Smíði'],
   hold: 'Haltu inni',                               // CHECK  shown on a short tap of the gear
-  // Hannes's panel (a tap on his orb): big buttons, at most 3 words
-  hannesPanel: { again: 'Útskýrðu aftur', rest: 'Hvíldu þig' }, // CHECK  "explain again", "have a rest"
 
   // what Hannes, the helper, says: at most 7 words each (keys are used by hannes.say)
   hannesSays: {
@@ -47,6 +45,9 @@ export const T = {
     tooHeavyFar: 'Þungt langt úti. Lyftu léttari hlut.', // CHECK  the why, after it, for any other arm: "heavy far out – lift something lighter"
     strongServoSoon: 'Kannski kemur sterkara servó í kassanum!', // CHECK  the third step after a Servó fell behind (too weak, not tipping), while the Kraftservó's gift is still ahead: "maybe a stronger servo comes in the crate!"
     strongServoTry: 'Prófaðu Kraftservóið!',         // CHECK  …and once its gift is opened: "try the strong servo!"
+    lean: 'Hann hallar!',                            // CHECK  "it's leaning!" (the robot leans far over on its wheels for a moment, in the hall)
+    leanFast: 'Of hratt! Farðu hægar eða byggðu lægra.', // CHECK  the why, when it was being driven: "too fast! go slower or build lower"
+    leanFar: 'Þungt langt úti. Prófaðu styttri arm!', // CHECK  the why, when it stood still with an arm: "heavy far out. try a shorter arm!"
     dance: 'Diskó! Vélmennið þitt kann að dansa!', // CHECK  he tapped the dance button
     hallClosed: 'Prófunarsalurinn opnast ekki núna.', // CHECK  the physics engine could not start (RA-F01)
     goal: 'Mark! Boltinn fór inn!',                 // CHECK  the ball went into the goal in the test hall
@@ -90,8 +91,8 @@ export const T = {
     codeBad: 'Þessi kóði virkar ekki. Prófaðu aftur!', // CHECK  "this code doesn't work. try again!" (RA-S07)
     codeEmpty: 'Límdu fyrst kóða í reitinn.',         // CHECK  "paste a code into the field first" (Sækja with an empty field)
     nameNew: 'Flott nafn!',                           // CHECK  "cool name!" (after he named a robot or spun the name machine)
-    awake: 'Ég er hér!',                              // CHECK  "I'm here!" (a tap on the resting orb wakes him)
-    resting: 'Pikkaðu á mig ef þig vantar hjálp.',    // CHECK  "tap me if you need help" (he goes to rest)
+    awake: 'Ég er hér!',                              // CHECK  "I'm here!" (a tap on calm Hannes's face wakes him)
+    resting: 'Rólegur Hannes. Pikkaðu til að vekja.', // CHECK  "calm Hannes. tap to wake." (a tap on his face made him calm: sleeping cap, Zzz)
     explainShop: 'Smíðaðu, málaðu – eða ýttu á Prófa!', // CHECK  "build, paint – or press Test!" (asked in the workshop, no screen open)
     armTip: 'Hringur með örvum lætur arminn lyftast!', // CHECK  "a ring with arrows makes the arm lift!" (the first time he picks up an arm in the build screen)
     // asked in the build screen with nothing chosen: one small next goal (src/workshop/goal.js)
@@ -406,6 +407,7 @@ export const T = {
       empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
       hot: 'Hlutur hitnaði: of sterkt rafmagn fyrir hann', // CHECK  "a part got hot: too strong power for it"
       tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
+      lean: 'Vélmennið hallaði mikið',              // CHECK  "the robot leaned far over"
       grabMiss: 'Greip í tómt þrisvar í röð: {what}', // CHECK  "grabbed at nothing three times in a row: …" (a toy was in reach)
       helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
       helpAgain: 'Bað Hannes að útskýra aftur: {what}', // CHECK  "asked Hannes to explain again: …"
@@ -428,7 +430,7 @@ export const T = {
       grab: 'Greip: {what}',                        // CHECK  "grabbed: …" (a claw caught a toy and held it)
       drop: 'Sleppti: {what}',                      // CHECK  "let go of: …"
       bigAir: 'Stökk hátt af rampi',                // CHECK  "jumped high off a ramp"
-      helpRest: 'Sendi Hannes í hvíld: {what}',     // CHECK  "sent Hannes to rest: …"
+      helpRest: 'Gerði Hannes rólegan: {what}',     // CHECK  "made Hannes calm: …"
       more: 'Fleira',                               // CHECK  "more" (notes past the day's limit)
     },
     // what a note was about, where the game has no word for it elsewhere (screens, joints, directions)
@@ -578,6 +580,7 @@ export const T = {
     },
     problems: {
       tipped: 'Það valt í prófunarsalnum',          // CHECK  "it tipped over in the test hall"
+      lean: 'Það hallaði mikið í prófunarsalnum',   // CHECK  "it leaned far over in the test hall"
       red: 'Þyngdin sýndi að það myndi velta',      // CHECK  "the weight view showed it would tip"
       powerFuse: 'Öryggið sló út',                  // CHECK  "the fuse tripped"
       powerSag: 'Allt varð hægt – of margir á einni rafhlöðu', // CHECK  "everything got slow – too many on one battery"
