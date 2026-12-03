@@ -394,8 +394,8 @@ async function play(data, script) {
     if (power.step(bot.work)) bot.power(power.gains);
     power.sources.forEach((src, i) => {
       out[i] = src.live ? 0 : out[i] + 1;
-      // the longest a source may be away: its fuse's rest, or the time an empty one takes to fill up enough to wake
-      if (out[i] > POWER.rest + Math.ceil(POWER.wake * src.full / src.refill) + 2) findings.add(`power: source ${src.n} gave no power for ${out[i]} steps at step ${step} (stuck)`);
+      // the longest a source may be away: its fuse's rest (an empty one stays live: tired, its parts crawl)
+      if (out[i] > POWER.rest + 2) findings.add(`power: source ${src.n} gave no power for ${out[i]} steps at step ${step} (stuck)`);
     });
     w.step();
     bot.remember();

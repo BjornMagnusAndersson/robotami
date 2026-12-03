@@ -45,9 +45,11 @@
      for a few seconds (its cables go dark, its meter counts down) and
      comes back by itself;
    - too weak a source: the part is slow and its arm shakes;
-   - too strong a source: turbo, then sparks and smoke at the part,
-     which rests until it has cooled;
-   - an empty source sleeps until it has filled up a little.
+   - too strong a source: turbo while the part glows warmer and warmer,
+     then it runs hot – a small fizz and puff – and stops for a short
+     cool-down, its glow fading;
+   - an empty source is tired: its parts crawl, the robot's lights go
+     dim and its meter looks sleepy, until it has stood still a moment.
    The meters top left show each source (src/ui/drive.js). "Start
    again" fills every source and wakes every fuse.
    The toys (src/sim/toys.js): pins, dominoes, crates and the ball are
@@ -89,7 +91,7 @@ import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
 import { createGrab, GRAB } from '../sim/grab.js';
-import { createPower, POWER } from '../sim/power.js';
+import { createPower, heatOf, POWER } from '../sim/power.js';
 import { createRunner, SQUARE } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
@@ -118,11 +120,11 @@ const WHY = { after: 120, again: 1800 };
 // too heavy: while it strains the arm rattles every `rattle` steps and shakes this far (units) this many times a second
 const HEAVY = { rattle: 60, shake: 0.04, hz: 14 };
 const SAG_TICKS = 30;                                // a part works badly on its power for this many steps (½ s): Hannes says so
-const DIM = { sag: 0.45, out: 0.12 };                // the robot's lights: this bright while the power sags / while no source gives any
+const DIM = { sag: 0.45, out: 0.12 };                // the robot's lights: this bright while the power sags or is tired / while no source gives any
 // what Hannes says when the power model reports something (src/sim/power.js events): the line, its level and icon
 const POWER_SAYS = {
   trip: { key: 'powerFuse', why: 'powerFuseWhy', level: 'overload', icon: 'bolt' },
-  spark: { key: 'powerHot', why: 'powerHotWhy', level: 'overload', icon: 'bolt' },
+  overheat: { key: 'powerHot', why: 'powerHotWhy', level: 'warning', icon: 'steam' },
   empty: { key: 'powerEmpty', why: 'powerEmptyWhy', level: 'warning', icon: 'sleep' },
   sag: { key: 'powerSag', why: 'powerSagWhy', level: 'warning', icon: 'battery' },
   weak: { key: 'powerWeak', why: 'powerWeakWhy', level: 'warning', icon: 'bolt' },
@@ -187,7 +189,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const on = n => power.gains.get(n) > 0;
   /** Tell the power model which wires are plugged in now. */
   function repower() { power.plug(built.robot.wires.filter((_, i) => wires.plugged(i))); }
-  /** Every plugged-in cable glows while its source gives power, and goes dark while that rests or sleeps. */
+  /** Every plugged-in cable glows while its source gives power, and goes dark while its fuse rests. */
   function relight() { built.robot.wires.forEach((wire, i) => wires.live(i, sourceOf.get(wire.from)?.live ?? true)); }
 
   const ui = createDriveUI({ onReset: reset, onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick });
@@ -224,6 +226,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
     heavyAt: -Infinity, why: '', whyAt: Infinity,     // when Hannes last said "too heavy", and the why he says next, at step whyAt
     faint: 0, shine: 1,                               // steps a part has worked badly on its power; how bright the robot's lights are (0–1)
+    glows: 0,                                         // hot parts glowing in the last frame
   };
   const saidAt = new Map();                             // the consequences Hannes has explained → the step he last did
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
@@ -434,18 +437,23 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * After every step: show and tell what the power model did in it (src/sim/power.js). A tripped fuse or a part on too
-   * strong a source throws sparks and smoke; an empty source winds down; a source that comes back zaps. A part that
-   * works for half a second on sagging or too weak power winds down too. Hannes explains each (see explain).
+   * After every step: show and tell what the power model did in it (src/sim/power.js). A tripped fuse throws sparks and
+   * smoke; a part on too strong a source that runs hot fizzes with a small puff; an empty source winds down; a source
+   * that comes back zaps. A part that works for half a second on sagging or too weak power winds down too. Hannes
+   * explains each (see explain).
    */
   function told(tick) {
     for (const e of power.events) {
-      if (e.kind === 'trip' || e.kind === 'spark') {
+      if (e.kind === 'trip') {
         const { def } = partOf.get(e.n);
         hall.fx.sparks(partPoint(e.n, def.sparkPoint, partAt));
         hall.fx.puff(partPoint(e.n, def.smokePoint, partAt));
         feel('overload');
-        tell(tick, POWER_SAYS[e.kind], e.n);
+        tell(tick, POWER_SAYS.trip, e.n);
+      } else if (e.kind === 'overheat') {
+        hall.fx.fizz(partPoint(e.n, partOf.get(e.n).def.sparkPoint, partAt));
+        feel('hot');
+        tell(tick, POWER_SAYS.overheat, e.n);
       } else if (e.kind === 'empty') {
         feel('sag');
         tell(tick, POWER_SAYS.empty, e.n, sourceOf.get(e.n).light ? 'powerEmptySolar' : POWER_SAYS.empty.why);
@@ -625,17 +633,31 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /**
    * Every drawn frame: the power meters (energy, what is asked of each source – or how long its fuse still rests), and
-   * the robot's own lights, dim while the power sags and almost dark while no source gives any.
+   * the robot's own lights, dim while the power sags or a source is tired, and almost dark while no source gives any.
    */
   function meters() {
-    let live = power.sources.length === 0, sag = false;
+    let live = power.sources.length === 0, dim = false;
     for (let i = 0; i < power.sources.length; i++) {
       const s = power.sources[i], over = s.load > s.capacity;
-      live ||= s.live; sag ||= over;
-      ui.cell(i, s.left / s.full, s.rest ? s.rest / POWER.rest : s.load / s.capacity, s.rest ? 'rest' : s.asleep ? 'asleep' : over ? 'sag' : 'ok');
+      live ||= s.live; dim ||= over || s.tired;
+      ui.cell(i, s.left / s.full, s.rest ? s.rest / POWER.rest : s.load / s.capacity, s.rest ? 'rest' : s.tired ? 'tired' : over ? 'sag' : 'ok');
     }
-    const shine = !live ? DIM.out : sag ? DIM.sag : 1;
+    const shine = !live ? DIM.out : dim ? DIM.sag : 1;
     if (shine !== state.shine) lights.dim(state.shine = shine);
+  }
+
+  /**
+   * Every drawn frame: each part on too strong a source glows orange at its sparkPoint, as hot as it is now
+   * (on = false: every glow goes out, as he leaves the hall).
+   */
+  function heat(on = true) {
+    let shown = 0;
+    if (on) for (const u of power.users) {
+      const level = heatOf(u);
+      if (level > 0 && hall.fx.glow(shown, partPoint(u.n, partOf.get(u.n).def.sparkPoint, partAt), level)) shown++;
+    }
+    for (let i = shown; i < state.glows; i++) hall.fx.glow(i, null, 0);
+    state.glows = shown;
   }
 
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings. */
@@ -654,6 +676,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     orbit.follow(follow.set(main.position.x, main.position.y + lift, main.position.z));
     ui.squares(Math.floor(state.driven / SQUARE));
     meters();
+    heat();
     if (state.dancing) ui.block(runner.block);
     ui.air(boosters.level);
     for (let i = 0; i < built.robot.wires.length; i++) ui.placePlug(i, toScreen(wires.plugPoint(i, plugAt), spot), wires.plugged(i));
@@ -669,9 +692,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       ui.show(true);
       hannes.tip('tip', 'driveTip', { icon: 'wheel' });
     },
-    /** Back to the workshop: end any dance, tell the diary about the drive, hide the buttons, stop the hum, take away any message about the hall. */
+    /** Back to the workshop: end any dance, tell the diary about the drive, hide the buttons, stop the hum, take away any message about the hall, put out any hot glow. */
     leave() {
       halt();
+      heat(false);
       noteSquares();
       diary.drive(robotData.id, { seconds: state.used * STEP, lift: state.lifted * STEP });
       ui.show(false);

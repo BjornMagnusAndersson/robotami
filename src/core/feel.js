@@ -25,7 +25,8 @@ export const FEEL = {
   clunk: { sound: 'clunk', vibrate: [30], bump: 0.6 },                      // something heavy lands
   ratchet: { sound: 'ratchet', vibrate: [8, 44, 8, 44, 8, 44, 8], bump: 0.3 }, // a bolt is tightened
   zap: { sound: 'zap', vibrate: [15, 25, 15], bump: 0.4 },                  // power on, a spark
-  overload: { sound: 'fizz', vibrate: [40, 30, 70], bump: 0.9 },            // too much power: sparks and smoke
+  overload: { sound: 'fizz', vibrate: [40, 30, 70], bump: 0.9 },            // a fuse trips: sparks and smoke
+  hot: { sound: 'sizzle', vibrate: [20, 30, 20], bump: 0.3 },               // a part runs hot: a small fizz and puff
   sag: { sound: 'droop', vibrate: [70], bump: 0.3 },                        // the power sags, a battery is empty
   bump: { sound: 'thump', vibrate: [35], bump: 0.7 },                       // the robot hits something
   win: { sound: 'success', vibrate: [20, 80, 20, 80, 50], bump: 0.6 },     // a challenge is done, a goal

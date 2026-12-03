@@ -28,7 +28,8 @@
      source (src/sim/power.js) with its strength (⚡), its energy (Orka:
      a battery that empties) and how much is asked of it now (Afl: a
      bar with a mark where it is full – over the mark everything sags).
-     A resting fuse shows a bar that counts down; an empty source Zzz.
+     A resting fuse shows a bar that counts down; an empty (tired) source
+     goes grey with a sleepy Zzz.
    - a ring round each power plug on the robot: tap it to unplug the
      wire or plug it back in (the rings follow the plugs on screen).
    Works with fingers and the mouse (pointer events).
@@ -228,7 +229,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     /**
      * Show power meter i: orka = its energy (0–1 of full), load = what is asked of it (0 = nothing, 1 = all it can
      * give; more = sagging) – or, while its fuse rests, how much of the rest is left (1 → 0) – and state: 'ok',
-     * 'sag', 'rest' (the fuse) or 'asleep' (empty). Touches the page only when what it shows changes.
+     * 'sag', 'rest' (the fuse) or 'tired' (empty: the parts crawl). Touches the page only when what it shows changes.
      */
     cell(i, orka, load, state) {
       const c = cells[i];

@@ -70,13 +70,14 @@ export function createBurst({
 }
 
 /**
- * A soft round blaze of light that always faces the eye (the crate's flash and halo, the glow round a flying part).
- * `power` (a uniform, 0–1) is its brightness; it is `size` units wide, and `swell` more at full power.
+ * A soft round blaze of light that always faces the eye (the crate's flash and halo, the glow round a flying part, a
+ * part running hot). `power` (a uniform, 0–1) is its brightness; it is `size` units wide, and `swell` more at full
+ * power; `white` = how far its colour `tint` is washed towards white (0 = the tint itself, 1 = white).
  */
-export function blazeOf(power, tint, size, swell = 0) {
+export function blazeOf(power, tint, size, swell = 0, white = 0.5) {
   const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
   const soft = float(1).sub(uv().sub(0.5).length().mul(2)).clamp().pow(2);
-  m.colorNode = tint.mul(0.5).add(0.5).mul(4);
+  m.colorNode = tint.mul(1 - white).add(white).mul(4);
   m.opacityNode = soft.mul(power);
   m.scaleNode = power.mul(swell).add(size);
   return new Sprite(m);

@@ -422,7 +422,12 @@ async function boot() {
     intro.play();
   });
   $('skip').addEventListener('pointerdown', () => intro.skip());
-  $('test').addEventListener('click', () => { hannes.did('pressTest'); go('hall'); });
+  // Prófa: to the hall; a robot that would tip gets Hannes's warning as the hall opens (not while he was still building)
+  $('test').addEventListener('click', async () => {
+    hannes.did('pressTest');
+    await go('hall');
+    if (here === places.hall) build.testing();
+  });
   document.body.classList.add('ready');
   RA.started();
 }
