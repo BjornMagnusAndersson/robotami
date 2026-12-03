@@ -388,7 +388,7 @@ const FLIPPER = {
   },
 };
 PARTS.add({
-  id: 'flipper', family: 'tool', mass: 0.45, power: 'servo', level: 2, draw: 2,
+  id: 'flipper', family: 'tool', mass: 0.45, power: 'servo', level: 1, draw: 2,
   paint: { main: 'ruby', metal: 'gunmetal', stripe: null },
   stripeZones: ['top'],
   size: [2.0, 0.8, 3.95],
@@ -457,7 +457,7 @@ const SPINNER = {
   },
 };
 PARTS.add({
-  id: 'spinner', family: 'tool', mass: 0.3, power: 'tool', level: 2, draw: 2,
+  id: 'spinner', family: 'tool', mass: 0.3, power: 'tool', level: 1, draw: 1,
   paint: { main: 'amethyst', metal: 'steel', stripe: null },
   stripeZones: ['top'],
   size: [2.05, 0.8, 1.1],

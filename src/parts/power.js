@@ -50,7 +50,7 @@ function cellShapes(paint) {
 }
 
 PARTS.add({
-  id: 'power-aa', family: 'power', mass: 0.8, power: 'source', level: 1, capacity: 4, energy: 5, refill: 30,
+  id: 'power-aa', family: 'power', mass: 0.8, power: 'source', level: 1, capacity: 5, energy: 5, refill: 30,
   paint: { main: 'sapphire', metal: 'steel', stripe: null },
   stripeZones: ['band'],
   size: [2.1, 1.05, 1.7],
@@ -93,7 +93,7 @@ function packShapes(paint) {
 }
 
 PARTS.add({
-  id: 'power-pack', family: 'power', mass: 1.6, power: 'source', level: 2, capacity: 6, energy: 10, refill: 40,
+  id: 'power-pack', family: 'power', mass: 1.6, power: 'source', level: 2, capacity: 8, energy: 10, refill: 40,
   paint: { main: 'aquamarine', metal: 'steel', stripe: null },
   stripeZones: ['band'],
   size: [2.3, 1.9, 1.8],
@@ -114,7 +114,7 @@ PARTS.add({
  * bolt glowing under glass on its top. Very strong (⚡⚡⚡), soon empty. Paint: main = the slab; metal = rails, fins
  * and bolts; stripe = round the slab.
  */
-const SLAB = { size: [1.7, 0.62, 1.3], bevel: 0.2, run: 'x', face: 'z', loop: true };
+const SLAB = { size: [1.7, 0.62, 1.3], bevel: 0.2, run: 'x', face: 'z', loop: false };
 // the lightning bolt, as three slanted bars: [x, z, length, turn round the up axis]
 const BOLT = [[-0.36, -0.13, 0.62, -0.5], [0, 0, 0.5, 0.62], [0.36, 0.13, 0.62, -0.5]];
 
@@ -124,10 +124,10 @@ function lightningShapes(paint) {
   g.add(at(roundBox(...SLAB.size, paint.main, SLAB.bevel, 2), 0, 0.41, 0));               // slab
   for (const s of [1, -1]) {
     g.add(at(roundBox(0.22, 0.2, 1.36, paint.metal, 0.07, 1), s * 0.72, 0.1, 0));          // rail (it stands on two)
-    for (const z of [-0.42, 0, 0.42]) g.add(at(roundBox(0.3, 0.5, 0.16, paint.metal, 0.05, 1), s * 0.88, 0.45, z, 0, 0, s * -0.3));   // fins
+    for (const z of [-0.42, 0, 0.42]) g.add(at(box(0.3, 0.5, 0.14, paint.metal), s * 0.88, 0.45, z, 0, 0, s * -0.3));   // fins
   }
   g.add(at(roundBox(1.3, 0.06, 0.92, glass(), 0.03, 1), 0, 0.73, 0));                     // window
-  for (const [x, z, len, turn] of BOLT) g.add(at(roundBox(len, 0.07, 0.2, bolt, 0.03, 1), x, 0.75, z, 0, turn, 0));   // the bolt
+  for (const [x, z, len, turn] of BOLT) g.add(at(box(len, 0.07, 0.2, bolt), x, 0.75, z, 0, turn, 0));   // the bolt
   g.add(at(cylinder(0.17, 0.2, metal('brass'), 16), 0.5, 0.41, 0.7, QUARTER, 0, 0));      // power out (gold)
   for (const x of [-0.5, -0.3, -0.1]) g.add(at(box(0.12, 0.08, 0.04, bolt), x, 0.44, 0.66));   // charge lights
   g.add(bolts([[0.5, 0.74, 0.54], [-0.5, 0.74, 0.54], [0.5, 0.74, -0.54], [-0.5, 0.74, -0.54]], paint.metal, 0.08));
@@ -156,17 +156,17 @@ PARTS.add({
  * and a domed metal cap, joined by a brass bridge. It gives a great deal at once, for a moment. Paint: main = the
  * block; metal = the cans' caps and the corner guards; stripe = round the block.
  */
-const CUBE = { size: [1.4, 0.7, 1.2], bevel: 0.2, run: 'z', face: 'x', loop: true };
+const CUBE = { size: [1.4, 0.7, 1.2], bevel: 0.2, run: 'x', face: 'z', loop: false };
 
 /** The burst block's shapes. */
 function burstShapes(paint) {
   const g = new Group(), rings = glow(BLUE, 2);
   g.add(at(roundBox(...CUBE.size, paint.main, CUBE.bevel, 2), 0, 0.35, 0));               // block
   for (const s of [1, -1]) {
-    g.add(at(roundCylinder(0.34, 0.62, metal('gunmetal'), 0.05, 20), s * 0.36, 0.99, 0));  // can
-    for (const y of [0.84, 0.99, 1.14]) g.add(at(cylinder(0.35, 0.05, rings, 20), s * 0.36, y, 0));   // its glowing rings
-    g.add(at(roundCylinder(0.26, 0.14, paint.metal, 0.06, 16), s * 0.36, 1.34, 0));       // cap
-    for (const z of [1, -1]) g.add(at(roundBox(0.2, 0.74, 0.2, paint.metal, 0.06, 1), s * 0.66, 0.36, z * 0.56));   // corner guard
+    g.add(at(roundCylinder(0.34, 0.62, metal('gunmetal'), 0.05, 12), s * 0.36, 0.99, 0));  // can
+    for (const y of [0.84, 0.99, 1.14]) g.add(at(cylinder(0.35, 0.05, rings, 12), s * 0.36, y, 0));   // its glowing rings
+    g.add(at(roundCylinder(0.26, 0.14, paint.metal, 0.06, 10), s * 0.36, 1.34, 0));       // cap
+    for (const z of [1, -1]) g.add(at(box(0.18, 0.7, 0.18, paint.metal), s * 0.66, 0.37, z * 0.56));   // corner guard
   }
   g.add(at(roundBox(0.6, 0.1, 0.2, metal('brass'), 0.04, 1), 0, 1.43, 0));                // bridge
   g.add(at(cylinder(0.17, 0.2, metal('brass'), 16), 0, 0.36, 0.64, QUARTER, 0, 0));       // power out (gold)
@@ -174,7 +174,7 @@ function burstShapes(paint) {
 }
 
 PARTS.add({
-  id: 'power-burst', family: 'power', mass: 0.4, power: 'source', level: 3, capacity: 20, energy: 0.1, refill: 3,
+  id: 'power-burst', family: 'power', mass: 0.4, power: 'source', level: 3, capacity: 20, energy: 0.02, refill: 3,
   paint: { main: 'ruby', metal: 'steel', stripe: null },
   stripeZones: ['band'],
   size: [1.6, 1.5, 1.5],

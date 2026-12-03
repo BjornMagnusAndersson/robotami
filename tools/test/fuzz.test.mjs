@@ -43,9 +43,9 @@ const CABLES_PER_ROBOT = 0.4;
 // new part or socket sinks in: look at it on its spacer (npm run parts -- spacers) before adding it.
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner'];
-const SIDE = [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', 'claw', ...TOOLS];
-const CORNER3 = [...BODIES, 'brain', 'mover-wheel-big'], BACK3 = [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', ...TOOLS];
-const CORNER4 = [...BODIES, 'brain', 'power-aa', 'mover-wheel-big', ...TOOLS];
+const SIDE = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'mover-wheel', 'mover-wheel-big', 'claw', ...TOOLS];
+const CORNER3 = [...BODIES, 'brain', 'mover-wheel-big'], BACK3 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'mover-wheel', 'mover-wheel-big', ...TOOLS];
+const CORNER4 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-solar', 'mover-wheel-big', ...TOOLS];
 const SPACED = {
   'chassis-car3.top': BODIES,
   'chassis-car3.left': SIDE,
@@ -60,7 +60,7 @@ const SPACED = {
   'chassis-car4.top-front-right': CORNER4,
   'chassis-car4.top-back-left': CORNER4,
   'chassis-car4.top-back-right': CORNER4,
-  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', 'brain', 'mover-wheel-big'],
+  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', 'brain', 'power-pack', 'power-solar', 'mover-wheel-big'],
 };
 
 test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`, async () => {
@@ -165,9 +165,9 @@ test('the checks catch a robot that breaks the rules', () => {
 test('a robot starts on the start pad, or on the nearest clear spot when it is too big for it (B-018)', () => {
   const spawn = { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] };
   assert.deepEqual(clearSpot(buildRobot(starterRobot(), () => {}), spawn, LAYOUT.statics), spawn.pos, 'the starter robot: on the pad');
-  // case 1:10 reaches 11 units to one side: on the pad it would reach into the ramp hill
-  const wide = buildRobot(randomRobot('1:10').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
-  assert.notDeepEqual(spot, spawn.pos, "case 1:10 doesn't fit on the pad");
+  // case 1:23 reaches far to one side: on the pad it would reach into the ramp hill
+  const wide = buildRobot(randomRobot('1:23').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
+  assert.notDeepEqual(spot, spawn.pos, "case 1:23 doesn't fit on the pad");
   assert.ok(Math.abs(spot[0]) <= LAYOUT.spawn.area && Math.abs(spot[2]) <= LAYOUT.spawn.area && spot[1] === spawn.pos[1], `inside the driving area (${spot})`);
   assert.ok(Math.hypot(spot[0] - spawn.pos[0], spot[2] - spawn.pos[2]) < 5, `and near the pad (${spot})`);
   assert.deepEqual(clearSpot(wide, { ...spawn, pos: spot }, LAYOUT.statics), spot, 'where it was put, it fits');
