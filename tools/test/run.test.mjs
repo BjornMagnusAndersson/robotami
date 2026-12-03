@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starterRig, turnBetween, apart } from './rig.mjs';
 import { LAYOUT } from '../../src/scenes/hall.js';
+import { starterRobot } from '../../src/parts/starter.js';
 
 const forward = squares => ({ b: 'forward', squares }), back = squares => ({ b: 'back', squares });
 const turn = (dir, amount) => ({ b: 'turn', dir, amount });
@@ -125,4 +126,47 @@ test('driving up the hall ramp still ends after the right distance', async () =>
   assert.ok(Math.abs(start.z - p.z - 6) < 0.2, `3 squares up the ramp = 6 units (${(start.z - p.z).toFixed(3)})`);
   assert.ok(p.y > 0.4 && !p.wild && p.up > 0.9, 'and it stands on the slope');
   s.w.dispose();
+});
+
+test('"arm to the floor" brings the claw down to a crate on the floor; with a gripper, a program picks the crate up', async () => {
+  const crate = LAYOUT.toys.find(t => t.kind === 'crate'), middle = crate.shape.size[1] / 2, far = [{ kind: 'crate', pos: [40, middle, 40] }];
+  // the starter as it comes (a crate far away, so the grab watches its claw): "down" leaves the claw high over a crate,
+  // "floor" brings it to where it can hold one (up to grab.round from the crate's middle), the robot still standing
+  const heights = {};
+  for (const to of ['down', 'floor']) {
+    const s = await starterRig({ toys: far });
+    s.run([{ b: 'claw', open: true }, { b: 'arm', to }]);
+    heights[to] = s.grab.tools[0].at.y;
+    assert.ok(s.pose().up > 0.99 && !s.pose().wild, `arm ${to}: the robot stands upright`);
+    assert.deepEqual(s.reports, []);
+    s.w.dispose();
+  }
+  console.log(`  the claw's middle: arm down ${heights.down.toFixed(2)} high, arm to the floor ${heights.floor.toFixed(2)} (a crate's middle: ${middle})`);
+  assert.ok(heights.down - middle > crate.grab.round, '"down" stays out of a crate\'s reach');
+  assert.ok(Math.abs(heights.floor - middle) < crate.grab.round, '"floor" comes down to it');
+
+  // the starter with a gripper turned a quarter (it closes left–right with the arm down): open, arm to the floor, one
+  // square forward, close, arm up. The crate stands where his program would need it, give or take: its middle up to
+  // 0.6 further than the gripper gets and 0.3 to either side
+  const data = starterRobot();
+  Object.assign(data.parts[5], { part: 'gripper', turn: 1 });
+  const probe = await starterRig({ data, toys: far });
+  probe.run([{ b: 'claw', open: true }, { b: 'arm', to: 'floor' }]);
+  const at = probe.grab.tools[0].at.clone();
+  probe.w.dispose();
+  const lifted = { floor: 0, down: 0 }, tries = [];
+  for (const to of ['floor', 'down']) {
+    for (const [dx, dz] of [[0, 2], [-0.3, 2], [0.3, 2], [0, 2.6], [-0.3, 2.6], [0.3, 2.6]]) {
+      const s = await starterRig({ data, toys: [{ kind: 'crate', pos: [at.x + dx, middle, at.z + dz] }] });
+      s.run([{ b: 'claw', open: true }, { b: 'arm', to }, { b: 'forward', squares: 1 }, { b: 'claw', open: false }, { b: 'arm', to: 'up' }]);
+      const y = s.toys[0].body.translation().y;
+      if (y > middle + 2) lifted[to]++;
+      tries.push(`${to} ${dx},${dz}: ${y.toFixed(1)}`);
+      assert.ok(s.pose().up > 0.98 && !s.pose().wild, 'it stays on its wheels');
+      s.w.dispose();
+    }
+  }
+  console.log(`  crate heights after the program: ${tries.join('; ')}`);
+  assert.equal(lifted.floor, 6, 'with "floor" every crate is lifted');
+  assert.equal(lifted.down, 0, 'with "down" none is (the gripper stops above it)');
 });
