@@ -71,6 +71,7 @@
   border-color: var(--gold); background-color: rgba(255, 194, 71, .14); box-shadow: 0 0 20px rgba(255, 194, 71, .45);
 }
 .b-tile[aria-pressed="true"]::before { opacity: 1; filter: hue-rotate(160deg) saturate(3); }
+.b-tile.new { animation: p-new 1s ease-in-out 6; }                        /* a gift's new part pulses, like a new paint (paint.css) */
 .b-pic { position: relative; display: grid; place-items: center; width: 92px; height: 92px; }
 .b-pic img {
   width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none;

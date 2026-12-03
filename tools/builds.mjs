@@ -1,4 +1,4 @@
-/* Example robots built from the wheels and bodies and the arms and tools (saved-robot data, see src/parts/robot.js),
+/* Example robots built from the wheels and bodies, the arms and tools and the gift parts (saved-robot data, see src/parts/robot.js),
    the way the player might build them: used by the drive and tool tests (tools/test/wheels.test.mjs,
    tools/test/tools.test.mjs) and the contact sheet (`npm run parts -- builds`). A fresh copy every call. */
 
@@ -147,6 +147,40 @@ export const BUILDS = {
       ...['left', 'right', 'left-front', 'right-front'].map((on, i) => ({ n: i + 2, part: 'mover-wheel', on: [1, on], turn: 0 })),
       { n: 6, part: 'spinner', on: [1, 'front'], turn: 0 },
     ], { brain: 'top', power: 'back', wired: [2, 3, 4, 5, 6] }),
+  }),
+  /**
+   * The monster upgrade (a gift part): the ready 3-wheeler with a Tröllahjól on each side. They sit on spacers outside
+   * its front corners and reach lower than its own wheels, so it stands on four driven wheels, its nose caster in the air.
+   * (The right one is turned half round, so its cable gland faces forward: its cable then runs clear of the car's own wheel.)
+   */
+  monsterCar: () => ({
+    id: 'monster-car', v: 1, name: '',
+    ...kit([
+      { n: 1, part: 'chassis-car3', paint: { main: 'peridot', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
+      { n: 2, part: 'mover-wheel-monster', on: [1, 'left'], turn: 0, paint: { main: 'peridot', metal: 'gunmetal', stripe: null } },
+      { n: 3, part: 'mover-wheel-monster', on: [1, 'right'], turn: 2, paint: { main: 'peridot', metal: 'gunmetal', stripe: null } },
+    ], { brain: 'top', power: 'back', wired: [1, 2, 3] }),
+  }),
+  /** The home-made plate car with a Loftþota (a gift part) on its back, its nozzle pointing backwards: it pushes forward. */
+  boosterCar: () => ({
+    id: 'booster-car', v: 1, name: '',
+    ...kit([
+      { n: 1, part: 'chassis-plate', paint: { main: 'aquamarine', metal: 'steel', stripe: { pattern: 'chevron', color: 'pearl' } } },
+      { n: 2, part: 'mover-wheel', on: [1, 'left'], turn: 0 },
+      { n: 3, part: 'mover-wheel', on: [1, 'right'], turn: 0 },
+      { n: 4, part: 'mover-caster', on: [1, 'bottom-front'], turn: 0 },
+      { n: 5, part: 'booster', on: [1, 'back'], turn: 0 },
+    ], { brain: 'top-front', power: 'top-back', wired: [2, 3, 5] }),
+  }),
+  /** A party car (two gift parts): a box on four Hjól with a Ljósaborði across its front and a Sápukúlublásari on its back corner. */
+  partyCar: () => ({
+    id: 'party-car', v: 1, name: '',
+    ...kit([
+      { n: 1, part: 'chassis-box', paint: { main: 'rose-quartz', metal: 'steel', stripe: { pattern: 'twin', color: 'pearl' } } },
+      ...['left', 'right', 'left-front', 'right-front'].map((on, i) => ({ n: i + 2, part: 'mover-wheel', on: [1, on], turn: 0 })),
+      { n: 6, part: 'light-bar', on: [1, 'front'], turn: 0, paint: { main: 'rose-quartz', metal: 'steel', stripe: null } },
+      { n: 7, part: 'bubbles', on: [1, 'top-back-left'], turn: 0 },
+    ], { brain: 'top', power: 'back', wired: [2, 3, 4, 5, 6, 7] }),
   }),
   /** The ready 3-wheeler with a scoop on its front for pushing the ball about. */
   scoopCar: () => ({

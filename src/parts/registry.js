@@ -22,6 +22,9 @@
      hitZone             fight tools: where they hit, a ball { pos, r } in part units
                          (on a moving piece when it names its `link`), for the arena later
      keepClear           where cables never run (shapes like collider): its face, a tool's working end
+     jet                 an air-jet booster's nozzle: { pos, dir (a unit [x, y, z]) } – the air leaves pos along dir
+                         and pushes the robot the other way (src/sim/boost.js)
+     blower              a bubble blower's mouth: { pos, dir } – bubbles leave pos along dir (src/gfx/puffs.js)
      build(look)         makes the three.js meshes. A child named like a link holds that
                          link's meshes, placed at the link's pos (the game moves it with physics).
    Positions are in the part's own units: origin = where it attaches, +Y = away from its parent.
@@ -96,6 +99,7 @@ export function partProblems(def) {
     ...shapeProblems('part', def.collider),
     def.hitZone && !(isVec(def.hitZone.pos) && def.hitZone.r > 0 && (!def.hitZone.link || links[def.hitZone.link])) && 'hitZone needs { pos: [x, y, z], r } and, if it names one, a link that exists',
     ...(def.keepClear ? shapeProblems('keepClear', def.keepClear) : []),
+    ...['jet', 'blower'].map(k => def[k] && !(isVec(def[k].pos) && isVec(def[k].dir) && Math.abs(Math.hypot(...def[k].dir) - 1) < 1e-6) && `${k} needs { pos: [x, y, z], dir: a unit [x, y, z] }`),
     def.port && !(isVec(def.port) && isVec(def.portDir) && Math.abs(Math.hypot(...def.portDir) - 1) < 1e-6) && 'port needs [x, y, z] and a unit portDir (the way the cable leaves)',
   ];
   const ids = new Set();
@@ -139,6 +143,13 @@ export const PARTS = /** @satisfies {Sealed} */ ({
   /** Every part, in the order they were added. */
   all: () => [...byId.values()],
 });
+
+/**
+ * True for a loose wheel: its wheel spins about the part's own +Y, so lying on its socket it looks like a puck – a
+ * picture of it stands it up, as it sits on a robot's side.
+ * @param {PartDef} def
+ */
+export const isLooseWheel = def => Object.values(def.links).some(l => l.joint === 'motor' && l.axis[1] === 1);
 
 /** The build tray's tab a part is shown in: its own `tab`, else the one named like its family. @param {PartDef} def */
 export const tabOf = def => def.tab ?? def.family;

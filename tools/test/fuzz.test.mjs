@@ -25,9 +25,9 @@ const SEED = process.env.FUZZ_SEED ?? '1', COUNT = Number(process.env.FUZZ) || 3
 // Cases with a known, written-down bug: seed → the kinds of findings it gives (see BUGS.md).
 // (6:86, a 30-part chain about 29 units long that started inside the ramp hill, is fine since a robot starts on the
 // nearest clear spot: B-018.)
-// 2:212 – a 30-part robot hangs about 25 mass units (three 4-wheelers, two boxes, two big wheels …) from one servo's
-//        disk, carried by a turntable; landing at the start it stretches that joint 1.57 units for 10 steps. B-002:
-//        joint stretch on hard landings comes from the solver's 4 iterations (left as is).
+// 2:212 – a 30-part robot hangs a long, heavy chain (4-wheelers, boxes, long arms, monster wheels …) from one servo's
+//        disk; landing at the start it stretches that joint about 1.5 units for a few steps. B-002: joint stretch on
+//        hard landings comes from the solver's 4 iterations (left as is).
 const KNOWN_CASES = { '2:212': ['joint'] };
 
 // Cables that pass through the robot on their way (not just into a part that covers their port), per random robot at
@@ -40,12 +40,14 @@ const CABLES_PER_ROBOT = 0.4;
 // fenders and armour guards, anything wide on the 3-wheeler's sides into its own wheel, and big parts on the brain's top
 // into its antenna (src/parts/seat.js). (The scoop on the cars' sides and corners, and the 3-wheeler on the
 // 4-wheeler's back, were on that list by a hair: they reach in 0.20 at most, which is allowed.) A new pair here means a
-// new part or socket sinks in: look at it on its spacer (npm run parts -- spacers) before adding it.
+// new part or socket sinks in: look at it on its spacer (npm run parts -- spacers) before adding it. (The gift parts:
+// the monster wheel wherever the big wheel is, and the wide light bar on the cars' sides and corners.)
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner'];
-const SIDE = [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', 'claw', ...TOOLS];
-const CORNER3 = [...BODIES, 'brain', 'mover-wheel-big'], BACK3 = [...BODIES, 'brain', 'power-aa', 'mover-wheel', 'mover-wheel-big', ...TOOLS];
-const CORNER4 = [...BODIES, 'brain', 'power-aa', 'mover-wheel-big', ...TOOLS];
+const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
+const SIDE = [...BODIES, 'brain', 'power-aa', 'mover-wheel', ...BIG, 'claw', ...TOOLS, 'light-bar'];
+const CORNER3 = [...BODIES, 'brain', ...BIG], BACK3 = [...BODIES, 'brain', 'power-aa', 'mover-wheel', ...BIG, ...TOOLS, 'light-bar'];
+const CORNER4 = [...BODIES, 'brain', 'power-aa', ...BIG, ...TOOLS, 'light-bar'];
 const SPACED = {
   'chassis-car3.top': BODIES,
   'chassis-car3.left': SIDE,
@@ -60,7 +62,7 @@ const SPACED = {
   'chassis-car4.top-front-right': CORNER4,
   'chassis-car4.top-back-left': CORNER4,
   'chassis-car4.top-back-right': CORNER4,
-  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', 'brain', 'mover-wheel-big'],
+  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', 'brain', ...BIG],
 };
 
 test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`, async () => {
@@ -115,8 +117,9 @@ test('a robot saved before loads the same: its saved data never changes, only a 
     }
     return at;
   };
-  // the starter and every example build (the player's own robots among them): nothing sank in, so nothing moved at all
-  for (const [name, make] of [['starter', starterRobot], ...Object.entries(BUILDS)]) {
+  // the starter and every example build from before spacers (the player's own robots among them): nothing sank in, so
+  // nothing moved at all (the monster car is newer: its wheels sit on spacers on the car's sides)
+  for (const [name, make] of [['starter', starterRobot], ...Object.entries(BUILDS).filter(([key]) => key !== 'monsterCar')]) {
     const data = make(), saved = JSON.stringify(data), built = buildRobot(data, () => {}), before = plain(data);
     assert.equal(JSON.stringify(data), saved, `${name}: building leaves its saved data alone`);
     assert.ok(built.parts.every(p => p.spacer === null && p.matrix.equals(before.get(p.n))), `${name}: every part where it always was`);
@@ -165,9 +168,9 @@ test('the checks catch a robot that breaks the rules', () => {
 test('a robot starts on the start pad, or on the nearest clear spot when it is too big for it (B-018)', () => {
   const spawn = { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] };
   assert.deepEqual(clearSpot(buildRobot(starterRobot(), () => {}), spawn, LAYOUT.statics), spawn.pos, 'the starter robot: on the pad');
-  // case 1:10 reaches 11 units to one side: on the pad it would reach into the ramp hill
-  const wide = buildRobot(randomRobot('1:10').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
-  assert.notDeepEqual(spot, spawn.pos, "case 1:10 doesn't fit on the pad");
+  // case 1:23 is too big for the pad: there it would reach into something fixed
+  const wide = buildRobot(randomRobot('1:23').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
+  assert.notDeepEqual(spot, spawn.pos, "case 1:23 doesn't fit on the pad");
   assert.ok(Math.abs(spot[0]) <= LAYOUT.spawn.area && Math.abs(spot[2]) <= LAYOUT.spawn.area && spot[1] === spawn.pos[1], `inside the driving area (${spot})`);
   assert.ok(Math.hypot(spot[0] - spawn.pos[0], spot[2] - spawn.pos[2]) < 5, `and near the pad (${spot})`);
   assert.deepEqual(clearSpot(wide, { ...spawn, pos: spot }, LAYOUT.statics), spot, 'where it was put, it fits');

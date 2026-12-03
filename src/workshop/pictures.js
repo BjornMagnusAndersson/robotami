@@ -24,6 +24,7 @@
 import { Scene, PerspectiveCamera, DirectionalLight, HemisphereLight, RenderTarget, HalfFloatType, Box3, Sphere, Vector3, Color, DataUtils } from 'three/webgpu';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { lookOf } from '../gfx/paint.js';
+import { isLooseWheel } from '../parts/registry.js';
 import { inTurn, warm } from '../gfx/line.js';
 
 const PART_SIZE = 192;                                   // pixels across a part's picture (a tile shows it at about half that)
@@ -74,7 +75,7 @@ function neutral(c) {
 /**
  * Set up the picture maker. renderer = the game's renderer; environment = the bay's reflections (the shop scene's
  * environment map); after = a promise: no picture is drawn before it is fulfilled (main.js: the opening show is over).
- * Returns { of(def), robot(data) }: promises of pictures as image addresses (or null if one couldn't be made: RA-G04).
+ * Returns { of(def, first), into(def, img), robot(data) }: promises of pictures as image addresses (or null if one couldn't be made: RA-G04).
  */
 export function createPictures({ renderer, environment, after }) {
   const scene = new Scene();
@@ -159,8 +160,7 @@ export function createPictures({ renderer, environment, after }) {
   /** Draw a part as it comes from the catalogue, in its own paint; returns its picture (a PNG Blob). */
   function drawPart(def) {
     const part = def.build(lookOf(def.paint));
-    // a loose wheel spins about its own +Y, so lying flat it looks like a puck: stand it up as it sits on a robot's left side
-    if (def.family === 'mover' && Object.values(def.links).some(l => l.joint === 'motor' && l.axis[1] === 1)) part.rotation.z = -Math.PI / 2;
+    if (isLooseWheel(def)) part.rotation.z = -Math.PI / 2;    // stood up, as it sits on a robot's left side
     return draw(part, PART_SIZE);
   }
 
@@ -209,23 +209,30 @@ export function createPictures({ renderer, environment, after }) {
   /**
    * Part `def`'s picture as an image address: the kept one if there is one, otherwise drawn (in the line) and kept for
    * the next start. Keeping is not important: if it fails, the picture is simply drawn again next time. Null if the
-   * picture couldn't be made.
+   * picture couldn't be made. first = it goes ahead of the pictures still waiting.
    */
-  async function partPicture(def) {
+  async function partPicture(def, first) {
     const store = await kept, at = keptAt(def.id);
     const hit = await store?.match(at).catch(() => null);
     if (hit) return URL.createObjectURL(await hit.blob());
-    const png = await inLine(def.id, () => drawPart(def));
+    const png = await inLine(def.id, () => drawPart(def), first);
     if (!png) return null;
     store?.put(at, new Response(png, { headers: { 'content-type': 'image/png' } })).catch(() => {});
     return URL.createObjectURL(png);
   }
 
   return /** @satisfies {Sealed} */ ({
-    /** A promise of part `def`'s picture (an image address, or null if it couldn't be made); each is made once. */
-    of(def) {
-      if (!made.has(def.id)) made.set(def.id, partPicture(def).catch(e => { RA.report('RA-G04', def.id, e); return null; }));
+    /**
+     * A promise of part `def`'s picture (an image address, or null if it couldn't be made); each is made once.
+     * first = true: when it still has to be drawn, it goes ahead of the pictures waiting (a gift's part, for its card).
+     */
+    of(def, first = false) {
+      if (!made.has(def.id)) made.set(def.id, partPicture(def, first).catch(e => { RA.report('RA-G04', def.id, e); return null; }));
       return made.get(def.id);
+    },
+    /** Show part `def`'s picture in an <img> (hidden until then) once it is made. @param {PartDef} def @param {HTMLImageElement} img */
+    into(def, img) {
+      this.of(def).then(url => { if (url) { img.src = url; img.hidden = false; } });
     },
     /**
      * A promise of a picture of a whole robot (saved-robot data), made now: the caller keeps it, and frees an old one

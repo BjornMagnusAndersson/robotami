@@ -77,6 +77,9 @@ type Link = {
 /** What a part is made of when it is drawn: materials from its paint (lookOf in src/parts/build.js). */
 type Look = ReturnType<typeof import('./parts/build.js').lookOf>;
 
+/** Where a part blows something out (a booster's air, a blower's bubbles): from pos, along dir (a unit vector). */
+type Nozzle = { pos: Vec3; dir: Vec3 };
+
 /** A part as its file describes it to PARTS.add: links, level, draw and stripeZones may be left out. */
 type PartSpec = {
   id: string; family: string; tab?: string; power: string; mass: number; size: Vec3;
@@ -86,6 +89,7 @@ type PartSpec = {
   port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
   keepClear?: Collider[];
+  jet?: Nozzle; blower?: Nozzle;
   build(look: Look): import('three/webgpu').Object3D;
 };
 
