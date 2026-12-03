@@ -51,7 +51,7 @@ async function holdPart(page) {
 const PHONE_TOUR = [
   ['title', async () => {}],
   ['shop', page => start(page)],
-  ['hannes-name', async page => { await page.click('#hannesOrb'); await page.click('#hannesName'); }],     // (on a phone his name shows with his panel)
+  ['hannes-name', async page => { await page.click('#hannesOrb'); await page.click('#hannesName'); }],     // (on a phone his name shows while he is calm)
   ['paint', async page => { await page.click('#hannesName'); await page.click('#paintOpen'); await page.click('#paint [data-key="sapphire"]'); }],
   ['paint-stripes', async page => { await page.click('#paint [data-tab="stripe"]'); await page.click('#paint [data-pattern="chevron"]'); }],
   ['build-tray', async page => { await page.click('#paintOpen'); await openBuild(page); }],

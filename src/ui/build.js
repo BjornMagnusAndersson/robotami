@@ -43,7 +43,7 @@
    - Limits (30 parts, 8 parts that use power, one brain, the base
      stays, no free spot on the other side) are explained by Hannes,
      never a bare "no".
-   - Asked (woken, or "Útskýrðu aftur"), Hannes explains the part chosen
+   - Asked (woken from calm), Hannes explains the part chosen
      on the robot or in the tray – how to use it, or what it is for –
      or, with nothing chosen, suggests one small next goal
      (src/workshop/goal.js; for a robot that tips: its balance, and

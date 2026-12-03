@@ -241,8 +241,8 @@ async function boot() {
   // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, build, pictures, modes, calm, prepare });
 
-  // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken, or "Útskýrðu aftur" with
-  // nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the
+  // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken from calm, with a fresh
+  // explanation or nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the
   // chosen part), or the workshop itself
   hannes.connect({
     busy: () => shop.assembling || delivery.busy || !!here.drive?.busy,

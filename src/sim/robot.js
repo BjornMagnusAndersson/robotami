@@ -33,6 +33,8 @@
    Flying: lift(speed) throws the whole robot upwards (the test hall's
    geysir), and clearance() tells how high it is over whatever is
    under it (to notice a big jump).
+   Leaning: tilt() tells how upright it stands on the ground under it
+   (the test hall warns when it leans far over).
    Coasting: coast(true) makes the wheel motors let go, like a clutch,
    so the wheels roll freely while an air jet pushes the robot
    (src/sim/boost.js) – motors holding their speed would brake the
@@ -62,6 +64,7 @@ const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff:
 // hardly twists the other way) and how gently it coasts to a stop without power (in about a second and a half)
 const SPIN = { speed: 15, grip: 1000, force: 60, coast: 2 };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
+const TOUCH = 0.2;                      // tilt(): a piece whose lowest point is this near the ground under it touches it
 const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
 
 /** A Rapier collider description for one of our collider shapes (see SHAPES in src/parts/registry.js). */
@@ -264,7 +267,8 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   }
   remember(); poses.settle();
 
-  const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by clearance()
+  const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by clearance() and tilt()
+  const pose = new Matrix4(), placed = new Matrix4(), spot = new Vector3(), turned = new Quaternion();   // reused by tilt()
   const spin = new Vector3(), axis = new Vector3(), facing = new Quaternion(), held = new Quaternion();
   /**
    * How fast a wheel's tyre runs against the robot's body, in its forward way (units per second; backwards below 0).
@@ -368,6 +372,35 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         low = Math.min(low, world.castRay(down, LOOK_DOWN, true, undefined, groups)?.timeOfImpact ?? Infinity);
       }
       return low;
+    },
+
+    /**
+     * How upright the robot stands on the ground under it: 1 = its main body's up points straight out of the ground
+     * (the floor, or a ramp it drives on), 0 = on its side, below 0 = upside down (the cosine of the angle between the
+     * two). Standing on a slope doesn't count – only leaning over against the ground (wheels lifting off it). The
+     * ground is looked for straight down from each piece that touches it (its lowest point within TOUCH of it), and
+     * the one the robot sits best on counts (over the top of a ramp its pieces are on two slopes). null when no piece
+     * touches the ground: it is in the air.
+     */
+    tilt() {
+      const r = list[0].body.rotation();
+      // the main body's up (0, 1, 0) turned by its rotation
+      const ux = 2 * (r.x * r.y - r.w * r.z), uy = 1 - 2 * (r.x * r.x + r.z * r.z), uz = 2 * (r.y * r.z + r.w * r.x);
+      let best = null;
+      for (const { b, body } of list) {
+        const p = body.worldCom();
+        down.origin.x = p.x; down.origin.y = p.y; down.origin.z = p.z;
+        const hit = world.castRayAndGetNormal(down, LOOK_DOWN, true, undefined, groups);
+        if (!hit) continue;
+        const t = body.translation(), q = body.rotation();
+        pose.compose(spot.set(t.x, t.y, t.z), turned.set(q.x, q.y, q.z, q.w), ONE);
+        let low = Infinity;
+        for (const c of b.colliders) low = Math.min(low, lowPoint(c, placed.multiplyMatrices(pose, c.matrix)));
+        if (low > p.y - hit.timeOfImpact + TOUCH) continue;          // this piece is off the ground
+        const n = hit.normal, along = ux * n.x + uy * n.y + uz * n.z;
+        if (best === null || along > best) best = along;
+      }
+      return best;
     },
 
     /**

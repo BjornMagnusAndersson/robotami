@@ -86,12 +86,12 @@ const poweredOf = f => f.users.filter(n => !f.unpowered.includes(n));
  */
 export const IDEAS = {
   balance: {
-    opens: ['tipped', 'red'],
-    hints: ['tipsRest', 'tipsArm', 'goalBalance', 'weightTip'],
+    opens: ['tipped', 'lean', 'red'],
+    hints: ['tipsRest', 'tipsArm', 'goalBalance', 'weightTip', 'leanFast', 'leanFar'],
     base: f => (f.verdict === 'green' ? null : { v: f.verdict, h: f.height, a: f.area, n: f.ids.length }),
     fix: (b, f) => (!(b.v === 'red' ? f.verdict !== 'red' : f.verdict === 'green') ? ''
       : f.height <= LEARN.lower * b.h ? 'lower' : f.area >= LEARN.wider * b.a ? 'wider' : f.ids.length < b.n ? 'fewer' : 'moved'),
-    seen: (d, said) => d.seconds >= 20 && d.lift >= 1 && !said.has('tipped'),
+    seen: (d, said) => d.seconds >= 20 && d.lift >= 1 && !said.has('tipped') && !said.has('lean'),
   },
   powerShare: {
     opens: ['powerFuse', 'powerSag'],

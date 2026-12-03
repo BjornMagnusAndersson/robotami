@@ -432,15 +432,13 @@ try {
   ok((await name()).join('') === T.hannes, 'tapping the name again folds it');
   await page.click('#hannesChip');
   ok(!await page.locator('#hannesChip.show').count() && await page.locator('#hannesOrb').isVisible(), 'tapping the chip folds it into the orb at once');
-  // his panel (a tap on the orb): "Hvíldu þig" sends him to rest (saved); a tap on the resting orb wakes him ("Ég er
-  // hér!") and he explains what is on the screen; "Útskýrðu aftur" says the last tip again
+  // a tap on his face makes him calm ("Rólegur Hannes": sleeping cap, saved); another tap wakes him ("Ég er hér!")
+  // and he explains what is on the screen; calm and awake again, he says it again
   /** Hannes's help record in the save (after the game's short save delay; up to 5 s until want(help) holds). */
   const savedHelp = want => fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.help ?? null, KEY), want);
   await page.click('#hannesOrb');
-  ok(await page.locator('#hannesPanel').isVisible() && await page.locator('#hannesPanel button').count() === 2, "a tap on the orb opens Hannes's panel: two big buttons");
-  await page.click('#hannesPanel [data-do="rest"]');
-  ok(await page.locator('#hannes.resting').count() === 1 && await page.locator('#hannesPanel').isHidden() && await page.locator('#hannesText').textContent() === T.hannesSays.resting,
-    '"Hvíldu þig": he rests (dim orb, eyes closed) and says how to call him back');
+  ok(await page.locator('#hannes.resting').count() === 1 && await page.locator('#hannes .h-cap').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.resting,
+    'a tap on his face: calm Hannes (dim orb, eyes closed, sleeping cap) says how to wake him');
   ok((await savedHelp(h => h?.rest === true))?.rest === true, 'his rest is saved');
   await page.click('#hannesOrb');
   ok(await page.locator('#hannes.resting').count() === 0 && await page.locator('#hannesText').textContent() === T.hannesSays.awake, 'a tap on the resting orb wakes him: "Ég er hér!"');
@@ -448,8 +446,9 @@ try {
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.explainShop, 'then he explains what is on the screen (the workshop)');
   await page.click('#hannesChip');
   await page.click('#hannesOrb');
-  await page.click('#hannesPanel [data-do="again"]');
-  ok(await page.locator('#hannesChip.show').count() === 1 && await page.locator('#hannesText').textContent() === T.hannesSays.explainShop, '"Útskýrðu aftur" says the last tip again');
+  await page.click('#hannesOrb');
+  await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.explainShop, { timeout: 5000 }).catch(() => {});
+  ok(await page.locator('#hannesChip.show').count() === 1 && await page.locator('#hannesText').textContent() === T.hannesSays.explainShop, 'calm and woken again, he says the last explanation again');
   ok((await savedHelp(h => h?.rest === false))?.rest === false, 'awake again is saved too');
   await page.waitForTimeout(500);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, 'Hannes causes no errors');
@@ -1120,19 +1119,20 @@ try {
   ok(await built('preview') === null, 'away from every ring, the preview goes');
   await page.mouse.up();
   ok(await tapPart(servo.n) && await built('motion') === String(servo.n), 'a tap on the servo shows its arrow again');
-  await page.click('#hannesOrb');
-  await page.click('#hannesPanel [data-do="rest"]');
-  await page.click('#hannesOrb');
-  await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.partHow['servo-disk'], { timeout: 5000 }).catch(() => {});
+  /** Two taps on Hannes's face (calm, then awake again) and the wait for what he explains on waking: text t. */
+  const askAgain = async t => {
+    await page.click('#hannesOrb');
+    await page.click('#hannesOrb');
+    await page.waitForFunction(w => document.getElementById('hannesText').textContent === w, t, { timeout: 5000 }).catch(() => {});
+  };
+  await askAgain(T.partHow['servo-disk']);
   ok(await says() === T.partHow['servo-disk'] && await built('motion') === String(servo.n), 'woken in the build screen, Hannes explains how to use the chosen part, with its arrow');
   // asked again, he explains the chosen part afresh (not the last tip); with nothing chosen he suggests one small next
   // goal (here: the servo and the claw put on have no wire yet)
-  await page.click('#hannesOrb');
-  await page.click('#hannesPanel [data-do="again"]');
-  ok(await says() === T.partHow['servo-disk'], '"Útskýrðu aftur" with the servo chosen: how to use it');
+  await askAgain(T.partHow['servo-disk']);
+  ok(await says() === T.partHow['servo-disk'], 'woken again with the servo chosen: how to use it');
   await page.mouse.click(1110, 300);
-  await page.click('#hannesOrb');
-  await page.click('#hannesPanel [data-do="again"]');
+  await askAgain(T.hannesSays.goalWire);
   ok(await built('menu') === null && await says() === T.hannesSays.goalWire, `with nothing chosen: one next goal (${await says()})`);
   await page.click('#buildOpen');
   ok(await page.locator('#build').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the build screen');
@@ -1398,13 +1398,14 @@ try {
     await start(page);
     await page.waitForTimeout(800);
     await looks('workshop');
-    // Hannes's name shows with his panel on a phone: a tap on it unfolds it (and it stays), another folds it away (B-045)
+    // Hannes's name shows under the calm orb on a phone: a tap on it unfolds it (and it stays), another folds it (B-045)
     await page.click('#hannesOrb');
     await page.click('#hannesName');
     await page.mouse.click(width / 2, height / 2);
-    ok(await page.locator('#hannes.open #hannesName').isVisible() && await page.locator('#hannesPanel').isHidden(), `${size}: a tap on Hannes's name beside his panel unfolds it; a tap elsewhere closes only the panel`);
+    ok(await page.locator('#hannes.open #hannesName').isVisible(), `${size}: a tap on calm Hannes's name unfolds it, and it stays`);
     await page.click('#hannesName');
-    ok(await page.locator('#hannesName').isHidden(), `${size}: a tap on the unfolded name folds it away`);
+    await page.click('#hannesOrb');
+    ok(await page.locator('#hannesName').isHidden(), `${size}: folded and Hannes awake, the name goes`);
     await page.click('#paintOpen');
     await page.click('#paint [data-tab="metal"]');
     await looks('paint panel');
