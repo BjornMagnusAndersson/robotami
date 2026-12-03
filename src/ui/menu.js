@@ -108,7 +108,9 @@ export function setupMenu(game) {
   };
   gear.addEventListener('pointerup', cancel);
   gear.addEventListener('pointerleave', cancel);
-  $('menuClose').addEventListener('click', () => { menu.hidden = true; });
+  // two ways to close it: the X in the top corner (stays in sight while the menu scrolls) and "Loka" at the bottom
+  $('menuX').setAttribute('aria-label', T.menuClose);
+  for (const id of ['menuX', 'menuClose']) $(id).addEventListener('click', () => { menu.hidden = true; });
 
   const showSettings = setupSettings(game), showDiary = setupDiary();
 
