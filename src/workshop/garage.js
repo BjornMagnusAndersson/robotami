@@ -123,6 +123,20 @@ export const toFront = (robots, i) => [robots[i], ...robots.filter((_, k) => k !
 export const addRobot = (robots, robot) => (robots.length >= MAX_ROBOTS ? { why: 'full' } : { robots: [robot, ...robots] });
 
 /**
+ * A robot that came as a gift joins the garage: on the shelf after the others (the robot on the pad stays where it
+ * is). When the garage is full it waits at the front of the recycle bin instead, to be fetched once there is room (the
+ * bin keeps its last BIN_SIZE, as always). Returns { robots, recycled, where: 'garage' | 'bin' }.
+ * @param {SavedRobot[]} robots
+ * @param {SavedRobot[]} recycled
+ * @param {SavedRobot} robot
+ * @returns {{ robots: SavedRobot[], recycled: SavedRobot[], where: 'garage' | 'bin' }}
+ */
+export function receive(robots, recycled, robot) {
+  if (robots.length < MAX_ROBOTS) return { robots: [...robots, robot], recycled, where: 'garage' };
+  return { robots, recycled: [robot, ...recycled].slice(0, BIN_SIZE), where: 'bin' };
+}
+
+/**
  * Throw robot i into the recycle bin (newest first; only the last BIN_SIZE stay). Returns { robots, recycled } – or
  * { why: 'last' } when it is his only robot.
  * @param {SavedRobot[]} robots

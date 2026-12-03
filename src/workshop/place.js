@@ -13,7 +13,7 @@
    a part on a battery box takes the colours of the part under the box.
    --------------------------------------------------------------- */
 import { Matrix4, Vector3 } from 'three/webgpu';
-import { PARTS, TABS, tabOf } from '../parts/registry.js';
+import { PARTS, TABS, tabOf, isBend } from '../parts/registry.js';
 import { onSocket, spacerOf } from '../parts/seat.js';
 import { freeSockets } from './edit.js';
 import { MAIN } from '../parts/robot.js';
@@ -26,8 +26,8 @@ const OFF_AXIS = 0.3;                                   // a socket this far (un
 /** True for a plain object. */
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** True when a part has moving pieces of its own (a servo, a wheel, a claw). @param {PartDef} def */
-const moves = def => Object.keys(def.links).length > 0;
+/** True when a part has moving pieces of its own that turn (a servo, a wheel, a claw – not a tentacle's springy segments). @param {PartDef} def */
+const moves = def => Object.values(def.links).some(link => !isBend(link));
 
 /**
  * The tray: the tabs that have parts, in the order of TABS, each with its parts – [{ tab, parts: [def] }]. In a tab the

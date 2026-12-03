@@ -11,13 +11,18 @@
                          `link` = the moving piece the socket sits on (e.g. a servo's disk)
      collider            simple physics shapes of the part's fixed piece (see SHAPES)
      links               moving pieces with their own physics body and a joint, by name:
-                         { pos, axis, joint, mass, collider, limits?, speed?, strength? }
+                         { pos, axis, joint, mass, collider, limits?, speed?, strength?, on? }
                          joint 'motor' spins freely when driven (wheels), 'free' turns
                          freely on its axle with no motor (a cart's wheel), 'servo' turns to
                          an angle, 'finger' opens and closes (claws), 'spin' spins by
-                         itself while its part has power (a spinner); gearing: speed =
-                         how fast it turns and strength = how hard it pushes, both times
-                         the normal one of its kind (1; see src/sim/robot.js)
+                         itself while its part has power (a spinner), 'bend' is a springy
+                         joint that nothing drives: it gives under a load and springs back
+                         to how it was built (a tentacle's segments); gearing: speed =
+                         how fast it turns and strength = how hard it pushes (a bend: how
+                         stiff its spring is), both times the normal one of its kind (1;
+                         see src/sim/robot.js). on = the name of another of the part's
+                         links that this one hangs from (listed before it: a chain of
+                         segments); without it a link hangs from the part's fixed piece
      port, portDir       where the power wire plugs in, and the way the cable leaves it (a unit [x, y, z])
      sparkPoint, smokePoint   positions for the effects
      hitZone             fight tools: where they hit, a ball { pos, r } in part units
@@ -41,10 +46,12 @@ export const FAMILIES = ['brain', 'power', 'chassis', 'mover', 'tool', 'sensor',
 // Only the tray uses them; a part's family stays what it is (saved robots never see a tab).
 export const TABS = ['brain', 'power', 'chassis', 'mover', 'arm', 'tool', 'sensor', 'look'];
 export const POWER = ['none', 'motor', 'servo', 'claw', 'tool', 'light', 'sensor', 'source'];
-export const JOINTS = ['motor', 'free', 'servo', 'finger', 'spin'];
+export const JOINTS = ['motor', 'free', 'servo', 'finger', 'spin', 'bend'];
 
 /** True for a wheel's moving piece: a round tyre on an axle, driven by a motor or turning freely. @param {Link} link */
 export const isWheel = link => link.joint === 'motor' || link.joint === 'free';
+/** True for a springy joint nothing drives (a tentacle's segment): it only gives under a load. @param {Link} link */
+export const isBend = link => link.joint === 'bend';
 // collider shapes: box { size: [w, h, d] }, ball { r }, cylinder { r, h } and capsule { r, h } stand on +Y;
 // every shape can have pos [x, y, z] and rot [x, y, z] (radians), and friction (default 0.8); pad: true makes it a
 // rubber grip pad (its own friction counts whatever it touches; otherwise the slipperier surface wins)
@@ -119,8 +126,10 @@ export function partProblems(def) {
     );
     ids.add(s.id);
   }
+  const before = new Set();
   for (const [name, l] of Object.entries(links)) {
     problems.push(
+      l.on !== undefined && !before.has(l.on) && `link "${name}": on "${l.on}" must be another link listed before it`,
       !JOINTS.includes(l.joint) && `link "${name}": joint must be one of ${JOINTS.join(', ')}`,
       !isVec(l.pos) && `link "${name}": pos must be [x, y, z]`,
       !(isVec(l.axis) && Math.abs(Math.hypot(...l.axis) - 1) < 1e-6) && `link "${name}": axis must be a unit [x, y, z]`,
@@ -130,6 +139,7 @@ export function partProblems(def) {
       isWheel(l) && !['cylinder', 'ball'].includes(l.collider?.[0]?.type) && `link "${name}": a wheel's first collider must be its round tyre (cylinder or ball)`,
       ...['speed', 'strength'].map(k => l[k] !== undefined && !(l[k] > 0) && `link "${name}": ${k} is its gearing, a number above 0`),
     );
+    before.add(name);
   }
   return problems.filter(Boolean);
 }

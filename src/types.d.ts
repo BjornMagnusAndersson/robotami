@@ -68,10 +68,13 @@ type Collider = { type: string; size?: Vec3; r?: number; h?: number; pos?: Vec3;
 /** A place where another part snaps on. `link` = the moving piece it sits on (a servo's disk). */
 type Socket = { id: string; pos: Vec3; normal: Vec3; size: string; link?: string };
 
-/** A moving piece of a part (a wheel, a servo's disk, a finger) with its own physics body and joint. */
+/**
+ * A moving piece of a part (a wheel, a servo's disk, a finger, a tentacle's segment) with its own physics body and
+ * joint. `on` = the part's own moving piece it hangs from (a tentacle's next segment), else the part's fixed piece.
+ */
 type Link = {
   pos: Vec3; axis: Vec3; joint: string; mass: number; collider: Collider[];
-  limits?: [number, number]; speed?: number; strength?: number;
+  limits?: [number, number]; speed?: number; strength?: number; on?: string;
 };
 
 /** What a part is made of when it is drawn: materials from its paint (lookOf in src/parts/build.js). */

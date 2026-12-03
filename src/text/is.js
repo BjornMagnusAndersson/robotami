@@ -88,6 +88,7 @@ export const T = {
     codeShown: 'Sendu kóðann til vinar!',             // CHECK  "send the code to a friend!"
     codeCopied: 'Kóðinn er kominn í minnið!',         // CHECK  "the code is copied" (on the clipboard)
     codeIn: 'Vélmennið kom með kóðanum!',             // CHECK  "the robot came with the code!" (a pasted code made a robot)
+    giftRobot: 'Hann er þinn! Ýttu á Prófa.',          // CHECK  "he is yours! press Test." (a robot from a gift came onto the pad)
     codeBad: 'Þessi kóði virkar ekki. Prófaðu aftur!', // CHECK  "this code doesn't work. try again!" (RA-S07)
     codeEmpty: 'Límdu fyrst kóða í reitinn.',         // CHECK  "paste a code into the field first" (Sækja with an empty field)
     nameNew: 'Flott nafn!',                           // CHECK  "cool name!" (after he named a robot or spun the name machine)
@@ -261,8 +262,10 @@ export const T = {
     'mover-wheel-big': 'Stórt hjól – kemst yfir hluti.', // CHECK  "a big wheel – gets over things"
     'mover-caster': 'Rúllar með – enginn mótor.',   // CHECK  "rolls along – no motor"
     'mover-wheel-free': 'Hjól án mótors – rúllar frjálst.', // CHECK  "a wheel without a motor – rolls freely" (a cart's wheel)
+    'mover-feet': 'Ferkantaðir fætur – renna eins og sleði.', // CHECK  "square feet – they glide like a sledge" (gift part)
     'arm-short': 'Stuttur og sterkur – lyftir þungu.', // CHECK  "short and strong – lifts heavy things"
     'arm-long': 'Nær langt – en lyftir minna.',     // CHECK  "reaches far – but lifts less"
+    'arm-tentacle': 'Beygist og sveiflast eins og kolkrabbi.', // CHECK  "bends and swings like an octopus" (gift part)
     claw: 'Grípur og heldur á hlutum.',             // CHECK  "grabs and holds things"
     gripper: 'Breiður gripur – grípur kassa.',      // CHECK  "a wide grip – grabs crates"
     scoop: 'Mokar upp boltum og dóti.',             // CHECK  "scoops up balls and stuff"
@@ -277,6 +280,8 @@ export const T = {
     antenna: 'Sveiflast þegar vélmennið keyrir.',   // CHECK  "sways when the robot drives"
     flag: 'Blaktir í litum vélmennisins.',          // CHECK  "flutters in the robot's colours"
     'eye-screen': 'Augu sem blikka og horfa í kring.', // CHECK  "eyes that blink and look around"
+    'shoulder-spikes': 'Kringlóttir gaddar – flottir á öxlunum.', // CHECK  "round spikes – cool on the shoulders" (gift part)
+    'plate-riveted': 'Brynja með hnoðum – ver vélmennið.', // CHECK  "armour with rivets – protects the robot" (gift part)
   },
   // how to use a part where that is easy to get wrong, in at most 7 words (the info card's second line; Hannes says it
   // when asked about the part)
@@ -286,6 +291,7 @@ export const T = {
     turntable: 'Viltu lyfta armi? Notaðu Servó.',   // CHECK  "want to lift an arm? use the Servo"
     gripper: 'Nær hann ekki taki? Snúðu honum!',    // CHECK  "can't it get a hold? turn it!" (on an arm its jaws must close across the swing to clamp a crate)
     booster: 'Settu hana aftan á – stúturinn aftur!', // CHECK  "put it on the back – the nozzle backwards!" (it pushes away from where its nozzle points)
+    'arm-tentacle': 'Settu hann á servó – þá sveiflast hann!', // CHECK  "put it on a servo – then it swings!" (it has no motor of its own)
   },
 
   // the garage (Bílskúr): a hologram shelf with his robots (src/ui/garage.js)
@@ -344,6 +350,11 @@ export const T = {
     'gift-rainbow': 'Sápukúlublásari! Og regnbogamálmur.',          // CHECK  "a bubble blower! and rainbow metal" (the bubble blower + the rainbow metal)
     'gift-aurora': 'Norðurljós! Þau dansa á vélmenninu.',           // CHECK  "northern lights! they dance on the robot"
     'gift-gold-set': 'Gullsettið! Gull, sólsteinn og gullið ljós.', // CHECK  the special one: "the gold set! gold, sunstone and a golden light"
+    'gift-octopus': 'Kolkrabbinn! Sérstakt vélmenni – bara handa þér.', // CHECK  the last one: "the Octopus! a special robot – just for you" (a whole robot + its four new parts)
+  },
+  // the names the ready robots get when a gift brings them into his garage (src/parts/ready.js); he can rename them
+  readyRobots: {
+    octopus: 'Kolkrabbinn',                         // CHECK  "the Octopus": green, with tentacle arms and shoulder spikes
   },
 
   // grown-up menu
@@ -641,9 +652,11 @@ export const T = {
     'mover-wheel-big': 'Stórhjól',                  // CHECK
     'mover-caster': 'Kúluhjól',                     // CHECK
     'mover-wheel-free': 'Frjálst hjól',             // CHECK  "free wheel": a wheel with no motor (a cart's wheel)
+    'mover-feet': 'Kassafætur',                     // CHECK  "box feet": a pair of square feet (gift part)
     'arm-short': 'Stuttur armur',                   // CHECK
     claw: 'Kló',                                    // CHECK
     'arm-long': 'Langur armur',                     // CHECK
+    'arm-tentacle': 'Kolkrabba­armur',              // CHECK  "octopus arm": the tentacle (gift part; ­: an invisible hyphen, so the long word can break on a tile)
     turntable: 'Snúnings­diskur',            // CHECK  (­: an invisible hyphen, so the long word can break on a tile)
     gripper: 'Gripur',                              // CHECK
     scoop: 'Skófla',                                // CHECK
@@ -658,5 +671,7 @@ export const T = {
     antenna: 'Loftnet',                             // CHECK  "antenna"
     flag: 'Fáni',                                   // CHECK  "flag"
     'eye-screen': 'Augnaskjár',                     // CHECK  "eye screen"
+    'shoulder-spikes': 'Axlagaddar',                // CHECK  "shoulder spikes": round toy spikes (gift part)
+    'plate-riveted': 'Hnoðplata',                   // CHECK  "riveted plate": an armour plate (gift part)
   },
 };

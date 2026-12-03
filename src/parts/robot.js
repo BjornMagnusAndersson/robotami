@@ -18,8 +18,10 @@
    save keeps the original, so a robot from a newer game version (or after a fixed mistake) comes back whole.
 
    Rigid groups: parts screwed together move as one physics body. Each moving piece of a part (a wheel, a servo's
-   disk: its `links`) starts a new group, joined to its parent's group by a joint. Every group's frame is a plain
-   shift to its joint point (no rotation), so all groups share the robot's axes when the robot is built.
+   disk: its `links`) starts a new group, joined to its parent's group by a joint – or, for a piece that hangs from
+   another of the part's own pieces (a tentacle's next segment: its link's `on`), to that piece's group. Every
+   group's frame is a plain shift to its joint point (no rotation), so all groups share the robot's axes when the robot
+   is built.
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { PARTS } from './registry.js';
@@ -131,7 +133,7 @@ export function placeParts(robot) {
     for (const [name, link] of Object.entries(def.links)) {
       const at = new Vector3(...link.pos).applyMatrix4(matrix);
       groups.set(`${p.n}:${name}`, {
-        key: `${p.n}:${name}`, frame: new Matrix4().makeTranslation(at), parent: group,
+        key: `${p.n}:${name}`, frame: new Matrix4().makeTranslation(at), parent: link.on ? `${p.n}:${link.on}` : group,
         joint: { n: p.n, name, link, axis: new Vector3(...link.axis).applyQuaternion(turn) },
       });
     }

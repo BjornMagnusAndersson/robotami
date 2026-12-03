@@ -302,6 +302,49 @@ PARTS.add({
 });
 
 /*
+ * Kassafætur (square feet, a gift part): a pair of chunky block feet on a metal crossbar – a bolted flange in the
+ * middle, and at each end of the bar a short metal ankle with a glowing ring, a candy block with a metal toe cap and
+ * a polished metal sole. They are exactly as tall as a Kúluhjól (a loose wheel's reach below a body's side socket), so
+ * a body on two Hjól and Kassafætur stands level, on four points like a car. The soles are smooth metal: they glide
+ * over the floor like a sledge's runners, so the wheels beside them still drive and turn the robot – and a robot on
+ * feet alone stands still, but slides down a steep slope. No motor (a walking leg is a later part). The weight view
+ * counts them as feet. Paint: main = the blocks; metal = flange, crossbar, ankles, toe caps, soles and bolts.
+ */
+const FEET = { x: 0.9, w: 0.8, d: 1.2, sole: 0.08 };    // each foot's middle (± x), the blocks' width and length, the soles' thickness
+
+/** The feet's shapes: flange, crossbar, and for each foot an ankle with its light ring, block, toe cap and sole; bolts. */
+function feetShapes(paint) {
+  const g = new Group(), ring = glow(CYAN, 3), y = CASTER_H - FEET.sole;   // y: the soles' top
+  g.add(at(roundBox(0.8, 0.1, 0.8, paint.metal, 0.04, 1), 0, 0.05, 0));                    // flange
+  g.add(at(roundBox(2 * FEET.x + 0.3, 0.16, 0.36, paint.metal, 0.06, 1), 0, 0.17, 0));     // crossbar
+  for (const s of [1, -1]) {
+    const x = s * FEET.x;
+    g.add(at(roundCylinder(0.2, 0.2, paint.metal, 0.05, 10), x, 0.28, 0));                 // ankle
+    g.add(at(cylinder(0.22, 0.04, ring, 10), x, 0.3, 0));                                  // its light ring
+    g.add(at(roundBox(FEET.w, 0.2, FEET.d, paint.main, 0.09, 2), x, y - 0.1, 0));          // block
+    g.add(at(roundBox(FEET.w - 0.08, 0.16, 0.18, paint.metal, 0.06, 1), x, y - 0.1, FEET.d / 2 - 0.04));   // toe cap
+    g.add(at(roundBox(FEET.w + 0.04, FEET.sole, FEET.d + 0.04, paint.metal, 0.03, 1), x, CASTER_H - FEET.sole / 2, 0));   // sole
+  }
+  g.add(bolts([[0.27, 0.1, 0.27], [-0.27, 0.1, 0.27], [0.27, 0.1, -0.27], [-0.27, 0.1, -0.27]], paint.metal, 0.07));
+  return g;
+}
+
+PARTS.add({
+  id: 'mover-feet', family: 'mover', mass: 0.5, power: 'none',
+  paint: { main: 'onyx', metal: 'gunmetal', stripe: null },
+  size: [2 * FEET.x + FEET.w + 0.1, CASTER_H, FEET.d + 0.15],
+  sockets: [],
+  // the bar, and each foot as one block from its ankle to its sole: smooth metal, it glides (so the weight view counts
+  // it as a foot)
+  collider: [
+    { type: 'box', size: [2 * FEET.x + 0.3, 0.26, 0.4], pos: [0, 0.13, 0] },
+    ...[1, -1].map(s => ({ type: 'box', size: [FEET.w + 0.04, CASTER_H - 0.18, FEET.d + 0.04], pos: [s * FEET.x, (CASTER_H + 0.18) / 2, 0], friction: 0.1 })),
+  ],
+  /** The feet's meshes (no moving pieces). */
+  build: look => bakePiece('mover-feet', feetShapes, look),
+});
+
+/*
  * Loftþota (air-jet booster, a gift part): a fat candy tank of squeezed air between two metal bands on a bolted
  * flange, a pressure dial on its front, a pipe up each side and a chunky metal nozzle ring on top with a glowing
  * throat. While its button is held it blows a puff of air out of the nozzle (along the part's +Y, away from the

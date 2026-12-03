@@ -45,5 +45,9 @@ body[data-place=shop] #crateBadge { display: grid; }
 .p-chip { display: inline-grid; place-items: center; flex: none; }
 .p-chip.p-pat { border: 2px solid var(--cyan); border-radius: 14px; }
 .g-part { flex: none; }                                 /* a gift's part: the build tray's picture of it (.b-pic, build.css) */
+/* a gift's robot: its picture, big, with its parts small in a square beside it */
+.g-robot { width: 150px; height: 150px; }
+.g-small { display: grid; grid-template-columns: repeat(2, 64px); gap: 4px; align-content: center; }
+.g-small .b-pic { width: 64px; height: 64px; }
 /* the card belongs to the workshop: in the test hall it waits out of sight (it is there again when he comes back) */
 body:not([data-place=shop]) #giftCard { display: none; }

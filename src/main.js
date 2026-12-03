@@ -236,10 +236,10 @@ async function boot() {
   const build = createBuild({ game, bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row, calm });
   const wiring = createWiring({ bench, shop, camera, orbit: places.shop.orbit, hannes, modes, row });
   createUndo({ bench, row, modes });
-  createGarage({ game, bench, hannes, pictures, orbit: places.shop.orbit, calm, modes });
+  const garage = createGarage({ game, bench, hannes, pictures, orbit: places.shop.orbit, calm, modes });
 
-  // the delivery crate with its gifts; a new gift's materials are made ready before they are shown
-  const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, build, pictures, modes, calm, prepare });
+  // the delivery crate with its gifts (a robot it gives joins the garage); a new gift's materials are made ready before they are shown
+  const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, build, garage, pictures, modes, calm, prepare });
 
   // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken from calm, with a fresh
   // explanation or nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the

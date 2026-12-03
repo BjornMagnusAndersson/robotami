@@ -6,8 +6,8 @@
      waiting   it stands there, its seams breathe, now and then it hops
      opening   it rattles, the lid pops open, light bursts out, sparkles
                fly, and the gift (a "token": a ball of the new paint, a
-               nut of the new metal, or the new part itself in its new
-               paint) rises out of it and spins
+               nut of the new metal, the new part itself in its new
+               paint, or a whole new robot) rises out of it and spins
      shown     the token turns slowly over the open crate (the card is up)
      closing   the token shrinks away and the lid shuts; then the crate
                waits again, or shrinks away when nothing is left in it
@@ -29,6 +29,10 @@ import { motionTime } from '../gfx/motion.js';
 import { roundBox, cylinder, roundCylinder, capsule, ball, ring, bolts, at, release } from '../gfx/shapes.js';
 import { gem, metal, glow, pulse, rubber, glass, lookOf, GLOWS } from '../gfx/paint.js';
 import { PARTS } from '../parts/index.js';
+import { READY } from '../parts/ready.js';
+import { cleanRobot, placeParts } from '../parts/robot.js';
+import { partMeshes } from '../parts/build.js';
+import { giftRobot, giftPart } from '../rewards/gifts.js';
 import { isLooseWheel } from '../parts/registry.js';
 import { stripes } from '../gfx/stripes.js';
 import { bake } from '../gfx/merge.js';
@@ -43,6 +47,7 @@ const QUARTER = Math.PI / 2;
 const LID_OPEN = -1.95;                  // how far the lid swings back (radians)
 const RISE = 2.2;                        // how high over the rim the token floats
 const PART_FIT = 1.7;                     // a part as a token is made this big (the radius of the ball round it)
+const ROBOT_FIT = 2.2;                    // a whole robot as a token: a little bigger
 const SPARKS = 120;
 
 // the opening show, in seconds from the tap: when the lid pops, how long the lid and the token take, when the token
@@ -217,13 +222,33 @@ function partToken(id, gives) {
 }
 
 /**
+ * A ready robot a gift gives (a key of READY), as a model: each of its parts as its own build() makes it, in its own
+ * paint, where it sits on the robot (no cables: they are made per robot) – made to fit over the crate and turned a
+ * little towards the eye.
+ */
+function robotToken(key) {
+  const robot = new Group();
+  for (const p of placeParts(cleanRobot(READY[key](), () => {})).parts) {
+    const mesh = partMeshes(p);
+    p.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+    robot.add(mesh);
+  }
+  const round = new Box3().setFromObject(robot).getBoundingSphere(new Sphere());
+  robot.position.copy(round.center).negate();
+  const token = new Group().add(robot);
+  token.scale.setScalar(ROBOT_FIT / round.radius);
+  token.rotation.set(0.25, -0.6, 0);
+  return token;
+}
+
+/**
  * Everything a gift gives, as one model to rise out of the crate: one thing in the middle, or several (smaller)
  * side by side in a circle that faces the front, so all of them show even when nothing turns (calm motion). A gift
- * with a part shows the part alone, in the gift's new paint.
+ * with a robot shows the robot alone; a gift with a part shows the part alone, in the gift's new paint.
  */
 export function giftToken(gift) {
-  const g = new Group(), part = gift.gives.find(unlock => unlock.slot === 'part');
-  const tokens = part ? [partToken(part.key, gift.gives)] : gift.gives.map(tokenOf), n = tokens.length;
+  const g = new Group(), robot = giftRobot(gift), part = giftPart(gift);
+  const tokens = robot ? [robotToken(robot)] : part ? [partToken(part, gift.gives)] : gift.gives.map(tokenOf), n = tokens.length;
   tokens.forEach((token, i) => {
     const angle = Math.PI / 2 - Math.PI / n + (i / n) * Math.PI * 2;
     if (n > 1) { token.position.set(Math.cos(angle) * 0.85, Math.sin(angle) * 0.85, 0); token.scale.setScalar(n > 3 ? 0.6 : 0.72); }

@@ -8,7 +8,9 @@
    gives  what opening it unlocks, each a slot and a key: a paint – slot 'gem' (a coat), 'metal', 'stripe' (a
           pattern) or 'glow' (an eye colour), and the paint's key (src/gfx/paint.js, STRIPES in src/parts/robot.js) –
           or a part: slot 'part' and the part's id (src/parts/). A gift's part comes first: the crate shows
-          it, wearing the gift's paint, and "Prófa núna" opens the build tray on it
+          it, wearing the gift's paint, and "Prófa núna" opens the build tray on it – or a whole robot: slot
+          'robot' and a key of READY (src/parts/ready.js), first of all: opening the gift puts a copy of it
+          into his garage, the crate shows it, and "Prófa núna" brings it onto the pad
    big    a special gift: the crate glows gold and the show is grander
 
    Rules (DESIGN.md "Fun extras"): a gift waits from its day on and NEVER
@@ -20,7 +22,7 @@
    driven like any other – nothing he has is ever taken away.
 
    The December set: one gift each night from the 12th to the 24th, and
-   a special one on the 24th. The only holiday look is the red ribbon and
+   two special ones on the 24th (the gold set, then a whole robot). The only holiday look is the red ribbon and
    bow their crate wears (wrapped, D-088); a gift for another day comes in
    the plain crate.
 
@@ -43,8 +45,12 @@ export const GIFTS = [
   { id: 'gift-ice', from: '2026-12-22', gives: [{ slot: 'part', key: 'light-bar' }, { slot: 'gem', key: 'ice' }] },
   { id: 'gift-rainbow', from: '2026-12-23', gives: [{ slot: 'part', key: 'bubbles' }, { slot: 'metal', key: 'rainbow' }] },
   { id: 'gift-aurora', from: '2026-12-24', gives: [{ slot: 'gem', key: 'aurora' }] },
-  // the special one: a whole golden set
+  // the special ones: a whole golden set, and a whole robot with its four new parts
   { id: 'gift-gold-set', from: '2026-12-24', big: true, gives: [{ slot: 'metal', key: 'gold' }, { slot: 'gem', key: 'sunstone' }, { slot: 'glow', key: 'gold' }] },
+  {
+    id: 'gift-octopus', from: '2026-12-24', big: true,
+    gives: [{ slot: 'robot', key: 'octopus' }, ...['arm-tentacle', 'shoulder-spikes', 'mover-feet', 'plate-riveted'].map(key => ({ slot: 'part', key }))],
+  },
 ];
 
 /** True for a Christmas gift (its day is 12–24 December): its crate comes wrapped in a red ribbon and bow (D-088). */
@@ -59,7 +65,7 @@ export function dayOf(date) {
 
 /**
  * The gifts waiting in the crate on a day: every gift whose day has come and that he hasn't opened, oldest
- * first (a special gift after the ordinary one of the same day). opened = the ids in his save; today = dayOf(a date).
+ * first (the special gifts after the ordinary one of the same day). opened = the ids in his save; today = dayOf(a date).
  */
 export function waitingGifts(opened, today) {
   return GIFTS.filter(g => g.from <= today && !opened.includes(g.id));
@@ -80,3 +86,9 @@ export function isLocked(opened, slot, key) {
   const givers = GIFTS.filter(g => g.gives.some(u => u.slot === slot && u.key === key));
   return givers.length > 0 && !givers.some(g => opened.includes(g.id));
 }
+
+/** The key of the ready robot a gift gives (READY in src/parts/ready.js), or undefined. */
+export const giftRobot = gift => gift.gives.find(unlock => unlock.slot === 'robot')?.key;
+
+/** The id of the first part a gift gives, or undefined. */
+export const giftPart = gift => gift.gives.find(unlock => unlock.slot === 'part')?.key;

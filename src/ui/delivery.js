@@ -9,9 +9,10 @@
      when Hannes points the crate out.
    - A tap on the crate or the badge opens the oldest gift: it is saved
      as opened at once (so nothing can be lost), its paints and its
-     part are unlocked, the camera glides over, Hannes unpacks it with
-     a little show (a tap skips it), and a card says what it is, with
-     "Prófa núna" (opens the build tray on the new part, or the paint
+     parts are unlocked, a robot it gives joins his garage, the camera
+     glides over, Hannes unpacks it with a little show (a tap skips it),
+     and a card says what it is, with "Prófa núna" (brings the new robot
+     onto the pad, opens the build tray on the new part, or the paint
      panel on the new paint) and "Flott!".
    - Gifts he missed are all there, one after the other; nothing expires.
    The day is read from the iPad's clock here, in the UI – never in the
@@ -26,8 +27,10 @@ import { pointAt } from './hannes.js';
 import { cssNumber } from './layout.js';
 import { paintChip } from './paint.js';
 import { PARTS } from '../parts/registry.js';
+import { READY } from '../parts/ready.js';
+import { freshId } from '../workshop/garage.js';
 import { createCrate, giftToken } from '../scenes/crate.js';
-import { waitingGifts, openGift, dayOf, wrapped } from '../rewards/gifts.js';
+import { waitingGifts, openGift, dayOf, wrapped, giftRobot, giftPart } from '../rewards/gifts.js';
 import { diary } from '../core/diary.js';
 import { feel } from '../core/feel.js';
 import { play } from '../core/sound.js';
@@ -40,13 +43,14 @@ const GLANCE_MS = 3500;              // how long the camera looks at a crate tha
 /**
  * Build the crate, its badge and the gift card, and wire them up.
  * game: { state, persist() }; shop: the workshop (scene, cratePlace, view); camera and orbit (src/gfx/camera.js);
- * hannes: the helper; paint: the paint screen; build: the build screen; pictures: the picture maker
+ * hannes: the helper; paint: the paint screen; build: the build screen; garage: the garage (a gift's robot joins it);
+ * pictures: the picture maker
  * (src/workshop/pictures.js); modes: one workshop mode at a time (modes.js); prepare(object): a
  * promise that the object's materials are ready to be drawn (so a new paint doesn't stutter the show); calm(): true
  * for calm motion.
  * Returns { count, busy, remind(), update(dt) }.
  */
-export function createDelivery({ game, shop, camera, orbit, hannes, paint, build, pictures, modes, prepare, calm }) {
+export function createDelivery({ game, shop, camera, orbit, hannes, paint, build, garage, pictures, modes, prepare, calm }) {
   const crate = createCrate(shop.cratePlace);
   shop.scene.add(crate.group);
   prepare(crate.group);                // hidden until a gift waits: made ready on the GPU ahead
@@ -65,6 +69,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, build
   const aim = crate.over(new Vector3(), 0.4);          // where the camera looks during the show: between the crate and the gift
   let waiting = [];                 // the gifts in the crate now, oldest first
   let gift = null;                  // the gift being unpacked or shown on the card
+  let arrived = null;               // the id the robot it gave got in his garage (null: it gave none)
   let next = null;                  // the next gift in the crate, made ready ahead of the tap: { gift, token, ready (a promise) }
   let touch = null;                 // a finger down on the 3D view: { x, y, time }
   let badgeX = -1, badgeY = -1;     // where the badge was last put (pixels)
@@ -88,13 +93,10 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, build
     if (!waiting.length) { next = null; crate.hide(); return; }
     crate.show(!!waiting[0].big, wrapped(waiting[0]));
     if (next?.gift === waiting[0]) return;
-    const token = giftToken(waiting[0]), part = partOf(waiting[0]);
+    const token = giftToken(waiting[0]);
     next = { gift: waiting[0], token, ready: prepare(token) };
-    if (part) pictures.of(PARTS.get(part), true);      // its picture for the card, drawn ahead too
+    for (const { slot, key } of waiting[0].gives) if (slot === 'part') pictures.of(PARTS.get(key), true);   // its parts' pictures for the card, drawn ahead too
   }
-
-  /** The id of the part a gift gives, or undefined for a gift of paints only. */
-  const partOf = g => g.gives.find(unlock => unlock.slot === 'part')?.key;
 
   /** A picture of a part for the card: the build tray's picture of it. */
   function partChip(id) {
@@ -105,11 +107,27 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, build
     return chip;
   }
 
-  /** Open the oldest waiting gift: save it as opened, unlock its paints and its part, and start the show. */
+  /** A picture of a whole robot for the card (saved-robot data), big. */
+  function robotChip(data) {
+    const chip = document.createElement('i');
+    chip.className = 'b-pic g-robot';
+    chip.innerHTML = '<img alt="" draggable="false" hidden>';
+    const img = chip.querySelector('img');
+    pictures.robot(data).then(url => { if (url) { img.src = url; img.hidden = false; } });
+    return chip;
+  }
+
+  /**
+   * Open the oldest waiting gift: save it as opened, unlock its paints and its parts, put the robot it gives into his
+   * garage, and start the show.
+   */
   function open() {
     if (!crate.waiting || !next) return;
     gift = next.gift;
     openGift(game.state, gift.id);
+    const robot = giftRobot(gift);
+    arrived = robot ? { ...READY[robot](), id: freshId(), name: T.readyRobots[robot] } : null;
+    if (arrived) garage.receive(arrived);
     diary.note('gift', gift.id);
     game.persist();
     hannes.did('delivery');
@@ -127,8 +145,14 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, build
   /** The show is over: the card says what the gift is, with a picture of each thing in it. */
   function showCard() {
     playFanfare('gift');
-    pics.replaceChildren(...gift.gives.map(unlock => (unlock.slot === 'part' ? partChip(unlock.key) : paintChip(unlock.slot, unlock.key))));
-    tryIt.innerHTML = `${iconSvg(partOf(gift) ? 'build' : 'brush')}${T.giftTry}`;
+    const chips = gift.gives.filter(unlock => unlock.slot !== 'robot').map(unlock => (unlock.slot === 'part' ? partChip(unlock.key) : paintChip(unlock.slot, unlock.key)));
+    if (arrived) {                                    // a robot: its picture, and its parts small beside it
+      const small = document.createElement('span');
+      small.className = 'g-small';
+      small.append(...chips);
+      pics.replaceChildren(robotChip(arrived), small);
+    } else pics.replaceChildren(...chips);
+    tryIt.innerHTML = `${iconSvg(arrived ? 'robot' : giftPart(gift) ? 'build' : 'brush')}${T.giftTry}`;
     text.textContent = T.gifts[gift.id] ?? '';
     card.classList.toggle('big', !!gift.big);
     card.hidden = false;
@@ -154,9 +178,9 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, build
   badge.addEventListener('click', open);
   card.querySelector('#giftOk').addEventListener('click', closeCard);
   tryIt.addEventListener('click', () => {
-    const part = partOf(gift), { slot, key } = gift.gives[0];
+    const robot = arrived, part = giftPart(gift), { slot, key } = gift.gives[0];
     closeCard();
-    if (part) build.show(part); else paint.show(slot, key);
+    if (robot) garage.bringOut(robot.id); else if (part) build.show(part); else paint.show(slot, key);
   });
   // the 3D view: a short tap on the crate opens it; a tap anywhere while it is being unpacked skips the show
   canvas.addEventListener('pointerdown', e => { touch = e.isPrimary ? { x: e.clientX, y: e.clientY, time: e.timeStamp } : null; });
