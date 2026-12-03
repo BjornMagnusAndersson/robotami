@@ -49,6 +49,7 @@ import { PARTS } from '../src/parts/index.js';
 import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
+import { byCount } from '../src/text/count.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
 import { GIFTS, isLocked } from '../src/rewards/gifts.js';
@@ -1641,7 +1642,7 @@ try {
   await page.click('#report .rp-all summary');
   const rawNotes = await page.locator('#report .rp-all pre').textContent();
   ok(rawNotes.includes(T.diary.kinds.missed.replace('{what}', T.parts.claw)) && rawNotes.includes(T.diary.kinds.undoStorm)
-    && rawNotes.includes(T.diary.kinds.squares.replace('{n}', String(diarySquares))) && new RegExp(`${T.diary.kinds.paint} ×[45]`).test(rawNotes),
+    && rawNotes.includes(byCount(T.diary.kinds.squares, diarySquares).replace('{n}', String(diarySquares))) && new RegExp(`${T.diary.kinds.paint} ×[45]`).test(rawNotes),
   `"Sýna allt" has the part that missed 3 times, the undo storm, the paints and the ${diarySquares} squares driven (${rawNotes.split('\n').join(' | ').slice(0, 260)})`);
   const book = await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')));
   ok(book.v === 2 && book.days.length === 1 && book.days[0].d === book.detail[0].day && book.detail[0].notes['missed:claw'],
