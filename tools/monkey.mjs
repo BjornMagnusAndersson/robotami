@@ -392,7 +392,7 @@ async function learningCheck(page, seconds) {
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem(RA.home + '.diary') || 'null'));
   if (!stored) return 'report: no diary';
   const book = upgradeDiary(stored, new Date().toISOString().slice(0, 10));   // (read the way the game reads it: lines are stored packed)
-  const claims = book.days.flatMap(l => l.ep.filter(e => ['fixed', 'confirmed', 'known'].includes(e[1]) && e[0] !== 'snap').map(e => ({ e, d: l.d })));
+  const claims = book.days.flatMap(l => l.ep.filter(e => ['fixed', 'confirmed', 'known'].includes(e[1]) && !['snap', 'grip'].includes(e[0])).map(e => ({ e, d: l.d })));
   const most = Math.max(1, Math.ceil(seconds / 600));
   if (claims.length > most) throw new Failure(`the learning report claims ${claims.length} fixes after ${Math.round(seconds / 60)} minutes of random play (at most ${most}): ${JSON.stringify(claims.map(c => c.e))}`);
   for (const { e, d } of claims) {

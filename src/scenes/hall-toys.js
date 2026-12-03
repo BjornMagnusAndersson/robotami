@@ -72,8 +72,9 @@ function tint(key) {
 }
 
 /**
- * The loose toys' pictures. toys = LAYOUT.toys (kind, paint …), in order. Returns { group, put(i, matrix), flush() }:
- * put(i, matrix) places toy i (a Matrix4: its pose); flush() sends the changed places to the GPU (once a frame).
+ * The loose toys' pictures. toys = LAYOUT.toys (kind, paint …), in order. Returns { group, put(i, matrix), flush(),
+ * shape(i) }: put(i, matrix) places toy i (a Matrix4: its pose); flush() sends the changed places to the GPU (once a
+ * frame); shape(i) is the shape of toy i's main piece (its body, without bands or rims).
  */
 export function createToyLooks(toys) {
   const group = new Group(), slots = [], kinds = new Map();
@@ -102,6 +103,8 @@ export function createToyLooks(toys) {
       kind.meshes[0].setMatrixAt(k, matrix);
       kind.dirty = true;
     },
+    /** The shape of toy i's main piece. */
+    shape: i => slots[i].kind.meshes[0].geometry,
     /** Send the places changed since the last flush to the GPU. */
     flush() {
       for (const kind of kinds.values()) {

@@ -54,6 +54,7 @@
     'RA-A05': ['Leikurinn hlóðst ekki', 'The game script threw while starting. Detail = the message.'],
     'RA-A06': ['Leikjaskrá vantaði', 'A game file (assets/…) could not be downloaded: offline before it was stored, or a half-arrived update. Detail = the file. tools/build.mjs, src/web/sw.js.'],
     'RA-A07': ['Tónlist hikstaði', 'The music player (src/core/music.js) could not make the band for a song or schedule its notes. Detail = the song key or "scheduler". The game goes on without that song.'],
+    'RA-A08': ['Síðasta ræsing kláraðist ekki', 'The last start did not finish: the page was closed or killed (by the iPad, or a person closing the app) before the start button showed. Logged by the next start, which found the start note (localStorage robotami.start). Detail = the step it reached and how far into it, the renderer and quality tier, and the seconds from the start to that step. src/core/start.js, boot in src/main.js.'],
   };
 
   let starting = true;          // true until the game says it has started (RA.started())

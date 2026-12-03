@@ -37,6 +37,8 @@ const ofIdea = e => Object.hasOwn(IDEAS, e[0]);
 const claim = e => ofIdea(e) && CLAIMS.includes(e[1]);
 /** True when the entry has this flag (h hint, a asked, l later day, o own way, s set aside). */
 const flag = (e, f) => e[4].includes(f);
+/** Got it in the end after misses: a part onto a ring (snap), a toy into the claw (grip) – kept at it, not a claim. */
+const keptAt = e => e[0] === 'snap' || e[0] === 'grip';
 /** Without a hint on screen: what he did himself. */
 const himself = e => claim(e) && !flag(e, 'h');
 
@@ -130,7 +132,7 @@ export function storyOf(l) {
 /**
  * The moments of each area on a day line (or a week line's sums): understand (an idea solved or used with no hint on
  * screen), solve (a fix, and his own way), create (new parts, robots, experiments), persist
- * (a fix on a later day, a fix after tries, a part that snapped on after misses).
+ * (a fix on a later day, a fix after tries, a part that snapped on or a toy caught after misses).
  * @param {DayLine | WeekLine} l
  * @returns {Record<string, number>}
  */
@@ -141,14 +143,14 @@ export function momentsOf(l) {
     const n = key => l.ep[key] ?? 0;
     /** The week's count of an outcome over every idea. */
     const sum = outcome => Object.keys(IDEAS).reduce((s, k) => s + n(`${k}:${outcome}`), 0);
-    return { understand: sum('known') + sum('confirmed'), solve: sum('fixed') + sum('confirmed'), create, persist: n('snap:fixed') };
+    return { understand: sum('known') + sum('confirmed'), solve: sum('fixed') + sum('confirmed'), create, persist: n('snap:fixed') + n('grip:fixed') };
   }
   const ep = l.ep;
   return {
     understand: ep.filter(himself).length,
     solve: ep.filter(e => claim(e) && e[1] !== 'known').length + ep.filter(e => claim(e) && flag(e, 'o')).length,
     create,
-    persist: ep.filter(e => claim(e) && (flag(e, 'l') || e[3] >= 2)).length + ep.filter(e => e[0] === 'snap').length,
+    persist: ep.filter(e => claim(e) && (flag(e, 'l') || e[3] >= 2)).length + ep.filter(keptAt).length,
   };
 }
 
@@ -162,12 +164,13 @@ function hardOf(l) {
   const out = [];
   for (const e of l.ep) {
     if (e[0] === 'snap') { out.push({ text: fill(R.snap, { part: partName(e[2]) }), tries: '', end: fill(R.snapEnd, { n: e[3] }), ok: true }); continue; }
+    if (e[0] === 'grip') { out.push({ text: fill(R.grip, { toy: T.diary.what[e[2]] ?? e[2] }), tries: fill(R.tries, { n: e[3] + 1 }), end: R.gripEnd, ok: true }); continue; }
     const ok = CLAIMS.includes(e[1]);
     if (!ofIdea(e) || !e[6] || e[5] || e[1] === 'known' || (ok && e[3] < 2)) continue;
     out.push({ text: problemOf(e[6]) + '.', tries: e[3] >= 2 ? fill(R.tries, { n: e[3] + 1 }) : '', end: ok ? R.solved : flag(e, 's') ? R.aside : R.open, ok });
   }
-  const snapped = l.ep.some(e => e[0] === 'snap');
-  for (const [kind] of l.hard) if (R.stuck[kind] && !(kind === 'missed' && snapped)) out.push({ text: R.stuck[kind], tries: '', end: '', ok: false });
+  const got = { missed: l.ep.some(e => e[0] === 'snap'), grabMiss: l.ep.some(e => e[0] === 'grip') };   // told above already
+  for (const [kind] of l.hard) if (R.stuck[kind] && !got[kind]) out.push({ text: R.stuck[kind], tries: '', end: '', ok: false });
   return out.slice(0, 3);
 }
 
@@ -248,8 +251,10 @@ export function weekView(book, day, today = day) {
     open.add(e[6]);
     struggled.push(fill(R.openLine, { problem: problemOf(e[6]) }));
   });
-  const snaps = all.filter(({ e }) => e[0] === 'snap').reduce((n, { e }) => n + e[3], 0);
-  if (snaps) struggled.push(fill(R.snapLine, { n: snaps }));
+  for (const [what, words] of [['snap', R.snapLine], ['grip', R.gripLine]]) {
+    const tries = all.filter(({ e }) => e[0] === what).reduce((n, { e }) => n + e[3], 0);
+    if (tries) struggled.push(fill(words, { n: tries }));
+  }
   /** The week's sum of a number in its day lines. */
   const sum = key => lines.reduce((n, l) => n + (l?.[key] ?? 0), 0);
   const news = [...new Set(lines.flatMap(l => l?.new ?? []))];
@@ -308,13 +313,13 @@ export function monthView(book, day) {
   const sum = fn => weeks.reduce((n, w) => n + w.lines.reduce((s, l) => s + fn(l), 0), 0);
   const understood = [...new Set(ep.filter(himself).map(e => e[0]))].map(k => small(R.ideas[k].name));
   const own = ep.filter(e => claim(e) && flag(e, 'o')).length, back = ep.filter(e => claim(e) && flag(e, 'l')).length;
-  const A = R.areaLines, fixes = claims.filter(e => e[1] !== 'known'), snaps = ep.filter(e => e[0] === 'snap').length;
+  const A = R.areaLines, fixes = claims.filter(e => e[1] !== 'known'), snaps = ep.filter(e => e[0] === 'snap').length, grips = ep.filter(e => e[0] === 'grip').length;
   const robots = sum(l => l.robots), parts = sum(l => l.new.length);
   const texts = {
     understand: understood.length ? fill(A.understand, { ideas: big(andList(understood)) }) : '',
     solve: [fixes.length ? `${count(A.solve, fixes.length)}, ${fill(A.free, { n: fixes.filter(e => !flag(e, 'h')).length })}.` : '', own ? fill(A.own, { times: times(own) }) : ''].filter(Boolean).join(' '),
     create: big(andList([robots ? count(A.robots, robots) : '', parts ? count(A.parts, parts) : '', loops ? fill(A.loops, { times: times(loops) }) : ''].filter(Boolean))) + '.',
-    persist: [back ? fill(A.persist, { times: times(back) }) : '', snaps ? fill(A.persistSnap, { times: times(snaps) }) : ''].filter(Boolean).join(' '),
+    persist: [back ? fill(A.persist, { times: times(back) }) : '', snaps ? fill(A.persistSnap, { times: times(snaps) }) : '', grips ? fill(A.persistGrip, { times: times(grips) }) : ''].filter(Boolean).join(' '),
   };
   return {
     title: `${shortDate(mondays[0])} – ${shortDate(addDays(mondays[3], 6))}`,

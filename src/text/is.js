@@ -4,7 +4,11 @@
 export const T = {
   title: 'RobotAmI',
   start: 'Byrja',                                   // CHECK
-  loading: 'Ræsi vélarnar…',                        // CHECK  "starting the machines"
+  // the start's steps under the title (src/core/start.js), and why it starts again when the game had to restart itself
+  startFiles: 'Sæki skrár…',                        // CHECK  "fetching the files"
+  startWorkshop: 'Opna verkstæðið…',                // CHECK  "opening the workshop"
+  startGraphics: 'Undirbý grafík (fyrsta skiptið tekur smá stund)…', // CHECK  "preparing the graphics (the first time takes a little while)"
+  startLighter: 'Prófa léttari grafík…',            // CHECK  "trying lighter graphics" (the game restarts itself after the graphics failed)
   noGraphics: 'Þessi vafri getur ekki sýnt þrívídd.', // CHECK
   restarting: 'Endurræsi…',                         // CHECK
   hannes: 'H.A.N.N.E.S.',
@@ -398,6 +402,7 @@ export const T = {
       empty: 'Rafhlaðan tæmdist',                   // CHECK  "the battery ran empty"
       hot: 'Neistar: of sterkt rafmagn fyrir hlut', // CHECK  "sparks: too strong power for a part"
       tipped: 'Vélmennið valt',                     // CHECK  "the robot tipped over"
+      grabMiss: 'Greip í tómt þrisvar í röð: {what}', // CHECK  "grabbed at nothing three times in a row: …" (a toy was in reach)
       helpWake: 'Vakti Hannes til að fá hjálp: {what}', // CHECK  "woke Hannes for help: …"
       helpAgain: 'Bað Hannes að útskýra aftur: {what}', // CHECK  "asked Hannes to explain again: …"
       told: 'Hannes þurfti að segja: „{what}“',     // CHECK  "Hannes had to say: …" (a limit: his own line follows)
@@ -416,6 +421,8 @@ export const T = {
       squares: 'Ók {n} reiti',                      // CHECK  "drove … squares"
       dance: 'Lét vélmennið dansa',                 // CHECK  "made the robot dance"
       goal: 'Skoraði mark',                         // CHECK  "scored a goal"
+      grab: 'Greip: {what}',                        // CHECK  "grabbed: …" (a claw caught a toy and held it)
+      drop: 'Sleppti: {what}',                      // CHECK  "let go of: …"
       bigAir: 'Stökk hátt af rampi',                // CHECK  "jumped high off a ramp"
       helpRest: 'Sendi Hannes í hvíld: {what}',     // CHECK  "sent Hannes to rest: …"
       more: 'Fleira',                               // CHECK  "more" (notes past the day's limit)
@@ -424,6 +431,7 @@ export const T = {
     what: {
       shop: 'á verkstæðinu', hall: 'í prófunarsalnum', build: 'Smíða', paint: 'Mála', wires: 'Víra', garage: 'Bílskúr', // CHECK
       wheels: 'hjólin', servo: 'servóið', fingers: 'klóin', up: 'upp', down: 'niður', // CHECK
+      pin: 'keila', crate: 'kassi', domino: 'dómínókubbur', ball: 'bolti', // CHECK  the hall's toys: bowling pin, crate, domino, ball
     },
   },
   // the learning report's page (src/core/report.js makes its sentences, src/ui/report.js shows them). For a parent:
@@ -479,6 +487,8 @@ export const T = {
     aside: 'Lagði það til hliðar.',                 // CHECK  "put it aside" (another robot from then on – never a failure)
     snap: 'Að hitta á hringina þegar hann setti {part} á.', // CHECK  "hitting the rings when he put <part> on"
     snapEnd: '{n} sinnum utan við – svo tókst það.', // CHECK  "n times off – then it worked"
+    grip: 'Að grípa hlut með klónni ({toy}).',      // CHECK  "grabbing a thing with the claw (…)" (signal 14: caught after misses)
+    gripEnd: 'náði á endanum.',                     // CHECK  "got it in the end"
     // stuck moments without an episode, as struggles (counts only)
     stuck: {
       quickExit: 'Fór stundum strax út aftur.',     // CHECK  "sometimes left again at once"
@@ -487,6 +497,7 @@ export const T = {
       helpWake: 'Vakti Hannes til að fá hjálp.',    // CHECK  "woke Hannes for help"
       helpAgain: 'Bað Hannes að útskýra aftur.',    // CHECK  "asked Hannes to explain again"
       missed: 'Að hitta á hringina með hlut.',      // CHECK  "hitting the rings with a part"
+      grabMiss: 'Að grípa hlut með klónni.',        // CHECK  "grabbing a thing with the claw" (missed 3 times, not caught that day)
     },
     ask: 'Spurðu hann',                             // CHECK  "ask him"
     askAny: { q: 'Hvað smíðaðir þú í dag?', note: 'Að segja frá því sem hann gerði festir það í minni.' }, // CHECK  "what did you build today? – telling about it makes it stick"
@@ -506,6 +517,7 @@ export const T = {
     hintShort: ', með ábendingu Hannesar',          // CHECK  ", with Hannes's hint"
     openLine: '{problem} – ekki leyst enn.',        // CHECK  "<the problem> – not solved yet"
     snapLine: 'Að hitta á hringina: {n} tilraunir.', // CHECK  "hitting the rings: n tries"
+    gripLine: 'Að grípa með klónni: {n} tilraunir.', // CHECK  "grabbing with the claw: n tries"
     robotLine: 'Smíðaði nýtt vélmenni.',            // CHECK  "built a new robot"
     robotsLine: 'Smíðaði {n} ný vélmenni.',         // CHECK  "built n new robots"
     loopsLine: 'Smíða → prófa {times}.',            // CHECK  "build → test n times"
@@ -532,6 +544,7 @@ export const T = {
       loops: 'smíða → prófa {times}',               // CHECK  "build → test n times"
       persist: 'Kom {times} aftur að vanda annan dag og leysti hann.', // CHECK  "came back to a problem on another day n times and solved it"
       persistSnap: 'Hélt áfram að reyna þar til hluturinn small á, {times}.', // CHECK  "kept trying until the part snapped on, n times"
+      persistGrip: 'Hélt áfram að reyna þar til klóin náði taki, {times}.', // CHECK  "kept trying until the claw got hold, n times"
     },
     laterAreas: 'Stærðfræði og rökhugsun bætast við þegar verkefnin koma.', // CHECK  "maths and logic come in when the lessons come"
     ideasTitle: 'Hugmyndirnar',                     // CHECK  "the ideas"
@@ -594,6 +607,9 @@ export const T = {
   },
   quality: 'Myndgæði',                              // CHECK
   qualityTop: 'hæst',                               // CHECK  the best quality tier this device may climb to
+  screen: 'Skjár',                                  // CHECK  "screen" (its size in the info line: which iPad this is)
+  smallIPad: 'lítill iPad',                         // CHECK  "small iPad": a 2–3 GB iPad, started on WebGL 2 at the lowest tier
+  startTime: 'Ræsing',                              // CHECK  "start-up" (how long the last start took, in seconds)
   version: 'Útgáfa',
   preview: 'prufa',                                 // CHECK  marks the preview copy ("test") in the info line
   installHelp: 'Á iPad: Deila → Setja á heimaskjá. Þá geymast vélmennin örugglega.', // CHECK

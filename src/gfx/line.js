@@ -64,21 +64,24 @@ function use(renderer, s) {
  * will be drawn into, `target` (with its outputs and context: e.g. a pass of the picture pipeline), and starts
  * three.js's compile (it lists what to make ready at once, then works on in steps between frames). The renderer stays
  * pointed there until the compile is done – a frame drawn meanwhile goes through plainly() – and is then pointed back.
- * Returns a promise.
+ * onStep(k) tells how far the compile has come (0–1). Returns a promise.
  * @param {any} renderer
  * @param {any} target
  * @param {() => Promise<any>} start
+ * @param {(k: number) => void} [onStep]
  */
-export async function warm(renderer, target, start) {
+export async function warm(renderer, target, start, onStep = undefined) {
   held = stateOf(renderer);
   // three.js r187's compile takes "is there a depth (and stencil) buffer" from the renderer even for a picture of its
   // own: the game's renderer has none (gfx/renderer.js), so it would make programs for drawing without depth, which
   // the real drawing (with the picture's depth buffer) can't use
-  const { depth, stencil } = renderer;
+  const { depth, stencil } = renderer, compile = renderer.compileAsync;
   renderer.depth = target.depthBuffer;
   renderer.stencil = target.stencilBuffer;
+  // the compile tells how far it has come when it is asked to (its last argument), but a pass starts it without asking
+  if (onStep) renderer.compileAsync = (scene, camera, into = null) => compile.call(renderer, scene, camera, into, e => onStep(e.loaded / e.total));
   let compiling;
-  try { compiling = start(); } finally { renderer.depth = depth; renderer.stencil = stencil; }
+  try { compiling = start(); } finally { renderer.depth = depth; renderer.stencil = stencil; delete renderer.compileAsync; }
   try { await compiling; } finally { use(renderer, held); held = null; }
 }
 
@@ -125,11 +128,13 @@ export function plainly(renderer, draw) {
  * yet built on the side – what isn't ready is left out of that drawing – then, once they are ready, again, until a
  * drawing needed nothing new (so the last one is complete; at most 8 rounds). Whatever draw() keeps from one round to
  * the next (a shadow drawn only when asked) it must ask for again each round, or it stays as incomplete as the first.
- * Returns a promise.
+ * onStep(k) tells how far it has come (0–1; nobody knows how many rounds there will be, so the first fills half the
+ * way, the next half of what is left, and so on). Returns a promise.
  * @param {any} renderer
  * @param {() => void} draw
+ * @param {(k: number) => void} [onStep]
  */
-export async function settle(renderer, draw) {
+export async function settle(renderer, draw, onStep = () => {}) {
   const backend = renderer.backend, create = backend.createRenderPipeline;
   for (let round = 0; round < 8; round++) {
     /** @type {Promise<void>[]} */
@@ -138,28 +143,30 @@ export async function settle(renderer, draw) {
     backend.createRenderPipeline = (object, promises) => create.call(backend, object, promises ?? building);
     try { draw(); } finally { backend.createRenderPipeline = create; }
     if (!building.length) return;
-    await Promise.all(building);
+    let built = 0;
+    await Promise.all(building.map(p => p.then(() => onStep(1 - 0.5 ** round * (1 - 0.5 * ++built / building.length)))));
   }
 }
 
 /**
  * Capture a room into its environment map (what shiny things in it reflect), seen from `position` out to `far`; call
  * it in turn. The room's materials are warmed up first for the capture's own kind of picture (a cube of half floats
- * with depth, as three.js's PMREMGenerator makes it), and the capture is settled, so the map is whole. Returns a
- * promise of the map (a texture).
+ * with depth, as three.js's PMREMGenerator makes it), and the capture is settled, so the map is whole. onStep(k) tells
+ * how far it has come (0–1). Returns a promise of the map (a texture).
  * @param {any} renderer
  * @param {any} scene
  * @param {number} far
  * @param {any} position
+ * @param {(k: number) => void} [onStep]
  */
-export async function captureRoom(renderer, scene, far, position) {
+export async function captureRoom(renderer, scene, far, position, onStep = () => {}) {
   const size = 256, near = 0.1;
   const stand = new CubeRenderTarget(size, { type: HalfFloatType, colorSpace: LinearSRGBColorSpace, depthBuffer: true });
   const eye = new PerspectiveCamera(90, 1, near, far);
   await warm(renderer, stand, () => everything(scene, [], () => {
     renderer.setRenderTarget(stand);
     return renderer.compileAsync(scene, eye);
-  }));
+  }), k => onStep(k / 2));
   stand.dispose();
   const pmrem = new PMREMGenerator(renderer);
   let map = null;
@@ -170,7 +177,7 @@ export async function captureRoom(renderer, scene, far, position) {
     scene.traverse(o => { if (o.isLight && o.castShadow) o.shadow.needsUpdate = true; });
     map?.dispose();
     map = pmrem.fromScene(scene, 0.02, near, far, { position, size });
-  });
+  }, k => onStep(0.5 + k / 2));
   pmrem.dispose();
   return map.texture;
 }

@@ -63,6 +63,7 @@ export const KINDS = {
   empty: { group: 'stuck', about: 'Hannes said a power source is empty: it slept until it had filled up a little.' },
   hot: { group: 'stuck', about: 'Hannes said sparks: a power source two steps too strong for a part, which rested until it cooled.' },
   tipped: { group: 'stuck', about: 'The robot lay on its side until Hannes said how to stand it up.' },
+  grabMiss: { group: 'stuck', after: 3, about: 'A claw closed with a toy in reach but did not get it, 3 times in a row (a grab starts the row again). Detail = the toy.' },
   helpWake: { group: 'stuck', about: 'The resting Hannes was woken for help. Detail = the screen.' },
   helpAgain: { group: 'stuck', about: '"Útskýrðu aftur" (explain again) was tapped. Detail = the screen.' },
   told: { group: 'stuck', about: 'Hannes had to say that something can\'t be done. Detail = the key of his line.' },
@@ -82,6 +83,8 @@ export const KINDS = {
   squares: { group: 'made', about: 'Squares driven in the test hall (a sum).' },
   dance: { group: 'made', about: 'The dance button was tapped.' },
   goal: { group: 'made', about: 'The ball went into the goal.' },
+  grab: { group: 'made', about: 'A claw (or gripper) caught a toy and held it. Detail = the toy.' },
+  drop: { group: 'made', about: 'A claw opened and let go of a toy it held. Detail = the toy.' },
   bigAir: { group: 'made', about: 'A big jump off a ramp (the slow-motion moment).' },
   helpRest: { group: 'made', about: 'Hannes was sent to rest. Detail = the screen.' },
   time: { group: 'time', about: 'Seconds with a screen open, while he was playing. Detail = the screen (shop and hall are the places; the others are inside the shop).' },
@@ -382,7 +385,7 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
     const rule = KINDS[kind];
     amount = Math.round(amount);
     if (!rule || !(amount >= 1)) return;
-    if (kind === 'missed') learn().missed();
+    if (kind === 'missed' || kind === 'grabMiss') learn().missed(kind === 'missed' ? 'snap' : 'grip');
     if (kind === 'helpWake' || kind === 'helpAgain') learn().asked();
     if (rule.after) {
       const t = now().getTime(), row = (rows[kind] ??= []);
@@ -410,14 +413,14 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
     note,
 
     /**
-     * It went well this time: the row of `kind` (a kind with `after`) starts again; a part (id) that snapped onto a
-     * ring after misses is told to the learning watcher.
+     * It went well this time: the row of `kind` (a kind with `after`) starts again; a part (detail: its id) that
+     * snapped onto a ring, or a toy the claw caught, after misses is told to the learning watcher.
      * @param {string} kind
      * @param {string} [detail]
      */
     ok(kind, detail = '') {
       delete rows[kind];
-      if (kind === 'missed') tell(l => l.snapped(detail));
+      if (kind === 'missed' || kind === 'grabMiss') tell(l => l.got(kind === 'missed' ? 'snap' : 'grip', detail));
     },
 
     /** Hannes said the line with this key: noted when it is a sign of something (SAID); the watcher hears every line. @param {string} key */

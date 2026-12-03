@@ -38,6 +38,11 @@ import { depthAwareBlend } from 'three/addons/tsl/display/depthAwareBlend.js';
 import { release } from './shapes.js';
 import { warm, everything, plainly, settle } from './line.js';
 
+// how a warm-up's time is shared out, for its progress line (measured in Chrome, roughly – WebGPU and WebGL 2 differ):
+// the pre-pass's programs (unlit, small) take about PRE_SHARE of preparing the passes, and preparing the passes about
+// WARM_SHARE of the whole warm-up (the rest: the effects and the shadow)
+const PRE_SHARE = 0.4, WARM_SHARE = 0.6;
+
 /**
  * Build the pipeline for a scene. `sun` is the light the shafts come from (it must cast shadows);
  * `look` tunes the place: { rays: colour of the light shafts, shafts: their density (0 = none), bloom: strength,
@@ -128,10 +133,11 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
   /**
    * Make things ready for this pipeline's two scene passes (call it in turn, see gfx/line.js): their materials are
    * warmed up exactly as the pre-pass and the beauty pass will draw them. Everything in the scene is counted in, and
-   * `things` with it (hidden or not in the scene yet: see everything in gfx/line.js). Returns a promise.
+   * `things` with it (hidden or not in the scene yet: see everything in gfx/line.js). onStep(k) tells how far it has
+   * come (0–1). Returns a promise.
    */
-  async function prepare(things = []) {
-    for (const p of [pre, beauty]) {
+  async function prepare(things = [], onStep = () => {}) {
+    for (const [i, p] of [pre, beauty].entries()) {
       // the beauty pass's materials read the ambient occlusion; compiling them would have it drawn on the spot – and
       // the pre-pass under it, with the beauty pass's context, making programs nothing ever uses: its drawing does
       // nothing meanwhile (false = not done yet this frame). Its update type must stay: a material compiled while it
@@ -148,7 +154,7 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
           renderer.transparent = p.transparent;
           renderer.lighting = p.lighting ?? lighting;
           try { return p.compileAsync(renderer); } finally { Object.assign(renderer, { transparent, lighting }); }
-        }));
+        }), k => onStep((i ? PRE_SHARE : 0) + (i ? 1 - PRE_SHARE : PRE_SHARE) * k));
       } finally { if (aoWaits) occlusion.updateBefore = aoUpdate; }
     }
   }
@@ -160,9 +166,8 @@ export function createPipeline(renderer, scene, camera, sun, look, tier) {
    * the wipe). onStep(k) tells how far it has come (0–1). Returns a promise.
    */
   async function warmUp(things = [], onStep = () => {}) {
-    await prepare(things);
-    onStep(0.7);
-    await settle(renderer, () => pipeline.render());
+    await prepare(things, k => onStep(WARM_SHARE * k));
+    await settle(renderer, () => pipeline.render(), k => onStep(WARM_SHARE + (1 - WARM_SHARE) * k));
     sun.shadow.needsUpdate = true;                    // the next frame draws the shadow whole (things may have been left out)
     onStep(1);
   }

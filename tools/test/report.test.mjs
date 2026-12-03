@@ -33,11 +33,12 @@ test('the mockup\'s Thursday: the story, the best, the struggles, the question, 
   assert.equal(v.total, 42);
   assert.deepEqual(v.tiles.map(t => t[0]), [3, 1, 4, 42]);
   assert.deepEqual(v.best, { idea: 'Jafnvægi', text: 'Það valt í prófunarsalnum. Hann gerði vélmennið breiðara – og þá stóð það.', tags: ['í 2. tilraun', 'án ábendingar', 'sást í prófunarsalnum'] });
-  assert.deepEqual(v.hard.map(h => `${h.text} ${h.end}`), [
-    'Að hitta á hringina þegar hann setti Kúluhjól á. 3 sinnum utan við – svo tókst það.', 'Öryggið sló út. Ekki leyst enn.', 'Fór stundum strax út aftur. ',
-  ]);
+  assert.deepEqual(v.hard.map(h => [h.text, h.tries, h.end].filter(Boolean).join(' ')), [
+    'Að grípa hlut með klónni (keila). Reyndi 5 sinnum náði á endanum.',
+    'Að hitta á hringina þegar hann setti Kúluhjól á. 3 sinnum utan við – svo tókst það.', 'Öryggið sló út. Ekki leyst enn.',
+  ], 'as in the mockup: the grab, the snap, the fuse');
   assert.equal(v.ask.q, '„Af hverju hætti vélmennið þitt að velta?“');
-  assert.deepEqual(v.areas, [['Skilningur', 3], ['Lausnaleit', 2], ['Sköpun og tilraunir', 1], ['Þrautseigja', 2]]);
+  assert.deepEqual(v.areas, [['Skilningur', 3], ['Lausnaleit', 2], ['Sköpun og tilraunir', 1], ['Þrautseigja', 3]]);
   assert.equal(v.hints, 'Fór eftir 3 af 4 ábendingum Hannesar. Leikurinn sér ekki hvort hann las þær sjálfur eða einhver las fyrir hann.');
   assert.ok(v.raw.includes('14:05  Setti á: Kúluhjól') && v.raw.at(-1) === '→ Afl: margir á einni rafhlöðu: kynntist');
 });
@@ -48,7 +49,7 @@ test('the mockup\'s week and month: bars with a gold dot per fix, learned · str
   assert.equal(w.total, '3 klst. 15 mín.');
   assert.deepEqual(w.bars.map(b => [b.short, b.min, b.dots]), [['mán', 25, 0], ['þri', 0, 0], ['mið', 38, 1], ['fim', 42, 3], ['fös', 20, 0], ['lau', 55, 0], ['sun', 15, 0]]);
   assert.deepEqual(w.learned.slice(0, 2), ['Ein rafhlaða ræður bara við visst marga hluti í einu (mið, með ábendingu Hannesar).', 'Vélmenni veltur síður ef það er lágt og breitt (fim).']);
-  assert.deepEqual(w.struggled, ['Öryggið sló út – ekki leyst enn.', 'Rafhlaðan tæmdist – ekki leyst enn.', 'Að hitta á hringina: 3 tilraunir.']);
+  assert.deepEqual(w.struggled, ['Öryggið sló út – ekki leyst enn.', 'Rafhlaðan tæmdist – ekki leyst enn.', 'Að hitta á hringina: 3 tilraunir.', 'Að grípa með klónni: 4 tilraunir.']);
   assert.deepEqual(w.tried, ['Smíðaði nýtt vélmenni.', 'Smíða → prófa 12 sinnum.', 'Notaði í fyrsta sinn: Kúluhjól og Loftþota.', 'Gerði tilraunir: keyrði á Tunglinu.']);
   assert.deepEqual(w.moved.map(m => [m.name, m.stage]), [['Jafnvægi', 1], ['Afl: margir á einni rafhlöðu', 1], ['Vír ber rafmagn', 2], ['Þungi langt úti á armi', 1], ['Orka tæmist og fyllist', 0]]);
   const m = monthView(sampleBook(), '2027-01-21');

@@ -46,7 +46,7 @@ export async function newPage(browser, { width = 1180, height = 820, touch = fal
 export const settled = (page, place) => page.waitForFunction(p => document.body.dataset.place === p && document.getElementById('veil').hidden, place, { timeout: 60000 });
 
 /** Wait until the game says it is ready (the start button shows) or gave up on 3D. */
-export const waitReady = page => page.waitForFunction(() => document.body.classList.contains('ready') || document.getElementById('status').textContent.length > 20, null, { timeout: 60000 });
+export const waitReady = page => page.waitForFunction(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'), null, { timeout: 60000 });
 
 /**
  * Press "Byrja". The opening show (the bay assembles the robot) is skipped with a tap, and this waits until the

@@ -216,7 +216,7 @@ test('too heavy → lifting something lighter (no change) stays open; a short ar
   assert.equal(s.ep()[0][1], 'confirmed');
 });
 
-test('build → test → change loops, new parts, an arm turned to lift, goals shown and done, a snap after misses', () => {
+test('build → test → change loops, new parts, an arm turned to lift, goals shown and done, a snap and a grip after misses', () => {
   const s = session();
   s.show(starterRobot());
   s.change(turnPart(s.robot, 5));                          // 1: a change …
@@ -237,10 +237,13 @@ test('build → test → change loops, new parts, an arm turned to lift, goals s
   s.drive();
   assert.deepEqual(s.line().goals, [2, 1], 'two goals shown (the same one twice counts once), "drive" done');
   for (let i = 0; i < 4; i++) s.learn.missed();
-  s.learn.snapped();
+  s.learn.got('snap', 'claw');
   s.learn.missed();
-  s.learn.snapped();
-  assert.deepEqual(s.ep().filter(e => e[0] === 'snap'), [['snap', 'fixed', '', 4, '', '', '']]);
+  s.learn.got('snap', 'claw');
+  for (let i = 0; i < 5; i++) s.learn.missed('grip');
+  s.learn.got('grip', 'pin');
+  assert.deepEqual(s.ep().filter(e => e[0] === 'snap' || e[0] === 'grip'), [['snap', 'fixed', 'claw', 4, '', '', ''], ['grip', 'fixed', 'pin', 5, '', '', '']],
+    'a snap after 4 misses, a grip after 5 (counted apart); one miss before a snap is nothing');
   s.learn.tried('moon');
   s.learn.tried('moon');
   assert.ok(s.line().ex.includes('moon') && s.line().ex.filter(x => x === 'moon').length === 1);

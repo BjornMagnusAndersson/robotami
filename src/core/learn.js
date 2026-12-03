@@ -25,7 +25,9 @@
    hint, or used without a problem, on a later day than it was met).
    Beside the episodes, facts of the day: new part ids used for the
    first time ever, experiments, build → test → change loops, Hannes's
-   goals shown and done, and getting a part onto a ring after misses.
+   goals shown and done, and getting it in the end after misses: a part
+   onto a ring ('snap'), a toy into the claw ('grip', signal 14) – kept
+   at it (Þrautseigja), never a claim of understanding.
 
    What it writes: `mind` ({ ideas, open, seen }, kept by the diary)
    and today's day line (line(): ep, new, ex, loops, goals). An entry
@@ -51,7 +53,7 @@ import { POWER } from '../sim/power.js';
 /**
  * The watcher's numbers: `keep` days an episode stays open; at most `open` episodes; `loop` minutes for build → test
  * → change and the drive's `loopDrive` seconds; a fix of balance makes the weight `lower` (× its height) or the shape
- * `wider` (× its area); an arm's load `lighter` (×); `misses` before a snap counts as kept at it.
+ * `wider` (× its area); an arm's load `lighter` (×); `misses` before getting it (a snap, a grip) counts as kept at it.
  */
 export const LEARN = { keep: 7, open: 12, loop: 20, loopDrive: 10, small: 3, lower: 0.85, wider: 1.2, lighter: 0.75, misses: 3 };
 
@@ -162,7 +164,7 @@ export function createLearner({ mind, line, now }) {
   let fixes = [];                          // fixes since the robot's last drive: { ep, i (its entry), day, staged } (undo may take them back; the next drive may confirm them)
   let goal = null;                         // the goal Hannes showed last, not done yet: { key, r }
   let loop = null;                         // the last change: { r, at (minute), drove (a drive since) }
-  let misses = 0;                          // parts let go away from every ring since the last snap
+  const misses = { snap: 0, grip: 0 };     // misses since it last worked: parts let go away from every ring, grabs at a toy that didn't catch it
   /** @type {Set<string> | null} */
   let said = null;                         // the problem lines said during the drive going on now (null: not in the hall)
   /** @type {Episode[]} */
@@ -373,13 +375,18 @@ export function createLearner({ mind, line, now }) {
       wireHint = false;
     },
 
-    /** A part was let go away from every ring. */
-    missed() { misses++; },
+    /** A miss: 'snap' – a part let go away from every ring; 'grip' – the claw closed on a toy in reach and didn't catch it. @param {'snap' | 'grip'} [what] */
+    missed(what = 'snap') { misses[what]++; },
 
-    /** Part `id` snapped onto a ring: after LEARN.misses misses or more, that he kept at it is today's. @param {string} [id] */
-    snapped(id = '') {
-      if (misses >= LEARN.misses) entry('snap', 'fixed', id, misses);
-      misses = 0;
+    /**
+     * It worked (what: 'snap' – part `id` snapped onto a ring; 'grip' – the claw caught toy `id`): after LEARN.misses
+     * misses or more, that he kept at it is today's.
+     * @param {'snap' | 'grip'} what
+     * @param {string} [id]
+     */
+    got(what, id = '') {
+      if (misses[what] >= LEARN.misses) entry(what, 'fixed', id, misses[what]);
+      misses[what] = 0;
     },
 
     tried,

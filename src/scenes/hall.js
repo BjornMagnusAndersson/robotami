@@ -61,10 +61,13 @@ const CRATES = [                                   // crates: [x, y, z, gem colo
 const RAINBOW = ['ruby', 'topaz', 'citrine', 'peridot', 'emerald', 'turquoise', 'aquamarine', 'sapphire', 'amethyst', 'rose-quartz'];
 // how each kind of toy behaves (see addLoose in src/sim/world.js): light, so even a small robot knocks them about
 const TOY = {
-  // a pin is a slim post with a round belly, standing on the post's narrow base: it topples (rather than slides) when hit low
-  pin: { shape: [{ type: 'cylinder', r: 0.3, h: PINS.height }, { type: 'ball', r: 0.52, at: [0, -0.5, 0] }], mass: 0.4, friction: 0.9, damping: 1.5 },
+  // a pin is a slim post with a round belly, standing on the post's narrow base: it topples (rather than slides) when hit low.
+  // grab: where a claw may hold a toy (src/sim/grab.js) – a pin anywhere along its line from the belly to the neck, a
+  // crate up to half a unit from its middle (tall jaws round its top half hold it), the others by their middle
+  pin: { shape: [{ type: 'cylinder', r: 0.3, h: PINS.height }, { type: 'ball', r: 0.52, at: [0, -0.5, 0] }], mass: 0.4, friction: 0.9, damping: 1.5,
+    grab: { line: [[0, -0.9, 0], [0, 1.2, 0]] } },
   domino: { shape: { type: 'box', size: [1.6, 2.8, 0.45] }, mass: 0.3, friction: 0.5 },   // thin along its row (local z)
-  crate: { shape: { type: 'box', size: [2, 2, 2] }, mass: 0.8, friction: 0.6 },
+  crate: { shape: { type: 'box', size: [2, 2, 2] }, mass: 0.8, friction: 0.6, grab: { round: 0.5 } },
   ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },
 };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly

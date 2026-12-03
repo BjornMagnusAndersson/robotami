@@ -29,6 +29,7 @@ export function sampleBook() {
       line('2027-01-21', {
         min: { build: 15, hall: 16, wires: 4, paint: 3, garage: 2, shop: 2 },
         ep: [
+          ['grip', 'fixed', 'pin', 4, '', '', ''],
           ['balance', 'confirmed', 'wider', 1, '', '', 'tipped'],
           ['snap', 'fixed', 'mover-caster', 3, '', '', ''],
           ['armLoad', 'fixed', 'shorter', 2, 'l', '2027-01-18', 'tooHeavy'],

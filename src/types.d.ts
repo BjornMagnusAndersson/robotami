@@ -157,7 +157,10 @@ type Help = { level: string; rest: boolean; done: Record<string, number> };
 type TipSession = { shown: Set<string>; last: number };
 
 /** What the ?fps line and the grown-up menu show about drawing. */
-type DrawInfo = { backend: string; tier: string; ceiling: string; fps: number; mb?: number; cpu?: number; calm?: number; calls?: number; triangles?: number };
+type DrawInfo = {
+  backend: string; tier: string; ceiling: string; fps: number; mb?: number; cpu?: number; calm?: number; calls?: number; triangles?: number;
+  screen?: string; small?: boolean; startSeconds?: number | null;   // the screen (CSS px × ratio), a small iPad, how long the start took
+};
 
 /** The game as the screens share it (made in src/main.js): the state and how to save it. */
 type Game = {
