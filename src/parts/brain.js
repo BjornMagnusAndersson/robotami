@@ -32,6 +32,7 @@ const FACE_UP = 0.2;                       // the port lights lean back this muc
  */
 function portLights(count, used, span, h, paint) {
   const g = new Group(), pitch = span / count, lit = glow(CYAN, 3), dark = glass();
+  g.name = 'portLights';                   // (the tests count them; the robot's build glues them like any piece)
   g.add(box(span + pitch * 0.3, h + 0.08, 0.06, paint.metal));
   for (let i = 0; i < count; i++) g.add(at(box(pitch * 0.62, h, 0.08, i < used ? lit : dark), (i + 0.5) * pitch - span / 2, 0, 0.03));
   return g;
