@@ -11,7 +11,8 @@
    - and where neither works (the iPad has no vibration motor) adds a
      low "thump" sound and asks the game for a small visual bump
      (onBump: the camera or the part gives a short jolt), unless
-     reduced motion is on.
+     motion should be calm (the game's one calm(): reduced motion in
+     the grown-up menu or on the device).
    --------------------------------------------------------------- */
 import { apply as applySound, play } from './sound.js';
 import { applyMusic } from './music.js';
@@ -41,19 +42,20 @@ const TIME_SCALE = [0, 0.6, 1, 1.5];   // per strength 0–3: how much longer th
 const LEVEL = [0, 0.5, 0.75, 1];       // per strength 0–3: how strong rumble, thump and bump get
 
 let strength = 0;            // settings.vibration: 0 = off, 1–3
-let reducedMotion = false;   // settings.reducedMotion: no visual bump
-const bumpers = [];          // functions the game registered with onBump
+const bumpers = [];          // what the game registered with onBump: { fn, calm }
 
-/** Take the save's settings (sound, volume, music, vibration, reduced motion). Call again after the menu changes them. */
+/** Take the save's settings (sound, volume, music, vibration). Call again after the menu changes them. */
 export function applySettings(settings) {
   applySound(settings);
   applyMusic(settings);
   strength = settings.vibration;
-  reducedMotion = settings.reducedMotion;
 }
 
-/** Register a visual bump: fn(strength 0–1) is called when a felt event can't vibrate (the iPad). */
-export function onBump(fn) { bumpers.push(fn); }
+/**
+ * Register a visual bump: fn(strength 0–1) is called when a felt event can't vibrate (the iPad) – unless calm() says
+ * motion should be calm right now (the game's calm(), in src/main.js).
+ */
+export function onBump(fn, calm) { bumpers.push({ fn, calm }); }
 
 /** True when this device can really vibrate or rumble (else the menu shows the "not supported" note). */
 export function canVibrate() {
@@ -95,5 +97,5 @@ export function feel(event) {
   if (canVibrate() && !strength) return;
   const level = f.bump * LEVEL[strength || 2];
   play('thump', level);
-  if (!reducedMotion) for (const fn of bumpers) fn(level);
+  for (const bump of bumpers) if (!bump.calm()) bump.fn(level);
 }

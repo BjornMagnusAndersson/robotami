@@ -17,7 +17,8 @@
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
    taps that element, @x,y taps that point of the screen (e.g. a part of the robot), hold=key:ms holds a drive button
-   (e.g. --hall --robot=mowerCar --do="#garden;#gardenGo;hold=up:900": into the garden, then drive).
+   (e.g. --hall --robot=mowerCar --do="#garden;#gardenGo;hold=up:900": into the garden, then drive). --start --build
+   --do=#weightOpen turns the weight view on (the support shape, the centre of weight and its plumb line).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it);
    --waiting=gift-octopus,… saves every other gift as opened already, so only those wait (with --date on or after their day).
    --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks

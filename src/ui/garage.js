@@ -81,7 +81,7 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
       <button data-act="spin">${icon('slots')}<span>${T.garage.nameMachine}</span></button>
       <button data-act="copy">${icon('copy')}<span>${T.garage.copy}</span></button>
       <button data-act="share">${icon('share')}<span>${T.garage.share}</span></button>
-      <button data-act="remove">${icon('trash')}<span>${T.garage.remove}</span></button>
+      <button data-act="remove">${icon('toss')}<span>${T.garage.remove}</span></button>
     </div>`;
   document.getElementById('test').before(openButton, plate);
   document.getElementById('gear').before(panel);

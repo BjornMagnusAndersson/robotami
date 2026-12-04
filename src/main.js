@@ -411,7 +411,7 @@ async function boot() {
   const timer = new Timer(), idle = createIdle(camera);
   // a felt bump (src/core/feel.js – the iPad's stand-in for vibration): the camera gives a short, small shake
   let shake = 0;
-  onBump(level => { shake = Math.max(shake, level); });
+  onBump(level => { shake = Math.max(shake, level); }, calm);
   let sinceDrawn = 0, shadowAge = 0;
   /**
    * One frame of the game: the simulation, the camera, Hannes and the buttons, then the picture – unless the picture

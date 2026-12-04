@@ -110,7 +110,7 @@ export function createPower(robot) {
         refill: def.light ? def.capacity : full / ((def.refill ?? 30) * 60), load: 0, over: 0, rest: 0, tired: false, live: true });
       byN.set(p.n, sources.at(-1));
     } else if (needsPower(def)) {
-      users.push({ n: p.n, level: def.level ?? 1, draw: def.draw ?? 1, always: ALWAYS.has(def.power), from: [], work: 0, heat: 0, cool: 0, gain: 0, state: 'off' });
+      users.push({ n: p.n, level: def.level, draw: def.draw, always: ALWAYS.has(def.power), from: [], work: 0, heat: 0, cool: 0, gain: 0, state: 'off' });
       byN.set(p.n, users.at(-1));
     }
   }
