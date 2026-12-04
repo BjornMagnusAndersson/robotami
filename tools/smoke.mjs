@@ -906,11 +906,13 @@ try {
   await page.context().close();
 
   // 17b. a gift with a part: on 19 December (the earlier gifts opened) the crate holds the Tröllahjól and the lava
-  //      coat. Before, the part is not in the build tray; the card shows its picture and the paint; "Prófa núna" opens
-  //      the tray on its tab with the new tile pulsing and chosen, the rings glowing on the robot; it stays after a reload
+  //      coat. Before, the part is not in the build tray; the card shows its picture and the paint; on a robot it
+  //      can't be fitted to (the 4-wheeler: its sides are up on its armour) "Prófa núna" opens the tray on its tab
+  //      with the new tile pulsing and chosen, the rings glowing on the robot; it stays after a reload
   page = await newPage(browser, { date: '2026-12-19' });
   const before19 = freshState();
   before19.gifts.opened = GIFTS.filter(g => g.from < '2026-12-19').map(g => g.id);
+  before19.robots = [{ ...BUILDS.car4(), id: 'rcar4', name: 'Fjórhjól' }];
   await seed(page, url, { [KEY]: JSON.stringify(before19) });
   await start(page);
   const monster = '#build [data-part="mover-wheel-monster"]';
@@ -934,6 +936,23 @@ try {
   await waitReady(page);
   await start(page);
   ok(await page.locator(monster).count() === 1 && await page.locator('#crateBadge').isHidden(), 'after a reload the part is still in the tray, and the crate is gone');
+  await page.context().close();
+
+  //      … and on his starter robot (its wheels part of the car) "Prófa núna" fits them for him (D-104): a pair on the
+  //      car's sides in lava, plugged in, with the assembly show – no tray – and Hannes points at Prófa
+  page = await newPage(browser, { date: '2026-12-19' });
+  await seed(page, url, { [KEY]: JSON.stringify({ ...before19, robots: [] }) });
+  await start(page);
+  await page.click('#crateBadge');
+  await cardShown(true);
+  await page.click('#giftTry');
+  const lava = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0] ?? null, KEY), r => r.parts.length === 8);
+  ok(JSON.stringify(lava?.parts.slice(6).map(p => [p.part, p.on, p.paint.main])) === JSON.stringify([['mover-wheel-monster', [1, 'left'], 'lava'], ['mover-wheel-monster', [1, 'right'], 'lava']])
+    && lava.wires.some(w => w.to === 7) && lava.wires.some(w => w.to === 8) && await page.locator('#build').isHidden(),
+    `on the starter "Prófa núna" fits a pair of Tröllahjól on the car's sides, plugged in – no tray (${lava?.parts.map(p => p.part)})`);
+  ok(await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.giftFitted, { timeout: 20000 }).then(() => true, () => false),
+    'after the show Hannes says they are on and points at Prófa');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the fit causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
   // 17c. a gift that fits itself (KID-REVIEW #4): on 14 December the crate holds the Kraftservó and a Hleðslupakki.
@@ -1479,6 +1498,19 @@ try {
   ok(await says() === T.hannesSays.garageFull && await shelf('view') === 'shelf', 'at 12, "Nýtt": Hannes says the garage is full');
   await page.click('#garage [data-act="copy"]');
   ok(await says() === T.hannesSays.garageFull && (await garageSave()).robots.length === 12, 'and Afrita too: still 12 robots');
+  await page.context().close();
+  // … but a gift robot always gets in (D-104: a gift is never lost): on the 24th Kolkrabbinn joins the full garage
+  page = await newPage(browser, { date: '2026-12-24' });
+  await seed(page, url, { [KEY]: JSON.stringify({ ...full, gifts: { opened: GIFTS.filter(g => g.id !== 'gift-octopus').map(g => g.id) } }) });
+  await start(page);
+  await page.click('#crateBadge');
+  await page.waitForFunction(() => !document.getElementById('giftCard').hidden, null, { timeout: 20000 }).catch(() => {});
+  await page.click('#giftTry');
+  const eve = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null'), KEY), s => s.robots.length === 13);
+  await page.click('#garageOpen');
+  ok(eve?.robots.length === 13 && eve.robots[0].name === T.readyRobots.octopus && eve.recycled.length === 0
+    && await page.locator('#garage .gr-count').textContent() === '13 / 13',
+    `a full garage takes the gift robot past 12, onto the pad – nothing in the bin (${eve?.robots.length} robots, "${eve?.robots[0]?.name}")`);
   const one = freshState();
   one.robots = [{ ...starterRobotData(), id: 'ronly' }];
   await seed(page, url, { [KEY]: JSON.stringify(one) });

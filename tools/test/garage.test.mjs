@@ -91,19 +91,17 @@ test('the recycle bin keeps the last five; the last robot stays; robots come bac
   assert.deepEqual(throwAway(garage(3), [], 1).robots.map(r => r.id), ['r01', 'r03']);
 });
 
-test('a robot from a gift joins the shelf after the others (the pad keeps its robot); with the garage full it waits in the bin', () => {
+test('a robot from a gift joins the shelf after the others (the pad keeps its robot) – a full garage too: a gift is never lost (D-104)', () => {
   const gift = { ...READY.octopus(), id: 'rg', name: 'Kolkrabbinn' };
-  const some = receive(garage(3), [], gift);
-  assert.equal(some.where, 'garage');
-  assert.deepEqual(some.robots.map(r => r.id), ['r01', 'r02', 'r03', 'rg'], 'last on the shelf: the robot on the pad stays');
-  assert.ok(canBuild(some.robots[3]));
-  const full = receive(garage(MAX_ROBOTS), garage(BIN_SIZE), gift);
-  assert.equal(full.where, 'bin');
-  assert.equal(full.robots.length, MAX_ROBOTS, 'the garage is never made longer than the limit');
-  assert.equal(full.recycled[0].id, 'rg', 'it waits first in the bin …');
-  assert.equal(full.recycled.length, BIN_SIZE, '… which keeps its last five');
-  const room = throwAway(full.robots, full.recycled, 5), back = restore(room.robots, room.recycled, room.recycled.findIndex(r => r.id === 'rg'));
-  assert.equal(back.robots?.[0].id, 'rg', 'with room again it comes back from the bin onto the pad');
+  const some = receive(garage(3), gift);
+  assert.deepEqual(some.map(r => r.id), ['r01', 'r02', 'r03', 'rg'], 'last on the shelf: the robot on the pad stays');
+  assert.ok(canBuild(some[3]));
+  const full = receive(garage(MAX_ROBOTS), gift);
+  assert.equal(full.length, MAX_ROBOTS + 1, 'a full garage takes it past the limit');
+  assert.equal(full.at(-1).id, 'rg');
+  assert.deepEqual(addRobot(full, gift), { why: 'full' }, 'Nýtt and Afrita still stop at the limit');
+  const saved = upgrade(JSON.parse(JSON.stringify({ ...freshState(), robots: full })));
+  assert.equal(saved.robots.length, MAX_ROBOTS + 1, 'the save keeps all of them');
 });
 
 test('the shelf keeps its order whichever robot is on the pad', () => {

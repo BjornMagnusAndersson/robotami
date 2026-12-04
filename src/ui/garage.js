@@ -152,7 +152,7 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     panel.dataset.robots = robots.length;
     panel.dataset.pad = robots[0].id;
     panel.dataset.bin = recycled.length;
-    panel.querySelector('.gr-count').textContent = `${robots.length} / ${MAX_ROBOTS}`;
+    panel.querySelector('.gr-count').textContent = `${robots.length} / ${Math.max(robots.length, MAX_ROBOTS)}`;   // (a gift robot may take it past the limit)
     binButton.querySelector('b').textContent = recycled.length || '';
     panel.querySelector('.gr-title').textContent = { bases: T.garage.pickBase, bin: T.garage.bin, share: T.garage.code, paste: T.garage.pasteTitle }[view] ?? '';
     if (document.activeElement !== nameField) nameField.value = robots[0].name;
@@ -394,29 +394,22 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
   return /** @satisfies {Sealed} */ ({
     /**
      * A robot that came as a gift joins the garage (named as it came, or 'name 2' when one is called that already):
-     * on the shelf – or, when the garage is full, in the recycle bin (see receive() in garage.js). Saved at once.
-     * Returns where it went: 'garage' or 'bin'.
+     * on the shelf, even a full one (receive() in garage.js). Saved at once.
      * @param {SavedRobot} robot
      */
     receive(robot) {
-      const robots = mine(), done = receive(robots, game.state.recycled, { ...robot, name: freeName(robot.name, names(robots)) });
-      keep(done.robots, done.recycled);
+      const robots = mine();
+      keep(receive(robots, { ...robot, name: freeName(robot.name, names(robots)) }));
       if (open) render();
-      return done.where;
     },
 
     /**
-     * Bring the robot with this id onto the pad, with the assembly show (Hannes says it is his now) – or, when it waits
-     * in the recycle bin because the garage was full, open the bin and let Hannes say why.
+     * Bring the robot with this id onto the pad, with the assembly show (Hannes says it is his now).
      * @param {string} id
      */
     bringOut(id) {
       const i = list().findIndex(r => r.id === id);
-      if (i === 0) return;
-      if (i > 0) { keep(toFront(mine(), i)); bring('giftRobot', 'robot'); return; }
-      if (!open) setOpen(true);
-      go('bin');
-      explain('full');
+      if (i > 0) { keep(toFront(mine(), i)); bring('giftRobot', 'robot'); }
     },
   });
 }
