@@ -16,8 +16,9 @@
    its gate's sum); --gate holds the gear and leaves the gate's sum unanswered;
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
-   taps that element, @x,y taps that point of the screen (e.g. a part of the robot). --start --build --do=#weightOpen
-   turns the weight view on (the support shape, the centre of weight and its plumb line).
+   taps that element, @x,y taps that point of the screen (e.g. a part of the robot), hold=key:ms holds a drive button
+   (e.g. --hall --robot=mowerCar --do="#garden;#gardenGo;hold=up:900": into the garden, then drive). --start --build
+   --do=#weightOpen turns the weight view on (the support shape, the centre of weight and its plumb line).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it);
    --waiting=gift-octopus,… saves every other gift as opened already, so only those wait (with --date on or after their day).
    --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks
@@ -100,7 +101,9 @@ try {
   if (flag('name')) await page.click('#hannesName');
   if (flag('build') || arg('drag-part')) await openBuild(page);
   for (const step of arg('do', '').split(';').filter(Boolean)) {
-    if (step.startsWith('@')) await page.mouse.click(...step.slice(1).split(',').map(Number)); else await page.click(step);
+    if (step.startsWith('@')) await page.mouse.click(...step.slice(1).split(',').map(Number));
+    else if (step.startsWith('hold=')) await holdDrive(page, ...step.slice(5).split(':').map((v, i) => (i ? Number(v) : v)));
+    else await page.click(step);
     await page.waitForTimeout(500);
   }
   const [dx, dy] = arg('drag', '0,0').split(',').map(Number);

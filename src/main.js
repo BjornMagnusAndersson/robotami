@@ -49,6 +49,7 @@ import { createGarage } from './ui/garage.js';
 import { createZoom } from './ui/zoom.js';
 import { createPictures } from './workshop/pictures.js';
 import { padReady, freshId } from './workshop/garage.js';
+import { lend } from './workshop/edit.js';
 import { starterRobot } from './parts/starter.js';
 import { cssNumber } from './ui/layout.js';
 
@@ -329,17 +330,53 @@ async function boot() {
     } catch (e) { RA.report('RA-G03', 'hall', e); return null; }
   }
 
+  // the garden's stars in the save: the most he has earned (src/sim/garden.js)
+  const garden = {
+    /** The most stars he has earned in the garden (0–3). */
+    get best() { return game.state.garden.stars; },
+    /** He has earned this many stars in a round now: kept when it is more than before. */
+    earned(stars) {
+      if (stars <= game.state.garden.stars) return;
+      game.state.garden.stars = stars;
+      game.persist();
+    },
+  };
+
   /**
-   * Give the hall a test drive with his robot as it is now. A drive made for an older version of the robot (he has
-   * painted it since) is ended first, so the hall always shows the robot he sees in the workshop.
+   * Give the hall a test drive with his robot as it is now (or with robotData: his robot with a part lent to it). A
+   * drive made for an older version of the robot (he has painted it since, or it was a lent one) is ended first, so
+   * the hall always shows the robot he sees in the workshop.
    */
-  async function freshDrive(hall) {
-    const robotData = bench.robot;
+  async function freshDrive(hall, robotData = bench.robot) {
     if (hall.drive?.robotData === robotData) return;
     hall.drive?.dispose();
+    hall.drive = null;                       // no frames for the old drive while the new one is made
     /** True while part id is still in a gift he hasn't opened. */
     const locked = id => isLocked(game.state.gifts.opened, 'part', id);
-    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked });
+    hall.drive = await createTestDrive({
+      hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked,
+      garden, onLend: () => lendMower(hall),
+    });
+  }
+
+  /**
+   * He started the garden with a robot that has no mower: behind the wipe, the hall gets a test drive of his robot with
+   * a mower lent to it (src/workshop/edit.js lend – never saved), standing in front of the garden. A robot with no
+   * free spot facing forward: Hannes says to put a mower on its front.
+   */
+  async function lendMower(hall) {
+    const lent = lend(bench.robot, 'mower');
+    if (!lent) { hannes.say('tip', 'mowNeed', { icon: 'mower' }); return; }
+    if (moving) return;
+    moving = true;
+    await veil(true, T.garden.title);
+    hall.drive.leave();
+    await freshDrive(hall, lent);
+    hall.drive.enter();
+    hall.drive.toGarden(true);
+    await frames(2);
+    await veil(false);
+    moving = false;
   }
 
   /**

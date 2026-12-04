@@ -275,6 +275,37 @@ export const SOUNDS = {
     /** C6, E6, G6, C7. */
     play(ac, out, t) { [1047, 1319, 1568, 2093].forEach((f, i) => bell(ac, out, t + i * 0.09, f, 0.44, 0.17)); },
   },
+  // the garden (src/sim/garden.js): the blade cuts grass – a short leafy swish
+  snip: {
+    len: 0.09,
+    /** A quick band of noise sweeping up, with a tiny tick. */
+    play(ac, out, t) {
+      noise(ac, out, t, { freq: 2400, to: 5200, q: 1.4, peak: 0.12, attack: 0.008, decay: 0.09 });
+      tone(ac, out, t, { f0: 1900, peak: 0.04, decay: 0.03 });
+    },
+  },
+  // the blade went over a flower: a cartoon "oh!" sliding down, and a soft boing as it droops
+  ouch: {
+    len: 0.75,
+    /** A squeaky voice-like slide down, then a wobbling low boing. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'triangle', f0: 1180, f1: 520, glide: 0.22, peak: 0.3, attack: 0.01, decay: 0.26 });
+      tone(ac, out, t, { type: 'square', f0: 1180, f1: 520, glide: 0.22, peak: 0.04, attack: 0.01, decay: 0.2, lowpass: 2400 });
+      tone(ac, out, t + 0.24, { f0: 260, f1: 150, glide: 0.4, peak: 0.24, attack: 0.01, decay: 0.48 });
+    },
+  },
+  // the flowers sing (a star in the garden): a happy little tune of our own, bells over soft round notes
+  sing: {
+    len: 0.98,
+    /** Six notes skipping up and back (C major), then a bright high chord to end on. */
+    play(ac, out, t) {
+      [[523, 0], [659, 0.1], [784, 0.2], [659, 0.3], [880, 0.4], [988, 0.5]].forEach(([f, at]) => {
+        bell(ac, out, t + at, f, 0.16, 0.16);
+        tone(ac, out, t + at, { type: 'triangle', f0: f / 2, peak: 0.1, attack: 0.01, decay: 0.12 });
+      });
+      for (const f of [1047, 1319, 1568]) bell(ac, out, t + 0.6, f, 0.34, 0.1);
+    },
+  },
   // a felt bump: a short deep drop (the iPad's stand-in for vibration)
   thump: {
     len: 0.18,

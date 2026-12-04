@@ -220,8 +220,19 @@
   #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { width: 72px; height: 72px; }
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 100px); }
   #nowBlock { padding: 14px; }
-  #tidy, #reset { width: 72px; height: 72px; }
-  #tidy .icon, #reset .icon, #back .icon { width: 44px; height: 44px; }
+  #tidy, #reset, #garden { width: 72px; height: 72px; }
+  #tidy .icon, #reset .icon, #back .icon, #garden .icon:not(.gd-round .icon) { width: 44px; height: 44px; }
+  #garden .gd-round .icon { width: 20px; height: 20px; }
+  /* the garden's card: smaller words, the stars over their words */
+  #gardenCard { gap: 10px; padding: 16px 16px 18px; }
+  #gardenCard h2 { font-size: 26px; }
+  #gardenCard h2 .icon { width: 40px; height: 40px; }
+  .gd-close { width: 72px; height: 72px; right: 4px; top: 4px; }
+  .gd-stars li { grid-template-columns: 96px 1fr; gap: 8px; padding: 4px 8px; font-size: 18px; }
+  .gd-pips .icon { width: 30px; height: 30px; }
+  #gardenGo { min-height: 72px; font-size: 24px; padding: 0 24px 0 16px; }
+  #gardenGo .icon { width: 44px; height: 44px; }
+  .gd-bubbles b { font-size: 28px; }
   #back { width: 72px; min-height: 72px; padding: 0; justify-content: center; }
   #back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* icon only; the word stays for screen readers */
   #drive .pair { gap: 8px; }

@@ -108,6 +108,17 @@ export const T = {
     weightTip: 'Punkturinn inni í forminu? Þá stendur það!', // CHECK  "the dot inside the shape? then it stands!" (the first times he opens the weight view)
     tipsRest: 'Þungt öðrum megin – það veltur!',     // CHECK  "heavy on one side – it tips!" (a change made the robot tip as it stands)
     tipsArm: 'Armurinn getur velt vélmenninu!',      // CHECK  "the arm can tip the robot over!" (a change made it tip once an arm swings out)
+    // the garden in the test hall (Garðsláttur, src/sim/garden.js)
+    mowStart: 'Sláðu grasið – ekki blómin!',          // CHECK  "mow the grass – not the flowers!" (he starts the garden)
+    mowNeed: 'Settu sláttuvél framan á vélmennið!',   // CHECK  "put a mower on the front of the robot!" (no free spot facing forward to lend one)
+    mowLent: 'Hér er sláttuvél að láni!',             // CHECK  "here's a mower on loan!" (his robot has none: it borrows one for the garden)
+    mowHit: 'Æ! Blómið meiddist.',                    // CHECK  "ouch! the flower got hurt" (the blade went over a flower; it grows back)
+    mowHitWhy: 'Hægar! Keyrðu í kringum blómin.',     // CHECK  the why, after it: "slower! drive round the flowers"
+    mowHigh: 'Blaðið nær ekki niður í grasið.',       // CHECK  "the blade doesn't reach down into the grass" (a spinning mower over the bed, too high to cut)
+    noPowerMower: 'Sláttuvélin fær ekki rafmagn!',    // CHECK  "the mower gets no power" (over the bed with its wire unplugged)
+    mowStar1: 'Stjarna! Haltu áfram að slá.',          // CHECK  "a star! keep on mowing" (★: some of the grass mowed)
+    mowStar2: 'Allt grasið slegið! Vel gert!',         // CHECK  "all the grass mowed! well done!" (★★, a flower was hit on the way)
+    mowStar3: 'Ekkert blóm meiddist! Þrjár stjörnur!', // CHECK  "no flower got hurt! three stars!" (★★★)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -141,6 +152,16 @@ export const T = {
     power: 'Rafmagn',                               // CHECK  the power meters in the hall (screen readers)
     boost: 'Loftþota',                              // CHECK  the boost button (for screen readers): the boosters blow while it is held
     horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
+  },
+  // the garden's button in the test hall and its card (src/ui/garden.js)
+  garden: {
+    open: 'Garðurinn',                              // CHECK  the garden button (for screen readers): opens the card
+    title: 'Garðsláttur',                           // CHECK  "garden mowing": the card's title
+    stars: ['Slá smá gras', 'Slá allt grasið', 'Ekkert blóm meiðist'], // CHECK  the three stars: "mow some grass", "mow all the grass", "no flower gets hurt"
+    go: 'Byrja',                                    // CHECK  "start": the robot goes to the garden
+    again: 'Byrja aftur',                           // CHECK  "start again": the grass grows back, the robot goes to the garden
+    close: 'Loka',                                  // CHECK  "close" (for screen readers)
+    ouch: 'Æ!',                                     // CHECK  the bubble over a flower the blade went over
   },
   // the gravity switch's three worlds (captions under the drawn planets)
   planets: { earth: 'Jörðin', moon: 'Tunglið', mars: 'Mars' }, // CHECK
@@ -274,6 +295,7 @@ export const T = {
     scoop: 'Mokar upp boltum og dóti.',             // CHECK  "scoops up balls and stuff"
     flipper: 'Slær hlutum upp í loftið.',           // CHECK  "flips things up into the air"
     spinner: 'Snýst hratt og slær frá sér.',        // CHECK  "spins fast and hits out"
+    mower: 'Slær gras – passaðu blómin!',           // CHECK  "mows grass – mind the flowers!"
     'mover-wheel-monster': 'Risahjól – klifrar yfir hindranir.', // CHECK  "a giant wheel – climbs over obstacles" (gift part)
     booster: 'Blæs lofti og ýtir vélmenninu áfram.', // CHECK  "blows air and pushes the robot forward" (gift part)
     'light-bar': 'Ljós sem hlaupa eftir borðanum.',     // CHECK  "lights that run along the bar"
@@ -677,6 +699,7 @@ export const T = {
     scoop: 'Skófla',                                // CHECK
     flipper: 'Flipi',                               // CHECK
     spinner: 'Snúður',                              // CHECK
+    mower: 'Sláttuvél',                             // CHECK  "mower"
     'mover-wheel-monster': 'Tröllahjól',            // CHECK  "troll wheel": the monster wheel (gift part)
     booster: 'Loftþota',                            // CHECK  "air jet": the booster (gift part)
     'light-bar': 'Ljósaborði',                      // CHECK  "light ribbon": the light bar (gift part)

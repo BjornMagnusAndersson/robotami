@@ -2,6 +2,8 @@
    the way the player might build them: used by the drive and tool tests (tools/test/wheels.test.mjs,
    tools/test/tools.test.mjs) and the contact sheet (`npm run parts -- builds`). A fresh copy every call. */
 import { READY } from '../src/parts/ready.js';
+import { starterRobot } from '../src/parts/starter.js';
+import { lend } from '../src/workshop/edit.js';
 
 /** A brain on `on` and a battery box on `power` of part 1, the battery wired to every part numbered in `wired`. */
 function kit(parts, { brain, power, wired }) {
@@ -269,6 +271,8 @@ export const BUILDS = {
     ],
     wires: [1, 4, 6].map(to => ({ from: 3, to })),
   }),
+  /** The starter robot with a mower on its front, wired to its battery box: the robot the garden lends him (lend()). */
+  mowerCar: () => ({ ...lend(starterRobot(), 'mower'), id: 'mower-car' }),
   /** The special robot of 24 December (src/parts/ready.js): tentacles, shoulder spikes, square feet, riveted plates. */
   octopus: () => READY.octopus(),
   /** The ready 3-wheeler with a scoop on its front for pushing the ball about. */

@@ -15,6 +15,8 @@
      right wall                     a jump ramp with a long run-up
      left of the pad                a tower of four crates
      behind the pad, right          a domino hook
+     behind the pad, left           the garden: grass and flowers to mow
+                                    (src/sim/garden.js, its picture garden.js)
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -33,6 +35,8 @@ import { roundBox, ball, merged } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { createToyLooks, createGoal, createGeysirPad } from './hall-toys.js';
 import { createOverload } from '../gfx/overload.js';
+import { createGardenLooks } from './garden.js';
+import { createGarden } from '../sim/garden.js';
 import { gem, metal, glow, glass } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
 
@@ -70,6 +74,10 @@ const TOY = {
   crate: { shape: { type: 'box', size: [2, 2, 2] }, mass: 0.8, friction: 0.6, grab: { round: 0.5 } },
   ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },
 };
+// the garden behind the pad: a bed of grass (centre, half its size) with flowers in it ([x, z] from the bed's middle);
+// the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
+// lane between the flowers (the first try goes well – the flowers wait to the sides)
+const BED = { centre: [-2, 19.75], half: [7, 3.75], flowers: [[-4.6, -1.4], [-2.4, 1.6], [1.6, -1.6], [4.7, 1.0], [-5.8, 2.3]] };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -164,6 +172,11 @@ export const LAYOUT = {
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
   geysir: GEYSIR,
+  garden: {
+    centre: BED.centre, half: BED.half,
+    flowers: BED.flowers.map(([x, z]) => /** @type {[number, number]} */ ([BED.centre[0] + x, BED.centre[1] + z])),
+    start: { pos: [BED.centre[0], 0, 11], yaw: 0 },
+  },
 };
 
 
@@ -412,7 +425,9 @@ function hallRoom() {
 
 /**
  * Build the test hall (in turn, see gfx/line.js). Needs the started renderer (to capture the hall into the environment map).
- * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, toyLooks, fx, hidden, relight }: statics, spawn, toys, goal
+ * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, garden, lawn, lawnLooks, toyLooks, fx, hidden, relight }:
+ * lawn = the garden's grass and flowers as they are now (src/sim/garden.js; LAYOUT.garden is where the garden lies), lawnLooks
+ * their picture (garden.js); statics, spawn, toys, goal
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
  * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption,
  * fx.sparks(point) and fx.puff(point) the sparks and smoke of a tripped fuse, fx.fizz(point) and fx.glow(i, point, level)
@@ -450,12 +465,14 @@ export async function createHall(renderer) {
   scene.environmentIntensity = 0.8;
 
   const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR), overload = createOverload();
-  scene.add(toyLooks.group, goal.group, geysir.group, overload.group);
+  // the garden: what it does (the test drive steps it) and its picture; it stays as he left it while he is away
+  const lawn = createGarden(LAYOUT.garden), lawnLooks = createGardenLooks(lawn, LAYOUT.garden);
+  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group);
 
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    ...LAYOUT, scene, sun, toyLooks, relight, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow },
+    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow },
     hidden: [overload.group],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
@@ -464,7 +481,10 @@ export async function createHall(renderer) {
       target: new Vector3(sx, lift, sz), eye: new Vector3(sx + 6, lift + 8, sz + 15), arc: Infinity, lowest: 1.3, far: 37,
       bounds: { min: new Vector3(-reach, 0, -reach), max: new Vector3(reach, ROOM.height, reach) },
     },
-    /** Every frame (dt = seconds since the last one): the goal's flash and sparks, the Geysir's steam, an overload's sparks, smoke and fizz. */
-    update(t, dt) { goal.update(dt); geysir.update(dt); overload.update(dt); },
+    /**
+     * Every frame (dt = seconds since the last one; calm = reduced motion): the goal's flash and sparks, the Geysir's
+     * steam, an overload's sparks, smoke and fizz, the garden's flowers and clippings.
+     */
+    update(t, dt, calm) { goal.update(dt); geysir.update(dt); overload.update(dt); lawnLooks.update(dt, calm); },
   };
 }

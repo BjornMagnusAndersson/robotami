@@ -83,6 +83,9 @@ type Look = ReturnType<typeof import('./parts/build.js').lookOf>;
 /** Where a part blows something out (a booster's air, a blower's bubbles): from pos, along dir (a unit vector). */
 type Nozzle = { pos: Vec3; dir: Vec3 };
 
+/** A mower's blade in the hall as the garden sees it (src/sim/garden.js bladeOf): its middle, its axis (pointing up) and its radius. */
+type Blade = { x: number; y: number; z: number; nx: number; ny: number; nz: number; r: number };
+
 /** A part as its file describes it to PARTS.add: links, level, draw and stripeZones may be left out. */
 type PartSpec = {
   id: string; family: string; tab?: string; power: string; mass: number; size: Vec3;
@@ -91,6 +94,7 @@ type PartSpec = {
   sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
   port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
+  mows?: { link: string; r: number };
   keepClear?: Collider[];
   jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean;
   build(look: Look): import('three/webgpu').Object3D;
@@ -113,6 +117,7 @@ type GameState = {
   lastBackup: string;
   gifts: { opened: string[] };
   help: Help;
+  garden: { stars: number };
 };
 
 /**

@@ -551,3 +551,88 @@ PARTS.add({
     return g.add(rotor);
   },
 });
+
+/*
+ * Sláttuvél (mower), a garden tool for a robot's front: a candy dome on a rubber bumper ring hides a blade of three
+ * paddles that spins by itself while it has power (pull its wire out to stop it). A pinwheel cap on top of the
+ * dome spins with the blade, so he can see it is on; grass clippings leave by the chute on its right. A chunky boom
+ * holds the dome out in front of the robot and low over the floor, braced by two pistons. Its blade cuts the grass of
+ * the test hall's garden – and a flower, if it goes over one (src/sim/garden.js). Nothing sharp shows: the dome and its
+ * bumper cover the blade all round, like a real mower's deck.
+ * Drawn upright (MOW_UP turns it): on a front socket (turn 0) the boom points forward and the dome hangs below it, its
+ * blade 0.3 above the floor under the 3-wheeler. Paint: main = dome, boom and pinwheel cap; metal = mount plate,
+ * neck, pistons, chute, blade, hub and bolts; stripe = along the top of the boom.
+ */
+const MOW = { z: 1.35, blade: -0.95, r: 1.05 };          // the dome's middle (forward of the socket), the blade's height (under it)
+const MOW_BOOM = { size: [0.62, 0.22, 0.75], bevel: 0.08, run: 'z', face: 'y', loop: false };
+const MOW_BOOM_AT = [0, 0.02, 0.555];
+
+/**
+ * A group that turns the mower's upright drawing (y up, z forward: as on a robot's front) into the part's own space
+ * (y = out of its socket): a quarter turn about x.
+ */
+const mowUp = g => at(new Group().add(g), 0, 0, 0, -QUARTER, 0, 0);
+
+/** The mower's fixed shapes, upright: mount plate, boom, neck, pistons, dome on its bumper ring, chute, gland, bolts. */
+function mowerShapes(paint) {
+  const g = new Group(), deck = new Group(), chrome = metal('chrome');
+  g.add(at(roundBox(0.9, 0.7, 0.18, paint.metal, 0.06, 1), 0, 0, 0.09));                    // mount plate
+  g.add(at(roundBox(...MOW_BOOM.size, paint.main, MOW_BOOM.bevel, 1), ...MOW_BOOM_AT));      // boom
+  g.add(rod([0, -0.05, 0.8], [0, -0.55, 0.8], 0.15, paint.metal, 12));                      // neck down to the dome
+  for (const s of [1, -1]) g.add(piston([s * 0.32, -0.25, 0.2], [s * 0.6, -0.58, 1.02], 0.07, paint.metal, chrome));
+  g.add(at(cylinder(0.09, 0.14, paint.metal, 8), 0.2, 0.14, 0.35));                         // cable gland (power in)
+  g.add(bolts([[0.3, 0.22, 0.18, 'z'], [-0.3, 0.22, 0.18, 'z'], [0.3, -0.22, 0.18, 'z'], [-0.3, -0.22, 0.18, 'z']], paint.metal, 0.08));
+  // the dome round the blade (its own space: y = 0 at the blade): a candy shell open below, on a rubber bumper ring
+  deck.add(lathe([[0, 0.3], [0.92, 0.08], [0.96, -0.15], [1.04, -0.15], [1.08, -0.05], [1.08, 0.14], [1.0, 0.28], [0.76, 0.42], [0.36, 0.5], [0, 0.51]], paint.main, 18));
+  deck.add(at(tyre(1.12, 0.14, rubber(), 14), 0, -0.1, 0));                                // bumper ring
+  deck.add(at(roundBox(0.34, 0.22, 0.5, paint.metal, 0.08, 1), -1.0, -0.02, -0.2, 0, 0.35, 0));   // clippings chute
+  deck.add(at(cylinder(0.36, 0.02, glow(CYAN, 3), 20), 0, 0.515, 0));                       // glowing ring under the cap
+  g.add(at(deck, 0, MOW.blade, MOW.z));
+  return mowUp(g);
+}
+
+/** The blade's shapes round its pivot, upright: hub, three paddles, and the stalk up to the pinwheel cap on the dome. */
+function mowBladeShapes(paint) {
+  const g = new Group();
+  g.add(cylinder(0.2, 0.1, paint.metal, 12));                                              // hub
+  for (let i = 0; i < 3; i++) {                                                            // paddles (hidden under the dome)
+    const a = i * 2 * Math.PI / 3;
+    g.add(at(box(0.72, 0.05, 0.2, paint.metal), Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5, 0, a, 0));
+  }
+  g.add(at(cylinder(0.06, 0.56, paint.metal, 8), 0, 0.28, 0));                             // stalk
+  g.add(at(roundCylinder(0.28, 0.08, paint.main, 0.03, 16), 0, 0.56, 0));                  // pinwheel cap
+  for (let i = 0; i < 3; i++) g.add(at(box(0.24, 0.03, 0.07, glow(CYAN, 3)), 0, 0.61, 0, 0, i * Math.PI / 3, 0));   // its glowing spokes
+  g.add(at(cylinder(0.07, 0.04, metal('gold'), 8), 0, 0.62, 0));
+  return mowUp(g);
+}
+
+const MOWER = {
+  blade: {
+    pos: [0, MOW.z, -MOW.blade], axis: [0, 0, -1], joint: 'spin', mass: 0.15,
+    collider: [{ type: 'cylinder', r: 0.88, h: 0.06, rot: [QUARTER, 0, 0] }],
+  },
+};
+PARTS.add({
+  id: 'mower', family: 'tool', mass: 0.5, power: 'tool', level: 1, draw: 1,
+  paint: { main: 'topaz', metal: 'steel', stripe: null },
+  stripeZones: ['top'],
+  size: [2.4, 2.5, 2.3],
+  sockets: [],
+  collider: [
+    { type: 'box', size: [0.9, 0.18, 0.7], pos: [0, 0.09, 0] },                                       // mount plate
+    { type: 'box', size: [0.62, 0.75, 0.22], pos: [0, MOW_BOOM_AT[2], -MOW_BOOM_AT[1]] },            // boom
+    { type: 'cylinder', r: 1.09, h: 0.75, pos: [0, MOW.z, -MOW.blade - 0.22], rot: [QUARTER, 0, 0], friction: 0.1 },   // dome: a smooth skid
+  ],
+  links: MOWER,
+  mows: { link: 'blade', r: 0.9 },
+  keepClear: [{ type: 'cylinder', r: 1.15, h: 0.9, pos: [0, MOW.z, -MOW.blade - 0.25], rot: [QUARTER, 0, 0] }],
+  port: [0.2, 0.35, -0.21], portDir: [0, 0, -1],
+  sparkPoint: [0, MOW.z, -MOW.blade - 0.6], smokePoint: [-1.0, MOW.z - 0.2, -MOW.blade],
+  /** The mower's meshes; the blade goes in the child named 'blade'. */
+  build(look) {
+    const g = bakePiece('mower', mowerShapes, look);
+    const blade = linkGroup('blade', MOWER.blade).add(bakePiece('mower:blade', mowBladeShapes, look));
+    if (look.stripe) g.add(mowUp(at(stripes(look.pattern, look.stripe, MOW_BOOM), ...MOW_BOOM_AT)));
+    return g.add(blade);
+  },
+});

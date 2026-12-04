@@ -66,7 +66,7 @@ const PIECES = {
  * A gem colour as an instance colour over the pearl coat: the colour divided by pearl's, so pearl × it gives the
  * gem colour itself (the same paint as gem(key)).
  */
-function tint(key) {
+export function tint(key) {
   const pearl = new Color(GEMS.pearl), c = new Color(GEMS[key] ?? GEMS.pearl);
   return c.setRGB(c.r / pearl.r, c.g / pearl.g, c.b / pearl.b);
 }
