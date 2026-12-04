@@ -74,17 +74,18 @@ export function freeSockets(robot) {
 }
 
 /**
- * Why these parts (ids; a mirror adds a whole branch at once) can't be added to the robot now, or null when they
- * can: 'full' (more than MAX_PARTS parts), 'ports' (more than BRAIN_PORTS parts that use power) or 'brain' (a
- * second brain).
+ * Why these parts (ids; a mirror adds a whole branch at once) can't be added to the robot now – in the place of the
+ * parts numbered in `taking`, for a swap – or null when they can: 'full' (more than MAX_PARTS parts; a swap never
+ * adds one), 'ports' (more than BRAIN_PORTS parts that use power) or 'brain' (a second brain).
  * @param {SavedRobot} robot
  * @param {string[]} partIds
+ * @param {number[]} [taking]
  * @returns {'full' | 'ports' | 'brain' | null}
  */
-export function whyNot(robot, partIds) {
+export function whyNot(robot, partIds, taking = []) {
   const adding = partIds.map(id => PARTS.get(id));
-  const all = [...partsOf(robot).map(p => PARTS.get(p.part)).filter(Boolean), ...adding];
-  if (all.length > MAX_PARTS) return 'full';
+  const all = [...partsOf(robot).filter(p => !taking.includes(p.n)).map(p => PARTS.get(p.part)).filter(Boolean), ...adding];
+  if (partIds.length > taking.length && all.length > MAX_PARTS) return 'full';
   if (adding.some(needsPower) && all.filter(needsPower).length > BRAIN_PORTS) return 'ports';
   if (adding.some(d => d.family === 'brain') && all.filter(d => d.family === 'brain').length > 1) return 'brain';
   return null;
@@ -359,7 +360,7 @@ function replug(robot, m, may) {
 export function swapPart(robot, n, id, { paint, may = () => true } = {}) {
   const ns = swapping(robot, n, id);
   if (!ns.length) return { robot, ns, why: 'swap' };
-  const why = whyNot({ ...robot, parts: partsOf(robot).filter(p => !ns.includes(p.n)) }, ns.map(() => id));
+  const why = whyNot(robot, ns.map(() => id), ns);
   if (why) return { robot, ns: [], why };
   const def = PARTS.get(id);
   /** @type {SavedRobot} */
