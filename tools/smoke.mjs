@@ -975,6 +975,39 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `fitting and swapping cause no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
+  // 17d. the big brain (BRAIN-PLAN step 3): on 20 December the crate holds Ofurheili and the rose-gold metal.
+  //      "Prófa núna" puts it in place of his Heili – arm, claw and battery on, every wire kept – in rose gold; Hannes
+  //      points at Prófa. In Smíða Heili dragged onto Ofurheili snaps into its place and, let go there, swaps it back.
+  page = await newPage(browser, { date: '2026-12-20' });
+  const before20 = freshState();
+  before20.gifts.opened = GIFTS.filter(g => g.from < '2026-12-20').map(g => g.id);
+  await seed(page, url, { [KEY]: JSON.stringify(before20) });
+  await start(page);
+  const heili = starterRobotData();                   // (a new game's robot)
+  await page.click('#crateBadge');
+  ok(await cardShown(true) && await page.locator('#giftText').textContent() === T.gifts['gift-rose-gold'] && await page.locator('#giftCard .g-part').count() === 1,
+    `the card shows Ofurheili (${await page.locator('#giftText').textContent()})`);
+  await page.click('#giftTry');
+  const big = await fromSave(page, mine, r => r.parts.some(p => p.part === 'brain-super'));
+  const brainN = heili?.parts.find(p => p.part === 'brain')?.n;
+  ok(await cardShown(false) && big?.parts.find(p => p.n === brainN)?.part === 'brain-super' && big.parts.find(p => p.n === brainN).paint.metal === 'rose-gold'
+    && JSON.stringify(big.parts.map(p => [p.n, p.on])) === JSON.stringify(heili.parts.map(p => [p.n, p.on])) && JSON.stringify(big.wires) === JSON.stringify(heili.wires),
+    `"Prófa núna" fits it: Ofurheili in rose gold in Heili's place, every part and wire as it was (${big?.parts.map(p => p.part)})`);
+  ok(await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.giftFitted, { timeout: 20000 }).then(() => true, () => false),
+    'after the show Hannes says it is on and points at Prófa');
+  await openBuild(page);
+  const brainSpot = (await sweepSockets(page, 'brain')).get(`${big.parts.find(p => p.n === brainN).on.join(':')}`);
+  if (brainSpot) await page.mouse.move(...brainSpot, { steps: 4 });
+  ok(brainSpot && await page.locator('#build').getAttribute('data-swap') === String(brainN), 'Heili held over Ofurheili snaps into its place (data-swap)');
+  await page.mouse.up();
+  const small = await fromSave(page, mine, r => r.parts.find(p => p.n === brainN)?.part === 'brain');
+  ok(small?.parts.length === heili.parts.length && JSON.stringify(small.wires) === JSON.stringify(heili.wires),
+    `let go there it swaps back: Heili, every part and wire still there (${small?.parts.map(p => p.part)})`);
+  ok(await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.brainSwapped, { timeout: 20000 }).then(() => true, () => false),
+    'Hannes says everything came along');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the big brain causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
   // 19. the build screen: "Smíða" opens the tray (one mode at a time: it steps aside while painting); a part dragged
   //     onto a glowing ring is added with the assembly show and saved; let go elsewhere it floats back; tap-tap; the
   //     round menu on a part turns, mirrors and takes off (the base stays: Hannes says why); undo; a limit (one
