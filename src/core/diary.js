@@ -36,6 +36,7 @@
    diary.note('kind', detail).
    --------------------------------------------------------------- */
 import { createLearner, freshMind, freshLine, dayOf, dayNumber } from './learn.js';
+import { plugsOf } from '../parts/drive.js';
 
 const VERSION = 2;
 const FILE_MARK = 'robotami-diary';           // marks a saved diary file as ours
@@ -103,7 +104,7 @@ const SAID = {
   powerSag: ['sag'], powerFuse: ['fuse'], powerEmpty: ['empty'], powerHot: ['hot'],
   dance: ['dance'], goal: ['goal'], wow: ['bigAir'],
   newRobot: ['robotNew'], copied: ['robotCopy'], codeIn: ['robotCode'], nameNew: ['robotNamed'], binned: ['robotBinned'],
-  ...Object.fromEntries(['full', 'ports', 'oneBrain', 'noSide', 'socketTaken', 'baseStays', 'wireSame', 'garageFull', 'lastRobot', 'codeBad'].map(key => [key, ['told', key]])),
+  ...Object.fromEntries(['full', 'ports', 'portsWheel', 'oneBrain', 'noSide', 'socketTaken', 'baseStays', 'wireSame', 'garageFull', 'lastRobot', 'codeBad'].map(key => [key, ['told', key]])),
 };
 
 // a version 1 diary's stuck kinds tell which ideas he met (and when): he met them, nothing more is claimed
@@ -274,7 +275,8 @@ export function upgradeDiary(stored, today) {
 
 /**
  * What changed between a robot as it was and as it is now, as notes: [kind, detail, how many] for parts put on and
- * taken off (per part id) and wires made and taken away; a change that only gave a part new paint is one 'paint'.
+ * taken off (per part id) and wires made and taken away – counted as plugs: a side of wheels on one plug is one wire
+ * (src/parts/drive.js) – and a change that only gave a part new paint is one 'paint'.
  * @param {SavedRobot} before
  * @param {SavedRobot} after
  * @returns {[string, string, number][]}
@@ -289,7 +291,7 @@ export function robotChange(before, after) {
     const more = (is.get(id) ?? 0) - (was.get(id) ?? 0);
     if (more) notes.push([more > 0 ? 'partOn' : 'partOff', id, Math.abs(more)]);
   }
-  const wires = (after.wires?.length ?? 0) - (before.wires?.length ?? 0);
+  const wires = plugsOf(after).length - plugsOf(before).length;
   if (wires) notes.push([wires > 0 ? 'wire' : 'wireOff', '', Math.abs(wires)]);
   /** The paint of every part of a robot, as one text. @param {SavedRobot} robot */
   const paints = robot => JSON.stringify(robot.parts.map(p => p.paint ?? null));

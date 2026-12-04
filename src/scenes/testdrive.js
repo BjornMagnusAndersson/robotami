@@ -122,6 +122,7 @@ import { createGrab, GRAB } from '../sim/grab.js';
 import { mowersOf, bladeOf, GARDEN } from '../sim/garden.js';
 import { createFeats } from '../sim/feats.js';
 import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
+import { plugsOf } from '../parts/drive.js';
 import { createRunner } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
@@ -308,10 +309,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return out;
   }
 
-  /** Hannes's callout to the plug of the wire that feeds part n (or no callout if no wire does). */
+  /** Hannes's callout to the plug that feeds part n – for a wheel, its side's (or no callout if no plug does). */
   function plugTarget(n) {
-    const i = built.robot.wires.findIndex(wire => wire.to === n);
-    return i < 0 ? null : out => toScreen(wires.plugPoint(i, plugAt), out);
+    const i = plugsOf(built.robot).find(plug => plug.members.includes(n))?.wires[0];
+    return i === undefined ? null : out => toScreen(wires.plugPoint(i, plugAt), out);
   }
 
   /**
@@ -790,10 +791,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (tell && key !== 'earth') diary.tried(key);
   }
 
-  /** Tap on plug ring i: pull wire i's plug out, or push it back in. */
+  /** Tap on plug ring i: pull wire i's plug out, or push it back in – with every wire of the same plug (a side of wheels). */
   function togglePlug(i) {
     const on = !wires.plugged(i);
-    wires.plug(i, on);
+    for (const k of plugsOf(built.robot).find(plug => plug.wires.includes(i)).wires) wires.plug(k, on);
     repower();
     relight();
     if (on) {

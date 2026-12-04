@@ -59,6 +59,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { createPoses } from './poses.js';
 import { isBend } from '../parts/registry.js';
+import { sideOf } from '../parts/drive.js';
 
 // A wheel motor: its top turning speed (radians per second: a ready car's wheel, radius 1, rolls at 14 units/s = 1.4 m/s,
 // a fast toy) and the most it pushes, stalled (its torque). Driven by the buttons it works like a plain electric motor:
@@ -245,9 +246,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         // second at the tyre), throttle: how hard it is told to work (−1 to 1), soft: how much harder its motor pushes
         // for each radian per second too slow (its torque spread down to its top speed), grip: that now (soft, or firm),
         // top: its top speed at the tyre, shift: how much that may change in one step, torque: the most it pushes,
-        // most: the most it may push now (0 coasting, MOTOR_HOLD braked, else torque)
+        // most: the most it may push now (0 coasting, MOTOR_HOLD braked, else torque). Its side is the one its plug
+        // joins (sideOf: a wheel on the middle line has none, and drives as a right one)
         wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r, sign: b.joint.axis.x < 0 ? -1 : 1,
-          left: b.frame.elements[12] > 0, speed: 0, want: 0, throttle: 0, soft: torque / spin, grip: torque / spin, top: spin * r,
+          left: sideOf(b.frame.elements[12]) === 'left', speed: 0, want: 0, throttle: 0, soft: torque / spin, grip: torque / spin, top: spin * r,
           shift: (SPIN_UP * (link.strength ?? 1) / r) * world.timestep, torque, most: MOTOR_HOLD });
       } else if (link.joint === 'free') {
         joint.configureMotorModel(RAPIER.MotorModel.ForceBased);

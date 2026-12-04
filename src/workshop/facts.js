@@ -12,7 +12,8 @@
      - its arms: per servo, where it sits, whether it lifts anything,
        how hard its load is to hold (mass × reach from the axis,
        src/sim/limbs.js) and how strong it is (its link's strength)
-     - its parts (ids), wires, and Hannes's next goal for it (goal.js)
+     - its parts (ids), plugs (a side of wheels on one plug counts
+       once: src/parts/drive.js), and Hannes's next goal (goal.js)
    Facts are plain data (numbers, ids and lists), so they can be
    compared, kept in an episode and tested in Node.
    --------------------------------------------------------------- */
@@ -20,6 +21,7 @@ import { balanceOf } from './balance.js';
 import { nextGoal } from './goal.js';
 import { demandOf } from '../sim/power.js';
 import { upAndDown } from '../sim/limbs.js';
+import { plugsOf } from '../parts/drive.js';
 
 /** The area of a support shape (its corners [x, z] in order round it): 0 for a spot or a line. @param {number[][]} hull */
 export function areaOf(hull) {
@@ -33,7 +35,7 @@ export function areaOf(hull) {
  * height (of its weight over the floor, as built), area (of the shape it stands on), mass, sources: [{ n, part, level,
  * cap, energy, need }], users: [n] (parts that use power), unpowered: [n] (of those, the ones with no wire), hot: [n]
  * (on a source two ⚡ too strong), arms: [{ n (the servo), at (where it sits: 'parent n:socket', '' for the base), lifts,
- * load, strength }], ids (its part ids, sorted), wires (how many), shape (its parts, where they sit and its wires as one
+ * load, strength }], ids (its part ids, sorted), wires (how many plugs: a side's wheels share one), shape (its parts, where they sit and its wires as one
  * text, paint left out: the same text = the same robot), goal (Hannes's next goal) }.
  * balance: the built robot's balanceOf, when it has been worked out already.
  * @param {Built} built
@@ -55,7 +57,7 @@ export function robotFacts(built, balance = balanceOf(built)) {
       return { n: b.joint.n, at: on ? on.join(':') : '', lifts, load, strength: b.joint.link.strength ?? 1 };
     }),
     ids: robot.parts.map(p => p.part).sort(),
-    wires: robot.wires.length,
+    wires: plugsOf(robot).length,
     shape: JSON.stringify([robot.parts.map(p => [p.n, p.part, p.on, p.turn]), robot.wires]),
     goal: nextGoal(robot, verdict === 'red'),
   };

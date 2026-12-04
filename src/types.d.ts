@@ -90,7 +90,7 @@ type Blade = { x: number; y: number; z: number; nx: number; ny: number; nz: numb
 type PartSpec = {
   id: string; family: string; tab?: string; power: string; mass: number; size: Vec3;
   level?: number; draw?: number; paint: Paint; stripeZones?: unknown[];
-  capacity?: number; energy?: number; refill?: number; light?: boolean;
+  capacity?: number; energy?: number; refill?: number; light?: boolean; ports?: number;
   sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
   port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };

@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 import { PARTS } from '../../src/parts/index.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { buildRobot } from '../../src/parts/build.js';
-import { addPart, removePart, mirrorPart, freeSockets, plugIn, BRAIN_PORTS } from '../../src/workshop/edit.js';
+import { addPart, removePart, mirrorPart, freeSockets, plugIn, portLimit } from '../../src/workshop/edit.js';
+import { portsOf } from '../../src/parts/drive.js';
 import { bases, newRobot } from '../../src/workshop/garage.js';
 import { createBench } from '../../src/workshop/bench.js';
 import { nextGoal } from '../../src/workshop/goal.js';
@@ -157,9 +158,8 @@ test('300 random building sessions: never past the port limit, never a part wire
         const part = rng.pick(robot.parts.slice(1));
         if (part) robot = removePart(robot, part.n).robot;
       }
-      const users = robot.parts.filter(p => needsPower(defOf(robot, p.n)));
       const where = `session ${i} step ${step}`;
-      assert.ok(users.length <= BRAIN_PORTS, `${where}: ${users.length} parts on the brain`);
+      assert.ok(portsOf(robot) <= portLimit(robot), `${where}: ${portsOf(robot)} ports on the brain`);
       const ends = robot.wires.map(w => w.to);
       assert.equal(new Set(ends).size, ends.length, `${where}: a part wired twice`);
     }

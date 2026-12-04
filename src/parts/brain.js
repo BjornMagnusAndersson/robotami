@@ -2,7 +2,9 @@
 /* ---------------------------------------------------------------
    Brain family (Heili): one per robot. It numbers the parts, has a
    built-in tilt sensor and runs the programs. It talks to the other
-   parts wirelessly, so it needs no power wire.
+   parts wirelessly, so it needs no power wire. `ports` = how many
+   parts it can give orders to (a side of wheels is one, lights none:
+   src/parts/drive.js).
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
 import { at, box, roundBox, cylinder, roundCylinder, capsule, ball, rod, tyre, bolts } from '../gfx/shapes.js';
@@ -59,7 +61,7 @@ function eyeShapes(hex) {
 }
 
 PARTS.add({
-  id: 'brain', family: 'brain', mass: 0.8, power: 'none',
+  id: 'brain', family: 'brain', mass: 0.8, power: 'none', ports: 8,
   paint: { main: 'emerald', metal: 'steel', stripe: null },
   stripeZones: ['top'],
   size: [3.1, 3.6, 2.7],

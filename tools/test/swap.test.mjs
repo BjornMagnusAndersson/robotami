@@ -26,6 +26,7 @@ import { createAllow } from '../../src/learn/allow.js';
 import { createRng } from '../../src/core/rng.js';
 import { randomRobot, cleanFindings } from '../fuzz.mjs';
 import { cleanRobot } from '../../src/parts/robot.js';
+import { portsOf, matesOf } from '../../src/parts/drive.js';
 import { driveFindings, wireFindings, cableFindings } from '../validate.mjs';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 
@@ -72,7 +73,8 @@ function benchWith(robot) {
 /**
  * Problems with a swap of `before` into `after` (ns = the numbers swapped for part `id`): every part is still there
  * under its number, on the same socket, turned the same; only the swapped ones changed, into `id`; and every wire is
- * still there – or the part it fed got a better-suited one (replug), or no longer uses power (a free wheel).
+ * still there – or the part it fed (or its wheel side) got a better-suited one (replug), or no longer uses power (a free
+ * wheel).
  */
 function swapFindings(before, after, ns, id) {
   const out = [], was = new Map(before.parts.map(p => [p.n, p]));
@@ -85,7 +87,7 @@ function swapFindings(before, after, ns, id) {
   }
   for (const wire of before.wires) {
     const kept = after.wires.some(w => w.from === wire.from && w.to === wire.to);
-    const moved = ns.includes(wire.to) && after.wires.some(w => w.to === wire.to);
+    const moved = ns.some(n => matesOf(after, n).includes(wire.to)) && after.wires.some(w => w.to === wire.to);
     const unused = ns.includes(wire.to) && !needsPower(PARTS.get(id));
     if (!kept && !moved && !unused) out.push(`the wire ${wire.from}→${wire.to} is lost`);
   }
@@ -189,13 +191,14 @@ test('something on the old part with no place on the new one: no swap; past the 
   PARTS.add({ ...PARTS.get('servo-disk'), id: 'servo-test', sockets: PARTS.get('servo-disk').sockets.filter(s => s.id !== 'horn') });
   assert.equal(canSwap(starterRobot(), 4, 'servo-test'), false, 'the arm sits on the horn, which the test servo has not');
   assert.equal(swapPart(starterRobot(), 4, 'servo-test').why, 'swap');
-  // seven lamps and four free wheels: two motor wheels would make nine parts that use power, one past the brain's eight
-  let robot = BUILDS.freeCart();
-  robot = { ...robot, parts: [...robot.parts, { n: 7, part: 'power-aa', on: [1, 'top-back'], turn: 0 }] };
+  // seven claws on a cart of four free wheels: motor wheels would make two wheel sides – two ports more than the eight
+  let robot = { ...BUILDS.freeCart(), parts: [...BUILDS.freeCart().parts, { n: 7, part: 'power-aa', on: [1, 'top-back'], turn: 0 }] };
   for (let i = 0; i < 7; i++) {
     const spot = freeSockets(robot).find(f => f.n === 6 || f.n === 1);
-    robot = addPart(robot, { part: 'light', on: [spot.n, spot.socket] }).robot;
+    const put = addPart(robot, { part: 'claw', on: [spot.n, spot.socket] });
+    robot = plugIn(put.robot, [put.n]);
   }
+  assert.equal(portsOf(robot), 7, 'seven ports in use');
   assert.equal(swapPart(robot, 2, 'mover-wheel').why, 'ports');
 });
 
@@ -223,6 +226,11 @@ test('the build screen\'s targets: the parts of its kind, turned as they sit, wh
 
 test('300 random robots: a swap never loses a part or a wire, and the game keeps every part it kept', () => {
   const kinds = Object.groupBy(PARTS.all().filter(kindOf).filter(d => d.id !== 'servo-test'), kindOf);
+  /**
+   * The parts wired twice that are not a wheel of a side (whose wheels all get every battery feeding that side,
+   * fillSides), and wires laid twice.
+   */
+  const twice = robot => robot.wires.filter((w, i) => robot.wires.some((v, j) => j < i && v.to === w.to && (v.from === w.from || matesOf(robot, w.to).length < 2)));
   let swaps = 0, robots = 0;
   for (let seed = 0; robots < 300; seed++) {
     const { data, tricks } = randomRobot(seed);
@@ -236,8 +244,7 @@ test('300 random robots: a swap never loses a part or a wire, and the game keeps
         swaps++;
         const where = `robot ${seed}, part ${p.n} (${p.part} → ${id})`;
         assert.deepEqual(swapFindings(data, robot, ns, id), [], where);
-        const ends = robot.wires.map(w => w.to);
-        assert.ok(ends.length - new Set(ends).size <= data.wires.length - new Set(data.wires.map(w => w.to)).size, `${where}: a part wired twice`);
+        assert.deepEqual(twice(robot), [], `${where}: a part wired twice that is no wheel of a side fed by two batteries`);
         assert.equal(cleanRobot(robot, strict).parts.length, kept, `${where}: the game keeps every part it kept before (nothing reported)`);
         built.push(robot);
       }
