@@ -272,6 +272,11 @@ export const BUILDS = {
     wires: [1, 4, 6].map(to => ({ from: 3, to })),
   }),
   /** The starter robot with a mower on its front, wired to its battery box: the robot the garden lends him (lend()). */
+  /** The gift day's robot (20 Dec): the starter robot with Ofurheili (a gift part) in Heili's place, in the crate's rose gold. */
+  superBrain: () => {
+    const robot = starterRobot();
+    return { ...robot, id: 'super-brain', parts: robot.parts.map(p => (p.part === 'brain' ? { ...p, part: 'brain-super', paint: { main: 'amethyst', metal: 'rose-gold', stripe: null } } : p)) };
+  },
   mowerCar: () => ({ ...lend(starterRobot(), 'mower'), id: 'mower-car' }),
   /** The special robot of 24 December (src/parts/ready.js): tentacles, shoulder spikes, square feet, riveted plates. */
   octopus: () => READY.octopus(),

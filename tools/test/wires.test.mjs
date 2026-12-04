@@ -23,7 +23,7 @@ const examples = { starter: starterRobot, ...BUILDS };
 test('only parts that use power need a wire: motors, servos, claws, tools and lights do; the brain, bodies, casters, free wheels, feet, arms, tentacles, scoops, spikes, plates and batteries do not', () => {
   const needs = Object.fromEntries(PARTS.all().map(p => [p.id, needsPower(p)]));
   assert.deepEqual(needs, {
-    'chassis-car3': true, 'chassis-car4': true, 'chassis-plate': false, 'chassis-box': false, brain: false, 'power-aa': false,
+    'chassis-car3': true, 'chassis-car4': true, 'chassis-plate': false, 'chassis-box': false, brain: false, 'brain-super': false, 'power-aa': false,
     'power-pack': false, 'power-lightning': false, 'power-burst': false, 'power-solar': false,
     'servo-disk': true, 'servo-strong': true, 'mover-wheel': true, 'mover-wheel-big': true, 'mover-caster': false, 'arm-short': false, claw: true,
     'arm-long': false, turntable: true, gripper: true, scoop: false, flipper: true, spinner: true, mower: true,

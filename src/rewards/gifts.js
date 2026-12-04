@@ -51,7 +51,8 @@ export const GIFTS = [
   { id: 'gift-opal', from: '2026-12-17', gives: [{ slot: 'gem', key: 'opal' }] },
   { id: 'gift-zigzag', from: '2026-12-18', gives: [{ slot: 'stripe', key: 'zigzag' }] },
   { id: 'gift-lava', from: '2026-12-19', gives: [{ slot: 'part', key: 'mover-wheel-monster' }, { slot: 'gem', key: 'lava' }] },
-  { id: 'gift-rose-gold', from: '2026-12-20', gives: [{ slot: 'metal', key: 'rose-gold' }] },
+  // the big brain came later to the rose-gold day (D-103): the gift keeps its id and its metal
+  { id: 'gift-rose-gold', from: '2026-12-20', gives: [{ slot: 'part', key: 'brain-super' }, { slot: 'metal', key: 'rose-gold' }] },
   { id: 'gift-plasma', from: '2026-12-21', gives: [{ slot: 'part', key: 'booster' }, { slot: 'gem', key: 'plasma' }] },
   { id: 'gift-ice', from: '2026-12-22', gives: [{ slot: 'part', key: 'light-bar' }, { slot: 'gem', key: 'ice' }] },
   { id: 'gift-rainbow', from: '2026-12-23', gives: [{ slot: 'part', key: 'bubbles' }, { slot: 'metal', key: 'rainbow' }] },

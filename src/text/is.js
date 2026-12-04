@@ -70,6 +70,9 @@ export const T = {
     full: 'Vélmennið er fullsmíðað!',                 // CHECK  "the robot is fully built!" (the part limit, 30 – no number for him)
     ports: 'Heilinn ræður ekki við fleiri!',         // CHECK  "the brain can't handle any more!" (one more part that uses power than the brain runs; with the brain icon, no number)
     portsWheel: 'Settu hjólið við hin hjólin!',      // CHECK  "put the wheel by the other wheels" (a wheel past the brain's ports: on a side of wheels it shares their plug; with the wheel icon)
+    bigBrainSoon: 'Kannski kemur stærri heili í kassanum!', // CHECK  "maybe a bigger brain comes in the crate!" (2 s after "ports", once a session, while Ofurheili's gift is ahead)
+    bigBrainTry: 'Prófaðu Ofurheilann!',             // CHECK  "try the super brain!" (the same, once he has it, on a robot with Heili)
+    brainSwapped: 'Nýr heili – allt fylgir með!',    // CHECK  "a new brain – everything comes along!" (after he drops one brain on the other)
     oneBrain: 'Eitt vélmenni, einn heili!',          // CHECK  "one robot, one brain!" (a second brain)
     noSide: 'Hinum megin er ekkert laust pláss.',    // CHECK  "there's no free spot on the other side" (mirror can't)
     socketTaken: 'Eitthvað situr þarna nú þegar.',   // CHECK  "something already sits there"
@@ -300,6 +303,7 @@ export const T = {
     'chassis-plate': 'Flöt plata sem ber marga hluti.', // CHECK  "a flat plate that carries many parts"
     'chassis-box': 'Hár kassi – byggðu upp á við.', // CHECK  "a tall box – build upwards"
     brain: 'Hugsar og stjórnar vélmenninu.',        // CHECK  "thinks and runs the robot"
+    'brain-super': 'Stærri heili – stjórnar fleiri mótorum.', // CHECK  "a bigger brain – runs more motors" (Ofurheili, gift 20 Dec)
     'power-aa': 'Gefur hinum hlutunum rafmagn.',    // CHECK  "gives the other parts power"
     'power-pack': 'Stór rafhlaða. Endist lengi.',   // CHECK  "a big battery. Lasts long."
     'power-lightning': 'Mjög sterkt rafmagn. Tæmist fljótt.',   // CHECK  "very strong power. Empties quickly."
@@ -395,7 +399,7 @@ export const T = {
     'gift-opal': 'Ópall! Hann skiptir um lit.',                     // CHECK  "opal! it changes colour"
     'gift-zigzag': 'Eldingar! Sikksakkrendur.',                     // CHECK  "lightning! zigzag stripes"
     'gift-lava': 'Tröllahjól! Og hraun með glóandi sprungum.',      // CHECK  "troll wheels! and lava with glowing cracks" (the monster wheel + the lava coat)
-    'gift-rose-gold': 'Rósagull! Bleikur og fínn málmur.',          // CHECK  "rose gold! a pink and fine metal"
+    'gift-rose-gold': 'Ofurheili! Og rósagull.',                    // CHECK  "super brain! and rose gold"
     'gift-plasma': 'Loftþota! Og plasma sem iðar.',                 // CHECK  "an air jet! and plasma that swirls" (the booster + the plasma coat)
     'gift-ice': 'Ljósaborði! Og glitrandi ís.',                     // CHECK  "a light bar! and glittering ice" (the light bar + the ice coat)
     'gift-rainbow': 'Sápukúlublásari! Og regnbogamálmur.',          // CHECK  "a bubble blower! and rainbow metal" (the bubble blower + the rainbow metal)
@@ -885,6 +889,7 @@ export const T = {
     'chassis-plate': 'Plata',                       // CHECK
     'chassis-box': 'Kassi',                         // CHECK
     brain: 'Heili',                                 // CHECK
+    'brain-super': 'Ofurheili',                     // CHECK  "super brain" (gift 20 Dec)
     'power-aa': 'Rafhlöðubox',                      // CHECK
     'power-pack': 'Hleðslupakki',                   // CHECK  power pack
     'power-lightning': 'Eldingarpakki',             // CHECK  lightning pack
