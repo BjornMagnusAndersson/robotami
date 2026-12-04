@@ -333,7 +333,7 @@ export function createHistory() {
  * His robot with a part lent to it for a moment (the garden's mower, when his robot has none: a way past the wall,
  * D-077): the part on the first free socket that faces forward (the base's front first), turned as it comes, plugged
  * in as any new part plugs itself in (plugIn; no battery: no wire – it gets no power, as it would if he built it so).
- * Returns the new robot, or null when nothing faces forward free or the part can't go on (whyNot). Nothing is saved:
+ * Returns the new robot, or null when nothing faces forward free or the part can't go on (refusal). Nothing is saved:
  * the game drives the copy and his own robot stays as it was.
  * @param {SavedRobot} robot
  * @param {string} part
