@@ -105,6 +105,10 @@ export function partProblems(def) {
     !FAMILIES.includes(def.family) && `family "${def.family}" is not one of ${FAMILIES.join(', ')}`,
     def.tab !== undefined && !TABS.includes(def.tab) && `tab "${def.tab}" is not one of ${TABS.join(', ')}`,
     !POWER.includes(def.power) && `power "${def.power}" is not one of ${POWER.join(', ')}`,
+    def.level !== undefined && ![1, 2, 3].includes(def.level) && 'level (Styrkur) must be 1, 2 or 3',
+    // the power model works with these: a source without them gives nothing sensible, a user without draw runs for free
+    def.power === 'source' && !(def.capacity > 0 && def.energy > 0) && 'a power source needs its capacity (Afl) and energy (Orka), both above 0',
+    !['none', 'source'].includes(def.power) && !(def.draw > 0) && 'a part that uses power needs its draw (Afl, above 0)',
     !(def.mass > 0) && 'mass must be above 0',
     !isVec(def.size) && 'size must be [w, h, d]',
     typeof def.build !== 'function' && 'build(look) is missing',

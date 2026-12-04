@@ -324,8 +324,25 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   }
   remember(); poses.settle();
 
-  const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by clearance() and tilt()
-  const pose = new Matrix4(), placed = new Matrix4(), spot = new Vector3(), turned = new Quaternion();   // reused by tilt()
+  const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by overGround()
+  const pose = new Matrix4(), placed = new Matrix4(), spot = new Vector3(), turned = new Quaternion();   // reused by overGround()
+  /**
+   * The ground straight under a piece ({ b, body } of the list) – the first thing under its centre of mass that isn't
+   * this robot: { gap (from the piece's lowest point down to it, units; a little below 0 when it presses in), normal
+   * (the ground's way up there) }, or null when nothing is within LOOK_DOWN units.
+   */
+  function overGround({ b, body }) {
+    const p = body.worldCom();
+    down.origin.x = p.x; down.origin.y = p.y; down.origin.z = p.z;
+    // the robot's own collision groups: the ray passes through its own pieces, like they pass through each other
+    const hit = world.castRayAndGetNormal(down, LOOK_DOWN, true, undefined, groups);
+    if (!hit) return null;
+    const t = body.translation(), q = body.rotation();
+    pose.compose(spot.set(t.x, t.y, t.z), turned.set(q.x, q.y, q.z, q.w), ONE);
+    let low = Infinity;
+    for (const c of b.colliders) low = Math.min(low, lowPoint(c, placed.multiplyMatrices(pose, c.matrix)));
+    return { gap: low - (p.y - hit.timeOfImpact), normal: hit.normal };
+  }
   const spin = new Vector3(), axis = new Vector3(), facing = new Quaternion(), held = new Quaternion();
   /**
    * How fast a wheel's tyre runs against the robot's body, in its forward way (units per second; backwards below 0).
@@ -415,19 +432,14 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     },
 
     /**
-     * How high the robot is over whatever is under it (the floor, a ramp, a crate): from each piece's centre of mass
-     * straight down to the first thing that isn't this robot, the lowest of them (units). About the same number
-     * whenever it stands, more only when every piece is up – a jump, not a wheelie. Infinity when nothing is within
-     * LOOK_DOWN units.
+     * How high the robot is over whatever is under it (the floor, a ramp, a crate): the smallest gap between a piece's
+     * lowest point and the ground straight under it (units). About 0 whenever something of it lies on the ground – on
+     * its wheels, or tipped onto its side – and more only when every piece is up: a jump, not a wheelie or a fall.
+     * Infinity when nothing is within LOOK_DOWN units.
      */
     clearance() {
       let low = Infinity;
-      for (const { body } of list) {
-        const p = body.worldCom();
-        down.origin.x = p.x; down.origin.y = p.y; down.origin.z = p.z;
-        // the robot's own collision groups: the ray passes through its own pieces, like they pass through each other
-        low = Math.min(low, world.castRay(down, LOOK_DOWN, true, undefined, groups)?.timeOfImpact ?? Infinity);
-      }
+      for (const piece of list) low = Math.min(low, overGround(piece)?.gap ?? Infinity);
       return low;
     },
 
@@ -444,17 +456,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       // the main body's up (0, 1, 0) turned by its rotation
       const ux = 2 * (r.x * r.y - r.w * r.z), uy = 1 - 2 * (r.x * r.x + r.z * r.z), uz = 2 * (r.y * r.z + r.w * r.x);
       let best = null;
-      for (const { b, body } of list) {
-        const p = body.worldCom();
-        down.origin.x = p.x; down.origin.y = p.y; down.origin.z = p.z;
-        const hit = world.castRayAndGetNormal(down, LOOK_DOWN, true, undefined, groups);
-        if (!hit) continue;
-        const t = body.translation(), q = body.rotation();
-        pose.compose(spot.set(t.x, t.y, t.z), turned.set(q.x, q.y, q.z, q.w), ONE);
-        let low = Infinity;
-        for (const c of b.colliders) low = Math.min(low, lowPoint(c, placed.multiplyMatrices(pose, c.matrix)));
-        if (low > p.y - hit.timeOfImpact + TOUCH) continue;          // this piece is off the ground
-        const n = hit.normal, along = ux * n.x + uy * n.y + uz * n.z;
+      for (const piece of list) {
+        const under = overGround(piece);
+        if (!under || under.gap > TOUCH) continue;                     // this piece is off the ground
+        const n = under.normal, along = ux * n.x + uy * n.y + uz * n.z;
         if (best === null || along > best) best = along;
       }
       return best;

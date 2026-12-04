@@ -24,7 +24,7 @@
    Each material is made once and shared, so every screen in the bay
    is one draw call, every hologram another.
    --------------------------------------------------------------- */
-import { MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, DoubleSide } from 'three/webgpu';
+import { MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, DoubleSide, Color } from 'three/webgpu';
 import {
   uniform, uv, positionWorld, positionLocal, normalLocal, normalView, positionViewDirection, vec2, float, floor, fract,
   abs, max, min, mix, step, smoothstep, saturate, length, atan, sin, exp, select, hash, color, mx_noise_float, attribute,
@@ -245,9 +245,11 @@ export function hologram(flash, at, reach, strength = 1) {
 
 /**
  * The glow of a free socket on the build screen (its ring, its pad, its ping): colour hex, breathing gently on bay
- * time, times `strength` (a number, or a 0–1 uniform for a ping that fades as it spreads).
+ * time, times `strength` (a number, or a 0–1 uniform for a ping that fades as it spreads). Colour and strength are
+ * uniforms, not written into the shader: every socket glow – cyan or gold, ring, pad or ping – is one GPU program.
  */
-export const socketGlow = (hex, strength) => additive(color(hex).mul(sin(clock.mul(4.5)).mul(0.3).add(1)).mul(strength));
+export const socketGlow = (hex, strength) =>
+  additive(uniform(new Color(hex)).mul(sin(clock.mul(4.5)).mul(0.3).add(1)).mul(strength.isNode ? strength : uniform(strength)));
 
 /*
  * The motion arrow's geometry carries what its glow needs (src/workshop/motion.js): a vertex colour, and `motion` =

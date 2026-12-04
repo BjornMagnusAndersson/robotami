@@ -1,6 +1,7 @@
 /* Unit tests for placing parts on the build screen (src/workshop/place.js): the tray's tabs, where the free
    sockets are and how a part sits on one (on a spacer where it would sink in), which ring a finger is near, the paint a new part gets, the info card's
-   facts and how far the camera must back away. Uses the real part catalogue and the starter robot. */
+   facts and how far the camera must back away, and that the socket rings share one GPU program (src/workshop/ghost.js).
+   Uses the real part catalogue and the starter robot. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three/webgpu';
@@ -11,6 +12,7 @@ import { cleanRobot, placeParts } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { addPart, freeSockets, removePart } from '../../src/workshop/edit.js';
 import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance, SNAP_PX } from '../../src/workshop/place.js';
+import { createHolograms } from '../../src/workshop/ghost.js';
 
 /** Fail on any problem the build reports. */
 const strict = (code, detail) => assert.fail(`${code} ${detail}`);
@@ -132,4 +134,12 @@ test('taking off and adding again: the ring of a part taken off comes back', () 
   const robot = starterRobot(), off = removePart(robot, 4).robot;
   const spots = socketSpots(off, buildRobot(off, strict)).map(s => `${s.n}:${s.socket}`);
   assert.ok(spots.includes('2:left') && !spots.some(s => s.startsWith('4:') || s.startsWith('5:')));
+});
+
+test('every socket glow – cyan or gold, ring, pad or ping – is one GPU program: colour and strength are uniforms (B-057)', () => {
+  // what a node material's program is made of: its nodes and the numbers written into it (a uniform's value is not)
+  const shape = node => { const out = []; node.traverse(n => out.push(n.type + (n.isConstNode ? `=${JSON.stringify(n.value)}` : ''))); return out.join(' '); };
+  const glows = createHolograms().samples.children.slice(0, -1).map(m => m.material);   // (the last one is the ghost's)
+  assert.equal(glows.length, 6);
+  assert.equal(new Set(glows.map(m => shape(m.emissiveNode))).size, 1, 'one shader for all of them');
 });

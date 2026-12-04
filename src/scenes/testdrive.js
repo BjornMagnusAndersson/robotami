@@ -127,7 +127,7 @@ const TIPPED_TICKS = 90;                             // lying on its side this l
 const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw', boost: 'noPowerBoost' };   // what Hannes says, per kind of joint
 const DANCE = DANCES[0];                             // the dance the button plays
 const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
-const AIR = { height: 0.5, ticks: 8 };               // big air: this much higher over the ground than when it stands, this many steps
+export const AIR = { height: 0.5, ticks: 8 };             // big air: every piece this high over the ground, this many steps
 const SLOW = { pace: 0.25, calm: 0.5, seconds: 1.2, ease: 10 };   // slow motion: speed (calm = with reduced motion), at most this long (real s)
 // a consequence Hannes explains (too heavy, the power lines): the why comes this many steps after it (2 s), and he
 // says the same one again only after this many (30 s)
@@ -240,7 +240,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const state = {
     tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, driven: 0, dancing: false,
     song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
-    ground: null, air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,   // ground: the clearance when it stands
+    air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
     held: 0,                                          // steps an arm button has been held with the arm already as far as it goes
@@ -590,13 +590,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * After every step: is the robot in the air, well above where it would stand? Long enough → slow motion ("Vá!").
-   * The Geysir's throw doesn't count (it has its own show); it ends when the robot is back on the ground.
+   * After every step: is the robot in the air, with real air under every piece (a slow fall onto its side keeps
+   * something on the ground, B-056)? Long enough → slow motion ("Vá!"). The Geysir's throw doesn't count (it has its
+   * own show); it ends when the robot is back on the ground.
    */
   function flying() {
-    const clearance = bot.clearance();
-    state.ground ??= clearance;                         // the first step after a reset: it stands on its wheels
-    const up = clearance > state.ground + AIR.height;
+    const up = bot.clearance() > AIR.height;
     state.air = up ? state.air + 1 : 0;
     if (!up && state.thrown && Math.abs(bot.main.linvel().y) < 1) state.thrown = false;
     if (state.air !== AIR.ticks || state.thrown) return;
@@ -629,7 +628,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     power.reset();
     relight();
     if (lesson) toys.tidy(staged);                     // in a lesson its toys are set out again too
-    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, noted: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
+    Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, noted: 0, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     last.copy(bot.main.translation());
     play('blip');
   }

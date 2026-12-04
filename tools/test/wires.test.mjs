@@ -168,6 +168,16 @@ test("tidy cables (B-036): no cable over a face, a tool's working end or a movin
   for (const [name, make] of Object.entries(examples)) assert.deepEqual(tidyFindings(buildRobot(make(), () => {})), [], name);
 });
 
+test("the starter's arm mirrored onto the brain's right ear (Spegla): the servo's cable doesn't kink back and forth (B-052)", () => {
+  // the mirrored servo's port faces forward, so its cable runs round the servo; two neighbouring grid cubes there were
+  // pulled onto different shapes and the cable doubled back twice (it wound 602° round)
+  const { robot } = mirrorPart(starterRobot(), 4), servo = robot.parts.at(-3);
+  assert.deepEqual([servo.part, servo.on, servo.turn], ['servo-disk', [2, 'right'], 1]);
+  const built = buildRobot(robot, () => {});
+  assert.deepEqual(tidyFindings(built), []);
+  assert.deepEqual(cableFindings(built), []);
+});
+
 test("the player's robots: the claw's cable comes out of the wrist's seam, not over the claw; the gripper's goes round the face and down the head's side; no port is covered", () => {
   const wrist = buildRobot(BUILDS.wristArm(), () => {}), claw = wireRoutes(wrist).find(r => r.to === 7);
   const wristPivot = claw.joints.find(j => j.key === '6:disk').pos;
@@ -200,9 +210,9 @@ test('weird robots (50 fuzzed): cables mostly tidy', () => {
     robots += found.length > 0;
   }
   console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
-  // measured 28 findings on 11 robots with the Kraftservó in the catalogue (a new part draws other robots; in the six
-  // with a Kraftservó its bigger body crowds the cables: 15 findings there, 9 with a Servó in its place); 12 on 9 with
-  // the five power sources and the other gift parts (25 on 8 before them; 29 on 9 before the looms and hollow joints):
-  // 30-part robots whose cables have to cross a crowd of moving pieces
-  assert.ok(findings <= 32 && robots <= 12, `${findings} findings on ${robots} robots`);
+  // measured 18 findings on 7 robots once cables no longer kink back where two grid cubes pull onto different shapes
+  // (B-052; 19 on 8 before); 28 on 11 when the Kraftservó came (a new part draws other robots); 12 on 9 with the five
+  // power sources and the other gift parts (25 on 8 before them; 29 on 9 before the looms and hollow joints): 30-part
+  // robots whose cables have to cross a crowd of moving pieces
+  assert.ok(findings <= 24 && robots <= 10, `${findings} findings on ${robots} robots`);
 });

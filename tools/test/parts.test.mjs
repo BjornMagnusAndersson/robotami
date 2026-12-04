@@ -42,7 +42,6 @@ test('every part follows the part standard and has an Icelandic name', () => {
     if (def.power !== 'none') {
       for (const k of ['port', 'portDir', 'sparkPoint', 'smokePoint']) assert.equal(def[k]?.length, 3, `${def.id} has a ${k}`);
     }
-    if (def.power === 'source') assert.ok(def.capacity > 0 && def.energy > 0, `${def.id} says its capacity and energy`);
   }
 });
 /** The words of a line, without dashes and stops: 'Nær langt – en lyftir minna.' → 5 words. @param {string} line */
