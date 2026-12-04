@@ -11,6 +11,7 @@ import {
   nextN, branchOf, freeSockets, whyNot, addPart, removePart, turnPart, mirrorSpot, mirrorPart, addWire, removeWire,
   createHistory, otherSide, BRAIN_PORTS,
 } from '../../src/workshop/edit.js';
+import { portsOf } from '../../src/parts/drive.js';
 
 /** Where each part of a robot sits (robot space, at rest), by number. */
 function spots(robot) {
@@ -85,7 +86,7 @@ test('mirroring the arm: a mirror image on the other side, wired like the origin
   assert.equal(mirrorPart(robot, 4).why, 'side', 'the other side is taken now');
 });
 
-test('limits: 30 parts, eight parts that use power, one brain', () => {
+test('limits: 30 parts, eight brain ports, one brain', () => {
   assert.equal(whyNot(starterRobot(), ['claw']), null);
   assert.equal(whyNot(starterRobot(), ['brain']), 'brain');
   let r = starterRobot();
@@ -134,7 +135,7 @@ test('undo gives the robots back newest first, and forgets very old ones', () =>
   assert.equal(count, 40);
 });
 
-test('the owner\'s robot from the play test – four Hjól, servo, arm, servo, claw (7 parts that use power) – can be built, part by part', () => {
+test('the owner\'s robot from the play test – four Hjól, servo, arm, servo, claw (5 ports: a side of wheels is one) – can be built, part by part', () => {
   const want = BUILDS.armBoxCar();
   let r = { ...want, parts: [want.parts[0]], wires: [], lastN: 1 };
   for (const { part, on, turn } of want.parts.slice(1)) {
@@ -144,7 +145,8 @@ test('the owner\'s robot from the play test – four Hjól, servo, arm, servo, c
   }
   for (const { from, to } of want.wires) r = addWire(r, from, to);
   assert.equal(r.wires.length, 7, 'every part that uses power has its wire');
-  assert.equal(addPart(r, { part: 'servo-disk', on: [6, 'right'] }).why, undefined, 'an 8th still fits');
-  const full = addPart(r, { part: 'servo-disk', on: [6, 'right'] }).robot;
-  assert.equal(addPart(full, { part: 'claw', on: [6, 'front'] }).why, 'ports', 'a 9th is one too many');
+  assert.equal(portsOf(r), 5, 'its two sides of wheels are two ports');
+  const more = addPart(r, { part: 'servo-disk', on: [6, 'right'] });
+  assert.equal(more.why, undefined, 'a second arm still fits');
+  assert.equal(addPart(more.robot, { part: 'claw', on: [6, 'front'] }).why, undefined, 'and a claw on its face: 7 of 8 ports');
 });

@@ -6,6 +6,7 @@
      tab                 the build tray's tab it is shown in (one of TABS), when that isn't
                          the tab named like its family (a servo is a mover, shown with the arms)
      mass, power, level, draw, paint, stripeZones   (see PARTS.md)
+     ports               a brain's: how many parts it can give orders to (src/parts/drive.js portsOf)
      size [w, h, d]      the box the whole part fits in (checked by the validator)
      sockets             places other parts snap on: { id, pos, normal, size, link? }
                          `link` = the moving piece the socket sits on (e.g. a servo's disk)
@@ -111,6 +112,7 @@ export function partProblems(def) {
     // the power model works with these: a source without them gives nothing sensible, a user without draw runs for free
     def.power === 'source' && !(def.capacity > 0 && def.energy > 0) && 'a power source needs its capacity (Afl) and energy (Orka), both above 0',
     !['none', 'source'].includes(def.power) && !(def.draw > 0) && 'a part that uses power needs its draw (Afl, above 0)',
+    def.family === 'brain' && !(Number.isInteger(def.ports) && def.ports > 0) && 'a brain needs its ports (a whole number above 0)',
     !(def.mass > 0) && 'mass must be above 0',
     !isVec(def.size) && 'size must be [w, h, d]',
     typeof def.build !== 'function' && 'build(look) is missing',

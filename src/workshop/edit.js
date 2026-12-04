@@ -9,6 +9,11 @@
    so a change works in the hall at once. The screens lay that wire in
    the same change as the part (one undo takes both), and only where
    the lesson gate allows it.
+   A whole side of wheels is one brain port and one plug (the Y-cable,
+   src/parts/drive.js): a wire laid or pulled on one wheel of a side is
+   laid or pulled on all of them, and a wheel put on a side that is
+   plugged in gets its side's wires. The port limit counts ports, not
+   parts: a wheel that joins a side and a light never cost one.
    Plain data in, plain data out (the format is in src/parts/robot.js);
    nothing here draws, so it is all unit-tested. Every change returns
    a NEW robot and leaves the one passed in untouched, so undo only
@@ -20,8 +25,9 @@
 import { PARTS } from '../parts/registry.js';
 import { MAX_PARTS } from '../parts/robot.js';
 import { needsPower, poweredParts } from '../sim/power.js';
+import { driveSides, fillSides, isDriveWheel, matesOf, portsOf, takesPort } from '../parts/drive.js';
 
-export const BRAIN_PORTS = 8;        // how many parts that use power one brain can run (DESIGN.md "Limits")
+export const BRAIN_PORTS = 8;        // the ports a robot with no brain may use (a brain says its own: `ports`; DESIGN.md "Limits")
 const UNDO_STEPS = 40;               // how many changes undo remembers
 
 /** True for a plain object. */
@@ -70,9 +76,18 @@ export function freeSockets(robot) {
 }
 
 /**
- * Why these parts (ids; a mirror adds a whole branch at once) can't be added to the robot now, or null when they
- * can: 'full' (more than MAX_PARTS parts), 'ports' (more than BRAIN_PORTS parts that use power) or 'brain' (a
- * second brain).
+ * How many brain ports a robot has: its brain's `ports` (no brain: BRAIN_PORTS).
+ * @param {SavedRobot} robot
+ */
+export function portLimit(robot) {
+  return partsOf(robot).map(p => PARTS.get(p.part)).find(def => def?.family === 'brain')?.ports ?? BRAIN_PORTS;
+}
+
+/**
+ * Why these parts (ids), picked from the tray before he has chosen where they go, can't be added to the robot now, or
+ * null when they can: 'full' (more than MAX_PARTS parts), 'ports' (more ports than its brain has – a drive wheel takes
+ * none while the robot has a side of wheels it could join, a light never takes one) or 'brain' (a second brain). Where
+ * a part lands is checked exactly when it is dropped (refusal).
  * @param {SavedRobot} robot
  * @param {string[]} partIds
  * @returns {'full' | 'ports' | 'brain' | null}
@@ -81,15 +96,38 @@ export function whyNot(robot, partIds) {
   const adding = partIds.map(id => PARTS.get(id));
   const all = [...partsOf(robot).map(p => PARTS.get(p.part)).filter(Boolean), ...adding];
   if (all.length > MAX_PARTS) return 'full';
-  if (adding.some(needsPower) && all.filter(needsPower).length > BRAIN_PORTS) return 'ports';
+  const joins = driveSides(robot).length > 0, more = adding.filter(def => takesPort(def) && !(joins && isDriveWheel(def))).length;
+  if (more && portsOf(robot) + more > portLimit(robot)) return 'ports';
   if (adding.some(d => d.family === 'brain') && all.filter(d => d.family === 'brain').length > 1) return 'brain';
+  return null;
+}
+
+/**
+ * Why `after` – the robot `before` with parts added (a drop, a mirror) – can't be, or null when it can: 'full' (more
+ * than MAX_PARTS parts), 'brain' (a second brain) or 'ports' (more ports in use than its brain has, portsOf). Only what
+ * the change makes worse is refused: more parts, a brain more, a port more or a brain with fewer ports – so a
+ * friend's over-full robot from a code can still be trimmed and painted, and a wheel that joins a side always goes on.
+ * @param {SavedRobot} before
+ * @param {SavedRobot} after
+ * @returns {'full' | 'ports' | 'brain' | null}
+ */
+export function refusal(before, after) {
+  /** The parts of a robot this game knows. @param {SavedRobot} robot */
+  const known = robot => partsOf(robot).map(p => PARTS.get(p.part)).filter(Boolean);
+  /** How many brains among them. @param {PartDef[]} defs */
+  const brains = defs => defs.filter(def => def.family === 'brain').length;
+  const was = known(before), is = known(after);
+  if (is.length > MAX_PARTS && is.length > was.length) return 'full';
+  if (brains(is) > 1 && brains(is) > brains(was)) return 'brain';
+  const ports = portsOf(after), limit = portLimit(after);
+  if (ports > limit && (ports > portsOf(before) || limit < portLimit(before))) return 'ports';
   return null;
 }
 
 /**
  * Add a part on a free socket. add = { part: id, on: [parent n, socket id], turn?: 0–3, paint? } (no paint = the
  * part's own colours). Returns { robot, n } – the new robot and the new part's number – or { robot, n: null,
- * why } when it can't go there ('socket': taken or unknown, or a reason from whyNot()).
+ * why } when it can't go there ('socket': taken or unknown, or a reason from refusal()).
  * @param {SavedRobot} robot
  * @param {{ part: string, on: [number, string], turn?: number, paint?: Paint }} add
  * @returns {{ robot: SavedRobot, n: number | null, why?: string }}
@@ -97,12 +135,11 @@ export function whyNot(robot, partIds) {
 export function addPart(robot, { part, on, turn = 0, paint }) {
   const def = PARTS.get(part);
   if (!def || !freeSockets(robot).some(f => f.n === on[0] && f.socket === on[1])) return { robot, n: null, why: 'socket' };
-  const why = whyNot(robot, [part]);
-  if (why) return { robot, n: null, why };
   const n = nextN(robot);
   /** @type {SavedPart} */
   const added = { n, part, on: [on[0], on[1]], turn: [0, 1, 2, 3].includes(turn) ? turn : 0, paint: structuredClone(paint ?? def.paint) };
-  return { robot: { ...robot, lastN: n, parts: [...robot.parts, added] }, n };
+  const next = { ...robot, lastN: n, parts: [...robot.parts, added] }, why = refusal(robot, next);
+  return why ? { robot, n: null, why } : { robot: next, n };
 }
 
 /**
@@ -157,7 +194,7 @@ export function mirrorSpot(robot, n) {
  * Copy part n and everything on it to the robot's other side, as a mirror image: the copy sits on the mirrored
  * socket, its parts on the mirrored sockets of the copies, turned the other way round; wires from a power source
  * outside the branch go to the copies too (so a mirrored arm works at once). Returns { robot, ns: [new numbers] }
- * or { robot, ns: [], why } ('side': no free other side, or a reason from whyNot()).
+ * or { robot, ns: [], why } ('side': no free other side, or a reason from refusal()).
  * @param {SavedRobot} robot
  * @param {number} n
  * @returns {{ robot: SavedRobot, ns: number[], why?: string }}
@@ -166,8 +203,6 @@ export function mirrorPart(robot, n) {
   const spot = mirrorSpot(robot, n);
   if (!spot) return { robot, ns: [], why: 'side' };
   const branch = branchOf(robot, n), parts = partsOf(robot).filter(p => branch.has(p.n) && PARTS.get(p.part));
-  const why = whyNot(robot, parts.map(p => p.part));
-  if (why) return { robot, ns: [], why };
   const copyOf = new Map();
   let next = nextN(robot);
   for (const p of parts) copyOf.set(p.n, next++);
@@ -176,12 +211,15 @@ export function mirrorPart(robot, n) {
     on: p.n === n ? spot : [copyOf.get(p.on[0]), otherSide(p.on[1])],
   }));
   const wires = (robot.wires ?? []).filter(w => copyOf.has(w?.to)).map(w => ({ from: copyOf.get(w.from) ?? w.from, to: copyOf.get(w.to) }));
-  return { robot: { ...robot, lastN: next - 1, parts: [...robot.parts, ...copies], wires: [...(robot.wires ?? []), ...wires] }, ns: copies.map(c => c.n) };
+  const mirrored = { ...robot, lastN: next - 1, parts: [...robot.parts, ...copies], wires: [...(robot.wires ?? []), ...wires] };
+  const why = refusal(robot, mirrored);
+  return why ? { robot, ns: [], why } : { robot: mirrored, ns: copies.map(c => c.n) };
 }
 
 /**
- * Lay a power wire from source part `from` to part `to`. Returns the new robot, or the same one when the wire is
- * already there or doesn't make sense (not a source, or a part that uses no power).
+ * Plug source part `from` into part `to`: a power wire from it – into every wheel of `to`'s side when `to` is a wheel
+ * of one (one plug, saved as a wire per wheel: src/parts/drive.js). Returns the new robot, or the same one when every
+ * wire is already there or it doesn't make sense (not a source, or a part that uses no power).
  * @param {SavedRobot} robot
  * @param {number} from
  * @param {number} to
@@ -190,20 +228,24 @@ export function mirrorPart(robot, n) {
 export function addWire(robot, from, to) {
   const parts = partsOf(robot), a = PARTS.get(parts.find(p => p.n === from)?.part), b = PARTS.get(parts.find(p => p.n === to)?.part);
   const wires = robot.wires ?? [];
-  if (a?.power !== 'source' || !b || !needsPower(b) || wires.some(w => w?.from === from && w?.to === to)) return robot;
-  return { ...robot, wires: [...wires, { from, to }] };
+  if (a?.power !== 'source' || !b || !needsPower(b)) return robot;
+  const more = matesOf(robot, to).filter(n => !wires.some(w => w?.from === from && w?.to === n)).map(n => ({ from, to: n }));
+  return more.length ? { ...robot, wires: [...wires, ...more] } : robot;
 }
 
 /**
- * Pull out the power wire from part `from` to part `to` (the same robot comes back if there is none).
+ * Pull out the plug from part `from` into part `to`: its wire – and, for a wheel of a side, the wires into every wheel
+ * of that side (the same robot comes back if there is none).
  * @param {SavedRobot} robot
  * @param {number} from
  * @param {number} to
  * @returns {SavedRobot}
  */
 export function removeWire(robot, from, to) {
-  const wires = robot.wires ?? [];
-  return wires.some(w => w?.from === from && w?.to === to) ? { ...robot, wires: wires.filter(w => !(w?.from === from && w?.to === to)) } : robot;
+  const wires = robot.wires ?? [], side = matesOf(robot, to);
+  /** True for a wire of this plug. */
+  const ours = w => w?.from === from && side.includes(w?.to);
+  return wires.some(ours) ? { ...robot, wires: wires.filter(w => !ours(w)) } : robot;
 }
 
 /**
@@ -236,10 +278,12 @@ function sourceFor(robot, n, may) {
 
 /**
  * The robot with new parts `ns` plugged in, the way a new part plugs itself in (the top of this file): a part that
- * uses power and has no wire yet gets one from the source that suits it best (sourceFor); a new power source gets a
- * wire to every part that has no power yet. Only wires `may(from, to)` allows are laid (the lesson gate; anything in
- * free play). Ordinary wires (addWire): seen, moved and pulled out like any he lays himself. The brain's port limit
- * holds by itself: a part past it never got on (whyNot). Returns the same robot when there is nothing to plug in.
+ * uses power and has no power yet gets a wire from the source that suits it best (sourceFor) – a wheel put on a side
+ * that is plugged in has power already and gets its side's wires (fillSides), one on a side of its own a new plug; a
+ * new power source gets a wire to every part (every side) that has no power yet. Only wires `may(from, to)` allows are
+ * laid (the lesson gate; anything in free play). Ordinary wires (addWire): seen, moved and pulled out like any he
+ * lays himself. The brain's port limit holds by itself: a part past it never got on (refusal). Returns the same robot
+ * when there is nothing to plug in.
  * @param {SavedRobot} robot
  * @param {number[]} ns
  * @param {(from: number, to: number) => boolean} [may]
@@ -250,17 +294,19 @@ export function plugIn(robot, ns, may = () => true) {
   for (const n of ns) {
     const parts = partsOf(out), def = PARTS.get(parts.find(p => p.n === n)?.part);
     const fed = poweredParts({ parts, wires: (out.wires ?? []).filter(isObj) });
+    /** True when the lesson gate lets source s be plugged into part m (into every wheel of its side). */
+    const mayPlug = (s, m) => matesOf(out, m).every(k => may(s, k));
     if (def?.power === 'source') {
       for (const p of parts) {
         const user = PARTS.get(p.part);
-        if (user && needsPower(user) && !fed.has(p.n) && may(n, p.n)) out = addWire(out, n, p.n);
+        if (user && needsPower(user) && !fed.has(p.n) && mayPlug(n, p.n)) out = addWire(out, n, p.n);
       }
     } else if (def && needsPower(def) && !fed.has(n)) {
-      const from = sourceFor(out, n, s => may(s, n));
+      const from = sourceFor(out, n, s => mayPlug(s, n));
       if (from !== null) out = addWire(out, from, n);
     }
   }
-  return out;
+  return fillSides(out, may);
 }
 
 /**
