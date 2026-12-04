@@ -22,7 +22,8 @@
      quarter turn), Spegla (a mirror copy on the other side), Taka af
      (it comes off with everything on it and lifts away as a
      hologram) and Upplýsingar (a card: what it is for – and how to use
-     it, where that is easy to get wrong – its ⚡ and weight).
+     it, where that is easy to get wrong – its ⚡ and how heavy it is,
+     as one to three weights: no numbers).
    - A part that moves (or rides on one: an arm on a servo) shows how
      with the motion arrow and a small wiggle (src/workshop/motion.js)
      when it is added, tapped, turned or its card is opened. Before it
@@ -31,19 +32,19 @@
      such ring) – a small twist in the middle of a servo's disk, the big
      swing on its edge. Rings off a joint's axis (what goes on them
      swings) wear a curved-arrow mark (src/workshop/ghost.js).
-   - The weight button (last among the tabs) shows what the robot
-     weighs, in the colour of whether it will tip (green, amber, red:
-     src/workshop/balance.js); a tap turns the weight view on or off
-     (src/workshop/weight.js: the support shape on the pad, the centre
-     of weight and its plumb point). It is worked out again after every
-     change. A robot that would tip is not nagged about while he is
-     still adding parts: Hannes says so after a pause without a change
-     here, or as the hall opens when he presses Prófa (createTipWatch
-     in src/workshop/goal.js).
+   - The weight button (last among the tabs) is a weight in the colour
+     of whether the robot will tip (green, amber, red:
+     src/workshop/balance.js) – no kilos; a tap turns the weight view on
+     or off (src/workshop/weight.js: the support shape on the pad, the
+     centre of weight and its plumb point). It is worked out again after
+     every change. A robot that would tip is not warned about before
+     anything has happened – tipping over in the hall is the funny
+     lesson; once it has tipped there, Hannes says so after a pause here
+     without a change (createTipWatch in src/workshop/goal.js).
    - Undo is the workshop's shared ↶ button (src/ui/modes.js).
-   - Limits (30 parts, 8 parts that use power, one brain, the base
-     stays, no free spot on the other side) are explained by Hannes,
-     never a bare "no".
+   - Limits (30 parts, as many parts that use power as the brain can
+     run, one brain, the base stays, no free spot on the other side) are
+     explained by Hannes, never a bare "no" – and with no numbers.
    - Asked (woken from calm), Hannes explains the part chosen
      on the robot or in the tray – how to use it, or what it is for –
      or, with nothing chosen, suggests one small next goal
@@ -96,13 +97,10 @@ const TAB_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wh
 // Hannes's next goals (goal.js): the icon he shows with each, and the button his line points at
 const GOALS = { goalBalance: ['weight', '#weightOpen'], goalBattery: ['battery', '#build [data-tab="power"]'], goalArm: ['arm', '#build [data-tab="arm"]'], goalTool: ['clawOpen', '#build [data-tab="tool"]'], goalWire: ['plug', '#wireOpen'], goalDrive: ['wheel', '#test'] };
 // why a change can't be made (whyNot and mirrorPart in edit.js; 'base' = the robot's first part): what Hannes says, with which icon
-const REASONS = { full: ['full', 'robot'], ports: ['ports', 'plug'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
+const REASONS = { full: ['full', 'robot'], ports: ['ports', 'brain'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
 
 /** An icon drawing for this screen's buttons (lines take the text colour). */
 const icon = name => `<svg class="b-ico" viewBox="0 0 48 48" aria-hidden="true">${ICONS[name] ?? ICONS.gear}</svg>`;
-
-/** A weight the Icelandic way, to one decimal with a decimal comma: 4.5 → '4,5 kg'. */
-const kilos = kg => `${String(Math.round(kg * 10) / 10).replace('.', ',')} kg`;
 
 /** A number kept between a lowest and a highest value. */
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
@@ -124,10 +122,10 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   menu.innerHTML = Object.entries(MENU).map(([what, name]) => `<button data-do="${what}">${icon(name)}<span>${T.partMenu[what]}</span></button>`).join('');
   const card = Object.assign(document.createElement('section'), { id: 'buildInfo', className: 'panel', hidden: true });
   card.innerHTML = `<div class="b-card"><i class="b-pic"><img alt="" draggable="false" hidden></i><div><h2></h2><p class="b-does"></p>
-    <p class="b-how">${icon('bulb')}<span></span></p><p class="b-facts"><span class="b-power"></span><span class="b-afl">${icon('plug')}${T.partInfo.afl}<b></b></span><span class="b-orka">${icon('battery')}${T.partInfo.orka}<b></b></span><span class="b-weight">${icon('weight')}<b></b></span></p></div></div>
+    <p class="b-how">${icon('bulb')}<span></span></p><p class="b-facts"><span class="b-power"></span><span class="b-weight" aria-label="${T.partInfo.weight}">${icon('weight').repeat(3)}</span></p></div></div>
     <button class="b-close">${icon('done')}<span>${T.menuClose}</span></button>`;
   document.getElementById('gear').before(tray, menu, card);
-  const weighButton = Object.assign(document.createElement('button'), { id: 'weightOpen', innerHTML: `${icon('weight')}<b></b>` });
+  const weighButton = Object.assign(document.createElement('button'), { id: 'weightOpen', innerHTML: icon('weight') });
   weighButton.setAttribute('aria-label', T.partInfo.weight);
   weighButton.setAttribute('aria-pressed', 'false');
   weighButton.dataset.allow = 'weight';
@@ -152,7 +150,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   let show = null;                  // the assembly show of the last change (it may still be playing)
   let balance = null;               // where the robot's weight is and whether it tips (balanceOf in balance.js), as it is now
   let weighing = false;             // he has turned the weight view on (it stays on while the game is open)
-  const tipWatch = createTipWatch(); // when Hannes says that the robot would tip
+  const tipWatch = createTipWatch(); // when Hannes says that the robot would tip (only once it has tipped in the hall)
 
   /** Show a piece of state on the panel as a data- attribute (null takes it away). */
   const state = (name, value) => { if (value === null) delete tray.dataset[name]; else tray.dataset[name] = value; };
@@ -299,13 +297,12 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   }
 
   /**
-   * Weigh the robot as it is now (after a change, or as the build screen opens): the button shows its weight in its
-   * verdict's colour, the weight view (if it is on) is drawn again, and the tipping warning waits again.
+   * Weigh the robot as it is now (after a change, or as the build screen opens): the button takes its verdict's
+   * colour, the weight view (if it is on) is drawn again, and the tipping warning waits again.
    */
   function weigh() {
     balance = balanceOf(bench.built);
     const { verdict } = balance.worst;
-    weighButton.querySelector('b').textContent = `${Math.round(balance.mass)} kg`;   // whole kilos for a 2nd-grader (true to the nearest kilo)
     weighButton.dataset.verdict = verdict;
     state('weight', open && weighing ? verdict : null);
     if (open && weighing) weightView.show(bench.built, balance); else weightView.clear();
@@ -447,7 +444,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     menu.style.transform = `translate(${x}px, ${y}px)`;
   }
 
-  /** The info card of part n: its picture, name, what it is for (and how to use it), its ⚡, Afl and Orka (src/sim/power.js) and its weight – and how it moves (the arrow). */
+  /** The info card of part n: its picture, name, what it is for (and how to use it), its ⚡ and how heavy it is (1–3 weights lit) – and how it moves (the arrow). */
   function showInfo(n) {
     const def = PARTS.get(savedPart(n)?.part);
     if (!def) return;
@@ -460,12 +457,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     card.querySelector('.b-how').hidden = !T.partHow[def.id];
     card.querySelector('.b-power').innerHTML = `${facts.power === 'none' ? '' : icon('bolt').repeat(facts.level)}<b>${T.partInfo[facts.power]}</b>`;
     card.querySelector('.b-power').classList.toggle('gives', facts.power === 'gives');
-    card.querySelector('.b-weight b').textContent = kilos(facts.weight);
-    for (const fact of ['afl', 'orka']) {                  // the power numbers: only for parts that have them
-      const span = card.querySelector(`.b-${fact}`);
-      span.hidden = facts[fact] === null;
-      span.querySelector('b').textContent = facts[fact] === Infinity ? '∞' : String(facts[fact]).replace('.', ',');
-    }
+    card.querySelectorAll('.b-weight .b-ico').forEach((weight, i) => weight.classList.toggle('on', i < facts.heft));
     img.hidden = true;
     pictures.of(def).then(url => { if (url && card.dataset.part === def.id) { img.src = url; img.hidden = false; } });
     card.hidden = false;
@@ -680,8 +672,8 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
       const goal = nextGoal(bench.robot, balance.worst.verdict === 'red'), [name, where] = GOALS[goal], button = document.querySelector(where);
       return { level: 'info', key: goal, icon: name, fresh: true, target: button && pointAt(button), act: () => { if (goal === 'goalBalance' && open && !weighing) setWeighing(true); } };
     },
-    /** He pressed Prófa and the hall has opened: Hannes says the robot would tip, if it would (and he hasn't yet). */
-    testing() { if (tipWatch.test()) warnTip(); },
+    /** The robot tipped over in the hall: from now on a pause here may bring Hannes's line that it would tip. */
+    tipped() { tipWatch.tipped(); },
     /**
      * Every frame (in the shop; dt = seconds since the last one): the holograms move, the round menu follows its part;
      * after a pause in the build screen without a change, Hannes says the robot would tip (if it would).

@@ -8,8 +8,8 @@
    - It is honest about fit: a gripper doesn't hold a pin (it falls between the jaws), a claw doesn't hold a crate, and
      a claw whose fingers would close along a standing pin never aims at it (a claw left unturned on the arm); a
      crate never glows for a claw (too wide for it every way), but does for a gripper.
-   - The glow and the creep: the nearest toy in reach is the one target; the robot creeps while one glows or the claw
-     is down.
+   - The glow and the creep: the nearest toy in reach is the one target; the robot creeps only while one glows (not
+     just because the claw is down).
    - The same steps give the same result.
    - A tentacle arm (a gift part) with a claw on its tip lifts pins as well as the short arm does. */
 import { test } from 'node:test';
@@ -295,14 +295,16 @@ test('honest glow: a crate right under a claw never glows (a claw can never hold
   }
 });
 
-test('the glow and the creep: one target, the nearest; the robot creeps with a toy in reach or the claw down', async () => {
+test('the glow and the creep: one target, the nearest; the robot creeps only while a toy glows in reach', async () => {
   const r = await rig(armWith('arm-short', 'claw'));
   assert.equal(r.grab.creep, false, 'arm up, nothing near: full speed');
   r.run(2.5, () => r.limbs.reach('arm', Infinity, r.shoulder.key));
-  assert.equal(r.grab.creep, true, 'claw down by the floor: it creeps');
+  const down = r.grab.tools[0];
+  assert.ok(down.at.y - down.ground < 1.5 && r.grab.target < 0, 'the claw is down by the floor, no toy near');
+  assert.equal(r.grab.creep, false, 'claw down, nothing glows: full speed (no hidden slow rule)');
   r.run(2.5, () => r.limbs.reach('arm', 1.2, r.shoulder.key));
   const at = r.grab.tools[0].at.clone();
-  assert.ok(at.y > 3.6 && !r.grab.creep, 'claw up again, nothing in reach: full speed');
+  assert.ok(!r.grab.creep, 'claw up again, nothing in reach: full speed');
   const far = r.add('pin', [at.x + 1.2, HALF.pin, at.z]);
   r.add('pin', [at.x - 0.6, HALF.pin, at.z]);
   r.run(0.3);

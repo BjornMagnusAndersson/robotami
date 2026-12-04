@@ -368,7 +368,7 @@ async function boot() {
     const locked = id => keptBack(game.state.gifts.opened, begun(game.state.learning), id);
     hall.drive = await createTestDrive({
       hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked,
-      garden, onLend: () => lendMower(hall), watch: wish.hall,
+      garden, onLend: () => lendMower(hall), watch: wish.hall, onTipped: build.tipped,
     });
   }
 
@@ -587,11 +587,10 @@ async function boot() {
     intro.play();
   });
   $('skip').addEventListener('pointerdown', () => intro.skip());
-  // Prófa: to the hall; a robot that would tip gets Hannes's warning as the hall opens (not while he was still building)
-  $('test').addEventListener('click', async () => {
+  // Prófa: to the hall (no warning that it would tip: tipping over there is the funny lesson)
+  $('test').addEventListener('click', () => {
     hannes.did('pressTest');
-    await go('hall');
-    if (here === places.hall) build.testing();
+    go('hall');
   });
   document.body.classList.add('ready');
   RA.started();

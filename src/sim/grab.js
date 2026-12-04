@@ -43,9 +43,9 @@ export const GRAB = {
   // least this much (cosine: within 60°). Two fingertips resting on a crate's top don't squeeze it
   squeeze: 0.5,
   along: 0.7,                  // a toy held across its length can't be held when the fingers close more along it than this (cosine)
-  low: 3.6,                    // units: a tool on an arm this near the ground under it is down (the robot creeps)
-  // creeping, the drive buttons go at this share of their speed: he can line up (a fifth-of-a-second tap moves the
-  // robot about half a unit – the tool's mouth is 0.9 across – where at full speed it moves 0.7, and a longer one far more)
+  // while a toy glows (only then: he is aiming at it – a robot that just goes slow with its arm down is a rule he
+  // can't see, KID-REVIEW #11) the drive buttons go at this share of their speed, so he can line up (a fifth-of-a-second
+  // tap moves the robot about half a unit – the tool's mouth is 0.9 across – where at full speed it moves 0.7)
   creep: 0.3,
   look: 40,                    // units: how far down the ground under a tool is looked for
 };
@@ -114,7 +114,7 @@ export function createGrab(w, bot, built, limbs, toys) {
   const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   const p = new Vector3(), a = new Vector3(), b = new Vector3(), d = new Vector3(), q = new Quaternion(), r = new Quaternion();
   let tick = 0, fresh = true;
-  const state = { target: -1, ready: false, creep: false };
+  const state = { target: -1, ready: false };
   /** @type {{ kind: string, toy: string, tool: number }[]} */
   const events = [];
 
@@ -255,7 +255,7 @@ export function createGrab(w, bot, built, limbs, toys) {
     step() {
       tick++;
       events.length = 0;
-      state.target = -1; state.ready = false; state.creep = false;
+      state.target = -1; state.ready = false;
       let near = Infinity;
       for (const tool of tools) {
         const palm = bot.body(tool.palm);
@@ -280,7 +280,6 @@ export function createGrab(w, bot, built, limbs, toys) {
           release(tool);
         }
         tool.closed = closed;
-        if (tool.armed && tool.at.y - tool.ground < GRAB.low) state.creep = true;
         if (tool.held >= 0 && w.isWild(toys[tool.held].body)) release(tool);
         if (tool.held >= 0 && !tool.joint) catching(tool);
         tool.target = -1; tool.gap = Infinity; tool.ready = false;
@@ -299,7 +298,6 @@ export function createGrab(w, bot, built, limbs, toys) {
         if (!closing && tool.trying >= 0) { events.push({ kind: 'miss', toy: toys[tool.trying].toy.kind, tool: tool.index }); tool.trying = -1; }
         if (gap < near) { near = gap; state.target = i; state.ready = tool.ready; }
       }
-      if (state.target >= 0) state.creep = true;
       fresh = false;
       return events;
     },
@@ -317,7 +315,7 @@ export function createGrab(w, bot, built, limbs, toys) {
     get target() { return state.target; },
     /** True when the target is near enough that closing the fingers now would hold it. */
     get ready() { return state.ready; },
-    /** True when the robot should creep: a toy glows, or a tool on an arm is down near the ground. */
-    get creep() { return state.creep; },
+    /** True when the robot should creep: a toy glows (he is lining up to grab it). */
+    get creep() { return state.target >= 0; },
   };
 }

@@ -992,10 +992,10 @@ try {
     `a tab for each job with parts (${tabs.size}) and a tile for every part but the kept-back ones (${TRAY.length} of ${PARTS.all().length})`);
   ok(await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)), 'every tile shows a picture of its part');
   ok(await built('parts') === '6' && await page.locator('#undo').isDisabled(), 'the starter robot has 6 parts, and there is nothing to undo yet');
-  // the weight button among the tabs: the robot's weight, green for the starter robot; a tap shows the weight view
+  // the weight button among the tabs: a weight, green for the starter robot – no kilos; a tap shows the weight view
   // (Hannes says how to read it), another tap takes it away
-  ok(await page.locator('#weightOpen b').textContent() === '7 kg' && await page.locator('#weightOpen').getAttribute('data-verdict') === 'green',
-    `the weight button shows the starter robot's weight, in green (${await page.locator('#weightOpen').textContent()})`);
+  ok(await page.locator('#weightOpen').textContent() === '' && await page.locator('#weightOpen').getAttribute('data-verdict') === 'green',
+    `the weight button is a green weight with no number (${await page.locator('#weightOpen').textContent()})`);
   await page.click('#weightOpen');
   ok(await built('weight') === 'green' && await says() === T.hannesSays.weightTip, `a tap shows the weight view, and Hannes says how to read it (${await says()})`);
   await page.click('#weightOpen');
@@ -1068,8 +1068,9 @@ try {
   ok(await says() === T.hannesSays.baseStays && (await savedRobot()).parts.length === 8, 'a tap on it: Hannes says the base stays, and nothing changes');
   await page.click('#buildMenu [data-do="info"]');
   ok(await page.locator('#buildInfo').isVisible() && await page.locator('#buildInfo h2').textContent() === T.parts['chassis-car3']
-    && await page.locator('#buildInfo .b-does').textContent() === T.partDoes['chassis-car3'] && await page.locator('#buildInfo .b-how').isHidden(),
-    'Upplýsingar shows the card of the part: what it is for (no how-to line for a car)');
+    && await page.locator('#buildInfo .b-does').textContent() === T.partDoes['chassis-car3'] && await page.locator('#buildInfo .b-how').isHidden()
+    && await page.locator('#buildInfo .b-weight .b-ico.on').count() === 3 && !/\d/.test(await page.locator('#buildInfo .b-facts').textContent()),
+    'Upplýsingar shows the card of the part: what it is for (no how-to line for a car), heavy as three weights, no numbers');
   await page.click('#buildInfo');
   ok(await page.locator('#buildInfo').isHidden(), 'a tap closes the card');
   ok(await tapPart(2) && await page.locator('#buildMenu [data-do="mirror"].off').count() === 1, 'the brain sits in the middle: Spegla is greyed');
