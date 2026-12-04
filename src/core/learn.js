@@ -348,11 +348,13 @@ export function createLearner({ mind, line, now }) {
     },
 
     /**
-     * A line was on screen (he could read it): a hint marks the open episodes of its idea on this robot; a goal is
-     * counted as shown (once, until it is done or another goal is shown).
+     * A line was on screen (he could read it): a hint marks the open episodes of its idea on this robot (a lesson's
+     * line – 'lessons.…' – marks every one: a fix during a lesson is never "without a hint"); a goal is counted as shown
+     * (once, until it is done or another goal is shown).
      * @param {string} key
      */
     shown(key) {
+      if (key.startsWith('lessons.')) for (const ep of mind.open) if (ep.r === current) ep.h ||= key;   // a lesson's line guides whatever is open
       for (const [k, idea] of Object.entries(IDEAS)) {
         if (!idea.hints.includes(key)) continue;
         for (const ep of openOf(k, current)) ep.h = key;

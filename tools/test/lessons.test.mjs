@@ -16,7 +16,8 @@ import { freshState, upgrade } from '../../src/core/save.js';
 import { createDiary } from '../../src/core/diary.js';
 import { dayView, weekView } from '../../src/core/report.js';
 import { createRng } from '../../src/core/rng.js';
-import { removePart, turnPart } from '../../src/workshop/edit.js';
+import { removePart, turnPart, addWire } from '../../src/workshop/edit.js';
+import { robotFacts } from '../../src/workshop/facts.js';
 import { STEP } from '../../src/sim/world.js';
 import { setUp, hallVisit, play } from './lessonrig.mjs';
 
@@ -233,3 +234,19 @@ test('Námsferill: a finished lesson makes its idea met and solved, with a sente
   assert.equal(view.best, null, 'a lesson is not a fix of his own');
   assert.ok(weekView(book, '2027-02-03').learned.some(s => s.startsWith('Servó snýst um ás')), 'the week lists what the lessons were about');
 });
+
+test('Námsferill: fixing a lesson robot never counts as done without a hint – the lines of the lesson guided him', () => {
+  const store = new Map(), at = new Date('2027-02-03T15:00:00');
+  const diary = createDiary({ storage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }, key: 'd', now: () => at, later: fn => fn() });
+  const facts = r => robotFacts(buildRobot(r, () => {}));
+  const robot = EXAMPLES.noWire(), wired = addWire(robot, 3, 4);
+  diary.robot(robot.id, facts(robot), 'show');
+  diary.shown('lessons.s4-wire.hook');
+  diary.said('noPowerArm');                                  // he tried the arm in the hall first: the problem met
+  diary.shown('lessons.s4-wire.hints.0');
+  diary.change(robot, wired);
+  diary.robot(robot.id, facts(wired), 'change');
+  const fix = diary.book().days.at(-1).ep.find(e => e[0] === 'wire' && e[1] === 'fixed');
+  assert.ok(fix && fix[4].includes('h'), JSON.stringify(diary.book().days.at(-1).ep));
+});
+
