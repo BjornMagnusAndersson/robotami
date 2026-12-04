@@ -42,6 +42,8 @@ export const EXAMPLES = {
   }),
   /** S4: the starter with the servo's wire missing – the arm can't move. */
   noWire: () => fromStarter('no-wire', d => { d.wires = d.wires.filter(w => w.to !== 4); }),
+  /** S4 at band 3: the starter with neither the servo's nor the claw's wire – the arm and the claw can't move. */
+  noWires: () => fromStarter('no-wires', d => { d.wires = d.wires.filter(w => w.to === 1); }),
   /** S5: the starter with a long arm and a gripper turned to close across a crate – it tips over when it lifts one. */
   longReach: () => fromStarter('long-reach', d => {
     d.parts[4].part = 'arm-long';

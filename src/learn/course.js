@@ -14,6 +14,7 @@
 import { SMIDJAN } from './lessons/smidjan.js';
 import { CHECKS } from './checks.js';
 import { EXAMPLES, BORROW } from './stage.js';
+import { RESULTS } from './engine.js';
 
 /** The chapters on the course map, in order: id (saved), icon, tracks, the lessons. */
 export const CHAPTERS = [
@@ -66,9 +67,18 @@ export function lessonProblems(l, text) {
   if (!/^[a-z0-9-]{1,40}$/.test(l.id)) out.push('id must be short, lower case');
   if (!PLACES.includes(l.stage.place)) out.push(`unknown place ${l.stage.place}`);
   if (!KINDS.includes(l.kind)) out.push(`unknown kind ${l.kind}`);
-  if (l.stage.robot.startsWith('example:') && !EXAMPLES[l.stage.robot.slice(8)]) out.push(`no example robot ${l.stage.robot}`);
   for (const band of [l.band, ...Object.keys(l.levels ?? {}).map(Number)]) {
-    for (const name of checksIn(atBand(l, band).done)) if (!Object.hasOwn(CHECKS, name)) out.push(`no check ${name}`);
+    const r = atBand(l, band), own = r.words ? text[l.id]?.[r.words] ?? {} : {};
+    /** A line of this band: its own words first, else the lesson's. */
+    const line = path => path.split('.').reduce((at, k) => at?.[k], own) ?? path.split('.').reduce((at, k) => at?.[k], text[l.id]);
+    for (const name of checksIn(r.done)) if (!Object.hasOwn(CHECKS, name)) out.push(`no check ${name}`);
+    if (r.words && !text[l.id]?.[r.words]) out.push(`band ${band}: no words ${r.words}`);
+    if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
+    if (!r.predict) continue;
+    if (typeof line('ask') !== 'string' || r.predict.choose.some(c => typeof line(`choices.${c}`) !== 'string')) out.push(`band ${band}: the guess needs its question and choices`);
+    if (r.predict.answer && !r.predict.choose.includes(r.predict.answer)) out.push('the answer must be one of the choices');
+    if (r.predict.ranges && r.predict.choose.some(c => !r.predict.ranges[c])) out.push(`band ${band}: a range for every choice`);
+    if (!Object.hasOwn(RESULTS, r.predict.result)) out.push(`band ${band}: no result ${r.predict.result}`);
   }
   if (!ANIMS.includes(l.why.anim)) out.push(`no animation ${l.why.anim}`);
   if (l.hints.length < 1 || l.hints.length > 3) out.push('1 to 3 hints');
@@ -78,8 +88,6 @@ export function lessonProblems(l, text) {
   if (words.why?.length !== 2) out.push('the why card needs 2 lines');
   if (words.hints?.length !== l.hints.length) out.push('a line for every hint');
   if ((words.steps?.length ?? 0) !== (l.steps ?? 0)) out.push('a line for every step');
-  if (l.predict && (!words.ask || l.predict.choose.some(c => !words.choices?.[c]))) out.push('the guess needs its question and choices');
-  if (l.predict && !l.predict.choose.includes(l.predict.answer)) out.push('the answer must be one of the choices');
   if (l.tipped && !words.tipped) out.push('no tipped words');
   return out;
 }

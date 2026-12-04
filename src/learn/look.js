@@ -2,7 +2,7 @@
 /* ---------------------------------------------------------------
    What a lesson sees in the test hall: one "look" after every physics
    step, read from the real game state – the robot (how upright it
-   stands), every toy (where it is, whether a claw holds it, how high
+   stands, where on the floor), every toy (where it is, whether a claw holds it, how high
    its middle is when it stands on the floor) and every servo (whether
    it has power, and how high its tip is: the piece it carries farthest
    from its axis – the end of the arm, the claw – measured in the
@@ -53,10 +53,11 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
   const look = {
     tick: 0,
     up: 1,                                        // how upright the robot stands: 1 = upright, 0 = on its side
+    x: 0, z: 0,                                   // where it stands on the floor (the middle of its wheels)
     toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, held: false, base: standingHeight(toy) })),
     servos: servos.map(s => ({ n: s.n, powered: false, height: 0 })),   // height: of its tip (see the top)
   };
-  const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion();
+  const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion(), spot = { x: 0, z: 0 };
 
   /** How high servo s's tip is now, in the robot's own frame (up from the main body's middle, along its up). */
   function tipHeight(s) {
@@ -73,6 +74,8 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
       look.tick = tick;
       const r = bot.main.rotation();
       look.up = 1 - 2 * (r.x * r.x + r.z * r.z);
+      bot.standing(spot);
+      look.x = spot.x; look.z = spot.z;
       held.clear();
       for (const tool of grab?.tools ?? []) if (tool.joint) held.add(tool.held);
       toys.forEach(({ body }, i) => {

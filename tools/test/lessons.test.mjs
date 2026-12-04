@@ -38,7 +38,8 @@ test('every lesson record is sound: its place, robot, check, hints, animation an
 
 test('every line Hannes says in a lesson is at most 7 words, and the why card is 2 short lines', () => {
   for (const l of LESSONS.values()) {
-    const w = T.lessons[l.id], said = [w.hook, w.hookBoth, w.tipped, w.done, ...(w.steps ?? []), ...w.hints].filter(Boolean);
+    const w = T.lessons[l.id], bands = Object.values(l.levels ?? {}).map(r => w[r.words] ?? {});
+    const said = [w, ...bands].flatMap(b => [b.hook, b.tipped, b.done, ...(b.steps ?? []), ...(b.hints ?? [])]).filter(Boolean);
     for (const line of said) assert.ok(words(line) <= 7, `${l.id}: "${line}" is ${words(line)} words`);
     for (const line of w.why) assert.ok(words(line) <= 8, `${l.id}: why "${line}"`);
     assert.ok(words(w.title) <= 4 && words(w.word) === 1, l.id);
@@ -56,7 +57,7 @@ test('bands: a lesson runs at its own band without math areas; its levels lay ov
   assert.equal(bandFor({ ...s6, areas: ['count'] }, { count: 5 }), 4, 'never above the cap');
   assert.equal(bandFor({ ...s6, band: 2, areas: ['count'] }, {}), 2, 'never below its own band');
   assert.ok(atBand(s6, 1).done.any && !atBand(s6, 1).hook);
-  assert.ok(atBand(s6, 2).done.all && atBand(s6, 3).done.all && atBand(s6, 2).hook === 'hookBoth', 'band 3 inherits band 2');
+  assert.ok(atBand(s6, 2).done.all && atBand(s6, 3).done.all && atBand(s6, 2).words === 'b2', 'band 3 inherits band 2');
   assert.equal(nextLesson('s1-part').id, 's2-servo');
   assert.equal(nextLesson('s6-mine'), null);
 });
@@ -248,5 +249,50 @@ test('Námsferill: fixing a lesson robot never counts as done without a hint –
   diary.robot(robot.id, facts(wired), 'change');
   const fix = diary.book().days.at(-1).ep.find(e => e[0] === 'wire' && e[1] === 'fixed');
   assert.ok(fix && fix[4].includes('h'), JSON.stringify(diary.book().days.at(-1).ep));
+});
+
+test('the harder bands: each is played to done by its own solution, and its own wrong try does not tick it', async () => {
+  for (const [id, band] of [['s1-part', 3], ['s3-lift', 2], ['s4-wire', 3], ['s5-tip', 2], ['s6-mine', 2]]) {
+    const s = setUp(L(id), { band });
+    await play(s);
+    assert.ok(s.done, `${id} at band ${band} (Hannes said: ${s.said.join(', ')})`);
+    assert.ok(s.said.every(key => lineOf(key) !== key), `${id}: every line exists`);
+  }
+  const s1 = setUp(L('s1-part'), { band: 3 });
+  await play(s1, L('s1-part').solve);
+  assert.equal(s1.done, null, 'band 3: on, off and back without a mirror twin is not enough');
+  const s4 = setUp(L('s4-wire'), { band: 3 });
+  await play(s4, [['wire', 3, 4], ['hall'], ['hold', 'arm', -1, 1.5]]);
+  assert.equal(s4.done, null, 'band 3: the servo wired, the claw still not');
+  assert.equal(s4.lesson.key('hook'), 'lessons.s4-wire.b3.hook');
+  assert.equal(s4.lesson.key('hints.2'), 'lessons.s4-wire.hints.2', 'a line the band has not got falls back on the lesson');
+});
+
+test('S3 at band 2: the arm lowered all the way drags the claw and the robot turns round it – no tick, the pin stays up', async () => {
+  const s = setUp(L('s3-lift'), { band: 2 });
+  const h = await play(s, [['hall'], ['hold', 'claw', 1, 0.6], ['hold', 'arm', -1, 2.5], ['creep'], ['hold', 'claw', -1, 1], ['hold', 'arm', 1, 2.5]]);
+  assert.equal(s.done, null);
+  assert.ok(h.look.look.toys[h.staged[0].i].y > 1.4, 'the pin is still standing: he can try again');
+});
+
+test('S5 at band 2: his count is kept with what happened – the robot that held had three batteries', async () => {
+  const s = setUp(L('s5-tip'), { band: 2 });
+  await play(s);
+  assert.deepEqual([s.done.guess, s.done.result, s.lesson.guessed], ['n1', 3, false]);
+  const right = setUp(L('s5-tip'), { band: 2 });
+  right.lesson.choose('n3');
+  assert.equal(right.lesson.guess, 'n1', 'one guess, then it is kept');
+});
+
+test('random play never ticks the harder bands (S3 band 2, S4 band 3, S5 band 2)', async () => {
+  const BUTTONS = [{ forward: 1 }, { forward: -1 }, { turn: 1 }, { turn: -1 }, { arm: 1 }, { arm: -1 }, { claw: 1 }, { claw: -1 }, {}];
+  for (const [id, band] of [['s4-wire', 3], ['s5-tip', 2]]) {
+    for (const seed of [1, 2]) {
+      const rng = createRng(`${id}:${band}:${seed}`), s = setUp(L(id), { band }), h = await hallVisit(s);
+      for (let t = 0; t < 30; t += 0.5) h.run(0.5, BUTTONS[Math.floor(rng.range(0, BUTTONS.length))]);
+      h.leave();
+      assert.equal(s.done, null, `${id} band ${band}, seed ${seed}`);
+    }
+  }
 });
 

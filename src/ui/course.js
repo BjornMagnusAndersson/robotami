@@ -170,16 +170,17 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
       unasked: () => game.state.help.level !== 'little' && !game.state.help.rest,
       onDone: done,
     });
-    const { robot, lent } = lessonRobot(l.stage, bench.robot, r => buildRobot(r, () => {}));
+    const stage = lesson.record.stage;                  // (its band's stage)
+    const { robot, lent } = lessonRobot(stage, bench.robot, r => buildRobot(r, () => {}));
     /** Behind the wipe: the lesson's robot on the pad, the place's screen open. */
     const set = () => {
       modes.close();
       if (lent) bench.lend(robot);
-      if (l.stage.place === 'build') build.open();
-      if (l.stage.place === 'wires') wiring.open();
+      if (stage.place === 'build') build.open();
+      if (stage.place === 'wires') wiring.open();
     };
     document.body.dataset.lesson = id;
-    if (l.stage.place === 'hall') await go('hall', set); else await cover(W[id].title, set);
+    if (stage.place === 'hall') await go('hall', set); else await cover(W[id].title, set);
     showBar();
     lesson.begin();
     if (lesson.phase === 'guess') showGuess();
@@ -310,11 +311,11 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
     hall() {
       if (!lesson) return null;
       lesson.visit();
-      return { toys: record.stage.toys ?? [], see: look => lesson?.see(look) };
+      return { toys: lesson.record.stage.toys ?? [], see: look => lesson?.see(look) };
     },
     /** He left the hall: a visit that didn't do it may bring the next hint (his help allowing). */
     left() { lesson?.left(); },
     /** What Hannes says when asked during a lesson: its hook again (else null). @returns {Said | null} */
-    explain() { return lesson ? { level: 'info', key: `lessons.${record.id}.${lesson.record.hook ?? 'hook'}`, icon: record.icon, fresh: true } : null; },
+    explain() { return lesson ? { level: 'info', key: lesson.key('hook'), icon: record.icon, fresh: true } : null; },
   });
 }

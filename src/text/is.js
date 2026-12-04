@@ -387,6 +387,10 @@ export const T = {
       done: 'Hlutir smella á – og af aftur!',       // CHECK  "parts click on – and off again!"
       why: ['Hlutir smella á hringina.', 'Ekkert týnist – þú getur alltaf hætt við.'], // CHECK
       word: 'festing',                              // CHECK  "a mount"
+      b3: {                                         // band 3: a part and its mirror twin (Spegla)
+        hook: 'Settu hlut á og speglaðu hann!',     // CHECK  "put a part on and mirror it!"
+        hints: ['Pikkaðu á hlutinn og veldu Spegla.'], // CHECK  "tap the part and choose Spegla"
+      },
     },
     's2-servo': {
       title: 'Hvert snýst servóið?',                // CHECK  "which way does the servo turn?"
@@ -406,6 +410,10 @@ export const T = {
       done: 'Servó, armur og kló lyfta!',           // CHECK  "servo, arm and claw lift!"
       why: ['Servó + armur + kló = lyftari.', 'Klóin grípur þvert, ekki langs.'], // CHECK
       word: 'griparmur',                            // CHECK  "a gripping arm"
+      b2: {                                         // band 2: the pin stands further on – he drives to it
+        hook: 'Keyrðu að keilunni og lyftu henni!',  // CHECK  "drive to the pin and lift it!"
+        hints: ['Lækkaðu arminn – ekki alveg niður!', 'Keyrðu hægt þar til hringurinn er grænn!', 'Grænn hringur? Lokaðu klónni og lyftu!'], // CHECK  (all the way down the claw drags on the floor and the robot spins round it)
+      },
     },
     's4-wire': {
       title: 'Fyrsta snúran',                       // CHECK  "the first wire"
@@ -415,6 +423,10 @@ export const T = {
       done: 'Rafmagnið kemst í servóið!',           // CHECK  "the power gets to the servo!"
       why: ['Rafmagnið kemur úr rafhlöðunni.', 'Snúran ber það að hlutnum.'], // CHECK
       word: 'rafrás',                               // CHECK  "a circuit"
+      b3: {                                         // band 3: the servo and the claw both without a wire
+        hook: 'Armurinn og klóin fá ekkert rafmagn!', // CHECK  "the arm and the claw get no power!"
+        hints: ['Tvo hluti vantar snúru.', 'Ein snúra í servóið, ein í klóna!'], // CHECK
+      },
     },
     's5-tip': {
       title: 'Armurinn hallar',                     // CHECK  "the arm tips it"
@@ -426,11 +438,15 @@ export const T = {
       done: 'Þyngdin hinum megin heldur honum uppi!', // CHECK  "the weight on the other side holds it up!"
       why: ['Þungt langt úti = vélmennið hallar.', 'Þyngd hinum megin vegur á móti.'], // CHECK
       word: 'þyngdarpunktur',                       // CHECK  "centre of gravity"
+      b2: {                                         // band 2: the guess is a count
+        ask: 'Hvað þarf hann margar rafhlöður?',    // CHECK  "how many batteries does it need?" (it has one; it takes three)
+        choices: { n1: 'Eina', n2: 'Tvær', n3: 'Þrjár' }, // CHECK
+      },
     },
     's6-mine': {
       title: 'Vélmennið mitt',                      // CHECK  "my robot"
       hook: 'Veifaðu – eða ýttu kassa á svörtu línuna!', // CHECK  band 1: "wave – or push a crate onto the black line!"
-      hookBoth: 'Veifaðu – og ýttu kassa á svörtu línuna!', // CHECK  band 2+: both
+      b2: { hook: 'Veifaðu – og ýttu kassa á svörtu línuna!' }, // CHECK  band 2+: both
       hints: ['Veifaðu: armur upp, niður og upp!', 'Svarta línan er á gólfinu.', 'Ýttu kassanum með vélmenninu!'], // CHECK
       done: 'Þú smíðaðir þetta sjálfur!',           // CHECK  "you built this yourself!"
       why: ['Þú smíðaðir þetta sjálfur!', 'Servó, armur, snúra og jafnvægi.'], // CHECK

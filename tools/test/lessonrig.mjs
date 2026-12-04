@@ -15,7 +15,7 @@ import { addToys } from '../../src/sim/toys.js';
 import { createPower } from '../../src/sim/power.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { createBench } from '../../src/workshop/bench.js';
-import { addPart, removePart, addWire, freeSockets } from '../../src/workshop/edit.js';
+import { addPart, removePart, addWire, freeSockets, mirrorPart } from '../../src/workshop/edit.js';
 import { robotFacts } from '../../src/workshop/facts.js';
 import { freshState } from '../../src/core/save.js';
 import { createLesson } from '../../src/learn/engine.js';
@@ -32,7 +32,7 @@ const HAND_SPIN = 0.5;                                     // the turn buttons' 
  */
 export function setUp(record, { his = starterRobot(), band = 1, unasked = false } = {}) {
   const game = { state: freshState(), persist() {} };
-  game.state.robots = his.id === 'starter' ? [] : [his];
+  game.state.robots = [his];
   const shop = { showRobot: r => buildRobot(r, () => {}), assemble: () => null };
   const bench = createBench({ game, shop, calm: () => true });
   const said = [], out = { bench, said, done: null, record, visit: null };
@@ -48,11 +48,11 @@ export function setUp(record, { his = starterRobot(), band = 1, unasked = false 
     out.lesson.edit({ why, before, after: built.robot, facts: robotFacts(built) });
     before = built.robot;
   });
-  const { robot, lent } = lessonRobot(record.stage, bench.robot, r => buildRobot(r, () => {}));
+  const { robot, lent } = lessonRobot(out.lesson.record.stage, bench.robot, r => buildRobot(r, () => {}));
   if (lent) bench.lend(robot);
   before = bench.robot;
   out.lesson.begin();
-  if (record.predict) out.lesson.choose(record.predict.choose[0]);
+  if (out.lesson.record.predict) out.lesson.choose(out.lesson.record.predict.choose[0]);
   return out;
 }
 
@@ -61,7 +61,7 @@ export function setUp(record, { his = starterRobot(), band = 1, unasked = false 
  * look, run(seconds, input), tool() }. input: { forward, turn, arm, claw } like the buttons (−1, 0, 1).
  */
 export async function hallVisit(setup) {
-  const { bench, lesson, record } = setup;
+  const { bench, lesson } = setup;
   const w = await createWorld();
   w.addStatics(LAYOUT.statics);
   const built = buildRobot(bench.robot, () => {});
@@ -69,7 +69,7 @@ export async function hallVisit(setup) {
   const bot = addRobot(w, built, spawn);
   const limbs = createLimbs(bot, built, STEP);
   const toys = addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
-  const staged = stageToys(record.stage.toys ?? [], built, spawn, LAYOUT.toys, standingHeight);
+  const staged = stageToys(lesson.record.stage.toys ?? [], built, spawn, LAYOUT.toys, standingHeight);
   toys.tidy(staged);
   const grab = createGrab(w, bot, built, limbs, toys.list);
   const power = createPower(built.robot);
@@ -106,18 +106,20 @@ export async function hallVisit(setup) {
 }
 
 /**
- * Play a lesson's `solve` script (LEARNING §2: a record's scripted solution) – or another script – on a set-up lesson.
+ * Play a lesson's `solve` script (LEARNING §2: a record's scripted solution, its band's own when it has one) – or
+ * another script – on a set-up lesson.
  * Steps: ['add', part, n?, socket?] (on the first free socket when none is given) · ['remove'] (the part added last)
+ * · ['mirror'] (Spegla on the part added last)
  * · ['undo'] · ['wire', from, to] · ['hall'] (a new visit) · ['hold', 'arm' | 'claw' | 'forward' | 'turn', dir, s] ·
  * ['creep'] (forward until the ring says "close now", at most 6 s) · ['lift'] (claw open, arm down, close, arm up)
  * · ['push'] (S6: steer the crate onto the taped line) · ['drive', forward, turn, s].
  */
-export async function play(setup, script = setup.record.solve) {
+export async function play(setup, script = setup.lesson.record.solve) {
   let hall = null, last = null;
   const leave = () => { hall?.leave(); hall = null; };
   for (const [what, ...args] of script) {
     if (what === 'hall') { leave(); hall = await hallVisit(setup); continue; }
-    if (['add', 'remove', 'undo', 'wire'].includes(what)) leave();     // back in the workshop
+    if (['add', 'remove', 'undo', 'wire', 'mirror'].includes(what)) leave();     // back in the workshop
     const robot = setup.bench.robot;
     if (what === 'add') {
       const [part, n, socket] = args, spot = n ? { n, socket } : freeSockets(robot).find(f => addPart(robot, { part, on: [f.n, f.socket] }).n !== null);
@@ -127,6 +129,7 @@ export async function play(setup, script = setup.record.solve) {
     } else if (what === 'remove') setup.bench.change(removePart(robot, last).robot);
     else if (what === 'undo') setup.bench.undo();
     else if (what === 'wire') setup.bench.change(addWire(robot, args[0], args[1]));
+    else if (what === 'mirror') setup.bench.change(mirrorPart(robot, last).robot);
     else if (what === 'hold') hall.run(args[2], { [args[0]]: args[1] }, true);
     else if (what === 'drive') hall.run(args[2], { forward: args[0], turn: args[1] }, true);
     else if (what === 'creep') {

@@ -128,8 +128,8 @@ type LessonToy = { kind: string; at: 'tool' | number[]; height?: number; ahead?:
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
   stage: { place: string; robot: string; needs?: string; toys?: LessonToy[] };
-  predict?: { choose: string[]; answer: string };
-  steps?: number; tipped?: boolean; hook?: string;
+  predict?: { choose: string[]; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
+  steps?: number; tipped?: boolean; words?: string;
   done: any;
   hints: (string | { borrow: string })[];
   why: { anim: string };
@@ -138,17 +138,17 @@ type LessonRecord = {
 };
 
 /** What the lesson engine tells the game when a lesson is done (src/learn/engine.js). */
-type LessonResult = { hints: number; visits: number; guess: string };
+type LessonResult = { hints: number; visits: number; guess: string; result: string | number };
 
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
-type Look = {
-  tick: number; up: number;
+type HallLook = {
+  tick: number; up: number; x: number; z: number;
   toys: { kind: string; x: number; y: number; z: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
 };
 
 /** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
-type Check = { readonly done: boolean; readonly progress: number; edit(e: any): void; visit(): void; see(look: Look): void };
+type Check = { readonly done: boolean; readonly progress: number; readonly result: number; edit(e: any): void; visit(): void; see(look: HallLook): void };
 
 /**
  * One day of the play diary (src/core/diary.js): the date ('2026-12-02') and its notes – per 'kind:detail', how many

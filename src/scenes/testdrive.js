@@ -196,7 +196,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const gripAt = new Vector3(), shellPose = new Object3D();
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0 });   // (power is made below; read only in steps)
-  /** @type {{ toys: LessonToy[], see: (look: Look) => void } | null} */
+  /** @type {{ toys: LessonToy[], see: (look: HallLook) => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
   let staged = [];
@@ -787,7 +787,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     /**
      * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
      * out where it needs them – every other toy back in its place – and it sees a look after every physics step.
-     * @param {{ toys: LessonToy[], see: (look: Look) => void } | null} watch
+     * @param {{ toys: LessonToy[], see: (look: HallLook) => void } | null} watch
      */
     teach(watch) {
       lesson = watch;

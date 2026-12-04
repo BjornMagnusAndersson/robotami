@@ -16,7 +16,13 @@
        | 'starter' | 'example:<key>' – src/learn/stage.js EXAMPLES),
        needs ('lift': his robot must pick things up, else Hannes lends
        the starter), toys: [{ kind, at: 'tool' | [x, z], height, ahead }] },
-     predict: { choose: [ids], answer } – a one-tap guess (never wrong),
+     predict: { choose: [ids], answer?, ranges?, pictures?, result } – a
+       one-tap guess (never wrong); result: how what happened is told for
+       the notebook (src/learn/engine.js RESULTS); ranges: which measured
+       results each choice stands for; pictures: what a numbered choice
+       ('n3') shows three of,
+     words: the band's own lines (T.lessons[id][words]), each falling back
+       on the lesson's,
      steps: how many progress lines the check has (T.lessons[id].steps),
      tipped: true – Hannes says T.lessons[id].tipped when it falls over,
      done: the check (src/learn/checks.js),
@@ -38,12 +44,14 @@ export const SMIDJAN = [
     done: { check: 'built' },
     hints: ['say', 'say', 'say'],
     why: { anim: 'snap' },
+    // band 3 (LEARNING: bands 1–2 are the same): the part and its mirror twin (Spegla)
+    levels: { 3: { words: 'b3', done: { all: [{ check: 'built' }, { check: 'pair' }] }, solve: [['add', 'mover-wheel', 1, 'left'], ['mirror'], ['remove'], ['undo']] } },
     solve: [['add', 'mover-wheel'], ['remove'], ['undo']],
   },
   {
     id: 's2-servo', chapter: 'smidjan', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'axis', icon: 'arm',
     stage: { place: 'build', robot: 'example:diskArm' },
-    predict: { choose: ['out', 'side'], answer: 'side' },
+    predict: { choose: ['out', 'side'], answer: 'side', result: 'answer' },
     steps: 1,
     done: { check: 'armMoved', rise: 2 },
     hints: ['say', 'say', 'say'],
@@ -56,6 +64,13 @@ export const SMIDJAN = [
     done: { check: 'lifted', kind: 'pin', rise: 2 },
     hints: ['say', 'say', 'say'],
     why: { anim: 'grip' },
+    // band 2: the pin stands 3 units further on – he drives to it, creeping once it glows
+    levels: {
+      2: {
+        words: 'b2', stage: { place: 'hall', robot: 'his', needs: 'lift', toys: [{ kind: 'pin', at: 'tool', height: 2, ahead: 3 }] },
+        solve: [['hall'], ['hold', 'claw', 1, 0.6], ['hold', 'arm', -1, 1.1], ['creep'], ['hold', 'claw', -1, 1], ['hold', 'arm', 1, 2.5]],
+      },
+    },
     solve: [['hall'], ['hold', 'claw', 1, 0.6], ['hold', 'arm', -1, 2.5], ['hold', 'claw', -1, 1], ['hold', 'arm', 1, 2.5]],
   },
   {
@@ -65,16 +80,31 @@ export const SMIDJAN = [
     done: { check: 'armMoved', rise: 1 },
     hints: ['say', 'say', 'say'],
     why: { anim: 'pulse' },
+    // band 3 (LEARNING: bands 1–2 are the same): the servo and the claw both without a wire
+    levels: {
+      3: {
+        words: 'b3', stage: { place: 'wires', robot: 'example:noWires' },
+        done: { all: [{ check: 'wired' }, { check: 'armMoved', rise: 1 }] },
+        solve: [['wire', 3, 4], ['wire', 3, 6], ['hall'], ['hold', 'arm', -1, 1.5]],
+      },
+    },
     solve: [['wire', 3, 4], ['hall'], ['hold', 'arm', -1, 1.5]],
   },
   {
     id: 's5-tip', chapter: 'smidjan', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'balance', icon: 'lean',
     stage: { place: 'hall', robot: 'example:longReach', toys: [{ kind: 'crate', at: 'tool', height: 1.2 }] },
-    predict: { choose: ['stays', 'tips'], answer: 'tips' },
+    predict: { choose: ['stays', 'tips'], result: 'tipped' },
     tipped: true,
     done: { check: 'holdUp', kind: 'crate', rise: 2, seconds: 5 },
     hints: ['say', 'say', { borrow: 'counterweight' }],
     why: { anim: 'seesaw' },
+    // band 2: he guesses how many batteries it needs in all (it has one; it takes three – one more is not enough)
+    levels: {
+      2: {
+        words: 'b2',
+        predict: { choose: ['n1', 'n2', 'n3'], ranges: { n1: [1, 1], n2: [2, 2], n3: [3, 9] }, pictures: 'battery', result: 'sources' },
+      },
+    },
     solve: [['hall'], ['lift'], ['add', 'power-aa', 1, 'right'], ['add', 'power-aa', 2, 'right'], ['hall'], ['lift']],
   },
   {
@@ -83,7 +113,7 @@ export const SMIDJAN = [
     done: { any: [{ check: 'wave', swings: 2, size: 1 }, { check: 'delivered', kind: 'crate', near: 1.5 }] },
     hints: ['say', 'say', 'say'],
     why: { anim: 'combine' },
-    levels: { 2: { hook: 'hookBoth', done: { all: [{ check: 'wave', swings: 2, size: 1 }, { check: 'delivered', kind: 'crate', near: 1.5 }] } } },
+    levels: { 2: { words: 'b2', done: { all: [{ check: 'wave', swings: 2, size: 1 }, { check: 'delivered', kind: 'crate', near: 1.5 }] } } },
     solve: [['hall'], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['push']],
   },
 ];
