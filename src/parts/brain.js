@@ -32,7 +32,7 @@ const FACE_UP = 0.2;                       // the port lights lean back this muc
  */
 function portLights(count, used, span, h, paint) {
   const g = new Group(), pitch = span / count, lit = glow(CYAN, 3), dark = glass();
-  g.name = 'portLights';                   // (the tests count them; the robot's build glues them like any piece)
+  g.name = 'portLights';                   // found by this name (tools/test/portlights.test.mjs counts the lit ones)
   g.add(box(span + pitch * 0.3, h + 0.08, 0.06, paint.metal));
   for (let i = 0; i < count; i++) g.add(at(box(pitch * 0.62, h, 0.08, i < used ? lit : dark), (i + 0.5) * pitch - span / 2, 0, 0.03));
   return g;
@@ -40,7 +40,7 @@ function portLights(count, used, span, h, paint) {
 
 /**
  * Put port lights on the middle of a brow's front (brow = its middle, its lean forward, its depth), a little out of it
- * and leaning back (FACE_UP), so they face him from the pad and the hall alike.
+ * and leaning back (FACE_UP), so they face him on the pad.
  * @param {import('three/webgpu').Object3D} lights
  * @param {{ pos: number[], tilt: number, depth: number }} brow
  */
