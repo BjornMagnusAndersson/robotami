@@ -1,9 +1,9 @@
 // @ts-check
 /* ---------------------------------------------------------------
    His progress through the course, in the save (state.learning):
-     lessons: { [lesson id]: { t, d, s } }  t = times he started it,
-              d = the day he first finished it ('YYYY-MM-DD', '' = not
-              yet), s = times he skipped it
+     lessons: { [lesson id]: { t, d } }  t = times he played it to
+              the end, d = the day he first finished it ('YYYY-MM-DD')
+              (a lesson he stopped leaves no mark: src/learn/session.js)
      bands:   { [math area]: 1–5 }  his band per area (LEARNING §5;
               none yet = band 1 – the climb comes with later lessons)
      pages:   the lab notebook (Rannsóknabók): one page per guess he
@@ -39,7 +39,7 @@ export function cleanLearning(d) {
   if (d.lessons && typeof d.lessons === 'object' && !Array.isArray(d.lessons)) {
     for (const [id, e] of Object.entries(d.lessons).slice(0, MAX_LESSONS)) {
       if (!ID.test(id) || !e || typeof e !== 'object') continue;
-      out.lessons[id] = { t: count(e.t), d: typeof e.d === 'string' && DAY.test(e.d) ? e.d : '', s: count(e.s) };
+      out.lessons[id] = { t: count(e.t), d: typeof e.d === 'string' && DAY.test(e.d) ? e.d : '' };
     }
   }
   if (Array.isArray(d.pages)) {
@@ -55,20 +55,17 @@ export function cleanLearning(d) {
   return out;
 }
 
-/** The entry of lesson `id` (made when he first meets it). @param {Learning} learning @param {string} id */
-const entryOf = (learning, id) => (learning.lessons[id] ??= { t: 0, d: '', s: 0 });
-
-/** He started lesson `id`. @param {Learning} learning @param {string} id */
-export function started(learning, id) { entryOf(learning, id).t++; }
-
-/** He finished lesson `id` on `day` ('YYYY-MM-DD'): the first finish is kept. @param {Learning} learning @param {string} id @param {string} day */
+/**
+ * He finished lesson `id` on `day` ('YYYY-MM-DD'): counted, and the day of the first finish kept.
+ * @param {Learning} learning
+ * @param {string} id
+ * @param {string} day
+ */
 export function finished(learning, id, day) {
-  const e = entryOf(learning, id);
+  const e = (learning.lessons[id] ??= { t: 0, d: '' });
+  e.t++;
   e.d ||= day;
 }
-
-/** He skipped lesson `id`. @param {Learning} learning @param {string} id */
-export function skipped(learning, id) { entryOf(learning, id).s++; }
 
 /**
  * A page for the notebook: his guess `g` in lesson `l` on day `d` and what happened `r` (only the last MAX_PAGES are

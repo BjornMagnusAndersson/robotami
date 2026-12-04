@@ -2,8 +2,10 @@
 /* ---------------------------------------------------------------
    What a lesson sees in the test hall: one "look" after every physics
    step, read from the real game state – the robot (how upright it
-   stands, where on the floor), every toy (where it is, whether a claw holds it, how high
-   its middle is when it stands on the floor) and every servo (whether
+   stands, where on the floor), its claws (how far open, and whether a
+   toy is in a claw's mouth – closing now would catch it), every toy
+   (where it is, whether a claw holds it, how high its middle is when
+   it stands on the floor) and every servo (whether
    it has power, and how high its tip is: the piece it carries farthest
    from its axis – the end of the arm, the claw – measured in the
    robot's own frame, so driving over the hill or leaning doesn't count
@@ -54,6 +56,8 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
     tick: 0,
     up: 1,                                        // how upright the robot stands: 1 = upright, 0 = on its side
     x: 0, z: 0,                                   // where its main body is over the floor (the hall's squares meter follows the same point)
+    claw: 0,                                      // how far its most open claw is open: 0 closed … 1 all the way (as told by the buttons, on its power)
+    ready: false,                                 // a toy is in a claw's mouth: closing now catches it (src/sim/grab.js)
     toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, held: false, base: standingHeight(toy) })),
     servos: servos.map(s => ({ n: s.n, powered: false, height: 0 })),   // height: of its tip (see the top)
   };
@@ -75,6 +79,9 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
       const r = bot.main.rotation(), t = bot.main.translation();
       look.up = 1 - 2 * (r.x * r.x + r.z * r.z);
       look.x = t.x; look.z = t.z;
+      look.claw = 0;
+      for (const j of limbs.joints.claw) if (j.span) look.claw = Math.max(look.claw, j.at / j.span);
+      look.ready = !!grab?.ready;
       held.clear();
       for (const tool of grab?.tools ?? []) if (tool.joint) held.add(tool.held);
       toys.forEach(({ body }, i) => {

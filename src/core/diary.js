@@ -473,11 +473,11 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
     tried(kind) { tell(l => l.tried(kind)); },
 
     /**
-     * He finished lesson `id` of the course, whose idea is `idea` (src/learn/lessons/): how many hints he had and
-     * visits to the hall it took (the learning watcher's lesson()).
+     * He finished lesson `id` of the course, whose idea is `idea` (src/learn/lessons/): how many visits to the hall it
+     * took (the learning watcher's lesson()).
      * @param {string} idea
      * @param {string} id
-     * @param {{ hints: number, visits: number }} result
+     * @param {{ visits: number }} result
      */
     lesson(idea, id, result) { tell(l => l.lesson(idea, id, result)); },
 

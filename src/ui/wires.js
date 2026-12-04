@@ -21,6 +21,9 @@
    when the robot has no power source at all (nothing to wire from),
    says a battery goes on first, pointing at "Búið" (the way out to
    the build screen).
+   In a lesson (the gate, src/learn/allow.js) only the ports of the
+   wire its step lays are awake – the other rings sleep – and wires
+   can't be pulled out.
    The page shows the robot's wire count (#wires[data-wires]) and each
    port ring's part, kind and wire count (data-n, data-kind, data-wired).
    Styles in wires.css.
@@ -40,6 +43,7 @@ import { createBurst } from '../gfx/burst.js';
 import { span } from '../parts/wires.js';
 import { poweredParts, needsPower, needsBattery } from '../sim/power.js';
 import { pointAt } from './hannes.js';
+import { allow } from '../learn/allow.js';
 
 const TAP_PX = 12, TAP_MS = 500;       // a finger that moves less and lifts sooner than this tapped
 const HIT = 48;                        // a finger this close (pixels) to a port's middle is on it (its ring is 96 wide)
@@ -59,6 +63,7 @@ const UP = new Vector3(0, 1, 0);
  */
 export function createWiring({ bench, shop, camera, orbit, hannes, modes, row }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'wireOpen' });
+  openButton.dataset.allow = 'wires';
   row.querySelector('#paintOpen').before(openButton);
   const layer = Object.assign(document.createElement('div'), { id: 'wires', hidden: true });
   const unplug = Object.assign(document.createElement('button'), { id: 'unplug', hidden: true, innerHTML: iconSvg('unplug') + T.unplug });
@@ -74,7 +79,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
 
   let open = false;
   let cables = null, ports = null;     // the robot's cables and port markers as drawn now (made again with the robot)
-  let rings = [];                      // per port: { n, kind, el, pos, dir (robot space), x, y (screen), seen }
+  let rings = [];                      // per port: { n, kind, el, pos, dir (robot space), x, y (screen), seen, asleep }
   let chosen = null;                   // the ring tapped first (tap-tap), or null
   let picked = null;                   // the wire whose "Taka úr sambandi" button shows: { from, to, i }, or null
   let press = null;                    // a finger down on a ring: { ring, x, y }
@@ -122,7 +127,6 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     cables = createWires(built);
     ports = createPorts(built);
     const missing = unwired();
-    ports.set(open, missing);
     drawn = !shop.assembling;
     cables.show(drawn); ports.show(drawn);
     layer.dataset.wires = built.robot.wires.length;
@@ -135,7 +139,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
       el.classList.toggle('dead', missing.has(n));
       unplug.before(el);
       const ring = {
-        n, kind, el, x: 0, y: 0, seen: false,
+        n, kind, el, x: 0, y: 0, seen: false, asleep: false,
         pos: new Vector3(...part.def.port).applyMatrix4(part.matrix), dir: new Vector3(...part.def.portDir).transformDirection(part.matrix),
       };
       place(ring);                       // on its port at once: the next frame may be slow, and a finger may come first
@@ -147,7 +151,19 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     if (press) { const ring = again(press.ring); press = ring && { ...press, ring }; }
     chosen?.el.classList.add('chosen');
     pick(null);
+    wake();
     if (open) xray(true);
+  }
+
+  /** Each port ring sleeps or wakes as the lesson gate says (a sleeping ring is out and deaf); a chosen ring that sleeps now is let go. */
+  function wake() {
+    ports.set(open, unwired(), allow.port);
+    for (const r of rings) {
+      r.asleep = !allow.port(r.n, r.kind);
+      r.el.classList.toggle('asleep', r.asleep);
+    }
+    if (chosen?.asleep) choose(null);
+    if (!allow.unplug) pick(null);
   }
 
   /** The ring of the same port as ring r among the rings made now (after the robot was built again), or null. */
@@ -184,19 +200,20 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     let best = null, near = reach;
     for (const r of rings) {
       const d = Math.hypot(r.x - x, r.y - y);
-      if (r.seen && d < near && (!kind || r.kind === kind)) { best = r; near = d; }
+      if (r.seen && !r.asleep && d < near && (!kind || r.kind === kind)) { best = r; near = d; }
     }
     return best;
   }
 
   /**
-   * Lay a wire between two rings (one gold, one cyan; in either order). Returns true when a new wire was laid: then it
-   * zaps, sparks fly at the plug, the part lights up and – the first time – Hannes cheers.
+   * Lay a wire between two rings (one gold, one cyan; in either order) – in a lesson only the wire its step lays.
+   * Returns true when a new wire was laid: then it zaps, sparks fly at the plug, the part lights up and – the first
+   * time – Hannes cheers.
    */
   function connect(a, b) {
     const [source, part] = a.kind === 'out' ? [a, b] : [b, a];
     const next = addWire(bench.robot, source.n, part.n);
-    if (next === bench.robot) return false;
+    if (next === bench.robot || !allow.wire(source.n, part.n)) return false;
     bench.change(next);
     feel('zap');
     lightUp(part.n);
@@ -231,8 +248,8 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     if (chosen) { choose(null); sameKind(); return; }
     choose(ring);
     play('beep');
-    // a cyan port with a wire in it: the newest of its wires can be pulled out
-    pick(ring.kind === 'in' ? wires().findLast(w => w.to === ring.n) ?? null : null);
+    // a cyan port with a wire in it: the newest of its wires can be pulled out (when wires may be pulled out)
+    pick(ring.kind === 'in' && allow.unplug ? wires().findLast(w => w.to === ring.n) ?? null : null);
   }
 
   /** Where screen point (x, y) is in the robot's space, on the flat sheet facing the camera through robot-space point p. */
@@ -244,10 +261,10 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     return ray.ray.intersectPlane(plane, out) ? group.worldToLocal(out) : out.copy(p);
   }
 
-  /** Start laying a cable from a ring (or, from a cyan ring with a wire in it, pick that wire's plug up). */
+  /** Start laying a cable from a ring (or, from a cyan ring with a wire in it, pick that wire's plug up – when wires may be pulled out). */
   function startDrag(ring) {
     choose(null);
-    const plugged = ring.kind === 'in' ? wires().findLast(w => w.to === ring.n) : null;
+    const plugged = ring.kind === 'in' && allow.unplug ? wires().findLast(w => w.to === ring.n) : null;
     const start = plugged ? rings.find(r => r.n === plugged.from && r.kind === 'out') : ring;
     const cable = createLooseCable();
     bench.built.group.add(cable.group);
@@ -316,8 +333,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     shop.turn(!on);
     xray(on);
     setCableLit(on);
-    const missing = unwired();
-    ports.set(on, missing);
+    ports.set(on, unwired(), allow.port);
     choose(null);
     pick(null);
     if (!on) { if (drag) endDrag(false, 0, 0); return; }
@@ -383,13 +399,14 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     if (!open || !touch || !e.isPrimary || Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > TAP_PX || e.timeStamp - touch.time > TAP_MS) return;
     finger.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     ray.setFromCamera(finger, camera);
-    const hit = ray.intersectObject(bench.built.group, true).find(h => wireOf(h) !== null);
+    const hit = allow.unplug ? ray.intersectObject(bench.built.group, true).find(h => wireOf(h) !== null) : null;
     choose(null);
     pick(hit ? wires()[wireOf(hit)] : null);
     if (hit) play('beep');
   });
 
   bench.onChange(dress);
+  allow.onChange(wake);
   dress(bench.built);
   openButton.innerHTML = iconSvg('plug') + T.wires;
 

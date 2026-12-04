@@ -256,7 +256,7 @@ async function boot() {
   const wish = createWish({ game, hannes, bench, calm });
 
   // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
-  const course = createCourse({ game, bench, hannes, modes, build, wiring, place: () => (here === places.shop ? 'shop' : 'hall'), go, cover, again });
+  const course = createCourse({ game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : 'hall'), go, cover });
 
   // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken from calm, with a fresh
   // explanation or nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the
@@ -404,13 +404,13 @@ async function boot() {
     moving = true;
     veilAt(0);
     await veil(true, T.placeNames[name]);
-    whileCovered?.();
+    modes.close();                           // leaving the shop: painting, building, wiring or the garage closes
+    whileCovered?.();                        // (after it: a lesson may open the screen its step needs)
     places[name] ??= await openHall();
     const next = places[name];
     if (next?.physics) await freshDrive(next);
     if (next) {
-      if (here.drive) { here.drive.leave(); course.left(); }
-      modes.close();                         // leaving the shop: painting, building, wiring or the garage closes
+      here.drive?.leave();
       diary.closed(document.body.dataset.place);
       diary.opened(name);
       here = next;
@@ -439,20 +439,6 @@ async function boot() {
     veilAt(1);
     await veil(true, name);
     fn();
-    await frames(2);
-    await veil(false);
-    moving = false;
-  }
-
-  /** In the hall: its test drive made again, behind the wipe, with the robot on the workbench now (a lesson lent it a kit). */
-  async function again() {
-    if (here !== places.hall || moving) return;
-    moving = true;
-    await veil(true, T.placeNames.hall);
-    here.drive.leave();
-    await freshDrive(here);
-    here.drive.teach(course.hall());
-    here.drive.enter();
     await frames(2);
     await veil(false);
     moving = false;

@@ -423,15 +423,16 @@ export function createLearner({ mind, line, now }) {
 
     /**
      * He finished lesson `id` (src/learn/lessons/), whose idea is `idea`: the idea is met and solved today (its check saw
-     * him do it), and today's line gets [idea, 'lesson', id, visits, 'h' when he had a hint].
+     * him do it), and today's line gets [idea, 'lesson', id, visits]. A lesson is a guided path (Hannes leads every
+     * step), so it never carries a hint flag: the report says he finished it, never that he found it out himself.
      * @param {string} idea
      * @param {string} id
-     * @param {{ hints: number, visits: number }} result
+     * @param {{ visits: number }} result
      */
-    lesson(idea, id, { hints, visits }) {
+    lesson(idea, id, { visits }) {
       stage(idea, 0);
       stage(idea, 1);
-      entry(idea, 'lesson', id, visits, hints ? 'h' : '');
+      entry(idea, 'lesson', id, visits);
     },
   });
 }

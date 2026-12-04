@@ -1,20 +1,28 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   The check library (LEARNING §2): how the game sees that a lesson is
-   done – always from real game state, never from a button he presses.
-   A lesson's `done` names a check and its numbers (data):
-     { check: 'built' }                              a part put on, one taken off, and undo brought one back
+   The check library (LEARNING §2): how the game sees that a lesson
+   step is done – always from real game state, never from a button he
+   presses. A step's `done` names a check and its numbers (data):
+   in the workshop (every change of the robot on the workbench)
+     { check: 'added', part }                        a change put a part `part` on
+     { check: 'removed', part }                      a change took a part `part` off
+     { check: 'undone' }                             an undo brought a part back
+     { check: 'pair' }                               a part with its mirror twin on the other side (Spegla)
+     { check: 'wire', from, to }                     the robot has the wire from part `from` to part `to`
+   in the test hall (a look after every physics step)
+     { check: 'visited' }                            he went into the test hall (pressed Prófa)
+     { check: 'clawOpen', open }                     a claw with power is open at least `open` (0–1) of its way
+     { check: 'inReach' }                            a toy is in a claw's mouth (closing now would catch it)
+     { check: 'holding', kind }                      a claw holds a toy of `kind`
      { check: 'armMoved', rise }                     a servo with power moved its load at least `rise` up or down
      { check: 'lifted', kind, rise }                 a claw holds a toy of `kind` at least `rise` above where it stands
      { check: 'holdUp', kind, rise, seconds }        …and holds it so for `seconds` with the robot upright
+     { check: 'tipped' }                             the robot lies on its side (fell over) for a moment
      { check: 'delivered', kind, near }              a toy of `kind` rests on the taped line (within `near` of it)
      { check: 'wave', swings, size }                 a servo swung its tip up and down: `swings` turns of at least `size`
-     { check: 'pair' }                               a part with its mirror twin on the other side (Spegla)
-     { check: 'wired' }                              every part that uses power gets it (a wire from a source)
      { check: 'travelled', min }                     the robot drove at least `min` squares and stopped
      { check: 'timed', z }                           the robot drove from where it stood over the line at `z`
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
-     { any: [ … ] } / { all: [ … ] }                 one of them / every one of them (each remembered once seen)
    A check hears two things: edit({ why, before, after, facts }) – the
    robot on the workbench was changed ('change'), undone ('undo') or
    put there ('show'); facts = its facts (src/workshop/facts.js) – and
@@ -22,10 +30,9 @@
    (src/learn/look.js); visit() starts a new visit to the hall. Its
    `done` turns true once and stays so. Sizes are in units (1 square = 2
    units); time is counted in physics steps (60 a second), never read
-   from a clock. `progress` (0, 1, 2 …) grows as the steps before done
-   are seen; the lesson says a line for each (its record's `steps`).
-   A measuring check also has a `result` once done (squares driven,
-   whole seconds, pins down): the notebook keeps it beside his guess.
+   from a clock. A measuring check also has a `result` once done
+   (squares driven, whole seconds, pins down): the notebook keeps it
+   beside his guess.
    --------------------------------------------------------------- */
 import { LAYOUT } from '../scenes/hall.js';
 import { STEP } from '../sim/world.js';
@@ -38,6 +45,10 @@ const STILL = { ticks: 60, move: 0.004 };   // standing still: moving less than 
 const SETTLED = 90;                // pins down: the count unchanged and the robot still this many steps (1½ s)
 const DOWN = 0.5;                  // a pin whose middle is this much lower than when it stands has fallen
 const STARTED = 1;                 // timed: the clock starts once the robot is this far (units) from where it stood
+const TIPPED = { up: 0.35, ticks: 60 };   // fell over: this little upright (on its side) for this many steps in a row (1 s)
+
+/** How many parts of kind `part` a saved robot has. */
+const count = (robot, part) => robot.parts.filter(p => p?.part === part).length;
 
 /**
  * How far point (x, z) is from the taped line (a rounded rectangle loop on the floor: LAYOUT.tape), in units.
@@ -51,7 +62,7 @@ export function fromTape(x, z) {
 }
 
 /** A check that hears nothing (the base of the others): it is done when its own test says so. */
-const quiet = () => ({ done: false, progress: 0, result: 0, edit(_) {}, visit() {}, see(_) {} });
+const quiet = () => ({ done: false, result: 0, edit(_) {}, visit() {}, see(_) {} });
 
 /**
  * Follows the robot over the floor during a visit (the look's x, z): returns { visit(), see(look), path (units
@@ -99,20 +110,86 @@ function spans() {
 
 /** The checks by name: each makes a fresh check from its numbers (see the top of this file). */
 export const CHECKS = {
-  /** A part put on, a part taken off, and an undo that brought a part back after one was taken off (in the workshop). */
-  built: () => {
-    const seen = { on: false, off: false, back: false };
+  /** A change put a part `part` on. */
+  added: ({ part }) => {
+    let done = false;
     return {
       ...quiet(),
-      get done() { return seen.on && seen.off && seen.back; },
-      /** 1 once a part went on, 2 once one also came off. */
-      get progress() { return seen.on ? (seen.off ? 2 : 1) : 0; },
-      /** A change put a part on or took one off; an undo brought one back. */
-      edit({ why, before, after }) {
-        const more = after.parts.length - before.parts.length;
-        if (why === 'change' && more > 0) seen.on = true;
-        if (why === 'change' && more < 0) seen.off = true;
-        if (why === 'undo' && more > 0 && seen.off) seen.back = true;
+      get done() { return done; },
+      /** Done when a change brings a part of that kind that wasn't there. */
+      edit({ why, before, after }) { done ||= why === 'change' && count(after, part) > count(before, part); },
+    };
+  },
+
+  /** A change took a part `part` off. */
+  removed: ({ part }) => {
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      /** Done when a change leaves fewer parts of that kind. */
+      edit({ why, before, after }) { done ||= why === 'change' && count(after, part) < count(before, part); },
+    };
+  },
+
+  /** An undo brought a part back. */
+  undone: () => {
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      /** Done when an undo leaves more parts than before it. */
+      edit({ why, before, after }) { done ||= why === 'undo' && after.parts.length > before.parts.length; },
+    };
+  },
+
+  /** The robot has the power wire from part `from` to part `to`. */
+  wire: ({ from, to }) => {
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      /** Done once the robot after a change has that wire. */
+      edit({ after }) { done ||= (after.wires ?? []).some(w => w?.from === from && w?.to === to); },
+    };
+  },
+
+  /** He went into the test hall. */
+  visited: () => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** A visit begins: done. */ visit() { done = true; } };
+  },
+
+  /** A claw with power is open at least `open` of its way (the open button held long enough). */
+  clawOpen: ({ open = 0.5 }) => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** Done once a claw is open far enough. */ see(look) { done ||= look.claw >= open; } };
+  },
+
+  /** A toy is in a claw's mouth: closing the claw now would catch it (the ring round it is green). */
+  inReach: () => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** Done once a toy is in a claw's mouth. */ see(look) { done ||= look.ready; } };
+  },
+
+  /** A claw holds a toy of `kind`. */
+  holding: ({ kind }) => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** Done once a toy of its kind is held. */ see(look) { done ||= look.toys.some(t => t.kind === kind && t.held); } };
+  },
+
+  /** The robot lies on its side (how upright it stands under `up`) for `ticks` steps in a row: it fell over. */
+  tipped: ({ up = TIPPED.up, ticks = TIPPED.ticks }) => {
+    let lying = 0, done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      /** A new visit: it stands again. */
+      visit() { lying = 0; },
+      /** Count the steps in a row it lies. */
+      see(look) {
+        lying = look.up < up ? lying + 1 : 0;
+        done ||= lying >= ticks;
       },
     };
   },
@@ -120,16 +197,7 @@ export const CHECKS = {
   /** A servo with power moved what it carries at least `rise` units up or down (in one visit to the hall). */
   armMoved: ({ rise = 2 }) => {
     const s = spans();
-    let ready = 0;
-    return {
-      ...quiet(),
-      get done() { return s.most() >= rise; },
-      /** 1 while the robot on the workbench has a servo that lifts something and has a wire (ready to try in the hall). */
-      get progress() { return ready; },
-      /** Ready when a servo that lifts has a wire. */
-      edit({ facts }) { ready = facts.arms.some(a => a.lifts && !facts.unpowered.includes(a.n)) ? 1 : 0; },
-      visit: s.visit, see: s.see,
-    };
+    return { ...quiet(), get done() { return s.most() >= rise; }, visit: s.visit, see: s.see };
   },
 
   /** A claw holds a toy of `kind` with its middle at least `rise` units above where it stands. */
@@ -223,17 +291,6 @@ Object.assign(CHECKS, {
     };
   },
 
-  /** Every part that uses power gets it: a wire from a source reaches each (the robot's facts). */
-  wired: () => {
-    let done = false;
-    return {
-      ...quiet(),
-      get done() { return done; },
-      /** Wired when no part that uses power is without it. */
-      edit({ facts }) { done ||= facts.users.length > 0 && facts.unpowered.length === 0; },
-    };
-  },
-
   /**
    * The robot drove at least `min` squares in a visit and then stood still: result = the whole squares it drove –
    * counted like the hall's squares meter (which a lesson's visit starts at 0), so the two always agree.
@@ -308,23 +365,11 @@ Object.assign(CHECKS, {
 });
 
 /**
- * Make the check a lesson's `done` describes (see the top): a named check, or any / all of several. Each part keeps
- * what it saw, so "all" may be done one part on one visit and the next on another.
- * @param {any} spec
+ * Make the check a step's `done` describes (see the top).
+ * @param {{ check: string } & Record<string, any>} spec
  * @returns {Check}
  */
 export function makeCheck(spec) {
-  if (spec.any || spec.all) {
-    const parts = (spec.any ?? spec.all).map(makeCheck), every = !!spec.all;
-    return {
-      get done() { return every ? parts.every(p => p.done) : parts.some(p => p.done); },
-      get progress() { return Math.max(...parts.map(p => p.progress)); },
-      get result() { return parts.find(p => p.done)?.result ?? 0; },
-      edit(e) { for (const p of parts) p.edit(e); },
-      visit() { for (const p of parts) p.visit(); },
-      see(look) { for (const p of parts) p.see(look); },
-    };
-  }
   if (!Object.hasOwn(CHECKS, spec.check)) throw new Error(`no check called ${spec.check}`);
   return CHECKS[spec.check](spec);
 }

@@ -119,9 +119,9 @@ const triedOf = l => [...l.new.map(partName), ...(l.robots ? [R.madeRobot] : [])
 /** A finished lesson: [idea, 'lesson', lesson id, …]. */
 const isLesson = e => e[1] === 'lesson';
 
-/** The lessons he finished that day, as one sentence ('' for none): their names, each marked when he had a hint. @param {DayLine} l */
+/** The lessons he finished that day, as one sentence ('' for none): their names. @param {DayLine} l */
 function lessonsOf(l) {
-  const done = l.ep.filter(isLesson).map(e => fill(R.lessonTitle, { title: T.lessons[e[2]]?.title ?? e[2] }) + (flag(e, 'h') ? R.lessonHint : ''));
+  const done = l.ep.filter(isLesson).map(e => fill(R.lessonTitle, { title: T.lessons[e[2]]?.title ?? e[2] }));
   return done.length ? fill(R.lessonsDone, { lessons: andList(done) }) : '';
 }
 

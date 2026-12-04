@@ -3,49 +3,57 @@
    The course on screen (Námsleið, LEARNING.md): the course map, the
    lesson bar, the guess card and the Hvers vegna card. The lessons
    themselves are data (src/learn/lessons/), played by the lesson
-   engine (src/learn/engine.js); this file connects them to the game.
+   engine (src/learn/engine.js) through the session
+   (src/learn/session.js); this file shows them in the game.
    - Námskort (a button in the workshop, top right): the map – a holo
      panel with the chapter's stations on a glowing circuit line, a
      tick on every lesson he finished, the next one glowing gold. A tap
      on a station shows its name and "Byrja" (and, once finished,
      "Hvers vegna?" again).
-   - Byrja: behind the wipe the stage is set (src/learn/stage.js) –
-     Hannes's robot lent to the workbench, or his own; the build screen,
-     wiring or the test hall opens – and Hannes says the hook. A lesson
-     with a guess asks it first on a card with two big pictures.
-   - The lesson bar (round buttons, top right where Námskort was): 💡
-     (the next hint), Næsta (skip to the next lesson) and Hætta (stop).
-     Nothing is lost: his robot comes back as it was, the lesson can be
-     started again any time.
-   - Done: Hannes says the idea; the bar offers "Hvers vegna?" (the card:
-     a small looping drawing, two short lines, Orð dagsins, and – after a
-     guess – its notebook page: his guess beside what happened) and
-     "Búið" (back to the map, with its new tick).
+   - Byrja: behind the wipe (with the lesson's name) the lesson's robot
+     goes on the pad and the first step's place opens; Hannes says the
+     hook.
+   - A lesson is a guided path (D-101): one step at a time, Hannes
+     saying its one line and pointing at the one thing to touch; only
+     what the step needs is awake (the lesson gate, src/learn/allow.js
+     – every gated button sleeps meanwhile, src/ui/asleep.js). When a
+     step is done the next opens by itself – going to the build
+     screen, Víra or the test hall behind the wipe when it happens
+     somewhere else (after a moment, when Hannes has just said what
+     happened). A tap on Hannes says the step again.
+   - The guess card (one tap, two or three big pictures) comes at the
+     start of the step it belongs to; nothing else is awake until he
+     has guessed.
+   - The lesson bar (top right where Námskort was): Hætta – the one way
+     out, always there: the lesson ends, his own robot is back, he is
+     in the workshop with everything open again; nothing is lost and
+     nothing is saved. Once done: "Hvers vegna?" (the card: a small
+     looping drawing, two short lines, Orð dagsins, and – after a guess
+     – its notebook page: his guess beside what happened) and "Flott"
+     (back to the map, with its new tick).
    - Rannsóknabók (on the map): every guess he made, with what happened
      (src/ui/notebook.js).
    - The hall (src/scenes/testdrive.js teach): the lesson's toys are set
-     out and its check gets a look after every physics step.
-   What he did goes to his progress (state.learning, saved) and a
-   finished lesson to Námsferill (diary.lesson). No scores, no timers,
-   nothing locked (P11): every lesson of a chapter is open.
-   Everything is DOM + SVG + CSS (course.css).
+     out, its check gets a look after every physics step, and "start
+     again" goes back to the first step of the visit.
+   No scores, no timers, nothing locked (P11): every lesson of a
+   chapter is open. Everything is DOM + SVG + CSS (course.css).
    --------------------------------------------------------------- */
 import { T, lineOf } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { play } from '../core/sound.js';
-import { diary } from '../core/diary.js';
 import { dayOf } from '../core/learn.js';
-import { CHAPTERS, LESSONS, bandFor, nextLesson } from '../learn/course.js';
-import { createLesson } from '../learn/engine.js';
-import { lessonRobot, BORROW } from '../learn/stage.js';
-import { started, finished, skipped, isDone, noted } from '../learn/progress.js';
+import { CHAPTERS, LESSONS } from '../learn/course.js';
+import { createSession } from '../learn/session.js';
+import { allow } from '../learn/allow.js';
+import { isDone } from '../learn/progress.js';
 import { choicePicture, pictureSvg } from './guesses.js';
 import { createNotebook, pageHtml } from './notebook.js';
-import { buildRobot } from '../parts/build.js';
-import { robotFacts } from '../workshop/facts.js';
+import { pointAt } from './hannes.js';
+import { lull } from './asleep.js';
 
 const W = T.lessons;
-const NUDGE_MS = 45000;                  // the 💡 glows after this long without a step forward (LEARNING §5: ~45 s idle)
+const READ_MS = 2600;                    // a line Hannes has just said (the hook, what happened) stays this long before the step's line
 
 /** A button's inside: an icon and a word. */
 const label = (icon, word) => `${iconSvg(icon)}<span>${word}</span>`;
@@ -77,18 +85,19 @@ const ANIMS = {
 
 /**
  * Build the course's screens and wire them up. game: { state, persist() }; bench: the workbench; hannes: the helper;
- * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open()); place():
- * where he is ('shop' or 'hall'); go(name, whileCovered): go to a place (whileCovered runs behind the wipe); cover(name,
- * fn): the wipe with a name over the screen while fn runs; again(): build the hall's test drive again with the robot
- * on the workbench (a kit lent in the hall). Returns { active, hall(), left(), explain() } (see each).
- * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void }, wiring: { open(): void },
- *   place: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
- *   cover: (name: string, fn: () => void) => Promise<void>, again: () => Promise<void> }} options
+ * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
+ * screen also points at a part: pointAtPart(n)); here(): where he is ('shop' or 'hall'); go(name, whileCovered): go
+ * to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs.
+ * Returns { active, hall(), explain() } (see each).
+ * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
+ *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
+ *   cover: (name: string, fn: () => void) => Promise<void> }} options
  */
-export function createCourse({ game, bench, hannes, modes, build, wiring, place, go, cover, again }) {
+export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover }) {
   /** His progress in the save (read each time: an imported backup replaces the state). */
   const learning = () => game.state.learning;
   const openButton = Object.assign(document.createElement('button'), { id: 'courseOpen', innerHTML: label('course', W.map) });
+  openButton.dataset.allow = 'course';
   const map = Object.assign(document.createElement('section'), { id: 'course', className: 'panel', hidden: true });
   const bar = Object.assign(document.createElement('div'), { id: 'lessonBar', hidden: true });
   const guessCard = Object.assign(document.createElement('section'), { id: 'lessonGuess', className: 'panel', hidden: true });
@@ -96,16 +105,35 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
   document.getElementById('gear').before(openButton, map, bar, guessCard, whyCard);
   const notebook = createNotebook({ game });
 
-  /** @type {ReturnType<typeof createLesson> | null} */
-  let lesson = null;
-  /** @type {LessonRecord | null} */
-  let record = null;
   let picked = '';                         // the station chosen on the map
-  let nudge = 0;                           // the timer that makes the 💡 glow
-  let before = bench.robot;                // the robot on the workbench before its last build (for the checks)
+  let line = Promise.resolve();            // the page's work for the steps, one after another (a step waits for the one before)
+  let ending = false;                      // Hætta (or Flott) was pressed: the page does nothing more for the lesson's steps
 
-  /** Hannes says a lesson's line – loud: the lesson is what he chose, so he hears it even from a calm Hannes. */
-  const say = (level, key, options = {}) => hannes.say(level, key, { ...options, loud: true });
+  /**
+   * Where Hannes points for a step's `point` (src/learn/lessons/smidjan.js): a tile in the tray, a part on the robot, a
+   * port in Víra, or a button (a CSS selector) – a callout target, found again every frame (the screens make their
+   * elements anew), or null for nothing.
+   * @param {string | null} point
+   */
+  function where(point) {
+    if (!point) return null;
+    const [kind, a, b] = point.split(':');
+    if (kind === 'part') return build.pointAtPart(Number(a));
+    const selector = kind === 'tile' ? `#build [data-part="${a}"]` : kind === 'port' ? `.w-port[data-n="${a}"][data-kind="${b}"]` : point;
+    return out => { const el = document.querySelector(selector); return el ? pointAt(el)(out) : null; };
+  }
+
+  /**
+   * Hannes says a lesson's line – loud: the lesson is what he chose, so he hears it even from a calm Hannes. A step's
+   * line points at its one thing and stays until the next line.
+   */
+  const say = (level, key, { point, ...options } = /** @type {any} */ ({})) =>
+    hannes.say(level, key, { ...options, loud: true, ...(point !== undefined && { target: where(point), seconds: 0 }) });
+
+  const session = createSession({ game, bench, say, onStep: stepped, onDone: done, today: () => dayOf(new Date()) });
+
+  // every gated button on the page sleeps or wakes with the gate (the hall's buttons do their own: src/ui/drive.js)
+  allow.onChange(() => lull());
 
   /* ---- the map ---- */
 
@@ -152,117 +180,107 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
 
   /* ---- a lesson ---- */
 
+  /** Open the workshop screen of a step's place ('build' or 'wires'). @param {string} place */
+  const openScreen = place => (place === 'build' ? build.open() : wiring.open());
+
   /**
-   * Start lesson `id`: the map closes; behind the wipe (with the lesson's name) the robot is lent or his own stays, the
-   * place opens; then Hannes says the hook and, for a lesson with a guess, the guess card comes.
+   * Start lesson `id`: the map closes; behind the wipe the lesson's robot goes on the pad and the first step's place
+   * opens (the test hall, or the build screen or Víra under a wipe with the lesson's name); Hannes says the hook.
    * @param {string} id
    */
   async function begin(id) {
-    const l = LESSONS.get(id);
     showMap(false);
-    record = l;
-    started(learning(), id);
-    game.persist();
-    lesson = createLesson({
-      lesson: l, band: bandFor(l, learning().bands), say,
-      act: ({ borrow }) => lend(BORROW[borrow]),
-      unasked: () => game.state.help.level !== 'little' && !game.state.help.rest,
-      onDone: done,
-    });
-    const stage = lesson.record.stage;                  // (its band's stage)
-    const { robot, lent } = lessonRobot(stage, bench.robot, r => buildRobot(r, () => {}));
-    /** Behind the wipe: the lesson's robot on the pad, the place's screen open. */
-    const set = () => {
-      modes.close();
-      if (lent) bench.lend(robot);
-      if (stage.place === 'build') build.open();
-      if (stage.place === 'wires') wiring.open();
+    const first = session.plan(id).steps[0].place;
+    /** Behind the wipe: the lesson begins, its robot on the pad, its screen open. */
+    const start = () => {
+      document.body.dataset.lesson = id;
+      session.begin(id);
+      if (first !== 'hall') openScreen(first);
     };
-    document.body.dataset.lesson = id;
-    if (stage.place === 'hall') await go('hall', set); else await cover(W[id].title, set);
+    /** The wipe has lifted (made below). */
+    let opened = () => {};
+    line = new Promise(resolve => { opened = resolve; });   // the first step waits for the wipe to lift
     showBar();
-    lesson.begin();
-    if (lesson.phase === 'guess') showGuess();
-    restartNudge();
+    await (first === 'hall' ? go('hall', start) : cover(W[id].title, start));
+    opened();
   }
 
-  /** A borrowed kit (src/learn/stage.js BORROW) goes onto the lent robot; in the hall the test drive is made again with it. */
-  async function lend(kit) {
-    bench.change(kit(bench.robot));
-    if (place() === 'hall') await again();
-  }
+  /** Wait `ms` milliseconds (the page's own pace, never the game's). */
+  const wait = ms => new Promise(done => setTimeout(done, ms));
 
   /**
-   * The check saw it done: saved (with a notebook page when he made a guess), told to Námsferill, the bar offers the
-   * why card.
-   * @param {LessonResult} result
+   * Go where a step happens, if he isn't there: the test hall, or the build screen or Víra (from the hall behind the
+   * wipe).
+   * @param {string} place
    */
-  function done(result) {
-    finished(learning(), record.id, dayOf(new Date()));
-    if (result.guess) noted(learning(), { l: record.id, d: dayOf(new Date()), g: result.guess, r: result.result });
-    game.persist();
-    diary.lesson(record.idea, record.id, result);
+  async function reach(place) {
+    if (place === 'hall') { if (here() !== 'hall') await go('hall'); return; }
+    if (here() === 'hall') await go('shop', () => openScreen(place));
+    else if (modes.now !== place) openScreen(place);
+  }
+
+  /**
+   * A step opened (or its guess was made): when the page has done the steps before, it waits a moment if Hannes has
+   * just said something to read (`read`), goes to the step's place, then shows the guess card or says the step's line.
+   * @param {Lesson} lesson
+   * @param {boolean} read
+   */
+  function stepped(lesson, read) {
+    const step = lesson.step, phase = lesson.phase;
+    /** Still the same lesson, step and phase (he may have stopped, or the step be done already). */
+    const still = () => !ending && session.lesson === lesson && lesson.step === step && lesson.phase === phase;
+    line = line.then(async () => {
+      if (read) await wait(READ_MS);
+      if (!still()) return;
+      await reach(step.place);
+      if (!still()) return;
+      if (phase === 'guess') showGuess(lesson); else lesson.tellStep();
+    });
+  }
+
+  /** The lesson is done (saved already): the bar offers the why card and Flott. */
+  function done() {
     play('success');
-    clearTimeout(nudge);
     showBar();
   }
 
   /**
-   * End the lesson (Búið, Hætta, Næsta): his own robot back on the pad (behind the wipe), back in the workshop; then
-   * `then` – the map, the next lesson, or nothing.
+   * End the lesson (Hætta, or Flott once done): behind the wipe the gate opens, his own robot is back, he is in the
+   * workshop with no screen open; then `then` – the map, or nothing.
    * @param {(() => void) | null} [then]
    */
   async function end(then = null) {
-    const lent = bench.lent;
-    lesson = null;
-    clearTimeout(nudge);
+    ending = true;
     bar.hidden = guessCard.hidden = whyCard.hidden = true;
-    delete document.body.dataset.lesson;
     hannes.hide();
-    /** Behind the wipe: the lesson's screen closes, his robot comes back. */
-    const back = () => { modes.close(); if (lent) bench.lend(null); };
-    if (place() === 'hall') await go('shop', back); else if (lent) await cover('', back); else back();
+    /** Behind the wipe: the lesson's screen closes, the lesson ends. */
+    const back = () => { modes.close(); session.stop(); delete document.body.dataset.lesson; };
+    await (here() === 'hall' ? go('shop', back) : cover('', back));
+    ending = false;
+    line = Promise.resolve();
     then?.();
   }
 
-  /**
-   * Draw the lesson bar (round icon buttons, top right beside the magnifier): while it runs 💡 Næsta Hætta; once done
-   * Hvers vegna? (glowing) and Flott (back to the map).
-   */
+  /** Draw the lesson bar (round icon buttons, top right beside the magnifier): Hætta while it runs; once done Hvers vegna? (glowing) and Flott. */
   function showBar() {
     /** One round button of the bar. */
     const button = (act, icon, word, cls = '') => `<button data-act="${act}" class="${cls}" aria-label="${word}">${iconSvg(icon)}</button>`;
     bar.hidden = false;
-    bar.innerHTML = lesson.phase === 'done'
-      ? button('why', 'unknown', W.why, 'gold') + button('finish', 'done', W.ok)
-      : button('hint', 'bulb', W.hint) + button('skip', 'next', W.skip) + button('stop', 'close', W.stop);
+    bar.innerHTML = session.lesson?.phase === 'done' ? button('why', 'unknown', W.why, 'gold') + button('finish', 'done', W.ok) : button('stop', 'close', W.stop);
   }
 
   bar.addEventListener('click', e => {
     const act = /** @type {HTMLElement} */ (e.target).closest('[data-act]')?.getAttribute('data-act');
+    const lesson = session.lesson;
     if (!act || !lesson) return;
     play('blip');
-    if (act === 'hint') { lesson.hint(); restartNudge(); }
-    if (act === 'why') showWhy(record, lesson);
+    if (act === 'why') showWhy(LESSONS.get(lesson.record.id), lesson);
     if (act === 'finish') end(() => showMap(true));
     if (act === 'stop') end();
-    if (act === 'skip') {
-      skipped(learning(), record.id);
-      game.persist();
-      const next = nextLesson(record.id);
-      end(next ? () => begin(next.id) : () => showMap(true));
-    }
   });
 
-  /** The 💡 glows after a while without a step forward (it never says anything by itself). */
-  function restartNudge() {
-    clearTimeout(nudge);
-    bar.querySelector('[data-act=hint]')?.classList.remove('nudge');
-    nudge = window.setTimeout(() => bar.querySelector('[data-act=hint]')?.classList.add('nudge'), NUDGE_MS);
-  }
-
-  /** The guess card: the question and a big picture button per choice (its band's words and pictures). */
-  function showGuess() {
+  /** The guess card: the question and a big picture button per choice (its band's words and pictures). @param {Lesson} lesson */
+  function showGuess(lesson) {
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
     guessCard.innerHTML = `<h2>${W.guess}</h2><p>${text('ask')}</p><div class="l-choices">${predict.choose.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${text(`choices.${c}`)}</span></button>`).join('')}</div>`;
@@ -271,17 +289,17 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
 
   guessCard.addEventListener('click', e => {
     const choice = /** @type {HTMLElement} */ (e.target).closest('[data-choice]')?.getAttribute('data-choice');
-    if (!choice || !lesson) return;
+    if (!choice || !session.lesson) return;
     play('blip');
-    lesson.choose(choice);
     guessCard.hidden = true;
+    session.lesson.choose(choice);
   });
 
   /**
    * The Hvers vegna card of lesson `l`: its drawing, its two lines, Orð dagsins – and, after a lesson with a guess just
    * played (`played`), how the guess went (never "wrong": a surprise means we know more).
    * @param {LessonRecord} l
-   * @param {ReturnType<typeof createLesson> | null} played
+   * @param {Lesson | null} played
    */
   function showWhy(l, played) {
     const w = W[l.id], page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }) : '';
@@ -298,28 +316,25 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
     whyCard.hidden = true;
   });
 
-  // every build of the robot on the workbench is a change the lesson's check hears (with the robot's facts)
-  bench.onChange((built, why) => {
-    lesson?.edit({ why, before, after: built.robot, facts: robotFacts(built) });
-    if (lesson && why !== 'show') restartNudge();          // he is doing something: the 💡 waits again
-    before = built.robot;
-  });
-
   return /** @satisfies {Sealed} */ ({
     /** True while a lesson runs. */
-    get active() { return lesson !== null; },
+    get active() { return session.active; },
     /**
-     * He goes into the test hall: what watches it there (testdrive.js teach) – the lesson's toys and its check, as a new
-     * visit – or null without a lesson.
+     * He goes into the test hall: what watches it there (testdrive.js teach) – the lesson's toys, its check and "start
+     * again" – as a new visit; or null without a lesson.
      */
-    hall() {
+    hall: () => session.hall(),
+    /**
+     * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one
+     * thing – or the guess's question, or the idea once done (else null).
+     * @returns {Said | null}
+     */
+    explain() {
+      const lesson = session.lesson;
       if (!lesson) return null;
-      lesson.visit();
-      return { toys: lesson.record.stage.toys ?? [], see: look => lesson?.see(look) };
+      const { phase, step } = lesson;
+      const key = lesson.key(phase === 'done' ? 'done' : phase === 'guess' ? 'ask' : `steps.${step.say}`);
+      return { level: 'info', key, icon: step?.icon ?? lesson.record.icon, fresh: true, target: phase === 'step' ? where(step.point ?? null) : null };
     },
-    /** He left the hall: a visit that didn't do it may bring the next hint (his help allowing). */
-    left() { lesson?.left(); },
-    /** What Hannes says when asked during a lesson: its hook again (else null). @returns {Said | null} */
-    explain() { return lesson ? { level: 'info', key: lesson.key('hook'), icon: record.icon, fresh: true } : null; },
   });
 }

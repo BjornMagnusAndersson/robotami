@@ -34,19 +34,47 @@
      goes grey with a sleepy Zzz.
    - a ring round each power plug on the robot: tap it to unplug the
      wire or plug it back in (the rings follow the plugs on screen).
+   In a lesson only the buttons its step names are awake (the lesson
+   gate, src/learn/allow.js; data-allow on each, src/ui/asleep.js): the
+   others sleep, and a held button that goes to sleep is let go.
    Works with fingers and the mouse (pointer events).
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { byCount } from '../text/count.js';
 import { ICONS, iconSvg } from './icons.js';
 import { servoColor } from '../gfx/paint.js';
+import { allow } from '../learn/allow.js';
+import { lull } from './asleep.js';
 
 const MOST_CELLS = 4;                                    // the most power meters shown
 const STEPS = 20;                                        // a meter's bars move in this many steps (the page changes only then)
 const OVER = 1.5;                                        // the Afl bar is this many times the capacity long (the fuse's limit: src/sim/power.js)
 
-/** A hold button: icon `name`, data-hold key, label for screen readers. */
-const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" aria-label="${T.drive[key]}">${iconSvg(icon)}</button>`;
+// each hold button's name in the lesson gate (src/learn/allow.js BUTTONS)
+const GATE = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn' };
+
+/** A hold button: icon `name`, data-hold key, label for screen readers, its name in the lesson gate. */
+const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" data-allow="${GATE[key]}" aria-label="${T.drive[key]}">${iconSvg(icon)}</button>`;
+
+/**
+ * The robot's input from the hold buttons held now (`held`: 1 or 0 per key), counting only the buttons that are awake
+ * (`awake(name)`: the lesson gate) – written into `input` ({ forward, turn, arm, claw } from -1 to 1, boost and horn
+ * 0 or 1) and returned.
+ * @param {Record<string, number>} held
+ * @param {(name: string) => boolean} awake
+ * @param {{ forward: number, turn: number, arm: number, claw: number, boost: number, horn: number }} input
+ */
+export function steer(held, awake, input) {
+  /** A key's hold, while its button is awake. */
+  const on = key => (awake(GATE[key]) ? held[key] : 0);
+  input.forward = on('up') - on('down');
+  input.turn = on('left') - on('right');
+  input.arm = on('armUp') - on('armDown');
+  input.claw = on('open') - on('close');
+  input.boost = on('boost');
+  input.horn = on('horn');
+  return input;
+}
 
 /** The icon that stands for a program block (src/logic/run.js) while it runs. */
 function blockIcon(block) {
@@ -75,38 +103,31 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
-<div class="pad">${holdButton('up', 'up')}${holdButton('left', 'left')}<span class="hub">${iconSvg('wheel')}</span>${holdButton('right', 'right')}${holdButton('down', 'down')}</div>
+<div class="pad">${holdButton('up', 'up')}${holdButton('left', 'left')}<span class="hub" data-allow="drive">${iconSvg('wheel')}</span>${holdButton('right', 'right')}${holdButton('down', 'down')}</div>
 <div class="acts">
-  <button id="dance" class="word" aria-pressed="false">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
+  <button id="dance" class="word" aria-pressed="false" data-allow="dance">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
   <svg id="nowBlock" class="icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
   ${holdButton('boost', 'jet')}${holdButton('horn', 'horn')}
-  <span class="cap" data-limb="arm">${T.drive.arm}</span><span class="cap" data-limb="claw">${T.drive.claw}</span>
+  <span class="cap" data-limb="arm" data-allow="arm">${T.drive.arm}</span><span class="cap" data-limb="claw" data-allow="claw">${T.drive.claw}</span>
   ${holdButton('armUp', 'armUp')}${holdButton('open', 'clawOpen')}
   ${holdButton('armDown', 'armDown')}${holdButton('close', 'clawClose')}
-  <div id="servos" role="group" aria-label="${T.drive.servo}" hidden></div>
+  <div id="servos" role="group" aria-label="${T.drive.servo}" data-allow="arm" hidden></div>
 </div>
 <div class="corner">
-  <button id="back" class="word">${iconSvg('shop')}<span>${T.drive.back}</span></button>
-  <div class="pair"><button id="garden" aria-label="${T.garden.open}">${iconSvg('flower')}<span class="gd-round">${iconSvg('star').repeat(3)}</span></button><button id="tidy" aria-label="${T.drive.tidy}">${iconSvg('tidy')}</button><button id="reset" aria-label="${T.drive.reset}">${iconSvg('reset')}</button></div>
+  <button id="back" class="word" data-allow="back">${iconSvg('shop')}<span>${T.drive.back}</span></button>
+  <div class="pair"><button id="garden" data-allow="garden" aria-label="${T.garden.open}">${iconSvg('flower')}<span class="gd-round">${iconSvg('star').repeat(3)}</span></button><button id="tidy" data-allow="tidy" aria-label="${T.drive.tidy}">${iconSvg('tidy')}</button><button id="reset" data-allow="reset" aria-label="${T.drive.reset}">${iconSvg('reset')}</button></div>
 </div>
-<div id="gravity" role="group" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
+<div id="gravity" role="group" data-allow="planets" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
   `<button class="planet" data-planet="${key}" aria-pressed="false">${iconSvg(key)}<span>${T.planets[key]}</span></button>`).join('')}</div>
 <div id="cells" role="group" aria-label="${T.drive.power}"></div>
 <div id="odometer" data-squares="0">${iconSvg('wheel')}<b>0</b><span>${byCount(T.drive.squares, 0)}</span></div>
-<div class="plugs"></div>`;
+<div class="plugs" data-allow="plugs"></div>`;
   document.getElementById('stage').after(root);
 
   const held = { up: 0, down: 0, left: 0, right: 0, armUp: 0, armDown: 0, open: 0, close: 0, boost: 0, horn: 0 };
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0 };
-  /** Work out the robot's input from the buttons held now. */
-  function update() {
-    input.forward = held.up - held.down;
-    input.turn = held.left - held.right;
-    input.arm = held.armUp - held.armDown;
-    input.claw = held.open - held.close;
-    input.boost = held.boost;
-    input.horn = held.horn;
-  }
+  /** Work out the robot's input from the buttons held now (the awake ones). */
+  const update = () => steer(held, allow.button, input);
 
   for (const button of root.querySelectorAll('.hold')) {
     const key = button.dataset.hold;
@@ -135,6 +156,19 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     update();
   }
 
+  /** The lesson gate changed: the buttons sleep or wake as it says, and a held button that sleeps now is let go. */
+  function gateChanged() {
+    lull(root);
+    for (const b of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('.hold.on'))) {
+      if (allow.button(b.dataset.allow)) continue;
+      held[b.dataset.hold] = 0;
+      b.classList.remove('on');
+    }
+    update();
+  }
+  const quiet = allow.onChange(gateChanged);
+  lull(root);
+
   const danceButton = root.querySelector('#dance'), danceIcon = danceButton.querySelector('svg'), danceWord = danceButton.querySelector('span');
   const nowBlock = root.querySelector('#nowBlock');
   let shown = null;                                      // the block the chip shows
@@ -157,8 +191,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   return {
     input,
 
-    /** Take the buttons off the page (the test drive is ending). */
-    remove() { root.remove(); },
+    /** Take the buttons off the page (the test drive is ending); they no longer hear the lesson gate. */
+    remove() { quiet(); root.remove(); },
 
     /** Show or hide the buttons. Hiding lets go of everything (nothing keeps driving in the workshop). */
     show(on) {

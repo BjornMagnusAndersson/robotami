@@ -2,10 +2,10 @@
 /* ---------------------------------------------------------------
    Setting a lesson's stage (LEARNING §2, D-077: the game does the
    fiddly parts):
-   - the robot: his own, or one of Hannes's ready robots (EXAMPLES) –
-     a lesson robot is lent to the workbench (src/workshop/bench.js
-     lend) and never saved; a lesson that needs a tool on an arm uses
-     the starter robot when his own has none (Hannes lends it);
+   - the robot: a copy of his own, the starter, or one of Hannes's
+     ready robots (EXAMPLES) – always lent to the workbench
+     (src/workshop/bench.js lend) and never saved; a lesson that needs a
+     tool on an arm uses the starter robot when his own has none;
    - the toys: a lesson moves a few of the hall's own toys (the last of
      their kind, so the bowling pins stay a triangle) to where the
      lesson needs them – under the robot's claw, a few squares ahead of
@@ -19,7 +19,6 @@ import { starterRobot } from '../parts/starter.js';
 import { hanging, upAndDown } from '../sim/limbs.js';
 import { toolsOf } from '../sim/grab.js';
 import { reachBelow } from '../sim/robot.js';
-import { addPart } from '../workshop/edit.js';
 
 /** A copy of the starter robot changed by fn(data), under a lesson robot's id (never saved: lent, see the top). */
 function fromStarter(id, fn) {
@@ -51,16 +50,6 @@ export const EXAMPLES = {
   }),
 };
 
-/**
- * Ready parts Hannes puts on a lesson robot for him when he asks for the last hint (D-077: a way past any wall): each
- * kit gives the robot with its parts added on the sockets it names that are still free (a socket he used already is
- * left as it is). The robot stays lent: nothing is saved.
- */
-export const BORROW = {
-  /** S5: a battery on the chassis's right and one on the brain's right – the side away from the arm – as a counterweight. */
-  counterweight: robot => [[1, 'right'], [2, 'right']].reduce((r, on) => addPart(r, { part: 'power-aa', on: /** @type {[number, string]} */ (on) }).robot, robot),
-};
-
 /** The servo-type joints of a built robot, as the grab help reads them (without physics): key, part n, whether it lifts. */
 const armsOf = built => built.bodies.filter(b => b.joint?.link.joint === 'servo')
   .map(b => ({ key: b.key, n: b.joint.n, lifts: upAndDown(built, b).lifts }));
@@ -71,17 +60,18 @@ const fingersOf = built => built.bodies.filter(b => b.joint?.link.joint === 'fin
 export const canLift = built => toolsOf(built, { joints: { arm: armsOf(built), claw: fingersOf(built) } }).some(t => t.armed);
 
 /**
- * The robot a lesson's stage asks for: 'his' (his robot, as it is – or, when the stage `needs: 'lift'` and his robot
- * can't pick anything up, the starter, lent), 'starter', or 'example:<key>' (EXAMPLES). Returns { robot, lent }:
- * lent = it is not his (lent to the workbench, never saved).
+ * The robot a lesson's stage asks for, to lend to the workbench (a copy: nothing of it is saved): 'his' (a copy of his
+ * robot as it is – or, when the stage `needs: 'lift'` and his robot can't pick anything up, the starter), 'starter',
+ * or 'example:<key>' (EXAMPLES).
  * @param {{ robot: string, needs?: string }} stage
  * @param {SavedRobot} his
  * @param {(robot: SavedRobot) => Built} build
+ * @returns {SavedRobot}
  */
 export function lessonRobot(stage, his, build) {
-  if (stage.robot.startsWith('example:')) return { robot: EXAMPLES[stage.robot.slice(8)](), lent: true };
-  if (stage.robot === 'starter' || (stage.needs === 'lift' && !canLift(build(his)))) return { robot: fromStarter('starter', () => {}), lent: true };
-  return { robot: his, lent: false };
+  if (stage.robot.startsWith('example:')) return EXAMPLES[stage.robot.slice(8)]();
+  if (stage.robot === 'starter' || (stage.needs === 'lift' && !canLift(build(his)))) return fromStarter('starter', () => {});
+  return structuredClone(his);
 }
 
 const ROUND = 2 * Math.PI, LOOK = 0.01;   // toolSpot: how far round a servo may be looked, and radians per look

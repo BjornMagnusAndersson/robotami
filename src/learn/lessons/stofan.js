@@ -18,33 +18,38 @@
 
 const PINS_Z = -3;                       // the head pin's line across the hall (src/scenes/hall.js PINS.head)
 
+/**
+ * The one step of a measuring lesson: his guess first, then he drives (and may start again) until `done` – a check
+ * that measures (src/learn/checks.js).
+ * @param {any} done
+ * @returns {LessonStep[]}
+ */
+const drive = done => [{ say: 'drive', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'up', done }];
+
 /** @type {LessonRecord[]} */
 export const STOFAN = [
   {
     id: 'c0-tape', chapter: 'stofan', tracks: ['M'], kind: 'measure', band: 1, areas: ['measure'], minutes: 5, idea: 'measure', icon: 'tape',
-    stage: { place: 'hall', robot: 'his' },
+    stage: { robot: 'his' },
     predict: { choose: ['n3', 'n6', 'n12'], ranges: { n3: [0, 4], n6: [5, 9], n12: [10, 99] }, pictures: 'square', result: 'check' },
-    done: { check: 'travelled', min: 3 },
-    hints: ['say', 'say', 'say'],
+    steps: drive({ check: 'travelled', min: 3 }),
     why: { anim: 'tape' },
-    solve: [['hall'], ['drive', 1, 0, 1.2], ['drive', 0, 0, 3]],
+    solve: [['drive', 1, 0, 1.2], ['drive', 0, 0, 3]],
   },
   {
     id: 'c0-clock', chapter: 'stofan', tracks: ['M', 'P'], kind: 'measure', band: 1, areas: ['time'], minutes: 5, idea: 'measure', icon: 'clock',
-    stage: { place: 'hall', robot: 'his' },
+    stage: { robot: 'his' },
     predict: { choose: ['n1', 'n3', 'n10'], ranges: { n1: [0, 1], n3: [2, 5], n10: [6, 99] }, pictures: 'clock', result: 'check' },
-    done: { check: 'timed', z: PINS_Z },
-    hints: ['say', 'say', 'say'],
+    steps: drive({ check: 'timed', z: PINS_Z }),
     why: { anim: 'clock' },
-    solve: [['hall'], ['drive', 1, 0, 3]],
+    solve: [['drive', 1, 0, 3]],
   },
   {
     id: 'c0-book', chapter: 'stofan', tracks: ['P', 'M'], kind: 'experiment', band: 1, areas: ['data'], minutes: 5, idea: 'predict', icon: 'book',
-    stage: { place: 'hall', robot: 'his' },
+    stage: { robot: 'his' },
     predict: { choose: ['n2', 'n7'], ranges: { n2: [0, 4], n7: [5, 10] }, pictures: 'pin', result: 'check' },
-    done: { check: 'pinsDown', min: 1 },
-    hints: ['say', 'say', 'say'],
+    steps: drive({ check: 'pinsDown', min: 1 }),
     why: { anim: 'page' },
-    solve: [['hall'], ['drive', 0, -1, 0.3], ['drive', 1, 0, 2], ['drive', 0, 0, 4]],
+    solve: [['drive', 0, -1, 0.3], ['drive', 1, 0, 2], ['drive', 0, 0, 4]],
   },
 ];

@@ -26,6 +26,7 @@ import { isLocked, dayOf } from '../rewards/gifts.js';
 import { diary } from '../core/diary.js';
 import { play } from '../core/sound.js';
 import { playFanfare } from '../core/music.js';
+import { allow } from '../learn/allow.js';
 
 const SPARKS = 8;                    // little stars in the burst when a wish comes true
 
@@ -37,6 +38,7 @@ const SPARKS = 8;                    // little stars in the burst when a wish co
  */
 export function createWish({ game, hannes, bench, calm }) {
   const button = Object.assign(document.createElement('button'), { id: 'wish', hidden: true });
+  button.dataset.allow = 'wish';                     // (asleep in a lesson, and the wish then sleeps too: see open())
   button.setAttribute('aria-label', T.wish);
   button.innerHTML = `${iconSvg('wish')}<span>${T.wish}</span><b class="w-burst">${'<i></i>'.repeat(SPARKS)}</b>`;
   document.getElementById('gear').before(button);
@@ -86,8 +88,11 @@ export function createWish({ game, hannes, bench, calm }) {
     button.classList.add('burst');
   }
 
-  /** True while today's wish waits to be done and the game checks it `how`: 'hall' (the hall's feats) or 'shop' (a change). */
-  const open = how => !!wish?.[how] && !game.state.wishes.done;
+  /**
+   * True while today's wish waits to be done and the game checks it `how`: 'hall' (the hall's feats) or 'shop' (a
+   * change) – never while a lesson holds the gate (its star sleeps: nothing of the wish is told or saved meanwhile).
+   */
+  const open = how => allow.button('wish') && !!wish?.[how] && !game.state.wishes.done;
 
   // a change in the workshop: the screen that made it says its own words as it is made ("Vá, glansandi fínt!"); the
   // wish's delight comes right after them (a microtask), so it is the line he sees
@@ -107,7 +112,7 @@ export function createWish({ game, hannes, bench, calm }) {
      */
     arrived() {
       const day = game.state.wishes;
-      if (!wish || day.done || day.told) return;
+      if (!wish || day.done || day.told || !allow.button('wish')) return;
       const key = lineOf(wish.id), options = { icon: 'wish', target: pointAt(button) };
       if (game.state.help.rest) hannes.say('tip', key, options);
       else if (!hannes.tip('tip', key, options)) return;

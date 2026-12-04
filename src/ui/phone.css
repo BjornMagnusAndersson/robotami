@@ -413,7 +413,7 @@
 }
 @media (orientation: landscape) and (max-height: 500px) {
   #courseOpen, #lessonBar { top: var(--top); right: calc(var(--edge) + 160px); }
-  body[data-lesson] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 240px - 3 * 80px); }
+  body[data-lesson] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 240px - 2 * 80px); }
   .l-anim { display: none; }                         /* sideways the card keeps to its words */
 }
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {

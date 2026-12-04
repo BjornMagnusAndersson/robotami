@@ -11,16 +11,19 @@
    until he has changed anything; the first change saves it under an
    id of its own. The garage (src/workshop/garage.js) brings another
    robot first in the save and calls bring() to put it on the pad.
-   A lesson may lend the bench a robot of Hannes's (lend(): src/learn/
-   stage.js): while it is lent it is the robot on the pad – the screens
-   change it as usual, undo works – but nothing of it is saved, and
-   lend(null) brings his own robot back as it was.
+   A lesson lends the bench its robot (lend(): src/learn/stage.js):
+   while it is lent it is the robot on the pad – the screens change it
+   as the lesson's step allows, undo works – but nothing of it is
+   saved, and lend(null) brings his own robot back as it was. Every
+   change and undo asks the lesson gate first (src/learn/allow.js;
+   with no lesson everything is allowed).
    --------------------------------------------------------------- */
 import { starterRobot } from '../parts/starter.js';
 import { keepRobot } from './repaint.js';
 import { createHistory } from './edit.js';
 import { freshId } from './garage.js';
 import { diary } from '../core/diary.js';
+import { allow } from '../learn/allow.js';
 
 /**
  * Make the workbench. game: { state, persist() }; shop: the shop scene (showRobot, assemble); calm(): true when
@@ -80,13 +83,14 @@ export function createBench({ game, shop, calm }) {
      * kept for undo, the new one saved and built; parts numbered in `added` fly in with the assembly show; parts
      * numbered in `removed` (taken off) first fly away with the show played backwards, and the robot is built when
      * they are gone (a skip, or any other change, builds it at once). onDone() runs when the show is over (at once
-     * without one). Nothing happens when `next` is the robot already there (a change that wasn't possible).
+     * without one). Nothing happens when `next` is the robot already there (a change that wasn't possible) – or when
+     * the lesson gate doesn't allow this change now (src/learn/allow.js: a lesson step lets only its own change through).
      * Returns the show ({ skip() … }) or null.
      * @param {SavedRobot} next
      * @param {{ added?: number[], removed?: number[], onDone?: () => void }} [options]
      */
     change(next, { added = [], removed = [], onDone } = {}) {
-      if (next === robot()) return null;
+      if (next === robot() || !allow.edit(robot(), next)) return null;
       history.remember(robot());
       diary.change(robot(), next);         // the play diary: parts on and off, wires, paint
       if (lent) lent = next;               // a lent robot is changed, never saved
@@ -108,8 +112,9 @@ export function createBench({ game, shop, calm }) {
      */
     lock() { history.clear(); },
 
-    /** Undo the last change (the robot keeps its id and its name). Returns true if there was one. */
+    /** Undo the last change (the robot keeps its id and its name), when the gate lets undo be used. Returns true if there was one. */
     undo() {
+      if (!allow.button('undo')) return false;
       const before = history.undo();
       if (!before) return false;
       if (lent) lent = before;

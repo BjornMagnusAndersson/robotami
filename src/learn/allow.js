@@ -1,0 +1,142 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   The lesson gate: what he may do right now (D-101 – a lesson is a
+   guided path, not a sandbox). One small description, published by
+   the lesson being played (src/learn/session.js) step by step, and
+   asked by the game in the one place each screen already decides what
+   to show:
+     parts    the part ids the tray shows (src/ui/build.js)
+     sockets  'n:socket' – the free sockets that glow and take a part
+     remove   part numbers whose round menu offers "Taka af"
+     mirror   part numbers whose round menu offers "Spegla"
+     turn     part numbers whose round menu offers "Snúa"
+     info     part numbers whose round menu offers "Upplýsingar"
+     wires    'from:to' – the wires that may be laid; only their ports
+              wake in Víra (src/ui/wires.js)
+     unplug   wires may be pulled out (in Víra and in the hall)
+     buttons  the names of the buttons that are awake (BUTTONS): the
+              workshop's row, Prófa, the hall's drive buttons, the
+              wish star, the gift badge, Hannes's own tips
+   A list names what is allowed; null allows anything. With no lesson
+   the description is ALL (everything, as in free play – the game is
+   exactly as it was). A step's description names only what it needs:
+   everything it leaves out is asleep (NONE). Asleep things are not
+   offered at all (hidden, or put out like a dark ring), never refused
+   with a "no".
+   The workbench (src/workshop/bench.js) asks fits() before every
+   change of the robot, so nothing outside the step can happen even
+   by a route a screen forgot.
+   `allow` is the one gate of the running game; createAllow makes
+   another (the tests). Pure: no page, no clock.
+   --------------------------------------------------------------- */
+import { mirrorSpot } from '../workshop/edit.js';
+
+/**
+ * The buttons a step can wake, by name. In the workshop: build, wires, paint, garage, course (Námskort), undo, weight,
+ * test (Prófa); in the hall: drive (the arrow cross), arm (arm up / down and the servo picker), claw, dance, boost,
+ * horn, reset, tidy, garden, planets, plugs, back (to the workshop); anywhere: wish (the star), gift (the crate's
+ * badge), hannes (his own tips and lines, besides the lesson's).
+ */
+export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
+  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes'];
+
+/**
+ * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,
+ *   turn: number[] | null, info: number[] | null, wires: string[] | null, unplug: boolean, buttons: string[] | null }} Allowed
+ */
+
+/** Free play: everything is allowed. @type {Allowed} */
+export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, wires: null, unplug: true, buttons: null });
+
+/** Nothing is allowed (what a lesson step starts from). @type {Allowed} */
+export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], wires: [], unplug: false, buttons: [] });
+
+/** A step's description – only what it names, the rest asleep. @param {Partial<Allowed>} step @returns {Allowed} */
+export const only = step => ({ ...NONE, ...step });
+
+/** True when `list` allows `key` (null allows anything). */
+const has = (list, key) => list === null || list.includes(key);
+
+/** The socket key of a saved part that sits on another ('n:socket'), or '' for the base. */
+const seat = p => (Array.isArray(p.on) ? `${p.on[0]}:${p.on[1]}` : '');
+
+/** A saved part as plain text without its turn and paint (to tell what else changed). */
+const bare = p => JSON.stringify({ ...p, turn: 0, paint: null });
+
+/**
+ * True when the change of a robot from `before` to `after` (saved data) is allowed by `a`: every part put on is
+ * allowed on its socket (or is the mirror twin of a part `a` lets him mirror), every part taken off may be, a turn
+ * or new paint only where they are awake, every new wire is allowed, a wire pulled out only with unplug – and nothing
+ * else changes unless every part is allowed (free play).
+ * @param {Allowed} a
+ * @param {SavedRobot} before
+ * @param {SavedRobot} after
+ */
+export function fits(a, before, after) {
+  const parts = r => r.parts.filter(Boolean), lines = r => (r.wires ?? []).filter(Boolean);   // (a damaged save may hold gaps)
+  const was = new Map(parts(before).map(p => [p.n, p])), kept = new Set(parts(after).map(p => p.n));
+  /** True when part p (not on the robot before) is the mirror twin of a part he may mirror. */
+  const twin = p => (a.mirror ?? []).some(m => {
+    const spot = mirrorSpot(before, m);
+    return spot && `${spot[0]}:${spot[1]}` === seat(p) && was.get(m)?.part === p.part;
+  });
+  for (const p of parts(after)) {
+    const old = was.get(p.n);
+    if (!old) { if (!((has(a.parts, p.part) && has(a.sockets, seat(p))) || twin(p))) return false; continue; }
+    if (old === p) continue;
+    if (a.parts !== null && bare(p) !== bare(old)) return false;
+    if (p.turn !== old.turn && !has(a.turn, p.n)) return false;
+    if (JSON.stringify(p.paint) !== JSON.stringify(old.paint) && !has(a.buttons, 'paint')) return false;
+  }
+  for (const n of was.keys()) if (!kept.has(n) && !has(a.remove, n)) return false;
+  /** A wire as 'from:to'. */
+  const key = w => `${w.from}:${w.to}`;
+  const wired = new Set(lines(before).map(key)), wiring = new Set(lines(after).map(key));
+  if ([...wiring].some(w => !wired.has(w) && !has(a.wires, w))) return false;
+  return a.unplug || [...wired].every(w => wiring.has(w));
+}
+
+/**
+ * A gate: what is allowed now (ALL until a lesson sets a step), the questions the screens ask, and who wants to hear
+ * when it changes.
+ */
+export function createAllow() {
+  /** @type {Allowed} */
+  let now = ALL;
+  /** @type {Set<() => void>} */
+  const heard = new Set();
+  return /** @satisfies {Sealed} */ ({
+    /** The description in force. */
+    get now() { return now; },
+    /** True while a lesson holds the gate (anything is not allowed). */
+    get held() { return now !== ALL; },
+    /** A lesson step's description (only what it names), or null for free play again; the listeners hear it. @param {Partial<Allowed> | null} step */
+    set(step) {
+      now = step ? only(step) : ALL;
+      for (const fn of heard) fn();
+    },
+    /** True when the tray may show part `id`. @param {string} id */
+    part: id => has(now.parts, id),
+    /** True when the free socket `socket` of part n may take a part. @param {number} n @param {string} socket */
+    socket: (n, socket) => has(now.sockets, `${n}:${socket}`),
+    /** True when the round menu on part n may offer `what` ('turn' | 'mirror' | 'remove' | 'info'). @param {'turn' | 'mirror' | 'remove' | 'info'} what @param {number} n */
+    act: (what, n) => has(now[what], n),
+    /** True when a tap on part n may open its round menu (it offers something). @param {number} n */
+    tap: n => ['turn', 'mirror', 'remove', 'info'].some(what => has(now[what], n)),
+    /** True when a wire from part `from` to part `to` may be laid. @param {number} from @param {number} to */
+    wire: (from, to) => has(now.wires, `${from}:${to}`),
+    /** True when the port of part n ('out' gives power, 'in' takes it) is awake: an end of a wire he may lay, or any with unplug. @param {number} n @param {'in' | 'out'} kind */
+    port: (n, kind) => now.unplug || now.wires === null || now.wires.some(w => w.split(':')[kind === 'out' ? 0 : 1] === String(n)),
+    /** True when wires may be pulled out. */
+    get unplug() { return now.unplug; },
+    /** True when the button called `name` (BUTTONS) is awake. @param {string} name */
+    button: name => has(now.buttons, name),
+    /** True when this change of the robot is allowed now (fits). @param {SavedRobot} before @param {SavedRobot} after */
+    edit: (before, after) => fits(now, before, after),
+    /** Call fn() every time the description changes; returns the way to stop hearing it. @param {() => void} fn */
+    onChange(fn) { heard.add(fn); return () => heard.delete(fn); },
+  });
+}
+
+/** The running game's gate (src/learn/session.js sets it; the screens and the workbench ask it). */
+export const allow = createAllow();

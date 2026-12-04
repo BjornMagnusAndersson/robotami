@@ -81,7 +81,8 @@
    handed to watch(feats) after every step: Hannes's wish of the day
    looks there (src/ui/wish.js).
    A lesson (src/learn/, teach()): its toys are set out where it needs
-   them (and set out again by "start again" and "Raða aftur"), and after
+   them (and set out again by "start again" – which also takes the
+   lesson back to the visit's first step – and "Raða aftur"), and after
    every physics step it gets a look at the hall (src/learn/look.js) –
    its check sees the job done from real game state.
    The play diary (src/core/diary.js) is told of the squares driven, of
@@ -224,7 +225,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const gripAt = new Vector3(), shellPose = new Object3D();
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0 });   // (power is made below; read only in steps)
-  /** @type {{ toys: LessonToy[], see: (look: HallLook) => void } | null} */
+  /** @type {{ toys: LessonToy[], see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
   let staged = [];
@@ -760,7 +761,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     geysir.reset();
     power.reset();
     relight();
-    if (lesson) toys.tidy(staged);                     // in a lesson its toys are set out again too
+    if (lesson) { toys.tidy(staged); lesson.again(); }  // in a lesson its toys are set out again too, and it goes back to this visit's first step
     feats.reset();
     Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     play('blip');
@@ -925,7 +926,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
      * out where it needs them – every other toy back in its place – the squares meter starts at 0, and it sees a look
      * after every physics step.
-     * @param {{ toys: LessonToy[], see: (look: HallLook) => void } | null} watch
+     * @param {{ toys: LessonToy[], see: (look: HallLook) => void, again: () => void } | null} watch
      */
     teach(watch) {
       lesson = watch;

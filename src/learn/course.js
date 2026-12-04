@@ -14,8 +14,10 @@
 import { SMIDJAN } from './lessons/smidjan.js';
 import { STOFAN } from './lessons/stofan.js';
 import { CHECKS } from './checks.js';
-import { EXAMPLES, BORROW } from './stage.js';
+import { EXAMPLES } from './stage.js';
 import { RESULTS } from './engine.js';
+import { BUTTONS, NONE } from './allow.js';
+import { PARTS } from '../parts/registry.js';
 
 /** The chapters on the course map, in order: id (saved), icon, tracks, the letter before its stations' numbers, the lessons. */
 export const CHAPTERS = [
@@ -24,7 +26,7 @@ export const CHAPTERS = [
 ];
 
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
-const PLACES = ['build', 'wires', 'hall', 'shop'];
+const PLACES = ['build', 'wires', 'hall'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
@@ -55,27 +57,45 @@ export function atBand(l, band) {
   return out;
 }
 
-/** Every named check in a `done` (any / all opened up). */
-const checksIn = spec => (spec.any || spec.all ? (spec.any ?? spec.all).flatMap(checksIn) : [spec.check]);
+/**
+ * What is wrong with step `step` (plain English, empty when nothing): its place, its check, its gate (known parts,
+ * sockets as 'n:socket', wires as 'from:to', known buttons) and its lines – `line(path)` finds a line of its band.
+ * @param {LessonStep} step
+ * @param {(path: string) => any} line
+ */
+function stepProblems(step, line) {
+  const out = [], a = step.allow ?? {}, name = `step ${step.say}`;
+  if (!PLACES.includes(step.place)) out.push(`${name}: unknown place ${step.place}`);
+  if (!Object.hasOwn(CHECKS, step.done?.check)) out.push(`${name}: no check ${step.done?.check}`);
+  for (const key of Object.keys(a)) if (!Object.hasOwn(NONE, key)) out.push(`${name}: unknown gate ${key}`);
+  for (const id of a.parts ?? []) if (!PARTS.get(id)) out.push(`${name}: no part ${id}`);
+  if ((a.sockets ?? []).some(k => !/^\d+:[a-z-]+$/.test(k)) || (a.wires ?? []).some(k => !/^\d+:\d+$/.test(k))) out.push(`${name}: a socket is 'n:socket', a wire 'from:to'`);
+  for (const b of a.buttons ?? []) if (!BUTTONS.includes(b)) out.push(`${name}: no button ${b}`);
+  for (const key of [step.say, step.after].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
+  return out;
+}
 
 /**
- * What is wrong with lesson record `l` (plain English, empty when nothing): its id, place, kind, robot, checks, hints,
- * animation and the words it needs in `text` (T.lessons, src/text/is.js).
+ * What is wrong with lesson record `l` (plain English, empty when nothing): its id, kind, robot, steps (each band's),
+ * guess, animation and the words it needs in `text` (T.lessons, src/text/is.js; a step line may be a shared one:
+ * T.lessons.steps).
  * @param {LessonRecord} l
  * @param {Record<string, any>} text
  */
 export function lessonProblems(l, text) {
   const out = [], words = text[l.id];
   if (!/^[a-z0-9-]{1,40}$/.test(l.id)) out.push('id must be short, lower case');
-  if (!PLACES.includes(l.stage.place)) out.push(`unknown place ${l.stage.place}`);
   if (!KINDS.includes(l.kind)) out.push(`unknown kind ${l.kind}`);
   for (const band of [l.band, ...Object.keys(l.levels ?? {}).map(Number)]) {
     const r = atBand(l, band), own = r.words ? text[l.id]?.[r.words] ?? {} : {};
-    /** A line of this band: its own words first, else the lesson's. */
-    const line = path => path.split('.').reduce((at, k) => at?.[k], own) ?? path.split('.').reduce((at, k) => at?.[k], text[l.id]);
-    for (const name of checksIn(r.done)) if (!Object.hasOwn(CHECKS, name)) out.push(`no check ${name}`);
+    /** A line of this band: its own words first, else the lesson's, else (a step's) the shared one. */
+    const line = path => [own, text[l.id], text].map(at => path.split('.').reduce((v, k) => v?.[k], at)).find(v => v !== undefined);
     if (r.words && !text[l.id]?.[r.words]) out.push(`band ${band}: no words ${r.words}`);
     if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
+    if (!r.steps?.length) out.push(`band ${band}: no steps`);
+    for (const step of r.steps ?? []) out.push(...stepProblems(step, line).map(p => `band ${band}: ${p}`));
+    const guesses = (r.steps ?? []).filter(s => s.guess).length;
+    if (guesses !== (r.predict ? 1 : 0)) out.push(`band ${band}: a guess needs exactly one step marked guess`);
     if (!r.predict) continue;
     if (typeof line('ask') !== 'string' || r.predict.choose.some(c => typeof line(`choices.${c}`) !== 'string')) out.push(`band ${band}: the guess needs its question and choices`);
     if (r.predict.answer && !r.predict.choose.includes(r.predict.answer)) out.push('the answer must be one of the choices');
@@ -83,14 +103,9 @@ export function lessonProblems(l, text) {
     if (!Object.hasOwn(RESULTS, r.predict.result)) out.push(`band ${band}: no result ${r.predict.result}`);
   }
   if (!ANIMS.includes(l.why.anim)) out.push(`no animation ${l.why.anim}`);
-  if (l.hints.length < 1 || l.hints.length > 3) out.push('1 to 3 hints');
-  for (const h of l.hints) if (typeof h !== 'string' && !BORROW[h.borrow]) out.push(`no borrow kit ${h.borrow}`);
   if (!words) return [...out, 'no words in T.lessons'];
   for (const key of ['title', 'hook', 'done', 'word']) if (typeof words[key] !== 'string') out.push(`no ${key} words`);
   if (words.why?.length !== 2) out.push('the why card needs 2 lines');
-  if (words.hints?.length !== l.hints.length) out.push('a line for every hint');
-  if ((words.steps?.length ?? 0) !== (l.steps ?? 0)) out.push('a line for every step');
-  if (l.tipped && !words.tipped) out.push('no tipped words');
   return out;
 }
 
