@@ -3,8 +3,10 @@
    Placing parts on the build screen, worked out without drawing
    anything (so it is all unit-tested): the tray's tabs, where the
    free sockets of a built robot are and how a new part would sit on
-   each (on a spacer where it would sink in), which socket a finger is
-   near, the paint a new part gets, and the facts on a part's info card.
+   each (on a spacer where it would sink in), which parts it could
+   take the place of (a part of its own kind: swapSpots), which
+   socket a finger is near, the paint a new part gets, and the facts
+   on a part's info card.
 
    The paint rule: a new part wears the robot's colours – the coat,
    metal, stripes and light colour of the part it goes on – so what he
@@ -15,7 +17,7 @@
 import { Matrix4, Vector3 } from 'three/webgpu';
 import { PARTS, TABS, tabOf, isBend } from '../parts/registry.js';
 import { onSocket, spacerOf } from '../parts/seat.js';
-import { freeSockets } from './edit.js';
+import { freeSockets, canSwap } from './edit.js';
 import { MAIN } from '../parts/robot.js';
 
 export const SNAP_PX = 70;                              // a finger this close (screen pixels) to a socket's ring snaps onto it
@@ -42,27 +44,52 @@ export function trayOf(defs) {
 
 /**
  * The free sockets of a robot, where they are on it as built:
- * [{ n, socket, parent, size, radius, pos, normal, matrix, body, turns, swing }] in the robot's own space. robot = the
- * saved robot (which sockets are free); built = what buildRobot() made of it (where its parts are). parent = the
- * definition of the part the socket is on; matrix puts a new part (not turned) on the socket; radius is the size of its
- * ring. body = the key of the moving body the socket moves with (a servo's disk, or the disk an arm rides on), or null
- * when it is on the robot's main body; turns = that body's joint, { pivot, axis } (or null); swing = the socket sits off
- * that axis, so what goes on it swings round in a big arc (a servo's horn) rather than twisting on the spot (the middle
- * of its disk).
+ * [{ n, socket, parent, size, radius, pos, normal, matrix, body, turns, swing, turn, swap }] in the robot's own space.
+ * robot = the saved robot (which sockets are free); built = what buildRobot() made of it (where its parts are).
+ * parent = the definition of the part the socket is on; matrix puts a new part (turned `turn`: 0 here) on the socket;
+ * radius is the size of its ring. body = the key of the moving body the socket moves with (a servo's disk, or the disk
+ * an arm rides on), or null when it is on the robot's main body; turns = that body's joint, { pivot, axis } (or null);
+ * swing = the socket sits off that axis, so what goes on it swings round in a big arc (a servo's horn) rather than
+ * twisting on the spot (the middle of its disk). swap = null (see swapSpots).
  * @param {SavedRobot} robot
  * @param {Built} built
  */
 export function socketSpots(robot, built) {
   const parts = new Map(built.parts.map(p => [p.n, p]));
-  return freeSockets(robot).filter(f => parts.has(f.n)).map(({ n, socket }) => {
-    const part = parts.get(n), s = part.def.sockets.find(k => k.id === socket);
-    const matrix = part.matrix.clone().multiply(onSocket(s, 0)), pos = new Vector3().setFromMatrixPosition(matrix);
-    const body = s.link ? `${n}:${s.link}` : part.group === MAIN ? null : part.group, turns = body && turnsOf(built, body);
-    return {
-      n, socket, parent: part.def, size: s.size, radius: RING[s.size] ?? RING.m, matrix, pos,
-      normal: new Vector3(0, 1, 0).transformDirection(matrix), body, turns, swing: !!turns && offAxis(turns, pos) > OFF_AXIS,
-    };
-  });
+  return freeSockets(robot).filter(f => parts.has(f.n)).map(({ n, socket }) => spotOf(built, parts.get(n), socket, 0, null));
+}
+
+/**
+ * The parts of a robot that part `id` can take the place of (canSwap in edit.js: a part of its kind – his Servó for a
+ * Kraftservó), as spots like socketSpots' – the socket each sits on, turned as it is (`turn`), with `swap` = its number –
+ * so the new part's hologram shows exactly where it would sit. The base (on no socket) is never one.
+ * @param {SavedRobot} robot
+ * @param {Built} built
+ * @param {string} id
+ */
+export function swapSpots(robot, built, id) {
+  const parts = new Map(built.parts.map(p => [p.n, p]));
+  return robot.parts.filter(p => isObj(p) && Array.isArray(p.on) && parts.has(p.on[0]) && parts.has(p.n) && canSwap(robot, p.n, id))
+    .map(p => spotOf(built, parts.get(p.on[0]), p.on[1], p.turn ?? 0, p.n));
+}
+
+/**
+ * One spot (see socketSpots): socket `socket` of the built part `part`, where a part turned `turn` goes; swap = the
+ * number of the part sitting there that it would take the place of, or null.
+ * @param {Built} built
+ * @param {PlacedPart} part
+ * @param {string} socket
+ * @param {number} turn
+ * @param {number | null} swap
+ */
+function spotOf(built, part, socket, turn, swap) {
+  const s = part.def.sockets.find(k => k.id === socket);
+  const matrix = part.matrix.clone().multiply(onSocket(s, turn)), pos = new Vector3().setFromMatrixPosition(matrix);
+  const body = s.link ? `${part.n}:${s.link}` : part.group === MAIN ? null : part.group, turns = body && turnsOf(built, body);
+  return {
+    n: part.n, socket, parent: part.def, size: s.size, radius: RING[s.size] ?? RING.m, matrix, pos, turn, swap,
+    normal: new Vector3(0, 1, 0).transformDirection(matrix), body, turns, swing: !!turns && offAxis(turns, pos) > OFF_AXIS,
+  };
 }
 
 /** The joint of body `key` of a built robot, in the robot's space: { pivot, axis (unit) }. @param {Built} built @param {string} key */
@@ -78,13 +105,13 @@ function offAxis({ pivot, axis }, point) {
 }
 
 /**
- * Where part `def` (not turned) would sit on a socket spot (from socketSpots): { matrix, spacer } – on the spacer it
- * would get there (src/parts/seat.js), or right on the socket (spacer null).
+ * Where part `def` would sit on a socket spot (from socketSpots or swapSpots; turned as the spot says): { matrix,
+ * spacer } – on the spacer it would get there (src/parts/seat.js), or right on the socket (spacer null).
  * @param {ReturnType<typeof socketSpots>[number]} spot
  * @param {PartDef} def
  */
 export function seatOn(spot, def) {
-  const spacer = spacerOf(spot.parent, spot.parent.sockets.find(k => k.id === spot.socket), def, 0);
+  const spacer = spacerOf(spot.parent, spot.parent.sockets.find(k => k.id === spot.socket), def, spot.turn);
   return { matrix: spot.matrix.clone().multiply(new Matrix4().makeTranslation(0, spacer?.height ?? 0, 0)), spacer };
 }
 

@@ -18,6 +18,12 @@
      anywhere else: the hologram drifts back to the tray. Tap-tap
      works too: tap a tile (it turns gold, the rings glow), tap a ring.
      A new part wears the robot's colours (paintFor in place.js).
+   - A part of the same kind on the robot (a servo for a servo, a
+     wheel for a wheel, a battery for a battery: kindOf in edit.js)
+     glows with brackets while he holds one: dropped on it, the new
+     part takes its place (KID-REVIEW #4) – the old one flies back to
+     the racks, the new one flies in under what sat on it, its wires
+     stay; a mirrored pair swaps both. One change: one undo.
    - Tap a part on the robot: four big buttons round it – Snúa (a
      quarter turn), Spegla (a mirror copy on the other side), Taka af
      (it comes off with everything on it and lifts away as a
@@ -76,9 +82,9 @@ import { keptBack } from '../rewards/gifts.js';
 import { begun } from '../learn/course.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
-import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot, plugIn } from '../workshop/edit.js';
+import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot, plugIn, canSwap, swapping, swapPart, fitGift } from '../workshop/edit.js';
 import { cssNumber } from './layout.js';
-import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
+import { trayOf, socketSpots, swapSpots, seatOn, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
 import { createHolograms } from '../workshop/ghost.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 import { createMotion, motionThere } from '../workshop/motion.js';
@@ -98,9 +104,11 @@ const FIRST_TAB = 'arm';              // the tab the tray opens on (servos and a
 const TAB_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', arm: 'arm', tool: 'clawOpen', sensor: 'glow', look: 'star' };
 // Hannes's next goals (goal.js): the icon he shows with each, and the button his line points at
 const GOALS = { goalBalance: ['weight', '#weightOpen'], goalBattery: ['battery', '#build [data-tab="power"]'], goalArm: ['arm', '#build [data-tab="arm"]'], goalTool: ['clawOpen', '#build [data-tab="tool"]'], goalWire: ['plug', '#wireOpen'], goalDrive: ['wheel', '#test'] };
-// why a change can't be made (whyNot, addPart and mirrorPart in edit.js; 'base' = the robot's first part; 'wheel' = a wheel past the
-// brain's ports, which would have fitted on a side of wheels: src/parts/drive.js): what Hannes says, with which icon
-const REASONS = { full: ['full', 'robot'], ports: ['ports', 'brain'], wheel: ['portsWheel', 'wheel'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
+// why a change can't be made (whyNot, addPart, mirrorPart and swapPart in edit.js; 'base' = the robot's first part; 'wheel' = a wheel
+// past the brain's ports, which would have fitted on a side of wheels: src/parts/drive.js; 'swap': something on the part has no
+// place on the new one – the normal "something sits there"): what Hannes says, with which icon
+const REASONS = { full: ['full', 'robot'], ports: ['ports', 'brain'], wheel: ['portsWheel', 'wheel'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], swap: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
+const GOLD = 0xffc247;                // the brackets round the part a dropped part would take the place of
 
 /** An icon drawing for this screen's buttons (lines take the text colour). */
 const icon = name => `<svg class="b-ico" viewBox="0 0 48 48" aria-hidden="true">${ICONS[name] ?? ICONS.gear}</svg>`;
@@ -113,7 +121,7 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
  * in the shop). game: { state } (which gifts he has opened); bench: the workbench; shop: the shop scene (turn(), view, scene); camera and orbit
  * (src/gfx/camera.js); hannes: the helper; pictures: the picture maker (src/workshop/pictures.js) for the tray's tiles;
  * prepare(...objects): makes the holograms ready on the GPU (in the background); modes: one mode at a time (src/ui/modes.js);
- * calm(): true when motion should be calm. Returns { busy, unlocked(), show(id), explain(), update(dt) }.
+ * calm(): true when motion should be calm. Returns { busy, unlocked(), open(), fit(id, paint, brings), show(id), explain(), update(dt) }.
  */
 export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures, prepare, modes, row, calm }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'buildOpen' });
@@ -135,17 +143,21 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
 
   const canvas = document.querySelector('#stage canvas'), tiles = tray.querySelector('.b-tiles');
   const holograms = createHolograms(), marker = createMarker(), motion = createMotion({ calm }), weightView = createWeightView();
+  const swapMarks = createMarker(), swapHot = createMarker(GOLD);     // brackets round the parts of its kind, and round the ones it would swap
   const raycaster = new Raycaster(), ndc = new Vector2(), plane = new Plane(), point = new Vector3(), dir = new Vector3(), eye = new Vector3();
   const box = new Box3(), ball = new Sphere(), aim = new Vector3(), menuAt = { x: 0, y: 0 };
 
   let open = false, tab = null;      // tab: the tray's tab showing
   let stocked = false;               // the tray has parts to show (in a lesson's step it may have none: then it stays away)
-  let hinted = false, praised = false;   // Hannes's first-time lines said already
+  let hinted = false, praised = false, swapCheered = false;   // Hannes's first-time lines said already
   let chosen = null;                // the part id he tapped in the tray (tap-tap), or null
   let press = null;                 // a finger down on a tile: { id, tile, x, y, dragging }
   let dragged = false;              // the last finger in the tray dragged a part (so its click doesn't count)
   let touch = null;                 // a finger down on the 3D view: { x, y, time }
-  let spots = [];                   // the free sockets while their rings show (socketSpots in place.js)
+  let spots = [];                   // while a part is held: the free sockets with rings (socketSpots in place.js), then the parts it
+                                    // could take the place of (swapSpots)
+  let rings = 0;                    // how many of spots are rings
+  const centres = new Map();        // the middle of each part in spots that it could take the place of (the robot's space), by number
   let snapped = -1;                 // the ring the dragged part sits on now (an index of spots), or -1
   let menuN = null;                 // the number of the part the round menu is open on, or null
   let menuEdge = 0;                 // how far the round menu reaches from its middle (pixels): its buttons stand --r across
@@ -213,12 +225,15 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     return bench.built.group.worldToLocal(point);
   }
 
-  /** Where each free socket is on the screen now, and how much it faces the camera: [{ x, y, facing }] (see nearest()). */
+  /**
+   * Where each spot is on the screen now – a free socket's ring, or the middle of a part it could take the place of –
+   * and how much it faces the camera: [{ x, y, facing }] (see nearest()).
+   */
   function onScreen() {
     const { matrixWorld } = bench.built.group;
     bench.built.group.updateWorldMatrix(true, false);
     return spots.map(s => {
-      point.copy(s.pos).applyMatrix4(matrixWorld);
+      point.copy(s.swap === null ? s.pos : centres.get(s.swap)).applyMatrix4(matrixWorld);
       const facing = dir.copy(s.normal).transformDirection(matrixWorld).dot(eye.subVectors(camera.position, point).normalize());
       return toScreen(point, { x: 0, y: 0, facing });
     });
@@ -249,21 +264,60 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     return hannes.tip('tip', 'armTip', { icon: 'arm', target });
   }
 
-  /** Light up a ring on every free socket of the robot as it is now (in a lesson: the sockets its step allows). */
-  function showRings() {
-    spots = socketSpots(bench.robot, bench.built).filter(s => allow.socket(s.n, s.socket));
-    holograms.rings.show(spots);
-    snapped = -1;
-    state('snap', null);
+  /**
+   * Light up where part `id` can go on the robot as it is now: a ring on every free socket (none when it can't be added:
+   * whyNot) and brackets round every part it could take the place of (swapSpots) – in a lesson only what its step
+   * allows (the sockets, the parts it lets him take off).
+   */
+  function showRings(id) {
+    const free = whyNot(bench.robot, [id]) ? [] : socketSpots(bench.robot, bench.built).filter(s => allow.socket(s.n, s.socket));
+    const swaps = swapSpots(bench.robot, bench.built, id).filter(s => allow.act('remove', s.swap));
+    spots = [...free, ...swaps];
+    rings = free.length;
+    centres.clear();
+    for (const s of swaps) centres.set(s.swap, partBox(bench.built.group, s.swap, new Box3()).getCenter(new Vector3()));
+    holograms.rings.show(free);
+    swapMarks.mark(bench.built.group, swaps.map(s => s.swap));
+    hot(-1, id);
   }
 
-  /** Put the rings out (and the motion a part would have on them). */
+  /** Put the rings and brackets out (and the motion a part would have on them). */
   function hideRings() {
     spots = [];
-    snapped = -1;
+    rings = 0;
     holograms.rings.hide();
-    state('snap', null);
+    swapMarks.mark(bench.built.group, []);
+    hot(-1, null);
     preview(null, []);
+  }
+
+  /**
+   * Spot i (an index of spots, -1 for none) is the one part `id` would go on: its ring turns gold – or, for a part it
+   * would take the place of, gold brackets round that part and its mirror twin (both swap: swapping in edit.js). The
+   * panel says which (data-snap, data-swap).
+   */
+  function hot(i, id) {
+    snapped = i;
+    const spot = spots[i];
+    holograms.rings.hot(i < rings ? i : -1);
+    swapHot.mark(bench.built.group, spot && spot.swap !== null ? swapping(bench.robot, spot.swap, id) : []);
+    state('snap', spot ? `${spot.n}:${spot.socket}` : null);
+    state('swap', spot && spot.swap !== null ? spot.swap : null);
+  }
+
+  /** The spot a finger at (x, y) points at: a part under it that the held part could take the place of, else the nearest ring or such part – an index of spots, or -1. */
+  function aimAt(x, y) {
+    const n = rings < spots.length ? partAt(bench.built.group, camera, x, y) : null, i = spots.findIndex(s => s.swap !== null && s.swap === n);
+    return i >= 0 ? i : nearest(onScreen(), x, y);
+  }
+
+  /**
+   * Hannes's reason when part `id` can go nowhere on the robot – it can't be added (whyNot) and there is no part of its
+   * kind it could take the place of. True when he said it.
+   */
+  function refuse(id) {
+    const why = whyNot(bench.robot, [id]);
+    return !!why && !bench.robot.parts.some(p => canSwap(bench.robot, p.n, id)) && explain(why);
   }
 
   /**
@@ -281,11 +335,11 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
 
   /** Choose a part in the tray for tap-tap (its id), or nothing (null). A part that can't be added gets Hannes's reason instead. */
   function choose(id) {
-    if (id && explain(whyNot(bench.robot, [id]))) id = null;
+    if (id && refuse(id)) id = null;
     chosen = id;
     if (id) {
       closeMenu();
-      showRings();
+      showRings(id);
       preview(id, spots);
       play('beep');
       if (!armTip(id) && !hinted) { hannes.say('tip', 'tapRing', { icon: 'build' }); hinted = true; }
@@ -362,25 +416,53 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     });
   }
 
+  /**
+   * Part `id` takes the place of the part at a swap spot (from swapSpots) – and of its mirror twin – with the assembly
+   * show: the old part flies back to the racks (what sat on it waits in its place), the new one flies in under it. Its
+   * wires stay (swapPart: moved to a battery that suits it, laid where it had none – where the lesson gate allows).
+   * Once it is on, how it moves shows, and Hannes cheers the first swap.
+   */
+  function swap(id, spot) {
+    skip();
+    const { robot, ns, why } = swapPart(bench.robot, spot.swap, id, { may: allow.wire });
+    if (explain(why)) return;
+    diary.ok('missed', id);
+    hannes.did('buildTip');
+    show = bench.change(robot, {
+      removed: ns, added: ns,
+      onDone: () => {
+        if (open) showMotion(spot.swap);
+        if (!swapCheered) hannes.say('success', 'swapped', { icon: 'star' });
+        swapCheered = true;
+      },
+    });
+  }
+
+  /** Put part `id` on the spot he chose: on a free socket (add), or in the place of a part of its kind (swap). */
+  function put(id, spot) {
+    if (spot.swap === null) add(id, spot); else swap(id, spot);
+  }
+
   /** The finger on a tile has moved far enough: the part's hologram starts to float above it and the rings light up. */
   function startDrag(e) {
-    if (explain(whyNot(bench.robot, [press.id]))) { press = null; return; }
+    if (refuse(press.id)) { press = null; return; }
     chosen = null;
     closeMenu();
     refresh();
     press.dragging = dragged = true;
-    showRings();
+    showRings(press.id);
     armTip(press.id);
     holograms.ghost.hold(PARTS.get(press.id), robotPoint(e.clientX, e.clientY - FLOAT));
   }
 
-  /** The dragged part follows the finger: it snaps onto the ring it is near (the ring turns gold), else it floats. */
+  /**
+   * The dragged part follows the finger: it snaps onto the ring it is near (the ring turns gold) or into the place of
+   * the part of its kind it is over (gold brackets round it), else it floats.
+   */
   function moveDrag(e) {
-    const x = e.clientX, y = e.clientY - FLOAT, i = nearest(onScreen(), x, y);
+    const x = e.clientX, y = e.clientY - FLOAT, i = aimAt(x, y);
     if (i !== snapped) {
-      snapped = i;
-      holograms.rings.hot(i);
-      state('snap', i < 0 ? null : `${spots[i].n}:${spots[i].socket}`);
+      hot(i, press.id);
       preview(press.id, i < 0 ? [] : [spots[i]]);
       if (i >= 0) play('blip', 0.5);
     }
@@ -394,7 +476,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     hideRings();
     if (dropped && spot) {
       holograms.ghost.drop();
-      add(id, spot);
+      put(id, spot);
     } else {
       if (dropped) diary.note('missed', id);          // let go away from every ring
       const r = tile.getBoundingClientRect();
@@ -500,12 +582,12 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   function tapView(x, y) {
     if (show?.running) { skip(); return; }
     if (chosen) {
-      const i = nearest(onScreen(), x, y), spot = spots[i], id = chosen;
+      const spot = spots[aimAt(x, y)], id = chosen;
       if (!spot) { diary.note('missed', id); hannes.say('tip', 'tapRing', { icon: 'build' }); return; }
       chosen = null;
       hideRings();
       refresh();
-      add(id, spot);
+      put(id, spot);
       return;
     }
     const n = partAt(bench.built.group, camera, x, y);
@@ -547,7 +629,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     if (!open) return;
     if (menuN !== null && !built.parts.some(p => p.n === menuN)) closeMenu();
     else if (menuN !== null) markMenu();
-    if (chosen) { showRings(); preview(chosen, spots); }
+    if (chosen) { showRings(chosen); preview(chosen, spots); }
     frame();
   }
 
@@ -627,14 +709,14 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     if (menuN !== null && !allow.tap(menuN)) closeMenu(); else if (menuN !== null) markMenu();
     fill();
     refresh();
-    if (chosen) showRings();
+    if (chosen) showRings(chosen);
     makeRoom();
   }
 
   bench.onChange(rebuilt);
   allow.onChange(gateChanged);
   holograms.follow(bench.built);
-  prepare(holograms.samples, motion.samples, weightView.samples);
+  prepare(holograms.samples, motion.samples, weightView.samples, swapMarks.sample, swapHot.sample);
   state('parts', bench.robot.parts.length);
   fill();
   weigh();
@@ -654,6 +736,31 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
      * @param {number} n
      */
     pointAtPart: n => out => (bench.built.parts.some(p => p.n === n) ? toScreen(partBox(bench.built.group, n, box).getCenter(point).applyMatrix4(bench.built.group.matrixWorld), out) : null),
+    /**
+     * Fit a gift's part `id` on his robot for him ("Prófa núna" on the gift's card, KID-REVIEW #4: fitGift in edit.js) –
+     * in place of the part of its kind he has, wearing `paint` (as in the crate), with the part the gift `brings` – with
+     * the assembly show, the turntable holding the robot towards him: the old part flies off, the new one flies in under
+     * what sat on it, the cables lay themselves; then Hannes says it is on and points at Prófa. False when it can't (no part of its kind on his robot, or the
+     * lesson gate holds it): nothing happens then.
+     * @param {string} id
+     * @param {Paint} paint
+     * @param {string} [brings]
+     */
+    fit(id, paint, brings) {
+      const fitted = fitGift(bench.robot, id, { paint, brings });
+      if (!fitted) return false;
+      skip();
+      shop.turn(false);                    // the turntable holds still, the robot facing him, while the arms work
+      show = bench.change(fitted.robot, {
+        removed: fitted.removed, added: fitted.added,
+        onDone: () => {
+          if (!modes.now) shop.turn(true);
+          hannes.say('success', 'giftFitted', { icon: 'wheel', target: pointAt(document.getElementById('test')) });
+        },
+      });
+      if (!show && !modes.now) shop.turn(true);
+      return show !== null;
+    },
     /**
      * Open the tray on part `id` (a gift's new part): its tab shows, its tile pulses and is scrolled into view, and it
      * is chosen for tap-tap – the rings glow on the robot, ready for it.

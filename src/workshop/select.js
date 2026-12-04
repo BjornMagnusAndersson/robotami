@@ -58,14 +58,16 @@ function brackets(box) {
 }
 
 /**
- * The marker of the chosen parts: softly pulsing cyan corner brackets (they glow through the bloom effect).
- * It is one mesh that rides on the robot, so it turns with the turntable.
+ * The marker of the chosen parts: softly pulsing corner brackets, cyan or in `colour` (they glow through the bloom
+ * effect). It is one mesh that rides on the robot, so it turns with the turntable.
  */
-export function createMarker() {
-  const mesh = new Mesh(new BufferGeometry(), pulse(CYAN));
+export function createMarker(colour = CYAN) {
+  const mesh = new Mesh(new BufferGeometry(), pulse(colour));
   /** The marker is never the thing a finger points at. */
   mesh.raycast = () => {};
   return {
+    /** A speck in the marker's material, to make it ready on the GPU before it is first needed. */
+    sample: new Mesh(new BoxGeometry(0.01, 0.01, 0.01), mesh.material),
     /** Put the marker round these parts (numbers) of a built robot; an empty list takes it away. */
     mark(group, ns) {
       mesh.geometry.dispose();
