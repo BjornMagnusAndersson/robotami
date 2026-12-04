@@ -1223,7 +1223,7 @@ try {
   ok(await groups('.w-port[data-kind="in"]') === '2 4 | 3 5' && await page.locator('.w-port[data-n="2"].dead').count() === 1,
     `Víra: one ring per side of wheels, for both its wheels, blinking without power (${await groups('.w-port[data-kind="in"]')})`);
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.needWireWheels && await page.locator('#hannesLine.on').count() === 1,
-    'Hannes says the wheels need power, with a line to a side's ring');
+    "Hannes says the wheels need power, with a line to a side's ring");
   /** Tap the ring of part n's side, then the battery's (tap-tap). */
   const plugSide = async n => {
     await page.mouse.click(...await portAt(n, 'in'));
@@ -1246,7 +1246,7 @@ try {
   await page.click('#drive .plug[data-group="2 4"]');
   await hold(page, 'up', 800);
   ok(await page.locator('#drive .plug.out').count() === 1 && await page.locator('#hannesText').textContent() === T.hannesSays.noPowerWheels,
-    'the left side's plug pulled out: its wheels have no power, and Hannes says so');
+    "the left side's plug pulled out: its wheels have no power, and Hannes says so");
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `sides cause no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
