@@ -35,7 +35,7 @@
    Everything is DOM + SVG + CSS (styles in hannes.css): cheap on an iPad.
    No speech: text here, beeps through the onSay hook.
    --------------------------------------------------------------- */
-import { T } from '../text/is.js';
+import { T, lineOf } from '../text/is.js';
 import { ICONS } from './icons.js';
 import { startSession, mayTip, didIt } from '../core/help.js';
 import { diary } from '../core/diary.js';
@@ -166,7 +166,7 @@ export function createHannes({ game, calm, onSay = null }) {
     root.hidden = false;
     setMood(mood);
     chipIcon.innerHTML = ICONS[iconName] || ICONS[LEVELS[mood].icon];
-    text.textContent = T.hannesSays[key] ?? key;
+    text.textContent = lineOf(key);
     diary.shown(key);                                     // on screen: he could read it (the learning report's hints)
     replay(chip, 'show');
     replay(orb, 'pulse');
@@ -180,8 +180,8 @@ export function createHannes({ game, calm, onSay = null }) {
   }
 
   /**
-   * Show a message. level: info | tip | success | warning | overload. textKey: a key of T.hannesSays (or the words
-   * themselves). icon: a name from ICONS (each level has its own if left out). target: a function called every frame
+   * Show a message. level: info | tip | success | warning | overload. textKey: a key of T.hannesSays, a lesson's line
+   * ('lessons.<id>.<line>') or the words themselves (lineOf in src/text/is.js). icon: a name from ICONS (each level has its own if left out). target: a function called every frame
    * with a reusable { x, y } object; it returns a screen point (that object or its own) for the callout line, or
    * nothing while the point can't be seen. seconds: how long it stays (0 = until hide() or a tap on the chip).
    * While he is calm: a problem (tip, warning, overload) only makes the orb glow softly; anything else is not said;

@@ -82,10 +82,10 @@ const totalOf = l => Object.values(l?.min ?? {}).reduce((a, b) => a + b, 0);
 
 /**
  * How strong an entry is as evidence (the story's order): known 6 > his own way 5 > no hint 4 > came back 3 > with a
- * hint 2 > met 1 (a drive's confirmation adds a half). 0: not a story.
+ * hint 2 > met 1 (a drive's confirmation adds a half). 0: not a story (a finished lesson has its own sentence).
  */
 function strength(e) {
-  if (!ofIdea(e) || e[1] === 'undone') return 0;
+  if (!ofIdea(e) || e[1] === 'undone' || e[1] === 'lesson') return 0;
   if (e[1] === 'met') return 1;
   const base = e[1] === 'known' ? 6 : flag(e, 'o') ? 5 : !flag(e, 'h') ? 4 : flag(e, 'l') ? 3 : 2;
   return base + (e[1] === 'confirmed' ? 0.5 : 0);
@@ -113,16 +113,26 @@ function told(e, first) {
 /** The things he tried for the first time that day, in words (new parts, a new robot, experiments). @param {DayLine} l */
 const triedOf = l => [...l.new.map(partName), ...(l.robots ? [R.madeRobot] : []), ...l.ex.map(k => R.ex[k] ?? k)];
 
+/** A finished lesson: [idea, 'lesson', lesson id, …]. */
+const isLesson = e => e[1] === 'lesson';
+
+/** The lessons he finished that day, as one sentence ('' for none): their names, each marked when he had a hint. @param {DayLine} l */
+function lessonsOf(l) {
+  const done = l.ep.filter(isLesson).map(e => fill(R.lessonTitle, { title: T.lessons[e[2]]?.title ?? e[2] }) + (flag(e, 'h') ? R.lessonHint : ''));
+  return done.length ? fill(R.lessonsDone, { lessons: andList(done) }) : '';
+}
+
 /**
  * The story of a day: paragraphs (1–3) of its strongest episodes – the fixes first, strongest first, so it opens with
- * what he figured out; then what he used by himself without a problem. A day without a fix tells facts only.
+ * what he figured out; then what he used by himself without a problem; then the lessons he finished. A day without a
+ * fix tells facts only: the lessons he finished first.
  * @param {DayLine} l
  */
 export function storyOf(l) {
   if (l.old) return [R.old, count(R.played, totalOf(l))];
-  const best = ranked(l).filter(claim).slice(0, 3), fixes = best.filter(e => e[6]);
-  if (best.length) return [...fixes, ...best.filter(e => !e[6])].map((e, i) => told(e, i === 0 && !!fixes.length));
-  const out = [], met = ranked(l).find(e => e[1] === 'met'), tried = triedOf(l);
+  const best = ranked(l).filter(claim).slice(0, 3), fixes = best.filter(e => e[6]), lessons = lessonsOf(l);
+  if (best.length) return [...[...fixes, ...best.filter(e => !e[6])].map((e, i) => told(e, i === 0 && !!fixes.length)), ...(lessons ? [lessons] : [])];
+  const out = lessons ? [lessons] : [], met = ranked(l).find(e => e[1] === 'met'), tried = triedOf(l);
   if (met) out.push(fill(R.met, { problem: small(problemOf(met[6])) }));
   if (tried.length) out.push(fill(R.tried, { what: andList(tried) }));
   if (l.loops) out.push(fill(R.loops, { times: times(l.loops) }));
@@ -242,7 +252,7 @@ export function weekView(book, day, today = day) {
   const all = lines.flatMap((l, i) => (l ? l.ep.map(e => ({ e, d: days[i] })) : []));
   const learned = [], seenIdea = new Set();
   for (const { e, d } of all) {
-    if (!claim(e) || seenIdea.has(e[0])) continue;
+    if (!(claim(e) || isLesson(e)) || seenIdea.has(e[0])) continue;
     seenIdea.add(e[0]);
     learned.push(fill(R.learnedLine, { lesson: big(R.ideas[e[0]].lesson), day: R.dayShort[weekday(d)], hint: flag(e, 'h') ? R.hintShort : '' }));
   }
@@ -327,7 +337,7 @@ export function monthView(book, day) {
     weeks: weeks.map(w => ({ label: shortDate(w.m), min: w.min })),
     summary,
     areas: AREAS.filter(a => moments.some(m => m[a])).map(a => ({ name: R.areas[a][0], sub: R.areas[a][1], perWeek: moments.map(m => m[a]), text: texts[a] })),
-    ideas: Object.keys(IDEAS).map(k => {
+    ideas: Object.keys(IDEAS).filter(k => !IDEAS[k].course || book.ideas[k]?.[0]).map(k => {   // the course's ideas once met
       const s = book.ideas[k] ?? ['', '', ''], stage = s[2] ? 2 : s[1] ? 1 : s[0] ? 0 : -1;
       const dates = [s[0] && `${R.stages[0]} ${shortDate(s[0])}`, s[1] && !s[2] && `${R.stages[1]} ${shortDate(s[1])}`, s[2] && fill(R.since, { day: shortDate(s[2]) })];
       return { name: R.ideas[k].name, stage, dates: dates.filter(Boolean).join(' · '), waits: stage < 0 && k === 'powerLevel' ? R.waits : '' };

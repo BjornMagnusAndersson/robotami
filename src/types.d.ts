@@ -113,7 +113,42 @@ type GameState = {
   lastBackup: string;
   gifts: { opened: string[] };
   help: Help;
+  learning: Learning;
 };
+
+/* ---- the course (src/learn/) ---- */
+
+/** His progress through the course (src/learn/progress.js): per lesson tries, the day first done, skips; his band per math area. */
+type Learning = { lessons: Record<string, { t: number; d: string; s: number }>; bands: Record<string, number> };
+
+/** Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on), or a spot in the hall. */
+type LessonToy = { kind: string; at: 'tool' | number[]; height?: number; ahead?: number };
+
+/** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
+type LessonRecord = {
+  id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
+  stage: { place: string; robot: string; needs?: string; toys?: LessonToy[] };
+  predict?: { choose: string[]; answer: string };
+  steps?: number; tipped?: boolean; hook?: string;
+  done: any;
+  hints: (string | { borrow: string })[];
+  why: { anim: string };
+  levels?: Record<number, Partial<LessonRecord>>;
+  solve: any[][];
+};
+
+/** What the lesson engine tells the game when a lesson is done (src/learn/engine.js). */
+type LessonResult = { hints: number; visits: number; guess: string };
+
+/** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
+type Look = {
+  tick: number; up: number;
+  toys: { kind: string; x: number; y: number; z: number; held: boolean; base: number }[];
+  servos: { n: number; powered: boolean; height: number }[];
+};
+
+/** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
+type Check = { readonly done: boolean; readonly progress: number; edit(e: any): void; visit(): void; see(look: Look): void };
 
 /**
  * One day of the play diary (src/core/diary.js): the date ('2026-12-02') and its notes – per 'kind:detail', how many

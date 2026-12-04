@@ -76,6 +76,10 @@
    in the claw's mouth catch it, draw it to the middle and hold it
    (with a clunk and a flash of the ring) until they open again; its
    weight still pulls on the arm.
+   A lesson (src/learn/, teach()): its toys are set out where it needs
+   them (and set out again by "start again" and "Raða aftur"), and after
+   every physics step it gets a look at the hall (src/learn/look.js) –
+   its check sees the job done from real game state.
    The play diary (src/core/diary.js) is told of the squares driven, of
    an arm button held on with the arm as far as it goes, of every grab,
    drop and missed grab, of experiments (the Moon or Mars, the Geysir,
@@ -111,6 +115,8 @@ import { createAim } from '../gfx/aim.js';
 import { createDriveUI } from '../ui/drive.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
+import { createLook, standingHeight } from '../learn/look.js';
+import { stageToys } from '../learn/stage.js';
 
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
 const GRAB_DIARY = { grab: 'grab', drop: 'drop', miss: 'grabMiss' };   // the play diary's kind for each thing the claw does
@@ -188,6 +194,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   hall.scene.add(aim.group);
   const palms = grab.tools.map(t => built.bodies.find(b => b.key === t.palm).node);   // the drawn body each tool's fingers hang on
   const gripAt = new Vector3(), shellPose = new Object3D();
+  // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
+  const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0 });   // (power is made below; read only in steps)
+  /** @type {{ toys: LessonToy[], see: (look: Look) => void } | null} */
+  let lesson = null;
+  /** @type {{ i: number, pos: number[], yaw: number }[]} */
+  let staged = [];
 
   const wires = createWires(built);
   // the power model: what every part gets from its sources, step by step; the robot's motors read its gains
@@ -386,6 +398,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (toys.step(tick)) scored();
     if (geysir.step(bot, w.gravity)) thrown();
     flying();
+    lesson?.see(look.read(tick));
 
     // a hard hit: the robot loses a lot of speed in one step
     const p = bot.main.translation(), v = bot.main.linvel(), speed = Math.hypot(v.x, v.z);
@@ -615,15 +628,16 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     geysir.reset();
     power.reset();
     relight();
+    if (lesson) toys.tidy(staged);                     // in a lesson its toys are set out again too
     Object.assign(state, { speed: 0, tipped: 0, told: false, driven: 0, noted: 0, ground: null, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     last.copy(bot.main.translation());
     play('blip');
   }
 
-  /** "Raða aftur": every toy back in its place (the robot stays where it is). */
+  /** "Raða aftur": every toy back in its place – a lesson's toys in the lesson's places (the robot stays where it is). */
   function tidyToys() {
     grab.letGo();
-    toys.tidy();
+    toys.tidy(staged);
     play('success');
   }
 
@@ -771,6 +785,17 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     get busy() { const { input } = ui; return state.dancing || !!(input.forward || input.turn || input.arm || input.claw || input.boost); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
+    /**
+     * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
+     * out where it needs them – every other toy back in its place – and it sees a look after every physics step.
+     * @param {{ toys: LessonToy[], see: (look: Look) => void } | null} watch
+     */
+    teach(watch) {
+      lesson = watch;
+      grab.letGo();
+      staged = watch ? stageToys(watch.toys, built, spawn, hall.toys, standingHeight) : [];
+      toys.tidy(staged);
+    },
     /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs, the claws' aim marks). */
     later: () => [...glow.rings, ...gadgets.group.children, ...aim.meshes],
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */

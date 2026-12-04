@@ -10,6 +10,7 @@
    - random play (edits, undos, drives, Hannes's lines in any order): every claim has a change behind it that fixes
      the problem in the robot's facts, none comes from undo. Run: npm test */
 import { test } from 'node:test';
+import { T } from '../../src/text/is.js';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
 import { starterRobot } from '../../src/parts/starter.js';
@@ -311,7 +312,8 @@ test('stages only move forward, and the ideas the watcher knows all have their l
   s.drive(3, 0, ['tipped']);
   s.change(addPart(s.robot, { part: 'mover-caster', on: [1, 'bottom-front'] }).robot);
   assert.deepEqual(s.mind.ideas.balance, ['2027-01-18', '2027-01-18', '2027-01-19'], 'solved without a hint on a later day than met: known');
-  for (const [k, idea] of Object.entries(IDEAS)) assert.ok(idea.opens.length && idea.hints.length && idea.base && idea.fix, k);
+  for (const [k, idea] of Object.entries(IDEAS)) assert.ok(idea.course || (idea.opens.length && idea.hints.length && idea.base && idea.fix), k);
+  for (const [k, idea] of Object.entries(IDEAS)) assert.ok(T.report.ideas[k]?.name && T.report.ideas[k].ask?.length === 2, `${k} has its words`);
 });
 
 test('random play: every claim has a change behind it that fixes the problem in the facts, none comes from undo', () => {

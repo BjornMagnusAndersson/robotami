@@ -613,6 +613,8 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     get busy() { return holograms.busy || motion.busy || weightView.busy; },
     /** A gift has brought a new part: put it in the tray. */
     unlocked() { fill(); refresh(); },
+    /** Open the build screen (a lesson starts there). */
+    open() { if (!open) setOpen(true); },
     /**
      * Open the tray on part `id` (a gift's new part): its tab shows, its tile pulses and is scrolled into view, and it
      * is chosen for tap-tap – the rings glow on the robot, ready for it.

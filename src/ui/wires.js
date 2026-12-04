@@ -396,6 +396,8 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   return /** @satisfies {Sealed} */ ({
     /** What Hannes says when asked in wiring mode: what is missing for the robot's power (see missingNow), else how wiring works. */
     explain: () => missingNow() ?? { level: 'info', key: 'wireTip', icon: 'plug' },
+    /** Open wiring mode (a lesson starts there). */
+    open() { if (!open) setOpen(true); },
     /** What wiring draws in the shop, also while it is hidden (made ready on the GPU ahead: main.js). */
     later: () => [...cables.objects, ...ports.objects, sparks.sprite],
     /**

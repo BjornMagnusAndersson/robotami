@@ -472,6 +472,15 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
     /** An experiment in the hall ('moon', 'mars', 'geysir', 'boost' …). @param {string} kind */
     tried(kind) { tell(l => l.tried(kind)); },
 
+    /**
+     * He finished lesson `id` of the course, whose idea is `idea` (src/learn/lessons/): how many hints he had and
+     * visits to the hall it took (the learning watcher's lesson()).
+     * @param {string} idea
+     * @param {string} id
+     * @param {{ hints: number, visits: number }} result
+     */
+    lesson(idea, id, result) { tell(l => l.lesson(idea, id, result)); },
+
     /** A screen (a place: shop, hall; a workshop mode: build, paint, wires, garage) opens: its time starts. @param {string} screen */
     opened(screen) {
       if (!open.has(screen)) open.set(screen, { since: now().getTime(), spent: 0 });

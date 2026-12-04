@@ -360,6 +360,84 @@ export const T = {
     octopus: 'Kolkrabbinn',                         // CHECK  "the Octopus": green, with tentacle arms and shoulder spikes
   },
 
+  // the course (Námsleið, src/learn/): the course map, the lesson bar, the guess card, the Hvers vegna card – and each
+  // lesson's lines by its id (src/learn/lessons/). Hannes says hook, steps, hints, tipped and done: ≤ 7 words each
+  lessons: {
+    map: 'Námskort',                                // CHECK  the workshop button that opens the course map
+    mapTitle: 'Námskortið',                         // CHECK  "the course map"
+    chapters: {
+      smidjan: { name: 'Smiðjan', intro: 'Smiðir byrja á verkstæðinu!' }, // CHECK  "the workshop" · "builders start in the workshop!"
+    },
+    final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
+    start: 'Byrja',                                 // CHECK  the station card's button
+    hint: 'Hjálp',                                  // CHECK  the 💡 button in the lesson bar
+    skip: 'Næsta',                                  // CHECK  skip to the next lesson
+    stop: 'Hætta',                                  // CHECK  leave the lesson
+    why: 'Hvers vegna?',                            // CHECK
+    ok: 'Flott!',                                   // CHECK  closes the card
+    word: 'Orð dagsins',                            // CHECK  "word of the day"
+    guess: 'Hvað heldur þú?',                       // CHECK  over the guess card: "what do you think?"
+    guessRight: 'Þú giskaðir rétt!',                // CHECK  "you guessed right!" (on the why card)
+    guessNew: 'Óvænt! Nú vitum við meira.',         // CHECK  "a surprise! now we know more." (a guess is never wrong)
+    's1-part': {
+      title: 'Fyrsti hlutinn',                      // CHECK  "the first part"
+      hook: 'Settu hlut á glóandi hring!',          // CHECK  "put a part on a glowing ring!"
+      steps: ['Pikkaðu á hlutinn – Taka af!', 'Ýttu á örina – hann kemur aftur!'], // CHECK  "tap the part – Take off!" · "press the arrow – it comes back!"
+      hints: ['Dragðu hlut á glóandi hring!', 'Pikkaðu á hlutinn á vélmenninu.', 'Bogna örin tekur til baka!'], // CHECK
+      done: 'Hlutir smella á – og af aftur!',       // CHECK  "parts click on – and off again!"
+      why: ['Hlutir smella á hringina.', 'Ekkert týnist – þú getur alltaf hætt við.'], // CHECK
+      word: 'festing',                              // CHECK  "a mount"
+    },
+    's2-servo': {
+      title: 'Hvert snýst servóið?',                // CHECK  "which way does the servo turn?"
+      hook: 'Armurinn snýst bara í hring. Lögum það!', // CHECK  "the arm only spins round. let's fix it!"
+      ask: 'Hvar fer armurinn upp og niður?',       // CHECK  "where does the arm go up and down?"
+      choices: { out: 'Beint út', side: 'Á hliðinni' }, // CHECK  "straight out" · "on the side"
+      steps: ['Flott! Ýttu á Prófa og lyftu!'],     // CHECK  "great! press Prófa and lift!"
+      hints: ['Örin sýnir hvert armurinn fer.', 'Settu arm á hringinn á hliðinni!', 'Hliðarhringur servósins lyftir arminum.'], // CHECK
+      done: 'Servóið snýst eins og hurð!',          // CHECK  "the servo turns like a door!"
+      why: ['Servóið snýst eins og hurð á lömum.', 'Á hliðinni fer armurinn upp og niður.'], // CHECK
+      word: 'snúningsás',                           // CHECK  "axis of rotation"
+    },
+    's3-lift': {
+      title: 'Armur sem lyftir',                    // CHECK  "an arm that lifts"
+      hook: 'Lyftu keilunni með klónni!',           // CHECK  "lift the pin with the claw!" (it stands right under the claw)
+      hints: ['Opnaðu klóna og settu arminn niður.', 'Grænn hringur? Lokaðu klónni!', 'Lokaðu klónni – svo armur upp!'], // CHECK
+      done: 'Servó, armur og kló lyfta!',           // CHECK  "servo, arm and claw lift!"
+      why: ['Servó + armur + kló = lyftari.', 'Klóin grípur þvert, ekki langs.'], // CHECK
+      word: 'griparmur',                            // CHECK  "a gripping arm"
+    },
+    's4-wire': {
+      title: 'Fyrsta snúran',                       // CHECK  "the first wire"
+      hook: 'Armurinn minn hreyfist ekki. Hjálpaðu mér!', // CHECK  "my arm doesn't move. help me!"
+      steps: ['Nú fær hann rafmagn! Prófaðu!'],     // CHECK  "now it gets power! try it!"
+      hints: ['Servóið vantar snúru.', 'Dragðu frá rafhlöðunni í servóið!', 'Frá gulu tengi að bláu tengi!'], // CHECK
+      done: 'Rafmagnið kemst í servóið!',           // CHECK  "the power gets to the servo!"
+      why: ['Rafmagnið kemur úr rafhlöðunni.', 'Snúran ber það að hlutnum.'], // CHECK
+      word: 'rafrás',                               // CHECK  "a circuit"
+    },
+    's5-tip': {
+      title: 'Armurinn hallar',                     // CHECK  "the arm tips it"
+      hook: 'Lyftu kassanum með langa arminum!',    // CHECK  "lift the crate with the long arm!"
+      ask: 'Stendur hann eða veltur hann?',         // CHECK  "does it stand or tip over?"
+      choices: { stays: 'Stendur', tips: 'Veltur' }, // CHECK
+      tipped: 'Úps! Hann valt. Lögum það!',         // CHECK  "oops! it tipped. let's fix it!"
+      hints: ['Settu þyngd hinum megin við arminn!', 'Tvær rafhlöður hinum megin – eða fjögur hjól.', 'Ég lána þér tvær rafhlöður. Prófaðu!'], // CHECK  the last puts them on for him
+      done: 'Þyngdin hinum megin heldur honum uppi!', // CHECK  "the weight on the other side holds it up!"
+      why: ['Þungt langt úti = vélmennið hallar.', 'Þyngd hinum megin vegur á móti.'], // CHECK
+      word: 'þyngdarpunktur',                       // CHECK  "centre of gravity"
+    },
+    's6-mine': {
+      title: 'Vélmennið mitt',                      // CHECK  "my robot"
+      hook: 'Veifaðu – eða ýttu kassa á svörtu línuna!', // CHECK  band 1: "wave – or push a crate onto the black line!"
+      hookBoth: 'Veifaðu – og ýttu kassa á svörtu línuna!', // CHECK  band 2+: both
+      hints: ['Armur upp, niður, upp – það er veif!', 'Svarta línan er á gólfinu.', 'Ýttu kassanum með vélmenninu!'], // CHECK
+      done: 'Þú smíðaðir þetta sjálfur!',           // CHECK  "you built this yourself!"
+      why: ['Þú smíðaðir þetta sjálfur!', 'Servó, armur, snúra og jafnvægi.'], // CHECK
+      word: 'verkfræðingur',                        // CHECK  "engineer"
+    },
+  },
+
   // grown-up menu
   menuTitle: 'Fyrir fullorðna',                     // CHECK
   menuClose: 'Loka',
@@ -486,6 +564,9 @@ export const T = {
     played: ['Hann lék sér í {n} mínútu.', 'Hann lék sér í {n} mínútur.'], // CHECK  "he played for n minutes" (1, 21 … / 2, 5 …)
     moment: 'Hann lék sér í smástund.',             // CHECK  "he played for a little while" (under a minute)
     madeRobot: 'nýtt vélmenni',                     // CHECK  "a new robot" (in the "tried something new" list)
+    lessonsDone: 'Í námskortinu kláraði hann {lessons}.', // CHECK  "on the course map he finished <the lessons>" (a lesson's check saw it done)
+    lessonTitle: '„{title}“',                       // CHECK  a lesson's name in that list
+    lessonHint: ' (með ábendingu Hannesar)',         // CHECK  after a lesson he had a hint in
     // the day
     time: 'Tíminn í dag',                           // CHECK  "the time today"
     minutes: 'mínútur',                             // CHECK
@@ -590,6 +671,11 @@ export const T = {
       wire: { name: 'Vír ber rafmagn', about: 'rafmagn', lesson: 'hlutur virkar bara ef vír liggur til hans frá rafhlöðu', then: 'og þá virkaði hann', ask: ['„Hvernig fær hjólið rafmagn?“', 'Ef hann bendir á vírinn frá rafhlöðunni hefur hann skilið það.'] }, // CHECK
       armLoad: { name: 'Þungi langt úti á armi', about: 'þunga á armi', lesson: 'þungi langt úti á armi er erfiðari fyrir servóið', then: 'og þá lyfti það', ask: ['„Af hverju er auðveldara að lyfta með stuttum armi?“', 'Prófið saman: haldið á bók með beinum handlegg og svo nær ykkur.'] }, // CHECK
       energy: { name: 'Orka tæmist og fyllist', about: 'rafmagn', lesson: 'stærri rafhlaða endist lengur', then: 'og þá entist það lengur', ask: ['„Hvað gerist þegar rafhlaðan tæmist?“', 'Ef hann segir að hún fyllist aftur í hvíld hefur hann tekið eftir því.'] }, // CHECK
+      // the course's own ideas (a finished lesson: src/learn/lessons/)
+      parts: { name: 'Hlutir smella á og af', about: 'smíði', lesson: 'hlutir smella á hringi og koma af aftur', then: '', ask: ['„Hvernig setur þú hlut á vélmennið?“', 'Ef hann sýnir þér hringina og örina til baka kann hann það.'] }, // CHECK
+      axis: { name: 'Servó snýst um ás', about: 'smíði', lesson: 'servó snýst um ás eins og hurð á lömum', then: '', ask: ['„Af hverju fór armurinn upp en ekki bara í hring?“', 'Ef hann bendir á hvar armurinn situr á servóinu hefur hann skilið það.'] }, // CHECK
+      lifter: { name: 'Kló grípur þvert', about: 'smíði', lesson: 'servó, armur og kló saman lyfta hlutum', then: '', ask: ['„Hvernig tókst þú keiluna upp?“', 'Ef hann segir að klóin þurfi að grípa þvert hefur hann skilið það.'] }, // CHECK
+      design: { name: 'Eigið vélmenni', about: 'smíði', lesson: 'hann getur sett það sem hann kann saman í eigið vélmenni', then: '', ask: ['„Hvað getur vélmennið þitt gert?“', 'Leyfðu honum að sýna þér það í prófunarsalnum.'] }, // CHECK
       powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
     },
     problems: {
@@ -626,7 +712,7 @@ export const T = {
     dayLetter: ['s', 'm', 'þ', 'm', 'f', 'f', 'l'], // CHECK  the week's columns
     monthShort: ['jan', 'feb', 'mar', 'apr', 'maí', 'jún', 'júl', 'ágú', 'sep', 'okt', 'nóv', 'des'], // CHECK
     // what an episode came to, in "Sýna allt"
-    outcomes: { met: 'kynntist', fixed: 'lagað', confirmed: 'lagað, staðfest', known: 'notar sjálfur', undone: 'tekið til baka' }, // CHECK
+    outcomes: { met: 'kynntist', fixed: 'lagað', confirmed: 'lagað, staðfest', known: 'notar sjálfur', undone: 'tekið til baka', lesson: 'kláraði verkefnið' }, // CHECK
   },
   // the licences page in the grown-up menu (src/ui/licences.js): what the game uses that others made, and their licences
   licencesTitle: 'Leyfi',                           // CHECK  "licences" (the menu's heading and the page's title)
@@ -690,3 +776,15 @@ export const T = {
     'plate-riveted': 'Hnoðplata',                   // CHECK  "riveted plate": an armour plate (gift part)
   },
 };
+
+/**
+ * The words of a line Hannes says: a key of T.hannesSays, or a dotted path into T (a lesson's line:
+ * 'lessons.s1-part.hints.0'), or – when it is neither – the key itself.
+ * @param {string} key
+ * @returns {string}
+ */
+export function lineOf(key) {
+  if (Object.hasOwn(T.hannesSays, key)) return T.hannesSays[key];
+  const found = key.split('.').reduce((at, k) => (at && typeof at === 'object' ? at[k] : undefined), /** @type {any} */ (T));
+  return typeof found === 'string' ? found : key;
+}
