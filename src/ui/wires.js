@@ -20,7 +20,11 @@
    port; when wiring opens, Hannes points at the first such part – or,
    when the robot has no power source at all (nothing to wire from),
    says a battery goes on first, pointing at "Búið" (the way out to
-   the build screen).
+   the build screen, which then opens on the Rafmagn tab) – or, with
+   nothing missing, says all is plugged in (KID-REVIEW #15).
+   A wire that comes with a change (a new part plugs itself in,
+   src/workshop/edit.js plugIn) lays itself once the assembly show is
+   over: its cable grows from the battery to the part, then it zaps.
    In a lesson (the gate, src/learn/allow.js) only the ports of the
    wire its step lays are awake – the other rings sleep – and wires
    can't be pulled out.
@@ -41,6 +45,7 @@ import { createPorts } from '../gfx/ports.js';
 import { hologram } from '../gfx/holo.js';
 import { createBurst } from '../gfx/burst.js';
 import { span } from '../parts/wires.js';
+import { smooth } from '../core/ease.js';
 import { poweredParts, needsPower, needsBattery } from '../sim/power.js';
 import { pointAt } from './hannes.js';
 import { allow } from '../learn/allow.js';
@@ -50,6 +55,7 @@ const HIT = 48;                        // a finger this close (pixels) to a port
 const SNAP = 70;                       // a plug carried this close to a port of the other colour snaps on
 const FLOAT = 56;                      // a carried plug floats this far above the finger (pixels)
 const FILL = 0.75;                     // wiring brings the camera closer until the robot fills this much of the screen
+const GROW = 0.7;                      // seconds a cable that came with a new part takes to lay itself
 const SPARKS = { count: 30, life: 0.5, stagger: 0.05, speed: 6, drag: 1.4, gravity: 12, size: [0.45, 0.1], colours: [0xffd27a, 0xfff2c4], glow: true };
 // what Hannes says about a part that has no wire, by the kind of power it uses
 const NEED = { motor: 'needWireWheels', servo: 'needWireArm', claw: 'needWireClaw' };
@@ -87,6 +93,8 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   let touch = null;                    // a finger down on the 3D view: { x, y, time }
   let drawn = true;                    // the cables and markers can be seen (not during an assembly show)
   let praised = false;                 // Hannes has cheered the first wire
+  let laid = [];                       // the wires of the robot as drawn now, as 'from:to'
+  let growing = null;                  // the cables laying themselves after the assembly show: { list (wire numbers), k (0–1) }, or null
   const kept = new Map();              // while the robot is a hologram: each part mesh's own material and shadow
   const at = new Vector3(), box = new Box3(), finger = new Vector2(), ray = new Raycaster(), plane = new Plane();
 
@@ -119,13 +127,20 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   }
 
   /**
-   * The robot on the pad was built (at the start, or again after a change): draw its cables and port markers,
-   * make the port rings, and – while wiring – the hologram again.
+   * The robot on the pad was built (at the start, or again after a change – why, see bench.onChange): draw its cables
+   * and port markers, make the port rings, and – while wiring – the hologram again. Wires that came with parts the
+   * assembly show is bringing in (a part that plugged itself in) lay themselves once the show is over.
+   * @param {Built} built
+   * @param {Rebuilt} [why]
    */
-  function dress(built) {
+  function dress(built, why) {
     kept.clear();
     cables = createWires(built);
     ports = createPorts(built);
+    const keys = built.robot.wires.map(w => `${w.from}:${w.to}`);
+    const fresh = why === 'change' && shop.assembling ? keys.flatMap((key, i) => (laid.includes(key) ? [] : [i])) : [];
+    laid = keys;
+    growing = fresh.length ? { list: fresh, k: 0 } : null;
     const missing = unwired();
     drawn = !shop.assembling;
     cables.show(drawn); ports.show(drawn);
@@ -217,7 +232,6 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     bench.change(next);
     feel('zap');
     lightUp(part.n);
-    hannes.did('wireTip');
     if (!praised) hannes.say('success', 'powerBack', { icon: 'plug' });
     praised = true;
     return true;
@@ -231,6 +245,16 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     flash.value = 1;
     sparks.sprite.position.copy(ports.point(n, at));
     sparks.fire();
+  }
+
+  /** The cables that came with a new part grow dt seconds further from the battery; once there, the part zaps on. */
+  function layItself(dt) {
+    growing.k = Math.min(1, growing.k + dt / GROW);
+    for (const i of growing.list) cables.grow(i, smooth(growing.k));
+    if (growing.k < 1) return;
+    lightUp(wires()[growing.list[0]].to);
+    feel('zap');
+    growing = null;
   }
 
   /** A tap on two ports of the same colour, or a plug let go on one: Hannes explains how wires go. */
@@ -341,11 +365,13 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     const target = orbit.controls.target, away = camera.position.distanceTo(target);
     const closer = Math.max(cover() / FILL, orbit.controls.minDistance / away);
     if (closer < 0.95) orbit.zoomTo(away * closer);
-    // Hannes says what is missing – or, the first time, how wiring works
-    const need = missingNow();
-    if (need) hannes.say(need.level, need.key, need);
-    else if (!hannes.tip('tip', 'wireTip', { icon: 'plug' })) play('beep');
+    // Hannes says what is missing – or that nothing is
+    const said = explain();
+    hannes.say(said.level, said.key, said);
   }
+
+  /** What Hannes says in wiring mode: what is missing for the robot's power (missingNow), or that everything is plugged in. */
+  const explain = () => missingNow() ?? { level: 'success', key: 'allWired', icon: 'done' };
 
   /**
    * What is missing for the robot's power, as Hannes says it (pointing at where to fix it), or null when nothing is:
@@ -411,18 +437,20 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   openButton.innerHTML = iconSvg('plug') + T.wires;
 
   return /** @satisfies {Sealed} */ ({
-    /** What Hannes says when asked in wiring mode: what is missing for the robot's power (see missingNow), else how wiring works. */
-    explain: () => missingNow() ?? { level: 'info', key: 'wireTip', icon: 'plug' },
+    /** What Hannes says when asked in wiring mode (see explain above). */
+    explain,
     /** Open wiring mode (a lesson starts there). */
     open() { if (!open) setOpen(true); },
     /** What wiring draws in the shop, also while it is hidden (made ready on the GPU ahead: main.js). */
     later: () => [...cables.objects, ...ports.objects, sparks.sprite],
     /**
-     * Every frame in the workshop: hide cables and markers while an assembly show plays, let sparks fly; while
-     * wiring, fade the light-up, and move the port rings and the unplug button to where they are on the screen.
+     * Every frame in the workshop: hide cables and markers while an assembly show plays, then let new cables lay
+     * themselves; let sparks fly; while wiring, fade the light-up, and move the port rings and the unplug button to
+     * where they are on the screen.
      */
     update(dt) {
       if (drawn === shop.assembling) { drawn = !shop.assembling; cables.show(drawn); ports.show(drawn); }
+      if (growing && drawn) layItself(dt);
       sparks.update(dt);
       if (!open) return;
       flash.value = Math.max(0, flash.value - dt * 1.4);

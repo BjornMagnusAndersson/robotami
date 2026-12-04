@@ -31,7 +31,7 @@ test('after he has done the thing twice himself, its tip no longer comes (unless
   }
   assert.equal(help.done.paintTip, KNOWN);
   assert.equal(mayTip(help, startSession(help), 'paintTip', 0, false), false, 'faded');
-  assert.equal(mayTip(help, startSession(help), 'wireTip', 0, false), true, 'other tips still come');
+  assert.equal(mayTip(help, startSession(help), 'garageTip', 0, false), true, 'other tips still come');
   help.level = 'much';
   assert.equal(mayTip(help, startSession(help), 'paintTip', 0, false), true, '"much": no fading');
 });
@@ -81,8 +81,8 @@ test('a damaged help record falls back to its defaults; unknown keys are kept', 
   assert.deepEqual(cleanHelp(undefined), freshHelp());
   assert.deepEqual(cleanHelp('x'), freshHelp());
   assert.deepEqual(cleanHelp([]), freshHelp());
-  assert.deepEqual(cleanHelp({ level: 'loud', rest: 'yes', done: { buildTip: -1, paintTip: 'many', 'bad key!': 3, laterTip: 2.7, wireTip: 1e9 } }),
-    { level: 'normal', rest: false, done: { laterTip: 2, wireTip: 99 } });
+  assert.deepEqual(cleanHelp({ level: 'loud', rest: 'yes', done: { buildTip: -1, paintTip: 'many', 'bad key!': 3, laterTip: 2.7, garageTip: 1e9 } }),
+    { level: 'normal', rest: false, done: { laterTip: 2, garageTip: 99 } });
   assert.deepEqual(cleanHelp({ level: 'little', rest: true, done: { buildTip: 1 } }), { level: 'little', rest: true, done: { buildTip: 1 } });
 });
 

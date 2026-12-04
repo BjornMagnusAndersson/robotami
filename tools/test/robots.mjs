@@ -23,6 +23,8 @@ const plateCar = () => BUILDS.plateCar().parts;            // plate, two wheels,
 const car3 = [{ n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 }, { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 }];
 
 export const ROBOTS = {
+  /** A bare `base` with a brain on its top and nothing else: no battery, no wheels, no wire (a start to build on). */
+  bare: (base = 'chassis-plate') => ({ id: 'bare', v: 1, name: '', parts: [{ n: 1, part: base }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 }], wires: [], lastN: 2 }),
   /** The plate car without its caster: two wheels only. It falls on its nose. */
   noCaster: () => robot(plateCar().filter(p => p.part !== 'mover-caster'), 6),
   /** The plate car with three long arms and a battery sticking out of the brain's left ear: heavy on one side. */

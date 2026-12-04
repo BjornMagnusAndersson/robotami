@@ -71,7 +71,7 @@ export const T = {
     noSide: 'Hinum megin er ekkert laust pláss.',    // CHECK  "there's no free spot on the other side" (mirror can't)
     socketTaken: 'Eitthvað situr þarna nú þegar.',   // CHECK  "something already sits there"
     baseStays: 'Botninn ber allt hitt – hann er kyrr.', // CHECK  "the base carries everything else – it stays" (the first part can't be turned, mirrored or taken off)
-    wireTip: 'Dragðu snúru frá gulu tengi!',        // CHECK  "drag a cable from a gold port" (wiring opens the first time)
+    allWired: 'Allt er tengt!',                     // CHECK  "everything is plugged in!" (wiring opens and no part lacks power; with a ✓)
     wireSame: 'Tengdu gult tengi við blátt!',       // CHECK  "connect a gold port to a blue one" (two ports of one colour)
     needWireWheels: 'Hjólin vantar rafmagn!',       // CHECK  "the wheels need power" (wiring opens, the wheels have no wire)
     needWireArm: 'Servóið vantar rafmagn!',         // CHECK  the same for a servo
