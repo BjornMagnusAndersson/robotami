@@ -445,8 +445,8 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
     later: () => [...cables.objects, ...ports.objects, sparks.sprite],
     /**
      * Every frame in the workshop: hide cables and markers while an assembly show plays, then let new cables lay
-     * themselves; let sparks fly; while
-     * wiring, fade the light-up, and move the port rings and the unplug button to where they are on the screen.
+     * themselves; let sparks fly; while wiring, fade the light-up, and move the port rings and the unplug button to
+     * where they are on the screen.
      */
     update(dt) {
       if (drawn === shop.assembling) { drawn = !shop.assembling; cables.show(drawn); ports.show(drawn); }
