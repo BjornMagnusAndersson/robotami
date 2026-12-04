@@ -143,6 +143,7 @@ export const T = {
     wishStrike: 'Geturðu fellt allar tíu keilurnar?', // CHECK  "can you knock down all ten pins?"
     wishCrate: 'Geturðu ýtt kassa á byrjunarreitinn?', // CHECK  "can you push a crate onto the start square?"
     wishMoonJump: 'Geturðu stokkið hátt á Tunglinu?',  // CHECK  "can you jump high on the Moon?" (big air or the Geysir, on the Moon)
+    wishRampJump: 'Geturðu stokkið af stökkpallinum?', // CHECK  "can you jump off the jump ramp?" (big air, on any world)
     wishMarsHill: 'Geturðu keyrt upp brekkuna á Mars?', // CHECK  "can you drive up the hill on Mars?"
     wishLift: 'Geturðu lyft keilu með klónni?',       // CHECK  "can you lift a pin with the claw?"
     wishWheels: 'Geturðu smíðað vélmenni á sex hjólum?', // CHECK  "can you build a robot on six wheels?"
@@ -847,7 +848,7 @@ export const T = {
       dominoes: 'felldi dómínókubbana', far: 'keyrði tuttugu reiti í einu',
       moon: 'keyrði tíu reiti á Tunglinu', dance: 'lét vélmennið dansa', spin: 'sneri vélmenninu heilan hring',
       paint: 'málaði vélmennið í einum lit', horn: 'flautaði með flautu', boost: 'þaut með loftþotu', bubbles: 'blés sápukúlur',
-      strike: 'felldi allar tíu keilurnar', crate: 'ýtti kassa á byrjunarreitinn', moonJump: 'stökk hátt á Tunglinu',
+      strike: 'felldi allar tíu keilurnar', crate: 'ýtti kassa á byrjunarreitinn', moonJump: 'stökk hátt á Tunglinu', rampJump: 'stökk af stökkpallinum', // CHECK (rampJump)
       marsHill: 'keyrði upp brekkuna á Mars', lift: 'lyfti keilu með kló', wheels: 'smíðaði vélmenni á sex hjólum',
       solar: 'keyrði á sólarorku', carry: 'bar keilu þrjá reiti',
     }, // CHECK

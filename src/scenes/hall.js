@@ -48,9 +48,11 @@ const TAPE = { centre: [-10, -8], half: [8, 7], round: 4, width: 0.8 };   // the
 const PAD = { centre: [0, 10], half: 3 };           // the start pad: 3 × 3 squares
 const DOOR = { w: 16, h: 13 };                      // the roller door in the back wall (−Z)
 const WINDOW = { w: 22 };                           // the control room window in the front wall (+Z)
-// the jump ramp: up to a lip 1.8 high and steeply down behind it (a softer back would hide the hop; a wall would trap
-// slow robots on the lip), ruby sides and glowing arrows on its way up
-const KICKER = { x: 21, width: 7, profile: [[6, 0], [0, 1.8], [-3.5, 0]], side: 0xd3123f, arrows: 0xffb020 };
+// the jump ramp (D-104): up to a lip 1.5 high, a short flat top (a slow robot rolls over it instead of hanging on a
+// sharp crest), a steep drop the ground falls away along (so a robot at full speed has real air under every piece: the
+// slow-motion "Vá!" on Earth too) and a long low tail to land on (a long 4-wheeler doesn't wedge between drop and floor);
+// ruby sides and glowing arrows on its way up
+const KICKER = { x: 21, width: 7, profile: [[5.5, 0], [0.4, 1.5], [-0.4, 1.5], [-1.1, 0.3], [-4, 0]], side: 0xd3123f, arrows: 0xffb020 };
 const RUNUP = { x: KICKER.x, from: 8, to: 20 };      // arrows on the floor before the jump ramp (z from … to): a long run-up
 const LANE = { x: 3.5, half: 3.5, from: 5, to: -10.5 };   // the bowling lane: middle line x, half its width, z from … to
 const PINS = { head: [LANE.x, -3], gap: 1.9, rows: 4, height: 3 };   // ten pins in a triangle; gap = from pin to pin

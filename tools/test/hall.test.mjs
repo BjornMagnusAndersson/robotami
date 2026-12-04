@@ -29,10 +29,10 @@ test('the floor is at height 0 where the robot starts, under every toy and on th
   w.dispose();
 });
 
-test('the jump ramp rises to its lip and slopes down behind it (x 17.5 to 24.5)', async () => {
+test('the jump ramp rises to its lip, drops steeply behind it and runs out in a low tail (x 17.5 to 24.5)', async () => {
   const w = await hallWorld();
-  // up from z = 6 (floor) to z = 0 (height 1.8), down to z = −3.5
-  for (const [z, y] of [[7, 0], [5, 0.3], [3, 0.9], [0.5, 1.65], [-1.75, 0.9], [-4, 0]]) {
+  // up from z = 5.5 (floor) to z = 0.4 (height 1.5), flat to z = −0.4, steeply down to z = −1.1 (0.3), the tail to z = −4
+  for (const [z, y] of [[6.5, 0], [5, 0.15], [3, 0.74], [0, 1.5], [-0.75, 0.9], [-2.55, 0.15], [-4.5, 0]]) {
     for (const x of [18, 21, 24]) {
       const h = groundAt(w, x, z);
       assert.ok(Math.abs(h - y) < 0.01, `at x ${x}, z ${z}: height ${h}, expected ${y}`);

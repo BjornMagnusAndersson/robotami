@@ -53,6 +53,9 @@ export const WISHES = [
   { id: 'moon', band: 1, hall: f => f.planet === 'moon' && f.planetSquares >= 10 },
   { id: 'dance', band: 1, hall: f => f.count('dance') > 0 },
   { id: 'spin', band: 1, hall: f => f.turns >= 1 },
+  // big air off the jump ramp (on Earth too since its steeper lip, D-104; the first 'jump' wish was dropped when Earth
+  // gave none – its id is never used again)
+  { id: 'rampJump', band: 1, hall: f => f.count('air') > 0 },
   { id: 'paint', band: 1, shop: (built, before) => oneCoat(built) && coats(built) !== coats(before) },
   { id: 'horn', band: 1, needs: ['horn'], hall: f => f.count('honk') > 0 },
   { id: 'boost', band: 1, needs: ['booster'], hall: f => f.boosted >= 0.5 },
