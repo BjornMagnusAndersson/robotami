@@ -15,6 +15,7 @@ import { cableFindings, coveredPort, tidyFindings } from '../validate.mjs';
 import { BUILDS } from '../builds.mjs';
 import { mirrorPart } from '../../src/workshop/edit.js';
 import { randomRobot } from '../fuzz.mjs';
+import { ROBOTS, craneFamily } from './robots.mjs';
 
 const starter = buildRobot(starterRobot(), () => {});
 const examples = { starter: starterRobot, ...BUILDS };
@@ -202,6 +203,29 @@ test("the player's robots: the claw's cable comes out of the wrist's seam, not o
   assert.deepEqual(wireRoutes(face).filter(r => coveredPort(face, r)).map(r => r.to), [], 'no covered port');
 });
 
+test("the crane he builds (B-055): the servo's and the gripper's cables leave the battery as one loom, side by side, never through each other", () => {
+  // the 4-wheeler, the brain on top, a Kraftservó on the brain's ear lifting a long arm, a short arm and a gripper
+  const built = buildRobot(ROBOTS.crane(), () => {}), routes = wireRoutes(built);
+  assert.deepEqual(tidyFindings(built), []);
+  assert.deepEqual(cableFindings(built), []);
+  const servo = routes.find(r => r.to === 4), gripper = routes.find(r => r.to === 7), port = servo.source.pos;
+  /** A cable's middle line in the car's body, away from the battery's port and its own end (they all leave the one port). */
+  const middle = r => densify(r.segments[0].points, 0.1).filter(p => p.distanceTo(port) > 0.8 && p.distanceTo(r.segments[0].points.at(-1)) > 0.8);
+  const apart = middle(servo).map(p => Math.min(...middle(gripper).map(q => q.distanceTo(p))));
+  assert.ok(apart.every(d => d < 0.45), `the servo's cable runs beside the gripper's all its way (${Math.max(...apart).toFixed(2)} at most)`);
+  // (they may touch: cables 2 · RADIUS thick lie this far apart; a hair less where one bends round the other)
+  assert.ok(apart.every(d => d > 2 * RADIUS - 0.05), `never through it (${Math.min(...apart).toFixed(2)} apart at the least)`);
+});
+
+test('the cranes he might build (192: both cars, both servos, both ears, every turn): cables mostly tidy (B-055)', () => {
+  const untidy = craneFamily().filter(({ data }) => tidyFindings(buildRobot(data, () => {})).length);
+  console.log(`  ${untidy.length} of 192 cranes with untidy cables`);
+  // measured 39 once each loom's way is found as a tree and its cables laid side by side along it (124 before, when each
+  // cable looked for its own way and then cost more on top of another); 12 of them have the servo's port facing down
+  // into the car (turned 2 on the left ear), so its cable has to come out underneath
+  assert.ok(untidy.length <= 40, untidy.map(c => c.label).join(', '));
+});
+
 test('weird robots (50 fuzzed): cables mostly tidy', () => {
   let findings = 0, robots = 0;
   for (let i = 1; i <= 50; i++) {
@@ -210,9 +234,9 @@ test('weird robots (50 fuzzed): cables mostly tidy', () => {
     robots += found.length > 0;
   }
   console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
-  // measured 18 findings on 7 robots once cables no longer kink back where two grid cubes pull onto different shapes
-  // (B-052; 19 on 8 before); 28 on 11 when the Kraftservó came (a new part draws other robots); 12 on 9 with the five
+  // measured 17 findings on 6 robots once each loom's way is found as a tree (B-055; 18 on 7 before); 18 on 7 once
+  // cables no longer kink back where two grid cubes pull onto different shapes (B-052; 19 on 8 before); 28 on 11 when the Kraftservó came (a new part draws other robots); 12 on 9 with the five
   // power sources and the other gift parts (25 on 8 before them; 29 on 9 before the looms and hollow joints): 30-part
   // robots whose cables have to cross a crowd of moving pieces
-  assert.ok(findings <= 24 && robots <= 10, `${findings} findings on ${robots} robots`);
+  assert.ok(findings <= 22 && robots <= 9, `${findings} findings on ${robots} robots`);
 });
