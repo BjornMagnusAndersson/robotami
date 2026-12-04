@@ -72,7 +72,7 @@ import { PARTS, tabOf } from '../parts/registry.js';
 import { isLocked } from '../rewards/gifts.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
-import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot } from '../workshop/edit.js';
+import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot, plugIn } from '../workshop/edit.js';
 import { cssNumber } from './layout.js';
 import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
 import { createHolograms } from '../workshop/ghost.js';
@@ -84,6 +84,7 @@ import { robotFacts } from '../workshop/facts.js';
 import { createWeightView } from '../workshop/weight.js';
 import { diary } from '../core/diary.js';
 import { allow } from '../learn/allow.js';
+import { needsBattery } from '../sim/power.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
@@ -336,8 +337,9 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   }
 
   /**
-   * Add part `id` on a free socket (a spot from socketSpots) with the assembly show; once it is on, how it moves shows,
-   * and Hannes cheers the first one.
+   * Add part `id` on a free socket (a spot from socketSpots) with the assembly show, plugged in in the same change
+   * (plugIn: its cable lays itself once the show is over – where the lesson gate allows that wire); once it is on, how
+   * it moves shows, and Hannes cheers the first one.
    */
   function add(id, spot) {
     skip();
@@ -347,7 +349,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     diary.ok('missed', id);
     hannes.did('buildTip');
     if (isArm(def) && spot.swing) hannes.did('armTip');
-    show = bench.change(robot, {
+    show = bench.change(plugIn(robot, [n], allow.wire), {
       added: [n],
       onDone: () => {
         if (open) showMotion(n);
@@ -484,7 +486,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
       if (explain(why)) return;
       skip();
       closeMenu();
-      show = bench.change(robot, { added: ns });
+      show = bench.change(plugIn(robot, ns, allow.wire), { added: ns });
     } else {
       skip();
       const { robot, gone } = removePart(bench.robot, n);
@@ -557,7 +559,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     orbit.makeRoom(0, open && !beside ? 1 - r.top / innerHeight : 0, open && beside ? r.right / innerWidth : 0);
   }
 
-  /** Open or close the build screen. */
+  /** Open or close the build screen – on the Rafmagn tab while the robot has parts that use power and no battery. */
   function setOpen(on) {
     if (on) modes.opened('build', () => setOpen(false)); else modes.closed('build');
     open = on;
@@ -574,7 +576,10 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
       choose(null);
       closeMenu();
       hideRings();
-    } else refresh();
+    } else {
+      if (needsBattery(bench.robot) && tray.querySelector('[data-tab="power"]')) tab = 'power';
+      refresh();
+    }
     makeRoom();
     if (!(on && hannes.tip('tip', 'buildTip', { icon: 'build', target: pointAt(tiles) }))) play('beep');
   }

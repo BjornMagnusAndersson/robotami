@@ -120,20 +120,21 @@ const tangent = new Vector3(), normal = new Vector3(), side = new Vector3(), rin
 const hue = new Color(), shine = new Color();
 
 /**
- * A kit: pieces written into one mesh. pieces: [{ wire, look, tube? , shape?, matrix? }] – a tube is { points, rings,
- * start } (the cable's middle line, room for this many rings, the cable length before it); a shape is a key of SHAPES
- * placed by `matrix`. wire: the wire's number, or -1 for a piece several wires share. Pieces of one wire must come
- * one after another. Returns { mesh, write(piece) (draw a piece again where it now is), live(wire, on),
- * hide(wire, hidden), bound() }.
+ * A kit: pieces written into one mesh. pieces: [{ wire, look, tube? , shape?, matrix?, at? }] – a tube is { points,
+ * rings, start } (the cable's middle line, room for this many rings, the cable length before it); a shape is a key of
+ * SHAPES placed by `matrix`, `at` units of cable from the battery. wire: the wire's number, or -1 for a piece several
+ * wires share. Pieces of one wire must come one after another. Returns { mesh, write(piece) (draw a piece again where
+ * it now is), live(wire, on), hide(wire, hidden), grow(wire, u), bound() }.
  */
 function makeKit(pieces) {
   let vertices = 0, indices = 0;
   for (const piece of pieces) {
     piece.vertex = vertices; piece.index = indices;
-    if (piece.tube) { vertices += piece.tube.rings * (SIDES + 1); indices += (piece.tube.rings - 1) * SIDES * 6; } else {
+    if (piece.tube) { vertices += piece.tube.rings * (SIDES + 1); piece.count = (piece.tube.rings - 1) * SIDES * 6; } else {
       const g = SHAPES[piece.shape]();
-      vertices += g.attributes.position.count; indices += g.index ? g.index.count : g.attributes.position.count;
+      vertices += g.attributes.position.count; piece.count = g.index ? g.index.count : g.attributes.position.count;
     }
+    indices += piece.count;
   }
   const g = new BufferGeometry();
   /** Add a vertex attribute of `size` numbers per vertex to the kit. Returns its numbers. */
@@ -218,6 +219,27 @@ function makeKit(pieces) {
       if (hidden) g.index.array.fill(0, s.index, s.indexEnd); else g.index.array.set(full.subarray(s.index, s.indexEnd), s.index);
       g.index.needsUpdate = true;
     },
+    /**
+     * Show wire `wire`'s pieces only as far as `u` units of cable from its battery (the cable growing towards its part:
+     * a tube ring by ring, a clip or plug once the cable has reached it).
+     */
+    grow(wire, u) {
+      const index = g.index.array;
+      for (const piece of pieces) {
+        if (piece.wire !== wire) continue;
+        let shown = piece.count;
+        if (piece.tube) {
+          const { points } = piece.tube;
+          for (let k = 1, length = piece.tube.start; k < points.length; k++) {
+            length += points[k].distanceTo(points[k - 1]);
+            if (length > u) { shown = (k - 1) * SIDES * 6; break; }
+          }
+        } else if ((piece.at ?? 0) > u) shown = 0;
+        index.set(full.subarray(piece.index, piece.index + shown), piece.index);
+        index.fill(0, piece.index + shown, piece.index + piece.count);
+      }
+      g.index.needsUpdate = true;
+    },
     /** Work out the kit's bounds again (after pieces moved). */
     bound() { g.computeBoundingSphere(); },
   };
@@ -257,9 +279,9 @@ const lengthOf = points => points.reduce((sum, p, i) => sum + (i ? p.distanceTo(
 /**
  * Draw every wire of a built robot (from buildRobot): one kit per body that has cable in it, in that body's node. A
  * finger on a cable, clip or plug can be told apart by wire (the kit mesh's userData.wireAt). Returns { plugged(i),
- * plug(i, on), plugPoint(i, out), show(on, i) }: plug() pulls wire i's plug out of its port or pushes it back in
- * (nothing else changes – the game decides what power does); plugPoint() writes where wire i's plug is in the world
- * now; show() hides or shows wire i, or all of them.
+ * plug(i, on), plugPoint(i, out), grow(i, k), show(on, i) }: plug() pulls wire i's plug out of its port or pushes it
+ * back in (nothing else changes – the game decides what power does); plugPoint() writes where wire i's plug is in the
+ * world now; grow() shows wire i only part of its way (laying itself); show() hides or shows wire i, or all of them.
  */
 export function createWires(built) {
   const bodies = new Map(built.bodies.map(b => [b.key, b]));
@@ -284,16 +306,16 @@ export function createWires(built) {
       const points = seg.points.map(p => local(seg.key, p));
       const pulled = seg === route.segments.at(-1) ? unpluggedPoints(route).map(p => local(seg.key, p)) : [];
       last = add(seg.key, { wire: i, look: LOOKS.sheath, tube: { points, rings: Math.max(points.length, pulled.length), start: u }, plugged: points, pulled });
+      u += lengthOf(points);
       for (const c of seg.clips) {
         const across = c.up.clone().cross(c.along);
-        add(seg.key, { wire: i, shape: 'clip', look: clips, matrix: new Matrix4().makeBasis(across, c.up, c.along).setPosition(local(seg.key, c.pos)) });
+        add(seg.key, { wire: i, shape: 'clip', look: clips, matrix: new Matrix4().makeBasis(across, c.up, c.along).setPosition(local(seg.key, c.pos)), at: u });
       }
-      u += lengthOf(points);
     }
     const { plug } = route, port = local(plug.key, plug.pos);
-    add(plug.key, { wire: i, shape: 'ring', look: LOOKS.ring, matrix: standing(port, plug.dir) });
-    const ends = plugPieces(port, plug.dir).map(piece => add(plug.key, { wire: i, ...piece }));
-    return { plugged: true, last, ends, key: plug.key, dir: plug.dir };
+    add(plug.key, { wire: i, shape: 'ring', look: LOOKS.ring, matrix: standing(port, plug.dir), at: u });
+    const ends = plugPieces(port, plug.dir).map(piece => add(plug.key, { wire: i, ...piece, at: u }));
+    return { plugged: true, last, ends, key: plug.key, dir: plug.dir, length: u };
   });
   const kits = new Map([...pieces].map(([key, list]) => {
     const kit = makeKit(list);
@@ -333,6 +355,8 @@ export function createWires(built) {
     },
     /** Everything drawn for the wires (to make ready on the GPU ahead: main.js). */
     objects: [...kits.values()].map(kit => kit.mesh),
+    /** Show wire i grown k of its way (0–1) from its battery to its part: a cable laying itself (1: all of it). */
+    grow(i, k) { for (const kit of kits.values()) kit.grow(i, k < 1 ? k * wires[i].length : Infinity); },
     /** Show wire i (on = true) or hide it; without i, every wire and what they share. */
     show(on, i) {
       for (const kit of kits.values()) {

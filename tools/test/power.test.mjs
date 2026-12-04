@@ -23,6 +23,7 @@ import { createPower, heatOf, needsBattery, POWER } from '../../src/sim/power.js
 import { newRobot } from '../../src/workshop/garage.js';
 import { addPart } from '../../src/workshop/edit.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
+import { ROBOTS } from './robots.mjs';
 
 /** A robot for the model alone: `sources` and `users` are part ids (numbered 1, 2 … in that order), wires = [from, to] pairs. */
 const robotOf = (sources, users, wires) => ({
@@ -241,11 +242,12 @@ test('Hannes’s sag whys are true: no part asks more than a battery gives, so a
   assert.equal(power.users[0].state, 'sag', 'one car base on a solar cell sags: the cell is too weak, not too many drinking');
 });
 
-test('a robot needs a battery when a part uses power and it has no power source at all (a new robot from the garage on a car base)', () => {
-  const car = newRobot('chassis-car3', { id: 'r', name: 'r' });
+test('a robot needs a battery when a part uses power and it has no power source at all (a car base with only a brain)', () => {
+  const car = ROBOTS.bare('chassis-car3');
   assert.equal(needsBattery(car), true, 'a car base and a brain: the car’s motor has nothing to draw from');
   assert.equal(needsBattery(addPart(car, { part: 'power-aa', on: [1, 'back'] }).robot), false, 'with a battery box on');
-  assert.equal(needsBattery(newRobot('chassis-plate', { id: 'p', name: 'p' })), false, 'a plate and a brain use no power');
+  assert.equal(needsBattery(ROBOTS.bare()), false, 'a plate and a brain use no power');
+  assert.equal(needsBattery(newRobot('chassis-car3', { id: 'r', name: 'r' })), false, 'a new robot from the garage comes with its battery');
   assert.equal(needsBattery(starterRobot()), false);
 });
 

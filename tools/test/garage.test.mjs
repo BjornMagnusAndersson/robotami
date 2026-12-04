@@ -23,16 +23,17 @@ test('ids are new every time and sort in the order they were made', () => {
   assert.deepEqual([...ids].sort(), ids);
 });
 
-test('a new robot on every base has a brain on top and builds', () => {
+test('a new robot on every base has a brain on top and a battery box, and builds (it drives: ready.test.mjs)', () => {
   assert.ok(bases().length >= 4, 'every chassis is a base');
   for (const def of bases()) {
     const robot = newRobot(def.id, { id: 'rx', name: 'Nýr' });
     assert.equal(robot.parts[0].part, def.id);
     assert.equal(robot.parts[1]?.part, 'brain', `${def.id} gets a brain`);
-    assert.deepEqual(robot.parts[1].on, [1, 'top']);
-    assert.equal(robot.lastN, 2);
+    assert.ok(['top', 'top-front'].includes(robot.parts[1].on[1]), 'on its top');
+    assert.equal(robot.parts[2]?.part, 'power-aa', `${def.id} gets a battery box`);
+    assert.equal(robot.lastN, robot.parts.length);
     const built = buildRobot(robot, () => assert.fail('nothing unknown'));
-    assert.equal(built.parts.length, 2);
+    assert.equal(built.parts.length, robot.parts.length);
   }
 });
 

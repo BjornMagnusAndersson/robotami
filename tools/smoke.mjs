@@ -1168,7 +1168,7 @@ try {
   await page.waitForTimeout(1200);                                    // the camera comes closer
   ok(await page.locator('#wires').isVisible() && await page.locator('.w-port').count() === 4 && await wireCount() === 3
     && await page.locator('.w-port[data-kind="out"]').count() === 1, 'Víra opens wiring mode: a ring over each of the four ports (one gold), three wires');
-  ok(await page.locator('#hannesText').textContent() === T.hannesSays.wireTip, 'Hannes says how to lay a wire');
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.allWired, 'nothing is missing: Hannes says all is plugged in');
   ok(await page.locator('#paintOpen').isHidden() && await page.locator('#test').isVisible(), 'while wiring, Mála steps aside; Prófa stays');
   await page.mouse.click(...await portAt(1, 'in'));                  // the car's port: its plug
   ok(await page.locator('#unplug').isVisible(), 'a tap on a plugged port shows "Taka úr sambandi"');

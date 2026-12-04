@@ -18,7 +18,7 @@ import { addToys } from '../../src/sim/toys.js';
 import { createPower } from '../../src/sim/power.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { createBench } from '../../src/workshop/bench.js';
-import { addPart, removePart, addWire, mirrorPart } from '../../src/workshop/edit.js';
+import { addPart, removePart, addWire, mirrorPart, plugIn } from '../../src/workshop/edit.js';
 import { freshState } from '../../src/core/save.js';
 import { createSession } from '../../src/learn/session.js';
 import { allow } from '../../src/learn/allow.js';
@@ -151,9 +151,11 @@ export async function play(setup, script = setup.lesson.record.solve) {
       if (!allow.button('test')) { setup.refused.push('hall'); continue; }
       leave();
       setup.hall = await hallVisit(setup);
-    } else if (what === 'add') change(what, addPart(robot, { part: args[0], on: [args[1], args[2]] }).robot);
-    else if (what === 'remove') change(what, removePart(robot, args[0]).robot);
-    else if (what === 'mirror') change(what, mirrorPart(robot, args[0]).robot);
+    } else if (what === 'add') {                          // (a part plugs itself in where the gate allows it, as in the build screen)
+      const { robot: next, n } = addPart(robot, { part: args[0], on: [args[1], args[2]] });
+      change(what, plugIn(next, [n], allow.wire));
+    } else if (what === 'remove') change(what, removePart(robot, args[0]).robot);
+    else if (what === 'mirror') { const { robot: next, ns } = mirrorPart(robot, args[0]); change(what, plugIn(next, ns, allow.wire)); }
     else if (what === 'wire') change(what, addWire(robot, args[0], args[1]));
     else if (what === 'undo') { if (!bench.undo()) setup.refused.push(what); }
     else if (!hall) setup.refused.push(what);            // a hall action in the workshop: there is no such button

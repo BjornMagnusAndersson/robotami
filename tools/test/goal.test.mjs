@@ -8,6 +8,7 @@ import { PARTS } from '../../src/parts/registry.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { addPart, addWire, removePart } from '../../src/workshop/edit.js';
 import { newRobot } from '../../src/workshop/garage.js';
+import { ROBOTS } from './robots.mjs';
 import { nextGoal, isArm, createTipWatch, TIP_WAIT } from '../../src/workshop/goal.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { balanceOf } from '../../src/workshop/balance.js';
@@ -38,16 +39,16 @@ test('a tool anywhere but on an arm does not count; a new base with a brain want
   const { robot } = addPart(BUILDS.bareServo(), { part: 'claw', on: [4, 'disk'] });
   assert.equal(nextGoal(robot), 'goalArm');
   const fresh = newRobot('chassis-plate', { id: 'r', name: 'r' });
-  assert.equal(nextGoal(fresh), 'goalArm');
+  assert.equal(nextGoal(fresh), 'goalArm', 'a new robot from the garage: ready to drive, so an arm next');
   assert.equal(nextGoal({ ...fresh, parts: [...fresh.parts, { n: 99, part: 'part-from-the-future', on: [1, 'top'] }] }), 'goalArm', 'unknown parts are left out');
 });
 
 test('a robot whose parts need power but has no power source: a battery first (there is nothing to lay a wire from)', () => {
-  const car = newRobot('chassis-car3', { id: 'r', name: 'r' });
-  assert.equal(nextGoal(car), 'goalBattery', 'a new car from the garage: its motor needs a battery, not a wire');
+  const car = ROBOTS.bare('chassis-car3');
+  assert.equal(nextGoal(car), 'goalBattery', 'a car base and a brain: its motor needs a battery, not a wire');
   const { robot } = addPart(car, { part: 'power-aa', on: [1, 'back'] });
   assert.equal(nextGoal(robot), 'goalArm', 'with a battery box on: the next idea');
-  assert.equal(nextGoal(addPart(newRobot('chassis-plate', { id: 'p', name: 'p' }), { part: 'servo-disk', on: [1, 'top-front'] }).robot), 'goalBattery', 'a plate with a servo');
+  assert.equal(nextGoal(addPart(ROBOTS.bare(), { part: 'servo-disk', on: [1, 'top-front'] }).robot), 'goalBattery', 'a plate with a servo');
   assert.equal(nextGoal(car, true), 'goalBalance', 'a robot that tips: its balance still comes first');
 });
 
@@ -68,7 +69,7 @@ test('the tipping warning waits while he builds: a plate with one wheel, then th
     for (let t = 0; t < seconds * 30; t++) said = watch.wait(1 / 30, holding) || said;
     return said;
   };
-  let robot = newRobot('chassis-plate', { id: 'r', name: 'r' });
+  let robot = ROBOTS.bare();
   change(robot);
   assert.equal(wait(60), false, 'a bare plate stands: nothing to say');
   ({ robot } = addPart(robot, { part: 'mover-wheel', on: [1, 'left'] }));
