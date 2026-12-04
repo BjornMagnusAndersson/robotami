@@ -260,14 +260,14 @@ test('19 Dec after the 14 Dec fit: the Hleðslupakki he has has room, so the big
 test('19 Dec with no room for a pack: the big wheels still go on and plug into the best battery, as before', () => {
   let full = starterRobot();
   for (const on of [[2, 'right'], [1, 'top-back-right'], [1, 'top-back-left'], [1, 'top-front-right'], [1, 'top-front-left'], [1, 'front']]) {
-    const put = addPart(full, { part: 'flag', on: /** @type {[number, string]} */ (on) });
+    const put = addPart(full, { part: 'flag', on });
     assert.ok(put.n !== null, `a flag on ${on}`);
     full = put.robot;
   }
-  const { robot, added } = fitOf(full, gift('gift-lava')), wheels = added;
+  const { robot, added } = fitOf(full, gift('gift-lava'));
   assert.equal(robot.parts.filter(p => p.part === 'power-pack').length, 0, 'no spot: no pack');
-  assert.equal(wheels.length, 2, 'the pair');
-  assert.ok(wheels.every(n => robot.wires.some(w => w.from === 3 && w.to === n)), 'on his battery box');
+  assert.equal(added.length, 2, 'only the pair');
+  assert.ok(added.every(n => robot.wires.some(w => w.from === 3 && w.to === n)), 'on his battery box');
 });
 
 test('20 Dec: "Prófa núna" puts Ofurheili in place of his Heili: arm, claw, battery and wires stay; it stands and drives; one undo gives Heili back byte for byte', async () => {
