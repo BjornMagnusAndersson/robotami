@@ -21,7 +21,7 @@ import { createLimbs } from '../../src/sim/limbs.js';
 import { createBoosters } from '../../src/sim/boost.js';
 import { createPower, heatOf, needsBattery, POWER } from '../../src/sim/power.js';
 import { newRobot } from '../../src/workshop/garage.js';
-import { addPart } from '../../src/workshop/edit.js';
+import { addPart, swapPart, fitGift } from '../../src/workshop/edit.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 import { ROBOTS } from './robots.mjs';
 
@@ -176,6 +176,31 @@ test('strength: two steps too strong is turbo while it warms up, then it runs ho
   assert.deepEqual(kinds, []);
   // the battery box and the power pack never overheat anything
   assert.deepEqual(run(createPower(robotOf(['power-pack'], ['servo-disk'], [[1, 2]])), 2000, [2]), []);
+});
+
+test('in physics: weak power slows a servo but never cuts its force (D-104) – a máttlaus Kraftservó holds its arm and claw out as firmly as a fitted one', async () => {
+  /** The arm held out at place 1 (on the way down) for 2 s with the power model on: how far the load pulls it below that, and the servo's state. */
+  async function holdOut(data) {
+    const w = await createWorld();
+    w.addFloor(400, 400);
+    const built = buildRobot(data, () => {}), bot = addRobot(w, built, { pos: [0, 0.05, 0] });
+    const limbs = createLimbs(bot, built, STEP), power = createPower(built.robot), [shoulder] = limbs.joints.arm;
+    bot.power(power.gains);
+    let state = '';
+    for (let i = 0; i < 2 / STEP; i++) {
+      limbs.reach('arm', 1, shoulder.key);
+      if (power.step(bot.work)) bot.power(power.gains);
+      if (bot.work(shoulder.n)) state = power.users.find(u => u.n === shoulder.n).state;
+      w.step();
+    }
+    const out = { behind: limbs.behind(shoulder.key), state };
+    w.dispose();
+    return out;
+  }
+  const [weak, fitted] = [await holdOut(swapPart(starterRobot(), 4, 'servo-strong').robot), await holdOut(fitGift(starterRobot(), 'servo-strong', { brings: 'power-pack' }).robot)];
+  console.log(`  held out: on the battery box (${weak.state}) ${weak.behind.toFixed(4)} rad below, on its pack (${fitted.state}) ${fitted.behind.toFixed(4)}`);
+  assert.deepEqual([weak.state, fitted.state], ['weak', 'ok']);
+  assert.ok(Math.abs(weak.behind - fitted.behind) < 0.005, 'the same hold: weak power is slower, not floppier');
 });
 
 test('two sources: a part on both asks each for half and takes the stronger strength; a second battery ends the sag', () => {
