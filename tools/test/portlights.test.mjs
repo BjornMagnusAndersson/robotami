@@ -55,7 +55,7 @@ test('port lights: Ofurheili has 12 – the gift day\'s robot 3/12, every port i
   assert.deepEqual(litOn(top), [12, 12]);
 });
 
-test('port lights: a friend\'s over-full robot (Heili with 10) lights all 8; a brain on its own (tray, crate) none', () => {
+test('port lights: a friend\'s over-full robot (Heili with 12) lights all 8; a brain on its own (tray, crate) none', () => {
   const top = fullSuper(), over = { ...top, parts: top.parts.map(p => (p.part === 'brain-super' ? { ...p, part: 'brain' } : p)) };
   assert.deepEqual(litOn(over), [8, 8]);
   for (const id of ['brain', 'brain-super']) {
