@@ -222,7 +222,7 @@ export async function createShop(renderer, onStep = undefined) {
   const turntable = new Group();
   turntable.rotation.y = FACE;
   turntable.add(at(cylinder(PAD.turntable, 0.3, deck(), 96), 0, 0.15, 0));
-  let eyes = null, antennaTip = null;                // the robot's eyes and antenna tip, if it has a brain
+  let eyes = null, tips = [];                        // the robot's eyes, if it has a brain, and its antenna tips (Ofurheili has two)
 
   /**
    * Put a robot (saved robot data) on the turntable, replacing the one there (an assembly show still playing is
@@ -237,7 +237,8 @@ export async function createShop(renderer, onStep = undefined) {
     built.group.position.y = 0.3 + reachBelow(built);  // the turntable's top
     turntable.add(built.group);
     eyes = built.group.getObjectByName('eyes') ?? null;
-    antennaTip = built.group.getObjectByName('antennaTip') ?? null;
+    tips = [];
+    built.group.traverse(o => { if (o.name === 'antennaTip') tips.push(o); });
     return built;
   }
   // the scan ring sweeps by itself every seven seconds of bay time – and once when an assembly show asks for it
@@ -296,7 +297,7 @@ export async function createShop(renderer, onStep = undefined) {
       const blink = t > blinkAt && t < blinkAt + 0.14;
       if (eyes) eyes.scale.y = blink ? 0.15 : 1;
       if (t > blinkAt + 0.14) blinkAt = t + 2.5 + (Math.sin(t * 12.9898) * 0.5 + 0.5) * 3;
-      antennaTip?.scale.setScalar(1 + Math.sin(t * 2.4) * 0.08);
+      for (const tip of tips) tip.scale.setScalar(1 + Math.sin(t * 2.4) * 0.08);
     },
   });
 }

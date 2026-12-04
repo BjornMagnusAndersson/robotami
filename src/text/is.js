@@ -300,6 +300,7 @@ export const T = {
     'chassis-plate': 'Flöt plata sem ber marga hluti.', // CHECK  "a flat plate that carries many parts"
     'chassis-box': 'Hár kassi – byggðu upp á við.', // CHECK  "a tall box – build upwards"
     brain: 'Hugsar og stjórnar vélmenninu.',        // CHECK  "thinks and runs the robot"
+    'brain-super': 'Stærri heili – stjórnar fleiri mótorum.', // CHECK  "a bigger brain – runs more motors" (Ofurheili, gift 20 Dec)
     'power-aa': 'Gefur hinum hlutunum rafmagn.',    // CHECK  "gives the other parts power"
     'power-pack': 'Stór rafhlaða. Endist lengi.',   // CHECK  "a big battery. Lasts long."
     'power-lightning': 'Mjög sterkt rafmagn. Tæmist fljótt.',   // CHECK  "very strong power. Empties quickly."
@@ -395,7 +396,7 @@ export const T = {
     'gift-opal': 'Ópall! Hann skiptir um lit.',                     // CHECK  "opal! it changes colour"
     'gift-zigzag': 'Eldingar! Sikksakkrendur.',                     // CHECK  "lightning! zigzag stripes"
     'gift-lava': 'Tröllahjól! Og hraun með glóandi sprungum.',      // CHECK  "troll wheels! and lava with glowing cracks" (the monster wheel + the lava coat)
-    'gift-rose-gold': 'Rósagull! Bleikur og fínn málmur.',          // CHECK  "rose gold! a pink and fine metal"
+    'gift-rose-gold': 'Ofurheili! Og rósagull.',                    // CHECK  "super brain! and rose gold"
     'gift-plasma': 'Loftþota! Og plasma sem iðar.',                 // CHECK  "an air jet! and plasma that swirls" (the booster + the plasma coat)
     'gift-ice': 'Ljósaborði! Og glitrandi ís.',                     // CHECK  "a light bar! and glittering ice" (the light bar + the ice coat)
     'gift-rainbow': 'Sápukúlublásari! Og regnbogamálmur.',          // CHECK  "a bubble blower! and rainbow metal" (the bubble blower + the rainbow metal)
@@ -885,6 +886,7 @@ export const T = {
     'chassis-plate': 'Plata',                       // CHECK
     'chassis-box': 'Kassi',                         // CHECK
     brain: 'Heili',                                 // CHECK
+    'brain-super': 'Ofurheili',                     // CHECK  "super brain" (gift 20 Dec)
     'power-aa': 'Rafhlöðubox',                      // CHECK
     'power-pack': 'Hleðslupakki',                   // CHECK  power pack
     'power-lightning': 'Eldingarpakki',             // CHECK  lightning pack

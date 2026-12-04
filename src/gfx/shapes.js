@@ -71,9 +71,12 @@ export function tube(rTop, rBottom, h, material, sides = 48) {
   return m;
 }
 
-/** A thin round ring (a torus) lying flat round the Y axis: radius R to the middle of its tube, tube radius r. */
-export const ring = (R, r, material, sides = 96) =>
-  mesh(geo(`to:${R}:${r}:${sides}`, () => new TorusGeometry(R, r, 12, sides).rotateX(Math.PI / 2)), material);
+/**
+ * A thin round ring (a torus) lying flat round the Y axis: radius R to the middle of its tube, tube radius r. arc = how
+ * much of the ring there is (radians, from +X towards +Z; less than a whole turn makes a hoop: a crown's arch).
+ */
+export const ring = (R, r, material, sides = 96, arc = Math.PI * 2) =>
+  mesh(geo(`to:${R}:${r}:${sides}:${arc}`, () => new TorusGeometry(R, r, 12, sides, arc).rotateX(Math.PI / 2)), material);
 
 /** A flat ring (or a disc, with rIn = 0) lying on the XZ plane, facing up: pad and floor markings. */
 export const flatRing = (rIn, rOut, material, sides = 96) =>
