@@ -7,6 +7,7 @@ import '../../src/parts/index.js';
 import { PARTS } from '../../src/parts/registry.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { addPart, addWire, removePart } from '../../src/workshop/edit.js';
+import { newRobot } from '../../src/workshop/garage.js';
 import { ROBOTS } from './robots.mjs';
 import { nextGoal, isArm, createTipWatch, TIP_WAIT } from '../../src/workshop/goal.js';
 import { buildRobot } from '../../src/parts/build.js';
@@ -93,7 +94,7 @@ test('the tipping warning: never before a robot has tipped in the hall (not on P
   assert.equal(wait(60), false, 'once: not again');
   change(robot);
   assert.equal(wait(TIP_WAIT + 1), false, 'not after another change that still tips');
-  change(newRobot('chassis-plate', { id: 'r', name: 'r' }));         // (undo back to the bare plate: it stands)
+  change(ROBOTS.bare());                                            // (undo back to the bare plate: it stands)
   change(robot);
   assert.equal(wait(TIP_WAIT + 1), true, 'it stood in between and tips anew: worth saying again');
 });
