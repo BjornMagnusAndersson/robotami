@@ -14,9 +14,10 @@
           into his garage, the crate shows it, and "Prófa núna" brings it onto the pad
    big    a special gift: the crate glows gold and the show is grander
    brings a part (id) that comes in the crate along with the gift's part, so it works at
-          full strength at once (the Kraftservó's Hleðslupakki): not locked – he has it
-          already – shown on the card, and fitted with the gift's part by "Prófa núna"
-          when his robot has no battery that suits it (fitGift in src/workshop/edit.js)
+          full strength at once (the Hleðslupakki of the Kraftservó and of the Tröllahjól):
+          not locked – he has it already – shown on the card, and fitted with the gift's
+          part by "Prófa núna" when no battery on his robot suits it with room to spare
+          (fitGift in src/workshop/edit.js)
 
    Rules (DESIGN.md "Fun extras"): a gift waits from its day on and NEVER
    expires – if he misses days, every gift he hasn't opened waits in the
@@ -50,7 +51,7 @@ export const GIFTS = [
   { id: 'gift-cobalt', from: '2026-12-16', gives: [{ slot: 'metal', key: 'cobalt' }] },
   { id: 'gift-opal', from: '2026-12-17', gives: [{ slot: 'gem', key: 'opal' }] },
   { id: 'gift-zigzag', from: '2026-12-18', gives: [{ slot: 'stripe', key: 'zigzag' }] },
-  { id: 'gift-lava', from: '2026-12-19', gives: [{ slot: 'part', key: 'mover-wheel-monster' }, { slot: 'gem', key: 'lava' }] },
+  { id: 'gift-lava', from: '2026-12-19', gives: [{ slot: 'part', key: 'mover-wheel-monster' }, { slot: 'gem', key: 'lava' }], brings: 'power-pack' },
   // the big brain came later to the rose-gold day (D-103): the gift keeps its id and its metal
   { id: 'gift-rose-gold', from: '2026-12-20', gives: [{ slot: 'part', key: 'brain-super' }, { slot: 'metal', key: 'rose-gold' }] },
   { id: 'gift-plasma', from: '2026-12-21', gives: [{ slot: 'part', key: 'booster' }, { slot: 'gem', key: 'plasma' }] },

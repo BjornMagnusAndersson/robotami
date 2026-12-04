@@ -399,7 +399,7 @@ export const T = {
     'gift-cobalt': 'Kóbalt! Blár og glansandi málmur.',             // CHECK  "cobalt! a blue and shiny metal"
     'gift-opal': 'Ópall! Hann skiptir um lit.',                     // CHECK  "opal! it changes colour"
     'gift-zigzag': 'Eldingar! Sikksakkrendur.',                     // CHECK  "lightning! zigzag stripes"
-    'gift-lava': 'Tröllahjól! Og hraun með glóandi sprungum.',      // CHECK  "troll wheels! and lava with glowing cracks" (the monster wheel + the lava coat)
+    'gift-lava': 'Tröllahjól og Hleðslupakki! Og glóandi hraun.', // CHECK  "troll wheels and a power pack! and glowing lava" (the monster wheels, the pack it brings, the lava coat)
     'gift-rose-gold': 'Ofurheili! Og rósagull.',                    // CHECK  "super brain! and rose gold"
     'gift-plasma': 'Loftþota! Og plasma sem iðar.',                 // CHECK  "an air jet! and plasma that swirls" (the booster + the plasma coat)
     'gift-ice': 'Ljósaborði! Og glitrandi ís.',                     // CHECK  "a light bar! and glittering ice" (the light bar + the ice coat)

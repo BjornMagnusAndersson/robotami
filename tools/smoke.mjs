@@ -906,7 +906,8 @@ try {
   await page.context().close();
 
   // 17b. a gift with a part: on 19 December (the earlier gifts opened) the crate holds the Tröllahjól and the lava
-  //      coat. Before, the part is not in the build tray; the card shows its picture and the paint; on a robot it
+  //      coat (and the Hleðslupakki they bring). Before, the part is not in the build tray; the card shows the
+  //      pictures of both parts and the paint; on a robot it
   //      can't be fitted to (the 4-wheeler: its sides are up on its armour) "Prófa núna" opens the tray on its tab
   //      with the new tile pulsing and chosen, the rings glowing on the robot; it stays after a reload
   page = await newPage(browser, { date: '2026-12-19' });
@@ -919,10 +920,12 @@ try {
   ok(await badgeSays(1) && await page.locator(monster).count() === 0, 'on 19 December one gift waits; its part is not in the build tray yet');
   await page.click('#crateBadge');
   ok(await cardShown(true) && await page.locator('#giftText').textContent() === T.gifts['gift-lava']
-    && await page.locator('#giftCard .g-part').count() === 1 && await page.locator('#giftCard .p-chip').count() === 1,
-    `the card says what it is, with a picture of the part and of the paint (${await page.locator('#giftText').textContent()})`);
-  await page.waitForFunction(() => { const img = document.querySelector('#giftCard .g-part img'); return !img.hidden && img.naturalWidth > 0; }, null, { timeout: 30000 }).catch(() => {});
-  ok(await page.locator('#giftCard .g-part img').evaluate(img => !img.hidden && img.naturalWidth > 0), "the part's picture shows on the card");
+    && await page.locator('#giftCard .g-part').count() === 2 && await page.locator('#giftCard .p-chip').count() === 1,
+    `the card says what it is, with a picture of the wheels, of the pack they bring and of the paint (${await page.locator('#giftText').textContent()})`);
+  /** True when every part picture on the card has shown. */
+  const pictured = () => [...document.querySelectorAll('#giftCard .g-part img')].every(img => !img.hidden && img.naturalWidth > 0);
+  await page.waitForFunction(pictured, null, { timeout: 30000 }).catch(() => {});
+  ok(await page.evaluate(pictured), 'the pictures of the wheels and of the pack show on the card');
   await page.click('#giftTry');
   ok(await cardShown(false) && await page.locator('#build').isVisible() && await page.locator('#build [data-tab="mover"]').getAttribute('aria-pressed') === 'true'
     && await page.locator(`${monster}.new[aria-pressed="true"]`).isVisible() && await page.locator('#build').getAttribute('data-chosen') === 'mover-wheel-monster',
@@ -939,17 +942,18 @@ try {
   await page.context().close();
 
   //      … and on his starter robot (its wheels part of the car) "Prófa núna" fits them for him (D-104): a pair on the
-  //      car's sides in lava, plugged in, with the assembly show – no tray – and Hannes points at Prófa
+  //      car's sides in lava and the Hleðslupakki on the brain's free ear, the wheels plugged into it (the battery box
+  //      has no room for them), with the assembly show – no tray – and Hannes points at Prófa
   page = await newPage(browser, { date: '2026-12-19' });
   await seed(page, url, { [KEY]: JSON.stringify({ ...before19, robots: [] }) });
   await start(page);
   await page.click('#crateBadge');
   await cardShown(true);
   await page.click('#giftTry');
-  const lava = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0] ?? null, KEY), r => r.parts.length === 8);
-  ok(JSON.stringify(lava?.parts.slice(6).map(p => [p.part, p.on, p.paint.main])) === JSON.stringify([['mover-wheel-monster', [1, 'left'], 'lava'], ['mover-wheel-monster', [1, 'right'], 'lava']])
-    && lava.wires.some(w => w.to === 7) && lava.wires.some(w => w.to === 8) && await page.locator('#build').isHidden(),
-    `on the starter "Prófa núna" fits a pair of Tröllahjól on the car's sides, plugged in – no tray (${lava?.parts.map(p => p.part)})`);
+  const lava = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0] ?? null, KEY), r => r.parts.length === 9);
+  ok(JSON.stringify(lava?.parts.slice(6).map(p => [p.part, p.on])) === JSON.stringify([['mover-wheel-monster', [1, 'left']], ['mover-wheel-monster', [1, 'right']], ['power-pack', [2, 'right']]])
+    && lava.parts.slice(6, 8).every(p => p.paint.main === 'lava') && [7, 8].every(n => lava.wires.some(w => w.from === 9 && w.to === n)) && await page.locator('#build').isHidden(),
+    `on the starter "Prófa núna" fits a pair of Tröllahjól on the car's sides and a Hleðslupakki that feeds them – no tray (${lava?.parts.map(p => p.part)})`);
   ok(await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.giftFitted, { timeout: 20000 }).then(() => true, () => false),
     'after the show Hannes says they are on and points at Prófa');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the fit causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);

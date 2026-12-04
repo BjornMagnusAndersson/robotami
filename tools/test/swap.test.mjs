@@ -5,7 +5,9 @@
      claw on, and a Hleðslupakki comes fitted and wired to it – in the hall its arm runs at full strength at once (not
      "máttlaus" on the battery box); one undo gives the robot back byte for byte. No part of its kind: no fit (the tray
      opens as before). Tröllahjól (19 Dec) the same way on a robot with wheels – and on the starter, whose wheels are
-     part of its car, a pair goes on the car's sides (D-104): it drives straight and faster, still steady.
+     part of its car, a pair goes on the car's sides (D-104) with a Hleðslupakki for them: it drives straight and
+     faster, still steady, at least as long as before, and nothing sags when the arm moves while it drives. A pack he
+     has already with room for them takes them instead (no second pack).
    - Something on the old part with no socket on the new one: no swap (the normal refusal). In a lesson only where the
      step lets the old part come off and the new one on (the gate).
    - 300 random robots and every example build: a swap never loses a part or a wire. */
@@ -166,47 +168,106 @@ test('19 Dec: Tröllahjól takes the place of both wheels of the home-made car; 
   assert.deepEqual((await driveFindings(fitted.robot)).filter(f => !f.startsWith('rests at')), []);
 });
 
-test("19 Dec on the starter: its wheels are part of its car, so Tröllahjól go on the car's sides – it drives straight and faster, steady; one undo takes them off", async () => {
+/** True for a part that drives the robot (a motor: the car's own wheels, a loose wheel). */
+const drives = (robot, n) => defOf(robot, n).power === 'motor';
+
+/**
+ * How long a robot drives full speed ahead, nonstop, in the power model, before its first battery runs dry (in minutes;
+ * up to 10). The power model is the hall's: what drains a battery is what its parts ask of it while they work.
+ */
+function minutesToEmpty(robot) {
+  const power = createPower(robot), most = 10 * 60 / STEP;
+  for (let i = 1; i <= most; i++) {
+    power.step(n => (drives(robot, n) ? 1 : 0));
+    if (power.events.some(e => e.kind === 'empty')) return i * STEP / 60;
+  }
+  return 10;
+}
+
+/** The power state of every part while all of it works at once (driving full speed with the arm and claw moving). */
+function allAtOnce(robot) {
+  const power = createPower(robot);
+  power.step(() => 1);
+  return power.users.map(u => `${u.n}:${u.state}`);
+}
+
+/** How fast a robot drives (units a second) in its third second of full speed ahead. */
+async function speed(data) {
+  const w = await createWorld();
+  w.addFloor(400, 400);
+  const bot = addRobot(w, buildRobot(data, strict), { pos: [0, 0.05, 0] });
+  bot.drive(1, 0);
+  for (let i = 0; i < 2 / STEP; i++) w.step();
+  const z = bot.main.translation().z;
+  for (let i = 0; i < 1 / STEP; i++) w.step();
+  const out = bot.main.translation().z - z;
+  w.dispose();
+  return out;
+}
+
+/** Problems with how a fitted robot stands and is wired: a red weight view, odd wires, cables through the robot. */
+function lookFindings(robot) {
+  const built = buildRobot(robot, strict), balance = balanceOf(built), out = [...wireFindings(robot, PARTS.get), ...cableFindings(built)];
+  if (balance.verdict === 'red' || balance.worst.verdict === 'red') out.push(`the weight view is red (${balance.verdict}, worst ${balance.worst.verdict})`);
+  return out;
+}
+
+test("19 Dec on the starter: Tröllahjól go on the car's sides and a Hleðslupakki on the brain's ear feeds them – a long, fast drive, nothing sags; one undo takes it all off", async () => {
   const before = starterRobot(), lava = gift('gift-lava'), fitted = fitOf(before, lava);
   assert.ok(fitted, 'it fits – never the tray as a project');
   const { robot, added, removed } = fitted;
-  assert.deepEqual(robot.parts.slice(6).map(p => [p.n, p.part, p.on]), [[7, 'mover-wheel-monster', [1, 'left']], [8, 'mover-wheel-monster', [1, 'right']]], "a pair on the car's sides");
+  assert.deepEqual(robot.parts.slice(6).map(p => [p.n, p.part, p.on]), [[7, 'mover-wheel-monster', [1, 'left']], [8, 'mover-wheel-monster', [1, 'right']], [9, 'power-pack', [2, 'right']]],
+    "a pair on the car's sides, the pack on the brain's free ear (a counterweight to the arm)");
   assert.deepEqual(robot.parts.slice(0, 6), before.parts, 'everything else as it was');
-  assert.deepEqual([added, removed], [[7, 8], []], 'the show: both fly in, nothing leaves');
-  assert.ok(robot.parts.slice(6).every(p => p.paint.main === 'lava'), "in the crate's lava");
-  assert.deepEqual(robot.wires, [...before.wires, { from: 3, to: 7 }, { from: 3, to: 8 }], 'plugged into his battery box');
-  const built = buildRobot(robot, strict), balance = balanceOf(built);
-  assert.ok(balance.verdict !== 'red' && balance.worst.verdict !== 'red', `the weight view is not red (${balance.verdict}, worst ${balance.worst.verdict})`);
-  assert.deepEqual(wireFindings(robot, PARTS.get), []);
-  assert.deepEqual(cableFindings(built), [], 'its cables run clear');
-  const power = createPower(robot);
-  power.step(n => (PARTS.get(robot.parts.find(p => p.n === n).part).power === 'motor' ? 1 : 0));
-  assert.ok(power.users.every(u => u.state === 'ok'), `full speed ahead works fully on the battery box (${power.users.map(u => `${u.n}:${u.state}`)})`);
+  assert.deepEqual([added, removed], [[7, 8, 9], []], 'the show: the wheels and the pack fly in, nothing leaves');
+  assert.ok(robot.parts.slice(6, 8).every(p => p.paint.main === 'lava'), "the wheels in the crate's lava");
+  assert.deepEqual(robot.wires, [...before.wires, { from: 9, to: 7 }, { from: 9, to: 8 }], 'the big wheels on the pack; the rest stays on the battery box');
+  assert.deepEqual(lookFindings(robot), [], 'the weight view is not red, its wires are sensible and its cables run clear');
+  assert.ok(allAtOnce(robot).every(s => s.endsWith(':ok')), `driving full speed with the arm and claw moving: nothing sags (${allAtOnce(robot)})`);
+
+  const withoutPack = fitGift(before, giftPart(lava), { paint: giftPaint(lava, PARTS.get(giftPart(lava)).paint) }).robot;
+  const [was, is, old] = [minutesToEmpty(before), minutesToEmpty(robot), minutesToEmpty(withoutPack)];
+  console.log(`  nonstop driving until the first battery is empty: the starter ${was.toFixed(2)} min, on Tröllahjól with the pack ${is.toFixed(2)} min (without the pack ${old.toFixed(2)} min, and ${allAtOnce(withoutPack)})`);
+  assert.ok(is >= 4, 'it drives at least 4 minutes nonstop – as long as the starter did');
+  assert.ok(old < 2 && allAtOnce(withoutPack).some(s => s.endsWith(':sag')), '(without the pack the battery box would be empty in under 2 minutes and sag with the arm)');
   assert.deepEqual((await driveFindings(robot)).filter(f => !f.startsWith('rests at')), [], 'it drives straight and turns');
-  /** How fast a robot drives (units a second) in its third second of full speed ahead. */
-  const speed = async data => {
-    const w = await createWorld();
-    w.addFloor(400, 400);
-    const bot = addRobot(w, buildRobot(data, strict), { pos: [0, 0.05, 0] });
-    bot.drive(1, 0);
-    for (let i = 0; i < 2 / STEP; i++) w.step();
-    const z = bot.main.translation().z;
-    for (let i = 0; i < 1 / STEP; i++) w.step();
-    const out = bot.main.translation().z - z;
-    w.dispose();
-    return out;
-  };
-  const [was, is] = [await speed(before), await speed(robot)];
-  console.log(`  the starter drives ${was.toFixed(1)} u/s, on Tröllahjól ${is.toFixed(1)} u/s`);
-  assert.ok(is > 1.15 * was, 'a wow: it is faster');
+  const [slow, fast] = [await speed(before), await speed(robot)];
+  console.log(`  the starter drives ${slow.toFixed(1)} u/s, on Tröllahjól ${fast.toFixed(1)} u/s`);
+  assert.ok(fast > 1.15 * slow, 'a wow: it is faster');
   assert.equal(fitOf(BUILDS.car4(), lava), null, "the 4-wheeler's sides are up on its armour (the wheels would not reach the floor): the tray");
 
   const mine = { ...before, id: 'r1', name: 'Bubbi' }, copy = JSON.stringify(mine), bench = benchWith(mine), fit = fitOf(bench.robot, lava);
   bench.change(fit.robot, { removed: fit.removed, added: fit.added });
-  assert.equal(bench.robot.parts.length, 8);
+  assert.equal(bench.robot.parts.length, 9);
   assert.ok(bench.undo(), 'one undo');
   assert.equal(JSON.stringify(bench.robot), copy, 'the starter as it was, byte for byte');
   assert.equal(bench.canUndo, false, 'in one step');
+});
+
+test('19 Dec after the 14 Dec fit: the Hleðslupakki he has has room, so the big wheels plug into it – no second pack; still a long drive, nothing sags', async () => {
+  const checked = fitOf(starterRobot(), gift('gift-checker')).robot, { robot, added } = fitOf(checked, gift('gift-lava'));
+  assert.deepEqual(robot.parts.slice(7).map(p => [p.n, p.part, p.on]), [[8, 'mover-wheel-monster', [1, 'left']], [9, 'mover-wheel-monster', [1, 'right']]], 'only the wheels come');
+  assert.deepEqual(added, [8, 9]);
+  assert.deepEqual(robot.wires, [...checked.wires, { from: 7, to: 8 }, { from: 7, to: 9 }], 'the big wheels on his pack (with the Kraftservó: 5 of its 8); the car and claw stay on the battery box');
+  assert.deepEqual(lookFindings(robot), [], 'the weight view is not red, its wires are sensible and its cables run clear');
+  assert.ok(allAtOnce(robot).every(s => s.endsWith(':ok')), `nothing sags (${allAtOnce(robot)})`);
+  const minutes = minutesToEmpty(robot);
+  console.log(`  after the 14 Dec fit: ${minutes.toFixed(2)} min of nonstop driving`);
+  assert.ok(minutes >= 4);
+  assert.deepEqual((await driveFindings(robot)).filter(f => !f.startsWith('rests at')), [], 'it drives straight and turns');
+});
+
+test('19 Dec with no room for a pack: the big wheels still go on and plug into the best battery, as before', () => {
+  let full = starterRobot();
+  for (const on of [[2, 'right'], [1, 'top-back-right'], [1, 'top-back-left'], [1, 'top-front-right'], [1, 'top-front-left'], [1, 'front']]) {
+    const put = addPart(full, { part: 'flag', on });
+    assert.ok(put.n !== null, `a flag on ${on}`);
+    full = put.robot;
+  }
+  const { robot, added } = fitOf(full, gift('gift-lava'));
+  assert.equal(robot.parts.filter(p => p.part === 'power-pack').length, 0, 'no spot: no pack');
+  assert.equal(added.length, 2, 'only the pair');
+  assert.ok(added.every(n => robot.wires.some(w => w.from === 3 && w.to === n)), 'on his battery box');
 });
 
 test('20 Dec: "Prófa núna" puts Ofurheili in place of his Heili: arm, claw, battery and wires stay; it stands and drives; one undo gives Heili back byte for byte', async () => {

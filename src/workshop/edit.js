@@ -260,6 +260,18 @@ export function removeWire(robot, from, to) {
 const strengthRank = (source, part) => (source > part ? 2 * (source - part) - 1 : 2 * (part - source));
 
 /**
+ * What the parts wired to power source s ask of it when they all work at once (in bolts), leaving out parts `skip`.
+ * @param {SavedRobot} robot
+ * @param {number} s
+ * @param {number[]} [skip]
+ */
+function loadOf(robot, s, skip = []) {
+  const parts = partsOf(robot);
+  return (robot.wires ?? []).filter(w => w?.from === s && !skip.includes(w.to))
+    .reduce((sum, w) => sum + (PARTS.get(parts.find(p => p.n === w.to)?.part)?.draw ?? 0), 0);
+}
+
+/**
  * The power source part n (a part that uses power) would plug itself into: of the sources `may(from)` allows, the one
  * whose ⚡ suits it best (strengthRank), then one with room for it (what its parts draw at once, with this one too,
  * within its Afl), then the first on the robot. Null when there is none.
@@ -269,12 +281,10 @@ const strengthRank = (source, part) => (source > part ? 2 * (source - part) - 1 
  * @returns {number | null}
  */
 function sourceFor(robot, n, may) {
-  const parts = partsOf(robot), defOf = m => PARTS.get(parts.find(p => p.n === m)?.part), def = defOf(n);
-  /** What the parts wired to source s ask of it when they all work at once (in bolts). */
-  const load = s => (robot.wires ?? []).filter(w => w?.from === s).reduce((sum, w) => sum + (defOf(w.to)?.draw ?? 0), 0);
+  const parts = partsOf(robot), def = PARTS.get(parts.find(p => p.n === n)?.part);
   const ranked = parts.filter(p => PARTS.get(p.part)?.power === 'source' && may(p.n)).map(p => {
     const source = PARTS.get(p.part);
-    return { n: p.n, fit: strengthRank(source.level, def.level), full: load(p.n) + def.draw > source.capacity ? 1 : 0 };
+    return { n: p.n, fit: strengthRank(source.level, def.level), full: loadOf(robot, p.n) + def.draw > source.capacity ? 1 : 0 };
   });
   ranked.sort((a, b) => a.fit - b.fit || a.full - b.full);
   return ranked[0]?.n ?? null;
@@ -419,10 +429,12 @@ export function swapPart(robot, n, id, { paint, may = () => true } = {}) {
   return why ? { robot, ns: [], why } : { robot: out, ns };
 }
 
-// where a part a gift brings along goes when the other shoulder is taken (see fitGift): the first of these sockets
-// of the robot's base it has free – on top, behind the brain and away from the part fitted, then the front, the
-// sides last (a heavy part on a side hangs low). These are for a fitted part on the left or in the middle; mirrored
-// for one on the right.
+// where a part a gift brings along goes (see bring): the fitted part's other shoulder, then the brain's ears (EARS: a
+// counterweight high in the middle, its cable over the head clear of the face), then the first of the BRING sockets of
+// the robot's base it has free – on top, behind the brain and away from the part fitted, then the front, the sides last
+// (a heavy part on a side hangs low). These are for a fitted part on the left or in the middle; mirrored for one on the
+// right.
+const EARS = ['right', 'left'];
 const BRING = ['top-back-right', 'top-back', 'back', 'top-back-left', 'top-front-right', 'top-front-left', 'top', 'front', 'right', 'left'];
 
 /**
@@ -462,37 +474,92 @@ function sidePair(robot, id, paint) {
 }
 
 /**
+ * The power source on the robot where parts ns (and the rest of their wheel sides) all work fully at once: strong
+ * enough for each and not too strong (strengthRank under 2), with room for their draw on top of what it feeds besides
+ * (within its Afl, so nothing sags) – the best ⚡ fit first, then the one that feeds them already. Null when none has.
+ * @param {SavedRobot} robot
+ * @param {number[]} ns
+ * @returns {number | null}
+ */
+function roomFor(robot, ns) {
+  const parts = partsOf(robot), fed = [...new Set(ns.flatMap(n => matesOf(robot, n)))];
+  const defs = fed.map(n => PARTS.get(parts.find(p => p.n === n)?.part)), draw = defs.reduce((sum, d) => sum + (d?.draw ?? 0), 0);
+  const wires = (robot.wires ?? []).filter(isObj);
+  const fits = parts.filter(p => PARTS.get(p.part)?.power === 'source').map(p => {
+    const source = PARTS.get(p.part);
+    return { n: p.n, fit: Math.max(...defs.map(d => strengthRank(source.level, d.level))),
+      room: loadOf(robot, p.n, fed) + draw <= source.capacity, here: ns.every(m => wires.some(w => w.from === p.n && w.to === m)) ? 0 : 1 };
+  });
+  return fits.filter(s => s.fit < 2 && s.room).sort((a, b) => a.fit - b.fit || a.here - b.here)[0]?.n ?? null;
+}
+
+/**
+ * The robot with parts ns fed by power source s alone: their other plugs pulled out and s plugged in (for a wheel, its
+ * whole side's plug: removeWire, addWire). The same robot when s feeds them alone already.
+ * @param {SavedRobot} robot
+ * @param {number} s
+ * @param {number[]} ns
+ * @returns {SavedRobot}
+ */
+function plugTo(robot, s, ns) {
+  let out = robot;
+  for (const m of ns) {
+    for (const w of (out.wires ?? []).filter(w => w?.to === m && w.from !== s)) out = removeWire(out, w.from, m);
+    out = addWire(out, s, m);
+  }
+  return out;
+}
+
+/**
+ * The robot with part `id` that a gift brings along put on for fitted part n, on the first free spot of: n's other
+ * shoulder, the brain's ears, the base (EARS, BRING; mirrored when n sits on the right). Returns addPart's
+ * { robot, n }, or null when no spot is free (or it can't go on).
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @param {string} id
+ * @returns {{ robot: SavedRobot, n: number } | null}
+ */
+function bring(robot, n, id) {
+  const parts = partsOf(robot), part = parts.find(p => p.n === n), right = onRight(robot, n);
+  const brain = parts.find(p => PARTS.get(p.part)?.family === 'brain');
+  /** Socket `s` of part m as a spot, mirrored when the fitted part sits on the right. */
+  const at = (m, s) => `${m}:${right ? otherSide(s) : s}`;
+  const spots = [
+    ...(Array.isArray(part?.on) ? [`${part.on[0]}:${otherSide(part.on[1])}`] : []),
+    ...(brain ? EARS.map(s => at(brain.n, s)) : []),
+    ...BRING.map(s => at(parts[0].n, s)),
+  ];
+  const free = new Set(freeSockets(robot).map(f => `${f.n}:${f.socket}`)), spot = spots.find(s => free.has(s))?.split(':');
+  const put = spot ? addPart(robot, { part: id, on: [Number(spot[0]), spot[1]] }) : null;
+  return put?.n == null ? null : { robot: put.robot, n: put.n };
+}
+
+/**
  * His robot with a gift's part `id` fitted for him ("Prófa núna" on the gift's card, KID-REVIEW #4): it takes the place
- * of the first part of its kind the robot has (swapPart: with its mirror twin), wearing `paint` (as the crate showed it).
- * A part the gift `brings` along (the Hleðslupakki with the Kraftservó) goes on first when no battery on the robot
- * suits the fitted part – so the gift works at full strength at once – and the fitted part plugs into it. It goes on
- * the fitted part's other shoulder (the starter's other brain ear: a counterweight, its cable over the head clear of
- * the face) or, when that is taken, on the base (BRING).
+ * of the first part of its kind the robot has (swapPart: with its mirror twin), wearing `paint` (as the crate showed it)
+ * – or, for wheels with no wheel to swap, a pair goes on its sides (sidePair). Then the fitted parts plug into a battery
+ * where they work fully, nothing sagging (roomFor) – so the gift works at full strength at once. When no battery on the
+ * robot has that, the part the gift `brings` along comes too (the Hleðslupakki with the Kraftservó and with the
+ * Tröllahjól; bring) and the fitted parts plug into it; with no part to bring, or no spot for it, they stay where they
+ * plugged themselves in.
  * Returns { robot, added: [numbers put on], removed: [numbers taken off] } (a swapped part is both: it leaves, and its
- * new part arrives under the same number), or null when the robot has no part `id` can take the place of (wheels with
- * no wheel to swap go on its sides instead: sidePair).
+ * new part arrives under the same number), or null when it can't be fitted (no part of its kind and no free sides).
  * @param {SavedRobot} robot
  * @param {string} id
  * @param {{ paint?: Paint, brings?: string }} [options]
  * @returns {{ robot: SavedRobot, added: number[], removed: number[] } | null}
  */
 export function fitGift(robot, id, { paint, brings } = {}) {
-  const parts = partsOf(robot), old = parts.find(p => canSwap(robot, p.n, id)), def = PARTS.get(id);
-  if (!old) return kindOf(def) === 'wheel' ? sidePair(robot, id, paint) : null;
-  const suits = parts.some(p => PARTS.get(p.part)?.power === 'source' && strengthRank(PARTS.get(p.part).level, def.level) < 2);
-  let out = robot, extra = null;
-  if (brings && needsPower(def) && !suits) {
-    const free = new Set(freeSockets(robot).map(f => `${f.n}:${f.socket}`)), base = parts[0].n;
-    const across = Array.isArray(old.on) ? [`${old.on[0]}:${otherSide(old.on[1])}`] : [];
-    const spots = [...across, ...BRING.map(s => `${base}:${onRight(robot, old.n) ? otherSide(s) : s}`)];
-    const spot = spots.find(s => free.has(s))?.split(':');
-    const put = spot ? addPart(robot, { part: brings, on: [Number(spot[0]), spot[1]] }) : null;
-    if (put && put.n !== null) ({ robot: out, n: extra } = put);
-  }
-  const swapped = swapPart(out, old.n, id, { paint });
-  if (!swapped.ns.length) return null;
-  if (extra === null) return { robot: swapped.robot, added: swapped.ns, removed: swapped.ns };
-  return { robot: plugIn(swapped.robot, [extra]), added: [...swapped.ns, extra], removed: swapped.ns };
+  const old = partsOf(robot).find(p => canSwap(robot, p.n, id)), def = PARTS.get(id);
+  const swapped = old ? swapPart(robot, old.n, id, { paint }) : null;
+  const fitted = !old ? (kindOf(def) === 'wheel' ? sidePair(robot, id, paint) : null)
+    : swapped.ns.length ? { robot: swapped.robot, added: swapped.ns, removed: swapped.ns } : null;
+  if (!fitted || !needsPower(def)) return fitted;
+  const ns = fitted.added, home = roomFor(fitted.robot, ns);
+  if (home !== null) return { ...fitted, robot: plugTo(fitted.robot, home, ns) };
+  const put = brings ? bring(fitted.robot, ns[0], brings) : null;
+  if (!put) return fitted;
+  return { robot: plugIn(plugTo(put.robot, put.n, ns), [put.n]), added: [...ns, put.n], removed: fitted.removed };
 }
 
 /**
