@@ -16,7 +16,9 @@
    a part by them (workshop/select.js) and copies of a part are made
    from them. The robot's lights stay meshes of their own (a place
    blinks and recolours them: gfx/eyeglow.js), and so does cloth (a
-   flag's material makes it wave: waving() in gfx/paint.js). A part that sits on a
+   flag's material makes it wave: waving() in gfx/paint.js). Every part
+   is built knowing how many brain ports the robot uses (portsOf): the
+   brain lights that many of its port lights. A part that sits on a
    spacer (src/parts/seat.js) has the spacer's shapes among its own and
    the spacer's physics shape in the body of the socket it stands on.
    --------------------------------------------------------------- */
@@ -26,6 +28,7 @@ import { release } from '../gfx/shapes.js';
 import { bakeSkinned } from '../gfx/merge.js';
 import { LIGHTS } from '../gfx/eyeglow.js';
 import { cleanRobot, placeParts } from './robot.js';
+import { portsOf } from './drive.js';
 import { spacerLook, spacerShape } from './seat.js';
 
 /** The matrix of a collider shape's own position and turn. */
@@ -35,10 +38,12 @@ export const shapeMatrix = s => new Matrix4().compose(new Vector3(...(s.pos || [
 /**
  * A placed part's meshes in its own paint, in its own space: what its build() makes, and under it the spacer it sits
  * on, if it has one (src/parts/seat.js) – so a finger on the spacer chooses the part, and the part's show moves both.
+ * ports = how many brain ports its robot uses (a brain lights that many port lights).
  * @param {PlacedPart} p
+ * @param {number} [ports]
  */
-export function partMeshes(p) {
-  const look = lookOf(p.paint), mesh = p.def.build(look);
+export function partMeshes(p, ports = 0) {
+  const look = lookOf(p.paint), mesh = p.def.build(look, ports);
   if (p.spacer) mesh.add(spacerLook(p.spacer, look).translateY(-p.spacer.height));
   return mesh;
 }
@@ -63,7 +68,7 @@ const setMatrix = (obj, m) => m.decompose(obj.position, obj.quaternion, obj.scal
 export function buildRobot(data, report) {
   const robot = cleanRobot(data, report);
   const { parts, groups } = placeParts(robot);
-  const group = new Group();
+  const group = new Group(), ports = portsOf(robot);
   const bodies = new Map(), inverse = new Map();      // inverse: robot space → the body's own frame
   for (const g of groups.values()) {
     const node = new Group();
@@ -89,7 +94,7 @@ export function buildRobot(data, report) {
       for (const s of link.collider) bodies.get(key).colliders.push({ ...s, mass: link.mass / link.collider.length, matrix: pivot.clone().multiply(shapeMatrix(s)) });
     }
     try {
-      const mesh = partMeshes(p);
+      const mesh = partMeshes(p, ports);
       mesh.updateMatrixWorld(true);
       // each moving piece's meshes go into its own body node, keeping where they were on the part
       // (all pieces are found first: one piece may sit inside another, e.g. a finger on an arm)

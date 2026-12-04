@@ -130,6 +130,24 @@ export const BUILDS = {
     wires: [2, 3, 4, 5, 8, 10, 11].map(to => ({ from: 7, to })),
   }),
   /**
+   * A full brain (8 of Heili's 8 ports, all its port lights lit): the owner's robot above with its arm mirrored onto the
+   * brain's other ear – two Hjól sides, four servos, two claws – the new arm on a battery box of its own on the front.
+   */
+  fullBrain: () => {
+    const car = BUILDS.armBoxCar();
+    return {
+      ...car, id: 'full-brain',
+      parts: [...car.parts,
+        { n: 12, part: 'servo-disk', on: [6, 'right'], turn: 1 },
+        { n: 13, part: 'arm-short', on: [12, 'horn'], turn: 0 },
+        { n: 14, part: 'servo-disk', on: [13, 'end'], turn: 0 },
+        { n: 15, part: 'claw', on: [14, 'disk'], turn: 0 },
+        { n: 16, part: 'power-aa', on: [1, 'front'], turn: 0 },
+      ],
+      wires: [...car.wires, ...[12, 14, 15].map(to => ({ from: 16, to }))],
+    };
+  },
+  /**
    * A crate lifter (B-042, the obvious build for a crate): the starter robot with the claw swapped for a gripper, turned a
    * quarter turn on the short arm's end so its jaws close left–right round a crate's sides (unturned they close in the
    * arm's swing plane). The battery feeds the car, the servo and the gripper.

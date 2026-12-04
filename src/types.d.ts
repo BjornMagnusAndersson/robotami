@@ -97,7 +97,8 @@ type PartSpec = {
   mows?: { link: string; r: number };
   keepClear?: Collider[];
   jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean;
-  build(look: Look): import('three/webgpu').Object3D;
+  /** ports = how many brain ports the robot uses (a brain lights that many port lights; 0 for a part on its own). */
+  build(look: Look, ports?: number): import('three/webgpu').Object3D;
 };
 
 /** A part of the catalogue (PARTS.get): as its file describes it, with the defaults filled in. */
