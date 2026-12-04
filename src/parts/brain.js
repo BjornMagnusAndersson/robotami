@@ -1,10 +1,12 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   Brain family (Heili): one per robot. It numbers the parts, has a
-   built-in tilt sensor and runs the programs. It talks to the other
-   parts wirelessly, so it needs no power wire. `ports` = how many
-   parts it can give orders to (a side of wheels is one, lights none:
-   src/parts/drive.js).
+   Brain family (Heili, and Ofurheili from the 20 Dec crate): one per
+   robot. It numbers the parts, has a built-in tilt sensor and runs the
+   programs. It talks to the other parts wirelessly, so it needs no
+   power wire. `ports` = how many parts it can give orders to (a side
+   of wheels is one, lights none: src/parts/drive.js). Both brains have
+   the same sockets, so one dropped on the other takes its place with
+   everything on it (swapPart in src/workshop/edit.js).
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
 import { at, box, roundBox, cylinder, roundCylinder, capsule, ball, rod, tyre, ring, lathe, bolts } from '../gfx/shapes.js';
