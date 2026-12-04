@@ -820,8 +820,8 @@ try {
     && await page.locator('#paint [data-slot="metal"][data-key="chrome"].new:not([disabled])').count() === 1,
     '"Prófa núna" opens the paint panel on the new metal, unlocked');
   await page.click('#paint [data-slot="metal"][data-key="chrome"]');
-  await page.waitForTimeout(500);
-  ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).robots[0].parts.every(p => p.paint.metal === 'chrome'), KEY), 'the gifted chrome paints the robot');
+  const chromed = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0] ?? null, KEY), r => r.parts.every(p => p.paint.metal === 'chrome'));
+  ok(chromed?.parts.every(p => p.paint.metal === 'chrome'), `the gifted chrome paints the robot (${chromed?.parts.map(p => p.paint.metal) ?? 'not saved'})`);
   ok(await page.locator('#paint [data-page="metal"] [data-key="gold"]').isDisabled(), 'gold is still locked');
   await page.click('#paintOpen');
 
