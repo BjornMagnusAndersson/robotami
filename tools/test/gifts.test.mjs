@@ -154,11 +154,12 @@ test('the Christmas gifts (12–24 December) come wrapped in the red ribbon; a g
   assert.equal(wrapped({ id: 'x', from: '2027-12-12', gives: [] }), true, 'any year');
 });
 
-test('the gift parts come on 14, 19, 21, 22 and 23 December, each with the paint its gift always gave – and four with the robot on the 24th', () => {
+test('the gift parts come on 14, 19, 20, 21, 22 and 23 December, each with the paint its gift always gave – and four with the robot on the 24th', () => {
   const parts = GIFTS.filter(g => g.gives.some(u => u.slot === 'part')).map(g => [g.id, g.from, ...g.gives.map(u => `${u.slot}:${u.key}`)]);
   assert.deepEqual(parts, [
     ['gift-checker', '2026-12-14', 'part:servo-strong', 'stripe:checker'],
     ['gift-lava', '2026-12-19', 'part:mover-wheel-monster', 'gem:lava'],
+    ['gift-rose-gold', '2026-12-20', 'part:brain-super', 'metal:rose-gold'],
     ['gift-plasma', '2026-12-21', 'part:booster', 'gem:plasma'],
     ['gift-ice', '2026-12-22', 'part:light-bar', 'gem:ice'],
     ['gift-rainbow', '2026-12-23', 'part:bubbles', 'metal:rainbow'],
@@ -180,7 +181,7 @@ test('the robot from a gift is built only from parts that exist, every one of it
 test('a gift part is locked until its gift is opened: it is kept out of the build tray, every other part is in it', () => {
   /** The ids of the parts the tray shows for someone who has opened these gifts (as src/ui/build.js fills it). */
   const tray = opened => trayOf(PARTS.all().filter(d => !isLocked(opened, 'part', d.id) && !Object.hasOwn(WAITS, d.id))).flatMap(g => g.parts.map(d => d.id));
-  const gifted = ['servo-strong', 'mover-wheel-monster', 'booster', 'light-bar', 'bubbles', 'arm-tentacle', 'shoulder-spikes', 'mover-feet', 'plate-riveted'];
+  const gifted = ['servo-strong', 'mover-wheel-monster', 'brain-super', 'booster', 'light-bar', 'bubbles', 'arm-tentacle', 'shoulder-spikes', 'mover-feet', 'plate-riveted'];
   for (const id of gifted) assert.equal(isLocked([], 'part', id), true, id);
   for (const id of ['mover-wheel', 'claw', 'brain', 'spinner']) assert.equal(isLocked([], 'part', id), false, id);
   assert.deepEqual(tray([]).filter(id => gifted.includes(id)), []);

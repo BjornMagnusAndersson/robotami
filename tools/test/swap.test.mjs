@@ -98,7 +98,8 @@ test('kinds: servos, wheels, batteries and brains swap among their own; the rest
   const kinds = Object.groupBy(PARTS.all().filter(kindOf), kindOf);
   assert.deepEqual(kinds.servo.map(d => d.id), ['servo-disk', 'servo-strong']);
   assert.deepEqual(kinds.wheel.map(d => d.id).sort(), ['mover-wheel', 'mover-wheel-big', 'mover-wheel-free', 'mover-wheel-monster']);
-  assert.ok(kinds.power.length === 5 && kinds.brain.length === 1, 'every battery; the brain (a second brain will swap with no new code)');
+  assert.ok(kinds.power.length === 5, 'every battery');
+  assert.deepEqual(kinds.brain.map(d => d.id), ['brain', 'brain-super'], 'Heili and Ofurheili (no new code for brains)');
   for (const id of ['chassis-car3', 'arm-short', 'claw', 'turntable', 'mover-caster', 'mover-feet', 'booster', 'light']) assert.equal(kindOf(PARTS.get(id)), null, id);
   const robot = starterRobot();
   assert.ok(canSwap(robot, 4, 'servo-strong') && canSwap(robot, 3, 'power-pack'));
@@ -163,6 +164,49 @@ test('19 Dec: Tröllahjól takes the place of both wheels of the home-made car; 
   assert.deepEqual(fitted.robot.wires, before.wires, 'the wires stay as they were');
   assert.equal(fitted.robot.parts[1].paint.main, 'lava', 'in the crate\'s lava');
   assert.deepEqual((await driveFindings(fitted.robot)).filter(f => !f.startsWith('rests at')), []);
+});
+
+test('20 Dec: "Prófa núna" puts Ofurheili in place of his Heili: arm, claw, battery and wires stay; it stands and drives; one undo gives Heili back byte for byte', async () => {
+  const before = starterRobot(), rose = gift('gift-rose-gold'), fitted = fitOf(before, rose);
+  assert.ok(fitted, 'it fits');
+  const { robot, added, removed } = fitted;
+  assert.deepEqual([added, removed], [[2], [2]], 'the show: Heili flies off, Ofurheili flies in under the arm');
+  assert.deepEqual(swapFindings(before, robot, [2], 'brain-super'), [], 'every part where it was, under its number');
+  assert.deepEqual(robot.wires, before.wires, 'every wire as it was');
+  assert.deepEqual(robot.parts[1].paint, giftPaint(rose, PARTS.get('brain-super').paint), 'in rose gold, as the crate showed it');
+  assert.equal(robot.parts[1].paint.metal, 'rose-gold');
+  const built = buildRobot(robot, strict), balance = balanceOf(built);
+  assert.deepEqual([balance.verdict, balance.worst.verdict], ['green', 'green'], 'the bigger brain on top: it still stands (the weight view stays green)');
+  assert.deepEqual(cableFindings(built), [], 'the cables run clear of the bigger head');
+  assert.deepEqual(wireFindings(robot, PARTS.get), []);
+  assert.deepEqual((await driveFindings(robot)).filter(f => !f.startsWith('rests at')), [], 'it drives as before');
+  assert.ok((await armUp(robot)).upAt < Infinity, 'and its arm lifts');
+
+  const mine = { ...before, id: 'r1', name: 'Bubbi' }, copy = JSON.stringify(mine), bench = benchWith(mine), fit = fitOf(bench.robot, rose);
+  bench.change(fit.robot, { removed: fit.removed, added: fit.added });
+  assert.equal(bench.robot.parts[1].part, 'brain-super');
+  assert.ok(bench.undo(), 'one undo');
+  assert.equal(JSON.stringify(bench.robot), copy, 'Heili back, byte for byte');
+  assert.equal(bench.canUndo, false, 'in one step');
+});
+
+test('Ofurheili: dropped on Heili in Smíða and back again – every part, number and wire stays; a robot with no brain gets the tray, one with Ofurheili no fit', () => {
+  const starter = starterRobot(), built = buildRobot(starter, strict);
+  assert.deepEqual(swapSpots(starter, built, 'brain-super').map(s => s.swap), [2], 'brackets round his Heili while he holds Ofurheili');
+  const up = swapPart(starter, 2, 'brain-super');
+  assert.deepEqual(up.ns, [2]);
+  assert.deepEqual(up.robot.parts[1], { ...starter.parts[1], part: 'brain-super' }, 'the same number, socket, turn and paint');
+  const down = swapPart(up.robot, 2, 'brain');
+  assert.equal(JSON.stringify(down.robot), JSON.stringify(starter), 'and back: the robot as it was');
+  // a two-arm robot on four Hjól: both shoulders on the ears, a lamp and an eye screen on the head
+  for (const make of [BUILDS.armBoxCar, BUILDS.showCar]) {
+    const robot = make(), n = robot.parts.find(p => p.part === 'brain').n, swapped = swapPart(robot, n, 'brain-super');
+    assert.deepEqual(swapFindings(robot, swapped.robot, [n], 'brain-super'), [], make.name);
+    assert.deepEqual(swapped.robot.wires, robot.wires, `${make.name}: every wire stays`);
+    assert.deepEqual(cleanFindings(buildRobot(swapped.robot, strict).robot), [], `${make.name}: builds whole`);
+  }
+  assert.equal(fitOf(up.robot, gift('gift-rose-gold')), null, 'Ofurheili already: nothing to fit (the tray opens)');
+  assert.equal(fitOf({ ...starter, parts: [starter.parts[0]], wires: [] }, gift('gift-rose-gold')), null, 'no brain: the tray opens on it');
 });
 
 test('dropped on its own kind in Smíða: the same place, its paint and wires stay; a pair swaps both; a battery swap keeps every wire', () => {

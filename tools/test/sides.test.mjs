@@ -12,7 +12,7 @@ import { PARTS } from '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { sideOf, driveSides, feedsOf, portsOf, plugsOf, fillSides, matesOf, isDriveWheel } from '../../src/parts/drive.js';
-import { addPart, addWire, removeWire, removePart, mirrorPart, plugIn, whyNot, refusal, portLimit, freeSockets, BRAIN_PORTS } from '../../src/workshop/edit.js';
+import { addPart, addWire, removeWire, removePart, mirrorPart, plugIn, whyNot, refusal, portLimit, freeSockets, swapPart, BRAIN_PORTS } from '../../src/workshop/edit.js';
 import { createBench } from '../../src/workshop/bench.js';
 import { robotFacts } from '../../src/workshop/facts.js';
 import { robotChange } from '../../src/core/diary.js';
@@ -227,20 +227,32 @@ test('ports: at 8/8 a 5th wheel joins a side and gets its plug; a wheel on a new
   assert.notEqual(addPart(filler, { part: 'mover-wheel', on: [1, 'top-back-left'] }).n, null, 'one by the other wheels goes on');
 });
 
-test('ports: a bigger brain lifts the limit; swapping back to a smaller one with too many in use is refused; an over-full robot can still be trimmed', () => {
-  PARTS.add({ ...PARTS.get('brain'), id: 'test-big-brain', ports: 12 });
+test('ports: Ofurheili lifts the limit to 12; swapping back to Heili with 10 in use is refused; a swap keeps every part, number and wire; an over-full robot can still be trimmed', () => {
   const full = twoArms(), brainN = full.parts.find(p => p.part === 'brain').n;
-  const big = { ...full, parts: full.parts.map(p => (p.n === brainN ? { ...p, part: 'test-big-brain' } : p)) };
+  assert.equal(PARTS.get('brain-super').ports, 12, 'Ofurheili has 12 ports');
+  const swapped = swapPart(full, brainN, 'brain-super'), big = swapped.robot;
+  assert.deepEqual(swapped.ns, [brainN], 'dropped on Heili, it takes its place');
+  assert.deepEqual(big.parts.map(p => [p.n, p.on, p.turn, p.part === 'brain-super' ? 'brain' : p.part]), full.parts.map(p => [p.n, p.on, p.turn, p.part]), 'every part and number stays where it was');
+  assert.deepEqual(big.wires, full.wires, 'and every wire');
   assert.equal(portLimit(big), 12);
+  assert.equal(whyNot(big, ['servo-disk']), null, 'the tray gives a servo again');
   let more = add(big, 'servo-disk', 1, 'front').robot;
   more = add(more, 'servo-disk', 1, 'bottom-front').robot;
   assert.equal(portsOf(more), 10);
-  const back = { ...more, parts: more.parts.map(p => (p.n === brainN ? { ...p, part: 'brain' } : p)) };
-  assert.equal(refusal(more, back), 'ports', 'Heili can\'t take 10');
-  assert.equal(refusal(big, full), null, '8 fit on Heili');
-  assert.equal(refusal(back, removePart(back, back.parts.at(-1).n).robot), null, 'taking a part off an over-full robot is fine');
-  assert.equal(addPart(back, { part: 'arm-short', on: [1, 'top-back-right'] }).why, undefined, 'and so is a part with no port');
-  assert.equal(addPart(back, { part: 'claw', on: [1, 'top-back-right'] }).why, 'ports', 'but not one more port');
+  const back = swapPart(more, brainN, 'brain');
+  assert.deepEqual([back.why, back.ns, back.robot], ['ports', [], more], 'Heili can\'t take 10: the swap is refused and nothing changes');
+  assert.equal(swapPart(big, brainN, 'brain').why, undefined, '8 fit on Heili');
+  let top = more;
+  for (const spot of freeSockets(more).filter(f => f.n === 1).slice(0, 2)) top = add(top, 'claw', spot.n, spot.socket).robot;
+  assert.equal(portsOf(top), 12, '12 on Ofurheili');
+  const spot = freeSockets(top).find(f => f.n === 1);
+  assert.equal(addPart(top, { part: 'claw', on: [spot.n, spot.socket] }).why, 'ports', 'a 13th is refused');
+  // a friend's over-full robot (from a code): Heili with 10 – it can still be trimmed and given a part with no port
+  const over = { ...more, parts: more.parts.map(p => (p.n === brainN ? { ...p, part: 'brain' } : p)) };
+  assert.equal(refusal(more, over), 'ports', 'Heili can\'t take 10');
+  assert.equal(refusal(over, removePart(over, over.parts.at(-1).n).robot), null, 'taking a part off an over-full robot is fine');
+  assert.equal(addPart(over, { part: 'arm-short', on: [1, 'top-back-right'] }).why, undefined, 'and so is a part with no port');
+  assert.equal(addPart(over, { part: 'claw', on: [1, 'top-back-right'] }).why, 'ports', 'but not one more port');
   assert.equal(portLimit({ parts: [{ n: 1, part: 'chassis-box' }] }), BRAIN_PORTS, 'no brain yet: 8');
 });
 

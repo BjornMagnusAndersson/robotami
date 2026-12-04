@@ -78,11 +78,11 @@ import { ICONS } from './icons.js';
 import { pointAt } from './hannes.js';
 import { PARTS, tabOf } from '../parts/registry.js';
 import { isDriveWheel } from '../parts/drive.js';
-import { keptBack } from '../rewards/gifts.js';
+import { keptBack, isLocked } from '../rewards/gifts.js';
 import { begun } from '../learn/course.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
-import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot, plugIn, canSwap, swapping, swapPart, fitGift } from '../workshop/edit.js';
+import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot, plugIn, canSwap, swapping, swapPart, fitGift, kindOf } from '../workshop/edit.js';
 import { cssNumber } from './layout.js';
 import { trayOf, socketSpots, swapSpots, seatOn, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
 import { createHolograms } from '../workshop/ghost.js';
@@ -109,6 +109,10 @@ const GOALS = { goalBalance: ['weight', '#weightOpen'], goalBattery: ['battery',
 // place on the new one – the normal "something sits there"): what Hannes says, with which icon
 const REASONS = { full: ['full', 'robot'], ports: ['ports', 'brain'], wheel: ['portsWheel', 'wheel'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], swap: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
 const GOLD = 0xffc247;                // the brackets round the part a dropped part would take the place of
+// a brain that is full → the bigger one: Hannes's follow-up to "the brain can't handle any more", at most once while the
+// game is open – still to come in a crate (soon), or his to try (now); none on the biggest brain (BRAIN-PLAN)
+const BIGGER = { brain: { part: 'brain-super', soon: 'bigBrainSoon', now: 'bigBrainTry' } };
+const FOLLOW = 2;                     // seconds between Hannes's reason and his follow-up
 
 /** An icon drawing for this screen's buttons (lines take the text colour). */
 const icon = name => `<svg class="b-ico" viewBox="0 0 48 48" aria-hidden="true">${ICONS[name] ?? ICONS.gear}</svg>`;
@@ -149,7 +153,8 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
 
   let open = false, tab = null;      // tab: the tray's tab showing
   let stocked = false;               // the tray has parts to show (in a lesson's step it may have none: then it stays away)
-  let hinted = false, praised = false, swapCheered = false;   // Hannes's first-time lines said already
+  let hinted = false, praised = false, swapCheered = false, toldBigger = false;   // Hannes's first-time lines said already
+  let then = null;                  // Hannes's follow-up still to come: { key, wait (seconds) }, or null
   let chosen = null;                // the part id he tapped in the tray (tap-tap), or null
   let press = null;                 // a finger down on a tile: { id, tile, x, y, dragging }
   let dragged = false;              // the last finger in the tray dragged a part (so its click doesn't count)
@@ -173,11 +178,20 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   /** The saved part numbered n, or undefined. */
   const savedPart = n => bench.robot.parts.find(p => p?.n === n);
 
-  /** Hannes explains why a change can't be made (a reason from REASONS); false when there is no reason (it can). */
+  /**
+   * Hannes explains why a change can't be made (a reason from REASONS); false when there is no reason (it can). When the
+   * brain is full and a bigger one exists, he follows up a moment later, once while the game is open (BIGGER).
+   */
   function explain(why) {
     if (!why) return false;
     const [key, name] = REASONS[why];
     hannes.say('tip', key, { icon: name });
+    const brain = bench.robot.parts.map(p => PARTS.get(p?.part)).find(def => def?.family === 'brain');
+    const bigger = why === 'ports' && !toldBigger && BIGGER[brain?.id];
+    if (bigger) {
+      then = { key: isLocked(game.state.gifts.opened, 'part', bigger.part) ? bigger.soon : bigger.now, wait: FOLLOW };
+      toldBigger = true;
+    }
     return true;
   }
 
@@ -432,7 +446,8 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
       removed: ns, added: ns,
       onDone: () => {
         if (open) showMotion(spot.swap);
-        if (!swapCheered) hannes.say('success', 'swapped', { icon: 'star' });
+        if (kindOf(PARTS.get(id)) === 'brain') hannes.say('success', 'brainSwapped', { icon: 'brain' });   // (everything on it came along)
+        else if (!swapCheered) hannes.say('success', 'swapped', { icon: 'star' });
         swapCheered = true;
       },
     });
@@ -789,14 +804,19 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     /** The robot tipped over in the hall: from now on a pause here may bring Hannes's line that it would tip. */
     tipped() { tipWatch.tipped(); },
     /**
-     * Every frame (in the shop; dt = seconds since the last one): the holograms move, the round menu follows its part;
-     * after a pause in the build screen without a change, Hannes says the robot would tip (if it would).
+     * Every frame (in the shop; dt = seconds since the last one): the holograms move, the round menu follows its part,
+     * Hannes's follow-up comes when its moment has come; after a pause in the build screen without a change, Hannes says
+     * the robot would tip (if it would).
      */
     update(dt) {
       holograms.update(dt);
       motion.update(dt);
       weightView.update(dt);
       if (motion.showing === null && 'motion' in tray.dataset) state('motion', null);
+      if (then && (then.wait -= dt) <= 0) {
+        hannes.say('tip', then.key, { icon: 'brain' });
+        then = null;
+      }
       if (!open) return;
       if (tipWatch.wait(dt, !!press?.dragging)) warnTip();
       if (menuN !== null) placeMenu();

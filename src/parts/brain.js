@@ -182,9 +182,10 @@ PARTS.add({
   ],
   collider: [
     { type: 'cylinder', r: 1.08, h: 0.42, pos: [0, 0.21, 0] },
-    { type: 'box', size: BIG.size, pos: [0, BIG_Y, 0] },
+    { type: 'box', size: [2.9, 2.2, 2.5], pos: [0, BIG_Y, 0] },
     { type: 'cylinder', r: 0.8, h: 1.12, pos: [0, 3.18, 0] },                // crown
-    ...ANTENNAS.map(([x, z]) => ({ type: 'capsule', r: 0.15, h: 0.85, pos: [x + Math.sign(x) * 0.06, 3.05, z] })),
+    { type: 'capsule', r: 0.15, h: 0.85, pos: [1.04, 3.05, -0.72] },         // antennas
+    { type: 'capsule', r: 0.15, h: 0.85, pos: [-1.04, 3.05, -0.72] },
   ],
   keepClear: [
     { type: 'box', size: [3.0, 1.9, 3.0], pos: [0, 1.6, 2.7] },              // the face – eyes, visor, mouth – and the space in front of it
