@@ -9,6 +9,7 @@ import { at, box, cylinder, tyre } from '../gfx/shapes.js';
 import { glow, rubber } from '../gfx/paint.js';
 
 const CYAN = 0x3fd8ff;                     // power glows cyan (the HUD's cyan)
+const GREY = 0x9aa1aa;                     // a free wheel's hub, where a driven wheel glows
 const TURN = Math.PI * 2;
 
 /**
@@ -18,8 +19,8 @@ const TURN = Math.PI * 2;
  * w = 0.85 wide; other sizes scale it (radial sizes with r, sizes along the axle with w).
  * sides = how smooth the tyre is, treads = tread blocks round it, spokes = spokes across the glow, lug = how tall the
  * tread blocks are (1 = the ready car's; a monster wheel's knobs are taller, and its tyre is thinner under them, so the
- * knobs still reach as far out as the tyre of a plain wheel would), powered = false for a wheel with no motor: a dark
- * bearing ring where a driven wheel glows (glow means power).
+ * knobs still reach as far out as the tyre of a plain wheel would), powered = false for a wheel with no motor: a plain
+ * matte grey hub where a driven wheel glows (glow means power), so it reads as motorless at a glance (KID-REVIEW #14).
  */
 export function wheelShapes(paint, { r = 0.93, w = 0.85, sides = 20, treads = 10, spokes = 3, lug = 1, powered = true } = {}) {
   const g = new Group(), dark = rubber(), k = r / 0.93, a = w / 0.85;
@@ -33,7 +34,7 @@ export function wheelShapes(paint, { r = 0.93, w = 0.85, sides = 20, treads = 10
   }
   g.add(cylinder(R(0.64), A(0.76), paint.main, 16));                         // rim
   g.add(cylinder(R(0.44), A(0.8), paint.metal, 12));                         // hub ring
-  g.add(cylinder(R(0.36), A(0.82), powered ? glow(CYAN, 3) : dark, 16));      // power ring (a bearing on a free wheel)
+  g.add(cylinder(R(0.36), A(0.82), powered ? glow(CYAN, 3) : rubber(GREY), 16));   // power ring (a grey hub on a free wheel)
   g.add(cylinder(R(0.17), A(0.9), paint.metal, 12));                         // cap
   for (let i = 0; i < spokes; i++) {                                         // spokes across the glow, on the outside
     const t = (i / spokes) * TURN;
