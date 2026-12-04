@@ -32,6 +32,7 @@ import { PARTS } from '../parts/index.js';
 import { READY } from '../parts/ready.js';
 import { cleanRobot, placeParts } from '../parts/robot.js';
 import { partMeshes } from '../parts/build.js';
+import { portsOf } from '../parts/drive.js';
 import { giftRobot, giftPart, giftPaint } from '../rewards/gifts.js';
 import { isLooseWheel } from '../parts/registry.js';
 import { stripes } from '../gfx/stripes.js';
@@ -218,13 +219,13 @@ function partToken(id, gift) {
 
 /**
  * A ready robot a gift gives (a key of READY), as a model: each of its parts as its own build() makes it, in its own
- * paint, where it sits on the robot (no cables: they are made per robot) – made to fit over the crate and turned a
- * little towards the eye.
+ * paint, where it sits on the robot (no cables: they are made per robot; its brain lights a port light for each port
+ * it uses) – made to fit over the crate and turned a little towards the eye.
  */
 function robotToken(key) {
-  const robot = new Group();
-  for (const p of placeParts(cleanRobot(READY[key](), () => {})).parts) {
-    const mesh = partMeshes(p);
+  const robot = new Group(), data = cleanRobot(READY[key](), () => {}), ports = portsOf(data);
+  for (const p of placeParts(data).parts) {
+    const mesh = partMeshes(p, ports);
     p.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
     robot.add(mesh);
   }
