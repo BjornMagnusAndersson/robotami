@@ -379,6 +379,12 @@ export const T = {
     guess: 'Hvað heldur þú?',                       // CHECK  over the guess card: "what do you think?"
     guessRight: 'Þú giskaðir rétt!',                // CHECK  "you guessed right!" (on the why card)
     guessNew: 'Óvænt! Nú vitum við meira.',         // CHECK  "a surprise! now we know more." (a guess is never wrong)
+    notebook: {                                     // the lab notebook (src/ui/notebook.js)
+      title: 'Rannsóknabók',                        // CHECK  "lab notebook"
+      guessed: 'Ég giskaði',                        // CHECK  "I guessed"
+      happened: 'Það gerðist',                      // CHECK  "it happened"
+      empty: 'Hér geymast spárnar þínar.',          // CHECK  "your guesses are kept here"
+    },
     's1-part': {
       title: 'Fyrsti hlutinn',                      // CHECK  "the first part"
       hook: 'Settu hlut á glóandi hring!',          // CHECK  "put a part on a glowing ring!"

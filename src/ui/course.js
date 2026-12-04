@@ -18,8 +18,11 @@
      Nothing is lost: his robot comes back as it was, the lesson can be
      started again any time.
    - Done: Hannes says the idea; the bar offers "Hvers vegna?" (the card:
-     a small looping drawing, two short lines, Orð dagsins, and how his
-     guess went) and "Búið" (back to the map, with its new tick).
+     a small looping drawing, two short lines, Orð dagsins, and – after a
+     guess – its notebook page: his guess beside what happened) and
+     "Búið" (back to the map, with its new tick).
+   - Rannsóknabók (on the map): every guess he made, with what happened
+     (src/ui/notebook.js).
    - The hall (src/scenes/testdrive.js teach): the lesson's toys are set
      out and its check gets a look after every physics step.
    What he did goes to his progress (state.learning, saved) and a
@@ -27,7 +30,7 @@
    nothing locked (P11): every lesson of a chapter is open.
    Everything is DOM + SVG + CSS (course.css).
    --------------------------------------------------------------- */
-import { T } from '../text/is.js';
+import { T, lineOf } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { play } from '../core/sound.js';
 import { diary } from '../core/diary.js';
@@ -35,7 +38,9 @@ import { dayOf } from '../core/learn.js';
 import { CHAPTERS, LESSONS, bandFor, nextLesson } from '../learn/course.js';
 import { createLesson } from '../learn/engine.js';
 import { lessonRobot, BORROW } from '../learn/stage.js';
-import { started, finished, skipped, isDone } from '../learn/progress.js';
+import { started, finished, skipped, isDone, noted } from '../learn/progress.js';
+import { choicePicture, pictureSvg } from './guesses.js';
+import { createNotebook, pageHtml } from './notebook.js';
 import { buildRobot } from '../parts/build.js';
 import { robotFacts } from '../workshop/facts.js';
 
@@ -44,20 +49,6 @@ const NUDGE_MS = 45000;                  // the 💡 glows after this long witho
 
 /** A button's inside: an icon and a word. */
 const label = (icon, word) => `${iconSvg(icon)}<span>${word}</span>`;
-
-/*
- * The guess cards' pictures (100 × 80, the hologram's lines): what each choice looks like – never a hint at the answer.
- * out: a servo with its arm straight out of the top ring; side: the arm on the ring on its side; stays: a robot holding
- * a crate up on a long arm, standing; tips: the same robot lying on its side with the crate.
- */
-const SERVO = '<rect x="30" y="38" width="40" height="30" rx="6"/><ellipse cx="50" cy="38" rx="14" ry="4"/><circle class="gold" cx="70" cy="53" r="5"/>';
-const CAR = '<rect x="14" y="44" width="40" height="16" rx="5"/><circle class="f" cx="22" cy="64" r="6"/><circle class="f" cx="46" cy="64" r="6"/><rect x="24" y="30" width="20" height="14" rx="4"/>';
-const PICTURES = {
-  out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
-  side: `${SERVO}<rect class="gold f" x="72" y="20" width="8" height="34" rx="3" transform="rotate(30 76 53)"/>`,
-  stays: `${CAR}<path class="gold" d="M44 37L80 18"/><rect class="gold" x="74" y="6" width="14" height="14" rx="2"/><path d="M4 71h92"/>`,
-  tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
-};
 
 /*
  * The Hvers vegna card's drawings (200 × 120, looping by themselves in course.css; still with calm motion): each shows
@@ -97,6 +88,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
   const guessCard = Object.assign(document.createElement('section'), { id: 'lessonGuess', className: 'panel', hidden: true });
   const whyCard = Object.assign(document.createElement('section'), { id: 'lessonWhy', className: 'panel', hidden: true });
   document.getElementById('gear').before(openButton, map, bar, guessCard, whyCard);
+  const notebook = createNotebook({ game });
 
   /** @type {ReturnType<typeof createLesson> | null} */
   let lesson = null;
@@ -115,7 +107,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
   function drawMap() {
     /** True once he finished lesson id. */
     const done = id => isDone(learning(), id);
-    map.innerHTML = `<div class="c-head"><h2>${iconSvg('course')}${W.mapTitle}</h2><button class="panel-x" aria-label="${W.stop}">${iconSvg('close')}</button></div>`
+    map.innerHTML = `<div class="c-head"><h2>${iconSvg('course')}${W.mapTitle}</h2><button id="notebookOpen">${label('book', W.notebook.title)}</button><button class="panel-x" aria-label="${W.stop}">${iconSvg('close')}</button></div>`
       + CHAPTERS.map(c => {
         const next = c.lessons.find(l => !done(l.id));
         return `<div class="c-chapter"><b>${W.chapters[c.id].name}</b><small>${W.chapters[c.id].intro}</small></div>
@@ -145,6 +137,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
   map.addEventListener('click', e => {
     const el = /** @type {HTMLElement} */ (e.target), station = /** @type {HTMLElement | null} */ (el.closest('[data-lesson]'));
     if (el.closest('.panel-x')) { play('blip'); showMap(false); return; }
+    if (el.closest('#notebookOpen')) { play('blip'); notebook.open(); return; }
     if (station) { play('blip'); picked = station.dataset.lesson; drawMap(); return; }
     if (el.closest('#lessonGo')) { play('success'); begin(picked); return; }
     if (el.closest('#lessonWhyOpen')) { play('blip'); showWhy(LESSONS.get(picked), null); }
@@ -193,9 +186,14 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
     if (place() === 'hall') await again();
   }
 
-  /** The check saw it done: saved, told to Námsferill, the bar offers the why card. @param {LessonResult} result */
+  /**
+   * The check saw it done: saved (with a notebook page when he made a guess), told to Námsferill, the bar offers the
+   * why card.
+   * @param {LessonResult} result
+   */
   function done(result) {
     finished(learning(), record.id, dayOf(new Date()));
+    if (result.guess) noted(learning(), { l: record.id, d: dayOf(new Date()), g: result.guess, r: result.result });
     game.persist();
     diary.lesson(record.idea, record.id, result);
     play('success');
@@ -257,11 +255,11 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
     nudge = window.setTimeout(() => bar.querySelector('[data-act=hint]')?.classList.add('nudge'), NUDGE_MS);
   }
 
-  /** The guess card: the question and a big picture button per choice. */
+  /** The guess card: the question and a big picture button per choice (its band's words and pictures). */
   function showGuess() {
-    const id = record.id;
-    guessCard.innerHTML = `<h2>${W.guess}</h2><p>${W[id].ask}</p><div class="l-choices">${record.predict.choose.map(c =>
-      `<button data-choice="${c}"><svg class="l-pic" viewBox="0 0 100 80" aria-hidden="true">${PICTURES[c]}</svg><span>${W[id].choices[c]}</span></button>`).join('')}</div>`;
+    const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
+    guessCard.innerHTML = `<h2>${W.guess}</h2><p>${text('ask')}</p><div class="l-choices">${predict.choose.map(c =>
+      `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${text(`choices.${c}`)}</span></button>`).join('')}</div>`;
     guessCard.hidden = false;
   }
 
@@ -280,9 +278,9 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
    * @param {ReturnType<typeof createLesson> | null} played
    */
   function showWhy(l, played) {
-    const w = W[l.id], guess = played?.record.predict && played.guess ? `<p class="l-guess">${played.guessed ? W.guessRight : W.guessNew}</p>` : '';
+    const w = W[l.id], page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }) : '';
     whyCard.innerHTML = `<svg class="l-anim w-${l.why.anim}" viewBox="0 0 200 120" aria-hidden="true">${ANIMS[l.why.anim]}</svg>
-      <div class="l-why"><h2>${W.why}</h2><p>${w.why[0]}</p><p>${w.why[1]}</p>${guess}
+      <div class="l-why"><h2>${W.why}</h2><p>${w.why[0]}</p><p>${w.why[1]}</p>${page}
       <p class="l-word"><small>${W.word}</small><b>${w.word}</b></p></div>
       <button class="big" data-act="ok">${label('done', W.ok)}</button>`;
     whyCard.hidden = false;

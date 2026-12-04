@@ -119,7 +119,10 @@ type GameState = {
 /* ---- the course (src/learn/) ---- */
 
 /** His progress through the course (src/learn/progress.js): per lesson tries, the day first done, skips; his band per math area. */
-type Learning = { lessons: Record<string, { t: number; d: string; s: number }>; bands: Record<string, number> };
+type Learning = {
+  lessons: Record<string, { t: number; d: string; s: number }>; bands: Record<string, number>;
+  pages: { l: string; d: string; g: string; r: string | number }[];
+};
 
 /** Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on), or a spot in the hall. */
 type LessonToy = { kind: string; at: 'tool' | number[]; height?: number; ahead?: number };

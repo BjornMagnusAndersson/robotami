@@ -398,3 +398,9 @@
   body[data-lesson] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 240px - 3 * 80px); }
   .l-anim { display: none; }                         /* sideways the card keeps to its words */
 }
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  #notebook { inset: var(--top) var(--edge) var(--low); width: auto; max-height: none; translate: none; padding: 12px 14px; }
+  #notebookOpen { min-height: 72px; padding: 0 12px; font-size: 18px; }
+  #notebookOpen span { display: none; }
+  .nb-pages { grid-template-columns: 1fr; }
+}

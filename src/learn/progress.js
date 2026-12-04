@@ -6,6 +6,10 @@
               yet), s = times he skipped it
      bands:   { [math area]: 1–5 }  his band per area (LEARNING §5;
               none yet = band 1 – the climb comes with later lessons)
+     pages:   the lab notebook (Rannsóknabók): one page per guess he
+              made in a lesson – [{ l: lesson id, d: day, g: his guess,
+              r: what happened (a choice id or a number) }], oldest
+              first, the last MAX_PAGES kept
    Nothing here is a score: the course map shows a tick for a finished
    lesson and nothing else (P11). Lesson ids this version doesn't know
    are kept (a save from a newer game). Pure: tested in Node.
@@ -14,9 +18,11 @@
 const ID = /^[a-z0-9-]{1,40}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_LESSONS = 400;
+const MAX_PAGES = 200;
+const CHOICE = /^[a-z0-9]{1,12}$/;
 
 /** Progress as a new save has it. @returns {Learning} */
-export const freshLearning = () => ({ lessons: {}, bands: {} });
+export const freshLearning = () => ({ lessons: {}, bands: {}, pages: [] });
 
 /** A whole number from 0 to 9999 (anything else: 0). */
 const count = v => (Number.isFinite(v) && v > 0 ? Math.min(9999, Math.floor(v)) : 0);
@@ -35,6 +41,11 @@ export function cleanLearning(d) {
       if (!ID.test(id) || !e || typeof e !== 'object') continue;
       out.lessons[id] = { t: count(e.t), d: typeof e.d === 'string' && DAY.test(e.d) ? e.d : '', s: count(e.s) };
     }
+  }
+  if (Array.isArray(d.pages)) {
+    out.pages = d.pages.filter(p => p && ID.test(p.l) && typeof p.d === 'string' && DAY.test(p.d) && CHOICE.test(p.g)
+      && ((typeof p.r === 'string' && CHOICE.test(p.r)) || (Number.isInteger(p.r) && p.r >= 0 && p.r <= 9999)))
+      .slice(-MAX_PAGES).map(({ l, d: day, g, r }) => ({ l, d: day, g, r }));
   }
   if (d.bands && typeof d.bands === 'object' && !Array.isArray(d.bands)) {
     for (const [area, band] of Object.entries(d.bands).slice(0, 40)) {
@@ -58,6 +69,17 @@ export function finished(learning, id, day) {
 
 /** He skipped lesson `id`. @param {Learning} learning @param {string} id */
 export function skipped(learning, id) { entryOf(learning, id).s++; }
+
+/**
+ * A page for the notebook: his guess `g` in lesson `l` on day `d` and what happened `r` (only the last MAX_PAGES are
+ * kept).
+ * @param {Learning} learning
+ * @param {Learning['pages'][number]} page
+ */
+export function noted(learning, page) {
+  learning.pages.push(page);
+  if (learning.pages.length > MAX_PAGES) learning.pages.shift();
+}
 
 /** True once he has finished lesson `id`. @param {Learning} learning @param {string} id */
 export const isDone = (learning, id) => !!learning.lessons[id]?.d;

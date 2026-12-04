@@ -143,3 +143,35 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 @keyframes w-in { 0%, 10% { transform: none; opacity: 1; } 45%, 70% { transform: translate(var(--x), var(--y)); opacity: .35; } 100% { transform: none; opacity: 1; } }
 .w-combine .w-star { transform-origin: 100px 56px; animation: w-star 3.6s ease-in-out infinite; }
 @keyframes w-star { 0%, 35% { transform: scale(.3); opacity: 0; } 50%, 75% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(.3); opacity: 0; } }
+
+/* The notebook (ui/notebook.js): over the map, the same size; its pages in a grid of cards */
+#notebook {
+  inset: calc(var(--course-top) + 112px) auto auto 50%; translate: -50% 0; width: min(1000px, calc(100vw - 2 * var(--edge) - 2 * 170px));
+  max-height: calc(100vh - var(--course-top) - 112px - var(--low) - 20px); padding: 20px 28px 26px; overflow: auto;
+  background-color: rgba(4, 16, 26, .985); animation: c-in .3s cubic-bezier(.3, 1.3, .5, 1);
+}
+#notebookOpen { display: flex; align-items: center; gap: 10px; margin-left: auto; margin-right: 14px; min-height: 80px; padding: 0 20px 0 12px; font: 700 24px var(--title); color: var(--gold); border-color: var(--gold); }
+#notebookOpen .icon, .c-head h2 .icon { width: 44px; height: 44px; }
+.nb-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; margin-top: 14px; }
+.nb-page {
+  display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; border: 1.5px solid rgba(255, 194, 71, .55);
+  background: linear-gradient(180deg, rgba(255, 194, 71, .08), rgba(6, 24, 38, .2));
+}
+.nb-page.right { border-color: rgba(92, 255, 176, .6); }
+.nb-page header { display: flex; align-items: center; gap: 8px; font: 700 20px var(--title); color: var(--cyan-hi); }
+.nb-page header .icon { width: 34px; height: 34px; color: var(--gold); }
+.nb-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nb-pair figure { position: relative; margin: 0; display: grid; justify-items: center; padding: 4px; border-radius: 8px; background: rgba(63, 216, 255, .06); }
+.nb-pair figure > .icon { position: absolute; left: 4px; top: 4px; width: 30px; height: 30px; color: var(--cyan); }
+.nb-pair figure.seen > .icon { color: var(--gold); }
+.nb-pair .l-pic { width: 120px; height: 96px; }
+.nb-pair figcaption { font: 800 16px var(--read); color: var(--text); opacity: .75; }
+.nb-mark { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font: 800 20px var(--read); color: var(--gold); }
+.nb-page.right .nb-mark { color: var(--success); }
+.nb-mark .icon { width: 32px; height: 32px; }
+.nb-empty { display: flex; align-items: center; gap: 12px; font: 800 26px var(--read); }
+.nb-empty .icon { width: 48px; height: 48px; color: var(--gold); }
+#lessonWhy .nb-page { margin-top: 8px; text-align: left; }
+/* a picture's things: a guess in outlines, what happened filled gold; the number small under them */
+:is(.l-pic) .solid { fill: rgba(255, 194, 71, .35); }
+:is(.l-pic) .num { fill: var(--text); stroke: none; font: 700 11px var(--title); text-anchor: middle; }

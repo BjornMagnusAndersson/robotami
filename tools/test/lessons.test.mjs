@@ -20,6 +20,9 @@ import { removePart, turnPart, addWire } from '../../src/workshop/edit.js';
 import { robotFacts } from '../../src/workshop/facts.js';
 import { STEP } from '../../src/sim/world.js';
 import { setUp, hallVisit, play } from './lessonrig.mjs';
+import { noted } from '../../src/learn/progress.js';
+import { guessedRight } from '../../src/learn/engine.js';
+import { choicePicture, resultPicture } from '../../src/ui/guesses.js';
 
 const L = id => LESSONS.get(id);
 const words = line => line.split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
@@ -70,11 +73,11 @@ test('progress lives in the save: a fresh save has none, it survives a save and 
   skipped(state.learning, 's2-servo');
   state.learning.bands.count = 2;
   const back = upgrade(JSON.parse(JSON.stringify(state)));
-  assert.deepEqual(back.learning, { lessons: { 's1-part': { t: 2, d: '2026-12-04', s: 0 }, 's2-servo': { t: 0, d: '', s: 1 } }, bands: { count: 2 } });
+  assert.deepEqual(back.learning, { lessons: { 's1-part': { t: 2, d: '2026-12-04', s: 0 }, 's2-servo': { t: 0, d: '', s: 1 } }, bands: { count: 2 }, pages: [] });
   assert.ok(isDone(back.learning, 's1-part') && !isDone(back.learning, 's2-servo'));
   assert.deepEqual(upgrade({ version: 1 }).learning, freshLearning(), 'a save from before the course');
   const odd = cleanLearning({ lessons: { 'ok-1': { t: 3, d: 'yesterday', s: -2 }, 'BAD ID': { t: 1 }, 'later-9': { t: 1, d: '2027-01-02' }, x: null }, bands: { count: 9, add: 2, 'no way': 1 } });
-  assert.deepEqual(odd, { lessons: { 'ok-1': { t: 3, d: '', s: 0 }, 'later-9': { t: 1, d: '2027-01-02', s: 0 } }, bands: { add: 2 } },
+  assert.deepEqual(odd, { lessons: { 'ok-1': { t: 3, d: '', s: 0 }, 'later-9': { t: 1, d: '2027-01-02', s: 0 } }, bands: { add: 2 }, pages: [] },
     'bad values fall back; a lesson this version doesn\'t know is kept');
   for (const junk of [null, 5, 'x', [], { lessons: [], bands: 'x' }]) assert.deepEqual(cleanLearning(junk), freshLearning());
 });
@@ -294,5 +297,37 @@ test('random play never ticks the harder bands (S3 band 2, S4 band 3, S5 band 2)
       assert.equal(s.done, null, `${id} band ${band}, seed ${seed}`);
     }
   }
+});
+
+test('the notebook: a page per guess survives a save and load; damaged pages are dropped; every guess has its pictures', () => {
+  const state = freshState();
+  noted(state.learning, { l: 's5-tip', d: '2026-12-04', g: 'stays', r: 'tips' });
+  noted(state.learning, { l: 's5-tip', d: '2026-12-04', g: 'n2', r: 3 });
+  const back = upgrade(JSON.parse(JSON.stringify(state)));
+  assert.deepEqual(back.learning.pages, state.learning.pages);
+  const odd = cleanLearning({ pages: [{ l: 's2-servo', d: '2026-12-04', g: 'side', r: 'side', extra: 1 }, { l: 'x', d: 'no', g: 'a', r: 1 }, { l: 'y', d: '2026-12-04', g: 'n2', r: -5 }, null] });
+  assert.deepEqual(odd.pages, [{ l: 's2-servo', d: '2026-12-04', g: 'side', r: 'side' }]);
+  for (let i = 0; i < 230; i++) noted(state.learning, { l: 's5-tip', d: '2026-12-04', g: 'n1', r: i });
+  assert.equal(state.learning.pages.length, 200, 'the last 200 kept');
+  for (const l of LESSONS.values()) {
+    for (const band of [l.band, ...Object.keys(l.levels ?? {}).map(Number)]) {
+      const { predict } = atBand(l, band);
+      if (!predict) continue;
+      for (const c of predict.choose) assert.ok(choicePicture(predict, c).length > 20, `${l.id} band ${band}: a picture for ${c}`);
+      assert.ok(resultPicture(predict, predict.ranges ? 3 : predict.answer ?? predict.choose[0]).length > 20, `${l.id}: a picture of what happened`);
+    }
+  }
+  const s5b2 = atBand(L('s5-tip'), 2);
+  assert.deepEqual(['n1', 'n2', 'n3'].map(g => guessedRight(s5b2, g, 3)), [false, false, true], 'a count matches its range');
+  assert.ok(guessedRight(L('s5-tip'), 'tips', 'tips') && !guessedRight(L('s5-tip'), 'stays', 'tips'));
+});
+
+test('S5: what happened is what the lesson saw – "tips" after it fell over; "stays" when he fixed it before it ever tipped', async () => {
+  const tipped = setUp(L('s5-tip'));
+  await play(tipped);
+  assert.equal(tipped.done.result, 'tips');
+  const careful = setUp(L('s5-tip'));
+  await play(careful, [['add', 'power-aa', 1, 'right'], ['add', 'power-aa', 2, 'right'], ['hall'], ['lift']]);
+  assert.equal(careful.done.result, 'stays');
 });
 

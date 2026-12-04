@@ -21,7 +21,8 @@
    turns the weight view on (the support shape, the centre of weight and its plumb line).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it);
    --waiting=gift-octopus,… saves every other gift as opened already, so only those wait (with --date on or after their day).
-   --learned=s1-part,… saves those lessons as finished (the course map shows their ticks; use --do to open it:
+   --learned=s1-part,… saves those lessons as finished, and a notebook page for each one with a guess (the course map
+   shows their ticks; use --do to open it, "#courseOpen;#notebookOpen" opens the notebook;
    --do="#courseOpen;[data-lesson=s1-part];#lessonWhyOpen" shows a finished lesson's Hvers vegna card).
    --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks
    that part up and holds it over the robot, snapped onto a socket (--socket=n:socket chooses which; none: floating free), for the picture.
@@ -45,6 +46,7 @@ import { BUILDS, POWER_BUILDS } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
 import { sampleBook } from './diary-sample.mjs';
 import { GIFTS } from '../src/rewards/gifts.js';
+import { LESSONS } from '../src/learn/course.js';
 
 const COATS = ['ruby', 'sapphire', 'amethyst', 'citrine', 'turquoise', 'onyx', 'pearl', 'garnet', 'emerald', 'topaz', 'aquamarine', 'rose-quartz'];
 const NAMES = ['Bolta-Bjartur', 'Skrúfu-Sóley', 'Neista-Kalli', 'Króm-Lóa', 'Túrbó-Tóti', 'Gír-Gunna', 'Segul-Siggi', 'Píp-Palli', 'Þrumu-Rúna', 'Kubba-Dóri', 'Stál-Stína', 'Vél-Valdi'];
@@ -73,7 +75,11 @@ try {
     const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
     const waiting = arg('waiting', '').split(',');
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
-    for (const id of arg('learned', '').split(',').filter(Boolean)) state.learning.lessons[id] = { t: 1, d: '2026-12-04', s: 0 };
+    for (const id of arg('learned', '').split(',').filter(Boolean)) {
+      state.learning.lessons[id] = { t: 1, d: '2026-12-04', s: 0 };
+      const { predict } = LESSONS.get(id);                // a lesson with a guess also gets a notebook page: the first choice guessed, the last happened
+      if (predict) state.learning.pages.push({ l: id, d: '2026-12-04', g: predict.choose[0], r: predict.answer ?? predict.choose.at(-1) });
+    }
     await page.evaluate(([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }, [KEY, JSON.stringify(state)]);
   }
   if (flag('diary')) {                                   // a sample diary, written the same way

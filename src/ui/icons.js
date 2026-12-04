@@ -118,6 +118,10 @@ export const ICONS = {
   sleep: '<path class="thick" d="M6 26h14L6 42h14"/><path d="M24 15h10L24 27h10M37 5h7l-7 8h7"/>',
   // the course map: stations on a circuit line, the last one a star (src/ui/course.js)
   course: '<path class="thick" d="M8 38h9l7-12h8l8-14"/><circle class="f" cx="8" cy="38" r="4.5"/><circle class="f" cx="24" cy="26" r="4.5"/><path class="f" d="M40 4.5l2.2 5.3 5.3.4-4.1 3.5 1.3 5.4-4.7-2.9-4.7 2.9 1.3-5.4-4.1-3.5 5.3-.4Z"/>',
+  // the lab notebook: an open book with a pencil line on its page; his guess (a pencil); what happened (an eye)
+  book: '<path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3ZM24 12v29"/><path class="thick" d="M9 17q5-1.5 10 0M29 17q5-1.5 10 0"/>',
+  pencil2: '<path d="M33 6l9 9-23 23-11 2 2-11Z"/><path class="f" d="M8 40l2-10 8 8Z"/>',
+  eye: '<path d="M3 24Q24 4 45 24Q24 44 3 24Z"/><circle class="f" cx="24" cy="24" r="7"/>',
   // skip to the next lesson: a fat arrow into a bar
   next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
 };
