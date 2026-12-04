@@ -92,7 +92,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
 
   let open = false;
   let cables = null, ports = null;     // the robot's cables and port markers as drawn now (made again with the robot)
-  let rings = [];                      // per port a plug goes into: { n, kind, members, el, pos, dir (robot space), x, y (screen), seen, asleep }
+  let rings = [];                      // per port a plug goes into: { n, kind, el, pos, dir (robot space), x, y (screen), seen, asleep }
   let chosen = null;                   // the ring tapped first (tap-tap), or null
   let picked = null;                   // the plug whose "Taka úr sambandi" button shows: { from, to, i (its cable) }, or null
   let press = null;                    // a finger down on a ring: { ring, x, y }
@@ -164,7 +164,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
       el.classList.toggle('dead', missing.has(n));
       unplug.before(el);
       const ring = {
-        n, kind, members, el, x: 0, y: 0, seen: false, asleep: false,
+        n, kind, el, x: 0, y: 0, seen: false, asleep: false,
         pos: new Vector3(...part.def.port).applyMatrix4(part.matrix), dir: new Vector3(...part.def.portDir).transformDirection(part.matrix),
       };
       place(ring);                       // on its port at once: the next frame may be slow, and a finger may come first

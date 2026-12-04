@@ -21,9 +21,9 @@
    the battery's cable goes into the side's plug wheel, and a short
    link runs from the back of that plug – out of a brass splitter, with
    the battery's cable – to each of the side's other wheels, ending in
-   a plug of its own. The game fits the links (they
-   are never pulled out): they glow while a plug that is in feeds
-   their side, and stay dark while none does.
+   a plug of its own. The game fits the links (they are never pulled
+   out): they glow while a plug that is in feeds their side, and stay
+   dark while none does.
    A loose cable (createLooseCable) is one being laid by hand in the
    workshop: it is drawn again along new points while a finger moves.
    --------------------------------------------------------------- */
