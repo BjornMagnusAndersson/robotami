@@ -23,7 +23,9 @@
      tenth of its energy back. reset() fills everything.
 
    A part that uses power (a motor, servo, claw …) works only while a
-   plugged-in wire from a source reaches it; a part fed by two sources
+   plugged-in wire from a source reaches it – a wire into one wheel of
+   a side reaches every wheel of that side (the Y-cable, feedsOf in
+   src/parts/drive.js); a part fed by two sources
    asks each for half, and takes the strength of the stronger one.
    Parts that use no power (an arm, the brain – it talks to the parts
    without wires) always work.
@@ -33,6 +35,7 @@
    the fights share it.
    --------------------------------------------------------------- */
 import { PARTS } from '../parts/registry.js';
+import { feedsOf } from '../parts/drive.js';
 
 /**
  * The model's numbers. orka: bolt-steps in one Orka (one bolt for a minute of 60 steps a second). sag: the power of the
@@ -60,12 +63,15 @@ export function needsBattery(robot) {
 }
 
 /**
- * The numbers (n) of the parts of a robot that need power and have a wire from a power source.
- * `wires` are the wires that are plugged in (the robot's own list unless some are unplugged).
+ * The numbers (n) of the parts of a robot that need power and have a wire from a power source (a wheel also through
+ * its side's Y-cable: feedsOf). `wires` are the wires that are plugged in (the robot's own list unless some are
+ * unplugged).
+ * @param {SavedRobot} robot
+ * @param {Wire[]} [wires]
  */
 export function poweredParts(robot, wires = robot.wires) {
   const kind = new Map(robot.parts.map(p => [p.n, PARTS.get(p.part)]));
-  return new Set(wires
+  return new Set(feedsOf(robot, wires)
     .filter(w => kind.get(w.from)?.power === 'source' && kind.get(w.to) && needsPower(kind.get(w.to)))
     .map(w => w.to));
 }
@@ -92,7 +98,8 @@ const idle = () => 0;
  * - gains: part n → gain, for the robot's motors (src/sim/robot.js power());
  * - events: what happened in the last step – { kind, n } with kind 'trip', 'back' (a fuse), 'empty' (a source is
  *   tired now), 'awake' (a source is fresh again), 'overheat', 'cooled' (a part);
- * - plug(wires): the wires that are plugged in now (the parts feel it from the next step);
+ * - plug(wires): the wires that are plugged in now (the parts feel it from the next step; a wire into a wheel of a side
+ *   feeds the whole side);
  * - step(work, light): one physics step. work(n) = how hard part n works now, 0–1 (src/sim/robot.js work); light =
  *   how much light falls on the robot, 0–1. Returns true when a gain changed (the motors must be told);
  * - reset(): every source full, every fuse and part ready.
@@ -116,10 +123,10 @@ export function createPower(robot) {
   }
   const gains = new Map(users.map(u => [u.n, 0])), events = [];
 
-  /** Which wires are plugged in now: every part's list of sources is worked out again. */
+  /** Which wires are plugged in now (a side's wheels share theirs: feedsOf): every part's list of sources is worked out again. */
   function plug(wires) {
     for (const u of users) u.from = [];
-    for (const w of wires) {
+    for (const w of feedsOf(robot, wires)) {
       const from = byN.get(w?.from), to = byN.get(w?.to);
       if (from && to && 'capacity' in from && 'draw' in to && !to.from.includes(from)) to.from.push(from);
     }

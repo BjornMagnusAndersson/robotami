@@ -71,6 +71,7 @@ import { T } from '../text/is.js';
 import { ICONS } from './icons.js';
 import { pointAt } from './hannes.js';
 import { PARTS, tabOf } from '../parts/registry.js';
+import { isDriveWheel } from '../parts/drive.js';
 import { keptBack } from '../rewards/gifts.js';
 import { begun } from '../learn/course.js';
 import { play } from '../core/sound.js';
@@ -97,8 +98,9 @@ const FIRST_TAB = 'arm';              // the tab the tray opens on (servos and a
 const TAB_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', arm: 'arm', tool: 'clawOpen', sensor: 'glow', look: 'star' };
 // Hannes's next goals (goal.js): the icon he shows with each, and the button his line points at
 const GOALS = { goalBalance: ['weight', '#weightOpen'], goalBattery: ['battery', '#build [data-tab="power"]'], goalArm: ['arm', '#build [data-tab="arm"]'], goalTool: ['clawOpen', '#build [data-tab="tool"]'], goalWire: ['plug', '#wireOpen'], goalDrive: ['wheel', '#test'] };
-// why a change can't be made (whyNot and mirrorPart in edit.js; 'base' = the robot's first part): what Hannes says, with which icon
-const REASONS = { full: ['full', 'robot'], ports: ['ports', 'brain'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
+// why a change can't be made (whyNot, addPart and mirrorPart in edit.js; 'base' = the robot's first part; 'wheel' = a wheel past the
+// brain's ports, which would have fitted on a side of wheels: src/parts/drive.js): what Hannes says, with which icon
+const REASONS = { full: ['full', 'robot'], ports: ['ports', 'brain'], wheel: ['portsWheel', 'wheel'], brain: ['oneBrain', 'brain'], socket: ['socketTaken', 'warning'], side: ['noSide', 'mirror'], base: ['baseStays', 'car'] };
 
 /** An icon drawing for this screen's buttons (lines take the text colour). */
 const icon = name => `<svg class="b-ico" viewBox="0 0 48 48" aria-hidden="true">${ICONS[name] ?? ICONS.gear}</svg>`;
@@ -346,7 +348,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     skip();
     const def = PARTS.get(id);
     const { robot, n, why } = addPart(bench.robot, { part: id, on: [spot.n, spot.socket], paint: paintFor(bench.robot, spot.n, def) });
-    if (explain(why)) return;
+    if (explain(why === 'ports' && isDriveWheel(def) ? 'wheel' : why)) return;
     diary.ok('missed', id);
     hannes.did('buildTip');
     if (isArm(def) && spot.swing) hannes.did('armTip');

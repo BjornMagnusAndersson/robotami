@@ -21,6 +21,7 @@
 import { starterRobot } from '../parts/starter.js';
 import { keepRobot } from './repaint.js';
 import { createHistory } from './edit.js';
+import { fillSides } from '../parts/drive.js';
 import { freshId } from './garage.js';
 import { diary } from '../core/diary.js';
 import { allow } from '../learn/allow.js';
@@ -85,12 +86,15 @@ export function createBench({ game, shop, calm }) {
      * they are gone (a skip, or any other change, builds it at once). onDone() runs when the show is over (at once
      * without one). Nothing happens when `next` is the robot already there (a change that wasn't possible) – or when
      * the lesson gate doesn't allow this change now (src/learn/allow.js: a lesson step lets only its own change through).
+     * The robot kept has its wheel sides' wires written down (fillSides: what has power stays the same, so the gate
+     * asks about the change he made; an old half-wired side is filled the first time he changes that robot).
      * Returns the show ({ skip() … }) or null.
      * @param {SavedRobot} next
      * @param {{ added?: number[], removed?: number[], onDone?: () => void }} [options]
      */
     change(next, { added = [], removed = [], onDone } = {}) {
       if (next === robot() || !allow.edit(robot(), next)) return null;
+      next = fillSides(next);
       history.remember(robot());
       diary.change(robot(), next);         // the play diary: parts on and off, wires, paint
       if (lent) lent = next;               // a lent robot is changed, never saved

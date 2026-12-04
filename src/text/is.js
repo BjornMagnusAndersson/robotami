@@ -67,6 +67,7 @@ export const T = {
     partOn: 'Smellur! Nýi hluturinn er kominn á.',   // CHECK  "click! the new part is on" (after the first part he adds)
     full: 'Vélmennið er fullsmíðað!',                 // CHECK  "the robot is fully built!" (the part limit, 30 – no number for him)
     ports: 'Heilinn ræður ekki við fleiri!',         // CHECK  "the brain can't handle any more!" (one more part that uses power than the brain runs; with the brain icon, no number)
+    portsWheel: 'Settu hjólið við hin hjólin!',      // CHECK  "put the wheel by the other wheels" (a wheel past the brain's ports: on a side of wheels it shares their plug; with the wheel icon)
     oneBrain: 'Eitt vélmenni, einn heili!',          // CHECK  "one robot, one brain!" (a second brain)
     noSide: 'Hinum megin er ekkert laust pláss.',    // CHECK  "there's no free spot on the other side" (mirror can't)
     socketTaken: 'Eitthvað situr þarna nú þegar.',   // CHECK  "something already sits there"
