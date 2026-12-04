@@ -6,7 +6,8 @@
      renderer, src/workshop/pictures.js, and drawn again when the robot
      has changed), its name and how many parts it has. The robot on the
      assembly pad is marked in gold. The cards keep their places: they
-     stand in the order the robots were made.
+     stand in the order the robots were made, after the "Nýtt" card –
+     first, so it is in sight however many robots fill the shelf.
    - Tap a card: that robot comes onto the pad, put together by the
      bay's assembly show (undo starts afresh for it).
    - "Nýtt": pick a base (every chassis) – a new robot with a brain on
@@ -157,8 +158,8 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     if (document.activeElement !== nameField) nameField.value = robots[0].name;
     nameField.placeholder = T.garage.unnamed;
     if (view === 'shelf') {
-      body.innerHTML = `<div class="gr-cards">${shelfOrder(robots).map(i => card(robots[i], 'i', i, i === 0)).join('')}
-        <button class="gr-card gr-new" data-new>${icon('plus')}<b>${T.garage.newRobot}</b></button></div>`;
+      body.innerHTML = `<div class="gr-cards"><button class="gr-card gr-new" data-new>${icon('plus')}<b>${T.garage.newRobot}</b></button>
+        ${shelfOrder(robots).map(i => card(robots[i], 'i', i, i === 0)).join('')}</div>`;
       showPictures(robots, 'i');
     } else if (view === 'bin') {
       body.innerHTML = recycled.length ? `<p class="gr-hint">${T.garage.binTip}</p><div class="gr-cards">${recycled.map((r, j) => card(r, 'bin', j)).join('')}</div>`
