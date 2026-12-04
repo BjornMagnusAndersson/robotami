@@ -119,7 +119,7 @@ test('an old save goes through upgrade() unchanged, byte for byte (per-wheel wir
 
 test('every example robot gets exactly the power it got before (fully wired sides)', () => {
   const makers = { ...BUILDS, ...POWER_BUILDS };
-  assert.deepEqual(Object.keys(BEFORE.gains).sort(), Object.keys(makers).sort(), 'every build was measured before');
+  assert.deepEqual(Object.keys(BEFORE.gains).filter(name => !makers[name]), [], 'every build measured before is still there (builds added later had no "before")');
   for (const [name, gains] of Object.entries(BEFORE.gains)) {
     const robot = buildRobot(makers[name](), () => {}).robot, power = createPower(robot);
     for (let i = 0; i < 20; i++) power.step(() => 1);

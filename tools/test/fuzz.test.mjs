@@ -44,13 +44,15 @@ const CABLES_PER_ROBOT = 0.4;
 // the monster wheel wherever the big wheel is, the wide light bar on the cars' sides and corners, and the Kraftservó's
 // wide flange on the 3-wheeler's sides and back corners. The horn's bell hangs out over its foot, so it is lifted there
 // too. The free wheel is a Hjól's tyre on an axle: where the Hjól is. The mower's wide dome, standing up off a top corner
-// or a side, reaches into the car's own wheel or the brain's antenna like the other tools; on a front it hangs clear.)
+// or a side, reaches into the car's own wheel or the brain's antenna like the other tools; on a front it hangs clear.
+// Ofurheili is lifted wherever Heili is; nothing new sinks into its own sockets.)
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner', 'mower'];
 const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
-const SIDE = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', 'claw', ...TOOLS, 'light-bar', 'horn'];
-const CORNER3 = [...BODIES, 'brain', ...BIG, 'mower'], BACK3 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', ...TOOLS, 'light-bar', 'horn'];
-const CORNER4 = [...BODIES, 'brain', 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'light-bar', 'horn'];
+const BRAINS = ['brain', 'brain-super'];      // Ofurheili sits wherever Heili does, a size bigger
+const SIDE = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', 'claw', ...TOOLS, 'light-bar', 'horn'];
+const CORNER3 = [...BODIES, ...BRAINS, ...BIG, 'mower'], BACK3 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', ...TOOLS, 'light-bar', 'horn'];
+const CORNER4 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'light-bar', 'horn'];
 const SPACED = {
   'chassis-car3.top': BODIES,
   'chassis-car3.left': SIDE,
@@ -65,7 +67,7 @@ const SPACED = {
   'chassis-car4.top-front-right': CORNER4,
   'chassis-car4.top-back-left': CORNER4,
   'chassis-car4.top-back-right': CORNER4,
-  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', 'brain', 'power-pack', 'power-solar', ...BIG, 'mower'],
+  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', ...BRAINS, 'power-pack', 'power-solar', ...BIG, 'mower'],
 };
 
 test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`, async () => {
