@@ -7,8 +7,9 @@ import { PARTS } from '../../src/parts/index.js';
 import { buildRobot, pieceOf } from '../../src/parts/build.js';
 import { isLocked } from '../../src/rewards/gifts.js';
 import { trayOf } from '../../src/workshop/place.js';
-import { poweredParts } from '../../src/sim/power.js';
-import { createRobotLights } from '../../src/gfx/eyeglow.js';
+import { poweredParts, hasBattery } from '../../src/sim/power.js';
+import { createRobotLights, DIM } from '../../src/gfx/eyeglow.js';
+import { starterRobot } from '../../src/parts/starter.js';
 import { createGadgets } from '../../src/gfx/gadgets.js';
 import { SOUNDS } from '../../src/core/sound.js';
 import { FEEL } from '../../src/core/feel.js';
@@ -57,6 +58,20 @@ test('the lamp, the antenna\'s tip and the eye screen are the robot\'s own light
   lights.dim(1);
   assert.deepEqual([lamp, eyes, tip].map(m => m.material.emissiveIntensity), lit);
   assert.ok(lights.set('ruby') && lamp.material.emissive.getHex() === eyes.material.emissive.getHex(), 'a program\'s lights block recolours them');
+  lights.out();
+  assert.ok(lamp.material.emissiveIntensity < lit[0] / 10 && eyes.material.emissiveIntensity < lit[1] / 10 && Math.abs(tip.material.emissiveIntensity - lit[2] * DIM.out) < 1e-9,
+    'no battery at all (the pad in the workshop): every light almost dark, the antenna tip too');
+  lights.dispose();
+});
+
+test("no battery: the starter's eyes, core ring and antenna tip go almost dark on the pad (D-104: a hint he sees without reading)", () => {
+  const starter = starterRobot(), bare = { ...starter, parts: starter.parts.filter(p => p.part !== 'power-aa'), wires: [] };
+  assert.ok(hasBattery(starter) && !hasBattery(bare));
+  const built = buildRobot(bare, () => {}), lights = createRobotLights(built);
+  const lit = built.lights.map(m => m.material.emissiveIntensity);
+  assert.deepEqual(built.lights.map(m => m.name || m.parent.name), ['coreRing', 'eyes', 'eyes', 'antennaTip'], "the brain's lights");
+  lights.out();
+  assert.ok(built.lights.every((m, i) => Math.abs(m.material.emissiveIntensity - lit[i] * DIM.out) < 1e-9), 'all dim');
   lights.dispose();
 });
 

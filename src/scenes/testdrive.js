@@ -125,7 +125,7 @@ import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
 import { createRunner } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
-import { createRobotLights } from '../gfx/eyeglow.js';
+import { createRobotLights, DIM } from '../gfx/eyeglow.js';
 import { createServoGlow } from '../gfx/servoglow.js';
 import { createGadgets } from '../gfx/gadgets.js';
 import { createAim } from '../gfx/aim.js';
@@ -154,7 +154,6 @@ const WHY = { after: 120, again: 1800 };
 // too heavy: while it strains the arm rattles every `rattle` steps and shakes this far (units) this many times a second
 const HEAVY = { rattle: 60, shake: 0.04, hz: 14 };
 const SAG_TICKS = 30;                                // a part works badly on its power for this many steps (½ s): Hannes says so
-const DIM = { sag: 0.45, out: 0.12 };                // the robot's lights: this bright while the power sags or is tired / while no source gives any
 // what Hannes says when the power model reports something (src/sim/power.js events): the line, its level and icon
 const POWER_SAYS = {
   trip: { key: 'powerFuse', why: 'powerFuseWhy', level: 'overload', icon: 'bolt' },
@@ -846,10 +845,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /**
    * Every drawn frame: the power meters (energy, what is asked of each source – or how long its fuse still rests), and
-   * the robot's own lights, dim while the power sags or a source is tired, and almost dark while no source gives any.
+   * the robot's own lights, dim while the power sags or a source is tired, and almost dark while no source gives any
+   * (or it has none at all).
    */
   function meters() {
-    let live = power.sources.length === 0, dim = false;
+    let live = false, dim = false;
     for (let i = 0; i < power.sources.length; i++) {
       const s = power.sources[i], over = s.load > s.capacity;
       live ||= s.live; dim ||= over || s.tired;

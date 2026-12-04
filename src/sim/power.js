@@ -58,9 +58,14 @@ export const needsPower = def => def.power !== 'none' && def.power !== 'source';
  * @param {SavedRobot} robot
  */
 export function needsBattery(robot) {
-  const defs = robot.parts.map(p => PARTS.get(p.part)).filter(Boolean);
-  return defs.some(needsPower) && !defs.some(def => def.power === 'source');
+  return robot.parts.some(p => PARTS.get(p.part) && needsPower(PARTS.get(p.part))) && !hasBattery(robot);
 }
+
+/**
+ * True when a robot has a power source (a battery, a solar cell …) – with none, its lights are almost dark (D-104).
+ * @param {SavedRobot} robot
+ */
+export const hasBattery = robot => robot.parts.some(p => PARTS.get(p.part)?.power === 'source');
 
 /**
  * The numbers (n) of the parts of a robot that need power and have a wire from a power source (a wheel also through
