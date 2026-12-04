@@ -1,6 +1,6 @@
 /* Robots made for the tests (saved-robot data, a fresh copy every call): builds that tip and their fixed twins, for the
    weight view's sums (balance.test.mjs), a robot's facts (facts.test.mjs), the learning report (learn.test.mjs) and the
-   Kraftservó's crane (giftparts.test.mjs).
+   Kraftservó's crane (giftparts.test.mjs), and the cranes he might build, for tidy cables (wires.test.mjs, tools/looms.mjs).
    The player's kind of builds that all work live in tools/builds.mjs. And powerDrive: a robot driven in physics. */
 import '../../src/parts/index.js';
 import { PARTS } from '../../src/parts/registry.js';
@@ -50,6 +50,26 @@ export const ROBOTS = {
   /** The starter robot with a long arm in place of its short one. */
   longArm: () => ({ ...starterRobot(), parts: starterRobot().parts.map(p => (p.part === 'arm-short' ? { ...p, part: 'arm-long' } : p)) }),
 };
+
+/**
+ * The cranes he might build (B-055): a car (3 or 4 wheels) with the brain on top and a battery pack on its back, a servo
+ * (Servó or Kraftservó) on one of the brain's ears (left or right, turned 0–3) lifting an arm (long + short, short or
+ * long) with a gripper on its end (turned 0 or 1), the battery wired to the car, the servo and the gripper: 192 builds,
+ * as [{ label, data }].
+ */
+export function craneFamily() {
+  const out = [];
+  for (const chassis of ['chassis-car3', 'chassis-car4']) for (const servo of ['servo-disk', 'servo-strong']) for (const ear of ['left', 'right'])
+    for (const turn of [0, 1, 2, 3]) for (const arm of [['arm-long', 'arm-short'], ['arm-short'], ['arm-long']]) for (const grip of [0, 1]) {
+      const parts = [{ n: 1, part: chassis }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 }, { n: 3, part: 'power-pack', on: [1, 'back'], turn: 0 },
+        { n: 4, part: servo, on: [2, ear], turn }];
+      for (const [i, part] of arm.entries()) parts.push({ n: 5 + i, part, on: i ? [4 + i, 'end'] : [4, 'horn'], turn: 0 });
+      const n = 5 + arm.length;
+      parts.push({ n, part: 'gripper', on: [n - 1, 'end'], turn: grip });
+      out.push({ label: `${chassis} ${servo} ${ear} t${turn} ${arm.join('+')} g${grip}`, data: { id: 'crane', v: 1, name: '', parts, wires: [1, 4, n].map(to => ({ from: 3, to })) } });
+    }
+  return out;
+}
 
 /**
  * Drive a robot full ahead in physics for `seconds`, with its power model, the way the hall does it

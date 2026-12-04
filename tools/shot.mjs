@@ -16,7 +16,8 @@
    its gate's sum); --gate holds the gear and leaves the gate's sum unanswered;
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
-   taps that element, @x,y taps that point of the screen (e.g. a part of the robot).
+   taps that element, @x,y taps that point of the screen (e.g. a part of the robot). --start --build --do=#weightOpen
+   turns the weight view on (the support shape, the centre of weight and its plumb line).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it);
    --waiting=gift-octopus,… saves every other gift as opened already, so only those wait (with --date on or after their day).
    --wish=hill makes that Hannes's wish of the day (src/rewards/wishes.js), not told yet, in a save that knows Prófa

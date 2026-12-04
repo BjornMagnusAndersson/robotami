@@ -10,11 +10,16 @@ import { freshState } from '../../src/core/save.js';
 const settings = changes => ({ ...freshState().settings, ...changes });
 
 const bumps = [];
-onBump(level => bumps.push(level));
+let calmNow = false;                     // what the game's calm() says (reduced motion in the menu or on the device)
+onBump(level => bumps.push(level), () => calmNow);
 
-/** Run feel(event) with a stand-in navigator.vibrate (or none); returns { vibrated: [patterns], bumps: [levels] }. */
-function tryFeel(event, changes, vibrate) {
+/**
+ * Run feel(event) with a stand-in navigator.vibrate (or none), motion calm or not; returns { vibrated: [patterns],
+ * bumps: [levels] }.
+ */
+function tryFeel(event, changes, vibrate, calm = false) {
   const vibrated = [];
+  calmNow = calm;
   if (vibrate) navigator.vibrate = p => { vibrated.push(p); return true; };
   else delete navigator.vibrate;
   bumps.length = 0;
@@ -57,8 +62,9 @@ test('without vibration (the iPad) the game gets a visual bump instead, scaled b
   assert.deepEqual(tryFeel('bump', { vibration: 1 }, false).bumps, [FEEL.bump.bump * 0.5]);
 });
 
-test('reduced motion: no visual bump', () => {
-  assert.deepEqual(tryFeel('bump', { vibration: 2, reducedMotion: true }, false).bumps, []);
+test("calm motion: no visual bump – the game's one calm() decides (reduced motion on the device too, B-017)", () => {
+  assert.deepEqual(tryFeel('bump', { vibration: 2, reducedMotion: false }, false, true).bumps, [], "the device's reduced motion");
+  assert.deepEqual(tryFeel('bump', { vibration: 2 }, false, false).bumps, [FEEL.bump.bump * 0.75], 'lively: the bump');
 });
 
 test('canVibrate follows navigator.vibrate', () => {

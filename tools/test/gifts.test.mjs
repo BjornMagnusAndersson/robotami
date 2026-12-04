@@ -12,6 +12,7 @@ import { stripes } from '../../src/gfx/stripes.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { PARTS } from '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
+import { poweredParts } from '../../src/sim/power.js';
 import { trayOf } from '../../src/workshop/place.js';
 import { giftToken } from '../../src/scenes/crate.js';
 import { Box3, Sphere } from 'three/webgpu';
@@ -190,6 +191,7 @@ test('a robot that has a locked part all the same (a friend sent its code) is ke
   assert.deepEqual(reported, []);
   assert.deepEqual(built.robot.parts.map(p => p.part).slice(-2), ['booster', 'light-bar']);
   assert.deepEqual(built.robot.wires.at(-1), { from: 3, to: 7 });
+  assert.ok(isLocked([], 'part', 'booster') && poweredParts(built.robot).has(7), 'the still-locked booster gets power like any part');
 });
 
 test("a gift's token: its robot or its part alone (the part in the gift's new paint), made to fit over the crate; a gift of paints shows each paint", () => {

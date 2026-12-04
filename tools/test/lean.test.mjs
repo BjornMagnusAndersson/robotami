@@ -7,7 +7,9 @@
      bolted on its end – the watch speaks, and says the weight is far out.
    - Quiet when nothing is wrong: the starter robot (short arm) and the example robots driven hard, the short arm with
      a pin, and the starter driving over the hall's ramp hill and jump ramp (a slope is not leaning).
-   - The rule itself: lying on its side, flying, or an arm lifting is not leaning; a short wobble is not enough. */
+   - The rule itself: lying on its side, flying, or an arm lifting is not leaning; a short wobble is not enough.
+   - Big air (the slow-motion "Vá!") needs air under every piece: a robot tipping over never counts (B-056: the old
+     measure, from each piece's middle, rose as the pieces tipped), one dropped from high up does. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
@@ -20,6 +22,7 @@ import { createGrab } from '../../src/sim/grab.js';
 import { lean, leanWhy, LEAN } from '../../src/sim/lean.js';
 import { balanceOf } from '../../src/workshop/balance.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
+import { AIR } from '../../src/scenes/testdrive.js';
 import { BUILDS } from '../builds.mjs';
 
 const AGAIN = 1800;                              // Hannes says the same line at most once in half a minute (steps)
@@ -217,4 +220,33 @@ test('quiet when nothing is wrong: robots driven hard, the short arm with a pin,
     r.w.dispose();
   }
   console.log(`  most steps leaning over 25° in a row: ${found.join(', ')}`);
+});
+
+test('big air needs air under every piece: tipping over onto its nose never counts, a drop from high up does (B-056)', async () => {
+  const w = await createWorld();
+  w.addFloor(400, 400);
+  const built = buildRobot(starterRobot(), () => assert.fail('nothing reported')), bot = addRobot(w, built, { pos: [0, 0.05, 0] });
+  for (let i = 0; i < 0.5 / STEP; i++) w.step();
+  const standing = bot.clearance();                          // (0: its wheels are on the floor)
+  // a nudge tips it forward over its nose (4 radians a second: every piece turns about the line 2.5 ahead of it on
+  // the floor) – it rears up its back, rocks on its nose and falls back onto its wheels; its nose never leaves the
+  // floor (the old measure, from each piece's middle, rose 1 unit as the pieces tipped: "it flies!" for a second)
+  for (const b of built.bodies) {
+    const body = bot.body(b.key), { y, z } = body.translation();
+    body.setAngvel({ x: 4, y: 0, z: 0 }, true);
+    body.setLinvel({ x: 0, y: -4 * (z - 2.5), z: 4 * y }, true);
+  }
+  let air = 0, most = 0;
+  for (let i = 0; i < 3 / STEP; i++) {
+    w.step();
+    air = bot.clearance() - standing > AIR.height ? air + 1 : 0;
+    most = Math.max(most, air);
+  }
+  assert.ok(most < AIR.ticks, `tipping over, it is never "in the air" long enough for the slow motion (${most} steps)`);
+  bot.reset([0, 4, 0], 0);                                   // let go 4 units up: real air under every piece
+  air = 0;
+  for (let i = 0; i < 1 / STEP; i++) { w.step(); air += bot.clearance() - standing > AIR.height ? 1 : 0; }
+  assert.ok(air >= AIR.ticks, `dropped, it is in the air for ${air} steps – long enough for the slow motion`);
+  assert.ok(Math.abs(bot.clearance() - standing) < 0.1, 'and lands on its wheels');
+  w.dispose();
 });
