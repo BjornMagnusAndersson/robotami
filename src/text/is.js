@@ -529,7 +529,7 @@ export const T = {
       title: 'Vélmennið mitt',                      // CHECK  "my robot"
       hook: 'Veifaðu – og ýttu kassa á línuna!',    // CHECK  "wave – and push a crate onto the line!"
       steps: {
-        wave: 'Veifaðu: armur upp og niður!',       // CHECK  "wave: arm up and down!"
+        wave: 'Veifaðu með arminum!',               // CHECK  "wave with the arm!" (arm up and down)
         push: 'Ýttu kassanum á svörtu línuna!',     // CHECK  "push the crate onto the black line!"
       },
       done: 'Vélmennið þitt kann þetta!',           // CHECK  "your robot can do this!"

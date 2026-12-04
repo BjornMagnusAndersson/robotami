@@ -57,7 +57,7 @@ const GATE = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp:
 const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" data-allow="${GATE[key]}" aria-label="${T.drive[key]}">${iconSvg(icon)}</button>`;
 
 /**
- * The robot's input from the hold buttons held now (`held`: 1 or 0 per key), counting only the buttons that are awake
+ * The robot's input from the hold buttons held now (`held`: 1 or 0 per key; a key not there: 0), counting only the buttons that are awake
  * (`awake(name)`: the lesson gate) – written into `input` ({ forward, turn, arm, claw } from -1 to 1, boost and horn
  * 0 or 1) and returned.
  * @param {Record<string, number>} held
@@ -66,7 +66,7 @@ const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" data-
  */
 export function steer(held, awake, input) {
   /** A key's hold, while its button is awake. */
-  const on = key => (awake(GATE[key]) ? held[key] : 0);
+  const on = key => (awake(GATE[key]) ? held[key] ?? 0 : 0);
   input.forward = on('up') - on('down');
   input.turn = on('left') - on('right');
   input.arm = on('armUp') - on('armDown');

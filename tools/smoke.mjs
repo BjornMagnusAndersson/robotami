@@ -1762,18 +1762,27 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `power: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
-  // 27. the course (src/ui/course.js): Námskort opens the map – every lesson a station; a station's Byrja sets the
-  //     stage behind the wipe and Hannes says its hook; S3 (the pin under the claw) is lifted with the real buttons and
-  //     the game sees it: the bar offers Hvers vegna? (the card: its drawing, two lines, Orð dagsins), Flott goes back
-  //     to the map with a tick, and the save has it. S4 lends Hannes's robot (wiring opens on it) and Hætta brings his
-  //     own back, unchanged in the save. Chapter 0's tape: his guess and the squares driven make a notebook page. No
-  //     error codes. (Written for the course; the main session runs it.)
+  // 27. the course (src/ui/course.js): a lesson is a guided path (D-101). Námskort opens the map – every lesson a
+  //     station. S3 opens in the hall with only Hætta in the lesson bar; each step wakes only its buttons (open the claw:
+  //     the claw; the arrows, dance, planets, the way back and the wish star sleep – a press on a sleeping arrow moves
+  //     nothing), Hannes says each step's line, and the real buttons lift the pin step by step: Hvers vegna? (the card),
+  //     Flott back to the map with a tick, and the save has it. S1 shows one tile in the tray; S4 opens Víra with only the
+  //     battery's and the servo's ports awake and the workshop's other buttons asleep; Hætta brings everything back –
+  //     his game as it was, the save the same to the byte, every button awake. Chapter 0's tape: the guess card first,
+  //     then only the arrows; his guess and the squares driven make a notebook page. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
   await start(page);
   await page.waitForTimeout(800);
   /** The save's course progress (state.learning). */
   const learned = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null')?.learning ?? null, KEY);
+  /** The save as it is stored (its text). */
+  const saveText = () => page.evaluate(key => localStorage.getItem(key), KEY);
+  /** True when the element is asleep (the lesson gate). */
+  const asleep = selector => page.locator(selector).evaluate(el => el.classList.contains('asleep'));
+  /** Wait until Hannes says `line` (true), or give up after 10 s (false) (a lesson's step line comes a moment after the line before). */
+  const leads = line => page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, line, { timeout: 10000 }).then(() => true, () => false);
+  const S3 = T.lessons['s3-lift'];
   ok(await page.locator('#courseOpen').isVisible(), 'the workshop has the Námskort button');
   await page.click('#courseOpen');
   const stations = await page.locator('#course .c-station').count();
@@ -1782,32 +1791,53 @@ try {
   ok(await page.locator('#lessonGo').isVisible(), 'a tap on a station shows its name and Byrja');
   await page.click('#lessonGo');
   await settled(page, 'hall');
-  ok(await page.locator('#lessonBar [data-act="hint"]').isVisible() && await page.locator('#hannesText').textContent() === T.lessons['s3-lift'].hook,
-    `S3 opens in the hall with the lesson bar, and Hannes says "${T.lessons['s3-lift'].hook}"`);
-  await hold(page, 'open', 600);
-  await hold(page, 'armDown', 1200);
-  await hold(page, 'close', 1000);
-  await hold(page, 'armUp', 2500);
+  ok(await leads(S3.steps.open) && await page.locator('#lessonBar button').count() === 1 && await page.locator('#lessonBar [data-act="stop"]').isVisible(),
+    `S3 opens in the hall, Hætta its only way out, and Hannes leads: "${S3.steps.open}"`);
+  const sleeping = await Promise.all(['[data-hold="up"]', '[data-hold="armDown"]', '#dance', '#gravity', '#back', '#garden', '#tidy'].map(sel => asleep(`#drive ${sel}`)));
+  ok(sleeping.every(Boolean) && !await asleep('#drive [data-hold="open"]') && !await asleep('#drive #reset'),
+    `opening the claw: only the claw buttons and "start again" are awake (asleep: ${sleeping})`);
+  await hold(page, 'up', 800);
+  ok(await squares(page) === 0, 'a press on a sleeping arrow moves nothing');
+  await hold(page, 'open', 1500);
+  ok(await leads(S3.steps.down) && !await asleep('#drive [data-hold="armDown"]') && await asleep('#drive [data-hold="open"]'), `the claw open: the next step opens by itself – "${S3.steps.down}", now only the arm`);
+  await hold(page, 'armDown', 3000);
+  ok(await leads(S3.steps.close), `the pin in the claw's mouth: "${S3.steps.close}"`);
+  await hold(page, 'close', 1500);
+  await hold(page, 'armUp', 3000);
   await page.locator('#lessonBar [data-act="why"]').waitFor({ timeout: 8000 }).catch(() => {});
-  ok(await page.locator('#lessonBar [data-act="why"]').isVisible() && await page.locator('#hannesText').textContent() === T.lessons['s3-lift'].done,
-    `the pin lifted: Hannes says "${T.lessons['s3-lift'].done}" and the bar offers Hvers vegna?`);
+  ok(await page.locator('#lessonBar [data-act="why"]').isVisible() && await page.locator('#hannesText').textContent() === S3.done,
+    `the pin lifted: Hannes says "${S3.done}" and the bar offers Hvers vegna?`);
   await page.click('#lessonBar [data-act="why"]');
-  ok(await page.locator('#lessonWhy .l-anim').isVisible() && (await page.locator('#lessonWhy').textContent()).includes(T.lessons['s3-lift'].word),
+  ok(await page.locator('#lessonWhy .l-anim').isVisible() && (await page.locator('#lessonWhy').textContent()).includes(S3.word),
     'the Hvers vegna card: its drawing, its lines and Orð dagsins');
   await page.click('#lessonWhy [data-act="ok"]');
   await page.click('#lessonBar [data-act="finish"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 8000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="s3-lift"].done').count() === 1, 'Flott: back in the workshop, the map shows its tick');
   ok(!!(await fromSave(page, learned, l => !!l?.lessons['s3-lift']?.d))?.lessons['s3-lift']?.d, 'the save has S3 finished');
-  const mine = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).robots, KEY);
+  await page.click('#course [data-lesson="s1-part"]');
+  await page.click('#lessonGo');
+  await page.locator('body[data-mode="build"]').waitFor({ timeout: 8000 }).catch(() => {});
+  await leads(T.lessons['s1-part'].steps.on);
+  const tiles = await page.locator('#build .b-tile:not([hidden])').evaluateAll(els => els.map(el => el.dataset.part));
+  ok(JSON.stringify(tiles) === '["mover-wheel"]' && await asleep('#paintOpen') && await asleep('#test'), `S1: the tray shows only its one part (${tiles}), painting and Prófa sleep`);
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(1000);
+  const saveBefore = await saveText();
+  await page.click('#courseOpen');
   await page.click('#course [data-lesson="s4-wire"]');
   await page.click('#lessonGo');
   await page.locator('body[data-mode="wires"]').waitFor({ timeout: 8000 }).catch(() => {});
-  ok(await page.locator('body[data-mode="wires"][data-lesson="s4-wire"]').count() === 1, 'S4: wiring opens on the robot Hannes lends');
+  await leads(T.lessons['s4-wire'].steps.wire);
+  const awake = await page.locator('#wires .w-port:not(.asleep)').evaluateAll(els => els.map(el => `${el.dataset.n}${el.dataset.kind}`).sort());
+  ok(JSON.stringify(awake) === '["3out","4in"]' && await asleep('#garageOpen') && await asleep('#buildOpen') && await asleep('#wish'),
+    `S4: Víra opens on Hannes's robot with only the battery's and the servo's ports awake (${awake}); the garage, building and the wish sleep`);
   await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1500);
-  ok(await page.locator('body[data-lesson]').count() === 0 && JSON.stringify(await fromSave(page, () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).robots, KEY))) === JSON.stringify(mine),
-    'Hætta: the lesson ends and his own robots in the save are just as they were');
+  ok(await saveText() === saveBefore && await page.locator('.asleep').count() === 0 && await page.locator('body[data-place="shop"]:not([data-mode])').count() === 1,
+    'Hætta: back in the workshop with every button awake, and the save is the same to the byte');
   await page.click('#courseOpen');
   await page.click('#course [data-lesson="c0-tape"]');
   await page.click('#lessonGo');
@@ -1815,6 +1845,7 @@ try {
   ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'chapter 0: the guess card asks first, three pictures');
   await page.click('#lessonGuess [data-choice="n6"]');
   await settled(page, 'hall');
+  ok(await leads(T.lessons['c0-tape'].steps.drive) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-hold="armUp"]'), 'then only the arrows are awake');
   await hold(page, 'up', 600);
   await page.waitForTimeout(2000);
   const pages = (await fromSave(page, learned, l => l?.pages?.length > 0))?.pages ?? [];

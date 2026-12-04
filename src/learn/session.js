@@ -52,6 +52,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
   /** The lesson is done: ticked and its notebook page saved, Námsferill told. @param {LessonResult} result */
   function done(result) {
     const { id, idea } = lesson.record, learning = game.state.learning;
+    allow.set(lesson.allow);               // done: nothing is awake until he closes it (Flott)
     finished(learning, id, today());
     if (result.guess) noted(learning, { l: id, d: today(), g: result.guess, r: result.result });
     game.persist();
@@ -71,11 +72,16 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     /** True while a lesson is played. */
     get active() { return lesson !== null; },
     plan,
-    /** Begin lesson `id`: its robot lent to the workbench, the hook said, the first step open (the gate set). @param {string} id */
-    begin(id) {
+    /**
+     * Begin lesson `id` – at `band` (his own band for it unless given: the tests play every band): its robot lent to
+     * the workbench, the hook said, the first step open (the gate set).
+     * @param {string} id
+     * @param {number} [band]
+     */
+    begin(id, band = bandFor(LESSONS.get(id), game.state.learning.bands)) {
       const record = LESSONS.get(id);
-      bench.lend(lessonRobot(plan(id).stage, bench.robot, r => buildRobot(r, () => {})));
-      lesson = createLesson({ lesson: record, band: bandFor(record, game.state.learning.bands), say, onStep: stepped, onDone: done });
+      bench.lend(lessonRobot(atBand(record, band).stage, bench.robot, r => buildRobot(r, () => {})));
+      lesson = createLesson({ lesson: record, band, say, onStep: stepped, onDone: done });
       lesson.begin();
     },
     /**

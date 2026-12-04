@@ -12,7 +12,7 @@
    in the test hall (a look after every physics step)
      { check: 'visited' }                            he went into the test hall (pressed Prófa)
      { check: 'clawOpen', open }                     a claw with power is open at least `open` (0–1) of its way
-     { check: 'inReach' }                            a toy is in a claw's mouth (closing now would catch it)
+     { check: 'inReach', ticks }                     a toy is in a claw's mouth (closing now would catch it) for a moment
      { check: 'holding', kind }                      a claw holds a toy of `kind`
      { check: 'armMoved', rise }                     a servo with power moved its load at least `rise` up or down
      { check: 'lifted', kind, rise }                 a claw holds a toy of `kind` at least `rise` above where it stands
@@ -45,6 +45,7 @@ const STILL = { ticks: 60, move: 0.004 };   // standing still: moving less than 
 const SETTLED = 90;                // pins down: the count unchanged and the robot still this many steps (1½ s)
 const DOWN = 0.5;                  // a pin whose middle is this much lower than when it stands has fallen
 const STARTED = 1;                 // timed: the clock starts once the robot is this far (units) from where it stood
+const READY = 20;                  // in reach: a toy in a claw's mouth this many steps in a row (⅓ s)
 const TIPPED = { up: 0.35, ticks: 60 };   // fell over: this little upright (on its side) for this many steps in a row (1 s)
 
 /** How many parts of kind `part` a saved robot has. */
@@ -166,10 +167,21 @@ export const CHECKS = {
     return { ...quiet(), get done() { return done; }, /** Done once a claw is open far enough. */ see(look) { done ||= look.claw >= open; } };
   },
 
-  /** A toy is in a claw's mouth: closing the claw now would catch it (the ring round it is green). */
-  inReach: () => {
-    let done = false;
-    return { ...quiet(), get done() { return done; }, /** Done once a toy is in a claw's mouth. */ see(look) { done ||= look.ready; } };
+  /**
+   * A toy is in a claw's mouth – closing the claw now would catch it (the ring round it is green) – for `ticks` steps
+   * in a row: well inside, not just touching its edge (the arm stops as the step ends, and settles a little).
+   */
+  inReach: ({ ticks = READY }) => {
+    let steps = 0, done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      /** Count the steps in a row a toy is in a claw's mouth. */
+      see(look) {
+        steps = look.ready ? steps + 1 : 0;
+        done ||= steps >= ticks;
+      },
+    };
   },
 
   /** A claw holds a toy of `kind`. */

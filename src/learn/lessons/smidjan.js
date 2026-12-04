@@ -101,8 +101,8 @@ export const SMIDJAN = [
         words: 'b2', stage: { robot: 'his', needs: 'lift', toys: [{ kind: 'pin', at: 'tool', height: 2, ahead: 3 }] },
         steps: [
           { say: 'open', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=open]', icon: 'clawOpen', done: { check: 'clawOpen' } },
-          { say: 'down', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armMoved', rise: 1.5 } },
-          { say: 'drive', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'up', done: { check: 'inReach' } },
+          { say: 'down', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armMoved', rise: 4.5 } },
+          { say: 'drive', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'up', done: { check: 'inReach', ticks: 1 } },
           { say: 'close', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=close]', icon: 'clawClose', done: { check: 'holding', kind: 'pin' } },
           { say: 'up', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'lifted', kind: 'pin', rise: 2 } },
         ],

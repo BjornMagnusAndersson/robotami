@@ -73,7 +73,12 @@ const bare = p => JSON.stringify({ ...p, turn: 0, paint: null });
  * @param {SavedRobot} after
  */
 export function fits(a, before, after) {
-  const parts = r => r.parts.filter(Boolean), lines = r => (r.wires ?? []).filter(Boolean);   // (a damaged save may hold gaps)
+  /** A robot's list (its parts or wires), without gaps – none when it has no list (a damaged save). */
+  const list = v => (Array.isArray(v) ? v.filter(Boolean) : []);
+  /** A robot's parts. */
+  const parts = r => list(r.parts);
+  /** A robot's wires. */
+  const lines = r => list(r.wires);
   const was = new Map(parts(before).map(p => [p.n, p])), kept = new Set(parts(after).map(p => p.n));
   /** True when part p (not on the robot before) is the mirror twin of a part he may mirror. */
   const twin = p => (a.mirror ?? []).some(m => {

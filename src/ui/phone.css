@@ -404,16 +404,16 @@
   .l-word b { font-size: 24px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  #courseOpen { top: calc(var(--top) + 156px); right: var(--edge); }
+  #courseOpen { top: calc(var(--top) + 234px); right: var(--edge); }   /* under the wish star */
   #course { top: calc(var(--top) + 80px); bottom: auto; max-height: calc(100vh - var(--top) - 80px - var(--low)); }   /* under the gear */
   .c-line { display: grid; grid-template-columns: repeat(3, var(--station)); justify-content: space-evenly; row-gap: 16px; }
   .c-line::before, .c-line::after { display: none; }          /* two rows of stations: no single line behind them */
-  #lessonBar { top: calc(var(--top) + 156px); right: var(--edge); flex-direction: column; }
+  #lessonBar { top: calc(var(--top) + 234px); right: var(--edge); flex-direction: column; }
   body[data-lesson] { --zoom-room: 0px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  #courseOpen, #lessonBar { top: var(--top); right: calc(var(--edge) + 160px); }
-  body[data-lesson] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 240px - 2 * 80px); }
+  #courseOpen, #lessonBar { top: var(--top); right: calc(var(--edge) + 240px); }   /* beside the wish star */
+  body[data-lesson] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 240px - 3 * 80px); }
   .l-anim { display: none; }                         /* sideways the card keeps to its words */
 }
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
