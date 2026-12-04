@@ -277,7 +277,7 @@ export const SOUNDS = {
   },
   // the garden (src/sim/garden.js): the blade cuts grass – a short leafy swish
   snip: {
-    len: 0.12,
+    len: 0.09,
     /** A quick band of noise sweeping up, with a tiny tick. */
     play(ac, out, t) {
       noise(ac, out, t, { freq: 2400, to: 5200, q: 1.4, peak: 0.12, attack: 0.008, decay: 0.09 });
