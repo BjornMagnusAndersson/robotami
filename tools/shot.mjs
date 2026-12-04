@@ -16,7 +16,9 @@
    its gate's sum); --gate holds the gear and leaves the gate's sum unanswered;
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
-   taps that element, @x,y taps that point of the screen (e.g. a part of the robot), hold=key:ms holds a drive button, wait=ms waits
+   taps that element, @x,y taps that point of the screen (e.g. a part of the robot), hold=key:ms holds a drive button, wait=ms waits,
+   orbit=dx,dy and zoom=N move the camera as --drag and --zoom do (e.g. --build --do="orbit=-650,60;[data-tab=mover];[data-part=mover-wheel];@x,y;wait=1900":
+   a wheel put on, seen from behind while its cable lays itself)
    (e.g. --hall --robot=mowerCar --do="#garden;#gardenGo;hold=up:900": into the garden, then drive). --start --build
    --do=#weightOpen turns the weight view on (the support shape, the centre of weight and its plumb line).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it);
@@ -123,6 +125,8 @@ try {
     if (step.startsWith('@')) await page.mouse.click(...step.slice(1).split(',').map(Number));
     else if (step.startsWith('hold=')) await holdDrive(page, ...step.slice(5).split(':').map((v, i) => (i ? Number(v) : v)));
     else if (step.startsWith('wait=')) await page.waitForTimeout(Number(step.slice(5)));
+    else if (step.startsWith('orbit=')) await orbit(page, ...step.slice(6).split(',').map(Number));
+    else if (step.startsWith('zoom=')) await zoom(page, Number(step.slice(5)));
     else await page.click(step);
     await page.waitForTimeout(500);
   }
