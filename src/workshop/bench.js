@@ -82,7 +82,8 @@ export function createBench({ game, shop, calm }) {
      * Change his robot to `next` (made by the functions in edit.js or repaint.js from bench.robot). The old one is
      * kept for undo, the new one saved and built; parts numbered in `added` fly in with the assembly show; parts
      * numbered in `removed` (taken off) first fly away with the show played backwards, and the robot is built when
-     * they are gone (a skip, or any other change, builds it at once). onDone() runs when the show is over (at once
+     * they are gone (a skip, or any other change, builds it at once) – then the `added` ones fly in (a swap: the old
+     * part leaves, the new one comes under the same number, and what sat on it waits in its place). onDone() runs when the show is over (at once
      * without one). Nothing happens when `next` is the robot already there (a change that wasn't possible) – or when
      * the lesson gate doesn't allow this change now (src/learn/allow.js: a lesson step lets only its own change through).
      * Returns the show ({ skip() … }) or null.
@@ -101,7 +102,7 @@ export function createBench({ game, shop, calm }) {
       if (!removed.length) return rebuild('change', added, onDone);
       const show = leaving = shop.assemble(built, {
         parts: removed, reverse: true, calm: calm(),
-        onDone: () => { if (leaving === show) rebuild('change', [], onDone); },
+        onDone: () => { if (leaving === show) rebuild('change', added, onDone); },
       });
       return show;
     },

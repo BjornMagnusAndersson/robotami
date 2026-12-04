@@ -65,6 +65,8 @@ export const T = {
     buildTip: 'Dragðu hlut á glóandi hring!',        // CHECK  "drag a part onto a glowing ring" (when the build tray first opens)
     tapRing: 'Pikkaðu nú á glóandi hring.',          // CHECK  "now tap a glowing ring" (he tapped a part in the tray instead of dragging it)
     partOn: 'Smellur! Nýi hluturinn er kominn á.',   // CHECK  "click! the new part is on" (after the first part he adds)
+    swapped: 'Skipt! Nýi hluturinn kom í staðinn.',  // CHECK  "swapped! the new part came in its place" (after the first part he drops on one of its kind)
+    giftFitted: 'Komið á! Ýttu á Prófa!',            // CHECK  "it's on! press Prófa!" ("Prófa núna" fitted a gift's part on his robot; points at Prófa)
     full: 'Vélmennið er fullsmíðað!',                 // CHECK  "the robot is fully built!" (the part limit, 30 – no number for him)
     ports: 'Heilinn ræður ekki við fleiri!',         // CHECK  "the brain can't handle any more!" (one more part that uses power than the brain runs; with the brain icon, no number)
     oneBrain: 'Eitt vélmenni, einn heili!',          // CHECK  "one robot, one brain!" (a second brain)
@@ -381,12 +383,12 @@ export const T = {
 
   // the delivery crate and its gifts (src/rewards/gifts.js): what the card says for each gift, at most 7 words
   crate: 'Sending',                                 // CHECK  the crate's number badge (for screen readers): "delivery"
-  giftTry: 'Prófa núna',                            // CHECK  "try it now": opens the build tray on the new part, or the paint panel on the new paint
+  giftTry: 'Prófa núna',                            // CHECK  "try it now": fits the new part on his robot (or opens the build tray on it), or opens the paint panel on the new paint
   giftOk: 'Flott!',                                 // CHECK  closes the card: "cool!"
   gifts: {
     'gift-chrome': 'Króm! Það speglar allt.',                       // CHECK  "chrome! it mirrors everything"
     'gift-stardust': 'Stjörnuryk! Málning sem glitrar.',            // CHECK  "stardust! paint that glitters"
-    'gift-checker': 'Kraftservó! Og köflóttar rendur.',              // CHECK  "a strong servo! and chequered stripes" (the strong servo + the checker stripes)
+    'gift-checker': 'Kraftservó og Hleðslupakki! Og köflóttar rendur.', // CHECK  "a strong servo and a power pack! and chequered stripes" (the strong servo, the pack it brings, the checker stripes)
     'gift-eyes': 'Ný ljós! Fjórir litir á augun.',                  // CHECK  "new lights! four colours for the eyes"
     'gift-cobalt': 'Kóbalt! Blár og glansandi málmur.',             // CHECK  "cobalt! a blue and shiny metal"
     'gift-opal': 'Ópall! Hann skiptir um lit.',                     // CHECK  "opal! it changes colour"

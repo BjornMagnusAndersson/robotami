@@ -65,7 +65,8 @@ const bare = p => JSON.stringify({ ...p, turn: 0, paint: null });
 
 /**
  * True when the change of a robot from `before` to `after` (saved data) is allowed by `a`: every part put on is
- * allowed on its socket (or is the mirror twin of a part `a` lets him mirror), every part taken off may be, a turn
+ * allowed on its socket (or is the mirror twin of a part `a` lets him mirror), every part taken off may be, a part
+ * swapped for another (swapPart in edit.js) only where the old one may come off and the new one is allowed, a turn
  * or new paint only where they are awake, every new wire is allowed, a wire pulled out only with unplug – and nothing
  * else changes unless every part is allowed (free play).
  * @param {Allowed} a
@@ -89,6 +90,10 @@ export function fits(a, before, after) {
     const old = was.get(p.n);
     if (!old) { if (!((has(a.parts, p.part) && has(a.sockets, seat(p))) || twin(p))) return false; continue; }
     if (old === p) continue;
+    if (p.part !== old.part) {          // a swap: in its place, as it was turned, with new paint if it likes
+      if (!(has(a.parts, p.part) && has(a.remove, p.n)) || seat(p) !== seat(old) || p.turn !== old.turn) return false;
+      continue;
+    }
     if (a.parts !== null && bare(p) !== bare(old)) return false;
     if (p.turn !== old.turn && !has(a.turn, p.n)) return false;
     if (JSON.stringify(p.paint) !== JSON.stringify(old.paint) && !has(a.buttons, 'paint')) return false;

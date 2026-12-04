@@ -32,7 +32,7 @@ import { PARTS } from '../parts/index.js';
 import { READY } from '../parts/ready.js';
 import { cleanRobot, placeParts } from '../parts/robot.js';
 import { partMeshes } from '../parts/build.js';
-import { giftRobot, giftPart } from '../rewards/gifts.js';
+import { giftRobot, giftPart, giftPaint } from '../rewards/gifts.js';
 import { isLooseWheel } from '../parts/registry.js';
 import { stripes } from '../gfx/stripes.js';
 import { bake } from '../gfx/merge.js';
@@ -203,17 +203,12 @@ function tokenOf({ slot, key }) {
 
 /**
  * A part a gift gives, as a model: the real part (what its own build() makes) wearing the paints the same gift gives –
- * its new coat, metal or stripes (in the part's own stripe colour, or pearl) – made to fit over the crate and tipped
+ * its new coat, metal or stripes (giftPaint: as it will be on his robot) – made to fit over the crate and tipped
  * towards the eye (a loose wheel shows its face).
  */
-function partToken(id, gives) {
-  const def = PARTS.get(id), paint = { ...def.paint };
-  for (const { slot, key } of gives) {
-    if (slot === 'gem') paint.main = key;
-    else if (slot === 'metal') paint.metal = key;
-    else if (slot === 'stripe') paint.stripe = { pattern: key, color: paint.stripe?.color ?? 'pearl' };
-  }
-  const part = def.build(lookOf(paint)), round = new Box3().setFromObject(part).getBoundingSphere(new Sphere());
+function partToken(id, gift) {
+  const def = PARTS.get(id), part = def.build(lookOf(giftPaint(gift, def.paint)));
+  const round = new Box3().setFromObject(part).getBoundingSphere(new Sphere());
   part.position.copy(round.center).negate();
   const token = new Group().add(part), wheel = isLooseWheel(def);
   token.scale.setScalar(PART_FIT / round.radius);
@@ -248,7 +243,7 @@ function robotToken(key) {
  */
 export function giftToken(gift) {
   const g = new Group(), robot = giftRobot(gift), part = giftPart(gift);
-  const tokens = robot ? [robotToken(robot)] : part ? [partToken(part, gift.gives)] : gift.gives.map(tokenOf), n = tokens.length;
+  const tokens = robot ? [robotToken(robot)] : part ? [partToken(part, gift)] : gift.gives.map(tokenOf), n = tokens.length;
   tokens.forEach((token, i) => {
     const angle = Math.PI / 2 - Math.PI / n + (i / n) * Math.PI * 2;
     if (n > 1) { token.position.set(Math.cos(angle) * 0.85, Math.sin(angle) * 0.85, 0); token.scale.setScalar(n > 3 ? 0.6 : 0.72); }

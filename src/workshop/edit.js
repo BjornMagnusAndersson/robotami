@@ -9,6 +9,10 @@
    so a change works in the hall at once. The screens lay that wire in
    the same change as the part (one undo takes both), and only where
    the lesson gate allows it.
+   A part dropped on one of its own kind takes its place (swapPart,
+   KID-REVIEW #4: a Kraftservó on his Servó, a Tröllahjól on a Hjól,
+   a battery on a battery): what sits on the old part stays on, its
+   wires stay, and a gift's part is fitted that way for him (fitGift).
    Plain data in, plain data out (the format is in src/parts/robot.js);
    nothing here draws, so it is all unit-tested. Every change returns
    a NEW robot and leaves the one passed in untouched, so undo only
@@ -17,7 +21,7 @@
    parts this game version doesn't know stay in the data (they fall
    off only when the robot is built).
    --------------------------------------------------------------- */
-import { PARTS } from '../parts/registry.js';
+import { PARTS, isWheel } from '../parts/registry.js';
 import { MAX_PARTS } from '../parts/robot.js';
 import { needsPower, poweredParts } from '../sim/power.js';
 
@@ -261,6 +265,159 @@ export function plugIn(robot, ns, may = () => true) {
     }
   }
   return out;
+}
+
+/**
+ * What kind of thing a part is to a child, for swapping: 'brain', 'power' (a battery), 'servo' (what swings an arm) or
+ * 'wheel' – a part dropped on another of the same kind takes its place (swapPart). Null for a part that is one of a
+ * kind (a base, an arm, a claw, a lamp, a caster …): it is only put on and taken off.
+ * @param {PartDef | undefined} def
+ * @returns {'brain' | 'power' | 'servo' | 'wheel' | null}
+ */
+export function kindOf(def) {
+  if (!def) return null;
+  if (def.family === 'brain') return 'brain';
+  if (def.power === 'source') return 'power';
+  if (def.family !== 'mover') return null;
+  if (def.power === 'servo') return 'servo';
+  return Object.values(def.links).some(isWheel) ? 'wheel' : null;
+}
+
+/**
+ * True when part `id` can take the place of part n: the same kind (kindOf) but another part, and every part sitting on
+ * n sits on a socket the new part has too (so nothing has to come off).
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @param {string} id
+ */
+export function canSwap(robot, n, id) {
+  const parts = partsOf(robot), old = parts.find(p => p.n === n), def = PARTS.get(id), kind = kindOf(def);
+  if (!old || !kind || old.part === id || kindOf(PARTS.get(old.part)) !== kind) return false;
+  return parts.every(p => !(Array.isArray(p.on) && p.on[0] === n) || def.sockets.some(s => s.id === p.on[1]));
+}
+
+/** The mirror twin of part n: the same part on the other side of the same parent (a pair, as Spegla makes it), or null. */
+function twinOf(robot, n) {
+  const parts = partsOf(robot), part = parts.find(p => p.n === n);
+  const across = Array.isArray(part?.on) ? otherSide(part.on[1]) : null;
+  if (!across || across === part.on[1]) return null;
+  return parts.find(p => Array.isArray(p.on) && p.on[0] === part.on[0] && p.on[1] === across && p.part === part.part)?.n ?? null;
+}
+
+/**
+ * The parts that are swapped when part `id` is dropped on part n: n and its mirror twin, when the twin can take it
+ * too (a pair of wheels stays a pair) – or none when n can't (canSwap).
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @param {string} id
+ * @returns {number[]}
+ */
+export function swapping(robot, n, id) {
+  if (!canSwap(robot, n, id)) return [];
+  const twin = twinOf(robot, n);
+  return twin !== null && canSwap(robot, twin, id) ? [n, twin] : [n];
+}
+
+/**
+ * Part m with its wire moved to a battery that suits it, when the one it has doesn't (it would run weak, or too
+ * strong: strengthRank 2 or more) and the robot has a better one `may(from, m)` allows. The same robot when nothing
+ * moves.
+ * @param {SavedRobot} robot
+ * @param {number} m
+ * @param {(from: number, to: number) => boolean} may
+ * @returns {SavedRobot}
+ */
+function replug(robot, m, may) {
+  const parts = partsOf(robot), def = PARTS.get(parts.find(p => p.n === m)?.part);
+  /** How well part s suits part m as its source (strengthRank; a part that is no source never does). */
+  const fit = s => {
+    const source = PARTS.get(parts.find(p => p.n === s)?.part);
+    return source?.power === 'source' ? strengthRank(source.level, def.level) : Infinity;
+  };
+  const wires = (robot.wires ?? []).filter(isObj), mine = wires.filter(w => w.to === m);
+  if (!def || !needsPower(def) || !mine.length) return robot;
+  const now = Math.min(...mine.map(w => fit(w.from)));
+  if (now < 2) return robot;
+  const bare = { ...robot, wires: wires.filter(w => w.to !== m) };
+  const from = sourceFor(bare, m, s => may(s, m));
+  return from !== null && fit(from) < now ? addWire(bare, from, m) : robot;
+}
+
+/**
+ * Swap part n for part `id` (KID-REVIEW #4): the new part takes its place – the same number, socket and turn, and its
+ * paint (or `paint`) – so what sits on it stays on and its wires stay. A mirror pair swaps both (swapping). A wire that
+ * leaves it running weak (or too strong) moves to a battery that suits it, if the robot has one (replug); a part with
+ * no power plugs itself in (plugIn). `may(from, to)`: the wires the lesson gate allows (any in free play). Returns
+ * { robot, ns: [the swapped numbers] }, or { robot, ns: [], why }: 'swap' (not one of its kind, or something on it has
+ * no socket on the new part) or a reason from whyNot() (more parts that use power than the brain can run).
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @param {string} id
+ * @param {{ paint?: Paint, may?: (from: number, to: number) => boolean }} [options]
+ * @returns {{ robot: SavedRobot, ns: number[], why?: string }}
+ */
+export function swapPart(robot, n, id, { paint, may = () => true } = {}) {
+  const ns = swapping(robot, n, id);
+  if (!ns.length) return { robot, ns, why: 'swap' };
+  const why = whyNot({ ...robot, parts: partsOf(robot).filter(p => !ns.includes(p.n)) }, ns.map(() => id));
+  if (why) return { robot, ns: [], why };
+  const def = PARTS.get(id);
+  /** @type {SavedRobot} */
+  let out = {
+    ...robot,
+    parts: robot.parts.map(p => (isObj(p) && ns.includes(p.n) ? { ...p, part: id, paint: paint ? structuredClone(paint) : p.paint } : p)),
+    wires: needsPower(def) || def.power === 'source' ? robot.wires : (robot.wires ?? []).filter(w => !ns.includes(w?.to)),
+  };
+  for (const m of ns) out = replug(out, m, may);
+  return { robot: plugIn(out, ns, may), ns };
+}
+
+// where a part a gift brings along goes on the robot's base: the first of these sockets it has free – behind and
+// beside the brain on the side away from the part fitted (these are for a fitted part on the left or in the middle;
+// mirrored for one on the right), then the middle and the front
+const BRING = ['top-back-right', 'top-back', 'back', 'top-back-left', 'top-front-right', 'top-front-left', 'top', 'right', 'left', 'front'];
+
+/**
+ * True when part n sits on the robot's right side: the first left or right on its way down to the base says so.
+ * @param {SavedRobot} robot
+ * @param {number} n
+ */
+function onRight(robot, n) {
+  const parts = partsOf(robot);
+  for (let p = parts.find(q => q.n === n), hops = 0; Array.isArray(p?.on) && hops < parts.length; p = parts.find(q => q.n === p.on[0]), hops++) {
+    const side = /left|right/.exec(p.on[1]);
+    if (side) return side[0] === 'right';
+  }
+  return false;
+}
+
+/**
+ * His robot with a gift's part `id` fitted for him ("Prófa núna" on the gift's card, KID-REVIEW #4): it takes the place
+ * of the first part of its kind the robot has (swapPart: with its mirror twin), wearing `paint` (as the crate showed it).
+ * A part the gift `brings` along (the Hleðslupakki with the Kraftservó) goes on the base first (BRING) when no battery
+ * on the robot suits the fitted part – so the gift works at full strength at once – and the fitted part plugs into it.
+ * Returns { robot, added: [numbers put on], removed: [numbers taken off] } (a swapped part is both: it leaves, and its
+ * new part arrives under the same number), or null when the robot has no part `id` can take the place of.
+ * @param {SavedRobot} robot
+ * @param {string} id
+ * @param {{ paint?: Paint, brings?: string }} [options]
+ * @returns {{ robot: SavedRobot, added: number[], removed: number[] } | null}
+ */
+export function fitGift(robot, id, { paint, brings } = {}) {
+  const parts = partsOf(robot), old = parts.find(p => canSwap(robot, p.n, id)), def = PARTS.get(id);
+  if (!old) return null;
+  const suits = parts.some(p => PARTS.get(p.part)?.power === 'source' && strengthRank(PARTS.get(p.part).level, def.level) < 2);
+  let out = robot, extra = null;
+  if (brings && needsPower(def) && !suits) {
+    const base = parts[0].n, free = new Set(freeSockets(robot).filter(f => f.n === base).map(f => f.socket));
+    const socket = BRING.map(s => (onRight(robot, old.n) ? otherSide(s) : s)).find(s => free.has(s));
+    const put = socket ? addPart(robot, { part: brings, on: [base, socket] }) : null;
+    if (put && put.n !== null) ({ robot: out, n: extra } = put);
+  }
+  const swapped = swapPart(out, old.n, id, { paint });
+  if (!swapped.ns.length) return null;
+  if (extra === null) return { robot: swapped.robot, added: swapped.ns, removed: swapped.ns };
+  return { robot: plugIn(swapped.robot, [extra]), added: [...swapped.ns, extra], removed: swapped.ns };
 }
 
 /**

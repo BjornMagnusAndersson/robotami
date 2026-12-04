@@ -8,10 +8,15 @@
    gives  what opening it unlocks, each a slot and a key: a paint – slot 'gem' (a coat), 'metal', 'stripe' (a
           pattern) or 'glow' (an eye colour), and the paint's key (src/gfx/paint.js, STRIPES in src/parts/robot.js) –
           or a part: slot 'part' and the part's id (src/parts/). A gift's part comes first: the crate shows
-          it, wearing the gift's paint, and "Prófa núna" opens the build tray on it – or a whole robot: slot
+          it, wearing the gift's paint, and "Prófa núna" fits it on his robot in place of the part of its kind
+          he has (his Servó, his Hjól) – or, when he has none, opens the build tray on it – or a whole robot: slot
           'robot' and a key of READY (src/parts/ready.js), first of all: opening the gift puts a copy of it
           into his garage, the crate shows it, and "Prófa núna" brings it onto the pad
    big    a special gift: the crate glows gold and the show is grander
+   brings a part (id) that comes in the crate along with the gift's part, so it works at
+          full strength at once (the Kraftservó's Hleðslupakki): not locked – he has it
+          already – shown on the card, and fitted with the gift's part by "Prófa núna"
+          when his robot has no battery that suits it (fitGift in src/workshop/edit.js)
 
    Rules (DESIGN.md "Fun extras"): a gift waits from its day on and NEVER
    expires – if he misses days, every gift he hasn't opened waits in the
@@ -40,7 +45,7 @@ export const GIFTS = [
   { id: 'gift-chrome', from: '2026-12-12', gives: [{ slot: 'metal', key: 'chrome' }] },
   { id: 'gift-stardust', from: '2026-12-13', gives: [{ slot: 'gem', key: 'stardust' }] },
   // the strong servo came later to the checker day (D-078): the gift keeps its id and its stripes
-  { id: 'gift-checker', from: '2026-12-14', gives: [{ slot: 'part', key: 'servo-strong' }, { slot: 'stripe', key: 'checker' }] },
+  { id: 'gift-checker', from: '2026-12-14', gives: [{ slot: 'part', key: 'servo-strong' }, { slot: 'stripe', key: 'checker' }], brings: 'power-pack' },
   { id: 'gift-eyes', from: '2026-12-15', gives: [{ slot: 'glow', key: 'red' }, { slot: 'glow', key: 'lime' }, { slot: 'glow', key: 'pink' }, { slot: 'glow', key: 'violet' }] },
   { id: 'gift-cobalt', from: '2026-12-16', gives: [{ slot: 'metal', key: 'cobalt' }] },
   { id: 'gift-opal', from: '2026-12-17', gives: [{ slot: 'gem', key: 'opal' }] },
@@ -114,3 +119,20 @@ export const giftRobot = gift => gift.gives.find(unlock => unlock.slot === 'robo
 
 /** The id of the first part a gift gives, or undefined. */
 export const giftPart = gift => gift.gives.find(unlock => unlock.slot === 'part')?.key;
+
+/**
+ * A part's paint as the gift shows it (in the crate, and on his robot once "Prófa núna" has fitted it): its own paint
+ * with the gift's coat, metal and stripe pattern on it (a pattern keeps the part's stripe colour, or pearl).
+ * @param {{ gives: { slot: string, key: string }[] }} gift
+ * @param {Paint} paint
+ * @returns {Paint}
+ */
+export function giftPaint(gift, paint) {
+  const out = structuredClone(paint);
+  for (const { slot, key } of gift.gives) {
+    if (slot === 'gem') out.main = key;
+    else if (slot === 'metal') out.metal = key;
+    else if (slot === 'stripe') out.stripe = { pattern: key, color: paint.stripe?.color ?? 'pearl' };
+  }
+  return out;
+}
