@@ -152,7 +152,7 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     panel.dataset.robots = robots.length;
     panel.dataset.pad = robots[0].id;
     panel.dataset.bin = recycled.length;
-    panel.querySelector('.gr-count').textContent = `${robots.length} / ${MAX_ROBOTS}`;
+    panel.querySelector('.gr-count').textContent = `${robots.length} / ${Math.max(robots.length, MAX_ROBOTS)}`;   // (a gift robot may take it past the limit)
     binButton.querySelector('b').textContent = recycled.length || '';
     panel.querySelector('.gr-title').textContent = { bases: T.garage.pickBase, bin: T.garage.bin, share: T.garage.code, paste: T.garage.pasteTitle }[view] ?? '';
     if (document.activeElement !== nameField) nameField.value = robots[0].name;
@@ -205,13 +205,13 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     hannes.say('tip', why === 'full' ? 'garageFull' : 'lastRobot', { icon: why === 'full' ? 'garage' : 'robot' });
   }
 
-  /** Add a robot (a new one, a copy, one from a code) to the garage and onto the pad; Hannes says `key`. */
-  function add(robot, key, iconName) {
+  /** Add a robot (a new one, a copy, one from a code) to the garage and onto the pad; Hannes says `key` (pointing at `target`). */
+  function add(robot, key, iconName, target) {
     const done = addRobot(mine(), robot);
     if (done.why) { explain(done.why); return; }
     keep(done.robots);
     view = 'shelf';
-    bring(key, iconName);
+    bring(key, iconName, target);
   }
 
   /** A card on the shelf was tapped: robot i comes onto the pad (one this game can't build: Hannes says why). */
@@ -284,10 +284,13 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     bring('restored', 'star');
   }
 
-  /** A new robot on base part `id` comes onto the pad. */
+  /**
+   * A new robot on base part `id` comes onto the pad – it drives at once, so Hannes points at Prófa (D-104); while the
+   * garage hides Prófa, at Búið, the way to it (his line moves on to Prófa as the garage closes).
+   */
   function make(id) {
-    const robots = mine();
-    add(newRobot(id, { id: freshId(), name: freeName(T.garage.unnamed, names(robots)) }), 'newRobot', 'build');
+    const robots = mine(), test = pointAt(document.getElementById('test'));
+    add(newRobot(id, { id: freshId(), name: freeName(T.garage.unnamed, names(robots)) }), 'newRobot', 'wheel', out => test(out) ?? pointAt(openButton)(out));
   }
 
   /** Make a robot from the share code in the code field (a broken code: Hannes says so, RA-S07 is logged). */
@@ -391,29 +394,22 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
   return /** @satisfies {Sealed} */ ({
     /**
      * A robot that came as a gift joins the garage (named as it came, or 'name 2' when one is called that already):
-     * on the shelf – or, when the garage is full, in the recycle bin (see receive() in garage.js). Saved at once.
-     * Returns where it went: 'garage' or 'bin'.
+     * on the shelf, even a full one (receive() in garage.js). Saved at once.
      * @param {SavedRobot} robot
      */
     receive(robot) {
-      const robots = mine(), done = receive(robots, game.state.recycled, { ...robot, name: freeName(robot.name, names(robots)) });
-      keep(done.robots, done.recycled);
+      const robots = mine();
+      keep(receive(robots, { ...robot, name: freeName(robot.name, names(robots)) }));
       if (open) render();
-      return done.where;
     },
 
     /**
-     * Bring the robot with this id onto the pad, with the assembly show (Hannes says it is his now) – or, when it waits
-     * in the recycle bin because the garage was full, open the bin and let Hannes say why.
+     * Bring the robot with this id onto the pad, with the assembly show (Hannes says it is his now).
      * @param {string} id
      */
     bringOut(id) {
       const i = list().findIndex(r => r.id === id);
-      if (i === 0) return;
-      if (i > 0) { keep(toFront(mine(), i)); bring('giftRobot', 'robot'); return; }
-      if (!open) setOpen(true);
-      go('bin');
-      explain('full');
+      if (i > 0) { keep(toFront(mine(), i)); bring('giftRobot', 'robot'); }
     },
   });
 }

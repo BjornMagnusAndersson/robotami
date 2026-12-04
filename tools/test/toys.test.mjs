@@ -8,6 +8,7 @@ import { LAYOUT } from '../../src/scenes/hall.js';
 import { createWorld, PLANETS, STEP } from '../../src/sim/world.js';
 import { addToys, createGeysir } from '../../src/sim/toys.js';
 import { starterRig } from './rig.mjs';
+import { AIR } from '../../src/scenes/testdrive.js';
 
 const SECOND = Math.round(1 / STEP);
 
@@ -188,6 +189,31 @@ test('the jump ramp throws the robot over its lip, longer on Mars and the Moon, 
   assert.ok(fly.earth > 0 && fly.mars > fly.earth && fly.moon > 2 * fly.earth, `it flies, longer where gravity is weaker: ${JSON.stringify(fly)}`);
   // (about 6 in 10 end on the wheels, measured over 45 spots – before and after the wheel gearboxes)
   assert.ok(upright.earth >= spots.length / 2, `on Earth at least half the jumps end on the wheels (${upright.earth} of ${spots.length})`);
+});
+
+test('on Earth the starter at full speed off the jump ramp gets the big-air moment ("Vá!", D-104) – and lands on its wheels', async () => {
+  // his case: from anywhere on the run-up, full speed ahead at the ramp (the drive button, held); the hall's own rule
+  // for the slow motion – every piece more than AIR.height over what is under it for AIR.ticks steps in a row
+  const spots = [20, 22].flatMap(z => [19.5, 20, 20.5, 21, 21.5, 22, 22.5].map(x => [x, 0.05, z]));
+  let wows = 0, upright = 0;
+  for (const pos of spots) {
+    const rig = await starterRig({ statics: LAYOUT.statics, pos, yaw: Math.PI });
+    rig.bot.drive(1, 0);
+    let air = 0, wow = false;
+    for (let i = 0; i < 6 * SECOND && !(rig.pose().z < -6 && rig.bot.clearance() < 0.05); i++) {
+      rig.w.step();
+      air = rig.bot.clearance() > AIR.height ? air + 1 : 0;
+      wow ||= air >= AIR.ticks;
+    }
+    rig.bot.drive(0, 0);
+    rig.still(3);
+    wows += wow ? 1 : 0;
+    upright += rig.pose().up > 0.9 ? 1 : 0;
+    rig.w.dispose();
+  }
+  console.log(`  big air on Earth from ${wows} of ${spots.length} spots; on its wheels after ${upright}`);
+  assert.ok(wows >= spots.length / 2, 'from most of the run-up it really flies');
+  assert.ok(upright >= spots.length - 1, 'and comes down on its wheels');
 });
 
 test('gravity sets how fast things fall: Earth, Mars and the Moon (½ g t²)', async () => {

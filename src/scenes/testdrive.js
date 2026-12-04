@@ -113,7 +113,7 @@ import { danceMusic } from '../core/music.js';
 import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot, clearSpot } from '../sim/robot.js';
-import { createLimbs, hanging, strain, tooWeak, STRAIN } from '../sim/limbs.js';
+import { createLimbs, hanging, strain, tooWeak, armButton, STRAIN } from '../sim/limbs.js';
 import { lean, leanWhy, LEAN } from '../sim/lean.js';
 import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
@@ -125,7 +125,7 @@ import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
 import { createRunner } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
-import { createRobotLights } from '../gfx/eyeglow.js';
+import { createRobotLights, DIM } from '../gfx/eyeglow.js';
 import { createServoGlow } from '../gfx/servoglow.js';
 import { createGadgets } from '../gfx/gadgets.js';
 import { createAim } from '../gfx/aim.js';
@@ -154,7 +154,6 @@ const WHY = { after: 120, again: 1800 };
 // too heavy: while it strains the arm rattles every `rattle` steps and shakes this far (units) this many times a second
 const HEAVY = { rattle: 60, shake: 0.04, hz: 14 };
 const SAG_TICKS = 30;                                // a part works badly on its power for this many steps (½ s): Hannes says so
-const DIM = { sag: 0.45, out: 0.12 };                // the robot's lights: this bright while the power sags or is tired / while no source gives any
 // what Hannes says when the power model reports something (src/sim/power.js events): the line, its level and icon
 const POWER_SAYS = {
   trip: { key: 'powerFuse', why: 'powerFuseWhy', level: 'overload', icon: 'bolt' },
@@ -411,7 +410,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       const creep = grab.creep ? GRAB.creep : 1;                         // he aims at a toy: he creeps
       drive(input.forward * creep, input.turn * HAND_SPIN * creep, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
-      const there = !!input.arm && reach('arm', input.arm > 0 ? 0 : Infinity, servos[servo]?.key ?? null);   // up or all the way down
+      const there = !!input.arm && reach('arm', armButton(input.arm), servos[servo]?.key ?? null);   // up, or down to the floor
       state.held = there && on(servos[servo]?.n) ? state.held + 1 : 0;
       if (state.held === HELD_TICKS) diary.note('armLimit', input.arm > 0 ? 'up' : 'down');
       if (input.claw) reach('claw', input.claw > 0 ? Infinity : 0);                   // open or closed
@@ -846,10 +845,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /**
    * Every drawn frame: the power meters (energy, what is asked of each source – or how long its fuse still rests), and
-   * the robot's own lights, dim while the power sags or a source is tired, and almost dark while no source gives any.
+   * the robot's own lights, dim while the power sags or a source is tired, and almost dark while no source gives any
+   * (or it has none at all).
    */
   function meters() {
-    let live = power.sources.length === 0, dim = false;
+    let live = false, dim = false;
     for (let i = 0; i < power.sources.length; i++) {
       const s = power.sources[i], over = s.load > s.capacity;
       live ||= s.live; dim ||= over || s.tired;

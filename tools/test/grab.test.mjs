@@ -20,7 +20,7 @@ import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
-import { createLimbs, strain, STRAIN } from '../../src/sim/limbs.js';
+import { createLimbs, strain, armButton, STRAIN } from '../../src/sim/limbs.js';
 import { createGrab, GRAB } from '../../src/sim/grab.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { BUILDS } from '../builds.mjs';
@@ -163,6 +163,34 @@ test('aiming by eye with the starter robot as it comes: creeping up to a pin, "c
   assert.equal(misled, 0, '"close now" always catches');
   assert.equal(kept, caught, 'every caught pin stays held while he drives and turns');
   assert.ok(kept >= aloneKept, 'and the help never holds fewer than physics alone');
+});
+
+test('the arm-down button stops at the floor (D-104): held longer than needed, the claw waits just over the floor, the robot level, and driving in to a pin catches it', async () => {
+  // his case: he holds arm-down 3 s (longer than it takes), opens the claw, drives at a pin he lined up roughly (dx off
+  // to the side) until the ring says "close now" (at most 4 s), closes and lifts – the button as it is now and as it was
+  // (all the way down, pressing into the floor)
+  const sides = [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45], counts = {};
+  for (const [name, down] of [['floor', armButton(-1)], ['all the way', Infinity]]) {
+    let caught = 0, level = true, clear = true;
+    for (const dx of sides) {
+      const r = await rig(starterRobot());
+      r.run(3, () => { r.limbs.reach('arm', down, r.shoulder.key); r.limbs.reach('claw', Infinity); });
+      level &&= r.up() > 0.999;
+      clear &&= r.grab.tools[0].at.y - r.grab.tools[0].ground > 0.5;
+      const at = r.grab.tools[0].at, toy = r.add('pin', [at.x + dx, HALF.pin, at.z + 3]);
+      r.run(0.5);
+      for (let i = 0; i < 240 && !r.grab.ready; i++) r.run(STEP, () => { r.limbs.reach('arm', down, r.shoulder.key); r.bot.drive(r.grab.creep ? GRAB.creep : 1, 0); });
+      r.bot.drive(0, 0);
+      r.run(0.3);
+      if (closeAndLift(r, toy, HALF.pin)) caught++;
+      r.w.dispose();
+    }
+    counts[name] = { caught, level, clear };
+  }
+  console.log(`  pins caught of ${sides.length}: arm down to the floor ${counts.floor.caught}, all the way down ${counts['all the way'].caught}`);
+  assert.ok(counts.floor.level && counts.floor.clear, 'held down, the robot stands level and the claw stays clear of the floor');
+  assert.ok(counts.floor.caught >= sides.length - 1, 'nearly every pin is caught');
+  assert.ok(counts.floor.caught > counts['all the way'].caught, 'more than when the arm pressed on into the floor');
 });
 
 test('his wrist robot: a lying pin it picks up stays in the claw through everything he does with it (B-041)', async () => {

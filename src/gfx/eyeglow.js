@@ -8,7 +8,9 @@
    part that uses power shine as well as that part gets power
    (src/sim/power.js): dimmer when it sags, dark with no wire or while
    its source rests. The lights of a part that needs no wire (the
-   brain, an antenna) go dim when the robot's power as a whole sags.
+   brain, an antenna) go dim when the robot's power as a whole sags,
+   and almost dark on a robot with no battery at all – in the hall and
+   on the workshop's pad alike (D-104: a hint he sees without reading).
    Glow materials are shared by every robot (src/gfx/paint.js), so this
    robot gets its own copies, one for each part's lights; changing
    their colour or brightness afterwards is only a number for the GPU
@@ -20,9 +22,10 @@ import { needsPower } from '../sim/power.js';
 /** The names of a robot's lights (its parts name them): they stay meshes of their own when it is built. */
 export const LIGHTS = ['eyes', 'coreRing', 'antennaTip', 'lightBar', 'lamp', 'eyeScreen'];
 const DARK = 0.03;                                         // how much of its glow a lamp without power keeps (a faint ember)
+export const DIM = { sag: 0.45, out: 0.12 };               // the brain's lights: this bright while the power sags or is tired / while no source gives any
 
 /**
- * Give a built robot (from buildRobot) its own lights. Returns { set(color), power(gains), dim(share), dispose() }:
+ * Give a built robot (from buildRobot) its own lights. Returns { set(color), power(gains), dim(share), out(), dispose() }:
  * color = a gem colour key (GEMS in src/gfx/paint.js) or null for the colour it was built with; set() returns false for
  * an unknown colour. A robot without lights still answers, nothing shows.
  * @param {Built} built
@@ -60,6 +63,8 @@ export function createRobotLights(built) {
     },
     /** The lights of the parts that need no wire (the brain's) shine with this share (0–1) of their own brightness. */
     dim(share) { for (const lamp of lamps) if (!lamp.wired) lamp.material.emissiveIntensity = lamp.strength * share; },
+    /** No power source on the robot (the workshop's pad, where no power model runs): every light almost dark. */
+    out() { for (const lamp of lamps) lamp.material.emissiveIntensity = lamp.strength * (lamp.wired ? DARK : DIM.out); },
     /** The robot is gone: free its own copies of the glow materials. */
     dispose() { for (const lamp of lamps) lamp.material.dispose(); },
   };

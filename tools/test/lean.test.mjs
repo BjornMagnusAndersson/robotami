@@ -206,7 +206,7 @@ test('quiet when nothing is wrong: robots driven hard, the short arm with a pin,
   found.push(`short arm + pin ${pin.most}`);
   assert.deepEqual(pin.said, [], 'the short arm with a pin: nothing to say');
   pin.w.dispose();
-  // over the ramp hill (x 9 to 17, z 9 → −17) and the jump ramp (x 17.5 to 24.5, up to z 0, steeply down behind):
+  // over the ramp hill (x 9 to 17, z 9 → −17) and the jump ramp (x 17.5 to 24.5, up to z 0.4, steeply down behind):
   // – fast it flies off the lip (in the air is not leaning). (Slower, the starter tips over the lip's steep back: a
   // real fall, and Hannes may say so.)
   for (const [name, x, speed] of [['hill', 13, 0.6], ['hill at full speed', 13, 1], ['jump ramp at full speed', 21, 1]]) {

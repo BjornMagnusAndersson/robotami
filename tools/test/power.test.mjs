@@ -21,7 +21,7 @@ import { createLimbs } from '../../src/sim/limbs.js';
 import { createBoosters } from '../../src/sim/boost.js';
 import { createPower, heatOf, needsBattery, POWER } from '../../src/sim/power.js';
 import { newRobot } from '../../src/workshop/garage.js';
-import { addPart } from '../../src/workshop/edit.js';
+import { addPart, swapPart, fitGift } from '../../src/workshop/edit.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 import { ROBOTS } from './robots.mjs';
 
@@ -45,8 +45,8 @@ function run(power, steps, busy = []) {
 const AA = PARTS.get('power-aa');
 
 test('capacity: within it everything works fully; over it everything on that source sags; nothing asked, nothing sags', () => {
-  // a battery box (5) feeding a 4-wheeler (3) and two big wheels (2 + 2)
-  const power = createPower(robotOf(['power-aa'], ['chassis-car4', 'mover-wheel-big', 'mover-wheel-big'], [[1, 2], [1, 3], [1, 4]]));
+  // a battery box (5) feeding a 4-wheeler (3) and two flippers (2 + 2)
+  const power = createPower(robotOf(['power-aa'], ['chassis-car4', 'flipper', 'flipper'], [[1, 2], [1, 3], [1, 4]]));
   assert.deepEqual([...power.gains.values()], [1, 1, 1], 'standing still: ready');
   run(power, 5, [2, 3]);
   assert.equal(power.sources[0].load, 5, '3 + 2 = 5: all it can give');
@@ -64,7 +64,7 @@ test('capacity: within it everything works fully; over it everything on that sou
 });
 
 test('capacity: far over it for half a second the fuse rests, for three seconds, and comes back by itself', () => {
-  const power = createPower(robotOf(['power-aa'], ['chassis-car4', 'mover-wheel-big', 'mover-wheel-big', 'servo-disk'], [[1, 2], [1, 3], [1, 4], [1, 5]]));
+  const power = createPower(robotOf(['power-aa'], ['chassis-car4', 'flipper', 'flipper', 'servo-disk'], [[1, 2], [1, 3], [1, 4], [1, 5]]));
   const all = [2, 3, 4, 5];                                // 3 + 2 + 2 + 1 = 8 > 1.5 × 5
   assert.deepEqual(run(power, POWER.tripTicks - 1, all), [], 'a short spike trips nothing');
   assert.ok(power.gains.get(2) > 0 && power.gains.get(2) < 0.5, 'it sags hard meanwhile');
@@ -79,7 +79,7 @@ test('capacity: far over it for half a second the fuse rests, for three seconds,
   assert.ok(power.gains.get(2) > 0, 'it works again');
   assert.deepEqual(run(power, POWER.tripTicks, all).slice(-1), ['trip 1'], 'still far too much: it trips again');
   // a power pack (8) carries the same robot
-  const pack = createPower(robotOf(['power-pack'], ['chassis-car4', 'mover-wheel-big', 'mover-wheel-big', 'servo-disk'], [[1, 2], [1, 3], [1, 4], [1, 5]]));
+  const pack = createPower(robotOf(['power-pack'], ['chassis-car4', 'flipper', 'flipper', 'servo-disk'], [[1, 2], [1, 3], [1, 4], [1, 5]]));
   assert.deepEqual(run(pack, 600, all), []);
   assert.deepEqual([...pack.gains.values()], [1, 1, 1, 1]);
 });
@@ -178,13 +178,38 @@ test('strength: two steps too strong is turbo while it warms up, then it runs ho
   assert.deepEqual(run(createPower(robotOf(['power-pack'], ['servo-disk'], [[1, 2]])), 2000, [2]), []);
 });
 
+test('in physics: weak power slows a servo but never cuts its force (D-104) – a máttlaus Kraftservó holds its arm and claw out as firmly as a fitted one', async () => {
+  /** The arm held out at place 1 (on the way down) for 2 s with the power model on: how far the load pulls it below that, and the servo's state. */
+  async function holdOut(data) {
+    const w = await createWorld();
+    w.addFloor(400, 400);
+    const built = buildRobot(data, () => {}), bot = addRobot(w, built, { pos: [0, 0.05, 0] });
+    const limbs = createLimbs(bot, built, STEP), power = createPower(built.robot), [shoulder] = limbs.joints.arm;
+    bot.power(power.gains);
+    let state = '';
+    for (let i = 0; i < 2 / STEP; i++) {
+      limbs.reach('arm', 1, shoulder.key);
+      if (power.step(bot.work)) bot.power(power.gains);
+      if (bot.work(shoulder.n)) state = power.users.find(u => u.n === shoulder.n).state;
+      w.step();
+    }
+    const out = { behind: limbs.behind(shoulder.key), state };
+    w.dispose();
+    return out;
+  }
+  const [weak, fitted] = [await holdOut(swapPart(starterRobot(), 4, 'servo-strong').robot), await holdOut(fitGift(starterRobot(), 'servo-strong', { brings: 'power-pack' }).robot)];
+  console.log(`  held out: on the battery box (${weak.state}) ${weak.behind.toFixed(4)} rad below, on its pack (${fitted.state}) ${fitted.behind.toFixed(4)}`);
+  assert.deepEqual([weak.state, fitted.state], ['weak', 'ok']);
+  assert.ok(Math.abs(weak.behind - fitted.behind) < 0.005, 'the same hold: weak power is slower, not floppier');
+});
+
 test('two sources: a part on both asks each for half and takes the stronger strength; a second battery ends the sag', () => {
-  const one = createPower(robotOf(['power-aa'], ['chassis-car3', 'mover-wheel-big', 'mover-wheel-big'], [[1, 2], [1, 3], [1, 4]]));
+  const one = createPower(robotOf(['power-aa'], ['chassis-car3', 'flipper', 'flipper'], [[1, 2], [1, 3], [1, 4]]));
   run(one, 60, [2, 3, 4]);
   assert.ok(Math.abs(one.gains.get(2) - (5 / 6) ** POWER.sag) < 1e-9, '2 + 2 + 2 = 6 on one box: sag');
-  const two = createPower(robotOf(['power-aa', 'power-aa'], ['chassis-car3', 'mover-wheel-big', 'mover-wheel-big'], [[1, 3], [2, 4], [2, 5]]));
+  const two = createPower(robotOf(['power-aa', 'power-aa'], ['chassis-car3', 'flipper', 'flipper'], [[1, 3], [2, 4], [2, 5]]));
   run(two, 60, [3, 4, 5]);
-  assert.deepEqual([...two.gains.values()], [1, 1, 1], 'the big wheels on their own box: no sag');
+  assert.deepEqual([...two.gains.values()], [1, 1, 1], 'the flippers on their own box: no sag');
   assert.deepEqual(two.sources.map(s => s.load), [2, 4]);
   const shared = createPower(robotOf(['power-aa', 'power-pack'], ['servo-strong'], [[1, 3], [2, 3]]));
   run(shared, 10, [3]);
@@ -252,7 +277,7 @@ test('a robot needs a battery when a part uses power and it has no power source 
 });
 
 test('the burst block gives a great deal at once for a moment, then fills up again in seconds', () => {
-  const power = createPower(robotOf(['power-burst'], ['flipper', 'chassis-car4', 'mover-wheel-big', 'mover-wheel-big'], [[1, 2], [1, 3], [1, 4], [1, 5]]));
+  const power = createPower(robotOf(['power-burst'], ['flipper', 'chassis-car4', 'flipper', 'flipper'], [[1, 2], [1, 3], [1, 4], [1, 5]]));
   const all = [2, 3, 4, 5], lasts = PARTS.get('power-burst').energy * POWER.orka / 9;    // 2 + 3 + 2 + 2 = 9 bolts: 8 steps
   assert.deepEqual(run(power, lasts - 1, all), [], 'nine bolts at once: no sag, no fuse');
   assert.ok(run(power, 2, all).includes('empty 1'));
@@ -264,7 +289,7 @@ test('the burst block gives a great deal at once for a moment, then fills up aga
 test('the same steps give the same result, and a step makes nothing new when nothing happens', () => {
   /** Play a fixed script and return everything the model holds. */
   const play = () => {
-    const power = createPower(robotOf(['power-aa', 'power-lightning'], ['chassis-car4', 'mover-wheel-big', 'mover-wheel-big', 'servo-disk'], [[1, 3], [1, 4], [1, 5], [2, 6]]));
+    const power = createPower(robotOf(['power-aa', 'power-lightning'], ['chassis-car4', 'flipper', 'flipper', 'servo-disk'], [[1, 3], [1, 4], [1, 5], [2, 6]]));
     const log = [];
     for (let i = 0; i < 3000; i++) {
       power.step(n => ((i >> n) & 1 ? 1 : (i % 7) / 7));

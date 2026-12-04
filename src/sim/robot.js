@@ -43,7 +43,8 @@
    gets (src/sim/power.js: 0 = no power, 1 = fully, in between = weak
    or sagging, more = turbo); a wheel without power holds still and a
    servo without power stays where it is; on less power they are
-   slower. work(n) tells the power model how hard part n works now;
+   slower, but a servo holds as hard as ever (its force never drops:
+   one rule fewer, D-104). work(n) tells the power model how hard part n works now;
    a part that works without a motor of its own says so with busy()
    (a booster while it blows; a bubble blower blows all the time).
    Flying: lift(speed) throws the whole robot upwards (the test hall's

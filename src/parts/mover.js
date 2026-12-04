@@ -256,8 +256,9 @@ function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, lug
 
 looseWheel({ id: 'mover-wheel', mass: 0.2, wheelMass: 0.3, level: 1, draw: 1, r: 0.9, w: 0.7, treads: 10,
   paint: { main: 'amber', metal: 'gunmetal', stripe: null } });
-// the big wheel: the same motor turning a bigger wheel – faster at the top, but it pushes weaker and speeds up gently
-looseWheel({ id: 'mover-wheel-big', mass: 0.3, wheelMass: 0.6, level: 1, draw: 2, r: 1.3, w: 0.9, treads: 14,
+// the big wheel: the same motor turning a bigger wheel – faster at the top, but it pushes weaker and speeds up gently;
+// the same motor asks for the same power as a Hjól (draw 1, D-104)
+looseWheel({ id: 'mover-wheel-big', mass: 0.3, wheelMass: 0.6, level: 1, draw: 1, r: 1.3, w: 0.9, treads: 14,
   spoked: true, paint: { main: 'ruby', metal: 'steel', stripe: null } });
 // Tröllahjól (the monster wheel, a gift part): huge and knobbly with a stronger motor (1.5 × the torque, so it asks for
 // 1.5 × the power) – the fastest of the loose wheels (its size), it pushes more than a Stórhjól but less than a Hjól,

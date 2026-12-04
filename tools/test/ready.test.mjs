@@ -99,9 +99,9 @@ test('the battery that suits it: the same ⚡ first, then one with room for it; 
   assert.deepEqual(strong.robot.wires.at(-1), { from: pack, to: strong.n }, 'a Kraftservó (⚡2) on the Hleðslupakki');
   const servo = add(strong.robot, 'servo-disk', 1, 'left');
   assert.deepEqual(servo.robot.wires.at(-1), { from: 3, to: servo.n }, 'a Servó (⚡1) on the battery box');
-  // two battery boxes: the first is full (the starter draws 4 of its 5), so a Stórhjól (draws 2) goes on the second
+  // two battery boxes: the first is full (the starter draws 4 of its 5), so a Tröllahjól (draws 1.5) goes on the second
   ({ robot } = add(starterRobot(), 'power-aa', 1, 'top-back-left'));
-  const second = robot.parts.at(-1).n, wheel = add(robot, 'mover-wheel-big', 1);
+  const second = robot.parts.at(-1).n, wheel = add(robot, 'mover-wheel-monster', 1);
   assert.deepEqual(wheel.robot.wires.at(-1), { from: second, to: wheel.n }, 'the one with room');
   // a mirrored servo plugs into the same battery as the one it copies; one with no wire is plugged in all the same
   const bare = { ...servo.robot, wires: servo.robot.wires.filter(w => w.to !== servo.n) };

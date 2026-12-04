@@ -40,6 +40,8 @@ import { drawBlueprints } from '../gfx/blueprint.js';
 import { createDust } from '../gfx/dust.js';
 import { createSmoke } from '../gfx/smoke.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
+import { createRobotLights } from '../gfx/eyeglow.js';
+import { hasBattery } from '../sim/power.js';
 import { reachBelow } from '../sim/robot.js';
 import '../parts/index.js';
 import { shopProps, noShadow } from './shop-props.js';
@@ -223,17 +225,22 @@ export async function createShop(renderer, onStep = undefined) {
   turntable.rotation.y = FACE;
   turntable.add(at(cylinder(PAD.turntable, 0.3, deck(), 96), 0, 0.15, 0));
   let eyes = null, tips = [];                        // the robot's eyes, if it has a brain, and its antenna tips (Ofurheili has two)
+  let lights = null;                                 // its own lights (src/gfx/eyeglow.js)
 
   /**
    * Put a robot (saved robot data) on the turntable, replacing the one there (an assembly show still playing is
    * ended first); problems go to the error log. A robot that reaches below its base (an arm pointing down past the
-   * wheels) is lifted by that much, so it stands on the turntable instead of sinking into it.
+   * wheels) is lifted by that much, so it stands on the turntable instead of sinking into it. A robot with no battery
+   * at all shows it with its lights almost dark (D-104).
    * Returns what buildRobot() made: { robot (the cleaned data), group, parts, bodies }.
    */
   function showRobot(data) {
     stage.finish();
     for (const old of turntable.children.slice(1)) disposeRobot(old);
+    lights?.dispose();
     const built = buildRobot(data, RA.report);
+    lights = createRobotLights(built);
+    if (!hasBattery(built.robot)) lights.out();
     built.group.position.y = 0.3 + reachBelow(built);  // the turntable's top
     turntable.add(built.group);
     eyes = built.group.getObjectByName('eyes') ?? null;

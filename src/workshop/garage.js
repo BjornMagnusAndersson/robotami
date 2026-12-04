@@ -8,8 +8,9 @@
    robots[0]) and `recycled` (the bin: the last BIN_SIZE robots thrown
    away, newest first). Limits (DESIGN.md "Limits"): at most
    MAX_ROBOTS robots in the garage – checked here, where robots are
-   added, so a robot is never added only to vanish later; the last
-   robot can't be thrown away.
+   added, so a robot is never added only to vanish later; a robot that
+   comes as a gift joins even a full garage (a gift is never lost,
+   D-104); the last robot can't be thrown away.
    Plain data in, plain data out (the robot format is in
    src/parts/robot.js); nothing here draws or saves, so it is all
    unit-tested.
@@ -142,17 +143,13 @@ export const addRobot = (robots, robot) => (robots.length >= MAX_ROBOTS ? { why:
 
 /**
  * A robot that came as a gift joins the garage: on the shelf after the others (the robot on the pad stays where it
- * is). When the garage is full it waits at the front of the recycle bin instead, to be fetched once there is room (the
- * bin keeps its last BIN_SIZE, as always). Returns { robots, recycled, where: 'garage' | 'bin' }.
+ * is) – also past MAX_ROBOTS when the garage is full (D-104: a gift is never lost; the bin would let it go). Returns
+ * the new list.
  * @param {SavedRobot[]} robots
- * @param {SavedRobot[]} recycled
  * @param {SavedRobot} robot
- * @returns {{ robots: SavedRobot[], recycled: SavedRobot[], where: 'garage' | 'bin' }}
+ * @returns {SavedRobot[]}
  */
-export function receive(robots, recycled, robot) {
-  if (robots.length < MAX_ROBOTS) return { robots: [...robots, robot], recycled, where: 'garage' };
-  return { robots, recycled: [robot, ...recycled].slice(0, BIN_SIZE), where: 'bin' };
-}
+export const receive = (robots, robot) => [...robots, robot];
 
 /**
  * Throw robot i into the recycle bin (newest first; only the last BIN_SIZE stay). Returns { robots, recycled } – or

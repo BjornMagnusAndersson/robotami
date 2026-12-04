@@ -440,6 +440,28 @@ function onRight(robot, n) {
 }
 
 /**
+ * A pair of gift wheels `id` for a robot with no wheel to swap – the ready cars, whose wheels are part of their body
+ * (D-104: the 19 Dec Tröllahjól on the starter is a wow, never a project): one on the base's left socket, its mirror
+ * image on the right, in `paint`, plugged in as any new wheel. Only when both sockets are free and the wheels reach the
+ * floor from there (on the starter's car they lift its nose and drive along with its own wheels; the 4-wheeler's
+ * sockets are up on its armour, so it gets the tray as before). Returns what fitGift returns, or null.
+ * @param {SavedRobot} robot
+ * @param {string} id
+ * @param {Paint} [paint]
+ * @returns {{ robot: SavedRobot, added: number[], removed: number[] } | null}
+ */
+function sidePair(robot, id, paint) {
+  const base = partsOf(robot)[0], def = PARTS.get(id);
+  const socket = PARTS.get(base?.part)?.sockets.find(s => s.id === 'left');
+  if (!socket || socket.pos[1] > Object.values(def.links).find(isWheel).collider[0].r) return null;
+  const put = addPart(robot, { part: id, on: [base.n, 'left'], paint });
+  const pair = put.n === null ? null : mirrorPart(put.robot, put.n);
+  if (!pair?.ns.length) return null;
+  const ns = [put.n, ...pair.ns];
+  return { robot: plugIn(pair.robot, ns), added: ns, removed: [] };
+}
+
+/**
  * His robot with a gift's part `id` fitted for him ("Prófa núna" on the gift's card, KID-REVIEW #4): it takes the place
  * of the first part of its kind the robot has (swapPart: with its mirror twin), wearing `paint` (as the crate showed it).
  * A part the gift `brings` along (the Hleðslupakki with the Kraftservó) goes on first when no battery on the robot
@@ -447,7 +469,8 @@ function onRight(robot, n) {
  * the fitted part's other shoulder (the starter's other brain ear: a counterweight, its cable over the head clear of
  * the face) or, when that is taken, on the base (BRING).
  * Returns { robot, added: [numbers put on], removed: [numbers taken off] } (a swapped part is both: it leaves, and its
- * new part arrives under the same number), or null when the robot has no part `id` can take the place of.
+ * new part arrives under the same number), or null when the robot has no part `id` can take the place of (wheels with
+ * no wheel to swap go on its sides instead: sidePair).
  * @param {SavedRobot} robot
  * @param {string} id
  * @param {{ paint?: Paint, brings?: string }} [options]
@@ -455,7 +478,7 @@ function onRight(robot, n) {
  */
 export function fitGift(robot, id, { paint, brings } = {}) {
   const parts = partsOf(robot), old = parts.find(p => canSwap(robot, p.n, id)), def = PARTS.get(id);
-  if (!old) return null;
+  if (!old) return kindOf(def) === 'wheel' ? sidePair(robot, id, paint) : null;
   const suits = parts.some(p => PARTS.get(p.part)?.power === 'source' && strengthRank(PARTS.get(p.part).level, def.level) < 2);
   let out = robot, extra = null;
   if (brings && needsPower(def) && !suits) {
