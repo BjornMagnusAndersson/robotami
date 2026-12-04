@@ -26,7 +26,7 @@ import { createAllow } from '../../src/learn/allow.js';
 import { createRng } from '../../src/core/rng.js';
 import { randomRobot, cleanFindings } from '../fuzz.mjs';
 import { cleanRobot } from '../../src/parts/robot.js';
-import { driveFindings, wireFindings } from '../validate.mjs';
+import { driveFindings, wireFindings, cableFindings } from '../validate.mjs';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 
 /** Building must not report anything. */
@@ -112,12 +112,14 @@ test('14 Dec: "Prófa núna" swaps the starter\'s Servó for the Kraftservó whe
   assert.deepEqual(robot.parts.map(p => p.part), [...before.parts.map(p => (p.n === 4 ? 'servo-strong' : p.part)), 'power-pack'], 'parts = the old ones (the Servó now a Kraftservó) + a Hleðslupakki');
   assert.deepEqual(robot.parts.slice(0, 6).map(p => [p.n, p.on, p.turn]), before.parts.map(p => [p.n, p.on, p.turn]), 'every part where it was: arm and claw still on the servo');
   const pack = robot.parts.at(-1);
-  assert.deepEqual(pack.on, [1, 'top-back-right'], 'the pack behind the brain, on the side away from the arm');
+  assert.deepEqual(pack.on, [2, 'right'], "the pack on the brain's other ear: a counterweight to the arm");
   assert.deepEqual(robot.parts[3].paint, giftPaint(checker, PARTS.get('servo-strong').paint), 'the Kraftservó as the crate showed it (checker stripes)');
   assert.deepEqual(robot.wires, [{ from: 3, to: 1 }, { from: 3, to: 6 }, { from: pack.n, to: 4 }], 'the car and claw stay on the battery box; the Kraftservó is on the pack');
   assert.deepEqual([added, removed], [[4, pack.n], [4]], 'the show: the Servó flies off, the Kraftservó and the pack fly in');
   assert.deepEqual(wireFindings(robot, PARTS.get), [], 'its cables are sensible');
-  assert.notEqual(balanceOf(buildRobot(robot, strict)).worst.verdict, 'red', 'it does not tip');
+  const balance = balanceOf(buildRobot(robot, strict));
+  assert.deepEqual([balance.verdict, balance.worst.verdict], ['green', 'green'], 'it stands as steady as before (the weight view stays green)');
+  assert.deepEqual(cableFindings(buildRobot(robot, strict)), [], 'its new cable runs clear of the robot');
   const power = createPower(robot);
   power.step(() => 0);
   assert.ok(power.users.every(u => u.state !== 'off' && u.state !== 'weak'), `everything works fully (${power.users.map(u => `${u.n}:${u.state}`)})`);

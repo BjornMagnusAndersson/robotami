@@ -373,10 +373,11 @@ export function swapPart(robot, n, id, { paint, may = () => true } = {}) {
   return { robot: plugIn(out, ns, may), ns };
 }
 
-// where a part a gift brings along goes on the robot's base: the first of these sockets it has free – behind and
-// beside the brain on the side away from the part fitted (these are for a fitted part on the left or in the middle;
-// mirrored for one on the right), then the middle and the front
-const BRING = ['top-back-right', 'top-back', 'back', 'top-back-left', 'top-front-right', 'top-front-left', 'top', 'right', 'left', 'front'];
+// where a part a gift brings along goes when the other shoulder is taken (see fitGift): the first of these sockets
+// of the robot's base it has free – on top, behind the brain and away from the part fitted, then the front, the
+// sides last (a heavy part on a side hangs low). These are for a fitted part on the left or in the middle; mirrored
+// for one on the right.
+const BRING = ['top-back-right', 'top-back', 'back', 'top-back-left', 'top-front-right', 'top-front-left', 'top', 'front', 'right', 'left'];
 
 /**
  * True when part n sits on the robot's right side: the first left or right on its way down to the base says so.
@@ -395,8 +396,10 @@ function onRight(robot, n) {
 /**
  * His robot with a gift's part `id` fitted for him ("Prófa núna" on the gift's card, KID-REVIEW #4): it takes the place
  * of the first part of its kind the robot has (swapPart: with its mirror twin), wearing `paint` (as the crate showed it).
- * A part the gift `brings` along (the Hleðslupakki with the Kraftservó) goes on the base first (BRING) when no battery
- * on the robot suits the fitted part – so the gift works at full strength at once – and the fitted part plugs into it.
+ * A part the gift `brings` along (the Hleðslupakki with the Kraftservó) goes on first when no battery on the robot
+ * suits the fitted part – so the gift works at full strength at once – and the fitted part plugs into it. It goes on
+ * the fitted part's other shoulder (the starter's other brain ear: a counterweight, its cable over the head clear of
+ * the face) or, when that is taken, on the base (BRING).
  * Returns { robot, added: [numbers put on], removed: [numbers taken off] } (a swapped part is both: it leaves, and its
  * new part arrives under the same number), or null when the robot has no part `id` can take the place of.
  * @param {SavedRobot} robot
@@ -410,9 +413,11 @@ export function fitGift(robot, id, { paint, brings } = {}) {
   const suits = parts.some(p => PARTS.get(p.part)?.power === 'source' && strengthRank(PARTS.get(p.part).level, def.level) < 2);
   let out = robot, extra = null;
   if (brings && needsPower(def) && !suits) {
-    const base = parts[0].n, free = new Set(freeSockets(robot).filter(f => f.n === base).map(f => f.socket));
-    const socket = BRING.map(s => (onRight(robot, old.n) ? otherSide(s) : s)).find(s => free.has(s));
-    const put = socket ? addPart(robot, { part: brings, on: [base, socket] }) : null;
+    const free = new Set(freeSockets(robot).map(f => `${f.n}:${f.socket}`)), base = parts[0].n;
+    const across = Array.isArray(old.on) ? [`${old.on[0]}:${otherSide(old.on[1])}`] : [];
+    const spots = [...across, ...BRING.map(s => `${base}:${onRight(robot, old.n) ? otherSide(s) : s}`)];
+    const spot = spots.find(s => free.has(s))?.split(':');
+    const put = spot ? addPart(robot, { part: brings, on: [Number(spot[0]), spot[1]] }) : null;
     if (put && put.n !== null) ({ robot: out, n: extra } = put);
   }
   const swapped = swapPart(out, old.n, id, { paint });

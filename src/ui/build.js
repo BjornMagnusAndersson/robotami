@@ -737,8 +737,8 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     /**
      * Fit a gift's part `id` on his robot for him ("Prófa núna" on the gift's card, KID-REVIEW #4: fitGift in edit.js) –
      * in place of the part of its kind he has, wearing `paint` (as in the crate), with the part the gift `brings` – with
-     * the assembly show: the old part flies off, the new one flies in under what sat on it, the cables lay themselves;
-     * then Hannes says it is on and points at Prófa. False when it can't (no part of its kind on his robot, or the
+     * the assembly show, the turntable holding the robot towards him: the old part flies off, the new one flies in under
+     * what sat on it, the cables lay themselves; then Hannes says it is on and points at Prófa. False when it can't (no part of its kind on his robot, or the
      * lesson gate holds it): nothing happens then.
      * @param {string} id
      * @param {Paint} paint
@@ -748,10 +748,15 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
       const fitted = fitGift(bench.robot, id, { paint, brings });
       if (!fitted) return false;
       skip();
+      shop.turn(false);                    // the turntable holds still, the robot facing him, while the arms work
       show = bench.change(fitted.robot, {
         removed: fitted.removed, added: fitted.added,
-        onDone: () => hannes.say('success', 'giftFitted', { icon: 'wheel', target: pointAt(document.getElementById('test')) }),
+        onDone: () => {
+          if (!modes.now) shop.turn(true);
+          hannes.say('success', 'giftFitted', { icon: 'wheel', target: pointAt(document.getElementById('test')) });
+        },
       });
+      if (!show && !modes.now) shop.turn(true);
       return show !== null;
     },
     /**

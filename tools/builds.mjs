@@ -3,7 +3,9 @@
    tools/test/tools.test.mjs) and the contact sheet (`npm run parts -- builds`). A fresh copy every call. */
 import { READY } from '../src/parts/ready.js';
 import { starterRobot } from '../src/parts/starter.js';
-import { lend } from '../src/workshop/edit.js';
+import { lend, fitGift } from '../src/workshop/edit.js';
+import { GIFTS, giftPaint } from '../src/rewards/gifts.js';
+import { PARTS } from '../src/parts/registry.js';
 
 /** A brain on `on` and a battery box on `power` of part 1, the battery wired to every part numbered in `wired`. */
 function kit(parts, { brain, power, wired }) {
@@ -223,6 +225,14 @@ export const BUILDS = {
     ],
     wires: [1, 4, 6].map(to => ({ from: 3, to })),
   }),
+  /**
+   * The starter robot on the 14 Dec gift's day, after "Prófa núna": the Kraftservó in its Servó's place (in the crate's
+   * checker stripes), arm and claw on it, and the Hleðslupakki the gift brings, fitted and wired to it (fitGift).
+   */
+  giftArm: () => {
+    const gift = GIFTS.find(g => g.id === 'gift-checker');
+    return { ...fitGift(starterRobot(), 'servo-strong', { paint: giftPaint(gift, PARTS.get('servo-strong').paint), brings: gift.brings }).robot, id: 'gift-arm' };
+  },
   /** A party car (two gift parts): a box on four Hjól with a Ljósaborði across its front and a Sápukúlublásari on its back corner. */
   partyCar: () => ({
     id: 'party-car', v: 1, name: '',
