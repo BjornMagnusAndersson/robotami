@@ -922,8 +922,10 @@ try {
   ok(await cardShown(true) && await page.locator('#giftText').textContent() === T.gifts['gift-lava']
     && await page.locator('#giftCard .g-part').count() === 2 && await page.locator('#giftCard .p-chip').count() === 1,
     `the card says what it is, with a picture of the wheels, of the pack they bring and of the paint (${await page.locator('#giftText').textContent()})`);
-  await page.waitForFunction(() => { const img = document.querySelector('#giftCard .g-part img'); return !img.hidden && img.naturalWidth > 0; }, null, { timeout: 30000 }).catch(() => {});
-  ok(await page.locator('#giftCard .g-part img').evaluate(img => !img.hidden && img.naturalWidth > 0), "the part's picture shows on the card");
+  /** True when every part picture on the card has shown. */
+  const pictured = () => [...document.querySelectorAll('#giftCard .g-part img')].every(img => !img.hidden && img.naturalWidth > 0);
+  await page.waitForFunction(pictured, null, { timeout: 30000 }).catch(() => {});
+  ok(await page.evaluate(pictured), 'the pictures of the wheels and of the pack show on the card');
   await page.click('#giftTry');
   ok(await cardShown(false) && await page.locator('#build').isVisible() && await page.locator('#build [data-tab="mover"]').getAttribute('aria-pressed') === 'true'
     && await page.locator(`${monster}.new[aria-pressed="true"]`).isVisible() && await page.locator('#build').getAttribute('data-chosen') === 'mover-wheel-monster',
