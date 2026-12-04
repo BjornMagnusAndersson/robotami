@@ -7,6 +7,8 @@
      shape     every part is drawn exactly where it was placed, sits on its socket or on its spacer (no gap, not sunk
                in), and each body's physics shapes cover its meshes (a spacer's too)
      wires     every wire gets a route of real numbers through bodies that exist
+     sides     a side of wheels is one plug: its wheels have power together or not at all, and writing its wires
+               down (fillSides) only adds wires and changes nothing that has power (src/parts/drive.js)
      physics   a few seconds in the test hall with random driving, arm moves, boosts, plugs pulled and "start again": no
                broken numbers, nothing flies off or shoots away, nothing falls through the floor, joints hold, the
                same inputs give the same result, and "start again" puts it back on the start spot, standing still
@@ -34,7 +36,8 @@ import { createRng } from '../src/core/rng.js';
 import { createWorld, GRAVITY } from '../src/sim/world.js';
 import { addRobot, clearSpot, lowPoint } from '../src/sim/robot.js';
 import { createBoosters } from '../src/sim/boost.js';
-import { needsPower, createPower, POWER } from '../src/sim/power.js';
+import { needsPower, createPower, poweredParts, POWER } from '../src/sim/power.js';
+import { driveSides, fillSides } from '../src/parts/drive.js';
 import { wireRoutes } from '../src/parts/wires.js';
 import { LAYOUT } from '../src/scenes/hall.js';
 import { addToys } from '../src/sim/toys.js';
@@ -286,6 +289,19 @@ export const CHECKS = {
         if (!has(p.group, s)) out.push(`solid: part ${p.n} (${p.def.id}): its spacer has no ${s.type} at ${show(at)} in body ${p.group}`);
       }
     }
+    return out;
+  },
+
+  /**
+   * A side of wheels is one plug: in the power model its wheels have power together or not at all; fillSides keeps
+   * every wire (the same, in the same place) and changes nothing that has power.
+   */
+  sides(built) {
+    const robot = built.robot, power = createPower(robot), fed = new Map(power.users.map(u => [u.n, u.from.length > 0])), out = [];
+    for (const g of driveSides(robot)) if (new Set(g.members.map(n => fed.get(n))).size > 1) out.push(`sides: the ${g.side} wheels ${g.members} don't all have power`);
+    const filled = fillSides(robot), was = [...poweredParts(robot)].sort().join();
+    if (robot.wires.some((w, i) => filled.wires[i] !== w)) out.push('sides: writing the sides down took a wire away');
+    if ([...poweredParts(filled)].sort().join() !== was) out.push('sides: writing the sides down changed what has power');
     return out;
   },
 
