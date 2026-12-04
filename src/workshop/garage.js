@@ -91,6 +91,7 @@ const WHEELS = [{ part: 'mover-wheel', on: ['left'] }, { part: 'mover-wheel', on
  */
 export function newRobot(baseId, { id, name }) {
   const def = PARTS.get(baseId);
+  /** @type {SavedRobot} */
   let robot = { id, v: ROBOT_VERSION, name, parts: [{ n: 1, part: baseId, paint: structuredClone(def.paint) }], wires: [], lastN: 1 };
   for (const { part, on } of needsPower(def) ? READY : [...READY, ...WHEELS]) {
     const free = freeSockets(robot).map(f => f.socket), socket = on.find(s => free.includes(s));

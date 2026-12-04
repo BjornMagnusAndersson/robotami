@@ -1111,6 +1111,7 @@ try {
   const servo = (await savedRobot()).parts.at(-1);
   await page.waitForFunction(n => document.getElementById('build').dataset.motion === n, String(servo.n), { timeout: 5000 }).catch(() => {});
   ok(servo.part === 'servo-disk' && await built('motion') === String(servo.n), `a servo put on shows its motion arrow (part ${servo.n})`);
+  ok((await savedRobot()).wires.some(w => w.from === 3 && w.to === servo.n), 'and it plugged itself into the battery box: its wire is saved with it');
   const withServo = JSON.stringify(await savedRobot());
   await page.waitForFunction(() => !('motion' in document.getElementById('build').dataset), null, { timeout: 9000 }).catch(() => {});
   ok(await built('motion') === null && JSON.stringify(await savedRobot()) === withServo, 'the arrow fades by itself, and the saved robot is just as it was');
@@ -1132,12 +1133,12 @@ try {
   await askAgain(T.partHow['servo-disk']);
   ok(await says() === T.partHow['servo-disk'] && await built('motion') === String(servo.n), 'woken in the build screen, Hannes explains how to use the chosen part, with its arrow');
   // asked again, he explains the chosen part afresh (not the last tip); with nothing chosen he suggests one small next
-  // goal (here: the servo and the claw put on have no wire yet)
+  // goal (here: every part put on plugged itself in, so – go and drive it)
   await askAgain(T.partHow['servo-disk']);
   ok(await says() === T.partHow['servo-disk'], 'woken again with the servo chosen: how to use it');
   await page.mouse.click(1110, 300);
-  await askAgain(T.hannesSays.goalWire);
-  ok(await built('menu') === null && await says() === T.hannesSays.goalWire, `with nothing chosen: one next goal (${await says()})`);
+  await askAgain(T.hannesSays.goalDrive);
+  ok(await built('menu') === null && await says() === T.hannesSays.goalDrive, `with nothing chosen: one next goal (${await says()})`);
   await page.click('#buildOpen');
   ok(await page.locator('#build').isHidden() && await page.locator('#test').isVisible(), '"Búið" closes the build screen');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the reloaded robot causes no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
@@ -1237,7 +1238,8 @@ try {
   ok(await page.waitForFunction(() => document.querySelector('#garage .gr-card[aria-pressed=true] img:not([hidden])')?.naturalWidth > 0, null, { timeout: 30000 }).then(() => true, () => false),
     'the card shows a picture of the robot');
 
-  // a new robot from the plate: the bases to pick from, then it comes onto the pad with a brain on it
+  // a new robot from the plate: the bases to pick from, then it comes onto the pad ready to drive (KID-REVIEW #1: a brain,
+  // a battery box, two wheels and a caster, the wheels wired)
   await page.click('#garage [data-new]');
   ok(await shelf('view') === 'bases' && await says() === T.hannesSays.pickBase
     && await page.locator('#garage [data-base]').count() === PARTS.all().filter(d => d.family === 'chassis').length,
@@ -1247,9 +1249,10 @@ try {
   const plateId = shed.robots[0]?.id;
   ok(await shelf('view') === 'shelf' && await shelf('robots') === '2' && await shelf('pad') === plateId && await says() === T.hannesSays.newRobot,
     'the new robot comes onto the pad, and Hannes says to build on it');
-  ok(shed.robots.length === 2 && JSON.stringify(shed.robots[0].parts.map(p => p.part)) === '["chassis-plate","brain"]' && shed.robots[1].parts.length === 6
-    && shed.robots[0].name === `${T.garage.unnamed} 2`, `it is saved first, with a brain, named "${shed.robots[0]?.name}"; the starter robot is kept`);
-  ok(await page.locator('#build').getAttribute('data-parts') === '2', 'the pad has the new robot (2 parts)');
+  ok(shed.robots.length === 2 && JSON.stringify(shed.robots[0].parts.map(p => p.part)) === '["chassis-plate","brain","power-aa","mover-wheel","mover-wheel","mover-caster"]'
+    && JSON.stringify(shed.robots[0].wires) === '[{"from":3,"to":4},{"from":3,"to":5}]' && shed.robots[1].parts.length === 6
+    && shed.robots[0].name === `${T.garage.unnamed} 2`, `it is saved first, ready to drive, named "${shed.robots[0]?.name}"; the starter robot is kept`);
+  ok(await page.locator('#build').getAttribute('data-parts') === '6', 'the pad has the new robot (6 parts)');
 
   // its name: typed on the keyboard, shown on its card and (with the garage closed) on the plate in the shop
   await page.locator('#garageName').fill('Þrumu Kalli');
@@ -1260,6 +1263,14 @@ try {
   await page.click('#garageOpen');
   ok(await page.locator('#garage').isHidden() && await page.locator('#robotName').isVisible() && await page.locator('#robotName').textContent() === 'Þrumu Kalli'
     && await page.locator('#test').isVisible(), '"Búið" closes the garage; the name shows on the plate in the shop, and Prófa is back');
+  await padDone();
+  await page.click('#test');
+  await settled(page, 'hall');
+  await hold(page, 'up', 1000);
+  const newDriven = await squares(page);
+  ok(newDriven >= 2, `Prófa: the new robot drives on the first ⬆, no trip to Víra (${newDriven} squares in 1 s)`);
+  await page.click('#back');
+  await settled(page, 'shop');
   await page.click('#garageOpen');
 
   // the name machine: the wheels spin and stop on a first and a second part of a name
