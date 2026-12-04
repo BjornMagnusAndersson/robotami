@@ -111,3 +111,16 @@ export const createBubbles = () => createPuffs(80, 4.4, (m, { from, push, seed, 
   m.colorNode = film.mul(rim.mul(1.2).add(0.5)).add(glint.add(glint2).mul(2.5));
   m.opacityNode = round.mul(rim.mul(0.75).add(0.08)).add(glint).add(glint2).clamp().mul(pop.oneMinus());
 });
+
+/**
+ * Grass clippings out of a mower's chute: little green flakes thrown out sideways and up, falling back to the floor
+ * (where they lie a moment) and fading after about a second. Each its own shade of fresh-cut green.
+ */
+export const createClippings = () => createPuffs(120, 1.4, (m, { from, push, seed, age }) => {
+  const f = age.div(seed.mul(0.5).add(0.9)).clamp();                             // 0 = cut … 1 = gone (0.9–1.4 s)
+  const flight = from.add(push.mul(age)).sub(vec3(0, age.mul(age).mul(30), 0));    // thrown out, then falls
+  m.positionNode = vec3(flight.x, flight.y.max(0.04), flight.z);
+  m.scaleNode = seed.mul(0.1).add(0.12);
+  m.colorNode = mix(color(0x4fc435), color(0xc8e05a), seed);
+  m.opacityNode = softDot().mul(smoothstep(0.7, 1, f).oneMinus()).mul(1.5).clamp();
+});

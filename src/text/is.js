@@ -108,6 +108,41 @@ export const T = {
     weightTip: 'Punkturinn inni í forminu? Þá stendur það!', // CHECK  "the dot inside the shape? then it stands!" (the first times he opens the weight view)
     tipsRest: 'Þungt öðrum megin – það veltur!',     // CHECK  "heavy on one side – it tips!" (a change made the robot tip as it stands)
     tipsArm: 'Armurinn getur velt vélmenninu!',      // CHECK  "the arm can tip the robot over!" (a change made it tip once an arm swings out)
+    // the garden in the test hall (Garðsláttur, src/sim/garden.js)
+    mowStart: 'Sláðu grasið – ekki blómin!',          // CHECK  "mow the grass – not the flowers!" (he starts the garden)
+    mowNeed: 'Settu sláttuvél framan á vélmennið!',   // CHECK  "put a mower on the front of the robot!" (no free spot facing forward to lend one)
+    mowLent: 'Hér er sláttuvél að láni!',             // CHECK  "here's a mower on loan!" (his robot has none: it borrows one for the garden)
+    mowHit: 'Æ! Blómið meiddist.',                    // CHECK  "ouch! the flower got hurt" (the blade went over a flower; it grows back)
+    mowHitWhy: 'Hægar! Keyrðu í kringum blómin.',     // CHECK  the why, after it: "slower! drive round the flowers"
+    mowHigh: 'Blaðið nær ekki niður í grasið.',       // CHECK  "the blade doesn't reach down into the grass" (a spinning mower over the bed, too high to cut)
+    noPowerMower: 'Sláttuvélin fær ekki rafmagn!',    // CHECK  "the mower gets no power" (over the bed with its wire unplugged)
+    mowStar1: 'Stjarna! Haltu áfram að slá.',          // CHECK  "a star! keep on mowing" (★: some of the grass mowed)
+    mowStar2: 'Allt grasið slegið! Vel gert!',         // CHECK  "all the grass mowed! well done!" (★★, a flower was hit on the way)
+    mowStar3: 'Ekkert blóm meiddist! Þrjár stjörnur!', // CHECK  "no flower got hurt! three stars!" (★★★)
+    // Hannes's wish of the day (src/rewards/wishes.js): one a day, said once as he comes into the workshop; the star
+    // button by the magnifier says it again
+    wishHill: 'Geturðu keyrt upp brekkuna?',          // CHECK  "can you drive up the hill?" (onto the ramp hill's flat top)
+    wishPins: 'Geturðu fellt fimm keilur?',           // CHECK  "can you knock down five pins?"
+    wishGoal: 'Geturðu skorað mark með boltanum?',    // CHECK  "can you score a goal with the ball?"
+    wishGeysir: 'Geturðu látið Geysi skjóta vélmenninu upp?', // CHECK  "can you let the Geysir shoot the robot up?"
+    wishDominoes: 'Geturðu fellt alla dómínókubbana?', // CHECK  "can you knock down all the dominoes?" (all but two)
+    wishFar: 'Geturðu keyrt tuttugu reiti í einu?',   // CHECK  "can you drive twenty squares in one go?" (the squares meter, until "start again")
+    wishMoon: 'Geturðu keyrt tíu reiti á Tunglinu?',  // CHECK  "can you drive ten squares on the Moon?"
+    wishDance: 'Geturðu látið vélmennið dansa?',      // CHECK  "can you make the robot dance?" (the whole dance)
+    wishSpin: 'Geturðu snúið vélmenninu heilan hring?', // CHECK  "can you turn the robot a whole circle?"
+    wishPaint: 'Geturðu málað allt vélmennið í einum lit?', // CHECK  "can you paint the whole robot one colour?"
+    wishHorn: 'Geturðu sett flautu á og flautað?',    // CHECK  "can you put a horn on and honk?"
+    wishBoost: 'Geturðu þotið áfram með loftþotunni?', // CHECK  "can you zoom ahead with the air jet?" (a second of boost)
+    wishBubbles: 'Geturðu blásið sápukúlur í salnum?', // CHECK  "can you blow soap bubbles in the hall?"
+    wishStrike: 'Geturðu fellt allar tíu keilurnar?', // CHECK  "can you knock down all ten pins?"
+    wishCrate: 'Geturðu ýtt kassa á byrjunarreitinn?', // CHECK  "can you push a crate onto the start square?"
+    wishMoonJump: 'Geturðu stokkið hátt á Tunglinu?',  // CHECK  "can you jump high on the Moon?" (big air or the Geysir, on the Moon)
+    wishMarsHill: 'Geturðu keyrt upp brekkuna á Mars?', // CHECK  "can you drive up the hill on Mars?"
+    wishLift: 'Geturðu lyft keilu með klónni?',       // CHECK  "can you lift a pin with the claw?"
+    wishWheels: 'Geturðu smíðað vélmenni á sex hjólum?', // CHECK  "can you build a robot on six wheels?"
+    wishSolar: 'Geturðu keyrt á sólarorku?',          // CHECK  "can you drive on solar power?" (a solar cell its only power, three squares)
+    wishCarry: 'Geturðu borið keilu þrjá reiti?',      // CHECK  "can you carry a pin three squares?"
+    wishDone: 'Vá! Óskin mín rættist! Takk!',         // CHECK  "wow! my wish came true! thanks!" (today's wish done; also a tap on the star after)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -118,6 +153,7 @@ export const T = {
   test: 'Prófa',                                    // CHECK
   zoomIn: 'Nær',                                    // CHECK  the magnifier button (for screen readers): "nearer"
   zoomOut: 'Fjær',                                  // CHECK  the same button when a tap backs away: "further away"
+  wish: 'Ósk',                                      // CHECK  the star button by the magnifier: "wish" (Hannes says his wish of the day again)
   drive: {
     up: 'Áfram',                                    // CHECK
     down: 'Aftur á bak',                            // CHECK
@@ -141,6 +177,16 @@ export const T = {
     power: 'Rafmagn',                               // CHECK  the power meters in the hall (screen readers)
     boost: 'Loftþota',                              // CHECK  the boost button (for screen readers): the boosters blow while it is held
     horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
+  },
+  // the garden's button in the test hall and its card (src/ui/garden.js)
+  garden: {
+    open: 'Garðurinn',                              // CHECK  the garden button (for screen readers): opens the card
+    title: 'Garðsláttur',                           // CHECK  "garden mowing": the card's title
+    stars: ['Slá smá gras', 'Slá allt grasið', 'Ekkert blóm meiðist'], // CHECK  the three stars: "mow some grass", "mow all the grass", "no flower gets hurt"
+    go: 'Byrja',                                    // CHECK  "start": the robot goes to the garden
+    again: 'Byrja aftur',                           // CHECK  "start again": the grass grows back, the robot goes to the garden
+    close: 'Loka',                                  // CHECK  "close" (for screen readers)
+    ouch: 'Æ!',                                     // CHECK  the bubble over a flower the blade went over
   },
   // the gravity switch's three worlds (captions under the drawn planets)
   planets: { earth: 'Jörðin', moon: 'Tunglið', mars: 'Mars' }, // CHECK
@@ -274,6 +320,7 @@ export const T = {
     scoop: 'Mokar upp boltum og dóti.',             // CHECK  "scoops up balls and stuff"
     flipper: 'Slær hlutum upp í loftið.',           // CHECK  "flips things up into the air"
     spinner: 'Snýst hratt og slær frá sér.',        // CHECK  "spins fast and hits out"
+    mower: 'Slær gras – passaðu blómin!',           // CHECK  "mows grass – mind the flowers!"
     'mover-wheel-monster': 'Risahjól – klifrar yfir hindranir.', // CHECK  "a giant wheel – climbs over obstacles" (gift part)
     booster: 'Blæs lofti og ýtir vélmenninu áfram.', // CHECK  "blows air and pushes the robot forward" (gift part)
     'light-bar': 'Ljós sem hlaupa eftir borðanum.',     // CHECK  "lights that run along the bar"
@@ -760,6 +807,17 @@ export const T = {
       weaker: 'setti{h} veikari rafhlöðu',          // CHECK  "put on a weaker battery"
     },
     // the experiments he tried (the hall)
+    // Hannes's wish of the day, done: what he did, then "(ósk Hannesar)" – among the things he tried that day
+    wishes: {
+      hill: 'keyrði upp brekkuna', pins: 'felldi fimm keilur', goal: 'skoraði mark', geysir: 'lét Geysi skjóta vélmenninu upp',
+      dominoes: 'felldi dómínókubbana', far: 'keyrði tuttugu reiti í einu',
+      moon: 'keyrði tíu reiti á Tunglinu', dance: 'lét vélmennið dansa', spin: 'sneri vélmenninu heilan hring',
+      paint: 'málaði vélmennið í einum lit', horn: 'flautaði með flautu', boost: 'þaut með loftþotu', bubbles: 'blés sápukúlur',
+      strike: 'felldi allar tíu keilurnar', crate: 'ýtti kassa á byrjunarreitinn', moonJump: 'stökk hátt á Tunglinu',
+      marsHill: 'keyrði upp brekkuna á Mars', lift: 'lyfti keilu með kló', wheels: 'smíðaði vélmenni á sex hjólum',
+      solar: 'keyrði á sólarorku', carry: 'bar keilu þrjá reiti',
+    }, // CHECK
+    wishOf: '{what} (ósk Hannesar)',                // CHECK  "… (Hannes's wish)"
     ex: { moon: 'keyrði á Tunglinu', mars: 'keyrði á Mars', geysir: 'lét Geysi skjóta sér upp', boost: 'flaug með loftþotu', lift: 'sneri servói svo armurinn lyftist' }, // CHECK  … lift: "turned a servo so the arm lifts"
     // a day before an earlier one: "frá mánudeginum" ("from Monday")
     fromDay: ['sunnudeginum', 'mánudeginum', 'þriðjudeginum', 'miðvikudeginum', 'fimmtudeginum', 'föstudeginum', 'laugardeginum'], // CHECK
@@ -818,6 +876,7 @@ export const T = {
     scoop: 'Skófla',                                // CHECK
     flipper: 'Flipi',                               // CHECK
     spinner: 'Snúður',                              // CHECK
+    mower: 'Sláttuvél',                             // CHECK  "mower"
     'mover-wheel-monster': 'Tröllahjól',            // CHECK  "troll wheel": the monster wheel (gift part)
     booster: 'Loftþota',                            // CHECK  "air jet": the booster (gift part)
     'light-bar': 'Ljósaborði',                      // CHECK  "light ribbon": the light bar (gift part)

@@ -32,7 +32,7 @@
     --tray-w: 270px;                        /* the build tray's width when it stands on the left (sideways) */
     --garage-w: 340px;                      /* the garage's width when it stands on the left (sideways) */
     --gcard: 96px;                          /* one card on the garage's shelf */
-    --zoom: 72px;
+    --zoom: 72px; --wish: 72px;
     --badge-top: calc(var(--top) + 120px); --badge-bottom: calc(var(--low) + 2 * var(--row) + 54px);
     --card-room: .35;
   }
@@ -77,6 +77,11 @@
   button#undo { width: 76px; }
   #paintPart { padding: 8px 14px; font-size: 18px; }
   body[data-mode] #crateBadge { display: none; }       /* a panel covers much of a phone: the badge waits */
+  /* the wish's star: in the workshop only, and not while a panel is open (the test hall's buttons fill the top band and
+     the corner on a phone; a panel covers much of it) */
+  body[data-place=hall] #wish:not([hidden]), body[data-mode] #wish:not([hidden]) { display: none; }   /* as specific as wish.css's show rule; this file loads last */
+  #wish .icon { width: 40px; height: 40px; margin-top: -2px; }
+  #wish span { font-size: 16px; }
   body:has(#giftCard:not([hidden])) :is(#paintBar, #test) { visibility: hidden; }   /* the card has its own buttons */
 
   /* the paint panel */
@@ -220,8 +225,19 @@
   #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { width: 72px; height: 72px; }
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 100px); }
   #nowBlock { padding: 14px; }
-  #tidy, #reset { width: 72px; height: 72px; }
-  #tidy .icon, #reset .icon, #back .icon { width: 44px; height: 44px; }
+  #tidy, #reset, #garden { width: 72px; height: 72px; }
+  #tidy .icon, #reset .icon, #back .icon, #garden .icon:not(.gd-round .icon) { width: 44px; height: 44px; }
+  #garden .gd-round .icon { width: 20px; height: 20px; }
+  /* the garden's card: smaller words, the stars over their words */
+  #gardenCard { gap: 10px; padding: 16px 16px 18px; }
+  #gardenCard h2 { font-size: 26px; }
+  #gardenCard h2 .icon { width: 40px; height: 40px; }
+  .gd-close { width: 72px; height: 72px; right: 4px; top: 4px; }
+  .gd-stars li { grid-template-columns: 96px 1fr; gap: 8px; padding: 4px 8px; font-size: 18px; }
+  .gd-pips .icon { width: 30px; height: 30px; }
+  #gardenGo { min-height: 72px; font-size: 24px; padding: 0 24px 0 16px; }
+  #gardenGo .icon { width: 44px; height: 44px; }
+  .gd-bubbles b { font-size: 28px; }
   #back { width: 72px; min-height: 72px; padding: 0; justify-content: center; }
   #back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* icon only; the word stays for screen readers */
   #drive .pair { gap: 8px; }
@@ -249,9 +265,10 @@
 
 /* ---- an upright phone ---- */
 @media (orientation: portrait) and (max-width: 600px) {
-  :root { --hall-room: .45; --badge-top: calc(var(--top) + 198px); }      /* (the crate's badge stays under the magnifier) */
-  /* the magnifier under the gear (the top band is full); the info card lies there while it is read */
+  :root { --hall-room: .45; --badge-top: calc(var(--top) + 276px); }      /* (the crate's badge stays under the magnifier and the wish's star) */
+  /* the magnifier under the gear (the top band is full), the wish's star under it; the info card lies there while it is read */
   #zoom { top: calc(var(--top) + 78px); right: var(--edge); }
+  #wish { top: calc(var(--top) + 156px); right: var(--edge); }
   body:has(#buildInfo:not([hidden])) #zoom { display: none; }
   /* the button row along the bottom, Prófa at its right end */
   #test { right: var(--edge); bottom: var(--low); }
@@ -315,7 +332,8 @@
   :root { --hall-room: .2; --card-room: .5; }
   /* the magnifier beside the gear; Hannes's message and panel end before it */
   #zoom { top: var(--top); right: calc(var(--edge) + 80px); }
-  #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 240px); }
+  #wish { top: var(--top); right: calc(var(--edge) + 160px); }
+  #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 320px); }
   #test { flex-direction: row; gap: 10px; padding: 0 20px 0 12px; font-size: 24px; }
 
   /* the paint panel on the right, under the gear: four colours across, scrolled up and down */

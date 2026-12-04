@@ -18,6 +18,7 @@
 import { FONTS, DEFAULT_FONT } from './fonts.js';
 import { freshHelp, cleanHelp } from './help.js';
 import { freshLearning, cleanLearning } from '../learn/progress.js';
+import { freshWishes, cleanWishes } from '../rewards/wishes.js';
 
 export const KEY = 'robotami.v1';             // the live game's save (the preview's is 'robotami-preview.v1')
 export const SAVE_VERSION = 1;
@@ -39,6 +40,8 @@ export function freshState() {
     gifts: { opened: [] },     // the ids of the gifts he has opened (src/rewards/gifts.js); an opened gift stays his
     help: freshHelp(),         // Hannes's help: the grown-up's level, resting or not, what he did himself (src/core/help.js)
     learning: freshLearning(), // the course: the lessons he started, finished and skipped, his band per math area (src/learn/progress.js)
+    garden: { stars: 0 },      // the most stars he has earned in the test hall's garden, 0–3 (src/sim/garden.js)
+    wishes: freshWishes(),     // Hannes's wish of the day: today's, done or not, told or not; the ones done lately (src/rewards/wishes.js)
   };
 }
 
@@ -85,6 +88,8 @@ export function upgrade(d) {
   if (Array.isArray(d.gifts?.opened)) s.gifts.opened = [...new Set(d.gifts.opened.filter(id => typeof id === 'string' && /^[a-z0-9-]{1,40}$/.test(id)))].slice(0, 400);
   s.help = cleanHelp(d.help);                 // a save from before 0.3.4 has none: the defaults
   s.learning = cleanLearning(d.learning);     // a save from before the course has none: nothing started yet
+  s.garden.stars = Math.round(num(d.garden?.stars, 0, 3, 0));   // a save from before the garden has none: no stars yet
+  s.wishes = cleanWishes(d.wishes);           // a save from before the wishes has none: no wish yet
   return s;
 }
 

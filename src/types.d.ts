@@ -83,6 +83,9 @@ type Look = ReturnType<typeof import('./parts/build.js').lookOf>;
 /** Where a part blows something out (a booster's air, a blower's bubbles): from pos, along dir (a unit vector). */
 type Nozzle = { pos: Vec3; dir: Vec3 };
 
+/** A mower's blade in the hall as the garden sees it (src/sim/garden.js bladeOf): its middle, its axis (pointing up) and its radius. */
+type Blade = { x: number; y: number; z: number; nx: number; ny: number; nz: number; r: number };
+
 /** A part as its file describes it to PARTS.add: links, level, draw and stripeZones may be left out. */
 type PartSpec = {
   id: string; family: string; tab?: string; power: string; mass: number; size: Vec3;
@@ -91,6 +94,7 @@ type PartSpec = {
   sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
   port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
+  mows?: { link: string; r: number };
   keepClear?: Collider[];
   jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean;
   build(look: Look): import('three/webgpu').Object3D;
@@ -114,6 +118,8 @@ type GameState = {
   gifts: { opened: string[] };
   help: Help;
   learning: Learning;
+  garden: { stars: number };
+  wishes: WishDay;
 };
 
 /* ---- the course (src/learn/) ---- */
@@ -152,6 +158,16 @@ type HallLook = {
 
 /** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
 type Check = { readonly done: boolean; readonly progress: number; readonly result: number; edit(e: any): void; visit(): void; see(look: HallLook): void };
+
+/**
+ * Hannes's wish of the day (src/rewards/wishes.js): the day it is for ('2026-12-03', '' none yet), the wish's id ('' none
+ * today), whether it is done and whether Hannes has told it that day; the wishes done lately (newest last) and how many
+ * were done in all.
+ */
+type WishDay = { day: string; id: string; done: boolean; told: boolean; past: string[]; n: number };
+
+/** What the test hall can see for sure that he did (src/sim/feats.js). */
+type Feats = ReturnType<typeof import('./sim/feats.js').createFeats>;
 
 /**
  * One day of the play diary (src/core/diary.js): the date ('2026-12-02') and its notes – per 'kind:detail', how many

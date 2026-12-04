@@ -16,11 +16,13 @@
    its gate's sum); --gate holds the gear and leaves the gate's sum unanswered;
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
-   taps that element, @x,y taps that point of the screen (e.g. a part of the robot), hold:key:ms holds a drive button
-   (keys as in --hold), wait:ms waits (a place to open). --start --build --do=#weightOpen
-   turns the weight view on (the support shape, the centre of weight and its plumb line).
+   taps that element, @x,y taps that point of the screen (e.g. a part of the robot), hold=key:ms holds a drive button, wait=ms waits
+   (e.g. --hall --robot=mowerCar --do="#garden;#gardenGo;hold=up:900": into the garden, then drive). --start --build
+   --do=#weightOpen turns the weight view on (the support shape, the centre of weight and its plumb line).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it);
    --waiting=gift-octopus,… saves every other gift as opened already, so only those wait (with --date on or after their day).
+   --wish=hill makes that Hannes's wish of the day (src/rewards/wishes.js), not told yet, in a save that knows Prófa
+   already (so he says the wish 7 s after the opening show instead of "press Test"); --wish=hill:done – done already.
    --learned=s1-part,… saves those lessons as finished, and a notebook page for each one with a guess (the course map
    shows their ticks; use --do to open it, "#courseOpen;#notebookOpen" opens the notebook;
    --do="#courseOpen;[data-lesson=s1-part];#lessonWhyOpen" shows a finished lesson's Hvers vegna card).
@@ -45,7 +47,9 @@ import { withPaint } from '../src/workshop/repaint.js';
 import { BUILDS, POWER_BUILDS } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
 import { sampleBook } from './diary-sample.mjs';
-import { GIFTS } from '../src/rewards/gifts.js';
+import { GIFTS, dayOf } from '../src/rewards/gifts.js';
+import { freshWishes } from '../src/rewards/wishes.js';
+import { freshHelp } from '../src/core/help.js';
 import { LESSONS } from '../src/learn/course.js';
 
 const COATS = ['ruby', 'sapphire', 'amethyst', 'citrine', 'turquoise', 'onyx', 'pearl', 'garnet', 'emerald', 'topaz', 'aquamarine', 'rose-quartz'];
@@ -69,7 +73,7 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot') || arg('waiting') || arg('learned')) {   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('waiting') || arg('wish') || arg('learned')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
     const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
@@ -80,6 +84,11 @@ try {
       const { predict } = LESSONS.get(id);                // a lesson with a guess also gets a notebook page: the first choice guessed, the last happened
       const last = predict?.choose.at(-1), r = predict?.ranges ? predict.ranges[last][0] : predict?.answer ?? last;
       if (predict) state.learning.pages.push({ l: id, d: '2026-12-04', g: predict.choose[0], r });
+    }
+    if (arg('wish')) {
+      const [id, done] = arg('wish').split(':');
+      state.wishes = { ...freshWishes(), day: arg('date') || dayOf(new Date()), id, done: done === 'done' };
+      state.help = { ...freshHelp(), done: { pressTest: 2 } };
     }
     await page.evaluate(([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }, [KEY, JSON.stringify(state)]);
   }
@@ -111,10 +120,9 @@ try {
   if (flag('name')) await page.click('#hannesName');
   if (flag('build') || arg('drag-part')) await openBuild(page);
   for (const step of arg('do', '').split(';').filter(Boolean)) {
-    const [what, ...rest] = step.split(':');
     if (step.startsWith('@')) await page.mouse.click(...step.slice(1).split(',').map(Number));
-    else if (what === 'hold') await holdDrive(page, rest[0], Number(rest[1]));
-    else if (what === 'wait') await page.waitForTimeout(Number(rest[0]));
+    else if (step.startsWith('hold=')) await holdDrive(page, ...step.slice(5).split(':').map((v, i) => (i ? Number(v) : v)));
+    else if (step.startsWith('wait=')) await page.waitForTimeout(Number(step.slice(5)));
     else await page.click(step);
     await page.waitForTimeout(500);
   }

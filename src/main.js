@@ -44,12 +44,14 @@ import { createBuild } from './ui/build.js';
 import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
+import { createWish } from './ui/wish.js';
 import { isLocked } from './rewards/gifts.js';
 import { createGarage } from './ui/garage.js';
 import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
 import { createPictures } from './workshop/pictures.js';
 import { padReady, freshId } from './workshop/garage.js';
+import { lend } from './workshop/edit.js';
 import { starterRobot } from './parts/starter.js';
 import { cssNumber } from './ui/layout.js';
 
@@ -250,6 +252,8 @@ async function boot() {
 
   // the delivery crate with its gifts (a robot it gives joins the garage); a new gift's materials are made ready before they are shown
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, build, garage, pictures, modes, calm, prepare });
+  // Hannes's wish of the day: its star by the magnifier; the hall and his changes tell it when it is done
+  const wish = createWish({ game, hannes, bench, calm });
 
   // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
   const course = createCourse({ game, bench, hannes, modes, build, wiring, place: () => (here === places.shop ? 'shop' : 'hall'), go, cover, again });
@@ -277,7 +281,8 @@ async function boot() {
 
   /**
    * The opening show is over (skipped = he cut it short with a tap): the workshop's buttons appear, and Hannes's
-   * first tips follow – the crate, when a gift is waiting in it, then the test button.
+   * first tips follow – the crate, when a gift is waiting in it, then the test button, or (once he knows it) the
+   * wish of the day.
    */
   function showOver(skipped) {
     $('skip').hidden = true;
@@ -286,7 +291,10 @@ async function boot() {
     if (!skipped) { hannes.say('success', 'assembled', { icon: 'robot' }); playFanfare('built'); }
     placeMusic('shop');                                  // the workshop radio (after the fanfare)
     setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
-    setTimeout(() => { if (here === places.shop && !modes.now && !delivery.count) hannes.tip('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) }); }, 7000);
+    setTimeout(() => {
+      if (here !== places.shop || modes.now || delivery.count) return;
+      if (!hannes.tip('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) })) wish.arrived();
+    }, 7000);
   }
 
   let pace = paceFor(0);                                // how calmly the place is drawn right now (core/pace.js)
@@ -334,17 +342,53 @@ async function boot() {
     } catch (e) { RA.report('RA-G03', 'hall', e); return null; }
   }
 
+  // the garden's stars in the save: the most he has earned (src/sim/garden.js)
+  const garden = {
+    /** The most stars he has earned in the garden (0–3). */
+    get best() { return game.state.garden.stars; },
+    /** He has earned this many stars in a round now: kept when it is more than before. */
+    earned(stars) {
+      if (stars <= game.state.garden.stars) return;
+      game.state.garden.stars = stars;
+      game.persist();
+    },
+  };
+
   /**
-   * Give the hall a test drive with his robot as it is now. A drive made for an older version of the robot (he has
-   * painted it since) is ended first, so the hall always shows the robot he sees in the workshop.
+   * Give the hall a test drive with his robot as it is now (or with robotData: his robot with a part lent to it). A
+   * drive made for an older version of the robot (he has painted it since, or it was a lent one) is ended first, so
+   * the hall always shows the robot he sees in the workshop.
    */
-  async function freshDrive(hall) {
-    const robotData = bench.robot;
+  async function freshDrive(hall, robotData = bench.robot) {
     if (hall.drive?.robotData === robotData) return;
     hall.drive?.dispose();
+    hall.drive = null;                       // no frames for the old drive while the new one is made
     /** True while part id is still in a gift he hasn't opened. */
     const locked = id => isLocked(game.state.gifts.opened, 'part', id);
-    hall.drive = await createTestDrive({ hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked });
+    hall.drive = await createTestDrive({
+      hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked,
+      garden, onLend: () => lendMower(hall), watch: wish.hall,
+    });
+  }
+
+  /**
+   * He started the garden with a robot that has no mower: behind the wipe, the hall gets a test drive of his robot with
+   * a mower lent to it (src/workshop/edit.js lend – never saved), standing in front of the garden. A robot with no
+   * free spot facing forward: Hannes says to put a mower on its front.
+   */
+  async function lendMower(hall) {
+    const lent = lend(bench.robot, 'mower');
+    if (!lent) { hannes.say('tip', 'mowNeed', { icon: 'mower' }); return; }
+    if (moving) return;
+    moving = true;
+    await veil(true, T.garden.title);
+    hall.drive.leave();
+    await freshDrive(hall, lent);
+    hall.drive.enter();
+    hall.drive.toGarden(true);
+    await frames(2);
+    await veil(false);
+    moving = false;
   }
 
   /**
@@ -380,6 +424,7 @@ async function boot() {
     } else hannes.say('warning', 'hallClosed');
     await veil(false);
     moving = false;
+    if (here === places.shop) wish.arrived();             // (the wish of the day, if he hasn't heard it yet today)
   }
 
   /**

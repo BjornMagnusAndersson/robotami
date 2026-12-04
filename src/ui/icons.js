@@ -36,6 +36,8 @@ export const ICONS = {
   gear: `<circle cx="24" cy="24" r="12.5"/><circle cx="24" cy="24" r="4.5"/>${around('<path class="thick" d="M24 11.5V6"/>', 8)}`,
   brush: '<path d="M41 7a4.2 4.2 0 0 1 0 6L26 28l-6-6L35 7a4.2 4.2 0 0 1 6 0Z"/><path class="f" d="M17.5 24.5l6 6C23 37 17.5 41.5 7 41.5c4.5-4 3.5-10 10.5-17Z"/>',
   star: '<path class="f" d="M24 6l4.4 12.6 13.3.4-10.6 8.1 3.8 12.8L24 32.3l-10.9 7.6 3.8-12.8L6.3 19l13.3-.4Z"/>',
+  // Hannes's wish of the day: a star with two twinkles (its star fills in once the wish is done: wish.css)
+  wish: '<path class="w-star" d="M21 11l3.5 9.8 10.4.3-8.2 6.3 3 10-8.7-6-8.7 6 3-10-8.2-6.3 10.4-.3Z"/><path d="M38 5v8M34 9h8M40 30v6M37 33h6"/>',
   // drive buttons
   up: arrow(0), right: arrow(90), down: arrow(180), left: arrow(270),
   // the arm: a shoulder and an arm with a gripper, and which way it goes
@@ -54,6 +56,9 @@ export const ICONS = {
   reset: '<path class="thick" d="M38.5 26A14.5 14.5 0 1 1 33 12.6"/><path class="f" d="M36.5 3.5l1.5 14-14-1.5Z"/><circle class="f" cx="24" cy="26" r="4"/>',
   // the test hall's toys: put them all back (three pins standing, with a sparkle); the Geysir's steam
   tidy: `${pin(9)}${pin(22)}${pin(35)}<path class="f" d="M41 1.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5Z"/>`,
+  // the garden: a flower (round head with petals on a stem with a leaf), and a mower (a dome with a cap on a boom, grass under it)
+  flower: `${Array.from({ length: 6 }, (_, i) => `<circle class="f" transform="rotate(${i * 60} 24 17)" cx="24" cy="7.5" r="5"/>`).join('')}<circle cx="24" cy="17" r="5"/><path class="thick" d="M24 26v18"/><path class="f" d="M24 38c-2-6-8-8-13-7 1 5 7 8 13 7Z"/>`,
+  mower: '<path class="thick" d="M3 17h10l8 7"/><path class="f" d="M8 35a16 11 0 0 1 32 0Z"/><circle class="f" cx="24" cy="21" r="3.2"/><path class="thick" d="M6 38h36"/><path d="M11 46l2-5M19 46l2-5M27 46l2-5M35 46l2-5"/>',
   horn: '<circle cx="10" cy="26" r="6"/><path d="M16 23l15-9v24l-15-9Z"/><path class="thick" d="M37 19l6-4M38 26h7M37 33l6 4"/>',
   jet: '<path d="M4 15h13l9 6v6l-9 6H4Z"/><path d="M10 15v18"/><path class="thick" d="M32 24h12M31 14.5l9-4.5M31 33.5l9 4.5"/>',
   steam: '<path d="M7 43h34"/><path class="thick" d="M15 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M24 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M33 36c-4-4.5 4-8 0-12.5s4-8 0-12.5"/>',

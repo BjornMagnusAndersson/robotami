@@ -221,3 +221,27 @@ export function createHistory() {
     clear() { past.length = 0; },
   });
 }
+
+/**
+ * His robot with a part lent to it for a moment (the garden's mower, when his robot has none: a way past the wall,
+ * D-077): the part on the first free socket that faces forward (the base's front first), turned as it comes, with a
+ * wire from the robot's first power source (none: no wire – it gets no power, as it would if he built it so).
+ * Returns the new robot, or null when nothing faces forward free or the part can't go on (whyNot). Nothing is saved:
+ * the game drives the copy and his own robot stays as it was.
+ * @param {SavedRobot} robot
+ * @param {string} part
+ * @returns {SavedRobot | null}
+ */
+export function lend(robot, part) {
+  const parts = partsOf(robot);
+  const forward = freeSockets(robot).filter(f => {
+    const s = PARTS.get(parts.find(p => p.n === f.n).part).sockets.find(k => k.id === f.socket);
+    return s.normal[2] === 1 && !s.link;
+  });
+  const spot = forward.find(f => f.n === parts[0]?.n) ?? forward[0];
+  if (!spot) return null;
+  const added = addPart(robot, { part, on: [spot.n, spot.socket] });
+  if (added.n === null) return null;
+  const source = parts.find(p => PARTS.get(p.part)?.power === 'source');
+  return source ? addWire(added.robot, source.n, added.n) : added.robot;
+}
