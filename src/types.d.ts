@@ -118,7 +118,18 @@ type GameState = {
   gifts: { opened: string[] };
   help: Help;
   garden: { stars: number };
+  wishes: WishDay;
 };
+
+/**
+ * Hannes's wish of the day (src/rewards/wishes.js): the day it is for ('2026-12-03', '' none yet), the wish's id ('' none
+ * today), whether it is done and whether Hannes has told it that day; the wishes done lately (newest last) and how many
+ * were done in all.
+ */
+type WishDay = { day: string; id: string; done: boolean; told: boolean; past: string[]; n: number };
+
+/** What the test hall can see for sure that he did (src/sim/feats.js). */
+type Feats = ReturnType<typeof import('./sim/feats.js').createFeats>;
 
 /**
  * One day of the play diary (src/core/diary.js): the date ('2026-12-02') and its notes – per 'kind:detail', how many

@@ -36,6 +36,8 @@ export const ICONS = {
   gear: `<circle cx="24" cy="24" r="12.5"/><circle cx="24" cy="24" r="4.5"/>${around('<path class="thick" d="M24 11.5V6"/>', 8)}`,
   brush: '<path d="M41 7a4.2 4.2 0 0 1 0 6L26 28l-6-6L35 7a4.2 4.2 0 0 1 6 0Z"/><path class="f" d="M17.5 24.5l6 6C23 37 17.5 41.5 7 41.5c4.5-4 3.5-10 10.5-17Z"/>',
   star: '<path class="f" d="M24 6l4.4 12.6 13.3.4-10.6 8.1 3.8 12.8L24 32.3l-10.9 7.6 3.8-12.8L6.3 19l13.3-.4Z"/>',
+  // Hannes's wish of the day: a star with two twinkles (its star fills in once the wish is done: wish.css)
+  wish: '<path class="w-star" d="M21 11l3.5 9.8 10.4.3-8.2 6.3 3 10-8.7-6-8.7 6 3-10-8.2-6.3 10.4-.3Z"/><path d="M38 5v8M34 9h8M40 30v6M37 33h6"/>',
   // drive buttons
   up: arrow(0), right: arrow(90), down: arrow(180), left: arrow(270),
   // the arm: a shoulder and an arm with a gripper, and which way it goes
