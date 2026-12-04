@@ -131,21 +131,19 @@ export function paintFor(robot, parentN, def) {
   return paint;
 }
 
+// a part's weight on its info card, as 1–3 weights (no kilos or decimals for a 2nd-grader, KID-REVIEW #10): from
+// this many kg (with its moving pieces) it shows two weights, from this many three
+export const HEFT = [0.5, 1.1];
+
 /**
- * The facts on a part's info card: weight (kg, with its moving pieces, to one decimal), level (its ⚡), power:
- * 'needs' (it uses power), 'gives' (a power source) or 'none', afl (the bolts a source gives at once, or a part uses
- * while it works; null for a part without power) and orka (how long a source lasts: Infinity for a solar cell in the
- * light; null for other parts). See src/sim/power.js.
+ * The facts on a part's info card: heft (how heavy, as 1–3 weights: see HEFT), level (its ⚡) and power: 'needs' (it
+ * uses power), 'gives' (a power source) or 'none'. The power model's numbers (src/sim/power.js) stay off the card.
  * @param {PartDef} def
  */
 export function factsOf(def) {
-  const weight = def.mass + Object.values(def.links).reduce((sum, link) => sum + (link.mass ?? 0), 0);
+  const kg = def.mass + Object.values(def.links).reduce((sum, link) => sum + (link.mass ?? 0), 0);
   const power = def.power === 'none' ? 'none' : def.power === 'source' ? 'gives' : 'needs';
-  return {
-    weight: Math.round(weight * 10) / 10, level: def.level, power,
-    afl: power === 'gives' ? def.capacity : power === 'needs' ? def.draw : null,
-    orka: power !== 'gives' ? null : def.light ? Infinity : def.energy,
-  };
+  return { heft: 1 + HEFT.filter(from => kg >= from).length, level: def.level, power };
 }
 
 /**

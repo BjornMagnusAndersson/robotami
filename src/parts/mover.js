@@ -157,7 +157,7 @@ PARTS.add({
  * flange, gland, hub, cap, bolts and the big wheel's spokes.
  * Frjálst hjól (the free wheel) is a Hjól with no motor – a cart's or trailer's wheel: the same tyre at the same axle
  * height, turning freely on a slim metal axle stub with a bearing collar where a Hjól has its candy motor drum, glow and
- * cable gland, and a dark bearing where a driven wheel glows. No power, no wire; it rolls when the robot is pushed,
+ * cable gland, and a plain grey hub where a driven wheel glows. No power, no wire; it rolls when the robot is pushed,
  * towed or rolls downhill, and never brakes (src/sim/robot.js). Paint: main = wheel rim; metal = everything else.
  */
 const HUB = 0.3;                           // the flange and motor drum: the wheel starts this far out from the socket
@@ -269,7 +269,8 @@ looseWheel({ id: 'mover-wheel-free', mass: 0.1, wheelMass: 0.3, r: 0.9, w: 0.7, 
   paint: { main: 'peridot', metal: 'steel', stripe: null } });
 
 /*
- * Kúluhjól (ball caster), a slider with no motor: a bolted metal plate, a candy dome with a glowing cyan ring, and a
+ * Kúluhjól (ball caster), a slider with no motor: a bolted metal plate, a candy dome on a plain metal ring (no glow:
+ * glow means power, and it has none – KID-REVIEW #14), and a
  * big polished ball under it that slides on the floor (low friction), so a robot on two wheels and a caster turns
  * on the spot. It is exactly as tall as a loose wheel reaches below a body's side socket (PARTS.md "Wheels"), so a
  * plate or box on two Hjól and a Kúluhjól stands level. Paint: main = dome; metal = plate, ball and bolts.
@@ -277,12 +278,12 @@ looseWheel({ id: 'mover-wheel-free', mass: 0.1, wheelMass: 0.3, r: 0.9, w: 0.7, 
 const CASTER_H = 0.6;                      // socket to the bottom of the ball: a Hjól's radius less the axle height (0.9 − 0.3)
 const BALL = 0.27;
 
-/** The caster's shapes: plate, dome, light ring, ball, bolts. */
+/** The caster's shapes: plate, dome, metal ring, ball, bolts. */
 function casterShapes(paint) {
   const g = new Group();
   g.add(at(roundBox(0.9, 0.1, 0.9, paint.metal, 0.04, 1), 0, 0.05, 0));                  // plate
   g.add(lathe([[0.4, 0.1], [0.42, 0.16], [0.4, 0.24], [0.33, 0.3], [0.2, 0.33]], paint.main, 16));   // dome
-  g.add(at(cylinder(0.43, 0.03, glow(CYAN, 3), 16), 0, 0.13, 0));                       // light ring
+  g.add(at(cylinder(0.43, 0.03, paint.metal, 16), 0, 0.13, 0));                         // metal ring
   g.add(at(ball(BALL, paint.metal, 14), 0, CASTER_H - BALL, 0));                        // the ball
   g.add(bolts([[0.33, 0.1, 0.33], [-0.33, 0.1, 0.33], [0.33, 0.1, -0.33], [-0.33, 0.1, -0.33]], paint.metal, 0.08));
   return g;

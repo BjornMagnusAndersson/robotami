@@ -5,7 +5,8 @@
    and one message chip next to it: a big icon and a few words.
    - say(level, textKey, { icon, target, seconds }) shows a message.
      Levels: info (cyan), tip (gold), success (mint), warning (amber),
-     overload (red-orange). Each has its own colour and face.
+     overload (red-orange). Each has its own colour and face; laugh
+     gives a funny moment the laughing face (whatever its colour).
    - tip(level, textKey, …) is an unasked tip: it comes only when his
      manners allow (src/core/help.js: once a session, fading once he
      can do the thing, never mid-drive or during a show). did(key)
@@ -19,8 +20,8 @@
    Help that steps back (D-060, PLAYTEST batch 3):
    - A tap on the chip folds it into the orb at once.
    - A tap on his face (the orb) makes him calm – "Rólegur Hannes" –
-     and another tap wakes him; the choice is saved until he switches
-     back (help.rest).
+     and another tap wakes him; calm lasts until the game is closed
+     (help.rest; only the grown-up's "Lítil" makes him start calm).
    - Calm, the orb dims, his eyes close under a sleeping cap and a slow
      "z" rises; he says nothing unasked. A real problem (a tip-,
      warning- or overload-level message) only makes the orb glow softly:
@@ -165,11 +166,12 @@ export function createHannes({ game, calm, onSay = null }) {
 
   /** Put the chip up with a message now (whatever his manners; the callers decide). */
   function show(/** @type {Said} */ said) {
-    const { level, key, icon: iconName, target = null, seconds, act } = said;
+    const { level, key, icon: iconName, target = null, seconds, act, laugh = false } = said;
     const mood = LEVELS[level] ? level : 'info';
     clearTimeout(hideTimer);
     root.hidden = false;
     setMood(mood);
+    root.classList.toggle('laugh', laugh);
     chipIcon.innerHTML = ICONS[iconName] || ICONS[LEVELS[mood].icon];
     text.textContent = lineOf(key);
     diary.shown(key);                                     // on screen: he could read it (the learning report's hints)
@@ -288,11 +290,10 @@ export function createHannes({ game, calm, onSay = null }) {
     else wake();
   }
 
-  /** Rólegur Hannes: he is calm (saved, so he is still calm next time) and says how to wake him. */
+  /** Rólegur Hannes: he is calm (for this session: src/core/help.js startSession) and says how to wake him. */
   function rest() {
     help.rest = true;
     diary.note('helpRest', diary.screen);
-    game.persist();
     showRest();
     show({ level: 'info', key: 'resting', icon: 'sleep', seconds: 3 });
   }
@@ -301,7 +302,6 @@ export function createHannes({ game, calm, onSay = null }) {
   function wake() {
     diary.note('helpWake', diary.screen);
     help.rest = false;
-    game.persist();
     showRest();
     show({ level: 'success', key: 'awake', icon: 'smile', seconds: 0 });
     clearTimeout(nextTimer);

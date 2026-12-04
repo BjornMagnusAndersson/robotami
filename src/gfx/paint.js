@@ -222,8 +222,8 @@ export const waving = (key, length) => cached(`waving:${key}:${length}`, () => {
   return m;
 });
 
-/** Black rubber for tyres. */
-export const rubber = () => cached('rubber', () => new MeshStandardNodeMaterial({ color: 0x141416, roughness: 0.85 }));
+/** Black rubber for tyres – or, with a colour, matte rubber of that colour (a free wheel's grey hub). */
+export const rubber = (hex = 0x141416) => cached(`rubber:${hex}`, () => new MeshStandardNodeMaterial({ color: hex, roughness: 0.85 }));
 
 /** Glossy black glass (visors, screens). */
 export const glass = () => cached('glass', () =>

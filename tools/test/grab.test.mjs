@@ -8,8 +8,9 @@
    - It is honest about fit: a gripper doesn't hold a pin (it falls between the jaws), a claw doesn't hold a crate, and
      a claw whose fingers would close along a standing pin never aims at it (a claw left unturned on the arm); a
      crate never glows for a claw (too wide for it every way), but does for a gripper.
-   - The glow and the creep: the nearest toy in reach is the one target; the robot creeps while one glows or the claw
-     is down.
+   - The glow and the creep: the nearest toy in reach is the one target; the robot creeps only while one glows or a
+     lowered claw comes up to a toy (not just because the claw is down); driven in at full speed, it has slowed in
+     time and catches the pin.
    - The same steps give the same result.
    - A tentacle arm (a gift part) with a claw on its tip lifts pins as well as the short arm does. */
 import { test } from 'node:test';
@@ -295,22 +296,50 @@ test('honest glow: a crate right under a claw never glows (a claw can never hold
   }
 });
 
-test('the glow and the creep: one target, the nearest; the robot creeps with a toy in reach or the claw down', async () => {
+test('the glow and the creep: one target, the nearest; the robot creeps only while a toy glows or a lowered claw comes up to one', async () => {
   const r = await rig(armWith('arm-short', 'claw'));
   assert.equal(r.grab.creep, false, 'arm up, nothing near: full speed');
   r.run(2.5, () => r.limbs.reach('arm', Infinity, r.shoulder.key));
-  assert.equal(r.grab.creep, true, 'claw down by the floor: it creeps');
+  const down = r.grab.tools[0];
+  assert.ok(down.at.y - down.ground < 1.5 && r.grab.target < 0, 'the claw is down by the floor, no toy near');
+  assert.equal(r.grab.creep, false, 'claw down, no toy near: full speed (no hidden slow rule)');
+  const ahead = r.add('pin', [down.at.x, HALF.pin, down.at.z + 4]);
+  r.run(0.2);
+  assert.ok(r.grab.target < 0 && r.grab.creep, 'claw down, a pin 4 units ahead (not glowing yet): it creeps, so it can stop in time');
   r.run(2.5, () => r.limbs.reach('arm', 1.2, r.shoulder.key));
   const at = r.grab.tools[0].at.clone();
-  assert.ok(at.y > 3.6 && !r.grab.creep, 'claw up again, nothing in reach: full speed');
+  assert.ok(at.y - r.grab.tools[0].ground > GRAB.low && !r.grab.creep, 'claw up again, the pin out of reach: full speed');
+  ahead.setTranslation({ x: at.x + 30, y: HALF.pin, z: at.z }, true);
   const far = r.add('pin', [at.x + 1.2, HALF.pin, at.z]);
   r.add('pin', [at.x - 0.6, HALF.pin, at.z]);
   r.run(0.3);
-  assert.equal(r.grab.target, 1, 'the nearer pin glows, only that one');
+  assert.equal(r.grab.target, 2, 'the nearer pin glows, only that one');
   assert.equal(r.grab.creep, true, 'a toy glows: it creeps');
   far.setTranslation({ x: at.x + 9, y: HALF.pin, z: at.z }, true);
   r.run(0.1);
-  assert.equal(r.grab.target, 1);
+  assert.equal(r.grab.target, 2);
+  r.w.dispose();
+});
+
+test('a child holds ⬆ at full speed towards a pin far ahead with the claw lowered, and lets go when the ring says "close now": it has slowed in time – the pin stands in its mouth and is caught', async () => {
+  const data = armWith('arm-short', 'claw'), { place, at } = await comesDown(data, 2);
+  const r = await rig(data);
+  r.run(2.5, () => { r.limbs.reach('arm', place, r.shoulder.key); r.limbs.reach('claw', Infinity); });
+  const pin = r.add('pin', [at.x, HALF.pin, at.z + 12]);
+  r.run(0.3);
+  let steps = 0, fastest = 0;
+  // the hall's drive buttons: full speed, the creep share while the robot creeps
+  while (steps < 600 && !r.grab.ready) {
+    r.run(STEP, () => r.bot.drive(r.grab.creep ? GRAB.creep : 1, 0));
+    fastest = Math.max(fastest, Math.hypot(r.bot.main.linvel().x, r.bot.main.linvel().z));
+    steps++;
+  }
+  assert.ok(fastest > 6, `it went at full speed on the way (${fastest.toFixed(1)} units/s)`);
+  assert.ok(r.grab.ready, `the ring said "close now" (after ${steps} steps)`);
+  r.bot.drive(0, 0);
+  r.run(0.3);                                       // his reaction: he lets go, then presses close
+  assert.ok(pin.translation().y > HALF.pin - 0.1, 'the pin still stands');
+  assert.ok(closeAndLift(r, pin, HALF.pin), 'and it is caught and lifted');
   r.w.dispose();
 });
 

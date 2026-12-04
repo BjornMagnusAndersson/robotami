@@ -7,7 +7,7 @@ export const T = {
   // the start's steps under the title (src/core/start.js), and why it starts again when the game had to restart itself
   startFiles: 'Sæki skrár…',                        // CHECK  "fetching the files"
   startWorkshop: 'Opna verkstæðið…',                // CHECK  "opening the workshop"
-  startGraphics: 'Undirbý grafík (fyrsta skiptið tekur smá stund)…', // CHECK  "preparing the graphics (the first time takes a little while)"
+  startGraphics: 'Augnablik…',                      // CHECK  "just a moment…" (the graphics are prepared – over a minute the first time on an old iPad)
   startLighter: 'Prófa léttari grafík…',            // CHECK  "trying lighter graphics" (the game restarts itself after the graphics failed)
   noGraphics: 'Þessi vafri getur ekki sýnt þrívídd.', // CHECK
   restarting: 'Endurræsi…',                         // CHECK
@@ -65,8 +65,8 @@ export const T = {
     buildTip: 'Dragðu hlut á glóandi hring!',        // CHECK  "drag a part onto a glowing ring" (when the build tray first opens)
     tapRing: 'Pikkaðu nú á glóandi hring.',          // CHECK  "now tap a glowing ring" (he tapped a part in the tray instead of dragging it)
     partOn: 'Smellur! Nýi hluturinn er kominn á.',   // CHECK  "click! the new part is on" (after the first part he adds)
-    full: 'Vélmennið er fullsmíðað! 30 hlutir.',     // CHECK  "the robot is fully built! 30 parts" (the part limit)
-    ports: 'Heilinn er fullur – 8 tengi.',           // CHECK  "the brain is full – 8 ports" (9th part that uses power)
+    full: 'Vélmennið er fullsmíðað!',                 // CHECK  "the robot is fully built!" (the part limit, 30 – no number for him)
+    ports: 'Heilinn ræður ekki við fleiri!',         // CHECK  "the brain can't handle any more!" (one more part that uses power than the brain runs; with the brain icon, no number)
     oneBrain: 'Eitt vélmenni, einn heili!',          // CHECK  "one robot, one brain!" (a second brain)
     noSide: 'Hinum megin er ekkert laust pláss.',    // CHECK  "there's no free spot on the other side" (mirror can't)
     socketTaken: 'Eitthvað situr þarna nú þegar.',   // CHECK  "something already sits there"
@@ -287,9 +287,7 @@ export const T = {
     needs: 'Notar rafmagn',                         // CHECK  "uses power" (followed by its ⚡ level)
     gives: 'Gefur rafmagn',                         // CHECK  "gives power" (a power source)
     none: 'Notar ekki rafmagn',                     // CHECK  "uses no power"
-    weight: 'Þyngd',                                // CHECK  "weight"
-    afl: 'Afl',                                     // CHECK  capacity: how much a source gives at once, or a part uses while it works (a number)
-    orka: 'Orka',                                   // CHECK  energy: how long a source lasts (a number; ∞ for a solar cell)
+    weight: 'Þyngd',                                // CHECK  "weight" (the weight button's and the card's weights, read aloud by a screen reader)
   },
   // what each part is for, in at most 7 words (the info card, and Hannes when he is asked about a chosen part);
   // every part has its own line (a unit test checks)

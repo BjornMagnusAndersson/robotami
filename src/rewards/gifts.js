@@ -21,6 +21,12 @@
    one all the same (from a friend's share code) is built, shown and
    driven like any other – nothing he has is ever taken away.
 
+   A few parts wait for a chapter of the course instead (WAITS, D-103):
+   the three strong power packs, whose rules (too strong, soon empty,
+   only in the light) only make sense once the power chapter has begun.
+   keptBack() is the one rule for both: what it keeps back is only kept
+   out of the tray, the same way.
+
    The December set: one gift each night from the 12th to the 24th, and
    two special ones on the 24th (the gold set, then a whole robot). The only holiday look is the red ribbon and
    bow their crate wears (wrapped, D-088); a gift for another day comes in
@@ -86,6 +92,22 @@ export function isLocked(opened, slot, key) {
   const givers = GIFTS.filter(g => g.gives.some(u => u.slot === slot && u.key === key));
   return givers.length > 0 && !givers.some(g => opened.includes(g.id));
 }
+
+/**
+ * Parts that wait for a chapter of the course (its id in CHAPTERS, src/learn/course.js): out of his tray until he has
+ * finished a lesson in it. Chapter 9, Orka, teaches what makes these packs hard (D-103, KID-REVIEW #3).
+ */
+export const WAITS = { 'power-lightning': 'orka', 'power-burst': 'orka', 'power-solar': 'orka' };
+
+/**
+ * True while part `id` is kept out of his build tray: a gift he hasn't opened gives it, or it waits for a chapter he
+ * hasn't begun. opened = the gifts he has opened; begun = the chapters he has finished a lesson in (begun() in
+ * src/learn/course.js). Nothing else is kept from him: a robot that has the part works as any other (D-071).
+ * @param {string[]} opened
+ * @param {Set<string>} begun
+ * @param {string} id
+ */
+export const keptBack = (opened, begun, id) => isLocked(opened, 'part', id) || (Object.hasOwn(WAITS, id) && !begun.has(WAITS[id]));
 
 /** The key of the ready robot a gift gives (READY in src/parts/ready.js), or undefined. */
 export const giftRobot = gift => gift.gives.find(unlock => unlock.slot === 'robot')?.key;

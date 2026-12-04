@@ -143,8 +143,9 @@ body:has(#buildInfo:not([hidden])) #buildMenu { display: none; }
 .b-facts > span { display: flex; align-items: center; gap: 4px; }
 .b-facts b { margin-left: 6px; }
 .b-facts > span[hidden] { display: none; }
-.b-facts :is(.b-afl, .b-orka) b { color: var(--gold); }
 .b-facts .b-ico { width: 34px; height: 34px; }
+.b-weight { gap: 2px; }
+.b-weight .b-ico:not(.on) { opacity: .25; }           /* how heavy: the lit weights of three (1 light … 3 heavy) */
 .b-power .b-ico { color: var(--cyan); filter: drop-shadow(0 0 6px rgba(63, 216, 255, .7)); }
 .b-power.gives .b-ico { color: var(--gold); filter: drop-shadow(0 0 6px rgba(255, 194, 71, .7)); }
 #buildInfo .b-close { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 96px; font: 700 28px var(--title); }
@@ -155,12 +156,10 @@ body:has(#buildInfo:not([hidden])) #buildMenu { display: none; }
 body:has(#paint:not([hidden])) #paintBar { max-width: calc(100vw - 2 * var(--edge)); }
 #paintPart { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The weight button, last among the tabs: the robot's weight under a weight, in the colour of whether it will tip
-   (data-verdict, from src/workshop/balance.js); pressed while the weight view shows. A robot that tips: it pulses. */
+/* The weight button, last among the tabs: a weight in the colour of whether the robot will tip (data-verdict, from
+   src/workshop/balance.js) – no kilos; pressed while the weight view shows. A robot that tips: it pulses. */
 #weightOpen { --fam: #4dff9a; align-content: center; gap: 0; border-radius: 26px 26px 12px 12px; }
 #weightOpen[data-verdict="amber"] { --fam: #ffb42e; }
 #weightOpen[data-verdict="red"] { --fam: #ff5a47; animation: b-tips 1.2s ease-in-out infinite; }
-#weightOpen .b-ico { width: 34px; height: 34px; }
-#weightOpen b { font: 800 17px/1 var(--read); white-space: nowrap; }
 @keyframes b-tips { 50% { box-shadow: 0 0 22px color-mix(in srgb, var(--fam) 80%, transparent); } }
 body[data-rest] #weightOpen { animation-play-state: paused; }

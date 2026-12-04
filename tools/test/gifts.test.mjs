@@ -3,7 +3,7 @@
    Days are passed in, so no test depends on today's date. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GIFTS, dayOf, waitingGifts, openGift, isLocked, wrapped, giftRobot } from '../../src/rewards/gifts.js';
+import { GIFTS, WAITS, dayOf, waitingGifts, openGift, isLocked, keptBack, wrapped, giftRobot } from '../../src/rewards/gifts.js';
 import { READY } from '../../src/parts/ready.js';
 import { KEY, freshState, upgrade, createStore } from '../../src/core/save.js';
 import { GEMS, METALS, GLOWS, gem, metal, lookOf } from '../../src/gfx/paint.js';
@@ -17,6 +17,13 @@ import { trayOf } from '../../src/workshop/place.js';
 import { giftToken } from '../../src/scenes/crate.js';
 import { Box3, Sphere } from 'three/webgpu';
 import { T } from '../../src/text/is.js';
+import { begun, CHAPTERS } from '../../src/learn/course.js';
+import { freshLearning, finished } from '../../src/learn/progress.js';
+import { encodeRobot, decodeRobot } from '../../src/core/share.js';
+import { createWorld, STEP } from '../../src/sim/world.js';
+import { addRobot } from '../../src/sim/robot.js';
+import { createPower } from '../../src/sim/power.js';
+import { POWER_BUILDS } from '../builds.mjs';
 
 /** A localStorage stand-in. */
 function fakeStorage() {
@@ -172,15 +179,65 @@ test('the robot from a gift is built only from parts that exist, every one of it
 
 test('a gift part is locked until its gift is opened: it is kept out of the build tray, every other part is in it', () => {
   /** The ids of the parts the tray shows for someone who has opened these gifts (as src/ui/build.js fills it). */
-  const tray = opened => trayOf(PARTS.all().filter(d => !isLocked(opened, 'part', d.id))).flatMap(g => g.parts.map(d => d.id));
+  const tray = opened => trayOf(PARTS.all().filter(d => !isLocked(opened, 'part', d.id) && !Object.hasOwn(WAITS, d.id))).flatMap(g => g.parts.map(d => d.id));
   const gifted = ['servo-strong', 'mover-wheel-monster', 'booster', 'light-bar', 'bubbles', 'arm-tentacle', 'shoulder-spikes', 'mover-feet', 'plate-riveted'];
   for (const id of gifted) assert.equal(isLocked([], 'part', id), true, id);
   for (const id of ['mover-wheel', 'claw', 'brain', 'spinner']) assert.equal(isLocked([], 'part', id), false, id);
   assert.deepEqual(tray([]).filter(id => gifted.includes(id)), []);
-  assert.equal(tray([]).length, PARTS.all().length - gifted.length);
+  assert.equal(tray([]).length, PARTS.all().length - gifted.length - Object.keys(WAITS).length);
   assert.equal(isLocked(['gift-lava'], 'part', 'mover-wheel-monster'), false);
   assert.deepEqual(tray(['gift-lava']).filter(id => gifted.includes(id)), ['mover-wheel-monster']);
-  assert.equal(tray(GIFTS.map(g => g.id)).length, PARTS.all().length);
+  assert.equal(tray(GIFTS.map(g => g.id)).length, PARTS.all().length - Object.keys(WAITS).length);
+});
+
+test('the three strong power packs wait for the power chapter: kept out of the tray (with every gift opened too) until he has begun it', () => {
+  /** The ids of the parts the tray shows (as src/ui/build.js fills it) for someone with these gifts and this progress. */
+  const tray = (opened, learning) => trayOf(PARTS.all().filter(d => !keptBack(opened, begun(learning), d.id))).flatMap(g => g.parts.map(d => d.id));
+  const packs = ['power-lightning', 'power-burst', 'power-solar'];
+  assert.deepEqual(Object.keys(WAITS).sort(), [...packs].sort());
+  for (const id of packs) assert.ok(PARTS.get(id), `${id} is a part`);
+  const fresh = freshLearning(), all = GIFTS.map(g => g.id);
+  for (const opened of [[], all]) assert.deepEqual(tray(opened, fresh).filter(id => packs.includes(id)), [], 'none of the three in the tray');
+  for (const id of ['power-aa', 'power-pack']) assert.ok(tray([], fresh).includes(id), `${id}: the batteries that just work are in it`);
+  // a lesson of another chapter begins that chapter only
+  finished(fresh, CHAPTERS[0].lessons[0].id, '2026-12-05');
+  assert.deepEqual([...begun(fresh)], [CHAPTERS[0].id]);
+  assert.deepEqual(tray(all, fresh).filter(id => packs.includes(id)), [], 'still kept back');
+  finished(fresh, 'a-lesson-of-a-newer-game', '2026-12-05');
+  assert.deepEqual([...begun(fresh)], [CHAPTERS[0].id], 'a lesson this version does not know begins no chapter');
+  // once the power chapter has begun, they come out (the gifts still decide their own parts)
+  for (const id of packs) assert.equal(keptBack([], new Set(['orka']), id), false, id);
+  assert.equal(keptBack([], new Set(['orka']), 'booster'), true, 'a gift part still waits for its gift');
+  assert.equal(keptBack(['gift-plasma'], new Set(), 'booster'), false);
+});
+
+test('a robot that has a kept-back pack (a share code, a backup) builds whole, round-trips its share code and drives on it', async () => {
+  for (const make of [POWER_BUILDS.lightningCar, POWER_BUILDS.solarCar, POWER_BUILDS.burstFlipper]) {
+    const robot = make(), pack = robot.parts.find(p => Object.hasOwn(WAITS, p.part));
+    assert.ok(pack && keptBack([], new Set(), pack.part), `${robot.id}: its ${pack?.part} is kept back`);
+    const back = await decodeRobot(await encodeRobot(robot));
+    /** Each part's number, id and place (a code also carries the paint each part wears). */
+    const placed = parts => parts.map(({ n, part, on, turn }) => ({ n, part, on, turn }));
+    assert.deepEqual(placed(back.parts), placed(robot.parts), `${robot.id}: the code brings every part back, where it was`);
+    assert.deepEqual(back.wires, robot.wires, `${robot.id}: and every wire`);
+    const reported = [], built = buildRobot({ ...back, id: robot.id }, (code, detail) => reported.push(`${code} ${detail}`));
+    assert.deepEqual(reported, [], robot.id);
+    assert.equal(built.robot.parts.length, robot.parts.length, `${robot.id}: kept whole`);
+    // 2 s full ahead in physics, with its power model, the way the hall does it
+    const w = await createWorld();
+    w.addFloor(800, 800);
+    const bot = addRobot(w, built, { pos: [0, 0.05, 0] }), power = createPower(built.robot);
+    bot.power(power.gains);
+    for (let i = 0; i < 2 / STEP; i++) {
+      bot.drive(1, 0);
+      if (power.step(bot.work)) bot.power(power.gains);
+      w.step();
+      bot.remember();
+    }
+    const at = bot.main.translation();
+    assert.ok(Math.hypot(at.x, at.z) > 1, `${robot.id}: it drives (${Math.hypot(at.x, at.z).toFixed(1)} units in 2 s)`);
+    w.dispose();
+  }
 });
 
 test('a robot that has a locked part all the same (a friend sent its code) is kept whole and builds with nothing reported', () => {

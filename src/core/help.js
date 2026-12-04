@@ -13,7 +13,10 @@
      minute (GAP) from the last tip; an intro answers his own tap, so
      it may come at once (the build tip must not wait a minute).
    - help.level: 'much' (no fading), 'normal', 'little' (Hannes starts
-     every session resting). help.rest: he rests (saved).
+     every session resting). help.rest: he rests now – a tap on his
+     face lasts this session only (a child taps faces: one curious tap
+     must not quiet him for weeks, KID-REVIEW #16); every new session
+     starts from the level, so only the grown-up's "Lítil" lasts.
    --------------------------------------------------------------- */
 
 export const HELP_LEVELS = ['much', 'normal', 'little'];
@@ -49,13 +52,14 @@ export function cleanHelp(d) {
 }
 
 /**
- * A new session starts (the game was opened): with help level 'little' Hannes starts it resting. Returns what the
- * session remembers: which tips came already and when the last one came (seconds).
+ * A new session starts (the game was opened): Hannes starts it resting only with help level 'little' (a rest he was
+ * sent to last time is over). Returns what the session remembers: which tips came already and when the last one came
+ * (seconds).
  * @param {Help} help
  * @returns {TipSession}
  */
 export function startSession(help) {
-  if (help.level === 'little') help.rest = true;
+  help.rest = help.level === 'little';
   return { shown: new Set(), last: -Infinity };
 }
 

@@ -11,7 +11,7 @@ import { buildRobot } from '../../src/parts/build.js';
 import { cleanRobot, placeParts } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { addPart, freeSockets, removePart } from '../../src/workshop/edit.js';
-import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance, SNAP_PX } from '../../src/workshop/place.js';
+import { trayOf, socketSpots, seatOn, nearest, paintFor, factsOf, fitDistance, SNAP_PX, HEFT } from '../../src/workshop/place.js';
 import { createHolograms } from '../../src/workshop/ghost.js';
 
 /** Fail on any problem the build reports. */
@@ -112,15 +112,17 @@ test('paint of a new part: the colours of the part it goes on; a power source ke
   assert.equal(cleanRobot(added.robot, strict).parts.at(-1).paint.main, 'emerald', 'the paint is one the game knows');
 });
 
-test('info card facts: weight with the moving pieces, its ⚡, whether it uses or gives power, its Afl and Orka', () => {
-  assert.deepEqual(factsOf(PARTS.get('power-aa')), { weight: 0.8, level: 1, power: 'gives', afl: 5, orka: 8 });
-  assert.deepEqual(factsOf(PARTS.get('brain')), { weight: 0.8, level: 1, power: 'none', afl: null, orka: null });
-  assert.deepEqual(factsOf(PARTS.get('power-solar')), { weight: 0.4, level: 1, power: 'gives', afl: 1.5, orka: Infinity }, 'a solar cell never runs out in the light');
-  assert.equal(factsOf(PARTS.get('servo-disk')).afl, 1, 'a part that uses power: what it uses while it works');
-  const car = PARTS.get('chassis-car3'), wheels = Object.values(car.links).reduce((s, l) => s + l.mass, 0);
-  assert.equal(factsOf(car).weight, Math.round((car.mass + wheels) * 10) / 10);
+test('info card facts: how heavy as 1–3 weights (with the moving pieces), its ⚡, whether it uses or gives power – no Afl or Orka numbers', () => {
+  assert.deepEqual(factsOf(PARTS.get('power-aa')), { heft: 2, level: 1, power: 'gives' });
+  assert.deepEqual(factsOf(PARTS.get('brain')), { heft: 2, level: 1, power: 'none' });
+  assert.deepEqual(factsOf(PARTS.get('power-pack')), { heft: 3, level: 2, power: 'gives' }, 'the power pack is heavy');
+  assert.deepEqual(factsOf(PARTS.get('claw')), { heft: 1, level: 1, power: 'needs' }, 'a claw is light');
+  const monster = PARTS.get('mover-wheel-monster');
+  assert.ok(monster.mass < HEFT[0] && factsOf(monster).heft === 3, 'the monster wheel with its tyre is heavy, though its hub alone is light');
   assert.equal(factsOf(PARTS.get('servo-disk')).power, 'needs');
-  for (const def of PARTS.all()) assert.ok(factsOf(def).weight > 0, `${def.id} weighs something`);
+  for (const def of PARTS.all()) assert.ok([1, 2, 3].includes(factsOf(def).heft), `${def.id}: one to three weights`);
+  const hefts = PARTS.all().map(def => factsOf(def).heft);
+  for (const h of [1, 2, 3]) assert.ok(hefts.filter(x => x === h).length >= 5, `at least five parts show ${h} weight(s): the three say something`);
 });
 
 test('the camera backs away far enough for a bigger robot, and further when the screen is narrow', () => {

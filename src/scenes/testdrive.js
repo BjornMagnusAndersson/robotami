@@ -71,8 +71,9 @@
    the hall always opens on Earth (it is not saved).
    Picking things up (src/sim/grab.js): a ring of light on the ground
    under the claw shows where it will close, the nearest toy in its
-   reach glows (src/gfx/aim.js), and while one glows or the claw is down
-   the drive buttons creep, so he can line up. Fingers closed on a toy
+   reach glows (src/gfx/aim.js), and while one glows – or a lowered
+   claw comes up to one – the drive buttons creep, so he can line up
+   (not just because the arm is down: GRAB.creep). Fingers closed on a toy
    in the claw's mouth catch it, draw it to the middle and hold it
    (with a clunk and a flash of the ring) until they open again; its
    weight still pulls on the arm.
@@ -178,13 +179,14 @@ const picked = new Map();                            // the servo the arm button
  * Start the test drive in a built hall. physics = the physics module (src/sim/world.js), robotData = a saved robot,
  * hannes = the helper, camera = the camera, orbit = the hall's camera control, onBack() = back to the workshop,
  * calm() = true when motion should be calm (reduced motion: a gentler slow motion), locked(id) = true while part id is
- * still locked in a gift he hasn't opened (src/rewards/gifts.js), garden = { best: the most stars he has earned in
+ * still kept back from him (keptBack in src/rewards/gifts.js), garden = { best: the most stars he has earned in
  * the garden (0–3), earned(stars): he has earned that many in a round now (kept if more) }, onLend() = his robot has
  * no mower and he started the garden: the game lends it one (a new test drive, then toGarden(true)), watch(feats) =
- * called after every physics step with what the hall saw him do (src/sim/feats.js).
+ * called after every physics step with what the hall saw him do (src/sim/feats.js), onTipped() = the robot has lain
+ * on its side for a moment (the build screen may say why later: createTipWatch in src/workshop/goal.js).
  * Returns { enter(), leave(), frame(dt), toGarden(lent), still, busy, robotData, dispose() }.
  */
-export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch }) {
+export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped }) {
   const { STEP, PLANETS } = physics, w = await physics.createWorld();
   w.addStatics(hall.statics);
   const built = buildRobot(robotData, RA.report);
@@ -405,7 +407,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       runner.step();
       if (!runner.running) { dance(false); feats.note('dance'); }        // danced to the end
     } else {
-      const creep = grab.creep ? GRAB.creep : 1;                         // near a toy, or the claw down: he creeps
+      const creep = grab.creep ? GRAB.creep : 1;                         // he aims at a toy: he creeps
       drive(input.forward * creep, input.turn * HAND_SPIN * creep, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       const there = !!input.arm && reach('arm', input.arm > 0 ? 0 : Infinity, servos[servo]?.key ?? null);   // up or all the way down
@@ -452,6 +454,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     // on its side for a while: Hannes points at the start-again button (once, until it stands again) – after the why
     // of "too heavy" or "it leans" has had time to be read, when that is what tipped it
     state.tipped = up < 0.35 ? state.tipped + 1 : 0;
+    if (state.tipped === TIPPED_TICKS) onTipped();
     if (state.tipped >= TIPPED_TICKS && !state.told && tick - state.heavyAt >= 2 * WHY.after) {
       state.told = true;
       hannes.say('tip', 'tipped', { icon: 'reset', target: pointAt(document.getElementById('reset')) });
@@ -512,14 +515,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /**
    * After every step: is the robot leaning far over on its wheels (src/sim/lean.js)? Half a second of it and
-   * Hannes says so – not while an arm lifts (heavy() watches that), nor within half a minute of "too heavy" – and a
-   * moment later why: it was driven fast, or its weight is far out. lifting = an arm is being lifted.
+   * Hannes says so – laughing, in gold: a lean is a funny moment, not a telling-off (KID-REVIEW #12) – not while an arm
+   * lifts (heavy() watches that), nor within half a minute of "too heavy" – and a moment later why: it was driven
+   * fast, or its weight is far out. lifting = an arm is being lifted.
    */
   function leaning(tick, lifting) {
     state.lean = lean(state.lean, { tilt: bot.tilt(), lifting });
     if (state.lean !== LEAN.ticks || tick - state.heavyAt < WHY.again) return;
     const why = leanWhy({ moved: tick - state.movedAt < LEAN.moved, arm: servos.some(j => j.lifts) });
-    if (explain(tick, 'lean', why, 'warning', { icon: 'lean', target: out => toScreen(main.position, out) })) state.heavyAt = tick;
+    if (explain(tick, 'lean', why, 'tip', { icon: 'lean', laugh: true, target: out => toScreen(main.position, out) })) state.heavyAt = tick;
   }
 
   /** Where a point of part n (in the part's own units, like its sparkPoint) is in the hall now, written into out (a Vector3). */

@@ -13,9 +13,11 @@
    short and long arm: a servo or turntable moves it); a tool is a part
    in the Verkfæri tab. Plain data in, a key of T.hannesSays out.
    Also here: when Hannes says that a robot would tip (createTipWatch,
-   D-076) – never while he is still adding parts (one wheel on a bare
-   plate is a fine start), only after TIP_WAIT seconds in the build
-   screen without a change, or when he presses Prófa; once while it
+   D-076) – never before anything has happened (tipping over in the
+   hall is the funny lesson, KID-REVIEW #9), so only once a robot has
+   tipped over in the hall this session; then never while he is still
+   adding parts (one wheel on a bare plate is a fine start), only after
+   TIP_WAIT seconds in the build screen without a change; once while it
    keeps tipping. Seconds come in from the screen; no clock here.
    --------------------------------------------------------------- */
 import { PARTS, tabOf } from '../parts/registry.js';
@@ -48,23 +50,23 @@ export function nextGoal(robot, tips = false) {
 }
 
 /**
- * When to say that the robot would tip (see the top of this file). Returns { weighed(tips), wait(dt, holding), test() }:
+ * When to say that the robot would tip (see the top of this file). Returns { weighed(tips), tipped(), wait(dt, holding) }:
  * weighed: the robot was weighed again (a change, the build screen opened) – tips = it would tip now; the wait starts
- * again. wait: dt more seconds in the build screen (holding = a part is being dragged: not a pause, the wait starts
- * again). test: he pressed Prófa. wait and test return true when Hannes should say it now.
+ * again. tipped: a robot tipped over in the hall. wait: dt more seconds in the build screen (holding = a part is being
+ * dragged: not a pause, the wait starts again); true when Hannes should say it now.
  */
 export function createTipWatch() {
-  let still = 0, tips = false, told = false;
-  /** True (once while it keeps tipping) when the robot would tip. */
-  const tell = () => {
-    if (!tips || told) return false;
-    return (told = true);
-  };
+  let still = 0, tips = false, told = false, fell = false;
   return {
     /** The robot was weighed again: whether it would tip now. @param {boolean} now */
     weighed(now) { still = 0; tips = now; if (!now) told = false; },
+    /** A robot tipped over in the hall: from now on the line may come. */
+    tipped() { fell = true; },
     /** dt more seconds in the build screen (holding: a part is being dragged). @param {number} dt @param {boolean} holding */
-    wait(dt, holding) { still = holding ? 0 : still + dt; return still >= TIP_WAIT && tell(); },
-    test: tell,
+    wait(dt, holding) {
+      still = holding ? 0 : still + dt;
+      if (!fell || !tips || told || still < TIP_WAIT) return false;
+      return (told = true);
+    },
   };
 }

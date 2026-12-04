@@ -52,7 +52,7 @@ import { T } from '../src/text/is.js';
 import { byCount } from '../src/text/count.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
-import { GIFTS, isLocked } from '../src/rewards/gifts.js';
+import { GIFTS, keptBack } from '../src/rewards/gifts.js';
 import { BUILDS } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
@@ -60,7 +60,7 @@ import { POWER_BUILDS } from './builds.mjs';
 import { LESSONS } from '../src/learn/course.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
-const TRAY = PARTS.all().filter(d => !isLocked([], 'part', d.id));      // the parts in the build tray before any gift is opened
+const TRAY = PARTS.all().filter(d => !keptBack([], new Set(), d.id));   // the parts in the build tray before any gift is opened or lesson done
 
 let fails = 0;
 /** Print one check's result. */
@@ -434,14 +434,11 @@ try {
   ok((await name()).join('') === T.hannes, 'tapping the name again folds it');
   await page.click('#hannesChip');
   ok(!await page.locator('#hannesChip.show').count() && await page.locator('#hannesOrb').isVisible(), 'tapping the chip folds it into the orb at once');
-  // a tap on his face makes him calm ("Rólegur Hannes": sleeping cap, saved); another tap wakes him ("Ég er hér!")
-  // and he explains what is on the screen; calm and awake again, he says it again
-  /** Hannes's help record in the save (after the game's short save delay; up to 5 s until want(help) holds). */
-  const savedHelp = want => fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.help ?? null, KEY), want);
+  // a tap on his face makes him calm ("Rólegur Hannes": sleeping cap, for this session only – src/core/help.js);
+  // another tap wakes him ("Ég er hér!") and he explains what is on the screen; calm and awake again, he says it again
   await page.click('#hannesOrb');
   ok(await page.locator('#hannes.resting').count() === 1 && await page.locator('#hannes .h-cap').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.resting,
     'a tap on his face: calm Hannes (dim orb, eyes closed, sleeping cap) says how to wake him');
-  ok((await savedHelp(h => h?.rest === true))?.rest === true, 'his rest is saved');
   await page.click('#hannesOrb');
   ok(await page.locator('#hannes.resting').count() === 0 && await page.locator('#hannesText').textContent() === T.hannesSays.awake, 'a tap on the resting orb wakes him: "Ég er hér!"');
   await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.explainShop, { timeout: 5000 }).catch(() => {});
@@ -451,7 +448,6 @@ try {
   await page.click('#hannesOrb');
   await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.explainShop, { timeout: 5000 }).catch(() => {});
   ok(await page.locator('#hannesChip.show').count() === 1 && await page.locator('#hannesText').textContent() === T.hannesSays.explainShop, 'calm and woken again, he says the last explanation again');
-  ok((await savedHelp(h => h?.rest === false))?.rest === false, 'awake again is saved too');
   await page.waitForTimeout(500);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, 'Hannes causes no errors');
 
@@ -931,7 +927,7 @@ try {
     '"Prófa núna" opens the build tray on the wheels, the new part pulsing and chosen');
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.tapRing, 'Hannes says to tap a glowing ring');
   // (the tray then holds every part the opened gifts gave – the 14th's Kraftservó too – and the Tröllahjól)
-  const trayNow = PARTS.all().filter(d => !isLocked([...before19.gifts.opened, 'gift-lava'], 'part', d.id)).length;
+  const trayNow = PARTS.all().filter(d => !keptBack([...before19.gifts.opened, 'gift-lava'], new Set(), d.id)).length;
   ok((await openedGifts()).includes('gift-lava') && await page.locator('#build .b-tile').count() === trayNow, `the gift is saved as opened; the tray has its part (${await page.locator('#build .b-tile').count()} tiles)`);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `a gift with a part causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.reload();
@@ -989,13 +985,13 @@ try {
     'Smíða opens the tray, and Hannes gives the tip');
   const tabs = new Set(TRAY.map(tabOf));
   ok(await page.locator('#build [data-tab]').count() === tabs.size && await page.locator('#build .b-tile').count() === TRAY.length,
-    `a tab for each job with parts (${tabs.size}) and a tile for every part but the gifts' (${TRAY.length} of ${PARTS.all().length})`);
+    `a tab for each job with parts (${tabs.size}) and a tile for every part but the kept-back ones (${TRAY.length} of ${PARTS.all().length})`);
   ok(await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)), 'every tile shows a picture of its part');
   ok(await built('parts') === '6' && await page.locator('#undo').isDisabled(), 'the starter robot has 6 parts, and there is nothing to undo yet');
-  // the weight button among the tabs: the robot's weight, green for the starter robot; a tap shows the weight view
+  // the weight button among the tabs: a weight, green for the starter robot – no kilos; a tap shows the weight view
   // (Hannes says how to read it), another tap takes it away
-  ok(await page.locator('#weightOpen b').textContent() === '7 kg' && await page.locator('#weightOpen').getAttribute('data-verdict') === 'green',
-    `the weight button shows the starter robot's weight, in green (${await page.locator('#weightOpen').textContent()})`);
+  ok(await page.locator('#weightOpen').textContent() === '' && await page.locator('#weightOpen').getAttribute('data-verdict') === 'green',
+    `the weight button is a green weight with no number (${await page.locator('#weightOpen').textContent()})`);
   await page.click('#weightOpen');
   ok(await built('weight') === 'green' && await says() === T.hannesSays.weightTip, `a tap shows the weight view, and Hannes says how to read it (${await says()})`);
   await page.click('#weightOpen');
@@ -1068,8 +1064,9 @@ try {
   ok(await says() === T.hannesSays.baseStays && (await savedRobot()).parts.length === 8, 'a tap on it: Hannes says the base stays, and nothing changes');
   await page.click('#buildMenu [data-do="info"]');
   ok(await page.locator('#buildInfo').isVisible() && await page.locator('#buildInfo h2').textContent() === T.parts['chassis-car3']
-    && await page.locator('#buildInfo .b-does').textContent() === T.partDoes['chassis-car3'] && await page.locator('#buildInfo .b-how').isHidden(),
-    'Upplýsingar shows the card of the part: what it is for (no how-to line for a car)');
+    && await page.locator('#buildInfo .b-does').textContent() === T.partDoes['chassis-car3'] && await page.locator('#buildInfo .b-how').isHidden()
+    && await page.locator('#buildInfo .b-weight .b-ico.on').count() === 3 && !/\d/.test(await page.locator('#buildInfo .b-facts').textContent()),
+    'Upplýsingar shows the card of the part: what it is for (no how-to line for a car), heavy as three weights, no numbers');
   await page.click('#buildInfo');
   ok(await page.locator('#buildInfo').isHidden(), 'a tap closes the card');
   ok(await tapPart(2) && await page.locator('#buildMenu [data-do="mirror"].off').count() === 1, 'the brain sits in the middle: Spegla is greyed');

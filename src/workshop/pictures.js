@@ -165,7 +165,7 @@ export function createPictures({ after }) {
   /** Draw a part as it comes from the catalogue, in its own paint; returns its picture (a PNG Blob). */
   function drawPart(def) {
     const part = def.build(lookOf(def.paint));
-    if (isLooseWheel(def)) part.rotation.set(0, -0.45, -Math.PI / 2);   // stood up as on a robot's left side, its face turned to us: the glow ring (power) or a free wheel's dark bearing shows
+    if (isLooseWheel(def)) part.rotation.set(0, -0.45, -Math.PI / 2);   // stood up as on a robot's left side, its face turned to us: the glow ring (power) or a free wheel's grey hub shows
     return draw(part, PART_SIZE);
   }
 

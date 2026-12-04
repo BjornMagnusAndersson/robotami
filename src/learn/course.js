@@ -115,3 +115,11 @@ export function nextLesson(id) {
   const list = chapter?.lessons ?? [];
   return list[list.findIndex(l => l.id === id) + 1] ?? null;
 }
+
+/**
+ * The chapters he has begun: those he has finished at least one lesson of (a lesson this version doesn't know counts
+ * for none). What keptBack (src/rewards/gifts.js) asks about parts that wait for a chapter.
+ * @param {Learning} learning
+ * @returns {Set<string>}
+ */
+export const begun = learning => new Set(Object.keys(learning.lessons).map(id => LESSONS.get(id)?.chapter).filter(Boolean));

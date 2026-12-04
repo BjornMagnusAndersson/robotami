@@ -45,7 +45,8 @@ import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
 import { createWish } from './ui/wish.js';
-import { isLocked } from './rewards/gifts.js';
+import { keptBack } from './rewards/gifts.js';
+import { begun } from './learn/course.js';
 import { createGarage } from './ui/garage.js';
 import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
@@ -363,11 +364,11 @@ async function boot() {
     if (hall.drive?.robotData === robotData) return;
     hall.drive?.dispose();
     hall.drive = null;                       // no frames for the old drive while the new one is made
-    /** True while part id is still in a gift he hasn't opened. */
-    const locked = id => isLocked(game.state.gifts.opened, 'part', id);
+    /** True while part id is still kept back from him (a gift he hasn't opened, a chapter he hasn't begun). */
+    const locked = id => keptBack(game.state.gifts.opened, begun(game.state.learning), id);
     hall.drive = await createTestDrive({
       hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked,
-      garden, onLend: () => lendMower(hall), watch: wish.hall,
+      garden, onLend: () => lendMower(hall), watch: wish.hall, onTipped: build.tipped,
     });
   }
 
@@ -586,11 +587,10 @@ async function boot() {
     intro.play();
   });
   $('skip').addEventListener('pointerdown', () => intro.skip());
-  // Prófa: to the hall; a robot that would tip gets Hannes's warning as the hall opens (not while he was still building)
-  $('test').addEventListener('click', async () => {
+  // Prófa: to the hall (no warning that it would tip: tipping over there is the funny lesson)
+  $('test').addEventListener('click', () => {
     hannes.did('pressTest');
-    await go('hall');
-    if (here === places.hall) build.testing();
+    go('hall');
   });
   document.body.classList.add('ready');
   RA.started();

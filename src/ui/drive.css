@@ -2,6 +2,10 @@
    Blue-and-gold hologram buttons, 104 px (never under 96 px for him), placed for thumbs on an iPad held sideways,
    and still reachable when it is held upright. */
 :root { --low: max(24px, env(safe-area-inset-bottom)); --key: 104px; --chip3: 80px; }
+/* how much of the screen's height the test hall's buttons cover at the bottom (the planets and the squares meter in
+   the middle, the arrows and the arm keys at the sides): the camera lifts the robot above them (src/ui/layout.js;
+   a phone has its own, src/ui/phone.css) */
+:root { --hall-room: .24; }
 
 /* icons drawn by ui/icons.js: lines in the text colour */
 .icon { width: 56px; height: 56px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }

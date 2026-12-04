@@ -58,7 +58,7 @@ test('every goal is something Hannes can say, in at most 7 words', () => {
   }
 });
 
-test('the tipping warning waits while he builds: a plate with one wheel, then the other, then a caster – Hannes says nothing until he pauses or presses Prófa', () => {
+test('the tipping warning: never before a robot has tipped in the hall (not on Prófa either); after that it waits while he builds – a plate with one wheel, then the other, then a caster – until he pauses', () => {
   const watch = createTipWatch();
   /** The robot was changed to `robot`: weighed as the build screen does it. */
   const change = robot => watch.weighed(balanceOf(buildRobot(robot, () => {})).worst.verdict === 'red');
@@ -69,6 +69,11 @@ test('the tipping warning waits while he builds: a plate with one wheel, then th
     return said;
   };
   let robot = newRobot('chassis-plate', { id: 'r', name: 'r' });
+  ({ robot } = addPart(robot, { part: 'mover-wheel', on: [1, 'left'] }));
+  change(robot);
+  assert.equal(wait(120), false, 'it would tip, but nothing has happened yet: not a word, however long he waits');
+  watch.tipped();                                   // he took it to the hall and it fell over
+  robot = newRobot('chassis-plate', { id: 'r', name: 'r' });
   change(robot);
   assert.equal(wait(60), false, 'a bare plate stands: nothing to say');
   ({ robot } = addPart(robot, { part: 'mover-wheel', on: [1, 'left'] }));
@@ -80,21 +85,15 @@ test('the tipping warning waits while he builds: a plate with one wheel, then th
   assert.equal(wait(TIP_WAIT - 1), false, 'two wheels (still tips): a little under the wait – not yet');
   ({ robot } = addPart(robot, { part: 'mover-caster', on: [1, 'bottom-front'] }));
   change(robot);
-  assert.equal(wait(120) || watch.test(), false, 'a caster under its front: it stands – never a word');
+  assert.equal(wait(120), false, 'a caster under its front: it stands – never a word');
   // he takes the caster off again and leaves it like that: after the wait Hannes says it, once
   robot = removePart(robot, robot.parts.find(p => p.part === 'mover-caster').n).robot;
   change(robot);
   assert.equal(wait(TIP_WAIT + 1), true, `${TIP_WAIT} s without a change: Hannes says it`);
-  assert.equal(wait(60) || watch.test(), false, 'once: not again, not on Prófa');
+  assert.equal(wait(60), false, 'once: not again');
   change(robot);
-  assert.equal(watch.test(), false, 'not after another change that still tips');
-  // a robot that tips taken straight to the hall: Hannes says it on Prófa, once
-  const other = createTipWatch();
-  other.weighed(true);
-  assert.equal(other.wait(3, false), false);
-  assert.equal(other.test(), true, 'Prófa with a robot that would tip');
-  assert.equal(other.test(), false, 'Prófa again: once is enough');
-  other.weighed(false);
-  other.weighed(true);
-  assert.equal(other.test(), true, 'it stood in between and tips anew: worth saying again');
+  assert.equal(wait(TIP_WAIT + 1), false, 'not after another change that still tips');
+  change(newRobot('chassis-plate', { id: 'r', name: 'r' }));         // (undo back to the bare plate: it stands)
+  change(robot);
+  assert.equal(wait(TIP_WAIT + 1), true, 'it stood in between and tips anew: worth saying again');
 });

@@ -12,8 +12,8 @@
    band   1 easy, 2 a bit harder, 3 harder still: the first wishes
           are easy ones (bandFor)
    needs  the parts it needs, each an id or a list of ids (any of
-          them): offered only when he has them (a gift's part once
-          that gift is opened, or a part already on one of his robots)
+          them): offered only when he has them (a part no longer kept
+          back – keptBack in gifts.js – or one already on his robots)
    hall   feats => true once the test hall saw it done (feats: what
           the hall can see for sure, src/sim/feats.js)
    shop   (built, before) => true when a change in the workshop did
