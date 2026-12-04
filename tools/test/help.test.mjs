@@ -53,16 +53,22 @@ test('no unasked tip while he drives or a show plays, or while Hannes rests', ()
   assert.equal(mayTip(help, session, 'buildTip', 2, false), false, 'resting');
 });
 
-test('help "little" starts every session resting; the others keep what was saved', () => {
+test('calm lasts the session: a tap on his face is over when the game opens again; only help "little" starts every session resting', () => {
   const help = { ...freshHelp(), level: 'little' };
   startSession(help);
   assert.equal(help.rest, true);
-  const normal = freshHelp();
-  startSession(normal);
-  assert.equal(normal.rest, false);
-  normal.rest = true;
-  startSession(normal);
-  assert.equal(normal.rest, true, 'sent to rest: still resting next time');
+  help.rest = false;                                 // he woke him with a tap
+  startSession(help);
+  assert.equal(help.rest, true, '"little": calm again next time');
+  for (const level of ['normal', 'much']) {
+    const other = { ...freshHelp(), level };
+    startSession(other);
+    assert.equal(other.rest, false, level);
+    other.rest = true;                               // a tap on his face (and the save kept it)
+    const next = cleanHelp(JSON.parse(JSON.stringify(other)));
+    startSession(next);
+    assert.equal(next.rest, false, `${level}: sent to rest, awake again in the next session`);
+  }
 });
 
 test('the counts stop at 99', () => {

@@ -285,6 +285,8 @@ type SayOptions = {
   fresh?: boolean;
   /** Said even while Hannes is calm (resting): the robot can't go anywhere until it is fixed (D-089). */
   loud?: boolean;
+  /** Said with a laughing face (something funny happened, not something wrong: the robot leans far over, KID-REVIEW #12). */
+  laugh?: boolean;
 };
 
 /** A message Hannes says: its level (info, tip, success, warning, overload), its words (a key of T.hannesSays) and how. */

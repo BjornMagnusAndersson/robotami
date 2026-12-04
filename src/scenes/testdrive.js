@@ -514,14 +514,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /**
    * After every step: is the robot leaning far over on its wheels (src/sim/lean.js)? Half a second of it and
-   * Hannes says so – not while an arm lifts (heavy() watches that), nor within half a minute of "too heavy" – and a
-   * moment later why: it was driven fast, or its weight is far out. lifting = an arm is being lifted.
+   * Hannes says so – laughing, in gold: a lean is a funny moment, not a telling-off (KID-REVIEW #12) – not while an arm
+   * lifts (heavy() watches that), nor within half a minute of "too heavy" – and a moment later why: it was driven
+   * fast, or its weight is far out. lifting = an arm is being lifted.
    */
   function leaning(tick, lifting) {
     state.lean = lean(state.lean, { tilt: bot.tilt(), lifting });
     if (state.lean !== LEAN.ticks || tick - state.heavyAt < WHY.again) return;
     const why = leanWhy({ moved: tick - state.movedAt < LEAN.moved, arm: servos.some(j => j.lifts) });
-    if (explain(tick, 'lean', why, 'warning', { icon: 'lean', target: out => toScreen(main.position, out) })) state.heavyAt = tick;
+    if (explain(tick, 'lean', why, 'tip', { icon: 'lean', laugh: true, target: out => toScreen(main.position, out) })) state.heavyAt = tick;
   }
 
   /** Where a point of part n (in the part's own units, like its sparkPoint) is in the hall now, written into out (a Vector3). */

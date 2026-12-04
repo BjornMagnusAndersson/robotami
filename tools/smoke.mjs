@@ -434,14 +434,11 @@ try {
   ok((await name()).join('') === T.hannes, 'tapping the name again folds it');
   await page.click('#hannesChip');
   ok(!await page.locator('#hannesChip.show').count() && await page.locator('#hannesOrb').isVisible(), 'tapping the chip folds it into the orb at once');
-  // a tap on his face makes him calm ("Rólegur Hannes": sleeping cap, saved); another tap wakes him ("Ég er hér!")
-  // and he explains what is on the screen; calm and awake again, he says it again
-  /** Hannes's help record in the save (after the game's short save delay; up to 5 s until want(help) holds). */
-  const savedHelp = want => fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.help ?? null, KEY), want);
+  // a tap on his face makes him calm ("Rólegur Hannes": sleeping cap, for this session only – src/core/help.js);
+  // another tap wakes him ("Ég er hér!") and he explains what is on the screen; calm and awake again, he says it again
   await page.click('#hannesOrb');
   ok(await page.locator('#hannes.resting').count() === 1 && await page.locator('#hannes .h-cap').isVisible() && await page.locator('#hannesText').textContent() === T.hannesSays.resting,
     'a tap on his face: calm Hannes (dim orb, eyes closed, sleeping cap) says how to wake him');
-  ok((await savedHelp(h => h?.rest === true))?.rest === true, 'his rest is saved');
   await page.click('#hannesOrb');
   ok(await page.locator('#hannes.resting').count() === 0 && await page.locator('#hannesText').textContent() === T.hannesSays.awake, 'a tap on the resting orb wakes him: "Ég er hér!"');
   await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.explainShop, { timeout: 5000 }).catch(() => {});
@@ -451,7 +448,6 @@ try {
   await page.click('#hannesOrb');
   await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.explainShop, { timeout: 5000 }).catch(() => {});
   ok(await page.locator('#hannesChip.show').count() === 1 && await page.locator('#hannesText').textContent() === T.hannesSays.explainShop, 'calm and woken again, he says the last explanation again');
-  ok((await savedHelp(h => h?.rest === false))?.rest === false, 'awake again is saved too');
   await page.waitForTimeout(500);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, 'Hannes causes no errors');
 
