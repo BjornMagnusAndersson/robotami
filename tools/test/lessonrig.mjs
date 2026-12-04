@@ -12,7 +12,7 @@ import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot, clearSpot } from '../../src/sim/robot.js';
-import { createLimbs } from '../../src/sim/limbs.js';
+import { createLimbs, armButton } from '../../src/sim/limbs.js';
 import { createGrab, GRAB } from '../../src/sim/grab.js';
 import { addToys } from '../../src/sim/toys.js';
 import { createPower } from '../../src/sim/power.js';
@@ -90,7 +90,7 @@ export async function hallVisit(setup) {
     const creep = grab.creep ? GRAB.creep : 1;
     const wheels = limbs.joints.wheel.some(j => on(j.n));
     if ((forward || turn) && wheels) bot.drive(forward * creep, turn * HAND_SPIN * creep, false); else bot.drive(0, 0, false);
-    if (arm && servo && on(servo.n)) limbs.reach('arm', arm > 0 ? 0 : Infinity, servo.key);
+    if (arm && servo && on(servo.n)) limbs.reach('arm', armButton(arm), servo.key);
     if (claw && limbs.joints.claw.some(j => on(j.n))) limbs.reach('claw', claw > 0 ? Infinity : 0);
     if (power.step(bot.work)) bot.power(power.gains);
     w.step();

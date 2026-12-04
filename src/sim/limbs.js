@@ -25,7 +25,9 @@
    The floor: every servo also knows the place where what it turns
    first comes down to the floor the robot stands on (floorPlace) – a
    program's "arm to the floor" goes there, so the starter's claw
-   reaches a crate on the floor whatever arm and tool it has.
+   reaches a crate on the floor whatever arm and tool it has – and so
+   does the arm-down button (armButton, D-104): held, the arm stops with
+   the tool just over the floor instead of pressing into it.
    Every servo-type joint has a number (1, 2, 3 … by part number): the
    picker in the hall shows it, and the same number will name the
    servo in the program blocks later.
@@ -47,6 +49,15 @@ export const STRAIN = { gap: 0.3, up: 0.82, ticks: 45 };
 const FLAT = 0.05;                       // units: a load that can rise less than this is lifted by nothing
 const TIE = 1e-6;                        // heights closer than this (per unit of lever) count as the same
 const FLOOR = { step: 0.01, gap: 0.1 };  // floorPlace: radians per look, and units above the floor it stops
+
+/**
+ * Where an arm button held in the hall sends the servo he picked (dir 1 = up, -1 = down): up, or down to its floor place
+ * – the program block's "arm to the floor", so the tool stops just over the floor (easier grabbing, D-104). A servo whose
+ * turning reaches no floor goes all the way.
+ * @param {number} dir
+ * @returns {number | 'floor'}
+ */
+export const armButton = dir => (dir > 0 ? 0 : 'floor');
 
 /**
  * Where up and down are for servo-type body `b` of a built robot: { up, down } angles in radians inside its limits,

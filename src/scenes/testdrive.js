@@ -113,7 +113,7 @@ import { danceMusic } from '../core/music.js';
 import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot, clearSpot } from '../sim/robot.js';
-import { createLimbs, hanging, strain, tooWeak, STRAIN } from '../sim/limbs.js';
+import { createLimbs, hanging, strain, tooWeak, armButton, STRAIN } from '../sim/limbs.js';
 import { lean, leanWhy, LEAN } from '../sim/lean.js';
 import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
@@ -410,7 +410,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       const creep = grab.creep ? GRAB.creep : 1;                         // he aims at a toy: he creeps
       drive(input.forward * creep, input.turn * HAND_SPIN * creep, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
-      const there = !!input.arm && reach('arm', input.arm > 0 ? 0 : Infinity, servos[servo]?.key ?? null);   // up or all the way down
+      const there = !!input.arm && reach('arm', armButton(input.arm), servos[servo]?.key ?? null);   // up, or down to the floor
       state.held = there && on(servos[servo]?.n) ? state.held + 1 : 0;
       if (state.held === HELD_TICKS) diary.note('armLimit', input.arm > 0 ? 'up' : 'down');
       if (input.claw) reach('claw', input.claw > 0 ? Infinity : 0);                   // open or closed
