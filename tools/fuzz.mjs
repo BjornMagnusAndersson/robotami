@@ -37,7 +37,7 @@ import { createWorld, GRAVITY } from '../src/sim/world.js';
 import { addRobot, clearSpot, lowPoint } from '../src/sim/robot.js';
 import { createBoosters } from '../src/sim/boost.js';
 import { needsPower, createPower, poweredParts, POWER } from '../src/sim/power.js';
-import { driveSides, fillSides } from '../src/parts/drive.js';
+import { driveSides, fillSides, plugsOf, linksOf } from '../src/parts/drive.js';
 import { wireRoutes } from '../src/parts/wires.js';
 import { LAYOUT } from '../src/scenes/hall.js';
 import { addToys } from '../src/sim/toys.js';
@@ -305,10 +305,15 @@ export const CHECKS = {
     return out;
   },
 
-  /** Every wire has a route: one per wire, through bodies that exist, made of real numbers. */
+  /**
+   * Every cable has a route – one per plug (a side of wheels is one, whatever wires it stands for: every wire is in
+   * exactly one) and one per Y-cable link – through bodies that exist, made of real numbers.
+   */
   wires(built) {
     const routes = wireRoutes(built), keys = new Set(built.bodies.map(b => b.key)), out = [];
-    if (routes.length !== built.robot.wires.length) out.push(`wires: ${built.robot.wires.length} wires but ${routes.length} routes`);
+    const want = plugsOf(built.robot).length + linksOf(built.robot).length, saved = routes.flatMap(r => r.wires).sort((a, b) => a - b);
+    if (routes.length !== want) out.push(`wires: ${want} plugs and links but ${routes.length} routes`);
+    if (saved.join() !== built.robot.wires.map((_, i) => i).join()) out.push(`wires: the plugs stand for wires ${saved}, not each of the ${built.robot.wires.length} once`);
     for (const r of routes) {
       for (const seg of r.segments) {
         if (!keys.has(seg.key)) out.push(`wires: wire ${r.from}→${r.to} runs through the body ${seg.key}, which does not exist`);

@@ -11,7 +11,10 @@ import { Euler, Quaternion } from 'three/webgpu';
 import { PARTS } from '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
-import { sideOf, driveSides, feedsOf, portsOf, plugsOf, fillSides, matesOf, isDriveWheel } from '../../src/parts/drive.js';
+import { sideOf, driveSides, feedsOf, portsOf, plugsOf, linksOf, fillSides, matesOf, isDriveWheel } from '../../src/parts/drive.js';
+import { wireRoutes, SPLIT } from '../../src/parts/wires.js';
+import { createPorts } from '../../src/gfx/ports.js';
+import { tidyFindings } from '../validate.mjs';
 import { addPart, addWire, removeWire, removePart, mirrorPart, plugIn, whyNot, refusal, portLimit, freeSockets, BRAIN_PORTS } from '../../src/workshop/edit.js';
 import { createBench } from '../../src/workshop/bench.js';
 import { robotFacts } from '../../src/workshop/facts.js';
@@ -311,4 +314,42 @@ test('facts and the diary count plugs, not saved wires', () => {
   const bare = { ...robot, wires: [] };
   assert.deepEqual(robotChange(bare, addWire(bare, 7, 2)), [['wire', '', 1]], 'one plug = one wire made');
   assert.deepEqual(robotChange(robot, removeWire(robot, 7, 4)), [['wireOff', '', 1]]);
+});
+
+// ---- what he sees (BRAIN-PLAN step 2) ----
+
+test('the cables drawn: one per plug and a Y-cable link to each other wheel of a side – there unplugged too, never doubled', () => {
+  const routes = robot => wireRoutes(buildRobot(robot, () => {})).map(r => [r.link ? 'link' : 'plug', r.from, r.to, r.wires]);
+  const car = BUILDS.boxCar();                               // a box on four Hjól (2, 4 left; 3, 5 right), the battery 7
+  assert.deepEqual(routes(car), [['plug', 7, 2, [0, 2]], ['plug', 7, 3, [1, 3]], ['link', 2, 4, []], ['link', 3, 5, []]],
+    'a plug per side, into its first wheel, and a link from there to the other one');
+  assert.deepEqual(routes({ ...car, wires: [] }), [['link', 2, 4, []], ['link', 3, 5, []]], 'unplugged: the links are still there (the game fitted them)');
+  const two = add(car, 'power-aa', 1, 'front');               // a second battery, into the left side too
+  const both = addWire(two.robot, two.n, 4);
+  assert.deepEqual(routes(both).filter(r => r[0] === 'link'), [['link', 2, 4, []], ['link', 3, 5, []]], 'two batteries on a side: still one link');
+  assert.equal(plugsOf(both).filter(p => p.to === 2).length, 2, '… and two plugs into its plug wheel');
+  assert.deepEqual(linksOf(plateFour()), [{ from: 4, to: 6 }, { from: 5, to: 7 }]);
+  const six = add(add(plateFour(), 'mover-wheel', 1, 'top-left').robot, 'mover-wheel', 1, 'top-right').robot;
+  assert.deepEqual(linksOf(six), [{ from: 4, to: 6 }, { from: 4, to: 8 }, { from: 5, to: 7 }, { from: 5, to: 9 }], 'three wheels a side: two links each');
+});
+
+test("a link leaves the splitter on the back of its side's plug and runs tidily to its wheel; the battery's cable leaves the same way", () => {
+  for (const robot of [BUILDS.boxCar(), BUILDS.armBoxCar(), BUILDS.partyCar(), addWire(addWire(plateFour(), 3, 4), 3, 5)]) {
+    const built = buildRobot(robot, () => {});
+    assert.deepEqual(tidyFindings(built), [], robot.id);
+    for (const link of wireRoutes(built).filter(r => r.link)) {
+      const first = link.segments[0].points, last = link.segments.at(-1).points;
+      assert.ok(first[0].equals(link.source.pos) && last.at(-1).equals(link.plug.pos), `${robot.id} link ${link.from}→${link.to} runs port to port`);
+      assert.ok(first[1].distanceTo(link.source.pos) > SPLIT, 'straight out through the splitter first');
+      const feed = wireRoutes(built).find(r => !r.link && r.to === link.from);
+      if (feed) assert.ok(feed.segments.at(-1).points.at(-2).distanceTo(link.source.pos) > SPLIT, "the battery's cable comes in through it too");
+    }
+  }
+});
+
+test("Víra's port rings: one per side, on its plug wheel, for every wheel of it; the other wheels get a small linked marker", () => {
+  const ports = createPorts(buildRobot(BUILDS.boxCar(), () => {}));
+  assert.deepEqual(ports.list.map(p => [p.n, p.kind, p.members]), [[2, 'in', [2, 4]], [3, 'in', [3, 5]], [7, 'out', [7]]]);
+  const sizes = ports.objects.map(g => +g.scale.x.toFixed(2));
+  assert.deepEqual(sizes.toSorted(), [0.55, 0.55, 1, 1, 1], "the two linked wheels' markers are small");
 });

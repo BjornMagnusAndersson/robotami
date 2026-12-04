@@ -33,7 +33,9 @@
      A resting fuse shows a bar that counts down; an empty (tired) source
      goes grey with a sleepy Zzz.
    - a ring round each power plug on the robot: tap it to unplug the
-     wire or plug it back in (the rings follow the plugs on screen).
+     wire or plug it back in (the rings follow the plugs on screen). A
+     side of wheels is one plug (its Y-cable feeds them all): one ring,
+     and unplugged, the whole side stops.
    In a lesson only the buttons its step names are awake (the lesson
    gate, src/learn/allow.js; data-allow on each, src/ui/asleep.js): the
    others sleep, and a held button that goes to sleep is let go.
@@ -94,7 +96,7 @@ function blockIcon(block) {
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
  * in the picker (0, 1 …), onGarden() by the garden button.
  * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
- * boosters(count), horns(count), air(level), plugs(count), placePlug(i, point | null, plugged), cells(levels), cell(i, orka, load, state),
+ * boosters(count), horns(count), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels), cell(i, orka, load, state),
  * garden(stars) }:
  * input = { forward, turn, arm, claw } from -1 to 1 and boost and horn (0 or 1), kept up to date while buttons are
  * held (the game reads it every physics step).
@@ -310,9 +312,9 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       boost.style.setProperty('--air', shown);
     },
 
-    /** Make one tap ring per power plug. */
-    plugs(n) {
-      plugLayer.innerHTML = Array.from({ length: n }, (_, i) => `<button class="plug" data-wire="${i}" aria-label="${T.drive.plug}"></button>`).join('');
+    /** Make one tap ring per power plug; groups: per plug, the numbers of the parts it feeds (a side of wheels: all of them). */
+    plugs(groups) {
+      plugLayer.innerHTML = groups.map((group, i) => `<button class="plug" data-plug="${i}" data-group="${group.join(' ')}" aria-label="${T.drive.plug}"></button>`).join('');
       rings = [...plugLayer.children].map((el, i) => {
         el.addEventListener('click', () => onPlug(i));
         return { el, x: Infinity, y: Infinity, plugged: null };

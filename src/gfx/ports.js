@@ -7,6 +7,9 @@
    amber at its port: in the workshop always (so he notices it), in
    wiring mode too. The other markers show only in wiring mode
    (see src/ui/wires.js).
+   A side of wheels takes power through one plug (its Y-cable joins the
+   rest, src/parts/drive.js): the marker of its plug wheel is the side's,
+   and its other wheels get a small one – linked, never plugged by hand.
    Each marker hangs in the node of the body its part moves with, so it
    goes wherever the part goes, and is freed with the robot.
    In wiring mode the markers are drawn last, over everything (the
@@ -22,11 +25,13 @@ import { color, float, uv, sin, mix, smoothstep, vec4, modelWorldMatrix, cameraP
 import { lathe, roundCylinder } from './shapes.js';
 import { motionTime, lively } from './motion.js';
 import { needsPower } from '../sim/power.js';
+import { driveSides } from '../parts/drive.js';
 
 export const GOLD = 0xffc247, CYAN = 0x3fd8ff, AMBER = 0xffa526;
 const UP = new Vector3(0, 1, 0);
 const BEHIND = 0.4;                    // how bright a marker round the back of the robot is (1 = facing the camera)
 const ON_TOP = 10;                     // markers are drawn after everything else (renderOrder)
+const LINKED = 0.55;                   // a side's other wheels' markers are this big (they have no plug of their own)
 // 0 … 1 and back about every three seconds; with calm motion it holds at 1 (amber)
 const blinking = mix(float(1), sin(motionTime.mul(2.2)).mul(0.5).add(0.5).pow(2), lively);
 // 1 where the marker's port points towards the camera, down to BEHIND where it points away (its +Y is out of the port)
@@ -70,7 +75,9 @@ export const portKind = def => (!def.port ? null : def.power === 'source' ? 'out
 
 /**
  * Draw a marker at every power port of a built robot (from buildRobot). Returns { list, point(n, out),
- * set(wiring, unwired, awake), show(on) } – list and point(): the ports and where they are; set() says what shows –
+ * set(wiring, unwired, awake), show(on) } – list and point(): the ports and where they are (list: [{ n, kind,
+ * members }], members: the parts a plug in it feeds – a side's plug wheel: the whole side; a side's other wheels are
+ * left out, their small marker only shows they are linked); set() says what shows –
  * wiring = true: every awake port (awake(n, kind): the lesson gate, src/learn/allow.js), false: only the ports that
  * blink; unwired: a Set of the numbers of parts that need power and have no wire (they blink amber); show() hides or
  * shows them all (during a show).
@@ -78,8 +85,9 @@ export const portKind = def => (!def.port ? null : def.power === 'source' ? 'out
  */
 export function createPorts(built) {
   const bodies = new Map(built.bodies.map(b => [b.key, b]));
+  const sides = new Map(driveSides(built.robot).flatMap(g => g.members.map(n => [n, g])));
   const markers = built.parts.filter(p => portKind(p.def)).map(p => {
-    const kind = portKind(p.def), body = bodies.get(p.group);
+    const kind = portKind(p.def), body = bodies.get(p.group), side = sides.get(p.n);
     const group = new Group();
     const ring = lathe([[0.24, 0], [0.38, 0], [0.38, 0.05], [0.24, 0.05], [0.24, 0]], lit(CYAN), 24);
     const pin = roundCylinder(0.09, 0.24, lit(CYAN), 0.04, 16);
@@ -93,8 +101,9 @@ export function createPorts(built) {
     // the port in the body's own frame (body frames are plain shifts), turned so +Y points out of it
     group.position.set(...p.def.port).applyMatrix4(p.matrix).sub(new Vector3().setFromMatrixPosition(body.frame));
     group.quaternion.setFromUnitVectors(UP, new Vector3(...p.def.portDir).transformDirection(p.matrix));
+    if (side && side.plug !== p.n) group.scale.setScalar(LINKED);
     body.node.add(group);
-    return { n: p.n, kind, group, ring, pin, glowing };
+    return { n: p.n, kind, group, ring, pin, glowing, members: side?.plug === p.n ? side.members : side ? null : [p.n] };
   });
   let shown = true, wiring = false, unwired = new Set(), awake = (_n, _kind) => true;
 
@@ -111,8 +120,8 @@ export function createPorts(built) {
   return {
     /** The markers (to make ready on the GPU ahead: main.js). */
     objects: markers.map(m => m.group),
-    /** The ports, as [{ n (the part's number), kind ('out' or 'in') }]. */
-    list: markers.map(({ n, kind }) => ({ n, kind })),
+    /** The ports a plug goes into, as [{ n (the part's number), kind ('out' or 'in'), members (the parts it feeds) }]. */
+    list: markers.filter(m => m.members).map(({ n, kind, members }) => ({ n, kind, members })),
     /** Where part n's port is in the world now (written into out, a Vector3, and returned). */
     point: (n, out) => markers.find(m => m.n === n).group.getWorldPosition(out),
     /**
