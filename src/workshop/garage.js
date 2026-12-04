@@ -16,7 +16,8 @@
    --------------------------------------------------------------- */
 import { PARTS } from '../parts/registry.js';
 import { cleanRobot, ROBOT_VERSION } from '../parts/robot.js';
-import { addPart, freeSockets } from './edit.js';
+import { addPart, freeSockets, plugIn } from './edit.js';
+import { needsPower } from '../sim/power.js';
 import { paintFor } from './place.js';
 import { BIN_SIZE } from '../core/save.js';
 
@@ -71,17 +72,33 @@ export function freeName(base, robots) {
 }
 
 /**
- * A new robot on base part `baseId`, with a brain on the base's top socket (so it can think), in the base's own
- * colours (the brain matches it, as a new part does in the build screen). id and name as given.
+ * What a new robot gets on its base so it drives at once (KID-REVIEW #1, the ready car of D-013), in this order, each
+ * part on the first of its sockets the base has free: the brain on top (on a flat top its front, so the battery fits
+ * behind it), a battery box behind (on the ready cars' back, as on the starter robot) – and, on a base with no motor of
+ * its own, two Hjól on its drive axle and a Kúluhjól under its front (that stands level: PARTS.md "Wheels").
+ */
+const READY = [{ part: 'brain', on: ['top-front', 'top'] }, { part: 'power-aa', on: ['top-back', 'back'] }];
+const WHEELS = [{ part: 'mover-wheel', on: ['left'] }, { part: 'mover-wheel', on: ['right'] }, { part: 'mover-caster', on: ['bottom-front'] }];
+
+/**
+ * A new robot on base part `baseId`, ready to drive: a brain, a battery box and – on a base without a motor – wheels
+ * (READY, WHEELS), each plugged in as a part he adds plugs itself in (plugIn: the battery wired to every part that
+ * uses power). The parts take the base's colours, as a new part does in the build screen (a battery keeps its own).
+ * id and name as given.
  * @param {string} baseId
  * @param {{ id: string, name: string }} names
  * @returns {SavedRobot}
  */
 export function newRobot(baseId, { id, name }) {
   const def = PARTS.get(baseId);
-  const robot = { id, v: ROBOT_VERSION, name, parts: [{ n: 1, part: baseId, paint: structuredClone(def.paint) }], wires: [], lastN: 1 };
-  const free = freeSockets(robot), spot = free.find(s => s.socket === 'top') ?? free[0];
-  return spot ? addPart(robot, { part: 'brain', on: [1, spot.socket], paint: paintFor(robot, 1, PARTS.get('brain')) }).robot : robot;
+  let robot = { id, v: ROBOT_VERSION, name, parts: [{ n: 1, part: baseId, paint: structuredClone(def.paint) }], wires: [], lastN: 1 };
+  for (const { part, on } of needsPower(def) ? READY : [...READY, ...WHEELS]) {
+    const free = freeSockets(robot).map(f => f.socket), socket = on.find(s => free.includes(s));
+    if (!socket) continue;
+    const added = addPart(robot, { part, on: [1, socket], paint: paintFor(robot, 1, PARTS.get(part)) });
+    robot = plugIn(added.robot, [added.n]);
+  }
+  return robot;
 }
 
 /**

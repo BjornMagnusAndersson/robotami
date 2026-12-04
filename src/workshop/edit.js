@@ -3,6 +3,12 @@
    Changing a robot's saved data in the workshop: add a part on a
    socket, take one off (with everything on it), turn it, mirror it
    to the other side, lay or pull a power wire – and undo.
+   A new part plugs itself in (plugIn, KID-REVIEW #1): a part that
+   uses power gets an ordinary wire from the battery that suits it
+   best, and a new battery takes every part that has no power yet –
+   so a change works in the hall at once. The screens lay that wire in
+   the same change as the part (one undo takes both), and only where
+   the lesson gate allows it.
    Plain data in, plain data out (the format is in src/parts/robot.js);
    nothing here draws, so it is all unit-tested. Every change returns
    a NEW robot and leaves the one passed in untouched, so undo only
@@ -13,6 +19,7 @@
    --------------------------------------------------------------- */
 import { PARTS } from '../parts/registry.js';
 import { MAX_PARTS } from '../parts/robot.js';
+import { needsPower, poweredParts } from '../sim/power.js';
 
 export const BRAIN_PORTS = 8;        // how many parts that use power one brain can run (DESIGN.md "Limits")
 const UNDO_STEPS = 40;               // how many changes undo remembers
@@ -25,9 +32,6 @@ export const otherSide = id => String(id).replace(/left|right/, side => (side ==
 
 /** The saved parts that look like parts (a damaged save can hold anything). */
 const partsOf = robot => (Array.isArray(robot?.parts) ? robot.parts.filter(p => isObj(p) && Number.isInteger(p.n)) : []);
-
-/** True when part p uses power (needs a wire and a brain port). */
-const usesPower = def => !['none', 'source'].includes(def.power);
 
 /**
  * The number the next new part gets: one more than any number this robot has ever used. `lastN` remembers the
@@ -77,7 +81,7 @@ export function whyNot(robot, partIds) {
   const adding = partIds.map(id => PARTS.get(id));
   const all = [...partsOf(robot).map(p => PARTS.get(p.part)).filter(Boolean), ...adding];
   if (all.length > MAX_PARTS) return 'full';
-  if (adding.some(usesPower) && all.filter(usesPower).length > BRAIN_PORTS) return 'ports';
+  if (adding.some(needsPower) && all.filter(needsPower).length > BRAIN_PORTS) return 'ports';
   if (adding.some(d => d.family === 'brain') && all.filter(d => d.family === 'brain').length > 1) return 'brain';
   return null;
 }
@@ -186,7 +190,7 @@ export function mirrorPart(robot, n) {
 export function addWire(robot, from, to) {
   const parts = partsOf(robot), a = PARTS.get(parts.find(p => p.n === from)?.part), b = PARTS.get(parts.find(p => p.n === to)?.part);
   const wires = robot.wires ?? [];
-  if (a?.power !== 'source' || !b || !usesPower(b) || wires.some(w => w?.from === from && w?.to === to)) return robot;
+  if (a?.power !== 'source' || !b || !needsPower(b) || wires.some(w => w?.from === from && w?.to === to)) return robot;
   return { ...robot, wires: [...wires, { from, to }] };
 }
 
@@ -200,6 +204,63 @@ export function addWire(robot, from, to) {
 export function removeWire(robot, from, to) {
   const wires = robot.wires ?? [];
   return wires.some(w => w?.from === from && w?.to === to) ? { ...robot, wires: wires.filter(w => !(w?.from === from && w?.to === to)) } : robot;
+}
+
+/**
+ * How well a source of strength `source` (⚡) suits a part of strength `part`, as a rank – lower is better: the same
+ * strength 0, one step stronger 1 (it works fully too), one weaker 2 (it works weakly), two stronger 3 (turbo, then
+ * hot) and so on (src/sim/power.js says what each does).
+ */
+const strengthRank = (source, part) => (source > part ? 2 * (source - part) - 1 : 2 * (part - source));
+
+/**
+ * The power source part n (a part that uses power) would plug itself into: of the sources `may(from)` allows, the one
+ * whose ⚡ suits it best (strengthRank), then one with room for it (what its parts draw at once, with this one too,
+ * within its Afl), then the first on the robot. Null when there is none.
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @param {(from: number) => boolean} may
+ * @returns {number | null}
+ */
+function sourceFor(robot, n, may) {
+  const parts = partsOf(robot), defOf = m => PARTS.get(parts.find(p => p.n === m)?.part), def = defOf(n);
+  /** What the parts wired to source s ask of it when they all work at once (in bolts). */
+  const load = s => (robot.wires ?? []).filter(w => w?.from === s).reduce((sum, w) => sum + (defOf(w.to)?.draw ?? 0), 0);
+  const ranked = parts.filter(p => PARTS.get(p.part)?.power === 'source' && may(p.n)).map(p => {
+    const source = PARTS.get(p.part);
+    return { n: p.n, fit: strengthRank(source.level, def.level), full: load(p.n) + def.draw > source.capacity ? 1 : 0 };
+  });
+  ranked.sort((a, b) => a.fit - b.fit || a.full - b.full);
+  return ranked[0]?.n ?? null;
+}
+
+/**
+ * The robot with new parts `ns` plugged in, the way a new part plugs itself in (the top of this file): a part that
+ * uses power and has no wire yet gets one from the source that suits it best (sourceFor); a new power source gets a
+ * wire to every part that has no power yet. Only wires `may(from, to)` allows are laid (the lesson gate; anything in
+ * free play). Ordinary wires (addWire): seen, moved and pulled out like any he lays himself. The brain's port limit
+ * holds by itself: a part past it never got on (whyNot). Returns the same robot when there is nothing to plug in.
+ * @param {SavedRobot} robot
+ * @param {number[]} ns
+ * @param {(from: number, to: number) => boolean} [may]
+ * @returns {SavedRobot}
+ */
+export function plugIn(robot, ns, may = () => true) {
+  let out = robot;
+  for (const n of ns) {
+    const parts = partsOf(out), def = PARTS.get(parts.find(p => p.n === n)?.part);
+    const fed = poweredParts({ parts, wires: (out.wires ?? []).filter(isObj) });
+    if (def?.power === 'source') {
+      for (const p of parts) {
+        const user = PARTS.get(p.part);
+        if (user && needsPower(user) && !fed.has(p.n) && may(n, p.n)) out = addWire(out, n, p.n);
+      }
+    } else if (def && needsPower(def) && !fed.has(n)) {
+      const from = sourceFor(out, n, s => may(s, n));
+      if (from !== null) out = addWire(out, from, n);
+    }
+  }
+  return out;
 }
 
 /**
@@ -224,8 +285,8 @@ export function createHistory() {
 
 /**
  * His robot with a part lent to it for a moment (the garden's mower, when his robot has none: a way past the wall,
- * D-077): the part on the first free socket that faces forward (the base's front first), turned as it comes, with a
- * wire from the robot's first power source (none: no wire – it gets no power, as it would if he built it so).
+ * D-077): the part on the first free socket that faces forward (the base's front first), turned as it comes, plugged
+ * in as any new part plugs itself in (plugIn; no battery: no wire – it gets no power, as it would if he built it so).
  * Returns the new robot, or null when nothing faces forward free or the part can't go on (whyNot). Nothing is saved:
  * the game drives the copy and his own robot stays as it was.
  * @param {SavedRobot} robot
@@ -241,7 +302,5 @@ export function lend(robot, part) {
   const spot = forward.find(f => f.n === parts[0]?.n) ?? forward[0];
   if (!spot) return null;
   const added = addPart(robot, { part, on: [spot.n, spot.socket] });
-  if (added.n === null) return null;
-  const source = parts.find(p => PARTS.get(p.part)?.power === 'source');
-  return source ? addWire(added.robot, source.n, added.n) : added.robot;
+  return added.n === null ? null : plugIn(added.robot, [added.n]);
 }
