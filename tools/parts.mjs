@@ -7,7 +7,8 @@
      npm run parts -- builds               → the example robots built from wheels and bodies (tools/builds.mjs)
      npm run parts -- spacers              → robots with parts that would sink into their parent, on their spacers
      npm run parts -- cables               → robots with their cables, front, side and back: the starter, the example
-                                             builds and a few weird fuzz robots (--robots=starter,crane,fuzz:1:9 picks them)
+                                             builds and a few weird fuzz robots (--robots=starter,crane,fuzz:1:9,test:crane picks them;
+                                             test: a robot made for the tests, tools/test/robots.mjs)
      npm run parts -- claw --px=500        → bigger cells (pixels per cell), to look closer
 
    Bundles tools/parts-page.js (it uses the game's own renderer, paints and shapes) into tools/out/parts/ – a local
@@ -20,6 +21,7 @@ import '../src/parts/index.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { BUILDS } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
+import { ROBOTS } from './test/robots.mjs';
 
 const OUT = fileURLToPath(new URL('./out/parts/', import.meta.url));
 const only = process.argv.slice(2).find(a => !a.startsWith('--'));
@@ -33,7 +35,8 @@ await build({
 });
 // the robots of the cable sheet, as saved-robot data
 writeFileSync(OUT + 'robots.json', JSON.stringify(picked.split(',').map(label => ({
-  label, data: label === 'starter' ? starterRobot() : label.startsWith('fuzz:') ? randomRobot(label.slice(5)).data : BUILDS[label](),
+  label, data: label === 'starter' ? starterRobot() : label.startsWith('fuzz:') ? randomRobot(label.slice(5)).data
+    : label.startsWith('test:') ? ROBOTS[label.slice(5)]() : BUILDS[label](),
 }))));
 writeFileSync(OUT + 'index.html', `<!doctype html><meta charset="utf-8"><title>RobotAmI parts</title>
 <style>body{margin:0;background:#0a121b;font:600 13px system-ui,sans-serif;color:#9fd9ef}
