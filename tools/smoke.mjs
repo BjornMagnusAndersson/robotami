@@ -936,6 +936,45 @@ try {
   ok(await page.locator(monster).count() === 1 && await page.locator('#crateBadge').isHidden(), 'after a reload the part is still in the tray, and the crate is gone');
   await page.context().close();
 
+  // 17c. a gift that fits itself (KID-REVIEW #4): on 14 December the crate holds the Kraftservó and a Hleðslupakki.
+  //      "Prófa núna" swaps his Servó for it where it sits – arm and claw on – and fits the pack wired to it, with the
+  //      assembly show (no tray); Hannes points at Prófa; in the hall a meter for each battery. In Smíða a Servó dragged
+  //      onto the Kraftservó snaps into its place and, let go there, swaps it back.
+  page = await newPage(browser, { date: '2026-12-14' });
+  const before14 = freshState();
+  before14.gifts.opened = GIFTS.filter(g => g.from < '2026-12-14').map(g => g.id);
+  await seed(page, url, { [KEY]: JSON.stringify(before14) });
+  await start(page);
+  /** His robot as saved. */
+  const mine = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0] ?? null, KEY);
+  await page.click('#crateBadge');
+  ok(await cardShown(true) && await page.locator('#giftText').textContent() === T.gifts['gift-checker'] && await page.locator('#giftCard .g-part').count() === 2,
+    `the card shows the Kraftservó and the Hleðslupakki it brings (${await page.locator('#giftText').textContent()})`);
+  await page.click('#giftTry');
+  const fitted = await fromSave(page, mine, r => r.parts.some(p => p.part === 'power-pack'));
+  const pack = fitted?.parts.find(p => p.part === 'power-pack');
+  ok(await cardShown(false) && await page.locator('#build').isHidden() && fitted.parts.find(p => p.n === 4)?.part === 'servo-strong' && fitted.parts.length === 7
+    && fitted.parts.filter(p => p.on?.[0] === 4 || p.on?.[0] === 5).length === 2 && fitted.wires.some(w => w.from === pack.n && w.to === 4),
+    `"Prófa núna" fits it: the Kraftservó in the Servó's place with arm and claw, a Hleðslupakki wired to it (${fitted?.parts.map(p => p.part)})`);
+  ok(await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.giftFitted, { timeout: 20000 }).then(() => true, () => false),
+    'after the show Hannes says it is on and points at Prófa');
+  await page.click('#test');
+  await settled(page, 'hall');
+  await holdDrive(page, 'armUp', 800);
+  ok(await page.locator('#cells .cell').count() === 2 && (await codes(page)).length === 0, `in the hall a meter for each battery; no error codes (${await codes(page)})`);
+  await page.click('#back');
+  await settled(page, 'shop');
+  await openBuild(page);
+  const swapSpot = (await sweepSockets(page, 'servo-disk')).get('2:left');
+  if (swapSpot) await page.mouse.move(...swapSpot, { steps: 4 });
+  ok(swapSpot && await page.locator('#build').getAttribute('data-swap') === '4', 'a Servó held over the Kraftservó snaps into its place (data-swap)');
+  await page.mouse.up();
+  const back = await fromSave(page, mine, r => r.parts.find(p => p.n === 4)?.part === 'servo-disk');
+  ok(back?.parts.find(p => p.n === 4)?.part === 'servo-disk' && back.parts.length === 7 && back.parts.filter(p => p.on?.[0] === 4).length === 1,
+    `let go there it swaps: the Servó is back, the arm still on it (${back?.parts.map(p => p.part)})`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `fitting and swapping cause no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
   // 19. the build screen: "Smíða" opens the tray (one mode at a time: it steps aside while painting); a part dragged
   //     onto a glowing ring is added with the assembly show and saved; let go elsewhere it floats back; tap-tap; the
   //     round menu on a part turns, mirrors and takes off (the base stays: Hannes says why); undo; a limit (one

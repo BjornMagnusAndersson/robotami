@@ -29,7 +29,8 @@
    shows their ticks; use --do to open it, "#courseOpen;#notebookOpen" opens the notebook;
    --do="#courseOpen;[data-lesson=s1-part];#lessonWhyOpen" shows a finished lesson's Hvers vegna card).
    --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks
-   that part up and holds it over the robot, snapped onto a socket (--socket=n:socket chooses which; none: floating free), for the picture.
+   that part up and holds it over the robot, snapped onto a socket (--socket=n:socket chooses which; none: floating free), for the picture;
+   --drop then lets it go there (on a part of its kind: a swap) – the picture --wait ms into the assembly show.
    --robot=name puts another robot on the pad: an example build from tools/builds.mjs (crane, plateCar … hungryCar, lightningCar …) or a weird
    fuzz robot (fuzz:1:23, see tools/fuzz.mjs).
    --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
@@ -138,6 +139,7 @@ try {
     const at = arg('socket') === 'none' ? [width * 0.62, height * 0.2] : found.get(arg('socket')) ?? [...found.values()][0];
     console.log('sockets:', [...found.keys()].join(' '));
     if (at) await page.mouse.move(...at, { steps: 4 });
+    if (flag('drop')) await page.mouse.up();
   }
   await page.waitForTimeout(Number(arg('wait', 4000)));
   if (flag('menu') || flag('gate')) await holdGear(page, { answer: flag('menu') });
