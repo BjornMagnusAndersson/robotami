@@ -113,7 +113,7 @@ try {
     await page.click('#test');
     await settled(page, 'hall');
   }
-  if (arg('unplug')) await page.click(`#drive .plug[data-wire="${arg('unplug')}"]`);
+  if (arg('unplug')) await page.click(`#drive .plug[data-plug="${arg('unplug')}"]`);
   for (const [key, ms] of (arg('hold', '') ? arg('hold').split(',') : []).map(h => h.split(':'))) await holdDrive(page, key, Number(ms));
   if (arg('dance')) {
     await page.click('#dance');

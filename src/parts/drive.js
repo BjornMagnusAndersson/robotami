@@ -130,6 +130,15 @@ export function plugsOf(robot, wires = robot.wires) {
 }
 
 /**
+ * The Y-cable of every side, as links [{ from, to }]: from the side's plug wheel to each of its other wheels. The
+ * game fits them (he never lays one), so they come from where the wheels sit, not from the wires: one set per side
+ * however many batteries feed it, and there even while no plug is in (then they carry no power).
+ * @param {SavedRobot} robot
+ * @returns {{ from: number, to: number }[]}
+ */
+export const linksOf = robot => driveSides(robot).flatMap(g => g.members.filter(n => n !== g.plug).map(to => ({ from: g.plug, to })));
+
+/**
  * The robot with the Y-cables written down: every wheel of a side gets a saved wire from each power source that feeds
  * its side (feedsOf), so the saved robot says what really has power – and an older game, which knows no sides, reads it
  * right. Only adds (never removes) wires from a source the robot has, and only those `may(from, to)` allows (the

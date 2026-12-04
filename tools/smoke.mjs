@@ -464,12 +464,12 @@ try {
   await hold(page, 'up', 1000);
   const driven = await squares(page);
   ok(driven >= 3, `holding ⬆ for 1 s drives the robot (${driven} squares)`);
-  await page.click('#drive .plug[data-wire="0"]');                  // the wheels' wire (the starter robot's first)
+  await page.click('#drive .plug[data-plug="0"]');                  // the wheels' wire (the starter robot's first)
   await hold(page, 'up', 1000);
   ok(await squares(page) === driven, `with the wheels' wire unplugged the robot doesn't move (${await squares(page)} squares)`);
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.noPowerWheels && await page.locator('#hannesLine.on').count() === 1,
     'Hannes says why, with a line to the plug');
-  await page.click('#drive .plug[data-wire="0"]');
+  await page.click('#drive .plug[data-plug="0"]');
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.powerBack, 'plugged back in: Hannes says well done');
   await hold(page, 'down', 1000);                                     // backwards: ahead lies the bowling lane's end
   ok(await squares(page) >= driven + 3, `plugged back in, it drives again (${await squares(page)} squares)`);

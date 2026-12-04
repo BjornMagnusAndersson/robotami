@@ -122,7 +122,6 @@ import { createGrab, GRAB } from '../sim/grab.js';
 import { mowersOf, bladeOf, GARDEN } from '../sim/garden.js';
 import { createFeats } from '../sim/feats.js';
 import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
-import { plugsOf } from '../parts/drive.js';
 import { createRunner } from '../logic/run.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
@@ -243,10 +242,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   regain();
   /** True when part n works now (it gets power, however little). */
   const on = n => power.gains.get(n) > 0;
-  /** Tell the power model which wires are plugged in now. */
-  function repower() { power.plug(built.robot.wires.filter((_, i) => wires.plugged(i))); }
-  /** Every plugged-in cable glows while its source gives power, and goes dark while its fuse rests. */
-  function relight() { built.robot.wires.forEach((wire, i) => wires.live(i, sourceOf.get(wire.from)?.live ?? true)); }
+  const plugs = wires.cables.slice(0, wires.plugs);    // one per plug: a side of wheels is one, with the saved wires it stands for
+  /** Tell the power model which wires are plugged in now (every saved wire of each plug that is in). */
+  function repower() { power.plug(plugs.flatMap((plug, i) => (wires.plugged(i) ? plug.wires.map(k => built.robot.wires[k]) : []))); }
+  /** Every plugged-in cable glows while its source gives power, and goes dark while its fuse rests (a side's Y-cable with it). */
+  function relight() { plugs.forEach((plug, i) => wires.live(i, sourceOf.get(plug.from)?.live ?? true)); }
 
   // the garden: its grass and flowers (the hall's), this robot's mowers, the card, the clippings' own random numbers
   const { lawn, lawnLooks } = hall;
@@ -257,7 +257,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   const ui = createDriveUI({ onReset: () => reset(), onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick,
     onGarden: () => card.open(garden.best, lawn.share > 0) });
-  ui.plugs(built.robot.wires.length);
+  ui.plugs(plugs.map(plug => plug.members));
   ui.servos(picker ? servos.length : 0);
   ui.cells(power.sources.map(s => s.level));
   ui.limbs(limbs.joints.arm.length, limbs.joints.claw.length);
@@ -311,8 +311,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /** Hannes's callout to the plug that feeds part n – for a wheel, its side's (or no callout if no plug does). */
   function plugTarget(n) {
-    const i = plugsOf(built.robot).find(plug => plug.members.includes(n))?.wires[0];
-    return i === undefined ? null : out => toScreen(wires.plugPoint(i, plugAt), out);
+    const i = plugs.findIndex(plug => plug.members.includes(n));
+    return i < 0 ? null : out => toScreen(wires.plugPoint(i, plugAt), out);
   }
 
   /**
@@ -791,10 +791,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (tell && key !== 'earth') diary.tried(key);
   }
 
-  /** Tap on plug ring i: pull wire i's plug out, or push it back in – with every wire of the same plug (a side of wheels). */
+  /** Tap on plug ring i: pull plug i out, or push it back in (a side of wheels: one plug, every wheel of it stops). */
   function togglePlug(i) {
     const on = !wires.plugged(i);
-    for (const k of plugsOf(built.robot).find(plug => plug.wires.includes(i)).wires) wires.plug(k, on);
+    wires.plug(i, on);
     repower();
     relight();
     if (on) {
@@ -894,7 +894,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     heat();
     if (state.dancing) ui.block(runner.block);
     ui.air(boosters.level);
-    for (let i = 0; i < built.robot.wires.length; i++) ui.placePlug(i, toScreen(wires.plugPoint(i, plugAt), spot), wires.plugged(i));
+    for (let i = 0; i < plugs.length; i++) ui.placePlug(i, toScreen(wires.plugPoint(i, plugAt), spot), wires.plugged(i));
     hum.set(bot.wheelSpeed());
   }
   frame(0);

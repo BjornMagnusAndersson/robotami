@@ -17,6 +17,12 @@
    plugging or unplugging rewrites a wire's last piece of cable and
    its plug (into the same buffers: nothing new is made); hiding a
    wire empties its stretch of the triangle list.
+   A side of wheels is one plug with a Y-cable (src/parts/drive.js):
+   the battery's cable goes into the side's plug wheel, and a short
+   link runs from the back of that plug to each of the side's other
+   wheels, ending in a plug of its own. The game fits the links (they
+   are never pulled out): they glow while a plug that is in feeds
+   their side, and stay dark while none does.
    A loose cable (createLooseCable) is one being laid by hand in the
    workshop: it is drawn again along new points while a finger moves.
    --------------------------------------------------------------- */
@@ -277,11 +283,14 @@ function writeTube(g, tube, first) {
 const lengthOf = points => points.reduce((sum, p, i) => sum + (i ? p.distanceTo(points[i - 1]) : 0), 0);
 
 /**
- * Draw every wire of a built robot (from buildRobot): one kit per body that has cable in it, in that body's node. A
- * finger on a cable, clip or plug can be told apart by wire (the kit mesh's userData.wireAt). Returns { plugged(i),
- * plug(i, on), plugPoint(i, out), grow(i, k), show(on, i) }: plug() pulls wire i's plug out of its port or pushes it
- * back in (nothing else changes – the game decides what power does); plugPoint() writes where wire i's plug is in the
- * world now; grow() shows wire i only part of its way (laying itself); show() hides or shows wire i, or all of them.
+ * Draw every cable of a built robot (from buildRobot): one per plug, then the Y-cable links (src/parts/wires.js
+ * wireRoutes), in one kit per body that has cable in it, in that body's node. Cable i is the i-th of `cables` ({ from,
+ * to, link, wires, members }: the plugs first, so plug i is cable i). A finger on a cable, clip or plug can be told
+ * apart by cable (the kit mesh's userData.wireAt). Returns { cables, plugs, plugged(i), plug(i, on), live(i, on),
+ * plugPoint(i, out), grow(i, k), show(on, i) }: plug() pulls plug i out of its port or pushes it back in (nothing else
+ * changes – the game decides what power does); plugPoint() writes where cable i's plug is in the world now; grow() shows
+ * cable i only part of its way (laying itself); show() hides or shows cable i, or all of them.
+ * @param {Built} built
  */
 export function createWires(built) {
   const bodies = new Map(built.bodies.map(b => [b.key, b]));
@@ -296,15 +305,18 @@ export function createWires(built) {
     const spot = `${key}:${pos.toArray().map(v => v.toFixed(3))}`;
     if (!shared.has(spot)) { shared.add(spot); add(key, { wire: -1, shape, look, matrix: standing(local(key, pos), dir) }); }
   };
-  for (const { source } of routes) {
-    once(source.key, 'sleeve', LOOKS.sleeve, source.pos, source.dir);
-  }
-  const clips = clipLook(built.parts[0]?.paint?.metal);
+  for (const { source, link } of routes) if (!link) once(source.key, 'sleeve', LOOKS.sleeve, source.pos, source.dir);
+  const clips = clipLook(built.parts[0]?.paint?.metal), fitted = new Set();
   const wires = routes.map((route, i) => {
     let u = 0, last = null;
+    // a link starts in a plug of its own in its plug wheel's port (once per wheel; the battery's plug, when it is in, is the same one)
+    if (route.link && !fitted.has(route.from)) {
+      fitted.add(route.from);
+      for (const piece of plugPieces(local(route.source.key, route.source.pos), route.source.dir)) add(route.source.key, { wire: i, ...piece });
+    }
     for (const seg of route.segments) {
       const points = seg.points.map(p => local(seg.key, p));
-      const pulled = seg === route.segments.at(-1) ? unpluggedPoints(route).map(p => local(seg.key, p)) : [];
+      const pulled = seg === route.segments.at(-1) && !route.link ? unpluggedPoints(route).map(p => local(seg.key, p)) : [];
       last = add(seg.key, { wire: i, look: LOOKS.sheath, tube: { points, rings: Math.max(points.length, pulled.length), start: u }, plugged: points, pulled });
       u += lengthOf(points);
       for (const c of seg.clips) {
@@ -315,39 +327,56 @@ export function createWires(built) {
     const { plug } = route, port = local(plug.key, plug.pos);
     add(plug.key, { wire: i, shape: 'ring', look: LOOKS.ring, matrix: standing(port, plug.dir), at: u });
     const ends = plugPieces(port, plug.dir).map(piece => add(plug.key, { wire: i, ...piece, at: u }));
-    return { plugged: true, last, ends, key: plug.key, dir: plug.dir, length: u };
+    const { from, to, link, members, wires: saved } = route;
+    return { plugged: true, on: true, last, ends, key: plug.key, dir: plug.dir, length: u, from, to, link, members, saved };
   });
+  const plugs = wires.filter(w => !w.link);
   const kits = new Map([...pieces].map(([key, list]) => {
     const kit = makeKit(list);
     bodies.get(key).node.add(kit.mesh);
     return [key, kit];
   }));
 
-  /** Light wire i's cable (on = true: power flows) or let it go dark, on every body it runs over. */
+  /** Light cable i (on = true: power flows) or let it go dark, on every body it runs over. */
   function setLive(i, on) { for (const k of kits.values()) k.live(i, on); }
 
-  /** Draw wire i plugged into its port (into = true) or pulled out of it, its cable lit or dark. */
+  /** Light each Y-cable link while a plug that is in, from a source giving power, feeds its side (dark while none does). */
+  function relink() {
+    wires.forEach((w, i) => { if (w.link) setLive(i, plugs.some(p => p.to === w.from && p.plugged && p.on)); });
+  }
+  relink();
+
+  /** Draw plug i in its port (into = true) or pulled out of it, its cable lit or dark. */
   function setPlug(i, into) {
-    const w = wires[i], kit = kits.get(w.key);       // a wire's last piece of cable lies in its plug's body
+    const w = wires[i], kit = kits.get(w.key);       // a cable's last piece lies in its plug's body
     w.last.tube.points = into ? w.last.plugged : w.last.pulled;
     kit.write(w.last);
     plugPieces(w.last.tube.points.at(-1), w.dir).forEach((piece, k) => { w.ends[k].matrix = piece.matrix; kit.write(w.ends[k]); });
     kit.bound();
-    setLive(i, into);
+    setLive(i, into && w.on);
+    relink();
   }
 
   return {
-    /** True when wire i is plugged in. */
+    /** The cables drawn, as { from, to, link, wires, members } (see above): the plugs first, then the Y-cable links. */
+    cables: wires.map(({ from, to, link, saved, members }) => ({ from, to, link, wires: saved, members })),
+    /** How many plugs there are (cables 0 … plugs − 1). */
+    plugs: plugs.length,
+    /** True when plug i is in. */
     plugged: i => wires[i].plugged,
-    /** Plug wire i in (on = true) or pull it out. */
+    /** Push plug i in (on = true) or pull it out. */
     plug(i, on) {
       if (wires[i].plugged === on) return;
       wires[i].plugged = on;
       setPlug(i, on);
     },
-    /** Wire i carries power (on = true: it glows and its pulses run) or its source rests (dark); only for a plugged-in wire. */
-    live(i, on) { if (wires[i].plugged) setLive(i, on); },
-    /** Where wire i's plug is in the world now (written into out, a Vector3, and returned). */
+    /** Plug i's source gives power (on = true: its cable glows and its pulses run, and so do its side's links) or rests (dark). */
+    live(i, on) {
+      wires[i].on = on;
+      if (wires[i].plugged) setLive(i, on);
+      relink();
+    },
+    /** Where cable i's plug is in the world now (written into out, a Vector3, and returned). */
     plugPoint(i, out) {
       const w = wires[i], node = bodies.get(w.key).node;
       node.updateWorldMatrix(true, false);
@@ -355,9 +384,9 @@ export function createWires(built) {
     },
     /** Everything drawn for the wires (to make ready on the GPU ahead: main.js). */
     objects: [...kits.values()].map(kit => kit.mesh),
-    /** Show wire i grown k of its way (0–1) from its battery to its part: a cable laying itself (1: all of it). */
+    /** Show cable i grown k of its way (0–1) from its battery (or plug wheel) to its part: a cable laying itself (1: all of it). */
     grow(i, k) { for (const kit of kits.values()) kit.grow(i, k < 1 ? k * wires[i].length : Infinity); },
-    /** Show wire i (on = true) or hide it; without i, every wire and what they share. */
+    /** Show cable i (on = true) or hide it; without i, every cable and what they share. */
     show(on, i) {
       for (const kit of kits.values()) {
         if (i !== undefined) kit.hide(i, !on);
