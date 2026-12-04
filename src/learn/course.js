@@ -12,19 +12,21 @@
    inherits from the band below.
    --------------------------------------------------------------- */
 import { SMIDJAN } from './lessons/smidjan.js';
+import { STOFAN } from './lessons/stofan.js';
 import { CHECKS } from './checks.js';
 import { EXAMPLES, BORROW } from './stage.js';
 import { RESULTS } from './engine.js';
 
-/** The chapters on the course map, in order: id (saved), icon, tracks, the lessons. */
+/** The chapters on the course map, in order: id (saved), icon, tracks, the letter before its stations' numbers, the lessons. */
 export const CHAPTERS = [
-  { id: 'smidjan', icon: 'build', tracks: ['E', 'P'], lessons: SMIDJAN },
+  { id: 'smidjan', icon: 'build', tracks: ['E', 'P'], letter: 'S', lessons: SMIDJAN },
+  { id: 'stofan', icon: 'book', tracks: ['M', 'P'], letter: '', lessons: STOFAN },
 ];
 
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
 const PLACES = ['build', 'wires', 'hall', 'shop'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
-const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine'];   // the Hvers vegna card's drawings (src/ui/course.js)
+const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** Every lesson of the course, by id. */
 export const LESSONS = new Map(CHAPTERS.flatMap(c => c.lessons.map(l => [l.id, l])));

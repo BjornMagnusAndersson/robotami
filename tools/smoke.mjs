@@ -57,6 +57,7 @@ import { BUILDS } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 import { POWER_BUILDS } from './builds.mjs';
+import { LESSONS } from '../src/learn/course.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
 const TRAY = PARTS.all().filter(d => !isLocked([], 'part', d.id));      // the parts in the build tray before any gift is opened
@@ -1759,6 +1760,67 @@ try {
   ok((await meter()).state === 'ok', 'a few seconds later the fuse is back by itself');
   await page.click('#reset');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `power: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // 27. the course (src/ui/course.js): Námskort opens the map – every lesson a station; a station's Byrja sets the
+  //     stage behind the wipe and Hannes says its hook; S3 (the pin under the claw) is lifted with the real buttons and
+  //     the game sees it: the bar offers Hvers vegna? (the card: its drawing, two lines, Orð dagsins), Flott goes back
+  //     to the map with a tick, and the save has it. S4 lends Hannes's robot (wiring opens on it) and Hætta brings his
+  //     own back, unchanged in the save. Chapter 0's tape: his guess and the squares driven make a notebook page. No
+  //     error codes. (Written for the course; the main session runs it.)
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, {});
+  await start(page);
+  await page.waitForTimeout(800);
+  /** The save's course progress (state.learning). */
+  const learned = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null')?.learning ?? null, KEY);
+  ok(await page.locator('#courseOpen').isVisible(), 'the workshop has the Námskort button');
+  await page.click('#courseOpen');
+  const stations = await page.locator('#course .c-station').count();
+  ok(stations === LESSONS.size, `the map shows a station for every lesson (${stations} of ${LESSONS.size})`);
+  await page.click('#course [data-lesson="s3-lift"]');
+  ok(await page.locator('#lessonGo').isVisible(), 'a tap on a station shows its name and Byrja');
+  await page.click('#lessonGo');
+  await settled(page, 'hall');
+  ok(await page.locator('#lessonBar [data-act="hint"]').isVisible() && await page.locator('#hannesText').textContent() === T.lessons['s3-lift'].hook,
+    `S3 opens in the hall with the lesson bar, and Hannes says "${T.lessons['s3-lift'].hook}"`);
+  await hold(page, 'open', 600);
+  await hold(page, 'armDown', 1200);
+  await hold(page, 'close', 1000);
+  await hold(page, 'armUp', 2500);
+  await page.locator('#lessonBar [data-act="why"]').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await page.locator('#lessonBar [data-act="why"]').isVisible() && await page.locator('#hannesText').textContent() === T.lessons['s3-lift'].done,
+    `the pin lifted: Hannes says "${T.lessons['s3-lift'].done}" and the bar offers Hvers vegna?`);
+  await page.click('#lessonBar [data-act="why"]');
+  ok(await page.locator('#lessonWhy .l-anim').isVisible() && (await page.locator('#lessonWhy').textContent()).includes(T.lessons['s3-lift'].word),
+    'the Hvers vegna card: its drawing, its lines and Orð dagsins');
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.click('#lessonBar [data-act="finish"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="s3-lift"].done').count() === 1, 'Flott: back in the workshop, the map shows its tick');
+  ok(!!(await fromSave(page, learned, l => !!l?.lessons['s3-lift']?.d))?.lessons['s3-lift']?.d, 'the save has S3 finished');
+  const mine = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).robots, KEY);
+  await page.click('#course [data-lesson="s4-wire"]');
+  await page.click('#lessonGo');
+  await page.locator('body[data-mode="wires"]').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await page.locator('body[data-mode="wires"][data-lesson="s4-wire"]').count() === 1, 'S4: wiring opens on the robot Hannes lends');
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.waitForTimeout(1500);
+  ok(await page.locator('body[data-lesson]').count() === 0 && JSON.stringify(await fromSave(page, () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).robots, KEY))) === JSON.stringify(mine),
+    'Hætta: the lesson ends and his own robots in the save are just as they were');
+  await page.click('#courseOpen');
+  await page.click('#course [data-lesson="c0-tape"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'chapter 0: the guess card asks first, three pictures');
+  await page.click('#lessonGuess [data-choice="n6"]');
+  await settled(page, 'hall');
+  await hold(page, 'up', 600);
+  await page.waitForTimeout(2000);
+  const pages = (await fromSave(page, learned, l => l?.pages?.length > 0))?.pages ?? [];
+  ok(pages.length === 1 && pages[0].g === 'n6' && pages[0].r === await squares(page),
+    `a notebook page: his guess beside the squares the meter counted (${JSON.stringify(pages)}, meter ${await squares(page)})`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the course: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 } finally { await chrome.close(); }
 

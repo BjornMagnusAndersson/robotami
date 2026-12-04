@@ -66,6 +66,12 @@ const ANIMS = {
   // a seesaw: a weight slides out on one side and tips it; a weight on the other side brings it level
   seesaw: '<path class="f" d="M100 92l-14 22h28Z"/><g class="w-plank"><rect x="20" y="84" width="160" height="8" rx="4"/><rect class="gold w-load" x="132" y="64" width="20" height="20" rx="3"/><rect class="w-weight" x="36" y="64" width="20" height="20" rx="3"/></g>',
   // four things he learned click together: a servo, an arm, a wire and a balance – and a star
+  // a tape unrolls over the floor squares and they light up one by one: 1, 2, 3 …
+  tape: `<path d="M10 92h180"/><g class="w-sq">${[0, 1, 2, 3, 4, 5].map(i => `<rect class="w-s${i}" x="${16 + i * 28}" y="66" width="24" height="24" rx="2"/>`).join('')}</g><g class="w-unroll"><rect class="gold" x="10" y="54" width="180" height="8" rx="3"/></g><circle class="gold f" cx="16" cy="58" r="9"/>`,
+  // a clock hand goes round, a square lighting at each tick
+  clock: `<circle cx="62" cy="60" r="44"/><g class="w-hand"><path class="gold thick" d="M62 60V24"/></g><circle class="gold f" cx="62" cy="60" r="5"/>${[0, 1, 2].map(i => `<rect class="w-t${i}" x="${128 + i * 22}" y="48" width="18" height="18" rx="2"/>`).join('')}`,
+  // a notebook page: a pencil mark for the guess, then a bar grows up to it
+  page: '<rect x="40" y="10" width="120" height="100" rx="6"/><path d="M100 10v100"/><path class="gold dash" d="M110 50h40"/><rect class="w-bar gold" x="120" y="50" width="18" height="52" rx="2"/><path class="gold" d="M60 40l20-14M56 60h28M56 74h28"/>',
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
@@ -113,7 +119,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, place,
         return `<div class="c-chapter"><b>${W.chapters[c.id].name}</b><small>${W.chapters[c.id].intro}</small></div>
           <div class="c-line">${c.lessons.map((l, i) => {
             const last = i === c.lessons.length - 1, cls = [done(l.id) && 'done', l === next && 'next', l.id === picked && 'picked', last && 'final'].filter(Boolean).join(' ');
-            return `<button class="c-station ${cls}" data-lesson="${l.id}" aria-label="${W[l.id].title}">${iconSvg(l.icon)}<span>S${i + 1}</span>${done(l.id) ? `<i>${iconSvg('done')}</i>` : ''}</button>`;
+            return `<button class="c-station ${cls}" data-lesson="${l.id}" aria-label="${W[l.id].title}">${iconSvg(l.icon)}<span>${c.letter}${i + 1}</span>${done(l.id) ? `<i>${iconSvg('done')}</i>` : ''}</button>`;
           }).join('')}</div>`;
       }).join('')
       + (picked ? card(picked) : `<p class="c-pick">${iconSvg('up')}</p>`);

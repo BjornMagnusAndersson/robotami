@@ -67,7 +67,7 @@ function tracker() {
       t.from ??= { x: look.x, z: look.z };
       const step = t.at ? Math.hypot(look.x - t.at.x, look.z - t.at.z) : 0;
       t.at = { x: look.x, z: look.z };
-      t.path += step;
+      if (step > 0.001) t.path += step;               // (as the hall's squares meter adds it: src/scenes/testdrive.js)
       t.still = step < STILL.move ? t.still + 1 : 0;
     },
     get path() { return t.path; },
@@ -234,7 +234,10 @@ Object.assign(CHECKS, {
     };
   },
 
-  /** The robot drove at least `min` squares in a visit and then stood still: result = the whole squares it drove. */
+  /**
+   * The robot drove at least `min` squares in a visit and then stood still: result = the whole squares it drove –
+   * counted like the hall's squares meter (which a lesson's visit starts at 0), so the two always agree.
+   */
   travelled: ({ min = 3 }) => {
     const t = tracker();
     let done = false, result = 0;
@@ -248,7 +251,7 @@ Object.assign(CHECKS, {
         t.see(look);
         if (done || t.path < min * SQUARE || t.still < STILL.ticks) return;
         done = true;
-        result = Math.round(t.path / SQUARE);
+        result = Math.floor(t.path / SQUARE);
       },
     };
   },

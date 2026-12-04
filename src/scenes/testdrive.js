@@ -786,12 +786,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     robotData,
     /**
      * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
-     * out where it needs them – every other toy back in its place – and it sees a look after every physics step.
+     * out where it needs them – every other toy back in its place – the squares meter starts at 0, and it sees a look
+     * after every physics step.
      * @param {{ toys: LessonToy[], see: (look: HallLook) => void } | null} watch
      */
     teach(watch) {
       lesson = watch;
       grab.letGo();
+      if (watch) { noteSquares(); state.driven = state.noted = 0; }   // a lesson's visit measures from 0 (its check counts the same way)
       staged = watch ? stageToys(watch.toys, built, spawn, hall.toys, standingHeight) : [];
       toys.tidy(staged);
     },

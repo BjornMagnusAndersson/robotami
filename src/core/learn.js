@@ -147,6 +147,8 @@ export const IDEAS = {
   axis: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   lifter: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   design: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  measure: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  predict: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
 };
 
 /** The date as 'YYYY-MM-DD' (the device's own day). @param {Date} at */

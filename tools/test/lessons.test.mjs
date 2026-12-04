@@ -331,3 +331,24 @@ test('S5: what happened is what the lesson saw – "tips" after it fell over; "s
   assert.equal(careful.done.result, 'stays');
 });
 
+test('chapter 0: each measures what really happened and keeps it with the guess; standing still or only the arm never ticks', async () => {
+  const tape = setUp(L('c0-tape'));
+  await play(tape, [['hall'], ['drive', 1, 0, 0.6], ['drive', 0, 0, 3]]);
+  assert.equal(tape.done.result, 3, 'a short drive: 3 squares, as the meter counts them');
+  const far = setUp(L('c0-tape'));
+  await play(far);
+  assert.ok(far.done.result >= 5 && far.done.result <= 9, `to the pins: ${far.done.result} squares`);
+  const clock = setUp(L('c0-clock'));
+  await play(clock);
+  assert.equal(clock.done.result, 1, 'full speed to the pins takes about a second');
+  assert.equal(clock.lesson.guessed, true, 'his guess (1 second) matched');
+  const book = setUp(L('c0-book'));
+  await play(book);
+  assert.ok(book.done.result >= 1 && book.done.result <= 10);
+  for (const id of ['c0-tape', 'c0-clock', 'c0-book']) {
+    const s = setUp(L(id));
+    await play(s, [['hall'], ['hold', 'arm', -1, 2], ['hold', 'claw', 1, 1], ['hold', 'arm', 1, 2], ['drive', 0, 0, 4]]);
+    assert.equal(s.done, null, `${id}: no drive, no measurement`);
+  }
+});
+

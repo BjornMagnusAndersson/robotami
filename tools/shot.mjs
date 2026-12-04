@@ -78,7 +78,8 @@ try {
     for (const id of arg('learned', '').split(',').filter(Boolean)) {
       state.learning.lessons[id] = { t: 1, d: '2026-12-04', s: 0 };
       const { predict } = LESSONS.get(id);                // a lesson with a guess also gets a notebook page: the first choice guessed, the last happened
-      if (predict) state.learning.pages.push({ l: id, d: '2026-12-04', g: predict.choose[0], r: predict.answer ?? predict.choose.at(-1) });
+      const last = predict?.choose.at(-1), r = predict?.ranges ? predict.ranges[last][0] : predict?.answer ?? last;
+      if (predict) state.learning.pages.push({ l: id, d: '2026-12-04', g: predict.choose[0], r });
     }
     await page.evaluate(([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }, [KEY, JSON.stringify(state)]);
   }

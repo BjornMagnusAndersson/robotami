@@ -144,6 +144,19 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-combine .w-star { transform-origin: 100px 56px; animation: w-star 3.6s ease-in-out infinite; }
 @keyframes w-star { 0%, 35% { transform: scale(.3); opacity: 0; } 50%, 75% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(.3); opacity: 0; } }
 
+/* chapter 0's drawings: squares light one by one under the tape; a clock hand ticks a square a turn; a bar grows to the guess */
+.w-tape .w-unroll { transform-origin: 10px 58px; animation: w-unroll 4s ease-in-out infinite; }
+@keyframes w-unroll { 0%, 8% { transform: scaleX(.05); } 70%, 100% { transform: scaleX(1); } }
+.w-tape .w-sq rect, .w-clock rect { animation: w-lit 4s steps(1) infinite; }
+.w-tape .w-s1 { animation-delay: .4s; } .w-tape .w-s2 { animation-delay: .8s; } .w-tape .w-s3 { animation-delay: 1.2s; }
+.w-tape .w-s4 { animation-delay: 1.6s; } .w-tape .w-s5 { animation-delay: 2s; }
+@keyframes w-lit { 0% { fill: none; } 25%, 85% { fill: rgba(255, 194, 71, .55); stroke: var(--gold); } 100% { fill: none; } }
+.w-clock .w-hand { transform-origin: 62px 60px; animation: w-tick 3s steps(3) infinite; }
+@keyframes w-tick { to { transform: rotate(360deg); } }
+.w-clock .w-t1 { animation-delay: 1s; } .w-clock .w-t2 { animation-delay: 2s; }
+.w-page .w-bar { transform-origin: 129px 102px; animation: w-grow 3s ease-out infinite; }
+@keyframes w-grow { 0%, 15% { transform: scaleY(0); } 60%, 100% { transform: scaleY(1); } }
+
 /* The notebook (ui/notebook.js): over the map, the same size; its pages in a grid of cards */
 #notebook {
   inset: calc(var(--course-top) + 112px) auto auto 50%; translate: -50% 0; width: min(1000px, calc(100vw - 2 * var(--edge) - 2 * 170px));
@@ -174,4 +187,5 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 #lessonWhy .nb-page { margin-top: 8px; text-align: left; }
 /* a picture's things: a guess in outlines, what happened filled gold; the number small under them */
 :is(.l-pic) .solid { fill: rgba(255, 194, 71, .35); }
-:is(.l-pic) .num { fill: var(--text); stroke: none; font: 700 11px var(--title); text-anchor: middle; }
+:is(.l-pic) .num { fill: var(--text); stroke: none; font: 700 16px var(--title); text-anchor: middle; }
+.l-choices .num { display: none; }                  /* on the guess card the button says the number */

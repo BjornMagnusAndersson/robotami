@@ -367,6 +367,7 @@ export const T = {
     mapTitle: 'Námskortið',                         // CHECK  "the course map"
     chapters: {
       smidjan: { name: 'Smiðjan', intro: 'Smiðir byrja á verkstæðinu!' }, // CHECK  "the workshop" · "builders start in the workshop!"
+      stofan: { name: 'Rannsóknastofan', intro: 'Vísindafólk mælir allt!' }, // CHECK  "the lab" · "scientists measure everything!"
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
     start: 'Byrja',                                 // CHECK  the station card's button
@@ -457,6 +458,36 @@ export const T = {
       done: 'Þú smíðaðir þetta sjálfur!',           // CHECK  "you built this yourself!"
       why: ['Þú smíðaðir þetta sjálfur!', 'Servó, armur, snúra og jafnvægi.'], // CHECK
       word: 'verkfræðingur',                        // CHECK  "engineer"
+    },
+    'c0-tape': {
+      title: 'Málbandið',                            // CHECK  "the tape" (until the tape exists: the squares meter counts)
+      hook: 'Hvað eru margir reitir að keilunum?',  // CHECK  "how many squares to the pins?"
+      ask: 'Hvað keyrir þú marga reiti?',            // CHECK  "how many squares will you drive?"
+      choices: { n3: '3 reitir', n6: '6 reitir', n12: '12 reitir' }, // CHECK
+      hints: ['Keyrðu að keilunum og stoppaðu.', 'Reitamælirinn niðri telur fyrir þig!', 'Haltu inni örinni upp, slepptu svo.'], // CHECK
+      done: 'Mælirinn taldi reitina!',               // CHECK  "the meter counted the squares!"
+      why: ['Einn reitur er alltaf jafn langur.', 'Við teljum reitina. Það er mæling!'], // CHECK
+      word: 'mæling',                               // CHECK  "a measurement"
+    },
+    'c0-clock': {
+      title: 'Skeiðklukkan',                         // CHECK  "the stopwatch" (until it exists: the lesson counts, the notebook shows it)
+      hook: 'Hvað ertu lengi að keilunum?',         // CHECK  "how long does it take you to the pins?"
+      ask: 'Hvað tekur það margar sekúndur?',       // CHECK  "how many seconds does it take?"
+      choices: { n1: '1 sekúnda', n3: '3 sekúndur', n10: '10 sekúndur' }, // CHECK
+      hints: ['Keyrðu beint að keilunum!', 'Klukkan byrjar þegar þú leggur af stað.', 'Haltu inni örinni upp alla leið.'], // CHECK
+      done: 'Klukkan taldi sekúndurnar!',            // CHECK  "the clock counted the seconds!"
+      why: ['Sekúnda er alltaf jafn löng.', 'Klukkan telur sekúndur eins og reiti.'], // CHECK
+      word: 'sekúnda',                              // CHECK  "a second"
+    },
+    'c0-book': {
+      title: 'Rannsóknabókin',                       // CHECK  "the lab notebook"
+      hook: 'Hvað fella margar keilur? Spáðu fyrst!', // CHECK  "how many pins fall? guess first!"
+      ask: 'Fáar keilur eða margar?',                // CHECK  "few pins or many?"
+      choices: { n2: 'Fáar', n7: 'Margar' },         // CHECK  "few" · "many"
+      hints: ['Keyrðu á keilurnar!', 'Beygðu aðeins til hægri, svo beint.', 'Bíddu þar til allt er kyrrt.'], // CHECK
+      done: 'Bókin geymir spána þína!',              // CHECK  "the book keeps your guess!"
+      why: ['Fyrst spáum við, svo prófum við.', 'Bókin man hvað við lærðum.'], // CHECK
+      word: 'tilgáta',                              // CHECK  "a hypothesis"
     },
   },
 
@@ -697,6 +728,8 @@ export const T = {
       parts: { name: 'Hlutir smella á og af', about: 'smíði', lesson: 'hlutir smella á hringi og koma af aftur', then: '', ask: ['„Hvernig setur þú hlut á vélmennið?“', 'Ef hann sýnir þér hringina og örina til baka kann hann það.'] }, // CHECK
       axis: { name: 'Servó snýst um ás', about: 'smíði', lesson: 'servó snýst um ás eins og hurð á lömum', then: '', ask: ['„Af hverju fór armurinn upp en ekki bara í hring?“', 'Ef hann bendir á hvar armurinn situr á servóinu hefur hann skilið það.'] }, // CHECK
       lifter: { name: 'Kló grípur þvert', about: 'smíði', lesson: 'servó, armur og kló saman lyfta hlutum', then: '', ask: ['„Hvernig tókst þú keiluna upp?“', 'Ef hann segir að klóin þurfi að grípa þvert hefur hann skilið það.'] }, // CHECK
+      measure: { name: 'Mæling', about: 'mælingar', lesson: 'mæling er að telja jafnar einingar, reiti eða sekúndur', then: '', ask: ['„Hvernig veistu hvað þú keyrðir langt?“', 'Ef hann segir að hann hafi talið reitina hefur hann skilið það.'] }, // CHECK
+      predict: { name: 'Spá fyrst, prófa svo', about: 'tilraunir', lesson: 'vísindafólk spáir fyrst og ber spána saman við það sem gerðist', then: '', ask: ['„Hvað spáðir þú – og hvað gerðist?“', 'Spyrjið hann hvort spáin hafi verið nálægt; óvænt útkoma er líka góð.'] }, // CHECK
       design: { name: 'Eigið vélmenni', about: 'smíði', lesson: 'hann getur sett það sem hann kann saman í eigið vélmenni', then: '', ask: ['„Hvað getur vélmennið þitt gert?“', 'Leyfðu honum að sýna þér það í prófunarsalnum.'] }, // CHECK
       powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
     },

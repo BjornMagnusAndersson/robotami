@@ -122,6 +122,9 @@ export const ICONS = {
   book: '<path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3ZM24 12v29"/><path class="thick" d="M9 17q5-1.5 10 0M29 17q5-1.5 10 0"/>',
   pencil2: '<path d="M33 6l9 9-23 23-11 2 2-11Z"/><path class="f" d="M8 40l2-10 8 8Z"/>',
   eye: '<path d="M3 24Q24 4 45 24Q24 44 3 24Z"/><circle class="f" cx="24" cy="24" r="7"/>',
+  // a tape measure: its round case and the tape pulled out, with ticks; a stopwatch: a round face, a hand, a button
+  tape: '<circle cx="14" cy="27" r="11"/><circle class="f" cx="14" cy="27" r="3"/><path d="M14 38h30v-8H22"/><path d="M28 38v-4M34 38v-4M40 38v-4"/>',
+  clock: '<circle cx="24" cy="27" r="16"/><path class="thick" d="M24 27V17M24 27l7 5"/><path class="thick" d="M20 6h8M24 6v5"/>',
   // skip to the next lesson: a fat arrow into a bar
   next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
 };
