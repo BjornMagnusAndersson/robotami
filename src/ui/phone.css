@@ -79,7 +79,7 @@
   body[data-mode] #crateBadge { display: none; }       /* a panel covers much of a phone: the badge waits */
   /* the wish's star: in the workshop only, and not while a panel is open (the test hall's buttons fill the top band and
      the corner on a phone; a panel covers much of it) */
-  body[data-place=hall] #wish, body[data-mode] #wish { display: none; }
+  body[data-place=hall] #wish:not([hidden]), body[data-mode] #wish:not([hidden]) { display: none; }   /* as specific as wish.css's show rule; this file loads last */
   #wish .icon { width: 40px; height: 40px; margin-top: -2px; }
   #wish span { font-size: 16px; }
   body:has(#giftCard:not([hidden])) :is(#paintBar, #test) { visibility: hidden; }   /* the card has its own buttons */
