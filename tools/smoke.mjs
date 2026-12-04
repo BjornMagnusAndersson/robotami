@@ -1358,7 +1358,17 @@ try {
   let shed = await garageSave();
   const plateId = shed.robots[0]?.id;
   ok(await shelf('view') === 'shelf' && await shelf('robots') === '2' && await shelf('pad') === plateId && await says() === T.hannesSays.newRobot,
-    'the new robot comes onto the pad, and Hannes says to build on it');
+    'the new robot comes onto the pad, and Hannes says to go and try it');
+  /** True when Hannes's callout line ends on the element `selector` (its end dot inside the element's box). */
+  const pointsAt = selector => page.waitForFunction(sel => {
+    const dot = /** @type {SVGCircleElement | null} */ (document.querySelector('#hannesLine.on .h-dot')), box = document.querySelector(sel)?.getBoundingClientRect();
+    const [x, y] = dot ? [dot.cx.baseVal.value, dot.cy.baseVal.value] : [NaN, NaN];
+    return box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  }, selector, { timeout: 3000 }).then(() => true, () => false);
+  ok(await pointsAt('#garageOpen'), 'while the garage hides Prófa, his line points at Búið, the way to it (D-104)');
+  await page.click('#garageOpen');
+  ok(await says() === T.hannesSays.newRobot && await pointsAt('#test'), 'Búið: the garage closes and his line moves on to Prófa');
+  await page.click('#garageOpen');
   ok(shed.robots.length === 2 && JSON.stringify(shed.robots[0].parts.map(p => p.part)) === '["chassis-plate","brain","power-aa","mover-wheel","mover-wheel","mover-caster"]'
     && JSON.stringify(shed.robots[0].wires) === '[{"from":3,"to":4},{"from":3,"to":5}]' && shed.robots[1].parts.length === 6
     && shed.robots[0].name === `${T.garage.unnamed} 2`, `it is saved first, ready to drive, named "${shed.robots[0]?.name}"; the starter robot is kept`);

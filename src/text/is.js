@@ -87,7 +87,7 @@ export const T = {
     garageFull: 'Bílskúrinn er fullur! Hentu einu fyrst.', // CHECK  "the garage is full! throw one away first" (12 robots)
     lastRobot: 'Síðasta vélmennið verður að vera kyrrt!', // CHECK  "the last robot must stay!" (he can't throw away his only robot)
     pickBase: 'Veldu botn fyrir nýja vélmennið!',    // CHECK  "choose a base for the new robot"
-    newRobot: 'Nýtt vélmenni! Smíðaðu nú á það.',    // CHECK  "a new robot! now build onto it"
+    newRobot: 'Nýtt vélmenni! Prófaðu það!',         // CHECK  "a new robot! try it!" (it comes ready to drive; Hannes points at Prófa, D-104)
     copied: 'Afrit! Breyttu því eins og þú vilt.',   // CHECK  "a copy! change it as you like"
     binned: 'Í ruslið! Þú getur sótt það aftur.',    // CHECK  "into the bin! you can fetch it back"
     restored: 'Komið aftur úr ruslinu!',              // CHECK  "back from the bin!"

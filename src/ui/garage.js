@@ -205,13 +205,13 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     hannes.say('tip', why === 'full' ? 'garageFull' : 'lastRobot', { icon: why === 'full' ? 'garage' : 'robot' });
   }
 
-  /** Add a robot (a new one, a copy, one from a code) to the garage and onto the pad; Hannes says `key`. */
-  function add(robot, key, iconName) {
+  /** Add a robot (a new one, a copy, one from a code) to the garage and onto the pad; Hannes says `key` (pointing at `target`). */
+  function add(robot, key, iconName, target) {
     const done = addRobot(mine(), robot);
     if (done.why) { explain(done.why); return; }
     keep(done.robots);
     view = 'shelf';
-    bring(key, iconName);
+    bring(key, iconName, target);
   }
 
   /** A card on the shelf was tapped: robot i comes onto the pad (one this game can't build: Hannes says why). */
@@ -284,10 +284,13 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     bring('restored', 'star');
   }
 
-  /** A new robot on base part `id` comes onto the pad. */
+  /**
+   * A new robot on base part `id` comes onto the pad – it drives at once, so Hannes points at Prófa (D-104); while the
+   * garage hides Prófa, at Búið, the way to it (his line moves on to Prófa as the garage closes).
+   */
   function make(id) {
-    const robots = mine();
-    add(newRobot(id, { id: freshId(), name: freeName(T.garage.unnamed, names(robots)) }), 'newRobot', 'build');
+    const robots = mine(), test = pointAt(document.getElementById('test'));
+    add(newRobot(id, { id: freshId(), name: freeName(T.garage.unnamed, names(robots)) }), 'newRobot', 'wheel', out => test(out) ?? pointAt(openButton)(out));
   }
 
   /** Make a robot from the share code in the code field (a broken code: Hannes says so, RA-S07 is logged). */
