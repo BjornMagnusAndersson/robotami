@@ -123,7 +123,9 @@ test('an old save goes through upgrade() unchanged, byte for byte (per-wheel wir
 test('every example robot gets exactly the power it got before (fully wired sides)', () => {
   const makers = { ...BUILDS, ...POWER_BUILDS };
   assert.deepEqual(Object.keys(BEFORE.gains).filter(name => !makers[name]), [], 'every build measured before is still there (builds added later had no "before")');
-  for (const [name, gains] of Object.entries(BEFORE.gains)) {
+  // the power examples were rebuilt when Stórhjól came to draw 1 (D-104): they have more wheels now, so no "before"
+  const rebuilt = ['hungryCar', 'fuseCar', 'packCar', 'twoBoxCar'];
+  for (const [name, gains] of Object.entries(BEFORE.gains).filter(([name]) => !rebuilt.includes(name))) {
     const robot = buildRobot(makers[name](), () => {}).robot, power = createPower(robot);
     for (let i = 0; i < 20; i++) power.step(() => 1);
     assert.deepEqual(power.users.map(u => [u.n, u.gain, u.state]), gains, name);

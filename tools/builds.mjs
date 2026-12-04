@@ -290,13 +290,17 @@ export const BUILDS = {
   }),
 };
 
-/** The ready 3-wheeler with a brain and two Stórhjól on its sides too (2 + 2 + 2 bolts), with `sources` (part ids) on its back and front, wired by `wires` ([source 0 or 1, part n]). */
+/**
+ * The ready 3-wheeler with a brain, two Stórhjól on its sides and two Hjól on its top front corners too (2 + 1 + 1 +
+ * 1 + 1 bolts), with `sources` (part ids) on its back and front, wired by `wires` ([source 0 or 1, part n]).
+ */
 const sixBolts = (id, sources, wires) => ({
   id, v: 1, name: '',
   parts: [
     { n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
     { n: 3, part: 'mover-wheel-big', on: [1, 'left'], turn: 0 }, { n: 4, part: 'mover-wheel-big', on: [1, 'right'], turn: 0 },
     ...sources.map((part, i) => ({ n: 5 + i, part, on: [1, ['back', 'front'][i]], turn: 0 })),
+    { n: 7, part: 'mover-wheel', on: [1, 'top-front-left'], turn: 0 }, { n: 8, part: 'mover-wheel', on: [1, 'top-front-right'], turn: 0 },
   ],
   wires: wires.map(([source, to]) => ({ from: 5 + source, to })),
 });
@@ -317,16 +321,16 @@ const starterOn = (id, source) => ({
  */
 export const POWER_BUILDS = {
   /** Too many motors on one battery box (6 bolts of its 5): everything sags. */
-  hungryCar: () => sixBolts('hungry-car', ['power-aa'], [[0, 1], [0, 3], [0, 4]]),
-  /** The same with two Hjól on its top as well (8 bolts: far too many): the battery box's fuse rests, again and again. */
+  hungryCar: () => sixBolts('hungry-car', ['power-aa'], [[0, 1], [0, 3], [0, 4], [0, 7], [0, 8]]),
+  /** The same with two more Hjól on its top back corners (8 bolts: far too many): the battery box's fuse rests, again and again. */
   fuseCar: () => {
-    const car = sixBolts('fuse-car', ['power-aa'], [[0, 1], [0, 3], [0, 4], [0, 7], [0, 8]]);
-    return { ...car, parts: [...car.parts, { n: 7, part: 'mover-wheel', on: [1, 'top-front-left'], turn: 0 }, { n: 8, part: 'mover-wheel', on: [1, 'top-front-right'], turn: 0 }] };
+    const car = sixBolts('fuse-car', ['power-aa'], [[0, 1], [0, 3], [0, 4], [0, 7], [0, 8], [0, 9], [0, 10]]);
+    return { ...car, parts: [...car.parts, { n: 9, part: 'mover-wheel', on: [1, 'top-back-left'], turn: 0 }, { n: 10, part: 'mover-wheel', on: [1, 'top-back-right'], turn: 0 }] };
   },
   /** The same on a power pack (8): fine. */
-  packCar: () => sixBolts('pack-car', ['power-pack'], [[0, 1], [0, 3], [0, 4]]),
-  /** The same with the big wheels on a battery box of their own: fine. */
-  twoBoxCar: () => sixBolts('two-box-car', ['power-aa', 'power-aa'], [[0, 1], [1, 3], [1, 4]]),
+  packCar: () => sixBolts('pack-car', ['power-pack'], [[0, 1], [0, 3], [0, 4], [0, 7], [0, 8]]),
+  /** The same with the wheels on a battery box of their own: fine. */
+  twoBoxCar: () => sixBolts('two-box-car', ['power-aa', 'power-aa'], [[0, 1], [1, 3], [1, 4], [1, 7], [1, 8]]),
   /** The starter robot on a lightning pack: far too strong for its parts – turbo, then sparks. */
   lightningCar: () => starterOn('lightning-car', 'power-lightning'),
   /** The starter robot on a solar cell: a slow crawler that never runs out in the light. */
