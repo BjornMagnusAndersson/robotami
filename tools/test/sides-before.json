@@ -1,0 +1,927 @@
+{
+ "save": "{\"version\":1,\"settings\":{\"sound\":true,\"volume\":1,\"music\":true,\"musicVolume\":0.8,\"vibration\":0,\"reducedMotion\":false,\"mathLevel\":1,\"font\":\"nunito\"},\"robots\":[{\"id\":\"r-box\",\"v\":1,\"name\":\"\",\"parts\":[{\"n\":1,\"part\":\"chassis-box\"},{\"n\":2,\"part\":\"mover-wheel\",\"on\":[1,\"left\"],\"turn\":0},{\"n\":3,\"part\":\"mover-wheel\",\"on\":[1,\"right\"],\"turn\":0},{\"n\":4,\"part\":\"mover-wheel\",\"on\":[1,\"left-front\"],\"turn\":0},{\"n\":5,\"part\":\"mover-wheel\",\"on\":[1,\"right-front\"],\"turn\":0},{\"n\":6,\"part\":\"brain\",\"on\":[1,\"top\"],\"turn\":0},{\"n\":7,\"part\":\"power-aa\",\"on\":[1,\"back\"],\"turn\":0}],\"wires\":[{\"from\":7,\"to\":2},{\"from\":7,\"to\":3},{\"from\":7,\"to\":4},{\"from\":7,\"to\":5}]},{\"id\":\"r-half\",\"v\":1,\"name\":\"Hálf\",\"parts\":[{\"n\":1,\"part\":\"chassis-box\"},{\"n\":2,\"part\":\"mover-wheel\",\"on\":[1,\"left\"],\"turn\":0},{\"n\":3,\"part\":\"mover-wheel\",\"on\":[1,\"right\"],\"turn\":0},{\"n\":4,\"part\":\"mover-wheel\",\"on\":[1,\"left-front\"],\"turn\":0},{\"n\":5,\"part\":\"mover-wheel\",\"on\":[1,\"right-front\"],\"turn\":0},{\"n\":6,\"part\":\"brain\",\"on\":[1,\"top\"],\"turn\":0},{\"n\":7,\"part\":\"power-aa\",\"on\":[1,\"back\"],\"turn\":0}],\"wires\":[{\"from\":7,\"to\":2},{\"from\":7,\"to\":3}]},{\"id\":\"r-two\",\"v\":1,\"name\":\"Tveir\",\"parts\":[{\"n\":1,\"part\":\"chassis-box\"},{\"n\":2,\"part\":\"mover-wheel\",\"on\":[1,\"left\"],\"turn\":0},{\"n\":3,\"part\":\"mover-wheel\",\"on\":[1,\"right\"],\"turn\":0},{\"n\":4,\"part\":\"mover-wheel\",\"on\":[1,\"left-front\"],\"turn\":0},{\"n\":5,\"part\":\"mover-wheel\",\"on\":[1,\"right-front\"],\"turn\":0},{\"n\":6,\"part\":\"brain\",\"on\":[1,\"top\"],\"turn\":0},{\"n\":7,\"part\":\"power-aa\",\"on\":[1,\"back\"],\"turn\":0},{\"n\":8,\"part\":\"power-aa\",\"on\":[1,\"front\"],\"turn\":0}],\"wires\":[{\"from\":7,\"to\":2},{\"from\":8,\"to\":4},{\"from\":7,\"to\":3},{\"from\":7,\"to\":5}],\"lastN\":8},{\"id\":\"r-arm\",\"v\":1,\"name\":\"\",\"parts\":[{\"n\":1,\"part\":\"chassis-box\"},{\"n\":2,\"part\":\"mover-wheel\",\"on\":[1,\"left\"],\"turn\":0},{\"n\":3,\"part\":\"mover-wheel\",\"on\":[1,\"right\"],\"turn\":0},{\"n\":4,\"part\":\"mover-wheel\",\"on\":[1,\"left-front\"],\"turn\":0},{\"n\":5,\"part\":\"mover-wheel\",\"on\":[1,\"right-front\"],\"turn\":0},{\"n\":6,\"part\":\"brain\",\"on\":[1,\"top\"],\"turn\":0},{\"n\":7,\"part\":\"power-pack\",\"on\":[1,\"back\"],\"turn\":0},{\"n\":8,\"part\":\"servo-disk\",\"on\":[6,\"left\"],\"turn\":3},{\"n\":9,\"part\":\"arm-short\",\"on\":[8,\"horn\"],\"turn\":0},{\"n\":10,\"part\":\"servo-disk\",\"on\":[9,\"end\"],\"turn\":0},{\"n\":11,\"part\":\"claw\",\"on\":[10,\"disk\"],\"turn\":0}],\"wires\":[{\"from\":7,\"to\":2},{\"from\":7,\"to\":3},{\"from\":7,\"to\":4},{\"from\":7,\"to\":5},{\"from\":7,\"to\":8},{\"from\":7,\"to\":10},{\"from\":7,\"to\":11}]}],\"recycled\":[],\"lastBackup\":\"\",\"gifts\":{\"opened\":[]},\"help\":{\"level\":\"normal\",\"rest\":false,\"done\":{}},\"learning\":{\"lessons\":{},\"bands\":{},\"pages\":[]},\"garden\":{\"stars\":0},\"wishes\":{\"day\":\"\",\"id\":\"\",\"done\":false,\"told\":false,\"past\":[],\"n\":0}}",
+ "robots": {
+  "boxCar": {
+   "id": "r-box",
+   "v": 1,
+   "name": "",
+   "parts": [
+    {
+     "n": 1,
+     "part": "chassis-box"
+    },
+    {
+     "n": 2,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "left"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 3,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "right"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 4,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "left-front"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 5,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "right-front"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 6,
+     "part": "brain",
+     "on": [
+      1,
+      "top"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 7,
+     "part": "power-aa",
+     "on": [
+      1,
+      "back"
+     ],
+     "turn": 0
+    }
+   ],
+   "wires": [
+    {
+     "from": 7,
+     "to": 2
+    },
+    {
+     "from": 7,
+     "to": 3
+    },
+    {
+     "from": 7,
+     "to": 4
+    },
+    {
+     "from": 7,
+     "to": 5
+    }
+   ]
+  },
+  "halfWired": {
+   "id": "r-half",
+   "v": 1,
+   "name": "Hálf",
+   "parts": [
+    {
+     "n": 1,
+     "part": "chassis-box"
+    },
+    {
+     "n": 2,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "left"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 3,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "right"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 4,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "left-front"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 5,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "right-front"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 6,
+     "part": "brain",
+     "on": [
+      1,
+      "top"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 7,
+     "part": "power-aa",
+     "on": [
+      1,
+      "back"
+     ],
+     "turn": 0
+    }
+   ],
+   "wires": [
+    {
+     "from": 7,
+     "to": 2
+    },
+    {
+     "from": 7,
+     "to": 3
+    }
+   ]
+  },
+  "twoSources": {
+   "id": "r-two",
+   "v": 1,
+   "name": "Tveir",
+   "parts": [
+    {
+     "n": 1,
+     "part": "chassis-box"
+    },
+    {
+     "n": 2,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "left"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 3,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "right"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 4,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "left-front"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 5,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "right-front"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 6,
+     "part": "brain",
+     "on": [
+      1,
+      "top"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 7,
+     "part": "power-aa",
+     "on": [
+      1,
+      "back"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 8,
+     "part": "power-aa",
+     "on": [
+      1,
+      "front"
+     ],
+     "turn": 0
+    }
+   ],
+   "wires": [
+    {
+     "from": 7,
+     "to": 2
+    },
+    {
+     "from": 8,
+     "to": 4
+    },
+    {
+     "from": 7,
+     "to": 3
+    },
+    {
+     "from": 7,
+     "to": 5
+    }
+   ],
+   "lastN": 8
+  },
+  "armBoxCar": {
+   "id": "r-arm",
+   "v": 1,
+   "name": "",
+   "parts": [
+    {
+     "n": 1,
+     "part": "chassis-box"
+    },
+    {
+     "n": 2,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "left"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 3,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "right"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 4,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "left-front"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 5,
+     "part": "mover-wheel",
+     "on": [
+      1,
+      "right-front"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 6,
+     "part": "brain",
+     "on": [
+      1,
+      "top"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 7,
+     "part": "power-pack",
+     "on": [
+      1,
+      "back"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 8,
+     "part": "servo-disk",
+     "on": [
+      6,
+      "left"
+     ],
+     "turn": 3
+    },
+    {
+     "n": 9,
+     "part": "arm-short",
+     "on": [
+      8,
+      "horn"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 10,
+     "part": "servo-disk",
+     "on": [
+      9,
+      "end"
+     ],
+     "turn": 0
+    },
+    {
+     "n": 11,
+     "part": "claw",
+     "on": [
+      10,
+      "disk"
+     ],
+     "turn": 0
+    }
+   ],
+   "wires": [
+    {
+     "from": 7,
+     "to": 2
+    },
+    {
+     "from": 7,
+     "to": 3
+    },
+    {
+     "from": 7,
+     "to": 4
+    },
+    {
+     "from": 7,
+     "to": 5
+    },
+    {
+     "from": 7,
+     "to": 8
+    },
+    {
+     "from": 7,
+     "to": 10
+    },
+    {
+     "from": 7,
+     "to": 11
+    }
+   ]
+  }
+ },
+ "codes": {
+  "boxCar": "R1.bco7CoAwEEXRDb0U8UMKIXuZyGiCn5GJqIWLF8Eq2J57-0g5p2yCXN0iB6s5I_MMi5mHvSBNYyzt3cygsv7OXwlKaYXFLlu3yclqiGARqJ9u5ys4X8P5Bs639wM",
+  "halfWired": "R1.S85ILC7OLNZNyq-wzs0vSy3SLc9ITc3RMdTJSU0rQRMqykzPQBcDKdNNK8rPw6oYKpNUlJiZp2OoU5JfYF2QX55apJuYqGOok5SYnF1jbmekY25nXONxeGFOGgA",
+  "twoSources": "R1.bcpBCoMwEIXhC70sUpUUhJzCC0xkbEKtIxNRFzm8KF0U6fL97-sj5ZyyCbK3H1lZzRaZR1iMPCy3pOkV7-1kZlCZ_uLvE5TSBItF5naWjdUQwSJQ__7dFy7OP_D0NZyv4HxTupWTHg",
+  "armBoxCar": "R1.bYxBCoMwFEQvNAFT28YSyF1i_DZBzZcf0S48fLF0UaSbWbx5vBB9Kamoll924pVEbZFohMZI_XJCkp7xzA5N9cL5r_x9WvEpQ2Ph2c68kajZhwEarQ-DLSQrqy6VAfdPD7X1MqkSWRY0iCz5V3qAcmfD6DfoCgfajbvAuBrGXWHcDcY1ME5Xx-j9DQ"
+ },
+ "gains": {
+  "plateCar": [
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ]
+  ],
+  "freeCart": [],
+  "car4": [
+   [
+    1,
+    1,
+    "ok"
+   ]
+  ],
+  "boxCar": [
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    5,
+    1,
+    "ok"
+   ]
+  ],
+  "bigWheelCar": [
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ]
+  ],
+  "crane": [
+   [
+    1,
+    0.6944444444444445,
+    "sag"
+   ],
+   [
+    2,
+    0.6944444444444445,
+    "sag"
+   ],
+   [
+    5,
+    0.6944444444444445,
+    "sag"
+   ],
+   [
+    7,
+    0.6944444444444445,
+    "sag"
+   ]
+  ],
+  "bareServo": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ]
+  ],
+  "wristArm": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    6,
+    1,
+    "ok"
+   ],
+   [
+    7,
+    1,
+    "ok"
+   ]
+  ],
+  "armBoxCar": [
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    5,
+    1,
+    "ok"
+   ],
+   [
+    8,
+    1,
+    "ok"
+   ],
+   [
+    10,
+    1,
+    "ok"
+   ],
+   [
+    11,
+    1,
+    "ok"
+   ]
+  ],
+  "crateArm": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    6,
+    1,
+    "ok"
+   ]
+  ],
+  "faceGripper": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    5,
+    1,
+    "ok"
+   ]
+  ],
+  "flipperCar": [
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ],
+   [
+    5,
+    1,
+    "ok"
+   ]
+  ],
+  "spinnerBot": [
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    5,
+    1,
+    "ok"
+   ],
+   [
+    6,
+    1,
+    "ok"
+   ]
+  ],
+  "monsterCar": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ]
+  ],
+  "boosterCar": [
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ],
+   [
+    5,
+    1,
+    "ok"
+   ]
+  ],
+  "strongArm": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    6,
+    1,
+    "ok"
+   ]
+  ],
+  "partyCar": [
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    5,
+    1,
+    "ok"
+   ],
+   [
+    6,
+    1,
+    "ok"
+   ],
+   [
+    7,
+    1,
+    "ok"
+   ]
+  ],
+  "showCar": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    6,
+    1,
+    "ok"
+   ],
+   [
+    7,
+    1,
+    "ok"
+   ],
+   [
+    8,
+    1,
+    "ok"
+   ]
+  ],
+  "tentacleClaw": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    6,
+    1,
+    "ok"
+   ]
+  ],
+  "mowerCar": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ],
+   [
+    6,
+    1,
+    "ok"
+   ],
+   [
+    7,
+    1,
+    "ok"
+   ]
+  ],
+  "octopus": [
+   [
+    2,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ],
+   [
+    7,
+    1,
+    "ok"
+   ],
+   [
+    8,
+    1,
+    "ok"
+   ]
+  ],
+  "scoopCar": [
+   [
+    1,
+    1,
+    "ok"
+   ]
+  ],
+  "hungryCar": [
+   [
+    1,
+    0.6944444444444445,
+    "sag"
+   ],
+   [
+    3,
+    0.6944444444444445,
+    "sag"
+   ],
+   [
+    4,
+    0.6944444444444445,
+    "sag"
+   ]
+  ],
+  "fuseCar": [
+   [
+    1,
+    0.390625,
+    "sag"
+   ],
+   [
+    3,
+    0.390625,
+    "sag"
+   ],
+   [
+    4,
+    0.390625,
+    "sag"
+   ],
+   [
+    7,
+    0.390625,
+    "sag"
+   ],
+   [
+    8,
+    0.390625,
+    "sag"
+   ]
+  ],
+  "packCar": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ]
+  ],
+  "twoBoxCar": [
+   [
+    1,
+    1,
+    "ok"
+   ],
+   [
+    3,
+    1,
+    "ok"
+   ],
+   [
+    4,
+    1,
+    "ok"
+   ]
+  ],
+  "lightningCar": [
+   [
+    1,
+    1.25,
+    "hot"
+   ],
+   [
+    4,
+    1.25,
+    "hot"
+   ],
+   [
+    6,
+    1.25,
+    "hot"
+   ]
+  ],
+  "solarCar": [
+   [
+    1,
+    0.140625,
+    "sag"
+   ],
+   [
+    4,
+    0.140625,
+    "sag"
+   ],
+   [
+    6,
+    0.140625,
+    "sag"
+   ]
+  ],
+  "burstFlipper": [
+   [
+    2,
+    0.25,
+    "tired"
+   ],
+   [
+    3,
+    0.25,
+    "tired"
+   ],
+   [
+    5,
+    0.25,
+    "tired"
+   ]
+  ]
+ }
+}
