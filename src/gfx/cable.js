@@ -19,8 +19,9 @@
    wire empties its stretch of the triangle list.
    A side of wheels is one plug with a Y-cable (src/parts/drive.js):
    the battery's cable goes into the side's plug wheel, and a short
-   link runs from the back of that plug to each of the side's other
-   wheels, ending in a plug of its own. The game fits the links (they
+   link runs from the back of that plug – out of a brass splitter, with
+   the battery's cable – to each of the side's other wheels, ending in
+   a plug of its own. The game fits the links (they
    are never pulled out): they glow while a plug that is in feeds
    their side, and stay dark while none does.
    A loose cable (createLooseCable) is one being laid by hand in the
@@ -32,7 +33,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundCylinder, lathe, release } from './shapes.js';
 import { METALS } from './paint.js';
 import { motionTime } from './motion.js';
-import { wireRoutes, unpluggedPoints, curvePoints, SPAN_SAMPLES, MAX_POINTS, RADIUS, GAP, SLEEVE, PLUG } from '../parts/wires.js';
+import { wireRoutes, unpluggedPoints, curvePoints, SPAN_SAMPLES, MAX_POINTS, RADIUS, GAP, SLEEVE, PLUG, SPLIT } from '../parts/wires.js';
 
 const SIDES = 8;               // corners round the cable
 const PULSE = { spacing: 1.6, speed: 2.4 };   // gold pulses: one every 1.6 units, moving 2.4 units a second (1.5 a second pass a spot)
@@ -309,10 +310,13 @@ export function createWires(built) {
   const clips = clipLook(built.parts[0]?.paint?.metal), fitted = new Set();
   const wires = routes.map((route, i) => {
     let u = 0, last = null;
-    // a link starts in a plug of its own in its plug wheel's port (once per wheel; the battery's plug, when it is in, is the same one)
+    // a link starts in a plug of its own in its plug wheel's port, under the brass splitter (once per wheel; the
+    // battery's plug, when it is in, is the same one)
     if (route.link && !fitted.has(route.from)) {
+      const { key, pos, dir } = route.source, port = local(key, pos);
       fitted.add(route.from);
-      for (const piece of plugPieces(local(route.source.key, route.source.pos), route.source.dir)) add(route.source.key, { wire: i, ...piece });
+      for (const piece of plugPieces(port, dir)) add(key, { wire: i, ...piece });
+      add(key, { wire: i, shape: 'sleeve', look: LOOKS.sleeve, matrix: standing(port, dir, SPLIT) });
     }
     for (const seg of route.segments) {
       const points = seg.points.map(p => local(seg.key, p));

@@ -1153,7 +1153,7 @@ try {
   /** The saved robot's wires (after the game's short save delay), as "from→to" text. */
   const savedWires = (want = null) => fromSave(page,
     () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0]?.wires.map(w => `${w.from}→${w.to}`).join(' ') ?? null, KEY),
-    want && (wires => wires === want));
+    want !== null && (wires => wires === want));
   /** Drag from one screen point so the carried plug (it floats 56 px over the finger, FLOAT in src/ui/wires.js) ends on another. */
   const carry = async ([x0, y0], [x1, y1]) => {
     await page.mouse.move(x0, y0); await page.mouse.down();
@@ -1207,6 +1207,47 @@ try {
   await hold(page, 'up', 1000);
   ok(await squares(page) >= 3, `the hall drives on the new wiring (${await squares(page)} squares)`);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `and causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // 20b. a side of wheels is one plug (BRAIN-PLAN step 2): a box on four Hjól with nothing wired. Víra shows one ring per
+  //      side, for both its wheels (data-group); tap-tap on a side's ring and the battery lays a wire to each of its
+  //      wheels, and one undo takes both back. In the hall: one plug ring per side, and pulling one out stops that side
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...BUILDS.boxCar(), wires: [], id: 'r000', name: 'Prufa' }] }) });
+  await start(page);
+  await page.waitForTimeout(800);
+  await page.click('#wireOpen');
+  await page.waitForTimeout(1200);                                    // the camera comes closer
+  /** The parts each ring (or plug ring) of a kind feeds, sorted, as "2 4 | 3 5". */
+  const groups = selector => page.locator(selector).evaluateAll(els => els.map(el => el.dataset.group).sort().join(' | '));
+  ok(await groups('.w-port[data-kind="in"]') === '2 4 | 3 5' && await page.locator('.w-port[data-n="2"].dead').count() === 1,
+    `Víra: one ring per side of wheels, for both its wheels, blinking without power (${await groups('.w-port[data-kind="in"]')})`);
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.needWireWheels && await page.locator('#hannesLine.on').count() === 1,
+    'Hannes says the wheels need power, with a line to a side's ring');
+  /** Tap the ring of part n's side, then the battery's (tap-tap). */
+  const plugSide = async n => {
+    await page.mouse.click(...await portAt(n, 'in'));
+    await page.waitForTimeout(200);
+    await page.mouse.click(...await portAt(7, 'out'));
+  };
+  await plugSide(2);
+  ok(await wireCount() === 2 && await savedWires('7→2 7→4') === '7→2 7→4' && await page.locator('.w-port[data-n="2"].dead').count() === 0,
+    `tap the left side's ring, then the battery: one plug, a saved wire to each of its wheels (${await savedWires()})`);
+  await page.click('#undo');
+  ok(await wireCount() === 0 && await savedWires('') === '', `one undo takes both wires back (${await savedWires()})`);
+  await plugSide(2);
+  await plugSide(3);
+  ok(await savedWires('7→2 7→4 7→3 7→5') === '7→2 7→4 7→3 7→5' && await page.locator('#hannesText').textContent() === T.hannesSays.powerBack,
+    `both sides plugged: four saved wires (${await savedWires()})`);
+  await page.click('#wireOpen');
+  await page.click('#test');
+  await settled(page, 'hall');
+  ok(await groups('#drive .plug') === '2 4 | 3 5', `the hall: one plug ring per side (${await groups('#drive .plug')})`);
+  await page.click('#drive .plug[data-group="2 4"]');
+  await hold(page, 'up', 800);
+  ok(await page.locator('#drive .plug.out').count() === 1 && await page.locator('#hannesText').textContent() === T.hannesSays.noPowerWheels,
+    'the left side's plug pulled out: its wheels have no power, and Hannes says so');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `sides cause no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
   // 21. the garage ("Bílskúr"): a card for each robot (with its picture); a new robot from a base; its name typed and

@@ -52,6 +52,9 @@ export const RADIUS = 0.12;    // the cable's thickness (radius; units: 1 = 10 c
 // what is drawn round the cable's ends (src/gfx/cable.js draws them; the routing keeps clear of them)
 export const SLEEVE = { r: 0.22, h: 0.34 };          // the brass sleeve on the power source's port (centred on the port)
 export const PLUG = { r: 0.2, h: 0.44, in: 0.18 };   // the plug in a part's port (its middle `in` out of the port)
+// the Y-cable's brass splitter: a sleeve over the back of a side's plug, this far out of the port (its middle) – the
+// battery's cable and the side's links leave it together
+export const SPLIT = PLUG.in + PLUG.h / 2 + SLEEVE.h / 2 - 0.05;
 export const GAP = RADIUS + 0.03;  // a cable on a surface: its middle this far off the skin (it lies on it, a hair off)
 
 const CELL = 0.25;             // the size of the routing grid's cubes
@@ -73,7 +76,7 @@ const NEAR_OFF = 2;
 const RADIAL = 16;             // the ways a cable may come out of a joint's seam, round its axis
 const BEND = 0.2;              // the radius of a cable's bends on the skin
 const SWING = 0.4;             // the radius of its bends in the air (out of a plug, down onto the skin)
-const LEADS = { source: SLEEVE.h / 2 + 0.1, plug: PLUG.in + PLUG.h / 2 + 0.05, joint: 0.3 };   // straight out of each end
+const LEADS = { source: SLEEVE.h / 2 + 0.1, plug: PLUG.in + PLUG.h / 2 + 0.05, split: SPLIT + SLEEVE.h / 2 + 0.05, joint: 0.3 };   // straight out of each end
 const CLIPS = 1.3;             // clips at most this far apart along a run on the skin
 // the searches for a cable's way (see findWay): how eagerly each heads for the goal, and how many grid cubes it may
 // look at before it gives up (after the last: an arch round the parts, see span)
@@ -276,11 +279,16 @@ function findRoutes(built) {
   // the order the looms are laid in: that of the cables across the most joints first, then the longest
   const order = plans.map((_, i) => i).sort((a, b) => plans[b].keys.length - plans[a].keys.length
     || plans[b].source.pos.distanceTo(plans[b].plug.pos) - plans[a].source.pos.distanceTo(plans[a].plug.pos) || a - b);
-  // what is drawn at the cables' ends – a sleeve on a source's port, a plug in a part's (a link starts at a plug wheel's
-  // plug): every cable keeps clear of all of them, each drawn piece counted once
-  const pieces = new Map();
-  /** The plug in part n's port (end: its port), kept clear of. */
-  const plugged = (n, end) => pieces.set(`plug ${n}`, stub(end.pos, end.dir, PLUG.r, PLUG.in + PLUG.h / 2, (PLUG.in + PLUG.h / 2) / 2));
+  // what is drawn at the cables' ends – a sleeve on a source's port, a plug in a part's, with the splitter on the back
+  // of a side's plug (where its links start): every cable keeps clear of all of them, each drawn piece counted once
+  const splits = new Set(plans.filter(p => p.link).map(p => p.from)), pieces = new Map();
+  /** How far straight out of part n's port its cables run: past its plug – and its splitter, on a side's plug wheel. */
+  const leadOf = n => (splits.has(n) ? LEADS.split : LEADS.plug);
+  /** The plug (and splitter) in part n's port (end: its port), kept clear of (as thick as the plug: the splitter is a hair wider). */
+  const plugged = (n, end) => {
+    const reach = splits.has(n) ? SPLIT + SLEEVE.h / 2 : PLUG.in + PLUG.h / 2;
+    pieces.set(`plug ${n}`, stub(end.pos, end.dir, PLUG.r, reach, reach / 2));
+  };
   for (const { from, to, link, source, plug } of plans) {
     if (link) plugged(from, source); else pieces.set(`sleeve ${from}`, stub(source.pos, source.dir, SLEEVE.r, SLEEVE.h, 0));
     plugged(to, plug);
@@ -307,9 +315,9 @@ function findRoutes(built) {
   // each cable's segments: the body it lies in and its two ends (made when its loom is laid: a seam's free ways change)
   const segments = plans.map(({ from, to, link, source, plug, keys, up }) => {
     // each segment moves with the group it lies in: crossing a joint on the way up leads to its parent group,
-    // on the way down into the joint's own group (its pivot stays put in both); a link comes out of the back of a plug
+    // on the way down into the joint's own group (its pivot stays put in both); a link comes out of the splitter
     const id = `${link ? 'link' : 'port'} ${from}`;
-    let key = source.key, start = { id, make: () => port(source, link ? LEADS.plug : LEADS.source, id) };
+    let key = source.key, start = { id, make: () => port(source, link ? leadOf(from) : LEADS.source, id) };
     const out = keys.map(k => {
       const next = up.includes(k) ? bodies.get(k).parent : k, body = key;
       const segment = { key, start, finish: { id: `joint ${k}`, make: () => joint(k, body) } };
@@ -317,7 +325,7 @@ function findRoutes(built) {
       start = { id: `joint ${k}`, make: () => joint(k, next) };
       return segment;
     });
-    return [...out, { key, start, finish: { id: `plug ${to}`, make: () => port(plug, LEADS.plug, `plug ${to}`) } }];
+    return [...out, { key, start, finish: { id: `plug ${to}`, make: () => port(plug, leadOf(to), `plug ${to}`) } }];
   });
   const routes = plans.map(({ source, plug, keys }, i) => ({ ...cables[i], source, plug, joints: keys.map(k => ({
     pos: new Vector3().setFromMatrixPosition(bodies.get(k).frame), axis: bodies.get(k).joint.axis, key: k,

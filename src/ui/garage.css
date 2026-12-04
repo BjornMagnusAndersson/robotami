@@ -29,7 +29,8 @@ body[data-mode=garage] #garageOpen { bottom: var(--low); color: var(--gold); bor
 }
 body[data-place=shop] #robotName { display: block; }
 @media (orientation: portrait) { #robotName { bottom: calc(var(--low) + 226px); } }    /* above the Bílskúr button */
-body[data-show] #robotName, body:has(.panel:not([hidden])) #robotName { display: none; }
+/* hidden during a show, behind a panel, and while wiring (it would lie over the wheels' ports) */
+body[data-show] #robotName, body:has(.panel:not([hidden])) #robotName, body[data-mode=wires] #robotName { display: none; }
 
 /* The panel: on the right in landscape (under the gear, above the button), along the bottom in portrait */
 #garage {
