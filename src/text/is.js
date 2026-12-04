@@ -865,6 +865,7 @@ export const T = {
   // the licences page in the grown-up menu (src/ui/licences.js): what the game uses that others made, and their licences
   licencesTitle: 'Leyfi',                           // CHECK  "licences" (the menu's heading and the page's title)
   licencesAbout: 'Leikurinn notar opinn hugbúnað og letur sem aðrir gerðu. Hér eru leyfin þeirra í heild.', // CHECK  "the game uses open software and fonts that others made. here are their licences in full."
+  licencesOwner: '© 2026 Björn Magnus Andersson. Allur réttur áskilinn.', // CHECK  "© 2026 … All rights reserved." (the game's own copyright, as in LICENSE)
   licencesOpen: 'Opna leyfi',                       // CHECK  "open the licences" (the menu's button)
   licences: {
     uses: { graphics: 'þrívíddin', physics: 'eðlisfræðin', font: 'letur' }, // CHECK  what each does in the game: "the 3D", "the physics", "a font" (after its name: "three.js – þrívíddin")

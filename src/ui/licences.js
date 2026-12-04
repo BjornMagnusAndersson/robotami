@@ -29,7 +29,7 @@ export function createLicences({ onClose }) {
   const close = Object.assign(document.createElement('button'), { className: 'panel-x', innerHTML: iconSvg('close') });
   close.setAttribute('aria-label', T.menuClose);
   const list = el('div', 'lc-list');
-  panel.append(close, el('h2', '', T.licencesTitle), el('p', 'small', T.licencesAbout), list);
+  panel.append(close, el('h2', '', T.licencesTitle), el('p', '', T.licencesOwner), el('p', 'small', T.licencesAbout), list);
   document.getElementById('menu').after(panel);
   close.addEventListener('click', () => { panel.hidden = true; onClose(); });
   let loaded = false;                                     // the texts are on the page (fetched once)
