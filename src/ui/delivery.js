@@ -56,6 +56,7 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, build
   prepare(crate.group);                // hidden until a gift waits: made ready on the GPU ahead
 
   const badge = Object.assign(document.createElement('button'), { id: 'crateBadge', hidden: true });
+  badge.dataset.allow = 'gift';                      // (asleep in a lesson: src/ui/asleep.js)
   badge.innerHTML = `${iconSvg('crate')}<b></b>`;
   const card = Object.assign(document.createElement('section'), { id: 'giftCard', className: 'panel', hidden: true });
   card.innerHTML = `<div class="g-what"><div class="g-pics"></div><p id="giftText" role="status"></p></div>

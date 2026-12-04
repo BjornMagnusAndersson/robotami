@@ -11,12 +11,19 @@
    until he has changed anything; the first change saves it under an
    id of its own. The garage (src/workshop/garage.js) brings another
    robot first in the save and calls bring() to put it on the pad.
+   A lesson lends the bench its robot (lend(): src/learn/stage.js):
+   while it is lent it is the robot on the pad – the screens change it
+   as the lesson's step allows, undo works – but nothing of it is
+   saved, and lend(null) brings his own robot back as it was. Every
+   change and undo asks the lesson gate first (src/learn/allow.js;
+   with no lesson everything is allowed).
    --------------------------------------------------------------- */
 import { starterRobot } from '../parts/starter.js';
 import { keepRobot } from './repaint.js';
 import { createHistory } from './edit.js';
 import { freshId } from './garage.js';
 import { diary } from '../core/diary.js';
+import { allow } from '../learn/allow.js';
 
 /**
  * Make the workbench. game: { state, persist() }; shop: the shop scene (showRobot, assemble); calm(): true when
@@ -32,9 +39,14 @@ export function createBench({ game, shop, calm }) {
   /** @type {Built} */
   let built = null;                        // the robot on the pad, as buildRobot() made it
   let leaving = null;                      // the show taking parts off the robot on the pad: it is built again after it
+  /** @type {SavedRobot | null} */
+  let lent = null;                         // a lesson's robot on the pad instead of his (never saved), or null
 
-  /** His robot as saved: the first in the save, or the ready car. The same robot is always the same object. */
-  const robot = () => game.state.robots[0] ?? (readyCar ??= starterRobot());
+  /**
+   * The robot on the pad: a lent one, or his robot as saved – the first in the save, or the ready car. The same robot
+   * is always the same object.
+   */
+  const robot = () => lent ?? game.state.robots[0] ?? (readyCar ??= starterRobot());
 
   /**
    * Build the robot on the pad again – why: 'change' (his edit), 'undo', or 'show' (put on the pad) – and tell the
@@ -54,8 +66,10 @@ export function createBench({ game, shop, calm }) {
   }
 
   return /** @satisfies {Sealed} */ ({
-    /** His robot as saved (plain data, see src/parts/robot.js). */
+    /** The robot on the pad: his robot as saved (plain data, see src/parts/robot.js), or a lent one. */
     get robot() { return robot(); },
+    /** True while a lesson's robot is lent to the pad. */
+    get lent() { return lent !== null; },
     /** The robot on the pad as built: { robot (cleaned), group, parts, bodies } (see src/parts/build.js). */
     get built() { return built; },
     /** True when there is a change to undo. */
@@ -69,17 +83,21 @@ export function createBench({ game, shop, calm }) {
      * kept for undo, the new one saved and built; parts numbered in `added` fly in with the assembly show; parts
      * numbered in `removed` (taken off) first fly away with the show played backwards, and the robot is built when
      * they are gone (a skip, or any other change, builds it at once). onDone() runs when the show is over (at once
-     * without one). Nothing happens when `next` is the robot already there (a change that wasn't possible).
+     * without one). Nothing happens when `next` is the robot already there (a change that wasn't possible) – or when
+     * the lesson gate doesn't allow this change now (src/learn/allow.js: a lesson step lets only its own change through).
      * Returns the show ({ skip() … }) or null.
      * @param {SavedRobot} next
      * @param {{ added?: number[], removed?: number[], onDone?: () => void }} [options]
      */
     change(next, { added = [], removed = [], onDone } = {}) {
-      if (next === robot()) return null;
+      if (next === robot() || !allow.edit(robot(), next)) return null;
       history.remember(robot());
       diary.change(robot(), next);         // the play diary: parts on and off, wires, paint
-      keepRobot(game.state.robots, next, freshId);
-      game.persist();
+      if (lent) lent = next;               // a lent robot is changed, never saved
+      else {
+        keepRobot(game.state.robots, next, freshId);
+        game.persist();
+      }
       if (!removed.length) return rebuild('change', added, onDone);
       const show = leaving = shop.assemble(built, {
         parts: removed, reverse: true, calm: calm(),
@@ -94,18 +112,23 @@ export function createBench({ game, shop, calm }) {
      */
     lock() { history.clear(); },
 
-    /** Undo the last change (the robot keeps its id and its name). Returns true if there was one. */
+    /** Undo the last change (the robot keeps its id and its name), when the gate lets undo be used. Returns true if there was one. */
     undo() {
+      if (!allow.button('undo')) return false;
       const before = history.undo();
       if (!before) return false;
-      game.state.robots[0] = { ...before, id: robot().id, name: robot().name };
-      game.persist();
+      if (lent) lent = before;
+      else {
+        game.state.robots[0] = { ...before, id: robot().id, name: robot().name };
+        game.persist();
+      }
       rebuild('undo');
       return true;
     },
 
-    /** Give his robot a new name (saved; nothing to build again, and not a change undo takes back). @param {string} name */
+    /** Give his robot a new name (saved; nothing to build again, and not a change undo takes back; a lent robot keeps its own). @param {string} name */
     rename(name) {
+      if (lent) return;                    // (a lent robot keeps Hannes's name)
       keepRobot(game.state.robots, { ...robot(), name }, freshId);
       game.persist();
     },
@@ -117,7 +140,19 @@ export function createBench({ game, shop, calm }) {
      */
     bring(onDone) {
       history.clear();
+      lent = null;
       return rebuild('show', null, onDone);
+    },
+
+    /**
+     * Put a lesson's robot on the pad instead of his (lent: changed like his, never saved), or – with null – his own
+     * robot back, as it was. Undo starts afresh; the robot just appears (the lesson covers the change with the wipe).
+     * @param {SavedRobot | null} robot
+     */
+    lend(robot) {
+      lent = robot;
+      history.clear();
+      rebuild('show');
     },
 
     /** Call fn(built, why) every time the robot on the pad is built again (why: 'change', 'undo' or 'show'). @param {(built: Built, why: Rebuilt) => void} fn */

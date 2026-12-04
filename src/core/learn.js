@@ -36,14 +36,16 @@
    h (hint shown) a (asked for help) l (a later day) o (his own way)
    s (set aside for another robot); since = the day it opened (when
    earlier); by = the line (or 'red') that opened it.
-   Open for the lessons (M2.5, not built): a lesson adds its skills as
-   ideas of their own – a key may carry a range after a dot ('plus.20',
-   'minus.cross10', 'loop') – writes an entry with outcome 'lesson'
-   (finished) or 'known' (a warm-up on a later day), and may add a flag
-   letter for how he worked (e.g. 'y' one change at a time, 't' many
-   things at once); the stages, the day lines and the week lines keep
-   them as they are, and the report (src/core/report.js) gets an area
-   for them (Stærðfræði, Rökhugsun) – no change to the stored format.
+   The course's lessons (src/learn/): a finished lesson adds its idea
+   (lesson()) – one of the ideas above (a wire, balance) or one of the
+   course's own (IDEAS with no problem lines: parts, axis, lifter,
+   design) – as met and solved, with an entry [idea, 'lesson', lesson
+   id, visits to the hall, 'h' when Hannes gave a hint]. Its check saw
+   him do it (src/learn/checks.js), so "solved" is true; "known" waits
+   for a later day (a warm-up, or using it without a problem). Later
+   lessons may add skills with a range after a dot ('plus.20') and a
+   flag letter for how he worked (e.g. 'y' one change at a time) – no
+   change to the stored format.
    Pure: events in, data out. No clock of its own – now() is passed in
    (the day and the minute), nothing is drawn or saved here, and the
    game never reads any of it back.
@@ -140,6 +142,13 @@ export const IDEAS = {
     base: f => (f.hot.length ? { k: f.hot.length } : null),
     fix: (_, f) => (f.hot.length ? '' : 'weaker'),
   },
+  // the course's own ideas (course: true): met and solved by finishing their lesson (lesson()); no problem opens them
+  parts: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  axis: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  lifter: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  design: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  measure: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  predict: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
 };
 
 /** The date as 'YYYY-MM-DD' (the device's own day). @param {Date} at */
@@ -341,11 +350,13 @@ export function createLearner({ mind, line, now }) {
     },
 
     /**
-     * A line was on screen (he could read it): a hint marks the open episodes of its idea on this robot; a goal is
-     * counted as shown (once, until it is done or another goal is shown).
+     * A line was on screen (he could read it): a hint marks the open episodes of its idea on this robot (a lesson's
+     * line – 'lessons.…' – marks every one: a fix during a lesson is never "without a hint"); a goal is counted as shown
+     * (once, until it is done or another goal is shown).
      * @param {string} key
      */
     shown(key) {
+      if (key.startsWith('lessons.')) for (const ep of mind.open) if (ep.r === current) ep.h ||= key;   // a lesson's line guides whatever is open
       for (const [k, idea] of Object.entries(IDEAS)) {
         if (!idea.hints.includes(key)) continue;
         for (const ep of openOf(k, current)) ep.h = key;
@@ -409,5 +420,19 @@ export function createLearner({ mind, line, now }) {
     },
 
     tried,
+
+    /**
+     * He finished lesson `id` (src/learn/lessons/), whose idea is `idea`: the idea is met and solved today (its check saw
+     * him do it), and today's line gets [idea, 'lesson', id, visits]. A lesson is a guided path (Hannes leads every
+     * step), so it never carries a hint flag: the report says he finished it, never that he found it out himself.
+     * @param {string} idea
+     * @param {string} id
+     * @param {{ visits: number }} result
+     */
+    lesson(idea, id, { visits }) {
+      stage(idea, 0);
+      stage(idea, 1);
+      entry(idea, 'lesson', id, visits);
+    },
   });
 }

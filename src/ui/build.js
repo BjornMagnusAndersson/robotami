@@ -55,6 +55,9 @@
      learning report compares to tell a fix).
    - While an assembly show plays, a tap on the 3D view skips it, and a
      new change ends it first: one change at a time.
+   - In a lesson the gate (src/learn/allow.js) decides what shows: the
+     tray only the step's parts (none: no tray), only its sockets glow,
+     a tap opens the round menu only on its part, with only its button.
    Every change goes through the workbench (src/workshop/bench.js).
    The tray, menu and card are DOM + CSS (styles in build.css); the
    holograms in the bay are src/workshop/ghost.js. The state a player
@@ -80,6 +83,7 @@ import { balanceOf } from '../workshop/balance.js';
 import { robotFacts } from '../workshop/facts.js';
 import { createWeightView } from '../workshop/weight.js';
 import { diary } from '../core/diary.js';
+import { allow } from '../learn/allow.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
@@ -110,6 +114,7 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
  */
 export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures, prepare, modes, row, calm }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'buildOpen' });
+  openButton.dataset.allow = 'build';
   row.querySelector('#paintOpen').before(openButton);
   const tray = Object.assign(document.createElement('section'), { id: 'build', className: 'panel', hidden: true });
   tray.innerHTML = '<div class="b-tabs"></div><div class="b-shelf"><h2 id="buildTab"></h2><div class="b-tiles"></div></div>';
@@ -123,6 +128,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   const weighButton = Object.assign(document.createElement('button'), { id: 'weightOpen', innerHTML: `${icon('weight')}<b></b>` });
   weighButton.setAttribute('aria-label', T.partInfo.weight);
   weighButton.setAttribute('aria-pressed', 'false');
+  weighButton.dataset.allow = 'weight';
 
   const canvas = document.querySelector('#stage canvas'), tiles = tray.querySelector('.b-tiles');
   const holograms = createHolograms(), marker = createMarker(), motion = createMotion({ calm }), weightView = createWeightView();
@@ -130,6 +136,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   const box = new Box3(), ball = new Sphere(), aim = new Vector3(), menuAt = { x: 0, y: 0 };
 
   let open = false, tab = null;      // tab: the tray's tab showing
+  let stocked = false;               // the tray has parts to show (in a lesson's step it may have none: then it stays away)
   let hinted = false, praised = false;   // Hannes's first-time lines said already
   let chosen = null;                // the part id he tapped in the tray (tap-tap), or null
   let press = null;                 // a finger down on a tile: { id, tile, x, y, dragging }
@@ -166,11 +173,13 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   }
 
   /**
-   * Fill the tray: a tab per job with parts, a tile per part – all but the parts of gifts he hasn't opened yet. The
-   * pictures come in as they are made.
+   * Fill the tray: a tab per job with parts, a tile per part – all but the parts of gifts he hasn't opened yet, and
+   * in a lesson only the parts its step allows (none: the tray stays away). The pictures come in as they are made.
    */
   function fill() {
-    const groups = trayOf(PARTS.all().filter(d => !isLocked(game.state.gifts.opened, 'part', d.id)));
+    const groups = trayOf(PARTS.all().filter(d => !isLocked(game.state.gifts.opened, 'part', d.id) && allow.part(d.id)));
+    stocked = groups.length > 0;
+    tray.hidden = !open || !stocked;
     tab = [tab, FIRST_TAB, groups[0]?.tab].find(t => groups.some(g => g.tab === t)) ?? null;
     tray.querySelector('.b-tabs').innerHTML = groups.map(g => `<button class="f-${g.tab}" data-tab="${g.tab}" aria-label="${T.tabs[g.tab] ?? g.tab}">${icon(TAB_ICONS[g.tab])}</button>`).join('');
     tray.querySelector('.b-tabs').append(weighButton);
@@ -235,9 +244,9 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     return hannes.tip('tip', 'armTip', { icon: 'arm', target });
   }
 
-  /** Light up a ring on every free socket of the robot as it is now. */
+  /** Light up a ring on every free socket of the robot as it is now (in a lesson: the sockets its step allows). */
   function showRings() {
-    spots = socketSpots(bench.robot, bench.built);
+    spots = socketSpots(bench.robot, bench.built).filter(s => allow.socket(s.n, s.socket));
     holograms.rings.show(spots);
     snapped = -1;
     state('snap', null);
@@ -401,10 +410,14 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     showMotion(n);
   }
 
-  /** Glowing brackets round the menu's part; the buttons that can't be used now are greyed (a tap still says why). */
+  /**
+   * Glowing brackets round the menu's part; the buttons that can't be used now are greyed (a tap still says why), the
+   * ones a lesson's step doesn't offer are left out.
+   */
   function markMenu() {
     const base = !Array.isArray(savedPart(menuN)?.on);
-    for (const b of menu.children) {
+    for (const b of /** @type {HTMLCollectionOf<HTMLElement>} */ (menu.children)) {
+      b.hidden = !allow.act(b.dataset.do, menuN);
       b.classList.toggle('off', b.dataset.do !== 'info' && (base || (b.dataset.do === 'mirror' && !mirrorSpot(bench.robot, menuN))));
     }
     marker.mark(bench.built.group, [menuN]);
@@ -480,7 +493,10 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     }
   }
 
-  /** A tap on the 3D view: skips a show; in tap-tap adds the chosen part on the ring tapped; else opens the round menu on a part. */
+  /**
+   * A tap on the 3D view: skips a show; in tap-tap adds the chosen part on the ring tapped; else opens the round menu
+   * on a part (in a lesson only on the part its step is about).
+   */
   function tapView(x, y) {
     if (show?.running) { skip(); return; }
     if (chosen) {
@@ -493,7 +509,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
       return;
     }
     const n = partAt(bench.built.group, camera, x, y);
-    if (n === null || n === menuN) closeMenu(); else openMenu(n);
+    if (n === null || n === menuN || !allow.tap(n)) closeMenu(); else openMenu(n);
   }
 
   /**
@@ -545,7 +561,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   function setOpen(on) {
     if (on) modes.opened('build', () => setOpen(false)); else modes.closed('build');
     open = on;
-    tray.hidden = !on;
+    tray.hidden = !on || !stocked;
     openButton.innerHTML = on ? `${icon('done')}<span>${T.paintDone}</span>` : `${icon('build')}<span>${T.build}</span>`;
     shop.turn(!on);
     if (on) weigh(); else weightView.hide();
@@ -599,7 +615,21 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     if (tapped) tapView(e.clientX, e.clientY);
   });
 
+  /**
+   * The lesson gate changed (a step opened, or the lesson ended): the tray shows what is allowed now, a part chosen
+   * for tap-tap that isn't any more is let go (its rings go out), the round menu shows only what is offered.
+   */
+  function gateChanged() {
+    if (chosen && !allow.part(chosen)) choose(null);
+    if (menuN !== null && !allow.tap(menuN)) closeMenu(); else if (menuN !== null) markMenu();
+    fill();
+    refresh();
+    if (chosen) showRings();
+    makeRoom();
+  }
+
   bench.onChange(rebuilt);
+  allow.onChange(gateChanged);
   holograms.follow(bench.built);
   prepare(holograms.samples, motion.samples, weightView.samples);
   state('parts', bench.robot.parts.length);
@@ -613,6 +643,14 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     get busy() { return holograms.busy || motion.busy || weightView.busy; },
     /** A gift has brought a new part: put it in the tray. */
     unlocked() { fill(); refresh(); },
+    /** Open the build screen (a lesson step happens there). */
+    open() { if (!open) setOpen(true); },
+    /**
+     * A callout target for Hannes: the middle of part n of the robot on the pad on the screen (a lesson's step points
+     * at the part to tap), or nowhere while it isn't there.
+     * @param {number} n
+     */
+    pointAtPart: n => out => (bench.built.parts.some(p => p.n === n) ? toScreen(partBox(bench.built.group, n, box).getCenter(point).applyMatrix4(bench.built.group.matrixWorld), out) : null),
     /**
      * Open the tray on part `id` (a gift's new part): its tab shows, its tile pulses and is scrolled into view, and it
      * is chosen for tap-tap – the rings glow on the robot, ready for it.

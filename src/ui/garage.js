@@ -61,6 +61,7 @@ const any = list => list[Math.floor(Math.random() * list.length)];
  */
 export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes }) {
   const openButton = Object.assign(document.createElement('button'), { id: 'garageOpen' });
+  openButton.dataset.allow = 'garage';               // (asleep in a lesson: src/ui/asleep.js)
   const plate = Object.assign(document.createElement('div'), { id: 'robotName', hidden: true });
   const panel = Object.assign(document.createElement('section'), { id: 'garage', className: 'panel', hidden: true });
   panel.innerHTML = `

@@ -112,7 +112,7 @@ export function paintChip(slot, key) {
  */
 export function createPaint({ game, bench, camera, orbit, hannes, modes, calm }) {
   const bar = Object.assign(document.createElement('div'), { id: 'paintBar' });
-  bar.innerHTML = `<button id="paintOpen"></button><button id="paintAll" hidden>${ICONS.robot}${T.paintAll}</button><span id="paintPart" role="status" hidden></span>`;
+  bar.innerHTML = `<button id="paintOpen" data-allow="paint"></button><button id="paintAll" hidden>${ICONS.robot}${T.paintAll}</button><span id="paintPart" role="status" hidden></span>`;
   const panel = Object.assign(document.createElement('section'), { id: 'paint', className: 'panel', hidden: true });
   panel.innerHTML = '<div class="p-tabs"></div><p id="paintName" role="status"></p><div class="p-pages"></div>';
   const sparks = Object.assign(document.createElement('div'), { id: 'paintSparks' });

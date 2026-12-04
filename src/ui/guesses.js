@@ -1,0 +1,70 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   The pictures of guesses and of what happened, shared by the guess
+   card (src/ui/course.js) and the lab notebook (src/ui/notebook.js):
+   line drawings in the hologram's style on a 100 × 80 grid, so he
+   needs no reading to tell them apart.
+   - A named choice has its own drawing (PICTURES: an arm straight out
+     or on the side; a robot standing or tipped over).
+   - A numbered choice ('n3') shows that many things of the lesson's
+     kind (`predict.pictures`: batteries, floor squares, clock ticks,
+     pins) – a guess drawn as outlines, what happened filled in, so
+     the two lie side by side like picture bars (LEARNING P3: robot
+     first, then pictures, the number last and small).
+   --------------------------------------------------------------- */
+
+const SERVO = '<rect x="30" y="38" width="40" height="30" rx="6"/><ellipse cx="50" cy="38" rx="14" ry="4"/><circle class="gold" cx="70" cy="53" r="5"/>';
+const CAR = '<rect x="14" y="44" width="40" height="16" rx="5"/><circle class="f" cx="22" cy="64" r="6"/><circle class="f" cx="46" cy="64" r="6"/><rect x="24" y="30" width="20" height="14" rx="4"/>';
+
+/**
+ * The named choices: out – a servo with its arm straight out of the top ring; side – the arm on the ring on its side;
+ * stays – a robot holding a crate up on a long arm, standing; tips – the robot lying on its side, its wheels in the
+ * air, the crate on the floor. None of them hints at the answer.
+ */
+const PICTURES = {
+  out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
+  side: `${SERVO}<rect class="gold f" x="72" y="20" width="8" height="34" rx="3" transform="rotate(30 76 53)"/>`,
+  stays: `${CAR}<path class="gold" d="M44 37L80 18"/><rect class="gold" x="74" y="6" width="14" height="14" rx="2"/><path d="M4 71h92"/>`,
+  tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
+};
+
+/** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin. */
+const THINGS = {
+  battery: '<rect x="1" y="3" width="12" height="15" rx="2"/><path d="M5 1h4"/><path class="f" d="M8 6l-3 5h3l-1 4 3-5H7Z"/>',
+  square: '<rect x="1" y="3" width="12" height="12" rx="1"/>',
+  clock: '<circle cx="7" cy="9" r="6"/><path d="M7 9V5M7 9l3 2"/>',
+  pin: '<path d="M7 1.5a2 2 0 0 1 1.6 3.2c-.6.9-.2 2.3.6 4.3s1.3 6.5-2.2 7.5c-3.5-1-3-5.5-2.2-7.5s1.2-3.4.6-4.3A2 2 0 0 1 7 1.5Z"/>',
+};
+const ROW = 6, CAP = 18;                 // things in a row; at most this many drawn (the number stays beside them)
+
+/**
+ * `n` things of `kind` in rows of ROW (at most CAP), as SVG inside a 100 × 80 picture; filled = what happened (solid
+ * gold), else a guess (outlines). The number itself, small, under them.
+ * @param {string} kind
+ * @param {number} n
+ * @param {boolean} filled
+ */
+function things(kind, n, filled) {
+  const shown = Math.min(n, CAP), cols = Math.min(shown, ROW), rows = Math.ceil(shown / ROW) || 1, x0 = 50 - (cols * 16) / 2;
+  const items = Array.from({ length: shown }, (_, i) =>
+    `<g class="${filled ? 'gold solid' : ''}" transform="translate(${x0 + (i % ROW) * 16} ${40 - rows * 10 + Math.floor(i / ROW) * 20})">${THINGS[kind]}</g>`).join('');
+  return `${items}<text x="50" y="77" class="num">${n}</text>`;
+}
+
+/**
+ * The picture of choice `choice` of a lesson's guess (`predict` of its record): its own drawing, or that many things.
+ * @param {NonNullable<LessonRecord['predict']>} predict
+ * @param {string} choice
+ */
+export const choicePicture = (predict, choice) => PICTURES[choice] ?? things(predict.pictures, +choice.slice(1), false);
+
+/**
+ * The picture of what happened (a lesson's result, src/learn/engine.js RESULTS): the drawing of the choice that
+ * happened, or that many things, filled in.
+ * @param {NonNullable<LessonRecord['predict']>} predict
+ * @param {string | number} result
+ */
+export const resultPicture = (predict, result) => (typeof result === 'number' ? things(predict.pictures, result, true) : PICTURES[result] ?? '');
+
+/** A whole <svg> for a picture made by choicePicture or resultPicture (styled by .l-pic in course.css). @param {string} inside */
+export const pictureSvg = inside => `<svg class="l-pic" viewBox="0 0 100 80" aria-hidden="true">${inside}</svg>`;

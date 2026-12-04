@@ -70,8 +70,10 @@ export const portKind = def => (!def.port ? null : def.power === 'source' ? 'out
 
 /**
  * Draw a marker at every power port of a built robot (from buildRobot). Returns { list, point(n, out),
- * set(wiring, unwired), show(on) } – list and point(): the ports and where they are; set() says what shows – wiring = true: every port, false: only the ports that blink; unwired: a Set of the numbers
- * of parts that need power and have no wire (they blink amber); show() hides or shows them all (during a show).
+ * set(wiring, unwired, awake), show(on) } – list and point(): the ports and where they are; set() says what shows –
+ * wiring = true: every awake port (awake(n, kind): the lesson gate, src/learn/allow.js), false: only the ports that
+ * blink; unwired: a Set of the numbers of parts that need power and have no wire (they blink amber); show() hides or
+ * shows them all (during a show).
  * @param {Built} built
  */
 export function createPorts(built) {
@@ -94,7 +96,7 @@ export function createPorts(built) {
     body.node.add(group);
     return { n: p.n, kind, group, ring, pin, glowing };
   });
-  let shown = true, wiring = false, unwired = new Set();
+  let shown = true, wiring = false, unwired = new Set(), awake = (_n, _kind) => true;
 
   /** Give every marker its colour and say whether it can be seen. */
   function paint() {
@@ -102,7 +104,7 @@ export function createPorts(built) {
       const hex = m.kind === 'out' ? GOLD : unwired.has(m.n) ? AMBER : CYAN;
       m.ring.material = m.pin.material = lit(hex);
       m.glowing.material = halo(hex);
-      m.group.visible = shown && (wiring || unwired.has(m.n));
+      m.group.visible = shown && (wiring ? awake(m.n, m.kind) : unwired.has(m.n));
     }
   }
 
@@ -113,8 +115,14 @@ export function createPorts(built) {
     list: markers.map(({ n, kind }) => ({ n, kind })),
     /** Where part n's port is in the world now (written into out, a Vector3, and returned). */
     point: (n, out) => markers.find(m => m.n === n).group.getWorldPosition(out),
-    /** wiring: every port shows, over everything (true), or only those that blink, behind the robot (false); unwired: the parts without power (a Set). */
-    set(on, parts) { wiring = on; unwired = parts; through(on); paint(); },
+    /**
+     * wiring: every awake port shows, over everything (true), or only those that blink, behind the robot (false);
+     * unwired: the parts without power (a Set); awake(n, kind): whether a port is awake (all, without a lesson).
+     * @param {boolean} on
+     * @param {Set<number>} parts
+     * @param {(n: number, kind: 'in' | 'out') => boolean} [isAwake]
+     */
+    set(on, parts, isAwake = () => true) { wiring = on; unwired = parts; awake = isAwake; through(on); paint(); },
     /** Show the markers (on = true) or hide them all. */
     show(on) { shown = on; paint(); },
   };

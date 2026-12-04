@@ -67,6 +67,7 @@ export function createModes() {
  */
 export function createUndo({ bench, row, modes }) {
   const button = Object.assign(document.createElement('button'), { id: 'undo', innerHTML: iconSvg('undo') });
+  button.dataset.allow = 'undo';                     // (a lesson's step may put it to sleep: src/ui/asleep.js)
   button.setAttribute('aria-label', T.undo);
   row.prepend(button);
   /** Dim the button when there is nothing to undo. */

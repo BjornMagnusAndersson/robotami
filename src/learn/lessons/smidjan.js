@@ -1,0 +1,180 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   Chapter S – Smiðjan (the workshop): the build screen taught by
+   building (LEARNING.md §3, D-060). Data only: the lesson engine
+   (src/learn/engine.js) runs it, the checks (src/learn/checks.js) see
+   it done, the words are in src/text/is.js under T.lessons[id].
+   Every number here was proven with a real build in physics
+   (tools/test/lessons.test.mjs plays each lesson to done, D-064).
+   Lesson ids and chapter ids are saved in his progress: never rename.
+
+   A record (LEARNING §2, the fields built so far):
+     id, chapter, tracks, kind, band (the lowest school year it is
+     written for), areas (his math areas that pick the band), minutes,
+     idea (the Námsferill idea it adds: src/core/learn.js IDEAS), icon,
+     stage: { robot ('his' – a copy of his robot | 'starter' |
+       'example:<key>' – src/learn/stage.js EXAMPLES; always lent: his
+       saved robot is never changed by a lesson), needs ('lift': his
+       robot must pick things up, else Hannes lends the starter),
+       toys: [{ kind, at: 'tool' | [x, z], height, ahead }] },
+     predict: { choose: [ids], answer?, ranges?, pictures?, result } – a
+       one-tap guess (never wrong), asked at the start of the step
+       marked `guess`; result: how what happened is told for the
+       notebook (src/learn/engine.js RESULTS); ranges: which measured
+       results each choice stands for; pictures: what a numbered choice
+       ('n3') shows three of,
+     steps: the guided path (D-101), in order – each { say (its line:
+       T.lessons[id].steps[say], else the shared T.lessons.steps[say]),
+       place ('build' | 'wires' | 'hall': the game goes there by
+       itself), allow (what he may touch – src/learn/allow.js; the rest
+       is asleep), point (what Hannes points at: 'tile:<part>' in the
+       tray, 'part:<n>' on the robot, 'port:<n>:<in|out>' in Víra, or a
+       button's CSS selector), icon, done (the check that ends it:
+       src/learn/checks.js), guess (the guess comes first), after (a
+       line said as it ends, before the next step) },
+       In the hall "start again" stays awake and takes him back to the
+       first step of that visit (the toys set out again),
+     words: the band's own lines (T.lessons[id][words]), each falling back
+       on the lesson's,
+     why: { anim } (the Hvers vegna card; its lines and Orð dagsins
+       are text),
+     levels: { band: { …fields that change at that band } },
+     solve: the scripted solution the tests play (tools/test/lessons.test.mjs).
+   Part numbers in a step (sockets 'n:socket', remove, mirror) are the
+   lesson robot's: a part put on gets the next free number (7 on the
+   starter).
+   --------------------------------------------------------------- */
+
+const PRESS_TEST = { say: 'test', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } };
+
+/** @type {LessonRecord[]} */
+export const SMIDJAN = [
+  {
+    id: 's1-part', chapter: 'smidjan', tracks: ['E'], kind: 'build', band: 1, areas: [], minutes: 4, idea: 'parts', icon: 'build',
+    stage: { robot: 'starter' },
+    steps: [
+      { say: 'on', place: 'build', allow: { parts: ['mover-wheel'], sockets: ['1:front'] }, point: 'tile:mover-wheel', icon: 'wheel', done: { check: 'added', part: 'mover-wheel' } },
+      { say: 'off', place: 'build', allow: { remove: [7] }, point: 'part:7', icon: 'remove', done: { check: 'removed', part: 'mover-wheel' } },
+      { say: 'back', place: 'build', allow: { buttons: ['undo'] }, point: '#undo', icon: 'undo', done: { check: 'undone' } },
+    ],
+    why: { anim: 'snap' },
+    // band 3 (LEARNING: bands 1–2 are the same): the part and its mirror twin (Spegla)
+    levels: {
+      3: {
+        words: 'b3',
+        steps: [
+          { say: 'on', place: 'build', allow: { parts: ['mover-wheel'], sockets: ['1:left'] }, point: 'tile:mover-wheel', icon: 'wheel', done: { check: 'added', part: 'mover-wheel' } },
+          { say: 'mirror', place: 'build', allow: { mirror: [7] }, point: 'part:7', icon: 'mirror', done: { check: 'pair' } },
+          { say: 'off', place: 'build', allow: { remove: [7] }, point: 'part:7', icon: 'remove', done: { check: 'removed', part: 'mover-wheel' } },
+          { say: 'back', place: 'build', allow: { buttons: ['undo'] }, point: '#undo', icon: 'undo', done: { check: 'undone' } },
+        ],
+        solve: [['add', 'mover-wheel', 1, 'left'], ['mirror', 7], ['remove', 7], ['undo']],
+      },
+    },
+    solve: [['add', 'mover-wheel', 1, 'front'], ['remove', 7], ['undo']],
+  },
+  {
+    id: 's2-servo', chapter: 'smidjan', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'axis', icon: 'arm',
+    stage: { robot: 'example:diskArm' },
+    predict: { choose: ['out', 'side'], answer: 'side', result: 'answer' },
+    steps: [
+      { say: 'side', guess: true, place: 'build', allow: { parts: ['arm-short'], sockets: ['4:horn'] }, point: 'tile:arm-short', icon: 'arm', done: { check: 'added', part: 'arm-short' } },
+      { ...PRESS_TEST, place: 'build' },
+      { say: 'lift', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'armMoved', rise: 2 } },
+    ],
+    why: { anim: 'hinge' },
+    solve: [['add', 'arm-short', 4, 'horn'], ['hall'], ['hold', 'arm', -1, 2], ['hold', 'arm', 1, 2]],
+  },
+  {
+    id: 's3-lift', chapter: 'smidjan', tracks: ['E'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'lifter', icon: 'clawClose',
+    stage: { robot: 'his', needs: 'lift', toys: [{ kind: 'pin', at: 'tool', height: 2, ahead: -0.3 }] },
+    steps: [
+      { say: 'open', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=open]', icon: 'clawOpen', done: { check: 'clawOpen' } },
+      { say: 'down', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'inReach' } },
+      { say: 'close', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=close]', icon: 'clawClose', done: { check: 'holding', kind: 'pin' } },
+      { say: 'up', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'lifted', kind: 'pin', rise: 2 } },
+    ],
+    why: { anim: 'grip' },
+    // band 2: the pin stands 3 units further on – he lowers the arm a little and drives to it, creeping once it glows
+    levels: {
+      2: {
+        words: 'b2', stage: { robot: 'his', needs: 'lift', toys: [{ kind: 'pin', at: 'tool', height: 2, ahead: 3 }] },
+        steps: [
+          { say: 'open', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=open]', icon: 'clawOpen', done: { check: 'clawOpen' } },
+          { say: 'down', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armMoved', rise: 4.5 } },
+          { say: 'drive', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'up', done: { check: 'inReach', ticks: 1 } },
+          { say: 'close', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=close]', icon: 'clawClose', done: { check: 'holding', kind: 'pin' } },
+          { say: 'up', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'lifted', kind: 'pin', rise: 2 } },
+        ],
+        solve: [['hold', 'claw', 1, 2], ['hold', 'arm', -1, 3], ['hold', 'forward', 1, 6], ['hold', 'claw', -1, 2], ['hold', 'arm', 1, 3]],
+      },
+    },
+    solve: [['hold', 'claw', 1, 2], ['hold', 'arm', -1, 3], ['hold', 'claw', -1, 2], ['hold', 'arm', 1, 3]],
+  },
+  {
+    id: 's4-wire', chapter: 'smidjan', tracks: ['E'], kind: 'teach', band: 1, areas: [], minutes: 5, idea: 'wire', icon: 'plug',
+    stage: { robot: 'example:noWire' },
+    steps: [
+      { say: 'wire', place: 'wires', allow: { wires: ['3:4'] }, point: 'port:3:out', icon: 'plug', done: { check: 'wire', from: 3, to: 4 } },
+      { ...PRESS_TEST, place: 'wires' },
+      { say: 'lift', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'armMoved', rise: 1 } },
+    ],
+    why: { anim: 'pulse' },
+    // band 3 (LEARNING: bands 1–2 are the same): the servo and the claw both without a wire
+    levels: {
+      3: {
+        words: 'b3', stage: { robot: 'example:noWires' },
+        steps: [
+          { say: 'wire', place: 'wires', allow: { wires: ['3:4'] }, point: 'port:3:out', icon: 'plug', done: { check: 'wire', from: 3, to: 4 } },
+          { say: 'wire2', place: 'wires', allow: { wires: ['3:6'] }, point: 'port:6:in', icon: 'plug', done: { check: 'wire', from: 3, to: 6 } },
+          { ...PRESS_TEST, place: 'wires' },
+          { say: 'lift', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'armMoved', rise: 1 } },
+          { say: 'open', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=open]', icon: 'clawOpen', done: { check: 'clawOpen' } },
+        ],
+        solve: [['wire', 3, 4], ['wire', 3, 6], ['hall'], ['hold', 'arm', -1, 1.5], ['hold', 'claw', 1, 2]],
+      },
+    },
+    solve: [['wire', 3, 4], ['hall'], ['hold', 'arm', -1, 1.5]],
+  },
+  {
+    id: 's5-tip', chapter: 'smidjan', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'balance', icon: 'lean',
+    stage: { robot: 'example:longReach', toys: [{ kind: 'crate', at: 'tool', height: 1.2 }] },
+    predict: { choose: ['stays', 'tips'], answer: 'tips', result: 'answer' },
+    steps: [
+      { say: 'lift', guess: true, place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'tipped' }, after: 'tipped' },
+      { say: 'weight', place: 'build', allow: { parts: ['power-aa'], sockets: ['1:right'] }, point: 'tile:power-aa', icon: 'battery', done: { check: 'added', part: 'power-aa' } },
+      { say: 'more', place: 'build', allow: { parts: ['power-aa'], sockets: ['2:right'] }, point: 'tile:power-aa', icon: 'battery', done: { check: 'added', part: 'power-aa' } },
+      { ...PRESS_TEST, place: 'build' },
+      { say: 'again', place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'holdUp', kind: 'crate', rise: 2, seconds: 5 } },
+    ],
+    why: { anim: 'seesaw' },
+    // band 2: he guesses how many batteries it needs in all (it has one; one more still tips; it takes three)
+    levels: {
+      2: {
+        words: 'b2',
+        predict: { choose: ['n1', 'n2', 'n3'], ranges: { n1: [1, 1], n2: [2, 2], n3: [3, 9] }, pictures: 'battery', result: 'sources' },
+        steps: [
+          { say: 'lift', guess: true, place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'tipped' }, after: 'tipped' },
+          { say: 'weight', place: 'build', allow: { parts: ['power-aa'], sockets: ['1:right'] }, point: 'tile:power-aa', icon: 'battery', done: { check: 'added', part: 'power-aa' } },
+          { ...PRESS_TEST, place: 'build' },
+          { say: 'again', place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'tipped' }, after: 'still' },
+          { say: 'more', place: 'build', allow: { parts: ['power-aa'], sockets: ['2:right'] }, point: 'tile:power-aa', icon: 'battery', done: { check: 'added', part: 'power-aa' } },
+          { ...PRESS_TEST, place: 'build' },
+          { say: 'again', place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'holdUp', kind: 'crate', rise: 2, seconds: 5 } },
+        ],
+        solve: [['lift'], ['add', 'power-aa', 1, 'right'], ['hall'], ['lift'], ['add', 'power-aa', 2, 'right'], ['hall'], ['lift']],
+      },
+    },
+    solve: [['lift'], ['add', 'power-aa', 1, 'right'], ['add', 'power-aa', 2, 'right'], ['hall'], ['lift']],
+  },
+  {
+    id: 's6-mine', chapter: 'smidjan', tracks: ['E'], kind: 'build', band: 1, areas: [], minutes: 6, idea: 'design', icon: 'star',
+    stage: { robot: 'his', needs: 'lift', toys: [{ kind: 'crate', at: [-2, 4] }] },
+    steps: [
+      { say: 'wave', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'arm', done: { check: 'wave', swings: 2, size: 1 } },
+      { say: 'push', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'crate', done: { check: 'delivered', kind: 'crate', near: 1.5 } },
+    ],
+    why: { anim: 'combine' },
+    solve: [['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['push']],
+  },
+];

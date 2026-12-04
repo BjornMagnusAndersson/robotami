@@ -117,9 +117,54 @@ type GameState = {
   lastBackup: string;
   gifts: { opened: string[] };
   help: Help;
+  learning: Learning;
   garden: { stars: number };
   wishes: WishDay;
 };
+
+/* ---- the course (src/learn/) ---- */
+
+/** His progress through the course (src/learn/progress.js): per lesson the times played to the end and the day first done; his band per math area. */
+type Learning = {
+  lessons: Record<string, { t: number; d: string }>; bands: Record<string, number>;
+  pages: { l: string; d: string; g: string; r: string | number }[];
+};
+
+/** Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on), or a spot in the hall. */
+type LessonToy = { kind: string; at: 'tool' | number[]; height?: number; ahead?: number };
+
+/** One step of a lesson's guided path (src/learn/engine.js): see the top of src/learn/lessons/smidjan.js. */
+type LessonStep = {
+  say: string; place: 'build' | 'wires' | 'hall'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
+  done: { check: string } & Record<string, any>; guess?: boolean; after?: string;
+};
+
+/** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
+type LessonRecord = {
+  id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
+  stage: { robot: string; needs?: string; toys?: LessonToy[] };
+  predict?: { choose: string[]; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
+  steps: LessonStep[]; words?: string;
+  why: { anim: string };
+  levels?: Record<number, Partial<LessonRecord>>;
+  solve: any[][];
+};
+
+/** A lesson being played (src/learn/engine.js). */
+type Lesson = ReturnType<typeof import('./learn/engine.js').createLesson>;
+
+/** What the lesson engine tells the game when a lesson is done (src/learn/engine.js). */
+type LessonResult = { visits: number; guess: string; result: string | number };
+
+/** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
+type HallLook = {
+  tick: number; up: number; x: number; z: number; claw: number; ready: boolean;
+  toys: { kind: string; x: number; y: number; z: number; held: boolean; base: number }[];
+  servos: { n: number; powered: boolean; height: number }[];
+};
+
+/** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
+type Check = { readonly done: boolean; readonly result: number; edit(e: any): void; visit(): void; see(look: HallLook): void };
 
 /**
  * Hannes's wish of the day (src/rewards/wishes.js): the day it is for ('2026-12-03', '' none yet), the wish's id ('' none

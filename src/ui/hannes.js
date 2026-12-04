@@ -32,13 +32,18 @@
      tip or problem again, else the screen (connect({ explain })).
    - Tapping his name unfolds the letters into the words they stand
      for; tapping again folds them.
+   In a lesson (the gate, src/learn/allow.js: 'hannes' asleep) he says
+   only the lesson's lines – his own tips and lines wait, what he does
+   isn't counted for them – and a tap on his face says the lesson's
+   step again, pointing at it (never calm or awake then).
    Everything is DOM + SVG + CSS (styles in hannes.css): cheap on an iPad.
    No speech: text here, beeps through the onSay hook.
    --------------------------------------------------------------- */
-import { T } from '../text/is.js';
+import { T, lineOf } from '../text/is.js';
 import { ICONS } from './icons.js';
 import { startSession, mayTip, didIt } from '../core/help.js';
 import { diary } from '../core/diary.js';
+import { allow } from '../learn/allow.js';
 
 /** For every level: the icon used when none is given, and how many seconds the message stays (0 = until hidden). */
 const LEVELS = {
@@ -166,7 +171,7 @@ export function createHannes({ game, calm, onSay = null }) {
     root.hidden = false;
     setMood(mood);
     chipIcon.innerHTML = ICONS[iconName] || ICONS[LEVELS[mood].icon];
-    text.textContent = T.hannesSays[key] ?? key;
+    text.textContent = lineOf(key);
     diary.shown(key);                                     // on screen: he could read it (the learning report's hints)
     replay(chip, 'show');
     replay(orb, 'pulse');
@@ -180,8 +185,8 @@ export function createHannes({ game, calm, onSay = null }) {
   }
 
   /**
-   * Show a message. level: info | tip | success | warning | overload. textKey: a key of T.hannesSays (or the words
-   * themselves). icon: a name from ICONS (each level has its own if left out). target: a function called every frame
+   * Show a message. level: info | tip | success | warning | overload. textKey: a key of T.hannesSays, a lesson's line
+   * ('lessons.<id>.<line>') or the words themselves (lineOf in src/text/is.js). icon: a name from ICONS (each level has its own if left out). target: a function called every frame
    * with a reusable { x, y } object; it returns a screen point (that object or its own) for the callout line, or
    * nothing while the point can't be seen. seconds: how long it stays (0 = until hide() or a tap on the chip).
    * While he is calm: a problem (tip, warning, overload) only makes the orb glow softly; anything else is not said;
@@ -191,6 +196,7 @@ export function createHannes({ game, calm, onSay = null }) {
    * @param {SayOptions} [options]
    */
   function say(level, textKey, options = {}) {
+    if (!allow.button('hannes') && !textKey.startsWith('lessons.')) return;   // a lesson leads: only its lines
     const said = { ...options, level, key: textKey }, problem = PROBLEMS.includes(level);
     root.hidden = false;                                  // (resting, the orb shows from his first message on)
     diary.said(textKey);
@@ -207,13 +213,17 @@ export function createHannes({ game, calm, onSay = null }) {
    * @param {SayOptions} [options]
    */
   function tip(level, textKey, options = {}) {
-    if (!mayTip(help, session, textKey, performance.now() / 1000, busy())) return false;
+    if (!allow.button('hannes') || !mayTip(help, session, textKey, performance.now() / 1000, busy())) return false;
     show(last = { ...options, level, key: textKey });
     return true;
   }
 
-  /** He did the thing tip `key` is about by himself: counted and saved (after a few times the tip stops coming). */
+  /**
+   * He did the thing tip `key` is about by himself: counted and saved (after a few times the tip stops coming) – not in
+   * a lesson, where the lesson told him to.
+   */
   function did(key) {
+    if (!allow.button('hannes')) return;
     didIt(help, key);
     game.persist();
   }
@@ -267,9 +277,13 @@ export function createHannes({ game, calm, onSay = null }) {
     if (problem) show(problem);
   }
 
-  /** A tap on his face: he goes calm (Rólegur Hannes); calm, he tells the problem his glow stands for, or wakes. */
+  /**
+   * A tap on his face: he goes calm (Rólegur Hannes); calm, he tells the problem his glow stands for, or wakes. In a
+   * lesson he says its step again instead.
+   */
   function tapFace() {
-    if (!help.rest) rest();
+    if (!allow.button('hannes')) explainAgain();
+    else if (!help.rest) rest();
     else if (waiting) { diary.note('helpAgain', diary.screen); asked(); tell(waiting); }
     else wake();
   }

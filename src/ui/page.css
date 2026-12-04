@@ -38,6 +38,10 @@ body[data-mode]:not([data-mode=build]) #buildOpen, body[data-mode]:not([data-mod
 button#undo { display: none; justify-content: center; width: 96px; padding: 0; color: var(--cyan-hi); }
 body[data-mode] button#undo { display: flex; }
 button#undo[disabled] { opacity: .35; }
+/* The lesson gate (src/ui/asleep.js): a button its step doesn't need sleeps – not seen, deaf to fingers, its place
+   kept so nothing else moves; in the workshop's button row it steps aside instead (no gap in the row) */
+.asleep { visibility: hidden !important; pointer-events: none !important; }
+#paintBar > .asleep { display: none !important; }
 
 button {
   font: inherit; color: var(--text); background: rgba(10, 127, 168, .35); border: 2px solid var(--cyan);

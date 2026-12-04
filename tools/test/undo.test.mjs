@@ -14,7 +14,7 @@ import { withPaint } from '../../src/workshop/repaint.js';
 globalThis.document = /** @type {any} */ ({
   body: { dataset: {} },
   /** A stand-in button: it keeps its click handler, so the test can tap it. */
-  createElement: () => ({ setAttribute() {}, addEventListener(type, fn) { this[type] = fn; } }),
+  createElement: () => ({ dataset: {}, setAttribute() {}, addEventListener(type, fn) { this[type] = fn; } }),
 });
 
 /**

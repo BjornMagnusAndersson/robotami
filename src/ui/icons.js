@@ -121,6 +121,17 @@ export const ICONS = {
   zoomOut: `${lens}<path class="thick" d="M13 20h14"/>`,
   // a sleepy Z, z, z rising: "have a rest" (an empty battery, a robot standing still)
   sleep: '<path class="thick" d="M6 26h14L6 42h14"/><path d="M24 15h10L24 27h10M37 5h7l-7 8h7"/>',
+  // the course map: stations on a circuit line, the last one a star (src/ui/course.js)
+  course: '<path class="thick" d="M8 38h9l7-12h8l8-14"/><circle class="f" cx="8" cy="38" r="4.5"/><circle class="f" cx="24" cy="26" r="4.5"/><path class="f" d="M40 4.5l2.2 5.3 5.3.4-4.1 3.5 1.3 5.4-4.7-2.9-4.7 2.9 1.3-5.4-4.1-3.5 5.3-.4Z"/>',
+  // the lab notebook: an open book with a pencil line on its page; his guess (a pencil); what happened (an eye)
+  book: '<path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3ZM24 12v29"/><path class="thick" d="M9 17q5-1.5 10 0M29 17q5-1.5 10 0"/>',
+  pencil2: '<path d="M33 6l9 9-23 23-11 2 2-11Z"/><path class="f" d="M8 40l2-10 8 8Z"/>',
+  eye: '<path d="M3 24Q24 4 45 24Q24 44 3 24Z"/><circle class="f" cx="24" cy="24" r="7"/>',
+  // a tape measure: its round case and the tape pulled out, with ticks; a stopwatch: a round face, a hand, a button
+  tape: '<circle cx="14" cy="27" r="11"/><circle class="f" cx="14" cy="27" r="3"/><path d="M14 38h30v-8H22"/><path d="M28 38v-4M34 38v-4M40 38v-4"/>',
+  clock: '<circle cx="24" cy="27" r="16"/><path class="thick" d="M24 27V17M24 27l7 5"/><path class="thick" d="M20 6h8M24 6v5"/>',
+  // skip to the next lesson: a fat arrow into a bar
+  next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

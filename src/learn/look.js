@@ -1,0 +1,98 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   What a lesson sees in the test hall: one "look" after every physics
+   step, read from the real game state – the robot (how upright it
+   stands, where on the floor), its claws (how far open, and whether a
+   toy is in a claw's mouth – closing now would catch it), every toy
+   (where it is, whether a claw holds it, how high its middle is when
+   it stands on the floor) and every servo (whether
+   it has power, and how high its tip is: the piece it carries farthest
+   from its axis – the end of the arm, the claw – measured in the
+   robot's own frame, so driving over the hill or leaning doesn't count
+   as lifting; an arm that only twists round itself keeps its height).
+   The lesson checks (src/learn/checks.js) only read looks, so the test
+   hall (src/scenes/testdrive.js) and the Node tests that play the
+   lessons feed them the same thing.
+   The look is one object, filled again every step: nothing is made
+   while the hall runs.
+   --------------------------------------------------------------- */
+import { Quaternion, Vector3 } from 'three/webgpu';
+import { hanging } from '../sim/limbs.js';
+
+/**
+ * How high a toy's middle is when it stands on the floor (units): half a box's height, a ball's radius, half a pin's
+ * post.
+ * @param {{ shape: any }} toy
+ */
+export function standingHeight({ shape }) {
+  const s = Array.isArray(shape) ? shape[0] : shape;
+  return s.type === 'box' ? s.size[1] / 2 : s.type === 'ball' ? s.r : s.h / 2;
+}
+
+/**
+ * Make the look for a robot in the test hall. bot = the robot in physics (src/sim/robot.js), built = what buildRobot
+ * made, limbs = its arms and claws (src/sim/limbs.js), grab = its grabbing (src/sim/grab.js), toys = [{ toy, body }]
+ * (src/sim/toys.js list), gain(n) = how well part n works on its power now (0 = none). Returns { look, read(tick) }:
+ * read() fills the look for this step and returns it.
+ * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number }} options
+ */
+export function createLook({ bot, built, limbs, grab, toys, gain }) {
+  // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
+  const servos = limbs.joints.arm.map(j => {
+    const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
+    const axis = body.joint.axis.clone().normalize(), p = new Vector3(), at = new Vector3();
+    let tip = null, far = -1;
+    for (const b of hanging(built, j.key)) {
+      for (const c of b.colliders) {
+        at.setFromMatrixPosition(c.matrix);
+        p.setFromMatrixPosition(b.frame).add(at).sub(pivot);
+        const lever = p.addScaledVector(axis, -p.dot(axis)).length();
+        if (lever > far) { far = lever; tip = { key: b.key, at: at.clone() }; }
+      }
+    }
+    return { n: j.n, tip };
+  });
+  const look = {
+    tick: 0,
+    up: 1,                                        // how upright the robot stands: 1 = upright, 0 = on its side
+    x: 0, z: 0,                                   // where its main body is over the floor (the hall's squares meter follows the same point)
+    claw: 0,                                      // how far its most open claw is open: 0 closed … 1 all the way (as told by the buttons, on its power)
+    ready: false,                                 // a toy is in a claw's mouth: closing now catches it (src/sim/grab.js)
+    toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, held: false, base: standingHeight(toy) })),
+    servos: servos.map(s => ({ n: s.n, powered: false, height: 0 })),   // height: of its tip (see the top)
+  };
+  const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion();
+
+  /** How high servo s's tip is now, in the robot's own frame (up from the main body's middle, along its up). */
+  function tipHeight(s) {
+    const t = bot.main.translation(), r = bot.main.rotation(), body = bot.body(s.tip.key), bt = body.translation(), br = body.rotation();
+    p.copy(s.tip.at).applyQuaternion(q.set(br.x, br.y, br.z, br.w));
+    p.x += bt.x - t.x; p.y += bt.y - t.y; p.z += bt.z - t.z;
+    return p.applyQuaternion(main.set(r.x, r.y, r.z, r.w).invert()).y;
+  }
+
+  return {
+    look,
+    /** Fill the look for physics step `tick` and return it. @param {number} tick */
+    read(tick) {
+      look.tick = tick;
+      const r = bot.main.rotation(), t = bot.main.translation();
+      look.up = 1 - 2 * (r.x * r.x + r.z * r.z);
+      look.x = t.x; look.z = t.z;
+      look.claw = 0;
+      for (const j of limbs.joints.claw) if (j.span) look.claw = Math.max(look.claw, j.at / j.span);
+      look.ready = !!grab?.ready;
+      held.clear();
+      for (const tool of grab?.tools ?? []) if (tool.joint) held.add(tool.held);
+      toys.forEach(({ body }, i) => {
+        const t = body.translation(), seen = look.toys[i];
+        seen.x = t.x; seen.y = t.y; seen.z = t.z; seen.held = held.has(i);
+      });
+      servos.forEach((s, i) => {
+        look.servos[i].powered = gain(s.n) > 0;
+        look.servos[i].height = tipHeight(s);
+      });
+      return look;
+    },
+  };
+}

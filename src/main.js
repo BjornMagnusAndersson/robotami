@@ -47,6 +47,7 @@ import { createDelivery } from './ui/delivery.js';
 import { createWish } from './ui/wish.js';
 import { isLocked } from './rewards/gifts.js';
 import { createGarage } from './ui/garage.js';
+import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
 import { createPictures } from './workshop/pictures.js';
 import { padReady, freshId } from './workshop/garage.js';
@@ -254,12 +255,16 @@ async function boot() {
   // Hannes's wish of the day: its star by the magnifier; the hall and his changes tell it when it is done
   const wish = createWish({ game, hannes, bench, calm });
 
+  // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
+  const course = createCourse({ game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : 'hall'), go, cover });
+
   // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken from calm, with a fresh
   // explanation or nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the
   // chosen part), or the workshop itself
   hannes.connect({
     busy: () => shop.assembling || delivery.busy || !!here.drive?.busy,
     explain: () => {
+      if (course.active) return course.explain();
       if (here !== places.shop) return { level: 'info', key: 'driveTip', icon: 'wheel' };
       if (modes.now === 'build') return build.explain();
       if (modes.now === 'wires') return wiring.explain();
@@ -388,19 +393,24 @@ async function boot() {
 
   /**
    * Go to another place ('shop' or 'hall'): cover the screen, swap the scene, camera control, pipeline and
-   * buttons, uncover. Taps during the change are ignored.
+   * buttons, uncover. Taps during the change are ignored. whileCovered() runs first behind the wipe (a lesson sets its
+   * stage there: the robot it lends drives in the hall). Going to where he is only runs it, under the wipe.
+   * @param {string} name
+   * @param {() => void} [whileCovered]
    */
-  async function go(name) {
-    if (moving || places[name] === here) return;
+  async function go(name, whileCovered) {
+    if (places[name] === here) { if (whileCovered) await cover(T.placeNames[name], whileCovered); return; }
+    if (moving) return;
     moving = true;
     veilAt(0);
     await veil(true, T.placeNames[name]);
+    modes.close();                           // leaving the shop: painting, building, wiring or the garage closes
+    whileCovered?.();                        // (after it: a lesson may open the screen its step needs)
     places[name] ??= await openHall();
     const next = places[name];
     if (next?.physics) await freshDrive(next);
     if (next) {
       here.drive?.leave();
-      modes.close();                         // leaving the shop: painting, building, wiring or the garage closes
       diary.closed(document.body.dataset.place);
       diary.opened(name);
       here = next;
@@ -408,12 +418,30 @@ async function boot() {
       await newPipeline(veilAt);
       document.body.dataset.place = name;
       placeMusic(name);
+      here.drive?.teach(course.hall());      // a lesson watches the hall (or nothing does)
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');
     await veil(false);
     moving = false;
     if (here === places.shop) wish.arrived();             // (the wish of the day, if he hasn't heard it yet today)
+  }
+
+  /**
+   * The wipe over the screen, with `name` on it, while fn() changes what is under it (a lesson sets its stage in the
+   * workshop). Taps meanwhile are ignored, as while going to another place.
+   * @param {string} name
+   * @param {() => void} fn
+   */
+  async function cover(name, fn) {
+    if (moving) return;
+    moving = true;
+    veilAt(1);
+    await veil(true, name);
+    fn();
+    await frames(2);
+    await veil(false);
+    moving = false;
   }
 
   const timer = new Timer(), idle = createIdle(camera);

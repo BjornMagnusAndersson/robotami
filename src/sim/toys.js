@@ -26,7 +26,12 @@ const GEYSIR = {
 /** A rotation round the up axis by yaw (radians), as a quaternion for Rapier. */
 const turned = yaw => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
 
-/** Put a body back at pos, turned by yaw, standing still (and awake, so it settles and then sleeps by itself). */
+/**
+ * Put a body back at pos, turned by yaw, standing still (and awake, so it settles and then sleeps by itself).
+ * @param {any} body
+ * @param {number[]} pos
+ * @param {number} yaw
+ */
 function putAt(body, [x, y, z], yaw) {
   body.setTranslation({ x, y, z }, true);
   body.setRotation(turned(yaw), true);
@@ -38,7 +43,7 @@ function putAt(body, [x, y, z], yaw) {
  * Put the toys into a physics world `w` (from createWorld). toys = LAYOUT.toys: [{ kind, shape, pos, yaw, mass, … }];
  * goal = LAYOUT.goal: { min: [x, y, z], max: [x, y, z] } – the space inside the net, where the ball's middle counts.
  * report(code, detail) logs an error code (RA.report in the game).
- * Returns { list, step(tick), tidy(), still, jumps }: list = [{ toy, body }] in the order of toys; jumps counts the
+ * Returns { list, step(tick), tidy(staged), still, jumps }: list = [{ toy, body }] in the order of toys; jumps counts the
  * times toys were put somewhere at once (the picture shouldn't glide them there).
  */
 export function addToys(w, toys, goal, report) {
@@ -86,9 +91,14 @@ export function addToys(w, toys, goal, report) {
       return false;
     },
 
-    /** Every toy back in its place, standing still: the pins up, the dominoes in their row, the tower built, the ball on its spot. */
-    tidy() {
+    /**
+     * Every toy back in its place, standing still: the pins up, the dominoes in their row, the tower built, the ball on
+     * its spot – or, for the toys a lesson set out (staged: [{ i, pos, yaw }], src/learn/stage.js), the lesson's place.
+     * @param {{ i: number, pos: number[], yaw: number }[]} [staged]
+     */
+    tidy(staged = []) {
       for (const { toy, body } of list) putAt(body, toy.pos, toy.yaw);
+      for (const { i, pos, yaw } of staged) putAt(list[i].body, pos, yaw);
       jumps++;
       scoredAt = null;
     },
