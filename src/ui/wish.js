@@ -22,7 +22,8 @@ import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { pointAt } from './hannes.js';
 import { wishOfDay, wishById, wishDone, lineOf, TRIED } from '../rewards/wishes.js';
-import { isLocked, dayOf } from '../rewards/gifts.js';
+import { keptBack, dayOf } from '../rewards/gifts.js';
+import { begun } from '../learn/course.js';
 import { diary } from '../core/diary.js';
 import { play } from '../core/sound.js';
 import { playFanfare } from '../core/music.js';
@@ -45,8 +46,8 @@ export function createWish({ game, hannes, bench, calm }) {
   /** @type {typeof import('../rewards/wishes.js').WISHES[number] | null} */
   let wish = null;                   // today's wish, or null (a wish of a newer game's, from a backup: it can't be checked)
 
-  /** True when part `id` is his: no unopened gift holds it, or it is on one of his robots already. */
-  const has = id => !isLocked(game.state.gifts.opened, 'part', id) || game.state.robots.some(r => r.parts.some(p => p?.part === id));
+  /** True when part `id` is his: it isn't kept back (keptBack in src/rewards/gifts.js), or it is on one of his robots already. */
+  const has = id => !keptBack(game.state.gifts.opened, begun(game.state.learning), id) || game.state.robots.some(r => r.parts.some(p => p?.part === id));
 
   /** Look at the calendar: today's wish (a new one on a new day, saved), and the button as it should be. */
   function refresh() {

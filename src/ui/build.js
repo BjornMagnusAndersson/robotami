@@ -8,8 +8,9 @@
      (src/workshop/pictures.js) and its name. It lists the whole
      catalogue (PARTS.all()), so a new part appears by itself – but a
      part that comes as a gift (src/rewards/gifts.js) only once he has
-     opened that gift; then "Prófa núna" on the gift's card opens the
-     tray on it, chosen, its tile pulsing.
+     opened that gift (then "Prófa núna" on the gift's card opens the
+     tray on it, chosen, its tile pulsing), and the strong power packs
+     only once the power chapter has begun (keptBack).
    - Drag a tile: a hologram of the part floats above the finger, the
      free sockets glow as rings on the robot, and near a ring the
      hologram snaps on and shows exactly how the part will sit. Let go
@@ -69,7 +70,8 @@ import { T } from '../text/is.js';
 import { ICONS } from './icons.js';
 import { pointAt } from './hannes.js';
 import { PARTS, tabOf } from '../parts/registry.js';
-import { isLocked } from '../rewards/gifts.js';
+import { keptBack } from '../rewards/gifts.js';
+import { begun } from '../learn/course.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
 import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot } from '../workshop/edit.js';
@@ -173,11 +175,13 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   }
 
   /**
-   * Fill the tray: a tab per job with parts, a tile per part – all but the parts of gifts he hasn't opened yet, and
-   * in a lesson only the parts its step allows (none: the tray stays away). The pictures come in as they are made.
+   * Fill the tray: a tab per job with parts, a tile per part – all but the parts kept back (a gift he hasn't opened
+   * yet, a chapter he hasn't begun: keptBack in src/rewards/gifts.js), and in a lesson only the parts its step allows
+   * (none: the tray stays away). The pictures come in as they are made.
    */
   function fill() {
-    const groups = trayOf(PARTS.all().filter(d => !isLocked(game.state.gifts.opened, 'part', d.id) && allow.part(d.id)));
+    const { gifts, learning } = game.state, chapters = begun(learning);
+    const groups = trayOf(PARTS.all().filter(d => !keptBack(gifts.opened, chapters, d.id) && allow.part(d.id)));
     stocked = groups.length > 0;
     tray.hidden = !open || !stocked;
     tab = [tab, FIRST_TAB, groups[0]?.tab].find(t => groups.some(g => g.tab === t)) ?? null;

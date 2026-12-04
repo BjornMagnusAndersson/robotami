@@ -178,7 +178,7 @@ const picked = new Map();                            // the servo the arm button
  * Start the test drive in a built hall. physics = the physics module (src/sim/world.js), robotData = a saved robot,
  * hannes = the helper, camera = the camera, orbit = the hall's camera control, onBack() = back to the workshop,
  * calm() = true when motion should be calm (reduced motion: a gentler slow motion), locked(id) = true while part id is
- * still locked in a gift he hasn't opened (src/rewards/gifts.js), garden = { best: the most stars he has earned in
+ * still kept back from him (keptBack in src/rewards/gifts.js), garden = { best: the most stars he has earned in
  * the garden (0–3), earned(stars): he has earned that many in a round now (kept if more) }, onLend() = his robot has
  * no mower and he started the garden: the game lends it one (a new test drive, then toGarden(true)), watch(feats) =
  * called after every physics step with what the hall saw him do (src/sim/feats.js).

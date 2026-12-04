@@ -45,7 +45,8 @@ import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
 import { createWish } from './ui/wish.js';
-import { isLocked } from './rewards/gifts.js';
+import { keptBack } from './rewards/gifts.js';
+import { begun } from './learn/course.js';
 import { createGarage } from './ui/garage.js';
 import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
@@ -363,8 +364,8 @@ async function boot() {
     if (hall.drive?.robotData === robotData) return;
     hall.drive?.dispose();
     hall.drive = null;                       // no frames for the old drive while the new one is made
-    /** True while part id is still in a gift he hasn't opened. */
-    const locked = id => isLocked(game.state.gifts.opened, 'part', id);
+    /** True while part id is still kept back from him (a gift he hasn't opened, a chapter he hasn't begun). */
+    const locked = id => keptBack(game.state.gifts.opened, begun(game.state.learning), id);
     hall.drive = await createTestDrive({
       hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked,
       garden, onLend: () => lendMower(hall), watch: wish.hall,

@@ -27,7 +27,7 @@ import { createBoosters } from '../../src/sim/boost.js';
 import { createFeats } from '../../src/sim/feats.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { WISHES, wishById, lineOf, wishOfDay, wishDone, freshWishes, cleanWishes, bandFor, canDo, RECENT, TRIED } from '../../src/rewards/wishes.js';
-import { isLocked } from '../../src/rewards/gifts.js';
+import { keptBack } from '../../src/rewards/gifts.js';
 import { freshState, upgrade } from '../../src/core/save.js';
 import { storyOf, momentsOf } from '../../src/core/report.js';
 import { freshLine } from '../../src/core/learn.js';
@@ -346,8 +346,8 @@ test('the workshop\'s wishes: painted all in one coat; a sixth turning wheel –
   console.log(`  400 random edits: "paint" fired ${fired.paint} times, "wheels" ${fired.wheels}, each with the robot to show it`);
 });
 
-/** Is part `id` his in a fresh game (no gift opened yet, only the starter robot)? */
-const fresh = id => !isLocked([], 'part', id);
+/** Is part `id` his in a fresh game (no gift opened, no lesson done yet, only the starter robot)? */
+const fresh = id => !keptBack([], new Set(), id);
 
 test('the day\'s pick: the same for the same day and save, easy first, never one he can\'t do, never one done lately or yesterday\'s', () => {
   const a = wishOfDay(freshWishes(), '2026-12-05', fresh), b = wishOfDay(freshWishes(), '2026-12-05', fresh);
@@ -368,6 +368,7 @@ test('the day\'s pick: the same for the same day and save, easy first, never one
     record = i % 2 ? wishDone(next) : next;
   }
   for (const gift of ['boost', 'bubbles']) assert.ok(!seen.has(gift), `"${gift}" never offered before its gift is opened`);
+  assert.ok(!seen.has('solar'), '"solar" never offered while the solar cell waits for its chapter');
   assert.ok(seen.size >= 15, `${seen.size} different wishes over two years`);
 
   // once the booster is his, its wish comes; a part on one of his robots counts as his too

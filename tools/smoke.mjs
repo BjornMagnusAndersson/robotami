@@ -52,7 +52,7 @@ import { T } from '../src/text/is.js';
 import { byCount } from '../src/text/count.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
-import { GIFTS, isLocked } from '../src/rewards/gifts.js';
+import { GIFTS, keptBack } from '../src/rewards/gifts.js';
 import { BUILDS } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
@@ -60,7 +60,7 @@ import { POWER_BUILDS } from './builds.mjs';
 import { LESSONS } from '../src/learn/course.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
-const TRAY = PARTS.all().filter(d => !isLocked([], 'part', d.id));      // the parts in the build tray before any gift is opened
+const TRAY = PARTS.all().filter(d => !keptBack([], new Set(), d.id));   // the parts in the build tray before any gift is opened or lesson done
 
 let fails = 0;
 /** Print one check's result. */
@@ -931,7 +931,7 @@ try {
     '"Prófa núna" opens the build tray on the wheels, the new part pulsing and chosen');
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.tapRing, 'Hannes says to tap a glowing ring');
   // (the tray then holds every part the opened gifts gave – the 14th's Kraftservó too – and the Tröllahjól)
-  const trayNow = PARTS.all().filter(d => !isLocked([...before19.gifts.opened, 'gift-lava'], 'part', d.id)).length;
+  const trayNow = PARTS.all().filter(d => !keptBack([...before19.gifts.opened, 'gift-lava'], new Set(), d.id)).length;
   ok((await openedGifts()).includes('gift-lava') && await page.locator('#build .b-tile').count() === trayNow, `the gift is saved as opened; the tray has its part (${await page.locator('#build .b-tile').count()} tiles)`);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `a gift with a part causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.reload();
@@ -989,7 +989,7 @@ try {
     'Smíða opens the tray, and Hannes gives the tip');
   const tabs = new Set(TRAY.map(tabOf));
   ok(await page.locator('#build [data-tab]').count() === tabs.size && await page.locator('#build .b-tile').count() === TRAY.length,
-    `a tab for each job with parts (${tabs.size}) and a tile for every part but the gifts' (${TRAY.length} of ${PARTS.all().length})`);
+    `a tab for each job with parts (${tabs.size}) and a tile for every part but the kept-back ones (${TRAY.length} of ${PARTS.all().length})`);
   ok(await page.evaluate(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.naturalWidth > 0)), 'every tile shows a picture of its part');
   ok(await built('parts') === '6' && await page.locator('#undo').isDisabled(), 'the starter robot has 6 parts, and there is nothing to undo yet');
   // the weight button among the tabs: the robot's weight, green for the starter robot; a tap shows the weight view
