@@ -46,6 +46,7 @@ import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
 import { isLocked } from './rewards/gifts.js';
 import { createGarage } from './ui/garage.js';
+import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
 import { createPictures } from './workshop/pictures.js';
 import { padReady, freshId } from './workshop/garage.js';
@@ -250,12 +251,16 @@ async function boot() {
   // the delivery crate with its gifts (a robot it gives joins the garage); a new gift's materials are made ready before they are shown
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, build, garage, pictures, modes, calm, prepare });
 
+  // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
+  const course = createCourse({ game, bench, hannes, modes, build, wiring, place: () => (here === places.shop ? 'shop' : 'hall'), go, cover, again });
+
   // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken from calm, with a fresh
   // explanation or nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the
   // chosen part), or the workshop itself
   hannes.connect({
     busy: () => shop.assembling || delivery.busy || !!here.drive?.busy,
     explain: () => {
+      if (course.active) return course.explain();
       if (here !== places.shop) return { level: 'info', key: 'driveTip', icon: 'wheel' };
       if (modes.now === 'build') return build.explain();
       if (modes.now === 'wires') return wiring.explain();
@@ -344,18 +349,23 @@ async function boot() {
 
   /**
    * Go to another place ('shop' or 'hall'): cover the screen, swap the scene, camera control, pipeline and
-   * buttons, uncover. Taps during the change are ignored.
+   * buttons, uncover. Taps during the change are ignored. whileCovered() runs first behind the wipe (a lesson sets its
+   * stage there: the robot it lends drives in the hall). Going to where he is only runs it, under the wipe.
+   * @param {string} name
+   * @param {() => void} [whileCovered]
    */
-  async function go(name) {
-    if (moving || places[name] === here) return;
+  async function go(name, whileCovered) {
+    if (places[name] === here) { if (whileCovered) await cover(T.placeNames[name], whileCovered); return; }
+    if (moving) return;
     moving = true;
     veilAt(0);
     await veil(true, T.placeNames[name]);
+    whileCovered?.();
     places[name] ??= await openHall();
     const next = places[name];
     if (next?.physics) await freshDrive(next);
     if (next) {
-      here.drive?.leave();
+      if (here.drive) { here.drive.leave(); course.left(); }
       modes.close();                         // leaving the shop: painting, building, wiring or the garage closes
       diary.closed(document.body.dataset.place);
       diary.opened(name);
@@ -364,9 +374,41 @@ async function boot() {
       await newPipeline(veilAt);
       document.body.dataset.place = name;
       placeMusic(name);
+      here.drive?.teach(course.hall());      // a lesson watches the hall (or nothing does)
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');
+    await veil(false);
+    moving = false;
+  }
+
+  /**
+   * The wipe over the screen, with `name` on it, while fn() changes what is under it (a lesson sets its stage in the
+   * workshop). Taps meanwhile are ignored, as while going to another place.
+   * @param {string} name
+   * @param {() => void} fn
+   */
+  async function cover(name, fn) {
+    if (moving) return;
+    moving = true;
+    veilAt(1);
+    await veil(true, name);
+    fn();
+    await frames(2);
+    await veil(false);
+    moving = false;
+  }
+
+  /** In the hall: its test drive made again, behind the wipe, with the robot on the workbench now (a lesson lent it a kit). */
+  async function again() {
+    if (here !== places.hall || moving) return;
+    moving = true;
+    await veil(true, T.placeNames.hall);
+    here.drive.leave();
+    await freshDrive(here);
+    here.drive.teach(course.hall());
+    here.drive.enter();
+    await frames(2);
     await veil(false);
     moving = false;
   }

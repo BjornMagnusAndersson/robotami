@@ -354,3 +354,47 @@
   #odometer { left: calc(50% + 37px); bottom: calc(var(--low) + 84px + 8px); }
   #cells { top: calc(var(--top) + 80px); grid-auto-flow: column; }   /* the power meters: a row under Hannes, over the arrows */
 }
+
+/* The course on a phone (ui/course.css): the map button and the lesson bar are 72 px round icons – upright in a
+   column under the magnifier, sideways in the top band beside it; the map and the cards fill the width (upright its
+   stations stand in two rows) */
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  :root { --station: 72px; }
+  #courseOpen { width: 72px; height: 72px; min-height: 0; padding: 0; justify-content: center; border-radius: 50%; }
+  #courseOpen span { display: none; }
+  #courseOpen .icon, #lessonBar button .icon { width: 44px; height: 44px; }
+  #lessonBar { gap: 8px; }
+  #lessonBar button { width: 72px; height: 72px; }
+  #course { inset: var(--top) var(--edge) var(--low); width: auto; max-height: none; translate: none; padding: 12px 14px; }
+  .c-chapter b { font-size: 24px; }
+  .c-chapter small { font-size: 17px; }
+  .c-line { gap: 4px; padding: 14px 0 18px; }
+  .c-line::before, .c-line::after { top: calc(14px + var(--station) / 2 - 3px); }
+  .c-station .icon { width: 32px; height: 32px; }
+  .c-station span { font-size: 15px; }
+  .c-station i { width: 28px; height: 28px; right: -6px; top: -6px; }
+  .c-station i .icon { width: 20px; height: 20px; }
+  .c-title .icon { width: 44px; height: 44px; }
+  .c-title b { font-size: 24px; }
+  .c-buttons button { min-height: 72px; padding: 0 18px 0 10px; font-size: 22px; }
+  #lessonGuess, #lessonWhy { width: calc(100vw - 2 * var(--edge)); padding: 12px 14px; }
+  #lessonGuess p, .l-why p { font-size: 21px; }
+  .l-choices { gap: 10px; }
+  .l-choices button { width: auto; flex: 1; font-size: 20px; padding: 8px; }
+  .l-pic { width: 120px; height: 96px; }
+  .l-anim { width: min(240px, 60vw); }
+  .l-word b { font-size: 24px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  #courseOpen { top: calc(var(--top) + 156px); right: var(--edge); }
+  #course { top: calc(var(--top) + 80px); bottom: auto; max-height: calc(100vh - var(--top) - 80px - var(--low)); }   /* under the gear */
+  .c-line { display: grid; grid-template-columns: repeat(3, var(--station)); justify-content: space-evenly; row-gap: 16px; }
+  .c-line::before, .c-line::after { display: none; }          /* two rows of stations: no single line behind them */
+  #lessonBar { top: calc(var(--top) + 156px); right: var(--edge); flex-direction: column; }
+  body[data-lesson] { --zoom-room: 0px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #courseOpen, #lessonBar { top: var(--top); right: calc(var(--edge) + 160px); }
+  body[data-lesson] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 240px - 3 * 80px); }
+  .l-anim { display: none; }                         /* sideways the card keeps to its words */
+}

@@ -116,6 +116,10 @@ export const ICONS = {
   zoomOut: `${lens}<path class="thick" d="M13 20h14"/>`,
   // a sleepy Z, z, z rising: "have a rest" (an empty battery, a robot standing still)
   sleep: '<path class="thick" d="M6 26h14L6 42h14"/><path d="M24 15h10L24 27h10M37 5h7l-7 8h7"/>',
+  // the course map: stations on a circuit line, the last one a star (src/ui/course.js)
+  course: '<path class="thick" d="M8 38h9l7-12h8l8-14"/><circle class="f" cx="8" cy="38" r="4.5"/><circle class="f" cx="24" cy="26" r="4.5"/><path class="f" d="M40 4.5l2.2 5.3 5.3.4-4.1 3.5 1.3 5.4-4.7-2.9-4.7 2.9 1.3-5.4-4.1-3.5 5.3-.4Z"/>',
+  // skip to the next lesson: a fat arrow into a bar
+  next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

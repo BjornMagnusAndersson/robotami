@@ -16,10 +16,13 @@
    its gate's sum); --gate holds the gear and leaves the gate's sum unanswered;
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
-   taps that element, @x,y taps that point of the screen (e.g. a part of the robot). --start --build --do=#weightOpen
+   taps that element, @x,y taps that point of the screen (e.g. a part of the robot), hold:key:ms holds a drive button
+   (keys as in --hold), wait:ms waits (a place to open). --start --build --do=#weightOpen
    turns the weight view on (the support shape, the centre of weight and its plumb line).
    --date=2026-12-15 moves the page's clock to that day (the game then shows the gifts waiting on it);
    --waiting=gift-octopus,… saves every other gift as opened already, so only those wait (with --date on or after their day).
+   --learned=s1-part,… saves those lessons as finished (the course map shows their ticks; use --do to open it:
+   --do="#courseOpen;[data-lesson=s1-part];#lessonWhyOpen" shows a finished lesson's Hvers vegna card).
    --build opens the build screen ("Smíða", after --start) and waits for the tray's pictures; --drag-part=id then picks
    that part up and holds it over the robot, snapped onto a socket (--socket=n:socket chooses which; none: floating free), for the picture.
    --robot=name puts another robot on the pad: an example build from tools/builds.mjs (crane, plateCar … hungryCar, lightningCar …) or a weird
@@ -64,12 +67,13 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot') || arg('waiting')) {   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('waiting') || arg('learned')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
     const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
     const waiting = arg('waiting', '').split(',');
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
+    for (const id of arg('learned', '').split(',').filter(Boolean)) state.learning.lessons[id] = { t: 1, d: '2026-12-04', s: 0 };
     await page.evaluate(([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }, [KEY, JSON.stringify(state)]);
   }
   if (flag('diary')) {                                   // a sample diary, written the same way
@@ -100,7 +104,11 @@ try {
   if (flag('name')) await page.click('#hannesName');
   if (flag('build') || arg('drag-part')) await openBuild(page);
   for (const step of arg('do', '').split(';').filter(Boolean)) {
-    if (step.startsWith('@')) await page.mouse.click(...step.slice(1).split(',').map(Number)); else await page.click(step);
+    const [what, ...rest] = step.split(':');
+    if (step.startsWith('@')) await page.mouse.click(...step.slice(1).split(',').map(Number));
+    else if (what === 'hold') await holdDrive(page, rest[0], Number(rest[1]));
+    else if (what === 'wait') await page.waitForTimeout(Number(rest[0]));
+    else await page.click(step);
     await page.waitForTimeout(500);
   }
   const [dx, dy] = arg('drag', '0,0').split(',').map(Number);

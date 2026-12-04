@@ -394,7 +394,7 @@ export const T = {
       ask: 'Hvar fer armurinn upp og niður?',       // CHECK  "where does the arm go up and down?"
       choices: { out: 'Beint út', side: 'Á hliðinni' }, // CHECK  "straight out" · "on the side"
       steps: ['Flott! Ýttu á Prófa og lyftu!'],     // CHECK  "great! press Prófa and lift!"
-      hints: ['Örin sýnir hvert armurinn fer.', 'Settu arm á hringinn á hliðinni!', 'Hliðarhringur servósins lyftir arminum.'], // CHECK
+      hints: ['Örin sýnir hvert armurinn fer.', 'Hringurinn á hliðinni lyftir!', 'Dragðu arm á hringinn á hliðinni!'], // CHECK
       done: 'Servóið snýst eins og hurð!',          // CHECK  "the servo turns like a door!"
       why: ['Servóið snýst eins og hurð á lömum.', 'Á hliðinni fer armurinn upp og niður.'], // CHECK
       word: 'snúningsás',                           // CHECK  "axis of rotation"
@@ -402,7 +402,7 @@ export const T = {
     's3-lift': {
       title: 'Armur sem lyftir',                    // CHECK  "an arm that lifts"
       hook: 'Lyftu keilunni með klónni!',           // CHECK  "lift the pin with the claw!" (it stands right under the claw)
-      hints: ['Opnaðu klóna og settu arminn niður.', 'Grænn hringur? Lokaðu klónni!', 'Lokaðu klónni – svo armur upp!'], // CHECK
+      hints: ['Lækkaðu arminn þar til hringurinn er grænn!', 'Grænn hringur? Lokaðu klónni!', 'Lokaðu klónni og lyftu arminum!'], // CHECK  (held all the way down the claw pushes the pin over: "start again" sets it up again)
       done: 'Servó, armur og kló lyfta!',           // CHECK  "servo, arm and claw lift!"
       why: ['Servó + armur + kló = lyftari.', 'Klóin grípur þvert, ekki langs.'], // CHECK
       word: 'griparmur',                            // CHECK  "a gripping arm"
@@ -431,7 +431,7 @@ export const T = {
       title: 'Vélmennið mitt',                      // CHECK  "my robot"
       hook: 'Veifaðu – eða ýttu kassa á svörtu línuna!', // CHECK  band 1: "wave – or push a crate onto the black line!"
       hookBoth: 'Veifaðu – og ýttu kassa á svörtu línuna!', // CHECK  band 2+: both
-      hints: ['Armur upp, niður, upp – það er veif!', 'Svarta línan er á gólfinu.', 'Ýttu kassanum með vélmenninu!'], // CHECK
+      hints: ['Veifaðu: armur upp, niður og upp!', 'Svarta línan er á gólfinu.', 'Ýttu kassanum með vélmenninu!'], // CHECK
       done: 'Þú smíðaðir þetta sjálfur!',           // CHECK  "you built this yourself!"
       why: ['Þú smíðaðir þetta sjálfur!', 'Servó, armur, snúra og jafnvægi.'], // CHECK
       word: 'verkfræðingur',                        // CHECK  "engineer"
