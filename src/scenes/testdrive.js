@@ -71,8 +71,9 @@
    the hall always opens on Earth (it is not saved).
    Picking things up (src/sim/grab.js): a ring of light on the ground
    under the claw shows where it will close, the nearest toy in its
-   reach glows (src/gfx/aim.js), and while one glows (only then) the
-   drive buttons creep, so he can line up. Fingers closed on a toy
+   reach glows (src/gfx/aim.js), and while one glows – or a lowered
+   claw comes up to one – the drive buttons creep, so he can line up
+   (not just because the arm is down: GRAB.creep). Fingers closed on a toy
    in the claw's mouth catch it, draw it to the middle and hold it
    (with a clunk and a flash of the ring) until they open again; its
    weight still pulls on the arm.
@@ -406,7 +407,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       runner.step();
       if (!runner.running) { dance(false); feats.note('dance'); }        // danced to the end
     } else {
-      const creep = grab.creep ? GRAB.creep : 1;                         // a toy glows in reach: he creeps
+      const creep = grab.creep ? GRAB.creep : 1;                         // he aims at a toy: he creeps
       drive(input.forward * creep, input.turn * HAND_SPIN * creep, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       const there = !!input.arm && reach('arm', input.arm > 0 ? 0 : Infinity, servos[servo]?.key ?? null);   // up or all the way down
