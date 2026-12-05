@@ -16,7 +16,7 @@
    Code splitting: anything the game loads with import() (the physics engine, later the ring) becomes its own chunk,
    downloaded only when first needed – but the service worker still stores it up front, so it works offline.
    The build id is a fingerprint of the page; it names the offline cache and is stamped on every logged error.
-   A Content-Security-Policy lets only the game's own files and the page's two inline scripts (by sha256) run;
+   A Content-Security-Policy (tools/csp.mjs) lets only the game's own files and the page's two inline scripts (by sha256) run;
    'wasm-unsafe-eval' lets the physics engine (WebAssembly) start – our own code is never turned into scripts.
 
    The physics engine's WebAssembly: Rapier's "compat" package carries it inside its JavaScript as base64 text
@@ -35,6 +35,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { T } from '../src/text/is.js';
 import { ICONS as DRAWINGS } from '../src/ui/icons.js';
+import { securityRules } from './csp.mjs';
 
 const path = f => fileURLToPath(new URL('../' + f, import.meta.url));
 const read = f => readFileSync(path(f), 'utf8');
@@ -166,13 +167,10 @@ ${fillPage(read('src/index.html'))}
 </html>
 `;
 
-/** The security rules: the game's own files, plus exactly these inline scripts; nothing from other websites. */
+/** The security rules (tools/csp.mjs): the game's own files, plus exactly these inline scripts; nothing from other websites but the report home's. */
 function withSecurityPolicy(html) {
   const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${sha('sha256', m[1]).digest('base64')}'`);
-  const rules = ["default-src 'self'", `script-src 'self' 'wasm-unsafe-eval' ${hashes.join(' ')}`, "style-src 'self'", "font-src 'self'",
-    "img-src 'self' data: blob:", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "object-src 'none'",
-    "base-uri 'none'", "form-action 'none'"];
-  return html.replace('<meta charset="utf-8">\n', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${rules.join('; ')}">\n`);
+  return html.replace('<meta charset="utf-8">\n', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${securityRules(hashes)}">\n`);
 }
 
 // the build id: a fingerprint of the page (it names every game file by its own fingerprint, so any change shows)

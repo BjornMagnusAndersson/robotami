@@ -45,6 +45,7 @@ import { Vector3, Object3D } from 'three/webgpu';
 import '../parts/index.js';
 import { createLoop } from '../core/loop.js';
 import { play, hum } from '../core/sound.js';
+import { diary } from '../core/diary.js';
 import { playFanfare } from '../core/music.js';
 import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
@@ -252,6 +253,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     lab.trail.add(at.x, at.z);
     state.ran = state.blocks.slice(0, memory);
     runner.start(state.ran);
+    diary.note('programRun', String(state.ran.length));
     ui.running(true);
     if (!lesson) hannes.did('labTip');
     if (state.blocks.length > memory) tooLong();

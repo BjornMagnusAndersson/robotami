@@ -3,7 +3,8 @@
    A short tap only shows "Haltu inni", so the player doesn't open it by
    accident, and a small sum comes first (the grown-up gate, ui/gate.js).
    Inside: version and graphics info, sound, volume, music and its
-   loudness, vibration, the reading font, Hannes's help, backup
+   loudness, vibration, the reading font, Hannes's help, the switch
+   of the daily report to the owner (src/core/report-home.js), backup
    export/import, the error log (copy / clear), Námsferill (the
    learning report, src/ui/report.js: it opens over the menu, and
    back), Leyfi (the licences of what others made, src/ui/licences.js:
@@ -12,6 +13,7 @@
 import { T } from '../text/is.js';
 import { backupText, readBackup } from '../core/save.js';
 import { diary, diaryPart } from '../core/diary.js';
+import { reportHome } from '../core/report-home.js';
 import { play, unlock } from '../core/sound.js';
 import { playFanfare } from '../core/music.js';
 import { applySettings, canVibrate, feel } from '../core/feel.js';
@@ -122,6 +124,8 @@ const SETTINGS = {
   font: { read: v => v, sample: () => play('blip') },
   // Hannes's help (src/core/help.js): 'little' sends him to rest now (and he starts every game resting)
   help: { read: v => v, sample: () => play('blip'), get: s => s.help.level, set: (s, v) => { s.help.level = v; s.help.rest = v === 'little'; } },
+  // the daily report to the owner (src/core/report-home.js): on sends today's at once (if not sent yet), off stops a send on its way
+  reportHome: { read: v => v === '1', sample: () => { play('blip'); reportHome.changed(); }, get: s => s.reportHome.on, set: (s, v) => { s.reportHome.on = v; } },
 };
 
 /**
@@ -133,7 +137,7 @@ function setupSettings(game) {
 
   /**
    * Mark the chosen button in every group (the same value, or for numbers the nearest), light the volume bars below
-   * it, dim the volumes when muted (the music's also when the music is off).
+   * it, dim the volumes when muted (the music's also when the music is off), and say when the report last went home.
    */
   function show() {
     const s = game.state.settings;
@@ -149,6 +153,9 @@ function setupSettings(game) {
     $('vibrationNote').hidden = canVibrate();
     document.querySelector('.seg[data-setting="volume"]').classList.toggle('off', !s.sound);
     document.querySelector('.seg[data-setting="musicVolume"]').classList.toggle('off', !s.sound || !s.music);
+    const sent = game.state.reportHome.sent;
+    $('homeSent').hidden = !sent;
+    if (sent) $('homeSent').textContent = T.homeSent.replace('{day}', `${+sent.slice(8)}. ${T.diary.months[+sent.slice(5, 7) - 1]}`);
   }
 
   for (const g of groups) {

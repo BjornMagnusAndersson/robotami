@@ -926,6 +926,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    * looking in, with the camera behind it, and Hannes says what to do – first that a mower was lent, when it was.
    */
   function toGarden(lent) {
+    diary.opened('garden');                            // (the play diary: the garden's minutes, until he leaves the hall)
     lawn.reset();
     lawnLooks.show();
     ui.garden(0);
@@ -1219,12 +1220,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       ui.show(true);
       hannes.tip('tip', 'driveTip', { icon: 'wheel' });
     },
-    /** Back to the workshop: end any dance, tell the diary about the drive, hide the buttons, stop the hum, take away any message about the hall, put out any hot glow. */
+    /** Back to the workshop: end any dance, tell the diary about the drive (and that the garden is left), hide the buttons, stop the hum, take away any message about the hall, put out any hot glow. */
     leave() {
       halt();
       card.close();
       heat(false);
       noteSquares();
+      diary.closed('garden');
       diary.drive(robotData.id, { seconds: state.used * STEP, lift: state.lifted * STEP });
       ui.show(false);
       hum.set(0);
