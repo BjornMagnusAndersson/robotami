@@ -136,3 +136,29 @@ test('on a phone the hall lets him back away further, out over the walkway; on a
   orbit.onPhone(false);
   assert.ok(orbit.controls.maxDistance === 37, 'back on an iPad\'s limit');
 });
+
+test('after a frame the camera\'s matrices are where it is drawn from, also when the room pushed it or a panel tilts it (B-061)', () => {
+  // the port rings (src/ui/wires.js) are placed during the frame, before it is drawn: they project with the camera's
+  // matrices as the frame left them, and must land where the drawn picture puts the port
+  const { camera, robot, orbit, run, side } = shopCamera();
+  const port = robot.clone().add(new Vector3(1.5, -2.5, 1));
+  /** Where the port is on the screen with the camera's matrices as they stand, and as the drawing makes them (px, 412 × 830). */
+  const both = () => {
+    const now = port.clone().project(camera);
+    camera.updateMatrixWorld();
+    const drawn = port.clone().project(camera);
+    return [now, drawn].map(p => [(p.x + 1) / 2 * 412, (1 - p.y) / 2 * 830]);
+  };
+  /** How far apart the two are (px). */
+  const off = () => { const [[x, y], [dx, dy]] = both(); return Math.hypot(x - dx, y - dy); };
+  run(0.5);
+  orbit.place(side().multiplyScalar(60).add(robot));       // backed away beyond the room's ceiling: the room pushes it
+  orbit.controls.maxDistance = 60;
+  run(1);
+  const pushed = off();
+  assert.ok(pushed < 0.5, `the room pushed it: ${pushed.toFixed(1)} px apart`);
+  orbit.makeRoom(0, 0.4);                                  // a panel at the bottom: the camera tilts down
+  run(1);
+  const tilted = off();
+  assert.ok(tilted < 0.5, `a panel tilts it: ${tilted.toFixed(1)} px apart`);
+});
