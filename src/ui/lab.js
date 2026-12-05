@@ -119,7 +119,7 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
     seen.style.left = `${(row.scrollLeft / whole) * 100}%`;
     seen.style.width = `${(row.clientWidth / whole) * 100}%`;
   }
-  row.addEventListener('scroll', () => { view(); closeChooser(); }, { passive: true });
+  row.addEventListener('scroll', view, { passive: true });
   addEventListener('resize', view);
   draw();
 
@@ -230,8 +230,10 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
     if (!press.ghost && !press.pan) {
       const dx = e.clientX - press.x, dy = e.clientY - press.y;
       if (Math.hypot(dx, dy) < MOVED) return;
-      if (press.from === 'pan' || (press.from === 'row' && Math.abs(dx) > Math.abs(dy))) press.pan = { left: row.scrollLeft, x: e.clientX, t: e.timeStamp, v: 0 };
-      else lift(press);
+      if (press.from === 'pan' || (press.from === 'row' && Math.abs(dx) > Math.abs(dy))) {
+        closeChooser();
+        press.pan = { left: row.scrollLeft, x: e.clientX, t: e.timeStamp, v: 0 };
+      } else lift(press);
     }
     if (press.pan) { pan(press.pan, e); return; }
     press.ghost.style.transform = `translate(${Math.round(e.clientX)}px, ${Math.round(e.clientY - LIFT)}px)`;
