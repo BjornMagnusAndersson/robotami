@@ -96,17 +96,17 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     onChange(blocks);
   }
 
-  /** The place in his row (0 … blocks without the lifted one) nearest screen point x, or −1 when y is not near the row. */
+  /**
+   * The place in his row (0 … blocks without the lifted one) for screen point (x, y): how many places' middles lie left
+   * of x – counted on the row's even spacing, so an open gap doesn't move the answer (no flicker) – or −1 when y is not
+   * near the row.
+   */
   function placeAt(x, y, lifted) {
     const box = row.getBoundingClientRect();
     if (y < box.top - OUT || y > box.bottom + 40) return -1;
+    const first = row.children[0].getBoundingClientRect(), pitch = first.width + parseFloat(getComputedStyle(row).columnGap);
     const count = blocks.length - (lifted >= 0 ? 1 : 0);
-    const slots = [...row.children].slice(0, count + 1);
-    for (let k = 0; k < count; k++) {
-      const r = slots[k].getBoundingClientRect();
-      if (x < r.left + r.width / 2) return k;
-    }
-    return count;
+    return Math.max(0, Math.min(count, Math.floor((x - first.left - first.width / 2) / pitch) + 1));
   }
 
   /** Close the chooser. */

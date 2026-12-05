@@ -57,6 +57,8 @@ const SAYS = { slid: 'labSlid', near: 'labNear', miss: 'labMiss', wall: 'labWall
 export async function createLabRun({ lab, physics, robotData, program, onProgram, hannes, camera, orbit, onBack }) {
   const w = await physics.createWorld();
   w.addStatics(lab.statics);
+  for (const trail of [lab.trail, lab.before, lab.miss]) trail.clear();   // (a new robot: the old one's trails and flag go)
+  lab.flag.hide();
   const built = buildRobot(robotData, RA.report);
   lab.scene.add(built.group);
   const bot = addRobot(w, built, lab.spawn);
@@ -105,10 +107,13 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     get main() { return bot.main; },
     standing: bot.standing,
     reach: limbs.reach,
-    /** Drive the wheels, firmly (programs measure their moves) – if any wheel gets power; else Hannes says why, once a run. */
+    /**
+     * Drive the wheels, firmly (programs measure their moves) – if any wheel gets power; else Hannes says why, once a run
+     * (a robot with no wheels at all just stands: nothing to plug in).
+     */
     drive(forward, turn) {
       const live = wheels.some(j => (power.gains.get(j.n) ?? 0) > 0);
-      if ((forward || turn) && !live && !state.warned) {
+      if ((forward || turn) && wheels.length && !live && !state.warned) {
         state.warned = true;
         hannes.say('warning', 'noPowerWheels', { icon: 'plug' });
       }
