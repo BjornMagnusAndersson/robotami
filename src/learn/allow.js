@@ -34,11 +34,11 @@ import { mirrorSpot } from '../workshop/edit.js';
 /**
  * The buttons a step can wake, by name. In the workshop: build, wires, paint, garage, course (Námskort), undo, weight,
  * test (Prófa), lab (Forrita: no lesson uses the lab yet, so it sleeps in every lesson); in the hall: drive (the arrow cross), arm (arm up / down and the servo picker), claw, dance, boost,
- * horn, tilt (the tilt table's button), reset, tidy, garden, planets, plugs, back (to the workshop); anywhere: wish (the star), gift (the crate's
+ * horn, tilt (the tilt table's button), drop (the drop tower's button), reset, tidy, garden, planets, plugs, back (to the workshop); anywhere: wish (the star), gift (the crate's
  * badge), hannes (his own tips and lines, besides the lesson's).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
-  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'tilt', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab'];
+  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'tilt', 'drop', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,
@@ -68,8 +68,8 @@ const bare = p => JSON.stringify({ ...p, turn: 0, paint: null });
  * allowed on its socket (or is the mirror twin of a part `a` lets him mirror), every part taken off may be (or goes
  * with the part it sits on, which may: Taka af takes what is on a part with it), a part
  * swapped for another (swapPart in edit.js) only where the old one may come off and the new one is allowed, a turn
- * or new paint only where they are awake, every new wire is allowed, a wire pulled out only with unplug – and nothing
- * else changes unless every part is allowed (free play).
+ * or new paint only where they are awake, every new wire is allowed, a wire pulled out only with unplug (one that goes
+ * with a part taken off isn't pulled out) – and nothing else changes unless every part is allowed (free play).
  * @param {Allowed} a
  * @param {SavedRobot} before
  * @param {SavedRobot} after
@@ -106,7 +106,7 @@ export function fits(a, before, after) {
   const key = w => `${w.from}:${w.to}`;
   const wired = new Set(lines(before).map(key)), wiring = new Set(lines(after).map(key));
   if ([...wiring].some(w => !wired.has(w) && !has(a.wires, w))) return false;
-  return a.unplug || [...wired].every(w => wiring.has(w));
+  return a.unplug || lines(before).every(w => wiring.has(key(w)) || !kept.has(w.from) || !kept.has(w.to));
 }
 
 /**

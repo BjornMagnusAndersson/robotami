@@ -2,12 +2,13 @@
 /* ---------------------------------------------------------------
    Chapter 3 – Sterkur grunnur (a strong base): why robots tip, and
    what makes one steady – low, wide, three feet or more (LEARNING.md
-   §3, lessons 18–23). Data only, like chapter S (src/learn/lessons/
+   §3, lessons 18–24). Data only, like chapter S (src/learn/lessons/
    smidjan.js has the record's fields). The tilt table (Hallaborð) and
    its tilt meter (Hallamælir) are the hall's own (src/sim/tilt.js):
    a lesson sets them out with its tools (`table`), the robot starts
    on the table, and he holds the tilt button until the robot tips
-   over the lip – the meter counts the notches (5° each, 0 … 14).
+   over the lip – the meter counts the notches (5° each, 0 … 14); a
+   robot that stands at the top for a while held ("14 ★": HELD).
    Every number was played in Node physics with a child's uneven
    presses (tools/test/lessons.test.mjs, D-064). Hannes's ready robots
    are src/learn/stage.js EXAMPLES: the tower car (two Lóð on its head,
@@ -28,11 +29,24 @@
      23 Skrítið virkar líka Hannes's weird robot – a wheel spinning on its
                             head, two arms, a horn – drives across the
                             stopwatch's finish line all the same
+     24 Turninn stendur     the Lokaverk (L24 Óveltanlegur): the tower car, his to
+                            fix his own way (any of the chapter's parts,
+                            any socket, the weight view) until it holds
+                            at the top of the table. A try that tips
+                            sends him back to the workshop; after two,
+                            Hannes points at the Lóð. At the top (70°)
+                            only weight down low holds: the two Lóð
+                            anywhere on the plate, on its high side, or
+                            off its head – with the wheels wide too;
+                            wide wheels alone or the Lóð stacked at its
+                            nose tip at notch 13–14 (physics decides)
    Left out for now: 22 Farmurinn (a crate on the robot's top over the
-   hill needs the stage to put a toy on the robot), 24 Óveltanlegur (his
-   own build to the top of the table and over the jump ramp: next).
+   hill needs the stage to put a toy on the robot); the jump ramp half
+   of 24 (its tilt half is the Lokaverk). The chapter's reward card
+   follows the Lokaverk (src/learn/course.js CHAPTERS).
    Lesson ids are saved: never rename.
    --------------------------------------------------------------- */
+import { HELD, TOP } from '../../sim/tilt.js';
 
 const DRIVE = { buttons: ['drive', 'reset'] };
 const TILT = { buttons: ['tilt', 'reset'] };
@@ -48,6 +62,13 @@ const tilt = say => ({ say, tally: true, place: 'hall', allow: TILT, point: '[da
 /** The guess's step on the tilt table: the first try. @type {LessonStep} */
 const FIRST = { ...tilt('tilt'), guess: true };
 
+/**
+ * The Lokaverk's workshop: the chapter's parts (Lóð, wheels, the Kúluhjól, the short arm) on any free socket, any part
+ * off, turned or mirrored, new wheels wired by themselves – the weight view to look with, undo, and Prófa.
+ * @type {LessonStep['allow']}
+ */
+const FIX = { parts: ['ballast', 'mover-wheel', 'mover-caster', 'arm-short'], sockets: null, remove: null, turn: null, mirror: null, wires: null, buttons: ['test', 'undo', 'weight'] };
+
 /** The tests' child holding the tilt button: on, off for a moment (looking), on again until the robot has tipped and lies still. */
 const TILTING = [['hold', 'tilt', 1, 4], ['drive', 0, 0, 1.5], ['hold', 'tilt', 1, 12]];
 
@@ -56,11 +77,11 @@ export const GRUNNUR = [
   {
     id: 'c3-tip', chapter: 'grunnur', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: ['count'], minutes: 5, idea: 'balance', icon: 'tilt',
     stage: { robot: 'example:tower', tools: { table: true } },
-    predict: { choose: ['n5', 'n10'], ranges: { n5: [0, 7], n10: [8, 14] }, pictures: 'notch', result: 'check' },
+    predict: { choose: ['n5', 'n10'], ranges: { n5: [0, 7], n10: [8, HELD] }, pictures: 'notch', result: 'check' },
     steps: [{ ...FIRST, tally: false }],
     why: { anim: 'tilt' },
     // band 2: three counts
-    levels: { 2: { words: 'b2', predict: { choose: ['n5', 'n10', 'n14'], ranges: { n5: [0, 7], n10: [8, 12], n14: [13, 14] }, pictures: 'notch', result: 'check' } } },
+    levels: { 2: { words: 'b2', predict: { choose: ['n5', 'n10', 'n14'], ranges: { n5: [0, 7], n10: [8, 12], n14: [13, HELD] }, pictures: 'notch', result: 'check' } } },
     solve: TILTING,
   },
   {
@@ -79,7 +100,7 @@ export const GRUNNUR = [
   {
     id: 'c3-low', chapter: 'grunnur', tracks: ['E', 'P', 'M'], kind: 'experiment', band: 1, areas: ['data'], minutes: 7, idea: 'balance', icon: 'weight',
     stage: { robot: 'example:tower', tools: { table: true } },
-    predict: { choose: ['high', 'low'], result: 'most' },
+    predict: { choose: ['high', 'low'], pictures: 'notch', result: 'most' },
     steps: [
       FIRST,
       { say: 'off', place: 'build', allow: { remove: [8] }, point: 'part:8', icon: 'remove', done: { check: 'removed', part: 'ballast' } },
@@ -93,7 +114,7 @@ export const GRUNNUR = [
   {
     id: 'c3-wide', chapter: 'grunnur', tracks: ['E', 'M'], kind: 'experiment', band: 1, areas: ['data'], minutes: 6, idea: 'balance', icon: 'car',
     stage: { robot: 'example:tower', tools: { table: true } },
-    predict: { choose: ['narrow', 'wide'], result: 'most' },
+    predict: { choose: ['narrow', 'wide'], pictures: 'notch', result: 'most' },
     steps: [
       FIRST,
       { say: 'wide', robot: 'example:towerWide', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } },
@@ -109,5 +130,17 @@ export const GRUNNUR = [
     why: { anim: 'weird' },
     levels: { 2: { stage: { robot: 'example:weird', tools: { clock: 'seconds' } } } },   // band 2: the stopwatch in whole seconds (as c0-clock's)
     solve: [['drive', 1, 0, 3.5]],
+  },
+  {
+    id: 'c3-final', chapter: 'grunnur', tracks: ['E', 'P'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'balance', icon: 'tilt',
+    stage: { robot: 'example:tower', tools: { table: true } },
+    // will his fix hold at the top? (his first try: the notch it tipped at, or HELD)
+    predict: { choose: ['holds', 'falls'], ranges: { holds: [HELD, HELD], falls: [0, TOP] }, pictures: 'notch', result: 'check' },
+    steps: [
+      { say: 'fix', place: 'build', allow: FIX, icon: 'build', done: { check: 'visited' }, hint: { say: 'low', point: 'part:8', icon: 'weight' } },
+      { ...tilt('top'), guess: true, pass: HELD, back: 'fix', missed: 'tipped' },
+    ],
+    why: { anim: 'final' },
+    solve: [['remove', 8], ['add', 'ballast', 1, 'top-left'], ['add', 'ballast', 1, 'top-right'], ['hall'], ...TILTING],
   },
 ];

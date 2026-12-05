@@ -152,6 +152,7 @@ export const IDEAS = {
   momentum: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   tries: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   chain: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  gravity: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
 };
 
 /** The date as 'YYYY-MM-DD' (the device's own day). @param {Date} at */

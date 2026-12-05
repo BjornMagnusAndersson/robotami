@@ -121,11 +121,14 @@ type GameState = {
   learning: Learning;
   garden: { stars: number };
   wishes: WishDay;
-  lab: { programs: Record<string, Block[]> };
+  lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
 };
 
 /** A block of a program (src/logic/run.js): its id `b` and its fields (forward: squares; turn: dir, amount; say: line …). */
 type Block = { b: string; [field: string]: any };
+
+/** A program on his shelf (Forritin mín) or in its bin (src/logic/program.js): its blocks. */
+type ProgramCard = { blocks: Block[] };
 
 /* ---- the course (src/learn/) ---- */
 
@@ -138,9 +141,13 @@ type Learning = {
 /**
  * The measuring tools in the test hall (src/scenes/measure.js): the tape (Málband), the stopwatch (Skeiðklukka) – how
  * it shows its time: 'ring' (a circle that fills) or 'seconds' (whole seconds) – and the tilt table with its tilt meter
- * (Hallaborð, src/sim/tilt.js) – false / null when not there.
+ * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
+ * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there.
  */
-type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean };
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean };
+
+/** A measuring tool's name (its kit button and its key in Tools). */
+type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
 
 /**
  * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
@@ -163,6 +170,7 @@ type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: numbe
 type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string;
+  pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
@@ -185,6 +193,7 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
   tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number;
+  air: number; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
   toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
 };

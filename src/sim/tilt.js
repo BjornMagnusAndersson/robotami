@@ -23,7 +23,12 @@
      src/ui/measure.js) use this same one, so what he sees and what
      the lesson counts agree.
    Slopes are in degrees; a notch (hak) is TILT.notch degrees, so the
-   meter counts 0 … 14 – numbers to 20, band 1's.
+   meter counts 0 … 14 – numbers to 20, band 1's. What it tells (`at`)
+   is the notch the robot began to tip at – or HELD for a robot that
+   stood at the top and never tipped: one past the top notch, so a hold
+   counts for more than a tip at the very top (the lessons compare
+   tries by it), and he sees it as the top notch with a star ("14 ★",
+   notchShown).
    --------------------------------------------------------------- */
 import { robotBox } from './robot.js';
 import { STEP } from './world.js';
@@ -48,6 +53,15 @@ export const notchOf = degrees => Math.floor(degrees / TILT.notch + 1e-6);
 
 /** The notch at the top of the table. */
 export const TOP = notchOf(TILT.top);
+
+/** What the meter tells for a robot that held at the top (see the top of this file): one past the top notch. */
+export const HELD = TOP + 1;
+
+/**
+ * A meter's answer as he sees it: the notch (the top one for a robot that held) and whether it held (the star).
+ * @param {number} at
+ */
+export const notchShown = at => ({ notch: Math.min(at, TOP), held: at === HELD });
 
 /**
  * The table in physics world `w` (src/sim/world.js), flat. table = LAYOUT.table (src/scenes/hall.js): { hinge: [x, z] –
@@ -84,8 +98,12 @@ export function addTable(w, table) {
     step(dir) {
       const want = dir > 0 ? Math.min(TILT.rate, (TILT.top - angle) * TILT.brake) : 0;
       speed += (want - speed) * TILT.ease;
-      if (speed < 0.05 && want < 0.05) speed = 0;
-      if (!speed) return false;
+      if (speed < 0.05 && want < 0.05) {
+        speed = 0;
+        if (!(dir > 0 && angle < TILT.top)) return false;
+        set(TILT.top);                   // a hair short of the top (the brake's last crawl): it settles on its stop
+        return true;
+      }
       set(Math.min(TILT.top, angle + speed * STEP));
       return true;
     },
@@ -113,7 +131,8 @@ export function tableSpot(built, table) {
  * The tilt meter (see the top): { see(look) – one physics step; returns 'tip' on the step the robot has begun to tip
  * over (it leaned TILT.tip past the table for TILT.lean steps), 'done' on the step the meter has its answer – it
  * tipped and now lies still (or has had time to), or it stood on the table at the top a while – else ''; reset(); notch – the notch
- * the table is at now; at – the notch it began to tip at, or TOP when it held (null before); tipped; done }.
+ * the table is at now; at – the notch it began to tip at, or HELD when it held (null before); tipped; held – it stood at
+ * the top and never tipped; done }.
  */
 export function createTiltMeter() {
   const still = stillness();
@@ -131,7 +150,7 @@ export function createTiltMeter() {
         if (m.leaning >= TILT.lean) { m.at = m.from; m.tipped = true; still.reset(); return 'tip'; }   // (still from now on: lying)
         m.atTop = look.table >= TILT.top && !m.leaning ? m.atTop + 1 : 0;
         if (m.atTop < TILT.hold) return '';
-        m.at = TOP;                                                  // it held all the way to the top
+        m.at = HELD;                                                 // it held all the way to the top
       } else if (steps < TILT.rest && ++m.fell < TILT.fall) return '';
       m.done = true;
       return 'done';
@@ -139,6 +158,7 @@ export function createTiltMeter() {
     get notch() { return m.notch; },
     get at() { return m.at; },
     get tipped() { return m.tipped; },
+    get held() { return m.at === HELD; },
     get done() { return m.done; },
   };
 }

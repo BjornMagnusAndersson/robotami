@@ -54,6 +54,7 @@ export const T = {
     goal: 'Mark! Boltinn fór inn!',                 // CHECK  the ball went into the goal in the test hall
     geysir: 'Gufan úr Geysi skaut vélmenninu upp!', // CHECK  the Geysir pad threw the robot up (said the first time)
     wow: 'Vá! Vélmennið flýgur!',                   // CHECK  big air off a ramp (slow motion)
+    held: 'Hann hélt! Alla leið upp!',              // CHECK  "it held! all the way up!" – a robot stood at the top of the tilt table (the meter shows 14 ★)
     gravityEarth: 'Jörðin togar fast. Allt dettur hratt!', // CHECK  the gravity switch: Earth
     gravityMoon: 'Tunglið togar sex sinnum minna!', // CHECK  the gravity switch: the Moon (1/6 of Earth's pull)
     gravityMars: 'Vélmenni keyra á Mars í alvöru!', // CHECK  the gravity switch: Mars (real rovers drive there)
@@ -162,6 +163,11 @@ export const T = {
     labMiss: 'Hann stoppaði hér. Prófaðu aftur!',     // CHECK  "it stopped here. try again!" (points at the robot)
     labWall: 'Úps! Hann keyrði á vegginn.',           // CHECK  "oops! it drove into the wall" (the program leads off the grid)
     labDrift: 'Hann rann aðeins til!',                // CHECK  "it slid a little!" (it stopped off its planned square)
+    // his programs' shelf in the lab (src/ui/shelf.js)
+    labSaved: 'Vistað! Öll vélmennin geta keyrt það.', // CHECK  "saved! every robot can run it" (Vista: his row is on a new card)
+    labHad: 'Þetta forrit er þegar vistað!',          // CHECK  "this program is saved already!" (Vista on a row a card holds: that card shines)
+    labLoaded: 'Ýttu á ▶ og sjáðu!',                  // CHECK  "press ▶ and see!" (he tapped a card: it is his row now; points at ▶)
+    labShelfFull: 'Hillan er full! Hentu einu fyrst.', // CHECK  "the shelf is full! throw one away first" (12 programs)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -202,6 +208,12 @@ export const T = {
     table: 'Hallandi borð',                         // CHECK  "a tilting table": the tilt table's button (once its lesson is done) – the robot stands on it, tilted until it tips
     tilt: 'Halla borðinu',                          // CHECK  "tilt the table": the hold button (for screen readers) – held, the table's far edge rises
     notches: ['hak', 'hök'],                        // CHECK  the tilt meter's notches (5° each): 1, 21 … hak / 0, 2, 3 … hök
+    tower: 'Fallturn',                              // CHECK  "drop tower": its button (once its lesson is done) – a heavy and a light ball, lifted and let go
+    drop: 'Sleppa kúlunum',                         // CHECK  "drop the balls": the drop tower's button (for screen readers) – a press lifts them and lets go
+    fall: 'Fall',                                   // CHECK  "fall": the drop tower's chip (for screen readers) – how long the balls fell on each world
+    scale: 'Vog',                                   // CHECK  "scale": its button (once its lesson is done) – the robot stands on it and is weighed
+    weight: 'Þyngd',                                // CHECK  "weight": the scale's chip (for screen readers) – what it reads
+    jump: 'Stökkmæling',                            // CHECK  "jump measuring": its button (once its lesson is done) – every jump off the jump ramp is measured with the tape
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {
@@ -219,10 +231,14 @@ export const T = {
     box: 'Kubbar',                                  // CHECK  "blocks": the box of blocks on the left
     row: 'Forritið',                                // CHECK  "the program": his row of blocks
     map: 'Allt forritið',                           // CHECK  "the whole program": the slim bar over the row (a tap or a drag scrolls the row there)
-    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja' }, // CHECK  the blocks
+    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja', wait: 'Bíða' }, // CHECK  the blocks
     run: 'Keyra',                                   // CHECK  "run" (▶)
     stop: 'Stoppa',                                 // CHECK  "stop" (■, while it runs)
     home: 'Aftur á byrjunarreit',                   // CHECK  the robot back on the start square
+    clear: 'Hreinsa',                               // CHECK  "clear": empties his row at once (the ↶ after it brings it back)
+    programs: 'Forritin mín',                       // CHECK  "my programs": his shelf of programs, and its button
+    save: 'Vista',                                  // CHECK  "save": the shelf's first card puts his row on a card
+    binTip: 'Pikkaðu á forrit til að sækja það.',    // CHECK  "tap a program to fetch it back" (the shelf's bin)
     flag: 'Spá',                                    // CHECK  "guess": the flag
     bin: 'Henda',                                   // CHECK  "throw away": the bin in a block's chooser
     // the say block's ready lines (their pictures: EMOJI in src/logic/program.js)
@@ -458,9 +474,11 @@ export const T = {
       smidjan: { name: 'Smiðjan', intro: 'Smiðir byrja á verkstæðinu!' }, // CHECK  "the workshop" · "builders start in the workshop!"
       stofan: { name: 'Rannsóknastofan', intro: 'Vísindafólk mælir allt!' }, // CHECK  "the lab" · "scientists measure everything!"
       keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
-      grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?' }, // CHECK  "a strong base" · "why do robots tip over?"
+      grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
+      tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?"
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
+    chapterDone: 'Þú kláraðir kaflann!',            // CHECK  "you finished the chapter!" – over the chapter's card after its Lokaverk
     start: 'Byrja',                                 // CHECK  the station card's button
     stop: 'Hætta',                                  // CHECK  leave the lesson (his game comes back as it was)
     why: 'Hvers vegna?',                            // CHECK
@@ -472,6 +490,9 @@ export const T = {
     steps: {                                        // step lines every lesson says alike
       test: 'Ýttu á Prófa!',                        // CHECK  "press Prófa!" (Hannes points at it)
       tilt: 'Haltu takkanum inni – hallaðu borðinu!', // CHECK  "hold the button down – tilt the table!" (the tilt table: Hannes points at its button)
+      moon: 'Ýttu á tunglið!',                      // CHECK  "press the Moon!" (the gravity switch: Hannes points at the Moon)
+      mars: 'Ýttu á Mars!',                         // CHECK  "press Mars!"
+      again: 'Byrjaðu aftur!',                      // CHECK  "start again!" (Hannes points at the start-again button: the robot goes back for the next try)
     },
     notebook: {                                     // the lab notebook (src/ui/notebook.js)
       title: 'Rannsóknabók',                        // CHECK  "lab notebook"
@@ -736,6 +757,87 @@ export const T = {
       why: ['Það eru margar leiðir að markinu.', 'Skrítið vélmenni getur líka unnið!'], // CHECK  "there are many ways to the goal" · "a weird robot can win too!"
       word: 'hönnun',                               // CHECK  "design"
     },
+    'c3-final': {
+      title: 'Turninn stendur',                      // CHECK  "the tower stands" – the chapter's Lokaverk (after Turninn valt, "the tower tipped")
+      hook: 'Turnbíllinn minn veltur alltaf! Lagaðu hann!', // CHECK  "my tower car always tips over! fix it!" (two weights up on its head)
+      ask: 'Heldur hann núna alla leið upp?',        // CHECK  "does it hold now, all the way up?" (his fixed car, before its first try)
+      choices: { holds: 'Já, hann heldur!', falls: 'Nei, hann veltur' }, // CHECK  "yes, it holds!" · "no, it tips over"
+      steps: {
+        fix: 'Gerðu hann stöðugan – á þinn hátt!',  // CHECK  "make it steady – your own way!" (any part, any ring; then Prófa)
+        top: 'Hallaðu borðinu alla leið upp!',       // CHECK  "tilt the table all the way up!"
+        tipped: 'Hann valt! Lögum hann betur.',      // CHECK  "it tipped! let's fix it better." (back to the workshop by itself)
+        low: 'Settu lóðin niður á plötuna!',         // CHECK  the hint after two tips: "put the weights down on the plate!" (Hannes points at the Lóð)
+      },
+      done: 'Hann hélt! Þú lagaðir hann!',           // CHECK  "it held! you fixed it!"
+      why: ['Þungt neðst og breitt – þá heldur hann.', 'Prófaðu, lagaðu og prófaðu aftur!'], // CHECK  "heavy low and wide – then it holds" · "test, fix and test again!"
+      word: 'endurbót',                             // CHECK  "an improvement" (test, fix, test again)
+    },
+    'c7-drop': {
+      title: 'Hvor lendir fyrst?',                   // CHECK  "which lands first?"
+      hook: 'Þung stálkúla og létt frauðkúla.',      // CHECK  "a heavy steel ball and a light foam ball." (the drop tower: the same size)
+      ask: 'Hvor kúlan lendir fyrst?',               // CHECK  "which ball lands first?"
+      choices: { heavy: 'Þunga kúlan', light: 'Létta kúlan', together: 'Saman' }, // CHECK  "the heavy ball" · "the light ball" · "together"
+      steps: { drop: 'Ýttu á takkann og sjáðu!' },   // CHECK  "press the button and watch!" (the drop button: the tower lifts them and lets go)
+      done: 'Þær lentu saman!',                      // CHECK  "they landed together!"
+      why: ['Þungt og létt falla jafn hratt.', 'Galíleó komst að þessu fyrir 400 árum.'], // CHECK  "heavy and light fall just as fast" · "Galileo found that out 400 years ago"
+      word: 'þyngdarkraftur',                       // CHECK  "gravity"
+    },
+    'c7-worlds': {
+      title: 'Fall á tunglinu',                      // CHECK  "falling on the Moon"
+      hook: 'Sleppum kúlunum á þremur hnöttum!',    // CHECK  "let's drop the balls on three worlds!" (Earth, the Moon, Mars)
+      ask: 'Hvar falla þær hægast?',                 // CHECK  "where do they fall slowest?"
+      choices: { earth: 'Á jörðinni', moon: 'Á tunglinu', mars: 'Á Mars' }, // CHECK  "on Earth" · "on the Moon" · "on Mars"
+      steps: {
+        drop: 'Fyrst á jörðinni. Ýttu á takkann!',   // CHECK  "first on Earth. press the button!"
+        again: 'Ýttu aftur á takkann!',              // CHECK  "press the button again!"
+      },
+      done: 'Á tunglinu féllu þær hægast!',          // CHECK  "on the Moon they fell slowest!"
+      why: ['Tunglið togar minna en jörðin.', 'Þess vegna fellur allt hægar þar.'], // CHECK  "the Moon pulls less than Earth" · "that is why everything falls slower there"
+      word: 'aðdráttarafl',                         // CHECK  "pull (gravitation)"
+    },
+    'c7-scale': {
+      title: 'Vogin',                                // CHECK  "the scale"
+      hook: 'Vélmennið þitt stendur á vog!',         // CHECK  "your robot stands on a scale!"
+      ask: 'Hvað gerist á tunglinu?',                // CHECK  "what happens on the Moon?"
+      choices: { heavier: 'Það þyngist', same: 'Alveg eins', lighter: 'Það léttist' }, // CHECK  "it gets heavier" · "just the same" · "it gets lighter"
+      steps: {
+        look: 'Sjáðu! Vogin vigtar vélmennið.',      // CHECK  "look! the scale weighs the robot." (Hannes points at the dial)
+        moon: 'Ýttu á tunglið og sjáðu vogina!',     // CHECK  "press the Moon and watch the scale!"
+        mars: 'Ýttu nú á Mars!',                     // CHECK  "now press Mars!"
+      },
+      done: 'Á tunglinu er það léttast!',            // CHECK  "on the Moon it is lightest!"
+      why: ['Vélmennið er jafn stórt alls staðar.', 'En tunglið togar sexfalt minna í það.'], // CHECK  "the robot is the same size everywhere" · "but the Moon pulls six times less on it"
+      word: 'þyngd',                                // CHECK  "weight"
+    },
+    'c7-jump': {
+      title: 'Tunglstökk',                           // CHECK  "Moon jump"
+      hook: 'Stökkpallurinn! Hvað stekkur það langt?', // CHECK  "the jump ramp! how far does it jump?"
+      ask: 'Hvar stekkur það lengra?',               // CHECK  "where does it jump further?"
+      choices: { earth: 'Á jörðinni', moon: 'Á tunglinu' }, // CHECK  "on Earth" · "on the Moon"
+      steps: {
+        jump: 'Keyrðu hratt upp pallinn!',           // CHECK  "drive fast up the ramp!" (the tape measures from the ramp's edge to where it lands)
+        jump2: 'Stökktu nú á tunglinu!',             // CHECK  "now jump on the Moon!"
+      },
+      done: 'Á tunglinu flaug það miklu lengra!',    // CHECK  "on the Moon it flew much further!"
+      why: ['Minna tog – miklu lengra stökk.', 'Geimfarar hoppuðu eins og boltar!'], // CHECK  "less pull – a much longer jump" · "astronauts hopped like balls!"
+      word: 'stökk',                                // CHECK  "a jump"
+    },
+    'c7-steady': {
+      title: 'Stöðug lending',                       // CHECK  "a steady landing"
+      hook: 'Skrítna vélmennið mitt fer til tunglsins!', // CHECK  "my weird robot goes to the Moon!" (a wheel on its head, two arms)
+      ask: 'Hvernig lendir það?',                    // CHECK  "how does it land?"
+      choices: { wheels: 'Á hjólunum', flip: 'Það veltur' }, // CHECK  "on its wheels" · "it tips over"
+      steps: {
+        jump: 'Keyrðu hratt yfir stökkpallinn!',     // CHECK  "drive fast over the jump ramp!"
+        left: 'Settu lóð aftast vinstra megin!',     // CHECK  "put a weight at the back, on the left!"
+        right: 'Settu hitt lóðið hægra megin!',      // CHECK  "put the other weight on the right!"
+        jump2: 'Stökktu aftur á tunglinu!',          // CHECK  "jump again on the Moon!"
+        over: 'Það valt! Byrjaðu aftur.',            // CHECK  "it tipped over! start again."
+      },
+      done: 'Með lóðum lenti það á hjólunum!',       // CHECK  "with weights it landed on its wheels!"
+      why: ['Lóð neðst gera lendinguna stöðuga.', 'En þungt vélmenni er hægara.'], // CHECK  "weights low make the landing steady" · "but a heavy robot is slower"
+      word: 'stöðugleiki',                          // CHECK  "steadiness"
+    },
   },
 
   // grown-up menu
@@ -978,6 +1080,7 @@ export const T = {
       predict: { name: 'Spá fyrst, prófa svo', about: 'tilraunir', lesson: 'vísindafólk spáir fyrst og ber spána saman við það sem gerðist', then: '', ask: ['„Hvað spáðir þú – og hvað gerðist?“', 'Spyrjið hann hvort spáin hafi verið nálægt; óvænt útkoma er líka góð.'] }, // CHECK
       momentum: { name: 'Hreyfing berst áfram', about: 'eðlisfræði', lesson: 'hlutur á ferð gefur því sem hann rekst á hreyfinguna sína', then: '', ask: ['„Af hverju féllu keilur sem vélmennið snerti ekki?“', 'Ef hann segir að ein keila felli aðrar hefur hann skilið það.'] }, // CHECK
       tries: { name: 'Mörg köst segja meira', about: 'tilraunir', lesson: 'eitt kast getur verið heppni, mörg köst segja meira', then: '', ask: ['„Felldir þú jafn margar keilur í hvert sinn?“', 'Ef hann segir að köstin hafi verið misjöfn og að fleiri köst segi meira hefur hann skilið það.'] }, // CHECK
+      gravity: { name: 'Þyngdarkraftur', about: 'eðlisfræði', lesson: 'allt fellur jafn hratt, en hver hnöttur togar misfast', then: '', ask: ['„Af hverju féll kúlan hægar á tunglinu?“', 'Ef hann segir að tunglið togi minna en jörðin hefur hann skilið það.'] }, // CHECK
       chain: { name: 'Keðjuverkun', about: 'eðlisfræði', lesson: 'í keðju verður hver kubbur að ná þeim næsta', then: '', ask: ['„Af hverju hættu kubbarnir að detta?“', 'Ef hann bendir á of langt bil milli kubba hefur hann skilið það.'] }, // CHECK
       design: { name: 'Eigið vélmenni', about: 'smíði', lesson: 'hann getur sett það sem hann kann saman í eigið vélmenni', then: '', ask: ['„Hvað getur vélmennið þitt gert?“', 'Leyfðu honum að sýna þér það í prófunarsalnum.'] }, // CHECK
       powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK

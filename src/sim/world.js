@@ -98,8 +98,14 @@ export async function createWorld() {
       return body;
     },
 
-    /** Pull everything down with g units per second² from the next step on (see PLANETS). */
-    setGravity(g) { world.gravity = { x: 0, y: -g, z: 0 }; },
+    /**
+     * Pull everything down with g units per second² from the next step on (see PLANETS). Everything wakes up: a body
+     * asleep would not feel the new pull (a robot resting on the scale would keep its old weight).
+     */
+    setGravity(g) {
+      world.gravity = { x: 0, y: -g, z: 0 };
+      world.forEachRigidBody(b => { if (b.isDynamic()) b.wakeUp(); });
+    },
 
     /** How hard the world pulls down now (units per second²). */
     get gravity() { return -world.gravity.y; },

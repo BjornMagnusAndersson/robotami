@@ -54,11 +54,12 @@ import { byCount } from '../src/text/count.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
 import { GIFTS, keptBack } from '../src/rewards/gifts.js';
-import { BUILDS, sampleRow } from './builds.mjs';
+import { BUILDS, sampleRow, sampleShelf } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 import { POWER_BUILDS } from './builds.mjs';
 import { LESSONS } from '../src/learn/course.js';
+import { TOP } from '../src/sim/tilt.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
 const TRAY = PARTS.all().filter(d => !keptBack([], new Set(), d.id));   // the parts in the build tray before any gift is opened or lesson done
@@ -290,7 +291,7 @@ const layoutProblems = page => page.evaluate(() => {
   const problems = [], W = innerWidth, H = innerHeight;
   const seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0 && !el.closest('#title.gone');
   const name = el => el.id ? `#${el.id}` : `${el.className.baseVal ?? el.className}${el.dataset.hold ?? el.dataset.planet ?? el.dataset.tab ?? ''}`;
-  const scrolled = el => el.closest('.p-pages, .b-tiles, #menu, #labRow > *');      // inside a scrolling list: may run past its edge
+  const scrolled = el => el.closest('.p-pages, .b-tiles, #menu, #labRow > *, #shelf .gr-cards');      // inside a scrolling list: may run past its edge
   const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu, #labChooser');
   const boxes = [], gate = document.querySelector('#gate:not([hidden])');
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer, #labRow, #labBox')) {
@@ -2037,7 +2038,11 @@ try {
   //     the card by itself, a tick on the map. Chapter 3, the strong base: its first station is number 8; the tower
   //     car's guess card (early or late), then the robot stands on the tilt table, only the tilt button and "start
   //     again" awake, the tilt meter small in the squares meter's place; held, the table rises notch by notch until the
-  //     car tips over the lip – the notch on the notebook page, the card by itself, a tick. Afterwards the tape, the
+  //     car tips over the lip – the notch on the notebook page, the card by itself, a tick. Its Lokaverk (station 13,
+  //     "Lokaverk" on its card): the tower car at the workbench, the tray only the chapter's four parts; Prófa as it is,
+  //     the guess card, the car tips – Hannes says so and the workshop opens again by itself; the Lóð off its head
+  //     (a tap on it, Taka af), Prófa: it holds at the top – the meter "14 ★" in gold, Hannes "it held", the card's bars
+  //     end with "14 ★", then the chapter's own card (a medal, "Sterkur grunnur") and a tick. Afterwards the tape, the
   //     stopwatch and the tilt table stay in the hall as kit buttons. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
@@ -2225,6 +2230,80 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c3-tip"].done').count() === 1, 'one Flott: back on the map, the tower ticked');
+  const final = T.lessons['c3-final'];
+  await page.click('#course [data-lesson="c3-final"]');
+  ok(await page.locator('#course [data-lesson="c3-final"] span').textContent() === '13' && (await page.locator('#course .c-card small').textContent()) === T.lessons.final,
+    'the strong base ends with its Lokaverk: station 13, "Lokaverk" on its card');
+  await page.click('#lessonGo');
+  await page.locator('body[data-mode="build"]').waitFor({ timeout: 8000 }).catch(() => {});
+  const fixTiles = await page.locator('#build .b-tile').evaluateAll(els => els.map(el => el.dataset.part).sort());
+  ok(await leads(final.steps.fix) && JSON.stringify(fixTiles) === '["arm-short","ballast","mover-caster","mover-wheel"]' && !await asleep('#test') && await asleep('#paintOpen'),
+    `the Lokaverk opens at the workbench: "${final.steps.fix}", the tray only the chapter's parts (${fixTiles}), Prófa awake`);
+  await page.click('#test');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Prófa as it is: the guess card – will it hold now?');
+  await page.click('#lessonGuess [data-choice="holds"]');
+  await leads(final.steps.top);
+  await hold(page, 'tilt', 9000);
+  ok(await page.locator('#measure .m-tilt.tipped').count() === 1 && await leads(final.steps.tipped), `as it is the tower car tips: "${final.steps.tipped}"`);
+  await page.locator('body[data-mode="build"]').waitFor({ timeout: 15000 }).catch(() => {});
+  ok(await page.locator('body[data-place="shop"][data-mode="build"]').count() === 1 && await leads(final.steps.fix), 'then the workshop opens again by itself: fix it some more');
+  /** Tap the 3D view over the robot, point by point (only where nothing covers it), until the round menu is open on part n. */
+  const menuOn = async n => {
+    const tray = await page.locator('#build').boundingBox(), size = page.viewportSize();
+    for (let y = 160; y < size.height - 160; y += 24) {
+      for (let x = tray.x + tray.width + 40; x < size.width - 120; x += 24) {
+        if (await page.locator('#build').getAttribute('data-menu') === String(n)) return true;
+        if (await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [x, y])) await page.mouse.click(x, y);
+      }
+    }
+    return await page.locator('#build').getAttribute('data-menu') === String(n);
+  };
+  ok(await menuOn(8), 'a tap on the Lóð on its head opens the round menu');
+  await page.click('#buildMenu [data-do="remove"]');
+  await page.waitForFunction(() => !('busy' in document.getElementById('build').dataset), null, { timeout: 20000 }).catch(() => {});
+  await page.click('#test');
+  await settled(page, 'hall');
+  await leads(final.steps.top);
+  await hold(page, 'tilt', 7000);
+  const heldChip = await page.locator('#measure .m-tilt.held b').waitFor({ timeout: 8000 }).then(() => page.locator('#measure .m-tilt.held b').textContent(), () => null);
+  ok(heldChip === `${TOP} ★` && await page.locator('#measure .m-tilt.tipped').count() === 0 && await leads(final.done),
+    `the Lóð off its head: it holds at the top – the meter shows "${heldChip}" in gold and Hannes says "${final.done}"`);
+  const finalDone = await doneCard();
+  ok(finalDone.every(Boolean) && await page.locator('#lessonWhy .w-final').isVisible() && (await page.locator('#lessonWhy .nb-page').textContent()).includes(`${TOP} ★`),
+    `its card opens by itself: the weight comes down, and his tries as bars end with "${TOP} ★" (${finalDone})`);
+  const firstTry = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c3-final')))?.pages?.find(p => p.l === 'c3-final');
+  ok(!!firstTry && firstTry.g === 'holds' && firstTry.r <= TOP, `the notebook keeps his guess beside the first try (it tipped at ${firstTry?.r})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  ok(await page.locator('#lessonWhy:not([hidden]) .w-medal').isVisible() && (await page.locator('#lessonWhy').textContent()).includes(T.lessons.chapters.grunnur.name)
+    && (await page.locator('#lessonWhy').textContent()).includes(T.lessons.chapterDone), 'Flott: the chapter\'s own card – a medal, "Sterkur grunnur"');
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c3-final"].done').count() === 1, 'its Flott: back on the map, the Lokaverk ticked');
+  const galileo = T.lessons['c7-drop'];
+  ok(await page.locator('#course [data-lesson="c7-drop"] span').textContent() === '14' && !!galileo,
+    'the Moon and Mars are on the map after the strong base: its first station is number 14');
+  await page.click('#course [data-lesson="c7-drop"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'the drop tower: the guess card asks first – the heavy ball, the light one or together');
+  await page.click('#lessonGuess [data-choice="heavy"]');
+  ok(await leads(galileo.steps.drop) && await page.locator('#drive [data-hold="drop"]').isVisible() && !await asleep('#drive [data-hold="drop"]')
+    && await asleep('#drive [data-hold="up"]') && await asleep('#gravity') && await page.locator('#measure .m-drop:not([hidden])').count() === 1,
+    `then only the drop button is awake (the arrows and the planets sleep), the fall bars show, and Hannes leads: "${galileo.steps.drop}"`);
+  const fallsBox = await page.locator('#measure .m-drop').boundingBox();
+  ok(!!fallsBox && fallsBox.height <= 100 && fallsBox.y > page.viewportSize().height / 2, `the fall bars are small and down out of the way (${JSON.stringify(fallsBox)})`);
+  await hold(page, 'drop', 300);
+  const fell = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c7-drop')))?.pages?.find(p => p.l === 'c7-drop');
+  ok(!!fell && fell.g === 'heavy' && fell.r === 'together' && await leads(galileo.done)
+    && await page.locator('#measure .m-falls [data-world="earth"]:not(.none)').count() === 1,
+    `one press: the carriage lifts both balls and lets go – they land together ("${fell?.r}" on the notebook page, Earth's fall bar), and Hannes says so`);
+  const dropDone = await doneCard();
+  ok(dropDone.every(Boolean) && await page.locator('#lessonWhy .nb-page').isVisible() && await page.locator('#lessonWhy .w-galileo').isVisible(),
+    `its card opens by itself: the two balls falling side by side and his page (${dropDone})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c7-drop"].done').count() === 1, 'one Flott: back on the map, the drop ticked');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');
@@ -2238,6 +2317,11 @@ try {
   ok(Number(await page.locator('#measure .m-tilt b').textContent()) >= 2, 'held, the table tilts');
   await page.click('#measure [data-tool="table"]');
   ok(await page.locator('#drive [data-hold="tilt"]').isHidden() && await page.locator('#measure .m-tilt').isHidden(), 'a tap puts it away again');
+  await page.click('#measure [data-tool="drop"]');
+  ok(await page.locator('#measure [data-tool="drop"][aria-pressed="true"]').count() === 1 && await page.locator('#drive [data-hold="drop"]').isVisible()
+    && await page.locator('#measure .m-drop:not([hidden])').count() === 1, 'the drop tower stays too: a tap puts it out – its button and its fall bars');
+  await page.click('#measure [data-tool="drop"]');
+  ok(await page.locator('#drive [data-hold="drop"]').isHidden() && await page.locator('#measure .m-drop').isHidden(), 'a tap puts it away again');
   await page.click('#measure [data-tool="clock"]');
   ok(await page.locator('#measure [data-tool="clock"][aria-pressed="true"]').count() === 1 && await page.locator('#measure .m-clock:not([hidden])').count() === 1,
     'a tap puts the stopwatch out');
@@ -2317,12 +2401,14 @@ try {
   //      finger's sideways slide on the row scrolls it back (the blocks stay in their order); on the phones nothing
   //      overlaps, every button is ≥ 72 px and no text under 16 px. On the upright phone (the fewest blocks on the screen) ▶ runs it and
   //      the row follows the running block – it is on the screen all the way; then the row is filled to 20, and a 21st
-  //      block is not taken: the row shakes and Hannes says the brain remembers no more
+  //      block is not taken: the row shakes and Hannes says the brain remembers no more. Forritin mín with 12 programs
+  //      opens on every size: on the phones nothing overlaps there either (buttons ≥ 72 px, text ≥ 16 px)
   for (const [width, height] of [[1180, 820], [844, 390], [915, 412], [390, 844]]) {
     const size = `${width}×${height}`, phone = width < 1000;
     page = await newPage(browser, { width, height, touch: phone, date: QUIET_DAY });
     const long = { ...freshState(), robots: [{ ...BUILDS.superBrain(), id: 'r000', name: 'Prufa' }] };
     long.lab.programs.r000 = sampleRow(15);
+    long.lab.shelf = sampleShelf(12);
     await seed(page, url, { [KEY]: JSON.stringify(long) });
     await start(page);
     await page.click('#labOpen');
@@ -2385,6 +2471,13 @@ try {
       ok((await lab()).blocks === 20 && await page.locator('#labRow.lb-full').count() === 1 && await page.locator('#hannesText').textContent() === T.hannesSays.labFull,
         `${size}: a 21st block is not taken – the row shakes, Hannes says "${T.hannesSays.labFull}"`);
     }
+    await page.click('#labShelf');
+    await page.waitForTimeout(500);
+    const cards = await page.locator('#shelf .ps-card').count();
+    const shelfProblems = phone ? await layoutProblems(page) : [];
+    ok(cards === 12 && await page.locator('#shelf .gr-count').textContent() === '12 / 12' && shelfProblems.length === 0,
+      `${size}: Forritin mín shows his 12 programs as path cards${phone ? ', nothing overlaps, every button ≥ 72 px' : ''} (${cards} cards${shelfProblems.length ? `; ${shelfProblems.slice(0, 4).join('; ')}` : ''})`);
+    await page.click('#shelf .ps-close');
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: the long row causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
@@ -2417,6 +2510,72 @@ try {
     const kept = await fromSave(page, () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).lab.programs.starter, KEY), p => p?.[0]?.squares === 2);
     ok(kept?.length === 80, `a change to a block keeps all 80 in the save (${kept?.length})`);
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the over-long row: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 28d. Hreinsa, Forritin mín, Bíða and the way home (owner, 5 Dec): he lays ⬆ ↻ ⏳ and makes the wait 2 seconds; Hreinsa
+  //      sweeps the whole row away at once (the row in the save is empty, the swept row waits in the shelf's bin) and
+  //      the broom turns into ↶, which brings it all back; Vista puts the row on a card with its path picture; Hreinsa
+  //      again (it is on a card: the bin stays empty), a tap on the card loads it back; ▶ runs it – the wait block stays
+  //      lit about 2 s while the robot stands still – and the start-square button puts the robot back on its square
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, {});
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    /** The kinds of the blocks in his row and their numbers (squares or seconds). */
+    const row = () => page.locator('#labRow .lb-block').evaluateAll(els => els.map(el => el.dataset.kind + (el.querySelector('.lb-n')?.textContent ?? '')).join());
+    /** The lab in the save: this robot's row, how many cards and how many in the bin. */
+    const saved = () => page.evaluate(key => { const lab = JSON.parse(localStorage.getItem(key)).lab; return { row: lab.programs.starter?.length ?? -1, shelf: lab.shelf.length, bin: lab.bin.length }; }, KEY);
+    for (const kind of ['forward', 'right', 'wait']) await page.click(`#labBox [data-kind=${kind}]`);
+    await page.click('#labRow .lb-block >> nth=2');
+    ok(await page.locator('#labChooser [data-seconds]').count() === 5, 'a tap on the wait block opens its chooser: 1 … 5 seconds');
+    await page.click('#labChooser [data-seconds="2"]');
+    ok(await row() === 'forward1,right,wait2', `⬆ ↻ ⏳ in his row, the wait 2 seconds (${await row()})`);
+    await page.click('#labClear');
+    await page.waitForTimeout(900);
+    const swept = await fromSave(page, saved, v => v.row === 0);
+    ok(await row() === '' && await page.locator('#labClear.lb-undo').count() === 1 && swept.bin === 1,
+      `Hreinsa sweeps the whole row away at once, the broom becomes ↶, the row waits in the shelf's bin (${JSON.stringify(swept)})`);
+    await page.click('#labClear');
+    const undone = await fromSave(page, saved, v => v.row === 3);
+    ok(await row() === 'forward1,right,wait2' && await page.locator('#labClear.lb-undo').count() === 0 && undone.bin === 0,
+      `↶ brings the whole row back, and it leaves the bin (${await row()}, ${JSON.stringify(undone)})`);
+    await page.click('#labShelf');
+    ok(await page.locator('#shelf').isVisible() && await page.locator('#shelf .ps-card').count() === 0, 'Forritin mín opens, no cards yet');
+    await page.click('#shelf [data-save]');
+    const card = page.locator('#shelf .ps-card');
+    ok(await card.count() === 1 && await card.getAttribute('aria-pressed') === 'true' && await card.locator('polyline.ps-trail').count() === 1
+      && await card.locator('.ps-dots i').count() === 3 && await page.locator('#hannesText').textContent() === T.hannesSays.labSaved,
+      `Vista puts his row on a card (gold: it holds his row) with its path picture and 3 dots; Hannes: "${await page.locator('#hannesText').textContent()}"`);
+    await page.click('#shelf [data-save]');
+    ok(await card.count() === 1 && await page.locator('#hannesText').textContent() === T.hannesSays.labHad, 'Vista again: no second card, Hannes says it is saved already');
+    await page.click('#shelf .ps-close');
+    await page.click('#labClear');
+    await page.waitForTimeout(900);
+    const cleared = await fromSave(page, saved, v => v.row === 0);
+    ok(await row() === '' && cleared.shelf === 1 && cleared.bin === 0, `Hreinsa on a row a card holds: empty row, nothing in the bin (${JSON.stringify(cleared)})`);
+    await page.click('#labShelf');
+    await page.click('#shelf [data-i="0"]');
+    const loaded = await fromSave(page, saved, v => v.row === 3);
+    ok(await row() === 'forward1,right,wait2' && await page.locator('#shelf').isHidden() && loaded.row === 3
+      && await page.locator('#hannesText').textContent() === T.hannesSays.labLoaded,
+      `a tap on the card loads it into his row and the shelf closes; Hannes: "${await page.locator('#hannesText').textContent()}"`);
+    await page.click('#labRun');
+    const lit = [];
+    for (let t = 0; t < 150 && (t < 5 || await page.locator('#lab.busy').count()); t++) {
+      lit.push({ at: Date.now(), i: await page.evaluate(() => Number(document.querySelector('#labRow .lb-lit')?.dataset.at ?? -1)) });
+      await page.waitForTimeout(100);
+    }
+    const waited = lit.filter(l => l.i === 2), held = waited.length ? waited.at(-1).at - waited[0].at : 0;
+    ok(held > 1500 && held < 4000, `▶: the wait block stays lit about 2 s (${held} ms)`);
+    const ran = await page.locator('#lab').getAttribute('data-square');
+    await page.click('#labHome');
+    await page.waitForTimeout(400);
+    ok(ran === '0,2' && await page.locator('#lab').getAttribute('data-square') === '0,3',
+      `the run ends a square ahead (${ran}); the start-square button puts the robot back on the start square (${await page.locator('#lab').getAttribute('data-square')})`);
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `Hreinsa, the shelf and Bíða: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
 } finally { await chrome.close(); }

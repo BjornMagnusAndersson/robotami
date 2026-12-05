@@ -377,3 +377,25 @@ const LOOP = [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'right', amount: '
  * a cheer, again and again – the robot goes round a square near its start and stays on the grid however long it is.
  */
 export const sampleRow = n => Array.from({ length: n }, (_, i) => ({ ...LOOP[i % LOOP.length] }));
+
+const F = squares => ({ b: 'forward', squares }), L = { b: 'turn', dir: 'left', amount: 'quarter' };
+const R = { b: 'turn', dir: 'right', amount: 'quarter' }, SAY = line => ({ b: 'say', line }), WAIT = s => ({ b: 'wait', beats: 2 * s });
+/**
+ * Programs as a child might put them on his shelf (Forritin mín, src/ui/shelf.js), each a different path: a square, a
+ * zigzag, a dash with a wait, a spiral, a spin on the spot, an L with waits, one that runs into the rim, a snake – and a
+ * dance with waits between the moves.
+ */
+export const SAMPLE_PROGRAMS = [
+  [F(2), R, F(2), R, F(2), R, F(2), R, SAY('yay')],
+  [F(1), L, F(1), R, F(1), L, F(1), R, F(1)],
+  [F(5), WAIT(2), SAY('wow')],
+  [F(1), R, F(2), R, F(3), R, F(4)],
+  [R, R, R, R, SAY('haha')],
+  [F(3), WAIT(1), L, F(3), WAIT(2), SAY('hi')],
+  [F(5), F(5)],
+  [F(2), L, F(1), L, F(2), R, F(1), R, F(2)],
+  [SAY('hi'), F(1), WAIT(1), R, R, WAIT(1), F(1), SAY('yay'), L, L, WAIT(2), SAY('beep')],
+];
+
+/** A shelf of n programs (SAMPLE_PROGRAMS in turn), as the save keeps it (src/logic/program.js). */
+export const sampleShelf = n => Array.from({ length: n }, (_, i) => ({ blocks: SAMPLE_PROGRAMS[i % SAMPLE_PROGRAMS.length].map(b => ({ ...b })) }));

@@ -391,14 +391,20 @@ async function boot() {
       const orbit = createOrbit(camera, renderer.domElement, lab.view);
       orbit.onPhone(onPhone());
       orbit.makeRoom(0, cssNumber('--lab-room'), cssNumber('--lab-left'));   // the blocks cover the left and the bottom: the grid sits in what is left
-      const programs = game.state.lab.programs;
+      /** His shelf of programs in the save (Forritin mín: every robot's), read anew each time (a backup may replace the save). */
+      const store = {
+        get shelf() { return game.state.lab.shelf; },
+        get bin() { return game.state.lab.bin; },
+        /** Keep a new shelf and bin, and save. */
+        keep(shelf, bin) { Object.assign(game.state.lab, { shelf, bin }); game.persist(); },
+      };
       const place = {
         ...lab, look: LOOK.lab, orbit, physics, drive: null, later: () => lab.hidden,
-        /** A lab session with robotData (his robot) and the program he made for it last time. */
+        /** A lab session with robotData (his robot) and the row he was building for it last time. */
         start: robotData => createLabRun({
-          lab, physics, robotData, program: cleanProgram(programs[robotData.id]), hannes, camera, orbit, onBack: () => go('shop'),
-          /** He changed his program: keep it with his robot's id, and save. */
-          onProgram(blocks) { programs[robotData.id] = blocks; game.persist(); },
+          lab, physics, robotData, program: cleanProgram(game.state.lab.programs[robotData.id]), store, hannes, camera, orbit, calm, onBack: () => go('shop'),
+          /** He changed his row: keep it with his robot's id, and save. */
+          onProgram(blocks) { game.state.lab.programs[robotData.id] = blocks; game.persist(); },
         }),
       };
       await freshDrive(place);

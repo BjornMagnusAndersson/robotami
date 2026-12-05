@@ -37,7 +37,7 @@ export function pageHtml(page, tally = []) {
     <header>${iconSvg(l.icon)}<b>${W[l.id].title}</b></header>
     <div class="nb-pair">
       <figure>${iconSvg('pencil2')}${pictureSvg(choicePicture(predict, page.g))}<figcaption>${W.notebook.guessed}</figcaption></figure>
-      <figure class="seen">${iconSvg('eye')}${pictureSvg(tally.length ? tallyPicture(tally) : resultPicture(predict, page.r))}<figcaption>${W.notebook.happened}</figcaption></figure>
+      <figure class="seen">${iconSvg('eye')}${pictureSvg(tally.length ? tallyPicture(tally, predict.pictures) : resultPicture(predict, page.r))}<figcaption>${W.notebook.happened}</figcaption></figure>
     </div>
     <p class="nb-mark">${iconSvg(right ? 'check' : 'star')}<span>${right ? W.guessRight : W.guessNew}</span></p>
   </article>`;

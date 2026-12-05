@@ -21,8 +21,12 @@
                              stopped, and Hannes says so (no score)
    Without a flag Hannes asks for a guess (a tip that fades once he
    plants flags himself); a robot that slid off its way or drove into
-   the rim gets its why. 🏠 puts the robot back on the start square and
-   clears the trails and the flag.
+   the rim gets its why. The start-square button puts the robot back on
+   the start square and clears the trails and the flag.
+   His programs are his, not the robot's: Forritin mín (src/ui/shelf.js)
+   keeps them on cards, and a card loads into this robot's row (it may
+   drive differently: another robot, an honest lesson). A row he leaves
+   (a card loaded, Hreinsa) that is on no card goes to the shelf's bin.
    The power model runs as in the hall (src/sim/power.js): a robot
    without power to its wheels stays put, and Hannes says why.
    Time comes in only through frame(dt); the steps count ticks, so the
@@ -39,10 +43,11 @@ import { addRobot, standOn } from '../sim/robot.js';
 import { createLimbs } from '../sim/limbs.js';
 import { createPower } from '../sim/power.js';
 import { createRunner, SQUARE } from '../logic/run.js';
-import { plan, squareOf, verdict, memoryOf, SAY } from '../logic/program.js';
+import { plan, squareOf, verdict, memoryOf, setAside, takeBack, SAY } from '../logic/program.js';
 import { createWires } from '../gfx/cable.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
 import { createLabUI } from '../ui/lab.js';
+import { createShelf } from '../ui/shelf.js';
 import { pointAt } from '../ui/hannes.js';
 import { onGrid } from './lab.js';
 
@@ -52,11 +57,12 @@ const SAYS = { slid: 'labSlid', near: 'labNear', miss: 'labMiss', wall: 'labWall
 
 /**
  * Start a lab session in the built lab. physics = the physics module (src/sim/world.js), robotData = a saved robot,
- * program = his saved program for this robot (a list of blocks), onProgram(blocks) = he changed it (save it), hannes =
- * the helper, camera, orbit = the lab's camera control, onBack() = back to the workshop.
+ * program = his saved row for this robot (a list of blocks), onProgram(blocks) = he changed it (save it), store = his
+ * shelf of programs in the save ({ shelf, bin, keep(shelf, bin) }), hannes = the helper, camera, orbit = the lab's
+ * camera control, calm() = true for calm motion, onBack() = back to the workshop.
  * Returns { enter(), leave(), frame(dt), still, busy, robotData, later(), dispose() }.
  */
-export async function createLabRun({ lab, physics, robotData, program, onProgram, hannes, camera, orbit, onBack }) {
+export async function createLabRun({ lab, physics, robotData, program, onProgram, store, hannes, camera, orbit, calm, onBack }) {
   const w = await physics.createWorld();
   w.addStatics(lab.statics);
   for (const trail of [lab.trail, lab.before, lab.miss]) trail.clear();   // (a new robot: the old one's trails and flag go)
@@ -82,6 +88,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     from: null,                      // where the running program started ({ x, z, heading }), for the plan
     warned: false,                   // Hannes said the wheels have no power (once a run)
     choosing: false,                 // he is choosing a square for the flag
+    aside: false,                    // Hreinsa put the row it swept into the shelf's bin (↶ takes it back out)
   };
   const at = { x: 0, z: 0 }, head = new Vector3(), screen = new Vector3(), spot = { x: 0, y: 0 };
 
@@ -158,16 +165,38 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   const ui = createLabUI({
     program,
     memory,
+    calm,
     /** He changed his program: keep it, and save it. */
     onChange(blocks) { state.blocks = blocks; onProgram(blocks); },
     /** He tried to add a block to a full row: Hannes says the brain remembers no more. */
     onFull: tooLong,
+    /** Hreinsa sweeps his row away: a row on no card goes into the shelf's bin (nothing he made is lost). */
+    onClear(blocks) {
+      const bin = setAside(store.shelf, store.bin, blocks);
+      state.aside = bin !== store.bin;
+      store.keep(store.shelf, bin);
+      play('whoosh', 0.6);
+    },
+    /** ↶ brought the swept row back: it leaves the bin again (if Hreinsa put it there). */
+    onUndo(blocks) {
+      if (state.aside) store.keep(store.shelf, takeBack(store.bin, blocks));
+      state.aside = false;
+      play('pop');
+    },
+    /** Forritin mín: his shelf of programs opens (a running program stops: a card may change the row). */
+    onShelf() {
+      stop();
+      guess(false);
+      shelf.open();
+    },
     onRun: run, onStop: stop, onHome: goHome, onBack, onGuess: guess,
     /** He let the flag go over screen point (x, y): plant it on the square there (off the grid: nothing). */
     onDrop(x, y) { plant(lab.squareAt(x, y, camera)); },
     /** He drags the flag over screen point (x, y) (or let go off the screen: null): light the square under it. */
     onHover(x, y) { lab.hover(x === null ? null : lab.squareAt(x, y, camera)); lab.choosing(x !== null); },
   });
+
+  const shelf = createShelf({ store, row: () => state.blocks, load: ui.load, hannes });
 
   /** Hannes: the brain remembers no more blocks (pointing at the row). */
   function tooLong() {
@@ -212,6 +241,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   function finished() {
     ui.running(false);
     const real = standingSquare(), guessed = state.flag === 'set' ? lab.flag.square : null;
+    ui.mark(real);
     const how = verdict(real, plan(state.ran, state.from), guessed, onGrid);
     /** Hannes's callout to the robot where it stopped. */
     const robot = out => toScreen(head.set(at.x, 1, at.z), out);
@@ -273,6 +303,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     lab.trail.clear();
     lab.before.clear();
     clearFlag();
+    ui.mark(standingSquare());
     play('blip');
   }
 
@@ -304,6 +335,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
       stop();
       guess(false);
       removeEventListener('pointerup', tapped);
+      shelf.close();
       ui.show(false);
       hum.set(0);
       hannes.hide();
@@ -318,6 +350,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     later: () => [],
     /** End this session for good: its robot, cables, blocks and physics world go (the lab itself stays). */
     dispose() {
+      shelf.remove();
       ui.remove();
       lights.dispose();
       disposeRobot(built.group);

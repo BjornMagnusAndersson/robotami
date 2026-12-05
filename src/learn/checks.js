@@ -32,7 +32,18 @@
                                                      all); the rest fell by the chain, or by the ball he pushed
      { check: 'restarted' }                          he pressed "start again" (the toys set out for the next try)
      { check: 'tilted' }                             on the tilt table the robot tipped over and lies still – or
-                                                     held all the way to the top (result: the notch)
+                                                     held all the way to the top (result: the notch it tipped at,
+                                                     or HELD: src/sim/tilt.js)
+     { check: 'planet', world }                      the hall pulls like `world` ('earth', 'moon', 'mars')
+     { check: 'dropped', measure }                   the drop tower's balls fell and both landed (result: which
+                                                     landed first – 'together', 'heavy', 'light' – or, measure
+                                                     'time', how long they fell in tenths of a second)
+     { check: 'weighed', world }                     the scale has settled on what it holds, on `world` (result:
+                                                     its reading)
+     { check: 'jumped', measure, upright }           the robot flew off a ramp, landed and settled (result: the
+                                                     whole squares it flew – or, measure 'landing', 'wheels' or
+                                                     'flip'); upright: only a landing on its wheels counts (one
+                                                     on its side spoils the try)
    A check hears two things: edit({ why, before, after, facts }) – the
    robot on the workbench was changed ('change'), undone ('undo') or
    put there ('show'); facts = its facts (src/workshop/facts.js) – and
@@ -53,6 +64,8 @@ import { STEP } from '../sim/world.js';
 import { otherSide } from '../workshop/edit.js';
 import { createTape, createStopwatch, stillness, shownSeconds } from '../sim/measure.js';
 import { createTiltMeter } from '../sim/tilt.js';
+import { createJump } from '../sim/jump.js';
+import { createWeigher } from '../sim/scale.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
@@ -409,7 +422,7 @@ Object.assign(CHECKS, {
 
   /**
    * On the tilt table: the robot tipped over and now lies still – or stood on it all the way to the top for a moment.
-   * result = the notch it began to tip at (src/sim/tilt.js createTiltMeter; the top notch when it held).
+   * result = the notch it began to tip at (src/sim/tilt.js createTiltMeter) – HELD, one past the top notch, when it held.
    */
   tilted: () => {
     const meter = createTiltMeter();
@@ -422,6 +435,72 @@ Object.assign(CHECKS, {
       visit() { if (!done) meter.reset(); },
       /** Done when the meter has its answer. */
       see(look) { done ||= meter.see(look) === 'done'; },
+    };
+  },
+
+  /** The gravity switch is on `world`: the hall pulls like it. */
+  planet: ({ world }) => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** Done when the look says so. */ see(look) { done ||= look.planet === world; } };
+  },
+
+  /**
+   * The drop tower let its balls go and both have landed: result = which landed first ('together' on the same step,
+   * else 'heavy' or 'light') – or, with measure 'time', how long the fall took in tenths of a second (the heavy ball's).
+   */
+  dropped: ({ measure = 'order' }) => {
+    let done = false, result = /** @type {string | number} */ ('');
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return result; },
+      /** Done on the step the second ball lands. */
+      see(look) {
+        if (done || !look.drop) return;
+        const { heavy, light } = look.drop;
+        result = measure === 'time' ? Math.round((heavy * STEP) * 10) : heavy === light ? 'together' : heavy < light ? 'heavy' : 'light';
+        done = true;
+      },
+    };
+  },
+
+  /** The scale has settled on what stands on it while the hall pulls like `world`: result = its reading (whole). */
+  weighed: ({ world }) => {
+    const weigher = createWeigher();
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return Math.round(weigher.reading); },
+      /** Done once the reading has settled on that world. */
+      see(look) {
+        weigher.see(look);
+        done ||= weigher.steady && look.planet === world;
+      },
+    };
+  },
+
+  /**
+   * The robot flew off a ramp, landed and settled: result = the whole squares from the ramp's lip to where its front came
+   * down (src/sim/jump.js)
+   * – or, with measure 'landing', 'wheels' (it settled on its wheels) or 'flip' (it went over). upright: a landing on its side doesn't
+   * count – the try is spoilt (start again: the step begins afresh).
+   */
+  jumped: ({ measure = 'squares', upright = false }) => {
+    const jump = createJump(LAYOUT.kicker.lip);
+    let done = false, spoilt = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get spoilt() { return spoilt; },
+      get result() { return measure === 'landing' ? (jump.upright ? 'wheels' : 'flip') : jump.squares; },
+      /** A new visit: no jump yet. */
+      visit() { if (!done) { jump.reset(); spoilt = false; } },
+      /** Done once a jump has settled (on its wheels, when it must be). */
+      see(look) {
+        if (done || jump.see(look) !== 'done') return;
+        if (upright && !jump.upright) spoilt = true; else done = true;
+      },
     };
   },
 

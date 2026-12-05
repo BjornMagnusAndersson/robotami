@@ -9,6 +9,8 @@
      left     ↺ a quarter turn to the left
      right    ↻ a quarter turn to the right
      say      💬 a speech bubble with one of the ready lines (SAY)
+     wait     ⏳ "bíða" – stand still 1–5 seconds (saved as the runner's
+              own wait block: 2 beats of half a second a second)
    They are saved as the runner's own blocks ({ b: 'forward', squares }
    …), so the ids and fields are the runner's: NEVER rename one.
 
@@ -24,11 +26,21 @@
    brain swapped back) is kept whole: the blocks past the memory wait,
    dimmed, and only the first ones run – nothing he made is lost.
 
+   His programs are his, not a robot's: every robot can run every one.
+   Each robot keeps the row he is building for it (`programs`, by robot
+   id, saved at every edit), and the shelf (Forritin mín) keeps the
+   programs he put on cards – at most MAX_PROGRAMS (like the garage's
+   12 robots), with a bin of the last BIN_SIZE thrown away. A row he
+   leaves (loading a card, Hreinsa) that is on no card goes to the bin:
+   nothing he made is lost. The shelf operations are pure, like the
+   garage's (src/workshop/garage.js): lists in, new lists out.
+
    plan() works out where a program should take the robot, square by
    square – the "map" the runner follows – so a test can check a real
    run against it, and the lab can tell when the robot slid off its way.
    --------------------------------------------------------------- */
 import { SQUARE } from './run.js';
+import { BIN_SIZE } from '../core/save.js';
 
 /**
  * How many blocks a robot's brain remembers (the longest row it runs), by brain part id; a robot with no brain gets
@@ -37,10 +49,17 @@ import { SQUARE } from './run.js';
  */
 export const MEMORY = { brains: { brain: 12, 'brain-super': 20 }, none: 12, top: 50 };
 export const MOST_SQUARES = 5;                  // "fram" goes 1 … 5 squares (the chooser's buttons)
+export const MOST_SECONDS = 5;                  // "bíða" waits 1 … 5 seconds (the chooser's buttons)
+export const MAX_PROGRAMS = 12;                 // programs on his shelf (Forritin mín), like the garage's 12 robots
+const BEATS = 2;                                // the runner's beats in a second of waiting (a beat is half a second: src/logic/run.js)
+const MOST_ROWS = 200;                          // the robots' rows a save keeps (one per robot: more robots than the garage holds)
 /** The ready lines of the say block, in the chooser's order (their words: T.lab.say in src/text/is.js). */
 export const SAY = ['hi', 'wow', 'yay', 'fun', 'haha', 'beep'];
 /** The picture that goes with each ready line (on the block, in the chooser and in the speech bubble). */
 export const EMOJI = { hi: '👋', wow: '🤩', yay: '🎉', fun: '😄', haha: '😂', beep: '🤖' };
+
+/** A wait block that stands still `seconds` seconds. */
+export const waitBlock = seconds => ({ b: 'wait', beats: seconds * BEATS });
 
 /** The blocks in his box (the palette), in its order: each one's key and the block it puts in his row. */
 export const PALETTE = [
@@ -48,30 +67,40 @@ export const PALETTE = [
   { key: 'left', make: () => ({ b: 'turn', dir: 'left', amount: 'quarter' }) },
   { key: 'right', make: () => ({ b: 'turn', dir: 'right', amount: 'quarter' }) },
   { key: 'say', make: () => ({ b: 'say', line: SAY[0] }) },
+  { key: 'wait', make: () => waitBlock(1) },
 ];
 
-/** Which palette key a block of his row is ('forward', 'left', 'right', 'say'), or null for one the lab doesn't have. */
+/** Which palette key a block of his row is ('forward', 'left', 'right', 'say', 'wait'), or null for one the lab doesn't have. */
 export function kindOf(block) {
   switch (block?.b) {
     case 'forward': return 'forward';
     case 'turn': return block.dir === 'left' ? 'left' : 'right';
     case 'say': return 'say';
+    case 'wait': return 'wait';
     default: return null;
   }
 }
 
+/** How many seconds a wait block waits (its beats are half seconds). */
+export const secondsOf = block => block.beats / BEATS;
+
+/** A number made whole and kept to 1 … most (not a number: 1). */
+const whole = (v, most) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(most, Math.max(1, n)) : 1;
+};
+
 /**
  * One block as the lab keeps it, or null when it isn't one of his blocks (a damaged save, a block from a newer game):
- * the number of squares made a whole number 1 … MOST_SQUARES, an unknown line the first one.
+ * the number of squares made a whole number 1 … MOST_SQUARES, a wait whole seconds 1 … MOST_SECONDS, an unknown line
+ * the first one.
  */
 function cleanBlock(d) {
   switch (kindOf(d)) {
-    case 'forward': {
-      const n = Math.round(Number(d.squares));
-      return { b: 'forward', squares: Number.isFinite(n) ? Math.min(MOST_SQUARES, Math.max(1, n)) : 1 };
-    }
+    case 'forward': return { b: 'forward', squares: whole(d.squares, MOST_SQUARES) };
     case 'left': case 'right': return { b: 'turn', dir: d.dir === 'left' ? 'left' : 'right', amount: 'quarter' };
     case 'say': return { b: 'say', line: SAY.includes(d.line) ? d.line : SAY[0] };
+    case 'wait': return waitBlock(whole(d.beats / BEATS, MOST_SECONDS));
     default: return null;
   }
 }
@@ -105,7 +134,7 @@ export function move(list, from, to) {
 /** The program without block i. */
 export const remove = (list, i) => list.filter((_, k) => k !== i);
 
-/** The program with block i changed by `patch` (a field and its new value, e.g. { squares: 3 }), kept clean. */
+/** The program with block i changed by `patch` (a field and its new value, e.g. { squares: 3 }, { beats: 4 }), kept clean. */
 export function change(list, i, patch) {
   if (i < 0 || i >= list.length) return list;
   const next = cleanBlock({ ...list[i], ...patch });
@@ -118,7 +147,7 @@ export const squareOf = (x, z) => ({ c: Math.round(x / SQUARE), r: Math.round(z 
 /**
  * Where the program should take the robot: from `start` { x, z, heading } (heading in radians, 0 = towards +Z,
  * growing to the left, as the runner counts it) the pose after every block that moves it, in order – the first
- * entry is the start itself. Only the moves count; say waits where it is.
+ * entry is the start itself. Only the moves count; say and wait stay where they are.
  * @returns {{ x: number, z: number, heading: number }[]}
  */
 export function plan(blocks, start) {
@@ -161,4 +190,114 @@ export function verdict(real, path, flag, onGrid) {
   }
   if (wall) return 'wall';
   return apart(real, want) === 0 ? 'ok' : 'drift';
+}
+
+/* ---- his programs: each robot's row, the shelf (Forritin mín) and its bin ---- */
+
+/** The lab's part of a fresh save: no rows, an empty shelf, an empty bin. @returns {GameState['lab']} */
+export const freshLab = () => ({ programs: {}, shelf: [], bin: [] });
+
+/** True when two programs are the same blocks in the same order. */
+export const sameProgram = (a, b) => a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
+
+/** The place of the card on `shelf` that holds this very program, or −1. */
+export const cardOf = (shelf, blocks) => shelf.findIndex(card => sameProgram(card.blocks, blocks));
+
+/** A card from whatever was saved: { blocks } (its blocks kept clean), or null when it isn't one. */
+const cleanCard = d => (d && typeof d === 'object' && Array.isArray(d.blocks) ? { blocks: cleanProgram(d.blocks) } : null);
+
+/** Cards from whatever was saved: only cards, at most `most`. */
+const cleanCards = (d, most) => (Array.isArray(d) ? d.map(cleanCard).filter(c => c !== null).slice(0, most) : []);
+
+/**
+ * The lab's part of a save from whatever was stored (anything): each robot's row by its id (cleanProgram), the shelf and
+ * the bin. A save from before the shelf has none: its robots' rows (the ones with blocks, each once) go onto the shelf,
+ * so a program he made for one robot is there for all of them – all of them, even past MAX_PROGRAMS (nothing he made is
+ * lost; only saving a new card stops at the limit).
+ * @returns {GameState['lab']}
+ */
+export function cleanLab(d) {
+  const lab = freshLab();
+  if (!d || typeof d !== 'object') return lab;
+  if (d.programs && typeof d.programs === 'object' && !Array.isArray(d.programs)) {
+    for (const [id, list] of Object.entries(d.programs).slice(0, MOST_ROWS)) if (/^[\w-]{1,40}$/.test(id)) lab.programs[id] = cleanProgram(list);
+  }
+  if (Array.isArray(d.shelf)) lab.shelf = cleanCards(d.shelf, MOST_ROWS);
+  else for (const blocks of Object.values(lab.programs)) if (blocks.length && cardOf(lab.shelf, blocks) < 0) lab.shelf.push({ blocks });
+  lab.bin = cleanCards(d.bin, BIN_SIZE);
+  return lab;
+}
+
+/**
+ * Put program `blocks` on a new card at the end of the shelf. Returns { shelf, at } (at = its card's place) – the same
+ * shelf when a card holds it already (`at` that card) – or { why }: 'empty' (no blocks to keep), 'full' (MAX_PROGRAMS).
+ * @param {ProgramCard[]} shelf
+ * @param {Block[]} blocks
+ * @returns {{ shelf?: ProgramCard[], at?: number, why?: 'empty' | 'full' }}
+ */
+export function saveCard(shelf, blocks) {
+  if (!blocks.length) return { why: 'empty' };
+  const had = cardOf(shelf, blocks);
+  if (had >= 0) return { shelf, at: had };
+  if (shelf.length >= MAX_PROGRAMS) return { why: 'full' };
+  return { shelf: [...shelf, { blocks: [...blocks] }], at: shelf.length };
+}
+
+/**
+ * A copy of card i, right after it. Returns { shelf, at } (at = the copy's place) or { why: 'full' }.
+ * @param {ProgramCard[]} shelf
+ * @param {number} i
+ * @returns {{ shelf?: ProgramCard[], at?: number, why?: 'full' }}
+ */
+export function copyCard(shelf, i) {
+  if (!shelf[i]) return { shelf, at: i };
+  if (shelf.length >= MAX_PROGRAMS) return { why: 'full' };
+  return { shelf: [...shelf.slice(0, i + 1), { blocks: [...shelf[i].blocks] }, ...shelf.slice(i + 1)], at: i + 1 };
+}
+
+/**
+ * The bin with program `blocks` put in it (newest first; only the last BIN_SIZE stay) – unless it has no blocks, a card on
+ * `shelf` holds it, or it is the bin's newest already: then the same bin. The row he leaves goes here.
+ * @param {ProgramCard[]} shelf
+ * @param {ProgramCard[]} bin
+ * @param {Block[]} blocks
+ */
+export function setAside(shelf, bin, blocks) {
+  if (!blocks.length || cardOf(shelf, blocks) >= 0 || (bin[0] && sameProgram(bin[0].blocks, blocks))) return bin;
+  return [{ blocks: [...blocks] }, ...bin].slice(0, BIN_SIZE);
+}
+
+/**
+ * Throw card i into the bin (newest first; only the last BIN_SIZE stay). Returns { shelf, bin }.
+ * @param {ProgramCard[]} shelf
+ * @param {ProgramCard[]} bin
+ * @param {number} i
+ */
+export function throwCard(shelf, bin, i) {
+  if (!shelf[i]) return { shelf, bin };
+  return { shelf: shelf.filter((_, k) => k !== i), bin: [shelf[i], ...bin].slice(0, BIN_SIZE) };
+}
+
+/**
+ * Fetch program j back from the bin onto the end of the shelf. Returns { shelf, bin, at } (at = its card's place; a card
+ * that holds it already: that one, and it leaves the bin) – or { why: 'full' }.
+ * @param {ProgramCard[]} shelf
+ * @param {ProgramCard[]} bin
+ * @param {number} j
+ * @returns {{ shelf?: ProgramCard[], bin?: ProgramCard[], at?: number, why?: 'full' }}
+ */
+export function restoreCard(shelf, bin, j) {
+  if (!bin[j]) return { shelf, bin, at: -1 };
+  const saved = saveCard(shelf, bin[j].blocks);
+  return saved.why ? { why: 'full' } : { shelf: saved.shelf, bin: bin.filter((_, k) => k !== j), at: saved.at };
+}
+
+/**
+ * Take program `blocks` back out of the bin (the newest one with these blocks) – he undid the Hreinsa that put it there.
+ * @param {ProgramCard[]} bin
+ * @param {Block[]} blocks
+ */
+export function takeBack(bin, blocks) {
+  const j = bin.findIndex(card => sameProgram(card.blocks, blocks));
+  return j < 0 ? bin : bin.filter((_, k) => k !== j);
 }
