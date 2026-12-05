@@ -19,9 +19,10 @@
 }
 #measure .m-kit button[hidden] { display: none; }
 
-/* the flag to drag onto the floor: big, gold, calling; while it is dragged the button rests (the flag is in the hall) */
+/* the flag to drag onto the floor: big, gold, calling, where the kit is (above the arrows – the floor ahead stays free
+   to put it on); while it is dragged the button rests (the flag is in the hall) */
 #flagTool {
-  position: absolute; left: 50%; top: var(--m-top); width: 132px; height: 132px; min-width: 0; min-height: 0; padding: 0; margin-left: -66px;
+  position: absolute; left: var(--edge); bottom: calc(var(--low) + 3 * var(--key) + 16px + 22px); width: 132px; height: 132px; min-width: 0; min-height: 0; padding: 0;
   display: grid; place-items: center; border-radius: 50%; color: var(--gold); border: 3px solid var(--gold);
   background: rgba(60, 44, 8, .88) repeating-linear-gradient(0deg, rgba(255, 194, 71, .08) 0 1px, transparent 1px 4px);
   animation: flag-call 1.3s ease-in-out infinite; transition: opacity .15s ease, transform .1s ease;
@@ -83,7 +84,7 @@
 @media (max-height: 560px) {
   #measure { --m-top: calc(max(12px, env(safe-area-inset-top)) + 76px); }
   #measure .m-clock { width: 104px; height: 104px; }
-  #flagTool { width: 96px; height: 96px; margin-left: -48px; }
+  #flagTool { width: 96px; height: 96px; }
   #flagTool .icon { width: 60px; height: 60px; }
   #measure .m-tape b { font-size: 40px; }
   #measure .m-tape span { font-size: 22px; }

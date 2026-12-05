@@ -35,6 +35,7 @@ import { createTape, createStopwatch, frontOf, shownSeconds, SQUARE } from '../s
 import { play, NOTES } from '../core/sound.js';
 
 const TAPE = { width: 0.85, thick: 0.05, aside: 0.9, speed: 6, slowest: 3, zip: 0.35 };   // the tape: units wide, thick; how far beside the robot; unrolls at units/s, at most seconds; zips back in seconds
+const CASE = 1.3;                        // the tape case's size (its shape is drawn for 1; the robot is ~6 units wide)
 const DROP = 0.35;                       // seconds the tape case takes to drop in
 const SCALE = [NOTES.C5, NOTES.D5, NOTES.E5, NOTES.F5, NOTES.G5, NOTES.A5, NOTES.B5, NOTES.C6];   // the notes the squares count up on
 const RING = 10;                         // seconds once round the stopwatch's face
@@ -148,6 +149,7 @@ function tapeCase() {
   g.add(at(roundBox(0.5, 0.24, 0.5, gem('ruby'), 0.09, 2), -0.5, 1.72, 0));
   g.add(at(roundBox(0.12, 0.9, 0.62, metal('chrome'), 0.05, 2), -1.6, 0.95, 0));
   g.add(at(roundBox(0.1, 0.22, 0.86, rubber(), 0.04, 2), -0.04, 0.16, 0));
+  g.scale.setScalar(CASE);
   return g;
 }
 

@@ -3,7 +3,7 @@
    The measuring tools on the screen in the test hall (their toys in
    the hall: src/scenes/measure.js; styles: measure.css):
    - the flag button: while a lesson asks where the robot will stop,
-     a big glowing flag at the top. He drags it onto the floor (it
+     a big glowing flag above the arrows. He drags it onto the floor (it
      floats above his finger, so he sees where it goes) – or taps it
      and then taps the floor.
    - the readout, top middle: the tape's count (an icon, the number,
