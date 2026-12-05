@@ -6,6 +6,7 @@
    size [w, h, d] = the box x ∈ ±w/2, y ∈ [0, h], z ∈ ±d/2 that holds the whole part with its moving pieces at rest. */
 import { Box3, Euler, Matrix4, Quaternion, Raycaster, Vector3 } from 'three/webgpu';
 import { buildRobot } from '../src/parts/build.js';
+import { glandsOf } from '../src/parts/registry.js';
 import { lookOf } from '../src/gfx/paint.js';
 import { createWorld, STEP } from '../src/sim/world.js';
 import { addRobot, reachBelow } from '../src/sim/robot.js';
@@ -53,13 +54,19 @@ export function socketFindings(def) {
 }
 
 /**
- * Ports: the power port and its twin (if any) each lie on the part's visible surface – the tip of a gland, or a face
- * the cable plugs straight into – and nothing of the part stands right in front of one (the plug goes there).
+ * Ports: the power port and its twins (if any) each lie on the part's visible surface – the tip of a gland, or a face
+ * the cable plugs straight into – and nothing of the part stands right in front of one (the plug goes there). A gland
+ * facing one side (left or right) has a twin facing the other: Spegla puts the part on the robot's other side as its
+ * mirror image, and that needs the mirror gland, or its cable leaves where this one's never would (into a wheel, down).
  */
 export function portFindings(def) {
   if (!def.port) return [];
-  const mesh = meshOf(def), ray = new Raycaster(), out = [];
-  for (const [name, { pos, dir }] of [['port', { pos: def.port, dir: def.portDir }], ...(def.twinPort ? [['twinPort', def.twinPort]] : [])]) {
+  const mesh = meshOf(def), ray = new Raycaster(), out = [], glands = glandsOf(def);
+  for (const [i, { pos, dir }] of glands.entries()) {
+    const name = i ? `twinPorts[${i - 1}]` : 'port';
+    if (!glands.some(g => Math.hypot(g.dir[0] + dir[0], g.dir[1] - dir[1], g.dir[2] - dir[2]) < 0.5)) {   // (back or up: its own mirror)
+      out.push(`${def.id} ${name}: faces ${dir[0] > 0 ? 'left' : 'right'} with no twin facing ${dir[0] > 0 ? 'right' : 'left'} (its mirror image on the other side needs one)`);
+    }
     const at = new Vector3(...pos), way = new Vector3(...dir);
     ray.set(at.clone().addScaledVector(way, 0.5), way.clone().negate());
     ray.far = 1;

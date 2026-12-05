@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three/webgpu';
 import { PARTS } from '../../src/parts/index.js';
+import { glandsOf } from '../../src/parts/registry.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { needsPower, poweredParts } from '../../src/sim/power.js';
@@ -229,9 +230,9 @@ test('the cranes he might build (192: both cars, both servos, both ears, every t
 
 test('a servo turned any way on a side takes its cable in the gland facing up or back – never down into the car (B-055)', () => {
   for (const { label, data } of craneFamily()) {
-    const servo = buildRobot(data, () => {}).parts.find(p => p.n === 4), { port, portDir, twinPort } = servo.def;
+    const servo = buildRobot(data, () => {}).parts.find(p => p.n === 4);
     // one of its two glands: its port, or its twin on the servo's other side
-    const glands = [{ pos: port, dir: portDir }, twinPort].map(g => ({ pos: new Vector3(...g.pos).applyMatrix4(servo.matrix), dir: new Vector3(...g.dir).transformDirection(servo.matrix) }));
+    const glands = glandsOf(servo.def).map(g => ({ pos: new Vector3(...g.pos).applyMatrix4(servo.matrix), dir: new Vector3(...g.dir).transformDirection(servo.matrix) }));
     assert.ok(glands.some(g => g.pos.distanceTo(servo.port.pos) < 1e-9 && g.dir.distanceTo(servo.port.dir) < 1e-9), `${label}: a gland`);
     assert.ok(servo.port.dir.y > -1e-9, `${label}: the cable leaves up or sideways, not down (${servo.port.dir.toArray().map(v => v.toFixed(2))})`);
     if (Math.abs(servo.port.dir.y) < 1e-9) assert.ok(servo.port.dir.z < -0.99, `${label}: side by side, the one at the back`);
@@ -251,6 +252,38 @@ test("a lamp, booster, bubble blower, spinner, gripper or servo on the 3-wheeler
     const found = [...cableFindings(built), ...tidyFindings(built)].filter(f => f.includes('→4'));
     if (found.length) bad.push(`${part} on the ${side}, turn ${turn}: ${found.join('; ')}`);
   }
+  assert.deepEqual(bad, []);
+});
+
+test("a part on the 3-wheeler's right side takes the mirror image of the gland its twin on the left takes: Spegla mirrors its cable too (B-062)", () => {
+  // the claw on the right at turn 0 (the default, and what Spegla gives from one on the left) had its back gland facing
+  // the tyre and its one side gland facing down, so its cable ran through the wheel; the eye screen grazed it. 15 of
+  // these 76 placements took a gland that wasn't the mirror image of the left one's; now a gland facing one side has a
+  // twin facing the other
+  const robot = (part, side, turn) => ({ id: 's', v: 1, name: '', parts: [{ n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+    { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 }, { n: 4, part, on: [1, side], turn }], wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }] });
+  /** The way the cable leaves part n of a built robot, with left and right swapped when `mirror`. */
+  const way = (built, n, mirror = false) => built.parts.find(p => p.n === n).port.dir.toArray().map((v, i) => Math.round(i === 0 && mirror ? -v : v) + 0);
+  const bad = [];
+  for (const def of PARTS.all().filter(d => d.port && d.family !== 'chassis' && d.power !== 'source')) for (let turn = 0; turn < 4; turn++) {
+    const right = buildRobot(robot(def.id, 'right', turn), () => {}), left = buildRobot(robot(def.id, 'left', (4 - turn) % 4), () => {});
+    if (way(right, 4).join() !== way(left, 4, true).join()) bad.push(`${def.id}, turn ${turn}: ${way(right, 4)} on the right, ${way(left, 4)} on the left`);
+    if (['claw', 'eye-screen'].includes(def.id)) {
+      // (the eye screen at turn 1 takes the right gland, its front, but the router still winds its cable round the brain)
+      const found = [...cableFindings(right), ...(turn === 0 ? tidyFindings(right) : [])].filter(f => f.includes('→4'));
+      if (found.length) bad.push(`${def.id} on the right, turn ${turn}: ${found.join('; ')}`);
+    }
+  }
+  // Spegla on a claw on the left: the copy on the right is its mirror image, cable and all
+  const spegla = mirrorPart(robot('claw', 'left', 0), 4), built = buildRobot(spegla.robot, () => {});
+  assert.deepEqual(spegla.robot.parts.at(-1), { n: 5, part: 'claw', on: [1, 'right'], turn: 0 });
+  assert.deepEqual(way(built, 5), way(built, 4, true), 'the copy takes the mirror gland');
+  assert.deepEqual(way(built, 5), [0, 1, 0], 'facing up, not into the tyre');
+  assert.deepEqual([...cableFindings(built), ...tidyFindings(built)], []);
+  // and the starter's arm mirrored to the brain's other ear: both claws take their cables at the back
+  const arms = buildRobot(mirrorPart(starterRobot(), 4).robot, () => {});
+  assert.deepEqual(arms.parts.filter(p => p.def.id === 'claw').map(p => way(arms, p.n)), [[0, 0, -1], [0, 0, -1]]);
+  assert.deepEqual(cableFindings(arms), []);
   assert.deepEqual(bad, []);
 });
 
@@ -286,7 +319,8 @@ test('weird robots (50 fuzzed): cables mostly tidy', () => {
     robots += found.length > 0;
   }
   console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
-  // measured 16 on 8 once a part takes its cable in a gland it can run straight out of (B-059): cables that ran into a
+  // measured 16 on 7 once a gland facing one side has a twin facing the other and a cable never starts in a no-go place
+  // (B-062); 16 on 8 once a part takes its cable in a gland it can run straight out of (B-059): cables that ran into a
   // part right in front of their port were left out of this count – now they have a way, a few of them long (all
   // findings counted, covered ports too: 28 → 18; cables through a part 31 → 18); 14 on 7 once every powered part has a second gland and takes its cable in the one facing up (wheels, tools,
   // lights, batteries: none leaves down any more); 16 on 7 once servos have a gland on each side and a step's gap between shapes costs as air (B-055: other

@@ -24,7 +24,7 @@
    is built.
    --------------------------------------------------------------- */
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import { PARTS } from './registry.js';
+import { PARTS, glandsOf } from './registry.js';
 import { onSocket, spacerOf } from './seat.js';
 import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
 
@@ -106,18 +106,19 @@ export function cleanRobot(r, report) {
 }
 
 // the way a cable likes to leave a part: up – from a part that uses power also a little to the back, towards the
-// battery that mostly sits there; a power source's cables go every way, so of two level ports it keeps its own
+// battery that mostly sits there; a power source's cables go every way, so of level ports it keeps its own
 const CABLE_SIDE = { in: new Vector3(0, 1, -0.5), out: new Vector3(0, 1, 0) };
 
 /**
  * Where the power port of a part placed by `matrix` is, in robot space: { pos, dir } (dir: the way its cable leaves),
- * or null for a part without one. A part with a twin port (a second gland facing another way: a servo's on its other
- * side, a wheel hub's at its front, a battery box's end terminal) takes its cable in a gland it can run straight out
- * of – `blocked` ({ pos, dir } → true) says when a part stands right in front of one (a car's own wheel behind a lamp
+ * or null for a part without one. A part with twin ports (more glands, each facing another way: a servo's on its
+ * other side, a wheel hub's at its front, a claw's on both sides of its palm) takes its cable in a gland it can run
+ * straight out of – `blocked` ({ pos, dir } → true) says when a part stands right in front of one (a car's own wheel behind a lamp
  * on its side) – that doesn't face down, and of those in the one that faces up the most (when there is none: of them
  * all); side by side, a part's the one at the back, a battery's its own port (CABLE_SIDE). So whichever way it is
  * turned on a side its cable never leaves straight down into what it sits on or the floor, nor straight into a
- * neighbour. Without a twin it is its one port.
+ * neighbour. A gland facing one side has a twin facing the other, so its mirror image (Spegla) has the mirror gland.
+ * Without a twin it is its one port.
  * @param {PartDef} def
  * @param {Matrix4} matrix
  * @param {(end: { pos: Vector3, dir: Vector3 }) => boolean} blocked
@@ -125,7 +126,7 @@ const CABLE_SIDE = { in: new Vector3(0, 1, -0.5), out: new Vector3(0, 1, 0) };
 export function portAt(def, matrix, blocked) {
   if (!def.port) return null;
   const side = CABLE_SIDE[def.power === 'source' ? 'out' : 'in'];
-  const glands = [{ pos: def.port, dir: def.portDir }, ...(def.twinPort ? [def.twinPort] : [])].map(({ pos, dir }) => ({
+  const glands = glandsOf(def).map(({ pos, dir }) => ({
     pos: new Vector3(...pos).applyMatrix4(matrix), dir: new Vector3(...dir).transformDirection(matrix),
   }));
   if (glands.length === 1) return glands[0];

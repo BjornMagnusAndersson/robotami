@@ -11,7 +11,7 @@
    two part there like the arms of a Y.
    A cable runs from the source's gold port to the powered part's port.
    Each port says which way the cable leaves it (portDir; a part with
-   two glands takes it in one its plug fits in, facing up or back: see
+   more glands takes it in one its plug fits in, facing up or back: see
    robot.js portAt). If the
    two ends sit on different moving pieces (the claw on a servo arm),
    the cable crosses every joint in between at the joint's pivot, on
@@ -164,9 +164,13 @@ export function insideRobot(built, point, pad = 0) {
 
 /**
  * True when a cable can't run straight out of a port (`end`: { pos, dir }) of a built robot: where it starts to bend,
- * just past its plug, it would lie in a part or closer to one than its own thickness – a part stands right in front.
+ * just past its plug, it would lie in a part or closer to one than its own thickness – a part stands right in front –
+ * or in a no-go place (a brain's face, a tool's working end: noGoZones).
  */
-export const leadBlocked = (built, end) => insideRobot(built, end.pos.clone().addScaledVector(end.dir, LEADS.plug), RADIUS);
+export function leadBlocked(built, end) {
+  const lead = end.pos.clone().addScaledVector(end.dir, LEADS.plug);
+  return insideRobot(built, lead, RADIUS) || noGoZones(built).some(z => within(z, lead, RADIUS));
+}
 
 /**
  * The smallest (distance from a shape − the room kept off it) over a list of shapes, but no more than `limit`. With

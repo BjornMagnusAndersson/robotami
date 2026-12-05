@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3, Quaternion, Euler } from 'three/webgpu';
 import { PARTS } from '../../src/parts/index.js';
-import { partProblems } from '../../src/parts/registry.js';
+import { partProblems, glandsOf } from '../../src/parts/registry.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { leadBlocked } from '../../src/parts/wires.js';
 import { lookOf } from '../../src/gfx/paint.js';
@@ -85,7 +85,7 @@ test('every part with a power port, turned any way on any side, takes its cable 
   const hosts = [['chassis-plate', ['top', 'bottom-front', 'front', 'back', 'left', 'right']], ['servo-disk', ['horn']]];
   // a chassis is a robot's body: it has its port on its top and only ever hangs upside down in a weird build
   for (const def of parts.filter(d => d.port && d.family !== 'chassis')) {
-    const glands = [{ pos: def.port, dir: def.portDir }, ...(def.twinPort ? [def.twinPort] : [])];
+    const glands = glandsOf(def);
     for (const [host, sockets] of hosts) for (const socket of sockets) for (const turn of [0, 1, 2, 3]) {
       const robot = { id: 'p', v: 1, name: '', parts: [{ n: 1, part: host }, { n: 2, part: def.id, on: [1, socket], turn }], wires: [] };
       const built = buildRobot(robot, () => {}), placed = built.parts.find(p => p.n === 2), where = `${def.id} on ${host} ${socket}, turn ${turn}`;

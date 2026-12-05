@@ -92,7 +92,7 @@ type PartSpec = {
   level?: number; draw?: number; paint: Paint; stripeZones?: unknown[];
   capacity?: number; energy?: number; refill?: number; light?: boolean; ports?: number;
   sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
-  port?: Vec3; portDir?: Vec3; twinPort?: { pos: Vec3; dir: Vec3 }; sparkPoint?: Vec3; smokePoint?: Vec3;
+  port?: Vec3; portDir?: Vec3; twinPorts?: { pos: Vec3; dir: Vec3 }[]; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
   mows?: { link: string; r: number };
   keepClear?: Collider[];
