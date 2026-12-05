@@ -131,7 +131,7 @@ export function createShelf({ store, row, load, hannes }) {
     panel.classList.toggle('ps-hasGold', gold >= 0 && view === 'shelf');
     if (view === 'shelf') {
       body.innerHTML = `<div class="gr-cards"><button class="gr-card gr-new ps-save" data-save>
-          <i class="ps-pic">${now.length ? pathPicture(now) : ''}${icon('plus')}</i><b>${T.lab.save}</b></button>
+          <i class="ps-pic">${now.length ? `${pathPicture(now)}<span class="ps-plus">${icon('plus')}</span>` : icon('plus')}</i><b>${T.lab.save}</b></button>
         ${shelf.map((card, i) => cardHtml(card, 'i', i, i === gold)).join('')}</div>`;
     } else {
       body.innerHTML = bin.length ? `<p class="gr-hint">${T.lab.binTip}</p><div class="gr-cards">${bin.map((card, j) => cardHtml(card, 'bin', j)).join('')}</div>`

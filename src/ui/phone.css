@@ -494,7 +494,8 @@
   #shelf .gr-cards { gap: 12px 8px; }
   #shelf .ps-card, #shelf .ps-save { padding: 5px 5px 7px; }
   #shelf .ps-save .gr-ico { width: 48px; height: 48px; }
-  #shelf .ps-save .ps-path + .gr-ico { width: 34px; height: 34px; padding: 5px; }
+  #shelf .ps-plus { width: 34px; height: 34px; }
+  #shelf .ps-plus .gr-ico { width: 24px; height: 24px; }
   #shelf .ps-save b { font-size: 17px; }
   .ps-binOpen b { min-width: 28px; height: 28px; font-size: 18px; line-height: 28px; top: -8px; right: -8px; }
   .ps-dots i { width: 7px; height: 7px; }
@@ -513,6 +514,7 @@
   #lab .lb-corner { top: calc(var(--top) + 156px); }
   #labClear { bottom: calc(var(--low) + var(--lslot) + 136px); }
   #shelf { inset: calc(var(--top) + 156px) var(--edge) var(--low); width: auto; }
+  #shelf .ps-title .gr-ico { display: none; }                /* (the words fit beside the count) */
 }
 @media (orientation: landscape) and (max-height: 500px) {
   :root { --lab-room: .3; --lab-left: .32; }

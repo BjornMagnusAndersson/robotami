@@ -251,10 +251,11 @@ body[data-shelf] #lab :is(#labBox, .lb-corner, #labClear, #labFlag) { visibility
 #shelf .ps-save { height: auto; grid-template-rows: auto auto; align-items: center; gap: 4px; padding: 7px 7px 6px; border-color: var(--gold); background: rgba(255, 194, 71, .08); }
 #shelf .ps-save .ps-path { opacity: .75; }
 #shelf .ps-save .gr-ico { width: 64px; height: 64px; color: var(--gold); filter: drop-shadow(0 0 8px rgba(255, 194, 71, .8)); }
-#shelf .ps-save .ps-path + .gr-ico {
-  place-self: start end; width: 44px; height: 44px; margin: -6px; padding: 7px; border-radius: 50%; color: #1b1203; filter: none;
+#shelf .ps-plus {
+  position: relative; place-self: start end; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px; border-radius: 50%; color: #1b1203;   /* (over the faded picture: it makes a layer of its own) */
   background: radial-gradient(circle at 40% 35%, #ffe7a6, var(--gold) 60%); box-shadow: 0 0 14px rgba(255, 194, 71, .8);
 }
+#shelf .ps-plus .gr-ico { width: 30px; height: 30px; color: inherit; filter: none; }
 #shelf .ps-save b { color: var(--gold); font-size: 21px; line-height: 1; }
 #shelf .lb-new { animation: lb-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
 #shelf .ps-shine { animation: ps-shine .5s ease 2; }
