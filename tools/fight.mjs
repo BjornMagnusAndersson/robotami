@@ -5,9 +5,10 @@
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
    the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
    (src/arena/brain.js STYLES; the first robot is 'his' unless told). 'name~part' is that robot without that part
-   (e.g. krabbi~claw: Krabbi with no claw). --log=seed prints that bout step by step.
+   (e.g. krabbi~claw: Krabbi with no claw), 'name@source' that robot on another power source (e.g. flippi@power-pack).
+   --log=seed prints that bout step by step.
    Also used by tools/test/fight.test.mjs (runBout, describe, robotByName, toolWorth). */
-import '../src/parts/index.js';
+import { PARTS } from '../src/parts/index.js';
 import * as physics from '../src/sim/world.js';
 import { buildRobot } from '../src/parts/build.js';
 import { starterRobot } from '../src/parts/starter.js';
@@ -30,8 +31,15 @@ export function without(data, part) {
   return { ...data, parts: data.parts.filter(p => !gone.has(p.n)), wires: data.wires.filter(w => !gone.has(w.from) && !gone.has(w.to)) };
 }
 
-/** A robot's saved data and its brain style by name (see the top of this file; 'name~part' = that robot without that part). */
+/**
+ * A robot's saved data and its brain style by name (see the top of this file; 'name~part' = that robot without that
+ * part, 'name@source' = that robot with its power sources swapped for that one).
+ */
 export function robotByName(name) {
+  if (name.includes('@')) {
+    const [base, source] = name.split('@'), r = robotByName(base);
+    return { ...r, data: { ...r.data, parts: r.data.parts.map(p => (PARTS.get(p.part)?.power === 'source' ? { ...p, part: source } : p)) } };
+  }
   if (name.includes('~')) {
     const [base, part] = name.split('~'), r = robotByName(base);
     return { ...r, data: without(r.data, part) };
@@ -76,6 +84,7 @@ export function describe(e, names) {
     case 'tool': return `${t} hits with its ${e.tool} (part ${e.on}, force ${e.force})`;
     case 'fx': return `${t} ${e.on ? FX_ON[e.fx] : FX_OFF[e.fx] ?? `${e.fx} over`}${e.piece ? ` [${e.piece}]` : ''}${e.why ? ` (${e.why})` : ''}`;
     case 'horn': return `${t} honks`;
+    case 'help': return `${t} (help) ${e.what === 'flip' ? 'nearly over' : 'nearly up'} (up ${e.up}): a nudge of ${e.extra} rad/s`;
     case 'won': return `${t} WINS (${e.how})`;
     default: return `${t} ${JSON.stringify(e)}`;
   }

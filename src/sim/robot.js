@@ -49,7 +49,8 @@
    (a booster while it blows; a bubble blower blows all the time).
    Flying: lift(speed) throws the whole robot upwards (the test hall's
    geysir), and clearance() tells how high it is over whatever is
-   under it (to notice a big jump).
+   under it (to notice a big jump); tumble(axis, rate, about) turns
+   it a little faster as one piece (a fight's helps).
    Leaning: tilt() tells how upright it stands on the ground under it
    (the test hall warns when it leans far over).
    Coasting: coast(true) makes the wheel motors let go, like a clutch,
@@ -341,6 +342,13 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   }
   remember(); poses.settle();
 
+  /** True when a piece is still on the robot: no joint between it and the main body has come off (shed). */
+  function attached(e) {
+    for (let x = e; x.b.joint; x = byKey.get(x.b.parent)) if (!x.joint) return false;
+    return true;
+  }
+  const middle = new Vector3();                     // reused by tumble()
+
   const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by overGround()
   const pose = new Matrix4(), placed = new Matrix4(), spot = new Vector3(), turned = new Quaternion();   // reused by overGround()
   /**
@@ -445,6 +453,35 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       for (const { body } of list) {
         const v = body.linvel();
         body.setLinvel({ x: v.x, y: speed, z: v.z }, true);
+      }
+    },
+
+    /**
+     * Turn the whole robot a little faster about a line through point `about` (its middle of mass when not given; an
+     * edge it rests on, so it rolls over that): every piece still on it gets `rate` radians per second more spin about
+     * `axis` (a unit vector) and the speed that goes with it, as if the robot were one piece – so it stays together (a
+     * fight's helps, src/arena/help.js). Pieces knocked off don't turn with it.
+     * @param {{ x: number, y: number, z: number }} axis
+     * @param {number} rate
+     * @param {{ x: number, y: number, z: number }} [about]
+     */
+    tumble(axis, rate, about) {
+      const on = list.filter(attached);
+      if (about) middle.copy(about);
+      else {
+        let mass = 0;
+        middle.set(0, 0, 0);
+        for (const { body } of on) {
+          const p = body.worldCom(), m = body.mass();
+          middle.x += p.x * m; middle.y += p.y * m; middle.z += p.z * m; mass += m;
+        }
+        middle.divideScalar(mass || 1);
+      }
+      for (const { body } of on) {
+        const p = body.worldCom(), v = body.linvel(), s = body.angvel();
+        const rx = p.x - middle.x, ry = p.y - middle.y, rz = p.z - middle.z;     // (its speed grows by rate · axis × r)
+        body.setLinvel({ x: v.x + rate * (axis.y * rz - axis.z * ry), y: v.y + rate * (axis.z * rx - axis.x * rz), z: v.z + rate * (axis.x * ry - axis.y * rx) }, true);
+        body.setAngvel({ x: s.x + rate * axis.x, y: s.y + rate * axis.y, z: s.z + rate * axis.z }, true);
       }
     },
 

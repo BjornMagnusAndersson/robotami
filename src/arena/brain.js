@@ -21,7 +21,7 @@
    Reflexes come first and are never scored:
      dizzy    it can't think: it keeps doing what it did
      rest     its motors are hot: they let go, so it waits
-     right    on its side or back: pumps its arm and rocks to get up
+     right    on its side or back: pushes itself up with its arms
      unstick  wheels turning but going nowhere: back off and turn
      break    touching it, and it gets no nearer an edge: after a
               while (its patience) back off and come again from the
@@ -71,7 +71,10 @@ const STUCK = { ticks: 50, speed: 0.8, back: 36 };   // wheels driven, slower th
 // for this many more
 const BREAK = { gain: 1.2, back: 30, side: 75 };
 const WRIGGLE = { up: 0.88, ticks: 28, pump: 8 };   // tipped this far (its up) against it, or lifted or grabbed: back off, turning, this many steps, the arm pumping
-const RIGHT = { pump: 30, rock: 24 };               // getting up: the arm goes up and down every this many steps, the wheels rock every this many
+// getting up: every arm swings all the way down, waits `hold` steps there, all the way up, waits, and so on – but goes
+// on pushing at an end as long as it still lifts the robot (its up grows by `rising` in `hold` steps), for at most
+// `most` steps
+const RIGHT = { hold: 12, rising: 0.01, most: 90 };
 
 /**
  * What a robot looks like to its own brain at one step (src/arena/bout.js writes it): where it stands (x, z), the way it
@@ -183,6 +186,23 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     return order;
   }
 
+  let way = -1, wait = -1, best = 0;                 // getting up: where its arms go now (1 up, −1 down), there since, how upright it got there
+  /**
+   * On its side or back: swing every arm it has (servo arms, claws on arms, a flipper plate, tentacles) all the way down
+   * and up again, waiting a moment at each end – and pushing on while that lifts it: the arms push it off the canvas
+   * (src/arena/help.js helps when it is nearly up). With nothing to push with it can only wait (the count).
+   */
+  function getUp(tick) {
+    const arm = mine.arms.find(a => a.lifts);
+    if (!arm) return;
+    const j = m.me.arms[arm.index], there = way > 0 ? j.at <= 0.02 : j.at >= Math.min(j.floor, j.span) - 0.02;
+    if (there && wait < 0) { wait = tick; best = m.me.up; }
+    // (at an end it waits a moment – and on, as long as the push still lifts it: it doesn't let go of what works)
+    if (wait >= 0 && m.me.up > best + RIGHT.rising && tick - wait < RIGHT.most) { best = m.me.up; wait = tick; }
+    if (wait >= 0 && tick - wait >= RIGHT.hold) { way = -way; wait = -1; }
+    order.servo = -1; order.arm = way;
+  }
+
   /** Swing the first lifting arm up and down (getting up, wriggling free): up for `every` steps, down for as many. */
   function pump(tick, every) {
     const arm = mine.arms.find(a => a.lifts);
@@ -217,9 +237,8 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       const old = m.foe;
 
       if (me.fx.hot) return reflexed('rest');                          // the wheels let go: it can only wait
-      if (me.fx.flipped) {                                             // on its side or back: arm up and down, rocking
-        pump(tick, RIGHT.pump);
-        order.forward = Math.floor(tick / RIGHT.rock) % 2 ? -1 : 1;
+      if (me.fx.flipped) {                                             // on its side or back: push itself over with its arms
+        getUp(tick);
         return reflexed('right');
       }
       // stuck: told to drive, going nowhere, not against the other robot – back off, turning

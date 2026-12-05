@@ -50,9 +50,10 @@ const BAIT = { closing: 3, far: 16, near: 5.5, lead: 0.25, side: 6, ticks: 40 };
 // comes down first), closes within `close` of it, squeezes for `squeeze` steps, lifts by `lift` (radians) once it holds,
 // swings it round until it is within `swing` radians of straight on to the edge, and gives up after `give` steps
 const GRAB = { open: 7, low: 1.5, close: 0.35, squeeze: 45, lift: 0.45, swing: 0.5, give: 420 };
-// a flip: the plate goes down within `lower` units (a ramp in front of it), fires once the other robot is on it (in the
-// plate's hit zone), re-arms for `rearm` steps, at most `shots` times, and it gives up after `give` steps
-const FLIP = { lower: 14, rearm: 60, shots: 3, give: 420 };
+// a flip: the plate goes down within `lower` units (a ramp to the floor in front of it), fires once the other robot has
+// driven up onto it (within `on` units of the plate's middle), re-arms for `rearm` steps, at most `shots` times, and it
+// gives up after `give` steps
+const FLIP = { lower: 14, on: 0.5, rearm: 60, shots: 3, give: 420 };
 // a spinner pass: aim `side` units beside it; after a hit back off for `away` steps – only with `room` units behind it
 // and the other robot not coming on (else it keeps pressing, the rotor on it); done after `passes`, gives up after `give`
 const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
@@ -259,7 +260,7 @@ export const TACTICS = [
       if (!plan.busy) { armTo(m, flipper.servo, 0); return; }
       if (!plan.lowered) { plan.lowered = true; m.note({ kind: 'tell', what: 'plate' }); }
       armTo(m, flipper.servo, j.floor);
-      if (j.at >= j.floor * 0.8 && tool.gap < flipper.zone.r) {
+      if (j.at >= j.floor * 0.8 && tool.gap < FLIP.on) {
         plan.fired = tick; plan.shots++; plan.lowered = false;
         m.order.arm = 1; m.order.servo = flipper.servo;
         m.note({ kind: 'act', what: 'flip' });

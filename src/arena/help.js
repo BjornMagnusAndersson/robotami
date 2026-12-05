@@ -1,0 +1,223 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   The fight's two small helps (D-115) – like the claw's grab help in
+   the test hall (D-083): physics does the work, and a help only
+   finishes what physics nearly did. It never does what isn't there.
+     flip   a flipper snapped up under the other robot (its plate
+            swinging up fast while it touches it): for a moment after,
+            if that robot is tipped far over and still tipping on – but
+            not quite fast enough to go over by itself – it gets the
+            little extra turn that carries it over. Never a big one (a
+            snap that only lifted its front stays a lift), never
+            against a much heavier robot, once a snap. So a flipper on
+            a battery box mostly lifts, on a Hleðslupakki it flips.
+     right  a robot on its side or back pushes itself up with what it
+            has (its brain swings its arms: src/arena/brain.js). When
+            an arm that moves has just pressed on the canvas – a servo
+            arm, a claw on an arm, a flipper plate, a tentacle – and has
+            brought the robot nearly up, rising, it gets the little
+            extra turn onto its wheels. Once a time down. A robot with
+            nothing that reaches the canvas gets no help (arms help you
+            get up).
+   Both are the same small push (nudge): what a robot turning at
+   `rate` still needs to turn at `spin` – given only when that is at
+   most `most`.
+   Both go into the bout's log ('help'): the picture shows nothing of
+   them – he only sees the flip and the robot getting up.
+   Counts physics steps, reads the physics: the same bout gives the
+   same helps (replays).
+   --------------------------------------------------------------- */
+import { hanging } from '../sim/limbs.js';
+import { STEP } from '../sim/world.js';
+
+/**
+ * The helps' numbers.
+ * flip: a plate swinging up faster than `snap` radians per second while it touches the other robot is a snap; for
+ *   `window` steps after it, a robot whose up has come under `up` (tipped over more than ≈ 55°) while still tipping on
+ *   gets a nudge towards `spin` radians per second (at most `most` more) – when it weighs at most `heavier` times the
+ *   flipper's robot.
+ * right: a robot down whose arm moved and pressed on the canvas within the last `recent` steps, risen to `up` or more
+ *   (past its side, towards its wheels) and still rising, gets a nudge towards `spin` (at most `most` more).
+ */
+export const HELP = {
+  flip: { snap: 4, window: 40, up: 0.6, spin: 5, most: 3, heavier: 1.3 },
+  right: { recent: 20, up: 0.3, spin: 3.5, most: 2.5 },
+};
+
+/**
+ * What a robot turning at `rate` radians per second (more than 0 = the way it should go on) still needs to turn at
+ * `h.spin`: that (radians per second), or 0 when it isn't turning that way, is fast enough already, or needs more
+ * than `h.most` – then physics didn't nearly do it.
+ * @param {number} rate
+ * @param {{ spin: number, most: number }} h
+ */
+export function nudge(rate, h) {
+  const need = h.spin - rate;
+  return rate > 0 && need > 0 && need <= h.most ? need : 0;
+}
+
+/**
+ * The flip help's nudge for a robot after a snap (radians per second, 0 = none): up = how upright it is (1 upright,
+ * 0 on its side), rate = how fast it tips further over, heavier = its weight ÷ the flipper robot's, given = it was
+ * helped after this snap already.
+ * @param {{ up: number, rate: number, heavier: number, given?: boolean }} now
+ */
+export function flipNudge({ up, rate, heavier, given = false }) {
+  const h = HELP.flip;
+  return given || heavier > h.heavier || up > h.up ? 0 : nudge(rate, h);
+}
+
+/**
+ * The getting-up help's nudge for a robot that is down (radians per second, 0 = none): up = how upright it is, rate =
+ * how fast it rises towards upright, pushed = an arm of it moved and pressed on the canvas just now, given = it was
+ * helped this time down already.
+ * @param {{ up: number, rate: number, pushed: boolean, given?: boolean }} now
+ */
+export function rightNudge({ up, rate, pushed, given = false }) {
+  const h = HELP.right;
+  return given || !pushed || up < h.up ? 0 : nudge(rate, h);
+}
+
+/**
+ * The helps of a bout. w = the physics world, bots and builts = the two robots in physics and as built, limbs = their
+ * arms and claws (src/sim/limbs.js), sheets = their fight sheets (src/arena/read.js), owner = collider handle →
+ * { robot, n, key } for every robot collider (anything else is the ring, or a piece that fell off), note(robot, event)
+ * = into the bout's log. Returns { step(tick, flipped), clear(i) }: step after each fight step (flipped[i]: robot i is
+ * on its side or back now), clear when robot i is put back whole.
+ * @param {{ w: any, bots: any[], builts: Built[], limbs: any[], sheets: import('./read.js').Sheet[], owner: Map<number, { robot: number, n: number, key: string }>, note: (robot: number, event: Record<string, any>) => void }} options
+ */
+export function createHelp({ w, bots, builts, limbs, sheets, owner, note }) {
+  const { world } = w;
+  const mass = sheets.map(s => s.mass);
+  // each robot's flipper plates (their arm joints, src/sim/limbs.js, and the place each was at a step ago) and its
+  // lifting arms (the joint, the place it was told a step ago – it moves while that walks – and the bodies that turn
+  // with it)
+  const plates = sheets.map((s, i) => s.flippers.map(f => ({ j: limbs[i].joints.arm.find(a => a.key === `${f.n}:plate`), last: 0 })));
+  const arms = sheets.map((s, i) => s.arms.filter(a => a.lifts).map(a => ({ j: limbs[i].joints.arm[a.index], last: 0, keys: hanging(builts[i], a.key).map(b => b.key) })));
+  /**
+   * What each robot has had: the snap it is under (the step, by whom; −1 none) and whether it was helped over after
+   * it; the step an arm of it last pressed on the canvas while down, and whether it was helped up this time down.
+   */
+  const fresh = () => ({ snapAt: -1, snapBy: -1, flipped: false, pushAt: -Infinity, righted: false });
+  const state = [fresh(), fresh()];
+  /** Where plate p of robot i is now, along its way from up (radians: 0 = up, as src/sim/limbs.js counts). */
+  const placeOf = (i, p) => (bots[i].angle(p.j.key) - p.j.from) * p.j.dir;
+  plates.forEach((list, i) => list.forEach(p => { p.last = placeOf(i, p); }));
+  const axis = { x: 0, y: 0, z: 0 }, edge = { x: 0, y: 0, z: 0 };
+
+  /** True when a collider of robot i's body `key` touches something `which(its owner entry, or undefined)` accepts. */
+  function touches(i, key, which) {
+    const body = bots[i].body(key);
+    let found = false;
+    for (let k = 0; k < body.numColliders() && !found; k++) {
+      const mine = body.collider(k);
+      world.contactPairsWith(mine, other => {
+        if (!found && which(owner.get(other.handle))) world.contactPair(mine, other, m => { found ||= m.numContacts() > 0; });
+      });
+    }
+    return found;
+  }
+
+  /**
+   * Robot i's up (its main body's up: { x, y, z }; y = how upright, 1 upright, 0 on its side) and how fast it turns
+   * (rate) about `axis` – written as the line it tips over about (way = 1: from upright towards where its up leans) or
+   * rights itself about (way = −1). null when it stands straight up (it leans nowhere).
+   */
+  function lean(i, way) {
+    const r = bots[i].main.rotation(), v = bots[i].main.angvel();
+    const ux = 2 * (r.x * r.y - r.w * r.z), uy = 1 - 2 * (r.x * r.x + r.z * r.z), uz = 2 * (r.y * r.z + r.w * r.x);
+    const l = Math.hypot(ux, uz);
+    if (l < 1e-3) return null;
+    axis.x = (way * uz) / l; axis.z = (-way * ux) / l;                  // (straight up × its up, flattened)
+    return { x: ux, y: uy, z: uz, up: uy, rate: v.x * axis.x + v.z * axis.z };
+  }
+
+  /** Robot i's flipper plates: one swinging up fast while it touches the other robot is a snap on it. */
+  function snaps(i, tick) {
+    for (const p of plates[i]) {
+      const place = placeOf(i, p), up = (p.last - place) / STEP;          // how fast it swings up (radians per second)
+      p.last = place;
+      if (up < HELP.flip.snap || !touches(i, p.j.key, o => o?.robot === 1 - i)) continue;
+      const foe = state[1 - i];
+      if (foe.snapBy !== i || tick - foe.snapAt > HELP.flip.window) foe.flipped = false;
+      foe.snapAt = tick; foe.snapBy = i;
+    }
+  }
+
+  /** Robot i is under a snap: it is carried over if it nearly goes over by itself (flipNudge). */
+  function flip(i, tick) {
+    const s = state[i];
+    if (s.snapBy < 0 || tick - s.snapAt > HELP.flip.window || s.flipped) return;
+    const now = lean(i, 1);
+    const extra = now && flipNudge({ ...now, heavier: mass[i] / mass[s.snapBy] });
+    if (!extra) return;
+    s.flipped = true;
+    bots[i].tumble(axis, extra);
+    note(i, { kind: 'help', what: 'flip', up: Math.round(now.up * 100) / 100, extra: Math.round(extra * 100) / 100 });
+  }
+
+  /**
+   * The edge robot i rests on as it rolls up (written into `edge`): of the places where it touches the canvas, the one
+   * furthest towards its own bottom (along −up, its up = { x, y, z }) – it rolls over that. False when it touches nothing.
+   */
+  function restsOn(i, up) {
+    const c = bots[i].main.worldCom();
+    let low = Infinity;
+    for (const b of builts[i].bodies) {
+      const body = bots[i].body(b.key);
+      for (let k = 0; k < body.numColliders(); k++) {
+        const mine = body.collider(k);
+        world.contactPairsWith(mine, other => {
+          if (owner.get(other.handle)) return;
+          world.contactPair(mine, other, m => {
+            for (let n = 0; n < m.numSolverContacts(); n++) {
+              const p = m.solverContactPoint(n), along = (p.x - c.x) * up.x + (p.y - c.y) * up.y + (p.z - c.z) * up.z;
+              if (along < low) { low = along; edge.x = p.x; edge.y = p.y; edge.z = p.z; }
+            }
+          });
+        });
+      }
+    }
+    return low < Infinity;
+  }
+
+  /**
+   * Robot i, down: its arms that move and press on the canvas; risen nearly up after that, it is helped over the edge
+   * it rests on onto its wheels – once a rise (falling back on its side, it may be helped again).
+   */
+  function right(i, tick, down) {
+    const s = state[i];
+    for (const arm of arms[i]) {
+      const moving = arm.j.at !== arm.last;
+      arm.last = arm.j.at;
+      if (down && moving && arm.keys.some(key => touches(i, key, o => !o))) s.pushAt = tick;
+    }
+    if (!down) { s.righted = false; s.pushAt = -Infinity; return; }
+    const now = lean(i, -1);
+    if (now && now.up < 0) s.righted = false;
+    const extra = now && rightNudge({ ...now, pushed: tick - s.pushAt <= HELP.right.recent, given: s.righted });
+    if (!extra || !restsOn(i, now)) return;
+    s.righted = true;
+    bots[i].tumble(axis, extra, edge);
+    note(i, { kind: 'help', what: 'right', up: Math.round(now.up * 100) / 100, extra: Math.round(extra * 100) / 100 });
+  }
+
+  return {
+    /**
+     * After every fight step: snaps, flips nearly made, robots nearly up. flipped[i] = robot i lies on its side or back
+     * now (src/arena/effects.js).
+     * @param {number} tick
+     * @param {boolean[]} flipped
+     */
+    step(tick, flipped) {
+      for (let i = 0; i < 2; i++) snaps(i, tick);
+      for (let i = 0; i < 2; i++) { flip(i, tick); right(i, tick, flipped[i]); }
+    },
+
+    /** Robot i is put back whole: nothing of the helps is left on it. */
+    clear(i) {
+      state[i] = fresh();
+      for (const p of plates[i]) p.last = placeOf(i, p);
+    },
+  };
+}

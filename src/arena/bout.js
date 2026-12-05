@@ -51,6 +51,7 @@ import { createRng } from '../core/rng.js';
 import { createBrain, STYLES } from './brain.js';
 import { capabilities } from './read.js';
 import { createEffects, FX } from './effects.js';
+import { createHelp } from './help.js';
 import { RING, HALF, TOP, edgeOf } from './ring.js';
 
 export const BOUT = {
@@ -127,6 +128,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   }
   builts.forEach((_, i) => { listen(i); bots[i].power(powers[i].gains); });
   const effects = createEffects({ w, bots, builts, sheets, powers, owner, note });
+  const help = createHelp({ w, bots, builts, limbs, sheets, owner, note });
+  const flipped = [false, false];
 
   // each robot's tools, as its brain sees them: where each is now and how far from the other robot
   const tools = sheets.map(s => [
@@ -192,9 +195,9 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
    * @param {import('./brain.js').Order} order
    */
   function press(i, order) {
-    const slow = effects.state[i].dizzy ? FX.dizzy.slow : 1, limb = limbs[i], arm = limb.joints.arm[order.servo];
+    const slow = effects.state[i].dizzy ? FX.dizzy.slow : 1, limb = limbs[i], every = order.servo < 0, arm = limb.joints.arm[order.servo];
     bots[i].drive(order.forward * slow, order.turn * slow);
-    if (order.arm && arm) limb.reach('arm', armButton(order.arm), arm.key);
+    if (order.arm && (arm || every)) limb.reach('arm', armButton(order.arm), every ? null : arm.key);
     if (order.claw) limb.reach('claw', order.claw > 0 ? Infinity : 0);
     if (jets[i].jets.length) jets[i].step(order.boost > 0);
     if (order.horn && !state.horn[i] && sheets[i].horns) note(i, { kind: 'horn' });
@@ -302,6 +305,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   function renew(i, { pos, yaw }) {
     effects.clear(i);
     bots[i].reset(pos, yaw);
+    help.clear(i);
     limbs[i].reset();
     jets[i].reset();
     listen(i);
@@ -361,6 +365,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       noteHits(fightTick);
       if (!result && fightTick >= 0) {
         effects.step(fightTick, orders, sights);
+        for (let i = 0; i < 2; i++) flipped[i] = effects.state[i].flipped;
+        help.step(fightTick, flipped);
         pressing(0); pressing(1);
         referee(fightTick);
       }
