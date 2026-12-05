@@ -215,7 +215,7 @@ export const TACTICS = [
       plan.busy = true;
       order.claw = -1;                                           // (held closed unless it is opening for a grab)
       if (me.fx.holding) {
-        if (!plan.held) { plan.held = tick; m.note({ kind: 'act', what: 'lift' }); }
+        if (!plan.held) { plan.held = true; m.note({ kind: 'act', what: 'lift' }); }
         if (j) armTo(m, claw.servo, j.floor - GRAB.lift);
         drag(m);
         return;
@@ -223,12 +223,12 @@ export const TACTICS = [
       if (plan.held) { m.done = 'ok'; return; }                 // it held, and has let go (or been made to)
       if (tick - plan.start > GRAB.give) { m.done = 'miss'; return; }
       if (j) armTo(m, claw.servo, j.floor);
-      if (plan.shut) {                                          // closing: squeeze, pressing on
+      if (plan.shut !== undefined) {                            // closing: squeeze, pressing on
         bring(m, tool, foe.x, foe.z, 1);
         if (tick - plan.shut > GRAB.squeeze) m.done = 'miss';
         return;
       }
-      if (!plan.open) { plan.open = tick; m.note({ kind: 'tell', what: 'open' }); }
+      if (!plan.open) { plan.open = true; m.note({ kind: 'tell', what: 'open' }); }
       order.claw = 1;
       const at = ahead(m), low = !j || tool.y < TOP + GRAB.low;
       // (the claw still high and it near: meet it head on – the arm comes down on it – rather than be shoved back)
@@ -257,10 +257,10 @@ export const TACTICS = [
       if (plan.shots >= FLIP.shots || tick - plan.start > FLIP.give) { m.done = plan.shots ? 'ok' : 'miss'; return; }
       plan.busy = m.c.dist < FLIP.lower && (plan.lowered || !me.touch);
       if (!plan.busy) { armTo(m, flipper.servo, 0); return; }
-      if (!plan.lowered) { plan.lowered = tick; m.note({ kind: 'tell', what: 'plate' }); }
+      if (!plan.lowered) { plan.lowered = true; m.note({ kind: 'tell', what: 'plate' }); }
       armTo(m, flipper.servo, j.floor);
       if (j.at >= j.floor * 0.8 && tool.gap < flipper.zone.r) {
-        plan.fired = tick; plan.shots++; plan.lowered = 0;
+        plan.fired = tick; plan.shots++; plan.lowered = false;
         m.order.arm = 1; m.order.servo = flipper.servo;
         m.note({ kind: 'act', what: 'flip' });
       }

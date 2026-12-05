@@ -87,7 +87,7 @@ export const TOOL_PAIRS = { krabbi: 'claw', starter: 'servo-disk', flippi: 'flip
 /**
  * What a tool is worth: robot `name` against the same robot without its tool part (both with its own brain style), over
  * seeds 0 … n − 1, the corners swapped every other bout. Returns { wins: [with, without], how, moves } – how the bouts
- * were won, and how often each tool move and effect showed up.
+ * were won, and how often each move, tool hit and effect showed up (on the robot without the tool: 'bare …').
  */
 export async function toolWorth(name, part, n) {
   const r = robotByName(name), builts = [buildRobot(r.data, () => {}), buildRobot(without(r.data, part), () => {})];
@@ -98,7 +98,7 @@ export async function toolWorth(name, part, n) {
     how[res.result.how] = (how[res.result.how] ?? 0) + 1;
     for (const e of res.bout.log) {
       const k = e.kind === 'act' ? e.what : e.kind === 'tool' ? `${e.tool} hit` : e.kind === 'fx' && e.on ? e.fx : null;
-      if (k) moves[k] = (moves[k] ?? 0) + 1;
+      if (k) moves[(e.robot === swap ? '' : 'bare ') + k] = (moves[(e.robot === swap ? '' : 'bare ') + k] ?? 0) + 1;
     }
     res.bout.dispose();
   }
