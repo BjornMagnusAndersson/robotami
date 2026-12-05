@@ -21,7 +21,11 @@
              is beyond it and drive it there
      flip    lower the flipper plate (its tell: a ramp in front) and
              drive under it, snap the plate up once it is on it and
-             push on behind the plate; again after it has re-armed
+             push on behind the plate; again after it has re-armed.
+             It reads the other robot's build: a Brynja wedge on the
+             front facing it can't be got under (it likes flipping
+             less then), and snaps that tipped nothing are a miss –
+             tried less for a while (FIGHTS.md §3.3)
      spin    (hit and run) the spinner on: a glancing pass at its
              side; after a hit back off – if there is room behind and
              it isn't coming on – and again
@@ -52,8 +56,9 @@ const BAIT = { closing: 3, far: 16, near: 5.5, lead: 0.25, side: 6, ticks: 40 };
 const GRAB = { open: 7, low: 1.5, close: 0.35, squeeze: 45, lift: 0.45, swing: 0.5, give: 420 };
 // a flip: the plate goes down within `lower` units (a ramp to the floor in front of it), fires once the other robot has
 // driven up onto it (within `on` units of the plate's middle), re-arms for `rearm` steps, at most `shots` times, and it
-// gives up after `give` steps
-const FLIP = { lower: 14, on: 0.5, rearm: 60, shots: 3, give: 420 };
+// gives up after `give` steps; it counts as done well when a snap tipped the other robot at least to `tipped` (its up);
+// facing a Brynja front (the other robot facing it at least `faces`) it scores `shielded` times as much
+const FLIP = { lower: 14, on: 0.5, rearm: 60, shots: 3, give: 420, tipped: 0.85, faces: 0.6, shielded: 0.5 };
 // a spinner pass: aim `side` units beside it; after a hit back off for `away` steps – only with `room` units behind it
 // and the other robot not coming on (else it keeps pressing, the rotor on it); done after `passes`, gives up after `give`
 const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
@@ -130,6 +135,13 @@ function drag(m) {
 
 /** Robot sheet `s` can drive: it has driven wheels. @param {import('./read.js').Sheet} s */
 const drives = s => s.wheels > 0;
+
+/**
+ * True when the other robot (its sheet) faces me with a Brynja on its front: a flipper plate would ride up it.
+ * @param {import('./read.js').Sheet} theirs
+ * @param {Mind['c']} c
+ */
+const shielded = (theirs, c) => c.faces > FLIP.faces && [...theirs.armour.values()].includes('front');
 
 /**
  * The tactics, in the order they are listed for a tie. Each: id, family (the corner cards of later will weigh
@@ -239,7 +251,7 @@ export const TACTICS = [
   },
   {
     id: 'flip', family: 'lift', needs: (mine) => drives(mine) && mine.flippers.some(f => f.servo >= 0),
-    score: ({ c, tool }) => (tool('flipper')?.live ? 0.9 + 0.3 * ramp(c.dist, 12, 4) + 0.3 * ramp(c.foeEdge, 5, 1.5) : 0),
+    score: ({ c, tool, theirs }) => (tool('flipper')?.live ? (0.9 + 0.3 * ramp(c.dist, 12, 4) + 0.3 * ramp(c.foeEdge, 5, 1.5)) * (shielded(theirs, c) ? FLIP.shielded : 1) : 0),
     /**
      * Plate down while it comes (a ramp in front of it: the tell) and drive under it; snap the plate up once it is on it
      * and push on behind the plate; again after re-arming. Already against it with the plate up: it pushes behind the
@@ -252,10 +264,11 @@ export const TACTICS = [
       bring(m, tool, at.x, at.z, 1);
       if (plan.fired !== undefined && tick - plan.fired < FLIP.rearm) {
         armTo(m, flipper.servo, 0);                              // snapping up, then re-arming
+        plan.tipped ||= m.foe.up < FLIP.tipped;
         if (m.foe.up < 0.6 || m.foe.edge < 0) m.done = 'ok';
         return;
       }
-      if (plan.shots >= FLIP.shots || tick - plan.start > FLIP.give) { m.done = plan.shots ? 'ok' : 'miss'; return; }
+      if (plan.shots >= FLIP.shots || tick - plan.start > FLIP.give) { m.done = plan.tipped ? 'ok' : 'miss'; return; }
       plan.busy = m.c.dist < FLIP.lower && (plan.lowered || !me.touch);
       if (!plan.busy) { armTo(m, flipper.servo, 0); return; }
       if (!plan.lowered) { plan.lowered = true; m.note({ kind: 'tell', what: 'plate' }); }

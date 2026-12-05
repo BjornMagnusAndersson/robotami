@@ -157,6 +157,21 @@ export const T = {
     fightWhy: 'Breyttu vélmenninu og reyndu aftur!', // CHECK  a moment after a loss: "change the robot and try again!"
     fightStuck: 'Vélmennið þitt kemst ekki úr stað.', // CHECK  his robot has no wheel with power: "your robot can't move"
     fightTip: 'Ýttu hinu vélmenninu út úr hringnum!', // CHECK  asked in the ring: "push the other robot out of the ring!"
+    // his tip after a lost bout, chosen from what decided it (src/arena/tips.js TIPS; their icons are there)
+    tipLow: 'Þungur og lágur – erfitt að velta!',      // CHECK  flipped: "heavy and low – hard to tip!" (a Lóð low down)
+    tipArmour: 'Brynja að framan – þá rennur hann upp!', // CHECK  a flipper got under his front: "armour on the front – then it slides up!"
+    tipArms: 'Armur hjálpar þér að standa upp!',       // CHECK  lay on its back with no arm: "an arm helps you stand up!"
+    tipWeak: 'Of lítill kraftur! Prófaðu sterkari rafhlöðu.', // CHECK  his flipper snapped on too little power and tipped nothing: "too little power! try a stronger battery" (also said at once, D-119)
+    tipWires: 'Leggðu vírana innar!',                 // CHECK  a wire popped out or a part came off: "lay the wires further in!"
+    tipHeavy: 'Þungt vélmenni er erfitt að ýta!',     // CHECK  pushed out, the lighter robot: "a heavy robot is hard to push!"
+    tipWheels: 'Fleiri hjól ýta fastar!',             // CHECK  its motors ran hot shoving: "more wheels push harder!"
+    // Hannes the ring announcer's calls (src/arena/show.js)
+    annHello: 'Velkomin í hringinn!',                 // CHECK  the countdown starts: "welcome to the ring!"
+    annBang: 'Búmm! Þvílíkt högg!',                   // CHECK  a big crash: "boom! what a hit!"
+    annFlip: 'Þvílík velta!',                         // CHECK  a robot goes over: "what a flip!"
+    annUp: 'Hann stóð upp aftur!',                    // CHECK  … and gets up by itself: "it got up again!"
+    annClose: 'Úff! Rétt slapp!',                     // CHECK  hung over the edge and came back: "phew! just made it!"
+    annCrane: 'Kraninn kemur til hjálpar!',           // CHECK  the referee's crane lifts a robot that can't get up: "the crane comes to help!"
     // the lab (src/scenes/labrun.js): his program of blocks and his guess (the flag)
     labTip: 'Raðaðu kubbum og ýttu á ▶!',             // CHECK  "line up blocks and press ▶!" (the first times in the lab; points at the blocks)
     labEmpty: 'Dragðu fyrst kubb í röðina!',          // CHECK  "first drag a block into the row!" (▶ with an empty row)
@@ -230,7 +245,7 @@ export const T = {
     tactics: {
       centre: 'Miðjan', push: 'Ýta', flank: 'Hringsóla', bait: 'Nautabaninn', guard: 'Verja', grab: 'Grípa og draga',
       flip: 'Velta', spin: 'Snúðshögg', dash: 'Loftskellur',
-      edge: 'Brúnarvörn', right: 'Rétta sig', wriggle: 'Losna', rest: 'Hvíla', dizzy: 'Smá svimi', unstick: 'Losna', break: 'Aftur á bak',
+      edge: 'Brúnarvörn', right: 'Rétta sig', wriggle: 'Losna', rest: 'Hvíla', dizzy: 'Smá svimi', unstick: 'Losna', break: 'Aftur á bak', show: 'Sýna sig',
     },
     // CHECK  what happened to a robot in the fight (src/arena/effects.js EFFECTS): "a part came loose", "a wire popped out",
     // "a little dizzy", "too hot", "wheels in the air", "upside down", "grabbed"

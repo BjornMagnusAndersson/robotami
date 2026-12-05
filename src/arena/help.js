@@ -11,6 +11,14 @@
             snap that only lifted its front stays a lift), never
             against a much heavier robot, once a snap. So a flipper on
             a battery box mostly lifts, on a Hleðslupakki it flips.
+            What he built against it counts (D-115): a plate that only
+            meets a Brynja wedge isn't under the robot (it rides up the
+            slope – no snap on it), and a robot with its weight low and
+            wide must already lean well past its own tipping point
+            (src/arena/read.js tipAngle) – heavy and low is hard to tip.
+            A snap on a battery that is too weak for the plate (⚡1 for
+            a ⚡2 flipper) that tips nothing over says so in the log
+            ('weak', D-119): Hannes can say why it failed.
      right  a robot on its side or back pushes itself up with what it
             has (its brain swings its arms: src/arena/brain.js). When
             an arm that moves has just pressed on the canvas – a servo
@@ -23,24 +31,29 @@
    `rate` still needs to turn at `spin` – given only when that is at
    most `most`.
    Both go into the bout's log ('help'): the picture shows nothing of
-   them – he only sees the flip and the robot getting up.
+   them – he only sees the flip and the robot getting up. So does each
+   new snap ('snap', with the side of the other robot it came at: the
+   tip after the bout reads it, src/arena/tips.js).
    Counts physics steps, reads the physics: the same bout gives the
    same helps (replays).
    --------------------------------------------------------------- */
+import { Quaternion, Vector3 } from 'three/webgpu';
 import { hanging } from '../sim/limbs.js';
 import { STEP } from '../sim/world.js';
+import { tipAngle } from './read.js';
+import { FX } from './effects.js';
 
 /**
  * The helps' numbers.
- * flip: a plate swinging up faster than `snap` radians per second while it touches the other robot is a snap; for
- *   `window` steps after it, a robot whose up has come under `up` (tipped over more than ≈ 55°) while still tipping on
- *   gets a nudge towards `spin` radians per second (at most `most` more) – when it weighs at most `heavier` times the
- *   flipper's robot.
+ * flip: a plate swinging up faster than `snap` radians per second while it touches the other robot (not its armour) is
+ *   a snap; for `window` steps after it, a robot whose up has come under `up` (tipped over more than ≈ 55°), leaning
+ *   at least `past` degrees beyond its own tipping point that way, while still tipping on gets a nudge towards `spin`
+ *   radians per second (at most `most` more) – when it weighs at most `heavier` times the flipper's robot.
  * right: a robot down whose arm moved and pressed on the canvas within the last `recent` steps, risen to `up` or more
  *   (past its side, towards its wheels) and still rising, gets a nudge towards `spin` (at most `most` more).
  */
 export const HELP = {
-  flip: { snap: 4, window: 40, up: 0.6, spin: 5, most: 3, heavier: 1.3 },
+  flip: { snap: 4, window: 40, up: 0.6, past: 25, spin: 5, most: 3, heavier: 1.3 },
   right: { recent: 20, up: 0.3, spin: 3.5, most: 2.5 },
 };
 
@@ -58,13 +71,14 @@ export function nudge(rate, h) {
 
 /**
  * The flip help's nudge for a robot after a snap (radians per second, 0 = none): up = how upright it is (1 upright,
- * 0 on its side), rate = how fast it tips further over, heavier = its weight ÷ the flipper robot's, given = it was
+ * 0 on its side), past = how many degrees it leans beyond its own tipping point that way (tipAngle; a steady robot is
+ * less far past), rate = how fast it tips further over, heavier = its weight ÷ the flipper robot's, given = it was
  * helped after this snap already.
- * @param {{ up: number, rate: number, heavier: number, given?: boolean }} now
+ * @param {{ up: number, past: number, rate: number, heavier: number, given?: boolean }} now
  */
-export function flipNudge({ up, rate, heavier, given = false }) {
+export function flipNudge({ up, past, rate, heavier, given = false }) {
   const h = HELP.flip;
-  return given || heavier > h.heavier || up > h.up ? 0 : nudge(rate, h);
+  return given || heavier > h.heavier || up > h.up || past < h.past ? 0 : nudge(rate, h);
 }
 
 /**
@@ -92,18 +106,19 @@ export function createHelp({ w, bots, builts, limbs, sheets, owner, note }) {
   // each robot's flipper plates (their arm joints, src/sim/limbs.js, and the place each was at a step ago) and its
   // lifting arms (the joint, the place it was told a step ago – it moves while that walks – and the bodies that turn
   // with it)
-  const plates = sheets.map((s, i) => s.flippers.map(f => ({ j: limbs[i].joints.arm.find(a => a.key === `${f.n}:plate`), last: 0 })));
+  const plates = sheets.map((s, i) => s.flippers.map(f => ({ n: f.n, j: limbs[i].joints.arm.find(a => a.key === `${f.n}:plate`), last: 0 })));
   const arms = sheets.map((s, i) => s.arms.filter(a => a.lifts).map(a => ({ j: limbs[i].joints.arm[a.index], last: 0, keys: hanging(builts[i], a.key).map(b => b.key) })));
   /**
-   * What each robot has had: the snap it is under (the step, by whom; −1 none) and whether it was helped over after
-   * it; the step an arm of it last pressed on the canvas while down, and whether it was helped up this time down.
+   * What each robot has had: the snap it is under (the step, by whom, with which plate – on too little power or not;
+   * −1 none), how upright it has been at least since, and whether it was helped over after it; the step an arm of it
+   * last pressed on the canvas while down, and whether it was helped up this time down.
    */
-  const fresh = () => ({ snapAt: -1, snapBy: -1, flipped: false, pushAt: -Infinity, righted: false });
+  const fresh = () => ({ snapAt: -1, snapBy: -1, plate: 0, weak: false, least: 1, flipped: false, pushAt: -Infinity, righted: false });
   const state = [fresh(), fresh()];
   /** Where plate p of robot i is now, along its way from up (radians: 0 = up, as src/sim/limbs.js counts). */
   const placeOf = (i, p) => (bots[i].angle(p.j.key) - p.j.from) * p.j.dir;
   plates.forEach((list, i) => list.forEach(p => { p.last = placeOf(i, p); }));
-  const axis = { x: 0, y: 0, z: 0 }, edge = { x: 0, y: 0, z: 0 };
+  const axis = { x: 0, y: 0, z: 0 }, edge = { x: 0, y: 0, z: 0 }, way = new Vector3(), turn = new Quaternion();
 
   /** True when a collider of robot i's body `key` touches something `which(its owner entry, or undefined)` accepts. */
   function touches(i, key, which) {
@@ -132,24 +147,56 @@ export function createHelp({ w, bots, builts, limbs, sheets, owner, note }) {
     return { x: ux, y: uy, z: uz, up: uy, rate: v.x * axis.x + v.z * axis.z };
   }
 
-  /** Robot i's flipper plates: one swinging up fast while it touches the other robot is a snap on it. */
+  /**
+   * Robot i's flipper plates: one swinging up fast while it touches the other robot – not only its armour, which the
+   * plate rides up – is a snap on it.
+   */
   function snaps(i, tick) {
+    const armour = sheets[1 - i].armour;
     for (const p of plates[i]) {
       const place = placeOf(i, p), up = (p.last - place) / STEP;          // how fast it swings up (radians per second)
       p.last = place;
-      if (up < HELP.flip.snap || !touches(i, p.j.key, o => o?.robot === 1 - i)) continue;
+      if (up < HELP.flip.snap || !touches(i, p.j.key, o => o?.robot === 1 - i && !armour.has(o.n))) continue;
       const foe = state[1 - i];
-      if (foe.snapBy !== i || tick - foe.snapAt > HELP.flip.window) foe.flipped = false;
-      foe.snapAt = tick; foe.snapBy = i;
+      if (foe.snapBy !== i || tick - foe.snapAt > HELP.flip.window) Object.assign(foe, { flipped: false, least: 1 });
+      if (foe.snapBy !== i || tick - foe.snapAt > 1) note(i, { kind: 'snap', side: sideHit(1 - i, i) });   // a new snap
+      foe.snapAt = tick; foe.snapBy = i; foe.plate = p.n; foe.weak = bots[i].gain(p.n) < 1;
     }
   }
 
-  /** Robot i is under a snap: it is carried over if it nearly goes over by itself (flipNudge). */
+  /** Which side of robot i robot k is on, as robot i sees it: 'front', 'back' or 'side'. */
+  function sideHit(i, k) {
+    const a = bots[i].main.translation(), b = bots[k].main.translation(), r = bots[i].main.rotation();
+    way.set(b.x - a.x, 0, b.z - a.z).applyQuaternion(turn.set(r.x, r.y, r.z, r.w).invert());
+    return way.z > Math.abs(way.x) ? 'front' : -way.z > Math.abs(way.x) ? 'back' : 'side';
+  }
+
+  /**
+   * How many degrees robot i, leaning its up `now` (lean()), is beyond its own tipping point that way (tipAngle: its
+   * weight over the edge it stands on) – below 0 while it would still fall back onto its wheels.
+   */
+  function pastTip(i, now) {
+    const r = bots[i].main.rotation();
+    way.set(now.x, 0, now.z).applyQuaternion(turn.set(r.x, r.y, r.z, r.w).invert());   // the way it leans, in its own space
+    return (Math.acos(Math.min(1, Math.max(-1, now.up))) * 180) / Math.PI - tipAngle(sheets[i], way.x, way.z);
+  }
+
+  /**
+   * Robot i is under a snap: it is carried over if it nearly goes over by itself (flipNudge). When the snap is over and
+   * it never went past its side, a snap on too little power has failed: 'weak' in the flipper robot's log.
+   */
   function flip(i, tick) {
     const s = state[i];
-    if (s.snapBy < 0 || tick - s.snapAt > HELP.flip.window || s.flipped) return;
+    if (s.snapBy < 0) return;
+    if (tick - s.snapAt > HELP.flip.window) {
+      if (s.weak && !s.flipped && s.least > FX.flipped.up) note(s.snapBy, { kind: 'weak', n: s.plate });
+      s.snapBy = -1;
+      return;
+    }
     const now = lean(i, 1);
-    const extra = now && flipNudge({ ...now, heavier: mass[i] / mass[s.snapBy] });
+    s.least = Math.min(s.least, now?.up ?? 1);
+    if (s.flipped) return;
+    const extra = now && flipNudge({ ...now, past: pastTip(i, now), heavier: mass[i] / mass[s.snapBy] });
     if (!extra) return;
     s.flipped = true;
     bots[i].tumble(axis, extra);

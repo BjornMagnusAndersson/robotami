@@ -12,7 +12,11 @@
    The steps, counted from 0 (60 a second, src/sim/world.js STEP):
      'count'  3 s: the robots stand in their corners (3, 2, 1 …)
      'fight'  at most 30 s: the brains drive
-     'over'   someone won; the loser stops, the winner wiggles
+     'over'   someone won; the loser stops, the winner wiggles. A
+              robot left lying on its side or back in the ring (it
+              couldn't get up: it lost) is lifted by the referee's
+              crane, turned onto its wheels and set down (D-119: a
+              comic help); back on its wheels, the loser bows
    How a bout is won (the referee, checked after every step):
      out     the other robot's main body dropped off the platform,
              or hangs past its edge (its centre of mass out there for
@@ -34,7 +38,11 @@
    brains pick ('tactic', 'reflex', 'done'), their tells and moves
    ('tell', 'act'), tool hits ('tool': which tool n hit which part
    `on` of the other robot, how hard), the effects starting and
-   ending ('fx'), the helps ('help'), honks ('horn'), the end ('won').
+   ending ('fx'), the helps ('help'), a flipper's snaps ('snap') and
+   its snaps that failed on too little power ('weak'), honks
+   ('horn'), the end ('won'), the show ('show': taunts, the cheer,
+   the bow; 'crane': hook and down), Hannes the announcer's calls
+   ('say', src/arena/show.js).
    bout.events is just this step's: the picture draws them
    (src/scenes/fight.js).
    Deterministic: a fresh world for every bout, the robots put in the
@@ -50,10 +58,12 @@ import { createPower } from '../sim/power.js';
 import { createLimbs, armButton } from '../sim/limbs.js';
 import { createBoosters } from '../sim/boost.js';
 import { createRng } from '../core/rng.js';
-import { createBrain, STYLES } from './brain.js';
+import { createBrain, STYLES, SHOW } from './brain.js';
 import { capabilities } from './read.js';
 import { createEffects, FX } from './effects.js';
 import { createHelp } from './help.js';
+import { createAnnouncer } from './show.js';
+import { smooth } from '../core/ease.js';
 import { RING, HALF, TOP, edgeOf } from './ring.js';
 
 export const BOUT = {
@@ -72,16 +82,20 @@ export const BOUT = {
   toolGap: 10,             // a robot's tool hits go into the log at most once every this many steps
   pressNear: 5.5,          // pushing forward counts for points within this distance of the other robot
   cheer: 200,              // the winner wiggles this many steps after the bout
+  // the referee's crane (D-119): this many steps after the bout it hooks a robot lying on its side or back in the ring,
+  // lifts it `lift` units while turning it onto its wheels for `rise` steps, holds it up `hold`, lowers it `lower`
+  crane: { wait: 60, rise: 40, hold: 24, lower: 36, lift: 3 },
 };
 const JITTER = { pos: 0.6, yaw: 0.2 };   // each bout's start spots and turns wander by up to this much (the seed's)
 const FAR = 30;                          // units: a tool further than this from the other robot is just "far"
+const UP = new Vector3(0, 1, 0), STILL = new Quaternion(), ZERO = { x: 0, y: 0, z: 0 };
 
 /**
  * Make a bout. physics = the physics module (src/sim/world.js), builts = [his robot, the other robot] as built
  * (src/parts/build.js buildRobot – the same builts can be used for bout after bout), styles = their brains' style
  * names (src/arena/brain.js STYLES), seed = a number or text: the same seed gives the same bout, report = the error
  * log (RA-F02). Returns { step(), tick, phase, result, bots, count, tactics, sights, sheets, effects, log, events,
- * canDrive, back(i), dispose() }: step() runs one physics step (60 a second) and returns the hits of that step; result =
+ * canDrive, craned, back(i), dispose() }: step() runs one physics step (60 a second) and returns the hits of that step; result =
  * null while it runs, else { winner (0 = his, 1 = the other), how ('out' | 'ko' | 'points'), tick }; count = the
  * knock-out count (0, or 1 … 5) of the robot that is down now; bots = the two physics robots (src/sim/robot.js:
  * remember/sync for drawing); sheets = what each can fight with (src/arena/read.js); effects = what happens to them
@@ -105,7 +119,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   const log = [];
   /** @type {Record<string, any>[]} */
   const events = [];
-  const state = { tick: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, lastTool: [-Infinity, -Infinity], count: 0, horn: [false, false] };
+  const state = { tick: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, lastTool: [-Infinity, -Infinity], count: 0, horn: [false, false], bow: [-1, -1] };
   /** Robot i did something (event: { kind, … }): into the log and this step's events, with the fight's step. */
   const note = (i, event) => {
     const e = { tick: state.tick - BOUT.count, robot: i, ...event };
@@ -131,6 +145,9 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   builts.forEach((_, i) => { listen(i); bots[i].power(powers[i].gains); });
   const effects = createEffects({ w, bots, builts, sheets, powers, owner, note });
   const help = createHelp({ w, bots, builts, limbs, sheets, owner, note });
+  const announcer = createAnnouncer(note);
+  /** @type {({ at: number, from: Quaternion, to: Quaternion } | null)[]} */
+  const cranes = [null, null];                 // the crane on each robot after the bout: since when, from how it lay to upright
   const flipped = [false, false];
 
   // each robot's tools, as its brain sees them: where each is now and how far from the other robot
@@ -242,6 +259,42 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     }
   }
 
+  const want = new Quaternion(), now = new Quaternion();
+  /**
+   * After the bout: robot i, left lying on its side or back in the ring, is hooked by the referee's crane, lifted while
+   * it is turned onto its wheels (facing the way it faced), held up a moment and set down – then it may bow. Each step
+   * carries the robot whole to where the crane has it now (src/sim/robot.js carry).
+   */
+  function crane(i) {
+    const { wait, rise, hold, lower, lift } = BOUT.crane, s = sights[i];
+    if (!cranes[i]) {
+      if (state.tick - result.tick !== wait || s.up > FX.flipped.up || s.edge < 0) return;
+      const r = bots[i].main.rotation();
+      cranes[i] = { at: state.tick, from: new Quaternion(r.x, r.y, r.z, r.w), to: new Quaternion().setFromAxisAngle(UP, s.heading) };
+      note(i, { kind: 'crane', what: 'hook' });
+    }
+    const c = cranes[i], t = state.tick - c.at;
+    if (t > rise + hold + lower) return;
+    const k = smooth(Math.min(1, t / rise)), height = t <= rise + hold ? lift * k : lift * (1 - smooth((t - rise - hold) / lower));
+    const r = bots[i].main.rotation();
+    const low = bots[i].carry(want.copy(c.from).slerp(c.to, k).multiply(now.set(r.x, r.y, r.z, r.w).invert()), ZERO);
+    bots[i].carry(STILL, { x: 0, y: TOP + 0.05 + height - low, z: 0 });
+    if (t === rise + hold + lower) {
+      note(i, { kind: 'crane', what: 'down' });
+      state.bow[i] = state.tick;
+    }
+  }
+
+  /**
+   * Robot i's buttons once the bout is over: the winner's victory wiggle for a while, the loser's bow once it is back on
+   * its wheels (set down by the crane, or back in its corner), and otherwise none.
+   */
+  function after(i) {
+    if (i === result.winner && state.tick - result.tick < BOUT.cheer) return brains[i].cheer(state.tick);
+    if (state.bow[i] >= 0 && state.tick - state.bow[i] <= SHOW.bow) return brains[i].bow(state.tick - state.bow[i]);
+    return idle;
+  }
+
   /** Pushing forward into the other robot counts a little for points. */
   function pressing(i) {
     const me = sights[i], foe = sights[1 - i], dx = foe.x - me.x, dz = foe.z - me.z, d = Math.hypot(dx, dz) || 1;
@@ -305,6 +358,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
 
   /** Robot i is put back whole at spot { pos, yaw }: its effects undone, arms and claws as built, a full tank. */
   function renew(i, { pos, yaw }) {
+    cranes[i] = null;
     effects.clear(i);
     bots[i].reset(pos, yaw);
     help.clear(i);
@@ -339,6 +393,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     events,
     /** Whether each robot can drive at all: a wheel with power (a robot that can't still fights – it is pushed out). */
     canDrive: builts.map((b, i) => b.bodies.some(x => x.joint?.link.joint === 'motor' && (powers[i].gains.get(x.joint.n) ?? 0) > 0)),
+    /** Whether the referee's crane has hooked each robot after the bout (it needs no putting back in its corner). */
+    get craned() { return cranes.map(c => !!c); },
     bots,
     /**
      * One physics step: the brains press their buttons (once the countdown is over; after the bout only the winner,
@@ -350,10 +406,11 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       events.length = 0;
       for (let i = 0; i < 2; i++) {
         orders[i] = idle;
-        if (result) orders[i] = i === result.winner && state.tick - result.tick < BOUT.cheer ? brains[i].cheer(state.tick) : idle;
+        if (result) orders[i] = after(i);
         else if (fightTick >= 0) orders[i] = brains[i].think(sights[i], sights[1 - i], fightTick);
         press(i, orders[i]);
         if (powers[i].step(bots[i].work)) bots[i].power(powers[i].gains);
+        if (result) crane(i);
       }
       w.step(queue);
       for (let i = 0; i < 2; i++) {
@@ -372,12 +429,13 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
         pressing(0); pressing(1);
         referee(fightTick);
       }
+      announcer.step(state.tick, events, result ? [] : sights, hits.some(h => h.hard));
       state.tick++;
       return hits;
     },
     /**
      * Put robot i back in the ring, whole and standing still (the loser bounces back after the bout): in the corner
-     * furthest from the other robot (the winner may stand in its own corner). Returns where: [x, y, z].
+     * furthest from the other robot (the winner may stand in its own corner); then it bows. Returns where: [x, y, z].
      */
     back(i) {
       const foe = sights[1 - i];
@@ -386,6 +444,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       const corner = RING.all.reduce((best, c) => (away(c) > away(best) ? c : best));
       renew(i, corner);
       look(i);
+      state.bow[i] = state.tick;
       return corner.pos;
     },
     /** End the bout: its world goes (the built robots stay, for the next bout). */

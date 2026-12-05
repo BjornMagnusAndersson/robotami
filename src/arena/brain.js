@@ -32,7 +32,13 @@
      edge     going out near the edge, forwards or backwards: steer
               for the middle (not while it shoves the other robot
               right in front of it)
-   And once the bout is over, the winner's little victory wiggle.
+   The show (FIGHTS.md §10 "Tone": a bout is a comical show, like
+   masked show-wrestling): when the other robot goes down on its side
+   or back, a showy brain taunts it for a moment – a honk, an arm
+   waved, a spin on the spot (its build decides which) – before it
+   goes on; once the bout is over the winner does its victory wiggle
+   and the loser, back on its wheels, bows (its nose bobs, an arm
+   dips). Each goes into the log ('show') for the picture.
    Everything it does goes into the bout's log (note): the tactic it
    picks, the reflexes, its tells (the claw opens, the plate goes
    down) and its moves.
@@ -44,21 +50,22 @@ import { TACTICS, toward, wrap } from './tactics.js';
 /**
  * A style (a personality): how much it likes each tactic (like: tactic id → weight; 0 = never), how many steps old its
  * picture of the other robot is (react), how often it thinks (every, in steps), how far from the edge it starts to
- * worry (edge, units), how far its aim wanders (aim, units), its chance of a sensible mistake (slip) and how many steps
- * it pushes against the other robot without getting it nearer an edge before it tries something else (patience).
- * @typedef {{ like: Record<string, number>, react: number, every: number, edge: number, aim: number, slip: number, patience: number }} Style
+ * worry (edge, units), how far its aim wanders (aim, units), its chance of a sensible mistake (slip), how many steps
+ * it pushes against the other robot without getting it nearer an edge before it tries something else (patience) and
+ * its chance of showing off when the other robot goes down (showy).
+ * @typedef {{ like: Record<string, number>, react: number, every: number, edge: number, aim: number, slip: number, patience: number, showy: number }} Style
  */
 
 /** @type {Record<string, Style>} */
 export const STYLES = {
   // his robot: as clever as Hannes can make it, the same in every fight (FIGHTS.md §3.5) – it uses what he built
-  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110 },
+  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6 },
   // pushy (Frekja): loves to shove, charges straight, rides close to the edge, reacts a little slower
-  pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110 },
+  pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110, showy: 0.9 },
   // grabby (Krabbi): grabs whenever it can and drags; slow to react, a little careless at the edge
-  grabby: { like: { centre: 0.5, push: 0.8, flank: 0.3, bait: 0.3, guard: 0.4, grab: 1.7, flip: 1, spin: 1, dash: 1 }, react: 12, every: 8, edge: 2.6, aim: 0.6, slip: 0.12, patience: 140 },
+  grabby: { like: { centre: 0.5, push: 0.8, flank: 0.3, bait: 0.3, guard: 0.4, grab: 1.7, flip: 1, spin: 1, dash: 1 }, react: 12, every: 8, edge: 2.6, aim: 0.6, slip: 0.12, patience: 140, showy: 0.5 },
   // careful (Varkárni): keeps to the middle and guards the edge; waits for the moment to flip
-  careful: { like: { centre: 0.8, push: 0.8, flank: 0.4, bait: 0.9, guard: 1.3, grab: 1, flip: 1.6, spin: 1, dash: 1 }, react: 12, every: 6, edge: 3.6, aim: 0.5, slip: 0.1, patience: 90 },
+  careful: { like: { centre: 0.8, push: 0.8, flank: 0.4, bait: 0.9, guard: 1.3, grab: 1, flip: 1.6, spin: 1, dash: 1 }, react: 12, every: 6, edge: 3.6, aim: 0.5, slip: 0.1, patience: 90, showy: 0.3 },
 };
 
 const KEEP = 1.25;           // the running tactic's score counts this much more (commitment) …
@@ -75,6 +82,9 @@ const WRIGGLE = { up: 0.88, ticks: 28, pump: 8 };   // tipped this far (its up) 
 // on pushing at an end as long as it still lifts the robot (its up grows by `rising` within `hold` steps), for at most
 // `most` steps. On its back (its up under `back`) only its first arm swings: a push on one side rolls it onto its side
 const RIGHT = { hold: 12, rising: 0.01, most: 90, back: -0.5 };
+// the show: a taunt lasts `taunt` steps (only further than `edge` units from an edge), its honks and arm pumps keep
+// time every `beat` steps; a bow lasts `bow` steps, its nose bobbing in the first `bob`
+export const SHOW = { taunt: 45, edge: 4, beat: 8, bow: 60, bob: 12 };
 
 /**
  * What a robot looks like to its own brain at one step (src/arena/bout.js writes it): where it stands (x, z), the way it
@@ -93,8 +103,8 @@ const RIGHT = { hold: 12, rising: 0.01, most: 90, back: -0.5 };
 
 /**
  * The other robot as a brain remembers it (a copy of its sight a few steps old): where it was, which way it faced, its
- * speed, how upright, its edge distance, how open its claw was, and whether it held or was held.
- * @typedef {{ x: number, z: number, heading: number, vx: number, vz: number, up: number, edge: number, claw: number, holding: boolean, grabbed: boolean }} Picture
+ * speed, how upright, its edge distance, how open its claw was, whether it held or was held, and whether it lay down.
+ * @typedef {{ x: number, z: number, heading: number, vx: number, vz: number, up: number, edge: number, claw: number, holding: boolean, grabbed: boolean, down: boolean }} Picture
  */
 
 /**
@@ -105,12 +115,12 @@ const RIGHT = { hold: 12, rising: 0.01, most: 90, back: -0.5 };
  */
 
 /** A blank picture of a robot. @returns {Picture} */
-const blank = () => ({ x: 0, z: 0, heading: 0, vx: 0, vz: 0, up: 1, edge: 10, claw: 0, holding: false, grabbed: false });
+const blank = () => ({ x: 0, z: 0, heading: 0, vx: 0, vz: 0, up: 1, edge: 10, claw: 0, holding: false, grabbed: false, down: false });
 
 /** Copy what a brain remembers of a robot's sight into a picture. @param {Sight} s @param {Picture} p */
 function remember(s, p) {
   p.x = s.x; p.z = s.z; p.heading = s.heading; p.vx = s.vx; p.vz = s.vz; p.up = s.up; p.edge = s.edge;
-  p.claw = s.claw; p.holding = s.fx.holding; p.grabbed = s.fx.grabbed;
+  p.claw = s.claw; p.holding = s.fx.holding; p.grabbed = s.fx.grabbed; p.down = s.fx.flipped;
 }
 
 /**
@@ -118,7 +128,8 @@ function remember(s, p) {
  * theirs: the two robots' fight sheets (src/arena/read.js); note(event): where its events go (the bout's log). The ring
  * is a square round 0, 0 (src/arena/ring.js). Returns { think(me, foe, tick), tactic, tactics, cheer(tick) }: think
  * gives the buttons for this step from what it sees of itself (me) and of the other robot (foe) – it keeps its own
- * memory of the other robot, so the picture it acts on is `react` steps old; tactics = the ids its build can do.
+ * memory of the other robot, so the picture it acts on is `react` steps old; tactics = the ids its build can do; cheer
+ * and bow give the winner's and the loser's buttons after the bout.
  * @param {{ next: () => number, range: (a: number, b: number) => number, chance: (p: number) => boolean }} rng
  * @param {Style} style
  * @param {import('./read.js').Sheet} mine
@@ -140,6 +151,9 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   };
   let tactic = m.running, since = -Infinity, reflex = '';
   let slowFor = 0, backUntil = -1, stall = 0, stallEdge = 0;
+  let sawDown = false, showUntil = -1, cheered = false, bowed = false;
+  // how it shows off: honking with a horn, else waving a lifting arm, else spinning on the spot
+  const lifter = mine.arms.find(a => a.lifts), move = mine.horns ? 'honk' : lifter ? 'wave' : 'spin';
   const tired = new Map();                           // tactic id → the step until which it is liked less
 
   /** The tactic becomes `id` (at step tick): a fresh plan and side, and the log hears of it. */
@@ -196,22 +210,28 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
    * to push with it can only wait (the count).
    */
   function getUp(tick) {
-    const arm = mine.arms.find(a => a.lifts);
-    if (!arm) return;
-    const j = m.me.arms[arm.index], there = way > 0 ? j.at <= 0.02 : j.at >= Math.min(j.floor, j.span) - 0.02;
+    if (!lifter) return;
+    const j = m.me.arms[lifter.index], there = way > 0 ? j.at <= 0.02 : j.at >= Math.min(j.floor, j.span) - 0.02;
     if (there && reached < 0) { reached = lifted = tick; best = m.me.up; }
     // (at an end it waits a moment – and on, as long as the push still lifts it: it doesn't let go of what works)
     if (reached >= 0 && m.me.up > best + RIGHT.rising) { best = m.me.up; lifted = tick; }
     if (reached >= 0 && (tick - lifted >= RIGHT.hold || tick - reached >= RIGHT.most)) { way = -way; reached = -1; }
-    order.servo = m.me.up < RIGHT.back ? arm.index : -1; order.arm = way;
+    order.servo = m.me.up < RIGHT.back ? lifter.index : -1; order.arm = way;
   }
 
-  /** Swing the first lifting arm up and down (wriggling free): up for `every` steps, down for as many. */
+  /** Swing the first lifting arm up and down (wriggling free, showing off): up for `every` steps, down for as many. */
   function pump(tick, every) {
-    const arm = mine.arms.find(a => a.lifts);
-    if (!arm) return;
-    order.servo = arm.index;
+    if (!lifter) return;
+    order.servo = lifter.index;
     order.arm = Math.floor(tick / every) % 2 ? -1 : 1;
+  }
+
+  /** The taunt's buttons at step tick: honks in time, the arm waved, or a spin on the spot (`move`). */
+  function taunt(tick) {
+    const beat = Math.floor(tick / SHOW.beat) % 2;
+    if (move === 'honk') { order.horn = beat; order.turn = beat ? 0.5 : -0.5; }
+    else if (move === 'wave') pump(tick, SHOW.beat);
+    else order.turn = m.side;
   }
 
   return {
@@ -243,6 +263,16 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       if (me.fx.flipped) {                                             // on its side or back: push itself over with its arms
         getUp(tick);
         return reflexed('right');
+      }
+      // the other robot went down: a showy brain taunts it a moment (once a time it goes down), away from the edges
+      if (old.down && !sawDown && me.edge > SHOW.edge && rng.chance(style.showy)) {
+        showUntil = tick + SHOW.taunt;
+        note({ kind: 'show', what: 'taunt', move });
+      }
+      sawDown = old.down;
+      if (tick < showUntil) {
+        taunt(tick);
+        return reflexed('show');
       }
       // stuck: told to drive, going nowhere, not against the other robot – back off, turning
       slowFor = drove > 0.5 && Math.hypot(me.vx, me.vz) < STUCK.speed && !me.touch ? slowFor + 1 : 0;
@@ -292,11 +322,25 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
 
     /** After winning: a happy wiggle on the spot (turning left and right, a little forward and back), and a honk. */
     cheer(tick) {
+      if (!cheered) { cheered = true; note({ kind: 'show', what: 'cheer' }); }
       const beat = Math.floor(tick / 14) % 4;
       order.turn = beat % 2 ? 1 : -1;
       order.forward = beat < 2 ? 0.25 : -0.25;
       order.arm = 0; order.claw = 0; order.boost = 0;
       order.horn = beat === 0 ? 1 : 0;
+      return order;
+    },
+
+    /**
+     * After losing, back on its wheels: a bow, t steps into it (1 … SHOW.bow) – a little roll forward and back so its
+     * nose bobs, and a lifting arm dipping down and up again.
+     * @param {number} t
+     */
+    bow(t) {
+      if (!bowed) { bowed = true; note({ kind: 'show', what: 'bow' }); }
+      order.forward = t < SHOW.bob / 2 ? 0.5 : t < SHOW.bob ? -0.5 : 0;
+      order.turn = 0; order.claw = 0; order.boost = 0; order.horn = 0; order.arm = 0;
+      if (lifter) { order.servo = lifter.index; order.arm = t < SHOW.bow / 2 ? -1 : 1; }
       return order;
     },
   };

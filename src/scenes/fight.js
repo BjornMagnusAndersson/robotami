@@ -12,8 +12,13 @@
      counted 1 … 5. When the bout is decided the fans jump and cheer,
      confetti bursts over the winner (its horn honks, if it has one),
      and a moment later the loser comes back to its corner whole in a
-     column of light (nothing he built is ever lost). Then the banner
-     (Sigur! or Næstum!) and "Aftur!" for another bout.
+     column of light (nothing he built is ever lost) – or, lying on
+     its back in the ring, the referee's crane sets it on its wheels
+     (src/arena/bout.js). Then the banner (Sigur! or Næstum!) and
+     "Aftur!" for another bout, and after a loss Hannes's one tip,
+     chosen from what decided it (src/arena/tips.js). When his own
+     flipper snaps on too little power and tips nothing, Hannes says
+     so at once (D-119).
    Every bout gets the next seed from the save (fights.bouts), so no
    two are the same, and any one can be played again exactly. Bouts
    won are counted too (the star by his name).
@@ -32,6 +37,7 @@ import { createGadgets } from '../gfx/gadgets.js';
 import { createBout, BOUT } from '../arena/bout.js';
 import { ROSTER, FIRST_FOE } from '../arena/roster.js';
 import { TOP, edgeOf } from '../arena/ring.js';
+import { tipFor } from '../arena/tips.js';
 import { createFightUI } from '../ui/fight.js';
 import { T } from '../text/is.js';
 
@@ -93,6 +99,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, onB
       ring.fx.hit(hit.at, hit.hard);
       if (hit.hard) feel('clang'); else play('snip', 0.35);
     }
+    if (bout.events.some(e => e.kind === 'weak' && e.robot === 0)) hannes.say('tip', 'tipWeak', { icon: 'battery' });
     // a robot going out through the ropes: that side's ropes flash
     bout.sights.forEach((s, i) => {
       if (s.edge < 0 && state.edges[i] >= 0) ring.fx.rope(Math.abs(s.x) > Math.abs(s.z) ? (s.x < 0 ? 2 : 3) : (s.z < 0 ? 0 : 1));
@@ -111,7 +118,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, onB
       ring.fx.confetti({ x: p.x, y: p.y + 3, z: p.z });
       if (gadgets[r.winner].horns) { gadgets[r.winner].honk(); play('honk'); }
     }
-    if (since === SHOW.back) {
+    if (since === SHOW.back && !bout.craned[1 - r.winner]) {
       const [x, y, z] = bout.back(1 - r.winner);
       ring.fx.beam({ x, y, z });
       play('pop');
@@ -120,7 +127,10 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, onB
       ui.result(r.winner === 0, r.how);
       ui.again(true);
     }
-    if (since === SHOW.why && r.winner === 1) hannes.say('tip', 'fightWhy', { icon: 'build' });
+    if (since === SHOW.why && r.winner === 1) {
+      const tip = tipFor(bout.log, r, bout.sheets, 0);
+      hannes.say('tip', tip.key, { icon: tip.icon });
+    }
   }
 
   /** The bout was just decided: the fans jump, the crowd cheers, the save counts a win; Hannes says so. */

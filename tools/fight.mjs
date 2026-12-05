@@ -6,8 +6,9 @@
      node tools/fight.mjs --right=6       getting up by build: robots turned onto their back, side and nose
      node tools/fight.mjs --spin=10       spinner self-tips by mount height, against Kubbur
      node tools/fight.mjs --ladder=12 [--a=starter]  a robot against each robot of the roster (and Flippi on a pack)
-     node tools/fight.mjs --counters=12 [--a=kubbur,starter] [--b=flippi]   each robot plain, with Brynja, with Lóð,
+     node tools/fight.mjs --counters=12 [--a=kubbur,starter] [--b=flippi] [--as=his]   each robot plain, with Brynja, with Lóð,
                                           with both (COUNTERS) against a flipper robot, corners swapped
+     node tools/fight.mjs --tips=12       Hannes's tip after each lost bout, by match-up (TIP_PAIRS)
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
    the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
    (src/arena/brain.js STYLES; the first robot is 'his' unless told). 'name~part' is that robot without that part
@@ -24,6 +25,8 @@ import { starterRobot } from '../src/parts/starter.js';
 import { ROSTER } from '../src/arena/roster.js';
 import { createBout, BOUT } from '../src/arena/bout.js';
 import { BUILDS } from './builds.mjs';
+import { T } from '../src/text/is.js';
+import { tipFor, boutFacts } from '../src/arena/tips.js';
 
 const CAP = BOUT.count + BOUT.fight + 1;               // no bout runs past this many steps
 
@@ -118,6 +121,11 @@ export function describe(e, names) {
     case 'fx': return `${t} ${e.on ? FX_ON[e.fx] : FX_OFF[e.fx] ?? `${e.fx} over`}${e.piece ? ` [${e.piece}]` : ''}${e.why ? ` (${e.why})` : ''}`;
     case 'horn': return `${t} honks`;
     case 'help': return `${t} (help) ${e.what === 'flip' ? 'nearly over' : 'nearly up'} (up ${e.up}): a nudge of ${e.extra} rad/s`;
+    case 'snap': return `${t} snaps its plate up under the other robot's ${e.side}`;
+    case 'weak': return `${t} its snap tipped nothing: too little power for the flipper`;
+    case 'show': return `${t} (show) ${e.what === 'taunt' ? `taunts (${e.move})` : e.what === 'cheer' ? 'cheers' : 'bows'}`;
+    case 'crane': return `${t} (crane) ${e.what === 'hook' ? 'is hooked and lifted onto its wheels' : 'is set down'}`;
+    case 'say': return `${t} Hannes: ${T.hannesSays[e.key] ?? e.key}`;
     case 'won': return `${t} WINS (${e.how})`;
     default: return `${t} ${JSON.stringify(e)}`;
   }
@@ -274,15 +282,15 @@ export async function ladder(name, foes, n) {
 export const COUNTER_SETS = ['', '+brynja', '+lod', '+brynja+lod'];
 
 /**
- * Counters against a flipper: each robot of `bases` plain and with each set of COUNTER_SETS against `foe` (each with its
- * own style), seeds 0 … n − 1, the corners swapped every other bout. Per row: its wins, how the bouts went, how often it
+ * Counters against a flipper: each robot of `bases` plain and with each set of COUNTER_SETS (with its own brain style,
+ * or `style`) against `foe`, seeds 0 … n − 1, the corners swapped every other bout. Per row: its wins, how the bouts went, how often it
  * was flipped (on its side or back) and how often the flipper's snaps hit it. Returns rows { name, wins, how, flipped, snaps }.
  */
-export async function counterTable(foe, bases, n) {
+export async function counterTable(foe, bases, n, style) {
   const b = robotByName(foe), other = buildRobot(b.data, () => {}), rows = [];
   for (const base of bases) {
     for (const set of COUNTER_SETS) {
-      const name = base + set, a = robotByName(name), mine = buildRobot(a.data, () => {});
+      const name = base + set, a = { ...robotByName(name), ...(style && { style }) }, mine = buildRobot(a.data, () => {});
       const row = { name, wins: 0, how: {}, flipped: 0, snaps: 0 };
       for (let seed = 0; seed < n; seed++) {
         const swap = seed % 2, me = swap ? 1 : 0;
@@ -299,6 +307,38 @@ export async function counterTable(foe, bases, n) {
       }
       rows.push(row);
     }
+  }
+  return rows;
+}
+
+/** The match-ups of the tips table: his robot (with his brain) against another, each losing in its own way. */
+export const TIP_PAIRS = [
+  ['starter', 'flippi'], ['starter', 'flippi@power-pack'], ['starter+brynja', 'flippi@power-pack'], ['starter+lod', 'flippi@power-pack'],
+  ['kubbur', 'flippi'], ['flipperCar', 'kubbur+lod'], ['starter', 'krabbi'], ['flippi~flipper', 'kubbur'],
+];
+
+/**
+ * Hannes's tips after lost bouts (src/arena/tips.js): each pair of TIP_PAIRS (the first robot with his brain, the other
+ * with its own), seeds 0 … n − 1. Returns rows { pair, lost, tips (tip key → how many times), example (one lost
+ * bout's facts) }.
+ */
+export async function tipsTable(n) {
+  const rows = [];
+  for (const [a, b] of TIP_PAIRS) {
+    const A = robotByName(a), B = robotByName(b), builts = [buildRobot(A.data, () => {}), buildRobot(B.data, () => {})];
+    const row = { pair: `${a} vs ${b}`, lost: 0, tips: {}, example: '' };
+    for (let seed = 0; seed < n; seed++) {
+      const { result, bout } = await runBout(builts, ['his', B.style], seed);
+      const tip = tipFor(bout.log, result, bout.sheets, 0);
+      if (tip) {
+        row.lost++;
+        row.tips[tip.key] = (row.tips[tip.key] ?? 0) + 1;
+        const f = boutFacts(bout.log, result, bout.sheets, 0);
+        row.example ||= Object.entries(f).filter(([, v]) => v).map(([k, v]) => (v === true ? k : `${k} ${v}`)).join(', ');
+      }
+      bout.dispose();
+    }
+    rows.push(row);
   }
   return rows;
 }
@@ -332,9 +372,13 @@ async function main() {
     }
     return;
   }
+  if (arg.tips) {
+    for (const r of await tipsTable(Number(arg.tips))) console.log(`${r.pair.padEnd(40)} lost ${String(r.lost).padStart(2)}/${arg.tips} | ${JSON.stringify(r.tips)} | e.g. ${r.example}`);
+    return;
+  }
   if (arg.counters) {
     const foe = arg.b ?? 'flippi', bases = (arg.a ?? 'kubbur,starter').split(',');
-    for (const r of await counterTable(foe, bases, Number(arg.counters))) {
+    for (const r of await counterTable(foe, bases, Number(arg.counters), arg.as)) {
       console.log(`${r.name.padEnd(20)} vs ${foe.padEnd(8)} ${String(r.wins).padStart(2)} – ${String(arg.counters - r.wins).padEnd(2)} | flipped ${String(r.flipped).padStart(2)}, snaps at it ${String(r.snaps).padStart(2)} | ${JSON.stringify(r.how)}`);
     }
     return;

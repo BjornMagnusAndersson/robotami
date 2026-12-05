@@ -143,6 +143,9 @@ export const ICONS = {
   // the ring: a platform seen from the front with its four posts and two ropes; a cup for the winner
   ring: '<path class="f" d="M3 41l7-7h28l7 7Z"/><path d="M7 37V12M41 37V12M13 32V15M35 32V15"/><path d="M7 19l6-3h22l6 3M7 26l6-3h22l6 3"/><circle class="f" cx="7" cy="10" r="3"/><circle class="f" cx="41" cy="10" r="3"/>',
   trophy: '<path d="M15 6h18v10a9 9 0 0 1-18 0Z"/><path d="M15 9H8q0 9 8 10M33 9h7q0 9-8 10"/><path class="thick" d="M24 25v8"/><path class="f" d="M15 36h18v6H15Z"/>',
+  // Brynja (the armour wedge): a robot's body seen from the side with a plate sloping from its front down to a round
+  // lip on the floor (Hannes's tip after a flip, src/arena/tips.js)
+  armour: '<path d="M2 44h44"/><rect x="26" y="14" width="16" height="22" rx="4"/><path class="f" d="M27 18L8 38.5a3 3 0 0 0 2 5h17Z"/><circle class="f" cx="35" cy="40" r="4"/>',
   // the lab (src/ui/lab.js): run (a fat triangle), the guess flag on its pole, a speech bubble, and three blocks in a
   // row snapped together with a play mark (the way into the lab)
   play: '<path class="f" d="M13 7.5Q13 5 15.3 6.3L40 21.8Q42.3 24 40 26.2L15.3 41.7Q13 43 13 40.5Z"/>',
