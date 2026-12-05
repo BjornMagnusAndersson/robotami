@@ -50,6 +50,7 @@ import { begun } from './learn/course.js';
 import { createGarage } from './ui/garage.js';
 import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
+import { endToy } from './ui/toy.js';
 import { createPictures } from './workshop/pictures.js';
 import { padReady, freshId } from './workshop/garage.js';
 import { lend } from './workshop/edit.js';
@@ -172,6 +173,7 @@ async function boot() {
     RA.report('RA-G01', '', e);
     $('status').textContent = T.noGraphics;
     $('warmth').hidden = true;
+    endToy();                                         // (Hannes's orb on the title flies off: ui/toy.js, started by early.js)
     document.body.classList.add('failed');
     start.done();
     RA.started();
@@ -582,6 +584,7 @@ async function boot() {
   start.done();
   $('status').textContent = '';
   $('warmth').hidden = true;
+  endToy();
   $('start').hidden = false;
   $('start').addEventListener('click', () => {
     $('title').classList.add('gone');
