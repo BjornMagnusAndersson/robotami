@@ -33,7 +33,7 @@ const LIGHTER = 0.9;             // weighs less than this share of the other rob
  * sheets (src/arena/read.js): { lost, how ('out', 'ko', 'points'), flipped (it lay on its side or back), byFlipper
  * (… soon after a snap of the other robot's flipper), snapSide (the side of it that snap came at: 'front', 'back',
  * 'side', or '' none), weak (its own flipper failed on too little power), broken (a wire popped out or a part came
- * off), hot (its motors ran hot), grabbed, canLift (it has an arm that moves), armourFront (a Brynja on its front),
+ * off), hot (its motors ran hot), canLift (it has an arm that moves), armourFront (a Brynja on its front),
  * weights (its Lóð), steady (it leans STEADY° backwards before it tips), lighter }.
  * @param {Record<string, any>[]} log
  * @param {{ winner: number, how: string }} result
@@ -57,7 +57,6 @@ export function boutFacts(log, result, sheets, me) {
     weak: mine.some(e => e.kind === 'weak'),
     broken: had('unplug') || mine.some(e => e.kind === 'fx' && e.fx === 'loose' && !e.on),
     hot: had('hot'),
-    grabbed: had('grabbed'),
     canLift: sheet.arms.some(a => a.lifts),
     armourFront: [...sheet.armour.values()].includes('front'),
     weights: sheet.weights,
@@ -72,7 +71,7 @@ export function boutFacts(log, result, sheets, me) {
  * @type {{ key: string, icon: string, when: (f: ReturnType<typeof boutFacts>) => boolean }[]}
  */
 export const TIPS = [
-  { key: 'tipWeak', icon: 'battery', when: f => f.weak },
+  { key: 'tipWeak', icon: 'bolt', when: f => f.weak },
   { key: 'tipArmour', icon: 'armour', when: f => f.byFlipper && f.snapSide === 'front' && !f.armourFront },
   { key: 'tipLow', icon: 'weight', when: f => f.flipped && !f.steady && !f.weights },
   { key: 'tipArms', icon: 'arm', when: f => f.how === 'ko' && f.flipped && !f.canLift },

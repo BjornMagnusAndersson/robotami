@@ -81,11 +81,11 @@ test('a flipper snapping on too little power that tips nothing says so ("weak");
   console.log(`  against Kubbur with Lóð: ${JSON.stringify(count)}`);
   assert.ok(count.flippi.weak >= 1, 'on a battery box (⚡1 for a ⚡2 flipper) its failed snaps are told');
   assert.ok(count['flippi@power-pack'].snaps >= 1 && count['flippi@power-pack'].weak === 0, 'on a Hleðslupakki it snaps, never weak');
-  assert.ok(T.hannesSays.tipWeak && ICONS.battery, 'Hannes has the words and the power icon');
+  assert.ok(T.hannesSays.tipWeak && ICONS.bolt, 'Hannes has the words and the power icon (⚡)');
 });
 
 test('the tip after a lost bout is chosen from what decided it', async () => {
-  const base = { lost: true, how: 'out', flipped: false, byFlipper: false, snapSide: '', weak: false, broken: false, hot: false, grabbed: false, canLift: true, armourFront: false, weights: 0, steady: false, lighter: false };
+  const base = { lost: true, how: 'out', flipped: false, byFlipper: false, snapSide: '', weak: false, broken: false, hot: false, canLift: true, armourFront: false, weights: 0, steady: false, lighter: false };
   const cases = [
     [{ weak: true, flipped: true }, 'tipWeak'],                                            // his flipper had too little power
     [{ how: 'ko', flipped: true, byFlipper: true, snapSide: 'front' }, 'tipArmour'],       // got under his front

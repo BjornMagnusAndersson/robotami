@@ -99,7 +99,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, onB
       ring.fx.hit(hit.at, hit.hard);
       if (hit.hard) feel('clang'); else play('snip', 0.35);
     }
-    if (bout.events.some(e => e.kind === 'weak' && e.robot === 0)) hannes.say('tip', 'tipWeak', { icon: 'battery' });
+    if (bout.events.some(e => e.kind === 'weak' && e.robot === 0)) hannes.say('tip', 'tipWeak', { icon: 'bolt' });
     // a robot going out through the ropes: that side's ropes flash
     bout.sights.forEach((s, i) => {
       if (s.edge < 0 && state.edges[i] >= 0) ring.fx.rope(Math.abs(s.x) > Math.abs(s.z) ? (s.x < 0 ? 2 : 3) : (s.z < 0 ? 0 : 1));
