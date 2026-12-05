@@ -143,6 +143,25 @@ export function reachBelow(built) {
   return lowest < -1e-6 ? -lowest : 0;                       // rounding dust is not a reach (and keeps old replays the same)
 }
 
+/**
+ * The box round a built robot's colliders as it was built (its own frame: +Z ahead, +Y up): { lo, hi } – the lowest
+ * and highest x, y and z any piece reaches ([Infinity …] for a robot with no colliders).
+ * @param {Built} built
+ */
+export function robotBox(built) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], m = new Matrix4();
+  for (const b of built.bodies) {
+    for (const c of b.colliders) {
+      m.multiplyMatrices(b.frame, c.matrix);
+      for (let k = 0; k < 3; k++) {
+        const r = reachAlong(c, m, k), mid = m.elements[12 + k];
+        lo[k] = Math.min(lo[k], mid - r); hi[k] = Math.max(hi[k], mid + r);
+      }
+    }
+  }
+  return { lo, hi };
+}
+
 const CLEAR = 0.05;                     // clearSpot: how far a robot may touch a fixed shape and still count as clear
 
 /**
@@ -157,16 +176,7 @@ const CLEAR = 0.05;                     // clearSpot: how far a robot may touch 
  * @returns {number[]}
  */
 export function clearSpot(built, spawn, statics) {
-  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], m = new Matrix4();
-  for (const b of built.bodies) {
-    for (const c of b.colliders) {
-      m.multiplyMatrices(b.frame, c.matrix);
-      for (let k = 0; k < 3; k++) {
-        const r = reachAlong(c, m, k), mid = m.elements[12 + k];
-        lo[k] = Math.min(lo[k], mid - r); hi[k] = Math.max(hi[k], mid + r);
-      }
-    }
-  }
+  const { lo, hi } = robotBox(built);
   const [px, py, pz] = spawn.pos;
   if (lo[0] === Infinity) return [px, py, pz];
   // the robot's box standing at the floor spot (lifted as addRobot lifts it), its corners turned by yaw round the up axis
@@ -193,6 +203,23 @@ export function clearSpot(built, spawn, statics) {
   spots.sort((a, b) => away(a) - away(b) || a[0] - b[0] || a[1] - b[1]);
   const spot = spots.find(([x, z]) => clear(x, z));
   return spot ? [spot[0], py, spot[1]] : [px, py, pz];
+}
+
+/**
+ * Put a robot that was just added at spawn.pos (addRobot) down again so that the middle of its wheels – the point it
+ * turns round on the spot – stands on spawn.pos, clear of the fixed shapes (clearSpot). The lab needs it: a program's
+ * squares are counted from where the robot really stands. Returns the floor spot of its origin ([x, y, z]).
+ * @param {{ standing(out: { x: number, z: number }): void, reset(pos: number[], yaw: number): void }} bot
+ * @param {Built} built
+ * @param {{ pos: number[], yaw: number, area: number }} spawn
+ * @param {{ size: number[], pos: number[], rot?: number[] }[]} statics
+ */
+export function standOn(bot, built, spawn, statics) {
+  const at = { x: 0, z: 0 }, [x, y, z] = spawn.pos;
+  bot.standing(at);
+  const pos = clearSpot(built, { ...spawn, pos: [2 * x - at.x, y, 2 * z - at.z] }, statics);
+  bot.reset(pos, spawn.yaw);
+  return pos;
 }
 
 /**
@@ -404,6 +431,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       shifting = wheels.length > 0;
       if (forward || turn) for (const e of list) e.body.wakeUp();
     },
+
+    /** True while its wheels are told to turn (a drive button held, a program driving); false from the step he lets go. */
+    get going() { return wheels.some(wh => wh.want !== 0); },
 
     /**
      * Turn the servo or claw finger of body `key` ('n:link') to an angle in radians (if its part has power). An angle

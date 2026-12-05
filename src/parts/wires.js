@@ -10,7 +10,9 @@
    of the plug wheel's plug, the way the battery's cable does, so the
    two part there like the arms of a Y.
    A cable runs from the source's gold port to the powered part's port.
-   Each port says which way the cable leaves it (portDir). If the
+   Each port says which way the cable leaves it (portDir; a part with
+   more glands takes it in one its plug fits in, facing up or back: see
+   robot.js portAt). If the
    two ends sit on different moving pieces (the claw on a servo arm),
    the cable crosses every joint in between at the joint's pivot, on
    its axis: it dives into the seam between the turning disk and the
@@ -45,7 +47,7 @@
    shifts, see robot.js), so the same numbers work for every body.
    --------------------------------------------------------------- */
 import { Vector3, Matrix4, Quaternion, Box3, CatmullRomCurve3 } from 'three/webgpu';
-import { shapeMatrix } from './build.js';
+import { shapeMatrix } from './robot.js';
 import { plugsOf, linksOf } from './drive.js';
 
 export const RADIUS = 0.12;    // the cable's thickness (radius; units: 1 = 10 cm)
@@ -65,7 +67,8 @@ const TURN = 0.4;              // a turn costs as much as this much more cable (
 const KEEP_OFF = 12;           // a cube in a no-go place (a face, a tool's working end, a moving piece's swing) costs this many times more
 const CROWD = 3;               // a cube on top of another cable (of another loom, or one of its own laid before it) costs this many times more
 const RIDE = 0.3;              // riding along a loom (instead of a way of its own) costs this share of its length
-const LANE = 0.45;             // a cable laid along a loom keeps this near the loom's way (see loom)
+const LANE = 0.35;             // a cable laid along a loom keeps this near the loom's way (see loom): beside a cable on it
+                               // (two radii off) with a little to spare – not so wide that it wanders off the bundle
 const TIGHT = 2;               // running on out of a tight place (brushing past parts) costs this many times as much as air
 const DETOUR = 1.6;            // a few corners this many times longer than the straight run past them are a detour (see straighten)
 const SOCKET = 1.5;            // a cube over a free socket costs this much more (parts go there)
@@ -92,14 +95,8 @@ const UNDER = 1;               // leaving a part through its bottom counts as th
 export const SPAN_SAMPLES = 6;  // curve points per span between two control points
 export const MAX_POINTS = 5 + DETOURS;   // control points of one segment, at most
 
-/** A port of part p in robot space: { pos, dir, key } (key = the rigid group the part belongs to). */
-function portOf(p) {
-  return {
-    pos: new Vector3(...p.def.port).applyMatrix4(p.matrix),
-    dir: new Vector3(...p.def.portDir).transformDirection(p.matrix),
-    key: p.group,
-  };
-}
+/** The port of placed part p in robot space: { pos, dir, key } (key = the rigid group the part belongs to). */
+const portOf = p => ({ pos: p.port.pos.clone(), dir: p.port.dir.clone(), key: p.group });
 
 /** The keys from group `key` up to the root ('main'), using the groups' parents. */
 function upPath(bodies, key) {
@@ -163,6 +160,16 @@ const within = (s, point, pad) => point.distanceToSquared(s.centre) < (s.reach +
 /** True when the point lies inside (or within `pad` of) any collider shape of the robot. */
 export function insideRobot(built, point, pad = 0) {
   return solids(built).some(s => within(s, point, pad));
+}
+
+/**
+ * True when a cable can't run straight out of a port (`end`: { pos, dir }) of a built robot: where it starts to bend,
+ * just past its plug, it would lie in a part or closer to one than its own thickness – a part stands right in front –
+ * or in a no-go place (a brain's face, a tool's working end: noGoZones).
+ */
+export function leadBlocked(built, end) {
+  const lead = end.pos.clone().addScaledVector(end.dir, LEADS.plug);
+  return insideRobot(built, lead, RADIUS) || noGoZones(built).some(z => within(z, lead, RADIUS));
 }
 
 /**
@@ -384,6 +391,7 @@ function skinGrid(built, key, list, ends) {
   const sockets = freeSockets(built, key);
   const cubes = new Map();                         // cube number → { at, up, cost, off } (up: the skin's way out, null in the air; off: in a no-go place) or null (blocked)
   const links = new Map();                         // cube number · 8 + way → whether the cable can go from that cube that way
+  const gaps = new Map();                          // cube number · 8 + way → how much of that step hangs in the air (see hangs)
   const taken = points();                          // where the cables of earlier looms lie
   const crowds = new Map();                        // cube number → whether such a cable lies there (see crowded)
 
@@ -453,6 +461,21 @@ function skinGrid(built, key, list, ends) {
       links.set(k, a.clear + b.clear - a.at.distanceTo(b.at) >= -0.02 || clearLine(a.at, b.at));
     }
     return links.get(k);
+  }
+
+  /**
+   * How much of the cable from cube n's spot to the next one's along way w hangs in the air, more than a step along the
+   * skin: two cubes side by side pulled onto different shapes (the corner of one, the face of the other) have spots far
+   * apart, and the cable between them is off the skin (in its middle it stands off it twice as far as a cable lying on
+   * it) – the part of it beyond one cube's length costs as air. 0 for a step that lies on the skin.
+   */
+  function hangs(n, w) {
+    const k = n * 8 + w;
+    if (!gaps.has(k)) {
+      const a = cube(n).at, b = cube(n + STEPS[w]).at, far = a.distanceTo(b) - CELL;
+      gaps.set(k, far > 0 && skin(mid.lerpVectors(a, b, 0.5)) > GAP ? far : 0);
+    }
+    return gaps.get(k);
   }
 
   /**
@@ -598,7 +621,7 @@ function skinGrid(built, key, list, ends) {
           if (!next || (lane && !lane.inside(m)) || !link(n, w)) continue;
           const crowd = ((taken.size && crowded(m)) || lane?.on(m)) && ports.every(e => e.distanceTo(next.at) > 0.8) ? CROWD : 1;
           const price = next.off && ends.some(e => e.distanceTo(next.at) < LEAVE) ? (next.cost * NEAR_OFF) / KEEP_OFF : next.cost;   // getting out of a no-go place its end lies in
-          reach(m * 8 + w, g + CELL * price * crowd + (came !== START && came !== w ? TURN : 0), s, next.at);
+          reach(m * 8 + w, g + (CELL * price + AIR * hangs(n, w)) * crowd + (came !== START && came !== w ? TURN : 0), s, next.at);
         }
       }
       if (!heap.size) return null;                   // looked everywhere: there is no way

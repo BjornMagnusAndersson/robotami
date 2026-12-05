@@ -100,6 +100,15 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive [data-hold=horn][hidden] { display: none; }
 #drive.dancing [data-hold=horn] { opacity: 0; }
 
+/* the tilt button (while the tilt table is out): big and gold over the dance button, under the right thumb – hold it and
+   the table tilts */
+#drive :is([data-hold=tilt], [data-hold=drop]) {
+  position: absolute; right: 0; bottom: calc(100% + 16px); width: 132px; height: 132px; border-radius: 50%;
+  color: var(--gold); border-color: var(--gold); box-shadow: 0 0 24px rgba(255, 194, 71, .45), inset 0 0 18px rgba(255, 194, 71, .2);
+}
+#drive :is([data-hold=tilt], [data-hold=drop]) .icon { width: 84px; height: 84px; }
+#drive :is([data-hold=tilt], [data-hold=drop])[hidden] { display: none; }
+
 /* arm and claw, bottom right: a column each, with a gold caption */
 #drive .acts { position: absolute; right: var(--edge); bottom: var(--low); display: grid; grid-template-columns: repeat(2, var(--key)); gap: 8px 14px; justify-items: center; }
 #drive .acts .gone { visibility: hidden; }                       /* no arm (or claw) on this robot: its buttons leave their places empty */
@@ -140,15 +149,17 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #reset { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--gold); border-color: var(--gold); background: var(--panel); box-shadow: 0 0 18px rgba(255, 194, 71, .25); }
 #reset .icon { width: 58px; height: 58px; }
 
-/* squares driven: bottom middle (above the arrows when the iPad is upright) */
+/* squares driven: bottom middle (above the arrows when the iPad is upright). The measuring tools' readouts
+   (ui/measure.js) take its place while one shows */
+:is(#odometer, #measureReads) { position: absolute; left: 50%; bottom: var(--low); transform: translateX(-50%); }
 #odometer {
-  position: absolute; left: 50%; bottom: var(--low); transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 10px;
   padding: 8px 22px 8px 14px; background: var(--panel); border: 1.5px solid rgba(63, 216, 255, .5); border-radius: 6px; color: var(--cyan-hi);
 }
 #odometer .icon { width: 40px; height: 40px; }
 #odometer b { min-width: 1.2em; font: 700 42px/1 var(--title); text-align: right; color: var(--gold); }
 #odometer span { font: 800 26px var(--read); }
-@media (max-aspect-ratio: 1/1) { #odometer { left: var(--edge); transform: none; bottom: calc(var(--low) + 3 * var(--key) + 16px + 18px); } }
+@media (max-aspect-ratio: 1/1) { :is(#odometer, #measureReads) { left: var(--edge); transform: none; bottom: calc(var(--low) + 3 * var(--key) + 16px + 18px); } }
 
 /* the gravity switch: three big planets in a hologram bar, bottom middle (over the squares meter). Each planet has
    its own colour; the chosen one glows in it, the others rest dimmed. Upright: a column on the right. */

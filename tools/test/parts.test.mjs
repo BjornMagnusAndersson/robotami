@@ -1,20 +1,21 @@
 /* Unit tests for the real part catalogue (src/parts/index.js) and the starter robot (src/parts/starter.js).
-   The part validator (tools/validate.mjs) checks every part: fit, size, sockets, colliders, motion. Here on top:
-   names and power fields, the triangle budget, and the starter robot built, resting, driving, moving its arm, and
-   standing still without power. */
+   The part validator (tools/validate.mjs) checks every part: fit, size, sockets, ports, colliders, motion. Here on top:
+   names and power fields, the triangle budget, which way a cable leaves a part turned any way on any socket, and the
+   starter robot built, resting, driving, moving its arm, and standing still without power. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3, Quaternion, Euler } from 'three/webgpu';
 import { PARTS } from '../../src/parts/index.js';
-import { partProblems } from '../../src/parts/registry.js';
+import { partProblems, glandsOf } from '../../src/parts/registry.js';
 import { buildRobot } from '../../src/parts/build.js';
+import { leadBlocked } from '../../src/parts/wires.js';
 import { lookOf } from '../../src/gfx/paint.js';
 import { STRIPES } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { T } from '../../src/text/is.js';
-import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
+import { fitFindings, socketFindings, portFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
 
 // every stripe pattern, on ruby and dark steel
 const STRIPED = STRIPES.map(pattern => ({ main: 'ruby', metal: 'gunmetal', stripe: { pattern, color: 'amber' } }));
@@ -34,7 +35,7 @@ function triangles(obj) {
 test('every part follows the part standard and has an Icelandic name', () => {
   assert.deepEqual(parts.map(p => p.id), ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box', 'brain', 'brain-super', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar',
     'servo-disk', 'servo-strong', 'mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-wheel-free', 'mover-caster', 'mover-feet', 'booster', 'arm-short', 'claw', 'arm-long',
-    'arm-tentacle', 'turntable', 'gripper', 'scoop', 'flipper', 'spinner', 'mower', 'light-bar', 'bubbles', 'light', 'horn', 'antenna', 'flag', 'eye-screen',
+    'arm-tentacle', 'turntable', 'gripper', 'scoop', 'flipper', 'spinner', 'mower', 'ballast', 'armour-wedge', 'light-bar', 'bubbles', 'light', 'horn', 'antenna', 'flag', 'eye-screen',
     'shoulder-spikes', 'plate-riveted']);
   for (const def of parts) {
     assert.deepEqual(partProblems(def), [], def.id);
@@ -73,9 +74,28 @@ test('every part builds within its triangle budget, with a child for each moving
   }
 });
 
-test('every part passes the part validator: fit, size, sockets, colliders, motion', async () => {
+test('every part passes the part validator: fit, size, sockets, ports, colliders, motion', async () => {
   for (const def of parts) {
-    assert.deepEqual([...fitFindings(def), ...socketFindings(def), ...colliderFindings(def), ...await motionFindings(def)], [], def.id);
+    assert.deepEqual([...fitFindings(def), ...socketFindings(def), ...portFindings(def), ...colliderFindings(def), ...await motionFindings(def)], [], def.id);
+  }
+});
+
+test('every part with a power port, turned any way on any side, takes its cable in a gland that never faces down', () => {
+  // a socket facing each way (the plate's top, bottom, front, back, left and right) and a servo's horn (on its disk)
+  const hosts = [['chassis-plate', ['top', 'bottom-front', 'front', 'back', 'left', 'right']], ['servo-disk', ['horn']]];
+  // a chassis is a robot's body: it has its port on its top and only ever hangs upside down in a weird build
+  for (const def of parts.filter(d => d.port && d.family !== 'chassis')) {
+    const glands = glandsOf(def);
+    for (const [host, sockets] of hosts) for (const socket of sockets) for (const turn of [0, 1, 2, 3]) {
+      const robot = { id: 'p', v: 1, name: '', parts: [{ n: 1, part: host }, { n: 2, part: def.id, on: [1, socket], turn }], wires: [] };
+      const built = buildRobot(robot, () => {}), placed = built.parts.find(p => p.n === 2), where = `${def.id} on ${host} ${socket}, turn ${turn}`;
+      const ways = glands.map(g => new Vector3(...g.dir).transformDirection(placed.matrix));
+      const open = glands.map((g, i) => !leadBlocked(built, { pos: new Vector3(...g.pos).applyMatrix4(placed.matrix), dir: ways[i] }));
+      const at = glands.findIndex((g, i) => new Vector3(...g.pos).applyMatrix4(placed.matrix).distanceTo(placed.port.pos) < 1e-9 && ways[i].distanceTo(placed.port.dir) < 1e-9);
+      assert.ok(at >= 0, `${where}: its cable plugs into one of its glands`);
+      assert.ok(placed.port.dir.y > -1e-9, `${where}: the cable leaves down (${placed.port.dir.toArray().map(v => v.toFixed(2))})`);
+      assert.ok(ways.every((w, i) => !open[i] || w.y < placed.port.dir.y + 1e-9), `${where}: a gland its plug fits in, facing further up, is left empty`);
+    }
   }
 });
 

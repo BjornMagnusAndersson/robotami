@@ -1,0 +1,91 @@
+/* The measuring tools on the screen in the test hall (ui/measure.js): the flag to drag onto the floor, the tape's count,
+   the stopwatch's face, the tilt meter's notch, the numbers over the tape's squares and the kit buttons. Gold for what measures, cyan for the
+   rest, in the hologram style of the drive buttons. */
+#measure { position: absolute; inset: 0; pointer-events: none; }
+/* a tool counts in the squares meter's place: the meter rests – all through a measuring lesson (the tool counts what
+   the lesson asks), in free play while a readout shows */
+#drive.measuring #odometer, #drive:has(#measureReads > :not([hidden])) #odometer { display: none; }
+
+/* the kit: a round button per tool he has, above the arrows (gold while the tool is out) */
+#measure .m-kit { position: absolute; left: var(--edge); bottom: calc(var(--low) + 3 * var(--key) + 16px + 22px); display: flex; gap: 14px; }
+#measure .m-kit button {
+  width: 96px; height: 96px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  color: var(--cyan-hi); background: var(--panel); border: 2px solid rgba(63, 216, 255, .6); box-shadow: 0 0 16px rgba(63, 216, 255, .22);
+  transition: transform .08s ease, box-shadow .2s ease;
+}
+#measure .m-kit button .icon { width: 60px; height: 60px; }
+#measure .m-kit button:active { transform: scale(.94); }
+#measure .m-kit button[aria-pressed=true] {
+  color: var(--gold); border-color: var(--gold); background-color: rgba(60, 44, 8, .85);
+  box-shadow: 0 0 24px rgba(255, 194, 71, .6), inset 0 0 18px rgba(255, 194, 71, .3);
+}
+#measure .m-kit button[hidden] { display: none; }
+
+
+/* the readouts, small, in the squares meter's place (drive.css, phone.css place it): the stopwatch, then the tape's
+   count, side by side – chips like the meter's, gold for what measures */
+#measureReads { display: flex; align-items: flex-end; gap: 12px; }
+#measure .m-read {
+  display: flex; align-items: center; gap: 10px; padding: 6px 22px 6px 8px; color: var(--gold);
+  background: var(--panel); border: 1.5px solid rgba(255, 194, 71, .7); border-radius: 6px; box-shadow: 0 0 16px rgba(255, 194, 71, .25);
+}
+#measure .m-read[hidden] { display: none; }
+#measure .m-read b { min-width: .6em; font: 700 42px/1 var(--title); text-align: right; text-shadow: 0 0 10px rgba(255, 194, 71, .5); }
+#measure .m-read span { font: 800 26px var(--read); color: var(--text); }
+#measure .m-read b:empty, #measure .m-read span:empty { display: none; }
+#measure .m-tape .icon { width: 40px; height: 40px; }
+#measure .m-tape.tick b { animation: tape-tick .28s ease-out; }
+@keyframes tape-tick { from { transform: scale(1.35); color: #fff3d6; } }
+
+/* the drop tower's fall bars: a world's picture and a gold bar as long as its last fall took (--fall: 0 – 1 of the
+   longest); the one falling now glows; a world with no fall yet shows its picture dimmed */
+#measure .m-drop .icon { width: 40px; height: 40px; }
+#measure .m-falls { display: grid; gap: 3px; }
+#measure .m-falls > div { display: flex; align-items: center; gap: 6px; height: 22px; }
+#measure .m-falls > div .icon { width: 22px; height: 22px; color: var(--text); }
+#measure .m-falls i {
+  display: block; width: calc(var(--fall, 0) * 150px + 4px); height: 12px; border-radius: 3px;
+  background: linear-gradient(90deg, #d99a1c, var(--gold)); box-shadow: 0 0 8px rgba(255, 194, 71, .5);
+}
+#measure .m-falls > .now i { background: #fff3d6; box-shadow: 0 0 14px rgba(255, 194, 71, .95); }
+#measure .m-falls > .none { opacity: .4; }
+/* the scale's reading: a little scale and the number; it pops as the number changes */
+#measure .m-weight .icon { width: 44px; height: 44px; }
+#measure .m-weight.tick b { animation: tape-tick .28s ease-out; }
+
+/* the tilt meter: a little tilted table and the notch; it counts up with a tick, and pops (ruby-edged) where the robot
+   tipped */
+#measure .m-tilt .icon { width: 44px; height: 44px; }
+#measure .m-tilt.tick b { animation: tape-tick .28s ease-out; }
+#measure .m-tilt.tipped { border-color: #ff5c7a; box-shadow: 0 0 18px rgba(255, 92, 122, .45); }
+#measure .m-tilt.held { border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .6); }
+#measure .m-tilt.held b { color: var(--gold); }
+#measure .m-tilt.stopped { animation: clock-stop .7s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 100%; }
+
+/* the stopwatch's little face: ten parts of a ring fill gold (a second each), the hand goes round, a gold mark for the
+   last run; it pops as it stops (the big one stands at the finish line in the hall) */
+#measure .m-clock[data-mode=ring] { padding-right: 8px; }
+#measure .m-face { width: 56px; height: 56px; overflow: visible; }
+#measure .m-clock.stopped { animation: clock-stop .7s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 100%; }
+@keyframes clock-stop { from { transform: scale(1.5); box-shadow: 0 0 40px rgba(255, 194, 71, .95); } }
+#measure .m-disc { fill: rgba(6, 24, 38, .9); stroke: rgba(63, 216, 255, .7); stroke-width: 2.5; }
+#measure .m-crown { fill: none; stroke: var(--cyan-hi); stroke-width: 5; stroke-linecap: round; }
+#measure .m-track { fill: none; stroke: rgba(63, 216, 255, .16); stroke-width: 12; }
+#measure .m-fill { fill: none; stroke: var(--gold); stroke-width: 12; filter: drop-shadow(0 0 4px rgba(255, 194, 71, .8)); }
+#measure .m-gap { stroke: #061826; stroke-width: 3; }
+#measure .m-last { fill: var(--gold); opacity: 0; }
+#measure .m-last.on { opacity: 1; }
+#measure .m-hand { stroke: #fff3d6; stroke-width: 5; stroke-linecap: round; }
+#measure .m-hub { fill: var(--gold); }
+#measure .m-clock.running .m-disc { stroke: var(--gold); }
+
+/* a number over each square of the tape, popping up as the tape passes it */
+#measure .m-marks { position: absolute; inset: 0; }
+#measure .m-num { position: absolute; left: 0; top: 0; }
+#measure .m-num i {
+  display: grid; place-items: center; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; font: 700 26px/1 var(--title); font-style: normal;
+  color: #1a1204; background: radial-gradient(circle at 35% 30%, #fff1b8, var(--gold) 60%, #d99a14);
+  box-shadow: 0 0 14px rgba(255, 194, 71, .8), 0 3px 8px rgba(0, 0, 0, .45); animation: num-pop .35s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+@keyframes num-pop { from { transform: scale(0) translateY(20px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #measure .m-num i, #measure .m-tape.tick b, #measure .m-tilt.tick b, #measure .m-weight.tick b, #measure .m-clock.stopped, #measure .m-tilt.stopped { animation: none; } }

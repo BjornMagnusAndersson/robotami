@@ -296,6 +296,16 @@ export const BUILDS = {
     return { ...robot, id: 'super-brain', parts: robot.parts.map(p => (p.part === 'brain' ? { ...p, part: 'brain-super', paint: { main: 'amethyst', metal: 'rose-gold', stripe: null } } : p)) };
   },
   mowerCar: () => ({ ...lend(starterRobot(), 'mower'), id: 'mower-car' }),
+  /** The starter robot made steady: a Lóð low on each side of the car, below its centre of weight. */
+  steadyCar: () => {
+    const robot = starterRobot();
+    return { ...robot, id: 'steady-car', parts: [...robot.parts, { n: 7, part: 'ballast', on: [1, 'left'], turn: 0 }, { n: 8, part: 'ballast', on: [1, 'right'], turn: 0 }] };
+  },
+  /** The starter robot with the armour wedge on its front: its lip skims the floor. */
+  armourCar: () => {
+    const robot = starterRobot();
+    return { ...robot, id: 'armour-car', parts: [...robot.parts, { n: 7, part: 'armour-wedge', on: [1, 'front'], turn: 0 }] };
+  },
   /** The special robot of 24 December (src/parts/ready.js): tentacles, shoulder spikes, square feet, riveted plates. */
   octopus: () => READY.octopus(),
   /** The ready 3-wheeler with a scoop on its front for pushing the ball about. */
@@ -359,3 +369,33 @@ export const POWER_BUILDS = {
     return { ...car, id: 'burst-flipper', parts: car.parts.map(p => (p.part === 'power-aa' ? { ...p, part: 'power-burst' } : p)) };
   },
 };
+
+const LOOP = [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'right', amount: 'quarter' }, { b: 'forward', squares: 1 },
+  { b: 'turn', dir: 'right', amount: 'quarter' }, { b: 'say', line: 'yay' }];
+/**
+ * A lab row of n blocks as a child might lay it out (src/logic/program.js): forward, a right turn, forward, a right turn,
+ * a cheer, again and again – the robot goes round a square near its start and stays on the grid however long it is.
+ */
+export const sampleRow = n => Array.from({ length: n }, (_, i) => ({ ...LOOP[i % LOOP.length] }));
+
+const F = squares => ({ b: 'forward', squares }), L = { b: 'turn', dir: 'left', amount: 'quarter' };
+const R = { b: 'turn', dir: 'right', amount: 'quarter' }, SAY = line => ({ b: 'say', line }), WAIT = s => ({ b: 'wait', beats: 2 * s });
+/**
+ * Programs as a child might put them on his shelf (Forritin mín, src/ui/shelf.js), each a different path: a square, a
+ * zigzag, a dash with a wait, a spiral, a spin on the spot, an L with waits, one that runs into the rim, a snake – and a
+ * dance with waits between the moves.
+ */
+export const SAMPLE_PROGRAMS = [
+  [F(2), R, F(2), R, F(2), R, F(2), R, SAY('yay')],
+  [F(1), L, F(1), R, F(1), L, F(1), R, F(1)],
+  [F(5), WAIT(2), SAY('wow')],
+  [F(1), R, F(2), R, F(3), R, F(4)],
+  [R, R, R, R, SAY('haha')],
+  [F(3), WAIT(1), L, F(3), WAIT(2), SAY('hi')],
+  [F(5), F(5)],
+  [F(2), L, F(1), L, F(2), R, F(1), R, F(2)],
+  [SAY('hi'), F(1), WAIT(1), R, R, WAIT(1), F(1), SAY('yay'), L, L, WAIT(2), SAY('beep')],
+];
+
+/** A shelf of n programs (SAMPLE_PROGRAMS in turn), as the save keeps it (src/logic/program.js). */
+export const sampleShelf = n => Array.from({ length: n }, (_, i) => ({ blocks: SAMPLE_PROGRAMS[i % SAMPLE_PROGRAMS.length].map(b => ({ ...b })) }));

@@ -153,6 +153,10 @@ export function createOrbit(camera, element, view) {
       // above it (the camera keeps circling the robot itself, so its lowest angle still counts from the robot)
       tilt += (Math.atan(roomBottom * tan) - tilt) * ease;
       if (tilt) camera.rotateX(-tilt);
+      // its matrices as it now stands: what projects with it before the frame is drawn (the port rings, B-061) must
+      // see the camera it is drawn from – three.js's lookAt() above updates them with the turn from before it, and
+      // the tilt not at all, so a camera the room pushed up put the rings far below their ports
+      camera.updateMatrixWorld();
     },
   });
 }

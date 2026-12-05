@@ -8,9 +8,18 @@
      the lesson starts (src/learn/engine.js). Every step it opens sets
      the lesson gate (src/learn/allow.js): only what the step needs is
      awake.
+   - A step may bring another of Hannes's ready robots (its `robot`):
+     it is lent to the workbench as the step opens (the same robot, its
+     wheels set wide …), so the next try changes one thing.
    - Every change on the workbench and every look in the test hall go
      to the lesson; "start again" in the hall takes it back to the
      first step of that visit.
+   - A stage with `finish` (Skeiðklukka: [1, 2, 3]) asks the hall for
+     a finish line his robot needs one of those many seconds for: each
+     visit brings its own seeded pick (from the lesson, how often he
+     has finished it and the visit – never the clock), so the answer
+     isn't always the same; the hall lays the line (src/sim/measure.js
+     paceLine) and tells the lesson where (course).
    - Done: the only time a lesson writes the save – the lesson ticked
      on the course map, his guess on a notebook page – and Námsferill
      is told.
@@ -20,12 +29,13 @@
    --------------------------------------------------------------- */
 import { LESSONS, bandFor, atBand } from './course.js';
 import { createLesson } from './engine.js';
-import { lessonRobot } from './stage.js';
+import { lessonRobot, EXAMPLES } from './stage.js';
 import { allow } from './allow.js';
 import { finished, noted } from './progress.js';
 import { diary } from '../core/diary.js';
 import { buildRobot } from '../parts/build.js';
 import { robotFacts } from '../workshop/facts.js';
+import { createRng } from '../core/rng.js';
 
 /**
  * Make the lesson session. game: { state, persist() }; bench: the workbench; say(level, key, options): Hannes says a
@@ -39,12 +49,17 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
   /** @type {Lesson | null} */
   let lesson = null;
   let before = bench.robot;                // the robot on the workbench before its last build (for the checks)
+  let brought = -1;                        // the step whose own robot was lent last (a step's `robot` comes once as it opens)
+  let visits = 0;                          // his visits to the test hall in this lesson (each its own pick of a paced line)
 
   /** The lesson record `id` as it runs at his band now. @param {string} id */
   const plan = id => { const l = LESSONS.get(id); return atBand(l, bandFor(l, game.state.learning.bands)); };
 
-  /** The open step changed: the gate follows it, then the page. @param {boolean} read */
+  /** The open step changed: its own robot comes (once, as it opens), the gate follows it, then the page. @param {boolean} read */
   function stepped(read) {
+    const robot = lesson.step?.robot;
+    if (robot && brought !== lesson.index) bench.lend(EXAMPLES[robot.slice(8)]());
+    brought = robot ? lesson.index : -1;
     allow.set(lesson.allow);
     onStep(lesson, read);
   }
@@ -82,16 +97,25 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       const record = LESSONS.get(id);
       bench.lend(lessonRobot(atBand(record, band).stage, bench.robot, r => buildRobot(r, () => {})));
       lesson = createLesson({ lesson: record, band, say, onStep: stepped, onDone: done });
+      visits = 0;
       lesson.begin();
     },
     /**
-     * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson's toys, its look
-     * after every physics step, and "start again" – as a new visit; or null without a lesson.
+     * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson's toys, its
+     * measuring tools, where the robot starts, the paced finish line it asks for (the seconds it may take and this
+     * visit's pick; null: none), its look after every physics step, "start again", and where the hall laid the line
+     * (course) – as a new visit; or null without a lesson.
+     * @returns {LessonWatch | null}
      */
     hall() {
       if (!lesson) return null;
       lesson.visit();
-      return { toys: lesson.record.stage.toys ?? [], see: look => lesson?.see(look), again: () => lesson?.again() };
+      const { id } = lesson.record, { toys = [], tools = {}, start = '', finish = null } = lesson.record.stage;
+      const pick = createRng(`${id}:${game.state.learning.lessons[id]?.t ?? 0}:${++visits}`).next();
+      return {
+        toys, tools, start, finish: finish && { seconds: finish, pick },
+        see: look => lesson?.see(look), again: () => lesson?.again(), course: line => lesson?.course(line),
+      };
     },
     /** End the lesson (stopped, or done and closed): free play again, his own robot back on the pad. */
     stop() {

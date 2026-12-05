@@ -20,33 +20,67 @@
      { check: 'tipped' }                             the robot lies on its side (fell over) for a moment
      { check: 'delivered', kind, near }              a toy of `kind` rests on the taped line (within `near` of it)
      { check: 'wave', swings, size }                 a servo swung its tip up and down: `swings` turns of at least `size`
-     { check: 'travelled', min }                     the robot drove at least `min` squares and stopped
-     { check: 'timed', z }                           the robot drove from where it stood over the line at `z`
+     { check: 'travelled', min, level }              the tape measured a drive of at least `min` squares from the start
+                                                     (level: the robot never leaned more than `level`° on the way)
+     { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
+                                                     (the visit's own line when the hall laid one: `here.finish`)
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
+     { check: 'knocked', kind, min, touch, near, strict }
+                                                     toys of `kind` were knocked over (at least `min`) and everything
+                                                     lay still again – the robot's front came `near` no more than
+                                                     `touch` of their places while they stood straight (strict: at
+                                                     all); the rest fell by the chain, or by the ball he pushed
+     { check: 'restarted' }                          he pressed "start again" (the toys set out for the next try)
+     { check: 'tilted' }                             on the tilt table the robot tipped over and lies still – or
+                                                     held all the way to the top (result: the notch it tipped at,
+                                                     or HELD: src/sim/tilt.js)
+     { check: 'planet', world }                      the hall pulls like `world` ('earth', 'moon', 'mars')
+     { check: 'dropped', measure }                   the drop tower's balls fell and both landed (result: which
+                                                     landed first – 'together', 'heavy', 'light' – or, measure
+                                                     'time', how long they fell in tenths of a second)
+     { check: 'weighed', world }                     the scale has settled on what it holds, on `world` (result:
+                                                     its reading)
+     { check: 'jumped', measure, upright }           the robot flew off a ramp, landed and settled (result: the
+                                                     whole squares it flew – or, measure 'landing', 'wheels' or
+                                                     'flip'); upright: only a landing on its wheels counts (one
+                                                     on its side spoils the try)
+     { check: 'braked' }                             on the braking straight he let go at the line and the robot
+                                                     slid to a stop (result: the whole squares from where he let
+                                                     go to where its front stopped); a let-go away from the line,
+                                                     or a drive button pressed again while it slides, spoils the
+                                                     try
    A check hears two things: edit({ why, before, after, facts }) – the
    robot on the workbench was changed ('change'), undone ('undo') or
    put there ('show'); facts = its facts (src/workshop/facts.js) – and
    see(look) after every physics step in the test hall
-   (src/learn/look.js); visit() starts a new visit to the hall. Its
+   (src/learn/look.js); visit() starts a new visit to the hall; a check
+   with again() hears "start again" itself (restarted). Its
    `done` turns true once and stays so. Sizes are in units (1 square = 2
    units); time is counted in physics steps (60 a second), never read
    from a clock. A measuring check also has a `result` once done
-   (squares driven, whole seconds, pins down): the notebook keeps it
-   beside his guess.
+   (squares driven, whole seconds, pins down, the tilt table's notch):
+   the notebook keeps it beside his guess. The tape, the stopwatch and
+   the tilt meter are the hall's own (src/sim/measure.js,
+   src/sim/tilt.js): what he sees them measure is what the lesson
+   counts.
    --------------------------------------------------------------- */
 import { LAYOUT } from '../scenes/hall.js';
 import { STEP } from '../sim/world.js';
 import { otherSide } from '../workshop/edit.js';
+import { createTape, createStopwatch, stillness, shownSeconds } from '../sim/measure.js';
+import { createTiltMeter } from '../sim/tilt.js';
+import { createJump } from '../sim/jump.js';
+import { createBrake } from '../sim/brake.js';
+import { createWeigher } from '../sim/scale.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
-const SQUARE = 2;                  // units in a square (reitur) of the hall's floor
-const STILL = { ticks: 60, move: 0.004 };   // standing still: moving less than `move` units a step for this many steps (1 s)
 const SETTLED = 90;                // pins down: the count unchanged and the robot still this many steps (1½ s)
 const DOWN = 0.5;                  // a pin whose middle is this much lower than when it stands has fallen
-const STARTED = 1;                 // timed: the clock starts once the robot is this far (units) from where it stood
 const READY = 20;                  // in reach: a toy in a claw's mouth this many steps in a row (⅓ s)
 const TIPPED = { up: 0.35, ticks: 60 };   // fell over: this little upright (on its side) for this many steps in a row (1 s)
+const NEAR = 1.5;                  // knocked: the robot's front this near to where a toy stood (while it still stands straight) is a touch
+const STRAIGHT = 0.97;             // …standing straight: this upright (a toy already falling leans more)
 
 /** How many parts of kind `part` a saved robot has. */
 const count = (robot, part) => robot.parts.filter(p => p?.part === part).length;
@@ -64,29 +98,6 @@ export function fromTape(x, z) {
 
 /** A check that hears nothing (the base of the others): it is done when its own test says so. */
 const quiet = () => ({ done: false, result: 0, edit(_) {}, visit() {}, see(_) {} });
-
-/**
- * Follows the robot over the floor during a visit (the look's x, z): returns { visit(), see(look), path (units
- * driven), still (steps in a row it has hardly moved), from (where it stood first, or null) }.
- */
-function tracker() {
-  const t = { path: 0, still: 0, from: null, at: null };
-  return {
-    /** A new visit: nothing driven yet. */
-    visit() { Object.assign(t, { path: 0, still: 0, from: null, at: null }); },
-    /** Add the step's way to the path; count the still steps. */
-    see(look) {
-      t.from ??= { x: look.x, z: look.z };
-      const step = t.at ? Math.hypot(look.x - t.at.x, look.z - t.at.z) : 0;
-      t.at = { x: look.x, z: look.z };
-      if (step > 0.001) t.path += step;               // (as the hall's squares meter adds it: src/scenes/testdrive.js)
-      t.still = step < STILL.move ? t.still + 1 : 0;
-    },
-    get path() { return t.path; },
-    get still() { return t.still; },
-    get from() { return t.from; },
-  };
-}
 
 /**
  * Per servo, the lowest and highest its tip has been this visit while it had power (built on as each look comes):
@@ -304,48 +315,49 @@ Object.assign(CHECKS, {
   },
 
   /**
-   * The robot drove at least `min` squares in a visit and then stood still: result = the whole squares it drove –
-   * counted like the hall's squares meter (which a lesson's visit starts at 0), so the two always agree.
+   * The tape measured a drive of at least `min` squares, from where the robot stood at the start of the visit to where
+   * it stopped (a shorter drive is measured too, and the next stop measures again from the start) – with `level`, a
+   * drive on which the robot leaned more than that many degrees (on its nose) doesn't count: result = the whole squares
+   * on the tape.
    */
-  travelled: ({ min = 3 }) => {
-    const t = tracker();
-    let done = false, result = 0;
+  travelled: ({ min = 2, level = 180 }) => {
+    const tape = createTape({ fromStart: true });
+    let done = false, leaned = false;
     return {
       ...quiet(),
       get done() { return done; },
-      get result() { return result; },
-      visit: t.visit,
-      /** Done when it has come far enough and stopped. */
+      get result() { return tape.squares; },
+      /** A new visit: the tape starts where the robot stands. */
+      visit() { if (!done) { tape.reset(); leaned = false; } },
+      /** Done when the tape has measured a long enough drive, level all the way when it must be. */
       see(look) {
-        t.see(look);
-        if (done || t.path < min * SQUARE || t.still < STILL.ticks) return;
-        done = true;
-        result = Math.floor(t.path / SQUARE);
+        const e = tape.see(look);
+        if (e === 'off') leaned = false;
+        leaned ||= tape.driving && look.lean > level;
+        done ||= e === 'measured' && tape.squares >= min && !leaned;
       },
     };
   },
 
   /**
-   * The robot drove from where it stood over the line across the hall at `z` (the robot faces −Z from the pad): the
-   * clock starts as it moves off and stops on the line, counting physics steps – result = the whole seconds it took.
+   * The stopwatch timed a drive: it started as the robot moved off and stopped as its front crossed the finish line –
+   * the one the hall laid for this visit (`here.finish`, a paced line: src/sim/measure.js paceLine), else the hall's
+   * own (LAYOUT.finish) – result = the whole seconds it shows (shownSeconds).
    */
-  timed: ({ z }) => {
-    const t = tracker();
-    let began = -1, done = false, result = 0;
+  timed: (_, here) => {
+    let watch = null, done = false, result = 0;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return result; },
-      /** A new visit: the clock waits for it to move off again. */
-      visit() { t.visit(); began = -1; },
-      /** Start the clock as it moves off; stop it on the line. */
+      /** A new visit: the stopwatch waits for it to move off (at the line the hall lays for it). */
+      visit() { if (!done) watch = null; },
+      /** Done on the step it stops at the line. */
       see(look) {
-        t.see(look);
-        if (done) return;
-        if (began < 0 && Math.hypot(look.x - t.from.x, look.z - t.from.z) > STARTED) began = look.tick;
-        if (began < 0 || look.z > z) return;
+        watch ??= createStopwatch(here.finish ?? LAYOUT.finish);
+        if (done || watch.see(look) !== 'stop') return;
         done = true;
-        result = Math.max(1, Math.round((look.tick - began) * STEP));
+        result = shownSeconds(watch.seconds(look.tick));
       },
     };
   },
@@ -355,33 +367,191 @@ Object.assign(CHECKS, {
    * robot still for a moment. result = the pins down.
    */
   pinsDown: ({ min = 1 }) => {
-    const t = tracker();
+    const still = stillness();
     let count = 0, same = 0, done = false;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return count; },
       /** A new visit (the toys are set up again). */
-      visit() { t.visit(); count = 0; same = 0; },
+      visit() { still.reset(); count = 0; same = 0; },
       /** Count the fallen pins; done when they and the robot have settled. */
       see(look) {
-        t.see(look);
+        const resting = still.see(look);
         if (done) return;
         const down = look.toys.filter(p => p.kind === 'pin' && p.y < p.base - DOWN).length;
         same = down === count ? same + 1 : 0;
         count = down;
-        done = count >= min && same >= SETTLED && t.still >= SETTLED;
+        done = count >= min && same >= SETTLED && resting >= SETTLED;
       },
     };
+  },
+
+  /**
+   * Toys of `kind` were knocked over – leaning more than a standing robot may (UPRIGHT) – at least `min` of them, and
+   * then everything settled (the count unchanged and the robot still for a moment). The robot's front may come `near`
+   * no more than `touch` of the places where they stood at the start, while they still stood straight – one already
+   * falling may be pushed on (the chain of dominoes running ahead of it) – or, `strict`, at all (the pins the ball he
+   * pushed knocked: the robot stops before them). The others fell by themselves. A try where it came near more can't
+   * be done: he starts again. result = the toys of `kind` knocked over.
+   */
+  knocked: ({ kind, min = 1, touch = 0, near = NEAR, strict = false }) => {
+    const still = stillness(), touched = new Set();
+    /** @type {{ x: number, z: number }[] | null} */
+    let home = null;
+    let count = 0, same = 0, done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return count; },
+      /** True once the robot came near more of them than it may: this try can't be done. */
+      get spoilt() { return touched.size > touch; },
+      /** A new visit (the toys are set up again): where they stand at the next look is where they stood. */
+      visit() { still.reset(); touched.clear(); home = null; count = 0; same = 0; },
+      /** Count the toys knocked over and the ones the robot came near; done when they and the robot have settled. */
+      see(look) {
+        const resting = still.see(look);
+        if (done) return;
+        home ??= look.toys.map(t => ({ x: t.x, z: t.z }));
+        let down = 0;
+        look.toys.forEach((t, i) => {
+          if (t.kind !== kind) return;
+          if (t.up < UPRIGHT) down++;
+          if ((strict || t.up > STRAIGHT) && Math.hypot(look.fx - home[i].x, look.fz - home[i].z) < near) touched.add(i);
+        });
+        same = down === count ? same + 1 : 0;
+        count = down;
+        done = count >= min && touched.size <= touch && same >= SETTLED && resting >= SETTLED;
+      },
+    };
+  },
+
+  /**
+   * On the tilt table: the robot tipped over and now lies still – or stood on it all the way to the top for a moment.
+   * result = the notch it began to tip at (src/sim/tilt.js createTiltMeter) – HELD, one past the top notch, when it held.
+   */
+  tilted: () => {
+    const meter = createTiltMeter();
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return meter.at ?? 0; },
+      /** A new visit: the table is flat again. */
+      visit() { if (!done) meter.reset(); },
+      /** Done when the meter has its answer. */
+      see(look) { done ||= meter.see(look) === 'done'; },
+    };
+  },
+
+  /** The gravity switch is on `world`: the hall pulls like it. */
+  planet: ({ world }) => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** Done when the look says so. */ see(look) { done ||= look.planet === world; } };
+  },
+
+  /**
+   * The drop tower let its balls go and both have landed: result = which landed first ('together' on the same step,
+   * else 'heavy' or 'light') – or, with measure 'time', how long the fall took in tenths of a second (the heavy ball's).
+   */
+  dropped: ({ measure = 'order' }) => {
+    let done = false, result = /** @type {string | number} */ ('');
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return result; },
+      /** Done on the step the second ball lands. */
+      see(look) {
+        if (done || !look.drop) return;
+        const { heavy, light } = look.drop;
+        result = measure === 'time' ? Math.round((heavy * STEP) * 10) : heavy === light ? 'together' : heavy < light ? 'heavy' : 'light';
+        done = true;
+      },
+    };
+  },
+
+  /** The scale has settled on what stands on it while the hall pulls like `world`: result = its reading (whole). */
+  weighed: ({ world }) => {
+    const weigher = createWeigher();
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return Math.round(weigher.reading); },
+      /** Done once the reading has settled on that world. */
+      see(look) {
+        weigher.see(look);
+        done ||= weigher.steady && look.planet === world;
+      },
+    };
+  },
+
+  /**
+   * The robot flew off a ramp, landed and settled: result = the whole squares from the ramp's lip to where its front came
+   * down (src/sim/jump.js)
+   * – or, with measure 'landing', 'wheels' (it settled on its wheels) or 'flip' (it went over). upright: a landing on its side doesn't
+   * count – the try is spoilt (start again: the step begins afresh).
+   */
+  jumped: ({ measure = 'squares', upright = false }) => {
+    const jump = createJump(LAYOUT.kicker.lip);
+    let done = false, spoilt = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get spoilt() { return spoilt; },
+      get result() { return measure === 'landing' ? (jump.upright ? 'wheels' : 'flip') : jump.squares; },
+      /** A new visit: no jump yet. */
+      visit() { if (!done) { jump.reset(); spoilt = false; } },
+      /** Done once a jump has settled (on its wheels, when it must be). */
+      see(look) {
+        if (done || jump.see(look) !== 'done') return;
+        if (upright && !jump.upright) spoilt = true; else done = true;
+      },
+    };
+  },
+
+  /**
+   * On the braking straight he let go near the line and the robot slid to a stop: result = the whole squares from where
+   * he let go to where its front stopped (src/sim/brake.js). A let-go away from the line, or pressing again while it
+   * slides, spoils the try (start again: the step begins afresh).
+   */
+  braked: () => {
+    const brake = createBrake(LAYOUT.brake.line);
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get spoilt() { return brake.state === 'spoilt'; },
+      get result() { return brake.squares; },
+      /** A new visit: no run yet. */
+      visit() { if (!done) brake.reset(); },
+      /** Done once a slide is measured. */
+      see(look) { done ||= brake.see(look) === 'measured'; },
+    };
+  },
+
+  /** He pressed "start again" in the hall (the robot back at its start, the toys set out for the next try). */
+  restarted: () => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** "Start again": done. */ again() { done = true; } };
   },
 });
 
 /**
- * Make the check a step's `done` describes (see the top).
+ * True when a step's check (its `done`) asks him to start again: the toys are set out afresh for a new try there, so a
+ * later "start again" goes back to the step after it, not before (src/learn/engine.js again).
+ * @param {{ check: string }} spec
+ */
+export const startsAfresh = spec => spec.check === 'restarted';
+
+/**
+ * Make the check a step's `done` describes (see the top). here = what the hall laid out for this visit ({ finish: a
+ * paced finish line, or null }), shared with the lesson (src/learn/engine.js course) – read as it is when needed.
  * @param {{ check: string } & Record<string, any>} spec
+ * @param {{ finish: any }} [here]
  * @returns {Check}
  */
-export function makeCheck(spec) {
+export function makeCheck(spec, here = { finish: null }) {
   if (!Object.hasOwn(CHECKS, spec.check)) throw new Error(`no check called ${spec.check}`);
-  return CHECKS[spec.check](spec);
+  return CHECKS[spec.check](spec, here);
 }

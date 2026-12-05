@@ -9,9 +9,11 @@
    - the toys: a lesson moves a few of the hall's own toys (the last of
      their kind, so the bowling pins stay a triangle) to where the
      lesson needs them – under the robot's claw, a few squares ahead of
-     it, or a spot in the hall. "Where the claw comes down" is worked
-     out from the robot itself (toolSpot), so a crate is in reach of
-     whatever arm he built.
+     it, a little in front of its nose, or a spot in the hall. "Where
+     the claw comes down" is worked out from the robot itself
+     (toolSpot), so a crate is in reach of whatever arm he built;
+   - the stopwatch's line, when the lesson asks for a paced one
+     (pacedCourse): where his own robot needs 1, 2 or 3 seconds.
    Plain data and sums: tested in Node.
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
@@ -19,6 +21,36 @@ import { starterRobot } from '../parts/starter.js';
 import { hanging, upAndDown } from '../sim/limbs.js';
 import { toolsOf } from '../sim/grab.js';
 import { reachBelow } from '../sim/robot.js';
+import { frontOf, trialRun, paceLine } from '../sim/measure.js';
+import { courseAt, LAYOUT } from '../scenes/hall.js';
+
+/**
+ * Hannes's tower car (chapter 3, Sterkur grunnur): a build plate on four Hjól – or, `wide`, each Hjól out on a short arm
+ * – with Heili on the plate's front half, the battery box on its back half wired to the wheels, and two Lóð stacked on
+ * Heili's head: heavy and up high. The narrow one tips on the tilt table at about 60°, the wide one hangs on to the
+ * top (70°); with the Lóð moved low it hangs on too (tools/test/lessons.test.mjs).
+ * @param {string} id
+ * @param {boolean} wide
+ * @returns {SavedRobot}
+ */
+function tower(id, wide) {
+  const sides = ['left', 'right', 'left-front', 'right-front'];
+  /** A part numbered n of kind `part` on socket `socket` of part `on`. @returns {SavedPart} */
+  const put = (n, part, on, socket) => ({ n, part, on: [on, socket], turn: 0 });
+  const feet = wide
+    ? sides.flatMap((on, i) => [put(2 + i, 'arm-short', 1, on), put(10 + i, 'mover-wheel', 2 + i, 'end')])
+    : sides.map((on, i) => put(2 + i, 'mover-wheel', 1, on));
+  const wheels = feet.filter(p => p.part === 'mover-wheel').map(p => p.n);
+  return {
+    id: `lesson-${id}`, v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-plate', paint: { main: 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
+      ...feet,
+      put(6, 'brain', 1, 'top-front'), put(7, 'power-aa', 1, 'top-back'), put(8, 'ballast', 6, 'top'), put(9, 'ballast', 8, 'top'),
+    ],
+    wires: wheels.map(to => ({ from: 7, to })),
+  };
+}
 
 /** A copy of the starter robot changed by fn(data), under a lesson robot's id (never saved: lent, see the top). */
 function fromStarter(id, fn) {
@@ -47,6 +79,31 @@ export const EXAMPLES = {
   longReach: () => fromStarter('long-reach', d => {
     d.parts[4].part = 'arm-long';
     Object.assign(d.parts[5], { part: 'gripper', turn: 1 });
+  }),
+  /** Chapter 3: the tower car – heavy up high on narrow wheels (tower above). */
+  tower: () => tower('tower', false),
+  /** Chapter 3: the same tower car with its wheels out wide on short arms. */
+  towerWide: () => tower('tower-wide', true),
+  /** Chapter 3: a build plate on two Hjól, Heili and the battery box on top, no Kúluhjól – it falls on its nose. */
+  twoWheels: () => ({
+    id: 'lesson-two-wheels', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-plate', paint: { main: 'aquamarine', metal: 'steel', stripe: { pattern: 'twin', color: 'pearl' } } },
+      { n: 2, part: 'mover-wheel', on: [1, 'left'], turn: 0 }, { n: 3, part: 'mover-wheel', on: [1, 'right'], turn: 0 },
+      { n: 4, part: 'brain', on: [1, 'top-front'], turn: 0 }, { n: 5, part: 'power-aa', on: [1, 'top-back'], turn: 0 },
+    ],
+    wires: [{ from: 5, to: 2 }, { from: 5, to: 3 }],
+  }),
+  /** Chapter 3: Hannes's weird robot – the starter with a wheel spinning on its head, a second arm and a horn. */
+  weird: () => fromStarter('weird', d => {
+    d.parts.push(
+      { n: 7, part: 'mover-wheel', on: [2, 'top'], turn: 0, paint: { main: 'amethyst', metal: 'gold', stripe: null } },
+      { n: 8, part: 'servo-disk', on: [2, 'right'], turn: 1, paint: { main: 'onyx', metal: 'steel', stripe: null } },
+      { n: 9, part: 'arm-short', on: [8, 'horn'], turn: 0, paint: { main: 'amethyst', metal: 'steel', stripe: null } },
+      { n: 10, part: 'claw', on: [9, 'end'], turn: 1, paint: { main: 'amethyst', metal: 'steel', stripe: null } },
+      { n: 11, part: 'horn', on: [2, 'front'], turn: 0 },
+    );
+    d.wires.push({ from: 3, to: 7 }, { from: 3, to: 8 });
   }),
 };
 
@@ -100,13 +157,20 @@ export function toolSpot(built, height) {
   return null;
 }
 
+/** The middle of a built robot's nose on the floor, { x, z } in its own frame (src/sim/measure.js frontOf). @param {Built} built */
+function noseOf(built) {
+  const main = built.bodies[0].frame.elements;
+  return { x: main[12], z: main[14] + frontOf(built).ahead };
+}
+
 /**
  * Where a lesson's toys go in the hall: for each entry of the stage's `toys` – { kind, at: 'tool', height, ahead }
- * (where the robot's tool comes down to `height`, `ahead` units further forward) or { kind, at: [x, z] } (a spot in
- * the hall) – the hall toy it moves (the last of that kind in `layout`, then the one before …) and its place.
+ * (where the robot's tool comes down to `height`, `ahead` units further forward), { kind, at: 'front', ahead } (`ahead`
+ * units in front of the middle of the robot's nose, on the floor) or { kind, at: [x, z] } (a spot in the hall) – the
+ * hall toy it moves (the last of that kind in `layout`, then the one before …) and its place.
  * spawn = where the robot starts ({ pos, yaw }). An entry that can't be placed (no tool) is left out.
  * Returns [{ i, pos: [x, y, z], yaw }].
- * @param {{ kind: string, at: 'tool' | number[], height?: number, ahead?: number }[]} toys
+ * @param {LessonToy[]} toys
  * @param {Built} built
  * @param {{ pos: number[], yaw: number }} spawn
  * @param {{ kind: string, pos: number[] }[]} layout
@@ -118,8 +182,8 @@ export function stageToys(toys, built, spawn, layout, standing) {
     const i = layout.findLastIndex((t, k) => t.kind === want.kind && !used.has(k));
     if (i < 0) continue;
     let x, z;
-    if (want.at === 'tool') {
-      const spot = toolSpot(built, want.height ?? 2);
+    if (want.at === 'tool' || want.at === 'front') {
+      const spot = want.at === 'tool' ? toolSpot(built, want.height ?? 2) : noseOf(built);
       if (!spot) continue;
       const p = new Vector3(spot.x, 0, spot.z + (want.ahead ?? 0)).applyMatrix4(turn);
       x = spawn.pos[0] + p.x; z = spawn.pos[2] + p.z;
@@ -128,4 +192,22 @@ export function stageToys(toys, built, spawn, layout, standing) {
     out.push({ i, pos: [x, standing(layout[i]), z], yaw: spawn.yaw });
   }
   return out;
+}
+
+/**
+ * The stopwatch's course for a visit whose lesson asks for a paced line (`watch.finish`: the seconds it may take and the
+ * try's pick): robot `built` is test-driven once (src/sim/measure.js trialRun) and the line laid where it needs that
+ * many seconds from `start` ({ pos, yaw }: where it really starts, along the course). Returns the course with its
+ * line there (courseAt in src/scenes/hall.js) and the seconds it was laid for, or null: no paced line asked for, or
+ * none fits (the hall's own line).
+ * @param {LessonWatch | null} watch
+ * @param {Built} built
+ * @param {{ pos: number[], yaw: number }} start
+ */
+export async function pacedCourse(watch, built, start) {
+  if (!watch?.finish) return null;
+  const { near, far } = LAYOUT.finish, way = Math.cos(start.yaw);   // (the course runs along z: way = +1 or −1)
+  const front = start.pos[2] + way * frontOf(built).ahead;
+  const line = paceLine(await trialRun(built), watch.finish.seconds, watch.finish.pick, { near, room: (far - front) / way });
+  return line && { ...courseAt(front + way * line.ahead), seconds: line.seconds };
 }

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Mesh, BoxGeometry, CylinderGeometry } from 'three/webgpu';
 import { PARTS } from '../../src/parts/registry.js';
-import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
+import { fitFindings, socketFindings, portFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
 import { buildRobot } from '../../src/parts/build.js';
 
 const PAINT = { main: 'emerald', metal: 'steel', stripe: null };
@@ -70,6 +70,17 @@ test('a socket off the surface or facing inward is caught', () => {
   const found = socketFindings(PARTS.get('v-socket-off')).join('\n');
   assert.match(found, /socket top: no surface under it|socket top: 0\.40 away/);
   assert.match(found, /socket in: .*(inward|no surface)/);
+});
+
+test('a power port or its twin off the surface, facing into the part, or facing one side with no twin facing the other, is caught', () => {
+  const servo = PARTS.get('v-servo'), back = { pos: [0, 0.2, -0.5], dir: [0, 0, -1] };
+  assert.deepEqual(portFindings({ ...servo, twinPorts: [back] }), [], 'a gland on each of two faces');
+  assert.deepEqual(portFindings({ ...servo, twinPorts: [{ pos: [0.5, 0.2, 0], dir: [1, 0, 0] }, { pos: [-0.5, 0.2, 0], dir: [-1, 0, 0] }] }), [], 'a gland on each side');
+  assert.match(portFindings({ ...servo, twinPorts: [{ pos: [0, 0.2, -0.9], dir: [0, 0, -1] }] }).join(), /twinPorts\[0\]: 0\.40 away from the surface/);
+  assert.match(portFindings({ ...servo, twinPorts: [{ pos: [0, 0.2, -0.5], dir: [0, 0, 1] }] }).join(), /twinPorts\[0\]: (no surface behind it|.*in front of it)/);
+  // Spegla puts it on the other side as its mirror image: a gland out of its right side needs one out of its left
+  assert.match(portFindings({ ...servo, twinPorts: [{ pos: [-0.5, 0.2, 0], dir: [-1, 0, 0] }] }).join(), /twinPorts\[0\]: faces right with no twin facing left/);
+  assert.match(portFindings({ ...servo, port: [0, 0.2, 0.2] }).join(), /port: -0\.30 away from the surface/);
 });
 
 test('colliders much smaller than the mesh are caught', () => {

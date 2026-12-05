@@ -97,6 +97,14 @@ export const ICONS = {
   weight: '<path class="thick" d="M17 19.5a7 7 0 1 1 14 0"/><path class="f" d="M13.5 18h21l5 24h-31Z"/>',
   // a car tipping onto one side, an arrow turning over: "it leans!"
   lean: '<path class="thick" d="M3 44h42"/><g transform="rotate(-25 38 40)"><path d="M7 31v-8l7-7.5h16l8 7.5h6V31Z"/><circle class="f" cx="15" cy="34.5" r="5"/><circle class="f" cx="37" cy="34.5" r="5"/></g><path d="M5 22a20 20 0 0 1 8-13"/><path class="f" d="M9.5 5.5l7.5 1.5-5 5.5Z"/>',
+  // the tilt table: a plate rising from its hinge on the floor, a ram pushing it up, an arrow: up it goes
+  tilt: '<path class="thick" d="M3 44h42"/><path class="thick" d="M42 41L8 22"/><circle class="f" cx="42" cy="41" r="3"/><path d="M20 43l-4-16"/><path d="M8 4v10M3.5 8.5L8 4l4.5 4.5"/>',
+  // the drop tower: two balls side by side in a frame, falling to a floor (motion lines over them)
+  drop: '<path class="thick" d="M4 44h40"/><path d="M8 44V4M40 44V4M8 4h32"/><circle class="f" cx="17" cy="33" r="5.5"/><circle cx="31" cy="33" r="5.5"/><path d="M17 12v10M31 12v10"/>',
+  // the scale: a platform on a foot with a round dial on a post, its needle
+  scale: '<path class="thick" d="M3 44h42"/><rect x="5" y="34" width="38" height="6" rx="2"/><path d="M24 34v-6"/><circle cx="24" cy="17" r="11"/><path class="thick" d="M24 17l6-6"/>',
+  // a jump off a ramp: the ramp, a dotted arc through the air, a landing mark
+  jump: '<path class="thick" d="M3 44h42"/><path class="f" d="M3 44l15-10v10Z"/><path d="M18 33q12-26 26 7" stroke-dasharray="3 4"/><path class="thick" d="M38 44l6-4"/>',
   // wiring: a plug pulled out (a plug with a stroke through it)
   unplug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/><path class="thick" d="M7 7l34 34"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner
@@ -128,13 +136,34 @@ export const ICONS = {
   pencil2: '<path d="M33 6l9 9-23 23-11 2 2-11Z"/><path class="f" d="M8 40l2-10 8 8Z"/>',
   eye: '<path d="M3 24Q24 4 45 24Q24 44 3 24Z"/><circle class="f" cx="24" cy="24" r="7"/>',
   // a tape measure: its round case and the tape pulled out, with ticks; a stopwatch: a round face, a hand, a button
-  tape: '<circle cx="14" cy="27" r="11"/><circle class="f" cx="14" cy="27" r="3"/><path d="M14 38h30v-8H22"/><path d="M28 38v-4M34 38v-4M40 38v-4"/>',
+  tape: '<rect x="4" y="12" width="26" height="26" rx="7"/><circle cx="17" cy="25" r="5.5"/><circle class="f" cx="17" cy="25" r="1.6"/><path d="M30 33h14v5H30"/><path d="M35 33v2.5M40 33v2.5"/><path d="M14 12v-3h8v3"/>',
   clock: '<circle cx="24" cy="27" r="16"/><path class="thick" d="M24 27V17M24 27l7 5"/><path class="thick" d="M20 6h8M24 6v5"/>',
   // skip to the next lesson: a fat arrow into a bar
   next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
   // the ring: a platform seen from the front with its four posts and two ropes; a cup for the winner
   ring: '<path class="f" d="M3 41l7-7h28l7 7Z"/><path d="M7 37V12M41 37V12M13 32V15M35 32V15"/><path d="M7 19l6-3h22l6 3M7 26l6-3h22l6 3"/><circle class="f" cx="7" cy="10" r="3"/><circle class="f" cx="41" cy="10" r="3"/>',
   trophy: '<path d="M15 6h18v10a9 9 0 0 1-18 0Z"/><path d="M15 9H8q0 9 8 10M33 9h7q0 9-8 10"/><path class="thick" d="M24 25v8"/><path class="f" d="M15 36h18v6H15Z"/>',
+  // the lab (src/ui/lab.js): run (a fat triangle), the guess flag on its pole, a speech bubble, and three blocks in a
+  // row snapped together with a play mark (the way into the lab)
+  play: '<path class="f" d="M13 7.5Q13 5 15.3 6.3L40 21.8Q42.3 24 40 26.2L15.3 41.7Q13 43 13 40.5Z"/>',
+  flag: '<path class="thick" d="M12 44V5"/><path class="f" d="M14 6h24l-6 8.5 6 8.5H14Z"/><path d="M5 44h14"/>',
+  say: '<path d="M6 11a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v15a6 6 0 0 1-6 6H22l-10 9v-9a6 6 0 0 1-6-6Z"/><circle class="f" cx="16" cy="18.5" r="2.6"/><circle class="f" cx="24" cy="18.5" r="2.6"/><circle class="f" cx="32" cy="18.5" r="2.6"/>',
+  blocks: '<rect x="3" y="17" width="13" height="13" rx="3"/><rect x="18" y="17" width="13" height="13" rx="3"/><rect x="33" y="17" width="12" height="13" rx="3"/><path class="f" d="M7.5 20.5l5 3-5 3Z"/><path d="M16 23.5h2M31 23.5h2"/><path class="thick" d="M9 38h30"/><path d="M9 10h30" stroke-dasharray="3 4"/>',
+  // the bowling alley (src/learn/lessons/keiluhollin.js): one pin hit by a speed-lined ball, three bars of different
+  // heights (tries), dominoes toppling in a row, the big ball with its slices
+  pin: `${pin(30)}<circle class="f" cx="12" cy="36" r="7"/><path d="M2 24h8M4 29h5"/>`,
+  bars: '<path d="M5 43h38"/><rect class="f" x="8" y="22" width="8" height="21" rx="1.5"/><rect class="f" x="20" y="10" width="8" height="33" rx="1.5"/><rect class="f" x="32" y="28" width="8" height="15" rx="1.5"/>',
+  domino: '<path d="M2 44h44"/><rect class="f" x="4" y="22" width="6" height="22" rx="1.5" transform="rotate(40 10 44)"/><rect class="f" x="15" y="22" width="6" height="22" rx="1.5" transform="rotate(20 21 44)"/><rect x="26" y="22" width="6" height="22" rx="1.5"/><rect x="37" y="22" width="6" height="22" rx="1.5"/>',
+  ball: '<circle cx="24" cy="24" r="18"/><path d="M24 6c-8 6-8 30 0 36M24 6c8 6 8 30 0 36M7 19h34"/>',
+  // the wait block (bíða): an hourglass with sand run half way down
+  hourglass: '<path class="thick" d="M10 5h28M10 43h28"/><path d="M14 6c0 10 7 13 7 18s-7 8-7 18h20c0-10-7-13-7-18s7-8 7-18Z"/><path class="f" d="M18.5 13h11c-1 3.5-5.5 6-5.5 8.5 0-2.5-4.5-5-5.5-8.5ZM16.5 40c.5-4 5.5-7 7.5-7.5 2 .5 7 3.5 7.5 7.5Z"/>',
+  // the robot home to the start square: a little robot standing on the lab's start square (a floor tile seen from the
+  // front, its arrow pointing ahead), a curved arrow bringing it back
+  startSquare: '<path d="M3.5 45L9 31h30l5.5 14Z"/><path class="f" d="M24 34.5l4.5 6h-9Z"/><rect x="15" y="12" width="18" height="15" rx="4"/><circle class="f" cx="20.5" cy="19.5" r="2.2"/><circle class="f" cx="27.5" cy="19.5" r="2.2"/><path d="M24 12V8.5"/><circle class="f" cx="24" cy="6.5" r="2.4"/><path class="thick" d="M41 23a10 10 0 0 0-4.5-14.5"/><path class="f" d="M39.5 3.5l-1.5 9.5-6.5-6Z"/>',
+  // Hreinsa (clear the row): a broom sweeping, with dust flying
+  sweep: '<g transform="rotate(32 24 24)"><path class="thick" d="M24 1v20"/><rect class="f" x="17" y="20" width="14" height="6" rx="2"/><path d="M18 27l-5 16q11 3 22 0l-5-16"/><path d="M22 28l-2.5 14M26 28l2.5 14"/></g><circle class="f" cx="7" cy="40" r="2.4"/><circle class="f" cx="4" cy="33" r="1.8"/><circle class="f" cx="12" cy="45" r="1.6"/>',
+  // his programs (Forritin mín): two cards, the front one with a path drawn on it from a start square to a dot
+  programs: '<rect x="13" y="4" width="28" height="31" rx="5"/><rect class="f" x="6" y="12" width="29" height="32" rx="5" fill-opacity=".2"/><path class="thick" d="M14 38V28h13v-9"/><circle class="f" cx="27" cy="18" r="3.6"/><path d="M10.5 35h7v6h-7Z"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

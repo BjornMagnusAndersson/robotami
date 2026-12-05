@@ -1,0 +1,262 @@
+/* The lab's blocks (built by ui/lab.js): the box of blocks on the left, along the bottom ▶, his row (with the map of
+   the whole program over it) and the guess flag, Hreinsa over the flag, the way back, Forritin mín and the robot home
+   to the start square top right, the chooser over a block, the speech bubble; and his shelf of programs (ui/shelf.js).
+   The phone's layout: src/ui/phone.css.
+   Blocks are chunky hologram tiles in their family's colour (--c): go = cyan, turn = violet, say = pink, wait = green.
+   --lslot is a block's size in his row (the row scrolls sideways: as long as the brain's memory): 96 px on an iPad
+   held sideways, never under 72 px; --lbox the box's five blocks (smaller on a short screen, never under 72 px). */
+:root { --lslot: clamp(80px, 100vh / 8.5, 100px); --lbox: clamp(72px, (100vh - 460px) / 5.4, 100px); }
+/* how much of the screen the blocks cover at the bottom and on the left: the camera puts the grid in what is left
+   (src/ui/layout.js cssNumber, src/gfx/camera.js makeRoom) */
+:root { --lab-room: .21; --lab-left: .13; }
+/* the wish's star is the test hall's and the workshop's: not in the lab */
+body[data-place=lab] #wish { display: none !important; }
+
+#lab { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+#lab.on { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+#lab button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+
+/* a block: a rounded tile with a tab on its right that snaps into the next one */
+#lab .lb-block {
+  --c: #3fd8ff; position: relative; width: var(--lslot); height: var(--lslot); min-width: 0; min-height: 0; padding: 0;
+  display: grid; place-items: center; color: #f2fdff; border: 3px solid var(--c); border-radius: 20px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 42%, #06182a), color-mix(in srgb, var(--c) 16%, #040c16) 70%);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c) 45%, transparent), inset 0 2px 0 rgba(255, 255, 255, .25), inset 0 -10px 18px rgba(0, 0, 0, .35), 0 8px 16px rgba(0, 0, 0, .45);
+  transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease;
+}
+#lab .lb-block::after {
+  content: ''; position: absolute; right: -11px; top: 50%; width: 12px; height: 28px; translate: 0 -50%;
+  border-radius: 0 9px 9px 0; background: color-mix(in srgb, var(--c) 55%, #06182a); border: 3px solid var(--c); border-left: 0;
+}
+#lab .lb-block[data-kind=left], #lab .lb-block[data-kind=right] { --c: #a06bff; }
+#lab .lb-block[data-kind=say] { --c: #ff5fc8; }
+#lab .lb-block[data-kind=wait] { --c: #4fe08c; }
+#lab .lb-block .icon { width: 60%; height: 60%; stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 80%, transparent)); }
+#lab .lb-block:is([data-kind=forward], [data-kind=wait]) .icon { width: 52%; height: 52%; translate: -10% -6%; }
+#lab .lb-n {   /* the number of a forward or a wait block, in its corner: as big as the block lets it be */
+  position: absolute; right: 5%; bottom: 5%; min-width: 38%; height: 38%; display: grid; place-items: center; border-radius: 50%;
+  font: 700 calc(var(--lslot) * .28)/1 var(--title); color: #1b1203; background: var(--gold); box-shadow: 0 0 12px rgba(255, 194, 71, .8);
+}
+#lab .lb-emoji { font-size: calc(var(--lslot) * .5); line-height: 1; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+#lab .lb-block:active { transform: scale(.94); }
+/* blocks past the brain's memory wait, dimmed, behind a red line after the last block that runs (it has no tab: the
+   chain ends there) */
+#labRow .lb-over { opacity: .35; filter: grayscale(.7); }
+#labRow .lb-end::after { display: none; }
+#labRow .lb-end::before {
+  content: ''; position: absolute; right: -7px; top: -8px; bottom: -8px; width: 4px; border-radius: 2px;
+  background: #ff7a5c; box-shadow: 0 0 10px #ff7a5c;
+}
+
+/* the box of blocks: a column on the left, between Hannes and his row (its blocks smaller on a short screen: --lbox) */
+#labBox {
+  position: absolute; left: var(--edge); bottom: calc(var(--low) + var(--lslot) + 74px); display: grid; gap: 10px; padding: 10px 22px 10px 12px;
+  background: rgba(4, 14, 26, .72) repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
+  border: 1.5px solid rgba(63, 216, 255, .45); border-radius: 26px; box-shadow: 0 0 24px rgba(63, 216, 255, .18);
+}
+#labBox .lb-block { --lslot: var(--lbox); }
+/* an iPad held sideways but short (1024 × 768): the five blocks two by two, so the box ends under Hannes */
+@media (orientation: landscape) and (max-height: 790px) and (min-height: 501px) {
+  :root { --lbox: 76px; --lab-left: .19; }
+  #labBox { grid-template-columns: repeat(2, var(--lbox)); }
+}
+
+/* along the bottom: ▶, his program (the map over the row, the row with a place for every block the brain remembers)
+   and the flag */
+#lab .lb-bar { position: absolute; left: var(--edge); right: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: 16px; }
+#labRun {
+  flex: none; width: 112px; height: 112px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  color: #1b1203; background: radial-gradient(circle at 40% 35%, #ffe7a6, var(--gold) 55%, #c78a12); border: 3px solid #fff1c4;
+  box-shadow: 0 0 30px rgba(255, 194, 71, .65), inset 0 -8px 14px rgba(120, 70, 0, .45);
+}
+#labRun .icon { width: 60px; height: 60px; translate: 4px 0; }
+#lab.busy #labRun { animation: lb-beat .9s ease-in-out infinite; }
+#lab.busy #labRun .icon { translate: 0 0; }
+@keyframes lb-beat { 50% { box-shadow: 0 0 46px rgba(255, 194, 71, .95), inset 0 -8px 14px rgba(120, 70, 0, .45); } }
+#lab .lb-prog {
+  flex: 1; min-width: 0; padding-top: 6px; border-radius: 22px; pointer-events: auto; touch-action: none;
+  background: rgba(4, 14, 26, .78) repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
+  border: 1.5px solid rgba(63, 216, 255, .5); box-shadow: 0 0 26px rgba(63, 216, 255, .2), inset 0 0 20px rgba(63, 216, 255, .08);
+}
+/* the row scrolls sideways (ui/lab.js moves it: a finger's slide, the map, the running block) */
+#labRow { position: relative; display: flex; gap: 10px; padding: 14px 14px 12px; overflow: hidden; }
+#labRow > * { flex: none; }
+/* the map of the whole program: a mini tile per place in the block's colour, the part on the screen outlined; its
+   finger place reaches a little above it. Hidden (its room kept) while the whole row fits */
+#labMap { position: relative; height: 22px; margin: 0 14px; }
+#labMap::before { content: ''; position: absolute; inset: -16px 0 -8px; }
+#labMap.lb-fits { visibility: hidden; }
+#labMap .lb-minis { position: absolute; inset: 5px 0; display: flex; gap: 2px; pointer-events: none; }
+#labMap i { --c: #3fd8ff; flex: 1 1 0; min-width: 0; border-radius: 3px; background: var(--c); opacity: .8; }
+#labMap i[data-kind=left], #labMap i[data-kind=right] { --c: #a06bff; }
+#labMap i[data-kind=say] { --c: #ff5fc8; }
+#labMap i[data-kind=wait] { --c: #4fe08c; }
+#labMap i[data-kind=slot] { background: rgba(63, 216, 255, .16); }
+#labMap i[data-over] { opacity: .25; }
+#labMap i.lb-lit { --c: var(--gold); opacity: 1; box-shadow: 0 0 8px var(--gold); }
+#labMap .lb-view {
+  position: absolute; top: 0; bottom: 0; border: 2px solid #e8fbff; border-radius: 7px; pointer-events: none;
+  box-shadow: 0 0 10px rgba(63, 216, 255, .8), inset 0 0 6px rgba(63, 216, 255, .5);
+}
+#labRow, #labMap { pointer-events: auto; touch-action: none; }
+#labRow .lb-slot { width: var(--lslot); height: var(--lslot); flex: none; border-radius: 20px; border: 2px dashed rgba(63, 216, 255, .22); }
+#labRow .lb-gap { border: 3px solid var(--gold); background: rgba(255, 194, 71, .12); box-shadow: 0 0 20px rgba(255, 194, 71, .45); animation: lb-pop .18s ease-out; }
+#labRow .lb-block:last-of-type::after { display: none; }
+#labRow.lb-full { animation: lb-shake .3s ease; }
+@keyframes lb-shake { 25% { translate: -8px 0; } 75% { translate: 8px 0; } }
+#labRow .lb-new { animation: lb-pop .3s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes lb-pop { from { transform: scale(.4); opacity: 0; } }
+/* the block that runs: gold, a little bigger */
+#lab #labRow .lb-lit { --c: var(--gold); transform: scale(1.1) translateY(-8px); z-index: 1; box-shadow: 0 0 34px rgba(255, 194, 71, .9), inset 0 2px 0 rgba(255, 255, 255, .35); }
+/* while it runs the blocks rest */
+#lab.busy #labBox, #lab.busy #labRow .lb-block:not(.lb-lit, .lb-over) { opacity: .5; }
+#lab.busy #labBox .lb-block, #lab.busy #labRow .lb-block, #lab.busy #labFlag, #lab.busy #labClear { pointer-events: none; }
+#lab.busy #labClear { opacity: .5; }
+
+/* a block (or the flag) on the finger: it floats above it, a row block dragged out of the row turns red (the bin) */
+#lab .lb-ghost {
+  position: fixed; left: 0; top: 0; z-index: 30; translate: -50% -50%; pointer-events: none !important; scale: 1.12;
+  box-shadow: 0 0 34px color-mix(in srgb, var(--c, #ffc247) 80%, transparent), 0 18px 30px rgba(0, 0, 0, .55);
+}
+#lab .lb-ghost.lb-out { --c: #ff5a3c; opacity: .75; scale: .9; }
+
+/* the guess flag, at the row's other end; glowing while he chooses a square */
+#labFlag {
+  flex: none; width: 112px; height: 112px; min-width: 0; padding: 0; display: grid; place-items: center;
+  border-radius: 50%; color: var(--gold); border: 3px solid var(--gold); background: var(--panel); box-shadow: 0 0 22px rgba(255, 194, 71, .35);
+}
+#labFlag .icon { width: 64px; height: 64px; }
+#labFlag[aria-pressed=true] { color: #1b1203; background: var(--gold); animation: lb-beat .9s ease-in-out infinite; }
+#labFlag.lb-ghost { width: 96px; height: 96px; }
+
+/* Hreinsa: a round button on the right over the flag (level with the box's foot on the left); after a sweep it is ↶,
+   gold and beating, until he lays the next block. Nothing to sweep: it rests */
+#labClear {
+  position: absolute; right: calc(var(--edge) + 8px); bottom: calc(var(--low) + var(--lslot) + 74px); width: 96px; height: 96px; min-width: 0; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; color: #ffb3a3; border: 3px solid #ff7a5c; background: var(--panel);
+  box-shadow: 0 0 18px rgba(255, 122, 92, .3);
+}
+#labClear .icon { width: 58px; height: 58px; }
+#labClear:disabled { opacity: .3; }
+#labClear.lb-undo { color: #1b1203; border-color: #fff1c4; background: radial-gradient(circle at 40% 35%, #ffe7a6, var(--gold) 55%, #c78a12); animation: lb-beat .9s ease-in-out infinite; }
+/* Hreinsa's sweep: the blocks fly off (ui/lab.js animates them), the row's tabs go with them; meanwhile the buttons rest */
+#lab.sweeping #labRow .lb-block::after { display: none; }
+#lab.sweeping button { pointer-events: none; }
+
+/* by the gear, top right: back to the workshop, Forritin mín, and the robot home to the start square (its own look: a
+   robot on the gold start square, as on the floor) */
+#lab .lb-corner { position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 90px); display: grid; justify-items: end; gap: 16px; }
+#labBack, #labShelf { display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 0 24px 0 16px; font: 700 26px var(--title); color: var(--cyan-hi); background: var(--panel); }
+#labBack .icon, #labShelf .icon { width: 50px; height: 50px; }
+#labShelf { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 70%, transparent); }
+#labHome { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 26px; color: var(--gold); border-color: var(--gold); background: var(--panel); box-shadow: 0 0 18px rgba(255, 194, 71, .25); }
+#labHome .icon { width: 66px; height: 66px; }
+
+/* a block's chooser: big buttons over the block – numbers with dots, or words with emoji – and the bin */
+#labChooser {
+  position: fixed; z-index: 25; display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 16px); gap: 10px; padding: 12px; pointer-events: auto; border-radius: 22px;
+  background: rgba(4, 14, 26, .94); border: 2px solid var(--cyan); box-shadow: 0 0 30px rgba(63, 216, 255, .35), 0 14px 30px rgba(0, 0, 0, .5);
+  animation: lb-pop .18s ease-out;
+}
+#labChooser[hidden] { display: none; }
+#labChooser button {
+  min-width: 84px; min-height: 96px; padding: 6px 10px; display: grid; place-items: center; gap: 4px; border-radius: 16px;
+  font: 700 38px/1 var(--title); color: var(--cyan-hi); background: rgba(10, 127, 168, .22);
+}
+#labChooser button[aria-pressed=true] { color: #1b1203; background: var(--gold); border-color: #fff1c4; }
+#labChooser[data-kind=say] button { font: 800 20px/1.1 var(--read); }
+#labChooser .lb-emoji { font-size: 40px; }
+#labChooser .lb-dots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; max-width: 64px; }
+#labChooser .lb-dots i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+#labChooser .lb-bin { color: #ffb3a3; border-color: #ff7a5c; background: rgba(255, 90, 60, .15); }
+#labChooser .lb-bin .icon { width: 50px; height: 50px; }
+#labChooser[data-kind=wait] button:not(.lb-bin) { color: #b8ffd5; }
+#labChooser[data-kind=wait] button[aria-pressed=true] { color: #1b1203; }
+
+/* the speech bubble over the robot (ui/lab.js moves its tip to the robot) */
+#labBubble {
+  position: fixed; left: 0; top: 0; z-index: 4; translate: -50% calc(-100% - 18px); display: flex; align-items: center; gap: 10px;
+  padding: 12px 22px; border-radius: 26px; background: #fff; color: #10203a; font: 800 32px/1.1 var(--read); white-space: nowrap;
+  box-shadow: 0 0 0 4px #ff5fc8, 0 0 30px rgba(255, 95, 200, .7), 0 10px 20px rgba(0, 0, 0, .4); pointer-events: none;
+  animation: lb-pop .25s cubic-bezier(.3, 1.6, .5, 1);
+}
+#labBubble[hidden] { display: none; }
+#labBubble::after { content: ''; position: absolute; left: 50%; bottom: -14px; width: 26px; height: 26px; translate: -50% 0; rotate: 45deg; background: #fff; border-radius: 0 0 6px 0; box-shadow: 4px 4px 0 0 #ff5fc8; }
+#labBubble .lb-emoji { font-size: 40px; }
+
+/* the workshop's button into the lab: on the right above the garage's */
+#labOpen {
+  display: none; position: fixed; right: var(--edge); bottom: calc(var(--low) + 220px); align-items: center; gap: 10px;
+  min-height: 96px; padding: 0 26px 0 16px; background-color: var(--panel); font: 700 30px var(--title); color: var(--cyan-hi);
+}
+#labOpen .icon { width: 56px; height: 56px; }
+body[data-place=shop] #labOpen { display: flex; animation: rise-in .5s ease both; }
+body[data-show] #labOpen, body[data-mode] #labOpen { display: none; }
+
+/* Forritin mín (ui/shelf.js): the garage's hologram shelf (garage.css: .gr-head, .gr-cards, .gr-card, .gr-acts) on the
+   right, from under Hannes's message down to the row – the row stays in sight, so Vista and a loaded card show there.
+   Each card (--pcard across) is a picture of the program's path on the lab's grid and its blocks as coloured dots */
+:root { --pcard: 150px; }
+#shelf {
+  --gcard: var(--pcard);
+  inset: calc(max(24px, env(safe-area-inset-top)) + 116px) var(--edge) calc(var(--low) + var(--lslot) + 64px) auto; z-index: 20; pointer-events: auto;
+  width: calc(4 * var(--pcard) + 3 * 10px + 40px); max-width: calc(100vw - 2 * var(--edge)); padding: 14px 18px; overflow: hidden;
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 12px; background-color: rgba(6, 24, 38, .92);
+  box-shadow: 0 0 30px rgba(63, 216, 255, .12), inset 0 0 40px rgba(63, 216, 255, .06);
+  animation: gr-in .3s cubic-bezier(.3, 1.3, .5, 1);
+}
+#shelf button { touch-action: manipulation; }
+/* while it is open the blocks rest: his row shows, but the shelf is what he works with */
+body[data-shelf] #lab :is(#labBox, .lb-corner, #labClear, #labFlag) { visibility: hidden; }
+#shelf .ps-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin: 0; overflow: hidden; font: 700 28px var(--title); color: var(--gold); white-space: nowrap; }
+#shelf .ps-title .gr-ico { width: 44px; height: 44px; }
+.ps-binOpen b {
+  position: absolute; top: -10px; right: -10px; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 17px;
+  background: var(--cyan); color: #04121c; font: 700 22px/34px var(--title); text-align: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+}
+.ps-binOpen b:empty { display: none; }
+#shelf[data-view=bin] :is(.gr-count, .ps-binOpen) { visibility: hidden; }
+#shelf:not(.ps-hasGold) .ps-acts { display: none; }
+#shelf:not(.ps-hasGold) { grid-template-rows: auto minmax(0, 1fr); }
+.ps-acts { grid-template-columns: repeat(2, 1fr); }
+/* a card: the path picture fills it, the dots under it */
+#shelf .ps-card { height: auto; grid-template-rows: auto auto; align-items: center; gap: 6px; padding: 7px 7px 10px; background: linear-gradient(0deg, rgba(63, 216, 255, .16), rgba(63, 216, 255, .03) 60%, transparent); }
+#shelf .ps-pic { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; }
+#shelf .ps-pic > * { grid-area: 1 / 1; }
+.ps-path { width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 0 0 1.5px rgba(63, 216, 255, .35), 0 6px 12px rgba(0, 0, 0, .5); }
+/* lines keep their width on the screen however near the picture looks (vector-effect), so every card matches */
+.ps-path * { vector-effect: non-scaling-stroke; }
+.ps-floor { fill: #051322; }
+.ps-grid { fill: none; stroke: rgba(63, 216, 255, .3); stroke-width: 1; }
+.ps-rim { fill: none; stroke: #3fd8ff; stroke-width: 3; }
+.ps-start { fill: rgba(255, 194, 71, .18); stroke: var(--gold); stroke-width: 2; }
+.ps-glow, .ps-trail { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ps-glow { stroke: rgba(255, 194, 71, .42); stroke-width: 12; }
+.ps-trail { stroke: #ffe39a; stroke-width: 4; }
+.ps-say { fill: #ff5fc8; stroke: #fff; stroke-width: 1.5; }
+.ps-wait { fill: rgba(79, 224, 140, .2); stroke: #4fe08c; stroke-width: 2.5; }
+.ps-bot { fill: #e8fbff; stroke: var(--cyan); stroke-width: 2; }
+.ps-way { fill: #e8fbff; }
+.ps-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 100%; min-height: 9px; }
+.ps-dots i { --c: #3fd8ff; width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 4px var(--c); }
+.ps-dots.ps-many { gap: 2px; }
+.ps-dots.ps-many i { width: 5px; height: 5px; }
+.ps-dots i:is([data-kind=left], [data-kind=right]) { --c: #a06bff; }
+.ps-dots i[data-kind=say] { --c: #ff5fc8; }
+.ps-dots i[data-kind=wait] { --c: #4fe08c; }
+/* the card that holds his row now: gold (the garage's mark for the robot on the pad) */
+#shelf .ps-card[aria-pressed=true] { background: linear-gradient(0deg, rgba(255, 194, 71, .24), rgba(255, 194, 71, .04) 60%, transparent); }
+#shelf .ps-card[aria-pressed=true] .ps-path { box-shadow: 0 0 0 2.5px var(--gold), 0 0 16px rgba(255, 194, 71, .55); }
+/* Vista: his row now (a dashed slot – it isn't on a card yet), a gold + on it (an empty row: just a big +) */
+#shelf .ps-save { height: auto; grid-template-rows: auto auto; align-items: center; gap: 4px; padding: 7px 7px 6px; border-color: var(--gold); background: rgba(255, 194, 71, .08); }
+#shelf .ps-save .ps-path { opacity: .75; }
+#shelf .ps-save .gr-ico { width: 64px; height: 64px; color: var(--gold); filter: drop-shadow(0 0 8px rgba(255, 194, 71, .8)); }
+#shelf .ps-plus {
+  position: relative; place-self: start end; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px; border-radius: 50%; color: #1b1203;   /* (over the faded picture: it makes a layer of its own) */
+  background: radial-gradient(circle at 40% 35%, #ffe7a6, var(--gold) 60%); box-shadow: 0 0 14px rgba(255, 194, 71, .8);
+}
+#shelf .ps-plus .gr-ico { width: 30px; height: 30px; color: inherit; filter: none; }
+#shelf .ps-save b { color: var(--gold); font-size: 21px; line-height: 1; }
+#shelf .lb-new { animation: lb-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+#shelf .ps-shine { animation: ps-shine .5s ease 2; }
+@keyframes ps-shine { 50% { transform: scale(1.08); box-shadow: 0 0 34px rgba(255, 194, 71, .9); } }

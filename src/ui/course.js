@@ -23,14 +23,20 @@
      happened). A tap on Hannes says the step again.
    - The guess card (one tap, two or three big pictures) comes at the
      start of the step it belongs to; nothing else is awake until he
-     has guessed.
+     has guessed. A flag's card (Málbandið): the flag he taps drops
+     onto the floor of the hall that far ahead, and once it stands the
+     step opens.
    - The lesson bar (top right where Námskort was): Hætta – the one way
-     out, always there: the lesson ends, his own robot is back, he is
+     out while it runs: the lesson ends, his own robot is back, he is
      in the workshop with everything open again; nothing is lost and
-     nothing is saved. Once done: "Hvers vegna?" (the card: a small
-     looping drawing, two short lines, Orð dagsins, and – after a guess
-     – its notebook page: his guess beside what happened) and "Flott"
-     (back to the map, with its new tick).
+     nothing is saved.
+   - Done: Hannes says so (happy), and a moment later the Hvers vegna
+     card opens by itself (a small looping drawing, two short lines,
+     Orð dagsins, and – after a guess – its notebook page: his guess
+     beside what happened). Its "Flott" is the one tap that ends the
+     lesson: back to the map, with its new tick – after a chapter's
+     Lokaverk first its own card (the chapter's name on a gold medal,
+     "Þú kláraðir kaflann!" and what stays his), with its own Flott.
    - Rannsóknabók (on the map): every guess he made, with what happened
      (src/ui/notebook.js).
    - The hall (src/scenes/testdrive.js teach): the lesson's toys are set
@@ -40,10 +46,10 @@
    chapter is open. Everything is DOM + SVG + CSS (course.css).
    --------------------------------------------------------------- */
 import { T, lineOf } from '../text/is.js';
-import { iconSvg } from './icons.js';
+import { iconSvg, ICONS } from './icons.js';
 import { play } from '../core/sound.js';
 import { dayOf } from '../core/learn.js';
-import { CHAPTERS, LESSONS } from '../learn/course.js';
+import { CHAPTERS, LESSONS, rewardAfter } from '../learn/course.js';
 import { createSession } from '../learn/session.js';
 import { allow } from '../learn/allow.js';
 import { isDone } from '../learn/progress.js';
@@ -54,6 +60,7 @@ import { lull } from './asleep.js';
 
 const W = T.lessons;
 const READ_MS = 2600;                    // a line Hannes has just said (the hook, what happened) stays this long before the step's line
+const DONE_MS = 1400;                    // the done moment (the sound, Hannes's happy line) plays this long before the Hvers vegna card opens
 
 /** A button's inside: an icon and a word. */
 const label = (icon, word) => `${iconSvg(icon)}<span>${word}</span>`;
@@ -80,6 +87,46 @@ const ANIMS = {
   clock: `<circle cx="62" cy="60" r="44"/><g class="w-hand"><path class="gold thick" d="M62 60V24"/></g><circle class="gold f" cx="62" cy="60" r="5"/>${[0, 1, 2].map(i => `<rect class="w-t${i}" x="${128 + i * 22}" y="48" width="18" height="18" rx="2"/>`).join('')}`,
   // a notebook page: a pencil mark for the guess, then a bar grows up to it
   page: '<rect x="40" y="10" width="120" height="100" rx="6"/><path d="M100 10v100"/><path class="gold dash" d="M110 50h40"/><rect class="w-bar gold" x="120" y="50" width="18" height="52" rx="2"/><path class="gold" d="M60 40l20-14M56 60h28M56 74h28"/>',
+  // a robot drives at a row of pins: a gold arc hops robot → pin → pin, each pin toppling as the arc reaches it
+  hop: `<path d="M8 104h184"/><rect x="12" y="72" width="36" height="22" rx="5"/><circle class="f" cx="21" cy="98" r="5"/><circle class="f" cx="39" cy="98" r="5"/>${[0, 1, 2].map(i =>
+    `<rect class="w-pin w-p${i}" x="${88 + i * 36}" y="58" width="12" height="46" rx="6"/><path class="gold w-arc w-p${i}" d="M${52 + i * 36} 56q19 -28 38 0"/>`).join('')}`,
+  // three tries as bars that grow to different heights: one try alone could be any of them
+  tries: `<path d="M20 108h160"/>${[[40, 40], [88, 78], [136, 24]].map(([x, h], i) => `<rect class="gold w-bar w-p${i}" x="${x}" y="${108 - h}" width="24" height="${h}" rx="2"/>`).join('')}`,
+  // a row of dominoes: the first three topple onto each other, the fourth stands past a gap too long to reach (a gold ✕)
+  domino: `<path d="M8 104h184"/>${[20, 50, 80, 146, 176].map((x, i) => `<rect class="${i < 3 ? `w-fall w-p${i}` : ''}" x="${x}" y="56" width="10" height="48" rx="2"/>`).join('')}<path class="gold thick w-gap" d="M133 80l10 10M143 80l-10 10"/>`,
+  // the tilt table rises from its hinge (right); the tower car on it with its gold centre of weight leans, and as the
+  // dot passes over its lower wheel it tips over the lip
+  tilt: '<path d="M8 112h184"/><g class="w-table"><rect x="40" y="100" width="136" height="8" rx="2"/><rect x="168" y="88" width="8" height="12" rx="2"/><g class="w-bot"><rect x="124" y="88" width="40" height="10" rx="3"/><rect x="134" y="56" width="20" height="32" rx="3"/><rect class="gold" x="130" y="40" width="28" height="14" rx="3"/><circle class="gold f" cx="144" cy="62" r="5"/></g></g><circle class="f" cx="176" cy="108" r="4"/>',
+  // two feet are a line: a box on two dots rocks over; three feet make a triangle (shaded): a box on it stands
+  legs: '<path d="M8 104h184"/><path class="gold" d="M26 104h48"/><circle class="gold f" cx="26" cy="104" r="5"/><circle class="gold f" cx="74" cy="104" r="5"/><g class="w-rock"><rect x="38" y="56" width="24" height="44" rx="4"/></g><path class="gold f w-tri" d="M118 104l32-26 32 26Z"/><circle class="gold f" cx="118" cy="104" r="5"/><circle class="gold f" cx="182" cy="104" r="5"/><circle class="gold f" cx="150" cy="78" r="5"/><rect x="138" y="46" width="24" height="44" rx="4"/>',
+  // two cars on the same slope: the gold weight up high tips its car over; down low, the other car stays
+  low: '<path d="M6 108l86-28M108 108l86-28"/><g class="w-tipper"><rect x="34" y="72" width="30" height="10" rx="3" transform="rotate(-18 49 77)"/><rect x="45" y="44" width="6" height="28" transform="rotate(-18 48 72)"/><rect class="gold f" x="38" y="34" width="20" height="12" rx="3" transform="rotate(-18 48 40)"/></g><g transform="rotate(-18 151 90)"><rect x="136" y="78" width="30" height="10" rx="3"/><rect class="gold f" x="140" y="68" width="22" height="10" rx="3"/></g>',
+  // a narrow car and a wide one on the same slope: the narrow one tips, the wide one's feet hold it
+  wide: '<path d="M6 108l86-28M108 108l86-28"/><g class="w-tipper"><g transform="rotate(-18 48 82)"><rect x="40" y="46" width="16" height="30" rx="3"/><circle class="gold f" cx="42" cy="80" r="5"/><circle class="gold f" cx="54" cy="80" r="5"/></g></g><g transform="rotate(-18 151 92)"><rect x="143" y="56" width="16" height="30" rx="3"/><path d="M143 84h-24M159 84h24"/><circle class="gold f" cx="117" cy="90" r="5"/><circle class="gold f" cx="185" cy="90" r="5"/></g>',
+  // the Lokaverk: the tower car's gold weight comes down from its head onto its plate, then the table rises steep and it
+  // holds – a star
+  final: '<path d="M8 112h184"/><g class="w-table"><rect x="40" y="100" width="136" height="8" rx="2"/><rect x="168" y="88" width="8" height="12" rx="2"/><rect x="124" y="88" width="40" height="10" rx="3"/><rect x="134" y="56" width="20" height="32" rx="3"/><rect class="gold f w-load" x="130" y="40" width="28" height="14" rx="3"/></g><path class="gold f w-star" d="M60 18l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
+  // three odd robots – a wheel on the head, three arms, sideways – all roll up to the same gold flag
+  weird: '<path d="M8 108h184"/><path class="gold" d="M178 108V30"/><path class="gold f" d="M178 30l-20 8 20 8Z"/><g class="w-go w-p0"><rect x="14" y="80" width="26" height="20" rx="4"/><circle cx="27" cy="72" r="8"/></g><g class="w-go w-p1"><rect x="52" y="80" width="22" height="20" rx="4"/><path d="M52 84l-10-12M74 84l10-12M63 80V64"/></g><g class="w-go w-p2"><rect x="92" y="70" width="18" height="30" rx="4"/><circle class="f" cx="101" cy="104" r="4"/></g>',
+  // two balls side by side, a heavy one and a light one, drop from the top of their tubes and land together (the ticks
+  // on the way are the same for both)
+  galileo: `<path d="M8 112h184"/><path d="M48 112V8h104v104M100 8v104"/>${[30, 52, 74, 96].map(y => `<path class="dash" d="M56 ${y}h8M136 ${y}h8"/>`).join('')}<g class="w-ball"><circle class="f" cx="74" cy="20" r="9"/><circle class="gold" cx="126" cy="20" r="9"/></g>`,
+  // Earth, the Moon and Mars, a gold pull arrow over each (long, short, between), and a ball falling onto each: fast on
+  // Earth, slowest onto the Moon
+  worlds: `${/** @type {[string, number, number][]} */ ([['earth', 40, 30], ['moon', 100, 12], ['mars', 160, 20]]).map(([key, x, pull], i) =>
+    `<g transform="translate(${x - 18} 84) scale(.75)">${ICONS[key]}</g><path class="gold thick" d="M${x} ${78 - pull}v${pull}"/><path class="gold" d="M${x - 5} 73l5 6 5-6"/><circle class="f w-ball w-p${i}" cx="${x}" cy="12" r="6"/>`).join('')}`,
+  // a robot on the scale: under it the world's pull arrow shrinks (Earth → the Moon) and the dial's needle falls with it
+  scale: '<path d="M8 112h184"/><rect x="24" y="88" width="80" height="10" rx="3"/><rect x="44" y="56" width="40" height="32" rx="6"/><circle class="f" cx="54" cy="94" r="3"/><circle class="f" cx="74" cy="94" r="3"/><g class="w-pull"><path class="gold thick" d="M64 100v12"/></g><circle cx="152" cy="54" r="30"/><path class="dash" d="M152 84v28"/><g class="w-needle"><path class="gold thick" d="M152 54V30"/></g><circle class="gold f" cx="152" cy="54" r="5"/>',
+  // the jump ramp: a short arc that lands near it (Earth) and a long, high one that floats far (the Moon)
+  arcs: `<path d="M8 104h184"/><path class="f" d="M8 104l40-24v24Z"/><path class="w-fly w-p0" d="M48 80q16-18 34 24"/><path class="gold w-fly w-p1" d="M48 80q58-74 128 24"/><g transform="translate(70 4) scale(.5)">${ICONS.earth}</g><g transform="translate(164 4) scale(.5)">${ICONS.moon}</g>`,
+  // the braking straight on Earth, Mars and the Moon (a world on each lane): each robot lets go at the dashed line and
+  // slides – a little way on Earth, more than twice as far on Mars; on the Moon it slides into the hall's wall (a burst)
+  // and its gold tape runs on through it to a ghost of the robot: the hall is too small
+  brake: `<path class="dash" d="M40 4v112"/><rect class="f" x="146" y="4" width="6" height="112" rx="2"/>${/** @type {[string, number, number][]} */ ([['earth', 34, 24], ['mars', 72, 60], ['moon', 110, 106]]).map(([key, y, d], i) =>
+    `<g transform="translate(0 ${y - 24}) scale(.42)">${ICONS[key]}</g><path d="M22 ${y}h124"/><path class="gold thick w-tape" d="M40 ${y - 7}h${d}"/><g class="w-slide w-p${i}"><rect x="24" y="${y - 12}" width="16" height="9" rx="3"/><circle class="f" cx="28" cy="${y - 2}" r="2.5"/><circle class="f" cx="36" cy="${y - 2}" r="2.5"/></g>`).join('')}<path class="gold dash w-tape" d="M152 103h18"/><rect class="dash w-tape" x="170" y="98" width="16" height="9" rx="3"/><path class="gold f w-tape" d="M149 88l3 7 7-2-4 6 6 4-7 1 1 7-5-5-5 5 1-7-7-1 6-4-4-6 7 2Z"/>`,
+  // two robots jump: the light one turns over in the air and lands on its back; the one with a gold weight low at its
+  // back lands on its wheels
+  steady: '<path d="M8 108h184"/><g class="w-flip"><rect x="26" y="34" width="40" height="16" rx="5"/><rect x="40" y="18" width="12" height="16" rx="3"/><circle class="f" cx="34" cy="54" r="5"/><circle class="f" cx="58" cy="54" r="5"/></g><g class="w-land"><rect x="126" y="34" width="40" height="16" rx="5"/><rect x="140" y="18" width="12" height="16" rx="3"/><rect class="gold f" x="128" y="26" width="12" height="8" rx="2"/><circle class="f" cx="134" cy="54" r="5"/><circle class="f" cx="158" cy="54" r="5"/></g>',
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
@@ -87,13 +134,17 @@ const ANIMS = {
  * Build the course's screens and wire them up. game: { state, persist() }; bench: the workbench; hannes: the helper;
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
  * screen also points at a part: pointAtPart(n)); here(): where he is ('shop' or 'hall'); go(name, whileCovered): go
- * to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs.
- * Returns { active, hall(), explain() } (see each).
+ * to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
+ * plantFlag(squares, landed): in the test hall, the flag he picked drops onto the floor that many squares ahead of the
+ * robot (src/scenes/measure.js plant) – landed() once it stands; hallSpot(name, out): the screen spot of a thing in the
+ * test hall ('finish', 'flag') written into out, or null.
+ * Returns { active, hall(), kit(), measuring(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
- *   cover: (name: string, fn: () => void) => Promise<void> }} options
+ *   cover: (name: string, fn: () => void) => Promise<void>, plantFlag: (squares: number, landed: () => void) => void,
+ *   hallSpot: (name: string, out: { x: number, y: number }) => ({ x: number, y: number } | null) }} options
  */
-export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover }) {
+export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, plantFlag, hallSpot }) {
   /** His progress in the save (read each time: an imported backup replaces the state). */
   const learning = () => game.state.learning;
   const openButton = Object.assign(document.createElement('button'), { id: 'courseOpen', innerHTML: label('course', W.map) });
@@ -108,17 +159,20 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   let picked = '';                         // the station chosen on the map
   let line = Promise.resolve();            // the page's work for the steps, one after another (a step waits for the one before)
   let ending = false;                      // Hætta (or Flott) was pressed: the page does nothing more for the lesson's steps
+  let whyTimer = 0;                        // the Hvers vegna card waiting to open after the done moment (cleared when the lesson ends)
+  let chapterNext = null;                  // the chapter whose card comes after this Hvers vegna card (a Lokaverk just done), or null
 
   /**
    * Where Hannes points for a step's `point` (src/learn/lessons/smidjan.js): a tile in the tray, a part on the robot, a
-   * port in Víra, or a button (a CSS selector) – a callout target, found again every frame (the screens make their
-   * elements anew), or null for nothing.
+   * port in Víra, a thing in the test hall ('hall:finish', 'hall:flag'), or a button (a CSS selector) – a callout
+   * target, found again every frame (the screens make their elements anew), or null for nothing.
    * @param {string | null} point
    */
   function where(point) {
     if (!point) return null;
     const [kind, a, b] = point.split(':');
     if (kind === 'part') return build.pointAtPart(Number(a));
+    if (kind === 'hall') return out => hallSpot(a, out);
     const selector = kind === 'tile' ? `#build [data-part="${a}"]` : kind === 'port' ? `.w-port[data-n="${a}"][data-kind="${b}"]` : point;
     return out => { const el = document.querySelector(selector); return el ? pointAt(el)(out) : null; };
   }
@@ -135,6 +189,13 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   // every gated button on the page sleeps or wakes with the gate (the hall's buttons do their own: src/ui/drive.js)
   allow.onChange(() => lull());
 
+  /**
+   * The measuring tools he has for free play in the test hall: those of every lesson he has finished (their stage's
+   * tools as they run at his band – the stopwatch in whole seconds from band 2).
+   * @returns {Tools}
+   */
+  const kit = () => Object.assign({}, ...CHAPTERS.flatMap(c => c.lessons).filter(l => isDone(learning(), l.id)).map(l => session.plan(l.id).stage.tools ?? {}));
+
   /* ---- the map ---- */
 
   /** Draw the map: per chapter its name and stations, ticks on finished lessons, the next one gold, the chosen one lit. */
@@ -147,7 +208,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
         return `<div class="c-chapter"><b>${W.chapters[c.id].name}</b><small>${W.chapters[c.id].intro}</small></div>
           <div class="c-line">${c.lessons.map((l, i) => {
             const last = i === c.lessons.length - 1, cls = [done(l.id) && 'done', l === next && 'next', l.id === picked && 'picked', last && 'final'].filter(Boolean).join(' ');
-            return `<button class="c-station ${cls}" data-lesson="${l.id}" aria-label="${W[l.id].title}">${iconSvg(l.icon)}<span>${c.letter}${i + 1}</span>${done(l.id) ? `<i>${iconSvg('done')}</i>` : ''}</button>`;
+            return `<button class="c-station ${cls}" data-lesson="${l.id}" aria-label="${W[l.id].title}">${iconSvg(l.icon)}<span>${c.letter}${c.first + i}</span>${done(l.id) ? `<i>${iconSvg('done')}</i>` : ''}</button>`;
           }).join('')}</div>`;
       }).join('')
       + (picked ? card(picked) : `<p class="c-pick">${iconSvg('up')}</p>`);
@@ -238,10 +299,16 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     });
   }
 
-  /** The lesson is done (saved already): the bar offers the why card and Flott. */
+  /**
+   * The lesson is done (saved already): the bar goes, the done moment plays (Hannes has just said so), then the Hvers
+   * vegna card opens by itself – his guess beside what happened – and its Flott ends the lesson.
+   */
   function done() {
+    const lesson = session.lesson;
+    chapterNext = rewardAfter(lesson.record.id);
     play('success');
-    showBar();
+    bar.hidden = true;
+    whyTimer = window.setTimeout(() => showWhy(LESSONS.get(lesson.record.id), lesson), DONE_MS);
   }
 
   /**
@@ -251,6 +318,8 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    */
   async function end(then = null) {
     ending = true;
+    chapterNext = null;
+    clearTimeout(whyTimer);
     bar.hidden = guessCard.hidden = whyCard.hidden = true;
     hannes.hide();
     /** Behind the wipe: the lesson's screen closes, the lesson ends. */
@@ -261,25 +330,22 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     then?.();
   }
 
-  /** Draw the lesson bar (round icon buttons, top right beside the magnifier): Hætta while it runs; once done Hvers vegna? (glowing) and Flott. */
+  /** Show the lesson bar (a round icon button, top right beside the magnifier): Hætta, the way out while it runs. */
   function showBar() {
-    /** One round button of the bar. */
-    const button = (act, icon, word, cls = '') => `<button data-act="${act}" class="${cls}" aria-label="${word}">${iconSvg(icon)}</button>`;
     bar.hidden = false;
-    bar.innerHTML = session.lesson?.phase === 'done' ? button('why', 'unknown', W.why, 'gold') + button('finish', 'done', W.ok) : button('stop', 'close', W.stop);
+    bar.innerHTML = `<button data-act="stop" aria-label="${W.stop}">${iconSvg('close')}</button>`;
   }
 
   bar.addEventListener('click', e => {
-    const act = /** @type {HTMLElement} */ (e.target).closest('[data-act]')?.getAttribute('data-act');
-    const lesson = session.lesson;
-    if (!act || !lesson) return;
+    if (!/** @type {HTMLElement} */ (e.target).closest('[data-act=stop]') || !session.lesson) return;
     play('blip');
-    if (act === 'why') showWhy(LESSONS.get(lesson.record.id), lesson);
-    if (act === 'finish') end(() => showMap(true));
-    if (act === 'stop') end();
+    end();
   });
 
-  /** The guess card: the question and a big picture button per choice (its band's words and pictures). @param {Lesson} lesson */
+  /**
+   * The guess: the card – the question and a big picture button per choice (its band's words and pictures).
+   * @param {Lesson} lesson
+   */
   function showGuess(lesson) {
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
     guessCard.innerHTML = `<h2>${W.guess}</h2><p>${text('ask')}</p><div class="l-choices">${predict.choose.map(c =>
@@ -287,12 +353,14 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     guessCard.hidden = false;
   }
 
+  // a tap on a choice is his guess – a flag's first drops onto the floor, and the step opens once it stands
   guessCard.addEventListener('click', e => {
-    const choice = /** @type {HTMLElement} */ (e.target).closest('[data-choice]')?.getAttribute('data-choice');
-    if (!choice || !session.lesson) return;
+    const choice = /** @type {HTMLElement} */ (e.target).closest('[data-choice]')?.getAttribute('data-choice'), lesson = session.lesson;
+    if (!choice || !lesson || lesson.phase !== 'guess') return;
     play('blip');
     guessCard.hidden = true;
-    session.lesson.choose(choice);
+    if (lesson.record.predict.flag) plantFlag(+choice.slice(1), () => { if (session.lesson === lesson) lesson.choose(choice); });
+    else lesson.choose(choice);
   });
 
   /**
@@ -302,7 +370,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    * @param {Lesson | null} played
    */
   function showWhy(l, played) {
-    const w = W[l.id], page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }) : '';
+    const w = W[l.id], page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally) : '';
     whyCard.innerHTML = `<svg class="l-anim w-${l.why.anim}" viewBox="0 0 200 120" aria-hidden="true">${ANIMS[l.why.anim]}</svg>
       <div class="l-why"><h2>${W.why}</h2><p>${w.why[0]}</p><p>${w.why[1]}</p>${page}
       <p class="l-word"><small>${W.word}</small><b>${w.word}</b></p></div>
@@ -310,10 +378,30 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     whyCard.hidden = false;
   }
 
+  /**
+   * The chapter's own card, after its Lokaverk (in the Hvers vegna card's place): a gold medal with the chapter's icon,
+   * "Þú kláraðir kaflann!", the card's title (its own, or the chapter's name) and what stays his – and Flott.
+   * @param {{ id: string, icon: string }} chapter
+   */
+  function showChapter(chapter) {
+    const c = W.chapters[chapter.id];
+    play('success');
+    whyCard.innerHTML = `<svg class="l-anim w-medal" viewBox="0 0 200 120" aria-hidden="true"><circle class="gold w-ring" cx="100" cy="60" r="50"/><circle cx="100" cy="60" r="40"/>
+      <g transform="translate(70 30) scale(1.25)">${ICONS[chapter.icon]}</g>${[[26, 22], [174, 22], [20, 96], [180, 96]].map(([x, y], i) =>
+        `<g transform="translate(${x - 50} ${y - 28}) scale(.5)"><path class="gold f w-spark w-p${i % 3}" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/></g>`).join('')}</svg>
+      <div class="l-why"><h2>${W.chapterDone}</h2><p class="l-chapter">${c.title ?? c.name}</p><p>${c.card}</p></div>
+      <button class="big" data-act="ok">${label('done', W.ok)}</button>`;
+    whyCard.hidden = false;
+  }
+
+  // Flott: after a lesson just done it ends the lesson (back to the map, its new tick) – after a Lokaverk the chapter's
+  // card comes first; opened from the map it only closes
   whyCard.addEventListener('click', e => {
     if (!/** @type {HTMLElement} */ (e.target).closest('[data-act=ok]')) return;
     play('blip');
+    if (chapterNext && session.lesson?.phase === 'done') { showChapter(chapterNext); chapterNext = null; return; }
     whyCard.hidden = true;
+    if (session.lesson?.phase === 'done') end(() => showMap(true));
   });
 
   return /** @satisfies {Sealed} */ ({
@@ -324,6 +412,12 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
      * again" – as a new visit; or null without a lesson.
      */
     hall: () => session.hall(),
+    kit,
+    /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
+    measuring() {
+      const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
+      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.brake);
+    },
     /**
      * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one
      * thing – or the guess's question, or the idea once done (else null).
@@ -332,9 +426,10 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     explain() {
       const lesson = session.lesson;
       if (!lesson) return null;
-      const { phase, step } = lesson;
-      const key = lesson.key(phase === 'done' ? 'done' : phase === 'guess' ? 'ask' : `steps.${step.say}`);
-      return { level: 'info', key, icon: step?.icon ?? lesson.record.icon, fresh: true, target: phase === 'step' ? where(step.point ?? null) : null };
+      const { phase, line } = lesson;
+      const key = lesson.key(phase === 'done' ? 'done' : phase === 'guess' ? 'ask' : `steps.${line.say}`);
+      const point = phase === 'step' ? line.point ?? null : null;
+      return { level: 'info', key, icon: line?.icon ?? lesson.step?.icon ?? lesson.record.icon, fresh: true, target: where(point) };
     },
   });
 }

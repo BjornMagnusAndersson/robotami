@@ -73,6 +73,9 @@ export async function createWorld() {
       return body;
     },
 
+    /** Take fixed shapes added with addStatics (its returned body) out of the world again. */
+    removeStatics(body) { world.removeRigidBody(body); },
+
     /**
      * A loose thing that can be pushed, knocked over or kicked (a toy): shape = { type: 'box', size: [w, h, d] } |
      * { type: 'cylinder', r, h } (standing up) | { type: 'ball', r }, each with an optional `at` [x, y, z] (its middle
@@ -95,8 +98,14 @@ export async function createWorld() {
       return body;
     },
 
-    /** Pull everything down with g units per second² from the next step on (see PLANETS). */
-    setGravity(g) { world.gravity = { x: 0, y: -g, z: 0 }; },
+    /**
+     * Pull everything down with g units per second² from the next step on (see PLANETS). Everything wakes up: a body
+     * asleep would not feel the new pull (a robot resting on the scale would keep its old weight).
+     */
+    setGravity(g) {
+      world.gravity = { x: 0, y: -g, z: 0 };
+      world.forEachRigidBody(b => { if (b.isDynamic()) b.wakeUp(); });
+    },
 
     /** How hard the world pulls down now (units per second²). */
     get gravity() { return -world.gravity.y; },

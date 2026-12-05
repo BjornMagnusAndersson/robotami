@@ -19,6 +19,7 @@ import { freshSettings, cleanSettings } from './settings.js';
 import { freshHelp, cleanHelp } from './help.js';
 import { freshLearning, cleanLearning } from '../learn/progress.js';
 import { freshWishes, cleanWishes } from '../rewards/wishes.js';
+import { freshLab, cleanLab } from '../logic/program.js';
 
 export const KEY = 'robotami.v1';             // the live game's save (the preview's is 'robotami-preview.v1')
 export const SAVE_VERSION = 1;
@@ -39,6 +40,7 @@ export function freshState() {
     garden: { stars: 0 },      // the most stars he has earned in the test hall's garden, 0–3 (src/sim/garden.js)
     wishes: freshWishes(),     // Hannes's wish of the day: today's, done or not, told or not; the ones done lately (src/rewards/wishes.js)
     fights: { bouts: 0, won: 0 }, // the ring: bouts fought (the next bout's seed) and won (src/scenes/fight.js)
+    lab: freshLab(),           // the lab: the row he builds for each robot (by its id), his shelf of programs and its bin (src/logic/program.js)
   };
 }
 
@@ -80,6 +82,9 @@ export function upgrade(d) {
   // a save from before the ring has fought nothing yet
   s.fights.bouts = Math.round(num(d.fights?.bouts, 0, Number.MAX_SAFE_INTEGER, 0));
   s.fights.won = Math.round(num(d.fights?.won, 0, s.fights.bouts, 0));
+  // a save from before the lab has none: no programs yet; from before the shelf: its rows go onto the shelf. Each block
+  // kept clean (a block this version doesn't know is left out)
+  s.lab = cleanLab(d.lab);
   return s;
 }
 

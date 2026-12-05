@@ -92,7 +92,7 @@ type PartSpec = {
   level?: number; draw?: number; paint: Paint; stripeZones?: unknown[];
   capacity?: number; energy?: number; refill?: number; light?: boolean; ports?: number;
   sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
-  port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
+  port?: Vec3; portDir?: Vec3; twinPorts?: { pos: Vec3; dir: Vec3 }[]; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
   mows?: { link: string; r: number };
   keepClear?: Collider[];
@@ -122,7 +122,14 @@ type GameState = {
   garden: { stars: number };
   wishes: WishDay;
   fights: { bouts: number; won: number };
+  lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
 };
+
+/** A block of a program (src/logic/run.js): its id `b` and its fields (forward: squares; turn: dir, amount; say: line …). */
+type Block = { b: string; [field: string]: any };
+
+/** A program on his shelf (Forritin mín) or in its bin (src/logic/program.js): its blocks. */
+type ProgramCard = { blocks: Block[] };
 
 /* ---- the course (src/learn/) ---- */
 
@@ -132,20 +139,47 @@ type Learning = {
   pages: { l: string; d: string; g: string; r: string | number }[];
 };
 
-/** Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on), or a spot in the hall. */
-type LessonToy = { kind: string; at: 'tool' | number[]; height?: number; ahead?: number };
+/**
+ * The measuring tools in the test hall (src/scenes/measure.js): the tape (Málband), the stopwatch (Skeiðklukka) – how
+ * it shows its time: 'ring' (a circle that fills) or 'seconds' (whole seconds) – and the tilt table with its tilt meter
+ * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
+ * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there; and, only in its
+ * lesson (no kit button), the braking line with its tape (src/sim/brake.js).
+ */
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; brake?: boolean };
+
+/** A measuring tool's name (its kit button and its key in Tools). */
+type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
+
+/**
+ * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
+ * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), the paced finish line it asks for
+ * (the seconds it may take, this visit's pick 0 … 1; null: none), its look after every step, "start again", and
+ * course(line): where the hall laid the finish line (null: its own).
+ */
+type LessonWatch = {
+  toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null;
+  see: (look: HallLook) => void; again: () => void; course: (line: any) => void;
+};
+
+/**
+ * Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on),
+ * `ahead` in front of its nose, or a spot in the hall.
+ */
+type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: number; ahead?: number };
 
 /** One step of a lesson's guided path (src/learn/engine.js): see the top of src/learn/lessons/smidjan.js. */
 type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
-  done: { check: string } & Record<string, any>; guess?: boolean; after?: string;
+  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string;
+  pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
-  stage: { robot: string; needs?: string; toys?: LessonToy[] };
-  predict?: { choose: string[]; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
+  stage: { robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[] };
+  predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
   steps: LessonStep[]; words?: string;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;
@@ -160,13 +194,14 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
-  tick: number; up: number; x: number; z: number; claw: number; ready: boolean;
-  toys: { kind: string; x: number; y: number; z: number; held: boolean; base: number }[];
+  tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number;
+  air: number; going: boolean; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
+  toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
 };
 
 /** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
-type Check = { readonly done: boolean; readonly result: number; edit(e: any): void; visit(): void; see(look: HallLook): void };
+type Check = { readonly done: boolean; readonly result: number; edit(e: any): void; visit(): void; see(look: HallLook): void; again?(): void; readonly spoilt?: boolean };
 
 /**
  * Hannes's wish of the day (src/rewards/wishes.js): the day it is for ('2026-12-03', '' none yet), the wish's id ('' none
@@ -241,8 +276,13 @@ type Game = {
 
 /* ---- the workshop's shared pieces (each is whatever its maker returns) ---- */
 
-/** A part of a built robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
-type PlacedPart = { n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null };
+/** A placed part of a robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
+type PlacedPart = {
+  n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null;
+};
+
+/** A part of a built robot: placed, with its power port in robot space and the way its cable leaves it (src/parts/robot.js portAt), or null. */
+type BuiltPart = PlacedPart & { port: { pos: import('three/webgpu').Vector3; dir: import('three/webgpu').Vector3 } | null };
 
 /** The spacer a part sits on where it would sink into its parent: its height and its socket's size (src/parts/seat.js). */
 type Spacer = { height: number; size: string };
@@ -303,13 +343,16 @@ type PlaceLook = { rays: number; shafts: number; bloom: number; ssr: number };
 /** A test drive in the hall: his robot in physics, driven by the buttons (src/scenes/testdrive.js). */
 type TestDrive = Awaited<ReturnType<typeof import('./scenes/testdrive.js').createTestDrive>>;
 
+/** A lab session: his robot on the lab's grid, run by his program of blocks (src/scenes/labrun.js). */
+type LabRun = Awaited<ReturnType<typeof import('./scenes/labrun.js').createLabRun>>;
+
 /** A fight in the ring: his robot against another in a bout he watches (src/scenes/fight.js). */
 type Fight = Awaited<ReturnType<typeof import('./scenes/fight.js').createFight>>;
 
 /**
- * A place the game can be in (src/main.js): the shop, the test hall or the ring, as its scene file made it, with the
- * picture's look and the camera control – and, in the hall and the ring, the physics and the test drive or the fight
- * (fresh() gives it one with his robot as it is now).
+ * A place the game can be in (src/main.js): the shop, the test hall, the lab or the ring, as its scene file made it,
+ * with the picture's look and the camera control – and, in the hall, the lab and the ring, the physics, the session
+ * with his robot (a test drive, a lab session, a fight) and how to start one.
  */
 type Place = {
   scene: import('three/webgpu').Scene;
@@ -322,9 +365,12 @@ type Place = {
   look: PlaceLook;
   orbit: Orbit;
   physics?: typeof import('./sim/world.js');
-  drive?: TestDrive | Fight | null;
-  fresh?(): Promise<void>;
+  drive?: TestDrive | LabRun | Fight | null;
+  start?(robotData: SavedRobot): Promise<TestDrive | LabRun | Fight>;
 };
+
+/** The test hall as a place: its session is always a test drive. */
+type HallPlace = Place & { drive?: TestDrive | null };
 
 /* ---- the page, as this game uses it ---- */
 

@@ -7,11 +7,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three/webgpu';
 import { PARTS } from '../../src/parts/index.js';
+import { glandsOf } from '../../src/parts/registry.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { needsPower, poweredParts } from '../../src/sim/power.js';
 import { wireRoutes, curvePoints, unpluggedPoints, span, insideRobot, densify, GAP, RADIUS, SPAN_SAMPLES, MAX_POINTS } from '../../src/parts/wires.js';
-import { cableFindings, coveredPort, tidyFindings } from '../validate.mjs';
+import { cableFindings, coveredPort, tidyFindings, winding } from '../validate.mjs';
 import { BUILDS } from '../builds.mjs';
 import { mirrorPart } from '../../src/workshop/edit.js';
 import { randomRobot } from '../fuzz.mjs';
@@ -20,13 +21,13 @@ import { ROBOTS, craneFamily } from './robots.mjs';
 const starter = buildRobot(starterRobot(), () => {});
 const examples = { starter: starterRobot, ...BUILDS };
 
-test('only parts that use power need a wire: motors, servos, claws, tools and lights do; the brain, bodies, casters, free wheels, feet, arms, tentacles, scoops, spikes, plates and batteries do not', () => {
+test('only parts that use power need a wire: motors, servos, claws, tools and lights do; the brain, bodies, casters, free wheels, feet, arms, tentacles, scoops, spikes, plates, the Lóð, armour and batteries do not', () => {
   const needs = Object.fromEntries(PARTS.all().map(p => [p.id, needsPower(p)]));
   assert.deepEqual(needs, {
     'chassis-car3': true, 'chassis-car4': true, 'chassis-plate': false, 'chassis-box': false, brain: false, 'brain-super': false, 'power-aa': false,
     'power-pack': false, 'power-lightning': false, 'power-burst': false, 'power-solar': false,
     'servo-disk': true, 'servo-strong': true, 'mover-wheel': true, 'mover-wheel-big': true, 'mover-caster': false, 'arm-short': false, claw: true,
-    'arm-long': false, turntable: true, gripper: true, scoop: false, flipper: true, spinner: true, mower: true,
+    'arm-long': false, turntable: true, gripper: true, scoop: false, flipper: true, spinner: true, mower: true, ballast: false, 'armour-wedge': false,
     'mover-wheel-monster': true, 'mover-wheel-free': false, booster: true, 'light-bar': true, bubbles: true,
     light: true, horn: false, antenna: false, flag: false, 'eye-screen': true,
     'arm-tentacle': false, 'mover-feet': false, 'shoulder-spikes': false, 'plate-riveted': false,
@@ -217,13 +218,97 @@ test("the crane he builds (B-055): the servo's and the gripper's cables leave th
   assert.ok(apart.every(d => d > 2 * RADIUS - 0.05), `never through it (${Math.min(...apart).toFixed(2)} apart at the least)`);
 });
 
-test('the cranes he might build (192: both cars, both servos, both ears, every turn): cables mostly tidy (B-055)', () => {
+test('the cranes he might build (192: both cars, both servos, both ears, every turn): every crane has tidy cables (B-055)', () => {
   const untidy = craneFamily().filter(({ data }) => tidyFindings(buildRobot(data, () => {})).length);
   console.log(`  ${untidy.length} of 192 cranes with untidy cables`);
   // measured 39 once each loom's way is found as a tree and its cables laid side by side along it (124 before, when each
-  // cable looked for its own way and then cost more on top of another); 12 of them have the servo's port facing down
-  // into the car (turned 2 on the left ear), so its cable has to come out underneath
-  assert.ok(untidy.length <= 40, untidy.map(c => c.label).join(', '));
+  // cable looked for its own way and then cost more on top of another; 30 of the 39 had the servo's port facing down
+  // into the car); 0 once servos take their cable in the gland facing up or back, a step between two grid cubes pulled
+  // onto different shapes costs its gap as air and a cable laid along a loom keeps within 0.35 of it
+  assert.deepEqual(untidy.map(c => c.label), []);
+});
+
+test('a servo turned any way on a side takes its cable in the gland facing up or back – never down into the car (B-055)', () => {
+  for (const { label, data } of craneFamily()) {
+    const servo = buildRobot(data, () => {}).parts.find(p => p.n === 4);
+    // one of its two glands: its port, or its twin on the servo's other side
+    const glands = glandsOf(servo.def).map(g => ({ pos: new Vector3(...g.pos).applyMatrix4(servo.matrix), dir: new Vector3(...g.dir).transformDirection(servo.matrix) }));
+    assert.ok(glands.some(g => g.pos.distanceTo(servo.port.pos) < 1e-9 && g.dir.distanceTo(servo.port.dir) < 1e-9), `${label}: a gland`);
+    assert.ok(servo.port.dir.y > -1e-9, `${label}: the cable leaves up or sideways, not down (${servo.port.dir.toArray().map(v => v.toFixed(2))})`);
+    if (Math.abs(servo.port.dir.y) < 1e-9) assert.ok(servo.port.dir.z < -0.99, `${label}: side by side, the one at the back`);
+  }
+  // the starter's arm and its mirror image (Spegla) take their cables at the back, both the same
+  const sides = [starterRobot(), mirrorPart(starterRobot(), 4).robot].map(r => buildRobot(r, () => {}).parts.filter(p => p.def.id === 'servo-disk').map(p => p.port.dir.toArray().map(v => Math.round(v))));
+  assert.deepEqual(sides, [[[0, 0, -1]], [[0, 0, -1], [0, 0, -1]]]);
+});
+
+test("a lamp, booster, bubble blower, spinner, gripper or servo on the 3-wheeler's side, turned any way: its cable never runs into the car's own wheel (B-059)", () => {
+  // the car's side sockets sit just in front of its wheels: a part's back gland there faces the tyre a hand's breadth
+  // away, so the cable ran straight into it (24 of these 56 builds); now it takes its other gland
+  const bad = [];
+  for (const part of ['light', 'booster', 'bubbles', 'spinner', 'gripper', 'servo-disk', 'servo-strong']) for (const side of ['left', 'right']) for (let turn = 0; turn < 4; turn++) {
+    const built = buildRobot({ id: 's', v: 1, name: '', parts: [{ n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 }, { n: 4, part, on: [1, side], turn }], wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }] }, () => {});
+    const found = [...cableFindings(built), ...tidyFindings(built)].filter(f => f.includes('→4'));
+    if (found.length) bad.push(`${part} on the ${side}, turn ${turn}: ${found.join('; ')}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("a part on the 3-wheeler's right side takes the mirror image of the gland its twin on the left takes: Spegla mirrors its cable too (B-062)", () => {
+  // the claw on the right at turn 0 (the default, and what Spegla gives from one on the left) had its back gland facing
+  // the tyre and its one side gland facing down, so its cable ran through the wheel; the eye screen grazed it. 15 of
+  // these 76 placements took a gland that wasn't the mirror image of the left one's; now a gland facing one side has a
+  // twin facing the other
+  const robot = (part, side, turn) => ({ id: 's', v: 1, name: '', parts: [{ n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+    { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 }, { n: 4, part, on: [1, side], turn }], wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }] });
+  /** The way the cable leaves part n of a built robot, with left and right swapped when `mirror`. */
+  const way = (built, n, mirror = false) => built.parts.find(p => p.n === n).port.dir.toArray().map((v, i) => Math.round(i === 0 && mirror ? -v : v) + 0);
+  const bad = [];
+  for (const def of PARTS.all().filter(d => d.port && d.family !== 'chassis' && d.power !== 'source')) for (let turn = 0; turn < 4; turn++) {
+    const right = buildRobot(robot(def.id, 'right', turn), () => {}), left = buildRobot(robot(def.id, 'left', (4 - turn) % 4), () => {});
+    if (way(right, 4).join() !== way(left, 4, true).join()) bad.push(`${def.id}, turn ${turn}: ${way(right, 4)} on the right, ${way(left, 4)} on the left`);
+    if (['claw', 'eye-screen'].includes(def.id)) {
+      // (the eye screen at turn 1 takes the right gland, its front, but the router still winds its cable round the brain)
+      const found = [...cableFindings(right), ...(turn === 0 ? tidyFindings(right) : [])].filter(f => f.includes('→4'));
+      if (found.length) bad.push(`${def.id} on the right, turn ${turn}: ${found.join('; ')}`);
+    }
+  }
+  // Spegla on a claw on the left: the copy on the right is its mirror image, cable and all
+  const spegla = mirrorPart(robot('claw', 'left', 0), 4), built = buildRobot(spegla.robot, () => {});
+  assert.deepEqual(spegla.robot.parts.at(-1), { n: 5, part: 'claw', on: [1, 'right'], turn: 0 });
+  assert.deepEqual(way(built, 5), way(built, 4, true), 'the copy takes the mirror gland');
+  assert.deepEqual(way(built, 5), [0, 1, 0], 'facing up, not into the tyre');
+  assert.deepEqual([...cableFindings(built), ...tidyFindings(built)], []);
+  // and the starter's arm mirrored to the brain's other ear: both claws take their cables at the back
+  const arms = buildRobot(mirrorPart(starterRobot(), 4).robot, () => {});
+  assert.deepEqual(arms.parts.filter(p => p.def.id === 'claw').map(p => way(arms, p.n)), [[0, 0, -1], [0, 0, -1]]);
+  assert.deepEqual(cableFindings(arms), []);
+  assert.deepEqual(bad, []);
+});
+
+test("a battery on the 3-wheeler's back corner, turned any way: its cables never run through a part (B-059)", () => {
+  // the starter with its battery moved there: a battery's own port faced the brain or the car's wheel right in
+  // front of it in 11 of these 20 builds; now it takes a gland it can run straight out of
+  const bad = [];
+  for (const source of PARTS.all().filter(d => d.power === 'source')) for (let turn = 0; turn < 4; turn++) {
+    const data = starterRobot();
+    Object.assign(data.parts.find(p => p.n === 3), { part: source.id, on: [1, 'top-back-left'], turn });
+    const found = cableFindings(buildRobot(data, () => {}));
+    if (found.length) bad.push(`${source.id}, turn ${turn}: ${found.join('; ')}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("the Servó crane (B-055): no cable winds round in a loop – it doesn't zigzag between a fender's corner and the brain's back", () => {
+  // the 4-wheeler with a Servó on the brain's ear lifting a long arm, a short arm and a gripper: the gripper's cable
+  // from the battery wound 471° round, stepping between grid cubes pulled onto different shapes (now 204°)
+  const built = buildRobot(ROBOTS.crane('servo-disk'), () => {});
+  assert.deepEqual(tidyFindings(built), []);
+  for (const route of wireRoutes(built)) for (const { key, points } of route.segments) {
+    const wind = winding(densify(points, 0.1));
+    assert.ok(wind <= 360, `wire ${route.from}→${route.to} winds ${Math.round(wind)}° round in body ${key}`);
+  }
 });
 
 test('weird robots (50 fuzzed): cables mostly tidy', () => {
@@ -234,7 +319,12 @@ test('weird robots (50 fuzzed): cables mostly tidy', () => {
     robots += found.length > 0;
   }
   console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
-  // measured 17 findings on 6 robots once each loom's way is found as a tree (B-055; 18 on 7 before); 18 on 7 once
+  // measured 16 on 7 once a gland facing one side has a twin facing the other and a cable never starts in a no-go place
+  // (B-062); 16 on 8 once a part takes its cable in a gland it can run straight out of (B-059): cables that ran into a
+  // part right in front of their port were left out of this count – now they have a way, a few of them long (all
+  // findings counted, covered ports too: 28 → 18; cables through a part 31 → 18); 14 on 7 once every powered part has a second gland and takes its cable in the one facing up (wheels, tools,
+  // lights, batteries: none leaves down any more); 16 on 7 once servos have a gland on each side and a step's gap between shapes costs as air (B-055: other
+  // robots are routed a little differently; seeds 2 and 3, 150 robots each, went 101 → 95 findings); 17 findings on 6 robots once each loom's way is found as a tree (B-055; 18 on 7 before); 18 on 7 once
   // cables no longer kink back where two grid cubes pull onto different shapes (B-052; 19 on 8 before); 28 on 11 when the Kraftservó came (a new part draws other robots); 12 on 9 with the five
   // power sources and the other gift parts (25 on 8 before them; 29 on 9 before the looms and hollow joints): 30-part
   // robots whose cables have to cross a crowd of moving pieces

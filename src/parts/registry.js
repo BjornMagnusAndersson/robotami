@@ -25,6 +25,11 @@
                          links that this one hangs from (listed before it: a chain of
                          segments); without it a link hangs from the part's fixed piece
      port, portDir       where the power wire plugs in, and the way the cable leaves it (a unit [x, y, z])
+     twinPorts           its other cable glands, a list of { pos, dir }, each facing another way, for a part that
+                         may be turned so its port faces down on a side: the cable plugs into whichever faces up the
+                         most (side by side: a part's the one at the back, a battery's its port), never down into the
+                         car or the floor (robot.js portAt). A gland facing one side has a twin facing the other, so
+                         a part's mirror image (Spegla) has the mirror gland too (the validator checks it)
      sparkPoint, smokePoint   positions for the effects
      hitZone             fight tools: where they hit, a ball { pos, r } in part units
                          (on a moving piece when it names its `link`), for the arena later
@@ -77,6 +82,10 @@ export function linkGroup(name, link) {
 
 /** True for an [x, y, z] list of numbers. */
 const isVec = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+/** True for a way: an [x, y, z] list of length 1. */
+const isWay = v => isVec(v) && Math.abs(Math.hypot(...v) - 1) < 1e-6;
+/** True when no two of these ways point (nearly) the same way. @param {number[][]} ways */
+const apart = ways => ways.every((a, i) => ways.slice(i + 1).every(b => Math.hypot(...a.map((v, k) => v - b[k])) > 0.5));
 
 /**
  * Problems with a list of collider shapes (empty list = fine).
@@ -122,8 +131,11 @@ export function partProblems(def) {
     def.hitZone && !(isVec(def.hitZone.pos) && def.hitZone.r > 0 && (!def.hitZone.link || links[def.hitZone.link])) && 'hitZone needs { pos: [x, y, z], r } and, if it names one, a link that exists',
     def.mows && !(def.mows.r > 0 && links[def.mows.link]?.joint === 'spin') && 'mows needs { link: a spin link of this part, r }',
     ...(def.keepClear ? shapeProblems('keepClear', def.keepClear) : []),
-    ...['jet', 'blower'].map(k => def[k] && !(isVec(def[k].pos) && isVec(def[k].dir) && Math.abs(Math.hypot(...def[k].dir) - 1) < 1e-6) && `${k} needs { pos: [x, y, z], dir: a unit [x, y, z] }`),
-    def.port && !(isVec(def.port) && isVec(def.portDir) && Math.abs(Math.hypot(...def.portDir) - 1) < 1e-6) && 'port needs [x, y, z] and a unit portDir (the way the cable leaves)',
+    ...['jet', 'blower'].map(k => def[k] && !(isVec(def[k].pos) && isWay(def[k].dir)) && `${k} needs { pos: [x, y, z], dir: a unit [x, y, z] }`),
+    def.port && !(isVec(def.port) && isWay(def.portDir)) && 'port needs [x, y, z] and a unit portDir (the way the cable leaves)',
+    def.twinPorts !== undefined && !(isWay(def.portDir) && Array.isArray(def.twinPorts) && def.twinPorts.length > 0
+      && def.twinPorts.every(g => isVec(g?.pos) && isWay(g?.dir)) && apart(glandsOf(def).map(g => g.dir)))
+      && 'twinPorts needs a port of its own and a list of { pos: [x, y, z], dir: a unit [x, y, z] }, each facing another way than the others',
   ];
   const ids = new Set();
   for (const s of def.sockets || []) {
@@ -179,3 +191,11 @@ export const isLooseWheel = def => Object.values(def.links).some(l => isWheel(l)
 
 /** The build tray's tab a part is shown in: its own `tab`, else the one named like its family. @param {PartDef} def */
 export const tabOf = def => def.tab ?? def.family;
+
+/**
+ * A part's cable glands, its own port first and then its twins: [{ pos, dir }] in the part's units (none for a part
+ * without a port). Where the cable really plugs in is chosen from these (robot.js portAt).
+ * @param {PartSpec} def
+ * @returns {{ pos: Vec3, dir: Vec3 }[]}
+ */
+export const glandsOf = def => (def.port ? [{ pos: def.port, dir: def.portDir }, ...(def.twinPorts ?? [])] : []);

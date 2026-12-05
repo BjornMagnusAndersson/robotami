@@ -53,9 +53,12 @@ try {
   await page.addInitScript(() => {
     // when the loading bar first and last moved (ms from the page's opening: before the first, the game's files are
     // read – the page can show nothing then), the longest it stood still after that and where (the title's words
-    // before and after)
-    window.bar = { first: 0, last: 0, still: 0, words: '' };
+    // before and after), and when the game was ready (the start's length, by the page's own clock: the test only
+    // looks between touches)
+    window.bar = { first: 0, last: 0, still: 0, words: '', ready: 0 };
     addEventListener('DOMContentLoaded', () => {
+      new MutationObserver(() => { bar.ready ||= document.body.classList.contains('ready') ? performance.now() : 0; })
+        .observe(document.body, { attributes: true, attributeFilter: ['class'] });
       let said = document.getElementById('status').textContent;
       new MutationObserver(() => {
         const now = performance.now(), words = document.getElementById('status').textContent;
@@ -78,7 +81,9 @@ try {
   });
   const began = Date.now(), fingers = createFingers(await page.context().newCDPSession(page));
   await page.goto(chrome.url + '?fps');
-  const loaded = () => page.evaluate(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'));
+  /** Wait up to ms for the game to be ready (or to give up on 3D); true if it is. */
+  const loaded = ms => page.waitForFunction(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'), null, { timeout: ms, polling: 250 })
+    .then(() => true, () => false);
   /** What the toy shows now: pokes counted, his face, how far he is moved, sparks so far; gone: it has flown off. */
   const toyNow = () => page.evaluate(() => {
     const el = document.getElementById('toy');
@@ -89,12 +94,12 @@ try {
     const now = await toyNow();
     if (now.gone) pokes--; else counted = now.pokes;
   };
-  // the child plays every 7 s until the game is ready: poke, poke, drag, tap beside him, …
+  // the child plays every 7 s until the game is ready: poke, poke, drag, tap beside him, … (he is looked for only
+  // briefly: once the game is ready he leaves the page, and a long look for him would hold the test up)
   let touches = 0, pokes = 0, counted = 0, dragged = '', tapped = 0;
-  while (!await loaded() && Date.now() - began < START_S * 1000) {
-    await page.waitForTimeout(7000);
-    const b = await page.locator('#toy .toy-home').boundingBox().catch(() => null);
-    if (!b || await loaded()) continue;
+  while (!await loaded(7000) && Date.now() - began < START_S * 1000) {
+    const b = await page.locator('#toy .toy-home').boundingBox({ timeout: 1000 }).catch(() => null);
+    if (!b) continue;
     const x = b.x + b.width / 2, y = b.y + b.height / 2, kind = touches++ % 4;
     if (kind === 2) {                                   // he is dragged 160 px to the right and down, and let go
       await fingers.press(0, x, y);
@@ -114,8 +119,8 @@ try {
       await poked();
     }
   }
-  const startS = (Date.now() - began) / 1000, { first, still, words } = await page.evaluate(() => bar), barStill = still / 1000;
-  ok(await page.evaluate(() => document.body.classList.contains('ready')) && startS < START_S, `the slow start is done in ${startS.toFixed(0)} s (under ${START_S})`);
+  const { first, still, words, ready } = await page.evaluate(() => bar), startS = ready / 1000, barStill = still / 1000;
+  ok(ready > 0 && startS < START_S, `the slow start is done in ${ready ? startS.toFixed(0) : `over ${START_S}`} s (under ${START_S})`);
   ok(barStill < BAR_S, `once the game's files are read (${(first / 1000).toFixed(0)} s) its loading bar never stands still longer than ${barStill.toFixed(1)} s (under ${BAR_S}; ${words})`);
   const shown = await page.evaluate(() => toy.shown), slow = [...shown].sort((a, b) => a - b);
   ok(touches >= 6 && counted === pokes, `the loading toy answers every touch while the game starts: ${counted} of ${pokes} pokes counted (${touches} touches)`);
