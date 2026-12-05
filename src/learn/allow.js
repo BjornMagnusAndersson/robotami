@@ -33,12 +33,12 @@ import { mirrorSpot } from '../workshop/edit.js';
 
 /**
  * The buttons a step can wake, by name. In the workshop: build, wires, paint, garage, course (Námskort), undo, weight,
- * test (Prófa); in the hall: drive (the arrow cross), arm (arm up / down and the servo picker), claw, dance, boost,
+ * test (Prófa), lab (Forrita: no lesson uses the lab yet, so it sleeps in every lesson); in the hall: drive (the arrow cross), arm (arm up / down and the servo picker), claw, dance, boost,
  * horn, reset, tidy, garden, planets, plugs, back (to the workshop); anywhere: wish (the star), gift (the crate's
  * badge), hannes (his own tips and lines, besides the lesson's).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
-  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes'];
+  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,

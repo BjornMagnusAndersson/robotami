@@ -24,8 +24,10 @@ import { SQUARE } from './run.js';
 
 export const MOST = 8;                          // the most blocks in his row (they fit across an iPad held sideways)
 export const MOST_SQUARES = 5;                  // "fram" goes 1 … 5 squares (the chooser's buttons)
-/** The ready lines of the say block, in the chooser's order (their words and emoji: T.lab.say in src/text/is.js). */
-export const SAY = ['hi', 'wow', 'yay', 'love', 'haha', 'beep'];
+/** The ready lines of the say block, in the chooser's order (their words: T.lab.say in src/text/is.js). */
+export const SAY = ['hi', 'wow', 'yay', 'fun', 'haha', 'beep'];
+/** The picture that goes with each ready line (on the block, in the chooser and in the speech bubble). */
+export const EMOJI = { hi: '👋', wow: '🤩', yay: '🎉', fun: '😄', haha: '😂', beep: '🤖' };
 
 /** The blocks in his box (the palette), in its order: each one's key and the block it puts in his row. */
 export const PALETTE = [
@@ -112,4 +114,32 @@ export function plan(blocks, start) {
     poses.push({ x, z, heading });
   }
   return poses;
+}
+
+/**
+ * How a run went, for Hannes to say (src/scenes/labrun.js): real = the square the robot stopped on, path = the plan's
+ * poses (plan()), flag = the square he guessed (null: no guess), onGrid(square) = true when a square is on the grid.
+ *   'right'  it stopped on his flag
+ *   'slid'   the plan ends on his flag but the robot stopped elsewhere: he guessed right, the robot slid
+ *   'near'   one square from his flag;  'miss' further
+ *   'wall'   (no flag) the program leads off the grid: the rim stopped it
+ *   'drift'  (no flag) it stopped off the square the plan ends on: it slid
+ *   'ok'     (no flag) it stopped where the plan ends
+ * @param {{ c: number, r: number }} real
+ * @param {{ x: number, z: number }[]} path
+ * @param {{ c: number, r: number } | null} flag
+ * @param {(square: { c: number, r: number }) => boolean} onGrid
+ */
+export function verdict(real, path, flag, onGrid) {
+  const end = path.at(-1), want = squareOf(end.x, end.z);
+  const wall = !path.every(p => onGrid(squareOf(p.x, p.z)));
+  /** How many squares apart two squares are (diagonal steps count as one). */
+  const apart = (a, b) => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
+  if (flag) {
+    if (apart(real, flag) === 0) return 'right';
+    if (apart(want, flag) === 0 && !wall) return 'slid';
+    return apart(real, flag) === 1 ? 'near' : 'miss';
+  }
+  if (wall) return 'wall';
+  return apart(real, want) === 0 ? 'ok' : 'drift';
 }

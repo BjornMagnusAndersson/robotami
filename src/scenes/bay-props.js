@@ -34,7 +34,7 @@ const rand = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s
  * A flat sheet w wide (16:9) facing +z that shows readout n of a screen material (see readout() in gfx/holo.js:
  * u runs from n to n + 1). material = screens() for a real screen, holo() for a hologram.
  */
-function sheet(w, n, material) {
+export function sheet(w, n, material) {
   const g = new PlaneGeometry(w, (w * 9) / 16), uvs = g.attributes.uv;
   for (let i = 0; i < uvs.count; i++) uvs.setX(i, n + 0.001 + uvs.getX(i) * 0.998);   // stay inside n … n + 1
   const m = new Mesh(g, material);

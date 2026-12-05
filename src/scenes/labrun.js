@@ -1,0 +1,306 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   The lab session: his robot on the lab's grid (src/scenes/lab.js),
+   in physics, doing the program he lays out in blocks (src/ui/lab.js,
+   src/logic/program.js) – "predict, then test" (D-106).
+   He lays blocks in a row; ▶ runs them through the block runner
+   (src/logic/run.js) on the physics steps, from where the robot
+   stands now. While it runs, the block that runs is lit, ■ stops it,
+   and a gold trail of light grows on the floor behind the robot (the
+   last run's trail stays, faint, to compare). A say block shows a
+   speech bubble over the robot.
+   Before a run he may plant his guess: the flag (tap 🚩, then a
+   square – or drag the flag onto one). When the run ends:
+     on the flag             gold sparks, a fanfare, "Beint á fánann!"
+     plan on the flag, the   "you guessed right – it slid": a robot
+     robot not               whose wheels skid in a turn (a car on
+                             four driven wheels) stops off its square
+     a square away / further a dashed line from the flag to where it
+                             stopped, and Hannes says so (no score)
+   Without a flag Hannes asks for a guess (a tip that fades once he
+   plants flags himself); a robot that slid off its way or drove into
+   the rim gets its why. 🏠 puts the robot back on the start square and
+   clears the trails and the flag.
+   The power model runs as in the hall (src/sim/power.js): a robot
+   without power to its wheels stays put, and Hannes says why.
+   Time comes in only through frame(dt); the steps count ticks, so the
+   simulation itself never reads the clock.
+   --------------------------------------------------------------- */
+import { Vector3 } from 'three/webgpu';
+import '../parts/index.js';
+import { createLoop } from '../core/loop.js';
+import { play, hum } from '../core/sound.js';
+import { playFanfare } from '../core/music.js';
+import { feel } from '../core/feel.js';
+import { buildRobot, disposeRobot } from '../parts/build.js';
+import { addRobot, standOn } from '../sim/robot.js';
+import { createLimbs } from '../sim/limbs.js';
+import { createPower } from '../sim/power.js';
+import { createRunner, SQUARE } from '../logic/run.js';
+import { plan, squareOf, verdict, SAY } from '../logic/program.js';
+import { createWires } from '../gfx/cable.js';
+import { createRobotLights } from '../gfx/eyeglow.js';
+import { createLabUI } from '../ui/lab.js';
+import { pointAt } from '../ui/hannes.js';
+import { onGrid } from './lab.js';
+
+const HEAD = 3.4;                                    // the speech bubble's spot over the robot's middle (units)
+// what Hannes says after a run that didn't end on his flag, or without one (verdict in src/logic/program.js)
+const SAYS = { slid: 'labSlid', near: 'labNear', miss: 'labMiss', wall: 'labWall', drift: 'labDrift' };
+
+/**
+ * Start a lab session in the built lab. physics = the physics module (src/sim/world.js), robotData = a saved robot,
+ * program = his saved program for this robot (a list of blocks), onProgram(blocks) = he changed it (save it), hannes =
+ * the helper, camera, orbit = the lab's camera control, onBack() = back to the workshop.
+ * Returns { enter(), leave(), frame(dt), still, busy, robotData, later(), dispose() }.
+ */
+export async function createLabRun({ lab, physics, robotData, program, onProgram, hannes, camera, orbit, onBack }) {
+  const w = await physics.createWorld();
+  w.addStatics(lab.statics);
+  const built = buildRobot(robotData, RA.report);
+  lab.scene.add(built.group);
+  const bot = addRobot(w, built, lab.spawn);
+  const start = standOn(bot, built, lab.spawn, lab.statics);   // where it starts: the middle of its wheels on the start square
+  const limbs = createLimbs(bot, built, physics.STEP);
+  createWires(built);
+  const lights = createRobotLights(built);
+  const power = createPower(built.robot);
+  /** Tell the robot's motors and its lights how well each part works on its power now. */
+  function regain() { bot.power(power.gains); lights.power(power.gains); }
+  regain();
+  const wheels = limbs.joints.wheel;
+
+  const state = {
+    blocks: program,                 // his program now
+    flag: 'none',                    // his guess: 'none', 'set' (planted for the next run), 'told' (the last run's result shows)
+    from: null,                      // where the running program started ({ x, z, heading }), for the plan
+    warned: false,                   // Hannes said the wheels have no power (once a run)
+    choosing: false,                 // he is choosing a square for the flag
+  };
+  const at = { x: 0, z: 0 }, head = new Vector3(), screen = new Vector3(), spot = { x: 0, y: 0 };
+
+  /** The screen point of world point p (written into out), or null when it is behind the camera. */
+  function toScreen(p, out) {
+    screen.copy(p).project(camera);
+    if (screen.z > 1) return null;
+    out.x = (screen.x + 1) / 2 * innerWidth;
+    out.y = (1 - screen.y) / 2 * innerHeight;
+    return out;
+  }
+
+  /** Which way the robot faces on the floor (radians, as the runner counts: 0 = +Z, growing to the left). */
+  function heading() {
+    const r = bot.main.rotation();
+    return Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y));
+  }
+
+  /** The square the robot stands on now. */
+  function standingSquare() {
+    bot.standing(at);
+    return squareOf(at.x, at.z);
+  }
+
+  const runner = createRunner({
+    /** The robot's main body (a new one after every reset). */
+    get main() { return bot.main; },
+    standing: bot.standing,
+    reach: limbs.reach,
+    /** Drive the wheels, firmly (programs measure their moves) – if any wheel gets power; else Hannes says why, once a run. */
+    drive(forward, turn) {
+      const live = wheels.some(j => (power.gains.get(j.n) ?? 0) > 0);
+      if ((forward || turn) && !live && !state.warned) {
+        state.warned = true;
+        hannes.say('warning', 'noPowerWheels', { icon: 'plug' });
+      }
+      bot.drive(live ? forward : 0, live ? turn : 0, true);
+    },
+    lights: lights.set,
+    /** A note (no block of the lab plays one yet). */
+    beep: () => false,
+    /** A speech bubble with ready line `line` over the robot, with a chirp; false for a line the lab doesn't know. */
+    say(line) {
+      if (!SAY.includes(line)) return false;
+      ui.say(line);
+      play('chime', 0.7);
+      return true;
+    },
+  }, RA.report);
+
+  /** One physics step: the program → motors, the power, the world; the trail grows behind the robot. */
+  function step() {
+    const was = runner.running;
+    runner.step();
+    if (power.step(bot.work)) regain();
+    w.step();
+    bot.remember();
+    if (bot.isWild()) {
+      RA.report('RA-F02', 'lab');
+      goHome();
+      return;
+    }
+    if (was) {
+      bot.standing(at);
+      lab.trail.add(at.x, at.z);
+      if (!runner.running) finished();
+    }
+  }
+  const loop = createLoop({ step, hz: 1 / physics.STEP });
+
+  const ui = createLabUI({
+    program,
+    /** He changed his program: keep it, and save it. */
+    onChange(blocks) { state.blocks = blocks; onProgram(blocks); },
+    onRun: run, onStop: stop, onHome: goHome, onBack, onGuess: guess,
+    /** He let the flag go over screen point (x, y): plant it on the square there (off the grid: nothing). */
+    onDrop(x, y) { plant(lab.squareAt(x, y, camera)); },
+    /** He drags the flag over screen point (x, y) (or let go off the screen: null): light the square under it. */
+    onHover(x, y) { lab.hover(x === null ? null : lab.squareAt(x, y, camera)); lab.choosing(x !== null); },
+  });
+
+  /** ▶: run his program from where the robot stands. An empty row: Hannes points at the blocks. */
+  function run() {
+    if (!state.blocks.length) {
+      hannes.say('tip', 'labEmpty', { icon: 'robot', target: pointAt(document.getElementById('labBox')) });
+      return;
+    }
+    guess(false);
+    if (state.flag === 'told') clearFlag();
+    lab.before.copy(lab.trail);
+    lab.trail.clear();
+    bot.standing(at);
+    state.from = { x: at.x, z: at.z, heading: heading() };
+    state.warned = false;
+    lab.trail.add(at.x, at.z);
+    runner.start(state.blocks);
+    ui.running(true);
+    hannes.did('labTip');
+    play('blip');
+  }
+
+  /** ■: stop the program where it is (no result: it didn't finish). */
+  function stop() {
+    runner.stop();
+    ui.running(false);
+  }
+
+  /**
+   * The program has run to its end: how the guess went (see the top of this file), or – with no guess – why it went
+   * where it went, or a nudge to guess first.
+   */
+  function finished() {
+    ui.running(false);
+    const real = standingSquare(), guessed = state.flag === 'set' ? lab.flag.square : null;
+    const how = verdict(real, plan(state.blocks, state.from), guessed, onGrid);
+    /** Hannes's callout to the robot where it stopped. */
+    const robot = out => toScreen(head.set(at.x, 1, at.z), out);
+    if (guessed) {
+      state.flag = 'told';
+      if (how !== 'right') {                     // a dashed line from his flag to where it stopped
+        lab.miss.clear();
+        lab.miss.add(guessed.c * SQUARE, guessed.r * SQUARE);
+        lab.miss.add(at.x, at.z);
+      }
+    }
+    if (how === 'right') {
+      lab.sparks.fire();
+      playFanfare('built');
+      feel('win');
+      hannes.say('success', 'labRight', { icon: 'star' });
+    } else if (how === 'ok') hannes.tip('tip', 'labGuessTip', { icon: 'flag', target: pointAt(document.getElementById('labFlag')) });
+    else hannes.say('info', SAYS[how], { icon: how === 'slid' || how === 'drift' ? 'bulb' : 'robot', target: robot });
+  }
+
+  /** Start choosing a square for the flag (on), or stop: the squares breathe, the camera holds still meanwhile. */
+  function guess(on) {
+    if (on && runner.running) return;
+    state.choosing = on;
+    lab.choosing(on);
+    ui.guessing(on);
+    orbit.controls.enabled = !on;
+    if (on) hannes.say('tip', 'labPick', { icon: 'flag' });
+  }
+
+  /** Plant his guess on square `square` (null = off the grid: he may try again). */
+  function plant(square) {
+    lab.hover(null);
+    if (!square) { lab.choosing(state.choosing); return; }
+    lab.miss.clear();
+    lab.flag.at(square);
+    state.flag = 'set';
+    guess(false);
+    feel('snap');
+    play('pop');
+    hannes.did('labGuessTip');
+  }
+
+  /** Take his flag and its dashed line away. */
+  function clearFlag() {
+    lab.flag.hide();
+    lab.miss.clear();
+    state.flag = 'none';
+  }
+
+  /** 🏠: the robot back on the start square, power full, the trails and the flag gone. */
+  function goHome() {
+    runner.stop();
+    ui.running(false);
+    guess(false);
+    bot.reset(start, lab.spawn.yaw);
+    power.reset();
+    regain();
+    lab.trail.clear();
+    lab.before.clear();
+    clearFlag();
+    play('blip');
+  }
+
+  /** While choosing: a tap on the 3D view plants the flag on the square under the finger. */
+  function tapped(e) {
+    if (!state.choosing || !(e.target instanceof HTMLCanvasElement)) return;
+    plant(lab.squareAt(e.clientX, e.clientY, camera));
+  }
+
+  /** Every drawn frame: run the physics steps that are due, draw between them, move the speech bubble with the robot. */
+  function frame(dt) {
+    const alpha = loop.advance(dt);
+    bot.sync(alpha);
+    ui.block(runner.running ? state.blocks.indexOf(runner.block) : -1);
+    ui.placeBubble(toScreen(head.copy(bot.main.translation()).setY(HEAD), spot));
+    hum.set(bot.wheelSpeed());
+  }
+  frame(0);
+
+  return /** @satisfies {Sealed} */ ({
+    /** The lab is on screen: show the blocks; Hannes says how it works (when his manners allow: help.js). */
+    enter() {
+      ui.show(true);
+      addEventListener('pointerup', tapped);
+      hannes.tip('tip', 'labTip', { icon: 'robot', target: pointAt(document.getElementById('labBox')) });
+    },
+    /** Back to the workshop: stop the program, hide the blocks, stop the hum, take away any message. */
+    leave() {
+      stop();
+      guess(false);
+      removeEventListener('pointerup', tapped);
+      ui.show(false);
+      hum.set(0);
+      hannes.hide();
+    },
+    /** True while nothing moves: no program runs and the physics has put the robot to sleep (the picture may be drawn calmly). */
+    get still() { return !runner.running && bot.main.isSleeping(); },
+    /** True while a program runs: Hannes keeps his unasked tips back. */
+    get busy() { return runner.running; },
+    /** The robot this session was made for (the saved data), so the game can tell when his robot has changed. */
+    robotData,
+    /** What shows later in the lab and is made ready with it (nothing of the session's own). */
+    later: () => [],
+    /** End this session for good: its robot, cables, blocks and physics world go (the lab itself stays). */
+    dispose() {
+      ui.remove();
+      lights.dispose();
+      disposeRobot(built.group);
+      w.dispose();
+    },
+    frame,
+  });
+}
