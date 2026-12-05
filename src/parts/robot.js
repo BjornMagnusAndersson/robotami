@@ -105,23 +105,26 @@ export function cleanRobot(r, report) {
   return out;
 }
 
-const CABLE_SIDE = new Vector3(0, 1, -0.5);       // the way a cable likes to leave a part: up, and a little to the back
+// the way a cable likes to leave a part: up – from a part that uses power also a little to the back, towards the
+// battery that mostly sits there; a power source's cables go every way, so of two level ports it keeps its own
+const CABLE_SIDE = { in: new Vector3(0, 1, -0.5), out: new Vector3(0, 1, 0) };
 
 /**
  * Where the power port of a part placed by `matrix` is, in robot space: { pos, dir } (dir: the way its cable leaves),
- * or null for a part without one. A part with a twin port (a cable gland on each side, the second its first mirrored
- * across the part's middle, x → −x: a servo) takes its cable in the one that faces up – or, side by side, to the back –
- * the most, so whichever way it is turned on a side its cable never leaves straight down into what it sits on.
+ * or null for a part without one. A part with a twin port (a second gland facing another way: a servo's on its other
+ * side, a wheel hub's at its front, a battery box's end terminal) takes its cable in the one that faces up the most –
+ * side by side, a part's the one at the back, a battery's its own port (CABLE_SIDE) – so whichever way it is turned
+ * on a side its cable never leaves straight down into what it sits on or the floor. Without a twin it is its one port.
  * @param {PartDef} def
  * @param {Matrix4} matrix
  */
 export function portAt(def, matrix) {
   if (!def.port) return null;
-  const [x, y, z] = def.port, [dx, dy, dz] = def.portDir;
-  const glands = [[[x, y, z], [dx, dy, dz]], ...(def.twinPort ? [[[-x, y, z], [-dx, dy, dz]]] : [])].map(([pos, dir]) => ({
+  const side = CABLE_SIDE[def.power === 'source' ? 'out' : 'in'];
+  const glands = [{ pos: def.port, dir: def.portDir }, ...(def.twinPort ? [def.twinPort] : [])].map(({ pos, dir }) => ({
     pos: new Vector3(...pos).applyMatrix4(matrix), dir: new Vector3(...dir).transformDirection(matrix),
   }));
-  return glands.reduce((best, g) => (g.dir.dot(CABLE_SIDE) > best.dir.dot(CABLE_SIDE) + 1e-6 ? g : best));
+  return glands.reduce((best, g) => (g.dir.dot(side) > best.dir.dot(side) + 1e-6 ? g : best));
 }
 
 /**

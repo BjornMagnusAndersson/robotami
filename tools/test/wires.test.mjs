@@ -229,9 +229,9 @@ test('the cranes he might build (192: both cars, both servos, both ears, every t
 
 test('a servo turned any way on a side takes its cable in the gland facing up or back – never down into the car (B-055)', () => {
   for (const { label, data } of craneFamily()) {
-    const servo = buildRobot(data, () => {}).parts.find(p => p.n === 4), { port, portDir } = servo.def;
-    // one of its two glands: its port, or the port mirrored across the servo's middle (x → −x)
-    const glands = [1, -1].map(s => ({ pos: new Vector3(s * port[0], port[1], port[2]).applyMatrix4(servo.matrix), dir: new Vector3(s * portDir[0], portDir[1], portDir[2]).transformDirection(servo.matrix) }));
+    const servo = buildRobot(data, () => {}).parts.find(p => p.n === 4), { port, portDir, twinPort } = servo.def;
+    // one of its two glands: its port, or its twin on the servo's other side
+    const glands = [{ pos: port, dir: portDir }, twinPort].map(g => ({ pos: new Vector3(...g.pos).applyMatrix4(servo.matrix), dir: new Vector3(...g.dir).transformDirection(servo.matrix) }));
     assert.ok(glands.some(g => g.pos.distanceTo(servo.port.pos) < 1e-9 && g.dir.distanceTo(servo.port.dir) < 1e-9), `${label}: a gland`);
     assert.ok(servo.port.dir.y > -1e-9, `${label}: the cable leaves up or sideways, not down (${servo.port.dir.toArray().map(v => v.toFixed(2))})`);
     if (Math.abs(servo.port.dir.y) < 1e-9) assert.ok(servo.port.dir.z < -0.99, `${label}: side by side, the one at the back`);
@@ -260,7 +260,8 @@ test('weird robots (50 fuzzed): cables mostly tidy', () => {
     robots += found.length > 0;
   }
   console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
-  // measured 16 on 7 once servos have a gland on each side and a step's gap between shapes costs as air (B-055: other
+  // measured 14 on 7 once every powered part has a second gland and takes its cable in the one facing up (wheels, tools,
+  // lights, batteries: none leaves down any more); 16 on 7 once servos have a gland on each side and a step's gap between shapes costs as air (B-055: other
   // robots are routed a little differently; seeds 2 and 3, 150 robots each, went 101 → 95 findings); 17 findings on 6 robots once each loom's way is found as a tree (B-055; 18 on 7 before); 18 on 7 once
   // cables no longer kink back where two grid cubes pull onto different shapes (B-052; 19 on 8 before); 28 on 11 when the Kraftservó came (a new part draws other robots); 12 on 9 with the five
   // power sources and the other gift parts (25 on 8 before them; 29 on 9 before the looms and hollow joints): 30-part
