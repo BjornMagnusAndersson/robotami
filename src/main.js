@@ -226,7 +226,7 @@ async function boot() {
   const built = bench.show();
   // (later: what shows in a place later and is made ready with it, see newPipeline – in the shop the assembly show's
   // bolts and sparks, the robot's lights until their part has arrived, its cables and port markers during the show)
-  /** @type {{ shop: Place, hall?: HallPlace, lab?: Place }} */
+  /** @type {{ shop: Place, hall?: HallPlace, lab?: LabPlace }} */
   const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later()], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   places.shop.orbit.onPhone(onPhone());                // on a phone the camera may back away further (B-049)
   let here = places.shop, moving = false;
@@ -274,7 +274,7 @@ async function boot() {
 
   // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
   const course = createCourse({
-    game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : 'hall'), go, cover,
+    game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : here === places.lab ? 'lab' : 'hall'), go, cover,
     plantFlag: (squares, landed) => (places.hall?.drive ? places.hall.drive.plantFlag(squares, landed) : landed()),
     hallSpot: (name, out) => places.hall?.drive?.onScreen(name, out) ?? null,
   });
@@ -457,7 +457,7 @@ async function boot() {
   }
 
   /**
-   * Go to another place ('shop' or 'hall'): cover the screen, swap the scene, camera control, pipeline and
+   * Go to another place ('shop', 'hall' or 'lab'): cover the screen, swap the scene, camera control, pipeline and
    * buttons, uncover. Taps during the change are ignored. whileCovered() runs first behind the wipe (a lesson sets its
    * stage there: the robot it lends drives in the hall). Going to where he is only runs it, under the wipe.
    * @param {string} name
@@ -484,6 +484,7 @@ async function boot() {
       document.body.dataset.place = name;
       placeMusic(name);
       if (here === places.hall) await places.hall.drive.teach(course.hall(), course.kit());   // a lesson watches the hall (or nothing does: the measuring tools he has)
+      if (here === places.lab) places.lab.drive.teach(course.lab());                         // a lesson sets out its things in the lab (or nothing does)
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');

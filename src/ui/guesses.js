@@ -11,7 +11,8 @@
      heavy and a light ball falling; the three worlds; a robot on a
      scale getting heavier or lighter; a car landing on its wheels or
      on its side; a car holding on the steep tilt table, or lying
-     beside it).
+     beside it; a robot on the gold star, or bumping into a crate; a
+     turn to the left or to the right).
    - A numbered choice ('n3') shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
      pins, dominoes) – a guess drawn as outlines, what happened filled in, so
@@ -53,7 +54,9 @@ const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" heigh
  * stands – a car on one axle standing level, nose – the same car down on its nose; high – the tower car seen from the
  * front with a gold weight up on a post, low – the weight down low between its wheels; narrow – the tower car on
  * wheels close together, wide – its wheels out on arms; holds – a car standing on the steep tilt table and a star, falls –
- * the table steep and the car lying on its side beside it. None of them hints at the answer.
+ * the table steep and the car lying on its side beside it; goal – a robot on a square under a gold star, crate – a robot
+ * against a crate, bump lines over it; left, right – a big arrow turning a quarter that way. None of them hints at the
+ * answer.
  */
 const PICTURES = {
   out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
@@ -79,6 +82,10 @@ const PICTURES = {
   flip: `<g transform="rotate(90 40 52)">${CAR}</g><path d="M4 71h92"/><path class="gold" d="M70 30q10 6 6 18M80 22q14 10 8 28"/>`,
   holds: `${STEEP(0, ON_PLATE)}${STAR(24, 14)}`,
   falls: `${STEEP(-16, '')}<rect x="80" y="50" width="9" height="24" rx="3"/><rect x="89" y="56" width="9" height="12" rx="2"/><circle class="f" cx="76" cy="54" r="4"/><circle class="f" cx="76" cy="70" r="4"/><path class="gold" d="M58 24q12 2 16 16M64 14q18 4 22 24"/>`,
+  goal: `<path d="M4 71h92"/><rect class="dash" x="14" y="62" width="40" height="9"/>${CAR}${STAR(34, 14)}`,
+  crate: `<path d="M4 71h92"/>${CAR}<rect class="gold" x="58" y="34" width="32" height="32" rx="3"/><path class="gold" d="M58 24l-4-8M70 20v-9M82 24l4-8"/>`,
+  left: '<path class="gold thick" d="M70 70V42q0-16-16-16H26"/><path class="gold f" d="M28 12L10 26l18 14Z"/>',
+  right: '<path class="gold thick" d="M30 70V42q0-16 16-16h28"/><path class="gold f" d="M72 12l18 14-18 14Z"/>',
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
 };
 

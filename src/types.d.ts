@@ -162,6 +162,22 @@ type LessonWatch = {
 };
 
 /**
+ * What watches the lab during a lesson (src/learn/session.js lab): the gold star's square ([column, row], or null), the
+ * crates' squares, whether the number strip shows, the row it lays now, its look after every physics step, and where
+ * a later step lays its row (onRow).
+ */
+type LabWatch = {
+  goal: number[] | null; crates: number[][]; strip: boolean; row: Block[];
+  see: (look: LabLook) => void; onRow: (fn: (blocks: Block[]) => void) => void;
+};
+
+/** What a lesson sees in the lab after a physics step (src/learn/look.js createLabLook). */
+type LabLook = {
+  tick: number; square: { c: number; r: number }; facing: number; number: number; onGoal: boolean; bumped: boolean;
+  running: boolean; ended: boolean; ran: Block[]; plan: { c: number; r: number };
+};
+
+/**
  * Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on),
  * `ahead` in front of its nose, or a spot in the hall.
  */
@@ -169,17 +185,20 @@ type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: numbe
 
 /** One step of a lesson's guided path (src/learn/engine.js): see the top of src/learn/lessons/smidjan.js. */
 type LessonStep = {
-  say: string; place: 'build' | 'wires' | 'hall'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
-  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string;
+  say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
+  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string; row?: Block[];
   pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
-  stage: { robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[] };
+  stage: {
+    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[];
+    lab?: { goal?: number[]; crates?: number[][]; strip?: boolean };
+  };
   predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
-  steps: LessonStep[]; words?: string;
+  steps: LessonStep[]; words?: string; keep?: boolean;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;
   solve: any[][];
@@ -200,7 +219,10 @@ type HallLook = {
 };
 
 /** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
-type Check = { readonly done: boolean; readonly result: number; edit(e: any): void; visit(): void; see(look: HallLook): void; again?(): void; readonly spoilt?: boolean };
+type Check = {
+  readonly done: boolean; readonly result: number | string; edit(e: any): void; visit(): void; see(look: any): void; again?(): void;
+  readonly spoilt?: boolean; readonly short?: boolean;
+};
 
 /**
  * Hannes's wish of the day (src/rewards/wishes.js): the day it is for ('2026-12-03', '' none yet), the wish's id ('' none
@@ -367,6 +389,9 @@ type Place = {
 
 /** The test hall as a place: its session is always a test drive. */
 type HallPlace = Place & { drive?: TestDrive | null };
+
+/** The lab as a place: its session is always a lab session. */
+type LabPlace = Place & { drive?: LabRun | null };
 
 /* ---- the page, as this game uses it ---- */
 

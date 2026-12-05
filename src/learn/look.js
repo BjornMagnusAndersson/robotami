@@ -25,10 +25,24 @@
    src/sim/brake.js).
    The look is one object, filled again every step: nothing is made
    while the hall runs.
+   In the lab (Tæknistofan, createLabLook) a lesson sees the robot on
+   the grid – the square it stands on, which way it faces (whole
+   quarter turns from the start square's way), the number strip's
+   number there, whether it stands on the gold star – whether a crate
+   has been pushed off its square, and his row's runs: running now, a
+   run that has just ended by itself (not stopped with ■), the blocks
+   it ran and the square they lead to from where the run began (the
+   plan, src/logic/program.js – a robot stopped short by the rim or a
+   crate is not where its blocks lead).
    --------------------------------------------------------------- */
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { hanging } from '../sim/limbs.js';
 import { frontOf, frontOn } from '../sim/measure.js';
+import { SQUARE } from '../logic/run.js';
+import { plan } from '../logic/program.js';
+import { LAYOUT as LAB, numberAt } from '../scenes/lab.js';
+
+const BUMP = 0.5;                        // a lab crate this far (units) from where it was set out has been pushed
 
 /**
  * How high a toy's middle is when it stands on the floor (units): half a box's height, a ball's radius, half a pin's
@@ -130,6 +144,52 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
         look.servos[i].powered = gain(s.n) > 0;
         look.servos[i].height = tipHeight(s);
       });
+      return look;
+    },
+  };
+}
+
+/** An angle brought into −π … π (the short way round). */
+const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+
+/**
+ * Make the look for a robot in the lab. bot = the robot in physics (src/sim/robot.js), crates = the lesson's crates in
+ * physics ([{ toy, body }], src/sim/toys.js list: toy.pos is where each was set out), goal = the gold star's square ({ c, r }), or null. Returns { look,
+ * read(tick, running, ended, ran) }: read() fills the look for this step – running: his row runs now, ended: a run ended
+ * by itself on this step, ran: the blocks of the last run – and returns it.
+ * @param {{ bot: any, crates: { toy: { pos: number[] }, body: any }[], goal: { c: number, r: number } | null }} options
+ */
+export function createLabLook({ bot, crates, goal }) {
+  /** @type {LabLook} */
+  const look = { tick: 0, square: { c: 0, r: 0 }, facing: 0, number: -1, onGoal: false, bumped: false, running: false, ended: false, ran: [], plan: { c: 0, r: 0 } };
+  const at = { x: 0, z: 0 };
+  return {
+    look,
+    /**
+     * Fill the look for physics step `tick` and return it.
+     * @param {number} tick
+     * @param {boolean} running
+     * @param {boolean} ended
+     * @param {Block[]} ran
+     */
+    read(tick, running, ended, ran) {
+      bot.standing(at);
+      const r = bot.main.rotation(), heading = Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y));
+      if (running && !look.running) {                     // a run begins: where its blocks lead from here
+        const end = plan(ran, { x: at.x, z: at.z, heading }).at(-1);
+        look.plan.c = Math.round(end.x / SQUARE);
+        look.plan.r = Math.round(end.z / SQUARE);
+      }
+      look.tick = tick;
+      look.square.c = Math.round(at.x / SQUARE);           // (the square it stands in: squareOf, src/logic/program.js – filled in, nothing made)
+      look.square.r = Math.round(at.z / SQUARE);
+      look.facing = (((Math.round(wrap(heading - LAB.spawn.yaw) / (Math.PI / 2))) % 4) + 4) % 4;
+      look.number = numberAt(look.square);
+      look.onGoal = !!goal && look.square.c === goal.c && look.square.r === goal.r;
+      look.bumped = crates.some(({ toy, body }) => { const t = body.translation(); return Math.hypot(t.x - toy.pos[0], t.z - toy.pos[2]) > BUMP; });
+      look.running = running;
+      look.ended = ended;
+      look.ran = ran;
       return look;
     },
   };

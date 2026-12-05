@@ -14,9 +14,14 @@
      wires    'from:to' – the wires that may be laid; only their ports
               wake in Víra (src/ui/wires.js)
      unplug   wires may be pulled out (in Víra and in the hall)
+     blocks   the lab's blocks (src/logic/program.js PALETTE keys) its
+              box shows; while it shows any, his row may be changed
+              (blocks laid, moved, binned, their numbers chosen) – with
+              none the row rests (src/ui/lab.js)
      buttons  the names of the buttons that are awake (BUTTONS): the
               workshop's row, Prófa, the hall's drive buttons, the
-              wish star, the gift badge, Hannes's own tips
+              lab's buttons, the wish star, the gift badge, Hannes's own
+              tips
    A list names what is allowed; null allows anything. With no lesson
    the description is ALL (everything, as in free play – the game is
    exactly as it was). A step's description names only what it needs:
@@ -33,23 +38,27 @@ import { mirrorSpot } from '../workshop/edit.js';
 
 /**
  * The buttons a step can wake, by name. In the workshop: build, wires, paint, garage, course (Námskort), undo, weight,
- * test (Prófa), lab (Forrita: no lesson uses the lab yet, so it sleeps in every lesson); in the hall: drive (the arrow cross), arm (arm up / down and the servo picker), claw, dance, boost,
- * horn, tilt (the tilt table's button), drop (the drop tower's button), reset, tidy, garden, planets, plugs, back (to the workshop); anywhere: wish (the star), gift (the crate's
- * badge), hannes (his own tips and lines, besides the lesson's).
+ * test (Prófa), lab (Forrita: a lab lesson goes there by itself, so it sleeps in every lesson); in the hall: drive (the
+ * arrow cross), arm (arm up / down and the servo picker), claw, dance, boost, horn, tilt (the tilt table's button), drop
+ * (the drop tower's button), reset, tidy, garden, planets, plugs, back (to the workshop – from the hall or the lab); in
+ * the lab: run (▶ and ■), home (the robot back on the start square), clear (Hreinsa and its ↶), flag (the guess flag),
+ * shelf (Forritin mín); anywhere: wish (the star), gift (the crate's badge), hannes (his own tips and lines, besides the
+ * lesson's).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
-  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'tilt', 'drop', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab'];
+  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'tilt', 'drop', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab',
+  'run', 'home', 'clear', 'flag', 'shelf'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,
- *   turn: number[] | null, info: number[] | null, wires: string[] | null, unplug: boolean, buttons: string[] | null }} Allowed
+ *   turn: number[] | null, info: number[] | null, wires: string[] | null, unplug: boolean, blocks: string[] | null, buttons: string[] | null }} Allowed
  */
 
 /** Free play: everything is allowed. @type {Allowed} */
-export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, wires: null, unplug: true, buttons: null });
+export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, wires: null, unplug: true, blocks: null, buttons: null });
 
 /** Nothing is allowed (what a lesson step starts from). @type {Allowed} */
-export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], wires: [], unplug: false, buttons: [] });
+export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], wires: [], unplug: false, blocks: [], buttons: [] });
 
 /** A step's description – only what it names, the rest asleep. @param {Partial<Allowed>} step @returns {Allowed} */
 export const only = step => ({ ...NONE, ...step });
@@ -142,6 +151,10 @@ export function createAllow() {
     port: (n, kind) => now.unplug || now.wires === null || now.wires.some(w => w.split(':')[kind === 'out' ? 0 : 1] === String(n)),
     /** True when wires may be pulled out. */
     get unplug() { return now.unplug; },
+    /** True when the lab's box may show block `key` (a PALETTE key, src/logic/program.js). @param {string} key */
+    block: key => has(now.blocks, key),
+    /** True when his row in the lab may be changed: the box shows a block (or all of them). */
+    get edits() { return now.blocks === null || now.blocks.length > 0; },
     /** True when the button called `name` (BUTTONS) is awake. @param {string} name */
     button: name => has(now.buttons, name),
     /** True when this change of the robot is allowed now (fits). @param {SavedRobot} before @param {SavedRobot} after */

@@ -152,6 +152,10 @@ export const IDEAS = {
   momentum: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   tries: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   chain: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  program: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  numberLine: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  turns: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  pattern: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   gravity: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
 };
 
