@@ -1,7 +1,7 @@
 /* Unit tests for the real part catalogue (src/parts/index.js) and the starter robot (src/parts/starter.js).
-   The part validator (tools/validate.mjs) checks every part: fit, size, sockets, colliders, motion. Here on top:
-   names and power fields, the triangle budget, and the starter robot built, resting, driving, moving its arm, and
-   standing still without power. */
+   The part validator (tools/validate.mjs) checks every part: fit, size, sockets, ports, colliders, motion. Here on top:
+   names and power fields, the triangle budget, which way a cable leaves a part turned any way on any socket, and the
+   starter robot built, resting, driving, moving its arm, and standing still without power. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3, Quaternion, Euler } from 'three/webgpu';
@@ -9,12 +9,12 @@ import { PARTS } from '../../src/parts/index.js';
 import { partProblems } from '../../src/parts/registry.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { lookOf } from '../../src/gfx/paint.js';
-import { STRIPES } from '../../src/parts/robot.js';
+import { STRIPES, cleanRobot, placeParts } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { T } from '../../src/text/is.js';
-import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
+import { fitFindings, socketFindings, portFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
 
 // every stripe pattern, on ruby and dark steel
 const STRIPED = STRIPES.map(pattern => ({ main: 'ruby', metal: 'gunmetal', stripe: { pattern, color: 'amber' } }));
@@ -73,9 +73,27 @@ test('every part builds within its triangle budget, with a child for each moving
   }
 });
 
-test('every part passes the part validator: fit, size, sockets, colliders, motion', async () => {
+test('every part passes the part validator: fit, size, sockets, ports, colliders, motion', async () => {
   for (const def of parts) {
-    assert.deepEqual([...fitFindings(def), ...socketFindings(def), ...colliderFindings(def), ...await motionFindings(def)], [], def.id);
+    assert.deepEqual([...fitFindings(def), ...socketFindings(def), ...portFindings(def), ...colliderFindings(def), ...await motionFindings(def)], [], def.id);
+  }
+});
+
+test('every part with a power port, turned any way on any side, takes its cable in a gland that never faces down', () => {
+  // a socket facing each way (the plate's top, bottom, front, back, left and right) and a servo's horn (on its disk)
+  const hosts = [['chassis-plate', ['top', 'bottom-front', 'front', 'back', 'left', 'right']], ['servo-disk', ['horn']]];
+  // a chassis is a robot's body: it has its port on its top and only ever hangs upside down in a weird build
+  for (const def of parts.filter(d => d.port && d.family !== 'chassis')) {
+    const glands = [{ pos: def.port, dir: def.portDir }, ...(def.twinPort ? [def.twinPort] : [])];
+    for (const [host, sockets] of hosts) for (const socket of sockets) for (const turn of [0, 1, 2, 3]) {
+      const robot = cleanRobot({ id: 'p', v: 1, name: '', parts: [{ n: 1, part: host }, { n: 2, part: def.id, on: [1, socket], turn }], wires: [] }, () => {});
+      const placed = placeParts(robot).parts.find(p => p.n === 2), where = `${def.id} on ${host} ${socket}, turn ${turn}`;
+      const ways = glands.map(g => new Vector3(...g.dir).transformDirection(placed.matrix));
+      const at = glands.findIndex((g, i) => new Vector3(...g.pos).applyMatrix4(placed.matrix).distanceTo(placed.port.pos) < 1e-9 && ways[i].distanceTo(placed.port.dir) < 1e-9);
+      assert.ok(at >= 0, `${where}: its cable plugs into one of its glands`);
+      assert.ok(placed.port.dir.y > -1e-9, `${where}: the cable leaves down (${placed.port.dir.toArray().map(v => v.toFixed(2))})`);
+      assert.ok(ways.every(w => w.y < placed.port.dir.y + 1e-9), `${where}: a gland facing further up is left empty`);
+    }
   }
 });
 

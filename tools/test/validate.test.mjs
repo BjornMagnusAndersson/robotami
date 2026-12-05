@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Mesh, BoxGeometry, CylinderGeometry } from 'three/webgpu';
 import { PARTS } from '../../src/parts/registry.js';
-import { fitFindings, socketFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
+import { fitFindings, socketFindings, portFindings, colliderFindings, motionFindings, driveFindings, wireFindings, cableFindings } from '../validate.mjs';
 import { buildRobot } from '../../src/parts/build.js';
 
 const PAINT = { main: 'emerald', metal: 'steel', stripe: null };
@@ -70,6 +70,14 @@ test('a socket off the surface or facing inward is caught', () => {
   const found = socketFindings(PARTS.get('v-socket-off')).join('\n');
   assert.match(found, /socket top: no surface under it|socket top: 0\.40 away/);
   assert.match(found, /socket in: .*(inward|no surface)/);
+});
+
+test('a power port or its twin off the surface, or facing into the part, is caught', () => {
+  const servo = PARTS.get('v-servo');
+  assert.deepEqual(portFindings({ ...servo, twinPort: { pos: [0.5, 0.2, 0], dir: [1, 0, 0] } }), [], 'a gland on each of two faces');
+  assert.match(portFindings({ ...servo, twinPort: { pos: [0.9, 0.2, 0], dir: [1, 0, 0] } }).join(), /twinPort: 0\.40 away from the surface/);
+  assert.match(portFindings({ ...servo, twinPort: { pos: [0.5, 0.2, 0], dir: [-1, 0, 0] } }).join(), /twinPort: (no surface behind it|.*in front of it)/);
+  assert.match(portFindings({ ...servo, port: [0, 0.2, 0.2] }).join(), /port: -0\.30 away from the surface/);
 });
 
 test('colliders much smaller than the mesh are caught', () => {
