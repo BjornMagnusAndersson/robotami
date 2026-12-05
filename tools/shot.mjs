@@ -3,6 +3,9 @@
      npm run shot                                 → tools/shot.png after the game is ready + 4 s
      npm run shot -- --wait=8000 --size=1366x1024 --webgl --start --drag=-600,0 --zoom=5 --menu --out=tools/x.png
 
+   --loading takes the picture while the game is still starting (the processor slowed 5 times, so there is time), --wait
+   ms after the page opens; --poke (with --old) pokes Hannes's orb there first, --before=ms after the page opens, and takes the picture --wait=ms
+   after he answered.
    --webgl forces the WebGL 2 fallback; --old is the player's iPad as near as Chrome gets (tools/browser.mjs OLD_IPAD:
    1366×1024 at 2 screen pixels per CSS pixel, Safari 16's gaps – so the 'floor' tier – but a processor at full speed); --fps shows the live speed display; --tier=ultra (high, medium, low) holds that
    quality tier (a new device starts at medium otherwise); --start presses "Byrja" (and skips the
@@ -73,7 +76,7 @@ const out = arg('out', 'tools/shot.png');
 
 const chrome = await openChrome();
 try {
-  const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), width, height, date: arg('date') });
+  const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), ...(flag('loading') && { cpu: 5 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
   if (arg('robots') || arg('robot') || arg('waiting') || arg('wish') || arg('learned')) {   // the save is written from another page of the site, before the game opens
@@ -100,7 +103,16 @@ try {
     await page.evaluate(text => localStorage.setItem('robotami.diary', text), JSON.stringify(sampleBook()));
   }
   await page.goto(chrome.url + (query ? '?' + query : ''));
-  await waitReady(page);
+  if (!flag('loading')) await waitReady(page);
+  else if (flag('poke')) {                               // Hannes's orb on the loading screen, poked (the toy: src/ui/toy.js)
+    await page.waitForTimeout(Number(arg('before', 6000)));
+    // the processor back at full speed for the picture: slowed, the busy page draws its next frame only after the poke's
+    // sparks and faces are over
+    await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    const b = await page.locator('#toy .toy-home').boundingBox();
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);   // (a finger: --old is a touch screen)
+    await page.waitForFunction(() => document.getElementById('toy').dataset.pokes);   // the busy page answers within a second or so
+  }
   if (flag('start') || flag('hall') || flag('show') || flag('wires') || flag('garage')) await start(page, flag('show'));
   if (flag('garage')) {
     await page.click('#garageOpen');

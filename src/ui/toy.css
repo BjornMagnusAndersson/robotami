@@ -1,0 +1,47 @@
+/* The loading toy (src/index.html, src/ui/toy.js): Hannes's orb floating over the dark screen while the game starts.
+   Every endless motion here moves a whole box (transform, opacity) and nothing inside a drawing, so the browser keeps
+   it going on its own while the game is busy making its graphics (the drawings are painted once) – it never looks
+   stuck, and it costs the start nothing. --toy is the orb's size, halo included. */
+#toy { --toy: min(300px, 38vh); position: fixed; inset: 0; animation: toy-in .8s ease-out 1s both; }
+#toy .toy-home { position: absolute; left: 50%; top: 36%; width: var(--toy); height: var(--toy); margin: calc(var(--toy) / -2); border-radius: 50%; }
+#toy .toy-bob { position: absolute; inset: 0; animation: toy-bob 2.6s ease-in-out infinite alternate; }
+#toy .toy-halo {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(63, 216, 255, .5) 35%, rgba(63, 216, 255, .14) 70%, rgba(63, 216, 255, 0));
+  animation: toy-glow 2.2s ease-in-out infinite alternate;
+}
+#toy svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#toy .toy-ticks { animation: toy-turn 48s linear infinite; }
+#toy .toy-ticks circle { fill: none; stroke: var(--cyan); stroke-width: 4; stroke-dasharray: 1.5 6.35; opacity: .9; }
+#toy .toy-arcs { animation: toy-turn 16s linear infinite reverse; }
+#toy .toy-arcs circle { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 58 40.4; }
+#toy .toy-ball { animation: toy-breathe 4s ease-in-out infinite alternate; }
+#toy .toy-glass { fill: url(#toyGlass); stroke: var(--cyan); stroke-width: 2.5; }
+#toy .toy-scan { fill: none; stroke: var(--cyan); stroke-width: 1; opacity: .28; }
+#toy .toy-shine { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: .6; }
+#toy .toy-loop { fill: none; stroke: var(--cyan-hi); stroke-width: 1.6; opacity: .85; }
+#toy .toy-bead { fill: var(--gold); }
+
+/* His face shows his mood (data-mood): calm, happy (after a poke), wide-eyed (dragged about), squeezed (poked) */
+#toy .toy-face { display: none; fill: var(--text); }
+#toy .toy-face path, #toy .toy-o { fill: none; stroke: var(--text); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+#toy .toy-o { stroke-width: 3; }
+#toy[data-mood=calm] [data-face=calm], #toy[data-mood=happy] [data-face=happy], #toy[data-mood=wide] [data-face=wide],
+#toy[data-mood=squeeze] [data-face=squeeze] { display: block; }
+
+/* A spark from a poke or a tap (toy.js flies it out and takes it away) */
+#toy .toy-spark {
+  position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, #fff 20%, var(--gold) 55%, rgba(255, 194, 71, 0));
+}
+#toy .toy-spark.cyan { background: radial-gradient(closest-side, #fff 20%, var(--cyan) 55%, rgba(63, 216, 255, 0)); }
+
+/* Calm (reduced motion in the settings or on the device): he floats still */
+#toy.calm *, #toy.calm { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { #toy *, #toy { animation: none !important; } }
+
+@keyframes toy-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes toy-bob { from { transform: translateY(-5%); } to { transform: translateY(5%); } }
+@keyframes toy-glow { from { opacity: .55; } to { opacity: 1; } }
+@keyframes toy-turn { to { transform: rotate(360deg); } }
+@keyframes toy-breathe { from { transform: scale(.97); } to { transform: scale(1.04); } }

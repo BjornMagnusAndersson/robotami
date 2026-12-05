@@ -5,6 +5,9 @@
 
    1. The start: the old iPad is told apart (WebGL 2, 'floor' with 'low' as its ceiling, no self-restart), the start is
       done within START_S, and its loading bar never stands still longer than BAR_S; then "Byrja" and the test hall.
+      Meanwhile a child plays with the loading toy (src/ui/toy.js) every few seconds: pokes Hannes's orb, drags him
+      about, taps the empty screen. Each touch is answered on the screen (the browser's own measure, from the finger
+      to the picture that shows the answer) – most within TOY_MS – and the toy is gone once the game is ready.
    2. Locking and waking the iPad (iPadOS 16 loses the graphics then): the page goes out of view, its WebGL context is
       lost, the page comes back and the context with it. The game builds its graphics again in place within REGAIN_S –
       no reload, still in the hall, the same tier, RA-G02 the only code – and the robot still drives.
@@ -13,7 +16,7 @@
       nothing): on a quick PC page the processor is slowed so much that the tier drops (medium → low, a new pipeline);
       a drive button held while it warms up still drives.
    Prints PASS/FAIL lines and ALL PASSED at the end; exit code 1 on any failure. */
-import { openChrome, newPage, start, settled, holdDrive, holdGear, OLD_IPAD } from './browser.mjs';
+import { openChrome, newPage, start, settled, holdDrive, holdGear, createFingers, OLD_IPAD } from './browser.mjs';
 import { T } from '../src/text/is.js';
 
 const START_S = 150;      // the start on the slowed page (≈ 65 s measured on the owner's PC)
@@ -22,6 +25,8 @@ const START_S = 150;      // the start on the slowed page (≈ 65 s measured on 
 // they first draw, and the page waits for all of them at the frame's first read-back – profiled, it is not linking.
 // Safari 16 pays for each program as it is linked, and those are now built one per frame (settle, src/gfx/line.js).
 const BAR_S = 35;
+const TOY_MS = 1000;      // most touches on the loading toy show their answer within this (≈ 0.3 s measured; up to
+                          // ≈ 2.5 s while the workshop is built, when the page has the least time for anything)
 const REGAIN_S = 60;      // building the graphics again after the lock (≈ 20 s measured)
 
 let fails = 0;
@@ -61,13 +66,63 @@ try {
       }).observe(document.getElementById('warmth'), { attributes: true, attributeFilter: ['style'] });
     });
   });
-  const began = Date.now();
+  await page.addInitScript(() => {
+    // the loading toy: how long each touch took to show its answer (ms, the browser's event timing: it lists only
+    // touches that took 16 ms or more – on this slowed page, all of them), and its sparks
+    window.toy = { shown: [], sparks: 0 };
+    new PerformanceObserver(list => { for (const e of list.getEntries()) if (e.name === 'pointerdown') toy.shown.push(Math.round(e.duration)); })
+      .observe({ type: 'event', durationThreshold: 16, buffered: true });
+    addEventListener('DOMContentLoaded', () => new MutationObserver(changes => {
+      for (const c of changes) toy.sparks += [...c.addedNodes].filter(n => n.classList?.contains('toy-spark')).length;
+    }).observe(document.getElementById('toy'), { childList: true }));
+  });
+  const began = Date.now(), fingers = createFingers(await page.context().newCDPSession(page));
   await page.goto(chrome.url + '?fps');
-  await page.waitForFunction(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'), null, { timeout: START_S * 1000, polling: 500 }).catch(() => {});
+  const loaded = () => page.evaluate(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'));
+  /** What the toy shows now: pokes counted, his face, how far he is moved, sparks so far; gone: it has flown off. */
+  const toyNow = () => page.evaluate(() => {
+    const el = document.getElementById('toy');
+    return { pokes: Number(el?.dataset.pokes ?? 0), mood: el?.dataset.mood, moved: el?.querySelector('.toy-home').style.transform ?? '', sparks: toy.sparks, gone: !el || el.style.pointerEvents === 'none' };
+  });
+  /** After a poke: the toy's count (a poke that came as the game got ready, when he was flying off, doesn't count). */
+  const poked = async () => {
+    const now = await toyNow();
+    if (now.gone) pokes--; else counted = now.pokes;
+  };
+  // the child plays every 7 s until the game is ready: poke, poke, drag, tap beside him, …
+  let touches = 0, pokes = 0, counted = 0, dragged = '', tapped = 0;
+  while (!await loaded() && Date.now() - began < START_S * 1000) {
+    await page.waitForTimeout(7000);
+    const b = await page.locator('#toy .toy-home').boundingBox().catch(() => null);
+    if (!b || await loaded()) continue;
+    const x = b.x + b.width / 2, y = b.y + b.height / 2, kind = touches++ % 4;
+    if (kind === 2) {                                   // he is dragged 160 px to the right and down, and let go
+      await fingers.press(0, x, y);
+      for (let k = 1; k <= 6; k++) await fingers.move(0, x + k * 27, y + k * 9);
+      const now = await toyNow();
+      dragged = `${now.mood} ${now.moved}`;
+      await fingers.lift(0);
+      pokes++;                                          // (a drag starts as a poke)
+      await poked();
+    } else if (kind === 3) {                            // a tap on the empty screen, to his left
+      const sparks = (await toyNow()).sparks;
+      await page.touchscreen.tap(x - b.width * 1.5, y);
+      tapped += (await toyNow()).sparks - sparks;
+    } else {
+      await page.touchscreen.tap(x, y);
+      pokes++;
+      await poked();
+    }
+  }
   const startS = (Date.now() - began) / 1000, { first, still, words } = await page.evaluate(() => bar), barStill = still / 1000;
   ok(await page.evaluate(() => document.body.classList.contains('ready')) && startS < START_S, `the slow start is done in ${startS.toFixed(0)} s (under ${START_S})`);
   ok(barStill < BAR_S, `once the game's files are read (${(first / 1000).toFixed(0)} s) its loading bar never stands still longer than ${barStill.toFixed(1)} s (under ${BAR_S}; ${words})`);
+  const shown = await page.evaluate(() => toy.shown), slow = [...shown].sort((a, b) => a - b);
+  ok(touches >= 6 && counted === pokes, `the loading toy answers every touch while the game starts: ${counted} of ${pokes} pokes counted (${touches} touches)`);
+  ok(slow[Math.floor(slow.length / 2)] < TOY_MS, `most touches show their answer within ${TOY_MS} ms (half within ${slow[Math.floor(slow.length / 2)]} ms; all: ${shown.join(' ')} ms)`);
+  ok(/^wide translate\([\d.]+px, [\d.]+px\)$/.test(dragged) && tapped > 0, `dragged, he follows the finger wide-eyed (${dragged}); a tap beside him makes sparks (${tapped})`);
   await page.waitForTimeout(1500);
+  ok(await page.evaluate(() => !document.getElementById('toy')), 'the game is ready: the toy has flown off and is gone from the page');
   ok(/^WebGL 2 · floor\/low /.test(await speed(page)), `the old iPad is told apart: WebGL 2, 'floor', climbing no higher than 'low' (${await speed(page)})`);
   ok((await codes(page)).length === 0 && page.errors.length === 0, `no self-restart, no error codes or console errors (${await codes(page)} ${page.errors.slice(0, 2)})`);
   await start(page);
