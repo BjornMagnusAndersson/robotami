@@ -15,7 +15,7 @@ const CYAN = 0x3fd8ff;                     // power glows cyan (the HUD's cyan)
 
 /*
  * Servó (servo with a turning disk), an actuator: an armoured servo body on a bolted metal flange, a cable gland on
- * each side (twinPort: the cable plugs into the one facing up or back, so it never leaves straight down into what the
+ * each side (twinPorts: the cable plugs into the one facing up or back, so it never leaves straight down into what the
  * servo sits on), cooling fins round one of them, two pistons on the back and a glowing cyan bearing under a metal disk that turns to an angle (±135°:
  * an arm built pointing up reaches past level, down to the floor; D-062) and holds it. The disk has a gold face with a candy cap, and a chunky horn sticks out of it: a part on the horn
  * socket swings round as the disk turns (an arm on a servo on the robot's side lifts up and down), a part on the
@@ -66,7 +66,7 @@ PARTS.add({
   ],
   collider: [{ type: 'box', size: [1.15, 0.98, 1.15], pos: [0, 0.49, 0] }, { type: 'box', size: [1.6, 0.14, 0.9], pos: [0, 0.07, 0] }],
   links: SERVO,
-  port: [-0.75, 0.5, 0], portDir: [-1, 0, 0], twinPort: { pos: [0.75, 0.5, 0], dir: [1, 0, 0] },
+  port: [-0.75, 0.5, 0], portDir: [-1, 0, 0], twinPorts: [{ pos: [0.75, 0.5, 0], dir: [1, 0, 0] }],
   sparkPoint: [0, 0.9, 0.5], smokePoint: [0, 1.1, -0.4],
   /** The servo's meshes; the disk and horn go in the child named 'disk'. */
   build(look) {
@@ -81,7 +81,7 @@ PARTS.add({
  * Kraftservó (the strong servo, a gift part): the Servó's big brother – twice as strong (its disk's `strength`: it
  * lifts what makes a Servó strain, D-078), a little heavier, and it wants ⚡2: on the battery box (⚡1) it runs weak,
  * on the Hleðslupakki at full speed (src/sim/power.js). The same family look, beefed up: a wider body with armour
- * cheeks on both sides, a cable gland on each (twinPort, like the Servó's; eight-sided nuts, so the part stays within
+ * cheeks on both sides, a cable gland on each (twinPorts, like the Servó's; eight-sided nuts, so the part stays within
  * its triangle budget), a deeper stack of cooling fins round one of them, two fat pistons on the back, a deep glowing bearing, a
  * wider flange; the disk is bigger with six bolts round its gold face, and the horn is longer and thicker with
  * a rib on top. Its rings sit where a Servó's do (disk on top, horn out in front), a little higher and further out.
@@ -139,7 +139,7 @@ PARTS.add({
   ],
   collider: [{ type: 'box', size: [1.4, 1.14, 1.4], pos: [0, 0.57, 0] }, { type: 'box', size: [1.9, 0.18, 1.2], pos: [0, 0.09, 0] }],
   links: STRONG_LINKS,
-  port: [-0.9, 0.6, 0], portDir: [-1, 0, 0], twinPort: { pos: [0.9, 0.6, 0], dir: [1, 0, 0] },
+  port: [-0.9, 0.6, 0], portDir: [-1, 0, 0], twinPorts: [{ pos: [0.9, 0.6, 0], dir: [1, 0, 0] }],
   sparkPoint: [0, 1.05, 0.6], smokePoint: [0, 1.25, -0.5],
   /** The strong servo's meshes; the disk and horn go in the child named 'disk'. */
   build(look) {
@@ -235,7 +235,7 @@ function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, lug
   // a driven wheel's power: its motor's numbers, the cable gland at the back and where sparks and smoke come out
   // the front gland is its twin: a wheel turned so its back faces the floor takes its cable in the front one, then on top
   const motor = {
-    power: 'motor', level, draw, port: [0, 0.17, -0.52], portDir: [0, 0, -1], twinPort: { pos: [0, 0.17, 0.52], dir: [0, 0, 1] },
+    power: 'motor', level, draw, port: [0, 0.17, -0.52], portDir: [0, 0, -1], twinPorts: [{ pos: [0, 0.17, 0.52], dir: [0, 0, 1] }],
     sparkPoint: [0, 0.2, 0.45], smokePoint: [0, 0.25, -0.45],
   };
   // in wheel-look.js the cap reaches 0.9 / 0.85 of the tyre's width out from the middle, the rim's face 0.76 / 0.85
@@ -366,7 +366,7 @@ PARTS.add({
  * throat. While its button is held it blows a puff of air out of the nozzle (along the part's +Y, away from the
  * robot) and that pushes the robot the other way: on the back of a car it is a short burst of speed (the push and its
  * tank: src/sim/boost.js; the puffs: src/gfx/puffs.js). Air only: nothing burns. A cable gland at the back and one
- * at the front, under the dial: the cable takes the one facing up or back (twinPort). Paint: main = the tank; metal =
+ * at the front, under the dial: the cable takes the one facing up or back (twinPorts). Paint: main = the tank; metal =
  * flange, bands, pipes, nozzle, glands and bolts.
  */
 const JET = 1.5;                           // the nozzle's mouth, above the socket
@@ -399,7 +399,7 @@ PARTS.add({
   collider: [{ type: 'cylinder', r: 0.52, h: JET, pos: [0, JET / 2, 0] }],
   jet: { pos: [0, JET, 0], dir: [0, 1, 0] },
   keepClear: [{ type: 'cylinder', r: 0.6, h: 1.6, pos: [0, JET + 0.8, 0] }],             // the air it blows out
-  port: [0, 0.2, -0.63], portDir: [0, 0, -1], twinPort: { pos: [0, 0.2, 0.63], dir: [0, 0, 1] },
+  port: [0, 0.2, -0.63], portDir: [0, 0, -1], twinPorts: [{ pos: [0, 0.2, 0.63], dir: [0, 0, 1] }],
   sparkPoint: [0, 1.1, 0.4], smokePoint: [0, 1.2, -0.4],
   /** The booster's meshes (no moving pieces: it pushes with air). */
   build: look => bakePiece('booster', boosterShapes, look),

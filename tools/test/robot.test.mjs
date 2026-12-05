@@ -81,13 +81,15 @@ test('the test parts follow the part standard, and a bad part is refused', () =>
   assert.throws(() => PARTS.add({ ...PARTS.get('test-battery'), id: 'flat-battery', energy: undefined }), /capacity \(Afl\) and energy/);
   assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'free-servo', draw: undefined }), /draw/);
   assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'super-servo', level: 4 }), /level/);
-  // a twin port is a second gland { pos, dir } facing another way than the port: without a port, without a unit way, or
-  // facing the port's own way, it is no help when that faces down
-  const port = { port: [-0.5, 0.25, 0], portDir: [-1, 0, 0] };
-  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'twin-only-servo', twinPort: { pos: [0.5, 0.25, 0], dir: [1, 0, 0] } }), /twinPort/);
-  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'old-twin-servo', twinPort: true }), /twinPort/);
-  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'long-twin-servo', twinPort: { pos: [0.5, 0.25, 0], dir: [2, 0, 0] } }), /twinPort/);
-  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'same-twin-servo', twinPort: { pos: [0, 0.25, -0.5], dir: [-1, 0, 0] } }), /twinPort/);
+  // twin ports are more glands { pos, dir }, each facing another way: without a port, not a list, empty, without a unit
+  // way, or facing the port's (or another twin's) own way, they are no help when the port faces down
+  const port = { port: [-0.5, 0.25, 0], portDir: [-1, 0, 0] }, right = { pos: [0.5, 0.25, 0], dir: [1, 0, 0] };
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'twin-only-servo', twinPorts: [right] }), /twinPorts/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'old-twin-servo', twinPorts: right }), /twinPorts/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'no-twin-servo', twinPorts: [] }), /twinPorts/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'long-twin-servo', twinPorts: [{ pos: [0.5, 0.25, 0], dir: [2, 0, 0] }] }), /twinPorts/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'same-twin-servo', twinPorts: [{ pos: [0, 0.25, -0.5], dir: [-1, 0, 0] }] }), /twinPorts/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'twin-twins-servo', twinPorts: [right, { ...right, pos: [0.5, 0.4, 0] }] }), /twinPorts/);
 });
 
 test('a good robot comes through cleaning unchanged', () => {
@@ -159,7 +161,7 @@ test('parts are placed on their sockets, turned to face out', () => {
 });
 
 test('a part with two glands takes its cable in one it can run straight out of, facing up the most – never one facing down (B-059)', () => {
-  const servo = PARTS.get('test-servo'), twin = { ...servo, port: [-0.5, 0.25, 0], portDir: [-1, 0, 0], twinPort: { pos: [0.5, 0.25, 0], dir: [1, 0, 0] } };
+  const servo = PARTS.get('test-servo'), twin = { ...servo, port: [-0.5, 0.25, 0], portDir: [-1, 0, 0], twinPorts: [{ pos: [0.5, 0.25, 0], dir: [1, 0, 0] }] };
   /** The way part def's cable leaves it, turned `turn` quarter turns about the forward axis, with the glands facing these ways blocked. */
   const way = (def, turn, ...blocked) => {
     const port = portAt(def, new Matrix4().makeRotationZ((turn * Math.PI) / 2), g => blocked.some(b => g.dir.distanceTo(new Vector3(...b)) < 1e-6));

@@ -26,8 +26,8 @@ const GOLD = 0xffc247;                     // …and lightning gold
 /*
  * Rafhlöðubox (AA battery box), a power cell: an armoured box in a metal cradle, with chunky metal end caps. On
  * its outside face three glowing blue energy cells lie under black glass in a metal cage (power = blue); a gold
- * knob on the front is the power-out port, with three charge lights beside it; turned so the brass terminal on its
- * right end faces further up, the cable takes that instead (twinPort). Paint: main = the box; metal = cradle, end
+ * knob on the front is the power-out port, with three charge lights beside it; turned so a brass terminal on one of
+ * its ends faces further up, the cable takes that instead (twinPorts). Paint: main = the box; metal = cradle, end
  * caps, cage and bolts; stripe = round the box, under the cells.
  */
 const BOX = { size: [1.66, 0.8, 1.3], bevel: 0.2, run: 'z', face: 'y', loop: true };
@@ -57,7 +57,7 @@ PARTS.add({
   size: [2.1, 1.05, 1.7],
   sockets: [],
   collider: [{ type: 'box', size: [1.8, 0.95, 1.3], pos: [0, 0.475, 0] }],
-  port: [0.55, 0.55, 0.85], portDir: [0, 0, 1], twinPort: { pos: [-1.06, 0.55, 0], dir: [-1, 0, 0] },
+  port: [0.55, 0.55, 0.85], portDir: [0, 0, 1], twinPorts: [{ pos: [-1.06, 0.55, 0], dir: [-1, 0, 0] }, { pos: [1.06, 0.55, 0], dir: [1, 0, 0] }],
   sparkPoint: [0, 1, 0], smokePoint: [0, 1.1, 0],
   /** The battery box's meshes (no moving pieces). */
   build(look) {
@@ -70,8 +70,8 @@ PARTS.add({
 /*
  * Hleðslupakki (power pack): a big, heavy battery – a tall armoured block between two thick metal shoulders with a
  * carrying bar over the top. Under black glass on its front five blue charge bars stand in a row, like a gauge; the
- * gold knob beside them is the power-out port; turned so the brass terminal on its right shoulder faces further up,
- * the cable takes that instead (twinPort). Paint: main = the block; metal = shoulders, bar, foot and bolts; stripe =
+ * gold knob beside them is the power-out port; turned so a brass terminal on one of its shoulders faces further up,
+ * the cable takes that instead (twinPorts). Paint: main = the block; metal = shoulders, bar, foot and bolts; stripe =
  * round the block.
  */
 const PACK = { size: [1.7, 1.2, 1.4], bevel: 0.24, run: 'z', face: 'y', loop: true };
@@ -101,7 +101,7 @@ PARTS.add({
   size: [2.3, 1.9, 1.8],
   sockets: [],
   collider: [{ type: 'box', size: [2.2, 1.4, 1.5], pos: [0, 0.7, 0] }, { type: 'box', size: [1.5, 0.46, 0.3], pos: [0, 1.63, 0] }],
-  port: [0.56, 0.84, 0.87], portDir: [0, 0, 1], twinPort: { pos: [-1.17, 0.76, 0], dir: [-1, 0, 0] },
+  port: [0.56, 0.84, 0.87], portDir: [0, 0, 1], twinPorts: [{ pos: [-1.17, 0.76, 0], dir: [-1, 0, 0] }, { pos: [1.17, 0.76, 0], dir: [1, 0, 0] }],
   sparkPoint: [0, 1.4, 0], smokePoint: [0, 1.5, 0],
   /** The power pack's meshes (no moving pieces). */
   build(look) {
@@ -114,7 +114,7 @@ PARTS.add({
 /*
  * Eldingarpakki (lightning pack): a flat, light slab with slanted metal fins at both ends – and a big gold lightning
  * bolt glowing under glass on its top. Very strong (⚡⚡⚡), soon empty. A gold power-out knob on its front and one on
- * its back: the cable takes the one facing further up – the front one when they are level (twinPort). Paint: main =
+ * its back: the cable takes the one facing further up – the front one when they are level (twinPorts). Paint: main =
  * the slab; metal = rails, fins and bolts; stripe = round the slab.
  */
 const SLAB = { size: [1.7, 0.62, 1.3], bevel: 0.2, run: 'x', face: 'z', loop: false };
@@ -144,7 +144,7 @@ PARTS.add({
   size: [2.2, 0.85, 1.65],
   sockets: [],
   collider: [{ type: 'box', size: [2, 0.76, 1.36], pos: [0, 0.38, 0] }],
-  port: [0.5, 0.41, 0.8], portDir: [0, 0, 1], twinPort: { pos: [-0.5, 0.41, -0.8], dir: [0, 0, -1] },
+  port: [0.5, 0.41, 0.8], portDir: [0, 0, 1], twinPorts: [{ pos: [-0.5, 0.41, -0.8], dir: [0, 0, -1] }],
   sparkPoint: [0, 0.8, 0], smokePoint: [0, 0.9, 0],
   /** The lightning pack's meshes (no moving pieces). */
   build(look) {
@@ -157,8 +157,8 @@ PARTS.add({
 /*
  * Skotkubbur (burst block): a small block with two fat capacitor cans standing on it, each with glowing blue rings
  * and a domed metal cap, joined by a brass bridge. It gives a great deal at once, for a moment. A gold power-out knob
- * on its front and one on its right side (twelve-sided, for its triangle budget): the cable takes the one facing
- * further up – the front one when they are level (twinPort). Paint: main = the block; metal = the cans' caps and the
+ * on its front and one on each side (eight-sided, for its triangle budget): the cable takes the one facing
+ * further up – the front one when they are level (twinPorts). Paint: main = the block; metal = the cans' caps and the
  * corner guards; stripe = round the block.
  */
 const CUBE = { size: [1.4, 0.7, 1.2], bevel: 0.2, run: 'x', face: 'z', loop: false };
@@ -174,8 +174,8 @@ function burstShapes(paint) {
     for (const z of [1, -1]) g.add(at(box(0.18, 0.7, 0.18, paint.metal), s * 0.66, 0.37, z * 0.56));   // corner guard
   }
   g.add(at(roundBox(0.6, 0.1, 0.2, metal('brass'), 0.04, 1), 0, 1.43, 0));                // bridge
-  g.add(at(cylinder(0.17, 0.2, metal('brass'), 12), 0, 0.36, 0.64, QUARTER, 0, 0));       // power out (gold)
-  g.add(at(cylinder(0.17, 0.2, metal('brass'), 12), -0.64, 0.36, 0, 0, 0, QUARTER));       // its twin, on the right side
+  g.add(at(cylinder(0.17, 0.2, metal('brass'), 8), 0, 0.36, 0.64, QUARTER, 0, 0));        // power out (gold)
+  for (const s of [1, -1]) g.add(at(cylinder(0.17, 0.2, metal('brass'), 8), s * 0.64, 0.36, 0, 0, 0, QUARTER));   // its twins, on its sides
   return g;
 }
 
@@ -186,7 +186,7 @@ PARTS.add({
   size: [1.6, 1.5, 1.5],
   sockets: [],
   collider: [{ type: 'box', size: [1.5, 0.72, 1.3], pos: [0, 0.36, 0] }, { type: 'box', size: [1.4, 0.76, 0.7], pos: [0, 1.1, 0] }],
-  port: [0, 0.36, 0.74], portDir: [0, 0, 1], twinPort: { pos: [-0.74, 0.36, 0], dir: [-1, 0, 0] },
+  port: [0, 0.36, 0.74], portDir: [0, 0, 1], twinPorts: [{ pos: [-0.74, 0.36, 0], dir: [-1, 0, 0] }, { pos: [0.74, 0.36, 0], dir: [1, 0, 0] }],
   sparkPoint: [0, 1.4, 0], smokePoint: [0, 1.5, 0],
   /** The burst block's meshes (no moving pieces). */
   build(look) {
@@ -200,7 +200,7 @@ PARTS.add({
  * Sólarsella (solar cell): a wide panel of blue cells on dark glass, under a metal grid, in a chunky frame, tilted towards
  * the light on a short metal neck and a round foot. Weak, but it never runs out in the light. A gold power-out knob on
  * the front of its foot and one on the back: the cable takes the one facing further up – the front one when they are
- * level (twinPort). Paint: main = the frame; metal = foot, neck, hinge and the grid; no stripes (the panel is all
+ * level (twinPorts). Paint: main = the frame; metal = foot, neck, hinge and the grid; no stripes (the panel is all
  * glass).
  */
 const TILT = 0.4;                          // the panel leans towards the front by this (radians)
@@ -227,7 +227,7 @@ PARTS.add({
   size: [2.1, 1.3, 1.6],
   sockets: [],
   collider: [{ type: 'cylinder', r: 0.5, h: 0.6, pos: [0, 0.3, 0] }, { type: 'box', size: [2, 0.24, 1.4], pos: [0, 0.84, 0], rot: [TILT, 0, 0] }],
-  port: [0, 0.14, 0.6], portDir: [0, 0, 1], twinPort: { pos: [0, 0.14, -0.6], dir: [0, 0, -1] },
+  port: [0, 0.14, 0.6], portDir: [0, 0, 1], twinPorts: [{ pos: [0, 0.14, -0.6], dir: [0, 0, -1] }],
   sparkPoint: [0, 1, 0], smokePoint: [0, 1.1, 0],
   /** The solar cell's meshes (no moving pieces). */
   build: look => bakePiece('power-solar', solarShapes, look),

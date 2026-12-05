@@ -20,8 +20,8 @@ const CYAN = 0x3fd8ff;                     // power glows cyan (the HUD's cyan)
  * along its top, metal end caps and a glossy black strip down its front. The lamps glow in the robot's light colour
  * (look.glow), and a wave of light chases along them (the chase material, src/gfx/paint.js). They are the robot's own
  * lights, like the brain's eyes (src/gfx/eyeglow.js): a program's lights block recolours them, and in the test hall
- * they are dark without power. A cable gland at the back and one out of its right end cap (its front is the glossy
- * strip): the cable takes the one facing up or back (twinPort). Paint: main = the bar; metal = rail, collars, end caps,
+ * they are dark without power. A cable gland at the back and one out of each end cap (its front is the glossy
+ * strip): the cable takes the one facing up or back (twinPorts). Paint: main = the bar; metal = rail, collars, end caps,
  * glands and bolts; glow = the lamps.
  */
 const LAMPS = [-0.8, -0.4, 0, 0.4, 0.8];   // where the lamps sit along the bar
@@ -34,8 +34,8 @@ function barShapes(paint) {
   g.add(at(roundBox(1.9, 0.14, 0.06, glass(), 0.03, 1), 0, 0.3, 0.25));                  // glossy strip
   for (const x of LAMPS) g.add(at(cylinder(0.21, 0.1, paint.metal, 12), x, 0.52, 0));   // collars
   for (const s of [1, -1]) g.add(at(roundBox(0.16, 0.46, 0.58, paint.metal, 0.06, 1), s * 1.12, 0.3, 0));   // end caps
-  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.26, -0.3, QUARTER, 0, 0));         // cable gland (power in)
-  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), -1.28, 0.26, 0, 0, 0, QUARTER));        // its twin, out of the right end cap
+  g.add(at(cylinder(0.09, 0.16, paint.metal, 6), 0, 0.26, -0.3, QUARTER, 0, 0));         // cable gland (power in; six-sided, for the triangle budget)
+  for (const s of [1, -1]) g.add(at(cylinder(0.09, 0.16, paint.metal, 6), s * 1.28, 0.26, 0, 0, 0, QUARTER));   // its twins, out of the end caps
   g.add(bolts([[1.0, 0.14, 0.22], [-1.0, 0.14, 0.22], [1.0, 0.14, -0.22], [-1.0, 0.14, -0.22]], paint.metal, 0.07));
   return g;
 }
@@ -53,7 +53,7 @@ PARTS.add({
   size: [2.75, 0.75, 0.75],
   sockets: [],
   collider: [{ type: 'box', size: [2.4, 0.6, 0.62], pos: [0, 0.3, 0] }],
-  port: [0, 0.26, -0.38], portDir: [0, 0, -1], twinPort: { pos: [-1.36, 0.26, 0], dir: [-1, 0, 0] },
+  port: [0, 0.26, -0.38], portDir: [0, 0, -1], twinPorts: [{ pos: [-1.36, 0.26, 0], dir: [-1, 0, 0] }, { pos: [1.36, 0.26, 0], dir: [1, 0, 0] }],
   sparkPoint: [0.6, 0.6, 0], smokePoint: [-0.6, 0.6, 0],
   /** The light bar's meshes (no moving pieces); the lamps are the child named 'lightBar', in the chase light. */
   build(look) {
@@ -69,7 +69,7 @@ PARTS.add({
  * window, a little fan housing on top and a fat metal wand ring over it with a shimmering film of soap across – it
  * blows soap bubbles out through the ring (along the part's +Y) that drift up, wobble and pop. The bubbles are only a
  * picture (src/gfx/puffs.js): they touch nothing. It blows while it has power. A cable gland at the back and one at the
- * front: the cable takes the one facing up or back (twinPort). Paint: main = the drum and the fan housing; metal =
+ * front: the cable takes the one facing up or back (twinPorts). Paint: main = the drum and the fan housing; metal =
  * flange, band, posts, wand ring, glands and bolts.
  */
 const WAND = 1.3;                          // the middle of the wand ring, above the socket
@@ -99,7 +99,7 @@ PARTS.add({
   collider: [{ type: 'cylinder', r: 0.5, h: WAND + 0.08, pos: [0, (WAND + 0.08) / 2, 0] }],
   blower: { pos: [0, WAND + 0.15, 0], dir: [0, 1, 0] },
   keepClear: [{ type: 'cylinder', r: 0.6, h: 1.4, pos: [0, WAND + 0.8, 0] }],            // where the bubbles come out
-  port: [0, 0.2, -0.58], portDir: [0, 0, -1], twinPort: { pos: [0, 0.2, 0.58], dir: [0, 0, 1] },
+  port: [0, 0.2, -0.58], portDir: [0, 0, -1], twinPorts: [{ pos: [0, 0.2, 0.58], dir: [0, 0, 1] }],
   sparkPoint: [0, 0.8, 0.3], smokePoint: [0, 0.9, -0.3],
   /** The bubble blower's meshes (no moving pieces). */
   build: look => bakePiece('bubbles', blowerShapes, look),
@@ -113,7 +113,7 @@ const flangeBolts = (x, z, y, metal) => bolts([[x, y, z], [-x, y, z], [x, y, -z]
  * where they cross – a workshop lamp made into a toy. The dome glows in the robot's light colour (look.glow) and is
  * one of the robot's own lights (the mesh named 'lamp', src/gfx/eyeglow.js): a program's lights block recolours it,
  * and in the test hall it is dark without power. A cable gland at the back and one at the front: the cable takes the
- * one facing up or back (twinPort). Paint: main = the drum; metal = flange, collar, hoops, cap, glands and bolts;
+ * one facing up or back (twinPorts). Paint: main = the drum; metal = flange, collar, hoops, cap, glands and bolts;
  * glow = the dome.
  */
 /** The lamp's fixed shapes: flange, drum, collar, the two hoops and their cap, glands, bolts. */
@@ -136,7 +136,7 @@ PARTS.add({
   size: [0.95, 1.1, 1.15],
   sockets: [],
   collider: [{ type: 'cylinder', r: 0.45, h: 1.0, pos: [0, 0.5, 0] }],
-  port: [0, 0.26, -0.54], portDir: [0, 0, -1], twinPort: { pos: [0, 0.26, 0.54], dir: [0, 0, 1] },
+  port: [0, 0.26, -0.54], portDir: [0, 0, -1], twinPorts: [{ pos: [0, 0.26, 0.54], dir: [0, 0, 1] }],
   sparkPoint: [0, 0.95, 0], smokePoint: [0, 1.0, 0],
   /** The lamp's meshes (no moving pieces); the dome is the mesh named 'lamp', in the robot's light colour. */
   build(look) {
@@ -262,8 +262,8 @@ PARTS.add({
  * glass front and, on it, two big round eyes of light that blink, wander and look the way the robot turns (the mesh
  * named 'eyeScreen', one of the robot's own lights, in the robot's light colour: eyes() in src/gfx/paint.js; where
  * they look is set by src/gfx/gadgets.js – only a picture). In the test hall the screen is dark without power.
- * A cable gland on the back plate and one out of the right ear knob (its front is the face): the cable takes the one
- * facing up or back (twinPort). Paint: main = the case; metal = flange, neck, ear knobs, back plate, glands and bolts;
+ * A cable gland on the back plate and one out of each ear knob (its front is the face): the cable takes the one
+ * facing up or back (twinPorts). Paint: main = the case; metal = flange, neck, ear knobs, back plate, glands and bolts;
  * glow = the eyes.
  */
 const FACE = { w: 1.16, h: 0.66, y: 0.92 };   // the eyes' picture: its width and height, and the height of its middle
@@ -278,7 +278,7 @@ function monitorShapes(paint) {
   for (const s of [1, -1]) g.add(at(roundCylinder(0.17, 0.12, paint.metal, 0.04, 12), s * 0.78, FACE.y, 0, 0, 0, QUARTER));   // ear knobs
   g.add(at(roundBox(0.8, 0.5, 0.1, paint.metal, 0.04, 1), 0, FACE.y, -0.27));            // back plate
   g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, FACE.y, -0.36, QUARTER, 0, 0));      // cable gland (power in)
-  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), -0.92, FACE.y, 0, 0, 0, QUARTER));      // its twin, out of the right ear knob
+  for (const s of [1, -1]) g.add(at(cylinder(0.09, 0.16, paint.metal, 8), s * 0.92, FACE.y, 0, 0, 0, QUARTER));   // its twins, out of the ear knobs
   g.add(flangeBolts(0.34, 0.24, 0.12, paint.metal));
   return g;
 }
@@ -293,7 +293,7 @@ PARTS.add({
     { type: 'cylinder', r: 0.3, h: 0.44, pos: [0, 0.22, 0] },
   ],
   keepClear: [{ type: 'box', size: [1.4, 0.9, 1.2], pos: [0, FACE.y, 0.9] }],            // its face, and the space in front of it
-  port: [0, FACE.y, -0.44], portDir: [0, 0, -1], twinPort: { pos: [-1.0, FACE.y, 0], dir: [-1, 0, 0] },
+  port: [0, FACE.y, -0.44], portDir: [0, 0, -1], twinPorts: [{ pos: [-1.0, FACE.y, 0], dir: [-1, 0, 0] }, { pos: [1.0, FACE.y, 0], dir: [1, 0, 0] }],
   sparkPoint: [0.5, 1.4, 0], smokePoint: [-0.5, 1.4, 0],
   /** The eye screen's meshes (no moving pieces); the eyes are the mesh named 'eyeScreen', in the robot's light colour. */
   build(look) {
