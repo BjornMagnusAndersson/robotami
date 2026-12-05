@@ -11,9 +11,9 @@
      centre  back to the middle, facing the other robot
      push    drive at it and shove it towards the nearest edge
      flank   swing round to its side, then push it sideways
-     bait    (the matador) it charges at me near the edge: step aside
-             at the last moment, so it flies past
-     guard   near the edge with it coming: turn to face it and meet
+     bait    (the matador) it charges at me near the edge: wait for it,
+             step aside at the last moment, so it flies past
+     guard   near the edge with it facing me: turn to face it and meet
              it head on, a flipper held up as a shield
      grab    (grab, lift and drag) lower the arm, open the claw (its
              tell), come at it so the claw's mouth meets it, close;
@@ -41,7 +41,9 @@ export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
 
 const TURN_GAIN = 1.8;           // how hard it turns for each radian it faces away from where it wants to go
-const DODGE = { ticks: 40, closing: 5, near: 7.5, side: 6 };   // a sidestep: how long, how fast it must come, how near, how far aside
+// the matador: it comes on at least `closing` units/s from within `far` units; at `near` units (and a bit more the faster
+// it comes: `lead` s of its speed) it steps `side` units aside for `ticks` steps
+const BAIT = { closing: 3, far: 16, near: 5.5, lead: 0.25, side: 6, ticks: 40 };
 // a grab: further than `open` units it comes on slowly while its claw is higher than `low` over the canvas (the arm
 // comes down first), closes within `close` of it, squeezes for `squeeze` steps, lifts by `lift` (radians) once it holds,
 // swings it round until it is within `swing` radians of straight on to the edge, and gives up after `give` steps
@@ -135,7 +137,7 @@ const drives = s => s.wheels > 0;
 export const TACTICS = [
   {
     id: 'centre', family: 'defend', needs: drives,
-    score: ({ c, tick }) => (tick < 20 ? 0.9 : ramp(c.myEdge, 4.5, 1.5) * ramp(c.dist, 3, 6) * 0.9 + 0.1),
+    score: ({ c, tick }) => (tick < 20 ? 0.9 : ramp(c.myEdge, 5, 2) * ramp(c.dist, 3, 7) * 1.1 + 0.1),
     /** Back to the middle, slower as it nears it; in the middle just face the other robot. */
     act(m) {
       const far = Math.hypot(m.me.x, m.me.z), at = ahead(m);
@@ -153,7 +155,7 @@ export const TACTICS = [
   },
   {
     id: 'flank', family: 'circle', needs: drives,
-    score: ({ c, tick, sideUntil }) => ramp(c.faces, 0.4, 0.9) * ramp(c.dist, 3.5, 6) * ramp(c.dist, 14, 9) * 0.95 + (tick < sideUntil ? 1 : 0),
+    score: ({ c, tick, sideUntil }) => ramp(c.faces, 0.4, 0.9) * ramp(c.dist, 3.5, 6) * ramp(c.dist, 14, 9) * 1.2 + (tick < sideUntil ? 1 : 0),
     /** A spot beside the other robot (its left or right), then in at its side. */
     act(m) {
       const { foe, me, side } = m, hx = Math.sin(foe.heading), hz = Math.cos(foe.heading);
@@ -164,21 +166,29 @@ export const TACTICS = [
   {
     id: 'bait', family: 'trick', needs: drives,
     // (near the edge a sidestep is the matador's trick: the one charging may fly out)
-    score: ({ c }) => ramp(c.closing, DODGE.closing * 0.6, DODGE.closing * 1.6) * ramp(c.faces, 0.6, 0.95) * ramp(c.dist, DODGE.near, 3) * (0.6 + 1.4 * ramp(c.myEdge, 6, 2)),
-    /** Aside, at right angles to the line between us – the side nearer the middle; then it is done. */
+    score: ({ c, running, plan }) => (running === 'bait' && plan.busy ? 2 : ramp(c.closing, BAIT.closing, BAIT.closing * 2.5) * ramp(c.faces, 0.6, 0.95) * ramp(c.dist, BAIT.far, BAIT.far - 6) * (0.4 + 1.6 * ramp(c.myEdge, 6, 2))),
+    /**
+     * Wait for it facing it (its charge coming); when it is about to arrive, step aside at right angles to the line
+     * between us – the side nearer the middle – and let it go past; then it is done.
+     */
     act(m) {
-      const { me, foe, plan, tick } = m;
-      plan.until ??= tick + DODGE.ticks;
+      const { me, foe, plan, tick, c } = m, at = ahead(m);
+      if (plan.until === undefined) {
+        toward(m, at.x, at.z, 0);
+        if (c.dist < BAIT.near + c.closing * BAIT.lead) { plan.until = tick + BAIT.ticks; plan.busy = true; m.note({ kind: 'act', what: 'sidestep' }); }
+        else if (c.closing < BAIT.closing / 2) m.done = 'miss';                 // it isn't coming after all
+        return;
+      }
       if (tick >= plan.until) { m.done = 'ok'; return; }
       const dx = foe.x - me.x, dz = foe.z - me.z, l = Math.hypot(dx, dz) || 1;
       let px = -dz / l, pz = dx / l;
       if (px * -me.x + pz * -me.z < 0) { px = -px; pz = -pz; }
-      toward(m, me.x + px * DODGE.side, me.z + pz * DODGE.side, 1);
+      toward(m, me.x + px * BAIT.side, me.z + pz * BAIT.side, 1);
     },
   },
   {
     id: 'guard', family: 'defend', needs: () => true,
-    score: ({ c }) => ramp(c.myEdge, 5, 2) * ramp(c.faces, 0.5, 0.9) * ramp(c.dist, 9, 4) * ramp(c.closing, 0.5, 3) * 1.2,
+    score: ({ c }) => ramp(c.myEdge, 5, 2) * ramp(c.faces, 0.5, 0.9) * ramp(c.dist, 12, 5) * 1.3,
     /** Face it; meet it head on once it is near (a flipper held up as a shield). */
     act(m) {
       const at = ahead(m);

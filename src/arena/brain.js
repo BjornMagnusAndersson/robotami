@@ -52,9 +52,9 @@ import { TACTICS, toward, wrap } from './tactics.js';
 /** @type {Record<string, Style>} */
 export const STYLES = {
   // his robot: as clever as Hannes can make it, the same in every fight (FIGHTS.md §3.5) – it uses what he built
-  his: { like: { centre: 0.5, push: 1.25, flank: 0.35, bait: 0.8, guard: 0.7, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110 },
+  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110 },
   // pushy (Frekja): loves to shove, charges straight, rides close to the edge, reacts a little slower
-  pushy: { like: { centre: 0.5, push: 1.25, flank: 0.35, bait: 0.45, guard: 0.3, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110 },
+  pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110 },
   // grabby (Krabbi): grabs whenever it can and drags; slow to react, a little careless at the edge
   grabby: { like: { centre: 0.5, push: 0.8, flank: 0.3, bait: 0.3, guard: 0.4, grab: 1.7, flip: 1, spin: 1, dash: 1 }, react: 12, every: 8, edge: 2.6, aim: 0.6, slip: 0.12, patience: 140 },
   // careful (Varkárni): keeps to the middle and guards the edge; waits for the moment to flip

@@ -1,11 +1,12 @@
 /* The fight lab (FIGHTS.md §6), all in Node – no browser: runs sumo bouts (src/arena/bout.js) between two robots and
    prints who won, how and with what, or one bout's log as plain lines a person can read.
      node tools/fight.mjs [--a=starter] [--b=kubbur] [--seeds=0-11] [--log=seed]
+     node tools/fight.mjs --tools=10      the win table: each tool robot against the same robot without its tool
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
    the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
    (src/arena/brain.js STYLES; the first robot is 'his' unless told). 'name~part' is that robot without that part
    (e.g. krabbi~claw: Krabbi with no claw). --log=seed prints that bout step by step.
-   Also used by tools/test/fight.test.mjs (runBout, describe, robotByName). */
+   Also used by tools/test/fight.test.mjs (runBout, describe, robotByName, toolWorth). */
 import '../src/parts/index.js';
 import * as physics from '../src/sim/world.js';
 import { buildRobot } from '../src/parts/build.js';
@@ -59,7 +60,7 @@ export async function runBout(builts, styles, seed, report = () => {}) {
 }
 
 const TELLS = { open: 'opens its claw wide', plate: 'lowers its flipper plate', rev: 'backs up, revving', steam: 'starts to steam' };
-const ACTS = { close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass, backs off', dash: 'BOOSTS and rams' };
+const ACTS = { close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass', dash: 'BOOSTS and rams', sidestep: 'steps aside (olé!)' };
 const FX_ON = { loose: 'rattles: a piece is coming loose', unplug: 'has a wire popped out', dizzy: 'is dizzy', hot: 'runs hot: wheels let go', lifted: 'has its wheels in the air', flipped: 'is on its side', grabbed: 'is GRABBED' };
 const FX_OFF = { loose: 'loses a piece', dizzy: 'is clear-headed again', hot: 'has cooled down', lifted: 'is back on its wheels', flipped: 'is back up', grabbed: 'is free again' };
 
@@ -73,16 +74,47 @@ export function describe(e, names) {
     case 'tell': return `${t} (tell) ${TELLS[e.what] ?? e.what}`;
     case 'act': return `${t} ${ACTS[e.what] ?? e.what}`;
     case 'tool': return `${t} hits with its ${e.tool} (part ${e.on}, force ${e.force})`;
-    case 'fx': return `${t} ${e.on ? FX_ON[e.fx] : FX_OFF[e.fx] ?? `${e.fx} over`}${e.key ? ` [${e.key}]` : ''}${e.why ? ` (${e.why})` : ''}`;
+    case 'fx': return `${t} ${e.on ? FX_ON[e.fx] : FX_OFF[e.fx] ?? `${e.fx} over`}${e.piece ? ` [${e.piece}]` : ''}${e.why ? ` (${e.why})` : ''}`;
     case 'horn': return `${t} honks`;
     case 'won': return `${t} WINS (${e.how})`;
     default: return `${t} ${JSON.stringify(e)}`;
   }
 }
 
-/** The command line: a table of bouts, or one bout's log. */
+/** The tool robots of the win table: robot name → the part that is its tool. */
+export const TOOL_PAIRS = { krabbi: 'claw', starter: 'servo-disk', flippi: 'flipper', spinnerBot: 'spinner', boosterCar: 'booster' };
+
+/**
+ * What a tool is worth: robot `name` against the same robot without its tool part (both with its own brain style), over
+ * seeds 0 … n − 1, the corners swapped every other bout. Returns { wins: [with, without], how, moves } – how the bouts
+ * were won, and how often each tool move and effect showed up.
+ */
+export async function toolWorth(name, part, n) {
+  const r = robotByName(name), builts = [buildRobot(r.data, () => {}), buildRobot(without(r.data, part), () => {})];
+  const wins = [0, 0], how = {}, moves = {};
+  for (let seed = 0; seed < n; seed++) {
+    const swap = seed % 2, res = await runBout(swap ? [builts[1], builts[0]] : builts, [r.style, r.style], seed);
+    wins[swap ? 1 - res.result.winner : res.result.winner]++;
+    how[res.result.how] = (how[res.result.how] ?? 0) + 1;
+    for (const e of res.bout.log) {
+      const k = e.kind === 'act' ? e.what : e.kind === 'tool' ? `${e.tool} hit` : e.kind === 'fx' && e.on ? e.fx : null;
+      if (k) moves[k] = (moves[k] ?? 0) + 1;
+    }
+    res.bout.dispose();
+  }
+  return { wins, how, moves };
+}
+
+/** The command line: a table of bouts, one bout's log, or the tools' win table (--tools=n). */
 async function main() {
   const arg = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
+  if (arg.tools) {
+    for (const [name, part] of Object.entries(TOOL_PAIRS)) {
+      const t = await toolWorth(name, part, Number(arg.tools));
+      console.log(`${name.padEnd(11)} with ${part.padEnd(10)} ${t.wins[0]} – ${t.wins[1]} without | ${JSON.stringify(t.how)} | ${JSON.stringify(t.moves)}`);
+    }
+    return;
+  }
   const a = robotByName(arg.a ?? 'starter'), b = robotByName(arg.b ?? 'kubbur');
   const styles = [arg.as ?? 'his', arg.bs ?? b.style], names = [arg.a ?? 'starter', arg.b ?? 'kubbur'];
   const builts = [buildRobot(a.data, console.log), buildRobot(b.data, console.log)];

@@ -53,8 +53,10 @@ export function capabilities(built, limbs) {
   const arms = limbs.joints.arm.map((j, index) => ({ index, key: j.key, n: j.n, id: byN.get(j.n)?.def.id, lifts: j.lifts }));
   /** The index of the lifting arm that carries body `key` (the first – the shoulder – if several do), or −1. */
   const armOf = key => arms.findIndex(a => a.lifts && hanging(built, a.key).some(b => b.key === key));
+  /** Where part p's hit zone (its def's hitZone) is on the robot: { key, at, r }. */
   const zone = (p, hz) => ({ ...placeOn(built, p, hz.pos, hz.link), r: hz.r });
   const claws = toolsOf(built, limbs).map(t => ({ ...t, servo: armOf(t.palm), zone: { key: t.palm, at: t.grip.clone(), r: CLAW_REACH } }));
+  /** The robot's parts of id `id`. */
   const of = id => built.parts.filter(p => p.def.id === id);
   const tools = new Map(built.parts.filter(p => KIND[p.def.id]).map(p => [p.n, KIND[p.def.id]]));
   const forward = new Vector3();

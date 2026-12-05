@@ -81,8 +81,8 @@ const FAR = 30;                          // units: a tool further than this from
  * canDrive, back(i), dispose() }: step() runs one physics step (60 a second) and returns the hits of that step; result =
  * null while it runs, else { winner (0 = his, 1 = the other), how ('out' | 'ko' | 'points'), tick }; count = the
  * knock-out count (0, or 1 … 5) of the robot that is down now; bots = the two physics robots (src/sim/robot.js:
- * remember/sync for drawing); sheets = what each can fight with (src/arena/read.js); effects = what has happened to
- * each now (src/arena/effects.js state).
+ * remember/sync for drawing); sheets = what each can fight with (src/arena/read.js); effects = what happens to them
+ * (src/arena/effects.js: effects.state[i] is what has happened to robot i now).
  * @param {{ physics: any, builts: Built[], styles?: string[], seed: number | string, report?: LogProblem }} options
  */
 export async function createBout({ physics, builts, styles = ['his', 'pushy'], seed, report = () => {} }) {
@@ -325,8 +325,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     sheets,
     /** The tactics each robot's build lets its brain try (ids). */
     tried: brains.map(b => b.tactics),
-    /** What has happened to each robot now (src/arena/effects.js state). */
-    effects: effects.state,
+    /** What happens to the robots (src/arena/effects.js): effects.state[i] is what has happened to robot i now. */
+    effects,
     /** Everything that happened so far (see the top of this file). */
     log,
     /** What happened in the last step (the same events as at the end of the log). */

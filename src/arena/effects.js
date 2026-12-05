@@ -18,7 +18,9 @@
               motors run hot and let go (coast) for 3 s, steaming
      lifted   none of its driven wheels touches the canvas: they spin
               in the air (nothing to push with)
-     flipped  on its side or back (the knock-out count starts)
+     flipped  on its side or back (the knock-out count starts) – it
+              tries to get up by itself (swinging its arm, rocking),
+              and is up again in its corner after the bout
      grabbed  the other robot's claw closed on it: held fast (a ball
               joint at the claw's middle) – at most 5 s, or until the
               claw opens or loses its power or its arm comes off
@@ -67,7 +69,7 @@ export const EFFECTS = {
   dizzy: { ticks: 48, tell: 0, undo: 'self', look: 'stars', sound: 'bwoing' },
   hot: { ticks: 180, tell: 60, undo: 'self', look: 'steam', sound: 'whistle' },
   lifted: { ticks: 0, tell: 0, undo: 'self', look: 'whine', sound: 'whine' },
-  flipped: { ticks: 0, tell: 0, undo: 'self', look: 'dust', sound: 'thud' },
+  flipped: { ticks: 0, tell: 0, undo: 'corner', look: 'dust', sound: 'thud' },   // (it may get up by itself, swinging its arm)
   grabbed: { ticks: 300, tell: 0, undo: 'self', look: 'grip', sound: 'clank' },
 };
 
