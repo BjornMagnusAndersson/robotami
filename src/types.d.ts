@@ -244,12 +244,13 @@ type Game = {
 
 /* ---- the workshop's shared pieces (each is whatever its maker returns) ---- */
 
-/** A part of a built robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
-/** port = its power port in robot space, and the way its cable leaves it (src/parts/robot.js portAt), or null. */
+/** A placed part of a robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
 type PlacedPart = {
   n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null;
-  port: { pos: import('three/webgpu').Vector3; dir: import('three/webgpu').Vector3 } | null;
 };
+
+/** A part of a built robot: placed, with its power port in robot space and the way its cable leaves it (src/parts/robot.js portAt), or null. */
+type BuiltPart = PlacedPart & { port: { pos: import('three/webgpu').Vector3; dir: import('three/webgpu').Vector3 } | null };
 
 /** The spacer a part sits on where it would sink into its parent: its height and its socket's size (src/parts/seat.js). */
 type Spacer = { height: number; size: string };

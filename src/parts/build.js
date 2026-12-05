@@ -22,18 +22,15 @@
    spacer (src/parts/seat.js) has the spacer's shapes among its own and
    the spacer's physics shape in the body of the socket it stands on.
    --------------------------------------------------------------- */
-import { Group, Matrix4, Euler, Quaternion, Vector3 } from 'three/webgpu';
+import { Group, Matrix4, Vector3 } from 'three/webgpu';
 import { lookOf } from '../gfx/paint.js';
 import { release } from '../gfx/shapes.js';
 import { bakeSkinned } from '../gfx/merge.js';
 import { LIGHTS } from '../gfx/eyeglow.js';
-import { cleanRobot, placeParts } from './robot.js';
+import { cleanRobot, placeParts, portAt, shapeMatrix } from './robot.js';
 import { portsOf } from './drive.js';
+import { leadBlocked } from './wires.js';
 import { spacerLook, spacerShape } from './seat.js';
-
-/** The matrix of a collider shape's own position and turn. */
-export const shapeMatrix = s => new Matrix4().compose(new Vector3(...(s.pos || [0, 0, 0])),
-  new Quaternion().setFromEuler(new Euler(...(s.rot || [0, 0, 0]))), new Vector3(1, 1, 1));
 
 /**
  * A placed part's meshes in its own paint, in its own space: what its build() makes, and under it the spacer it sits
@@ -59,7 +56,8 @@ const setMatrix = (obj, m) => m.decompose(obj.position, obj.quaternion, obj.scal
 /**
  * Build a robot. `report` logs problems (RA.report in the game): unknown ids (RA-S06), a part whose build()
  * throws (RA-D01, the part is drawn without it but still works).
- * Returns { robot (cleaned data), group (three.js), parts, bodies, batches, lights } where every body is
+ * Returns { robot (cleaned data), group (three.js), parts, bodies, batches, lights } where every part is placed (see
+ * placeParts) with its power port (port: see portAt), every body is
  * { key, node, frame, parent, joint, colliders: [{ ...shape, matrix, mass }] } with matrices in the body's frame, and
  * batches are the skinned meshes that draw it (see the top of this file) and lights the meshes of its own lights.
  * @param {SavedRobot} data
@@ -67,7 +65,9 @@ const setMatrix = (obj, m) => m.decompose(obj.position, obj.quaternion, obj.scal
  */
 export function buildRobot(data, report) {
   const robot = cleanRobot(data, report);
-  const { parts, groups } = placeParts(robot);
+  const { parts: placed, groups } = placeParts(robot);
+  /** @type {BuiltPart[]} */
+  const parts = placed.map(p => ({ ...p, port: null }));
   const group = new Group(), ports = portsOf(robot);
   const bodies = new Map(), inverse = new Map();      // inverse: robot space → the body's own frame
   for (const g of groups.values()) {
@@ -124,7 +124,10 @@ export function buildRobot(data, report) {
     o.castShadow = false;                             // a glowing light casts no shadow (and costs no draws there)
     lights.push(o);
   });
-  return { robot, group, parts, bodies: [...bodies.values()], batches, lights };
+  const built = { robot, group, parts, bodies: [...bodies.values()], batches, lights };
+  // each part's power port: the gland its cable goes in, now that every part is there to stand in front of one
+  for (const p of parts) p.port = portAt(p.def, p.matrix, end => leadBlocked(built, end));
+  return built;
 }
 
 /**

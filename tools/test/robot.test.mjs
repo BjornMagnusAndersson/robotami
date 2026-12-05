@@ -2,9 +2,9 @@
    physics (src/sim/robot.js). Uses small test parts registered here, so it doesn't depend on the real catalogue. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Mesh, BoxGeometry, Vector3, Quaternion, Euler } from 'three/webgpu';
+import { Group, Mesh, BoxGeometry, Vector3, Quaternion, Euler, Matrix4 } from 'three/webgpu';
 import { PARTS, partProblems } from '../../src/parts/registry.js';
-import { cleanRobot, placeParts, MAX_PARTS } from '../../src/parts/robot.js';
+import { cleanRobot, placeParts, portAt, MAX_PARTS } from '../../src/parts/robot.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot, reachBelow } from '../../src/sim/robot.js';
@@ -156,6 +156,22 @@ test('parts are placed on their sockets, turned to face out', () => {
   assert.ok(up.distanceTo(new Vector3(0, 0, 1)) < 1e-6, "the battery's up points forward, out of the front");
   assert.deepEqual([...groups.keys()], ['main', '1:wheelL', '1:wheelR']);
   assert.ok(new Vector3().setFromMatrixPosition(groups.get('1:wheelL').frame).distanceTo(new Vector3(2.15, 1, -0.8)) < 1e-6);
+});
+
+test('a part with two glands takes its cable in one it can run straight out of, facing up the most – never one facing down (B-059)', () => {
+  const servo = PARTS.get('test-servo'), twin = { ...servo, port: [-0.5, 0.25, 0], portDir: [-1, 0, 0], twinPort: { pos: [0.5, 0.25, 0], dir: [1, 0, 0] } };
+  /** The way part def's cable leaves it, turned `turn` quarter turns about the forward axis, with the glands facing these ways blocked. */
+  const way = (def, turn, ...blocked) => {
+    const port = portAt(def, new Matrix4().makeRotationZ((turn * Math.PI) / 2), g => blocked.some(b => g.dir.distanceTo(new Vector3(...b)) < 1e-6));
+    return port.dir.toArray().map(v => Math.round(v) + 0);
+  };
+  assert.deepEqual(way(twin, 1), [0, 1, 0], 'turned on its side: the gland facing up');
+  assert.deepEqual(way(twin, 1, [0, 1, 0]), [0, 1, 0], 'facing up but blocked, and the other faces down: still the one facing up');
+  assert.deepEqual(way(twin, 0), [-1, 0, 0], 'both level: the port');
+  assert.deepEqual(way(twin, 0, [-1, 0, 0]), [1, 0, 0], 'both level, a part right in front of the port: its twin');
+  assert.deepEqual(way(twin, 0, [-1, 0, 0], [1, 0, 0]), [-1, 0, 0], 'both blocked: the port, as before');
+  assert.deepEqual(way({ ...servo, port: [0, 0.25, -0.5], portDir: [0, 0, -1] }, 0, [0, 0, -1]), [0, 0, -1], 'one gland: that one, blocked or not');
+  assert.equal(portAt(servo, new Matrix4(), () => false), null, 'no port: none');
 });
 
 test('a servo on a side socket turns its moving disk with it', () => {

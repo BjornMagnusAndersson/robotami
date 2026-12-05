@@ -10,8 +10,8 @@
    of the plug wheel's plug, the way the battery's cable does, so the
    two part there like the arms of a Y.
    A cable runs from the source's gold port to the powered part's port.
-   Each port says which way the cable leaves it (portDir; a servo has a
-   gland on each side and takes it in the one facing up or back, see
+   Each port says which way the cable leaves it (portDir; a part with
+   two glands takes it in one its plug fits in, facing up or back: see
    robot.js portAt). If the
    two ends sit on different moving pieces (the claw on a servo arm),
    the cable crosses every joint in between at the joint's pivot, on
@@ -47,7 +47,7 @@
    shifts, see robot.js), so the same numbers work for every body.
    --------------------------------------------------------------- */
 import { Vector3, Matrix4, Quaternion, Box3, CatmullRomCurve3 } from 'three/webgpu';
-import { shapeMatrix } from './build.js';
+import { shapeMatrix } from './robot.js';
 import { plugsOf, linksOf } from './drive.js';
 
 export const RADIUS = 0.12;    // the cable's thickness (radius; units: 1 = 10 cm)
@@ -161,6 +161,12 @@ const within = (s, point, pad) => point.distanceToSquared(s.centre) < (s.reach +
 export function insideRobot(built, point, pad = 0) {
   return solids(built).some(s => within(s, point, pad));
 }
+
+/**
+ * True when a cable can't run straight out of a port (`end`: { pos, dir }) of a built robot: where it starts to bend,
+ * just past its plug, it would lie in a part or closer to one than its own thickness – a part stands right in front.
+ */
+export const leadBlocked = (built, end) => insideRobot(built, end.pos.clone().addScaledVector(end.dir, LEADS.plug), RADIUS);
 
 /**
  * The smallest (distance from a shape − the room kept off it) over a list of shapes, but no more than `limit`. With
