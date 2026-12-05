@@ -9,14 +9,16 @@
      (1, 2, 3 … with a rising note), the count on the screen. Short
      gold lines show where the front was and where it stopped. When
      the robot moves off again the tape zips back.
-   - The flag (the tape lesson's guess): he puts it on the floor where
-     he thinks the robot will stop; once measured, a dashed line joins
-     it to where the front really stopped (no score – how near it was
-     is just there to see).
+   - The flag (the tape lesson's guess): the flag he picked on the
+     guess card drops onto the floor that many squares ahead of the
+     robot's front – a little fall, a thunk and a ring of light; once
+     measured, a dashed line joins it to where the front really
+     stopped (no score – how near it was is just there to see).
    - Skeiðklukka (the stopwatch): its own course left of the start
      pad (the robot starts there while the stopwatch is out): glowing
      arrows on the floor flowing from the start to a chequered finish
-     line, a big candy-red stopwatch on a stand at the line's end. Its face – and the clock on the screen – fills a ring of ten
+     line, a big candy-red stopwatch on a stand at the line's end (a
+     lesson may lay the line nearer or further: set's `course`). Its face – and the clock on the screen – fills a ring of ten
      parts (a second each) as it runs: it starts as the robot moves off
      and stops by itself as its front crosses the line (a ding, the
      line flashes); the last run stays as a gold mark. Its stand is
@@ -32,7 +34,7 @@
    step; this file only shows them. Drawing only: nothing here moves
    the physics.
    --------------------------------------------------------------- */
-import { BoxGeometry, CircleGeometry, Color, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, Vector3 } from 'three/webgpu';
+import { BoxGeometry, CircleGeometry, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, Vector3 } from 'three/webgpu';
 import { uniform, uv, positionLocal, positionWorld, float, abs, fract, step, length, atan, mix, max, color, vec2, smoothstep, sin, cos } from 'three/tsl';
 import { roundBox, roundCylinder, cylinder, sheet, ring, ball, at, release } from '../gfx/shapes.js';
 import { gem, metal, rubber, glow, waving } from '../gfx/paint.js';
@@ -52,8 +54,7 @@ const RING = 10;                         // seconds once round the stopwatch's f
 const CLOCK = { y: 3.5, r: 1.35, tilt: 0.18, press: 0.12 };   // the stopwatch on its stand: its middle's height, radius, lean back, how far its button goes in
 const LINE = { width: 0.9, beacon: 0.4 };   // the finish line: how wide; the beacon puck past its right end
 const RUNWAY = { width: 3.4, from: 5, to: 1.6, every: 2.6, speed: 2.2 };   // the arrows to the line: how wide; from this far ahead of the course's start to this far short of the line; one every … units, flowing at units/s
-const FLAG = { pole: 3, cloth: 1.3, lift: 0.7, ring: 0.9 };   // the flag: pole height, cloth length, how high it floats while dragged, its floor ring
-const EDGE = 24;                         // the flag stays on the driving floor (within this of the middle, units)
+const FLAG = { pole: 3, cloth: 1.3, size: 1.5, ring: 1.3, drop: 7, fall: 0.5, squash: 0.35 };   // the flag: pole height, cloth length (drawn at `size` – big enough to see across the hall), its floor ring; it falls from this high in this many seconds, then squashes and springs back in this many
 const FLASH = 4;                         // how quickly a flash fades (per second)
 
 let looks = null;                        // the tools' own materials and their uniforms: made once for the whole game
@@ -135,15 +136,15 @@ function facePaint(fill, last, flash) {
 function looksOnce() {
   if (looks) return looks;
   const shown = uniform(0), lineLen = uniform(1), fill = uniform(0), last = uniform(-1), flash = uniform(0), lineFlash = uniform(0);
-  const flagTint = uniform(new Color(CYAN)), flagPower = uniform(0), stopTint = uniform(new Color(AMBER)), stopPower = uniform(0);
+  const flagPower = uniform(0);
   const runLen = uniform(1);
   looks = {
-    shown, lineLen, fill, last, flash, lineFlash, flagTint, flagPower, stopTint, stopPower, runLen,
+    shown, lineLen, fill, last, flash, lineFlash, flagPower, runLen,
     tape: tapePaint(shown),
     witness: overlay(color(AMBER), float(0.85)),
     guess: dashed(0xffe08a, lineLen),
-    flagRing: floorRing(flagTint, flagPower),
-    stopRing: floorRing(stopTint, stopPower),
+    flagRing: floorRing(color(AMBER), flagPower),
+    stopRing: floorRing(color(AMBER), float(0.8)),
     chequer: chequerPaint(lineFlash),
     face: facePaint(fill, last, flash),
     runway: runwayPaint(runLen),
@@ -194,6 +195,7 @@ function flagToy() {
   g.add(at(ball(0.19, metal('gold')), 0, FLAG.pole + 0.3, 0));
   cloth.add(sheet(0.06, 0.95, FLAG.cloth, waving('ruby', FLAG.cloth)));
   g.add(at(cloth, 0, FLAG.pole - 0.35, -FLAG.cloth / 2 - 0.05));
+  g.scale.setScalar(FLAG.size);
   return g;
 }
 
@@ -223,38 +225,44 @@ function stopwatch(face) {
 }
 
 /**
- * The stopwatch's course (`finish`: { z, x: [from, to], clock: [x, z], start: { pos, yaw } } – LAYOUT.finish in
+ * The stopwatch's course (`finish`: { z, x: [from, to], clock: [x, z], start: { pos, yaw } } – courseAt in
  * src/scenes/hall.js): the arrows on the floor from the start to the line, the chequered strip across the floor, a
- * glowing gold puck past its left end, and the stopwatch at its right end turned to face the start.
+ * glowing gold puck past its left end, and the stopwatch at its right end turned to face the start. Returns { group,
+ * button – the stopwatch's button, lay(finish) – move the line, its puck and stopwatch and the arrows to another line
+ * of the same course }.
  */
 function finishLine(finish, L) {
-  const g = new Group(), [x0, x1] = finish.x, len = x1 - x0, { pos: [sx, , sz], yaw } = finish.start;
-  const wx = Math.sin(yaw), wz = Math.cos(yaw), from = RUNWAY.from, to = (finish.z - sz) / wz - RUNWAY.to;   // (the way runs along z)
+  const g = new Group(), [x0, x1] = finish.x, { pos: [sx, , sz], yaw } = finish.start;
+  const wx = Math.sin(yaw), wz = Math.cos(yaw);
   const runway = flat(1, RUNWAY.width, L.runway);
   runway.geometry.translate(0.5, 0, 0);
-  runway.position.set(sx + wx * from, 0.03, sz + wz * from);
+  runway.position.set(sx + wx * RUNWAY.from, 0.03, sz + wz * RUNWAY.from);
   runway.rotation.y = Math.atan2(-wz, wx);
-  runway.scale.x = to - from;
-  L.runLen.value = to - from;
-  g.add(runway);
-  const strip = new Mesh(new BoxGeometry(len, 0.04, LINE.width), L.chequer);
-  strip.position.set((x0 + x1) / 2, 0.02, finish.z);
+  const strip = new Mesh(new BoxGeometry(x1 - x0, 0.04, LINE.width), L.chequer);
   strip.receiveShadow = true;
-  g.add(strip);
-  g.add(at(roundCylinder(0.38, 0.1, glow(AMBER, 3), 0.04), x0 - LINE.beacon, 0.05, finish.z));
-  const watch = stopwatch(L.face), [cx, cz] = finish.clock;
-  watch.group.position.set(cx, 0, cz);
-  watch.group.rotation.y = Math.atan2(sx - cx, sz - cz);
-  g.add(watch.group);
-  return { group: g, button: watch.button };
+  const puck = roundCylinder(0.38, 0.1, glow(AMBER, 3), 0.04), watch = stopwatch(L.face);
+  g.add(runway, strip, puck, watch.group);
+
+  /** Lay the line (and its puck and stopwatch) at `line`'s z, the arrows reaching to just short of it. */
+  function lay(line) {
+    const to = (line.z - sz) / wz - RUNWAY.to, [cx, cz] = line.clock;   // (the way runs along z)
+    runway.scale.x = L.runLen.value = Math.max(1, to - RUNWAY.from);
+    strip.position.set((x0 + x1) / 2, 0.02, line.z);
+    puck.position.set(x0 - LINE.beacon, 0.05, line.z);
+    watch.group.position.set(cx, 0, cz);
+    watch.group.rotation.y = Math.atan2(sx - cx, sz - cz);
+  }
+  lay(finish);
+  return { group: g, button: watch.button, lay };
 }
 
 /**
  * The measuring tools for a robot in the hall. hall = the test hall (its scene and LAYOUT: finish, spawn), built = the
- * robot as built, camera = the hall's camera (to put the flag where his finger points), ui = the tools' screen pieces
+ * robot as built, camera = the hall's camera (the flag turns its cloth to it), ui = the tools' screen pieces
  * (src/ui/measure.js), toScreen(p, out) = a world point's screen spot (null: behind the camera), calm() = true with
- * calm motion (the tape unrolls at once). Returns { see(look), frame(dt, tick), set(tools, lesson), reset(), flag(x,
- * y, planted), askFlag(done), toggle(key, mode), isOut(key), spot(name, at), shown, meshes, ui, dispose() } (see each).
+ * calm motion (the tape unrolls at once, the flag lands at once). Returns { see(look), frame(dt, tick), set(tools,
+ * lesson, course), reset(), plant(squares, yaw, landed), toggle(key, mode), isOut(key), spot(name, at), shown, meshes,
+ * ui, dispose() } (see each).
  * @param {{ hall: any, built: Built, camera: any, ui: ReturnType<typeof import('../ui/measure.js').createMeasureUI>,
  *   toScreen: (p: Vector3, out: { x: number, y: number }) => ({ x: number, y: number } | null), calm: () => boolean }} options
  */
@@ -281,16 +289,17 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
   // what is out, and what it measures
   const out = { tape: false, clock: /** @type {'ring' | 'seconds' | null} */ (null), table: false };
   let lesson = false;                                      // a lesson set the tools out (no kit buttons; the tape measures from the start)
-  let tape = createTape(), watch = createStopwatch(hall.finish);
+  let course = hall.finish;                                // the stopwatch's course and line now (a lesson may lay its own)
+  let tape = createTape(), watch = createStopwatch(course);
   let last = null;                                         // the last look (where the robot's front is now)
   let start = null;                                        // where the front stood at the start of the visit ({ x, z })
   let flagAt = null;                                       // where the flag stands ({ x, z }), or null
-  let asking = null;                                       // the lesson waits for the flag: called with the squares to it
+  let fall = null;                                         // the flag falling: { t – 0 … 1 of its fall, then 1 … of its squash, landed() }, or null
   let before = null;                                       // the run before this one, in seconds (the face's gold mark), or null
   let run = null;                                          // the stopwatch's run that ended last, in seconds (null: none yet)
   // the tape as shown: its zero, way and length (units), how much of it is out (units), unrolling or zipping back
   const shown = { from: new Vector3(), to: new Vector3(), way: new Vector3(), len: 0, out: 0, drop: 0, state: 'away', count: 0, sgn: 1 };
-  const p = new Vector3(), ray = new Vector3(), over = new Vector3();
+  const p = new Vector3(), over = new Vector3();
   /** @type {({ x: number, y: number } | null)[]} */
   const numbers = [];                                      // the screen spots of the tape's numbers (filled again every frame)
   const spots = [];                                        // their own { x, y } objects, kept from frame to frame
@@ -406,24 +415,24 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
     ui.tilt(meter.tipped ? meter.at : notch, meter.tipped);
   }
 
-  /** The floor spot under screen point (x, y), or null when it isn't on the driving floor. */
-  function floorAt(x, y) {
-    p.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera);
-    ray.copy(p).sub(camera.position).normalize();
-    if (ray.y > -1e-3) return null;
-    const t = -camera.position.y / ray.y, fx = camera.position.x + ray.x * t, fz = camera.position.z + ray.z * t;
-    return Math.abs(fx) <= EDGE && Math.abs(fz) <= EDGE ? { x: fx, z: fz } : null;
-  }
-
-  /** Stand the flag at floor spot `at` ({ x, z }), floating (while dragged) or down on the floor. */
-  function standFlag(spotOn, floating) {
-    flag.visible = flagRing.visible = !!spotOn;
-    if (!spotOn) return;
-    flag.position.set(spotOn.x, floating ? FLAG.lift : 0, spotOn.z);
-    flag.rotation.set(0, Math.atan2(spotOn.z - camera.position.z, camera.position.x - spotOn.x), floating ? 0.12 : 0);   // its cloth broadside to the camera
-    flagRing.position.set(spotOn.x, 0.03, spotOn.z);
-    L.flagTint.value.set(floating ? CYAN : AMBER);
-    L.flagPower.value = floating ? 1 : 0.8;
+  /**
+   * Every frame while the flag falls: down from FLAG.drop (faster and faster), then a thunk, a ring of light round it
+   * and a little squash; when it stands still, landed() (the lesson goes on). Calm motion: it is down at once.
+   */
+  function drop(dt) {
+    if (!fall) return;
+    const was = fall.t;
+    fall.t = calm() ? 2 : fall.t + dt / (fall.t < 1 ? FLAG.fall : FLAG.squash);
+    if (was < 1 && fall.t >= 1) play('clunk', 1);
+    const k = Math.min(fall.t, 1), after = Math.min(Math.max(fall.t - 1, 0), 1), squash = Math.sin(after * Math.PI) * 0.18;
+    flag.position.y = FLAG.drop * (1 - k * k);
+    flag.scale.set(FLAG.size * (1 + squash * 0.5), FLAG.size * (1 - squash), FLAG.size * (1 + squash * 0.5));
+    L.flagPower.value = fall.t < 1 ? 0 : 0.8 + 1.6 * (1 - after);   // (its ring flashes as it lands, then glows on)
+    if (fall.t < 2) return;
+    flag.scale.setScalar(FLAG.size);
+    const { landed } = fall;
+    fall = null;
+    landed();
   }
 
   return /** @satisfies {Sealed} */ ({
@@ -438,22 +447,25 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
 
     /**
      * Which tools are out for this visit: `tools` ({ tape, clock, table }; a lesson's – or, in free play, the ones he has put
-     * out with the kit buttons); lesson = a lesson set them (the tape measures from the start; no kit buttons).
+     * out with the kit buttons); lesson = a lesson set them (the tape measures from the start; no kit buttons);
+     * `line` = the stopwatch's course with the line where this visit lays it (courseAt in src/scenes/hall.js; the hall's
+     * own when not given).
      * @param {Tools} tools
      * @param {boolean} inLesson
+     * @param {any} [line]
      */
-    set(tools, inLesson) {
+    set(tools, inLesson, line = hall.finish) {
       out.tape = !!tools.tape;
       out.clock = tools.clock ?? null;
       out.table = !!tools.table;
       lesson = inLesson;
+      course = line;
+      finish.lay(course);
       tape = createTape({ fromStart: lesson });
-      watch = createStopwatch(hall.finish);
+      watch = createStopwatch(course);
       before = run = null;
-      start = last = flagAt = null;
-      asking = null;
+      start = last = flagAt = fall = null;
       flag.visible = flagRing.visible = false;
-      ui.flag(false);
       tapeAway();
       showClock();
       tipped = null;
@@ -492,6 +504,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
     /** Every drawn frame (dt: real seconds; tick: the physics step now, with the part since). */
     frame(dt, tick) {
       unroll(dt);
+      drop(dt);
       if (out.clock) {
         const s = watch.seconds(tick);
         L.fill.value = Math.min(s / RING, 1);
@@ -505,35 +518,21 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
     },
 
     /**
-     * The lesson asks where he thinks the robot will stop: the flag button shows; once he puts the flag on the floor,
-     * done(squares) is told how many squares (the nearest whole) it stands from the robot's front.
-     * @param {(squares: number) => void} done
+     * His guess on the card was a flag `squares` ahead: it drops onto the floor that many squares from the robot's front
+     * at the start, along the way it faces (`yaw`); landed() once it stands (src/ui/course.js wakes the arrows then).
+     * @param {number} squares
+     * @param {number} yaw
+     * @param {() => void} landed
      */
-    askFlag(done) {
-      asking = done;
-      flagAt = null;
-      ui.flag(true);
-    },
-
-    /**
-     * The flag is over screen point (x, y) (null: it went back to its button): floating while dragged; planted – down
-     * on the floor there, and the guess is made (a spot off the floor: the flag goes back to its button).
-     * @param {number | null} x
-     * @param {number | null} y
-     * @param {boolean} planted
-     */
-    flag(x, y, planted) {
-      const spotOn = x === null ? null : floorAt(x, y);
-      if (!planted) { standFlag(spotOn, true); return; }
-      if (!spotOn || !asking) { standFlag(null, false); return; }
-      standFlag(spotOn, false);
-      play('clunk', 0.8);
-      flagAt = spotOn;
-      ui.flag(false);
+    plant(squares, yaw, landed) {
       const from = start ?? (last ? { x: last.fx, z: last.fz } : { x: hall.spawn.pos[0], z: hall.spawn.pos[2] });
-      const done = asking;
-      asking = null;
-      done(Math.round(Math.hypot(spotOn.x - from.x, spotOn.z - from.z) / SQUARE));
+      flagAt = { x: from.x + Math.sin(yaw) * squares * SQUARE, z: from.z + Math.cos(yaw) * squares * SQUARE };
+      flag.visible = flagRing.visible = true;
+      flag.position.set(flagAt.x, FLAG.drop, flagAt.z);
+      flag.rotation.set(0, Math.atan2(flagAt.z - camera.position.z, camera.position.x - flagAt.x), 0);   // its cloth broadside to the camera
+      flagRing.position.set(flagAt.x, 0.03, flagAt.z);
+      L.flagPower.value = 0;
+      fall = { t: 0, landed };
     },
 
     /**
@@ -546,7 +545,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
       const on = !out[key];
       if (key === 'tape') { out.tape = on; tape = createTape(); if (!on) tapeAway(); }
       const clock = key === 'clock' ? on : !(key === 'table' && on) && !!out.clock, tilt = key === 'table' ? on : !(key === 'clock' && on) && out.table;
-      if (clock !== !!out.clock) { out.clock = clock ? mode : null; watch = createStopwatch(hall.finish); before = run = null; showClock(); }
+      if (clock !== !!out.clock) { out.clock = clock ? mode : null; course = hall.finish; finish.lay(course); watch = createStopwatch(course); before = run = null; showClock(); }
       if (tilt !== out.table) { out.table = tilt; showTable(); }
       start = null;
       play(out[key] ? 'pop' : 'blip', 0.7);
@@ -564,8 +563,8 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
      * @param {Vector3} at
      */
     spot(name, at) {
-      if (name === 'finish' && out.clock) return at.set(hall.finish.x[1] - 1, 0.3, hall.finish.z);
-      if (name === 'flag' && flagAt) return at.set(flagAt.x, FLAG.pole * 0.6, flagAt.z);
+      if (name === 'finish' && out.clock) return at.set(course.x[1] - 1, 0.3, course.z);
+      if (name === 'flag' && flagAt) return at.set(flagAt.x, FLAG.pole * FLAG.size * 0.6, flagAt.z);
       if (name === 'table' && out.table) return table.spot(at);
       return null;
     },

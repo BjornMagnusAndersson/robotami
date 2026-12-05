@@ -144,10 +144,14 @@ type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolea
 
 /**
  * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
- * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), its look after every step,
- * "start again".
+ * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), the paced finish line it asks for
+ * (the seconds it may take, this visit's pick 0 … 1; null: none), its look after every step, "start again", and
+ * course(line): where the hall laid the finish line (null: its own).
  */
-type LessonWatch = { toys: LessonToy[]; tools: Tools; start: string; see: (look: HallLook) => void; again: () => void };
+type LessonWatch = {
+  toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null;
+  see: (look: HallLook) => void; again: () => void; course: (line: any) => void;
+};
 
 /**
  * Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on),
@@ -164,7 +168,7 @@ type LessonStep = {
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
-  stage: { robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string };
+  stage: { robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[] };
   predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
   steps: LessonStep[]; words?: string;
   why: { anim: string };

@@ -21,25 +21,6 @@
 }
 #measure .m-kit button[hidden] { display: none; }
 
-/* the flag to drag onto the floor: big, gold, calling, where the kit is (above the arrows – the floor ahead stays free
-   to put it on); while it is dragged the button rests (the flag is in the hall) */
-#flagTool {
-  position: absolute; left: var(--edge); bottom: calc(var(--low) + 3 * var(--key) + 16px + 22px); width: 132px; height: 132px; min-width: 0; min-height: 0; padding: 0;
-  display: grid; place-items: center; border-radius: 50%; color: var(--gold); border: 3px solid var(--gold);
-  background: rgba(60, 44, 8, .88) repeating-linear-gradient(0deg, rgba(255, 194, 71, .08) 0 1px, transparent 1px 4px);
-  animation: flag-call 1.3s ease-in-out infinite; transition: opacity .15s ease, transform .1s ease;
-}
-#flagTool[hidden] { display: none; }
-#flagTool .icon { width: 84px; height: 84px; filter: drop-shadow(0 0 6px rgba(255, 194, 71, .6)); }
-#flagTool.dragging { opacity: .35; animation: none; }
-#flagTool.armed { transform: scale(1.1); animation: none; box-shadow: 0 0 40px rgba(255, 194, 71, .95), inset 0 0 24px rgba(255, 194, 71, .5); }
-@keyframes flag-call {
-  0%, 100% { box-shadow: 0 0 16px rgba(255, 194, 71, .45), inset 0 0 14px rgba(255, 194, 71, .2); }
-  50% { box-shadow: 0 0 38px rgba(255, 194, 71, .95), inset 0 0 22px rgba(255, 194, 71, .45); transform: translateY(6px); }
-}
-/* after a tap on the flag, a tap anywhere on the floor puts it there */
-#measure .m-catch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
-#measure .m-catch[hidden] { display: none; }
 
 /* the readouts, small, in the squares meter's place (drive.css, phone.css place it): the stopwatch, then the tape's
    count, side by side – chips like the meter's, gold for what measures */
@@ -89,4 +70,4 @@
   box-shadow: 0 0 14px rgba(255, 194, 71, .8), 0 3px 8px rgba(0, 0, 0, .45); animation: num-pop .35s cubic-bezier(.3, 1.6, .5, 1) both;
 }
 @keyframes num-pop { from { transform: scale(0) translateY(20px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #measure .m-num i, #measure .m-tape.tick b, #measure .m-tilt.tick b, #measure .m-clock.stopped, #measure .m-tilt.stopped, #flagTool { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #measure .m-num i, #measure .m-tape.tick b, #measure .m-tilt.tick b, #measure .m-clock.stopped, #measure .m-tilt.stopped { animation: none; } }

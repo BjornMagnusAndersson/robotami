@@ -198,7 +198,6 @@ export const T = {
     horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
     tape: 'Málband',                                // CHECK  the tape's button (once its lesson is done): every drive is measured
     clock: 'Skeiðklukka',                           // CHECK  the stopwatch's button (once its lesson is done): drives to the finish line are timed
-    flag: 'Flagg',                                  // CHECK  the flag he puts on the floor (a guess: where will the robot stop?)
     seconds: ['sekúnda', 'sekúndur'],               // CHECK  the stopwatch's whole seconds: 1, 21 … sekúnda / 0, 2, 3 … sekúndur
     table: 'Hallandi borð',                         // CHECK  "a tilting table": the tilt table's button (once its lesson is done) – the robot stands on it, tilted until it tips
     tilt: 'Halla borðinu',                          // CHECK  "tilt the table": the hold button (for screen readers) – held, the table's far edge rises
@@ -585,7 +584,8 @@ export const T = {
     'c0-tape': {
       title: 'Málbandið',                            // CHECK  "the tape"
       hook: 'Hvað keyrir þú langt? Mælum það!',     // CHECK  "how far will you drive? let's measure it!"
-      ask: 'Settu flaggið þar sem hann stoppar!',   // CHECK  "put the flag where it will stop!" (he drags the flag onto the floor)
+      ask: 'Hvar stoppar hann? Veldu flagg!',       // CHECK  "where will it stop? pick a flag!" (the flag he taps drops onto the floor there)
+      choices: { f3: 'Stutt', f6: 'Miðlungs', f12: 'Langt' }, // CHECK  "short" · "medium" · "far": a flag 3, 6 or 12 squares ahead
       steps: { drive: 'Keyrðu að flagginu og stoppaðu!' }, // CHECK  "drive to the flag and stop!" (the tape unrolls when it stops)
       done: 'Málbandið taldi reitina!',              // CHECK  "the tape counted the squares!"
       why: ['Einn reitur er alltaf jafn langur.', 'Við teljum reitina. Það er mæling!'], // CHECK
@@ -595,7 +595,7 @@ export const T = {
       title: 'Skeiðklukkan',                         // CHECK  "the stopwatch"
       hook: 'Hvað ertu lengi í mark?',              // CHECK  "how long does it take you to the finish?"
       ask: 'Hvað tekur það margar sekúndur?',       // CHECK  "how many seconds does it take?"
-      choices: { n1: '1 sekúnda', n3: '3 sekúndur', n10: '10 sekúndur' }, // CHECK
+      choices: { n1: '1 sekúnda', n2: '2 sekúndur', n3: '3 sekúndur' }, // CHECK  (the line lies where his robot needs one of them)
       steps: { drive: 'Sjáðu marklínuna! Keyrðu yfir hana!' }, // CHECK  "look at the finish line! drive over it!" (Hannes points at it; the stopwatch starts as he moves off)
       done: 'Klukkan stoppaði sjálf í markinu!',     // CHECK  "the clock stopped by itself at the finish!"
       why: ['Sekúnda er alltaf jafn löng.', 'Klukkan telur sekúndur eins og reiti.'], // CHECK

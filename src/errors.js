@@ -44,6 +44,7 @@
     // F: physics
     'RA-F01': ['Eðlisfræðin fór ekki í gang', 'The physics engine could not start. src/sim/world.js.'],
     'RA-F02': ['Vélmenni var endurstillt', 'The physics went wild (a robot or a toy flew off or numbers broke), so it was put back. Detail = starter, or the toy (crate, pin, domino, ball). isWild in src/sim/world.js, step in src/scenes/testdrive.js and src/sim/toys.js.'],
+    'RA-F03': ['Prufuakstur mistókst', 'The stopwatch lesson could not test-drive the robot to lay its finish line (trialRun in src/sim/measure.js, pacedCourse in src/learn/stage.js); the line stays where the hall has it. Detail = the message.'],
     // L: logic (program blocks)
     'RA-L01': ['Kubbur keyrðist ekki', 'A program block could not run and was skipped. Detail = block id. src/logic/run.js.'],
     // B: the ring

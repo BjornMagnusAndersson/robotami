@@ -14,11 +14,11 @@
         (see); the moment it is done the next step opens by itself
         (after its `after` line, when it has one).
      3. Spá: the step marked `guess` first asks the lesson's guess
-        (one tap, never wrong – or, for a lesson with `predict.flag`,
-        a flag he puts on the floor where he thinks the robot will
-        stop: 'f7' = 7 squares from the robot's front) – nothing else
-        is awake until he has made it; the notebook keeps it beside
-        what happened.
+        (one tap on a card, never wrong – for a lesson with
+        `predict.flag` the choices are flags on the floor: 'f6' = a
+        flag 6 squares from the robot's front, planted there once he
+        taps it) – nothing else is awake until he has made it; the
+        notebook keeps it beside what happened.
      4. Done: after the last step Hannes says the idea in words; the
         game offers the Hvers vegna card.
    "Start again" in the hall goes back to the first step of the visit –
@@ -55,16 +55,15 @@ export const RESULTS = {
   },
 };
 
-const FLAG = /^f\d{1,2}$/;               // a flag's guess: 'f' and the squares from the robot's front to the flag
+export const FLAG = /^f\d{1,2}$/;        // a flag's guess: 'f' and the squares from the robot's front to the flag
 const NEAR = 1;                          // a flag this many squares from where the robot stopped (or nearer) was a good guess
 
 /**
- * True when `guess` is one he can make in a lesson's guess (`predict` of its record): one of its choices, or – for a
- * flag on the floor – 'f' and a number of squares.
+ * True when `guess` is one he can make in a lesson's guess (`predict` of its record): one of its choices.
  * @param {NonNullable<LessonRecord['predict']>} predict
  * @param {string} guess
  */
-export const canGuess = (predict, guess) => (predict.flag ? FLAG.test(guess) : predict.choose.includes(guess));
+export const canGuess = (predict, guess) => predict.choose.includes(guess);
 
 /**
  * True when guess `guess` of lesson record `record` matched what happened (`result`): the same choice, a measured
@@ -93,6 +92,7 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
   const record = atBand(lesson, band), steps = record.steps;
   let phase = /** @type {'hook' | 'guess' | 'step' | 'done'} */ ('hook');
   let index = -1, guess = '', visits = 0, spoiltTold = false;
+  const here = { finish: null };                         // what the hall laid out for this visit (a paced finish line), read by the checks
   /** @type {Check} */
   let check = null;
   /** @type {string | number} */
@@ -115,7 +115,7 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
   /** Open step i: its check starts fresh; a step with the guess waits for it first. read: a line was just said. */
   function enter(i, read = false) {
     index = i;
-    check = makeCheck(steps[i].done);
+    check = makeCheck(steps[i].done, here);
     spoiltTold = false;
     phase = steps[i].guess && !guess ? 'guess' : 'step';
     onStep(read);
@@ -173,7 +173,7 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
       tell('tip', `steps.${step.say}`, { icon: step.icon ?? lesson.icon, point: step.point ?? null });
     },
 
-    /** He made his guess (one of record.predict.choose, or a flag 'f7'): the step it waited for opens. @param {string} choice */
+    /** He made his guess (one of record.predict.choose – a flag's: 'f6'): the step it waited for opens. @param {string} choice */
     choose(choice) {
       if (phase !== 'guess' || !canGuess(record.predict, choice)) return;
       guess = choice;
@@ -193,9 +193,17 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
       after();
     },
 
+    /**
+     * The hall laid this visit's finish line (a paced one: src/sim/measure.js paceLine), or null (its own): the
+     * stopwatch's checks time to it.
+     * @param {any} finish
+     */
+    course(finish) { here.finish = finish; },
+
     /** He went into the test hall: a new visit (the open step's check forgets what the last visit's arm did). */
     visit() {
       visits++;
+      here.finish = null;
       if (phase !== 'step') return;
       check.visit();
       spoiltTold = false;

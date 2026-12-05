@@ -23,7 +23,7 @@
    --------------------------------------------------------------- */
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { hanging } from '../sim/limbs.js';
-import { frontOf } from '../sim/measure.js';
+import { frontOf, frontOn } from '../sim/measure.js';
 
 /**
  * How high a toy's middle is when it stands on the floor (units): half a box's height, a ball's radius, half a pin's
@@ -74,7 +74,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
   };
   const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion();
   const UP = { x: 0, y: 1, z: 0 };
-  const { ahead } = frontOf(built);
+  const { ahead } = frontOf(built), spot = { x: 0, z: 0 };   // (spot: where its front is, filled every step)
 
   /** How high servo s's tip is now, in the robot's own frame (up from the main body's middle, along its up). */
   function tipHeight(s) {
@@ -96,8 +96,8 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       const along = 2 * (r.x * r.y - r.w * r.z) * n.x + look.up * n.y + 2 * (r.y * r.z + r.w * r.x) * n.z;
       look.table = under?.angle ?? 0;
       look.lean = (Math.acos(Math.max(-1, Math.min(1, along))) * 180) / Math.PI;
-      const ax = 2 * (r.x * r.z + r.w * r.y), az = 1 - 2 * (r.x * r.x + r.y * r.y), flat = Math.hypot(ax, az) || 1;   // its +Z (ahead) over the floor
-      look.fx = t.x + ahead * ax / flat; look.fz = t.z + ahead * az / flat;
+      const front = frontOn(bot.main, ahead, spot);
+      look.fx = front.x; look.fz = front.z;
       look.claw = 0;
       for (const j of limbs.joints.claw) if (j.span) look.claw = Math.max(look.claw, j.at / j.span);
       look.ready = !!grab?.ready;
