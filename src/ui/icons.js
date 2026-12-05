@@ -99,6 +99,12 @@ export const ICONS = {
   lean: '<path class="thick" d="M3 44h42"/><g transform="rotate(-25 38 40)"><path d="M7 31v-8l7-7.5h16l8 7.5h6V31Z"/><circle class="f" cx="15" cy="34.5" r="5"/><circle class="f" cx="37" cy="34.5" r="5"/></g><path d="M5 22a20 20 0 0 1 8-13"/><path class="f" d="M9.5 5.5l7.5 1.5-5 5.5Z"/>',
   // the tilt table: a plate rising from its hinge on the floor, a ram pushing it up, an arrow: up it goes
   tilt: '<path class="thick" d="M3 44h42"/><path class="thick" d="M42 41L8 22"/><circle class="f" cx="42" cy="41" r="3"/><path d="M20 43l-4-16"/><path d="M8 4v10M3.5 8.5L8 4l4.5 4.5"/>',
+  // the drop tower: two balls side by side in a frame, falling to a floor (motion lines over them)
+  drop: '<path class="thick" d="M4 44h40"/><path d="M8 44V4M40 44V4M8 4h32"/><circle class="f" cx="17" cy="33" r="5.5"/><circle cx="31" cy="33" r="5.5"/><path d="M17 12v10M31 12v10"/>',
+  // the scale: a platform on a foot with a round dial on a post, its needle
+  scale: '<path class="thick" d="M3 44h42"/><rect x="5" y="34" width="38" height="6" rx="2"/><path d="M24 34v-6"/><circle cx="24" cy="17" r="11"/><path class="thick" d="M24 17l6-6"/>',
+  // a jump off a ramp: the ramp, a dotted arc through the air, a landing mark
+  jump: '<path class="thick" d="M3 44h42"/><path class="f" d="M3 44l15-10v10Z"/><path d="M18 33q12-26 26 7" stroke-dasharray="3 4"/><path class="thick" d="M38 44l6-4"/>',
   // wiring: a plug pulled out (a plug with a stroke through it)
   unplug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/><path class="thick" d="M7 7l34 34"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner

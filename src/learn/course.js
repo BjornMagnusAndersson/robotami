@@ -15,6 +15,7 @@ import { SMIDJAN } from './lessons/smidjan.js';
 import { STOFAN } from './lessons/stofan.js';
 import { KEILUHOLLIN } from './lessons/keiluhollin.js';
 import { GRUNNUR } from './lessons/grunnur.js';
+import { TUNGLID } from './lessons/tunglid.js';
 import { CHECKS } from './checks.js';
 import { EXAMPLES } from './stage.js';
 import { RESULTS } from './engine.js';
@@ -31,12 +32,13 @@ export const CHAPTERS = [
   { id: 'stofan', icon: 'book', tracks: ['M', 'P'], letter: '', first: 1, lessons: STOFAN },
   { id: 'keiluhollin', icon: 'pin', tracks: ['P', 'M', 'E'], letter: '', first: 4, lessons: KEILUHOLLIN },
   { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', first: 8, lessons: GRUNNUR },
+  { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', first: 13, lessons: TUNGLID },
 ];
 
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
 const PLACES = ['build', 'wires', 'hall'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
-const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'tilt', 'legs', 'low', 'wide', 'weird'];   // the Hvers vegna card's drawings (src/ui/course.js)
+const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'tilt', 'legs', 'low', 'wide', 'weird', 'galileo', 'worlds', 'scale', 'arcs', 'steady'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** Every lesson of the course, by id. */
 export const LESSONS = new Map(CHAPTERS.flatMap(c => c.lessons.map(l => [l.id, l])));

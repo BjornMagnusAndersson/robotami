@@ -26,6 +26,14 @@
                                     src/scenes/tilt.js), hinged on its side
                                     towards the pad: a robot tips off it onto
                                     the open floor
+     front left corner              the scale (Vogin, only while it is out:
+                                    src/sim/scale.js, its picture
+                                    src/scenes/scale.js), its dial towards
+                                    the pad
+     left wall, past the Geysir     the drop tower (Fallturn, only while it is
+                                    out: src/sim/drop.js, its picture
+                                    src/scenes/drop.js), its two tubes facing
+                                    the hall
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -100,6 +108,13 @@ const FINISH = { z: -15, x: [-10.6, -1.4], clock: [0.3, -15], start: [-6, 8] };
 // far edge by the left wall (width, along −X) and along the hinge (depth), how thick, and its stop lip ([w, h]) along
 // the hinge; clear of the taped loop (it ends at z −1) and the crate tower
 const TABLE = { hinge: [-13, 4], width: 11, depth: 9, thick: 0.5, lip: [0.5, 0.7] };
+// the drop tower (Fallturn): the middle of its base by the left wall, between the Geysir and the goal; from one ball's
+// tube to the other's (along Z); the base [w, h, d]; where a robot starts in front of it, facing it (−X)
+const TOWER = { at: [-22, -14], lanes: 3, base: [4, 0.4, 7], start: [-14, -14] };
+// the scale (Vogin): the plate's middle in the front left corner (between the tilt table's place and the crate by the
+// wall, left of the crate tower), its size (a wide robot fits), its top over the floor; the dial on a post off its
+// front right corner, towards the camera
+const SCALE = { at: [-19, 13], size: [7, 6], high: 0.25, dial: [-15, 9.6] };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -211,6 +226,17 @@ export const LAYOUT = {
   },
   // the tilt table (src/sim/tilt.js): while it is out the robot starts on it (tableSpot), and "start again" puts it there
   table: TABLE,
+  // the drop tower (src/sim/drop.js) and the scale (src/sim/scale.js): while one is out the robot starts by the tower
+  // (facing it) or on the scale (scaleSpot)
+  drop: { ...TOWER, start: { pos: [TOWER.start[0], 0, TOWER.start[1]], yaw: -Math.PI / 2 } },
+  scale: SCALE,
+  // the jump ramp: where a jumping lesson's robot starts (Tunglstökk) – at the far end of the amber arrows, looking
+  // straight up the ramp – and its lip, the far edge of its flat top (a line across the hall at z, y high, from x to x),
+  // where the jump tape measures from (src/sim/jump.js)
+  kicker: {
+    start: { pos: [KICKER.x, 0, RUNUP.to], yaw: Math.PI },
+    lip: { z: KICKER.profile[2][0], y: KICKER.profile[2][1], x: [KICKER.x - KICKER.width / 2, KICKER.x + KICKER.width / 2] },
+  },
   // the flat top of the ramp hill ([x, z] corners) and how high it is; the start pad (middle [x, z], half its width):
   // where the hall sees a robot up on the hill, or a crate pushed onto the pad (src/sim/feats.js)
   hill: { min: [RAMP.x - RAMP.width / 2, RAMP.profile[2][0]], max: [RAMP.x + RAMP.width / 2, RAMP.profile[1][0]], height: RAMP.profile[1][1] },

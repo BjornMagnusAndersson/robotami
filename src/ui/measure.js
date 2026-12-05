@@ -19,10 +19,16 @@
    - the tilt meter (Hallamælir) while the tilt table is out: a little
      tilted table and the notch it is at (0 … 14, "hök"), counting up as
      it tilts; it holds the notch where the robot tipped, with a pop.
+   - the drop tower's fall bars while it is out: a little tower and a
+     gold bar beside each world's picture (Earth, Mars, the Moon) as
+     long as the last fall there took – the one falling now grows as
+     it falls. Side by side they are the lesson's chart.
+   - the scale's reading while it is out: a little scale and the
+     number the dial shows.
    - the kit: once a lesson has given him a tool, a round button for
-     it above the arrows (Málband, Skeiðklukka, Hallaborð): a tap puts
-     the tool out or away. Not in a lesson (the lesson sets its tools
-     out).
+     it above the arrows (Málband, Skeiðklukka, Hallaborð, Fallturn,
+     Vog, Stökkmál): a tap puts the tool out or away. Not in a lesson
+     (the lesson sets its tools out).
    Everything is DOM + SVG + CSS, inside the drive buttons' layer (so
    it shows and hides with them).
    --------------------------------------------------------------- */
@@ -34,6 +40,8 @@ const LIFT = 90;                         // px: a dragged flag goes down this fa
 const MOVED = 14;                        // px: a finger that moved less than this tapped (the flag waits for a tap on the floor)
 const RING = 10;                         // seconds once round the clock face (a part of the ring per second)
 const R = 38, C = 2 * Math.PI * R;       // the clock face's ring: its radius in the 100 × 100 picture and its length
+const WORLDS = ['earth', 'mars', 'moon'];                // the fall bars, top to bottom
+const LONGEST = 2;                                       // seconds a full fall bar stands for (the Moon's fall is about 1.6)
 
 /** Play element el's CSS pop (its class `name`) from the start again. @param {HTMLElement} el @param {string} name */
 function pop(el, name) {
@@ -54,10 +62,10 @@ const FACE = `<svg class="m-face" viewBox="0 0 100 100" aria-hidden="true">
 
 /**
  * Build the tools' screen pieces inside `root` (the drive buttons' layer, src/ui/drive.js). onTool(key) = a kit button
- * was tapped ('tape', 'clock' or 'table'); onFlag(x, y, planted) = the flag is over screen point (x, y) – planted: he
- * let go there (or tapped there), else it is still being dragged; (null, null, false): it went back to its button.
- * Returns { kit(tools), on(key, shown), flag(asking), tape(n), clock(mode, seconds, last, running), tilt(notch, tipped),
- * marks(points), clear(), remove() } (see each).
+ * was tapped ('tape', 'clock', 'table', 'drop', 'scale' or 'jump'); onFlag(x, y, planted) = the flag is over screen
+ * point (x, y) – planted: he let go there (or tapped there), else it is still being dragged; (null, null, false): it
+ * went back to its button. Returns { kit(tools), on(key, shown), flag(asking), tape(n), clock(mode, seconds, last,
+ * running), tilt(notch, tipped), falls(times, now), weight(n), marks(points), clear(), remove() } (see each).
  * @param {HTMLElement} root
  * @param {{ onTool: (key: string) => void, onFlag: (x: number | null, y: number | null, planted: boolean) => void }} options
  */
@@ -69,9 +77,13 @@ export function createMeasureUI(root, { onTool, onFlag }) {
   <button data-tool="tape" aria-pressed="false" aria-label="${T.drive.tape}" hidden>${iconSvg('tape')}</button>
   <button data-tool="clock" aria-pressed="false" aria-label="${T.drive.clock}" hidden>${iconSvg('clock')}</button>
   <button data-tool="table" aria-pressed="false" aria-label="${T.drive.table}" hidden>${iconSvg('tilt')}</button>
+  <button data-tool="drop" aria-pressed="false" aria-label="${T.drive.tower}" hidden>${iconSvg('drop')}</button>
+  <button data-tool="scale" aria-pressed="false" aria-label="${T.drive.scale}" hidden>${iconSvg('scale')}</button>
+  <button data-tool="jump" aria-pressed="false" aria-label="${T.drive.jump}" hidden>${iconSvg('jump')}</button>
 </div>
 <button id="flagTool" aria-label="${T.drive.flag}" hidden>${iconSvg('flag')}</button>
-<div id="measureReads"><div class="m-read m-clock" hidden>${FACE}<b></b><span></span></div><div class="m-read m-tape" hidden>${iconSvg('tape')}<b>0</b><span></span></div><div class="m-read m-tilt" hidden>${iconSvg('tilt')}<b>0</b><span></span></div></div>
+<div id="measureReads"><div class="m-read m-clock" hidden>${FACE}<b></b><span></span></div><div class="m-read m-tape" hidden>${iconSvg('tape')}<b>0</b><span></span></div><div class="m-read m-tilt" hidden>${iconSvg('tilt')}<b>0</b><span></span></div><div class="m-read m-drop" role="img" aria-label="${T.drive.fall}" hidden>${iconSvg('drop')}<div class="m-falls">${WORLDS.map(k =>
+    `<div data-world="${k}">${iconSvg(k)}<i></i></div>`).join('')}</div></div><div class="m-read m-weight" hidden>${iconSvg('scale')}<b>0</b></div></div>
 <div class="m-marks"></div>
 <div class="m-catch" hidden></div>`;
   root.append(box);
@@ -83,6 +95,9 @@ export function createMeasureUI(root, { onTool, onFlag }) {
   const fill = clockChip.querySelector('.m-fill'), hand = clockChip.querySelector('.m-hand'), last = clockChip.querySelector('.m-last');
   const seconds = clockChip.querySelector('b'), secondsWord = clockChip.querySelector('span'), marksBox = box.querySelector('.m-marks');
   const tiltChip = /** @type {HTMLElement} */ (box.querySelector('.m-tilt')), notchCount = tiltChip.querySelector('b'), notchWord = tiltChip.querySelector('span');
+  const dropChip = /** @type {HTMLElement} */ (box.querySelector('.m-drop'));
+  const fallBars = WORLDS.map(k => /** @type {HTMLElement} */ (dropChip.querySelector(`[data-world="${k}"]`)));
+  const weightChip = /** @type {HTMLElement} */ (box.querySelector('.m-weight')), weightCount = weightChip.querySelector('b');
   /** @type {HTMLElement[]} */
   const marks = [];                     // the number bubbles over the tape's squares (made as they are needed, kept for the next tape)
   let shownTape = -1, shownClock = '', shownTilt = '';  // what the readouts show now (the page changes only when it changes)
@@ -194,6 +209,33 @@ export function createMeasureUI(root, { onTool, onFlag }) {
       tiltChip.classList.toggle('tipped', tipped);
       tiltChip.setAttribute('aria-label', `${notch} ${byCount(T.drive.notches, notch)}`);
       pop(tiltChip, tipped ? 'stopped' : 'tick');
+    },
+
+    /**
+     * The drop tower's fall bars: times = the seconds the last fall took on each world ({ earth, mars, moon }: null –
+     * none yet there), now = the world a fall is under way on (its bar grows; null: none) – or times null: the tower
+     * isn't out.
+     * @param {Record<string, number | null> | null} times
+     * @param {string | null} now
+     */
+    falls(times, now) {
+      dropChip.hidden = times === null;
+      if (!times) return;
+      WORLDS.forEach((k, i) => {
+        const t = times[k], bar = fallBars[i];
+        bar.classList.toggle('now', k === now);
+        bar.classList.toggle('none', t === null);
+        bar.style.setProperty('--fall', String(Math.min(1, (t ?? 0) / LONGEST)));
+      });
+    },
+
+    /** The scale's reading (a whole number; null: the scale isn't out). @param {number | null} n */
+    weight(n) {
+      weightChip.hidden = n === null;
+      if (n === null || weightCount.textContent === String(n)) return;
+      weightCount.textContent = String(n);
+      weightChip.setAttribute('aria-label', `${T.drive.weight} ${n}`);
+      pop(weightChip, 'tick');
     },
 
     /**

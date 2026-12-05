@@ -42,7 +42,7 @@
    chapter is open. Everything is DOM + SVG + CSS (course.css).
    --------------------------------------------------------------- */
 import { T, lineOf } from '../text/is.js';
-import { iconSvg } from './icons.js';
+import { iconSvg, ICONS } from './icons.js';
 import { play } from '../core/sound.js';
 import { dayOf } from '../core/learn.js';
 import { CHAPTERS, LESSONS } from '../learn/course.js';
@@ -101,6 +101,20 @@ const ANIMS = {
   wide: '<path d="M6 108l86-28M108 108l86-28"/><g class="w-tipper"><g transform="rotate(-18 48 82)"><rect x="40" y="46" width="16" height="30" rx="3"/><circle class="gold f" cx="42" cy="80" r="5"/><circle class="gold f" cx="54" cy="80" r="5"/></g></g><g transform="rotate(-18 151 92)"><rect x="143" y="56" width="16" height="30" rx="3"/><path d="M143 84h-24M159 84h24"/><circle class="gold f" cx="117" cy="90" r="5"/><circle class="gold f" cx="185" cy="90" r="5"/></g>',
   // three odd robots – a wheel on the head, three arms, sideways – all roll up to the same gold flag
   weird: '<path d="M8 108h184"/><path class="gold" d="M178 108V30"/><path class="gold f" d="M178 30l-20 8 20 8Z"/><g class="w-go w-p0"><rect x="14" y="80" width="26" height="20" rx="4"/><circle cx="27" cy="72" r="8"/></g><g class="w-go w-p1"><rect x="52" y="80" width="22" height="20" rx="4"/><path d="M52 84l-10-12M74 84l10-12M63 80V64"/></g><g class="w-go w-p2"><rect x="92" y="70" width="18" height="30" rx="4"/><circle class="f" cx="101" cy="104" r="4"/></g>',
+  // two balls side by side, a heavy one and a light one, drop from the top of their tubes and land together (the ticks
+  // on the way are the same for both)
+  galileo: `<path d="M8 112h184"/><path d="M48 112V8h104v104M100 8v104"/>${[30, 52, 74, 96].map(y => `<path class="dash" d="M56 ${y}h8M136 ${y}h8"/>`).join('')}<g class="w-ball"><circle class="f" cx="74" cy="20" r="9"/><circle class="gold" cx="126" cy="20" r="9"/></g>`,
+  // Earth, the Moon and Mars, a gold pull arrow over each (long, short, between), and a ball falling onto each: fast on
+  // Earth, slowest onto the Moon
+  worlds: `${/** @type {[string, number, number][]} */ ([['earth', 40, 30], ['moon', 100, 12], ['mars', 160, 20]]).map(([key, x, pull], i) =>
+    `<g transform="translate(${x - 18} 84) scale(.75)">${ICONS[key]}</g><path class="gold thick" d="M${x} ${78 - pull}v${pull}"/><path class="gold" d="M${x - 5} 73l5 6 5-6"/><circle class="f w-ball w-p${i}" cx="${x}" cy="12" r="6"/>`).join('')}`,
+  // a robot on the scale: under it the world's pull arrow shrinks (Earth → the Moon) and the dial's needle falls with it
+  scale: '<path d="M8 112h184"/><rect x="24" y="88" width="80" height="10" rx="3"/><rect x="44" y="56" width="40" height="32" rx="6"/><circle class="f" cx="54" cy="94" r="3"/><circle class="f" cx="74" cy="94" r="3"/><g class="w-pull"><path class="gold thick" d="M64 100v12"/></g><circle cx="152" cy="54" r="30"/><path class="dash" d="M152 84v28"/><g class="w-needle"><path class="gold thick" d="M152 54V30"/></g><circle class="gold f" cx="152" cy="54" r="5"/>',
+  // the jump ramp: a short arc that lands near it (Earth) and a long, high one that floats far (the Moon)
+  arcs: `<path d="M8 104h184"/><path class="f" d="M8 104l40-24v24Z"/><path class="w-fly w-p0" d="M48 80q16-18 34 24"/><path class="gold w-fly w-p1" d="M48 80q58-74 128 24"/><g transform="translate(70 4) scale(.5)">${ICONS.earth}</g><g transform="translate(164 4) scale(.5)">${ICONS.moon}</g>`,
+  // two robots jump: the light one turns over in the air and lands on its back; the one with a gold weight low at its
+  // back lands on its wheels
+  steady: '<path d="M8 108h184"/><g class="w-flip"><rect x="26" y="34" width="40" height="16" rx="5"/><rect x="40" y="18" width="12" height="16" rx="3"/><circle class="f" cx="34" cy="54" r="5"/><circle class="f" cx="58" cy="54" r="5"/></g><g class="w-land"><rect x="126" y="34" width="40" height="16" rx="5"/><rect x="140" y="18" width="12" height="16" rx="3"/><rect class="gold f" x="128" y="26" width="12" height="8" rx="2"/><circle class="f" cx="134" cy="54" r="5"/><circle class="f" cx="158" cy="54" r="5"/></g>',
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
@@ -372,7 +386,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {
       const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
-      return !!(tools.tape || tools.clock || tools.table);
+      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump);
     },
     /**
      * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one

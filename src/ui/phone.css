@@ -234,8 +234,8 @@
   #dance .icon { width: 40px; height: 40px; }
   #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { width: 72px; height: 72px; }
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 100px); }
-  #drive [data-hold=tilt] { width: 96px; height: 96px; bottom: calc(100% + 8px); }
-  #drive [data-hold=tilt] .icon { width: 60px; height: 60px; }
+  #drive :is([data-hold=tilt], [data-hold=drop]) { width: 96px; height: 96px; bottom: calc(100% + 8px); }
+  #drive :is([data-hold=tilt], [data-hold=drop]) .icon { width: 60px; height: 60px; }
   #nowBlock { padding: 14px; }
   #tidy, #reset, #garden { width: 72px; height: 72px; }
   #tidy .icon, #reset .icon, #back .icon, #garden .icon:not(.gd-round .icon) { width: 44px; height: 44px; }
