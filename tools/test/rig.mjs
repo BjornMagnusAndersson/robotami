@@ -16,11 +16,13 @@ import { GEMS } from '../../src/gfx/paint.js';
 
 /**
  * The starter robot (or robot `data`) with a runner, settled on its wheels. statics = a place's fixed shapes (default:
- * a big flat floor); pos, yaw = where it starts; wheels: false = the wheels get no power; toys = hall toys to put down
- * ([{ kind, pos }]; then the claw grabs as in the hall).
- * Returns { w, bot, limbs, grab, toys, runner, beeps, lights, reports, tick(), pose(), run(blocks, beat), still(seconds) }.
+ * a big flat floor); pos, yaw = where it starts; wheels: false = the wheels get no power; pull = a robot that drifts:
+ * whenever it drives forward or back it also turns this much to the left (a weaker right motor; negative: to the right);
+ * toys = hall toys to put down ([{ kind, pos }]; then the claw grabs as in the hall); lines = the say block's ready
+ * lines (it says only these).
+ * Returns { w, bot, built, limbs, grab, toys, runner, beeps, lights, said, reports, tick(), pose(), run(blocks, beat), still(seconds) }.
  */
-export async function starterRig({ data = starterRobot(), statics = null, pos = [0, 0.05, 0], yaw = 0, wheels = true, toys = [] } = {}) {
+export async function starterRig({ data = starterRobot(), statics = null, pos = [0, 0.05, 0], yaw = 0, wheels = true, pull = 0, toys = [], lines = [] } = {}) {
   const w = await createWorld();
   if (statics) w.addStatics(statics); else w.addFloor(400, 400);
   const built = buildRobot(data, () => {});
@@ -31,18 +33,20 @@ export async function starterRig({ data = starterRobot(), statics = null, pos = 
     return { toy, body: w.addLoose(toy) };
   });
   const grab = loose.length ? createGrab(w, bot, built, limbs, loose) : null;
-  const beeps = [], lights = [], reports = [], at = { x: 0, z: 0 };
+  const beeps = [], lights = [], said = [], reports = [], at = { x: 0, z: 0 };
   let ticks = 0, began = 0;                              // physics steps so far, and the step the last program began on
   const runner = createRunner({
     /** The robot's main body. */
     get main() { return bot.main; },
     standing: bot.standing, reach: limbs.reach,
-    /** Drive (firmly, as programs do), unless the test took the wheels' power away. */
-    drive: (f, t) => bot.drive(wheels ? f : 0, wheels ? t : 0, true),
+    /** Drive (firmly, as programs do), unless the test took the wheels' power away; a drifting robot turns a little as it goes. */
+    drive: (f, t) => bot.drive(wheels ? f : 0, wheels ? Math.max(-1, Math.min(1, t + pull * Math.abs(f))) : 0, true),
     /** Note the colour and when (steps since the program began); false for an unknown colour. */
     lights: color => Object.hasOwn(GEMS, color) && lights.push({ color, tick: ticks - began }) > 0,
     /** Note the note and when; false for an unknown note. */
     beep: note => Object.hasOwn(NOTES, note) && beeps.push({ note, tick: ticks - began }) > 0,
+    /** Note the line said and when; false for a line it doesn't know. */
+    say: line => lines.includes(line) && said.push({ line, tick: ticks - began }) > 0,
   }, (code, detail) => reports.push(`${code} ${detail}`));
 
   /** One physics step of the world (and the grab, as the hall does it after every step). */
@@ -84,7 +88,7 @@ export async function starterRig({ data = starterRobot(), statics = null, pos = 
 
   still(0.5);
   ticks = 0;
-  return { w, bot, limbs, grab, toys: loose, runner, beeps, lights, reports, tick, pose, run, still };
+  return { w, bot, built, limbs, grab, toys: loose, runner, beeps, lights, said, reports, tick, pose, run, still };
 }
 
 /** The difference between two headings in degrees, the short way round (−180 … 180). */
