@@ -458,16 +458,16 @@
   .nb-pages { grid-template-columns: 1fr; }
 }
 
-/* The lab on a phone (ui/lab.css): blocks 72 px, the box two by two, the way back and start again icon tiles like the
-   test hall's (the word stays for screen readers). Sideways: ▶, the row and the flag along the bottom, the box on the
-   left over them, back and start again in the top band beside the magnifier. Upright: the row alone across the bottom
-   (more blocks show), ▶, the box and the flag over it, back and start again under the magnifier. --lab-room and
+/* The lab on a phone (ui/lab.css): blocks 72 px, the way back, Forritin mín and the robot home icon tiles like the
+   test hall's (the word stays for screen readers), Hreinsa a 72 px circle over the flag. Sideways: ▶, the row and the
+   flag along the bottom, the box three by two on the left over them, the tiles in the top band beside the magnifier,
+   the shelf at full height on the right. Upright: the row alone across the bottom (more blocks show), ▶, the box two by
+   three and the flag over it, the tiles under the magnifier, the shelf over everything under Hannes. --lab-room and
    --lab-left: what the blocks cover, for the camera. */
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
   :root { --lslot: 72px; --lbox: 72px; }
   #lab .lb-block { border-width: 2.5px; border-radius: 16px; }
   #lab .lb-block::after { right: -9px; width: 9px; height: 22px; border-width: 2.5px; }
-  #lab .lb-n { right: 3px; bottom: 3px; min-width: 28px; height: 28px; font-size: 21px; }
   #lab .lb-bar { gap: 8px; }
   #labRun, #labFlag { width: 76px; height: 76px; }
   #labRun .icon { width: 42px; height: 42px; translate: 3px 0; }
@@ -480,9 +480,24 @@
   #lab #labRow .lb-lit { transform: scale(1.05) translateY(-3px); }
   #labBox { grid-template-columns: repeat(2, var(--lbox)); gap: 8px; padding: 8px 16px 8px 8px; border-radius: 20px; bottom: calc(var(--low) + var(--lslot) + 44px); }
   #lab .lb-corner { gap: 8px; }
-  #labBack, #labHome { width: 72px; min-height: 72px; height: 72px; padding: 0; justify-content: center; }
-  #labBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #labBack .icon, #labHome .icon { width: 44px; height: 44px; }
+  #labBack, #labShelf, #labHome { width: 72px; min-height: 72px; height: 72px; padding: 0; justify-content: center; border-radius: 18px; }
+  #labBack span, #labShelf span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #labBack .icon, #labShelf .icon { width: 44px; height: 44px; }
+  #labHome .icon { width: 52px; height: 52px; }
+  #labClear { width: 72px; height: 72px; right: calc(var(--edge) + 2px); bottom: calc(var(--low) + var(--lslot) + 46px); }
+  #labClear .icon { width: 44px; height: 44px; }
+  :root { --pcard: 98px; }
+  #shelf { padding: 10px 12px; gap: 8px; }
+  body[data-shelf] #lab .lb-bar { visibility: hidden; }   /* the shelf stands over the row: a loaded card shows when it closes */
+  #shelf .ps-title { font-size: 20px; gap: 6px; }
+  #shelf .ps-title .gr-ico { width: 32px; height: 32px; }
+  #shelf .gr-cards { gap: 12px 8px; }
+  #shelf .ps-card, #shelf .ps-save { padding: 5px 5px 7px; }
+  #shelf .ps-save .gr-ico { width: 48px; height: 48px; }
+  #shelf .ps-save .ps-path + .gr-ico { width: 34px; height: 34px; padding: 5px; }
+  #shelf .ps-save b { font-size: 17px; }
+  .ps-binOpen b { min-width: 28px; height: 28px; font-size: 18px; line-height: 28px; top: -8px; right: -8px; }
+  .ps-dots i { width: 7px; height: 7px; }
   #labChooser { gap: 6px; padding: 8px; }
   #labChooser button { min-width: 72px; min-height: 80px; font-size: 30px; }
   #labChooser[data-kind=say] button { font-size: 17px; }
@@ -491,14 +506,18 @@
   #labBubble .lb-emoji { font-size: 30px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  :root { --lab-room: .38; --lab-left: 0; }
+  :root { --lab-room: .42; --lab-left: 0; }
   #lab .lb-bar { flex-wrap: wrap; justify-content: space-between; align-items: flex-end; row-gap: 8px; }
   #lab .lb-prog { order: 1; flex: 1 0 100%; }
   #labBox { left: 50%; translate: -50% 0; bottom: calc(var(--low) + var(--lslot) + 52px); }
   #lab .lb-corner { top: calc(var(--top) + 156px); }
+  #labClear { bottom: calc(var(--low) + var(--lslot) + 136px); }
+  #shelf { inset: calc(var(--top) + 156px) var(--edge) var(--low); width: auto; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  :root { --lab-room: .3; --lab-left: .22; }
+  :root { --lab-room: .3; --lab-left: .32; }
+  #labBox { grid-template-columns: repeat(3, var(--lbox)); }
   #lab .lb-corner { top: var(--top); right: calc(var(--edge) + 160px); display: flex; flex-direction: row-reverse; }
-  body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 320px); }   /* ends before back and start again */
+  body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 400px); }   /* ends before back, Forritin mín and start again */
+  #shelf { inset: calc(var(--top) + 80px) var(--edge) var(--low) auto; width: 380px; }
 }

@@ -162,6 +162,11 @@ export const T = {
     labMiss: 'Hann stoppaði hér. Prófaðu aftur!',     // CHECK  "it stopped here. try again!" (points at the robot)
     labWall: 'Úps! Hann keyrði á vegginn.',           // CHECK  "oops! it drove into the wall" (the program leads off the grid)
     labDrift: 'Hann rann aðeins til!',                // CHECK  "it slid a little!" (it stopped off its planned square)
+    // his programs' shelf in the lab (src/ui/shelf.js)
+    labSaved: 'Vistað! Öll vélmennin geta keyrt það.', // CHECK  "saved! every robot can run it" (Vista: his row is on a new card)
+    labHad: 'Þetta forrit er þegar vistað!',          // CHECK  "this program is saved already!" (Vista on a row a card holds: that card shines)
+    labLoaded: 'Ýttu á ▶ og sjáðu!',                  // CHECK  "press ▶ and see!" (he tapped a card: it is his row now; points at ▶)
+    labShelfFull: 'Hillan er full! Hentu einu fyrst.', // CHECK  "the shelf is full! throw one away first" (12 programs)
   },
 
   // the places' names, shown while the screen wipes from one to the other
@@ -217,10 +222,14 @@ export const T = {
     box: 'Kubbar',                                  // CHECK  "blocks": the box of blocks on the left
     row: 'Forritið',                                // CHECK  "the program": his row of blocks
     map: 'Allt forritið',                           // CHECK  "the whole program": the slim bar over the row (a tap or a drag scrolls the row there)
-    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja' }, // CHECK  the blocks
+    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja', wait: 'Bíða' }, // CHECK  the blocks
     run: 'Keyra',                                   // CHECK  "run" (▶)
     stop: 'Stoppa',                                 // CHECK  "stop" (■, while it runs)
     home: 'Aftur á byrjunarreit',                   // CHECK  the robot back on the start square
+    clear: 'Hreinsa',                               // CHECK  "clear": empties his row at once (the ↶ after it brings it back)
+    programs: 'Forritin mín',                       // CHECK  "my programs": his shelf of programs, and its button
+    save: 'Vista',                                  // CHECK  "save": the shelf's first card puts his row on a card
+    binTip: 'Pikkaðu á forrit til að sækja það.',    // CHECK  "tap a program to fetch it back" (the shelf's bin)
     flag: 'Spá',                                    // CHECK  "guess": the flag
     bin: 'Henda',                                   // CHECK  "throw away": the bin in a block's chooser
     // the say block's ready lines (their pictures: EMOJI in src/logic/program.js)
