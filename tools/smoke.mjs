@@ -2296,6 +2296,35 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c7-drop"].done').count() === 1, 'one Flott: back on the map, the drop ticked');
+  const braking = T.lessons['c7-brake'];
+  await page.click('#course [data-lesson="c7-brake"]');
+  ok(await page.locator('#course [data-lesson="c7-brake"] span').textContent() === '18', 'the braking lesson is station 18, after the Moon jump');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'the braking straight: the guess card asks first – further on Earth or on Mars');
+  await page.click('#lessonGuess [data-choice="earth"]');
+  ok(await leads(braking.steps.slide) && !await asleep('#drive [data-hold="up"]') && await asleep('#gravity'),
+    `the robot at the start of the straight, the arrows awake (the planets asleep), and Hannes leads: "${braking.steps.slide}"`);
+  await hold(page, 'up', 700);
+  ok(await leads(braking.steps.line), `let go far before the line: Hannes says "${braking.steps.line}"`);
+  await page.click('#reset');
+  await hold(page, 'up', 1300);
+  const earthTape = await page.locator('#measure .m-tape:not([hidden]) b').waitFor({ timeout: 8000 }).then(() => page.locator('#measure .m-tape b').textContent(), () => null);
+  ok(earthTape === '2' && await leads(T.lessons.steps.again), `start again, full speed and let go at the line: the tape from where he let go counts ${earthTape} squares on Earth`);
+  await page.click('#reset');
+  ok(await leads(T.lessons.steps.mars), 'start again: Hannes points at Mars');
+  await page.click('#gravity [data-planet=mars]');
+  ok(await leads(braking.steps.slide2), `on Mars: "${braking.steps.slide2}"`);
+  await hold(page, 'up', 1300);
+  const brakeDone = await doneCard();
+  const marsTape = Number(await page.locator('#measure .m-tape b').textContent());
+  const slid = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c7-brake')))?.pages?.find(p => p.l === 'c7-brake');
+  ok(marsTape >= 4 && !!slid && slid.g === 'earth' && slid.r === 'mars' && brakeDone.every(Boolean) && await page.locator('#lessonWhy .w-brake').isVisible(),
+    `on Mars it slides ${marsTape} squares: the notebook keeps his guess (Earth) beside what happened (Mars), and the card opens – the Moon's robot slides into the wall`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c7-brake"].done').count() === 1 && await page.locator('#lessonWhy:not([hidden]) .w-medal').count() === 0,
+    'one Flott: back on the map, the braking ticked (no chapter card: its Lokaverk comes after it)');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');

@@ -20,7 +20,9 @@
    from straight up) – what the tilt meter reads. It also says which
    world the hall pulls like, how high the robot flies (the jump
    watch, src/sim/jump.js), what the scale holds up and when the drop
-   tower's balls land (chapter 7).
+   tower's balls land (chapter 7) – and whether its wheels are told to
+   turn (a drive button held: the braking watch sees him let go,
+   src/sim/brake.js).
    The look is one object, filled again every step: nothing is made
    while the hall runs.
    --------------------------------------------------------------- */
@@ -73,6 +75,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
     fx: 0, fz: 0,                                 // where its front is over the floor (its nose's middle, `ahead` in front of the main body)
     table: 0,                                     // how far the tilt table is tilted (degrees; 0 without it)
     lean: 0,                                      // how far the robot leans from the table's up – or, without it, from straight up (degrees)
+    going: false,                                 // its wheels are told to turn (a drive button held): false from the step he lets go
     air: 0,                                       // how high its lowest piece is over the ground under it (src/sim/robot.js clearance: about 0 unless it flies)
     planet: 'earth',                              // the world the hall pulls like now (the gravity switch: 'earth', 'moon', 'mars')
     weight: /** @type {number | null} */ (0),     // what the scale holds up (src/sim/scale.js; 0 without it, null while all on it sleeps)
@@ -109,6 +112,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       const ax = 2 * (r.x * r.z + r.w * r.y), az = 1 - 2 * (r.x * r.x + r.y * r.y), flat = Math.hypot(ax, az) || 1;   // its +Z (ahead) over the floor
       look.fx = t.x + ahead * ax / flat; look.fz = t.z + ahead * az / flat;
       look.air = Math.min(bot.clearance(), 99);
+      look.going = bot.going;
       look.planet = planet();
       look.weight = weight();
       look.drop = dropped();

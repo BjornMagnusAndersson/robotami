@@ -31,6 +31,12 @@
      out from the ramp's lip, at the lip's height, to over where the
      robot's nose came down (src/sim/jump.js), counting its squares as
      it unrolls; the next jump rolls it up.
+   - The let-go line (Hemlunin, only in its lesson): a glowing amber
+     striped line across the braking straight that flares as the
+     robot's front crosses it – the moment to let go. The tape lies
+     from where he let go to where the front stopped (src/sim/brake.js);
+     on the next run a gold mark stays across the floor where the last
+     one stopped (further or shorter: no counting needed).
    - Hallaborð and Hallamælir (the tilt table and its tilt meter,
      src/scenes/tilt.js): the table turning as the physics turns it
      (src/sim/tilt.js – the test drive adds it to the world while it is
@@ -56,6 +62,7 @@ import { createTowerLooks } from './drop.js';
 import { createScaleLooks } from './scale.js';
 import { createWeigher } from '../sim/scale.js';
 import { createJump } from '../sim/jump.js';
+import { createBrake } from '../sim/brake.js';
 import { STEP } from '../sim/world.js';
 import { play, NOTES } from '../core/sound.js';
 
@@ -124,6 +131,18 @@ function chequerPaint(flash) {
 }
 
 /**
+ * The let-go line's paint (the braking straight): glossy dark with glowing amber stripes slanting across it, flaring up
+ * as the robot's front crosses it (`flash`, 0–1) – the moment to let go.
+ */
+function letGoPaint(flash) {
+  const p = positionWorld.xz, stripes = step(0.5, fract(p.x.add(p.y).mul(0.8)));
+  const m = new MeshStandardNodeMaterial({ metalness: 0.1, roughness: 0.25 });
+  m.colorNode = mix(color(0x16181c), color(AMBER), stripes);
+  m.emissiveNode = color(AMBER).mul(flash.mul(3).add(0.5)).mul(stripes);
+  return m;
+}
+
+/**
  * The stopwatch's face (a disc, its picture coordinates 0–1): dark glass with ten ring parts round it that light gold
  * as the time fills them (`fill`, 0–1 of RING seconds), tick marks, the hand at the fill, a gold dot where the last
  * run stopped (`last`, −1: none) and a flash as it stops.
@@ -153,9 +172,9 @@ function looksOnce() {
   if (looks) return looks;
   const shown = uniform(0), lineLen = uniform(1), fill = uniform(0), last = uniform(-1), flash = uniform(0), lineFlash = uniform(0);
   const flagTint = uniform(new Color(CYAN)), flagPower = uniform(0), stopTint = uniform(new Color(AMBER)), stopPower = uniform(0);
-  const runLen = uniform(1);
+  const runLen = uniform(1), letGoFlash = uniform(0);
   looks = {
-    shown, lineLen, fill, last, flash, lineFlash, flagTint, flagPower, stopTint, stopPower, runLen,
+    shown, lineLen, fill, last, flash, lineFlash, flagTint, flagPower, stopTint, stopPower, runLen, letGoFlash,
     tape: tapePaint(shown),
     witness: overlay(color(AMBER), float(0.85)),
     guess: dashed(0xffe08a, lineLen),
@@ -164,6 +183,7 @@ function looksOnce() {
     chequer: chequerPaint(lineFlash),
     face: facePaint(fill, last, flash),
     runway: runwayPaint(runLen),
+    letGo: letGoPaint(letGoFlash),
   };
   return looks;
 }
@@ -267,6 +287,20 @@ function finishLine(finish, L) {
 }
 
 /**
+ * The braking straight's let-go line (`line`: { x, z: [from, to] } – LAYOUT.brake.line in src/scenes/hall.js): the
+ * striped strip across the floor and a glowing gold puck past each end.
+ */
+function letGoLine(line, L) {
+  const g = new Group(), [z0, z1] = line.z;
+  const strip = new Mesh(new BoxGeometry(LINE.width, 0.04, z1 - z0), L.letGo);
+  strip.position.set(line.x, 0.02, (z0 + z1) / 2);
+  strip.receiveShadow = true;
+  g.add(strip);
+  for (const z of [z0 - LINE.beacon, z1 + LINE.beacon]) g.add(at(roundCylinder(0.38, 0.1, glow(AMBER, 3), 0.04), line.x, 0.05, z));
+  return g;
+}
+
+/**
  * The measuring tools for a robot in the hall. hall = the test hall (its scene and LAYOUT: finish, spawn), built = the
  * robot as built, camera = the hall's camera (to put the flag where his finger points), ui = the tools' screen pieces
  * (src/ui/measure.js), toScreen(p, out) = a world point's screen spot (null: behind the camera), calm() = true with
@@ -291,15 +325,16 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
   const flag = flagToy(), flagRing = flat(2 * FLAG.ring, 2 * FLAG.ring, L.flagRing), stopRing = flat(1.6, 1.6, L.stopRing);
   const guessLine = new Mesh(new PlaneGeometry(1, 0.28).translate(0.5, 0, 0).rotateX(-Math.PI / 2), L.guess);
   guessLine.castShadow = guessLine.receiveShadow = false;
+  const letGo = letGoLine(hall.brake.line, L), lastMark = flat(0.2, 1, L.witness);   // the let-go line; where the last slide stopped
   const finish = finishLine(hall.finish, L), table = createTableLooks(hall.table), towerLooks = createTowerLooks(hall.drop), scaleLooks = createScaleLooks(hall.scale);
-  group.add(tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, table.group, towerLooks.group, scaleLooks.group);
-  for (const o of [tapeRoot, flag, flagRing, stopRing, guessLine, finish.group]) o.visible = false;
+  group.add(tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark, table.group, towerLooks.group, scaleLooks.group);
+  for (const o of [tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark]) o.visible = false;
   hall.scene.add(group);
   const meshes = [];
   group.traverse(o => { if (/** @type {any} */ (o).isMesh) meshes.push(o); });
 
   // what is out, and what it measures
-  const out = { tape: false, clock: /** @type {'ring' | 'seconds' | null} */ (null), table: false, drop: false, scale: false, jump: false };
+  const out = { tape: false, clock: /** @type {'ring' | 'seconds' | null} */ (null), table: false, drop: false, scale: false, jump: false, brake: false };
   let lesson = false;                                      // a lesson set the tools out (no kit buttons; the tape measures from the start)
   let tape = createTape(), watch = createStopwatch(hall.finish);
   let last = null;                                         // the last look (where the robot's front is now)
@@ -322,6 +357,8 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
   let fallingOn = null;                                    // the world a fall is under way on, or null
   let weigher = createWeigher();                           // the scale's sums (src/sim/scale.js)
   let jump = createJump(hall.kicker.lip);                  // the jump tape's sums (src/sim/jump.js)
+  let brake = createBrake(hall.brake.line);                // the braking straight's sums (src/sim/brake.js)
+  let crossing = false;                                    // the robot's front is still short of the let-go line (it flares as the front crosses)
 
   /** Put the tape away at once (nothing shown), and its numbers and count off the screen. */
   function tapeAway() {
@@ -475,6 +512,30 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
     if (e === 'land') { play('clunk', 0.8); lay(jump.from, jump.to, hall.kicker.lip.y); }
   }
 
+  /**
+   * The slide shown last stays as a gold mark across the floor where its front stopped (the tape goes, the mark stays
+   * for the next run to slide past – or not).
+   */
+  function keepLast() {
+    if (shown.state === 'away' || shown.state === 'zip') return;
+    const [z0, z1] = hall.brake.line.z;
+    lastMark.position.set(stopRing.position.x, 0.03, (z0 + z1) / 2);
+    lastMark.scale.set(0.2, 1, z1 - z0);
+    lastMark.visible = true;
+  }
+
+  /**
+   * One physics step's look on the braking straight: the line flares as the front crosses it; moving off rolls the last
+   * tape up (its stop stays marked); a slide that has stopped lays the tape from where he let go.
+   */
+  function seeBrake(look) {
+    const e = brake.see(look), short = look.fx > hall.brake.line.x;
+    if (crossing && !short && brake.state === 'run') { L.letGoFlash.value = 1; play('note', 0.7, NOTES.C6); }
+    crossing = short;
+    if (e === 'go' && shown.state !== 'away') { keepLast(); Object.assign(shown, { state: 'zip', count: 0 }); stopRing.visible = false; ui.clear(); }
+    if (e === 'measured') lay(brake.from, brake.to);
+  }
+
   /** The floor spot under screen point (x, y), or null when it isn't on the driving floor. */
   function floorAt(x, y) {
     p.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera);
@@ -503,10 +564,10 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
     ui,
 
     /** True while a tool is out (the test drive reads the look every step then). */
-    get shown() { return out.tape || !!out.clock || out.table || out.drop || out.scale || out.jump; },
+    get shown() { return out.tape || !!out.clock || out.table || out.drop || out.scale || out.jump || out.brake; },
 
     /**
-     * Which tools are out for this visit: `tools` ({ tape, clock, table, drop, scale, jump }; a lesson's – or, in free play, the ones he has put
+     * Which tools are out for this visit: `tools` ({ tape, clock, table, drop, scale, jump, brake }; a lesson's – or, in free play, the ones he has put
      * out with the kit buttons); lesson = a lesson set them (the tape measures from the start; no kit buttons).
      * @param {Tools} tools
      * @param {boolean} inLesson
@@ -518,6 +579,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       out.drop = !!tools.drop;
       out.scale = !!tools.scale;
       out.jump = !!tools.jump;
+      out.brake = !!tools.brake;
       lesson = inLesson;
       tape = createTape({ fromStart: lesson });
       watch = createStopwatch(hall.finish);
@@ -533,6 +595,10 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       showTower();
       showScale();
       jump = createJump(hall.kicker.lip);
+      brake = createBrake(hall.brake.line);
+      crossing = false;
+      letGo.visible = out.brake;
+      lastMark.visible = false;
     },
 
     /**
@@ -543,9 +609,12 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       tape.reset();
       watch.reset();
       start = last = null;
+      if (out.brake) keepLast();
       tapeAway();
       if (out.table) showTable();
       jump.reset();
+      brake.reset();
+      crossing = false;
     },
 
     /** One physics step's look (only while a tool is out): the tape and the stopwatch follow the robot. @param {HallLook} look */
@@ -566,11 +635,13 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       if (out.drop) seeTower(look);
       if (out.scale) seeScale(look);
       if (out.jump) seeJump(look);
+      if (out.brake) seeBrake(look);
     },
 
     /** Every drawn frame (dt: real seconds; tick: the physics step now, with the part since). */
     frame(dt, tick) {
       unroll(dt);
+      L.letGoFlash.value *= Math.exp(-FLASH * dt);
       if (out.drop) towerLooks.frame(dt, tick % 1);
       if (out.scale) scaleLooks.frame(dt);
       if (out.clock) {

@@ -1,13 +1,15 @@
 // @ts-check
 /* ---------------------------------------------------------------
    Chapter 7 – Tunglið og Mars (the Moon and Mars): every world pulls,
-   but not equally hard (LEARNING.md §3, lessons 47–50 and the Lóð
+   but not equally hard (LEARNING.md §3, lessons 47–50, 52 and the Lóð
    lesson the owner asked for, D-117). Data only, like chapter S
    (src/learn/lessons/smidjan.js has the record's fields). The props
    are the hall's own: the drop tower (Fallturn, src/sim/drop.js – a
    heavy and a light ball, lifted and let go by the drop button) and
    the scale (Vogin, src/sim/scale.js – the robot starts on it); the
-   jumps use the jump ramp with the jump tape (src/sim/jump.js). The
+   jumps use the jump ramp with the jump tape (src/sim/jump.js), the
+   braking the braking straight with its let-go line (src/sim/brake.js:
+   the tape lies from where he let go to where the robot stopped). The
    gravity switch is the hall's: each visit begins on Earth, and a
    step that needs another world asks him to tap it.
    Every number was played in Node physics with a child's uneven
@@ -22,15 +24,19 @@
      50 Tunglstökk          the starter over the jump ramp: about 1
                             square through the air on Earth (¼ s), 4–5
                             on the Moon (¾ s)
+     52 Hemlunin            the starter at full speed, let go at the
+                            line: it slides 2 squares on Earth (4 units),
+                            4–5 on Mars (8–10) – only Earth and Mars: on
+                            the Moon it slides about 19 units, too long
+                            for the hall (Hannes's picture says so)
      Lóð (D-117)            Hannes's weird robot (a wheel on its head)
                             somersaults when it lands a Moon jump; two
                             Lóð low at its back and it lands on its
                             wheels – and climbs the ramp slower
    Left out for now: 51 Lendingarfarið (needs the drop tower to lift a
-   robot and a new Stuðpúði part) and 52 Hemlunin (the starter needs
-   about 20 units to get up to speed and slides 19 more on the Moon –
-   no 40-unit straight in the hall is clear of the hill, the ramp, the
-   pins and the goal). Lesson ids are saved: never rename.
+   robot and a new Stuðpúði part). The chapter's reward card follows
+   its Lokaverk (src/learn/course.js CHAPTERS). Lesson ids are saved:
+   never rename.
    --------------------------------------------------------------- */
 
 const DRIVE = { buttons: ['drive', 'reset'] };
@@ -63,11 +69,23 @@ const jump = (say, more = {}) => ({ say, place: 'hall', allow: DRIVE, point: '[d
 /** Between two jumps: he presses "start again" (the robot back on the run-up). @type {LessonStep} */
 const AGAIN = { say: 'again', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } };
 
+/**
+ * A run on the braking straight: he drives as fast as he can and lets go at the line; done once the robot has slid to a
+ * stop – how far (the squares from where he let go) is kept for the notebook to compare. A let-go away from the line,
+ * or a press while it slides, spoils the try: Hannes says to let go at the line and start again.
+ * @param {string} say
+ * @returns {LessonStep}
+ */
+const slide = say => ({ say, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'braked' }, tally: true, spoilt: 'line' });
+
 /** The tests' child at the drop button: a quick press, then watching until the balls have landed and bounced. */
 const DROPPING = [['hold', 'drop', 1, 0.3], ['drive', 0, 0, 4.5]];
 
 /** The tests' child at the jump ramp: full ahead up the ramp, over and on, until it has landed and settled. */
 const JUMPING = [['drive', 1, 0, 7]];
+
+/** The tests' child on the braking straight: full ahead until the front is at the line (1.3 s), let go and watch it stop. */
+const BRAKING = [['drive', 1, 0, 1.3], ['drive', 0, 0, 4]];
 
 /** @type {LessonRecord[]} */
 export const TUNGLID = [
@@ -106,6 +124,14 @@ export const TUNGLID = [
     steps: [{ ...jump('jump'), guess: true, tally: true }, AGAIN, goTo('moon'), { ...jump('jump2'), tally: true }],
     why: { anim: 'arcs' },
     solve: [...JUMPING, ['reset'], ['planet', 'moon'], ...JUMPING],
+  },
+  {
+    id: 'c7-brake', chapter: 'tunglid', tracks: ['P', 'M'], kind: 'experiment', band: 1, areas: ['count'], minutes: 6, idea: 'gravity', icon: 'stop',
+    stage: { robot: 'starter', start: 'brake', tools: { brake: true } },
+    predict: { choose: ['earth', 'mars'], result: 'most' },            // where does it slide further? (the tries in this order)
+    steps: [{ ...slide('slide'), guess: true }, AGAIN, goTo('mars'), slide('slide2')],
+    why: { anim: 'brake' },
+    solve: [...BRAKING, ['reset'], ['planet', 'mars'], ...BRAKING],
   },
   {
     id: 'c7-steady', chapter: 'tunglid', tracks: ['E', 'P'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'balance', icon: 'weight',

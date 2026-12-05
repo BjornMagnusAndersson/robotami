@@ -142,9 +142,10 @@ type Learning = {
  * The measuring tools in the test hall (src/scenes/measure.js): the tape (Málband), the stopwatch (Skeiðklukka) – how
  * it shows its time: 'ring' (a circle that fills) or 'seconds' (whole seconds) – and the tilt table with its tilt meter
  * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
- * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there.
+ * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there; and, only in its
+ * lesson (no kit button), the braking line with its tape (src/sim/brake.js).
  */
-type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean };
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; brake?: boolean };
 
 /** A measuring tool's name (its kit button and its key in Tools). */
 type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
@@ -189,7 +190,7 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
   tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number;
-  air: number; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
+  air: number; going: boolean; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
   toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
 };

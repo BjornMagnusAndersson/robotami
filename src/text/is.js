@@ -476,7 +476,7 @@ export const T = {
       stofan: { name: 'Rannsóknastofan', intro: 'Vísindafólk mælir allt!' }, // CHECK  "the lab" · "scientists measure everything!"
       keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
       grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
-      tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?"
+      tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?', title: 'Geimfarar', card: 'Fallturninn, vogin og stökkmálið eru þín!' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?" · the chapter's card after its Lokaverk: "astronauts" · "the drop tower, the scale and the jump tape are yours!"
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
     chapterDone: 'Þú kláraðir kaflann!',            // CHECK  "you finished the chapter!" – over the chapter's card after its Lokaverk
@@ -821,6 +821,20 @@ export const T = {
       done: 'Á tunglinu flaug það miklu lengra!',    // CHECK  "on the Moon it flew much further!"
       why: ['Minna tog – miklu lengra stökk.', 'Geimfarar hoppuðu eins og boltar!'], // CHECK  "less pull – a much longer jump" · "astronauts hopped like balls!"
       word: 'stökk',                                // CHECK  "a jump"
+    },
+    'c7-brake': {
+      title: 'Hemlunin',                             // CHECK  "the braking"
+      hook: 'Hve langt rennur vélmennið þegar þú sleppir?', // CHECK  "how far does the robot slide when you let go?"
+      ask: 'Hvar rennur það lengra?',                // CHECK  "where does it slide further?"
+      choices: { earth: 'Á jörðinni', mars: 'Á Mars' }, // CHECK  "on Earth" · "on Mars"
+      steps: {
+        slide: 'Keyrðu hratt – slepptu við línuna!',  // CHECK  "drive fast – let go at the line!" (the tape measures from where he let go to where it stops)
+        slide2: 'Nú á Mars – slepptu við línuna!',    // CHECK  "now on Mars – let go at the line!"
+        line: 'Slepptu við línuna og bíddu! Byrjaðu aftur.', // CHECK  "let go at the line and wait! start again." (he let go far from the line, or pressed again while it slid)
+      },
+      done: 'Á Mars rann það miklu lengra!',         // CHECK  "on Mars it slid much further!"
+      why: ['Minna tog – minna grip.', 'Á tunglinu er salurinn of lítill!'], // CHECK  "less pull – less grip" · "on the Moon the hall is too small!" (the picture: the Moon robot slides into the wall)
+      word: 'hemlun',                               // CHECK  "braking"
     },
     'c7-steady': {
       title: 'Stöðug lending',                       // CHECK  "a steady landing"

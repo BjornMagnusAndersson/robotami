@@ -107,7 +107,8 @@
    (the camera looking up at it until he drives off) or on the scale;
    the drop button lifts the balls and lets go. With the jump tape out
    the robot starts at the jump ramp's run-up. One tool with its own
-   start is out at a time.
+   start is out at a time. The braking lesson's let-go line (only in
+   its lesson) has the lesson's own start: the braking straight.
    The play diary (src/core/diary.js) is told of the squares driven, of
    an arm button held on with the arm as far as it goes, of every grab,
    drop and missed grab, of experiments (the Moon or Mars, the Geysir,

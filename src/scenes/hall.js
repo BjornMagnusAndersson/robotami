@@ -34,6 +34,11 @@
                                     out: src/sim/drop.js, its picture
                                     src/scenes/drop.js), its two tubes facing
                                     the hall
+     ahead of the pad, across the hall  the braking straight (Hemlunin, only in
+                                    its lesson: src/sim/brake.js): from beside
+                                    the ramp hill to the left wall, a let-go
+                                    line across it (its picture
+                                    src/scenes/measure.js)
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -115,6 +120,11 @@ const TOWER = { at: [-22, -14], lanes: 3, base: [4, 0.4, 7], start: [-14, -14] }
 // wall, left of the crate tower), its size (a wide robot fits), its top over the floor; the dial on a post off its
 // front right corner, towards the camera
 const SCALE = { at: [-19, 13], size: [7, 6], high: 0.25, dial: [-15, 9.6] };
+// the braking straight (Hemlunin): the robot's start beside the ramp hill's side, looking at the left wall (−X), between
+// the start pad and the taped loop; the let-go line across its way (x, from z to z) 12 units on – the starter is at full
+// speed there even on Mars – leaving room for the longest slide (Mars, about 10 units) before the wall. It crosses the
+// tilt table's place: the table is never out with it
+const BRAKE = { start: [6, 3], line: { x: -8, z: [0, 6] } };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -237,6 +247,9 @@ export const LAYOUT = {
     start: { pos: [KICKER.x, 0, RUNUP.to], yaw: Math.PI },
     lip: { z: KICKER.profile[2][0], y: KICKER.profile[2][1], x: [KICKER.x - KICKER.width / 2, KICKER.x + KICKER.width / 2] },
   },
+  // the braking straight: where its lesson's robot starts (beside the ramp hill, looking along it to the left wall) and the
+  // let-go line across it (src/sim/brake.js)
+  brake: { start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, line: BRAKE.line },
   // the flat top of the ramp hill ([x, z] corners) and how high it is; the start pad (middle [x, z], half its width):
   // where the hall sees a robot up on the hill, or a crate pushed onto the pad (src/sim/feats.js)
   hill: { min: [RAMP.x - RAMP.width / 2, RAMP.profile[2][0]], max: [RAMP.x + RAMP.width / 2, RAMP.profile[1][0]], height: RAMP.profile[1][1] },
