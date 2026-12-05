@@ -2,10 +2,6 @@
 /* ---------------------------------------------------------------
    The measuring tools on the screen in the test hall (their toys in
    the hall: src/scenes/measure.js; styles: measure.css):
-   - the flag button: while a lesson asks where the robot will stop,
-     a big glowing flag above the arrows. He drags it onto the floor (it
-     floats above his finger, so he sees where it goes) – or taps it
-     and then taps the floor.
    - the readouts, small, in the squares meter's place (it rests while
      one shows – the hall itself, the robot and the finish line stay in
      view): the tape's count (an icon, the number, "reitir") as it
@@ -39,8 +35,6 @@ import { byCount } from '../text/count.js';
 import { iconSvg } from './icons.js';
 import { notchShown } from '../sim/tilt.js';
 
-const LIFT = 90;                         // px: a dragged flag goes down this far above the finger (the hand would cover it)
-const MOVED = 14;                        // px: a finger that moved less than this tapped (the flag waits for a tap on the floor)
 const RING = 10;                         // seconds once round the clock face (a part of the ring per second)
 const R = 38, C = 2 * Math.PI * R;       // the clock face's ring: its radius in the 100 × 100 picture and its length
 const WORLDS = ['earth', 'mars', 'moon'];                // the fall bars, top to bottom
@@ -65,14 +59,13 @@ const FACE = `<svg class="m-face" viewBox="0 0 100 100" aria-hidden="true">
 
 /**
  * Build the tools' screen pieces inside `root` (the drive buttons' layer, src/ui/drive.js). onTool(key) = a kit button
- * was tapped ('tape', 'clock', 'table', 'drop', 'scale' or 'jump'); onFlag(x, y, planted) = the flag is over screen
- * point (x, y) – planted: he let go there (or tapped there), else it is still being dragged; (null, null, false): it
- * went back to its button. Returns { kit(tools), on(key, shown), flag(asking), tape(n), clock(mode, seconds, last,
- * running), tilt(notch, tipped), falls(times, now), weight(n), marks(points), clear(), remove() } (see each).
+ * was tapped ('tape', 'clock', 'table', 'drop', 'scale' or 'jump'). Returns { kit(tools), on(key, shown), tape(n),
+ * clock(mode, seconds, last, running), tilt(notch, tipped), falls(times, now), weight(n), marks(points), clear(),
+ * remove() } (see each).
  * @param {HTMLElement} root
- * @param {{ onTool: (key: string) => void, onFlag: (x: number | null, y: number | null, planted: boolean) => void }} options
+ * @param {{ onTool: (key: string) => void }} options
  */
-export function createMeasureUI(root, { onTool, onFlag }) {
+export function createMeasureUI(root, { onTool }) {
   const box = document.createElement('div');
   box.id = 'measure';
   box.innerHTML = `
@@ -84,15 +77,12 @@ export function createMeasureUI(root, { onTool, onFlag }) {
   <button data-tool="scale" aria-pressed="false" aria-label="${T.drive.scale}" hidden>${iconSvg('scale')}</button>
   <button data-tool="jump" aria-pressed="false" aria-label="${T.drive.jump}" hidden>${iconSvg('jump')}</button>
 </div>
-<button id="flagTool" aria-label="${T.drive.flag}" hidden>${iconSvg('flag')}</button>
 <div id="measureReads"><div class="m-read m-clock" hidden>${FACE}<b></b><span></span></div><div class="m-read m-tape" hidden>${iconSvg('tape')}<b>0</b><span></span></div><div class="m-read m-tilt" hidden>${iconSvg('tilt')}<b>0</b><span></span></div><div class="m-read m-drop" role="img" aria-label="${T.drive.fall}" hidden>${iconSvg('drop')}<div class="m-falls">${WORLDS.map(k =>
     `<div data-world="${k}">${iconSvg(k)}<i></i></div>`).join('')}</div></div><div class="m-read m-weight" hidden>${iconSvg('scale')}<b>0</b></div></div>
-<div class="m-marks"></div>
-<div class="m-catch" hidden></div>`;
+<div class="m-marks"></div>`;
   root.append(box);
 
   const kitButtons = /** @type {HTMLElement[]} */ ([...box.querySelectorAll('[data-tool]')]);
-  const flagButton = /** @type {HTMLElement} */ (box.querySelector('#flagTool')), catcher = /** @type {HTMLElement} */ (box.querySelector('.m-catch'));
   const tapeChip = /** @type {HTMLElement} */ (box.querySelector('.m-tape')), count = tapeChip.querySelector('b'), word = tapeChip.querySelector('span');
   const clockChip = /** @type {HTMLElement} */ (box.querySelector('.m-clock'));
   const fill = clockChip.querySelector('.m-fill'), hand = clockChip.querySelector('.m-hand'), last = clockChip.querySelector('.m-last');
@@ -108,39 +98,6 @@ export function createMeasureUI(root, { onTool, onFlag }) {
 
   for (const b of kitButtons) b.addEventListener('click', () => onTool(b.dataset.tool));
 
-  // the flag: dragged from its button (it follows the finger, LIFT above it), or tapped and then put down with a tap
-  let finger = null, from = { x: 0, y: 0 }, far = false;
-  flagButton.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    if (finger !== null) return;
-    finger = e.pointerId;
-    flagButton.setPointerCapture(finger);
-    from = { x: e.clientX, y: e.clientY };
-    far = false;
-  });
-  flagButton.addEventListener('pointermove', e => {
-    if (e.pointerId !== finger) return;
-    far ||= Math.hypot(e.clientX - from.x, e.clientY - from.y) >= MOVED;
-    if (far) { flagButton.classList.add('dragging'); onFlag(e.clientX, e.clientY - LIFT, false); }
-  });
-  /** The finger left the flag's button: a drag puts the flag down there; a tap waits for a tap on the floor. */
-  const letGo = (e, cancelled = false) => {
-    if (e.pointerId !== finger) return;
-    finger = null;
-    flagButton.classList.remove('dragging');
-    if (far && !cancelled) onFlag(e.clientX, e.clientY - LIFT, true);
-    else if (far) onFlag(null, null, false);
-    else { flagButton.classList.add('armed'); catcher.hidden = false; }
-  };
-  flagButton.addEventListener('pointerup', e => letGo(e));
-  flagButton.addEventListener('pointercancel', e => letGo(e, true));
-  flagButton.addEventListener('contextmenu', e => e.preventDefault());
-  catcher.addEventListener('pointerup', e => {
-    flagButton.classList.remove('armed');
-    catcher.hidden = true;
-    onFlag(e.clientX, e.clientY, true);
-  });
-
   return /** @satisfies {Sealed} */ ({
     /** The tools he has for free play (a button each), or none in a lesson ({}). @param {Tools} tools */
     kit(tools) {
@@ -150,12 +107,6 @@ export function createMeasureUI(root, { onTool, onFlag }) {
     /** Mark a kit button as out (pressed) or away. @param {string} key @param {boolean} shown */
     on(key, shown) {
       box.querySelector(`[data-tool="${key}"]`)?.setAttribute('aria-pressed', String(shown));
-    },
-
-    /** The flag button: shown and glowing while the lesson asks for the flag (asking), else gone. @param {boolean} asking */
-    flag(asking) {
-      flagButton.hidden = !asking;
-      if (!asking) { flagButton.classList.remove('armed', 'dragging'); catcher.hidden = true; finger = null; }
     },
 
     /** The tape's count: n squares so far (null: no tape shown). @param {number | null} n */

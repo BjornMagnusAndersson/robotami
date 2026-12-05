@@ -275,7 +275,7 @@ async function boot() {
   // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
   const course = createCourse({
     game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : here === places.lab ? 'lab' : 'hall'), go, cover,
-    askFlag: done => places.hall?.drive?.askFlag(done),
+    plantFlag: (squares, landed) => (places.hall?.drive ? places.hall.drive.plantFlag(squares, landed) : landed()),
     hallSpot: (name, out) => places.hall?.drive?.onScreen(name, out) ?? null,
   });
 
@@ -483,8 +483,8 @@ async function boot() {
       await newPipeline(veilAt);
       document.body.dataset.place = name;
       placeMusic(name);
-      if (here === places.hall) places.hall.drive.teach(course.hall(), course.kit());   // a lesson watches the hall (or nothing does: the measuring tools he has)
-      if (here === places.lab) places.lab.drive.teach(course.lab());                   // a lesson sets out its things in the lab (or nothing does)
+      if (here === places.hall) await places.hall.drive.teach(course.hall(), course.kit());   // a lesson watches the hall (or nothing does: the measuring tools he has)
+      if (here === places.lab) places.lab.drive.teach(course.lab());                         // a lesson sets out its things in the lab (or nothing does)
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');

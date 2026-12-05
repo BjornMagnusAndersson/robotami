@@ -12,6 +12,8 @@
      it, a little in front of its nose, or a spot in the hall. "Where
      the claw comes down" is worked out from the robot itself
      (toolSpot), so a crate is in reach of whatever arm he built;
+   - the stopwatch's line, when the lesson asks for a paced one
+     (pacedCourse): where his own robot needs 1, 2 or 3 seconds.
    - in the lab: the lesson's crates, each on a square of the grid
      (labCrates) – the hall's own crate, so it is pushed the same.
    Plain data and sums: tested in Node.
@@ -21,8 +23,8 @@ import { starterRobot } from '../parts/starter.js';
 import { hanging, upAndDown } from '../sim/limbs.js';
 import { toolsOf } from '../sim/grab.js';
 import { reachBelow } from '../sim/robot.js';
-import { frontOf } from '../sim/measure.js';
-import { LAYOUT as HALL } from '../scenes/hall.js';
+import { frontOf, trialRun, paceLine } from '../sim/measure.js';
+import { courseAt, LAYOUT } from '../scenes/hall.js';
 import { SQUARE } from '../logic/run.js';
 
 const CRATE_PAINTS = ['ruby', 'citrine', 'sapphire', 'emerald'];   // the lab's crates, in turn (the lab draws as many: src/scenes/lab.js)
@@ -71,7 +73,7 @@ function fromStarter(id, fn) {
  * @returns {{ kind: string, shape: any, mass: number, friction: number, paint: string, pos: number[] }[]}
  */
 export function labCrates(squares) {
-  const crate = HALL.toys.find(t => t.kind === 'crate');
+  const crate = LAYOUT.toys.find(t => t.kind === 'crate');
   return squares.slice(0, MOST_CRATES).map(([c, r], i) => ({ ...crate, paint: CRATE_PAINTS[i], pos: [c * SQUARE, crate.shape.size[1] / 2, r * SQUARE] }));
 }
 
@@ -211,4 +213,22 @@ export function stageToys(toys, built, spawn, layout, standing) {
     out.push({ i, pos: [x, standing(layout[i]), z], yaw: spawn.yaw });
   }
   return out;
+}
+
+/**
+ * The stopwatch's course for a visit whose lesson asks for a paced line (`watch.finish`: the seconds it may take and the
+ * try's pick): robot `built` is test-driven once (src/sim/measure.js trialRun) and the line laid where it needs that
+ * many seconds from `start` ({ pos, yaw }: where it really starts, along the course). Returns the course with its
+ * line there (courseAt in src/scenes/hall.js) and the seconds it was laid for, or null: no paced line asked for, or
+ * none fits (the hall's own line).
+ * @param {LessonWatch | null} watch
+ * @param {Built} built
+ * @param {{ pos: number[], yaw: number }} start
+ */
+export async function pacedCourse(watch, built, start) {
+  if (!watch?.finish) return null;
+  const { near, far } = LAYOUT.finish, way = Math.cos(start.yaw);   // (the course runs along z: way = +1 or −1)
+  const front = start.pos[2] + way * frontOf(built).ahead;
+  const line = paceLine(await trialRun(built), watch.finish.seconds, watch.finish.pick, { near, room: (far - front) / way });
+  return line && { ...courseAt(front + way * line.ahead), seconds: line.seconds };
 }

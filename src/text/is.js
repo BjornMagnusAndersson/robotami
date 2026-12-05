@@ -204,7 +204,6 @@ export const T = {
     horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
     tape: 'Málband',                                // CHECK  the tape's button (once its lesson is done): every drive is measured
     clock: 'Skeiðklukka',                           // CHECK  the stopwatch's button (once its lesson is done): drives to the finish line are timed
-    flag: 'Flagg',                                  // CHECK  the flag he puts on the floor (a guess: where will the robot stop?)
     seconds: ['sekúnda', 'sekúndur'],               // CHECK  the stopwatch's whole seconds: 1, 21 … sekúnda / 0, 2, 3 … sekúndur
     table: 'Hallandi borð',                         // CHECK  "a tilting table": the tilt table's button (once its lesson is done) – the robot stands on it, tilted until it tips
     tilt: 'Halla borðinu',                          // CHECK  "tilt the table": the hold button (for screen readers) – held, the table's far edge rises
@@ -477,7 +476,7 @@ export const T = {
       keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
       forritin: { name: 'Fyrstu forritin', intro: 'Vélmenni gera nákvæmlega það sem stendur!', card: 'Nú kanntu að forrita – prófaðu Forrita!' }, // CHECK  "first programs" · "robots do exactly what is written!" · the chapter's card after its Lokaverk: "now you can program – try Forrita!"
       grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
-      tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?"
+      tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?', title: 'Geimfarar', card: 'Fallturninn, vogin og stökkmálið eru þín!' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?" · the chapter's card after its Lokaverk: "astronauts" · "the drop tower, the scale and the jump tape are yours!"
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
     chapterDone: 'Þú kláraðir kaflann!',            // CHECK  "you finished the chapter!" – over the chapter's card after its Lokaverk
@@ -608,7 +607,8 @@ export const T = {
     'c0-tape': {
       title: 'Málbandið',                            // CHECK  "the tape"
       hook: 'Hvað keyrir þú langt? Mælum það!',     // CHECK  "how far will you drive? let's measure it!"
-      ask: 'Settu flaggið þar sem hann stoppar!',   // CHECK  "put the flag where it will stop!" (he drags the flag onto the floor)
+      ask: 'Hvar stoppar hann? Veldu flagg!',       // CHECK  "where will it stop? pick a flag!" (the flag he taps drops onto the floor there)
+      choices: { f3: 'Stutt', f6: 'Miðlungs', f12: 'Langt' }, // CHECK  "short" · "medium" · "far": a flag 3, 6 or 12 squares ahead
       steps: { drive: 'Keyrðu að flagginu og stoppaðu!' }, // CHECK  "drive to the flag and stop!" (the tape unrolls when it stops)
       done: 'Málbandið taldi reitina!',              // CHECK  "the tape counted the squares!"
       why: ['Einn reitur er alltaf jafn langur.', 'Við teljum reitina. Það er mæling!'], // CHECK
@@ -618,7 +618,7 @@ export const T = {
       title: 'Skeiðklukkan',                         // CHECK  "the stopwatch"
       hook: 'Hvað ertu lengi í mark?',              // CHECK  "how long does it take you to the finish?"
       ask: 'Hvað tekur það margar sekúndur?',       // CHECK  "how many seconds does it take?"
-      choices: { n1: '1 sekúnda', n3: '3 sekúndur', n10: '10 sekúndur' }, // CHECK
+      choices: { n1: '1 sekúnda', n2: '2 sekúndur', n3: '3 sekúndur' }, // CHECK  (the line lies where his robot needs one of them)
       steps: { drive: 'Sjáðu marklínuna! Keyrðu yfir hana!' }, // CHECK  "look at the finish line! drive over it!" (Hannes points at it; the stopwatch starts as he moves off)
       done: 'Klukkan stoppaði sjálf í markinu!',     // CHECK  "the clock stopped by itself at the finish!"
       why: ['Sekúnda er alltaf jafn löng.', 'Klukkan telur sekúndur eins og reiti.'], // CHECK
@@ -925,6 +925,20 @@ export const T = {
       done: 'Á tunglinu flaug það miklu lengra!',    // CHECK  "on the Moon it flew much further!"
       why: ['Minna tog – miklu lengra stökk.', 'Geimfarar hoppuðu eins og boltar!'], // CHECK  "less pull – a much longer jump" · "astronauts hopped like balls!"
       word: 'stökk',                                // CHECK  "a jump"
+    },
+    'c7-brake': {
+      title: 'Hemlunin',                             // CHECK  "the braking"
+      hook: 'Hve langt rennur vélmennið þegar þú sleppir?', // CHECK  "how far does the robot slide when you let go?"
+      ask: 'Hvar rennur það lengra?',                // CHECK  "where does it slide further?"
+      choices: { earth: 'Á jörðinni', mars: 'Á Mars' }, // CHECK  "on Earth" · "on Mars"
+      steps: {
+        slide: 'Keyrðu hratt – slepptu við línuna!',  // CHECK  "drive fast – let go at the line!" (the tape measures from where he let go to where it stops)
+        slide2: 'Nú á Mars – slepptu við línuna!',    // CHECK  "now on Mars – let go at the line!"
+        line: 'Slepptu við línuna og bíddu! Byrjaðu aftur.', // CHECK  "let go at the line and wait! start again." (he let go far from the line, or pressed again while it slid)
+      },
+      done: 'Á Mars rann það miklu lengra!',         // CHECK  "on Mars it slid much further!"
+      why: ['Minna tog – minna grip.', 'Á tunglinu er salurinn of lítill!'], // CHECK  "less pull – less grip" · "on the Moon the hall is too small!" (the picture: the Moon robot slides into the wall)
+      word: 'hemlun',                               // CHECK  "braking"
     },
     'c7-steady': {
       title: 'Stöðug lending',                       // CHECK  "a steady landing"

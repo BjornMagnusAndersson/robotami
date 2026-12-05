@@ -142,19 +142,24 @@ type Learning = {
  * The measuring tools in the test hall (src/scenes/measure.js): the tape (Málband), the stopwatch (Skeiðklukka) – how
  * it shows its time: 'ring' (a circle that fills) or 'seconds' (whole seconds) – and the tilt table with its tilt meter
  * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
- * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there.
+ * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there; and, only in its
+ * lesson (no kit button), the braking line with its tape (src/sim/brake.js).
  */
-type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean };
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; brake?: boolean };
 
 /** A measuring tool's name (its kit button and its key in Tools). */
 type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
 
 /**
  * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
- * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), its look after every step,
- * "start again".
+ * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), the paced finish line it asks for
+ * (the seconds it may take, this visit's pick 0 … 1; null: none), its look after every step, "start again", and
+ * course(line): where the hall laid the finish line (null: its own).
  */
-type LessonWatch = { toys: LessonToy[]; tools: Tools; start: string; see: (look: HallLook) => void; again: () => void };
+type LessonWatch = {
+  toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null;
+  see: (look: HallLook) => void; again: () => void; course: (line: any) => void;
+};
 
 /**
  * What watches the lab during a lesson (src/learn/session.js lab): the gold star's square ([column, row], or null), the
@@ -188,7 +193,10 @@ type LessonStep = {
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
-  stage: { robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; lab?: { goal?: number[]; crates?: number[][]; strip?: boolean } };
+  stage: {
+    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[];
+    lab?: { goal?: number[]; crates?: number[][]; strip?: boolean };
+  };
   predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
   steps: LessonStep[]; words?: string; keep?: boolean;
   why: { anim: string };
@@ -205,7 +213,7 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
   tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number;
-  air: number; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
+  air: number; going: boolean; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
   toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
 };

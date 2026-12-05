@@ -13,14 +13,18 @@
      on its side; a car holding on the steep tilt table, or lying
      beside it; a robot on the gold star, or bumping into a crate; a
      turn to the left or to the right).
-   - A numbered choice ('n3') – or a flag's guess ('f7': that many
-     squares from the robot to the flag) – shows that many things of the lesson's
+   - A numbered choice ('n3') shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
      pins, dominoes) – a guess drawn as outlines, what happened filled in, so
      the two lie side by side like picture bars (LEARNING P3: robot
      first, then pictures, the number last and small). A tilt result
      shows as the meter shows it: a robot that held is the top notch
      with a star ("14 ★", src/sim/tilt.js notchShown).
+   - A flag's guess ('f6') is the robot seen from the side on a row of
+     floor squares with a flag that many squares ahead of its nose;
+     what the tape measured is the same robot with that many squares
+     filled gold – drawn to the same scale (12 squares fill the row),
+     so near and far look near and far.
    --------------------------------------------------------------- */
 import { ICONS } from './icons.js';
 import { notchShown } from '../sim/tilt.js';
@@ -122,20 +126,41 @@ function things(kind, n, filled) {
   return `${items}<text x="50" y="77" class="num">${text}</text>`;
 }
 
+const LANE = { x: 21, floor: 68, room: 77, most: 12 };   // the flag pictures: the robot's nose at x, the floor's top, the row's length for `most` squares
+
 /**
- * The picture of choice `choice` of a lesson's guess (`predict` of its record): its own drawing, or that many things.
+ * The robot on its row of floor squares, seen from the side and facing right (its nose at LANE.x), with `n` squares
+ * ahead of it marked: a flag standing at the end of the n-th (the guess) – or, filled = what the tape measured, the n
+ * squares filled gold. The number, small, over the end of them.
+ * @param {number} n
+ * @param {boolean} filled
+ */
+function lane(n, filled) {
+  const { x, floor, room, most } = LANE, w = room / Math.max(most, n), end = x + n * w;
+  const robot = `<rect x="${x - 20}" y="${floor - 22}" width="19" height="13" rx="4"/><rect x="${x - 15}" y="${floor - 33}" width="11" height="11" rx="3"/><circle class="gold f" cx="${x - 7}" cy="${floor - 28}" r="2"/><circle class="f" cx="${x - 16}" cy="${floor - 4}" r="3.5"/><circle class="f" cx="${x - 5}" cy="${floor - 4}" r="3.5"/>`;
+  const squares = Array.from({ length: Math.max(most, n) }, (_, i) =>
+    `<rect class="${i < n ? `gold${filled ? ' solid' : ''}` : ''}" x="${(x + i * w + 0.8).toFixed(1)}" y="${floor + 1}" width="${(w - 1.6).toFixed(1)}" height="6" rx="1" stroke-width="1.5"/>`).join('');
+  const marker = filled ? `<path class="gold thick" d="M${end.toFixed(1)} ${floor - 6}v14"/>`
+    : `<path class="gold" d="M${end.toFixed(1)} ${floor}V${floor - 44}"/><path class="gold f" d="M${end.toFixed(1)} ${floor - 44}l-15 6 15 6Z"/>`;
+  return `<path d="M2 ${floor}h96"/>${squares}${robot}${marker}<text x="${Math.min(end, 90).toFixed(1)}" y="${floor - (filled ? 12 : 50)}" class="num">${n}</text>`;
+}
+
+/**
+ * The picture of choice `choice` of a lesson's guess (`predict` of its record): its own drawing, a flag that many
+ * squares ahead ('f6'), or that many things ('n3').
  * @param {NonNullable<LessonRecord['predict']>} predict
  * @param {string} choice
  */
-export const choicePicture = (predict, choice) => PICTURES[choice] ?? things(predict.pictures, +choice.slice(1), false);
+export const choicePicture = (predict, choice) => PICTURES[choice] ?? (predict.flag ? lane(+choice.slice(1), false) : things(predict.pictures, +choice.slice(1), false));
 
 /**
  * The picture of what happened (a lesson's result, src/learn/engine.js RESULTS): the drawing of the choice that
- * happened, or that many things, filled in.
+ * happened, the squares the tape measured (a flag's guess), or that many things, filled in.
  * @param {NonNullable<LessonRecord['predict']>} predict
  * @param {string | number} result
  */
-export const resultPicture = (predict, result) => (typeof result === 'number' ? things(predict.pictures, result, true) : PICTURES[result] ?? '');
+export const resultPicture = (predict, result) => (typeof result !== 'number' ? PICTURES[result] ?? ''
+  : predict.flag ? lane(result, true) : things(predict.pictures, result, true));
 
 /**
  * His tries as picture bars (a lesson's tally, src/learn/engine.js): a gold bar per try, as tall as what it measured

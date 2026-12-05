@@ -34,6 +34,11 @@
                                     out: src/sim/drop.js, its picture
                                     src/scenes/drop.js), its two tubes facing
                                     the hall
+     ahead of the pad, across the hall  the braking straight (Hemlunin, only in
+                                    its lesson: src/sim/brake.js): from beside
+                                    the ramp hill to the left wall, a let-go
+                                    line across it (its picture
+                                    src/scenes/measure.js)
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -97,13 +102,13 @@ const TOY = {
 // the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
 // lane between the flowers (the first try goes well – the flowers wait to the sides)
 const BED = { centre: [-2, 19.75], half: [7, 3.75], flowers: [[-4.6, -1.4], [-2.4, 1.6], [1.6, -1.6], [4.7, 1.0], [-5.8, 2.3]] };
-// the stopwatch's course (Skeiðklukka, src/scenes/measure.js): its own start spot beside the pad (clear of the crate
-// tower; far enough from the back wall for the camera to stand behind it and see the whole course), straight on over
-// the taped loop to the finish line past the far side of it – about two
-// seconds for the starter robot at full speed (the way ahead of the pad is only a second long: the pins are in the way).
-// The stopwatch stands at the line's right end (the camera looks from the right: Hannes's message is top left), past
-// the end of the bowling lane; the ball and the goal further on.
-const FINISH = { z: -15, x: [-10.6, -1.4], clock: [0.3, -15], start: [-6, 8] };
+// the stopwatch's course (Skeiðklukka, src/scenes/measure.js): its own start spot left of the pad (clear of the crate
+// tower and the garden bed behind it), straight on over the taped loop to the finish line – about two seconds for the
+// starter robot at full speed at z −15 (the way ahead of the pad is only a second long: the pins are in the way). A
+// lesson may lay the line anywhere from `near` to `far` (courseAt): `far` is the last spot before the ball and the goal
+// mouth (a robot crossing it bumps into them after the line), the stopwatch's stand there clear of the crate by the back
+// wall. The stopwatch stands at the line's right end (the camera looks from the right: Hannes's message is top left).
+const FINISH = { z: -15, x: [-10.6, -1.4], clock: -0.2, start: [-6, 12], near: 4, far: -19.5 };
 // the tilt table (Hallaborð): its hinge – the middle of its low edge, on the floor – the plate reaching from there to the
 // far edge by the left wall (width, along −X) and along the hinge (depth), how thick, and its stop lip ([w, h]) along
 // the hinge; clear of the taped loop (it ends at z −1) and the crate tower
@@ -115,6 +120,11 @@ const TOWER = { at: [-22, -14], lanes: 3, base: [4, 0.4, 7], start: [-14, -14] }
 // wall, left of the crate tower), its size (a wide robot fits), its top over the floor; the dial on a post off its
 // front right corner, towards the camera
 const SCALE = { at: [-19, 13], size: [7, 6], high: 0.25, dial: [-15, 9.6] };
+// the braking straight (Hemlunin): the robot's start beside the ramp hill's side, looking at the left wall (−X), between
+// the start pad and the taped loop; the let-go line across its way (x, from z to z) 12 units on – the starter is at full
+// speed there even on Mars – leaving room for the longest slide (Mars, about 10 units) before the wall. It crosses the
+// tilt table's place: the table is never out with it
+const BRAKE = { start: [6, 3], line: { x: -8, z: [0, 6] } };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -196,6 +206,20 @@ function dominoes() {
   });
 }
 
+/**
+ * The stopwatch's course with its finish line across the hall at `z`: { z, x: [from, to] – the line's ends, clock: [x, z]
+ * – the stopwatch's stand at its right end, statics – the stand's physics box (there only while the stopwatch is out:
+ * src/scenes/testdrive.js), start – where the robot starts while the stopwatch is out, near – a line lies at least this
+ * far (units) ahead of the robot's front, far – and no further on than this z }.
+ * @param {number} z
+ */
+export function courseAt(z) {
+  return {
+    z, x: FINISH.x, clock: [FINISH.clock, z], statics: [box([2.4, 5.2, 1.4], [FINISH.clock, 2.6, z])],
+    start: { pos: [FINISH.start[0], 0, FINISH.start[1]], yaw: Math.PI }, near: FINISH.near, far: FINISH.far,
+  };
+}
+
 /** The hall's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
   statics: staticShapes(),
@@ -210,12 +234,8 @@ export const LAYOUT = {
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
   geysir: GEYSIR,
   tape: TAPE,                // the taped line on the floor (a lesson's crate is delivered onto it: src/learn/checks.js)
-  // the stopwatch's course: the finish line (z, from x to x), its stand ([x, z], with its physics box: there only while
-  // the stopwatch is out – src/scenes/testdrive.js) and where the robot starts while the stopwatch is out
-  finish: {
-    z: FINISH.z, x: FINISH.x, clock: FINISH.clock, statics: [box([2.4, 5.2, 1.4], [FINISH.clock[0], 2.6, FINISH.clock[1]])],
-    start: { pos: [FINISH.start[0], 0, FINISH.start[1]], yaw: Math.PI },
-  },
+  // the stopwatch's course: its finish line (see courseAt) at z −15 – a lesson may lay it elsewhere (courseAt)
+  finish: courseAt(FINISH.z),
   // the bowling lane: where a bowling lesson's robot starts (Keiluhöllin, src/learn/lessons/keiluhollin.js) – at the head of
   // the lane, just right of the pad, looking straight down it at the head pin
   lane: { start: { pos: [LANE.x, 0, PAD.centre[1]], yaw: Math.PI } },
@@ -237,6 +257,9 @@ export const LAYOUT = {
     start: { pos: [KICKER.x, 0, RUNUP.to], yaw: Math.PI },
     lip: { z: KICKER.profile[2][0], y: KICKER.profile[2][1], x: [KICKER.x - KICKER.width / 2, KICKER.x + KICKER.width / 2] },
   },
+  // the braking straight: where its lesson's robot starts (beside the ramp hill, looking along it to the left wall) and the
+  // let-go line across it (src/sim/brake.js)
+  brake: { start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, line: BRAKE.line },
   // the flat top of the ramp hill ([x, z] corners) and how high it is; the start pad (middle [x, z], half its width):
   // where the hall sees a robot up on the hill, or a crate pushed onto the pad (src/sim/feats.js)
   hill: { min: [RAMP.x - RAMP.width / 2, RAMP.profile[2][0]], max: [RAMP.x + RAMP.width / 2, RAMP.profile[1][0]], height: RAMP.profile[1][1] },

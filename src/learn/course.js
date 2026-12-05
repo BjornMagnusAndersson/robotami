@@ -19,7 +19,7 @@ import { GRUNNUR } from './lessons/grunnur.js';
 import { TUNGLID } from './lessons/tunglid.js';
 import { CHECKS } from './checks.js';
 import { EXAMPLES } from './stage.js';
-import { RESULTS } from './engine.js';
+import { RESULTS, FLAG } from './engine.js';
 import { BUTTONS, NONE } from './allow.js';
 import { PARTS } from '../parts/registry.js';
 import { LAYOUT } from '../scenes/hall.js';
@@ -39,7 +39,7 @@ export const CHAPTERS = [
   { id: 'keiluhollin', icon: 'pin', tracks: ['P', 'M', 'E'], letter: '', lessons: KEILUHOLLIN },
   { id: 'forritin', icon: 'blocks', tracks: ['C', 'M'], letter: '', lessons: FORRITIN, card: true },
   { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', lessons: GRUNNUR, card: true },
-  { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', lessons: TUNGLID },
+  { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', lessons: TUNGLID, card: true },
 ].map((c, i, list) => ({
   ...c, first: 1 + list.slice(0, i).filter(b => b.letter === c.letter).reduce((n, b) => n + b.lessons.length, 0),
 }));
@@ -47,7 +47,7 @@ export const CHAPTERS = [
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
 const PLACES = ['build', 'wires', 'hall', 'lab'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
-const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'steady',
+const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
   'literal', 'steps', 'line', 'quarters', 'pattern', 'bug'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** The number on lesson `id`'s station on the course map: its chapter's letter and its number ('S2', '9'). @param {string} id */
@@ -127,6 +127,7 @@ export function lessonProblems(l, text) {
     if (r.words && !text[l.id]?.[r.words]) out.push(`band ${band}: no words ${r.words}`);
     if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
     if (r.stage.start && !LAYOUT[r.stage.start]?.start) out.push(`no start in the hall called ${r.stage.start}`);
+    if (r.stage.finish && (!r.stage.tools?.clock || !r.stage.finish.every(n => n > 0))) out.push(`band ${band}: a paced line needs the stopwatch and seconds`);
     const { goal, crates = [] } = r.stage.lab ?? {};
     if ([goal, ...crates].some(sq => sq && !onGrid({ c: sq[0], r: sq[1] }))) out.push(`band ${band}: the lab's star and crates stand on the grid`);
     if (r.stage.lab && !r.steps?.every(s => s.place === 'lab')) out.push(`band ${band}: a lab lesson happens in the lab`);
@@ -136,8 +137,8 @@ export function lessonProblems(l, text) {
     if (guesses !== (r.predict ? 1 : 0)) out.push(`band ${band}: a guess needs exactly one step marked guess`);
     if (!r.predict) continue;
     const choose = r.predict.choose ?? [];
-    if (!r.predict.flag === !choose.length) out.push(`band ${band}: a guess is either choices or a flag`);
-    if (r.predict.flag && !r.stage.tools?.tape) out.push(`band ${band}: a flag guess needs the tape`);
+    if (!choose.length) out.push(`band ${band}: a guess needs its choices`);
+    if (r.predict.flag && (!r.stage.tools?.tape || !choose.every(c => FLAG.test(c)))) out.push(`band ${band}: a flag guess needs the tape and flags ('f6')`);
     if (typeof line('ask') !== 'string' || choose.some(c => typeof line(`choices.${c}`) !== 'string')) out.push(`band ${band}: the guess needs its question and choices`);
     if (r.predict.answer && !choose.includes(r.predict.answer)) out.push('the answer must be one of the choices');
     if (r.predict.ranges && choose.some(c => !r.predict.ranges[c])) out.push(`band ${band}: a range for every choice`);

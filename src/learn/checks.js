@@ -23,6 +23,7 @@
      { check: 'travelled', min, level }              the tape measured a drive of at least `min` squares from the start
                                                      (level: the robot never leaned more than `level`° on the way)
      { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
+                                                     (the visit's own line when the hall laid one: `here.finish`)
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
      { check: 'knocked', kind, min, touch, near, strict }
                                                      toys of `kind` were knocked over (at least `min`) and everything
@@ -43,6 +44,11 @@
                                                      whole squares it flew – or, measure 'landing', 'wheels' or
                                                      'flip'); upright: only a landing on its wheels counts (one
                                                      on its side spoils the try)
+     { check: 'braked' }                             on the braking straight he let go at the line and the robot
+                                                     slid to a stop (result: the whole squares from where he let
+                                                     go to where its front stopped); a let-go away from the line,
+                                                     or a drive button pressed again while it slides, spoils the
+                                                     try
    in the lab (Tæknistofan: a look after every physics step – each is
    done when a run of his row ends by itself, not when ■ stops it)
      { check: 'ran', to }                            result: where it went – 'crate' (it pushed a crate
@@ -81,6 +87,7 @@ import { otherSide } from '../workshop/edit.js';
 import { createTape, createStopwatch, stillness, shownSeconds } from '../sim/measure.js';
 import { createTiltMeter } from '../sim/tilt.js';
 import { createJump } from '../sim/jump.js';
+import { createBrake } from '../sim/brake.js';
 import { createWeigher } from '../sim/scale.js';
 import { kindOf } from '../logic/program.js';
 
@@ -351,20 +358,21 @@ Object.assign(CHECKS, {
   },
 
   /**
-   * The stopwatch timed a drive: it started as the robot moved off and stopped as its front crossed the hall's finish
-   * line (LAYOUT.finish) – result = the whole seconds it shows (shownSeconds).
+   * The stopwatch timed a drive: it started as the robot moved off and stopped as its front crossed the finish line –
+   * the one the hall laid for this visit (`here.finish`, a paced line: src/sim/measure.js paceLine), else the hall's
+   * own (LAYOUT.finish) – result = the whole seconds it shows (shownSeconds).
    */
-  timed: () => {
-    const watch = createStopwatch(LAYOUT.finish);
-    let done = false, result = 0;
+  timed: (_, here) => {
+    let watch = null, done = false, result = 0;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return result; },
-      /** A new visit: the stopwatch waits for it to move off. */
-      visit() { if (!done) watch.reset(); },
+      /** A new visit: the stopwatch waits for it to move off (at the line the hall lays for it). */
+      visit() { if (!done) watch = null; },
       /** Done on the step it stops at the line. */
       see(look) {
+        watch ??= createStopwatch(here.finish ?? LAYOUT.finish);
         if (done || watch.see(look) !== 'stop') return;
         done = true;
         result = shownSeconds(watch.seconds(look.tick));
@@ -520,6 +528,26 @@ Object.assign(CHECKS, {
     };
   },
 
+  /**
+   * On the braking straight he let go near the line and the robot slid to a stop: result = the whole squares from where
+   * he let go to where its front stopped (src/sim/brake.js). A let-go away from the line, or pressing again while it
+   * slides, spoils the try (start again: the step begins afresh).
+   */
+  braked: () => {
+    const brake = createBrake(LAYOUT.brake.line);
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get spoilt() { return brake.state === 'spoilt'; },
+      get result() { return brake.squares; },
+      /** A new visit: no run yet. */
+      visit() { if (!done) brake.reset(); },
+      /** Done once a slide is measured. */
+      see(look) { done ||= brake.see(look) === 'measured'; },
+    };
+  },
+
   /** He pressed "start again" in the hall (the robot back at its start, the toys set out for the next try). */
   restarted: () => {
     let done = false;
@@ -588,11 +616,13 @@ Object.assign(CHECKS, {
 export const startsAfresh = spec => spec.check === 'restarted';
 
 /**
- * Make the check a step's `done` describes (see the top).
+ * Make the check a step's `done` describes (see the top). here = what the hall laid out for this visit ({ finish: a
+ * paced finish line, or null }), shared with the lesson (src/learn/engine.js course) – read as it is when needed.
  * @param {{ check: string } & Record<string, any>} spec
+ * @param {{ finish: any }} [here]
  * @returns {Check}
  */
-export function makeCheck(spec) {
+export function makeCheck(spec, here = { finish: null }) {
   if (!Object.hasOwn(CHECKS, spec.check)) throw new Error(`no check called ${spec.check}`);
-  return CHECKS[spec.check](spec);
+  return CHECKS[spec.check](spec, here);
 }

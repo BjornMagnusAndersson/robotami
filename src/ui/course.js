@@ -23,7 +23,9 @@
      happened). A tap on Hannes says the step again.
    - The guess card (one tap, two or three big pictures) comes at the
      start of the step it belongs to; nothing else is awake until he
-     has guessed.
+     has guessed. A flag's card (Málbandið): the flag he taps drops
+     onto the floor of the hall that far ahead, and once it stands the
+     step opens.
    - The lesson bar (top right where Námskort was): Hætta – the one way
      out while it runs: the lesson ends, his own robot is back, he is
      in the workshop with everything open again; nothing is lost and
@@ -120,6 +122,11 @@ const ANIMS = {
   scale: '<path d="M8 112h184"/><rect x="24" y="88" width="80" height="10" rx="3"/><rect x="44" y="56" width="40" height="32" rx="6"/><circle class="f" cx="54" cy="94" r="3"/><circle class="f" cx="74" cy="94" r="3"/><g class="w-pull"><path class="gold thick" d="M64 100v12"/></g><circle cx="152" cy="54" r="30"/><path class="dash" d="M152 84v28"/><g class="w-needle"><path class="gold thick" d="M152 54V30"/></g><circle class="gold f" cx="152" cy="54" r="5"/>',
   // the jump ramp: a short arc that lands near it (Earth) and a long, high one that floats far (the Moon)
   arcs: `<path d="M8 104h184"/><path class="f" d="M8 104l40-24v24Z"/><path class="w-fly w-p0" d="M48 80q16-18 34 24"/><path class="gold w-fly w-p1" d="M48 80q58-74 128 24"/><g transform="translate(70 4) scale(.5)">${ICONS.earth}</g><g transform="translate(164 4) scale(.5)">${ICONS.moon}</g>`,
+  // the braking straight on Earth, Mars and the Moon (a world on each lane): each robot lets go at the dashed line and
+  // slides – a little way on Earth, more than twice as far on Mars; on the Moon it slides into the hall's wall (a burst)
+  // and its gold tape runs on through it to a ghost of the robot: the hall is too small
+  brake: `<path class="dash" d="M40 4v112"/><rect class="f" x="146" y="4" width="6" height="112" rx="2"/>${/** @type {[string, number, number][]} */ ([['earth', 34, 24], ['mars', 72, 60], ['moon', 110, 106]]).map(([key, y, d], i) =>
+    `<g transform="translate(0 ${y - 24}) scale(.42)">${ICONS[key]}</g><path d="M22 ${y}h124"/><path class="gold thick w-tape" d="M40 ${y - 7}h${d}"/><g class="w-slide w-p${i}"><rect x="24" y="${y - 12}" width="16" height="9" rx="3"/><circle class="f" cx="28" cy="${y - 2}" r="2.5"/><circle class="f" cx="36" cy="${y - 2}" r="2.5"/></g>`).join('')}<path class="gold dash w-tape" d="M152 103h18"/><rect class="dash w-tape" x="170" y="98" width="16" height="9" rx="3"/><path class="gold f w-tape" d="M149 88l3 7 7-2-4 6 6 4-7 1 1 7-5-5-5 5 1-7-7-1 6-4-4-6 7 2Z"/>`,
   // two robots jump: the light one turns over in the air and lands on its back; the one with a gold weight low at its
   // back lands on its wheels
   steady: '<path d="M8 108h184"/><g class="w-flip"><rect x="26" y="34" width="40" height="16" rx="5"/><rect x="40" y="18" width="12" height="16" rx="3"/><circle class="f" cx="34" cy="54" r="5"/><circle class="f" cx="58" cy="54" r="5"/></g><g class="w-land"><rect x="126" y="34" width="40" height="16" rx="5"/><rect x="140" y="18" width="12" height="16" rx="3"/><rect class="gold f" x="128" y="26" width="12" height="8" rx="2"/><circle class="f" cx="134" cy="54" r="5"/><circle class="f" cx="158" cy="54" r="5"/></g>',
@@ -153,15 +160,16 @@ const ANIMS = {
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
  * screen also points at a part: pointAtPart(n)); here(): where he is ('shop', 'hall' or 'lab'); go(name, whileCovered):
  * go to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
- * askFlag(done): in the test hall, he puts the flag on the floor (src/scenes/measure.js) – done(squares); hallSpot(name,
- * out): the screen spot of a thing in the test hall ('finish', 'flag') written into out, or null.
+ * plantFlag(squares, landed): in the test hall, the flag he picked drops onto the floor that many squares ahead of the
+ * robot (src/scenes/measure.js plant) – landed() once it stands; hallSpot(name, out): the screen spot of a thing in the
+ * test hall ('finish', 'flag') written into out, or null.
  * Returns { active, hall(), lab(), kit(), measuring(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
- *   cover: (name: string, fn: () => void) => Promise<void>, askFlag: (done: (squares: number) => void) => void,
+ *   cover: (name: string, fn: () => void) => Promise<void>, plantFlag: (squares: number, landed: () => void) => void,
  *   hallSpot: (name: string, out: { x: number, y: number }) => ({ x: number, y: number } | null) }} options
  */
-export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, askFlag, hallSpot }) {
+export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, plantFlag, hallSpot }) {
   /** His progress in the save (read each time: an imported backup replaces the state). */
   const learning = () => game.state.learning;
   const openButton = Object.assign(document.createElement('button'), { id: 'courseOpen', innerHTML: label('course', W.map) });
@@ -364,28 +372,24 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   });
 
   /**
-   * The guess: the card – the question and a big picture button per choice (its band's words and pictures) – or, for a
-   * flag, Hannes asks and points at the flag: where he puts it on the floor is his guess ('f' and the squares to it).
+   * The guess: the card – the question and a big picture button per choice (its band's words and pictures).
    * @param {Lesson} lesson
    */
   function showGuess(lesson) {
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
-    if (predict.flag) {
-      say('tip', lesson.key('ask'), { icon: 'flag', point: '#flagTool' });
-      askFlag(squares => { if (session.lesson === lesson) lesson.choose(`f${squares}`); });
-      return;
-    }
     guessCard.innerHTML = `<h2>${W.guess}</h2><p>${text('ask')}</p><div class="l-choices">${predict.choose.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${text(`choices.${c}`)}</span></button>`).join('')}</div>`;
     guessCard.hidden = false;
   }
 
+  // a tap on a choice is his guess – a flag's first drops onto the floor, and the step opens once it stands
   guessCard.addEventListener('click', e => {
-    const choice = /** @type {HTMLElement} */ (e.target).closest('[data-choice]')?.getAttribute('data-choice');
-    if (!choice || !session.lesson) return;
+    const choice = /** @type {HTMLElement} */ (e.target).closest('[data-choice]')?.getAttribute('data-choice'), lesson = session.lesson;
+    if (!choice || !lesson || lesson.phase !== 'guess') return;
     play('blip');
     guessCard.hidden = true;
-    session.lesson.choose(choice);
+    if (lesson.record.predict.flag) plantFlag(+choice.slice(1), () => { if (session.lesson === lesson) lesson.choose(choice); });
+    else lesson.choose(choice);
   });
 
   /**
@@ -405,7 +409,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
 
   /**
    * The chapter's own card, after its Lokaverk (in the Hvers vegna card's place): a gold medal with the chapter's icon,
-   * "Þú kláraðir kaflann!", its name and what stays his – and Flott.
+   * "Þú kláraðir kaflann!", the card's title (its own, or the chapter's name) and what stays his – and Flott.
    * @param {{ id: string, icon: string }} chapter
    */
   function showChapter(chapter) {
@@ -414,7 +418,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     whyCard.innerHTML = `<svg class="l-anim w-medal" viewBox="0 0 200 120" aria-hidden="true"><circle class="gold w-ring" cx="100" cy="60" r="50"/><circle cx="100" cy="60" r="40"/>
       <g transform="translate(70 30) scale(1.25)">${ICONS[chapter.icon]}</g>${[[26, 22], [174, 22], [20, 96], [180, 96]].map(([x, y], i) =>
         `<g transform="translate(${x - 50} ${y - 28}) scale(.5)"><path class="gold f w-spark w-p${i % 3}" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/></g>`).join('')}</svg>
-      <div class="l-why"><h2>${W.chapterDone}</h2><p class="l-chapter">${c.name}</p><p>${c.card}</p></div>
+      <div class="l-why"><h2>${W.chapterDone}</h2><p class="l-chapter">${c.title ?? c.name}</p><p>${c.card}</p></div>
       <button class="big" data-act="ok">${label('done', W.ok)}</button>`;
     whyCard.hidden = false;
   }
@@ -443,7 +447,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {
       const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
-      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump);
+      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.brake);
     },
     /**
      * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one
@@ -455,7 +459,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
       if (!lesson) return null;
       const { phase, line } = lesson;
       const key = lesson.key(phase === 'done' ? 'done' : phase === 'guess' ? 'ask' : `steps.${line.say}`);
-      const point = phase === 'step' ? line.point ?? null : phase === 'guess' && lesson.record.predict.flag ? '#flagTool' : null;
+      const point = phase === 'step' ? line.point ?? null : null;
       return { level: 'info', key, icon: line?.icon ?? lesson.step?.icon ?? lesson.record.icon, fresh: true, target: where(point) };
     },
   });

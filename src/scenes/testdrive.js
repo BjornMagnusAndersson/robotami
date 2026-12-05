@@ -94,7 +94,10 @@
    lessons he puts them out or away with their kit buttons. While one
    is out it gets the same look every step; the stopwatch's stand is
    solid only while it stands there, and while the stopwatch is out
-   the robot starts at the course's start (start again too).
+   the robot starts at the course's start (start again too). The
+   stopwatch's lesson has its line laid where his robot needs 1, 2 or
+   3 seconds (src/learn/stage.js pacedCourse: a trial run behind the
+   wipe as he comes in).
    The tilt table (Hallaborð, src/sim/tilt.js) is a measuring tool too:
    while it is out it is in the physics world, the robot starts on it
    (start again lays it flat and puts the robot back on it), the tilt
@@ -107,7 +110,8 @@
    (the camera looking up at it until he drives off) or on the scale;
    the drop button lifts the balls and lets go. With the jump tape out
    the robot starts at the jump ramp's run-up. One tool with its own
-   start is out at a time.
+   start is out at a time. The braking lesson's let-go line (only in
+   its lesson) has the lesson's own start: the braking straight.
    The play diary (src/core/diary.js) is told of the squares driven, of
    an arm button held on with the arm as far as it goes, of every grab,
    drop and missed grab, of experiments (the Moon or Mars, the Geysir,
@@ -162,7 +166,7 @@ import { createRng } from '../core/rng.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 import { createLook, standingHeight } from '../learn/look.js';
-import { stageToys } from '../learn/stage.js';
+import { stageToys, pacedCourse } from '../learn/stage.js';
 
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
 const GRAB_DIARY = { grab: 'grab', drop: 'drop', miss: 'grabMiss' };   // the play diary's kind for each thing the claw does
@@ -197,10 +201,13 @@ const IDLE_MOWER = 120;
 const CLIPPING = { ticks: 4, snip: 7 };
 const BEHIND = { back: 12, up: 15 };
 // with a measuring tool setting the way (a measuring lesson, the stopwatch's course): the camera high behind the point
-// it looks at, a little to its right (the crate tower stands on the course's left), and that point is `ahead` units
-// further on than the robot until the robot has gone that far – the floor ahead, the flag, the whole course with the
-// stopwatch in the picture with the robot, clear of the buttons (tried at 1366 × 1024, 1080 × 810 and on phones)
-const MEASURING = { back: 26, up: 25, right: 1, ahead: 10 };
+// it looks at, a little to its right (the crate tower stands on the course's left); that point is `ahead` units further
+// on than the robot until the robot has gone that far, and `left` of the way – so the way runs up the picture's right
+// half, past Hannes's message (top left) to the far flag or a 2-second line up to 30 units ahead – the floor ahead,
+// the flag, the whole course with the stopwatch in the picture with the robot, clear of the buttons (tried at
+// 1180 × 820 and on phones)
+const MEASURING = { back: 29, up: 21, right: 1, ahead: 12, left: 5 };
+const JUMPING = { back: 26, up: 25, right: 1, ahead: 10, left: 0 };   // the same for the jump tape: the ramp is near (chapter 7's view)
 // with the tilt table out: the camera in front of it, looking along the hinge from this far out (+Z), this high, this
 // far towards the open floor (+X) – the table rising on the left, the robot tipping off it to the right
 const TABLE_VIEW = { out: 20, up: 9, right: 3 };
@@ -322,12 +329,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // the measuring tools (src/scenes/measure.js): set out by a lesson, or – once he has them – by their kit buttons
   const tools = createMeasure({
     hall, built, camera, toScreen, calm,
-    ui: createMeasureUI(ui.root, { onTool: key => toggleTool(/** @type {ToolKey} */ (key)), onFlag: (x, y, planted) => tools.flag(x, y, planted) }),
+    ui: createMeasureUI(ui.root, { onTool: key => toggleTool(/** @type {ToolKey} */ (key)) }),
     tower: () => tower,
     onHeld: () => hannes.say('success', 'held', { icon: 'star' }),   // (in a lesson its own lines lead: src/ui/hannes.js)
   });
   let kit = /** @type {Tools} */ ({});                 // the tools he has for free play
-  let stand = null;                                    // the stopwatch's stand in the physics world while it is out
+  let course = hall.finish;                            // the stopwatch's course and line this visit (a lesson may lay its own: pacedCourse)
+  let stand = null;                                    // the stopwatch's stand in the physics world while it is out (at `standsAt`)
+  let standsAt = null;
   /** @type {ReturnType<typeof addTable> | null} */
   let table = null;                                    // the tilt table in the physics world while it is out
   /** @type {ReturnType<typeof addDropTower> | null} */
@@ -338,14 +347,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let scale = null;                                    // the scale in the physics world while it is out
 
   /**
-   * The stopwatch's stand is solid while the stopwatch is out (its fixed shape added to the world or taken away); the
-   * tilt table, the drop tower and the scale are in the world while they are out (the table's and the tower's buttons
-   * show).
+   * The stopwatch's stand is solid while the stopwatch is out, at this visit's line (its fixed shape added to the world,
+   * moved or taken away); the tilt table, the drop tower and the scale are in the world while they are out (the table's
+   * and the tower's buttons show).
    */
   function standing() {
-    const want = tools.isOut('clock');
-    if (want && !stand) stand = w.addStatics(hall.finish.statics);
-    if (!want && stand) { w.remove(stand); stand = null; }
+    const want = tools.isOut('clock') ? course : null;
+    if (stand && standsAt !== want) { w.remove(stand); stand = null; }
+    if (want && !stand) stand = w.addStatics(want.statics);
+    standsAt = want;
     const tilting = tools.isOut('table');
     if (tilting && !table) table = addTable(w, hall.table);
     if (!tilting && table) { table.remove(); table = null; }
@@ -380,19 +390,21 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const way = new Vector3();                           // the way the camera looks ahead along (from where the robot started)
   let ahead = 0;                                       // how far ahead of the robot it looks (units; 0: at the robot)
   let rise = 0;                                        // …and how far above it (units: up the drop tower)
+  let aside = 0;                                       // …and how far to the way's left (units: the measuring way runs up the picture's right half)
 
   /**
    * A measuring tool sets the way (a measuring lesson, or the stopwatch's course): the robot to its start – the
    * course's, when the stopwatch is out – and the camera high behind it, looking ahead over where it will go.
    */
   function measureFromStart() {
-    const at = home(), fx = Math.sin(at.yaw), fz = Math.cos(at.yaw);
+    const at = home(), fx = Math.sin(at.yaw), fz = Math.cos(at.yaw), view = tools.isOut('jump') ? JUMPING : MEASURING;
     if (at !== spawn) reset(at);
     way.set(fx, 0, fz);
-    ahead = MEASURING.ahead;
+    ahead = view.ahead;
     rise = 0;
+    aside = view.left;
     // (from the point it looks at now: the camera glides along with that point to the one ahead of the robot)
-    orbit.place(new Vector3(-fx * MEASURING.back - fz * MEASURING.right, MEASURING.up, -fz * MEASURING.back + fx * MEASURING.right).add(orbit.controls.target));
+    orbit.place(new Vector3(-fx * view.back - fz * view.right, view.up, -fz * view.back + fx * view.right).add(orbit.controls.target));
   }
 
   /**
@@ -416,6 +428,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     way.set(Math.sin(at.yaw), 0, Math.cos(at.yaw));
     ahead = Math.hypot(tx - at.pos[0], tz - at.pos[2]);
     rise = TOWER_VIEW.look;
+    aside = 0;
     orbit.place(new Vector3(tx + TOWER_VIEW.out, TOWER_VIEW.up, tz + TOWER_VIEW.side));
   }
 
@@ -1098,6 +1111,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       const k = Math.min(Math.max(ahead - gone, 0), ahead) / ahead;
       follow.addScaledVector(way, k * ahead);
       follow.y += k * rise;
+      follow.x += k * aside * way.z; follow.z -= k * aside * way.x;   // (to the way's left)
     }
     orbit.follow(follow);
     ui.squares(feats.squares);
@@ -1143,11 +1157,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
      * out where it needs them – every other toy back in its place – its measuring tools set out (the tilt table too), the squares meter
      * starts at 0, and it sees a look after every physics step. Without a lesson, `has` = the measuring tools he has
-     * for free play: a kit button for each, and the ones he put out last time are out again.
+     * for free play: a kit button for each, and the ones he put out last time are out again. A lesson asking for a paced
+     * finish line (the stopwatch's) gets it laid first (pacedCourse: a short trial run behind the wipe).
      * @param {LessonWatch | null} watch
      * @param {Tools} [has]
      */
-    teach(watch, has = {}) {
+    async teach(watch, has = {}) {
+      // a paced line (the stopwatch's lesson): his robot test-driven once, the line laid where it needs the try's seconds
+      course = await pacedCourse(watch, built, courseStart).catch(e => { RA.report('RA-F03', 'trial run', e); return null; }) ?? hall.finish;
+      watch?.course(course === hall.finish ? null : course);
       lesson = watch;
       grab.letGo();
       if (watch) { noteSquares(); feats.reset(); state.noted = 0; }   // a lesson's visit measures from 0 (its check counts the same way)
@@ -1155,7 +1173,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       staged = watch ? stageToys(watch.toys, built, lessonStart ?? spawn, hall.toys, standingHeight) : [];
       toys.tidy(staged);
       kit = watch ? {} : has;
-      tools.set(watch ? watch.tools : Object.fromEntries(KIT.map(k => [k, k === 'clock' ? (kept.clock ? kit.clock : null) : !!kit[k] && kept[k]])), !!watch);
+      tools.set(watch ? watch.tools : Object.fromEntries(KIT.map(k => [k, k === 'clock' ? (kept.clock ? kit.clock : null) : !!kit[k] && kept[k]])), !!watch, course);
       tools.ui.kit(kit);
       for (const key of KIT) tools.ui.on(key, tools.isOut(key));
       standing();
@@ -1168,8 +1186,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       else if (lessonStart) reset(lessonStart);                        // the lesson's own start (the bowling lane)
     },
 
-    /** The lesson asks where he thinks the robot will stop: the flag (src/scenes/measure.js askFlag). */
-    askFlag: done => tools.askFlag(done),
+    /**
+     * His guess was a flag `squares` ahead: it drops onto the floor there, ahead of the robot's start (src/scenes/measure.js
+     * plant) – landed() once it stands.
+     * @param {number} squares
+     * @param {() => void} landed
+     */
+    plantFlag: (squares, landed) => tools.plant(squares, home().yaw, landed),
     /** Where Hannes points in the hall (see onScreen). */
     onScreen,
     /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs, the claws' aim marks). */
