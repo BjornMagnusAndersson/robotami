@@ -17,18 +17,20 @@
              it head on, a flipper held up as a shield
      grab    (grab, lift and drag) lower the arm, open the claw (its
              tell), come at it so the claw's mouth meets it, close;
-             once held, lift a little and drive it to the edge
-     flip    lower the flipper plate (its tell) and drive under it,
-             then snap the plate up; again after it has re-armed
+             once held, lift a little, swing it round until the edge
+             is beyond it and drive it there
+     flip    lower the flipper plate (its tell: a ramp in front) and
+             drive under it, snap the plate up once it is on it and
+             push on behind the plate; again after it has re-armed
      spin    (hit and run) the spinner on: a glancing pass at its
-             side, back off when it hits, and again
-     dash    (boost slam) line up a few units away, back up a little
+             side; after a hit back off – if there is room behind and
+             it isn't coming on – and again
+     dash    (boost slam) line it up from afar, back up a little
              (its tell), then boost and ram it
    The words he may see for each are in src/text/is.js (T.fight.
    tactics). Every tactic needs driven wheels except guard (a robot
-   that can't drive still turns its best side) – and a robot with no
-   wheels at all just stands; the brain's reflexes (src/arena/
-   brain.js) come before any of these.
+   that can't drive still turns its best side); the brain's reflexes
+   (src/arena/brain.js) come before any of these.
    --------------------------------------------------------------- */
 
 import { TOP } from './ring.js';
