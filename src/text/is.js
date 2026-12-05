@@ -455,6 +455,7 @@ export const T = {
     chapters: {
       smidjan: { name: 'Smiðjan', intro: 'Smiðir byrja á verkstæðinu!' }, // CHECK  "the workshop" · "builders start in the workshop!"
       stofan: { name: 'Rannsóknastofan', intro: 'Vísindafólk mælir allt!' }, // CHECK  "the lab" · "scientists measure everything!"
+      keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
     start: 'Byrja',                                 // CHECK  the station card's button
@@ -604,6 +605,67 @@ export const T = {
       done: 'Bókin geymir spána þína!',              // CHECK  "the book keeps your guess!"
       why: ['Fyrst spáum við, svo prófum við.', 'Bókin man hvað við lærðum.'], // CHECK
       word: 'tilgáta',                              // CHECK  "a hypothesis"
+    },
+    'c1-crash': {
+      title: 'Fyrsti skellurinn',                    // CHECK  "the first crash"
+      hook: 'Keyrðu beint á fremstu keiluna!',       // CHECK  "drive straight at the front pin!" (he starts at the head of the lane)
+      ask: 'Fellur bara ein keila – eða margar?',    // CHECK  "does just one pin fall – or many?"
+      choices: { n1: 'Bara ein', n9: 'Margar' },     // CHECK  "just one" · "many"
+      steps: { drive: 'Keyrðu á keilurnar!' },       // CHECK  "drive into the pins!"
+      done: 'Keilur fella aðrar keilur!',            // CHECK  "pins knock down other pins!"
+      why: ['Vélmennið gefur keilunni hreyfinguna sína.', 'Keilan fellir svo næstu keilur.'], // CHECK  "the robot gives the pin its motion" · "the pin then knocks the next pins"
+      word: 'árekstur',                             // CHECK  "a collision"
+      b2: {                                         // band 2: a count
+        ask: 'Hvað falla margar keilur?',            // CHECK  "how many pins fall?"
+        choices: { n3: 'Fáar', n6: 'Um sex', n10: 'Allar tíu' }, // CHECK  "few" · "about six" · "all ten"
+      },
+    },
+    'c1-rolls': {
+      title: 'Mörg köst',                            // CHECK  "many rolls"
+      hook: 'Köstum þrisvar á keilurnar!',           // CHECK  "let's roll at the pins three times!"
+      ask: 'Falla jafn margar í hvert sinn?',        // CHECK  "do as many fall each time?"
+      choices: { same: 'Já, jafn margar', differ: 'Nei, misjafnt' }, // CHECK  "yes, as many" · "no, it varies"
+      steps: {
+        roll1: 'Fyrsta kast! Miðaðu og keyrðu!',     // CHECK  "first roll! aim and drive!" (from the pad: he turns to aim himself)
+        again: 'Aftur á byrjunarreit – næsta kast!', // CHECK  "back to the start – next roll!" (Hannes points at the start-again button; the pins stand up again)
+        roll2: 'Annað kast – keyrðu á keilurnar!',   // CHECK  "second roll – drive into the pins!"
+        roll3: 'Þriðja kast – keyrðu á keilurnar!',  // CHECK  "third roll – …"
+        roll4: 'Fjórða kast – keyrðu á keilurnar!',  // CHECK  "fourth roll – …" (band 2)
+        roll5: 'Fimmta kast – keyrðu á keilurnar!',  // CHECK  "fifth roll – …" (band 2)
+      },
+      done: 'Mörg köst segja meira en eitt!',        // CHECK  "many rolls tell more than one!"
+      why: ['Eitt kast getur verið heppni.', 'Mörg köst segja okkur meira.'], // CHECK
+      word: 'heppni',                               // CHECK  "luck"
+      b2: { hook: 'Köstum fimm sinnum á keilurnar!' }, // CHECK  "let's roll at the pins five times!"
+    },
+    'c1-domino': {
+      title: 'Dómínóbilið',                          // CHECK  "the domino gap"
+      hook: 'Ég raðaði kubbum. Bilin stækka!',       // CHECK  "I set up blocks. the gaps grow!" (a row of dominoes, each gap longer)
+      ask: 'Falla allir kubbarnir?',                 // CHECK  "do all the blocks fall?"
+      choices: { n6: 'Allir', n3: 'Bara sumir' },    // CHECK  "all" · "only some"
+      steps: {
+        down: 'Lækkaðu arminn – bara smá!',         // CHECK  "lower the arm – just a little!" (the claw at the dominoes' height: the drive creeps)
+        push: 'Keyrðu hægt á fyrsta kubbinn!',      // CHECK  "drive slowly at the first block!"
+        near: 'Vélmennið ýtti of langt. Byrjum aftur!', // CHECK  "the robot pushed too far. let's start again!" (it reached a domino the chain hadn't)
+      },
+      done: 'Of langt bil – keðjan slitnaði!',       // CHECK  "too long a gap – the chain broke!"
+      why: ['Hver kubbur verður að ná þeim næsta.', 'Ef bilið er of langt slitnar keðjan.'], // CHECK  "each block must reach the next" · "if the gap is too long the chain breaks"
+      word: 'keðjuverkun',                          // CHECK  "a chain reaction"
+      b2: {                                         // band 2: a count
+        ask: 'Hvað falla margir kubbar?',            // CHECK  "how many blocks fall?"
+        choices: { n2: 'Tveir', n4: 'Fjórir', n6: 'Allir sex' }, // CHECK  "two" · "four" · "all six"
+      },
+    },
+    'c1-bowler': {
+      title: 'Keilarinn',                            // CHECK  "the bowler"
+      hook: 'Láttu boltann fella keilurnar!',        // CHECK  "let the ball knock the pins down!" (not the robot)
+      steps: {
+        push: 'Ýttu boltanum og stoppaðu svo!',     // CHECK  "push the ball, then stop!"
+        near: 'Of langt! Stoppaðu fyrr – byrjum aftur.', // CHECK  "too far! stop sooner – let's start again." (the robot reached the pins: that try doesn't count)
+      },
+      done: 'Boltinn bar hreyfinguna áfram!',        // CHECK  "the ball carried the motion on!"
+      why: ['Boltinn ber hreyfinguna áfram.', 'Vélmennið ýtir – boltinn fellir.'], // CHECK  "the ball carries the motion on" · "the robot pushes – the ball knocks down"
+      word: 'skriðþungi',                           // CHECK  "momentum"
     },
   },
 
@@ -845,6 +907,9 @@ export const T = {
       lifter: { name: 'Kló grípur þvert', about: 'smíði', lesson: 'servó, armur og kló saman lyfta hlutum', then: '', ask: ['„Hvernig tókst þú keiluna upp?“', 'Ef hann segir að klóin þurfi að grípa þvert hefur hann skilið það.'] }, // CHECK
       measure: { name: 'Mæling', about: 'mælingar', lesson: 'mæling er að telja jafnar einingar, reiti eða sekúndur', then: '', ask: ['„Hvernig veistu hvað þú keyrðir langt?“', 'Ef hann segir að hann hafi talið reitina hefur hann skilið það.'] }, // CHECK
       predict: { name: 'Spá fyrst, prófa svo', about: 'tilraunir', lesson: 'vísindafólk spáir fyrst og ber spána saman við það sem gerðist', then: '', ask: ['„Hvað spáðir þú – og hvað gerðist?“', 'Spyrjið hann hvort spáin hafi verið nálægt; óvænt útkoma er líka góð.'] }, // CHECK
+      momentum: { name: 'Hreyfing berst áfram', about: 'eðlisfræði', lesson: 'hlutur á ferð gefur því sem hann rekst á hreyfinguna sína', then: '', ask: ['„Af hverju féllu keilur sem vélmennið snerti ekki?“', 'Ef hann segir að ein keila felli aðrar hefur hann skilið það.'] }, // CHECK
+      tries: { name: 'Mörg köst segja meira', about: 'tilraunir', lesson: 'eitt kast getur verið heppni, mörg köst segja meira', then: '', ask: ['„Felldir þú jafn margar keilur í hvert sinn?“', 'Ef hann segir að köstin hafi verið misjöfn og að fleiri köst segi meira hefur hann skilið það.'] }, // CHECK
+      chain: { name: 'Keðjuverkun', about: 'eðlisfræði', lesson: 'í keðju verður hver kubbur að ná þeim næsta', then: '', ask: ['„Af hverju hættu kubbarnir að detta?“', 'Ef hann bendir á of langt bil milli kubba hefur hann skilið það.'] }, // CHECK
       design: { name: 'Eigið vélmenni', about: 'smíði', lesson: 'hann getur sett það sem hann kann saman í eigið vélmenni', then: '', ask: ['„Hvað getur vélmennið þitt gert?“', 'Leyfðu honum að sýna þér það í prófunarsalnum.'] }, // CHECK
       powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
     },

@@ -5,11 +5,12 @@
    line drawings in the hologram's style on a 100 × 80 grid, so he
    needs no reading to tell them apart.
    - A named choice has its own drawing (PICTURES: an arm straight out
-     or on the side; a robot standing or tipped over).
+     or on the side; a robot standing or tipped over; tries that knock
+     the same each time or not).
    - A numbered choice ('n3') – or a flag's guess ('f7': that many
      squares from the robot to the flag) – shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
-     pins) – a guess drawn as outlines, what happened filled in, so
+     pins, dominoes) – a guess drawn as outlines, what happened filled in, so
      the two lie side by side like picture bars (LEARNING P3: robot
      first, then pictures, the number last and small).
    --------------------------------------------------------------- */
@@ -20,21 +21,25 @@ const CAR = '<rect x="14" y="44" width="40" height="16" rx="5"/><circle class="f
 /**
  * The named choices: out – a servo with its arm straight out of the top ring; side – the arm on the ring on its side;
  * stays – a robot holding a crate up on a long arm, standing; tips – the robot lying on its side, its wheels in the
- * air, the crate on the floor. None of them hints at the answer.
+ * air, the crate on the floor; same – three bars of pins the same height; differ – three bars of different heights.
+ * None of them hints at the answer.
  */
 const PICTURES = {
   out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
   side: `${SERVO}<rect class="gold f" x="72" y="20" width="8" height="34" rx="3" transform="rotate(30 76 53)"/>`,
   stays: `${CAR}<path class="gold" d="M44 37L80 18"/><rect class="gold" x="74" y="6" width="14" height="14" rx="2"/><path d="M4 71h92"/>`,
+  same: '<path d="M8 71h84"/><rect class="gold" x="18" y="30" width="14" height="41" rx="2"/><rect class="gold" x="43" y="30" width="14" height="41" rx="2"/><rect class="gold" x="68" y="30" width="14" height="41" rx="2"/><path class="dash" d="M10 26h80"/>',
+  differ: '<path d="M8 71h84"/><rect class="gold" x="18" y="40" width="14" height="31" rx="2"/><rect class="gold" x="43" y="14" width="14" height="57" rx="2"/><rect class="gold" x="68" y="52" width="14" height="19" rx="2"/>',
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
 };
 
-/** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin. */
+/** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino. */
 const THINGS = {
   battery: '<rect x="1" y="3" width="12" height="15" rx="2"/><path d="M5 1h4"/><path class="f" d="M8 6l-3 5h3l-1 4 3-5H7Z"/>',
   square: '<rect x="1" y="3" width="12" height="12" rx="1"/>',
   clock: '<circle cx="7" cy="9" r="6"/><path d="M7 9V5M7 9l3 2"/>',
   pin: '<path d="M7 1.5a2 2 0 0 1 1.6 3.2c-.6.9-.2 2.3.6 4.3s1.3 6.5-2.2 7.5c-3.5-1-3-5.5-2.2-7.5s1.2-3.4.6-4.3A2 2 0 0 1 7 1.5Z"/>',
+  domino: '<rect x="3.5" y="1.5" width="7" height="15" rx="1.5"/><circle class="f" cx="7" cy="6" r="1"/><circle class="f" cx="7" cy="12" r="1"/>',
 };
 const ROW = 6, CAP = 18;                 // things in a row; at most this many drawn (the number stays beside them)
 
@@ -67,5 +72,18 @@ export const choicePicture = (predict, choice) => PICTURES[choice] ?? things(pre
  */
 export const resultPicture = (predict, result) => (typeof result === 'number' ? things(predict.pictures, result, true) : PICTURES[result] ?? '');
 
-/** A whole <svg> for a picture made by choicePicture or resultPicture (styled by .l-pic in course.css). @param {string} inside */
+/**
+ * His tries as picture bars (a lesson's tally, src/learn/engine.js): a gold bar per try, as tall as what it measured
+ * (pins: ten fill it), its number under it – the first chart of his own (LEARNING P15).
+ * @param {number[]} counts
+ */
+export function tallyPicture(counts) {
+  const most = Math.max(10, ...counts), w = 100 / counts.length;
+  return `<path d="M2 62h96"/>${counts.map((n, i) => {
+    const h = 56 * n / most, x = i * w + w / 2;
+    return `<rect class="gold solid" x="${x - 6}" y="${62 - h}" width="12" height="${h}" rx="2"/><text x="${x}" y="78" class="num">${n}</text>`;
+  }).join('')}`;
+}
+
+/** A whole <svg> for a picture made by choicePicture, resultPicture or tallyPicture (styled by .l-pic in course.css). @param {string} inside */
 export const pictureSvg = inside => `<svg class="l-pic" viewBox="0 0 100 80" aria-hidden="true">${inside}</svg>`;

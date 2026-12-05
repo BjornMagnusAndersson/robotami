@@ -83,6 +83,13 @@ const ANIMS = {
   clock: `<circle cx="62" cy="60" r="44"/><g class="w-hand"><path class="gold thick" d="M62 60V24"/></g><circle class="gold f" cx="62" cy="60" r="5"/>${[0, 1, 2].map(i => `<rect class="w-t${i}" x="${128 + i * 22}" y="48" width="18" height="18" rx="2"/>`).join('')}`,
   // a notebook page: a pencil mark for the guess, then a bar grows up to it
   page: '<rect x="40" y="10" width="120" height="100" rx="6"/><path d="M100 10v100"/><path class="gold dash" d="M110 50h40"/><rect class="w-bar gold" x="120" y="50" width="18" height="52" rx="2"/><path class="gold" d="M60 40l20-14M56 60h28M56 74h28"/>',
+  // a robot drives at a row of pins: a gold arc hops robot → pin → pin, each pin toppling as the arc reaches it
+  hop: `<path d="M8 104h184"/><rect x="12" y="72" width="36" height="22" rx="5"/><circle class="f" cx="21" cy="98" r="5"/><circle class="f" cx="39" cy="98" r="5"/>${[0, 1, 2].map(i =>
+    `<rect class="w-pin w-p${i}" x="${88 + i * 36}" y="58" width="12" height="46" rx="6"/><path class="gold w-arc w-p${i}" d="M${52 + i * 36} 56q19 -28 38 0"/>`).join('')}`,
+  // three tries as bars that grow to different heights: one try alone could be any of them
+  tries: `<path d="M20 108h160"/>${[[40, 40], [88, 78], [136, 24]].map(([x, h], i) => `<rect class="gold w-bar w-p${i}" x="${x}" y="${108 - h}" width="24" height="${h}" rx="2"/>`).join('')}`,
+  // a row of dominoes: the first three topple onto each other, the fourth stands past a gap too long to reach (a gold ✕)
+  domino: `<path d="M8 104h184"/>${[20, 50, 80, 146, 176].map((x, i) => `<rect class="${i < 3 ? `w-fall w-p${i}` : ''}" x="${x}" y="56" width="10" height="48" rx="2"/>`).join('')}<path class="gold thick w-gap" d="M133 80l10 10M143 80l-10 10"/>`,
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
@@ -162,7 +169,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
         return `<div class="c-chapter"><b>${W.chapters[c.id].name}</b><small>${W.chapters[c.id].intro}</small></div>
           <div class="c-line">${c.lessons.map((l, i) => {
             const last = i === c.lessons.length - 1, cls = [done(l.id) && 'done', l === next && 'next', l.id === picked && 'picked', last && 'final'].filter(Boolean).join(' ');
-            return `<button class="c-station ${cls}" data-lesson="${l.id}" aria-label="${W[l.id].title}">${iconSvg(l.icon)}<span>${c.letter}${i + 1}</span>${done(l.id) ? `<i>${iconSvg('done')}</i>` : ''}</button>`;
+            return `<button class="c-station ${cls}" data-lesson="${l.id}" aria-label="${W[l.id].title}">${iconSvg(l.icon)}<span>${c.letter}${c.first + i}</span>${done(l.id) ? `<i>${iconSvg('done')}</i>` : ''}</button>`;
           }).join('')}</div>`;
       }).join('')
       + (picked ? card(picked) : `<p class="c-pick">${iconSvg('up')}</p>`);
@@ -326,7 +333,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    * @param {Lesson | null} played
    */
   function showWhy(l, played) {
-    const w = W[l.id], page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }) : '';
+    const w = W[l.id], page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally) : '';
     whyCard.innerHTML = `<svg class="l-anim w-${l.why.anim}" viewBox="0 0 200 120" aria-hidden="true">${ANIMS[l.why.anim]}</svg>
       <div class="l-why"><h2>${W.why}</h2><p>${w.why[0]}</p><p>${w.why[1]}</p>${page}
       <p class="l-word"><small>${W.word}</small><b>${w.word}</b></p></div>

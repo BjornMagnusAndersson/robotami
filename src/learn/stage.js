@@ -9,9 +9,9 @@
    - the toys: a lesson moves a few of the hall's own toys (the last of
      their kind, so the bowling pins stay a triangle) to where the
      lesson needs them – under the robot's claw, a few squares ahead of
-     it, or a spot in the hall. "Where the claw comes down" is worked
-     out from the robot itself (toolSpot), so a crate is in reach of
-     whatever arm he built.
+     it, a little in front of its nose, or a spot in the hall. "Where
+     the claw comes down" is worked out from the robot itself
+     (toolSpot), so a crate is in reach of whatever arm he built.
    Plain data and sums: tested in Node.
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
@@ -19,6 +19,7 @@ import { starterRobot } from '../parts/starter.js';
 import { hanging, upAndDown } from '../sim/limbs.js';
 import { toolsOf } from '../sim/grab.js';
 import { reachBelow } from '../sim/robot.js';
+import { frontOf } from '../sim/measure.js';
 
 /** A copy of the starter robot changed by fn(data), under a lesson robot's id (never saved: lent, see the top). */
 function fromStarter(id, fn) {
@@ -100,13 +101,20 @@ export function toolSpot(built, height) {
   return null;
 }
 
+/** The middle of a built robot's nose on the floor, { x, z } in its own frame (src/sim/measure.js frontOf). @param {Built} built */
+function noseOf(built) {
+  const main = built.bodies[0].frame.elements;
+  return { x: main[12], z: main[14] + frontOf(built).ahead };
+}
+
 /**
  * Where a lesson's toys go in the hall: for each entry of the stage's `toys` – { kind, at: 'tool', height, ahead }
- * (where the robot's tool comes down to `height`, `ahead` units further forward) or { kind, at: [x, z] } (a spot in
- * the hall) – the hall toy it moves (the last of that kind in `layout`, then the one before …) and its place.
+ * (where the robot's tool comes down to `height`, `ahead` units further forward), { kind, at: 'front', ahead } (`ahead`
+ * units in front of the middle of the robot's nose, on the floor) or { kind, at: [x, z] } (a spot in the hall) – the
+ * hall toy it moves (the last of that kind in `layout`, then the one before …) and its place.
  * spawn = where the robot starts ({ pos, yaw }). An entry that can't be placed (no tool) is left out.
  * Returns [{ i, pos: [x, y, z], yaw }].
- * @param {{ kind: string, at: 'tool' | number[], height?: number, ahead?: number }[]} toys
+ * @param {LessonToy[]} toys
  * @param {Built} built
  * @param {{ pos: number[], yaw: number }} spawn
  * @param {{ kind: string, pos: number[] }[]} layout
@@ -118,8 +126,8 @@ export function stageToys(toys, built, spawn, layout, standing) {
     const i = layout.findLastIndex((t, k) => t.kind === want.kind && !used.has(k));
     if (i < 0) continue;
     let x, z;
-    if (want.at === 'tool') {
-      const spot = toolSpot(built, want.height ?? 2);
+    if (want.at === 'tool' || want.at === 'front') {
+      const spot = want.at === 'tool' ? toolSpot(built, want.height ?? 2) : noseOf(built);
       if (!spot) continue;
       const p = new Vector3(spot.x, 0, spot.z + (want.ahead ?? 0)).applyMatrix4(turn);
       x = spawn.pos[0] + p.x; z = spawn.pos[2] + p.z;
