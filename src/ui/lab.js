@@ -250,9 +250,9 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
 
   /** A held block: open the place it would go (none for a new block on a full row); off the row, a row block turns red (the bin). */
   function regap() {
-    const lifted = press.from === 'row' ? press.at : -1;
-    const at = press.from === 'box' && blocks.length >= memory ? -1 : placeAt(press.fx, press.fy, lifted);
-    press.ghost.classList.toggle('lb-out', press.from === 'row' && placeAt(press.fx, press.fy, lifted) < 0);
+    const lifted = press.from === 'row' ? press.at : -1, near = placeAt(press.fx, press.fy, lifted);
+    const at = press.from === 'box' && blocks.length >= memory ? -1 : near;
+    press.ghost.classList.toggle('lb-out', press.from === 'row' && near < 0);
     if (at !== press.gap) { press.gap = at; draw(at, lifted); }
   }
 

@@ -5,7 +5,9 @@
    src/logic/program.js) – "predict, then test" (D-106).
    He lays blocks in a row; ▶ runs them through the block runner
    (src/logic/run.js) on the physics steps, from where the robot
-   stands now. While it runs, the block that runs is lit, ■ stops it,
+   stands now – as many as its brain remembers (memoryOf: a longer
+   row, kept from a bigger brain, runs its first ones and Hannes says
+   the brain remembers no more; so does a block added to a full row). While it runs, the block that runs is lit, ■ stops it,
    and a gold trail of light grows on the floor behind the robot (the
    last run's trail stays, faint, to compare). A say block shows a
    speech bubble over the robot.
