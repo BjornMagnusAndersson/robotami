@@ -11,6 +11,8 @@
    The places: title → "Byrja" → the opening show (the bay assembles
    his robot; a tap skips it) → the shop → "Prófa" → the test hall
    (built the first time it is opened) → "Verkstæði" → the shop …
+   "Forrita" → the lab (Tæknistofan, also built on first use: his
+   robot on a grid of squares and his program of blocks, D-106).
    A wipe covers the screen while the place changes. Each place keeps
    its scene and its camera; only one picture pipeline exists at a time
    (see gfx/pipeline.js: the screen-sized effect pictures are big).
@@ -29,6 +31,10 @@ import { setMotionCalm } from './gfx/motion.js';
 import { createShop } from './scenes/shop.js';
 import { createHall } from './scenes/hall.js';
 import { createTestDrive } from './scenes/testdrive.js';
+import { createLab } from './scenes/lab.js';
+import { createLabRun } from './scenes/labrun.js';
+import { cleanProgram } from './logic/program.js';
+import { iconSvg } from './ui/icons.js';
 import { createBench } from './workshop/bench.js';
 import { setupMenu } from './ui/menu.js';
 import { play, unlock } from './core/sound.js';
@@ -50,6 +56,7 @@ import { begun } from './learn/course.js';
 import { createGarage } from './ui/garage.js';
 import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
+import { endToy } from './ui/toy.js';
 import { createPictures } from './workshop/pictures.js';
 import { padReady, freshId } from './workshop/garage.js';
 import { lend } from './workshop/edit.js';
@@ -114,6 +121,7 @@ const $ = id => document.getElementById(id);
 const LOOK = {
   shop: { rays: 0xffd9a8, shafts: 0.5, bloom: 0.8, ssr: 0.6 },
   hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
+  lab: { rays: 0x9fd8ff, shafts: 0, bloom: 0.6, ssr: 0.8 },
 };
 
 // the start note, first of all (core/start.js): if the last start was cut off, this logs where (RA-A08)
@@ -172,6 +180,7 @@ async function boot() {
     RA.report('RA-G01', '', e);
     $('status').textContent = T.noGraphics;
     $('warmth').hidden = true;
+    endToy();                                         // (Hannes's orb on the title flies off: ui/toy.js, started by early.js)
     document.body.classList.add('failed');
     start.done();
     RA.started();
@@ -217,7 +226,7 @@ async function boot() {
   const built = bench.show();
   // (later: what shows in a place later and is made ready with it, see newPipeline – in the shop the assembly show's
   // bolts and sparks, the robot's lights until their part has arrived, its cables and port markers during the show)
-  /** @type {{ shop: Place, hall?: Place }} */
+  /** @type {{ shop: Place, hall?: HallPlace, lab?: Place }} */
   const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later()], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   places.shop.orbit.onPhone(onPhone());                // on a phone the camera may back away further (B-049)
   let here = places.shop, moving = false;
@@ -276,6 +285,7 @@ async function boot() {
     busy: () => shop.assembling || delivery.busy || !!here.drive?.busy,
     explain: () => {
       if (course.active) return course.explain();
+      if (here === places.lab) return { level: 'info', key: 'labTip', icon: 'robot' };
       if (here !== places.shop) return { level: 'info', key: 'driveTip', icon: 'wheel' };
       if (modes.now === 'build') return build.explain();
       if (modes.now === 'wires') return wiring.explain();
@@ -332,6 +342,7 @@ async function boot() {
       renderer.setSize(innerWidth, innerHeight);
       for (const place of Object.values(places)) place?.orbit.onPhone(onPhone());
       places.hall?.orbit.makeRoom(0, cssNumber('--hall-room'));
+      places.lab?.orbit.makeRoom(0, cssNumber('--lab-room'), cssNumber('--lab-left'));
     }, 150);
   });
 
@@ -349,10 +360,49 @@ async function boot() {
       orbit.onPhone(onPhone());
       orbit.makeRoom(0, cssNumber('--hall-room'));       // on a phone the drive buttons cover the bottom: the robot is lifted above them
       // (later: what shows in the hall later and is made ready with it – an overload's sparks, the test drive's servo rings)
-      const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null, later: () => [...hall.hidden, ...(place.drive?.later() ?? [])] };
+      const place = {
+        ...hall, look: LOOK.hall, orbit, physics, drive: null, later: () => [...hall.hidden, ...(place.drive?.later() ?? [])],
+        /** A test drive with robotData (his robot, or it with a part lent to it). */
+        start(robotData) {
+          /** True while part id is still kept back from him (a gift he hasn't opened, a chapter he hasn't begun). */
+          const locked = id => keptBack(game.state.gifts.opened, begun(game.state.learning), id);
+          return createTestDrive({
+            hall, physics, robotData, hannes, camera, orbit, onBack: () => go('shop'), calm, locked,
+            garden, onLend: () => lendMower(place), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring,
+          });
+        },
+      };
       await freshDrive(place);
       return place;
     } catch (e) { RA.report('RA-G03', 'hall', e); return null; }
+  }
+
+  /**
+   * Build the lab, his robot there and its physics (the first time he presses "Forrita"). Returns the place, or null if
+   * it can't open (RA-F01 or RA-G03 is logged).
+   */
+  async function openLab() {
+    const physics = await loadPhysics();
+    if (!physics) return null;
+    try {
+      const lab = await inTurn(() => createLab(renderer));
+      rooms.push(lab.relight);
+      const orbit = createOrbit(camera, renderer.domElement, lab.view);
+      orbit.onPhone(onPhone());
+      orbit.makeRoom(0, cssNumber('--lab-room'), cssNumber('--lab-left'));   // the blocks cover the left and the bottom: the grid sits in what is left
+      const programs = game.state.lab.programs;
+      const place = {
+        ...lab, look: LOOK.lab, orbit, physics, drive: null, later: () => lab.hidden,
+        /** A lab session with robotData (his robot) and the program he made for it last time. */
+        start: robotData => createLabRun({
+          lab, physics, robotData, program: cleanProgram(programs[robotData.id]), hannes, camera, orbit, onBack: () => go('shop'),
+          /** He changed his program: keep it with his robot's id, and save. */
+          onProgram(blocks) { programs[robotData.id] = blocks; game.persist(); },
+        }),
+      };
+      await freshDrive(place);
+      return place;
+    } catch (e) { RA.report('RA-G03', 'lab', e); return null; }
   }
 
   // the garden's stars in the save: the most he has earned (src/sim/garden.js)
@@ -368,20 +418,15 @@ async function boot() {
   };
 
   /**
-   * Give the hall a test drive with his robot as it is now (or with robotData: his robot with a part lent to it). A
-   * drive made for an older version of the robot (he has painted it since, or it was a lent one) is ended first, so
-   * the hall always shows the robot he sees in the workshop.
+   * Give a place with physics (the hall, the lab) a session with his robot as it is now (or with robotData: his robot
+   * with a part lent to it). One made for an older version of the robot (he has painted it since, or it was a lent one)
+   * is ended first, so the place always shows the robot he sees in the workshop.
    */
-  async function freshDrive(hall, robotData = bench.robot) {
-    if (hall.drive?.robotData === robotData) return;
-    hall.drive?.dispose();
-    hall.drive = null;                       // no frames for the old drive while the new one is made
-    /** True while part id is still kept back from him (a gift he hasn't opened, a chapter he hasn't begun). */
-    const locked = id => keptBack(game.state.gifts.opened, begun(game.state.learning), id);
-    hall.drive = await createTestDrive({
-      hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked,
-      garden, onLend: () => lendMower(hall), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring,
-    });
+  async function freshDrive(place, robotData = bench.robot) {
+    if (place.drive?.robotData === robotData) return;
+    place.drive?.dispose();
+    place.drive = null;                      // no frames for the old session while the new one is made
+    place.drive = await place.start(robotData);
   }
 
   /**
@@ -419,7 +464,7 @@ async function boot() {
     await veil(true, T.placeNames[name]);
     modes.close();                           // leaving the shop: painting, building, wiring or the garage closes
     whileCovered?.();                        // (after it: a lesson may open the screen its step needs)
-    places[name] ??= await openHall();
+    places[name] ??= await (name === 'lab' ? openLab() : openHall());
     const next = places[name];
     if (next?.physics) await freshDrive(next);
     if (next) {
@@ -431,7 +476,7 @@ async function boot() {
       await newPipeline(veilAt);
       document.body.dataset.place = name;
       placeMusic(name);
-      here.drive?.teach(course.hall(), course.kit());   // a lesson watches the hall (or nothing does: the measuring tools he has)
+      if (here === places.hall) places.hall.drive.teach(course.hall(), course.kit());   // a lesson watches the hall (or nothing does: the measuring tools he has)
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');
@@ -585,6 +630,7 @@ async function boot() {
   start.done();
   $('status').textContent = '';
   $('warmth').hidden = true;
+  endToy();
   $('start').hidden = false;
   $('start').addEventListener('click', () => {
     $('title').classList.add('gone');
@@ -599,6 +645,11 @@ async function boot() {
     intro.play();
   });
   $('skip').addEventListener('pointerdown', () => intro.skip());
+  // Forrita: to the lab – its button on the right above the garage's (asleep in a lesson: src/ui/asleep.js)
+  const labButton = Object.assign(document.createElement('button'), { id: 'labOpen', innerHTML: `${iconSvg('blocks')}<span>${T.lab.open}</span>` });
+  labButton.dataset.allow = 'lab';
+  $('test').before(labButton);
+  labButton.addEventListener('click', () => go('lab'));
   // Prófa: to the hall (no warning that it would tip: tipping over there is the funny lesson)
   $('test').addEventListener('click', () => {
     hannes.did('pressTest');

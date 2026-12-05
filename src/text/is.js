@@ -150,10 +150,22 @@ export const T = {
     wishSolar: 'Geturðu keyrt á sólarorku?',          // CHECK  "can you drive on solar power?" (a solar cell its only power, three squares)
     wishCarry: 'Geturðu borið keilu þrjá reiti?',      // CHECK  "can you carry a pin three squares?"
     wishDone: 'Vá! Óskin mín rættist! Takk!',         // CHECK  "wow! my wish came true! thanks!" (today's wish done; also a tap on the star after)
+    // the lab (src/scenes/labrun.js): his program of blocks and his guess (the flag)
+    labTip: 'Raðaðu kubbum og ýttu á ▶!',             // CHECK  "line up blocks and press ▶!" (the first times in the lab; points at the blocks)
+    labEmpty: 'Dragðu fyrst kubb í röðina!',          // CHECK  "first drag a block into the row!" (▶ with an empty row)
+    labPick: 'Hvar stoppar hann? Pikkaðu á reit!',    // CHECK  "where will it stop? tap a square!" (he tapped the flag)
+    labFull: 'Heilinn man ekki meira!',              // CHECK  "the brain can't remember more!" (his row is as long as the brain's memory; with the brain icon, no number)
+    labGuessTip: 'Spáðu fyrst! Hvar stoppar hann?',   // CHECK  "guess first! where will it stop?" (a run ended without a flag; points at the flag)
+    labRight: 'Beint á fánann! Vel spáð!',            // CHECK  "right on the flag! well guessed!"
+    labSlid: 'Rétt spáð! En hann rann til.',          // CHECK  "right guess! but it slid" (the plan ends on his flag, the robot slid off it)
+    labNear: 'Munaði bara einum reit!',               // CHECK  "only one square off!"
+    labMiss: 'Hann stoppaði hér. Prófaðu aftur!',     // CHECK  "it stopped here. try again!" (points at the robot)
+    labWall: 'Úps! Hann keyrði á vegginn.',           // CHECK  "oops! it drove into the wall" (the program leads off the grid)
+    labDrift: 'Hann rann aðeins til!',                // CHECK  "it slid a little!" (it stopped off its planned square)
   },
 
   // the places' names, shown while the screen wipes from one to the other
-  placeNames: { shop: 'Vélaverkstæðið', hall: 'Prófunarsalurinn' },   // CHECK
+  placeNames: { shop: 'Vélaverkstæðið', hall: 'Prófunarsalurinn', lab: 'Tæknistofan' },   // CHECK
   waking: 'Augnablik…',                             // CHECK  "one moment…" (on the wipe while the 3D is built again, e.g. after the iPad woke)
 
   // the workshop's button to the test hall, and the drive buttons there (labels for screen readers, short captions)
@@ -198,6 +210,21 @@ export const T = {
     again: 'Byrja aftur',                           // CHECK  "start again": the grass grows back, the robot goes to the garden
     close: 'Loka',                                  // CHECK  "close" (for screen readers)
     ouch: 'Æ!',                                     // CHECK  the bubble over a flower the blade went over
+  },
+  // the lab (src/ui/lab.js): the workshop's button into it, and its blocks (labels for screen readers)
+  lab: {
+    open: 'Forrita',                                // CHECK  "program": the workshop's button into the lab
+    box: 'Kubbar',                                  // CHECK  "blocks": the box of blocks on the left
+    row: 'Forritið',                                // CHECK  "the program": his row of blocks
+    map: 'Allt forritið',                           // CHECK  "the whole program": the slim bar over the row (a tap or a drag scrolls the row there)
+    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja' }, // CHECK  the blocks
+    run: 'Keyra',                                   // CHECK  "run" (▶)
+    stop: 'Stoppa',                                 // CHECK  "stop" (■, while it runs)
+    home: 'Aftur á byrjunarreit',                   // CHECK  the robot back on the start square
+    flag: 'Spá',                                    // CHECK  "guess": the flag
+    bin: 'Henda',                                   // CHECK  "throw away": the bin in a block's chooser
+    // the say block's ready lines (their pictures: EMOJI in src/logic/program.js)
+    say: { hi: 'Halló!', wow: 'Vá!', yay: 'Jibbí!', fun: 'Gaman!', haha: 'Haha!', beep: 'Ég er vélmenni!' }, // CHECK
   },
   // the gravity switch's three worlds (captions under the drawn planets)
   planets: { earth: 'Jörðin', moon: 'Tunglið', mars: 'Mars' }, // CHECK

@@ -59,7 +59,7 @@ test('a block the runner cannot use is skipped and logged (RA-L01); the program 
   assert.deepEqual(s.reports, ['moonwalk', 'forward', 'forward', 'back', 'turn', 'turn', 'arm', 'claw', 'wait', 'lights', 'beep', 'repeat', 'repeat', 'null', 'forward']
     .map(id => `RA-L01 ${id}`));
   assert.deepEqual(s.beeps.map(b => b.note), ['C6'], 'the good block after them still ran');
-  assert.ok(steps < 5 && apart(start, s.pose()) < 0.05, 'and nothing moved');
+  assert.ok(steps < 20 && apart(start, s.pose()) < 0.05, 'and nothing moved (only the good beep took its moment: a quarter of a second)');
   s.w.dispose();
 });
 

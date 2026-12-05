@@ -1,4 +1,4 @@
-/* The part validator: automatic sanity checks so parts don't sink into parts, float, stick out, or move wrong
+/* The part validator: automatic sanity checks so parts don't sink into parts, float, stick out, hide a port, or move wrong
    (DESIGN.md "Automatic sanity checks"). Every check returns a list of plain-English findings; empty = fine.
    tools/test/validate.test.mjs runs them on every part in the catalogue, so `npm test` fails on a bad part.
 
@@ -48,6 +48,27 @@ export function socketFindings(def) {
     ray.set(pos.clone().addScaledVector(normal, TOL), normal);
     ray.far = 0.6;
     if (ray.intersectObject(mesh, true).length) out.push(`${def.id} socket ${s.id}: the part itself is in front of it (normal points inward?)`);
+  }
+  return out;
+}
+
+/**
+ * Ports: the power port and its twin (if any) each lie on the part's visible surface – the tip of a gland, or a face
+ * the cable plugs straight into – and nothing of the part stands right in front of one (the plug goes there).
+ */
+export function portFindings(def) {
+  if (!def.port) return [];
+  const mesh = meshOf(def), ray = new Raycaster(), out = [];
+  for (const [name, { pos, dir }] of [['port', { pos: def.port, dir: def.portDir }], ...(def.twinPort ? [['twinPort', def.twinPort]] : [])]) {
+    const at = new Vector3(...pos), way = new Vector3(...dir);
+    ray.set(at.clone().addScaledVector(way, 0.5), way.clone().negate());
+    ray.far = 1;
+    const hit = ray.intersectObject(mesh, true)[0];
+    if (!hit) out.push(`${def.id} ${name}: no surface behind it (floats in the air)`);
+    else if (Math.abs(hit.distance - 0.5) > TOL) out.push(`${def.id} ${name}: ${(hit.distance - 0.5).toFixed(2)} away from the surface`);
+    ray.set(at.clone().addScaledVector(way, TOL), way);
+    ray.far = 0.6;
+    if (ray.intersectObject(mesh, true).length) out.push(`${def.id} ${name}: the part itself is in front of it`);
   }
   return out;
 }
@@ -226,7 +247,7 @@ const lengthOf = points => points.reduce((sum, p, i) => sum + (i ? p.distanceTo(
  * over and down again (an arch) winds 180°, one that coils winds 360° or more – the most of the three. Where the cable
  * runs nearly along the axis it is looking along, the turning starts again (a coil round that axis never does).
  */
-function winding(points) {
+export function winding(points) {
   let most = 0;
   for (const axis of [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]) {
     let sum = 0, before = null;

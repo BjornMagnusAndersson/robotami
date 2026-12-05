@@ -83,7 +83,8 @@ function fingerShapes(paint, side) {
 /*
  * Kló (claw), a gripper: an armoured palm on a metal wrist with a glowing ring, a gold hexagon with a glowing core
  * on its face, and two jointed fingers on metal knuckle axles. The fingers open and close (each is its own moving
- * piece). Paint: main = palm and finger segments; metal = wrist, axles, joints, pistons, tips and bolts.
+ * piece). The cable plugs into the palm's back or, when that faces the floor, its right side, under the axle
+ * (twinPort). Paint: main = palm and finger segments; metal = wrist, axles, joints, pistons, tips and bolts.
  */
 const CLAW = { fingerL: finger(1), fingerR: finger(-1) };
 
@@ -107,7 +108,7 @@ PARTS.add({
   collider: [{ type: 'box', size: [1.25, 0.7, 0.75], pos: [0, 0.35, 0] }],
   keepClear: [{ type: 'box', size: [1.5, 1.9, 1.0], pos: [0, 1.65, 0] }],   // the fingers and what they grab, a little past their tips
   links: CLAW,
-  port: [0, 0.45, -0.38], portDir: [0, 0, -1],
+  port: [0, 0.45, -0.38], portDir: [0, 0, -1], twinPort: { pos: [-0.63, 0.38, 0], dir: [-1, 0, 0] },
   sparkPoint: [0, 0.8, 0.3], smokePoint: [0, 0.9, -0.3],
   /** The claw's meshes; each finger goes in a child named like its link. */
   build(look) {
@@ -238,7 +239,8 @@ PARTS.add({
 
 /*
  * Snúningsdiskur (turntable), a robot's waist: a wide, low candy drum on a bolted metal base plate with a motor pod
- * at the back (the power port on its side) whose little pinion gear drives a big geared metal disk. The disk sits on a glowing
+ * at the back (a cable gland on its side and one on its back: the cable takes the one facing up or back, twinPort)
+ * whose little pinion gear drives a big geared metal disk. The disk sits on a glowing
  * bearing and turns about the part's +Y to an angle (±90°) and holds it – whatever sits on its top socket turns with
  * it. A candy top with a metal hub, a glowing core and a glowing arrow pointing to its front, so you can see which way
  * it faces. Paint: main = drum, motor pod and the disk's top; metal = base plate, pinion, disk, gear teeth, hub, gland
@@ -257,6 +259,7 @@ function tableBaseShapes(paint) {
   g.add(at(roundBox(0.62, 0.3, 0.4, paint.main, 0.1, 1), 0, 0.27, -1.0));               // motor pod at the back
   g.add(at(cylinder(0.17, 0.2, paint.metal, 8), 0, TABLE.pivot + 0.1, -1.25));            // its pinion gear, in the disk's teeth
   g.add(at(cylinder(0.1, 0.18, paint.metal, 8), 0.4, 0.27, -1.0, 0, 0, QUARTER));          // cable gland (power in), on its side
+  g.add(at(cylinder(0.1, 0.18, paint.metal, 8), 0, 0.22, -1.29, QUARTER, 0, 0));          // its twin, on its back under the pinion
   g.add(bolts([0, 1, 2, 3].map(i => [Math.cos((i + 0.5) * QUARTER) * 1.06, 0.12, Math.sin((i + 0.5) * QUARTER) * 1.06]), paint.metal, 0.07));
   return g;
 }
@@ -291,7 +294,10 @@ PARTS.add({
   sockets: [{ id: 'top', pos: [0, TABLE.pivot + TABLE_TOP, 0], normal: [0, 1, 0], size: 'l', link: 'table' }],
   collider: [{ type: 'cylinder', r: 1.1, h: TABLE.pivot, pos: [0, TABLE.pivot / 2, 0] }, { type: 'box', size: [0.62, 0.3, 0.45], pos: [0, 0.27, -1.05] }],
   links: TURNTABLE,
-  port: [0.49, 0.27, -1.0], portDir: [1, 0, 0],      // out of the pod's side: on a head's side its back would point into a wheel (B-036)
+  // out of the pod's side: on a head's side its back would point into a wheel (B-036) – the back is its twin, taken only
+  // when that faces up or the side faces the floor (then the pod is high above the wheels); a twin on the other side
+  // would face back with the pod low, right over the car's back wheel
+  port: [0.49, 0.27, -1.0], portDir: [1, 0, 0], twinPort: { pos: [0, 0.22, -1.38], dir: [0, 0, -1] },
   sparkPoint: [0, 0.4, 1.0], smokePoint: [0, 0.5, -1.0],
   /** The turntable's meshes; the disk goes in the child named 'table'. */
   build(look) {
@@ -307,7 +313,9 @@ PARTS.add({
  * its ends, and the claw family's gold hexagon with its glowing core in the middle. Two tall jaws with black rubber
  * pads inside swing on knuckle axles in the housings: they stay nearly upright as they open and close, so they clamp
  * a crate's flat sides (each jaw is its own moving piece, geared three times as strong as a claw finger: a crate is
- * heavy). Paint: main = carriage and jaws; metal = wrist, rail, housings, knuckles, pistons, tips and bolts.
+ * heavy). A cable gland at the back, off the middle, and its twin on the front, under a piston: the cable takes
+ * the one facing up or back (twinPort). Paint: main = carriage and jaws; metal = wrist, rail, housings, knuckles,
+ * pistons, tips, glands and bolts.
  */
 const JAW_X = 1.15;                                     // the jaws' knuckles, this far out to each side
 
@@ -333,6 +341,7 @@ function carriageShapes(paint) {
   g.add(at(cylinder(0.2, 0.05, metal('gold'), 6), 0, 0.5, 0.41, QUARTER, 0, 0));        // gold hexagon
   g.add(at(cylinder(0.12, 0.05, glow(CYAN, 3), 6), 0, 0.5, 0.43, QUARTER, 0, 0));       // its glowing core
   g.add(at(cylinder(0.1, 0.16, paint.metal, 8), 0.5, 0.5, -0.45, QUARTER, 0, 0));        // cable gland (power in), off to one side
+  g.add(at(cylinder(0.1, 0.16, paint.metal, 8), -0.5, 0.33, 0.45, QUARTER, 0, 0));       // its twin on the front, under the piston
   g.add(bolts([[0.62, 0.64, 0.4, 'z'], [-0.62, 0.64, 0.4, 'z']], paint.metal, 0.08));
   return g;
 }
@@ -356,7 +365,8 @@ PARTS.add({
   collider: [{ type: 'box', size: [2.6, 0.8, 0.9], pos: [0, 0.4, 0] }],
   keepClear: [{ type: 'box', size: [3.0, 2.1, 1.1], pos: [0, 1.85, 0] }],   // the jaws and what they clamp
   links: GRIPPER,
-  port: [0.5, 0.5, -0.53], portDir: [0, 0, -1],      // off the middle: under a face its cable goes down the head's side, not over it (B-036)
+  // off the middle: under a face its cable goes down the head's side, not over it (B-036)
+  port: [0.5, 0.5, -0.53], portDir: [0, 0, -1], twinPort: { pos: [-0.5, 0.33, 0.53], dir: [0, 0, 1] },
   sparkPoint: [0, 0.9, 0.3], smokePoint: [0, 0.8, -0.4],
   /** The gripper's meshes; each jaw goes in a child named like its link. */
   build(look) {
@@ -425,13 +435,14 @@ PARTS.add({
  * At rest the plate lies folded against the housing (on a robot's front it stands up like a shield); the arm buttons
  * swing it out flat and snap it back hard, so whatever lies on it is flipped into the air. Its servo is geared eight
  * times as fast and three times as strong as a Servó. Metal rails, a rounded metal lip and two glowing slots on the
- * plate, hinge cheeks and pistons on the housing. Paint: main = housing and plate; metal = hinge, cheeks, rails, lip,
- * pistons and bolts; stripe = along the plate.
+ * plate, hinge cheeks and pistons on the housing, a cable gland at its back and one at its front (the cable takes
+ * the one facing up or back, twinPort). Paint: main = housing and plate; metal = hinge, cheeks, rails, lip, pistons,
+ * glands and bolts; stripe = along the plate.
  */
 const HINGE = [0, 0.62, 0.12];                         // the plate's hinge (it turns about the part's X axis)
 const PLATE = { size: [1.9, 0.18, 2.0], bevel: 0.08, run: 'z', face: 'y', loop: false };
 
-/** The flipper's fixed shapes: housing, hinge cheeks, side pistons, glowing seam, gland, bolts. */
+/** The flipper's fixed shapes: housing, hinge cheeks, side pistons, glowing seam, glands, bolts. */
 function flipperBaseShapes(paint) {
   const g = new Group(), chrome = metal('chrome');
   g.add(at(roundBox(1.4, 0.44, 1.0, paint.main, 0.16, 2), 0, 0.22, -0.3));               // housing
@@ -440,7 +451,7 @@ function flipperBaseShapes(paint) {
     g.add(piston([s * 0.78, 0.16, -0.72], [s * 0.78, 0.52, -0.02], 0.07, paint.metal, chrome));   // ram up to the hinge
   }
   g.add(at(box(1.0, 0.04, 0.5, glow(CYAN, 2)), 0, 0.445, -0.4));                        // glowing seam on top
-  g.add(at(cylinder(0.1, 0.18, paint.metal, 8), 0, 0.22, -0.86, QUARTER, 0, 0));         // cable gland (power in)
+  for (const z of [-0.86, 0.29]) g.add(at(cylinder(0.1, 0.18, paint.metal, 8), 0, 0.22, z, QUARTER, 0, 0));   // cable glands (power in), back and front
   g.add(bolts([[0.5, 0.44, -0.7], [-0.5, 0.44, -0.7], [0.5, 0.44, 0.05], [-0.5, 0.44, 0.05]], paint.metal, 0.08));
   return g;
 }
@@ -471,7 +482,7 @@ PARTS.add({
   sockets: [],
   collider: [{ type: 'box', size: [1.4, 0.5, 1.0], pos: [0, 0.25, -0.3] }],
   links: FLIPPER,
-  port: [0, 0.22, -0.95], portDir: [0, 0, -1],
+  port: [0, 0.22, -0.95], portDir: [0, 0, -1], twinPort: { pos: [0, 0.22, 0.38], dir: [0, 0, 1] },
   sparkPoint: [0, 0.5, 0.1], smokePoint: [0, 0.4, -0.7],
   hitZone: { link: 'plate', pos: [0, 0.1, -1.0], r: 1.1 },
   /** The flipper's meshes; the plate goes in the child named 'plate'. */
@@ -486,14 +497,15 @@ PARTS.add({
 /*
  * Snúður (spinner), a fight tool: a motor drum with cooling fins and a glowing ring on a bolted flange spins a fat
  * candy bar with metal end caps wrapped in round black rubber bumpers – it bonks things away, nothing cuts. It spins
- * by itself while it has power (pull its wire out to stop it). Paint: main = motor drum and bar; metal = flange, fins,
- * hub, end caps, gland and bolts; stripe = along the bar.
+ * by itself while it has power (pull its wire out to stop it). A cable gland at the back and one at the front: the
+ * cable takes the one facing up or back (twinPort). Paint: main = motor drum and bar; metal = flange, fins, hub, end
+ * caps, glands and bolts; stripe = along the bar.
  */
 const ROTOR = 0.42;                                     // the rotor's pivot, above the socket
 const BAR = { size: [1.44, 0.26, 0.46], bevel: 0.1, run: 'x', face: 'y', loop: false };
 const END = 0.72;                                       // the bumpers' middles, this far out from the axle
 
-/** The spinner's fixed shapes: flange, motor drum, fins, light ring, gland, bolts. */
+/** The spinner's fixed shapes: flange, motor drum, fins, light ring, glands, bolts. */
 function spinnerBaseShapes(paint) {
   const g = new Group();
   g.add(at(roundCylinder(0.52, 0.1, paint.metal, 0.04, 12), 0, 0.05, 0));                // flange
@@ -503,7 +515,7 @@ function spinnerBaseShapes(paint) {
     g.add(at(box(0.12, 0.22, 0.05, paint.metal), Math.cos(a) * 0.42, 0.22, Math.sin(a) * 0.42, 0, -a, 0));
   }
   g.add(at(cylinder(0.41, 0.03, glow(CYAN, 3), 16), 0, 0.38, 0));                        // light ring
-  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.2, -0.46, QUARTER, 0, 0));         // cable gland (power in)
+  for (const z of [-0.46, 0.46]) g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.2, z, QUARTER, 0, 0));   // cable glands (power in), back and front
   g.add(bolts([[0.36, 0.1, 0.36], [-0.36, 0.1, 0.36], [0.36, 0.1, -0.36], [-0.36, 0.1, -0.36]], paint.metal, 0.08));
   return g;
 }
@@ -540,7 +552,7 @@ PARTS.add({
   sockets: [],
   collider: [{ type: 'cylinder', r: 0.5, h: ROTOR, pos: [0, ROTOR / 2, 0] }],
   links: SPINNER,
-  port: [0, 0.2, -0.55], portDir: [0, 0, -1],
+  port: [0, 0.2, -0.55], portDir: [0, 0, -1], twinPort: { pos: [0, 0.2, 0.55], dir: [0, 0, 1] },
   sparkPoint: [0, 0.6, 0.4], smokePoint: [0, 0.3, -0.4],
   hitZone: { link: 'rotor', pos: [0, 0.16, 0], r: 1.0 },
   /** The spinner's meshes; the rotor goes in the child named 'rotor'. */
@@ -560,8 +572,9 @@ PARTS.add({
  * the test hall's garden – and a flower, if it goes over one (src/sim/garden.js). Nothing sharp shows: the dome and its
  * bumper cover the blade all round, like a real mower's deck.
  * Drawn upright (MOW_UP turns it): on a front socket (turn 0) the boom points forward and the dome hangs below it, its
- * blade 0.3 above the floor under the 3-wheeler. Paint: main = dome, boom and pinwheel cap; metal = mount plate,
- * neck, pistons, chute, blade, hub and bolts; stripe = along the top of the boom.
+ * blade 0.3 above the floor under the 3-wheeler. A cable gland on top of the boom and one out of its right side (the
+ * cable takes the one facing up or back, twinPort). Paint: main = dome, boom and pinwheel cap; metal = mount plate,
+ * neck, pistons, chute, blade, hub, glands and bolts; stripe = along the top of the boom.
  */
 const MOW = { z: 1.35, blade: -0.95, r: 1.05 };          // the dome's middle (forward of the socket), the blade's height (under it)
 const MOW_BOOM = { size: [0.62, 0.22, 0.75], bevel: 0.08, run: 'z', face: 'y', loop: false };
@@ -573,7 +586,7 @@ const MOW_BOOM_AT = [0, 0.02, 0.555];
  */
 const mowUp = g => at(new Group().add(g), 0, 0, 0, -QUARTER, 0, 0);
 
-/** The mower's fixed shapes, upright: mount plate, boom, neck, pistons, dome on its bumper ring, chute, gland, bolts. */
+/** The mower's fixed shapes, upright: mount plate, boom, neck, pistons, dome on its bumper ring, chute, glands, bolts. */
 function mowerShapes(paint) {
   const g = new Group(), deck = new Group(), chrome = metal('chrome');
   g.add(at(roundBox(0.9, 0.7, 0.18, paint.metal, 0.06, 1), 0, 0, 0.09));                    // mount plate
@@ -581,6 +594,7 @@ function mowerShapes(paint) {
   g.add(rod([0, -0.05, 0.8], [0, -0.55, 0.8], 0.15, paint.metal, 12));                      // neck down to the dome
   for (const s of [1, -1]) g.add(piston([s * 0.32, -0.25, 0.2], [s * 0.6, -0.58, 1.02], 0.07, paint.metal, chrome));
   g.add(at(cylinder(0.09, 0.14, paint.metal, 8), 0.2, 0.14, 0.35));                         // cable gland (power in)
+  g.add(at(cylinder(0.09, 0.14, paint.metal, 8), -0.37, 0.02, 0.45, 0, 0, QUARTER));         // its twin, out of the boom's right side
   g.add(bolts([[0.3, 0.22, 0.18, 'z'], [-0.3, 0.22, 0.18, 'z'], [0.3, -0.22, 0.18, 'z'], [-0.3, -0.22, 0.18, 'z']], paint.metal, 0.08));
   // the dome round the blade (its own space: y = 0 at the blade): a candy shell open below, on a rubber bumper ring
   deck.add(lathe([[0, 0.3], [0.92, 0.08], [0.96, -0.15], [1.04, -0.15], [1.08, -0.05], [1.08, 0.14], [1.0, 0.28], [0.76, 0.42], [0.36, 0.5], [0, 0.51]], paint.main, 18));
@@ -626,7 +640,7 @@ PARTS.add({
   links: MOWER,
   mows: { link: 'blade', r: 0.9 },
   keepClear: [{ type: 'cylinder', r: 1.15, h: 0.9, pos: [0, MOW.z, -MOW.blade - 0.25], rot: [QUARTER, 0, 0] }],
-  port: [0.2, 0.35, -0.21], portDir: [0, 0, -1],
+  port: [0.2, 0.35, -0.21], portDir: [0, 0, -1], twinPort: { pos: [-0.44, 0.45, -0.02], dir: [-1, 0, 0] },
   sparkPoint: [0, MOW.z, -MOW.blade - 0.6], smokePoint: [-1.0, MOW.z - 0.2, -MOW.blade],
   /** The mower's meshes; the blade goes in the child named 'blade'. */
   build(look) {

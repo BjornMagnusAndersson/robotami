@@ -25,12 +25,14 @@
      start of the step it belongs to; nothing else is awake until he
      has guessed.
    - The lesson bar (top right where Námskort was): Hætta – the one way
-     out, always there: the lesson ends, his own robot is back, he is
+     out while it runs: the lesson ends, his own robot is back, he is
      in the workshop with everything open again; nothing is lost and
-     nothing is saved. Once done: "Hvers vegna?" (the card: a small
-     looping drawing, two short lines, Orð dagsins, and – after a guess
-     – its notebook page: his guess beside what happened) and "Flott"
-     (back to the map, with its new tick).
+     nothing is saved.
+   - Done: Hannes says so (happy), and a moment later the Hvers vegna
+     card opens by itself (a small looping drawing, two short lines,
+     Orð dagsins, and – after a guess – its notebook page: his guess
+     beside what happened). Its "Flott" is the one tap that ends the
+     lesson: back to the map, with its new tick.
    - Rannsóknabók (on the map): every guess he made, with what happened
      (src/ui/notebook.js).
    - The hall (src/scenes/testdrive.js teach): the lesson's toys are set
@@ -54,6 +56,7 @@ import { lull } from './asleep.js';
 
 const W = T.lessons;
 const READ_MS = 2600;                    // a line Hannes has just said (the hook, what happened) stays this long before the step's line
+const DONE_MS = 1400;                    // the done moment (the sound, Hannes's happy line) plays this long before the Hvers vegna card opens
 
 /** A button's inside: an icon and a word. */
 const label = (icon, word) => `${iconSvg(icon)}<span>${word}</span>`;
@@ -109,6 +112,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   let picked = '';                         // the station chosen on the map
   let line = Promise.resolve();            // the page's work for the steps, one after another (a step waits for the one before)
   let ending = false;                      // Hætta (or Flott) was pressed: the page does nothing more for the lesson's steps
+  let whyTimer = 0;                        // the Hvers vegna card waiting to open after the done moment (cleared when the lesson ends)
 
   /**
    * Where Hannes points for a step's `point` (src/learn/lessons/smidjan.js): a tile in the tray, a part on the robot, a
@@ -246,10 +250,15 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     });
   }
 
-  /** The lesson is done (saved already): the bar offers the why card and Flott. */
+  /**
+   * The lesson is done (saved already): the bar goes, the done moment plays (Hannes has just said so), then the Hvers
+   * vegna card opens by itself – his guess beside what happened – and its Flott ends the lesson.
+   */
   function done() {
+    const lesson = session.lesson;
     play('success');
-    showBar();
+    bar.hidden = true;
+    whyTimer = window.setTimeout(() => showWhy(LESSONS.get(lesson.record.id), lesson), DONE_MS);
   }
 
   /**
@@ -259,6 +268,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    */
   async function end(then = null) {
     ending = true;
+    clearTimeout(whyTimer);
     bar.hidden = guessCard.hidden = whyCard.hidden = true;
     hannes.hide();
     /** Behind the wipe: the lesson's screen closes, the lesson ends. */
@@ -269,22 +279,16 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     then?.();
   }
 
-  /** Draw the lesson bar (round icon buttons, top right beside the magnifier): Hætta while it runs; once done Hvers vegna? (glowing) and Flott. */
+  /** Show the lesson bar (a round icon button, top right beside the magnifier): Hætta, the way out while it runs. */
   function showBar() {
-    /** One round button of the bar. */
-    const button = (act, icon, word, cls = '') => `<button data-act="${act}" class="${cls}" aria-label="${word}">${iconSvg(icon)}</button>`;
     bar.hidden = false;
-    bar.innerHTML = session.lesson?.phase === 'done' ? button('why', 'unknown', W.why, 'gold') + button('finish', 'done', W.ok) : button('stop', 'close', W.stop);
+    bar.innerHTML = `<button data-act="stop" aria-label="${W.stop}">${iconSvg('close')}</button>`;
   }
 
   bar.addEventListener('click', e => {
-    const act = /** @type {HTMLElement} */ (e.target).closest('[data-act]')?.getAttribute('data-act');
-    const lesson = session.lesson;
-    if (!act || !lesson) return;
+    if (!/** @type {HTMLElement} */ (e.target).closest('[data-act=stop]') || !session.lesson) return;
     play('blip');
-    if (act === 'why') showWhy(LESSONS.get(lesson.record.id), lesson);
-    if (act === 'finish') end(() => showMap(true));
-    if (act === 'stop') end();
+    end();
   });
 
   /**
@@ -327,10 +331,12 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     whyCard.hidden = false;
   }
 
+  // Flott: after a lesson just done it ends the lesson (back to the map, its new tick); opened from the map it only closes
   whyCard.addEventListener('click', e => {
     if (!/** @type {HTMLElement} */ (e.target).closest('[data-act=ok]')) return;
     play('blip');
     whyCard.hidden = true;
+    if (session.lesson?.phase === 'done') end(() => showMap(true));
   });
 
   return /** @satisfies {Sealed} */ ({

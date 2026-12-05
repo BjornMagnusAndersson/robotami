@@ -99,8 +99,8 @@ export function createPorts(built) {
     // never what a finger points at; drawn last (over everything in wiring mode), and never left out for being near the edge of the view
     group.traverse(o => { o.raycast = () => {}; o.castShadow = false; o.renderOrder = ON_TOP; o.frustumCulled = false; });
     // the port in the body's own frame (body frames are plain shifts), turned so +Y points out of it
-    group.position.set(...p.def.port).applyMatrix4(p.matrix).sub(new Vector3().setFromMatrixPosition(body.frame));
-    group.quaternion.setFromUnitVectors(UP, new Vector3(...p.def.portDir).transformDirection(p.matrix));
+    group.position.copy(p.port.pos).sub(new Vector3().setFromMatrixPosition(body.frame));
+    group.quaternion.setFromUnitVectors(UP, p.port.dir);
     if (side && side.plug !== p.n) group.scale.setScalar(LINKED);
     body.node.add(group);
     return { n: p.n, kind, group, ring, pin, glowing, members: side?.plug === p.n ? side.members : side ? null : [p.n] };

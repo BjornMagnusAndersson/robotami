@@ -81,6 +81,13 @@ test('the test parts follow the part standard, and a bad part is refused', () =>
   assert.throws(() => PARTS.add({ ...PARTS.get('test-battery'), id: 'flat-battery', energy: undefined }), /capacity \(Afl\) and energy/);
   assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'free-servo', draw: undefined }), /draw/);
   assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'super-servo', level: 4 }), /level/);
+  // a twin port is a second gland { pos, dir } facing another way than the port: without a port, without a unit way, or
+  // facing the port's own way, it is no help when that faces down
+  const port = { port: [-0.5, 0.25, 0], portDir: [-1, 0, 0] };
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'twin-only-servo', twinPort: { pos: [0.5, 0.25, 0], dir: [1, 0, 0] } }), /twinPort/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'old-twin-servo', twinPort: true }), /twinPort/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'long-twin-servo', twinPort: { pos: [0.5, 0.25, 0], dir: [2, 0, 0] } }), /twinPort/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), ...port, id: 'same-twin-servo', twinPort: { pos: [0, 0.25, -0.5], dir: [-1, 0, 0] } }), /twinPort/);
 });
 
 test('a good robot comes through cleaning unchanged', () => {

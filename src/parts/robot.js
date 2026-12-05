@@ -105,11 +105,34 @@ export function cleanRobot(r, report) {
   return out;
 }
 
+// the way a cable likes to leave a part: up – from a part that uses power also a little to the back, towards the
+// battery that mostly sits there; a power source's cables go every way, so of two level ports it keeps its own
+const CABLE_SIDE = { in: new Vector3(0, 1, -0.5), out: new Vector3(0, 1, 0) };
+
+/**
+ * Where the power port of a part placed by `matrix` is, in robot space: { pos, dir } (dir: the way its cable leaves),
+ * or null for a part without one. A part with a twin port (a second gland facing another way: a servo's on its other
+ * side, a wheel hub's at its front, a battery box's end terminal) takes its cable in the one that faces up the most –
+ * side by side, a part's the one at the back, a battery's its own port (CABLE_SIDE) – so whichever way it is turned
+ * on a side its cable never leaves straight down into what it sits on or the floor. Without a twin it is its one port.
+ * @param {PartDef} def
+ * @param {Matrix4} matrix
+ */
+export function portAt(def, matrix) {
+  if (!def.port) return null;
+  const side = CABLE_SIDE[def.power === 'source' ? 'out' : 'in'];
+  const glands = [{ pos: def.port, dir: def.portDir }, ...(def.twinPort ? [def.twinPort] : [])].map(({ pos, dir }) => ({
+    pos: new Vector3(...pos).applyMatrix4(matrix), dir: new Vector3(...dir).transformDirection(matrix),
+  }));
+  return glands.reduce((best, g) => (g.dir.dot(side) > best.dir.dot(side) + 1e-6 ? g : best));
+}
+
 /**
  * Where every part of a (cleaned) robot sits, and its rigid groups.
- * Returns { parts: [{ n, def, paint, matrix, group, spacer }], groups: Map key → { key, frame, parent, joint } }.
+ * Returns { parts: [{ n, def, paint, matrix, group, spacer, port }], groups: Map key → { key, frame, parent, joint } }.
  * matrix = the part in robot space (on its spacer, if it has one); group = the key of the rigid group it belongs to;
  * spacer = the spacer it sits on when it would sink into its parent ({ height, size }, or null: src/parts/seat.js);
+ * port = its power port in robot space ({ pos, dir }, or null: see portAt);
  * frame = the group's frame in robot space (a shift); joint = { part n, link name, link def, axis in robot space }.
  * @param {SavedRobot} robot  a cleaned robot (cleanRobot)
  */
@@ -127,7 +150,7 @@ export function placeParts(robot) {
       matrix = parent.matrix.clone().multiply(onSocket(socket, p.turn, spacer?.height));
       group = socket.link ? `${parent.n}:${socket.link}` : parent.group;
     }
-    const part = { n: p.n, def, paint: p.paint, matrix, group, spacer };
+    const part = { n: p.n, def, paint: p.paint, matrix, group, spacer, port: portAt(def, matrix) };
     placed.set(p.n, part);
     const turn = new Quaternion().setFromRotationMatrix(matrix);
     for (const [name, link] of Object.entries(def.links)) {

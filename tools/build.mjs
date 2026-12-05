@@ -82,7 +82,7 @@ const rapierWasm = {
 };
 
 const { metafile } = await build({
-  entryPoints: { game: path('src/main.js'), app: path('src/app.css') },
+  entryPoints: { early: path('src/early.js'), game: path('src/main.js'), app: path('src/app.css') },
   outdir: path(OUT + 'assets'), entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', assetNames: '[name]-[hash]',
   bundle: true, format: 'esm', splitting: true, minify: true, metafile: true, loader: { '.woff2': 'file' },
   // safari16: the oldest iPads the game runs on (iPadOS 16, no WebGPU: D-085); it only lowers three.js's class static
@@ -94,9 +94,9 @@ const { metafile } = await build({
 const published = out => out.slice(out.indexOf('assets/'));
 const outputs = Object.entries(metafile.outputs).map(([out, info]) => ({ file: published(out), ...info }));
 const entry = src => outputs.find(o => o.entryPoint?.endsWith(src));
-const game = entry('src/main.js'), css = entry('src/app.css');
-// chunks the game needs at once (shared code it imports statically): fetched in parallel with the game itself
-const preload = game.imports.filter(i => i.kind === 'import-statement').map(i => published(i.path));
+const early = entry('src/early.js'), game = entry('src/main.js'), css = entry('src/app.css');
+// chunks the game needs at once (shared code it and early.js import statically): fetched in parallel with the game itself
+const preload = [...new Set([early, game].flatMap(e => e.imports.filter(i => i.kind === 'import-statement').map(i => published(i.path))))];
 
 /** Replace each placeholder exactly once; stop the build if one is missing. */
 function stamp(text, swaps) {
@@ -138,7 +138,8 @@ function fillPage(html) {
   return out;
 }
 
-/** The page: errors.js runs first (it catches problems while the game starts), then the game module. */
+/** The page: errors.js runs first (it catches problems while the game starts), then early.js (the loading toy: it
+    plays while the game's big files are still being read), then the game module. */
 const page = `<!doctype html>
 <html lang="is">
 <head>
@@ -158,6 +159,7 @@ ${preload.map(f => `<link rel="modulepreload" href="${f}">\n`).join('')}</head>
 <body>
 ${fillPage(read('src/index.html'))}
 <script>${errors}</script>
+<script type="module" src="${early.file}"></script>
 <script type="module" src="${game.file}"></script>
 <script>${REGISTER}</script>
 </body>

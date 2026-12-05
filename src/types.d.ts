@@ -92,7 +92,7 @@ type PartSpec = {
   level?: number; draw?: number; paint: Paint; stripeZones?: unknown[];
   capacity?: number; energy?: number; refill?: number; light?: boolean; ports?: number;
   sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
-  port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
+  port?: Vec3; portDir?: Vec3; twinPort?: { pos: Vec3; dir: Vec3 }; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
   mows?: { link: string; r: number };
   keepClear?: Collider[];
@@ -121,7 +121,11 @@ type GameState = {
   learning: Learning;
   garden: { stars: number };
   wishes: WishDay;
+  lab: { programs: Record<string, Block[]> };
 };
+
+/** A block of a program (src/logic/run.js): its id `b` and its fields (forward: squares; turn: dir, amount; say: line …). */
+type Block = { b: string; [field: string]: any };
 
 /* ---- the course (src/learn/) ---- */
 
@@ -250,7 +254,11 @@ type Game = {
 /* ---- the workshop's shared pieces (each is whatever its maker returns) ---- */
 
 /** A part of a built robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
-type PlacedPart = { n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null };
+/** port = its power port in robot space, and the way its cable leaves it (src/parts/robot.js portAt), or null. */
+type PlacedPart = {
+  n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null;
+  port: { pos: import('three/webgpu').Vector3; dir: import('three/webgpu').Vector3 } | null;
+};
 
 /** The spacer a part sits on where it would sink into its parent: its height and its socket's size (src/parts/seat.js). */
 type Spacer = { height: number; size: string };
@@ -311,9 +319,13 @@ type PlaceLook = { rays: number; shafts: number; bloom: number; ssr: number };
 /** A test drive in the hall: his robot in physics, driven by the buttons (src/scenes/testdrive.js). */
 type TestDrive = Awaited<ReturnType<typeof import('./scenes/testdrive.js').createTestDrive>>;
 
+/** A lab session: his robot on the lab's grid, run by his program of blocks (src/scenes/labrun.js). */
+type LabRun = Awaited<ReturnType<typeof import('./scenes/labrun.js').createLabRun>>;
+
 /**
- * A place the game can be in (src/main.js): the shop or the test hall, as its scene file made it, with the picture's
- * look and the camera control – and, in the hall, the physics and the test drive.
+ * A place the game can be in (src/main.js): the shop, the test hall or the lab, as its scene file made it, with the
+ * picture's look and the camera control – and, in the hall and the lab, the physics, the session with his robot (a test
+ * drive, a lab session) and how to start one.
  */
 type Place = {
   scene: import('three/webgpu').Scene;
@@ -326,8 +338,12 @@ type Place = {
   look: PlaceLook;
   orbit: Orbit;
   physics?: typeof import('./sim/world.js');
-  drive?: TestDrive | null;
+  drive?: TestDrive | LabRun | null;
+  start?(robotData: SavedRobot): Promise<TestDrive | LabRun>;
 };
+
+/** The test hall as a place: its session is always a test drive. */
+type HallPlace = Place & { drive?: TestDrive | null };
 
 /* ---- the page, as this game uses it ---- */
 

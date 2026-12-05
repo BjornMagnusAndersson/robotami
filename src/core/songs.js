@@ -166,4 +166,4 @@ export const SONGS = {
 };
 
 // the music of each place (the keys of document.body.dataset.place)
-export const PLACE_SONGS = { shop: 'radio', hall: 'hall' };
+export const PLACE_SONGS = { shop: 'radio', hall: 'hall', lab: 'radio' };   // (the lab hears the workshop's radio: it goes on as he walks over)

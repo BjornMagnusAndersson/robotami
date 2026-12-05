@@ -2,7 +2,7 @@
    Mover family (Hreyfing): motors, wheels, servo disks, joints.
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
-import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, lathe, ball, tyre, rod } from '../gfx/shapes.js';
+import { at, box, roundBox, cylinder, roundCylinder, tube, piston, bolts, lathe, ball, tyre, rod } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
 import { glow, metal, rubber } from '../gfx/paint.js';
@@ -14,8 +14,9 @@ const SWING = Math.PI * 0.75;              // a servo turns this far either way 
 const CYAN = 0x3fd8ff;                     // power glows cyan (the HUD's cyan)
 
 /*
- * Servó (servo with a turning disk), an actuator: an armoured servo body on a bolted metal flange, cooling fins on
- * one side, two pistons on the back and a glowing cyan bearing under a metal disk that turns to an angle (±135°:
+ * Servó (servo with a turning disk), an actuator: an armoured servo body on a bolted metal flange, a cable gland on
+ * each side (twinPort: the cable plugs into the one facing up or back, so it never leaves straight down into what the
+ * servo sits on), cooling fins round one of them, two pistons on the back and a glowing cyan bearing under a metal disk that turns to an angle (±135°:
  * an arm built pointing up reaches past level, down to the floor; D-062) and holds it. The disk has a gold face with a candy cap, and a chunky horn sticks out of it: a part on the horn
  * socket swings round as the disk turns (an arm on a servo on the robot's side lifts up and down), a part on the
  * disk socket spins on the spot. Paint: main = body, disk cap and the plate on the horn; metal = flange, fins,
@@ -28,10 +29,10 @@ function bodyShapes(paint) {
   const g = new Group();
   g.add(at(roundBox(1.6, 0.14, 0.9, paint.metal, 0.06, 1), 0, 0.07, 0));                // flange
   g.add(at(roundBox(...BODY.size, paint.main, BODY.bevel, 2), 0, 0.55, 0));              // body
-  for (const y of [0.35, 0.52, 0.69]) g.add(at(box(0.16, 0.07, 0.86, paint.metal), 0.64, y, 0));    // cooling fins
+  for (const y of [0.35, 0.52, 0.69]) for (const z of [0.325, -0.325]) g.add(at(box(0.16, 0.07, 0.21, paint.metal), 0.64, y, z));   // cooling fins, either side of a gland
   for (const x of [0.3, -0.3]) g.add(piston([x, 0.14, -0.62], [x, 0.92, -0.62], 0.07, paint.metal, metal('chrome')));
   g.add(at(cylinder(0.5, 0.04, glow(CYAN, 3), 20), 0, 1.0, 0));                         // glowing bearing
-  g.add(at(cylinder(0.14, 0.22, paint.metal, 12), -0.64, 0.5, 0, 0, 0, QUARTER));       // cable gland (power in), on the side
+  for (const x of [-0.64, 0.64]) g.add(at(cylinder(0.14, 0.22, paint.metal, 12), x, 0.5, 0, 0, 0, QUARTER));   // cable glands (power in), on both sides
   g.add(bolts([[0.66, 0.14, 0.26], [-0.66, 0.14, 0.26], [0.66, 0.14, -0.26], [-0.66, 0.14, -0.26]], paint.metal, 0.1));
   return g;
 }
@@ -65,7 +66,7 @@ PARTS.add({
   ],
   collider: [{ type: 'box', size: [1.15, 0.98, 1.15], pos: [0, 0.49, 0] }, { type: 'box', size: [1.6, 0.14, 0.9], pos: [0, 0.07, 0] }],
   links: SERVO,
-  port: [-0.75, 0.5, 0], portDir: [-1, 0, 0],
+  port: [-0.75, 0.5, 0], portDir: [-1, 0, 0], twinPort: { pos: [0.75, 0.5, 0], dir: [1, 0, 0] },
   sparkPoint: [0, 0.9, 0.5], smokePoint: [0, 1.1, -0.4],
   /** The servo's meshes; the disk and horn go in the child named 'disk'. */
   build(look) {
@@ -80,7 +81,8 @@ PARTS.add({
  * Kraftservó (the strong servo, a gift part): the Servó's big brother – twice as strong (its disk's `strength`: it
  * lifts what makes a Servó strain, D-078), a little heavier, and it wants ⚡2: on the battery box (⚡1) it runs weak,
  * on the Hleðslupakki at full speed (src/sim/power.js). The same family look, beefed up: a wider body with armour
- * cheeks on both sides, a deeper stack of cooling fins, two fat pistons on the back, a deep glowing bearing, a
+ * cheeks on both sides, a cable gland on each (twinPort, like the Servó's; eight-sided nuts, so the part stays within
+ * its triangle budget), a deeper stack of cooling fins round one of them, two fat pistons on the back, a deep glowing bearing, a
  * wider flange; the disk is bigger with six bolts round its gold face, and the horn is longer and thicker with
  * a rib on top. Its rings sit where a Servó's do (disk on top, horn out in front), a little higher and further out.
  * Paint: main = body, disk cap and the plates on the horn; metal = flange, cheeks, fins, pistons, disk, horn, rib and
@@ -95,10 +97,10 @@ function strongBodyShapes(paint) {
   g.add(at(roundBox(1.9, 0.18, 1.2, paint.metal, 0.07, 1), 0, 0.09, 0));                 // flange
   g.add(at(roundBox(...STRONG.size, paint.main, STRONG.bevel, 2), 0, 0.64, 0));          // body
   for (const x of [0.62, -0.62]) g.add(at(roundBox(0.2, 0.84, 1.06, paint.metal, 0.08, 1), x, 0.62, 0));   // armour cheeks
-  for (const y of [0.34, 0.5, 0.66, 0.82]) g.add(at(box(0.14, 0.08, 0.9, paint.metal), 0.78, y, 0));   // cooling fins
+  for (const y of [0.25, 0.37, 0.83, 0.95]) g.add(at(box(0.14, 0.08, 0.9, paint.metal), 0.78, y, 0));   // cooling fins, two under a gland and two over it
   for (const x of [0.32, -0.32]) g.add(piston([x, 0.18, -0.76], [x, 1.04, -0.76], 0.095, paint.metal, metal('chrome')));
   g.add(at(cylinder(0.6, 0.11, glow(CYAN, 3), 16), 0, 1.195, 0));                       // a deep glowing bearing
-  g.add(at(cylinder(0.15, 0.22, paint.metal, 12), -0.79, 0.6, 0, 0, 0, QUARTER));       // cable gland (power in), on the side
+  for (const x of [-0.79, 0.79]) g.add(at(cylinder(0.15, 0.22, paint.metal, 8), x, 0.6, 0, 0, 0, QUARTER));   // cable glands (power in), on both sides: eight-sided nuts
   g.add(bolts([[0.8, 0.18, 0.4], [-0.8, 0.18, 0.4], [0.8, 0.18, -0.4], [-0.8, 0.18, -0.4]], paint.metal, 0.11));
   return g;
 }
@@ -137,7 +139,7 @@ PARTS.add({
   ],
   collider: [{ type: 'box', size: [1.4, 1.14, 1.4], pos: [0, 0.57, 0] }, { type: 'box', size: [1.9, 0.18, 1.2], pos: [0, 0.09, 0] }],
   links: STRONG_LINKS,
-  port: [-0.9, 0.6, 0], portDir: [-1, 0, 0],
+  port: [-0.9, 0.6, 0], portDir: [-1, 0, 0], twinPort: { pos: [0.9, 0.6, 0], dir: [1, 0, 0] },
   sparkPoint: [0, 1.05, 0.6], smokePoint: [0, 1.25, -0.5],
   /** The strong servo's meshes; the disk and horn go in the child named 'disk'. */
   build(look) {
@@ -152,8 +154,10 @@ PARTS.add({
  * Loose driven wheels (Hjól, Stórhjól): a wheel with its motor in the hub, to put on any socket. On the side of a
  * body (the socket faces ±X) it rolls the robot forward; on top it just spins like a turntable – weird is allowed.
  * The fixed piece is a bolted metal flange with a short candy motor drum, a glowing cyan ring round it and a cable
- * gland at the back (the power port); the wheel turns about the part's +Y, out beyond the drum. Its look is the ready
- * cars' wheel (src/parts/wheel-look.js). Paint: main = motor drum, wheel rim and the monster wheel's rim ring; metal =
+ * gland at the back and one at the front (the power port: the cable takes the one facing up or back, so a wheel turned
+ * any way on a side never has its cable leave down to the floor); the wheel turns about the part's +Y, out beyond the
+ * drum, and the glands stay put on the hub between the drum and the tyre. Its look is the ready cars' wheel
+ * (src/parts/wheel-look.js). Paint: main = motor drum, wheel rim and the monster wheel's rim ring; metal =
  * flange, gland, hub, cap, bolts and the big wheel's spokes.
  * Frjálst hjól (the free wheel) is a Hjól with no motor – a cart's or trailer's wheel: the same tyre at the same axle
  * height, turning freely on a slim metal axle stub with a bearing collar where a Hjól has its candy motor drum, glow and
@@ -163,13 +167,16 @@ PARTS.add({
 const HUB = 0.3;                           // the flange and motor drum: the wheel starts this far out from the socket
 const AXLE_STUB = 0.3;                     // a free wheel's axle stub: from the flange into the wheel's hub
 
-/** The fixed piece of a loose wheel: flange, motor drum with its light ring, cable gland, bolts. */
+/**
+ * The fixed piece of a loose wheel: flange, motor drum with its light ring (an open band: its rims hide in the drum,
+ * which keeps the Stórhjól within its triangle budget), a cable gland at the back and its twin at the front, bolts.
+ */
 function hubShapes(paint) {
   const g = new Group();
   g.add(at(roundCylinder(0.52, 0.1, paint.metal, 0.04, 16), 0, 0.05, 0));                // flange
   g.add(at(roundCylinder(0.4, 0.2, paint.main, 0.06, 16), 0, 0.18, 0));                  // motor drum
-  g.add(at(cylinder(0.43, 0.04, glow(CYAN, 3), 16), 0, 0.16, 0));                       // its light ring
-  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.17, -0.44, QUARTER, 0, 0));       // cable gland (power in), at the back
+  g.add(at(tube(0.43, 0.43, 0.04, glow(CYAN, 3), 16), 0, 0.16, 0));                     // its light ring
+  for (const z of [-0.44, 0.44]) g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.17, z, QUARTER, 0, 0));   // cable glands (power in), back and front
   g.add(bolts([[0.36, 0.1, 0.36], [-0.36, 0.1, 0.36], [0.36, 0.1, -0.36], [-0.36, 0.1, -0.36]], paint.metal, 0.08));
   return g;
 }
@@ -226,7 +233,11 @@ function looseWheel({ id, mass, wheelMass, level, draw, paint, r, w, treads, lug
     wheel: { pos: [0, pivot, 0], axis: [0, 1, 0], joint: free ? 'free' : 'motor', mass: wheelMass, strength, collider: [{ type: 'cylinder', r, h: w }] },
   };
   // a driven wheel's power: its motor's numbers, the cable gland at the back and where sparks and smoke come out
-  const motor = { power: 'motor', level, draw, port: [0, 0.17, -0.52], portDir: [0, 0, -1], sparkPoint: [0, 0.2, 0.45], smokePoint: [0, 0.25, -0.45] };
+  // the front gland is its twin: a wheel turned so its back faces the floor takes its cable in the front one, then on top
+  const motor = {
+    power: 'motor', level, draw, port: [0, 0.17, -0.52], portDir: [0, 0, -1], twinPort: { pos: [0, 0.17, 0.52], dir: [0, 0, 1] },
+    sparkPoint: [0, 0.2, 0.45], smokePoint: [0, 0.25, -0.45],
+  };
   // in wheel-look.js the cap reaches 0.9 / 0.85 of the tyre's width out from the middle, the rim's face 0.76 / 0.85
   const out = pivot + (w * 0.9) / 1.7, rimFace = (w * 0.76) / 1.7;
   PARTS.add({
@@ -354,8 +365,9 @@ PARTS.add({
  * flange, a pressure dial on its front, a pipe up each side and a chunky metal nozzle ring on top with a glowing
  * throat. While its button is held it blows a puff of air out of the nozzle (along the part's +Y, away from the
  * robot) and that pushes the robot the other way: on the back of a car it is a short burst of speed (the push and its
- * tank: src/sim/boost.js; the puffs: src/gfx/puffs.js). Air only: nothing burns. Paint: main = the tank; metal =
- * flange, bands, pipes, nozzle, gland and bolts.
+ * tank: src/sim/boost.js; the puffs: src/gfx/puffs.js). Air only: nothing burns. A cable gland at the back and one
+ * at the front, under the dial: the cable takes the one facing up or back (twinPort). Paint: main = the tank; metal =
+ * flange, bands, pipes, nozzle, glands and bolts.
  */
 const JET = 1.5;                           // the nozzle's mouth, above the socket
 
@@ -374,7 +386,7 @@ function boosterShapes(paint) {
   g.add(at(cylinder(0.36, 0.3, rubber(), 16), 0, JET - 0.2, 0));                         // dark throat
   g.add(at(cylinder(0.13, 0.04, glow(CYAN, 3), 12), 0, JET - 0.05, 0));                  // the glow in its middle
   for (let i = 0; i < 3; i++) g.add(at(box(0.36, 0.05, 0.09, paint.metal), 0, JET - 0.04, 0, 0, (i / 3) * Math.PI, 0));   // vanes across it
-  g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.2, -0.55, QUARTER, 0, 0));         // cable gland (power in)
+  for (const z of [-0.55, 0.55]) g.add(at(cylinder(0.09, 0.16, paint.metal, 8), 0, 0.2, z, QUARTER, 0, 0));   // cable glands (power in), back and front (under the dial)
   g.add(bolts([[0.42, 0.12, 0.42], [-0.42, 0.12, 0.42], [0.42, 0.12, -0.42], [-0.42, 0.12, -0.42]], paint.metal, 0.08));
   return g;
 }
@@ -387,7 +399,7 @@ PARTS.add({
   collider: [{ type: 'cylinder', r: 0.52, h: JET, pos: [0, JET / 2, 0] }],
   jet: { pos: [0, JET, 0], dir: [0, 1, 0] },
   keepClear: [{ type: 'cylinder', r: 0.6, h: 1.6, pos: [0, JET + 0.8, 0] }],             // the air it blows out
-  port: [0, 0.2, -0.63], portDir: [0, 0, -1],
+  port: [0, 0.2, -0.63], portDir: [0, 0, -1], twinPort: { pos: [0, 0.2, 0.63], dir: [0, 0, 1] },
   sparkPoint: [0, 1.1, 0.4], smokePoint: [0, 1.2, -0.4],
   /** The booster's meshes (no moving pieces: it pushes with air). */
   build: look => bakePiece('booster', boosterShapes, look),

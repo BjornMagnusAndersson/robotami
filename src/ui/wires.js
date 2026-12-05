@@ -165,7 +165,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
       unplug.before(el);
       const ring = {
         n, kind, el, x: 0, y: 0, seen: false, asleep: false,
-        pos: new Vector3(...part.def.port).applyMatrix4(part.matrix), dir: new Vector3(...part.def.portDir).transformDirection(part.matrix),
+        pos: part.port.pos, dir: part.port.dir,
       };
       place(ring);                       // on its port at once: the next frame may be slow, and a finger may come first
       return ring;
