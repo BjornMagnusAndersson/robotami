@@ -431,8 +431,9 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
 
   /**
    * The chapter's own card, after its Lokaverk (in the Hvers vegna card's place): a gold medal with the chapter's icon,
-   * "Þú kláraðir kaflann!", the card's title (its own, or the chapter's name) and what stays his – and Flott.
-   * @param {{ id: string, icon: string }} chapter
+   * "Þú kláraðir kaflann!", the card's title (its own, or the chapter's name) and what stays his (a prize: its icon beside
+   * the words, as its button looks) – and Flott.
+   * @param {{ id: string, icon: string, prize?: string }} chapter
    */
   function showChapter(chapter) {
     const c = W.chapters[chapter.id];
@@ -440,7 +441,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     whyCard.innerHTML = `<svg class="l-anim w-medal" viewBox="0 0 200 120" aria-hidden="true"><circle class="gold w-ring" cx="100" cy="60" r="50"/><circle cx="100" cy="60" r="40"/>
       <g transform="translate(70 30) scale(1.25)">${ICONS[chapter.icon]}</g>${[[26, 22], [174, 22], [20, 96], [180, 96]].map(([x, y], i) =>
         `<g transform="translate(${x - 50} ${y - 28}) scale(.5)"><path class="gold f w-spark w-p${i % 3}" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/></g>`).join('')}</svg>
-      <div class="l-why"><h2>${W.chapterDone}</h2><p class="l-chapter">${c.title ?? c.name}</p><p>${c.card}</p></div>
+      <div class="l-why"><h2>${W.chapterDone}</h2><p class="l-chapter">${c.title ?? c.name}</p><p${chapter.prize ? ' class="l-prize"' : ''}>${chapter.prize ? iconSvg(chapter.prize) : ''}${c.card}</p></div>
       <button class="big" data-act="ok">${label('done', W.ok)}</button>`;
     whyCard.hidden = false;
   }

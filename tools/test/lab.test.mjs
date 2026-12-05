@@ -4,10 +4,12 @@
    it – and real runs in headless physics on the lab's grid (src/scenes/lab.js LAYOUT): a row of blocks takes the robot
    to the squares the plan says, also a robot that drifts, and a robot whose wheels skid in a turn is caught sliding
    off its square; a program from the shelf runs on other robots too; the wait block (Bíða) stands still its seconds,
-   counted in physics steps. */
+   counted in physics steps; the step button's run (one block per tap) ends on the same square as ▶. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { starterRig } from './rig.mjs';
+import { starterRig, apart } from './rig.mjs';
+import { addToys } from '../../src/sim/toys.js';
+import { labCrates } from '../../src/learn/stage.js';
 import { BUILDS } from '../builds.mjs';
 import { starterRobot } from '../../src/parts/starter.js';
 import { LAYOUT, onGrid } from '../../src/scenes/lab.js';
@@ -300,4 +302,100 @@ test('a program from the shelf runs on every robot: the starter, Ofurheili\'s ro
     assert.deepEqual(s.reports, []);
     s.w.dispose();
   }
+});
+
+/**
+ * His robot on the start square with crates on the lab's squares `crates` ([column, row] each), as a lesson sets them out.
+ */
+async function withCrates(crates) {
+  const s = await onStart();
+  const toys = addToys(s.w, labCrates(crates), null, () => {});
+  s.still(0.5);
+  return Object.assign(s, { toys });
+}
+
+/**
+ * Run `blocks` one block at a time, as the step button does: whenever the robot waits it stands a while (it doesn't
+ * drive on: at most it settles after a turn, the arm swinging round with it), then a tap. Returns, for every tap, the places of the blocks that began after it.
+ */
+function stepThrough(s, blocks) {
+  const taps = [];
+  s.runner.start(blocks);
+  s.runner.pace(true);
+  for (let n = 0; s.runner.running && n < 30000; n++) {
+    if (s.runner.waiting) {
+      const before = s.pose(), next = s.runner.coming;
+      for (let i = 0; i < 45; i++) s.tick();
+      assert.ok(s.runner.waiting && s.runner.coming === next && apart(before, s.pose()) < 0.1, 'it waits, standing, for the next tap');
+      assert.equal(next, taps.length, "the next block is the one after the last tap's");
+      s.runner.more();
+      taps.push([]);
+    }
+    s.tick();
+    const at = s.runner.at;
+    if (at >= 0 && taps.at(-1).at(-1) !== at) taps.at(-1).push(at);
+  }
+  s.still(0.5);
+  return taps;
+}
+
+test('the step button: one block per tap – and the run ends on the same square as ▶ (turns, Bíða, Segja, crates in the way)', async () => {
+  const programs = [
+    { name: "Villuveiðar's bug, into the crates", blocks: [forward(2), right, forward(3)], crates: [[3, 0], [3, 1], [3, 2]] },
+    { name: 'turns, a wait and a say', blocks: [left, forward(3), wait(2), right, right, forward(1), say('wow')], crates: [] },
+    { name: 'Forritaðu Hannes: straight into a crate', blocks: [forward(2), forward(2)], crates: [[0, -1]] },
+    // (two squares out first: on the start square the starter's arm sweeps into the rim behind it as it turns)
+    { name: 'a whole turn on the spot', blocks: [forward(2), right, right, right, right, forward(1)], crates: [] },
+  ];
+  for (const { name, blocks, crates } of programs) {
+    const straight = await withCrates(crates);
+    straight.run(blocks);
+    const a = straight.pose(), crateA = straight.toys.list.map(t => ({ ...t.body.translation() }));
+    straight.w.dispose();
+    const stepped = await withCrates(crates);
+    const taps = stepThrough(stepped, blocks), b = stepped.pose();
+    const crateB = stepped.toys.list.map(t => ({ ...t.body.translation() }));
+    const moved = crateA.map((p, i) => Math.hypot(p.x - crateB[i].x, p.z - crateB[i].z));
+    console.log(`  ${name}: ▶ ends on (${squareOf(a.x, a.z).c}, ${squareOf(a.x, a.z).r}), stepped on (${squareOf(b.x, b.z).c}, ${squareOf(b.x, b.z).r}), ${apart(a, b).toFixed(3)} apart, ${taps.length} taps`);
+    assert.deepEqual(taps, blocks.map((_, i) => [i]), `${name}: every tap ran exactly one block, in order`);
+    assert.deepEqual(squareOf(b.x, b.z), squareOf(a.x, a.z), `${name}: the same end square as ▶`);
+    assert.ok(apart(a, b) < 0.3, `${name}: near the same spot`);
+    if (crates.length) assert.ok(Math.max(...moved) < 0.6, `${name}: the crates end up about where ▶ pushed them`);
+    assert.deepEqual(stepped.said.map(l => l.line), blocks.filter(x => x.b === 'say').map(x => x.line), `${name}: the say block spoke`);
+    assert.deepEqual(stepped.reports, []);
+    stepped.w.dispose();
+  }
+});
+
+test('the step button while ▶ runs waits after the block running now; ▶ while it waits runs the rest – the same end square', async () => {
+  const blocks = [forward(3), right, forward(2), left, forward(1)];
+  const straight = await onStart();
+  straight.run(blocks);
+  const a = straight.pose();
+  straight.w.dispose();
+  const s = await onStart();
+  s.runner.start(blocks);
+  for (let i = 0; i < 40; i++) s.tick();
+  assert.equal(s.runner.at, 0, '▶: the first block runs');
+  s.runner.pace(true);
+  assert.ok(!s.runner.waiting && s.runner.at === 0, 'the block running now goes on');
+  let n = 0;
+  while (!s.runner.waiting && n++ < 2000) s.tick();
+  assert.ok(s.runner.waiting && s.runner.coming === 1, `it waits after the first block (${n} steps), the turn next`);
+  for (let i = 0; i < 60; i++) s.tick();
+  assert.ok(s.runner.waiting, 'and keeps waiting');
+  s.runner.more();
+  s.tick();
+  assert.equal(s.runner.at, 1, 'a tap: the turn runs');
+  while (!s.runner.waiting && n++ < 4000) s.tick();
+  assert.ok(s.runner.waiting && s.runner.coming === 2, 'and it waits again, the forward next');
+  s.runner.pace(false);
+  s.tick();
+  assert.ok(s.runner.at === 2 && !s.runner.waiting, '▶: the rest runs straight through');
+  while (s.runner.running && n++ < 9000) s.tick();
+  s.still(0.5);
+  const b = s.pose();
+  console.log(`  ▶ ends on (${squareOf(a.x, a.z).c}, ${squareOf(a.x, a.z).r}); paused, stepped and run on: (${squareOf(b.x, b.z).c}, ${squareOf(b.x, b.z).r}), ${apart(a, b).toFixed(3)} apart`);
+  assert.deepEqual(squareOf(b.x, b.z), squareOf(a.x, a.z), 'the same end square');
+  s.w.dispose();
 });

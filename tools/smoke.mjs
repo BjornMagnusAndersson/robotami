@@ -31,7 +31,8 @@
    the screen, at least 72 px, not overlapping another, and no text under 16 px; a pinch zooms, and so does a tap on
    the magnifier button; the planets are folded to the chosen one and unfold on a tap), WebGPU failing at the start (a
    too-small GPU buffer, as on an iPad 9: logged as RA-G05, the title says it tries lighter graphics, the game starts
-   again a tier lower, then on WebGL 2), and at the end a short
+   again a tier lower, then on WebGL 2), the lab's step button won by finishing chapter 2 (three taps light three
+   blocks, ▶ runs the rest to the same square as ▶), and at the end a short
    pass of the monkey; before it the play diary and the learning report (a part that misses 3 times, an undo storm
    and a drive: Námsferill in the grown-up menu shows the day, its notes under "Sýna allt", a week and a month; the
    diary has its own storage key, save as a file, clear)
@@ -2743,6 +2744,118 @@ try {
       `the run ends a square ahead (${ran}); the start-square button puts the robot back on the start square (${await page.locator('#lab').getAttribute('data-square')})`);
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `Hreinsa, the shelf and Bíða: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
+  }
+
+  // 28e. the step button (chapter 2's prize, D-127): before chapter 2 is won the lab has no step button, not even in
+  //      Villuveiðar; he plays Villuveiðar (Hannes's program pushes the crates, he fixes the number by the trail) – its
+  //      chapter card shows the step button's icon beside its words. In the lab the step button stands beside ▶ and
+  //      Hannes says what it is, pointing at it. His row ⬆ ↻ ⬆ ⏳ ⬆: three taps light three blocks one by one – each runs,
+  //      the robot waits, the next block glows; a tap while a block moves is not counted – then ▶ runs the rest and the
+  //      robot stops on the same square as ▶ straight through. On phones (sideways and upright) and iPads the button
+  //      is whole, ≥ 72 px and overlaps nothing
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, {});
+    await start(page);
+    /** Wait until Hannes says `line` (true), or give up after 10 s (false). */
+    const leads = line => page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, line, { timeout: 10000 }).then(() => true, () => false);
+    /** True when the step button is on the screen (shown and awake). */
+    const stepShown = () => page.locator('#labStep').evaluate(el => el.checkVisibility({ visibilityProperty: true }));
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    ok(!await stepShown(), 'before chapter 2 is won the lab has no step button');
+    await page.click('#labBack');
+    await settled(page, 'shop');
+    const bugs = T.lessons['c2-bugs'];
+    await page.click('#courseOpen');
+    await page.click('#course [data-lesson="c2-bugs"]');
+    await page.click('#lessonGo');
+    await settled(page, 'lab');
+    await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+    await page.click('#lessonGuess [data-choice="crate"]');
+    ok(await leads(bugs.steps.watch) && !await stepShown(), `Villuveiðar opens in the lab without the step button; Hannes: "${bugs.steps.watch}"`);
+    await page.click('#labRun');
+    await page.locator('#lab[data-run="run"]').waitFor({ timeout: 8000 }).catch(() => {});
+    await page.locator('#lab[data-run="idle"]').waitFor({ timeout: 30000 }).catch(() => {});
+    ok(await leads(bugs.steps.fix), `Hannes's program pushes the crates; then: "${bugs.steps.fix}"`);
+    await page.click('#labRow .lb-block >> nth=2');
+    await page.click('#labChooser [data-squares="1"]');
+    await page.click('#labRun');
+    const fixed = await page.locator('#lessonWhy:not([hidden])').waitFor({ timeout: 30000 }).then(() => true, () => false);
+    ok(fixed && await page.locator('#lab').getAttribute('data-square') === '1,1', `the last Áfram made 1: on the star (${await page.locator('#lab').getAttribute('data-square')}), the card opens`);
+    await page.click('#lessonWhy [data-act="ok"]');
+    const prize = await page.locator('#lessonWhy:not([hidden]) .l-prize .icon').waitFor({ timeout: 8000 }).then(() => true, () => false);
+    ok(prize && await page.locator('#lessonWhy .w-medal').isVisible() && (await page.locator('#lessonWhy .l-prize').textContent()) === T.lessons.chapters.forritin.card,
+      `the chapter's card: the medal, and the step button's icon beside "${T.lessons.chapters.forritin.card}"`);
+    await page.click('#lessonWhy [data-act="ok"]');
+    await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+    await page.click('#course .panel-x');
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    ok(await stepShown() && await leads(T.hannesSays.labStepTip), `now the step button stands beside ▶, and Hannes: "${T.hannesSays.labStepTip}"`);
+    for (const kind of ['forward', 'right', 'forward', 'wait', 'forward']) await page.click(`#labBox [data-kind=${kind}]`);
+    /** The lab now: what runs (data-run), the lit block, the block that glows next. */
+    const now = () => page.evaluate(() => ({
+      run: document.getElementById('lab').dataset.run,
+      lit: Number(document.querySelector('#labRow .lb-lit')?.dataset.at ?? -1),
+      next: Number(document.querySelector('#labRow .lb-next')?.dataset.at ?? -1),
+    }));
+    /** Tap the step button (force: a tap while a block moves goes through to what is under it, as a finger's would), and watch until the robot waits again: the blocks lit on the way (seen). */
+    const tap = async (twice = false) => {
+      await page.click('#labStep', { force: true });
+      if (twice) { await page.waitForTimeout(150); await page.click('#labStep', { force: true }); }
+      const lit = new Set();
+      for (let t = 0; t < 150; t++) {
+        const n = await now();
+        if (n.lit >= 0) lit.add(n.lit);
+        if (n.run === 'wait' && lit.size) return { ...n, seen: [...lit] };
+        await page.waitForTimeout(60);
+      }
+      return { ...await now(), seen: [...lit] };
+    };
+    const taps = [await tap(), await tap(true), await tap()];
+    ok(taps.every((t, i) => t.seen.join() === String(i) && t.run === 'wait' && t.next === i + 1),
+      `three taps light three blocks one by one: each runs, the robot waits, the next block glows (a second tap while a block moves is not counted) (${JSON.stringify(taps)})`);
+    await page.click('#labRun');
+    const rest = new Set();
+    for (let t = 0; t < 200; t++) {
+      const n = await now();
+      if (n.lit >= 0) rest.add(n.lit);
+      if (n.run === 'idle') break;
+      await page.waitForTimeout(60);
+    }
+    const stepped = await page.locator('#lab').getAttribute('data-square');
+    ok([...rest].join() === '3,4' && stepped === '2,2', `▶ runs the rest straight through (${[...rest]}) and the robot stops on ${stepped}`);
+    await page.click('#labHome');
+    await page.click('#labRun');
+    await page.locator('#lab[data-run="run"]').waitFor({ timeout: 8000 }).catch(() => {});
+    await page.locator('#lab[data-run="idle"]').waitFor({ timeout: 30000 }).catch(() => {});
+    ok(await page.locator('#lab').getAttribute('data-square') === stepped, `▶ straight through from the start square stops on the same square (${await page.locator('#lab').getAttribute('data-square')})`);
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the step button: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+    const won = { ...freshState(), robots: [starterRobotData()] };
+    won.learning.lessons['c2-bugs'] = { t: 1, d: '2026-12-05' };
+    for (const [width, height] of [[1180, 820], [1024, 768], [844, 390], [390, 844]]) {
+      const size = `${width}×${height}`, phone = width < 1000;
+      page = await newPage(browser, { width, height, touch: phone, date: QUIET_DAY });
+      await seed(page, url, { [KEY]: JSON.stringify(won) });
+      await start(page);
+      await page.click('#labOpen');
+      await settled(page, 'lab');
+      await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {});
+      const box = await page.locator('#labStep').boundingBox();
+      const clash = await page.evaluate(() => {
+        const step = document.getElementById('labStep').getBoundingClientRect();
+        return ['#labRun', '#labBox', '#lab .lb-prog', '#labFlag', '#labClear', '#hannes'].filter(s => {
+          const r = document.querySelector(s)?.getBoundingClientRect();
+          return r && r.width && step.left < r.right && step.right > r.left && step.top < r.bottom && step.bottom > r.top;
+        });
+      });
+      const p = phone ? await layoutProblems(page) : [];
+      ok(!!box && box.width >= 72 && box.height >= 72 && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height && !clash.length && !p.length,
+        `${size}: the step button is whole on the screen, ${Math.round(box?.width)} px, overlapping nothing${clash.length ? ` (${clash})` : ''}${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+      await page.context().close();
+    }
   }
 
   // 29. the letter hunt (src/ui/egg.js): six glowing letters hide around the game, each tapped in its place as a child

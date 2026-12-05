@@ -22,6 +22,7 @@ import { CHECKS } from './checks.js';
 import { EXAMPLES } from './stage.js';
 import { RESULTS, FLAG } from './engine.js';
 import { BUTTONS, NONE } from './allow.js';
+import { isDone } from './progress.js';
 import { PARTS } from '../parts/registry.js';
 import { LAYOUT } from '../scenes/hall.js';
 import { onGrid } from '../scenes/lab.js';
@@ -29,7 +30,8 @@ import { PALETTE, cleanProgram } from '../logic/program.js';
 
 /**
  * The chapters on the course map, in order: id (saved), icon, tracks, the letter before its stations' numbers, the
- * lessons – and `card`: its last lesson (the Lokaverk) ends with the chapter's own card (rewardAfter). Each gets the
+ * lessons – and `card`: its last lesson (the Lokaverk) ends with the chapter's own card (rewardAfter); `prize`: what
+ * finishing it gives him (won – the icon of the same name shows on the card: 'step' = the lab's step button). Each gets the
  * number of its first station (`first`): the stations of the chapters with the same letter are counted on one after
  * another (the lab's are 1–3, the bowling alley's go on from 4 …), so a chapter put in between moves the numbers after
  * it – never an id.
@@ -38,7 +40,7 @@ export const CHAPTERS = [
   { id: 'smidjan', icon: 'build', tracks: ['E', 'P'], letter: 'S', lessons: SMIDJAN },
   { id: 'stofan', icon: 'book', tracks: ['M', 'P'], letter: '', lessons: STOFAN },
   { id: 'keiluhollin', icon: 'pin', tracks: ['P', 'M', 'E'], letter: '', lessons: KEILUHOLLIN },
-  { id: 'forritin', icon: 'blocks', tracks: ['C', 'M'], letter: '', lessons: FORRITIN, card: true },
+  { id: 'forritin', icon: 'blocks', tracks: ['C', 'M'], letter: '', lessons: FORRITIN, card: true, prize: 'step' },
   { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', lessons: GRUNNUR, card: true },
   { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', lessons: TUNGLID, card: true },
   { id: 'orka', icon: 'bolt', tracks: ['E', 'P', 'M'], letter: '', lessons: ORKA, card: true },
@@ -179,3 +181,11 @@ export function rewardAfter(id) {
  * @returns {Set<string>}
  */
 export const begun = learning => new Set(Object.keys(learning.lessons).map(id => LESSONS.get(id)?.chapter).filter(Boolean));
+
+/**
+ * True once he has won `prize` (a chapter's `prize`): he has finished that chapter's Lokaverk. Read from his progress
+ * each time (nothing of its own in the save), so an older save that finished it has it too.
+ * @param {Learning} learning
+ * @param {string} prize
+ */
+export const won = (learning, prize) => CHAPTERS.some(c => c.prize === prize && isDone(learning, c.lessons.at(-1).id));

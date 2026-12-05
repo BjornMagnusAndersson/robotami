@@ -22,6 +22,9 @@ const pin = x => `<path class="f" d="M${x} 44c-3.6 0-4-7-2-12.5s1.4-8 .3-10.5a3.
 /** A magnifier: a round glass with a handle (the zoom button; its + or − goes in the glass). */
 const lens = '<circle cx="20" cy="20" r="14.5"/><path class="thick" d="M31 31l11.5 11.5"/>';
 
+/** A bare footprint pointing up, its heel's middle at 0, 0 (place it with a transform): the sole and four toes. */
+const foot = '<path d="M0-8c4 0 5.5 4 5 8-.4 3-1.4 4.5-1.4 7 0 2.5-1.6 4-3.6 4s-3.6-1.5-3.6-4c0-3-1.4-5-1.4-8.5C-5-5.5-3-8 0-8Z"/><circle cx="-2.6" cy="-11.6" r="2.3"/><circle cx="1" cy="-12.6" r="1.8"/><circle cx="3.8" cy="-11.6" r="1.6"/><circle cx="5.8" cy="-9.6" r="1.35"/>';
+
 /** A fat arrow that comes up from below and bends round to the left (turn left on the spot). */
 const turn = '<path class="thick" d="M35 42V26a11 11 0 0 0-11-11h-7"/><path class="f" d="M19 3.5L5 15l14 11.5Z"/>';
 
@@ -144,6 +147,8 @@ export const ICONS = {
   // the lab (src/ui/lab.js): run (a fat triangle), the guess flag on its pole, a speech bubble, and three blocks in a
   // row snapped together with a play mark (the way into the lab)
   play: '<path class="f" d="M13 7.5Q13 5 15.3 6.3L40 21.8Q42.3 24 40 26.2L15.3 41.7Q13 43 13 40.5Z"/>',
+  // the step button (one block at a time): a step taken – the foot behind faint, the one in front bright
+  step: `<g class="f" stroke-width="1.2" opacity=".45" transform="translate(16 31) rotate(-8) scale(-1 1)">${foot}</g><g class="f" stroke-width="1.2" transform="translate(31 19) rotate(8)">${foot}</g>`,
   flag: '<path class="thick" d="M12 44V5"/><path class="f" d="M14 6h24l-6 8.5 6 8.5H14Z"/><path d="M5 44h14"/>',
   say: '<path d="M6 11a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v15a6 6 0 0 1-6 6H22l-10 9v-9a6 6 0 0 1-6-6Z"/><circle class="f" cx="16" cy="18.5" r="2.6"/><circle class="f" cx="24" cy="18.5" r="2.6"/><circle class="f" cx="32" cy="18.5" r="2.6"/>',
   blocks: '<rect x="3" y="17" width="13" height="13" rx="3"/><rect x="18" y="17" width="13" height="13" rx="3"/><rect x="33" y="17" width="12" height="13" rx="3"/><path class="f" d="M7.5 20.5l5 3-5 3Z"/><path d="M16 23.5h2M31 23.5h2"/><path class="thick" d="M9 38h30"/><path d="M9 10h30" stroke-dasharray="3 4"/>',

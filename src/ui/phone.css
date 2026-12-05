@@ -473,10 +473,11 @@
 }
 
 /* The lab on a phone (ui/lab.css): blocks 72 px, the way back, Forritin mín and the robot home icon tiles like the
-   test hall's (the word stays for screen readers), Hreinsa a 72 px circle over the flag. Sideways: ▶, the row and the
-   flag along the bottom, the box three by two on the left over them, the tiles in the top band beside the magnifier,
-   the shelf at full height on the right. Upright: the row alone across the bottom (more blocks show), ▶, the box two by
-   three and the flag over it, the tiles under the magnifier, the shelf over everything under Hannes. --lab-room and
+   test hall's (the word stays for screen readers), Hreinsa a 72 px circle over the flag. Sideways: ▶, the step button,
+   the row and the flag along the bottom, the box three by two on the left over them, the tiles in the top band beside
+   the magnifier, the shelf at full height on the right. Upright: the row alone across the bottom (more blocks show), ▶,
+   the box two by three and the flag over it, the step button over ▶ (as Hreinsa over the flag), the tiles under the
+   magnifier, the shelf over everything under Hannes. --lab-room and
    --lab-left: what the blocks cover, for the camera. */
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
   :root { --lslot: 72px; --lbox: 72px; }
@@ -484,6 +485,8 @@
   #lab .lb-block::after { right: -9px; width: 9px; height: 22px; border-width: 2.5px; }
   #lab .lb-bar { gap: 8px; }
   #labRun, #labFlag { width: 76px; height: 76px; }
+  #labStep { width: 72px; height: 72px; }
+  #labStep .icon { width: 46px; height: 46px; }
   #labRun .icon { width: 42px; height: 42px; translate: 3px 0; }
   #labFlag .icon { width: 44px; height: 44px; }
   #labFlag.lb-ghost { width: 76px; height: 76px; }
@@ -527,6 +530,7 @@
   #labBox { left: 50%; translate: -50% 0; bottom: calc(var(--low) + var(--lslot) + 52px); }
   #lab .lb-corner { top: calc(var(--top) + 156px); }
   #labClear { bottom: calc(var(--low) + var(--lslot) + 136px); }
+  #labStep { position: absolute; left: 2px; bottom: calc(var(--lslot) + 136px); }
   #shelf { inset: calc(var(--top) + 156px) var(--edge) var(--low); width: auto; }
   #shelf .ps-title .gr-ico { display: none; }                /* (the words fit beside the count) */
 }
