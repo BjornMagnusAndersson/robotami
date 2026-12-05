@@ -61,7 +61,10 @@ const HANNES_SOUND = { info: 'chime', tip: 'blip', success: 'success', warning: 
 // what Hannes says (and its icon) when asked about a workshop mode (the build screen and wiring explain themselves: ui/build.js, ui/wires.js)
 const EXPLAIN = { paint: ['paintTip', 'brush'], garage: ['garageTip', 'garage'] };
 
-const LENS = 38, ACROSS = [24, 56];                 // degrees: how tall the camera's view is; how narrow and how wide it may get across
+const LENS = 38;                                    // degrees: how tall the camera's view is
+// how narrow and how wide (degrees) the view may get across: on an iPad (or a computer), and on a phone – wider both
+// ways there, so the whole robot and some room fit on the small screen between the buttons (B-049)
+const ACROSS = { tablet: [24, 56], phone: [32, 66] };
 
 /**
  * Notices when nothing is happening: no touch, pointer or wheel input and a still camera.
@@ -87,19 +90,22 @@ function createIdle(camera) {
 }
 
 /**
- * Fit the camera's lens to the screen's shape: LENS degrees tall, as long as that is between ACROSS[0] and ACROSS[1]
- * degrees wide. A phone held upright gets a taller view, so the robot still fits across it; a phone held sideways a
- * shorter one, so the robot isn't tiny between the buttons. (An iPad's shape is always in between: its lens stays LENS.)
+ * Fit the camera's lens to the screen's shape: LENS degrees tall, as long as that is between the narrowest and the
+ * widest view across that ACROSS allows on this screen. A phone held upright gets a taller view, so the robot still fits
+ * across it; a phone held sideways a shorter one. (An iPad's shape is always in between: its lens stays LENS.)
  */
 function fitLens(camera) {
   camera.aspect = innerWidth / innerHeight;
   /** The tangent of half an angle given in degrees (how far a view that wide reaches, per unit of distance). */
   const tanHalf = deg => Math.tan((deg * Math.PI) / 360);
-  const across = tanHalf(LENS) * camera.aspect;
-  const wide = Math.min(Math.max(across, tanHalf(ACROSS[0])), tanHalf(ACROSS[1]));
+  const across = tanHalf(LENS) * camera.aspect, [narrowest, widest] = onPhone() ? ACROSS.phone : ACROSS.tablet;
+  const wide = Math.min(Math.max(across, tanHalf(narrowest)), tanHalf(widest));
   camera.fov = wide === across ? LENS : (Math.atan(wide / camera.aspect) * 360) / Math.PI;
   camera.updateProjectionMatrix();
 }
+
+/** True when the page has its phone layout (src/ui/phone.css sets --phone). */
+const onPhone = () => cssNumber('--phone') > 0;
 
 /** Shorthand: the element with this id. */
 const $ = id => document.getElementById(id);
@@ -213,6 +219,7 @@ async function boot() {
   // bolts and sparks, the robot's lights until their part has arrived, its cables and port markers during the show)
   /** @type {{ shop: Place, hall?: Place }} */
   const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later()], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
+  places.shop.orbit.onPhone(onPhone());                // on a phone the camera may back away further (B-049)
   let here = places.shop, moving = false;
   const zoom = createZoom(() => here.orbit);            // the magnifier button works the camera of the place he is in
   /**
@@ -320,6 +327,7 @@ async function boot() {
     resizeTimer = setTimeout(() => {
       fitLens(camera);
       renderer.setSize(innerWidth, innerHeight);
+      for (const place of Object.values(places)) place?.orbit.onPhone(onPhone());
       places.hall?.orbit.makeRoom(0, cssNumber('--hall-room'));
     }, 150);
   });
@@ -335,6 +343,7 @@ async function boot() {
       const hall = await inTurn(() => createHall(renderer));     // not while a compile is under way (gfx/line.js)
       rooms.push(hall.relight);
       const orbit = createOrbit(camera, renderer.domElement, hall.view);
+      orbit.onPhone(onPhone());
       orbit.makeRoom(0, cssNumber('--hall-room'));       // on a phone the drive buttons cover the bottom: the robot is lifted above them
       // (later: what shows in the hall later and is made ready with it – an overload's sparks, the test drive's servo rings)
       const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null, later: () => [...hall.hidden, ...(place.drive?.later() ?? [])] };

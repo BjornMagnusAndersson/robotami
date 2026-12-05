@@ -115,3 +115,24 @@ test('a show that places the camera ends a glide', () => {
   orbit.place(side().multiplyScalar(22).add(robot));
   assert.ok(Math.abs(run(1) - 22) < 0.01, 'the camera stays where the show put it');
 });
+
+test('on a phone the hall lets him back away further, out over the walkway; on an iPad the limits stay (B-049)', () => {
+  const camera = new PerspectiveCamera(50, 412 / 830, 0.1, 200);
+  const robot = new Vector3(0, 3, 10);                     // the hall's start pad, as in src/scenes/hall.js
+  const view = {
+    target: robot.clone(), eye: robot.clone().add(new Vector3(6, 8, 15)), arc: Infinity, lowest: 1.3, far: 37,
+    bounds: { min: new Vector3(-28, 0, -28), max: new Vector3(28, 30, 28) },
+    phone: { far: 44, bounds: { min: new Vector3(-37, 0, -37), max: new Vector3(37, 30, 37) } },
+  };
+  const orbit = createOrbit(camera, fakeCanvas(), view);
+  /** He backs away as far as he can (the magnifier's far view); returns how far the camera is from the robot then. */
+  const farthest = () => { orbit.zoomTo(100); for (let i = 0; i < 90; i++) orbit.update(1 / 60); return camera.position.distanceTo(robot); };
+  const iPad = farthest();
+  orbit.onPhone(true);
+  const phone = farthest();
+  assert.ok(iPad < 33, `on an iPad the low walls' box stops it (${iPad.toFixed(1)} units)`);
+  assert.ok(phone > iPad + 3 && phone <= 44 + 1e-6, `on a phone it goes further (${iPad.toFixed(1)} → ${phone.toFixed(1)} units)`);
+  assert.ok(camera.position.z > 28 - 1.2, `out over the walkway (z ${camera.position.z.toFixed(1)})`);
+  orbit.onPhone(false);
+  assert.ok(orbit.controls.maxDistance === 37, 'back on an iPad\'s limit');
+});

@@ -281,6 +281,7 @@ export async function createShop(renderer, onStep = undefined) {
       // the camera keeps clear of the engineer's corner on the right: its shelf stands out to x 20.7, and a camera
       // inside it saw the shelf edge-on as a thin bright line across the picture
       bounds: { min: new Vector3(ROOM.x0, ROOM.y0, ROOM.z0), max: new Vector3(ROOM.x1 - 4, ROOM.y1, ROOM.z1) },
+      phone: { far: 30 },                              // on a phone he may back away a little further (B-049; higher up, the lamp and the ceiling)
     },
     /**
      * Small life: bay time runs on (screens, pad, holograms; slower when calm), the turntable turns slowly (or holds
