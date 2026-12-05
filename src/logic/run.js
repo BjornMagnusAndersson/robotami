@@ -44,6 +44,11 @@
    Without one (his own programs) lights and beeps take a moment
    (FLASH), so he sees each block light up and hears each note, and a
    speech bubble stays SAY beats before the next block begins.
+   One block at a time (pace, the lab's step button): a block runs
+   to its end as always, then the program waits – the robot standing
+   – until more() lets the next one begin; pace(false) runs the rest
+   straight through. It is the same program run the same way, so it
+   ends on the same square as a run straight through.
    Nothing is made while a program runs (numbers only).
    --------------------------------------------------------------- */
 
@@ -89,7 +94,7 @@ const amount = (v, max) => Number.isFinite(v) && v > 0 && v <= max;
  *   say(line)       show a speech bubble with ready line `line`; false if it doesn't know the line (optional: a dance
  *                   has no say block; without it every say block is skipped)
  * report(code, detail) logs an error code (RA.report in the game).
- * Returns { start(blocks, beat), stop(), step(), running, block }.
+ * Returns { start(blocks, beat), stop(), step(), pace(on), more(), running, block, at, paced, waiting, coming }.
  */
 export function createRunner(rig, report) {
   // where we are in the program: a stack of block lists (the program, then the body of each repeat we are inside)
@@ -99,6 +104,8 @@ export function createRunner(rig, report) {
   let age = 0;                           // steps this block has run
   let ticks = 0;                         // steps since the program started
   let beat = 0;                          // steps per beat of this program (0 = no beat to keep)
+  let paced = false;                     // one block at a time: after each block it waits for more()
+  let granted = false;                   // (paced) the next block may begin
   let facing = 0;                        // the way the robot should be facing now (radians)
   const spot = { x: 0, z: 0 };           // where the robot should be standing now
   const real = { x: 0, z: 0 };           // where it really stands (read with rig.standing)
@@ -137,6 +144,12 @@ export function createRunner(rig, report) {
       else lists[depth--] = null;
     }
     return null;
+  }
+
+  /** Which list holds the next block (−1: the program is over), without moving on – like next(), only looking. */
+  function ahead() {
+    for (let d = depth; d >= 0; d--) if (index[d] < lists[d].length || (left[d] > 1 && lists[d].length)) return d;
+    return -1;
   }
 
   /** Skip a block that can't run, and log it (RA-L01). Returns false ("this block is over"). */
@@ -251,8 +264,18 @@ export function createRunner(rig, report) {
       end();
       depth = 0; lists[0] = blocks; index[0] = 0; left[0] = 1;
       ticks = 0; beat = stepsPerBeat;
+      paced = granted = false;
       landed();
     },
+
+    /**
+     * One block at a time (on): the block running now ends as always, then it waits for more(). Off: it runs the rest
+     * straight through.
+     */
+    pace(on) { paced = on; granted = false; },
+
+    /** One block at a time: let the next block begin (it waits again after it). */
+    more() { if (paced && depth >= 0) granted = true; },
 
     /** Stop the program where it is. */
     stop() { if (depth >= 0) end(); },
@@ -263,17 +286,34 @@ export function createRunner(rig, report) {
     /** The block that is running now (for showing it in the program), or null. */
     get block() { return block; },
 
+    /** Where in the program the running block is (its place in the list; inside a repeat, the repeat's), or −1. */
+    get at() { return block ? index[0] - 1 : -1; },
+
+    /** True while it runs one block at a time. */
+    get paced() { return paced; },
+
+    /** True while it runs one block at a time and waits for more() to begin the next block (the robot stands). */
+    get waiting() { return paced && !block && !granted && ahead() >= 0; },
+
+    /** Where in the program the next block is (its place in the list; inside a repeat, the repeat's), or −1 at the end. */
+    get coming() {
+      const d = block ? -1 : ahead();
+      return d < 0 ? -1 : d > 0 ? index[0] - 1 : index[0];
+    },
+
     /** One physics step of the program. Call it before the world steps. */
     step() {
       if (depth < 0) return;
       const onTime = !beat || ticks % Math.max(1, beat >> 1) === 0;
       ticks++;
       // begin the next block; blocks that take no time (a dance's lights and beeps, entering a repeat) follow in the same step
+      // (one block at a time: only once more() lets it – and the program is over as soon as no block is left)
       for (let n = 0; !block; n++) {
         if (!onTime || n > MAX.instant) return;
+        if (paced && !granted) { if (ahead() < 0) end(); return; }
         const b = next();
         if (depth < 0) { end(); return; }
-        if (begin(b)) block = b;
+        if (begin(b)) { block = b; granted = false; }
       }
       if (work(block)) block = null;
     },

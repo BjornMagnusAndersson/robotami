@@ -12,7 +12,7 @@ import { buildRobot } from '../../src/parts/build.js';
 import { cleanRobot } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { PARTS } from '../../src/parts/registry.js';
-import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station, begun } from '../../src/learn/course.js';
+import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station, won, begun } from '../../src/learn/course.js';
 import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src/learn/progress.js';
 import { EXAMPLES, lessonRobot, toolSpot, canLift } from '../../src/learn/stage.js';
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
@@ -1505,6 +1505,7 @@ test('chapter 2, Danspartý: a wrong next move is told and tried again; the danc
 
 test('chapter 2, Villuveiðar (the Lokaverk): Hannes\'s program pushes the crates; 2 is still too far, 🏠 and ■ change nothing, 1 reaches the star – then the chapter card; band 2: the wrong turn', async () => {
   const s = setUp(L('c2-bugs'), { guess: 'crate' });
+  assert.ok(!won(s.game.state.learning, 'step'), 'no step button yet');
   await play(s, [['run']]);
   assert.ok(s.lab.look.bumped && s.said.includes('lessons.c2-bugs.steps.bug') && s.lesson.step.say === 'fix');
   await play(s, [['number', 2, 2], ['run']]);
@@ -1515,6 +1516,7 @@ test('chapter 2, Villuveiðar (the Lokaverk): Hannes\'s program pushes the crate
   assert.ok(s.done && s.lab.look.onGoal && !s.lab.look.bumped);
   assert.deepEqual(s.done, { visits: 1, guess: 'crate', result: 'crate' }, 'he guessed it right: into the crates');
   assert.equal(rewardAfter(s.lesson.record.id).id, 'forritin', 'its chapter card follows');
+  assert.ok(won(s.game.state.learning, 'step'), 'and the step button is his (the card shows it: its prize)');
   const b2 = setUp(L('c2-bugs'), { band: 2 });
   await play(b2, [['run'], ['number', 2, 1], ['run']]);
   assert.ok(b2.lab.look.bumped && !b2.done, 'band 2: a shorter drive the wrong way still pushes the crates');
@@ -1668,6 +1670,24 @@ test('chapter 7, the braking lesson: he guesses Earth – Mars slides further; w
   assert.ok(s.done && s.done.result === 'mars' && s.lesson.guessed, 'start again and a clean run: done – Mars further, as he guessed');
   assert.equal(s.lesson.tally[0], 2, 'the Earth try with the steer: 2 squares');
   assert.deepEqual(s.refused, []);
+});
+
+test("the step button is chapter 2's prize: won by finishing Villuveiðar (its Lokaverk) – read from his progress, so an old save that finished it has it, and a damaged one doesn't break", () => {
+  assert.equal(CHAPTERS.find(c => c.prize === 'step')?.id, 'forritin', 'chapter 2 gives it');
+  assert.ok(BUTTONS.includes('step'), 'a lesson step may wake it');
+  assert.equal(typeof T.lab.step, 'string');
+  const fresh = freshState();
+  assert.ok(!won(fresh.learning, 'step'), 'a new game: not yet');
+  finished(fresh.learning, 'c2-dance', '2026-12-05');
+  assert.ok(!won(fresh.learning, 'step'), 'another lesson of the chapter: not yet');
+  finished(fresh.learning, 'c2-bugs', '2026-12-05');
+  assert.ok(won(fresh.learning, 'step'), 'the Lokaverk: his');
+  const old = upgrade({ robots: [], learning: { lessons: { 'c2-bugs': { t: 1, d: '2026-12-05' } } } });
+  assert.ok(won(old.learning, 'step'), 'a save from before the step button that finished the chapter: his at once');
+  for (const learning of [undefined, null, 'x', [], { lessons: 'x' }, { lessons: { 'c2-bugs': 'x' } }]) {
+    assert.ok(!won(upgrade({ robots: [], learning }).learning, 'step'), `a save with learning ${JSON.stringify(learning)}: not his, no crash`);
+  }
+  assert.ok(!won(fresh.learning, 'nope'), 'a prize no chapter gives');
 });
 
 /**

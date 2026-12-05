@@ -73,6 +73,21 @@ body[data-place=lab] #wish { display: none !important; }
 #lab.busy #labRun { animation: lb-beat .9s ease-in-out infinite; }
 #lab.busy #labRun .icon { translate: 0 0; }
 @keyframes lb-beat { 50% { box-shadow: 0 0 46px rgba(255, 194, 71, .95), inset 0 -8px 14px rgba(120, 70, 0, .45); } }
+/* the step button beside ▶ (once chapter 2 is won): two footprints in a gold ring. While a block moves it rests; while
+   the robot waits for the next tap it is gold and beats, like ▶ */
+#labStep {
+  flex: none; width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  color: var(--gold); border: 3px solid var(--gold); background: var(--panel); box-shadow: 0 0 22px rgba(255, 194, 71, .35);
+  transition: opacity .2s ease;
+}
+#labStep[hidden] { display: none; }
+#labStep .icon { width: 62px; height: 62px; }
+#lab[data-run=step] #labStep { opacity: .45; pointer-events: none; }
+#lab[data-run=wait] #labStep {
+  color: #1b1203; border-color: #fff1c4; background: radial-gradient(circle at 40% 35%, #ffe7a6, var(--gold) 55%, #c78a12);
+  animation: lb-beat .9s ease-in-out infinite;
+}
+#lab[data-run=wait] #labRun { opacity: .8; }
 #lab .lb-prog {
   flex: 1; min-width: 0; padding-top: 6px; border-radius: 22px; pointer-events: auto; touch-action: none;
   background: rgba(4, 14, 26, .78) repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
@@ -108,6 +123,10 @@ body[data-place=lab] #wish { display: none !important; }
 @keyframes lb-pop { from { transform: scale(.4); opacity: 0; } }
 /* the block that runs: gold, a little bigger */
 #lab #labRow .lb-lit { --c: var(--gold); transform: scale(1.1) translateY(-8px); z-index: 1; box-shadow: 0 0 34px rgba(255, 194, 71, .9), inset 0 2px 0 rgba(255, 255, 255, .35); }
+/* the block the next step runs (while the robot waits): a gold outline that breathes, and its mini tile on the map */
+#lab #labRow .lb-next { border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .55), inset 0 2px 0 rgba(255, 255, 255, .25); animation: lb-next 1.1s ease-in-out infinite; }
+@keyframes lb-next { 50% { transform: translateY(-5px); box-shadow: 0 0 30px rgba(255, 194, 71, .8), inset 0 2px 0 rgba(255, 255, 255, .3); } }
+#labMap i.lb-next { --c: var(--gold); opacity: 1; }
 /* while it runs the blocks rest */
 #lab.busy #labBox, #lab.busy #labRow .lb-block:not(.lb-lit, .lb-over) { opacity: .5; }
 #lab.busy #labBox .lb-block, #lab.busy #labRow .lb-block, #lab.busy #labFlag, #lab.busy #labClear { pointer-events: none; }

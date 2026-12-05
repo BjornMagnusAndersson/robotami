@@ -54,7 +54,7 @@ import { createDelivery } from './ui/delivery.js';
 import { createWish } from './ui/wish.js';
 import { createEgg } from './ui/egg.js';
 import { keptBack } from './rewards/gifts.js';
-import { begun } from './learn/course.js';
+import { begun, won } from './learn/course.js';
 import { createGarage } from './ui/garage.js';
 import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
@@ -411,6 +411,8 @@ async function boot() {
         /** A lab session with robotData (his robot) and the row he was building for it last time. */
         start: robotData => createLabRun({
           lab, physics, robotData, program: cleanProgram(game.state.lab.programs[robotData.id]), store, hannes, camera, orbit, calm, onBack: () => go('shop'),
+          /** The step button is his once he has finished chapter 2 (Fyrstu forritin). */
+          canStep: () => won(game.state.learning, 'step'),
           /** He changed his row: keep it with his robot's id, and save. */
           onProgram(blocks) { game.state.lab.programs[robotData.id] = blocks; game.persist(); },
         }),

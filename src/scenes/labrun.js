@@ -11,6 +11,12 @@
    and a gold trail of light grows on the floor behind the robot (the
    last run's trail stays, faint, to compare). A say block shows a
    speech bubble over the robot.
+   Once chapter 2 is won (canStep), the step button runs it one block
+   at a time – the same runner, paced (src/logic/run.js): a tap runs
+   the next block, then the robot waits; ▶ runs the rest. While it
+   waits he may change his row: that ends the stepped run where the
+   robot stands. A stepped run that reaches its end is told about
+   like any other.
    Before a run he may plant his guess: the flag (tap 🚩, then a
    square – or drag the flag onto one). When the run ends:
      on the flag             gold sparks, a fanfare, "Beint á fánann!"
@@ -72,10 +78,11 @@ const SAYS = { slid: 'labSlid', near: 'labNear', miss: 'labMiss', wall: 'labWall
  * Start a lab session in the built lab. physics = the physics module (src/sim/world.js), robotData = a saved robot,
  * program = his saved row for this robot (a list of blocks), onProgram(blocks) = he changed it (save it), store = his
  * shelf of programs in the save ({ shelf, bin, keep(shelf, bin) }), hannes = the helper, camera, orbit = the lab's
- * camera control, calm() = true for calm motion, onBack() = back to the workshop.
+ * camera control, calm() = true for calm motion, canStep() = true once he has the step button (chapter 2 won), onBack() =
+ * back to the workshop.
  * Returns { enter(), leave(), frame(dt), still, busy, robotData, later(), dispose() }.
  */
-export async function createLabRun({ lab, physics, robotData, program, onProgram, store, hannes, camera, orbit, calm, onBack }) {
+export async function createLabRun({ lab, physics, robotData, program, onProgram, store, hannes, camera, orbit, calm, canStep, onBack }) {
   const w = await physics.createWorld();
   w.addStatics(lab.statics);
   for (const trail of [lab.trail, lab.before, lab.miss]) trail.clear();   // (a new robot: the old one's trails and flag go)
@@ -194,8 +201,12 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     program,
     memory,
     calm,
-    /** He changed his program: keep it, and save it (not a lesson's row). */
-    onChange(blocks) { state.blocks = blocks; if (!lesson) onProgram(blocks); },
+    /** He changed his program: keep it, and save it (not a lesson's row). A stepped run waiting for its next block is over. */
+    onChange(blocks) {
+      state.blocks = blocks;
+      if (runner.waiting) stop();
+      if (!lesson) onProgram(blocks);
+    },
     /** He tried to add a block to a full row: Hannes says the brain remembers no more. */
     onFull: tooLong,
     /** Hreinsa sweeps his row away: a row on no card goes into the shelf's bin (nothing he made is lost; a lesson's row: nowhere). */
@@ -218,7 +229,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
       guess(false);
       shelf.open();
     },
-    onRun: run, onStop: stop, onHome: goHome, onBack, onGuess: guess,
+    onRun: runAll, onStep: stepOne, onStop: stop, onHome: goHome, onBack, onGuess: guess,
     /** He let the flag go over screen point (x, y): plant it on the square there (off the grid: nothing). */
     onDrop(x, y) { plant(lab.squareAt(x, y, camera)); },
     /** He drags the flag over screen point (x, y) (or let go off the screen: null): light the square under it. */
@@ -232,11 +243,32 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     hannes.say('warning', 'labFull', { icon: 'brain', target: pointAt(document.getElementById('labRow')) });
   }
 
+  /** ▶: run his program – or, while it goes one block at a time, the rest of it straight through. */
+  function runAll() {
+    if (!runner.running) { run(false); return; }
+    runner.pace(false);
+    play('blip');
+  }
+
   /**
-   * ▶: run his program from where the robot stands – as much of it as the brain remembers (a longer row, from a bigger
-   * brain, keeps the rest: Hannes says why it waits). An empty row: Hannes points at the blocks.
+   * The step button: a new run's first block; while it waits, the next block; while ▶ runs, it waits after the block
+   * running now (and goes one block at a time from then on).
    */
-  function run() {
+  function stepOne() {
+    hannes.did('labStepTip');
+    if (!runner.running) { run(true); return; }
+    if (!runner.paced) runner.pace(true);
+    else if (runner.waiting) runner.more();
+    else return;
+    play('blip');
+  }
+
+  /**
+   * Run his program from where the robot stands – as much of it as the brain remembers (a longer row, from a bigger
+   * brain, keeps the rest: Hannes says why it waits) – straight through, or one block at a time (paced: its first block
+   * now). An empty row: Hannes points at the blocks.
+   */
+  function run(paced) {
     if (!state.blocks.length) {
       hannes.say('tip', 'labEmpty', { icon: 'robot', target: pointAt(document.getElementById('labBox')) });
       return;
@@ -253,25 +285,21 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     lab.trail.add(at.x, at.z);
     state.ran = state.blocks.slice(0, memory);
     runner.start(state.ran);
+    if (paced) { runner.pace(true); runner.more(); }
     diary.note('programRun', String(state.ran.length));
-    ui.running(true);
     if (!lesson) hannes.did('labTip');
     if (state.blocks.length > memory) tooLong();
     play('blip');
   }
 
   /** ■: stop the program where it is (no result: it didn't finish). */
-  function stop() {
-    runner.stop();
-    ui.running(false);
-  }
+  function stop() { runner.stop(); }
 
   /**
    * The program has run to its end: how the guess went (see the top of this file), or – with no guess – why it went
    * where it went, or a nudge to guess first.
    */
   function finished() {
-    ui.running(false);
     const real = standingSquare(), guessed = state.flag === 'set' ? lab.flag.square : null;
     ui.mark(real);
     if (lesson) { tried(real); return; }
@@ -350,7 +378,6 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
 
   /** 🏠: the robot back on the start square (home), the trails and the flag gone. */
   function goHome() {
-    ui.running(false);
     guess(false);
     home();
     lab.trail.clear();
@@ -406,23 +433,35 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     lab.numbers(false);
   }
 
-  /** Every drawn frame: run the physics steps that are due, draw between them, move the speech bubble with the robot. */
+  /**
+   * Every drawn frame: run the physics steps that are due, draw between them, show what runs (▶ or ■, the lit block, the
+   * next one while a stepped run waits), move the speech bubble with the robot.
+   */
   function frame(dt) {
     const alpha = loop.advance(dt);
     bot.sync(alpha);
     if (crates) drawCrates();
-    ui.block(runner.running ? state.ran.indexOf(runner.block) : -1);
+    ui.running(!runner.running ? 'idle' : !runner.paced ? 'run' : runner.waiting ? 'wait' : 'step');
+    ui.block(runner.at, runner.waiting ? runner.coming : -1);
     ui.placeBubble(toScreen(head.copy(bot.main.translation()).setY(HEAD), spot));
     hum.set(bot.wheelSpeed());
   }
   frame(0);
 
   return /** @satisfies {Sealed} */ ({
-    /** The lab is on screen: show the blocks; Hannes says how it works (when his manners allow: help.js). */
+    /**
+     * The lab is on screen: show the blocks (the step button once he has it); Hannes says how it works – or, once he has
+     * the step button, what it does (when his manners allow: help.js).
+     */
     enter() {
+      const stepper = canStep();
       ui.show(true);
+      ui.stepper(stepper);
       addEventListener('pointerup', tapped);
-      if (!lesson) hannes.tip('tip', 'labTip', { icon: 'robot', target: pointAt(document.getElementById('labBox')) });
+      if (lesson) return;
+      if (!(stepper && hannes.tip('tip', 'labStepTip', { icon: 'step', target: pointAt(document.getElementById('labStep')) }))) {
+        hannes.tip('tip', 'labTip', { icon: 'robot', target: pointAt(document.getElementById('labBox')) });
+      }
     },
     /** Back to the workshop: stop the program, hide the blocks, stop the hum, take away any message. */
     leave() {
@@ -435,9 +474,9 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
       hannes.hide();
     },
     /** True while nothing moves: no program runs and the physics has put the robot to sleep (the picture may be drawn calmly). */
-    get still() { return !runner.running && bot.main.isSleeping(); },
-    /** True while a program runs: Hannes keeps his unasked tips back. */
-    get busy() { return runner.running; },
+    get still() { return (!runner.running || runner.waiting) && bot.main.isSleeping(); },
+    /** True while a program runs (not while a stepped run waits for a tap): Hannes keeps his unasked tips back. */
+    get busy() { return runner.running && !runner.waiting; },
     teach,
     /** The robot this session was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,

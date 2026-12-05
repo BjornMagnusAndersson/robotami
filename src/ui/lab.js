@@ -29,6 +29,12 @@
      too, if it is on no card: onClear).
    - ▶ at the start of the row runs it (■ stops it); the block that
      runs lights gold. While it runs the blocks rest.
+   - the step button beside ▶ (two footprints; only once chapter 2 is
+     won, stepper): one block per tap – the block lights and runs, then
+     the robot waits and the next block glows; ▶ runs the rest. While a
+     block moves the step button rests; while ▶ runs a tap waits after
+     the block running now. While it waits his row is awake: a change
+     ends the stepped run (onChange).
    - 🚩 the guess, at the row's other end: a tap, then a tap on a square
      of the grid – or drag the flag onto a square.
    - by the gear: the way back to the workshop, Forritin mín (his shelf
@@ -78,17 +84,19 @@ const dots = n => `<span class="lb-dots">${'<i></i>'.repeat(n)}</span>`;
  * called after every edit; onFull() when he tries to add a block to a full row; onClear(blocks) when Hreinsa sweeps his
  * row away (those blocks), onUndo(blocks) when ↶ brought it back; onRun(), onStop(), onHome(), onBack(), onShelf() by
  * their buttons; onGuess(on) by a tap on the flag (start or stop choosing a square); onHover(x, y) while he drags the
- * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go.
- * Returns { show(on), running(on), mark(square), guessing(on), load(blocks), block(i), say(line), placeBubble(point), remove() }.
+ * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go; onStep() by the step button.
+ * Returns { show(on), stepper(on), running(mode), mark(square), guessing(on), load(blocks), block(i, next), say(line), placeBubble(point), remove() }.
  */
-export function createLabUI({ program, memory, calm, onChange, onFull, onClear, onUndo, onRun, onStop, onHome, onBack, onShelf, onGuess, onHover, onDrop }) {
+export function createLabUI({ program, memory, calm, onChange, onFull, onClear, onUndo, onRun, onStep, onStop, onHome, onBack, onShelf, onGuess, onHover, onDrop }) {
   const root = document.createElement('div');
   root.id = 'lab';
+  root.dataset.run = 'idle';
   root.innerHTML = `
 <div id="labBox" role="group" aria-label="${T.lab.box}">${PALETTE.map(({ key, make }) =>
     `<button class="lb-block" data-kind="${key}" data-from="box" aria-label="${T.lab.blocks[key]}">${blockFace(make(), true)}</button>`).join('')}</div>
 <div class="lb-bar">
   <button id="labRun" data-allow="run" aria-label="${T.lab.run}">${iconSvg('play')}</button>
+  <button id="labStep" data-allow="step" aria-label="${T.lab.step}" hidden>${iconSvg('step')}</button>
   <div class="lb-prog">
     <div id="labMap" aria-label="${T.lab.map}"><span class="lb-minis"></span><b class="lb-view"></b></div>
     <div id="labRow" role="list" aria-label="${T.lab.row}"></div>
@@ -105,10 +113,14 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
 <div id="labBubble" hidden><span class="lb-emoji"></span><span class="lb-word"></span></div>`;
   document.getElementById('stage').after(root);
 
-  const row = root.querySelector('#labRow'), runButton = root.querySelector('#labRun'), flag = root.querySelector('#labFlag');
+  const row = root.querySelector('#labRow'), runButton = root.querySelector('#labRun'), stepButton = /** @type {HTMLButtonElement} */ (root.querySelector('#labStep'));
+  const flag = root.querySelector('#labFlag');
   const map = root.querySelector('#labMap'), minis = map.querySelector('.lb-minis'), seen = /** @type {HTMLElement} */ (map.querySelector('.lb-view'));
   const chooser = root.querySelector('#labChooser'), bubble = root.querySelector('#labBubble'), clear = /** @type {HTMLButtonElement} */ (root.querySelector('#labClear'));
-  let blocks = program, busy = false, lit = -1, open = -1, speaking = false, flick = 0;
+  let blocks = program, busy = false, lit = -1, cue = -1, open = -1, speaking = false, flick = 0;
+  /** @type {'idle' | 'run' | 'step' | 'wait'} */
+  let mode = 'idle';                                     // no program runs, ▶ runs it, one block runs (step button), it waits for the next tap
+  let fresh = true;                                      // nothing of this run lit yet (the row jumps to its first block, then glides)
   /** @type {Block[] | null} */
   let swept = null;                                      // the row Hreinsa swept away, while ↶ can still bring it back
 
@@ -128,7 +140,7 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
       const { kind = 'slot', at = '-1' } = /** @type {HTMLElement} */ (c).dataset;
       return `<i data-kind="${kind}"${Number(at) >= memory ? ' data-over' : ''}></i>`;
     }).join('');
-    lit = -1;
+    lit = cue = -1;
     view();
     clear.disabled = !blocks.length && !swept;
   }
@@ -410,7 +422,8 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
     centre(added);
   }
 
-  runButton.addEventListener('click', () => (busy ? onStop() : onRun()));
+  runButton.addEventListener('click', () => (mode === 'run' ? onStop() : onRun()));
+  stepButton.addEventListener('click', onStep);
   root.querySelector('#labHome').addEventListener('click', onHome);
   root.querySelector('#labBack').addEventListener('click', onBack);
   root.querySelector('#labShelf').addEventListener('click', () => { closeChooser(); onShelf(); });
@@ -419,18 +432,27 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   const elsewhere = e => { if (open >= 0 && !e.target.closest?.('#labChooser, #labRow')) closeChooser(); };
   addEventListener('pointerdown', elsewhere);
 
+  /** Move mark `name` (a class) from block `from` of his row (and its mini tile on the map) to block `to` (−1: none). */
+  function mark(name, from, to) {
+    row.children[from]?.classList.remove(name);
+    minis.children[from]?.classList.remove(name);
+    row.children[to]?.classList.add(name);
+    minis.children[to]?.classList.add(name);
+  }
+
   /**
-   * Light block i of his row (and its mini tile on the map) as the one running now (−1: none); the row glides so it is in
-   * the middle (the first one: it jumps there). A say block's bubble goes when another block runs.
+   * Light block i of his row (and its mini tile on the map) as the one running now, and block `next` as the one the next
+   * step runs while it waits (−1: none); the row glides so the lit one is in the middle (a run's first one: it jumps
+   * there). A say block's bubble goes when another block runs, or it waits.
    */
-  function light(i) {
-    if (i === lit) return;
-    row.children[lit]?.classList.remove('lb-lit');
-    minis.children[lit]?.classList.remove('lb-lit');
-    if (i >= 0) centre(row.children[i], lit >= 0);      // (a run starts: the row jumps to its first block)
+  function light(i, next = -1) {
+    if (i === lit && next === cue) return;
+    mark('lb-lit', lit, i);
+    mark('lb-next', cue, next);
     lit = i;
-    row.children[i]?.classList.add('lb-lit');
-    minis.children[i]?.classList.add('lb-lit');
+    cue = next;
+    const focus = i >= 0 ? i : next;
+    if (focus >= 0) { centre(row.children[focus], !fresh); fresh = false; }
     if (speaking && blocks[i]?.b !== 'say') { speaking = false; bubble.hidden = true; }
   }
 
@@ -442,14 +464,26 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
       else closeChooser();
     },
 
-    /** A program runs (on) or has stopped: ▶ becomes ■, the blocks rest, the bubble goes. */
-    running(on) {
-      busy = on;
-      root.classList.toggle('busy', on);
-      runButton.innerHTML = iconSvg(on ? 'stop' : 'play');
-      runButton.setAttribute('aria-label', on ? T.lab.stop : T.lab.run);
-      if (on) closeChooser();
-      else light(-1);
+    /** The step button shows (on: chapter 2 is won) or not. */
+    stepper(on) { stepButton.hidden = !on; },
+
+    /**
+     * What runs now (`next`): nothing ('idle'), his program by ▶ ('run': ▶ becomes ■), one block by the step button
+     * ('step') or nothing while it waits for the next tap ('wait': ▶ runs the rest). While a block moves the blocks rest;
+     * when it is over the lit blocks go.
+     * @param {'idle' | 'run' | 'step' | 'wait'} next
+     */
+    running(next) {
+      if (next === mode) return;
+      mode = next;
+      busy = next === 'run' || next === 'step';
+      root.classList.toggle('busy', busy);
+      root.dataset.run = next;
+      const stopping = next === 'run';
+      runButton.innerHTML = iconSvg(stopping ? 'stop' : 'play');
+      runButton.setAttribute('aria-label', stopping ? T.lab.stop : T.lab.run);
+      if (busy) closeChooser();
+      if (next === 'idle') { light(-1); fresh = true; }
     },
 
     /** Note the square the robot stands on ({ c, r }) when a run ends or it went home – as data on the page, for the browser tests. */
