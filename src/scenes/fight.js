@@ -18,7 +18,7 @@
      "Aftur!" for another bout, and after a loss Hannes's one tip,
      chosen from what decided it (src/arena/tips.js). When his own
      flipper snaps on too little power and tips nothing, Hannes says
-     so at once (D-119).
+     so at once, once a bout (D-119).
    Every bout gets the next seed from the save (fights.bouts), so no
    two are the same, and any one can be played again exactly. Bouts
    won are counted too (the star by his name).
@@ -64,7 +64,9 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, onB
   /** @type {Awaited<ReturnType<typeof createBout>> | null} */
   let bout = null;
   let starting = null;                                // the next bout while it is being made (a tap meanwhile waits for it)
-  const state = { decided: -1, edges: [0, 0], counted: 0 };   // the step the bout was decided on (−1: not yet); each robot's last edge distance; the last count beeped
+  // the step the bout was decided on (−1: not yet); each robot's last edge distance; the last count beeped; Hannes said his
+  // flipper was too weak in this bout
+  const state = { decided: -1, edges: [0, 0], counted: 0, weak: false };
   const loop = createLoop({ step, hz: 60 });
 
   /** A new bout with the next seed: both robots back in their corners, the countdown from 3. */
@@ -76,7 +78,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, onB
       persist();
       bout = await createBout({ physics, builts, styles: ['his', foe.style], seed, report: RA.report });
       loop.reset();
-      Object.assign(state, { decided: -1, edges: [0, 0], counted: 0 });
+      Object.assign(state, { decided: -1, edges: [0, 0], counted: 0, weak: false });
       ui.result(null);
       ui.again(false);
       ui.phase('count');
@@ -99,7 +101,10 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, onB
       ring.fx.hit(hit.at, hit.hard);
       if (hit.hard) feel('clang'); else play('snip', 0.35);
     }
-    if (bout.events.some(e => e.kind === 'weak' && e.robot === 0)) hannes.say('tip', 'tipWeak', { icon: 'bolt' });
+    if (!state.weak && bout.events.some(e => e.kind === 'weak' && e.robot === 0)) {   // (once a bout)
+      state.weak = true;
+      hannes.say('tip', 'tipWeak', { icon: 'bolt' });
+    }
     // a robot going out through the ropes: that side's ropes flash
     bout.sights.forEach((s, i) => {
       if (s.edge < 0 && state.edges[i] >= 0) ring.fx.rope(Math.abs(s.x) > Math.abs(s.z) ? (s.x < 0 ? 2 : 3) : (s.z < 0 ? 0 : 1));
