@@ -2,6 +2,7 @@
    menu – after the screens', so they win a tie), then phone mode last (src/ui/phone.css: the same game on a phone). */
 @import './ui/hannes.css';
 @import './ui/drive.css';
+@import './ui/fight.css';
 @import './ui/garden.css';
 @import './ui/paint.css';
 @import './ui/build.css';

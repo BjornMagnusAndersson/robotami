@@ -132,6 +132,9 @@ export const ICONS = {
   clock: '<circle cx="24" cy="27" r="16"/><path class="thick" d="M24 27V17M24 27l7 5"/><path class="thick" d="M20 6h8M24 6v5"/>',
   // skip to the next lesson: a fat arrow into a bar
   next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
+  // the ring: two corner posts and two ropes, two little robots pushing nose to nose; a cup for the winner
+  ring: '<path d="M4 43h40M8 43V9M40 43V9"/><path d="M8 17h32M8 24h32"/><rect class="f" x="11" y="29" width="11" height="10" rx="2.5"/><rect class="f" x="26" y="29" width="11" height="10" rx="2.5"/><path class="thick" d="M22.5 34h3"/>',
+  trophy: '<path d="M15 6h18v10a9 9 0 0 1-18 0Z"/><path d="M15 9H8q0 9 8 10M33 9h7q0 9-8 10"/><path class="thick" d="M24 25v8"/><path class="f" d="M15 36h18v6H15Z"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

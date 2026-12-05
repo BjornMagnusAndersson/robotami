@@ -50,15 +50,15 @@ export const BOUT = {
   hitGap: 10,              // at most one hit every this many steps
   scrapeGap: 14,           // and one scrape every this many
   pressNear: 5.5,          // pushing forward counts for points within this distance of the other robot
+  cheer: 200,              // the winner wiggles this many steps after the bout
 };
 const JITTER = { pos: 0.6, yaw: 0.2 };   // each bout's start spots and turns wander by up to this much (the seed's)
-const CLEAR = 6;                          // a robot nearer than this to the other's corner is in its way there
 
 /**
  * Make a bout. physics = the physics module (src/sim/world.js), builts = [his robot, the other robot] as built
  * (src/parts/build.js buildRobot – the same builts can be used for bout after bout), styles = their brains' style
  * names (src/arena/brain.js STYLES), seed = a number or text: the same seed gives the same bout, report = the error
- * log (RA-F02). Returns { step(), tick, phase, result, hits, bots, count, tactics, sights, dispose() }: step() runs one
+ * log (RA-F02). Returns { step(), tick, phase, result, bots, count, tactics, sights, canDrive, back(i), dispose() }: step() runs one
  * physics step (60 a second) and returns the hits of that step; result = null while it runs, else { winner (0 = his,
  * 1 = the other), how ('out' | 'ko' | 'points'), tick }; count = the knock-out count (0, or 1 … 5) of the robot that is
  * down now; bots = the two physics robots (src/sim/robot.js: remember/sync for drawing).
@@ -74,7 +74,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   }));
   const bots = builts.map((built, i) => addRobot(w, built, { ...spots[i], team: i }));
   const powers = builts.map(b => createPower(b.robot));
-  const brains = builts.map((_, i) => createBrain(createRng(`brain:${seed}:${i}`), STYLES[styles[i]], HALF));
+  const brains = builts.map((_, i) => createBrain(createRng(`brain:${seed}:${i}`), STYLES[styles[i]]));
   const events = new RAPIER.EventQueue(true);
   /** @type {Map<number, number>} */
   const owner = new Map();                     // collider handle → which robot (0 or 1)
@@ -200,6 +200,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     get tactics() { return brains.map(b => b.tactic); },
     /** The two robots as the brains see them after the last step. */
     sights,
+    /** Whether each robot can drive at all: a wheel with power (a robot that can't still fights – it is pushed out). */
+    canDrive: builts.map((b, i) => b.bodies.some(x => x.joint?.link.joint === 'motor' && (powers[i].gains.get(x.joint.n) ?? 0) > 0)),
     bots,
     /**
      * One physics step: the brains drive (once the countdown is over; after the bout only the winner, wiggling), the
@@ -209,7 +211,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       const fightTick = state.tick - BOUT.count;
       for (let i = 0; i < 2; i++) {
         let order = { forward: 0, turn: 0 };
-        if (result) order = i === result.winner ? brains[i].cheer(state.tick) : order;
+        if (result) order = i === result.winner && state.tick - result.tick < BOUT.cheer ? brains[i].cheer(state.tick) : order;
         else if (fightTick >= 0) order = brains[i].think(sights[i], sights[1 - i], fightTick);
         bots[i].drive(order.forward, order.turn);
         if (powers[i].step(bots[i].work)) bots[i].power(powers[i].gains);
@@ -233,18 +235,18 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       return hits;
     },
     /**
-     * Put robot i back in its corner, whole and standing still (the loser bounces back after the bout) – and the other
-     * one too if it stands in the way there (the winner may have chased it into that corner). Returns the robots put back.
+     * Put robot i back in the ring, whole and standing still (the loser bounces back after the bout): in the corner
+     * furthest from the other robot (the winner may stand in its own corner). Returns where: [x, y, z].
      */
     back(i) {
-      const [x, , z] = spots[i].pos, other = 1 - i;
-      const again = Math.hypot(sights[other].x - x, sights[other].z - z) < CLEAR ? [i, other] : [i];
-      for (const k of again) {
-        bots[k].reset(spots[k].pos, spots[k].yaw);
-        listen(k);
-        look(k);
-      }
-      return again;
+      const foe = sights[1 - i];
+      /** How far corner c is from the other robot. */
+      const away = c => Math.hypot(c.pos[0] - foe.x, c.pos[2] - foe.z);
+      const spot = RING.all.reduce((best, c) => (away(c) > away(best) ? c : best));
+      bots[i].reset(spot.pos, spot.yaw);
+      listen(i);
+      look(i);
+      return spot.pos;
     },
     /** End the bout: its world goes (the built robots stay, for the next bout). */
     dispose() {

@@ -36,6 +36,7 @@ export const FEEL = {
   honk: { sound: 'honk', vibrate: [25, 30, 60], bump: 0.3 },               // the horn honks
   rattle: { sound: 'rattle', vibrate: [15, 85, 15, 85, 15, 85, 15], bump: 0.3 }, // the delivery crate shakes before it opens
   pop: { sound: 'pop', vibrate: [45], bump: 0.6 },                          // its lid pops open
+  clang: { sound: 'clang', vibrate: [30], bump: 0.6 },                      // two robots crash in the ring
 };
 
 const TIME_SCALE = [0, 0.6, 1, 1.5];   // per strength 0–3: how much longer the buzzes get

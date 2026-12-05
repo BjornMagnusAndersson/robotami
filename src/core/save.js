@@ -38,6 +38,7 @@ export function freshState() {
     learning: freshLearning(), // the course: the lessons he started, finished and skipped, his band per math area (src/learn/progress.js)
     garden: { stars: 0 },      // the most stars he has earned in the test hall's garden, 0–3 (src/sim/garden.js)
     wishes: freshWishes(),     // Hannes's wish of the day: today's, done or not, told or not; the ones done lately (src/rewards/wishes.js)
+    fights: { bouts: 0, won: 0 }, // the ring: bouts fought (the next bout's seed) and won (src/scenes/fight.js)
   };
 }
 
@@ -76,6 +77,9 @@ export function upgrade(d) {
   s.learning = cleanLearning(d.learning);     // a save from before the course has none: nothing started yet
   s.garden.stars = Math.round(num(d.garden?.stars, 0, 3, 0));   // a save from before the garden has none: no stars yet
   s.wishes = cleanWishes(d.wishes);           // a save from before the wishes has none: no wish yet
+  // a save from before the ring has fought nothing yet
+  s.fights.bouts = Math.round(num(d.fights?.bouts, 0, Number.MAX_SAFE_INTEGER, 0));
+  s.fights.won = Math.round(num(d.fights?.won, 0, s.fights.bouts, 0));
   return s;
 }
 

@@ -150,10 +150,16 @@ export const T = {
     wishSolar: 'Geturðu keyrt á sólarorku?',          // CHECK  "can you drive on solar power?" (a solar cell its only power, three squares)
     wishCarry: 'Geturðu borið keilu þrjá reiti?',      // CHECK  "can you carry a pin three squares?"
     wishDone: 'Vá! Óskin mín rættist! Takk!',         // CHECK  "wow! my wish came true! thanks!" (today's wish done; also a tap on the star after)
+    fightHello: 'Vélmennið þitt berst sjálft. Horfðu á!', // CHECK  in the ring: "your robot fights by itself. Watch!"
+    fightWin: 'Vá! Þú vannst!',                     // CHECK  his robot won the bout: "wow! you won!"
+    fightLose: 'Flott tilraun! Prófum aftur!',      // CHECK  the other robot won: "nice try! let's try again!"
+    fightWhy: 'Breyttu vélmenninu og reyndu aftur!', // CHECK  a moment after a loss: "change the robot and try again!"
+    fightStuck: 'Vélmennið þitt kemst ekki úr stað.', // CHECK  his robot has no wheel with power: "your robot can't move"
+    fightTip: 'Ýttu hinu vélmenninu út úr hringnum!', // CHECK  asked in the ring: "push the other robot out of the ring!"
   },
 
   // the places' names, shown while the screen wipes from one to the other
-  placeNames: { shop: 'Vélaverkstæðið', hall: 'Prófunarsalurinn' },   // CHECK
+  placeNames: { shop: 'Vélaverkstæðið', hall: 'Prófunarsalurinn', ring: 'Hringurinn' },   // CHECK  (ring: "the ring")
   waking: 'Augnablik…',                             // CHECK  "one moment…" (on the wipe while the 3D is built again, e.g. after the iPad woke)
 
   // the workshop's button to the test hall, and the drive buttons there (labels for screen readers, short captions)
@@ -184,6 +190,18 @@ export const T = {
     power: 'Rafmagn',                               // CHECK  the power meters in the hall (screen readers)
     boost: 'Loftþota',                              // CHECK  the boost button (for screen readers): the boosters blow while it is held
     horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
+  },
+  // the ring (src/scenes/fight.js, src/ui/fight.js): the workshop's button to it, the name plates, the big words
+  fight: {
+    open: 'Bardagi',                                // CHECK  the workshop's button to the ring: "fight"
+    mine: 'Þitt vélmenni',                          // CHECK  his robot's name plate when it has no name: "your robot"
+    foes: { kubbur: 'Kubbur' },                     // CHECK  the other robots' names ("Kubbur": a little block)
+    go: 'Af stað!',                                 // CHECK  after 3, 2, 1: "go!"
+    won: 'Sigur!',                                  // CHECK  his robot won: "victory!"
+    lost: 'Næstum!',                                // CHECK  the other robot won: "almost!"
+    how: { out: 'Út úr hringnum!', ko: 'Á hvolfi!', points: 'Nær miðjunni!' }, // CHECK  how it was decided: "out of the ring!", "upside down!", "nearer the middle!"
+    again: 'Aftur!',                                // CHECK  another bout: "again!"
+    wins: 'Sigrar',                                 // CHECK  his wins in the ring so far (the count by his name plate; screen readers)
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {

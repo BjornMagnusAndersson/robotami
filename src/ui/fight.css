@@ -1,0 +1,73 @@
+/* The ring (ui/fight.js): the name plates, the big words, the banner after a bout, "Aftur!" and the way back – and
+   the workshop's "Bardagi" button that leads there. Blue-and-gold hologram look; his corner is blue, the other red. */
+:root { --blue-corner: #2f8cff; --red-corner: #ff3b3b; }
+
+/* Bardagi: on the right above Bílskúr, only in the shop, and not while a mode or a lesson is open */
+#ringOpen {
+  display: none; position: fixed; right: var(--edge); bottom: calc(var(--low) + 220px); align-items: center; gap: 10px;
+  min-height: 96px; padding: 0 26px 0 16px; background-color: var(--panel); font: 700 30px var(--title); color: var(--gold);
+  border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .22);
+}
+#ringOpen .icon { width: 54px; height: 54px; }
+body[data-place=shop] #ringOpen { display: flex; animation: rise-in .5s ease both; }
+body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
+
+#fight { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+#fight.on { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+#fight button { pointer-events: auto; }
+
+/* the name plates: top middle, under Hannes's message */
+.f-plates {
+  position: absolute; left: 50%; top: calc(max(24px, env(safe-area-inset-top)) + 118px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px; white-space: nowrap;
+}
+.f-plate {
+  display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 6px 18px; border-radius: 12px;
+  background: var(--panel); border: 2px solid; font: 700 28px var(--title);
+}
+.f-plate .icon { width: 40px; height: 40px; }
+.f-blue { color: #cfe5ff; border-color: var(--blue-corner); box-shadow: 0 0 18px rgba(47, 140, 255, .45); }
+.f-red { color: #ffd6d6; border-color: var(--red-corner); box-shadow: 0 0 18px rgba(255, 59, 59, .45); }
+.f-wins { display: flex; align-items: center; gap: 2px; color: var(--gold); }
+.f-wins .icon { width: 30px; height: 30px; }
+.f-wins i { font-style: normal; }
+.f-vs { color: var(--gold); filter: drop-shadow(0 0 8px rgba(255, 194, 71, .7)); }
+.f-vs .icon { width: 52px; height: 52px; }
+
+/* the big words: the countdown, "Af stað!", the knock-out count */
+.f-big {
+  position: absolute; left: 0; right: 0; top: 30%; text-align: center; font: 700 150px/1 var(--title); color: var(--gold);
+  text-shadow: 0 0 24px rgba(255, 194, 71, .7), 0 6px 30px rgba(0, 0, 0, .7);
+}
+.f-big[data-kind=go] { color: var(--cyan-hi); font-size: 110px; text-shadow: 0 0 24px rgba(63, 216, 255, .8), 0 6px 30px rgba(0, 0, 0, .7); }
+.f-big[data-kind=ko] { color: #ff6a5a; text-shadow: 0 0 26px rgba(255, 59, 59, .8), 0 6px 30px rgba(0, 0, 0, .7); }
+.f-big.pop { animation: f-pop .55s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes f-pop { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: none; } }
+
+/* after the bout: the banner in the middle (gold with a cup when his robot won) */
+.f-result {
+  position: absolute; left: 50%; top: 24%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px;
+  padding: 18px 48px 22px; border-radius: 18px; background: var(--panel); border: 2px solid var(--cyan);
+  box-shadow: 0 0 40px rgba(63, 216, 255, .35); animation: f-pop .6s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.f-result b { font: 700 92px/1 var(--title); color: var(--cyan-hi); }
+.f-how { font: 800 32px var(--read); color: var(--text); }
+.f-cup { display: none; color: var(--gold); }
+.f-cup .icon { width: 84px; height: 84px; }
+.f-result.f-won { border-color: var(--gold); box-shadow: 0 0 50px rgba(255, 194, 71, .45); }
+.f-result.f-won b { color: var(--gold); }
+.f-result.f-won .f-cup { display: block; }
+.f-result[hidden] { display: none; }
+
+/* another bout: big and gold where Prófa is in the workshop */
+#again { position: absolute; right: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: 14px; padding: 0 34px 0 24px; }
+#again[hidden] { display: none; }
+#again .icon { width: 58px; height: 58px; }
+#again:not([hidden]) { animation: rise-in .5s ease both; }
+
+/* back to the workshop: top right, under the gear (like the test hall's) */
+#ringBack {
+  position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 90px); display: flex; align-items: center;
+  gap: 10px; min-height: 84px; padding: 0 24px 0 16px; font: 700 26px var(--title); color: var(--cyan-hi); background: var(--panel);
+}
+#ringBack .icon { width: 50px; height: 50px; }

@@ -11,6 +11,8 @@
    The places: title → "Byrja" → the opening show (the bay assembles
    his robot; a tap skips it) → the shop → "Prófa" → the test hall
    (built the first time it is opened) → "Verkstæði" → the shop …
+   → "Bardagi" → the ring (built the first time too: his robot fights
+   Kubbur, src/scenes/fight.js) → "Verkstæði" → the shop …
    A wipe covers the screen while the place changes. Each place keeps
    its scene and its camera; only one picture pipeline exists at a time
    (see gfx/pipeline.js: the screen-sized effect pictures are big).
@@ -29,6 +31,9 @@ import { setMotionCalm } from './gfx/motion.js';
 import { createShop } from './scenes/shop.js';
 import { createHall } from './scenes/hall.js';
 import { createTestDrive } from './scenes/testdrive.js';
+import { createRing } from './scenes/ring.js';
+import { createFight } from './scenes/fight.js';
+import { iconSvg } from './ui/icons.js';
 import { createBench } from './workshop/bench.js';
 import { setupMenu } from './ui/menu.js';
 import { play, unlock } from './core/sound.js';
@@ -115,6 +120,7 @@ const $ = id => document.getElementById(id);
 const LOOK = {
   shop: { rays: 0xffd9a8, shafts: 0.5, bloom: 0.8, ssr: 0.6 },
   hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
+  ring: { rays: 0xcfe4ff, shafts: 0.35, bloom: 0.6, ssr: 0.6 },
 };
 
 // the start note, first of all (core/start.js): if the last start was cut off, this logs where (RA-A08)
@@ -219,7 +225,7 @@ async function boot() {
   const built = bench.show();
   // (later: what shows in a place later and is made ready with it, see newPipeline – in the shop the assembly show's
   // bolts and sparks, the robot's lights until their part has arrived, its cables and port markers during the show)
-  /** @type {{ shop: Place, hall?: Place }} */
+  /** @type {{ shop: Place, hall?: Place, ring?: Place }} */
   const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later()], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   places.shop.orbit.onPhone(onPhone());                // on a phone the camera may back away further (B-049)
   let here = places.shop, moving = false;
@@ -275,6 +281,7 @@ async function boot() {
     busy: () => shop.assembling || delivery.busy || !!here.drive?.busy,
     explain: () => {
       if (course.active) return course.explain();
+      if (here === places.ring) return { level: 'info', key: 'fightTip', icon: 'ring' };
       if (here !== places.shop) return { level: 'info', key: 'driveTip', icon: 'wheel' };
       if (modes.now === 'build') return build.explain();
       if (modes.now === 'wires') return wiring.explain();
@@ -348,10 +355,42 @@ async function boot() {
       orbit.onPhone(onPhone());
       orbit.makeRoom(0, cssNumber('--hall-room'));       // on a phone the drive buttons cover the bottom: the robot is lifted above them
       // (later: what shows in the hall later and is made ready with it – an overload's sparks, the test drive's servo rings)
-      const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null, later: () => [...hall.hidden, ...(place.drive?.later() ?? [])] };
-      await freshDrive(place);
+      const place = { ...hall, look: LOOK.hall, orbit, physics, drive: null, later: () => [...hall.hidden, ...(place.drive?.later() ?? [])], fresh: () => freshDrive(place) };
+      await place.fresh();
       return place;
     } catch (e) { RA.report('RA-G03', 'hall', e); return null; }
+  }
+
+  /**
+   * Build the ring and a fight with his robot (the first time he presses "Bardagi"). Returns the place, or null if it
+   * can't open (RA-F01 or RA-G03 is logged).
+   */
+  async function openRing() {
+    const physics = await loadPhysics();
+    if (!physics) return null;
+    try {
+      const ring = await inTurn(() => createRing(renderer));
+      rooms.push(ring.relight);
+      const orbit = createOrbit(camera, renderer.domElement, ring.view);
+      orbit.onPhone(onPhone());
+      const place = { ...ring, look: LOOK.ring, orbit, physics, drive: null, later: () => [...ring.hidden, ...(place.drive?.later() ?? [])], fresh: () => freshFight(place) };
+      await place.fresh();
+      return place;
+    } catch (e) { RA.report('RA-G03', 'ring', e); return null; }
+  }
+
+  /**
+   * Give the ring a fight with his robot as it is now; a fight made for an older version of it is ended first (as
+   * freshDrive does for the hall). The fights fought and won are kept in the save.
+   */
+  async function freshFight(ring) {
+    if (ring.drive?.robotData === bench.robot) return;
+    ring.drive?.dispose();
+    ring.drive = null;
+    ring.drive = await createFight({
+      ring, physics: ring.physics, robotData: bench.robot, hannes, orbit: ring.orbit, onBack: () => go('shop'),
+      record: game.state.fights, persist: () => game.persist(),
+    });
   }
 
   // the garden's stars in the save: the most he has earned (src/sim/garden.js)
@@ -404,7 +443,7 @@ async function boot() {
   }
 
   /**
-   * Go to another place ('shop' or 'hall'): cover the screen, swap the scene, camera control, pipeline and
+   * Go to another place ('shop', 'hall' or 'ring'): cover the screen, swap the scene, camera control, pipeline and
    * buttons, uncover. Taps during the change are ignored. whileCovered() runs first behind the wipe (a lesson sets its
    * stage there: the robot it lends drives in the hall). Going to where he is only runs it, under the wipe.
    * @param {string} name
@@ -418,9 +457,9 @@ async function boot() {
     await veil(true, T.placeNames[name]);
     modes.close();                           // leaving the shop: painting, building, wiring or the garage closes
     whileCovered?.();                        // (after it: a lesson may open the screen its step needs)
-    places[name] ??= await openHall();
+    places[name] ??= await (name === 'ring' ? openRing() : openHall());
     const next = places[name];
-    if (next?.physics) await freshDrive(next);
+    await next?.fresh?.();
     if (next) {
       here.drive?.leave();
       diary.closed(document.body.dataset.place);
@@ -430,7 +469,7 @@ async function boot() {
       await newPipeline(veilAt);
       document.body.dataset.place = name;
       placeMusic(name);
-      here.drive?.teach(course.hall());      // a lesson watches the hall (or nothing does)
+      if (here === places.hall) /** @type {TestDrive} */ (here.drive)?.teach(course.hall());   // a lesson watches the hall (or nothing does)
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');
@@ -604,6 +643,10 @@ async function boot() {
     hannes.did('pressTest');
     go('hall');
   });
+  // Bardagi: to the ring (built in JavaScript: its words are T.fight's; hidden while a mode or a lesson is open, fight.css)
+  const ringButton = Object.assign(document.createElement('button'), { id: 'ringOpen', innerHTML: `${iconSvg('ring')}<span>${T.fight.open}</span>` });
+  $('test').after(ringButton);
+  ringButton.addEventListener('click', () => go('ring'));
   document.body.classList.add('ready');
   RA.started();
 }

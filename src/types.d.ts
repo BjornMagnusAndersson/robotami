@@ -121,6 +121,7 @@ type GameState = {
   learning: Learning;
   garden: { stars: number };
   wishes: WishDay;
+  fights: { bouts: number; won: number };
 };
 
 /* ---- the course (src/learn/) ---- */
@@ -302,9 +303,13 @@ type PlaceLook = { rays: number; shafts: number; bloom: number; ssr: number };
 /** A test drive in the hall: his robot in physics, driven by the buttons (src/scenes/testdrive.js). */
 type TestDrive = Awaited<ReturnType<typeof import('./scenes/testdrive.js').createTestDrive>>;
 
+/** A fight in the ring: his robot against another in a bout he watches (src/scenes/fight.js). */
+type Fight = Awaited<ReturnType<typeof import('./scenes/fight.js').createFight>>;
+
 /**
- * A place the game can be in (src/main.js): the shop or the test hall, as its scene file made it, with the picture's
- * look and the camera control – and, in the hall, the physics and the test drive.
+ * A place the game can be in (src/main.js): the shop, the test hall or the ring, as its scene file made it, with the
+ * picture's look and the camera control – and, in the hall and the ring, the physics and the test drive or the fight
+ * (fresh() gives it one with his robot as it is now).
  */
 type Place = {
   scene: import('three/webgpu').Scene;
@@ -317,7 +322,8 @@ type Place = {
   look: PlaceLook;
   orbit: Orbit;
   physics?: typeof import('./sim/world.js');
-  drive?: TestDrive | null;
+  drive?: TestDrive | Fight | null;
+  fresh?(): Promise<void>;
 };
 
 /* ---- the page, as this game uses it ---- */

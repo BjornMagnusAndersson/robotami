@@ -1,0 +1,400 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   Hringurinn – the ring (D-020): where his robot fights.
+   A high-tech boxing ring in a dark arena: a raised platform with a
+   navy canvas (a glowing emblem in the middle, a blue corner for his
+   robot and a red one for the other), corner posts in the corner
+   colours, ropes of light (no physics: a robot pushed out goes
+   through them, and they flash), soft crash mats below, three tiers of
+   little robot fans all round who bob and jump up when someone wins,
+   and a lighting rig overhead with a screen cube – the sun shines
+   down through it, so the light falls in shafts. Its sizes come from
+   src/arena/ring.js, the same numbers the physics uses.
+   Effects (purely a picture, src/gfx/burst.js): sparks where the
+   robots crash or scrape, confetti for the winner, a beam of light
+   where the loser comes back whole.
+   --------------------------------------------------------------- */
+import {
+  Scene, Group, Mesh, PlaneGeometry, DirectionalLight, HemisphereLight, Vector3, Color, InstancedMesh, Object3D,
+  MeshStandardNodeMaterial,
+} from 'three/webgpu';
+import {
+  positionWorld, positionLocal, float, vec3, abs, max, mix, step, smoothstep, fract, length, color, time, sin, atan,
+  mx_fractal_noise_float, uniform, instanceIndex, hash,
+} from 'three/tsl';
+import { roundBox, box, cylinder, ball, merged, at } from '../gfx/shapes.js';
+import { ink, toLine } from '../gfx/lines.js';
+import { gem, metal, glow, rubber, GEMS } from '../gfx/paint.js';
+import { captureRoom } from '../gfx/line.js';
+import { createBurst } from '../gfx/burst.js';
+import { HALF, TOP, ROPES, POST, MAT, RING } from '../arena/ring.js';
+
+const ROOM = { half: 46, height: 34 };                 // the arena hall round the ring
+const TIERS = [{ d: 21, y: 0.8 }, { d: 24.5, y: 2.2 }, { d: 28, y: 3.6 }];   // the stands: distance from the middle, top height
+const FANS_PER_ROW = 13;                              // robot fans along each side of each tier
+const RIG = { y: 25, half: 14 };                      // the lighting rig over the ring: its height, half its size
+const SCREEN = { y: 19.5, w: 8, h: 4.2 };              // the screen cube under the rig
+const BLUE = 0x2f8cff, RED = 0xff3b3b, CYAN = 0x6fe6ff, GOLD = 0xffc247;
+const SUN_DIR = new Vector3(-8, -42, -12).normalize();  // nearly straight down: shadows under the robots, shafts through the rig
+const FAN_COLOURS = ['ruby', 'sapphire', 'emerald', 'citrine', 'amethyst', 'turquoise', 'topaz', 'rose-quartz', 'peridot', 'pearl'];
+
+/**
+ * The canvas on the platform: deep navy with a faint weave, a white line round the edge, the corners' colours (his
+ * blue corner at −x +z, the red one at +x −z), a start line before each corner, and the emblem in the middle – a gold
+ * cog ring round two glowing cyan rings. Drawn from the world position (sharp at any distance, no textures).
+ */
+function canvasMaterial() {
+  const p = positionWorld.xz;
+  const weave = mx_fractal_noise_float(vec3(p.mul(1.7), 0), 2).mul(0.5).add(0.5);
+  const r = length(p);
+  const edge = max(abs(p.x), abs(p.y));
+  const border = ink(abs(edge.sub(HALF - 0.55)), 0.09);
+  // the corners: a soft triangle of colour in each start corner
+  const blueCorner = smoothstep(-6, -12, p.x.sub(p.y));                 // near (−10, 10)
+  const redCorner = smoothstep(-6, -12, p.y.sub(p.x));                  // near (10, −10)
+  // start lines: a short bar across the diagonal in front of each corner
+  /** A start line across the diagonal, its middle at (c, −c). */
+  const startLine = c => ink(abs(p.x.sub(p.y).mul(0.7071).add(c * 1.4142)), 0.12).mul(step(abs(p.x.add(p.y).mul(0.7071)), 1.6));
+  const lines = max(startLine(4), startLine(-4));
+  // the emblem: two cyan rings and a gold cog ring (teeth round it)
+  const angle = atan(p.y, p.x);
+  const teeth = step(0.5, fract(angle.mul(16 / (2 * Math.PI))));
+  const cog = ink(abs(r.sub(3.4)), 0.22).add(step(abs(r.sub(3.85)), 0.25).mul(teeth)).min(1);
+  const rings = max(ink(abs(r.sub(2.4)), 0.07), ink(abs(r.sub(1.2)), 0.1));
+  const navy = mix(color(0x16213a), color(0x1d2b4a), weave);
+  let c = mix(navy, color(0x1f4f9e), blueCorner.mul(0.7));
+  c = mix(c, color(0x9e2330), redCorner.mul(0.7));
+  c = mix(mix(c, color(0xc89b3a), cog.mul(0.9)), color(0xe9eef5), max(border, lines));
+  const m = new MeshStandardNodeMaterial();
+  m.colorNode = c;
+  m.roughnessNode = mix(float(0.62), float(0.3), max(cog, border));
+  m.metalnessNode = cog.mul(0.6);
+  const breathe = sin(time.mul(1.6)).mul(0.25).add(0.75);
+  m.emissiveNode = color(CYAN).mul(rings.mul(breathe).mul(2.2)).add(color(GOLD).mul(cog.mul(0.25)))
+    .add(color(BLUE).mul(blueCorner.mul(0.12))).add(color(RED).mul(redCorner.mul(0.12)));
+  return m;
+}
+
+/** The arena floor: dark and glossy, a faint hex-free grid of squares, and a glowing cyan circle round the ring. */
+function floorMaterial() {
+  const p = positionWorld.xz, r = length(p);
+  const mottle = mx_fractal_noise_float(vec3(p.mul(0.08), 0), 3).mul(0.5).add(0.5);
+  const grid = max(ink(toLine(p.x, 4, 2), 0.04), ink(toLine(p.y, 4, 2), 0.04)).mul(smoothstep(40, 18, r));
+  const halo = ink(abs(r.sub(18)), 0.18).add(ink(abs(r.sub(18.8)), 0.05).mul(0.6));
+  const m = new MeshStandardNodeMaterial();
+  m.colorNode = mix(mix(color(0x090c12), color(0x121824), mottle), color(0x23324a), grid);
+  m.roughnessNode = float(0.22).add(mottle.mul(0.1));
+  m.metalnessNode = float(0.35);
+  m.emissiveNode = color(CYAN).mul(halo.mul(1.6));
+  return m;
+}
+
+/** The platform's sides: dark steel panels with a glowing band and hazard stripes along the foot. */
+function apronMaterial() {
+  const y = positionWorld.y, along = positionWorld.x.add(positionWorld.z);
+  const panel = ink(toLine(along, 4, 0), 0.04);
+  const stripes = mix(color(0x15171a), color(0xf2b020), ink(abs(fract(along.add(y).div(1.2)).sub(0.5)), 0.25));
+  const foot = step(y, 0.45);
+  const m = new MeshStandardNodeMaterial();
+  m.colorNode = mix(mix(color(0x262c36), color(0x161a20), panel), stripes, foot);
+  m.roughnessNode = float(0.35);
+  m.metalnessNode = mix(float(0.7), float(0.2), foot);
+  m.emissiveNode = color(CYAN).mul(ink(abs(y.sub(TOP - 0.35)), 0.06).mul(3));
+  return m;
+}
+
+/** The platform: the canvas on top, the apron round it, a gold edge on the canvas and a glowing strip under it. */
+function platform() {
+  const g = new Group();
+  g.add(at(roundBox(2 * HALF, TOP, 2 * HALF, apronMaterial(), 0.12, 2), 0, TOP / 2, 0));
+  const canvas = new Mesh(new PlaneGeometry(2 * HALF - 0.1, 2 * HALF - 0.1), canvasMaterial());
+  canvas.rotation.x = -Math.PI / 2;
+  canvas.position.y = TOP + 0.005;
+  canvas.receiveShadow = true;
+  g.add(canvas);
+  for (const s of [-1, 1]) {
+    g.add(at(roundBox(2 * HALF + 0.3, 0.18, 0.3, metal('brass'), 0.06, 2), 0, TOP + 0.02, s * (HALF + 0.05)));
+    g.add(at(roundBox(0.3, 0.18, 2 * HALF + 0.3, metal('brass'), 0.06, 2), s * (HALF + 0.05), TOP + 0.02, 0));
+  }
+  return g;
+}
+
+/** The crash mats round the platform: thick soft blocks in deep blue with amber seams (they are in the physics too). */
+function mats() {
+  const g = new Group(), foam = rubber(0x1c2c4a), seam = rubber(0xc98a1c);
+  for (const s of [-1, 1]) {
+    g.add(at(roundBox(2 * (HALF + MAT.width), MAT.h, MAT.width - 0.1, foam, 0.2, 2), 0, MAT.h / 2, s * (HALF + MAT.width / 2)));
+    g.add(at(roundBox(MAT.width - 0.1, MAT.h, 2 * HALF, foam, 0.2, 2), s * (HALF + MAT.width / 2), MAT.h / 2, 0));
+    for (let k = -HALF; k <= HALF; k += 5) {
+      g.add(at(box(0.08, 0.05, MAT.width - 0.4, seam), k, MAT.h + 0.01, s * (HALF + MAT.width / 2)));
+      g.add(at(box(MAT.width - 0.4, 0.05, 0.08, seam), s * (HALF + MAT.width / 2), MAT.h + 0.01, k));
+    }
+  }
+  return g;
+}
+
+/** The four corner posts: chunky pillars in the corner colours (his blue, the other's red, two steel), with glowing tops and pads. */
+function posts() {
+  const g = new Group(), c = HALF - POST.inset;
+  const corners = [[-c, c, gem('sapphire'), BLUE], [c, -c, gem('ruby'), RED], [c, c, metal('steel'), CYAN], [-c, -c, metal('steel'), CYAN]];
+  for (const [x, z, paint, light] of corners) {
+    g.add(at(cylinder(0.55, 0.5, metal('gunmetal'), 20), x, TOP + 0.25, z));
+    g.add(at(roundBox(0.8, POST.h, 0.8, paint, 0.2, 2), x, TOP + POST.h / 2, z));
+    for (const y of ROPES) g.add(at(roundBox(1.0, 0.7, 1.0, paint, 0.25, 2), x, TOP + y, z));
+    g.add(at(ball(0.5, glow(light, 6), 16), x, TOP + POST.h + 0.3, z));
+  }
+  return g;
+}
+
+/**
+ * The ropes of light: three on each side, each side with its own flash (a uniform 0–1: a robot went through there).
+ * Returns { group, flash: the four sides' uniforms (−z, +z, −x, +x) }.
+ */
+function ropes() {
+  const g = new Group(), c = HALF - POST.inset, len = 2 * c;
+  const flash = [0, 1, 2, 3].map(() => uniform(0));
+  const sides = [[0, -c, true], [0, c, true], [-c, 0, false], [c, 0, false]];
+  sides.forEach(([x, z, alongX], i) => {
+    const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.35 });
+    m.emissiveNode = mix(color(CYAN), color(GOLD), flash[i]).mul(flash[i].mul(6).add(0.7));
+    for (const y of ROPES) {
+      const rope = cylinder(0.06, len, m, 10);
+      rope.castShadow = false;
+      g.add(at(rope, x, TOP + y, z, alongX ? 0 : Math.PI / 2, 0, alongX ? Math.PI / 2 : 0));
+    }
+  });
+  return { group: g, flash };
+}
+
+/** The stands: three tiers of dark steel steps on every side, each with a glowing edge. */
+function stands() {
+  const g = new Group(), edge = glow(CYAN, 2.5), steel = metal('gunmetal');
+  for (const { d, y } of TIERS) {
+    const w = 2 * d + 3;
+    for (const s of [-1, 1]) {
+      g.add(at(roundBox(w, y, 3.2, steel, 0.15, 1), 0, y / 2, s * (d + 1.4)));
+      g.add(at(roundBox(3.2, y, w, steel, 0.15, 1), s * (d + 1.4), y / 2, 0));
+      g.add(at(box(w, 0.08, 0.1, edge), 0, y + 0.02, s * (d - 0.2)));
+      g.add(at(box(0.1, 0.08, w, edge), s * (d - 0.2), y + 0.02, 0));
+    }
+  }
+  return g;
+}
+
+/**
+ * The robot fans in the stands: a little round-cornered robot each (a body in a gem colour and a glowing visor), all
+ * drawn at once (two instanced meshes). They bob to their own beat and jump when `cheer` (a uniform 0–1) is up.
+ * Returns { group, cheer }.
+ */
+function fans() {
+  const spots = [];
+  TIERS.forEach(({ d, y }, t) => {
+    for (const [sx, sz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      for (let k = 0; k < FANS_PER_ROW; k++) {
+        const along = (k - (FANS_PER_ROW - 1) / 2) * ((2 * d - 4) / FANS_PER_ROW) + (t % 2) * 0.7;
+        const x = sx ? sx * (d + 1.2) : along, z = sz ? sz * (d + 1.2) : along;
+        spots.push([x, y, z]);
+      }
+    }
+  });
+  const cheer = uniform(0);
+  /** How high fan number i bobs now: its own beat, and a jump while the crowd cheers. */
+  const bob = () => {
+    const i = float(instanceIndex), phase = hash(i).mul(6.283), speed = hash(i.add(7.1)).mul(2).add(3);
+    return abs(sin(time.mul(speed).add(phase))).mul(cheer.mul(1.4).add(0.12));
+  };
+  const body = new MeshStandardNodeMaterial({ roughness: 0.25, metalness: 0.4 });
+  body.positionNode = positionLocal.add(vec3(0, bob(), 0));
+  const visor = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.3 });
+  visor.emissiveNode = color(CYAN).mul(cheer.mul(4).add(2.5));
+  visor.positionNode = positionLocal.add(vec3(0, bob(), 0));
+  const bodies = new InstancedMesh(roundBox(1.3, 1.5, 1.0, body, 0.35, 2).geometry, body, spots.length);
+  const visorShape = box(0.95, 0.26, 0.12, visor).geometry.clone().translate(0, 0.98, 0.5);
+  const visors = new InstancedMesh(visorShape, visor, spots.length);
+  const place = new Object3D(), tint = new Color();
+  spots.forEach(([x, y, z], i) => {
+    place.position.set(x, y + 0.75, z);
+    place.rotation.set(0, Math.atan2(-x, -z), 0);
+    place.updateMatrix();
+    bodies.setMatrixAt(i, place.matrix);
+    visors.setMatrixAt(i, place.matrix);
+    bodies.setColorAt(i, tint.setHex(GEMS[FAN_COLOURS[(i * 7) % FAN_COLOURS.length]]));
+  });
+  bodies.castShadow = false; bodies.receiveShadow = true;
+  return { group: new Group().add(bodies, visors), cheer };
+}
+
+/** The screen cube's picture: an animated bar meter in blue (left half) and red (right half), with scan lines. */
+function screenMaterial() {
+  const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.3 });
+  const u = positionLocal.x.div(SCREEN.w).add(0.5).add(positionLocal.z.div(SCREEN.w)), v = positionLocal.y.div(SCREEN.h).add(0.5);
+  const bar = fract(u.mul(12)), col = u.mul(12).floor();
+  const level = sin(time.mul(2.3).add(col.mul(1.7))).mul(0.3).add(0.5);
+  const lit = step(v, level).mul(step(0.15, bar)).mul(step(bar, 0.85));
+  const scan = sin(v.mul(160)).mul(0.15).add(0.85);
+  const side = step(0.5, fract(u));
+  m.emissiveNode = mix(color(BLUE), color(RED), side).mul(lit.mul(3).add(0.25)).mul(scan);
+  return m;
+}
+
+/** The lighting rig over the ring: a square truss with lamps shining down, and the screen cube hanging from it. */
+function rig() {
+  const g = new Group(), steel = metal('gunmetal'), lamp = glow(0xfff4e0, 7), h = RIG.half;
+  for (const s of [-1, 1]) {
+    g.add(at(roundBox(2 * h, 0.8, 0.8, steel, 0.1, 1), 0, RIG.y, s * h));
+    g.add(at(roundBox(0.8, 0.8, 2 * h, steel, 0.1, 1), s * h, RIG.y, 0));
+    for (const k of [-0.6, 0, 0.6]) {
+      g.add(at(cylinder(0.7, 0.9, steel, 16), k * h, RIG.y - 0.85, s * h));
+      g.add(at(cylinder(0.55, 0.05, lamp, 16), k * h, RIG.y - 1.32, s * h));
+      if (k) {
+        g.add(at(cylinder(0.7, 0.9, steel, 16), s * h, RIG.y - 0.85, k * h));
+        g.add(at(cylinder(0.55, 0.05, lamp, 16), s * h, RIG.y - 1.32, k * h));
+      }
+    }
+  }
+  for (const s of [-1, 1]) g.add(at(roundBox(0.35, RIG.y - SCREEN.y - 2, 0.35, steel, 0.08, 1), s * 2, (RIG.y + SCREEN.y + 2) / 2, 0));
+  g.add(at(roundBox(SCREEN.w + 0.4, SCREEN.h + 0.4, SCREEN.w + 0.4, metal('steel'), 0.2, 2), 0, SCREEN.y, 0));
+  const picture = screenMaterial();
+  for (let k = 0; k < 4; k++) {
+    const face = box(SCREEN.w - 0.3, SCREEN.h - 0.3, 0.05, picture);
+    face.castShadow = false;
+    const a = (k * Math.PI) / 2;
+    g.add(at(face, Math.sin(a) * (SCREEN.w / 2 + 0.22), SCREEN.y, Math.cos(a) * (SCREEN.w / 2 + 0.22), 0, a, 0));
+  }
+  g.add(at(cylinder(SCREEN.w * 0.62, 0.15, glow(CYAN, 4), 32), 0, SCREEN.y - SCREEN.h / 2 - 0.4, 0));
+  return g;
+}
+
+/** The arena hall: dark walls with tall light strips (bright shapes for the robots' paint to reflect) and a glowing band. */
+function hall() {
+  const g = new Group(), R = ROOM.half, Y = ROOM.height, wall = metal('gunmetal');
+  for (const s of [-1, 1]) {
+    g.add(at(roundBox(2 * R, Y, 1, wall, 0.1, 1), 0, Y / 2, s * (R + 0.5)));
+    g.add(at(roundBox(1, Y, 2 * R, wall, 0.1, 1), s * (R + 0.5), Y / 2, 0));
+    for (let i = -R + 8; i <= R - 8; i += 12) {
+      g.add(at(box(1.2, 16, 0.3, glow(0xdfeeff, 3)), i, 14, s * (R - 0.1)));
+      g.add(at(box(0.3, 16, 1.2, glow(0xdfeeff, 3)), s * (R - 0.1), 14, i));
+    }
+    g.add(at(box(2 * R, 0.5, 0.4, glow(BLUE, 3)), 0, 26, s * (R - 0.2)));
+    g.add(at(box(0.4, 0.5, 2 * R, glow(RED, 3)), s * (R - 0.2), 26, 0));
+  }
+  g.add(at(roundBox(2 * R + 2, 1, 2 * R + 2, wall, 0.1, 1), 0, Y + 0.5, 0));
+  return g;
+}
+
+/**
+ * The effects: sparks (a few of each kind, used in turn, so crashes close together each get their own), confetti and
+ * the beam where a robot comes back. Returns { group, hit(point, hard), confetti(point), beam(point), update(dt) }.
+ */
+function effects() {
+  const ORIGIN = new Vector3();
+  const big = [0, 1].map(() => createBurst({
+    at: ORIGIN, count: 60, life: 0.9, stagger: 0.08, speed: 13, spread: 0.95, drag: 1.2, gravity: 22, size: [0.55, 0.12],
+    colours: [0xffc247, 0xfff3d6], glow: true,
+  }));
+  const flashes = [0, 1].map(() => createBurst({ at: ORIGIN, count: 2, life: 0.22, speed: 0, size: [2.6, 4.5], colours: [0xfff3d6, 0x9ff0ff], glow: true }));
+  const small = [0, 1, 2].map(() => createBurst({
+    at: ORIGIN, count: 12, life: 0.45, stagger: 0.05, speed: 6, spread: 0.9, drag: 1.5, gravity: 18, size: [0.32, 0.08],
+    colours: [0xffa53a, 0xffe2a0], glow: true,
+  }));
+  const confetti = createBurst({
+    at: ORIGIN, count: 140, life: 3.2, stagger: 0.4, speed: 16, spread: 0.55, drag: 1.4, gravity: 9, size: [0.4, 0.35],
+    colours: [0xff3b6b, 0x46d0ff], opacity: 1,
+  });
+  const gold = createBurst({
+    at: ORIGIN, count: 90, life: 2.6, stagger: 0.5, speed: 14, spread: 0.5, drag: 1.4, gravity: 8, size: [0.3, 0.2],
+    colours: [0xffc247, 0x7dff3a], glow: true,
+  });
+  const beam = createBurst({
+    at: ORIGIN, count: 50, life: 1.1, stagger: 0.5, speed: 9, spread: 0.12, drag: 0.6, gravity: -4, size: [0.5, 0.1],
+    colours: [0x6fe6ff, 0xffffff], glow: true,
+  });
+  const pillar = createBurst({ at: ORIGIN, count: 3, life: 0.6, speed: 0, size: [3, 7], colours: [0x6fe6ff, 0xbff6ff], glow: true });
+  const all = [...big, ...flashes, ...small, confetti, gold, beam, pillar];
+  let nextBig = 0, nextSmall = 0;
+  /** Fire burst b at point p (a Vector3 or { x, y, z }). */
+  const fire = (b, p) => { b.sprite.position.set(p.x, p.y, p.z); b.fire(); };
+  return {
+    group: new Group().add(...all.map(b => b.sprite)),
+    /** Sparks where the robots crashed (hard) or scraped. */
+    hit(p, hard) {
+      if (hard) { fire(big[nextBig], p); fire(flashes[nextBig], p); nextBig = (nextBig + 1) % big.length; }
+      else { fire(small[nextSmall], p); nextSmall = (nextSmall + 1) % small.length; }
+    },
+    /** Confetti and gold sparkles burst up over the winner. */
+    confetti(p) { fire(confetti, p); fire(gold, p); },
+    /** A column of light where a robot comes back. */
+    beam(p) { fire(beam, p); fire(pillar, { x: p.x, y: p.y + 2, z: p.z }); },
+    /** Move every burst's clock on. */
+    update(dt) { for (const b of all) b.update(dt); },
+  };
+}
+
+/**
+ * Build the ring (in turn, see gfx/line.js). Needs the started renderer (to capture the arena into the environment
+ * map). Returns { scene, sun, view, statics, corners, update, fx, hidden, relight }: statics and corners are RING's
+ * (src/arena/ring.js); fx = { hit(point, hard), confetti(point), beam(point), rope(side), cheer(level) } – rope(side)
+ * flashes one side's ropes (0 −z, 1 +z, 2 −x, 3 +x), cheer(level) makes the fans bob (0 calm … 1 jumping);
+ * hidden = things that show later (made ready ahead: main.js); relight(renderer) captures the arena again.
+ */
+export async function createRing(renderer) {
+  const scene = new Scene();
+  scene.background = new Color(0x07090d);
+  const floor = new Mesh(new PlaneGeometry(2 * ROOM.half, 2 * ROOM.half), floorMaterial());
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  const rope = ropes(), crowd = fans();
+  scene.add(floor, merged(hall(), false), merged(stands(), false), merged(rig(), false), merged(platform()), merged(mats()), merged(posts()), rope.group, crowd.group);
+
+  const sun = new DirectionalLight(0xfff3e6, 5.5);
+  sun.position.copy(SUN_DIR).multiplyScalar(-70);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 3;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  sun.shadow.autoUpdate = false;                   // drawn again only when main.js says so (src/core/pace.js)
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 20, far: 120 });
+  scene.add(sun, sun.target, new HemisphereLight(0xbcd6ff, 0x1a1d24, 0.45));
+
+  const arena = { far: 200, position: new Vector3(0, 9, 0), room: [...scene.children] };
+  /** Capture the arena's reflections (its environment map) with `renderer`: when it is built, and again after the graphics were lost. In turn. */
+  async function relight(renderer) {
+    scene.environment?.dispose();
+    scene.environment = await captureRoom(renderer, scene, arena);
+  }
+  await relight(renderer);
+  scene.environmentIntensity = 0.9;
+
+  const fx = effects();
+  scene.add(fx.group);
+  const flashes = [0, 0, 0, 0];
+  let cheer = 0;
+  const target = new Vector3(0, TOP + 1.5, 0);
+  return {
+    ...RING, scene, sun, relight, hidden: [fx.group],
+    fx: {
+      hit: fx.hit, confetti: fx.confetti, beam: fx.beam,
+      /** One side's ropes flash (a robot went through them). */
+      rope(side) { flashes[side] = 1; },
+      /** The fans cheer this much (0 calm … 1 jumping); it fades by itself. */
+      cheer(level) { cheer = Math.max(cheer, level); },
+    },
+    // the camera goes all the way round the ring, above the ropes; on a phone it may back away further
+    view: {
+      target, eye: new Vector3(0, TOP + 19, 29), arc: Infinity, lowest: 1.2, far: 42,
+      bounds: { min: new Vector3(-ROOM.half + 2, 0, -ROOM.half + 2), max: new Vector3(ROOM.half - 2, ROOM.height - 2, ROOM.half - 2) },
+      phone: { far: 50, bounds: { min: new Vector3(-ROOM.half + 2, 0, -ROOM.half + 2), max: new Vector3(ROOM.half - 2, ROOM.height - 2, ROOM.half - 2) } },
+    },
+    /** Every frame (dt = seconds since the last one; calm = reduced motion): the effects, the ropes' flashes fading, the fans. */
+    update(_, dt, calm) {
+      fx.update(dt);
+      for (let i = 0; i < 4; i++) {
+        flashes[i] = Math.max(0, flashes[i] - dt * 1.5);
+        rope.flash[i].value = flashes[i];
+      }
+      cheer = Math.max(0, cheer - dt * 0.25);
+      crowd.cheer.value = calm ? 0 : cheer;
+    },
+  };
+}

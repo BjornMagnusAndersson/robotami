@@ -72,15 +72,14 @@ const ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
  */
 
 /**
- * Make a brain for one robot. rng: its own seeded random numbers (src/core/rng.js); style: one of STYLES; half: half
- * the ring's width (the ring is a square round 0, 0). Returns { think(me, foe, tick), tactic, cheer(tick) }:
+ * Make a brain for one robot. rng: its own seeded random numbers (src/core/rng.js); style: one of STYLES (the ring is
+ * a square round 0, 0: src/arena/ring.js). Returns { think(me, foe, tick), tactic, cheer(tick) }:
  * think gives the drive order { forward, turn } for this step from what it sees of itself (me) and of the other
  * robot (foe) – it keeps its own memory of the other robot, so the picture it acts on is `react` steps old.
  * @param {{ next: () => number, range: (a: number, b: number) => number, chance: (p: number) => boolean }} rng
  * @param {Style} style
- * @param {number} half
  */
-export function createBrain(rng, style, half) {
+export function createBrain(rng, style) {
   const seen = [];                                   // the other robot as seen at the last react + 1 steps (oldest first)
   let tactic = 'centre', since = -Infinity, side = 1, aimX = 0, aimZ = 0, slowFor = 0, backUntil = -1, dodgeUntil = -1;
   let stall = 0, stallEdge = 0;                      // steps touching it without getting anywhere; its edge distance when they began
@@ -116,7 +115,7 @@ export function createBrain(rng, style, half) {
   function choose(me, foe, tick) {
     const s = scores(me, foe, tick);
     if (tick - since < HOLD && tactic in s) s[tactic] *= KEEP * 2; else if (tactic in s) s[tactic] *= KEEP;
-    const ranked = Object.entries(s).map(([k, v]) => [k, v * rng.range(0.9, 1.1)]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    const ranked = Object.entries(s).map(([k, v]) => /** @type {[string, number]} */ ([k, v * rng.range(0.9, 1.1)])).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
     const good = ranked.filter(([, v]) => v >= ranked[0][1] * NEAR_BEST);
     let pick = good[Math.floor(rng.next() * good.length)][0];
     if (ranked.length > 1 && rng.chance(style.slip)) pick = ranked[1][0];

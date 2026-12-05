@@ -50,13 +50,14 @@ test('a bout between his robot and Kubbur ends with a winner within the time cap
   assert.ok(result, 'it has a result');
   assert.ok([0, 1].includes(result.winner) && ['out', 'ko', 'points'].includes(result.how), `a winner and a way (${JSON.stringify(result)})`);
   assert.ok(steps <= CAP, `within the cap (${steps} steps)`);
-  // the loser is put back in its corner (the scene does it after the cheer): standing on the canvas, still
-  const loser = 1 - result.winner;
-  bout.back(loser);
+  // the loser is put back in the ring (the scene does it after the cheer): standing on the canvas in the corner furthest
+  // from the winner, still
+  const loser = 1 - result.winner, corner = bout.back(loser);
   for (let i = 0; i < 90; i++) bout.step();
-  const s = bout.sights[loser], p = bout.bots[loser].main.translation(), corner = RING.corners[loser].pos;
+  const s = bout.sights[loser], p = bout.bots[loser].main.translation(), w = bout.sights[result.winner];
   assert.ok(s.up > 0.95 && p.y > TOP - 0.2 && edgeOf(s.x, s.z) > 2, `back on its wheels in the ring (up ${s.up.toFixed(2)}, y ${p.y.toFixed(2)})`);
-  assert.ok(Math.hypot(s.x - corner[0], s.z - corner[2]) < 2.5, 'in its own corner');
+  assert.ok(Math.hypot(s.x - corner[0], s.z - corner[2]) < 2.5, 'in a corner');
+  assert.ok(RING.all.every(c => Math.hypot(c.pos[0] - w.x, c.pos[2] - w.z) <= Math.hypot(corner[0] - w.x, corner[2] - w.z) + 1e-9), 'the one furthest from the winner');
   bout.dispose();
 });
 

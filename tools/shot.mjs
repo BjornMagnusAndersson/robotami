@@ -10,7 +10,8 @@
    1366×1024 at 2 screen pixels per CSS pixel, Safari 16's gaps – so the 'floor' tier – but a processor at full speed); --fps shows the live speed display; --tier=ultra (high, medium, low) holds that
    quality tier (a new device starts at medium otherwise); --start presses "Byrja" (and skips the
    opening show with a tap); --show presses "Byrja" and lets the opening show play (--wait=2500 is the middle of it;
-   --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --hold=key:ms,key:ms… then holds drive buttons one after
+   --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --ring presses
+   "Byrja" and then "Bardagi" (the ring: a bout starts at once – --wait=ms picks the moment, 3 s of countdown first); --hold=key:ms,key:ms… then holds drive buttons one after
    the other (keys: up down left right armUp armDown open close boost); --unplug=i taps plug ring i (before the holds);
    --dance=ms taps the dance button (after the holds) and lets the robot dance that long;
    --drag=dx,dy orbits the camera by dragging that many pixels;
@@ -113,7 +114,7 @@ try {
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);   // (a finger: --old is a touch screen)
     await page.waitForFunction(() => document.getElementById('toy').dataset.pokes);   // the busy page answers within a second or so
   }
-  if (flag('start') || flag('hall') || flag('show') || flag('wires') || flag('garage')) await start(page, flag('show'));
+  if (flag('start') || flag('hall') || flag('ring') || flag('show') || flag('wires') || flag('garage')) await start(page, flag('show'));
   if (flag('garage')) {
     await page.click('#garageOpen');
     await page.waitForFunction(() => [...document.querySelectorAll('#garage .gr-card:not(.gr-unknown) img')].every(img => !img.hidden && img.complete), null, { timeout: 60000 }).catch(() => {});
@@ -125,6 +126,10 @@ try {
   if (flag('hall')) {
     await page.click('#test');
     await settled(page, 'hall');
+  }
+  if (flag('ring')) {
+    await page.click('#ringOpen');
+    await settled(page, 'ring');
   }
   if (arg('unplug')) await page.click(`#drive .plug[data-plug="${arg('unplug')}"]`);
   for (const [key, ms] of (arg('hold', '') ? arg('hold').split(',') : []).map(h => h.split(':'))) await holdDrive(page, key, Number(ms));
