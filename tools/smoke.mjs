@@ -59,6 +59,7 @@ import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 import { POWER_BUILDS } from './builds.mjs';
 import { LESSONS } from '../src/learn/course.js';
+import { TOP } from '../src/sim/tilt.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
 const TRAY = PARTS.all().filter(d => !keptBack([], new Set(), d.id));   // the parts in the build tray before any gift is opened or lesson done
@@ -2036,7 +2037,11 @@ try {
   //     the card by itself, a tick on the map. Chapter 3, the strong base: its first station is number 8; the tower
   //     car's guess card (early or late), then the robot stands on the tilt table, only the tilt button and "start
   //     again" awake, the tilt meter small in the squares meter's place; held, the table rises notch by notch until the
-  //     car tips over the lip – the notch on the notebook page, the card by itself, a tick. Afterwards the tape, the
+  //     car tips over the lip – the notch on the notebook page, the card by itself, a tick. Its Lokaverk (station 13,
+  //     "Lokaverk" on its card): the tower car at the workbench, the tray only the chapter's four parts; Prófa as it is,
+  //     the guess card, the car tips – Hannes says so and the workshop opens again by itself; the Lóð off its head
+  //     (a tap on it, Taka af), Prófa: it holds at the top – the meter "14 ★" in gold, Hannes "it held", the card's bars
+  //     end with "14 ★", then the chapter's own card (a medal, "Sterkur grunnur") and a tick. Afterwards the tape, the
   //     stopwatch and the tilt table stay in the hall as kit buttons. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
@@ -2217,9 +2222,59 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c3-tip"].done').count() === 1, 'one Flott: back on the map, the tower ticked');
+  const final = T.lessons['c3-final'];
+  await page.click('#course [data-lesson="c3-final"]');
+  ok(await page.locator('#course [data-lesson="c3-final"] span').textContent() === '13' && (await page.locator('#course .c-card small').textContent()) === T.lessons.final,
+    'the strong base ends with its Lokaverk: station 13, "Lokaverk" on its card');
+  await page.click('#lessonGo');
+  await page.locator('body[data-mode="build"]').waitFor({ timeout: 8000 }).catch(() => {});
+  const fixTiles = await page.locator('#build .b-tile').evaluateAll(els => els.map(el => el.dataset.part).sort());
+  ok(await leads(final.steps.fix) && JSON.stringify(fixTiles) === '["arm-short","ballast","mover-caster","mover-wheel"]' && !await asleep('#test') && await asleep('#paintOpen'),
+    `the Lokaverk opens at the workbench: "${final.steps.fix}", the tray only the chapter's parts (${fixTiles}), Prófa awake`);
+  await page.click('#test');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Prófa as it is: the guess card – will it hold now?');
+  await page.click('#lessonGuess [data-choice="holds"]');
+  await leads(final.steps.top);
+  await hold(page, 'tilt', 9000);
+  ok(await page.locator('#measure .m-tilt.tipped').count() === 1 && await leads(final.steps.tipped), `as it is the tower car tips: "${final.steps.tipped}"`);
+  await page.locator('body[data-mode="build"]').waitFor({ timeout: 15000 }).catch(() => {});
+  ok(await page.locator('body[data-place="shop"][data-mode="build"]').count() === 1 && await leads(final.steps.fix), 'then the workshop opens again by itself: fix it some more');
+  /** Tap the 3D view over the robot, point by point (only where nothing covers it), until the round menu is open on part n. */
+  const menuOn = async n => {
+    const tray = await page.locator('#build').boundingBox(), size = page.viewportSize();
+    for (let y = 160; y < size.height - 160; y += 24) {
+      for (let x = tray.x + tray.width + 40; x < size.width - 120; x += 24) {
+        if (await page.locator('#build').getAttribute('data-menu') === String(n)) return true;
+        if (await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [x, y])) await page.mouse.click(x, y);
+      }
+    }
+    return await page.locator('#build').getAttribute('data-menu') === String(n);
+  };
+  ok(await menuOn(8), 'a tap on the Lóð on its head opens the round menu');
+  await page.click('#buildMenu [data-do="remove"]');
+  await page.waitForFunction(() => !('busy' in document.getElementById('build').dataset), null, { timeout: 20000 }).catch(() => {});
+  await page.click('#test');
+  await settled(page, 'hall');
+  await leads(final.steps.top);
+  await hold(page, 'tilt', 7000);
+  const heldChip = await page.locator('#measure .m-tilt.held b').waitFor({ timeout: 8000 }).then(() => page.locator('#measure .m-tilt.held b').textContent(), () => null);
+  ok(heldChip === `${TOP} ★` && await page.locator('#measure .m-tilt.tipped').count() === 0 && await leads(final.done),
+    `the Lóð off its head: it holds at the top – the meter shows "${heldChip}" in gold and Hannes says "${final.done}"`);
+  const finalDone = await doneCard();
+  ok(finalDone.every(Boolean) && await page.locator('#lessonWhy .w-final').isVisible() && (await page.locator('#lessonWhy .nb-page').textContent()).includes(`${TOP} ★`),
+    `its card opens by itself: the weight comes down, and his tries as bars end with "${TOP} ★" (${finalDone})`);
+  const firstTry = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c3-final')))?.pages?.find(p => p.l === 'c3-final');
+  ok(!!firstTry && firstTry.g === 'holds' && firstTry.r <= TOP, `the notebook keeps his guess beside the first try (it tipped at ${firstTry?.r})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  ok(await page.locator('#lessonWhy:not([hidden]) .w-medal').isVisible() && (await page.locator('#lessonWhy').textContent()).includes(T.lessons.chapters.grunnur.name)
+    && (await page.locator('#lessonWhy').textContent()).includes(T.lessons.chapterDone), 'Flott: the chapter\'s own card – a medal, "Sterkur grunnur"');
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c3-final"].done').count() === 1, 'its Flott: back on the map, the Lokaverk ticked');
   const galileo = T.lessons['c7-drop'];
-  ok(await page.locator('#course [data-lesson="c7-drop"] span').textContent() === '13' && !!galileo,
-    'the Moon and Mars are on the map after the strong base: its first station is number 13');
+  ok(await page.locator('#course [data-lesson="c7-drop"] span').textContent() === '14' && !!galileo,
+    'the Moon and Mars are on the map after the strong base: its first station is number 14');
   await page.click('#course [data-lesson="c7-drop"]');
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});

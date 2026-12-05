@@ -31,7 +31,8 @@
                                                      all); the rest fell by the chain, or by the ball he pushed
      { check: 'restarted' }                          he pressed "start again" (the toys set out for the next try)
      { check: 'tilted' }                             on the tilt table the robot tipped over and lies still – or
-                                                     held all the way to the top (result: the notch)
+                                                     held all the way to the top (result: the notch it tipped at,
+                                                     or HELD: src/sim/tilt.js)
      { check: 'planet', world }                      the hall pulls like `world` ('earth', 'moon', 'mars')
      { check: 'dropped', measure }                   the drop tower's balls fell and both landed (result: which
                                                      landed first – 'together', 'heavy', 'light' – or, measure
@@ -419,7 +420,7 @@ Object.assign(CHECKS, {
 
   /**
    * On the tilt table: the robot tipped over and now lies still – or stood on it all the way to the top for a moment.
-   * result = the notch it began to tip at (src/sim/tilt.js createTiltMeter; the top notch when it held).
+   * result = the notch it began to tip at (src/sim/tilt.js createTiltMeter) – HELD, one past the top notch, when it held.
    */
   tilted: () => {
     const meter = createTiltMeter();

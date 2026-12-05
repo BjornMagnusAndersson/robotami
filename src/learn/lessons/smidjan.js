@@ -40,7 +40,11 @@
        check measured is kept: one try of several), spoilt (a line said
        once when the try can't count any more), robot (one of Hannes's
        ready robots, 'example:<key>', lent as the step opens: the next
-       try with one thing changed) },
+       try with one thing changed), pass (the least its check must
+       measure: a try short of it goes back to the step named `back`,
+       Hannes saying `missed` – the Lokaverk's "fix it until it holds"),
+       hint ({ say, point, icon }: said instead of the step's own line
+       once he has missed twice) },
        In the hall "start again" stays awake and takes him back to the
        first step of that visit (the toys set out again),
      words: the band's own lines (T.lessons[id][words]), each falling back

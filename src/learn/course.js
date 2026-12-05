@@ -25,20 +25,21 @@ import { LAYOUT } from '../scenes/hall.js';
 
 /**
  * The chapters on the course map, in order: id (saved), icon, tracks, the letter before its stations' numbers and the
- * number of its first station (the lab's are 1–3, the bowling alley's go on from 4), the lessons.
+ * number of its first station (the lab's are 1–3, the bowling alley's go on from 4), the lessons – and `card`: its last
+ * lesson (the Lokaverk) ends with the chapter's own card (rewardAfter).
  */
 export const CHAPTERS = [
   { id: 'smidjan', icon: 'build', tracks: ['E', 'P'], letter: 'S', first: 1, lessons: SMIDJAN },
   { id: 'stofan', icon: 'book', tracks: ['M', 'P'], letter: '', first: 1, lessons: STOFAN },
   { id: 'keiluhollin', icon: 'pin', tracks: ['P', 'M', 'E'], letter: '', first: 4, lessons: KEILUHOLLIN },
-  { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', first: 8, lessons: GRUNNUR },
-  { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', first: 13, lessons: TUNGLID },
+  { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', first: 8, lessons: GRUNNUR, card: true },
+  { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', first: 14, lessons: TUNGLID },
 ];
 
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
 const PLACES = ['build', 'wires', 'hall'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
-const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'tilt', 'legs', 'low', 'wide', 'weird', 'galileo', 'worlds', 'scale', 'arcs', 'steady'];   // the Hvers vegna card's drawings (src/ui/course.js)
+const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'steady'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** Every lesson of the course, by id. */
 export const LESSONS = new Map(CHAPTERS.flatMap(c => c.lessons.map(l => [l.id, l])));
@@ -68,12 +69,14 @@ export function atBand(l, band) {
 }
 
 /**
- * What is wrong with step `step` (plain English, empty when nothing): its place, its check, its gate (known parts,
- * sockets as 'n:socket', wires as 'from:to', known buttons) and its lines – `line(path)` finds a line of its band.
+ * What is wrong with step `step` of `steps` (plain English, empty when nothing): its place, its check, its gate (known
+ * parts, sockets as 'n:socket', wires as 'from:to', known buttons), its lines – `line(path)` finds a line of its band –
+ * and a mark to reach (`pass`: the step it goes back to, and the line it says then).
  * @param {LessonStep} step
  * @param {(path: string) => any} line
+ * @param {LessonStep[]} steps
  */
-function stepProblems(step, line) {
+function stepProblems(step, line, steps) {
   const out = [], a = step.allow ?? {}, name = `step ${step.say}`;
   if (!PLACES.includes(step.place)) out.push(`${name}: unknown place ${step.place}`);
   if (!Object.hasOwn(CHECKS, step.done?.check)) out.push(`${name}: no check ${step.done?.check}`);
@@ -81,7 +84,9 @@ function stepProblems(step, line) {
   for (const id of a.parts ?? []) if (!PARTS.get(id)) out.push(`${name}: no part ${id}`);
   if ((a.sockets ?? []).some(k => !/^\d+:[a-z-]+$/.test(k)) || (a.wires ?? []).some(k => !/^\d+:\d+$/.test(k))) out.push(`${name}: a socket is 'n:socket', a wire 'from:to'`);
   for (const b of a.buttons ?? []) if (!BUTTONS.includes(b)) out.push(`${name}: no button ${b}`);
-  for (const key of [step.say, step.after, step.spoilt].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
+  for (const key of [step.say, step.after, step.spoilt, step.missed, step.hint?.say].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
+  const back = steps.findIndex(s => s.say === step.back);
+  if (step.pass !== undefined && !(back >= 0 && back < steps.indexOf(step) && step.missed)) out.push(`${name}: a mark to reach needs an earlier step to go back to and a line for it`);
   if (step.robot && !(step.robot.startsWith('example:') && EXAMPLES[step.robot.slice(8)])) out.push(`${name}: no ready robot ${step.robot}`);
   return out;
 }
@@ -105,7 +110,7 @@ export function lessonProblems(l, text) {
     if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
     if (r.stage.start && !LAYOUT[r.stage.start]?.start) out.push(`no start in the hall called ${r.stage.start}`);
     if (!r.steps?.length) out.push(`band ${band}: no steps`);
-    for (const step of r.steps ?? []) out.push(...stepProblems(step, line).map(p => `band ${band}: ${p}`));
+    for (const step of r.steps ?? []) out.push(...stepProblems(step, line, r.steps).map(p => `band ${band}: ${p}`));
     const guesses = (r.steps ?? []).filter(s => s.guess).length;
     if (guesses !== (r.predict ? 1 : 0)) out.push(`band ${band}: a guess needs exactly one step marked guess`);
     if (!r.predict) continue;
@@ -129,6 +134,16 @@ export function nextLesson(id) {
   const chapter = CHAPTERS.find(c => c.lessons.some(l => l.id === id));
   const list = chapter?.lessons ?? [];
   return list[list.findIndex(l => l.id === id) + 1] ?? null;
+}
+
+/**
+ * The chapter whose own card follows lesson `id` when he finishes it: one with a card (`card`), of which `id` is the
+ * last lesson (its Lokaverk) – else null.
+ * @param {string} id
+ */
+export function rewardAfter(id) {
+  const chapter = CHAPTERS.find(c => c.lessons.at(-1)?.id === id);
+  return chapter?.card ? chapter : null;
 }
 
 /**

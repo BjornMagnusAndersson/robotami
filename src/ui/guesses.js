@@ -10,15 +10,19 @@
      nose; weights up high or down low; a narrow car or a wide one; a
      heavy and a light ball falling; the three worlds; a robot on a
      scale getting heavier or lighter; a car landing on its wheels or
-     on its side).
+     on its side; a car holding on the steep tilt table, or lying
+     beside it).
    - A numbered choice ('n3') – or a flag's guess ('f7': that many
      squares from the robot to the flag) – shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
      pins, dominoes) – a guess drawn as outlines, what happened filled in, so
      the two lie side by side like picture bars (LEARNING P3: robot
-     first, then pictures, the number last and small).
+     first, then pictures, the number last and small). A tilt result
+     shows as the meter shows it: a robot that held is the top notch
+     with a star ("14 ★", src/sim/tilt.js notchShown).
    --------------------------------------------------------------- */
 import { ICONS } from './icons.js';
+import { notchShown } from '../sim/tilt.js';
 
 const SERVO = '<rect x="30" y="38" width="40" height="30" rx="6"/><ellipse cx="50" cy="38" rx="14" ry="4"/><circle class="gold" cx="70" cy="53" r="5"/>';
 const CAR = '<rect x="14" y="44" width="40" height="16" rx="5"/><circle class="f" cx="22" cy="64" r="6"/><circle class="f" cx="46" cy="64" r="6"/><rect x="24" y="30" width="20" height="14" rx="4"/>';
@@ -29,6 +33,12 @@ const FRONT = '<rect x="36" y="42" width="28" height="12" rx="4"/><rect x="40" y
 const BALLS = (heavy, light) => `<path d="M4 71h92"/><circle class="f" cx="32" cy="${heavy}" r="9"/><circle class="gold" cx="68" cy="${light}" r="9"/>`;
 // a world as on the gravity switch (its 48 × 48 icon, larger, in the middle)
 const WORLD = key => `<g transform="translate(22 12) scale(1.18)">${ICONS[key]}</g>`;
+// chapter 3's Lokaverk: the tilt table steep (its hinge and lip at the right, moved `x` along) with `car` on it, drawn
+// level and turned with the table; a car on its plate by the lip
+const STEEP = (x, car) => `<path d="M4 74h92"/><g transform="translate(${x} 0) rotate(-34 88 70)"><rect x="18" y="66" width="72" height="5" rx="2"/><rect x="84" y="58" width="5" height="8" rx="1"/>${car}</g>`;
+const ON_PLATE = '<rect x="56" y="50" width="24" height="9" rx="3"/><rect x="62" y="40" width="12" height="10" rx="2"/><circle class="f" cx="60" cy="62" r="4"/><circle class="f" cx="76" cy="62" r="4"/>';
+// a gold star (the meter's "held") with its middle at (cx, cy)
+const STAR = (cx, cy) => `<path class="gold f" transform="translate(${cx - 60} ${cy - 34}) scale(.6)" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>`;
 // a robot on the scale's platform, an arrow beside it (down: heavier, up: lighter)
 const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" height="7" rx="2"/><rect x="28" y="38" width="30" height="24" rx="5"/><path class="gold thick" d="${arrow}"/>`;
 
@@ -38,7 +48,8 @@ const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" heigh
  * air, the crate on the floor; same – three bars of pins the same height; differ – three bars of different heights;
  * stands – a car on one axle standing level, nose – the same car down on its nose; high – the tower car seen from the
  * front with a gold weight up on a post, low – the weight down low between its wheels; narrow – the tower car on
- * wheels close together, wide – its wheels out on arms. None of them hints at the answer.
+ * wheels close together, wide – its wheels out on arms; holds – a car standing on the steep tilt table and a star, falls –
+ * the table steep and the car lying on its side beside it. None of them hints at the answer.
  */
 const PICTURES = {
   out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
@@ -62,6 +73,8 @@ const PICTURES = {
   lighter: SCALE('M82 52V16M74 24l8-8 8 8'),
   wheels: `${CAR}<path d="M4 71h92"/><path class="gold" d="M10 24q10-14 24-6M60 24q10-8 22 0"/>`,
   flip: `<g transform="rotate(90 40 52)">${CAR}</g><path d="M4 71h92"/><path class="gold" d="M70 30q10 6 6 18M80 22q14 10 8 28"/>`,
+  holds: `${STEEP(0, ON_PLATE)}${STAR(24, 14)}`,
+  falls: `${STEEP(-16, '')}<rect x="80" y="50" width="9" height="24" rx="3"/><rect x="89" y="56" width="9" height="12" rx="2"/><circle class="f" cx="76" cy="54" r="4"/><circle class="f" cx="76" cy="70" r="4"/><path class="gold" d="M58 24q12 2 16 16M64 14q18 4 22 24"/>`,
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
 };
 
@@ -77,6 +90,18 @@ const THINGS = {
 const ROW = 6, CAP = 18;                 // things in a row; at most this many drawn (the number stays beside them)
 
 /**
+ * How many things of `kind` stand for `n`, and the number written under them: the tilt meter's result as the meter
+ * shows it (a robot that held: the top notch and a star), else n itself.
+ * @param {string} kind
+ * @param {number} n
+ */
+function counted(kind, n) {
+  if (kind !== 'notch') return { count: n, text: String(n) };
+  const { notch, held } = notchShown(n);
+  return { count: notch, text: held ? `${notch} ★` : String(notch) };
+}
+
+/**
  * `n` things of `kind` in rows of ROW (at most CAP), as SVG inside a 100 × 80 picture; filled = what happened (solid
  * gold), else a guess (outlines). The number itself, small, under them.
  * @param {string} kind
@@ -84,10 +109,10 @@ const ROW = 6, CAP = 18;                 // things in a row; at most this many d
  * @param {boolean} filled
  */
 function things(kind, n, filled) {
-  const shown = Math.min(n, CAP), cols = Math.min(shown, ROW), rows = Math.ceil(shown / ROW) || 1, x0 = 50 - (cols * 16) / 2;
+  const { count, text } = counted(kind, n), shown = Math.min(count, CAP), cols = Math.min(shown, ROW), rows = Math.ceil(shown / ROW) || 1, x0 = 50 - (cols * 16) / 2;
   const items = Array.from({ length: shown }, (_, i) =>
     `<g class="${filled ? 'gold solid' : ''}" transform="translate(${x0 + (i % ROW) * 16} ${40 - rows * 10 + Math.floor(i / ROW) * 20})">${THINGS[kind]}</g>`).join('');
-  return `${items}<text x="50" y="77" class="num">${n}</text>`;
+  return `${items}<text x="50" y="77" class="num">${text}</text>`;
 }
 
 /**
@@ -107,14 +132,16 @@ export const resultPicture = (predict, result) => (typeof result === 'number' ? 
 
 /**
  * His tries as picture bars (a lesson's tally, src/learn/engine.js): a gold bar per try, as tall as what it measured
- * (pins: ten fill it), its number under it – the first chart of his own (LEARNING P15).
+ * (pins: ten fill it), its number under it – the first chart of his own (LEARNING P15). kind: what the tries count
+ * (the lesson's `predict.pictures`: a tilt try that held is the top notch's bar, "14 ★").
  * @param {number[]} counts
+ * @param {string} [kind]
  */
-export function tallyPicture(counts) {
-  const most = Math.max(10, ...counts), w = 100 / counts.length;
-  return `<path d="M2 62h96"/>${counts.map((n, i) => {
-    const h = 56 * n / most, x = i * w + w / 2;
-    return `<rect class="gold solid" x="${x - 6}" y="${62 - h}" width="12" height="${h}" rx="2"/><text x="${x}" y="78" class="num">${n}</text>`;
+export function tallyPicture(counts, kind = '') {
+  const bars = counts.map(n => counted(kind, n)), most = Math.max(10, ...bars.map(b => b.count)), w = 100 / counts.length;
+  return `<path d="M2 62h96"/>${bars.map(({ count, text }, i) => {
+    const h = 56 * count / most, x = i * w + w / 2;
+    return `<rect class="gold solid" x="${x - 6}" y="${62 - h}" width="12" height="${h}" rx="2"/><text x="${x}" y="78" class="num">${text}</text>`;
   }).join('')}`;
 }
 
