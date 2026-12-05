@@ -16,7 +16,8 @@
                                  → the wires further in
      pushed or dragged out, lighter than the other robot
                                  → heavier is harder to push
-     its motors ran hot shoving   → more wheels push harder
+     pushed out by a robot with more driven wheels, or its motors
+     ran hot shoving              → more wheels push harder
    and otherwise the old "change the robot and try again".
    TIPS is data: the first rule that fits the bout's facts wins.
    Words (and their icons' names) in src/text/is.js, T.hannes.tip….
@@ -34,7 +35,8 @@ const LIGHTER = 0.9;             // weighs less than this share of the other rob
  * (… soon after a snap of the other robot's flipper), snapSide (the side of it that snap came at: 'front', 'back',
  * 'side', or '' none), weak (its own flipper failed on too little power), broken (a wire popped out or a part came
  * off), hot (its motors ran hot), canLift (it has an arm that moves), armourFront (a Brynja on its front),
- * weights (its Lóð), steady (it leans STEADY° backwards before it tips), lighter }.
+ * weights (its Lóð), steady (it leans STEADY° backwards before it tips), lighter, fewerWheels (fewer driven wheels than
+ * the other robot) }.
  * @param {Record<string, any>[]} log
  * @param {{ winner: number, how: string }} result
  * @param {import('./read.js').Sheet[]} sheets
@@ -62,6 +64,7 @@ export function boutFacts(log, result, sheets, me) {
     weights: sheet.weights,
     steady: tipAngle(sheet, 0, -1) >= STEADY,
     lighter: sheet.mass < sheets[1 - me].mass * LIGHTER,
+    fewerWheels: sheet.wheels < sheets[1 - me].wheels,
   };
 }
 
@@ -78,7 +81,7 @@ export const TIPS = [
   { key: 'tipLow', icon: 'weight', when: f => f.byFlipper && !f.weights },
   { key: 'tipWires', icon: 'plug', when: f => f.broken },
   { key: 'tipHeavy', icon: 'weight', when: f => f.how === 'out' && f.lighter },
-  { key: 'tipWheels', icon: 'wheel', when: f => f.hot },
+  { key: 'tipWheels', icon: 'wheel', when: f => f.hot || (f.how === 'out' && f.fewerWheels) },
   { key: 'fightWhy', icon: 'build', when: () => true },
 ];
 

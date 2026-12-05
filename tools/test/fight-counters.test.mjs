@@ -85,7 +85,7 @@ test('a flipper snapping on too little power that tips nothing says so ("weak");
 });
 
 test('the tip after a lost bout is chosen from what decided it', async () => {
-  const base = { lost: true, how: 'out', flipped: false, byFlipper: false, snapSide: '', weak: false, broken: false, hot: false, canLift: true, armourFront: false, weights: 0, steady: false, lighter: false };
+  const base = { lost: true, how: 'out', flipped: false, byFlipper: false, snapSide: '', weak: false, broken: false, hot: false, canLift: true, armourFront: false, weights: 0, steady: false, lighter: false, fewerWheels: false };
   const cases = [
     [{ weak: true, flipped: true }, 'tipWeak'],                                            // his flipper had too little power
     [{ how: 'ko', flipped: true, byFlipper: true, snapSide: 'front' }, 'tipArmour'],       // got under his front
@@ -93,7 +93,8 @@ test('the tip after a lost bout is chosen from what decided it', async () => {
     [{ how: 'ko', flipped: true, byFlipper: true, snapSide: 'front', armourFront: true }, 'tipLow'],
     [{ how: 'ko', flipped: true, steady: true, weights: 2, canLift: false }, 'tipArms'],  // steady already, but nothing to get up with
     [{ broken: true }, 'tipWires'],
-    [{ lighter: true }, 'tipHeavy'],
+    [{ lighter: true, fewerWheels: true }, 'tipHeavy'],                                   // lighter first: a Lóð is the easy fix
+    [{ fewerWheels: true }, 'tipWheels'],                                                 // heavy enough, but outpushed
     [{ hot: true, how: 'points' }, 'tipWheels'],
     [{ how: 'points' }, 'fightWhy'],
   ];
