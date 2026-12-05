@@ -6,11 +6,14 @@
      a big glowing flag above the arrows. He drags it onto the floor (it
      floats above his finger, so he sees where it goes) – or taps it
      and then taps the floor.
-   - the readout, top middle: the tape's count (an icon, the number,
-     "reitir") as it unrolls, or the stopwatch – a clock face whose
-     ring of ten parts (a second each) fills as it runs, its hand
-     going round, a gold mark where the last run stopped; in whole
-     seconds (band 2) its number in the middle too.
+   - the readouts, small, in the squares meter's place (it rests while
+     one shows – the hall itself, the robot and the finish line stay in
+     view): the tape's count (an icon, the number, "reitir") as it
+     unrolls, and the stopwatch – a little clock face whose ring of ten
+     parts (a second each) fills as it runs, its hand going round, a
+     gold mark where the last run stopped; in whole seconds (band 2)
+     the number and "sekúndur" beside it. It pops as it stops. The big
+     stopwatch is the one in the hall.
    - a number over each square of the tape as it unrolls (1, 2, 3 …),
      each popping up where the tape passes it.
    - the kit: once a lesson has given him a tool, a round button for
@@ -28,6 +31,13 @@ const MOVED = 14;                        // px: a finger that moved less than th
 const RING = 10;                         // seconds once round the clock face (a part of the ring per second)
 const R = 38, C = 2 * Math.PI * R;       // the clock face's ring: its radius in the 100 × 100 picture and its length
 
+/** Play element el's CSS pop (its class `name`) from the start again. @param {HTMLElement} el @param {string} name */
+function pop(el, name) {
+  el.classList.remove(name);
+  void el.offsetWidth;                   // (the browser forgets the old one, so the animation starts again)
+  el.classList.add(name);
+}
+
 /** The clock face as SVG (100 × 100): the ring's track, its fill, the gaps between its seconds, the last mark, the hand, the middle. */
 const FACE = `<svg class="m-face" viewBox="0 0 100 100" aria-hidden="true">
   <path class="m-crown" d="M44 3h12M50 3v7"/><circle class="m-disc" cx="50" cy="54" r="45"/>
@@ -36,7 +46,7 @@ const FACE = `<svg class="m-face" viewBox="0 0 100 100" aria-hidden="true">
   ${Array.from({ length: RING }, (_, i) => `<path class="m-gap" d="M50 ${54 - R - 8}v16" transform="rotate(${i * 360 / RING} 50 54)"/>`).join('')}
   <path class="m-last" d="M50 ${54 - R - 9}l-4 -6h8Z" transform="rotate(0 50 54)"/>
   <path class="m-hand" d="M50 54V${54 - R + 6}" transform="rotate(0 50 54)"/><circle class="m-hub" cx="50" cy="54" r="5"/>
-  <text class="m-sec" x="50" y="66"></text></svg>`;
+</svg>`;
 
 /**
  * Build the tools' screen pieces inside `root` (the drive buttons' layer, src/ui/drive.js). onTool(key) = a kit button
@@ -56,7 +66,7 @@ export function createMeasureUI(root, { onTool, onFlag }) {
   <button data-tool="clock" aria-pressed="false" aria-label="${T.drive.clock}" hidden>${iconSvg('clock')}</button>
 </div>
 <button id="flagTool" aria-label="${T.drive.flag}" hidden>${iconSvg('flag')}</button>
-<div class="m-reads"><div class="m-read m-clock" hidden>${FACE}</div><div class="m-read m-tape" hidden>${iconSvg('tape')}<b>0</b><span></span></div></div>
+<div id="measureReads"><div class="m-read m-clock" hidden>${FACE}<b></b><span></span></div><div class="m-read m-tape" hidden>${iconSvg('tape')}<b>0</b><span></span></div></div>
 <div class="m-marks"></div>
 <div class="m-catch" hidden></div>`;
   root.append(box);
@@ -66,10 +76,11 @@ export function createMeasureUI(root, { onTool, onFlag }) {
   const tapeChip = /** @type {HTMLElement} */ (box.querySelector('.m-tape')), count = tapeChip.querySelector('b'), word = tapeChip.querySelector('span');
   const clockChip = /** @type {HTMLElement} */ (box.querySelector('.m-clock'));
   const fill = clockChip.querySelector('.m-fill'), hand = clockChip.querySelector('.m-hand'), last = clockChip.querySelector('.m-last');
-  const seconds = clockChip.querySelector('.m-sec'), marksBox = box.querySelector('.m-marks');
+  const seconds = clockChip.querySelector('b'), secondsWord = clockChip.querySelector('span'), marksBox = box.querySelector('.m-marks');
   /** @type {HTMLElement[]} */
   const marks = [];                     // the number bubbles over the tape's squares (made as they are needed, kept for the next tape)
   let shownTape = -1, shownClock = '';  // what the readouts show now (the page changes only when it changes)
+  let ran = false;                      // the stopwatch was running when last shown (it pops as it stops)
 
   for (const b of kitButtons) b.addEventListener('click', () => onTool(b.dataset.tool));
 
@@ -130,9 +141,7 @@ export function createMeasureUI(root, { onTool, onFlag }) {
       shownTape = n;
       count.textContent = String(n);
       word.textContent = byCount(T.drive.squares, n);
-      tapeChip.classList.remove('tick');
-      void tapeChip.offsetWidth;                            // (start the pop again)
-      tapeChip.classList.add('tick');
+      pop(tapeChip, 'tick');
     },
 
     /**
@@ -152,11 +161,14 @@ export function createMeasureUI(root, { onTool, onFlag }) {
       shownClock = key;
       clockChip.dataset.mode = mode;
       clockChip.classList.toggle('running', running);
+      if (ran && !running && time > 0) pop(clockChip, 'stopped');   // (stopped at the line – not waiting again at 0)
+      ran = running;
       fill.setAttribute('stroke-dasharray', `${(turn * C).toFixed(2)} ${C}`);
       hand.setAttribute('transform', `rotate(${(turn * 360).toFixed(1)} 50 54)`);
       last.setAttribute('transform', `rotate(${(Math.min((before ?? 0) / RING, 1) * 360).toFixed(1)} 50 54)`);
       last.classList.toggle('on', before !== null);
       seconds.textContent = mode === 'seconds' ? String(whole) : '';
+      secondsWord.textContent = mode === 'seconds' ? byCount(T.drive.seconds, whole) : '';
       clockChip.setAttribute('aria-label', `${whole} ${byCount(T.drive.seconds, whole)}`);
     },
 

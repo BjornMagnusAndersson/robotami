@@ -587,7 +587,7 @@ export const T = {
       hook: 'Hvað ertu lengi í mark?',              // CHECK  "how long does it take you to the finish?"
       ask: 'Hvað tekur það margar sekúndur?',       // CHECK  "how many seconds does it take?"
       choices: { n1: '1 sekúnda', n3: '3 sekúndur', n10: '10 sekúndur' }, // CHECK
-      steps: { drive: 'Keyrðu yfir marklínuna!' },   // CHECK  "drive over the finish line!" (the stopwatch starts as he moves off)
+      steps: { drive: 'Sjáðu marklínuna! Keyrðu yfir hana!' }, // CHECK  "look at the finish line! drive over it!" (Hannes points at it; the stopwatch starts as he moves off)
       done: 'Klukkan stoppaði sjálf í markinu!',     // CHECK  "the clock stopped by itself at the finish!"
       why: ['Sekúnda er alltaf jafn löng.', 'Klukkan telur sekúndur eins og reiti.'], // CHECK
       word: 'sekúnda',                              // CHECK  "a second"

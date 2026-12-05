@@ -1,8 +1,10 @@
 /* The measuring tools on the screen in the test hall (ui/measure.js): the flag to drag onto the floor, the tape's count,
    the stopwatch's face, the numbers over the tape's squares and the kit buttons. Gold for what measures, cyan for the
    rest, in the hologram style of the drive buttons. */
-#measure { position: absolute; inset: 0; pointer-events: none; --m-top: calc(max(24px, env(safe-area-inset-top)) + 122px); }
-#drive.measuring #odometer { display: none; }      /* in a measuring lesson the tool counts; the squares meter rests */
+#measure { position: absolute; inset: 0; pointer-events: none; }
+/* a tool counts in the squares meter's place: the meter rests – all through a measuring lesson (the tool counts what
+   the lesson asks), in free play while a readout shows */
+#drive.measuring #odometer, #drive:has(#measureReads > :not([hidden])) #odometer { display: none; }
 
 /* the kit: a round button per tool he has, above the arrows (gold while the tool is out) */
 #measure .m-kit { position: absolute; left: var(--edge); bottom: calc(var(--low) + 3 * var(--key) + 16px + 22px); display: flex; gap: 14px; }
@@ -39,23 +41,27 @@
 #measure .m-catch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
 #measure .m-catch[hidden] { display: none; }
 
-/* the readouts, top middle under Hannes's line: the stopwatch, then the tape's count, side by side */
-#measure .m-reads { position: absolute; left: 50%; top: var(--m-top); transform: translateX(-50%); display: flex; align-items: center; gap: 18px; }
-#measure .m-read[hidden] { display: none; }
-#measure .m-tape {
-  display: flex; align-items: center; gap: 12px; padding: 8px 26px 8px 16px; color: var(--gold);
-  background: var(--panel); border: 2px solid rgba(255, 194, 71, .7); border-radius: 16px;
-  box-shadow: 0 0 22px rgba(255, 194, 71, .35), 0 6px 18px rgba(0, 0, 0, .4);
+/* the readouts, small, in the squares meter's place (drive.css, phone.css place it): the stopwatch, then the tape's
+   count, side by side – chips like the meter's, gold for what measures */
+#measureReads { display: flex; align-items: flex-end; gap: 12px; }
+#measure .m-read {
+  display: flex; align-items: center; gap: 10px; padding: 6px 22px 6px 8px; color: var(--gold);
+  background: var(--panel); border: 1.5px solid rgba(255, 194, 71, .7); border-radius: 6px; box-shadow: 0 0 16px rgba(255, 194, 71, .25);
 }
-#measure .m-tape .icon { width: 56px; height: 56px; }
-#measure .m-tape b { min-width: 1.1em; font: 700 60px/1 var(--title); text-align: right; text-shadow: 0 0 12px rgba(255, 194, 71, .6); }
-#measure .m-tape span { font: 800 32px var(--read); color: var(--text); }
+#measure .m-read[hidden] { display: none; }
+#measure .m-read b { min-width: .6em; font: 700 42px/1 var(--title); text-align: right; text-shadow: 0 0 10px rgba(255, 194, 71, .5); }
+#measure .m-read span { font: 800 26px var(--read); color: var(--text); }
+#measure .m-read b:empty, #measure .m-read span:empty { display: none; }
+#measure .m-tape .icon { width: 40px; height: 40px; }
 #measure .m-tape.tick b { animation: tape-tick .28s ease-out; }
 @keyframes tape-tick { from { transform: scale(1.35); color: #fff3d6; } }
 
-/* the stopwatch's face: ten parts of a ring fill gold (a second each), the hand goes round, a gold mark for the last run */
-#measure .m-clock { width: 150px; height: 150px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
-#measure .m-face { width: 100%; height: 100%; overflow: visible; }
+/* the stopwatch's little face: ten parts of a ring fill gold (a second each), the hand goes round, a gold mark for the
+   last run; it pops as it stops (the big one stands at the finish line in the hall) */
+#measure .m-clock[data-mode=ring] { padding-right: 8px; }
+#measure .m-face { width: 56px; height: 56px; overflow: visible; }
+#measure .m-clock.stopped { animation: clock-stop .7s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 100%; }
+@keyframes clock-stop { from { transform: scale(1.5); box-shadow: 0 0 40px rgba(255, 194, 71, .95); } }
 #measure .m-disc { fill: rgba(6, 24, 38, .9); stroke: rgba(63, 216, 255, .7); stroke-width: 2.5; }
 #measure .m-crown { fill: none; stroke: var(--cyan-hi); stroke-width: 5; stroke-linecap: round; }
 #measure .m-track { fill: none; stroke: rgba(63, 216, 255, .16); stroke-width: 12; }
@@ -63,10 +69,8 @@
 #measure .m-gap { stroke: #061826; stroke-width: 3; }
 #measure .m-last { fill: var(--gold); opacity: 0; }
 #measure .m-last.on { opacity: 1; }
-#measure .m-hand { stroke: #fff3d6; stroke-width: 3.5; stroke-linecap: round; }
+#measure .m-hand { stroke: #fff3d6; stroke-width: 5; stroke-linecap: round; }
 #measure .m-hub { fill: var(--gold); }
-#measure .m-sec { font: 700 30px var(--title); fill: #fff3d6; text-anchor: middle; }
-#measure .m-clock[data-mode=seconds] .m-hand { opacity: .45; }
 #measure .m-clock.running .m-disc { stroke: var(--gold); }
 
 /* a number over each square of the tape, popping up as the tape passes it */
@@ -78,17 +82,4 @@
   box-shadow: 0 0 14px rgba(255, 194, 71, .8), 0 3px 8px rgba(0, 0, 0, .45); animation: num-pop .35s cubic-bezier(.3, 1.6, .5, 1) both;
 }
 @keyframes num-pop { from { transform: scale(0) translateY(20px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #measure .m-num i, #measure .m-tape.tick b, #flagTool { animation: none; } }
-
-/* a phone held sideways: smaller pieces */
-@media (max-height: 560px) {
-  #measure { --m-top: calc(max(12px, env(safe-area-inset-top)) + 76px); }
-  #measure .m-clock { width: 104px; height: 104px; }
-  #flagTool { width: 96px; height: 96px; }
-  #flagTool .icon { width: 60px; height: 60px; }
-  #measure .m-tape b { font-size: 40px; }
-  #measure .m-tape span { font-size: 22px; }
-  #measure .m-num i { width: 36px; height: 36px; margin: -18px 0 0 -18px; font-size: 19px; }
-  #measure .m-kit button { width: 76px; height: 76px; }
-  #measure .m-kit button .icon { width: 46px; height: 46px; }
-}
+@media (prefers-reduced-motion: reduce) { #measure .m-num i, #measure .m-tape.tick b, #measure .m-clock.stopped, #flagTool { animation: none; } }

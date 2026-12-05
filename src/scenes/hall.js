@@ -17,8 +17,10 @@
      behind the pad, right          a domino hook
      behind the pad, left           the garden: grass and flowers to mow
                                     (src/sim/garden.js, its picture garden.js)
-     ahead, level with the head pin the stopwatch's finish line (only while
-                                    the stopwatch is out: src/scenes/measure.js)
+     left of the pad, straight on   the stopwatch's course: its start beside
+                                    the crate tower, glowing arrows over the
+                                    taped loop, the finish line past it (only
+                                    while the stopwatch is out: src/scenes/measure.js)
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -82,9 +84,13 @@ const TOY = {
 // the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
 // lane between the flowers (the first try goes well – the flowers wait to the sides)
 const BED = { centre: [-2, 19.75], half: [7, 3.75], flowers: [[-4.6, -1.4], [-2.4, 1.6], [1.6, -1.6], [4.7, 1.0], [-5.8, 2.3]] };
-// the stopwatch's finish line (Skeiðklukka, src/scenes/measure.js): across the way ahead of the start pad, level with the
-// head pin (from the stopwatch's stand on its left to just short of the head pin); the stopwatch stands at its left end
-const FINISH = { z: -3, x: [-4.6, 2.6], clock: [-6.3, -3] };
+// the stopwatch's course (Skeiðklukka, src/scenes/measure.js): its own start spot beside the pad (clear of the crate
+// tower; far enough from the back wall for the camera to stand behind it and see the whole course), straight on over
+// the taped loop to the finish line past the far side of it – about two
+// seconds for the starter robot at full speed (the way ahead of the pad is only a second long: the pins are in the way).
+// The stopwatch stands at the line's right end (the camera looks from the right: Hannes's message is top left), past
+// the end of the bowling lane; the ball and the goal further on.
+const FINISH = { z: -15, x: [-10.6, -1.4], clock: [0.3, -15], start: [-6, 8] };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -180,9 +186,12 @@ export const LAYOUT = {
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
   geysir: GEYSIR,
   tape: TAPE,                // the taped line on the floor (a lesson's crate is delivered onto it: src/learn/checks.js)
-  // the stopwatch's finish line (z, from x to x) and its stand ([x, z], with its physics box: there only while the
-  // stopwatch is out – src/scenes/testdrive.js)
-  finish: { z: FINISH.z, x: FINISH.x, clock: FINISH.clock, statics: [box([2.4, 5.2, 1.4], [FINISH.clock[0], 2.6, FINISH.clock[1]])] },
+  // the stopwatch's course: the finish line (z, from x to x), its stand ([x, z], with its physics box: there only while
+  // the stopwatch is out – src/scenes/testdrive.js) and where the robot starts while the stopwatch is out
+  finish: {
+    z: FINISH.z, x: FINISH.x, clock: FINISH.clock, statics: [box([2.4, 5.2, 1.4], [FINISH.clock[0], 2.6, FINISH.clock[1]])],
+    start: { pos: [FINISH.start[0], 0, FINISH.start[1]], yaw: Math.PI },
+  },
   garden: {
     centre: BED.centre, half: BED.half,
     flowers: BED.flowers.map(([x, z]) => /** @type {[number, number]} */ ([BED.centre[0] + x, BED.centre[1] + z])),

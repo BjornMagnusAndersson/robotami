@@ -28,8 +28,9 @@
        place ('build' | 'wires' | 'hall': the game goes there by
        itself), allow (what he may touch – src/learn/allow.js; the rest
        is asleep), point (what Hannes points at: 'tile:<part>' in the
-       tray, 'part:<n>' on the robot, 'port:<n>:<in|out>' in Víra, or a
-       button's CSS selector), icon, done (the check that ends it:
+       tray, 'part:<n>' on the robot, 'port:<n>:<in|out>' in Víra,
+       'hall:finish' / 'hall:flag' in the test hall, or a button's CSS
+       selector), icon, done (the check that ends it:
        src/learn/checks.js), guess (the guess comes first), after (a
        line said as it ends, before the next step) },
        In the hall "start again" stays awake and takes him back to the

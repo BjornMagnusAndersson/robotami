@@ -69,12 +69,14 @@ export async function hallVisit(setup) {
   const w = await createWorld();
   w.addStatics(LAYOUT.statics);
   const built = buildRobot(bench.robot, () => {});
-  const spawn = { pos: clearSpot(built, { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] }, LAYOUT.statics), yaw: LAYOUT.spawn.yaw };
+  const watch = session.hall();
+  // the start pad – or, with the stopwatch out, its course's start, and its stand at the finish line (as in the game)
+  const start = watch?.tools.clock ? LAYOUT.finish.start : LAYOUT.spawn;
+  const spawn = { pos: clearSpot(built, { ...start, pos: [start.pos[0], 0.05, start.pos[2]], area: LAYOUT.spawn.area }, LAYOUT.statics), yaw: start.yaw };
   const bot = addRobot(w, built, spawn);
   const limbs = createLimbs(bot, built, STEP);
   const toys = addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
-  const watch = session.hall();
-  if (watch?.tools.clock) w.addStatics(LAYOUT.finish.statics);   // the stopwatch's stand stands at the finish line (as in the game)
+  if (watch?.tools.clock) w.addStatics(LAYOUT.finish.statics);
   const staged = watch ? stageToys(watch.toys, built, spawn, LAYOUT.toys, standingHeight) : [];
   toys.tidy(staged);
   const grab = createGrab(w, bot, built, limbs, toys.list);

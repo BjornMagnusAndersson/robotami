@@ -13,9 +13,10 @@
      he thinks the robot will stop; once measured, a dashed line joins
      it to where the front really stopped (no score – how near it was
      is just there to see).
-   - Skeiðklukka (the stopwatch): a big candy-red stopwatch on a
-     stand at the end of a chequered finish line ahead of the start
-     pad. Its face – and the clock on the screen – fills a ring of ten
+   - Skeiðklukka (the stopwatch): its own course left of the start
+     pad (the robot starts there while the stopwatch is out): glowing
+     arrows on the floor flowing from the start to a chequered finish
+     line, a big candy-red stopwatch on a stand at the line's end. Its face – and the clock on the screen – fills a ring of ten
      parts (a second each) as it runs: it starts as the robot moves off
      and stops by itself as its front crosses the line (a ding, the
      line flashes); the last run stays as a gold mark. Its stand is
@@ -41,6 +42,7 @@ const SCALE = [NOTES.C5, NOTES.D5, NOTES.E5, NOTES.F5, NOTES.G5, NOTES.A5, NOTES
 const RING = 10;                         // seconds once round the stopwatch's face
 const CLOCK = { y: 3.5, r: 1.35, tilt: 0.18, press: 0.12 };   // the stopwatch on its stand: its middle's height, radius, lean back, how far its button goes in
 const LINE = { width: 0.9, beacon: 0.4 };   // the finish line: how wide; the beacon puck past its right end
+const RUNWAY = { width: 3.4, from: 5, to: 1.6, every: 2.6, speed: 2.2 };   // the arrows to the line: how wide; from this far ahead of the course's start to this far short of the line; one every … units, flowing at units/s
 const FLAG = { pole: 3, cloth: 1.3, lift: 0.7, ring: 0.9 };   // the flag: pole height, cloth length, how high it floats while dragged, its floor ring
 const EDGE = 24;                         // the flag stays on the driving floor (within this of the middle, units)
 const FLASH = 4;                         // how quickly a flash fades (per second)
@@ -72,6 +74,18 @@ function floorRing(tint, power) {
   const r = length(uv().sub(0.5).mul(2));
   const rim = ink(r.sub(0.86), 0.06), fill = smoothstep(1, 0.2, r).mul(0.18);
   return overlay(tint, rim.mul(1.4).add(fill).mul(step(r, 1)).mul(power));
+}
+
+/**
+ * The course's arrows: amber arrow heads (Vs pointing along +X, the way to the line) flowing towards the finish line,
+ * soft at both ends, on a strip `len` units long (its picture coordinates running along it).
+ */
+function runwayPaint(len) {
+  const d = uv().x.mul(len), across = abs(uv().y.sub(0.5)).mul(RUNWAY.width);              // along (units from the start end), across (units from the middle)
+  const along = fract(d.sub(motionTime.mul(RUNWAY.speed)).div(RUNWAY.every)).mul(RUNWAY.every);
+  const vee = ink(abs(along.sub(RUNWAY.every / 2).add(across.mul(0.75))), 0.2).mul(step(across, RUNWAY.width / 2 - 0.2));
+  const ends = smoothstep(0, 2.5, d).mul(smoothstep(len, len.sub(1.5), d));
+  return overlay(color(AMBER), vee.mul(ends).mul(0.85));
 }
 
 /** The finish line's paint: a glossy black-and-white chequer that flashes gold as a robot crosses it. */
@@ -113,8 +127,9 @@ function looksOnce() {
   if (looks) return looks;
   const shown = uniform(0), lineLen = uniform(1), fill = uniform(0), last = uniform(-1), flash = uniform(0), lineFlash = uniform(0);
   const flagTint = uniform(new Color(CYAN)), flagPower = uniform(0), stopTint = uniform(new Color(AMBER)), stopPower = uniform(0);
+  const runLen = uniform(1);
   looks = {
-    shown, lineLen, fill, last, flash, lineFlash, flagTint, flagPower, stopTint, stopPower,
+    shown, lineLen, fill, last, flash, lineFlash, flagTint, flagPower, stopTint, stopPower, runLen,
     tape: tapePaint(shown),
     witness: overlay(color(AMBER), float(0.85)),
     guess: dashed(0xffe08a, lineLen),
@@ -122,6 +137,7 @@ function looksOnce() {
     stopRing: floorRing(stopTint, stopPower),
     chequer: chequerPaint(lineFlash),
     face: facePaint(fill, last, flash),
+    runway: runwayPaint(runLen),
   };
   return looks;
 }
@@ -198,20 +214,28 @@ function stopwatch(face) {
 }
 
 /**
- * The finish line (`finish`: { z, x: [from, to], clock: [x, z] } – LAYOUT.finish in src/scenes/hall.js): the chequered
- * strip across the floor, a glowing gold puck past its right end, and the stopwatch at its left end turned to face the
- * start pad (`pad`: [x, z]).
+ * The stopwatch's course (`finish`: { z, x: [from, to], clock: [x, z], start: { pos, yaw } } – LAYOUT.finish in
+ * src/scenes/hall.js): the arrows on the floor from the start to the line, the chequered strip across the floor, a
+ * glowing gold puck past its left end, and the stopwatch at its right end turned to face the start.
  */
-function finishLine(finish, pad, chequer, face) {
-  const g = new Group(), [x0, x1] = finish.x, len = x1 - x0;
-  const strip = new Mesh(new BoxGeometry(len, 0.04, LINE.width), chequer);
+function finishLine(finish, L) {
+  const g = new Group(), [x0, x1] = finish.x, len = x1 - x0, { pos: [sx, , sz], yaw } = finish.start;
+  const wx = Math.sin(yaw), wz = Math.cos(yaw), from = RUNWAY.from, to = (finish.z - sz) / wz - RUNWAY.to;   // (the way runs along z)
+  const runway = flat(1, RUNWAY.width, L.runway);
+  runway.geometry.translate(0.5, 0, 0);
+  runway.position.set(sx + wx * from, 0.03, sz + wz * from);
+  runway.rotation.y = Math.atan2(-wz, wx);
+  runway.scale.x = to - from;
+  L.runLen.value = to - from;
+  g.add(runway);
+  const strip = new Mesh(new BoxGeometry(len, 0.04, LINE.width), L.chequer);
   strip.position.set((x0 + x1) / 2, 0.02, finish.z);
   strip.receiveShadow = true;
   g.add(strip);
-  g.add(at(roundCylinder(0.38, 0.1, glow(AMBER, 3), 0.04), x1 + LINE.beacon, 0.05, finish.z));
-  const watch = stopwatch(face), [cx, cz] = finish.clock;
+  g.add(at(roundCylinder(0.38, 0.1, glow(AMBER, 3), 0.04), x0 - LINE.beacon, 0.05, finish.z));
+  const watch = stopwatch(L.face), [cx, cz] = finish.clock;
   watch.group.position.set(cx, 0, cz);
-  watch.group.rotation.y = Math.atan2(pad[0] - cx, pad[1] - cz);
+  watch.group.rotation.y = Math.atan2(sx - cx, sz - cz);
   g.add(watch.group);
   return { group: g, button: watch.button };
 }
@@ -238,7 +262,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
   const flag = flagToy(), flagRing = flat(2 * FLAG.ring, 2 * FLAG.ring, L.flagRing), stopRing = flat(1.6, 1.6, L.stopRing);
   const guessLine = new Mesh(new PlaneGeometry(1, 0.28).translate(0.5, 0, 0).rotateX(-Math.PI / 2), L.guess);
   guessLine.castShadow = guessLine.receiveShadow = false;
-  const finish = finishLine(hall.finish, [hall.spawn.pos[0], hall.spawn.pos[2]], L.chequer, L.face);
+  const finish = finishLine(hall.finish, L);
   group.add(tapeRoot, flag, flagRing, stopRing, guessLine, finish.group);
   for (const o of [tapeRoot, flag, flagRing, stopRing, guessLine, finish.group]) o.visible = false;
   hall.scene.add(group);
@@ -482,6 +506,20 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
 
     /** Is tool `key` out now? @param {'tape' | 'clock'} key */
     isOut: key => !!out[key],
+
+    /**
+     * Where Hannes points in the hall (a lesson step's `point: 'hall:<name>'`): 'finish' – the finish line's right end,
+     * by the stopwatch (its middle is under Hannes's message on some iPads, and he doesn't point under his own
+     * message), 'flag' – the flag standing on the floor. The world spot (written into `at`), or null while it isn't
+     * there.
+     * @param {string} name
+     * @param {Vector3} at
+     */
+    spot(name, at) {
+      if (name === 'finish' && out.clock) return at.set(hall.finish.x[1] - 1, 0.3, hall.finish.z);
+      if (name === 'flag' && flagAt) return at.set(flagAt.x, FLAG.pole * 0.6, flagAt.z);
+      return null;
+    },
 
     /** Take the tools out of the hall for good. */
     dispose() {

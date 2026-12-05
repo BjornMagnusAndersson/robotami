@@ -422,31 +422,37 @@ test('chapter 0, the tape: a drive is measured from where the front stood to whe
   assert.deepEqual(twice[0], twice[1]);
 });
 
-test('chapter 0, the stopwatch: it starts as the robot moves off and stops by itself at the finish line', async () => {
-  const clock = setUp(L('c0-clock'));
+test('chapter 0, the stopwatch: on its own course it starts as the robot moves off and stops by itself at the finish line', async () => {
+  const clock = setUp(L('c0-clock'), { guess: 'n3' });
+  await play(clock, [['drive', 0, 0, 0.2]]);
+  const start = frontNow(clock);
+  assert.ok(Math.abs(start.x - LAYOUT.finish.start.pos[0]) < 0.5 && start.z > LAYOUT.finish.z + 20,
+    `the robot starts on the course, the line 20 units and more ahead (${start.x.toFixed(1)}, ${start.z.toFixed(1)})`);
   await play(clock);
-  assert.equal(clock.done.result, 1, 'full speed to the line: about a second');
-  assert.equal(clock.lesson.guessed, true, 'his guess (1 second) matched');
+  assert.equal(clock.done.result, 2, 'full speed to the line: about two seconds (long enough to watch)');
+  assert.equal(clock.lesson.guessed, true, 'his guess (3 seconds: 2 to 5) matched');
   assert.ok(clock.hall.look.look.fz <= LAYOUT.finish.z + 0.3, 'stopped as its front reached the line');
   clock.hall.leave();
 
   // he stops short of the line for 2 seconds, then drives on: the clock kept running
   const pause = setUp(L('c0-clock'), { guess: 'n3' });
-  await play(pause, [['drive', 1, 0, 0.3], ['drive', 0, 0, 2], ['drive', 1, 0, 2]]);
-  assert.equal(pause.done.result, 3, 'the pause is counted');
+  await play(pause, [['drive', 1, 0, 0.5], ['drive', 0, 0, 2], ['drive', 1, 0, 3]]);
+  assert.equal(pause.done.result, 4, 'the pause is counted');
   assert.equal(pause.lesson.guessed, true);
   pause.hall.leave();
 
   // he stands short of it longer (3 s and more): the clock waits again and times the next go from where it stood
   const wait = setUp(L('c0-clock'));
-  await play(wait, [['drive', 1, 0, 0.3], ['drive', 0, 0, 4], ['drive', 1, 0, 2]]);
+  await play(wait, [['drive', 1, 0, 0.5], ['drive', 0, 0, 4], ['drive', 1, 0, 3]]);
   assert.equal(wait.done.result, 1, 'timed from the second go');
   wait.hall.leave();
 
-  // a restart half way: the clock starts again from the pad
+  // a restart half way: the robot is back at the course's start and the clock starts again from 0
   const again = setUp(L('c0-clock'));
-  await play(again, [['drive', 1, 0, 0.4], ['reset'], ['drive', 0, 0, 1], ['drive', 1, 0, 2]]);
-  assert.equal(again.done.result, 1);
+  await play(again, [['drive', 1, 0, 0.8], ['reset'], ['drive', 0, 0, 1]]);
+  assert.ok(Math.hypot(frontNow(again).x - start.x, frontNow(again).z - start.z) < 0.5, 'back at the course start');
+  await play(again, [['drive', 1, 0, 3]]);
+  assert.equal(again.done.result, 2);
   again.hall.leave();
 
   assert.deepEqual(atBand(L('c0-clock'), 1).stage.tools, { clock: 'ring' }, 'band 1: a circle that fills');

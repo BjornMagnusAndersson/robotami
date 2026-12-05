@@ -1952,8 +1952,9 @@ try {
   //     workshop's other buttons asleep; Hætta brings everything back – his game as it was, the save the same to the
   //     byte, every button awake. Chapter 0's tape: the flag first (dragged onto the floor), then only the arrows; the
   //     tape unrolls and counts, the flag and the count make a notebook page, shown on the card that opens by itself;
-  //     one Flott and he is back on the map. The stopwatch: the guess card, then it stops by itself at the finish line,
-  //     and its card opens the same way. Afterwards both stay in the hall as kit buttons. No error codes.
+  //     one Flott and he is back on the map. The stopwatch: the guess card, then Hannes points at the finish line out
+  //     on its course, the readout small down in the squares meter's place; it stops by itself at the line, and its card
+  //     opens the same way. Afterwards both stay in the hall as kit buttons. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
   await start(page);
@@ -2063,10 +2064,21 @@ try {
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'the stopwatch: the guess card asks first, three pictures');
-  await page.click('#lessonGuess [data-choice="n1"]');
+  await page.click('#lessonGuess [data-choice="n3"]');
   await leads(T.lessons['c0-clock'].steps.drive);
-  ok(await page.locator('#measure .m-clock:not([hidden])').count() === 1, 'the stopwatch shows, waiting');
-  await hold(page, 'up', 2000);
+  await page.waitForSelector('#hannesLine.on', { timeout: 3000 }).catch(() => {});
+  // Hannes points at the finish line: his callout's end dot out in the hall ahead (the upper part of the picture, on no button)
+  const lineDot = await page.evaluate(() => {
+    const dot = /** @type {SVGCircleElement} */ (document.querySelector('#hannesLine.on .h-dot'));
+    if (!dot) return null;
+    const x = dot.cx.baseVal.value, y = dot.cy.baseVal.value;
+    return { x: Math.round(x), y: Math.round(y), free: !document.elementsFromPoint(x, y).some(el => el.closest('button')) };
+  });
+  ok(!!lineDot && lineDot.free && lineDot.y < page.viewportSize().height * 0.45, `Hannes points at the finish line out in the hall (${JSON.stringify(lineDot)})`);
+  const watchBox = await page.locator('#measure .m-clock').boundingBox();
+  ok(!!watchBox && watchBox.height <= 80 && watchBox.y > page.viewportSize().height / 2,
+    `the stopwatch's readout is small and down out of the way, in the squares meter's place (${JSON.stringify(watchBox)}) – the big one stands at the line`);
+  await hold(page, 'up', 3000);
   const timed = (await fromSave(page, learned, l => l?.pages?.length > 1))?.pages ?? [];
   ok(timed.length === 2 && timed[1].l === 'c0-clock' && timed[1].r >= 1 && await leads(T.lessons['c0-clock'].done),
     `it stopped by itself at the finish line: ${timed[1]?.r} s on the notebook page, and Hannes says so`);

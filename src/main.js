@@ -276,6 +276,7 @@ async function boot() {
   const course = createCourse({
     game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : 'hall'), go, cover,
     askFlag: done => places.hall?.drive?.askFlag(done),
+    hallSpot: (name, out) => places.hall?.drive?.onScreen(name, out) ?? null,
   });
 
   // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken from calm, with a fresh
