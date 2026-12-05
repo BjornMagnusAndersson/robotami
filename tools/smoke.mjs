@@ -7,7 +7,8 @@
    again"; the help setting "lítil" starts him resting), the test hall through the real buttons (drive, unplug and plug the wheels' wire, start again,
    the dance button: the dance plays to its end, a second tap stops it, the gravity switch (Moon, Mars, Earth: the
    planet glows and Hannes says a fact; the hall opens on Earth again), "tidy the toys",
-   back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the gear's
+   back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the ring
+   ("Bardagi": the countdown, a bout to a winner all by itself, the banner and "Aftur!", the save counts it, back), the gear's
    short tap vs. hold, the sound, vibration and
    font settings (kept across a reload), the music (the workshop radio after the opening show, the dance's song, the
    music settings; every song rendered offline and measured: peak, loudness, band balance, the kick on the grid, no
@@ -543,6 +544,39 @@ try {
   await settled(page, 'shop');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `driving, the arm, the claw, the plugs and going back cause no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+
+  // 5b. the ring, through the real buttons: "Bardagi" opens it; his robot and Kubbur count down, fight a bout by
+  //     themselves to a winner (a ring-out, a knock-out or points – at most 30 s), the banner and "Aftur!" follow and the
+  //     save counts the bout (and a win); "Aftur!" starts another countdown, "Verkstæði" goes back to the workshop
+  await page.click('#ringOpen');
+  await settled(page, 'ring');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0 && await page.locator('#fight.on').count() === 1,
+    `"Bardagi" opens the ring with its screen, no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.fightHello, 'Hannes says the robot fights by itself');
+  /** Where the bout is: #fight's data-phase. */
+  const phase = () => page.locator('#fight').getAttribute('data-phase');
+  ok(await phase() === 'count' && ['3', '2', '1'].includes(await page.locator('#fight .f-big').textContent()), 'the countdown shows 3, 2, 1');
+  await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'fight', null, { timeout: 15000 });
+  await page.waitForTimeout(2500);
+  const ringShot = await page.screenshot();
+  ok(ringShot.length > 100000, `mid-bout the ring is drawn (screenshot ${Math.round(ringShot.length / 1024)} KB)`);
+  const boutStart = Date.now();
+  await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'over', null, { timeout: 90000 }).catch(() => {});
+  const winner = Number(await page.locator('#fight').getAttribute('data-winner'));
+  ok(await phase() === 'over' && [0, 1].includes(winner), `the bout ends with a winner by itself (${winner === 0 ? 'his robot' : 'Kubbur'}, after ${((Date.now() - boutStart) / 1000 + 2.5).toFixed(0)} s)`);
+  await page.locator('#again').waitFor({ state: 'visible', timeout: 15000 });
+  ok(await page.locator('.f-result b').textContent() === (winner === 0 ? T.fight.won : T.fight.lost), `then the banner says "${winner === 0 ? T.fight.won : T.fight.lost}" and "Aftur!" shows`);
+  await page.waitForTimeout(500);
+  const fights = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).fights, KEY), f => f.bouts === 1);
+  ok(JSON.stringify(fights) === JSON.stringify({ bouts: 1, won: winner === 0 ? 1 : 0 }), `the save counts the bout (and the win): ${JSON.stringify(fights)}`);
+  await page.click('#again');
+  await page.waitForTimeout(300);
+  ok(await phase() === 'count' && await page.locator('.f-result').isHidden() && await page.locator('#again').isHidden(), '"Aftur!" starts another countdown');
+  await page.click('#ringBack');
+  await settled(page, 'shop');
+  ok(await page.locator('#fight.on').count() === 0 && await page.locator('#ringOpen').isVisible(), '"Verkstæði" goes back to the workshop');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
+    `the ring causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
   // 6. the gear: a short tap only shows "Haltu inni"; a hold opens the grown-up gate (a sum on a number pad, D-057):
   //    Loka goes back, a wrong answer shakes and keeps the menu shut, the right one opens the menu
@@ -1671,6 +1705,11 @@ try {
     await hold(page, 'up', 1200);
     ok(await squares(page) >= 2, `${size}: the robot drives in the hall (${await squares(page)} squares)`);
     await page.click('#back');
+    await settled(page, 'shop');
+    await page.click('#ringOpen');
+    await settled(page, 'ring');
+    await looks('ring');
+    await page.click('#ringBack');
     await settled(page, 'shop');
     await holdGear(page, { answer: false });
     await looks('grown-up gate');

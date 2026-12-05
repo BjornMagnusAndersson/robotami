@@ -440,3 +440,36 @@
   #notebookOpen span { display: none; }
   .nb-pages { grid-template-columns: 1fr; }
 }
+
+/* The ring on a phone (ui/fight.css): "Bardagi" stands over Bílskúr; in the ring the name plates lie along the bottom
+   (over "Aftur!" when upright), smaller; the way back is a 72 px icon where the wish's star stands in the workshop (the
+   star waits in the ring, as in the test hall); the big words and the banner are smaller */
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  #ringOpen { bottom: calc(var(--low) + 2 * (var(--row) + 8px)); min-height: var(--row); gap: 8px; padding: 0 18px 0 10px; font-size: 22px; }
+  #ringOpen .icon { width: 40px; height: 40px; }
+  body[data-place=ring] #wish:not([hidden]) { display: none; }
+  .f-plates { inset: auto auto var(--low) var(--edge); margin: 0; gap: 8px; }
+  .f-plate { min-height: 48px; gap: 6px; padding: 4px 10px; font-size: 18px; }
+  .f-plate > .icon { display: none; }
+  .f-wins .icon { width: 22px; height: 22px; }
+  .f-vs .icon { width: 32px; height: 32px; }
+  .f-big { font-size: 96px; }
+  .f-big[data-kind=go] { font-size: 64px; }
+  .f-result { top: 22%; padding: 10px 26px 14px; }
+  .f-result b { font-size: 52px; }
+  .f-how { font-size: 20px; }
+  .f-cup .icon { width: 52px; height: 52px; }
+  #again .icon { width: 44px; height: 44px; }
+  #ringBack { width: 72px; min-height: 72px; padding: 0; justify-content: center; }
+  #ringBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* icon only; the word stays for screen readers */
+  #ringBack .icon { width: 44px; height: 44px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  #ringOpen { flex-direction: column; justify-content: center; gap: 0; min-width: 76px; padding: 2px 8px; font-size: 17px; line-height: 1.1; }
+  .f-plates { bottom: calc(var(--low) + var(--row) + 12px); }
+  #ringBack { top: calc(var(--top) + 156px); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #ringBack { top: var(--top); right: calc(var(--edge) + 160px); }
+  body[data-place=ring] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 320px); }   /* ends before the way back */
+}

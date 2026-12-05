@@ -18,7 +18,7 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 
 /* the name plates: top middle, under Hannes's message */
 .f-plates {
-  position: absolute; left: 50%; top: calc(max(24px, env(safe-area-inset-top)) + 118px); transform: translateX(-50%);
+  position: absolute; inset: calc(max(24px, env(safe-area-inset-top)) + 118px) 0 auto; width: max-content; margin: 0 auto;
   display: flex; align-items: center; gap: 14px; white-space: nowrap;
 }
 .f-plate {
@@ -46,7 +46,7 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 
 /* after the bout: the banner in the middle (gold with a cup when his robot won) */
 .f-result {
-  position: absolute; left: 50%; top: 24%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px;
+  position: absolute; inset: 30% 0 auto; width: max-content; margin: 0 auto; display: grid; justify-items: center; gap: 6px;
   padding: 18px 48px 22px; border-radius: 18px; background: var(--panel); border: 2px solid var(--cyan);
   box-shadow: 0 0 40px rgba(63, 216, 255, .35); animation: f-pop .6s cubic-bezier(.2, 1.4, .4, 1) both;
 }

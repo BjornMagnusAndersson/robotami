@@ -120,7 +120,7 @@ const $ = id => document.getElementById(id);
 const LOOK = {
   shop: { rays: 0xffd9a8, shafts: 0.5, bloom: 0.8, ssr: 0.6 },
   hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
-  ring: { rays: 0xcfe4ff, shafts: 0.35, bloom: 0.6, ssr: 0.6 },
+  ring: { rays: 0xcfe4ff, shafts: 0, bloom: 0.6, ssr: 0.6 },
 };
 
 // the start note, first of all (core/start.js): if the last start was cut off, this logs where (RA-A08)

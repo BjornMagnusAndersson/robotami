@@ -143,6 +143,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       if (counted >= BOUT.koCount * 60) { decide(1 - i, 'ko'); return; }
     }
     if (fightTick >= BOUT.fight) {
+      /** Robot i's points: how far it is from the edge, and a little for every second it pushed forward. */
       const score = i => sights[i].edge + state.press[i] / 60;
       decide(score(0) >= score(1) ? 0 : 1, 'points');
     }
