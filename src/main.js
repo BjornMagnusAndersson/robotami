@@ -273,7 +273,11 @@ async function boot() {
   const wish = createWish({ game, hannes, bench, calm });
 
   // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
-  const course = createCourse({ game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : 'hall'), go, cover });
+  const course = createCourse({
+    game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : 'hall'), go, cover,
+    askFlag: done => places.hall?.drive?.askFlag(done),
+    hallSpot: (name, out) => places.hall?.drive?.onScreen(name, out) ?? null,
+  });
 
   // Hannes keeps his unasked tips back while a show plays or he drives, and, asked (woken from calm, with a fresh
   // explanation or nothing to repeat), explains what is on the screen now: the hall, the open workshop mode (the build screen: the
@@ -365,7 +369,7 @@ async function boot() {
           const locked = id => keptBack(game.state.gifts.opened, begun(game.state.learning), id);
           return createTestDrive({
             hall, physics, robotData, hannes, camera, orbit, onBack: () => go('shop'), calm, locked,
-            garden, onLend: () => lendMower(place), watch: wish.hall, onTipped: build.tipped,
+            garden, onLend: () => lendMower(place), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring,
           });
         },
       };
@@ -473,7 +477,7 @@ async function boot() {
       await newPipeline(veilAt);
       document.body.dataset.place = name;
       placeMusic(name);
-      if (here === places.hall) places.hall.drive.teach(course.hall());   // a lesson watches the hall (or nothing does)
+      if (here === places.hall) places.hall.drive.teach(course.hall(), course.kit());   // a lesson watches the hall (or nothing does: the measuring tools he has)
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');

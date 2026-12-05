@@ -196,6 +196,10 @@ export const T = {
     power: 'Rafmagn',                               // CHECK  the power meters in the hall (screen readers)
     boost: 'Loftþota',                              // CHECK  the boost button (for screen readers): the boosters blow while it is held
     horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
+    tape: 'Málband',                                // CHECK  the tape's button (once its lesson is done): every drive is measured
+    clock: 'Skeiðklukka',                           // CHECK  the stopwatch's button (once its lesson is done): drives to the finish line are timed
+    flag: 'Flagg',                                  // CHECK  the flag he puts on the floor (a guess: where will the robot stop?)
+    seconds: ['sekúnda', 'sekúndur'],               // CHECK  the stopwatch's whole seconds: 1, 21 … sekúnda / 0, 2, 3 … sekúndur
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {
@@ -570,22 +574,21 @@ export const T = {
       word: 'verkfræðingur',                        // CHECK  "engineer"
     },
     'c0-tape': {
-      title: 'Málbandið',                            // CHECK  "the tape" (until the tape exists: the squares meter counts)
-      hook: 'Hvað eru margir reitir að keilunum?',  // CHECK  "how many squares to the pins?"
-      ask: 'Hvað keyrir þú marga reiti?',            // CHECK  "how many squares will you drive?"
-      choices: { n3: '3 reitir', n6: '6 reitir', n12: '12 reitir' }, // CHECK
-      steps: { drive: 'Keyrðu að keilunum og stoppaðu!' }, // CHECK  "drive to the pins and stop!" (the squares meter counts)
-      done: 'Mælirinn taldi reitina!',               // CHECK  "the meter counted the squares!"
+      title: 'Málbandið',                            // CHECK  "the tape"
+      hook: 'Hvað keyrir þú langt? Mælum það!',     // CHECK  "how far will you drive? let's measure it!"
+      ask: 'Settu flaggið þar sem hann stoppar!',   // CHECK  "put the flag where it will stop!" (he drags the flag onto the floor)
+      steps: { drive: 'Keyrðu að flagginu og stoppaðu!' }, // CHECK  "drive to the flag and stop!" (the tape unrolls when it stops)
+      done: 'Málbandið taldi reitina!',              // CHECK  "the tape counted the squares!"
       why: ['Einn reitur er alltaf jafn langur.', 'Við teljum reitina. Það er mæling!'], // CHECK
       word: 'mæling',                               // CHECK  "a measurement"
     },
     'c0-clock': {
-      title: 'Skeiðklukkan',                         // CHECK  "the stopwatch" (until it exists: the lesson counts, the notebook shows it)
-      hook: 'Hvað ertu lengi að keilunum?',         // CHECK  "how long does it take you to the pins?"
+      title: 'Skeiðklukkan',                         // CHECK  "the stopwatch"
+      hook: 'Hvað ertu lengi í mark?',              // CHECK  "how long does it take you to the finish?"
       ask: 'Hvað tekur það margar sekúndur?',       // CHECK  "how many seconds does it take?"
       choices: { n1: '1 sekúnda', n3: '3 sekúndur', n10: '10 sekúndur' }, // CHECK
-      steps: { drive: 'Keyrðu beint að keilunum!' },  // CHECK  "drive straight to the pins!"
-      done: 'Klukkan taldi sekúndurnar!',            // CHECK  "the clock counted the seconds!"
+      steps: { drive: 'Sjáðu marklínuna! Keyrðu yfir hana!' }, // CHECK  "look at the finish line! drive over it!" (Hannes points at it; the stopwatch starts as he moves off)
+      done: 'Klukkan stoppaði sjálf í markinu!',     // CHECK  "the clock stopped by itself at the finish!"
       why: ['Sekúnda er alltaf jafn löng.', 'Klukkan telur sekúndur eins og reiti.'], // CHECK
       word: 'sekúnda',                              // CHECK  "a second"
     },

@@ -128,7 +128,7 @@ export const ICONS = {
   pencil2: '<path d="M33 6l9 9-23 23-11 2 2-11Z"/><path class="f" d="M8 40l2-10 8 8Z"/>',
   eye: '<path d="M3 24Q24 4 45 24Q24 44 3 24Z"/><circle class="f" cx="24" cy="24" r="7"/>',
   // a tape measure: its round case and the tape pulled out, with ticks; a stopwatch: a round face, a hand, a button
-  tape: '<circle cx="14" cy="27" r="11"/><circle class="f" cx="14" cy="27" r="3"/><path d="M14 38h30v-8H22"/><path d="M28 38v-4M34 38v-4M40 38v-4"/>',
+  tape: '<rect x="4" y="12" width="26" height="26" rx="7"/><circle cx="17" cy="25" r="5.5"/><circle class="f" cx="17" cy="25" r="1.6"/><path d="M30 33h14v5H30"/><path d="M35 33v2.5M40 33v2.5"/><path d="M14 12v-3h8v3"/>',
   clock: '<circle cx="24" cy="27" r="16"/><path class="thick" d="M24 27V17M24 27l7 5"/><path class="thick" d="M20 6h8M24 6v5"/>',
   // skip to the next lesson: a fat arrow into a bar
   next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',

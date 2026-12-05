@@ -97,9 +97,12 @@ export function lessonProblems(l, text) {
     const guesses = (r.steps ?? []).filter(s => s.guess).length;
     if (guesses !== (r.predict ? 1 : 0)) out.push(`band ${band}: a guess needs exactly one step marked guess`);
     if (!r.predict) continue;
-    if (typeof line('ask') !== 'string' || r.predict.choose.some(c => typeof line(`choices.${c}`) !== 'string')) out.push(`band ${band}: the guess needs its question and choices`);
-    if (r.predict.answer && !r.predict.choose.includes(r.predict.answer)) out.push('the answer must be one of the choices');
-    if (r.predict.ranges && r.predict.choose.some(c => !r.predict.ranges[c])) out.push(`band ${band}: a range for every choice`);
+    const choose = r.predict.choose ?? [];
+    if (!r.predict.flag === !choose.length) out.push(`band ${band}: a guess is either choices or a flag`);
+    if (r.predict.flag && !r.stage.tools?.tape) out.push(`band ${band}: a flag guess needs the tape`);
+    if (typeof line('ask') !== 'string' || choose.some(c => typeof line(`choices.${c}`) !== 'string')) out.push(`band ${band}: the guess needs its question and choices`);
+    if (r.predict.answer && !choose.includes(r.predict.answer)) out.push('the answer must be one of the choices');
+    if (r.predict.ranges && choose.some(c => !r.predict.ranges[c])) out.push(`band ${band}: a range for every choice`);
     if (!Object.hasOwn(RESULTS, r.predict.result)) out.push(`band ${band}: no result ${r.predict.result}`);
   }
   if (!ANIMS.includes(l.why.anim)) out.push(`no animation ${l.why.anim}`);

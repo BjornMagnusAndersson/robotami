@@ -2,7 +2,9 @@
 /* ---------------------------------------------------------------
    What a lesson sees in the test hall: one "look" after every physics
    step, read from the real game state – the robot (how upright it
-   stands, where on the floor), its claws (how far open, and whether a
+   stands, where on the floor, where its front is – the middle of its
+   nose, down on the floor: what the measuring tools follow,
+   src/sim/measure.js), its claws (how far open, and whether a
    toy is in a claw's mouth – closing now would catch it), every toy
    (where it is, whether a claw holds it, how high its middle is when
    it stands on the floor) and every servo (whether
@@ -18,6 +20,7 @@
    --------------------------------------------------------------- */
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { hanging } from '../sim/limbs.js';
+import { frontOf } from '../sim/measure.js';
 
 /**
  * How high a toy's middle is when it stands on the floor (units): half a box's height, a ball's radius, half a pin's
@@ -56,12 +59,14 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
     tick: 0,
     up: 1,                                        // how upright the robot stands: 1 = upright, 0 = on its side
     x: 0, z: 0,                                   // where its main body is over the floor (the hall's squares meter follows the same point)
+    fx: 0, fz: 0,                                 // where its front is over the floor (its nose's middle, `ahead` in front of the main body)
     claw: 0,                                      // how far its most open claw is open: 0 closed … 1 all the way (as told by the buttons, on its power)
     ready: false,                                 // a toy is in a claw's mouth: closing now catches it (src/sim/grab.js)
     toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, held: false, base: standingHeight(toy) })),
     servos: servos.map(s => ({ n: s.n, powered: false, height: 0 })),   // height: of its tip (see the top)
   };
   const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion();
+  const { ahead } = frontOf(built);
 
   /** How high servo s's tip is now, in the robot's own frame (up from the main body's middle, along its up). */
   function tipHeight(s) {
@@ -79,6 +84,8 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
       const r = bot.main.rotation(), t = bot.main.translation();
       look.up = 1 - 2 * (r.x * r.x + r.z * r.z);
       look.x = t.x; look.z = t.z;
+      const ax = 2 * (r.x * r.z + r.w * r.y), az = 1 - 2 * (r.x * r.x + r.y * r.y), flat = Math.hypot(ax, az) || 1;   // its +Z (ahead) over the floor
+      look.fx = t.x + ahead * ax / flat; look.fz = t.z + ahead * az / flat;
       look.claw = 0;
       for (const j of limbs.joints.claw) if (j.span) look.claw = Math.max(look.claw, j.at / j.span);
       look.ready = !!grab?.ready;

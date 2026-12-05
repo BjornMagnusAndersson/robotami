@@ -35,7 +35,8 @@ const KEYS = { forward: ['up', 'down'], turn: ['left', 'right'], arm: ['armUp', 
  * Set a lesson up as the game does and begin it: { game, bench, session, lesson, said (Hannes's lines, in order),
  * steps (the step lines said, in order), done, refused (script actions the gate didn't let happen) }. his = his robot
  * (saved data; default the starter), state = a whole save to play in instead, band = the band it runs at, guess = the
- * choice he taps on the guess card (default the first).
+ * choice he taps on the guess card (default the first) – or, for a flag, 'f' and the squares to where he puts it
+ * (default 'f6').
  */
 export function setUp(record, { his = starterRobot(), state = null, band = record.band, guess = null } = {}) {
   allow.set(null);
@@ -48,7 +49,7 @@ export function setUp(record, { his = starterRobot(), state = null, band = recor
     game, bench, today: () => '2026-12-04',
     say: (level, key) => out.said.push(key),
     onStep: lesson => {
-      if (lesson.phase === 'guess') lesson.choose(guess ?? lesson.record.predict.choose[0]);
+      if (lesson.phase === 'guess') lesson.choose(guess ?? (lesson.record.predict.flag ? 'f6' : lesson.record.predict.choose[0]));
       else { out.steps.push(lesson.step.say); lesson.tellStep(); }
     },
     onDone: result => { out.done = result; },
@@ -68,11 +69,14 @@ export async function hallVisit(setup) {
   const w = await createWorld();
   w.addStatics(LAYOUT.statics);
   const built = buildRobot(bench.robot, () => {});
-  const spawn = { pos: clearSpot(built, { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] }, LAYOUT.statics), yaw: LAYOUT.spawn.yaw };
+  const watch = session.hall();
+  // the start pad – or, with the stopwatch out, its course's start, and its stand at the finish line (as in the game)
+  const start = watch?.tools.clock ? LAYOUT.finish.start : LAYOUT.spawn;
+  const spawn = { pos: clearSpot(built, { ...start, pos: [start.pos[0], 0.05, start.pos[2]], area: LAYOUT.spawn.area }, LAYOUT.statics), yaw: start.yaw };
   const bot = addRobot(w, built, spawn);
   const limbs = createLimbs(bot, built, STEP);
   const toys = addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
-  const watch = session.hall();
+  if (watch?.tools.clock) w.addStatics(LAYOUT.finish.statics);
   const staged = watch ? stageToys(watch.toys, built, spawn, LAYOUT.toys, standingHeight) : [];
   toys.tidy(staged);
   const grab = createGrab(w, bot, built, limbs, toys.list);

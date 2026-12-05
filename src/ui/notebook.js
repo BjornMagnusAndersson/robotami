@@ -14,21 +14,21 @@ import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { play } from '../core/sound.js';
 import { LESSONS, atBand } from '../learn/course.js';
-import { guessedRight } from '../learn/engine.js';
+import { guessedRight, canGuess } from '../learn/engine.js';
 import { choicePicture, resultPicture, pictureSvg } from './guesses.js';
 
 const W = T.lessons;
 
 /**
  * One page of the notebook as HTML: the lesson's icon and name, his guess and what happened side by side, and the
- * mark. The guess is read at the band whose question has that choice. Empty for a page this version can't draw (a
+ * mark. The guess is read at the band whose question has that choice (or takes a flag). Empty for a page this version can't draw (a
  * lesson or a choice it doesn't know).
  * @param {Learning['pages'][number]} page
  */
 export function pageHtml(page) {
   const l = LESSONS.get(page.l);
   if (!l) return '';
-  const record = [l.band, ...Object.keys(l.levels ?? {}).map(Number)].map(b => atBand(l, b)).find(r => r.predict?.choose.includes(page.g));
+  const record = [l.band, ...Object.keys(l.levels ?? {}).map(Number)].map(b => atBand(l, b)).find(r => r.predict && canGuess(r.predict, page.g));
   if (!record) return '';
   const predict = record.predict, right = guessedRight(record, page.g, page.r);
   return `<article class="nb-page${right ? ' right' : ''}">

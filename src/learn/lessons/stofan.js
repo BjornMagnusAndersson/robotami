@@ -3,45 +3,52 @@
    Chapter 0 – Rannsóknastofan (the lab corner): measuring, and
    guessing first (LEARNING.md §3). Data only, like chapter S
    (src/learn/lessons/smidjan.js has the record's fields).
-   The lab's own tools – the tape, the flag, the stopwatch – are not
-   built yet; until they are, each lesson uses what the hall really
-   has (honest stand-ins, the owner's rule D-077):
-     1 Málbandið    the squares meter at the bottom of the hall counts;
-                    the guess is a number of squares, not a flag
-     2 Skeiðklukkan the lesson's check counts the physics steps from
-                    moving off to reaching the pins; the seconds show
-                    on the notebook page afterwards, not on a clock
+   The lab's tools are real toys in the test hall (src/scenes/
+   measure.js; their sums src/sim/measure.js), set out by the stage's
+   `tools`:
+     1 Málbandið    he puts a flag on the floor where he thinks the
+                    robot will stop (the guess: 'f7' = 7 squares), drives
+                    and stops – the tape unrolls from where the robot's
+                    front stood to where it stopped, counting the squares
+     2 Skeiðklukkan on its own course (the robot starts left of the pad,
+                    glowing arrows show the way, Hannes points at the
+                    line): the stopwatch starts as the robot moves off
+                    and stops by itself as its front crosses the finish
+                    line (band 1: a circle that fills; band 2: whole
+                    seconds)
      3 Rannsóknabók the notebook page itself (src/ui/notebook.js)
-   Every guess goes onto a notebook page beside what happened.
-   Lesson ids are saved: never rename.
+   Once a lesson is done its tool stays in the hall for free play
+   (src/ui/course.js kit). Every guess goes onto a notebook page beside
+   what happened. Lesson ids are saved: never rename.
    --------------------------------------------------------------- */
-
-const PINS_Z = -3;                       // the head pin's line across the hall (src/scenes/hall.js PINS.head)
 
 /**
  * The one step of a measuring lesson: his guess first, then he drives (and may start again) until `done` – a check
- * that measures (src/learn/checks.js).
+ * that measures (src/learn/checks.js). Hannes points at `point`: where to drive to (the flag he put down, the finish
+ * line), or the arrow forward.
  * @param {any} done
+ * @param {string} [point]
  * @returns {LessonStep[]}
  */
-const drive = done => [{ say: 'drive', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'up', done }];
+const drive = (done, point = '[data-hold=up]') => [{ say: 'drive', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point, icon: 'up', done }];
 
 /** @type {LessonRecord[]} */
 export const STOFAN = [
   {
     id: 'c0-tape', chapter: 'stofan', tracks: ['M'], kind: 'measure', band: 1, areas: ['measure'], minutes: 5, idea: 'measure', icon: 'tape',
-    stage: { robot: 'his' },
-    predict: { choose: ['n3', 'n6', 'n12'], ranges: { n3: [0, 4], n6: [5, 9], n12: [10, 99] }, pictures: 'square', result: 'check' },
-    steps: drive({ check: 'travelled', min: 3 }),
+    stage: { robot: 'his', tools: { tape: true } },
+    predict: { flag: true, pictures: 'square', result: 'check' },
+    steps: drive({ check: 'travelled', min: 2 }, 'hall:flag'),
     why: { anim: 'tape' },
     solve: [['drive', 1, 0, 1.2], ['drive', 0, 0, 3]],
   },
   {
     id: 'c0-clock', chapter: 'stofan', tracks: ['M', 'P'], kind: 'measure', band: 1, areas: ['time'], minutes: 5, idea: 'measure', icon: 'clock',
-    stage: { robot: 'his' },
+    stage: { robot: 'his', tools: { clock: 'ring' } },
     predict: { choose: ['n1', 'n3', 'n10'], ranges: { n1: [0, 1], n3: [2, 5], n10: [6, 99] }, pictures: 'clock', result: 'check' },
-    steps: drive({ check: 'timed', z: PINS_Z }),
+    steps: drive({ check: 'timed' }, 'hall:finish'),
     why: { anim: 'clock' },
+    levels: { 2: { stage: { robot: 'his', tools: { clock: 'seconds' } } } },   // band 2: the stopwatch shows whole seconds
     solve: [['drive', 1, 0, 3]],
   },
   {

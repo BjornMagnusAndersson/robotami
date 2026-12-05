@@ -139,6 +139,25 @@ export function reachBelow(built) {
   return lowest < -1e-6 ? -lowest : 0;                       // rounding dust is not a reach (and keeps old replays the same)
 }
 
+/**
+ * The box round a built robot's colliders as it was built (its own frame: +Z ahead, +Y up): { lo, hi } – the lowest
+ * and highest x, y and z any piece reaches ([Infinity …] for a robot with no colliders).
+ * @param {Built} built
+ */
+export function robotBox(built) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], m = new Matrix4();
+  for (const b of built.bodies) {
+    for (const c of b.colliders) {
+      m.multiplyMatrices(b.frame, c.matrix);
+      for (let k = 0; k < 3; k++) {
+        const r = reachAlong(c, m, k), mid = m.elements[12 + k];
+        lo[k] = Math.min(lo[k], mid - r); hi[k] = Math.max(hi[k], mid + r);
+      }
+    }
+  }
+  return { lo, hi };
+}
+
 const CLEAR = 0.05;                     // clearSpot: how far a robot may touch a fixed shape and still count as clear
 
 /**
@@ -153,16 +172,7 @@ const CLEAR = 0.05;                     // clearSpot: how far a robot may touch 
  * @returns {number[]}
  */
 export function clearSpot(built, spawn, statics) {
-  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], m = new Matrix4();
-  for (const b of built.bodies) {
-    for (const c of b.colliders) {
-      m.multiplyMatrices(b.frame, c.matrix);
-      for (let k = 0; k < 3; k++) {
-        const r = reachAlong(c, m, k), mid = m.elements[12 + k];
-        lo[k] = Math.min(lo[k], mid - r); hi[k] = Math.max(hi[k], mid + r);
-      }
-    }
-  }
+  const { lo, hi } = robotBox(built);
   const [px, py, pz] = spawn.pos;
   if (lo[0] === Infinity) return [px, py, pz];
   // the robot's box standing at the floor spot (lifted as addRobot lifts it), its corners turned by yaw round the up axis

@@ -97,7 +97,7 @@ function blockIcon(block) {
  * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button, onTidy() by the tidy-up
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
  * in the picker (0, 1 …), onGarden() by the garden button.
- * Returns { input, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
+ * Returns { input, root, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
  * boosters(count), horns(count), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels), cell(i, orka, load, state),
  * garden(stars) }:
  * input = { forward, turn, arm, claw } from -1 to 1 and boost and horn (0 or 1), kept up to date while buttons are
@@ -203,6 +203,9 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 
   return {
     input,
+
+    /** The buttons' layer (other screen pieces of the hall go in it, so they show and hide with it). */
+    root,
 
     /** Take the buttons off the page (the test drive is ending); they no longer hear the lesson gate. */
     remove() { quiet(); root.remove(); },

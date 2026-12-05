@@ -140,15 +140,17 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #reset { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--gold); border-color: var(--gold); background: var(--panel); box-shadow: 0 0 18px rgba(255, 194, 71, .25); }
 #reset .icon { width: 58px; height: 58px; }
 
-/* squares driven: bottom middle (above the arrows when the iPad is upright) */
+/* squares driven: bottom middle (above the arrows when the iPad is upright). The measuring tools' readouts
+   (ui/measure.js) take its place while one shows */
+:is(#odometer, #measureReads) { position: absolute; left: 50%; bottom: var(--low); transform: translateX(-50%); }
 #odometer {
-  position: absolute; left: 50%; bottom: var(--low); transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 10px;
   padding: 8px 22px 8px 14px; background: var(--panel); border: 1.5px solid rgba(63, 216, 255, .5); border-radius: 6px; color: var(--cyan-hi);
 }
 #odometer .icon { width: 40px; height: 40px; }
 #odometer b { min-width: 1.2em; font: 700 42px/1 var(--title); text-align: right; color: var(--gold); }
 #odometer span { font: 800 26px var(--read); }
-@media (max-aspect-ratio: 1/1) { #odometer { left: var(--edge); transform: none; bottom: calc(var(--low) + 3 * var(--key) + 16px + 18px); } }
+@media (max-aspect-ratio: 1/1) { :is(#odometer, #measureReads) { left: var(--edge); transform: none; bottom: calc(var(--low) + 3 * var(--key) + 16px + 18px); } }
 
 /* the gravity switch: three big planets in a hologram bar, bottom middle (over the squares meter). Each planet has
    its own colour; the chosen one glows in it, the others rest dimmed. Upright: a column on the right. */

@@ -6,7 +6,8 @@
    needs no reading to tell them apart.
    - A named choice has its own drawing (PICTURES: an arm straight out
      or on the side; a robot standing or tipped over).
-   - A numbered choice ('n3') shows that many things of the lesson's
+   - A numbered choice ('n3') – or a flag's guess ('f7': that many
+     squares from the robot to the flag) – shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
      pins) – a guess drawn as outlines, what happened filled in, so
      the two lie side by side like picture bars (LEARNING P3: robot

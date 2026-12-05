@@ -20,8 +20,8 @@
      { check: 'tipped' }                             the robot lies on its side (fell over) for a moment
      { check: 'delivered', kind, near }              a toy of `kind` rests on the taped line (within `near` of it)
      { check: 'wave', swings, size }                 a servo swung its tip up and down: `swings` turns of at least `size`
-     { check: 'travelled', min }                     the robot drove at least `min` squares and stopped
-     { check: 'timed', z }                           the robot drove from where it stood over the line at `z`
+     { check: 'travelled', min }                     the tape measured a drive of at least `min` squares from the start
+     { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
    A check hears two things: edit({ why, before, after, facts }) – the
    robot on the workbench was changed ('change'), undone ('undo') or
@@ -32,19 +32,19 @@
    units); time is counted in physics steps (60 a second), never read
    from a clock. A measuring check also has a `result` once done
    (squares driven, whole seconds, pins down): the notebook keeps it
-   beside his guess.
+   beside his guess. The tape and the stopwatch are the hall's own
+   (src/sim/measure.js): what he sees them measure is what the lesson
+   counts.
    --------------------------------------------------------------- */
 import { LAYOUT } from '../scenes/hall.js';
 import { STEP } from '../sim/world.js';
 import { otherSide } from '../workshop/edit.js';
+import { createTape, createStopwatch, stillness, shownSeconds } from '../sim/measure.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
-const SQUARE = 2;                  // units in a square (reitur) of the hall's floor
-const STILL = { ticks: 60, move: 0.004 };   // standing still: moving less than `move` units a step for this many steps (1 s)
 const SETTLED = 90;                // pins down: the count unchanged and the robot still this many steps (1½ s)
 const DOWN = 0.5;                  // a pin whose middle is this much lower than when it stands has fallen
-const STARTED = 1;                 // timed: the clock starts once the robot is this far (units) from where it stood
 const READY = 20;                  // in reach: a toy in a claw's mouth this many steps in a row (⅓ s)
 const TIPPED = { up: 0.35, ticks: 60 };   // fell over: this little upright (on its side) for this many steps in a row (1 s)
 
@@ -64,29 +64,6 @@ export function fromTape(x, z) {
 
 /** A check that hears nothing (the base of the others): it is done when its own test says so. */
 const quiet = () => ({ done: false, result: 0, edit(_) {}, visit() {}, see(_) {} });
-
-/**
- * Follows the robot over the floor during a visit (the look's x, z): returns { visit(), see(look), path (units
- * driven), still (steps in a row it has hardly moved), from (where it stood first, or null) }.
- */
-function tracker() {
-  const t = { path: 0, still: 0, from: null, at: null };
-  return {
-    /** A new visit: nothing driven yet. */
-    visit() { Object.assign(t, { path: 0, still: 0, from: null, at: null }); },
-    /** Add the step's way to the path; count the still steps. */
-    see(look) {
-      t.from ??= { x: look.x, z: look.z };
-      const step = t.at ? Math.hypot(look.x - t.at.x, look.z - t.at.z) : 0;
-      t.at = { x: look.x, z: look.z };
-      if (step > 0.001) t.path += step;               // (as the hall's squares meter adds it: src/scenes/testdrive.js)
-      t.still = step < STILL.move ? t.still + 1 : 0;
-    },
-    get path() { return t.path; },
-    get still() { return t.still; },
-    get from() { return t.from; },
-  };
-}
 
 /**
  * Per servo, the lowest and highest its tip has been this visit while it had power (built on as each look comes):
@@ -304,48 +281,42 @@ Object.assign(CHECKS, {
   },
 
   /**
-   * The robot drove at least `min` squares in a visit and then stood still: result = the whole squares it drove –
-   * counted like the hall's squares meter (which a lesson's visit starts at 0), so the two always agree.
+   * The tape measured a drive of at least `min` squares, from where the robot stood at the start of the visit to where
+   * it stopped (a shorter drive is measured too, and the next stop measures again from the start): result = the
+   * whole squares on the tape.
    */
-  travelled: ({ min = 3 }) => {
-    const t = tracker();
+  travelled: ({ min = 2 }) => {
+    const tape = createTape({ fromStart: true });
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return tape.squares; },
+      /** A new visit: the tape starts where the robot stands. */
+      visit() { if (!done) tape.reset(); },
+      /** Done when the tape has measured a long enough drive. */
+      see(look) { done ||= tape.see(look) === 'measured' && tape.squares >= min; },
+    };
+  },
+
+  /**
+   * The stopwatch timed a drive: it started as the robot moved off and stopped as its front crossed the hall's finish
+   * line (LAYOUT.finish) – result = the whole seconds it shows (shownSeconds).
+   */
+  timed: () => {
+    const watch = createStopwatch(LAYOUT.finish);
     let done = false, result = 0;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return result; },
-      visit: t.visit,
-      /** Done when it has come far enough and stopped. */
+      /** A new visit: the stopwatch waits for it to move off. */
+      visit() { if (!done) watch.reset(); },
+      /** Done on the step it stops at the line. */
       see(look) {
-        t.see(look);
-        if (done || t.path < min * SQUARE || t.still < STILL.ticks) return;
+        if (done || watch.see(look) !== 'stop') return;
         done = true;
-        result = Math.floor(t.path / SQUARE);
-      },
-    };
-  },
-
-  /**
-   * The robot drove from where it stood over the line across the hall at `z` (the robot faces −Z from the pad): the
-   * clock starts as it moves off and stops on the line, counting physics steps – result = the whole seconds it took.
-   */
-  timed: ({ z }) => {
-    const t = tracker();
-    let began = -1, done = false, result = 0;
-    return {
-      ...quiet(),
-      get done() { return done; },
-      get result() { return result; },
-      /** A new visit: the clock waits for it to move off again. */
-      visit() { t.visit(); began = -1; },
-      /** Start the clock as it moves off; stop it on the line. */
-      see(look) {
-        t.see(look);
-        if (done) return;
-        if (began < 0 && Math.hypot(look.x - t.from.x, look.z - t.from.z) > STARTED) began = look.tick;
-        if (began < 0 || look.z > z) return;
-        done = true;
-        result = Math.max(1, Math.round((look.tick - began) * STEP));
+        result = shownSeconds(watch.seconds(look.tick));
       },
     };
   },
@@ -355,22 +326,22 @@ Object.assign(CHECKS, {
    * robot still for a moment. result = the pins down.
    */
   pinsDown: ({ min = 1 }) => {
-    const t = tracker();
+    const still = stillness();
     let count = 0, same = 0, done = false;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return count; },
       /** A new visit (the toys are set up again). */
-      visit() { t.visit(); count = 0; same = 0; },
+      visit() { still.reset(); count = 0; same = 0; },
       /** Count the fallen pins; done when they and the robot have settled. */
       see(look) {
-        t.see(look);
+        const resting = still.see(look);
         if (done) return;
         const down = look.toys.filter(p => p.kind === 'pin' && p.y < p.base - DOWN).length;
         same = down === count ? same + 1 : 0;
         count = down;
-        done = count >= min && same >= SETTLED && t.still >= SETTLED;
+        done = count >= min && same >= SETTLED && resting >= SETTLED;
       },
     };
   },
