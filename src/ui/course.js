@@ -89,7 +89,7 @@ const ANIMS = {
  * screen also points at a part: pointAtPart(n)); here(): where he is ('shop' or 'hall'); go(name, whileCovered): go
  * to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
  * askFlag(done): in the test hall, he puts the flag on the floor (src/scenes/measure.js) – done(squares).
- * Returns { active, hall(), kit(), explain() } (see each).
+ * Returns { active, hall(), kit(), measuring(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
  *   cover: (name: string, fn: () => void) => Promise<void>, askFlag: (done: (squares: number) => void) => void }} options
@@ -135,6 +135,13 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
 
   // every gated button on the page sleeps or wakes with the gate (the hall's buttons do their own: src/ui/drive.js)
   allow.onChange(() => lull());
+
+  /**
+   * The measuring tools he has for free play in the test hall: those of every lesson he has finished (their stage's
+   * tools as they run at his band – the stopwatch in whole seconds from band 2).
+   * @returns {Tools}
+   */
+  const kit = () => Object.assign({}, ...CHAPTERS.flatMap(c => c.lessons).filter(l => isDone(learning(), l.id)).map(l => session.plan(l.id).stage.tools ?? {}));
 
   /* ---- the map ---- */
 
@@ -334,12 +341,12 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
      * again" – as a new visit; or null without a lesson.
      */
     hall: () => session.hall(),
-    /**
-     * The measuring tools he has for free play in the test hall: those of every lesson he has finished (their stage's
-     * tools as they run at his band – the stopwatch in whole seconds from band 2).
-     * @returns {Tools}
-     */
-    kit: () => Object.assign({}, ...CHAPTERS.flatMap(c => c.lessons).filter(l => isDone(learning(), l.id)).map(l => session.plan(l.id).stage.tools ?? {})),
+    kit,
+    /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
+    measuring() {
+      const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
+      return !!(tools.tape || tools.clock);
+    },
     /**
      * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one
      * thing – or the guess's question, or the idea once done (else null).

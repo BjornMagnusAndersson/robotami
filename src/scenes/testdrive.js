@@ -192,10 +192,12 @@ const picked = new Map();                            // the servo the arm button
  * the garden (0–3), earned(stars): he has earned that many in a round now (kept if more) }, onLend() = his robot has
  * no mower and he started the garden: the game lends it one (a new test drive, then toGarden(true)), watch(feats) =
  * called after every physics step with what the hall saw him do (src/sim/feats.js), onTipped() = the robot has lain
- * on its side for a moment (the build screen may say why later: createTipWatch in src/workshop/goal.js).
+ * on its side for a moment (the build screen may say why later: createTipWatch in src/workshop/goal.js), measuring() =
+ * true when a measuring tool may come out in the hall now (a lesson's, or one he has: their looks are made ready with
+ * the hall only then – on the old iPad every new look costs seconds).
  * Returns { enter(), leave(), frame(dt), toGarden(lent), still, busy, robotData, dispose() }.
  */
-export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped }) {
+export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped, measuring }) {
   const { STEP, PLANETS } = physics, w = await physics.createWorld();
   w.addStatics(hall.statics);
   const built = buildRobot(robotData, RA.report);
@@ -996,7 +998,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     /** The lesson asks where he thinks the robot will stop: the flag (src/scenes/measure.js askFlag). */
     askFlag: done => tools.askFlag(done),
     /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs, the claws' aim marks). */
-    later: () => [...glow.rings, ...gadgets.group.children, ...aim.meshes, ...tools.meshes],
+    later: () => [...glow.rings, ...gadgets.group.children, ...aim.meshes, ...(measuring() ? tools.meshes : [])],
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */
     dispose() {
       tools.dispose();

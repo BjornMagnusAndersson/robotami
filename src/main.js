@@ -380,7 +380,7 @@ async function boot() {
     const locked = id => keptBack(game.state.gifts.opened, begun(game.state.learning), id);
     hall.drive = await createTestDrive({
       hall, physics: hall.physics, robotData, hannes, camera, orbit: hall.orbit, onBack: () => go('shop'), calm, locked,
-      garden, onLend: () => lendMower(hall), watch: wish.hall, onTipped: build.tipped,
+      garden, onLend: () => lendMower(hall), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring,
     });
   }
 
