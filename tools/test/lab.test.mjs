@@ -125,7 +125,7 @@ test('a car on four driven wheels skids in its turns: it stops off its square, a
   console.log(`  box car: square (${r.square.c}, ${r.square.r}), the plan's (${squareOf(r.want.x, r.want.z).c}, ${squareOf(r.want.x, r.want.z).r}), ${r.off.toFixed(2)} off`);
   assert.ok(r.off > 0.6, 'it slid well off the plan');
   const planned = squareOf(r.want.x, r.want.z);
-  assert.notDeepEqual(r.square, planned, 'on another square than the plan's');
+  assert.notDeepEqual(r.square, planned, 'on another square than the plan’s');
   assert.equal(verdict(r.square, r.path, null, onGrid), 'drift');
   assert.equal(verdict(r.square, r.path, planned, onGrid), 'slid', 'his guess on the planned square counts as right');
   s.w.dispose();
