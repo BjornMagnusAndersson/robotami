@@ -2,8 +2,9 @@
    checks and the lesson gate), the real workbench (src/workshop/bench.js, with a shop that only builds; every change
    asks the gate), and for each visit to the test hall the real hall (its walls, ramps and toys), the robot in physics
    with its power model, the arm and claw, the creep near a toy and the grab help – the lesson's toys staged where the
-   game stages them. The hold buttons count only while the gate has them awake (steer, src/ui/drive.js), as on the
-   page. Like the page (src/ui/course.js), the rig goes where each step happens: into the hall for a hall step, out of
+   game stages them (a step that brings its own toys sets them out as it opens). The hold buttons count only while the
+   gate has them awake (steer, src/ui/drive.js), as on the page, and so does the speed switch (it stays as he set it
+   from visit to visit, as while the game is open). Like the page (src/ui/course.js), the rig goes where each step happens: into the hall for a hall step, out of
    it for a workshop step; the guess is made with the first choice unless told otherwise. Buttons are held like a
    child holds them (seconds, a direction), never set to exact angles.
    Used by lessons.test.mjs. */
@@ -26,7 +27,7 @@ import { allow } from '../../src/learn/allow.js';
 import { stageToys } from '../../src/learn/stage.js';
 import { createLook, standingHeight } from '../../src/learn/look.js';
 import { fromTape } from '../../src/learn/checks.js';
-import { steer } from '../../src/ui/drive.js';
+import { steer, paceOf } from '../../src/ui/drive.js';
 
 const HAND_SPIN = 0.5;                                     // the turn buttons' speed (src/scenes/testdrive.js)
 // a script's button and direction → the hold button a child presses (src/ui/drive.js)
@@ -39,13 +40,13 @@ const KEYS = { forward: ['up', 'down'], turn: ['left', 'right'], arm: ['armUp', 
  * choice he taps on the guess card (default the first) – or, for a flag, 'f' and the squares to where he puts it
  * (default 'f6').
  */
-export function setUp(record, { his = starterRobot(), state = null, band = record.band, guess = null } = {}) {
+export function setUp(record, { his = starterRobot(), state = null, band = record.band, guess = null, slow = false } = {}) {
   allow.set(null);
   const game = { state: state ?? { ...freshState(), robots: [his] }, saves: 0, persist() { game.saves++; } };
   const shop = { showRobot: r => buildRobot(r, () => {}), assemble: () => null };
   const bench = createBench({ game, shop, calm: () => true });
   bench.show();
-  const out = { game, bench, said: [], steps: [], done: null, refused: [], record, hall: null };
+  const out = { game, bench, said: [], steps: [], done: null, refused: [], record, hall: null, slow };
   out.session = createSession({
     game, bench, today: () => '2026-12-04',
     say: (level, key) => out.said.push(key),
@@ -71,6 +72,7 @@ export async function hallVisit(setup) {
   w.addStatics(LAYOUT.statics);
   const built = buildRobot(bench.robot, () => {});
   const watch = session.hall();
+  if (watch) setup.slow = false;                           // a lesson's visit starts on the hare (src/scenes/testdrive.js teach)
   // the start pad – or, with the stopwatch out, its course's start, and its stand at the finish line; or the start of the
   // place the lesson names (the bowling lane); or, with the tilt table out, on the table – as in the game
   const start = watch?.tools.clock ? LAYOUT.finish.start : watch?.start ? LAYOUT[watch.start].start : LAYOUT.spawn;
@@ -81,23 +83,25 @@ export async function hallVisit(setup) {
   const limbs = createLimbs(bot, built, STEP);
   const toys = addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
   if (watch?.tools.clock) w.addStatics(LAYOUT.finish.statics);
-  const staged = watch ? stageToys(watch.toys, built, spawn, LAYOUT.toys, standingHeight) : [];
-  toys.tidy(staged);
+  let setOut = watch?.toys ?? [], staged = [];
+  /** Set the lesson's toys out (its open step's), every other toy back in its place. */
+  const stage = () => { setOut = watch?.toys ?? []; staged = watch ? stageToys(setOut, built, spawn, LAYOUT.toys, standingHeight) : []; toys.tidy(staged); };
+  stage();
   const grab = createGrab(w, bot, built, limbs, toys.list);
   const power = createPower(built.robot);
   bot.power(power.gains);
   const on = n => (power.gains.get(n) ?? 0) > 0;
   const servos = limbs.joints.arm, servo = servos[Math.max(0, servos.findIndex(j => j.lifts))];
-  const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table });
+  const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table, slow: () => setup.slow });
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, tilt: 0 };
   let tick = 0;
 
   /** One physics step with the buttons held as given (the test hall's step, src/scenes/testdrive.js). */
   function step(held = {}) {
     const { forward, turn, arm, claw, tilt } = steer(held, allow.button, input);
-    const creep = grab.creep ? GRAB.creep : 1;
+    const pace = paceOf(setup.slow, grab.creep ? GRAB.creep : 1);
     const wheels = limbs.joints.wheel.some(j => on(j.n));
-    if ((forward || turn) && wheels) bot.drive(forward * creep, turn * HAND_SPIN * creep, false); else bot.drive(0, 0, false);
+    if ((forward || turn) && wheels) bot.drive(forward * pace, turn * HAND_SPIN * pace, false); else bot.drive(0, 0, false);
     if (arm && servo && on(servo.n)) limbs.reach('arm', armButton(arm), servo.key);
     if (claw && limbs.joints.claw.some(j => on(j.n))) limbs.reach('claw', claw > 0 ? Infinity : 0);
     if (power.step(bot.work)) bot.power(power.gains);
@@ -107,9 +111,12 @@ export async function hallVisit(setup) {
     grab.step();
     toys.step(++tick);
     watch?.see(look.read(tick));
+    if (watch && watch.toys !== setOut) stage();
   }
   return {
-    w, bot, limbs, grab, toys, staged, look, step, table,
+    w, bot, limbs, grab, toys, look, step, table,
+    /** Where the lesson's toys were set out last ([{ i, pos, yaw }]). */
+    get staged() { return staged; },
     /** Hold the buttons in `held` for `seconds` (stops once the lesson is done). */
     run(seconds, held = {}) {
       for (let i = 0; i < seconds / STEP && !setup.done; i++) step(held);
@@ -139,7 +146,7 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
  * Steps: ['add', part, n, socket] · ['remove', n] · ['mirror', n] · ['undo'] · ['wire', from, to] · ['hall'] (he
  * presses Prófa: a new visit, when Prófa is awake) · ['hold', 'arm' | 'claw' | 'forward' | 'turn' | 'tilt', dir, s] ·
  * ['lift'] (claw open, arm down, close, arm up) · ['push'] (S6: steer the crate onto the taped line) · ['drive',
- * forward, turn, s] · ['reset'] (start again). A workshop action the gate refuses leaves the robot as it was and is
+ * forward, turn, s] · ['reset'] (start again) · ['pace', 'slow' | 'fast'] (a tap on the speed switch, while it is awake). A workshop action the gate refuses leaves the robot as it was and is
  * noted in setup.refused. Returns the hall visit open at the end (or null).
  */
 export async function play(setup, script = setup.lesson.record.solve) {
@@ -170,6 +177,7 @@ export async function play(setup, script = setup.lesson.record.solve) {
     else if (what === 'undo') { if (!bench.undo()) setup.refused.push(what); }
     else if (!hall) setup.refused.push(what);            // a hall action in the workshop: there is no such button
     else if (what === 'reset') { if (!hall.reset()) setup.refused.push(what); }
+    else if (what === 'pace') { if (allow.button('pace')) setup.slow = args[0] === 'slow'; else setup.refused.push(what); }
     else if (what === 'hold') hall.run(args[2], held(args[0], args[1]));
     else if (what === 'drive') hall.run(args[2], { ...(args[0] && held('forward', args[0])), ...(args[1] && held('turn', args[1])) });
     else if (what === 'lift') {

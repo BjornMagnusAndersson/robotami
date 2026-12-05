@@ -55,6 +55,8 @@ export const RESULTS = {
   },
 };
 
+/** @type {LessonToy[]} */
+const NO_TOYS = [];                      // a lesson that sets out no toys (always this one list: the hall sees nothing change)
 const FLAG = /^f\d{1,2}$/;               // a flag's guess: 'f' and the squares from the robot's front to the flag
 const NEAR = 1;                          // a flag this many squares from where the robot stopped (or nearer) was a good guess
 
@@ -144,6 +146,12 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
     get step() { return steps[index] ?? null; },
     /** Its number (0 = the first; -1 before it). */
     get index() { return index; },
+    /**
+     * The toys set out in the test hall now: those of the last step so far that brings its own (`toys`: the beach ball
+     * for one try, the heavy ball for the next), else the stage's.
+     * @returns {LessonToy[]}
+     */
+    get toys() { return steps.slice(0, index + 1).findLast(s => s.toys)?.toys ?? record.stage.toys ?? NO_TOYS; },
     /** What the gate lets him do now: the open step's allow – nothing while a guess waits or once done. */
     get allow() { return phase === 'step' ? steps[index].allow : {}; },
     /** His guess ('' = none yet). */

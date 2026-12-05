@@ -13,7 +13,8 @@
      wheels set wide …), so the next try changes one thing.
    - Every change on the workbench and every look in the test hall go
      to the lesson; "start again" in the hall takes it back to the
-     first step of that visit.
+     first step of that visit. A step may set out other toys (its
+     `toys`): the hall sets them out as it opens.
    - Done: the only time a lesson writes the save – the lesson ticked
      on the course map, his guess on a notebook page – and Námsferill
      is told.
@@ -92,16 +93,16 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       lesson.begin();
     },
     /**
-     * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson's toys, its
-     * measuring tools, where the robot starts, its look after every physics step, and "start again" – as a new visit;
-     * or null without a lesson.
+     * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson's toys (the open
+     * step's: they may change as the steps go on), its measuring tools, where the robot starts, its look after every
+     * physics step, and "start again" – as a new visit; or null without a lesson.
      * @returns {LessonWatch | null}
      */
     hall() {
       if (!lesson) return null;
       lesson.visit();
-      const { toys = [], tools = {}, start = '' } = lesson.record.stage;
-      return { toys, tools, start, see: look => lesson?.see(look), again: () => lesson?.again() };
+      const { tools = {}, start = '' } = lesson.record.stage, played = lesson;
+      return { get toys() { return played.toys; }, tools, start, see: look => lesson?.see(look), again: () => lesson?.again() };
     },
     /** End the lesson (stopped, or done and closed): free play again, his own robot back on the pad. */
     stop() {

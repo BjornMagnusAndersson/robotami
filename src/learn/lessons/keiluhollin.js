@@ -2,7 +2,8 @@
 /* ---------------------------------------------------------------
    Chapter 1 – Keiluhöllin (the bowling alley): a push passes on – from
    the robot to the pins, from domino to domino, from a ball to the
-   pins – and one try can be luck (LEARNING.md §3, lessons 4, 8, 9, 10).
+   pins – the faster or the heavier, the more – and one try can be luck
+   (LEARNING.md §3, lessons 4, 5, 6, 8, 9, 10).
    Data only, like chapter S (src/learn/lessons/smidjan.js has the
    record's fields). Everything is the hall's own: the ten pins, the
    dominoes, the big ball. Where the robot starts (`stage.start`): the
@@ -26,10 +27,20 @@
                           and stops before the pins – the ball passes the
                           push on. A try where the robot reaches the pins
                           doesn't count: Hannes says so, he starts again.
-   Left out for now: 5 Hratt eða hægt and 7 Sanngjörn prófun need a
-   slow/fast switch (driven through, any speed knocks 5–10 pins); 6
-   Þungt eða létt needs a ball that knocks more pins the heavier it is
-   (today a rolled ball knocks one or two, whatever it weighs).
+     5 Hratt eða hægt?    Hannes's heavy bowling ball, the same short push
+                          twice: on the snail (the speed switch, Hægt),
+                          then on the hare (Hratt). Which knocked more?
+                          (about 3 pins slow, 7 fast; none counts too – a
+                          slow ball may stop short. The light beach ball
+                          knocks one or two either way: too light to show it)
+     6 Þungt eða létt?    the Lokaverk: the beach ball, then the heavy ball,
+                          pushed the same way. Which knocked more? (about
+                          2, then 7) The heavy ball is his prize: from then
+                          on it waits at the head of the lane in free play.
+   A lesson's visit to the hall starts on the hare (the speed switch:
+   a ball pushed on the snail may not reach the pins).
+   Left out for now: 7 Sanngjörn prófun (Hannes's unfair test needs a
+   ghost run to compare against).
    Lesson ids are saved: never rename.
    --------------------------------------------------------------- */
 
@@ -41,6 +52,29 @@ const DRIVE = { buttons: ['drive', 'reset'] };
  * @returns {LessonStep}
  */
 const roll = say => ({ say, tally: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'pinsDown', min: 1 } });
+
+/**
+ * A push of the ball at the pins: he pushes it and stops before them (the ball knocks them, not the robot); once the
+ * ball and the pins lie still, what it knocked is kept (tally) for the notebook to compare – none counts too (a slow
+ * ball that stopped short), unless `min` says more. A try where the robot comes near the pins can't count.
+ * @param {string} say
+ * @param {number} [min]
+ * @returns {LessonStep}
+ */
+const push = (say, min = 0) => ({ say, tally: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'knocked', kind: 'pin', min, touch: 0, strict: true }, spoilt: 'near' });
+
+/** The speed switch to the snail (slow) or the hare: Hannes points at it. @param {boolean} slow @returns {LessonStep} */
+const pace = slow => ({ say: slow ? 'slow' : 'fast', place: 'hall', allow: { buttons: ['pace'] }, point: `[data-pace=${slow ? 'slow' : 'fast'}]`, icon: slow ? 'slow' : 'fast', done: { check: 'paced', slow } });
+
+// the ball the bowling lessons push: the beach ball just in front of the robot's nose (or Hannes's heavy ball)
+const BALL = /** @type {LessonToy} */ ({ kind: 'ball', at: 'front', ahead: 1.5 });
+const HEAVY = /** @type {LessonToy} */ ({ kind: 'heavyBall', at: 'front', ahead: 1.5 });
+
+/**
+ * A child's push and stop, after turning `turn` seconds to aim (− right): hold forward `hold` seconds, then let go and
+ * watch the ball roll into the pins until everything lies still.
+ */
+const pushed = (turn, hold) => [...(turn ? [['drive', 0, Math.sign(turn), Math.abs(turn)]] : []), ['drive', 1, 0, hold], ['drive', 0, 0, 10]];
 
 /** Between two rolls: he presses "start again" (the robot back on the pad, the pins up again). @type {LessonStep} */
 const AGAIN = { say: 'again', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } };
@@ -101,9 +135,26 @@ export const KEILUHOLLIN = [
   },
   {
     id: 'c1-bowler', chapter: 'keiluhollin', tracks: ['E', 'P'], kind: 'play', band: 1, areas: [], minutes: 6, idea: 'momentum', icon: 'ball',
-    stage: { robot: 'his', start: 'lane', toys: [{ kind: 'ball', at: 'front', ahead: 1.5 }] },
-    steps: [{ say: 'push', place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'knocked', kind: 'pin', min: 1, touch: 0, strict: true }, spoilt: 'near' }],
+    stage: { robot: 'his', start: 'lane', toys: [BALL] },
+    steps: [{ ...push('push', 1), tally: false }],
     why: { anim: 'hop' },
-    solve: [['drive', 1, 0, 0.8], ['drive', 0, 0, 5]],
+    solve: pushed(0, 0.8),
+  },
+  {
+    id: 'c1-fast', chapter: 'keiluhollin', tracks: ['P', 'M'], kind: 'experiment', band: 1, areas: ['data'], minutes: 6, idea: 'momentum', icon: 'fast',
+    stage: { robot: 'his', start: 'lane', toys: [HEAVY] },
+    predict: { choose: ['slow', 'fast'], result: 'most' },
+    steps: [{ ...pace(true), guess: true }, push('push1'), AGAIN, pace(false), push('push2')],
+    why: { anim: 'speed' },
+    solve: [['pace', 'slow'], ...pushed(0.05, 0.75), ['reset'], ['pace', 'fast'], ...pushed(0.05, 0.75)],
+  },
+  {
+    id: 'c1-heavy', chapter: 'keiluhollin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: ['data'], minutes: 6, idea: 'momentum', icon: 'heavyBall',
+    stage: { robot: 'his', start: 'lane', toys: [BALL] },
+    predict: { choose: ['light', 'heavy'], result: 'most' },
+    steps: [{ ...push('light'), guess: true }, { ...AGAIN, say: 'swap' }, { ...push('heavy'), toys: [HEAVY] }],
+    prize: 'heavyBall',
+    why: { anim: 'heavy' },
+    solve: [...pushed(0.05, 0.75), ['reset'], ...pushed(0.05, 0.75)],
   },
 ];

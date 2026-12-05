@@ -16,6 +16,8 @@
      first, then pictures, the number last and small).
    --------------------------------------------------------------- */
 
+import { ICONS } from './icons.js';
+
 const SERVO = '<rect x="30" y="38" width="40" height="30" rx="6"/><ellipse cx="50" cy="38" rx="14" ry="4"/><circle class="gold" cx="70" cy="53" r="5"/>';
 const CAR = '<rect x="14" y="44" width="40" height="16" rx="5"/><circle class="f" cx="22" cy="64" r="6"/><circle class="f" cx="46" cy="64" r="6"/><rect x="24" y="30" width="20" height="14" rx="4"/>';
 // chapter 3's cars: on one axle, seen from the side (its two wheels one behind the other); the tower car seen from the front
@@ -28,7 +30,8 @@ const FRONT = '<rect x="36" y="42" width="28" height="12" rx="4"/><rect x="40" y
  * air, the crate on the floor; same – three bars of pins the same height; differ – three bars of different heights;
  * stands – a car on one axle standing level, nose – the same car down on its nose; high – the tower car seen from the
  * front with a gold weight up on a post, low – the weight down low between its wheels; narrow – the tower car on
- * wheels close together, wide – its wheels out on arms. None of them hints at the answer.
+ * wheels close together, wide – its wheels out on arms; slow – the snail pushing the ball, fast – the hare; light – the
+ * big beach ball, heavy – the heavy bowling ball. None of them hints at the answer.
  */
 const PICTURES = {
   out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
@@ -42,6 +45,10 @@ const PICTURES = {
   low: `${FRONT}<rect class="gold f" x="38" y="54" width="24" height="10" rx="3"/><circle class="f" cx="30" cy="62" r="8"/><circle class="f" cx="70" cy="62" r="8"/><path d="M4 71h92"/>`,
   narrow: `${FRONT}<rect x="46" y="12" width="8" height="18"/><rect x="38" y="4" width="24" height="10" rx="3"/><circle class="gold f" cx="34" cy="62" r="8"/><circle class="gold f" cx="66" cy="62" r="8"/><path d="M4 71h92"/>`,
   wide: `${FRONT}<rect x="46" y="12" width="8" height="18"/><rect x="38" y="4" width="24" height="10" rx="3"/><path d="M36 50H14M64 50h22"/><circle class="gold f" cx="12" cy="62" r="8"/><circle class="gold f" cx="88" cy="62" r="8"/><path d="M4 71h92"/>`,
+  slow: `<g transform="translate(8 22)">${ICONS.slow}</g><circle class="gold" cx="76" cy="58" r="13"/><path d="M4 71h92"/>`,
+  fast: `<g transform="translate(8 22)">${ICONS.fast}</g><circle class="gold" cx="76" cy="58" r="13"/><path d="M4 71h92"/>`,
+  light: '<circle class="gold" cx="50" cy="44" r="26"/><path class="gold" d="M50 18c-11 8-11 44 0 52M50 18c11 8 11 44 0 52M24 38h52"/><path d="M4 71h92"/>',
+  heavy: '<circle class="gold f" cx="50" cy="51" r="20"/><circle cx="43" cy="42" r="3"/><circle cx="53" cy="39" r="3"/><circle cx="52" cy="50" r="3.4"/><path d="M4 71h92"/>',
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
 };
 

@@ -17,7 +17,8 @@
    lessons feed them the same thing. With the tilt table out
    (src/sim/tilt.js) the look also says how far the table is tilted
    and how far the robot leans from the table's own up (on the floor:
-   from straight up) – what the tilt meter reads.
+   from straight up) – what the tilt meter reads. It also says whether
+   the speed switch is on the snail (src/ui/drive.js).
    The look is one object, filled again every step: nothing is made
    while the hall runs.
    --------------------------------------------------------------- */
@@ -39,12 +40,12 @@ export function standingHeight({ shape }) {
  * Make the look for a robot in the test hall. bot = the robot in physics (src/sim/robot.js), built = what buildRobot
  * made, limbs = its arms and claws (src/sim/limbs.js), grab = its grabbing (src/sim/grab.js), toys = [{ toy, body }]
  * (src/sim/toys.js list), gain(n) = how well part n works on its power now (0 = none), table() = the tilt table in the
- * world now (src/sim/tilt.js addTable), or null. Returns { look, read(tick) }: read() fills the look for this step and
- * returns it.
+ * world now (src/sim/tilt.js addTable), or null, slow() = true while the speed switch is on the snail. Returns { look,
+ * read(tick) }: read() fills the look for this step and returns it.
  * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number,
- *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null) }} options
+ *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null), slow?: () => boolean }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, slow = () => false }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
@@ -67,6 +68,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
     fx: 0, fz: 0,                                 // where its front is over the floor (its nose's middle, `ahead` in front of the main body)
     table: 0,                                     // how far the tilt table is tilted (degrees; 0 without it)
     lean: 0,                                      // how far the robot leans from the table's up – or, without it, from straight up (degrees)
+    slow: false,                                  // the speed switch is on the snail (the arrows drive at half speed)
     claw: 0,                                      // how far its most open claw is open: 0 closed … 1 all the way (as told by the buttons, on its power)
     ready: false,                                 // a toy is in a claw's mouth: closing now catches it (src/sim/grab.js)
     toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, up: 1, held: false, base: standingHeight(toy) })),   // up: as the robot's
@@ -98,6 +100,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       look.lean = (Math.acos(Math.max(-1, Math.min(1, along))) * 180) / Math.PI;
       const ax = 2 * (r.x * r.z + r.w * r.y), az = 1 - 2 * (r.x * r.x + r.y * r.y), flat = Math.hypot(ax, az) || 1;   // its +Z (ahead) over the floor
       look.fx = t.x + ahead * ax / flat; look.fz = t.z + ahead * az / flat;
+      look.slow = slow();
       look.claw = 0;
       for (const j of limbs.joints.claw) if (j.span) look.claw = Math.max(look.claw, j.at / j.span);
       look.ready = !!grab?.ready;

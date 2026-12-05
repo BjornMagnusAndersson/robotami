@@ -169,6 +169,24 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-domino .w-fall { transform-box: fill-box; transform-origin: 100% 100%; animation: w-topple 4s ease-in infinite; }
 .w-domino .w-gap { opacity: 0; animation: w-broke 4s ease-in-out infinite; }
 @keyframes w-broke { 0%, 40% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }
+/* fast or slow, heavy or light: two lanes, the same three pins at the end of each */
+:is(.w-speed, .w-heavy) .w-pin { transform-box: fill-box; transform-origin: 100% 100%; }
+.w-speed .w-slow { animation: w-roll-slow 4s ease-out infinite; }
+.w-speed .w-fast { animation: w-roll-fast 4s ease-in infinite; }
+@keyframes w-roll-slow { 0%, 8% { transform: none; } 70%, 92% { transform: translateX(106px); } 100% { transform: none; } }
+@keyframes w-roll-fast { 0%, 8% { transform: none; } 30%, 92% { transform: translateX(106px); } 100% { transform: none; } }
+:is(.w-speed, .w-heavy) :is(.w-p0, .w-p1, .w-p2) { animation: w-hit 4s ease-in infinite; }
+:is(.w-speed, .w-heavy) .w-p1 { animation-delay: .15s; }
+:is(.w-speed, .w-heavy) .w-p2 { animation-delay: .3s; }
+@keyframes w-hit { 0%, 30% { transform: none; } 40%, 88% { transform: rotate(70deg); } 100% { transform: none; } }
+.w-speed .w-late { animation: w-hit-late 4s ease-in infinite; }
+@keyframes w-hit-late { 0%, 70% { transform: none; } 78%, 92% { transform: rotate(70deg); } 100% { transform: none; } }
+.w-heavy .w-bounce { animation: w-bounce 4s ease-in-out infinite; }
+@keyframes w-bounce { 0%, 8% { transform: none; } 30% { transform: translateX(100px); } 46%, 92% { transform: translateX(70px); } 100% { transform: none; } }
+.w-heavy .w-wobble { animation: w-wobble 4s ease-in-out infinite; }
+@keyframes w-wobble { 0%, 29% { transform: none; } 34% { transform: rotate(12deg); } 40% { transform: rotate(-6deg); } 46%, 100% { transform: none; } }
+.w-heavy .w-plough { animation: w-plough 4s ease-in infinite; }
+@keyframes w-plough { 0%, 8% { transform: none; } 30% { transform: translateX(108px); } 48%, 92% { transform: translateX(150px); } 100% { transform: none; } }
 /* the strong base's drawings (chapter 3) */
 .w-tilt .w-table { transform-origin: 176px 108px; animation: w-raise 4.4s ease-in-out infinite; }
 @keyframes w-raise { 0%, 10% { transform: rotate(0); } 60%, 90% { transform: rotate(28deg); } 100% { transform: rotate(0); } }

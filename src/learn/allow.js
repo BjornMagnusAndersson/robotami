@@ -38,7 +38,7 @@ import { mirrorSpot } from '../workshop/edit.js';
  * badge), hannes (his own tips and lines, besides the lesson's).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
-  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'tilt', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab'];
+  'drive', 'pace', 'arm', 'claw', 'dance', 'boost', 'horn', 'tilt', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,

@@ -30,13 +30,13 @@ export const CHAPTERS = [
   { id: 'smidjan', icon: 'build', tracks: ['E', 'P'], letter: 'S', first: 1, lessons: SMIDJAN },
   { id: 'stofan', icon: 'book', tracks: ['M', 'P'], letter: '', first: 1, lessons: STOFAN },
   { id: 'keiluhollin', icon: 'pin', tracks: ['P', 'M', 'E'], letter: '', first: 4, lessons: KEILUHOLLIN },
-  { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', first: 8, lessons: GRUNNUR },
+  { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', first: 10, lessons: GRUNNUR },
 ];
 
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
 const PLACES = ['build', 'wires', 'hall'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
-const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'tilt', 'legs', 'low', 'wide', 'weird'];   // the Hvers vegna card's drawings (src/ui/course.js)
+const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** Every lesson of the course, by id. */
 export const LESSONS = new Map(CHAPTERS.flatMap(c => c.lessons.map(l => [l.id, l])));
@@ -116,6 +116,8 @@ export function lessonProblems(l, text) {
     if (!Object.hasOwn(RESULTS, r.predict.result)) out.push(`band ${band}: no result ${r.predict.result}`);
   }
   if (!ANIMS.includes(l.why.anim)) out.push(`no animation ${l.why.anim}`);
+  if (l.prize && !LAYOUT.toys.some(t => t.kind === l.prize && t.prize)) out.push(`no prize toy ${l.prize} in the hall`);
+  for (const s of l.steps) for (const t of s.toys ?? []) if (!LAYOUT.toys.some(toy => toy.kind === t.kind)) out.push(`step ${s.say}: no toy ${t.kind} in the hall`);
   if (!words) return [...out, 'no words in T.lessons'];
   for (const key of ['title', 'hook', 'done', 'word']) if (typeof words[key] !== 'string') out.push(`no ${key} words`);
   if (words.why?.length !== 2) out.push('the why card needs 2 lines');

@@ -4,6 +4,9 @@
    - a cross of big arrows for the left thumb: hold to drive, let go
      to stop. Each button follows its own finger, so forward and left
      can be held together (two thumbs) – but one finger does it all.
+   - the speed switch in the cross's top corners: a snail (Hægt: the
+     arrows drive at half speed – for careful jobs) and a hare (Hratt:
+     full speed); the chosen one glows.
    - arm up / down and claw open / close for the right thumb: hold to
      move, let go and it stays where it is.
    - the servo picker beside the arm buttons (only for a robot with
@@ -57,6 +60,17 @@ const MOST_CELLS = 4;                                    // the most power meter
 const STEPS = 20;                                        // a meter's bars move in this many steps (the page changes only then)
 const OVER = 1.5;                                        // the Afl bar is this many times the capacity long (the fuse's limit: src/sim/power.js)
 
+// how fast the arrows drive with the speed switch on the snail (of full speed): half – the squares in a second halve
+export const SLOW = 0.5;
+
+/**
+ * How fast the arrows drive now (of full speed): the speed switch's (slow: on the snail), or the grab help's creep
+ * while the robot lines up to grab a toy (creep: GRAB.creep in src/sim/grab.js, or 1) when that is slower.
+ * @param {boolean} slow
+ * @param {number} creep
+ */
+export const paceOf = (slow, creep) => Math.min(slow ? SLOW : 1, creep);
+
 // each hold button's name in the lesson gate (src/learn/allow.js BUTTONS)
 const GATE = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn', tilt: 'tilt' };
 
@@ -100,18 +114,18 @@ function blockIcon(block) {
  * Build the drive buttons (hidden until the hall shows). onReset() is called by the start-again button, onBack()
  * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button, onTidy() by the tidy-up
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
- * in the picker (0, 1 …), onGarden() by the garden button.
- * Returns { input, root, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
+ * in the picker (0, 1 …), onGarden() by the garden button, onPace(slow) by the speed switch (true: the snail).
+ * Returns { input, root, show(on), pace(slow), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
  * boosters(count), horns(count), tilting(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
  * cell(i, orka, load, state), garden(stars) }:
  * input = { forward, turn, arm, claw } from -1 to 1 and boost, horn and tilt (0 or 1), kept up to date while buttons
  * are held (the game reads it every physics step).
  */
-export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden }) {
+export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden, onPace }) {
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
-<div class="pad">${holdButton('up', 'up')}${holdButton('left', 'left')}<span class="hub" data-allow="drive">${iconSvg('wheel')}</span>${holdButton('right', 'right')}${holdButton('down', 'down')}</div>
+<div class="pad" role="group">${['slow', 'fast'].map(key => `<button class="pace" data-pace="${key}" data-allow="pace" aria-pressed="false" aria-label="${T.drive.pace}: ${T.drive[key]}">${iconSvg(key)}</button>`).join('')}${holdButton('up', 'up')}${holdButton('left', 'left')}<span class="hub" data-allow="drive">${iconSvg('wheel')}</span>${holdButton('right', 'right')}${holdButton('down', 'down')}</div>
 <div class="acts">
   <button id="dance" class="word" aria-pressed="false" data-allow="dance">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
   <svg id="nowBlock" class="icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
@@ -197,6 +211,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     });
   }
   root.querySelector('#back').addEventListener('click', onBack);
+  const paces = [...root.querySelectorAll('.pace')];
+  for (const b of paces) b.addEventListener('click', () => onPace(/** @type {HTMLElement} */ (b).dataset.pace === 'slow'));
 
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');
   const picker = root.querySelector('#servos'), boost = root.querySelector('[data-hold=boost]'), horn = root.querySelector('[data-hold=horn]');
@@ -241,6 +257,11 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       shown = b;
       nowBlock.innerHTML = ICONS[blockIcon(b)];
       nowBlock.dataset.block = b.b;
+    },
+
+    /** Mark the chosen speed on the speed switch (slow: the snail, else the hare). @param {boolean} slow */
+    pace(slow) {
+      for (const b of paces) b.setAttribute('aria-pressed', String((/** @type {HTMLElement} */ (b).dataset.pace === 'slow') === slow));
     },
 
     /** Mark the chosen world on the gravity switch ('earth', 'moon' or 'mars'). */

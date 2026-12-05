@@ -208,6 +208,9 @@ export const T = {
     table: 'Hallandi borð',                         // CHECK  "a tilting table": the tilt table's button (once its lesson is done) – the robot stands on it, tilted until it tips
     tilt: 'Halla borðinu',                          // CHECK  "tilt the table": the hold button (for screen readers) – held, the table's far edge rises
     notches: ['hak', 'hök'],                        // CHECK  the tilt meter's notches (5° each): 1, 21 … hak / 0, 2, 3 … hök
+    pace: 'Hraði',                                  // CHECK  "speed": the drive speed switch (for screen readers)
+    slow: 'Hægt',                                   // CHECK  "slowly": the switch's snail – the drive buttons go at half speed
+    fast: 'Hratt',                                  // CHECK  "fast": the switch's hare – the drive buttons go at full speed
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {
@@ -680,6 +683,38 @@ export const T = {
       done: 'Boltinn bar hreyfinguna áfram!',        // CHECK  "the ball carried the motion on!"
       why: ['Boltinn ber hreyfinguna áfram.', 'Vélmennið ýtir – boltinn fellir.'], // CHECK  "the ball carries the motion on" · "the robot pushes – the ball knocks down"
       word: 'skriðþungi',                           // CHECK  "momentum"
+    },
+    'c1-fast': {
+      title: 'Hratt eða hægt?',                      // CHECK  "fast or slow?"
+      hook: 'Ýtum keilukúlunni hægt – og svo hratt!', // CHECK  "let's push the bowling ball slowly – and then fast!" (Hannes's heavy ball)
+      ask: 'Hvort fellir fleiri keilur?',            // CHECK  "which knocks more pins?"
+      choices: { slow: 'Hægt', fast: 'Hratt' },      // CHECK  "slowly" · "fast" (with the snail and the hare)
+      steps: {
+        slow: 'Ýttu á snigilinn!',                   // CHECK  "tap the snail!" (the speed switch: slow)
+        push1: 'Ýttu kúlunni smá og stoppaðu!',      // CHECK  "push the ball a little and stop!" (a short push)
+        again: 'Aftur á byrjunarreit!',              // CHECK  "back to the start!"
+        fast: 'Ýttu nú á hérann!',                   // CHECK  "now tap the hare!" (the speed switch: fast)
+        push2: 'Ýttu aftur smá – nú hratt!',         // CHECK  "push a little again – fast now!" (the same short push, on the hare)
+        near: 'Of langt! Stoppaðu fyrr – byrjum aftur.', // CHECK  "too far! stop sooner – let's start again." (the robot reached the pins: that try doesn't count)
+      },
+      done: 'Hraðari kúla fellir fleiri!',           // CHECK  "a faster ball knocks more!"
+      why: ['Hröð kúla ber meiri hreyfingu.', 'Hún ýtir keilunum fastar.'], // CHECK  "a fast ball carries more motion" · "it pushes the pins harder"
+      word: 'hraði',                                // CHECK  "speed"
+    },
+    'c1-heavy': {
+      title: 'Þungt eða létt?',                      // CHECK  "heavy or light?"
+      hook: 'Léttur bolti eða þung kúla?',           // CHECK  "a light ball or a heavy ball?"
+      ask: 'Hvor fellir fleiri keilur?',             // CHECK  "which one knocks more pins?"
+      choices: { light: 'Létti boltinn', heavy: 'Þunga kúlan' }, // CHECK  "the light ball" · "the heavy ball"
+      steps: {
+        light: 'Fyrst létti boltinn. Ýttu og stoppaðu!', // CHECK  "first the light ball. push and stop!"
+        swap: 'Aftur á byrjunarreit – nú þunga kúlan!', // CHECK  "back to the start – now the heavy ball!"
+        heavy: 'Ýttu þungu kúlunni og stoppaðu!',   // CHECK  "push the heavy ball and stop!"
+        near: 'Of langt! Stoppaðu fyrr – byrjum aftur.', // CHECK  "too far! stop sooner – let's start again."
+      },
+      done: 'Kúlan er þín! Hún bíður við brautina.', // CHECK  "the ball is yours! it waits by the lane." (the chapter's prize: the heavy ball)
+      why: ['Þungan bolta er erfitt að stöðva.', 'Þess vegna fellir hann fleiri keilur.'], // CHECK  "a heavy ball is hard to stop" · "that's why it knocks more pins"
+      word: 'þyngd',                                // CHECK  "weight"
     },
     'c3-tip': {
       title: 'Turninn valt',                         // CHECK  "the tower tipped"

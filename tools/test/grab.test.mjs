@@ -305,7 +305,7 @@ test('honest fit: a gripper drops a pin, a claw can\'t hold a crate, fingers clo
   const r = await rig(armWith('arm-short', 'claw', 0));
   r.run(2, () => r.limbs.reach('arm', 1.9, r.shoulder.key));
   const at = r.grab.tools[0].at;
-  r.add('pin', [at.x, HALF.pin, at.z + 0.6]);
+  r.add('pin', [at.x, HALF.pin, at.z + 1]);                              // (clear of the fingers, in their reach)
   r.run(0.5);
   assert.equal(r.grab.target, -1, 'no glow: the fingers would close along it');
   r.w.dispose();

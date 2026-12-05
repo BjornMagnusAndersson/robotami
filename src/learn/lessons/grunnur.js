@@ -65,7 +65,7 @@ export const GRUNNUR = [
   },
   {
     id: 'c3-legs', chapter: 'grunnur', tracks: ['E', 'P'], kind: 'build', band: 1, areas: [], minutes: 6, idea: 'balance', icon: 'wheel',
-    stage: { robot: 'example:twoWheels' },
+    stage: { robot: 'example:twoWheels', start: 'finish' },   // (the long free floor: driving level, not over knocked pins)
     predict: { choose: ['stands', 'nose'], answer: 'nose', result: 'answer' },
     steps: [
       { say: 'test', guess: true, place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } },

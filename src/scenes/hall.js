@@ -67,6 +67,7 @@ const LANE = { x: 3.5, half: 3.5, from: 5, to: -10.5 };   // the bowling lane: m
 const PINS = { head: [LANE.x, -3], gap: 1.9, rows: 4, height: 3 };   // ten pins in a triangle; gap = from pin to pin
 const GOAL = { x: -10, line: -21, half: 4, height: 4, depth: 3.5, bar: 0.4 };   // the goal's mouth on z = line, the net behind it
 const BALL = [GOAL.x, -17.5];                        // the ball's spot, in front of the goal
+const BOWL = [LANE.x, LANE.from - 1.5];              // the heavy bowling ball's spot (once he has it): at the near end of the lane
 const GEYSIR = { centre: [-22, -6], r: 2.2 };        // the Geysir pad by the left wall
 const DOMINOES = { centre: [12.5, 19.5], r: 4.5, from: -Math.PI / 2, to: Math.PI, count: 14 };   // a hook: ¾ of a circle
 const CRATES = [                                   // crates: [x, y, z, gem colour], 2 units each way; the first four are a tower
@@ -76,14 +77,22 @@ const CRATES = [                                   // crates: [x, y, z, gem colo
 const RAINBOW = ['ruby', 'topaz', 'citrine', 'peridot', 'emerald', 'turquoise', 'aquamarine', 'sapphire', 'amethyst', 'rose-quartz'];
 // how each kind of toy behaves (see addLoose in src/sim/world.js): light, so even a small robot knocks them about
 const TOY = {
-  // a pin is a slim post with a round belly, standing on the post's narrow base: it topples (rather than slides) when hit low.
+  // a pin is a slim post with a round belly, standing on the post's narrow base (its rim a little rounded, so a pin that
+  // rocks back onto its base settles instead of rolling round on the rim): the post grips the floor, so a hit pin topples
+  // rather than slides; its smooth belly slips off the ball and the other pins, so a knocked pin falls on into the next
+  // ones instead of wedging between them; a little bounce, so they scatter (the numbers: tools/test/bowling.test.mjs). It
+  // settles (src/sim/toys.js): lying on its side it rolls out soon, and pins rocking against each other are put to rest.
   // grab: where a claw may hold a toy (src/sim/grab.js) – a pin anywhere along its line from the belly to the neck, a
   // crate up to half a unit from its middle (tall jaws round its top half hold it), the others by their middle
-  pin: { shape: [{ type: 'cylinder', r: 0.3, h: PINS.height }, { type: 'ball', r: 0.52, at: [0, -0.5, 0] }], mass: 0.4, friction: 0.9, damping: 1.5,
-    grab: { line: [[0, -0.9, 0], [0, 1.2, 0]] } },
+  pin: { shape: [{ type: 'cylinder', r: 0.3, h: PINS.height, round: 0.05 }, { type: 'ball', r: 0.52, at: [0, -0.5, 0], grip: 0.4 }],
+    mass: 0.4, friction: 0.9, bounce: 0.4, damping: 1, settles: true, grab: { line: [[0, -0.9, 0], [0, 1.2, 0]] } },
   domino: { shape: { type: 'box', size: [1.6, 2.8, 0.45] }, mass: 0.3, friction: 0.5 },   // thin along its row (local z)
   crate: { shape: { type: 'box', size: [2, 2, 2] }, mass: 0.8, friction: 0.6, grab: { round: 0.5 } },
-  ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },
+  ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },   // the beach ball: light and bouncy
+  // the heavy bowling ball (chapter 1's prize, src/learn/lessons/keiluhollin.js): as heavy as seven or eight pins, and
+  // polished (slick: it rolls on off a pin it hits instead of pressing it into the floor), so it ploughs on through
+  // them. A prize is in the hall only once he has won it, or while a lesson sets it out (src/sim/toys.js)
+  heavyBall: { shape: { type: 'ball', r: 1.1 }, mass: 3, friction: 0.1, slick: true, bounce: 0.1, damping: 0.3, prize: true },
 };
 // the garden behind the pad: a bed of grass (centre, half its size) with flowers in it ([x, z] from the bed's middle);
 // the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
@@ -190,6 +199,7 @@ export const LAYOUT = {
   toys: [
     ...pins(), ...dominoes(), ...CRATES.map(([x, y, z, paint]) => toy('crate', [x, y, z], 0, paint)),
     toy('ball', [BALL[0], TOY.ball.shape.r, BALL[1]]),
+    toy('heavyBall', [BOWL[0], TOY.heavyBall.shape.r, BOWL[1]]),   // (a prize: last, so the toys before it keep their places)
   ],
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },

@@ -1,7 +1,8 @@
 /* ---------------------------------------------------------------
    The test hall's toys, as pictures (their places and physics are in
    LAYOUT in hall.js and src/sim/toys.js):
-   - loose toys – bowling pins, dominoes, crates, the big ball – are
+   - loose toys – bowling pins, dominoes, crates, the big ball, the heavy
+     bowling ball (a prize: drawn at no size until it is in the hall) – are
      drawn as instanced meshes: one draw call per kind of piece however
      many toys there are. Colours come per toy (instance colours over
      a pearl gem coat), so a rainbow of dominoes is still one draw.
@@ -12,9 +13,9 @@
    Everything is made once when the hall is built.
    --------------------------------------------------------------- */
 import { Group, InstancedMesh, Color, Mesh, PlaneGeometry, CircleGeometry, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, DoubleSide, Vector3 } from 'three/webgpu';
-import { positionGeometry, positionWorld, normalWorld, uniform, float, vec2, abs, mix, smoothstep, fract, fwidth, color, time, sin, atan, length, max } from 'three/tsl';
+import { positionGeometry, positionWorld, normalWorld, uniform, float, vec2, vec3, abs, mix, smoothstep, fract, fwidth, color, time, sin, atan, length, max, dot, normalize } from 'three/tsl';
 import { roundBox, lathe, ball, at, merged } from '../gfx/shapes.js';
-import { gem, metal, GEMS } from '../gfx/paint.js';
+import { gem, metal, GEMS, METALS } from '../gfx/paint.js';
 import { createBurst } from '../gfx/burst.js';
 
 // a bowling pin's side profile ([radius, height] from its base to its top; its middle is at height 0, 3 units tall)
@@ -54,12 +55,37 @@ function beachBall() {
   return m;
 }
 
+// the heavy bowling ball's three finger holes: which way each points from its middle (round its top), how wide (radians)
+const HOLES = { at: [[0.34, 0.94, 0], [-0.17, 0.94, 0.29], [-0.17, 0.94, -0.29]], r: 0.15 };
+
+/**
+ * The heavy bowling ball's paint: deep space-blue marbled with amethyst swirls and a fleck of glitter, under a mirror
+ * clear coat, and three finger holes – dark wells, each with a gold rim. Drawn from the ball's own shape, so it turns
+ * with the ball.
+ */
+function bowlingBall() {
+  const p = positionGeometry, n = normalize(p);
+  const swirl = sin(p.x.mul(2.3).add(sin(p.y.mul(3.4).add(p.z)).mul(1.7)).add(p.z.mul(1.2))).mul(0.5).add(0.5);
+  const glitter = smoothstep(0.985, 1, fract(sin(dot(p.mul(31).floor(), vec3(12.9898, 78.233, 37.719))).mul(43758.5453)));
+  let c = mix(color(GEMS.stardust), color(GEMS.amethyst), smoothstep(0.45, 0.8, swirl)).add(color(0xc9d6ff).mul(glitter.mul(0.6)));
+  const rim = Math.cos(HOLES.r), well = Math.cos(HOLES.r * 0.78);
+  for (const at of HOLES.at) {
+    const d = dot(n, normalize(vec3(...at)));
+    c = mix(c, color(METALS.gold[0]), smoothstep(rim - 0.004, rim + 0.002, d));
+    c = mix(c, color(0x07080c), smoothstep(well - 0.002, well + 0.004, d));
+  }
+  const m = new MeshPhysicalNodeMaterial({ metalness: 0.25, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03 });
+  m.colorNode = c;
+  return m;
+}
+
 // the pieces each kind of toy is drawn with: [geometry, material, coloured per toy?]
 const PIECES = {
   pin: () => [[lathe(PIN, gem('pearl'), 24).geometry, gem('pearl')], ...[0, 2].map(k => [pinBand(PIN_BANDS[k], PIN_BANDS[k + 1]), gem('ruby')])],
   domino: () => [[roundBox(1.6, 2.8, 0.45, gem('pearl'), 0.14, 3).geometry, gem('pearl'), true]],
   crate: () => [[roundBox(2, 2, 2, gem('pearl'), 0.3, 3).geometry, gem('pearl'), true], [roundBox(2.08, 0.5, 2.08, metal('gunmetal'), 0.12, 2).geometry, metal('gunmetal')]],
   ball: () => [[ball(1.4, null, 40).geometry, beachBall()]],
+  heavyBall: () => [[ball(1.1, null, 48).geometry, bowlingBall()]],
 };
 
 /**
