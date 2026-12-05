@@ -43,11 +43,11 @@ import { mirrorSpot } from '../workshop/edit.js';
  * (the drop tower's button), reset, tidy, garden, planets, plugs, back (to the workshop – from the hall or the lab); in
  * the lab: run (▶ and ■), home (the robot back on the start square), clear (Hreinsa and its ↶), flag (the guess flag),
  * shelf (Forritin mín); anywhere: wish (the star), gift (the crate's badge), hannes (his own tips and lines, besides the
- * lesson's).
+ * lesson's), egg (the letter hunt: its hidden letters and its holder – no lesson wakes it, so they sleep in every lesson).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
   'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'tilt', 'drop', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab',
-  'run', 'home', 'clear', 'flag', 'shelf'];
+  'run', 'home', 'clear', 'flag', 'shelf', 'egg'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,

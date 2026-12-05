@@ -11,16 +11,19 @@ import {
   mx_noise_float, materialEmissive, uv, userData,
 } from 'three/tsl';
 import { lively, motionTime as time } from './motion.js';   // every paint that moves by itself stands still with calm motion
+import { LETTERS, EGG_PAINT } from '../rewards/egg.js';
 
 /**
  * Gem colours: candy paint over metal. The last row are special finishes that arrive as gifts
- * (src/rewards/gifts.js): each has its own recipe in FINISHES below; its colour here is what a light shows.
+ * (src/rewards/gifts.js) – and one that all six letters of the letter hunt unlock: each has its own recipe in FINISHES
+ * below; its colour here is what a light shows.
  */
 export const GEMS = {
   emerald: 0x11a66a, peridot: 0x9ccb2d, amber: 0xffaa00, citrine: 0xf2c200, topaz: 0xf08a24,
   ruby: 0xd3123f, garnet: 0x8e1b2e, 'rose-quartz': 0xf06a9e, amethyst: 0x8a4fd8, sapphire: 0x1f4fd1,
   aquamarine: 0x3fc6e0, turquoise: 0x1fb5a8, onyx: 0x17171c, pearl: 0xf2eee6,
   stardust: 0x1b2a8c, opal: 0xdff1f4, lava: 0xff5a1c, plasma: 0xff3df0, ice: 0xbfe9ff, aurora: 0x22d6a0, sunstone: 0xffa928,
+  [EGG_PAINT]: 0xffc247,   // the letter hunt's own paint (src/rewards/egg.js): found, not given
 };
 
 /**
@@ -129,6 +132,21 @@ const FINISHES = {
   },
   /** Golden orange full of glitter. */
   sunstone(m) { m.metalness = 0.75; m.roughness = 0.24; m.normalNode = flakeNormal(70, 0.35); m.emissiveNode = glitter(24, 0xffe9a8, 0.07); },
+  /**
+   * Magnað gull (the letter hunt): shiny gold with thin slanting stripes in the six letters' colours, one after the
+   * other, a gleam that sweeps along them and a little glitter.
+   */
+  [EGG_PAINT](m) {
+    const along = positionGeometry.y.mul(2.4).add(positionGeometry.x.mul(1.4)).add(positionGeometry.z.mul(1.0));
+    const k = fract(along), which = floor(along).mod(LETTERS.length);
+    const line = smoothstep(0.39, 0.43, k).mul(float(1).sub(smoothstep(0.57, 0.61, k)));      // a stripe in the middle of each band
+    const tint = LETTERS.slice(1).reduce((c, l, i) => mix(c, color(l.colour), step(i + 0.5, which)), /** @type {any} */ (color(LETTERS[0].colour)));
+    const gleam = along.mul(0.9).sub(time.mul(1.7)).sin().mul(0.5).add(0.5).pow(6);
+    m.metalness = 0.85; m.roughness = 0.2;
+    m.normalNode = flakeNormal(80, 0.28);
+    m.colorNode = mix(color(GEMS[EGG_PAINT]), tint, line.mul(0.8));
+    m.emissiveNode = tint.mul(line).mul(gleam.mul(2.4).add(0.3)).add(color(0xffd27a).mul(gleam.mul(0.2))).add(glitter(26, 0xfff2c0, 0.05));
+  },
 };
 
 /** A new gem coat material (see gem). */

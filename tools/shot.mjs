@@ -42,6 +42,8 @@
    --lab presses "Byrja" and then "Forrita" (the lab); --program=N saves a row of N blocks for the robot first (forward,
   turns and say in turn; with --robot for that robot, else the starter robot), e.g. --robot=superBrain --program=15 --lab;
   --shelf=N puts N programs on his shelf (tools/builds.mjs sampleShelf; --do=#labShelf opens it).
+  --egg=m,a,… saves those letters of the letter hunt as found (src/rewards/egg.js; --egg=all: every one – the paint is his,
+  and --do=#eggHolder plays the name's unfold again).
   --diary writes a sample diary first (tools/diary-sample.mjs: the mockup's week, 18–24 Jan 2027 – use it with
    --date=2027-01-21) and, with --menu, opens Námsferill (the learning report); --report=week (or month) picks its tab,
    --all opens its "Sýna allt", --scroll=px scrolls it down. --licences with --menu opens Leyfi (the licences page;
@@ -60,6 +62,7 @@ import { GIFTS, dayOf } from '../src/rewards/gifts.js';
 import { freshWishes } from '../src/rewards/wishes.js';
 import { freshHelp } from '../src/core/help.js';
 import { LESSONS } from '../src/learn/course.js';
+import { LETTERS } from '../src/rewards/egg.js';
 
 const COATS = ['ruby', 'sapphire', 'amethyst', 'citrine', 'turquoise', 'onyx', 'pearl', 'garnet', 'emerald', 'topaz', 'aquamarine', 'rose-quartz'];
 const NAMES = ['Bolta-Bjartur', 'Skrúfu-Sóley', 'Neista-Kalli', 'Króm-Lóa', 'Túrbó-Tóti', 'Gír-Gunna', 'Segul-Siggi', 'Píp-Palli', 'Þrumu-Rúna', 'Kubba-Dóri', 'Stál-Stína', 'Vél-Valdi'];
@@ -82,7 +85,7 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), ...(flag('loading') && { cpu: 5 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf')) {   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
     const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
@@ -90,6 +93,7 @@ try {
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
     if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = sampleRow(Number(arg('program')));
     if (arg('shelf')) state.lab.shelf = sampleShelf(Number(arg('shelf')));
+    if (arg('egg')) state.egg.found = arg('egg') === 'all' ? LETTERS.map(l => l.id) : arg('egg').split(',');
     for (const id of arg('learned', '').split(',').filter(Boolean)) {
       state.learning.lessons[id] = { t: 1, d: '2026-12-04', s: 0 };
       const { predict } = LESSONS.get(id);                // a lesson with a guess also gets a notebook page: the first choice guessed, the last happened (a flag: 7 squares measured)
