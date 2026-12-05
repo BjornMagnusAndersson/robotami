@@ -217,7 +217,7 @@ test("the crane he builds (B-055): the servo's and the gripper's cables leave th
   assert.ok(apart.every(d => d > 2 * RADIUS - 0.05), `never through it (${Math.min(...apart).toFixed(2)} apart at the least)`);
 });
 
-test('the cranes he might build (192: both cars, both servos, both ears, every turn): every crane's cables tidy (B-055)', () => {
+test('the cranes he might build (192: both cars, both servos, both ears, every turn): every crane has tidy cables (B-055)', () => {
   const untidy = craneFamily().filter(({ data }) => tidyFindings(buildRobot(data, () => {})).length);
   console.log(`  ${untidy.length} of 192 cranes with untidy cables`);
   // measured 39 once each loom's way is found as a tree and its cables laid side by side along it (124 before, when each
