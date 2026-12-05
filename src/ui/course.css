@@ -203,6 +203,14 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-arcs .w-fly { stroke-dasharray: 260; stroke-dashoffset: 260; animation: w-draw 4s ease-out infinite; }
 .w-arcs .w-p1 { animation-delay: .8s; }
 @keyframes w-draw { 0%, 5% { stroke-dashoffset: 260; } 45%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 260; } }
+.w-brake .w-slide { animation: w-slide-earth 4.4s cubic-bezier(.25, .75, .45, 1) infinite; }
+.w-brake .w-p1 { animation-name: w-slide-mars; }
+.w-brake .w-p2 { animation-name: w-slide-moon; animation-timing-function: cubic-bezier(.3, .5, .75, 1); }
+@keyframes w-slide-earth { 0%, 10% { transform: translateX(0); } 30%, 90% { transform: translateX(24px); } 100% { transform: translateX(0); } }
+@keyframes w-slide-mars { 0%, 10% { transform: translateX(0); } 48%, 90% { transform: translateX(60px); } 100% { transform: translateX(0); } }
+@keyframes w-slide-moon { 0%, 10% { transform: translateX(0); } 62%, 90% { transform: translateX(106px); } 100% { transform: translateX(0); } }
+.w-brake .w-tape { opacity: 0; animation: w-taped 4.4s ease-out infinite; }
+@keyframes w-taped { 0%, 62% { opacity: 0; } 68%, 90% { opacity: 1; } 100% { opacity: 0; } }
 .w-steady .w-flip { transform-origin: 46px 44px; animation: w-flip 4s ease-in infinite; }
 @keyframes w-flip { 0%, 10% { transform: translateY(0) rotate(0); } 50% { transform: translateY(40px) rotate(120deg); } 60%, 90% { transform: translateY(46px) rotate(180deg); } 100% { transform: translateY(0) rotate(0); } }
 .w-steady .w-land { animation: w-land 4s ease-in infinite; }

@@ -410,6 +410,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       if (forward || turn) for (const e of list) e.body.wakeUp();
     },
 
+    /** True while its wheels are told to turn (a drive button held, a program driving); false from the step he lets go. */
+    get going() { return wheels.some(wh => wh.want !== 0); },
+
     /**
      * Turn the servo or claw finger of body `key` ('n:link') to an angle in radians (if its part has power). An angle
      * past its limits means "as far as it goes": a servo pulled towards a place it can't reach would tear its joint apart.

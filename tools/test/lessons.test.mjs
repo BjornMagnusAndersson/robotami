@@ -18,13 +18,14 @@ import { EXAMPLES, lessonRobot, toolSpot, canLift } from '../../src/learn/stage.
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
 import { allow, createAllow, fits, ALL, BUTTONS } from '../../src/learn/allow.js';
 import { guessedRight, canGuess } from '../../src/learn/engine.js';
-import { createTape, createStopwatch, shownSeconds, paceLine } from '../../src/sim/measure.js';
+import { createTape, createStopwatch, shownSeconds, paceLine, frontOf } from '../../src/sim/measure.js';
 import { createTiltMeter, notchOf, tableSpot, addTable, notchShown, TILT, TOP, HELD } from '../../src/sim/tilt.js';
 import { addDropTower, dropShapes, DROP } from '../../src/sim/drop.js';
 import { addScale, scaleSpot, createWeigher } from '../../src/sim/scale.js';
 import { createJump } from '../../src/sim/jump.js';
 import { createWorld, PLANETS, STEP } from '../../src/sim/world.js';
-import { clearSpot } from '../../src/sim/robot.js';
+import { clearSpot, robotBox } from '../../src/sim/robot.js';
+import { createBrake, BRAKE } from '../../src/sim/brake.js';
 import { balanceOf } from '../../src/workshop/balance.js';
 import { LAYOUT, courseAt } from '../../src/scenes/hall.js';
 import { createMeasure } from '../../src/scenes/measure.js';
@@ -776,7 +777,7 @@ test('chapter 3, Sterkur grunnur, comes after the bowling alley on the course ma
   const base = CHAPTERS[3];
   assert.deepEqual(base.lessons.map(l => l.id), ['c3-tip', 'c3-legs', 'c3-low', 'c3-wide', 'c3-weird', 'c3-final']);
   assert.equal(rewardAfter('c3-final'), base, 'the chapter\'s card follows its Lokaverk');
-  assert.ok(['c3-weird', 'c3-tip', 'c7-steady', 'c1-bowler', 'nope'].every(id => rewardAfter(id) === null), 'and no other lesson (the other chapters have no card yet)');
+  assert.ok(['c3-weird', 'c3-tip', 'c7-brake', 'c1-bowler', 'nope'].every(id => rewardAfter(id) === null), 'and no other lesson (only a chapter\'s Lokaverk; the first chapters have no card)');
   assert.ok(typeof T.lessons.chapters.grunnur.card === 'string' && typeof T.lessons.chapterDone === 'string', 'the card\'s words');
   assert.equal(base.first, CHAPTERS[2].first + CHAPTERS[2].lessons.length, 'its first station is number 8, after the bowling alley\'s 4–7');
   assert.ok(base.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'grunnur' && l.band === 1), 'every lesson works at band 1');
@@ -1063,15 +1064,18 @@ const weirdWeighted = () => {
   return d;
 };
 
-test('chapter 7, Tunglið og Mars, comes after the strong base on the course map: stations from 14, every lesson at band 1, its props stay in the kit', () => {
+test('chapter 7, Tunglið og Mars, comes after the strong base on the course map: stations from 14, every lesson at band 1, its props stay in the kit, its Lokaverk ends with the Geimfarar card', () => {
   const moon = CHAPTERS.find(c => c.id === 'tunglid'), base = CHAPTERS.find(c => c.id === 'grunnur');
   assert.equal(CHAPTERS.indexOf(moon), CHAPTERS.indexOf(base) + 1);
-  assert.deepEqual(moon.lessons.map(l => l.id), ['c7-drop', 'c7-worlds', 'c7-scale', 'c7-jump', 'c7-steady']);
+  assert.deepEqual(moon.lessons.map(l => l.id), ['c7-drop', 'c7-worlds', 'c7-scale', 'c7-jump', 'c7-brake', 'c7-steady'], 'the braking before the Lokaverk, the Lokaverk last');
+  assert.equal(rewardAfter('c7-steady'), moon, 'the chapter\'s card follows its Lokaverk');
+  assert.ok(T.lessons.chapters.tunglid.title === 'Geimfarar' && typeof T.lessons.chapters.tunglid.card === 'string', 'the card: "Geimfarar" and what stays his');
   assert.equal(moon.first, base.first + base.lessons.length, 'its first station is number 14');
   assert.ok(moon.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'tunglid' && l.band === 1));
   assert.equal(T.lessons.chapters.tunglid.name, 'Tunglið og Mars');
   const s = setUp(L('c7-drop'));
   assert.ok(s.session.plan('c7-drop').stage.tools.drop && s.session.plan('c7-scale').stage.tools.scale && s.session.plan('c7-jump').stage.tools.jump);
+  assert.ok(s.session.plan('c7-brake').stage.tools.brake && s.session.plan('c7-brake').stage.start === 'brake', 'the braking lesson: its own start and the let-go line');
   s.session.stop();
 });
 
@@ -1265,4 +1269,150 @@ test('chapter 7, a steady landing: the weird robot mostly goes over landing a Mo
     spoilt.see(look);
   }
   assert.ok(spoilt.spoilt && !spoilt.done, 'landed on its side: spoilt, not done');
+});
+
+/**
+ * A run on the braking straight in a free visit (lesson robot `make`, on `planet`): full ahead for `seconds` – or, with
+ * atLine, until its front crosses the let-go line – then let go; the braking watch follows it (src/sim/brake.js), and the
+ * farthest its front got from where it let go (a heavy robot creeps a little once stopped: the tape never settles).
+ * Returns { brake, far, speed (at the let-go), stop (the front's last spot), lowest (how upright it stood, at the least) }.
+ */
+async function brakeRun(planet, { seconds = 0, atLine = false, make = starterRobot } = {}) {
+  const { h } = await freeVisit('c7-brake', make());
+  h.gravity(planet);
+  const brake = createBrake(LAYOUT.brake.line);
+  let going = true, prev = null, speed = 0, from = null, far = 0, lowest = 1;
+  watchRun(h, 9, i => (going ? { up: 1 } : {}), look => {
+    if (going && prev) speed = Math.hypot(look.fx - prev.x, look.fz - prev.z) / STEP;
+    if (going && (atLine ? look.fx <= LAYOUT.brake.line.x : look.tick * STEP >= seconds)) { going = false; from = { ...prev }; }
+    if (from) { far = Math.max(far, Math.hypot(look.fx - from.x, look.fz - from.z)); lowest = Math.min(lowest, look.up); }
+    prev = { x: look.fx, z: look.fz };
+    const e = brake.see(look);
+    return !atLine && (e === 'measured' || e === 'spoilt');
+  });
+  const stop = { ...prev };
+  h.leave();
+  return { brake, far, speed, stop, lowest };
+}
+
+test('chapter 7, the braking straight is clear: from the start past the let-go line to the left wall nothing fixed or loose is in the way – clear of the hill, the taped loop, the pad, the Geysir, the goal, the drop tower and the scale', () => {
+  const { start, line } = LAYOUT.brake, built = buildRobot(starterRobot(), () => {}), { ahead } = frontOf(built), { lo, hi } = robotBox(built);
+  const [sx, , sz] = start.pos;
+  assert.equal(start.yaw, -Math.PI / 2, 'it drives towards the left wall (−X)');
+  const spot = clearSpot(built, { ...start, pos: [sx, 0.05, sz], area: LAYOUT.spawn.area }, LAYOUT.statics);
+  assert.ok(Math.hypot(spot[0] - sx, spot[2] - sz) < 0.01, 'the starter starts right there, beside the hill');
+  // the way: from the robot's back at the start to the wall, as wide as the robot (its arm side too) and a quarter square more
+  // each side for a little steering (facing −X, its own x lies along the hall's z)
+  const way = { x: [-25, sx - lo[2]], z: [sz + lo[0] - 0.5, sz + hi[0] + 0.5] };
+  /** True when floor box b ({ x, z } ranges) meets the way. */
+  const meets = b => b.x[0] < way.x[1] && b.x[1] > way.x[0] && b.z[0] < way.z[1] && b.z[1] > way.z[0];
+  const boxOf = ({ size: [w, , d], pos: [x, , z] }) => ({ x: [x - w / 2, x + w / 2], z: [z - d / 2, z + d / 2] });
+  for (const b of LAYOUT.statics.filter(b => b.pos[1] - b.size[1] / 2 > -0.5).map(boxOf)) assert.ok(!meets(b), `a fixed shape at x ${b.x}, z ${b.z} is in the way`);
+  for (const t of LAYOUT.toys) assert.ok(!meets({ x: [t.pos[0] - 1.6, t.pos[0] + 1.6], z: [t.pos[2] - 1.6, t.pos[2] + 1.6] }), `a ${t.kind} at (${t.pos[0]}, ${t.pos[2]}) is in the way`);
+  for (let x = way.x[0]; x <= way.x[1]; x += 0.5) for (const z of way.z) assert.ok(fromTape(x, z) > 0.4 + 0.2, `the way's edge at (${x}, ${z}) is off the taped loop`);
+  const { centre: [px, pz], half } = LAYOUT.pad, { centre: [gx, gz], r } = LAYOUT.geysir;
+  assert.ok(!meets({ x: [px - half, px + half], z: [pz - half, pz + half] }), 'off the start pad');
+  assert.ok(gz + r < way.z[0] || gz - r > way.z[1], 'clear of the Geysir pad');
+  assert.ok(!meets({ x: [LAYOUT.goal.min[0], LAYOUT.goal.max[0]], z: [LAYOUT.goal.min[2], LAYOUT.goal.max[2]] }), 'clear of the goal');
+  assert.ok(!meets(boxOf(dropShapes(LAYOUT.drop)[0])), 'clear of the drop tower');
+  const { at: [cx, cz], size: [cw, cd] } = LAYOUT.scale;
+  assert.ok(!meets({ x: [cx - cw / 2, cx + cw / 2], z: [cz - cd / 2, cz + cd / 2] }), 'clear of the scale');
+  // the tilt table's place is on the way: no lesson sets both out
+  assert.ok([...LESSONS.values()].every(l => !(l.stage.tools?.brake && l.stage.tools?.table)), 'the tilt table is never out with the let-go line');
+  // the line: across the way, far enough on for full speed on Mars even when he lets go early
+  assert.ok(line.z[0] < sz && line.z[1] > sz, 'the line lies across the way');
+  assert.ok(sx - ahead - line.x >= 12 && sx - ahead - (line.x + BRAKE.early) >= 8, 'the line is 12 units on – an early let-go still has 8 to get up to speed');
+});
+
+test('chapter 7, the braking watch on its own: measured from the last driven step to where the front stops; a tap at the start is nothing; a let-go far from the line, or a press while it slides, spoils the run until start again', () => {
+  const line = LAYOUT.brake.line;
+  /** Feed the watch a straight run: the front at fx(i) (driving while going(i)), for n steps; the last event. */
+  const runOf = (brake, n, fx, going) => {
+    const seen = [];
+    for (let i = 0; i < n; i++) { const e = brake.see(/** @type {any} */ ({ fx: fx(i), fz: 3, going: going(i) })); if (e) seen.push(e); }
+    return seen;
+  };
+  // a clean run: 0.2 a step towards −X, let go on step 60 (the front at 4 − 12 = −8: on the line), slide 20 steps of 0.2, then still
+  let brake = createBrake(line);
+  const fx = i => 4 - 0.2 * Math.min(i, 80);
+  assert.deepEqual(runOf(brake, 200, fx, i => i < 60), ['go', 'off', 'measured']);
+  assert.ok(Math.abs(brake.from.x - fx(59)) < 1e-9 && Math.abs(brake.units - 0.2 * 21) < 1e-9 && brake.squares === 2, `from the last step driven: ${brake.units.toFixed(2)} units`);
+  // a tap at the start: back to waiting; then a full run still counts
+  brake = createBrake(line);
+  assert.deepEqual(runOf(brake, 20, i => 4 - 0.02 * i, i => i < 5), ['go']);
+  assert.equal(brake.state, 'wait', 'a tap: no run yet');
+  // too early, too late: spoilt
+  for (const [at, why] of [[line.x + BRAKE.early + 0.5, 'too early'], [line.x - BRAKE.late - 0.5, 'too late']]) {
+    brake = createBrake(line);
+    const stop = Math.round((4 - at) / 0.2);
+    assert.deepEqual(runOf(brake, stop + 100, i => 4 - 0.2 * Math.min(i, stop + 5), i => i <= stop), ['go', 'spoilt'], why);
+    assert.ok(brake.state === 'spoilt' && brake.squares === 0, `${why}: spoilt, nothing measured`);
+  }
+  // pressed again while it slides: spoilt; start again: a new run counts
+  brake = createBrake(line);
+  assert.deepEqual(runOf(brake, 200, fx, i => i < 60 || (i > 65 && i < 70)), ['go', 'off', 'spoilt']);
+  brake.reset();
+  assert.deepEqual(runOf(brake, 200, fx, i => i < 60), ['go', 'off', 'measured'], 'start again: measured');
+});
+
+test('chapter 7, braking in physics: let go anywhere near the line, the starter slides about 4 units (2 squares) on Earth and more than twice as far on Mars (4–5 squares) – stopping short of the wall; too early or too late is spoilt', async () => {
+  const rows = [];
+  for (const seconds of [1.15, 1.3, 1.45, 1.6, 1.75]) {
+    const earth = await brakeRun('earth', { seconds }), mars = await brakeRun('mars', { seconds });
+    for (const [planet, r] of [['earth', earth], ['mars', mars]]) {
+      assert.equal(r.brake.state, 'measured', `${planet}, let go after ${seconds} s: measured`);
+      assert.ok(r.stop.x > -24.5, `${planet}, let go after ${seconds} s: it stops short of the wall (${r.stop.x.toFixed(1)})`);
+    }
+    rows.push(`${seconds} s: Earth ${earth.brake.units.toFixed(1)} (${earth.brake.squares}), Mars ${mars.brake.units.toFixed(1)} (${mars.brake.squares}), let go ${(LAYOUT.brake.line.x - mars.brake.from.x).toFixed(1)} past the line`);
+    assert.equal(earth.brake.squares, 2, 'Earth: 2 squares');
+    assert.ok(mars.brake.squares >= 4 && mars.brake.units > 2 * earth.brake.units, 'Mars: more than twice as far');
+  }
+  console.log(`  the starter's slide from where he let go, in units (squares): ${rows.join('; ')}`);
+  for (const seconds of [0.8, 2.3]) for (const planet of ['earth', 'mars']) assert.equal((await brakeRun(planet, { seconds })).brake.state, 'spoilt', `${planet}, let go after ${seconds} s: spoilt`);
+});
+
+test('chapter 7, braking with other robots, let go at the line: extra weight never shortens the slide on Earth, and every one slides further on Mars', async () => {
+  const lod = (n, on) => ({ n, part: 'ballast', on, turn: 0 });
+  const four = ['top-front-left', 'top-front-right', 'top-back-left', 'top-back-right'].map((k, i) => lod(20 + i, [1, k]));
+  /** robot data made by `make` with `extra` parts on. */
+  const plus = (make, extra) => () => { const d = make(); d.parts.push(...extra); return d; };
+  const robots = { starter: starterRobot, 'starter + 4 Lóð': plus(starterRobot, four), 'starter + 6 Lóð': plus(starterRobot, [...four, lod(24, [20, 'top']), lod(25, [21, 'top'])]),
+    weird: EXAMPLES.weird, 'weird + 2 Lóð': weirdWeighted };
+  const table = [];
+  let plain = 0;
+  for (const [name, make] of Object.entries(robots)) {
+    const earth = await brakeRun('earth', { atLine: true, make }), mars = await brakeRun('mars', { atLine: true, make });
+    table.push(`${name}: Earth ${earth.far.toFixed(1)} at ${earth.speed.toFixed(1)}/s, Mars ${mars.far.toFixed(1)} at ${mars.speed.toFixed(1)}/s`);
+    assert.ok(earth.lowest > 0.5 && mars.lowest > 0.5, `${name} stays on its wheels`);
+    assert.ok(mars.far > earth.far, `${name}: further on Mars`);
+    if (name === 'starter') plain = earth.far;
+    else if (name.startsWith('starter')) assert.ok(earth.far >= plain - 0.1, `${name}: no shorter than the starter on Earth`);
+  }
+  console.log(`  slides let go at the line (units, the speed then): ${table.join('; ')}`);
+});
+
+test('chapter 7, the braking lesson: he guesses Earth – Mars slides further; with a tap, an early let-go, a steer, a wrong planet, a late let-go and a press while it slides, Hannes says each time to let go at the line and start again', async () => {
+  const run = await played('c7-brake', L('c7-brake').solve, { guess: 'earth' });
+  assert.ok(run.done && run.done.result === 'mars' && !run.lesson.guessed, 'done: Mars further – he guessed Earth, a surprise');
+  assert.deepEqual(run.lesson.tally, [2, 4], 'squares slid: Earth 2, Mars 4');
+  assert.deepEqual(run.refused, []);
+  const s = setUp(L('c7-brake'), { guess: 'mars' });
+  const told = () => s.said.filter(k => k === 'lessons.c7-brake.steps.line').length;
+  await play(s, [['drive', 1, 0, 0.1], ['drive', 0, 0, 1]]);
+  assert.ok(s.lesson.index === 0 && told() === 0, 'a tap at the start: nothing yet');
+  await play(s, [['drive', 1, 0, 0.7], ['drive', 0, 0, 2], ['drive', 1, 0, 1], ['drive', 0, 0, 3]]);
+  assert.ok(s.lesson.index === 0 && told() === 1, 'let go far before the line: Hannes says so once – driving on again counts nothing');
+  await play(s, [['reset'], ['drive', 1, 1, 0.15], ['drive', 1, 0, 1.2], ['drive', 0, 0, 4]]);
+  assert.equal(s.lesson.step.say, 'again', 'start again, a little steer, let go at the line: measured');
+  await play(s, [['drive', 1, 0, 1], ['reset'], ['planet', 'moon'], ['drive', 0, 0, 1]]);
+  assert.equal(s.lesson.step.say, 'mars', 'driving while asked to start again does nothing; the Moon when asked for Mars: the step still waits');
+  await play(s, [['planet', 'mars'], ['drive', 1, 0, 2.3], ['drive', 0, 0, 2]]);
+  assert.ok(s.lesson.step.say === 'slide2' && told() === 2, 'on Mars, let go far past the line: Hannes says so');
+  await play(s, [['reset'], ['drive', 1, 0, 1.3], ['drive', 0, 0, 0.4], ['drive', 1, 0, 0.3], ['drive', 0, 0, 4]]);
+  assert.ok(!s.done && told() === 3, 'pressed again while it slid: spoilt, Hannes says so');
+  await play(s, [['reset'], ['drive', 1, 0, 1.3], ['drive', 0, 0, 4]]);
+  s.hall?.leave();
+  assert.ok(s.done && s.done.result === 'mars' && s.lesson.guessed, 'start again and a clean run: done – Mars further, as he guessed');
+  assert.equal(s.lesson.tally[0], 2, 'the Earth try with the steer: 2 squares');
+  assert.deepEqual(s.refused, []);
 });

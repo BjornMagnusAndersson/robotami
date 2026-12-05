@@ -44,6 +44,11 @@
                                                      whole squares it flew – or, measure 'landing', 'wheels' or
                                                      'flip'); upright: only a landing on its wheels counts (one
                                                      on its side spoils the try)
+     { check: 'braked' }                             on the braking straight he let go at the line and the robot
+                                                     slid to a stop (result: the whole squares from where he let
+                                                     go to where its front stopped); a let-go away from the line,
+                                                     or a drive button pressed again while it slides, spoils the
+                                                     try
    A check hears two things: edit({ why, before, after, facts }) – the
    robot on the workbench was changed ('change'), undone ('undo') or
    put there ('show'); facts = its facts (src/workshop/facts.js) – and
@@ -65,6 +70,7 @@ import { otherSide } from '../workshop/edit.js';
 import { createTape, createStopwatch, stillness, shownSeconds } from '../sim/measure.js';
 import { createTiltMeter } from '../sim/tilt.js';
 import { createJump } from '../sim/jump.js';
+import { createBrake } from '../sim/brake.js';
 import { createWeigher } from '../sim/scale.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
@@ -501,6 +507,26 @@ Object.assign(CHECKS, {
         if (done || jump.see(look) !== 'done') return;
         if (upright && !jump.upright) spoilt = true; else done = true;
       },
+    };
+  },
+
+  /**
+   * On the braking straight he let go near the line and the robot slid to a stop: result = the whole squares from where
+   * he let go to where its front stopped (src/sim/brake.js). A let-go away from the line, or pressing again while it
+   * slides, spoils the try (start again: the step begins afresh).
+   */
+  braked: () => {
+    const brake = createBrake(LAYOUT.brake.line);
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get spoilt() { return brake.state === 'spoilt'; },
+      get result() { return brake.squares; },
+      /** A new visit: no run yet. */
+      visit() { if (!done) brake.reset(); },
+      /** Done once a slide is measured. */
+      see(look) { done ||= brake.see(look) === 'measured'; },
     };
   },
 
