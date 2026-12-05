@@ -85,13 +85,15 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       lesson.begin();
     },
     /**
-     * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson's toys, its look
-     * after every physics step, and "start again" – as a new visit; or null without a lesson.
+     * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson's toys, its
+     * measuring tools, its look after every physics step, and "start again" – as a new visit; or null without a lesson.
+     * @returns {LessonWatch | null}
      */
     hall() {
       if (!lesson) return null;
       lesson.visit();
-      return { toys: lesson.record.stage.toys ?? [], see: look => lesson?.see(look), again: () => lesson?.again() };
+      const { toys = [], tools = {} } = lesson.record.stage;
+      return { toys, tools, see: look => lesson?.see(look), again: () => lesson?.again() };
     },
     /** End the lesson (stopped, or done and closed): free play again, his own robot back on the pad. */
     stop() {

@@ -80,6 +80,9 @@ const TOY = {
 // the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
 // lane between the flowers (the first try goes well – the flowers wait to the sides)
 const BED = { centre: [-2, 19.75], half: [7, 3.75], flowers: [[-4.6, -1.4], [-2.4, 1.6], [1.6, -1.6], [4.7, 1.0], [-5.8, 2.3]] };
+// the stopwatch's finish line (Skeiðklukka, src/scenes/measure.js): across the way ahead of the start pad, level with the
+// head pin (from the stopwatch's stand on its left to just short of the head pin); the stopwatch stands at its left end
+const FINISH = { z: -3, x: [-4.6, 2.6], clock: [-6.3, -3] };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -175,6 +178,9 @@ export const LAYOUT = {
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
   geysir: GEYSIR,
   tape: TAPE,                // the taped line on the floor (a lesson's crate is delivered onto it: src/learn/checks.js)
+  // the stopwatch's finish line (z, from x to x) and its stand ([x, z], with its physics box: there only while the
+  // stopwatch is out – src/scenes/testdrive.js)
+  finish: { z: FINISH.z, x: FINISH.x, clock: FINISH.clock, statics: [box([2.4, 5.2, 1.4], [FINISH.clock[0], 2.6, FINISH.clock[1]])] },
   garden: {
     centre: BED.centre, half: BED.half,
     flowers: BED.flowers.map(([x, z]) => /** @type {[number, number]} */ ([BED.centre[0] + x, BED.centre[1] + z])),

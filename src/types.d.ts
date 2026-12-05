@@ -131,6 +131,15 @@ type Learning = {
   pages: { l: string; d: string; g: string; r: string | number }[];
 };
 
+/**
+ * The measuring tools in the test hall (src/scenes/measure.js): the tape (Málband) and the stopwatch (Skeiðklukka) – how
+ * it shows its time: 'ring' (a circle that fills) or 'seconds' (whole seconds) – false / null when not there.
+ */
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null };
+
+/** What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, its look after every step, "start again". */
+type LessonWatch = { toys: LessonToy[]; tools: Tools; see: (look: HallLook) => void; again: () => void };
+
 /** Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on), or a spot in the hall. */
 type LessonToy = { kind: string; at: 'tool' | number[]; height?: number; ahead?: number };
 
@@ -143,8 +152,8 @@ type LessonStep = {
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
-  stage: { robot: string; needs?: string; toys?: LessonToy[] };
-  predict?: { choose: string[]; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
+  stage: { robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools };
+  predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
   steps: LessonStep[]; words?: string;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;
@@ -159,7 +168,7 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
-  tick: number; up: number; x: number; z: number; claw: number; ready: boolean;
+  tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean;
   toys: { kind: string; x: number; y: number; z: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
 };

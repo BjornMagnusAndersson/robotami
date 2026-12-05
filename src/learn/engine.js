@@ -14,8 +14,11 @@
         (see); the moment it is done the next step opens by itself
         (after its `after` line, when it has one).
      3. Spá: the step marked `guess` first asks the lesson's guess
-        (one tap, never wrong) – nothing else is awake until he has
-        made it; the notebook keeps it beside what happened.
+        (one tap, never wrong – or, for a lesson with `predict.flag`,
+        a flag he puts on the floor where he thinks the robot will
+        stop: 'f7' = 7 squares from the robot's front) – nothing else
+        is awake until he has made it; the notebook keeps it beside
+        what happened.
      4. Done: after the last step Hannes says the idea in words; the
         game offers the Hvers vegna card.
    What Hannes says goes through say(level, key, options) – the keys
@@ -37,16 +40,30 @@ export const RESULTS = {
   check: (_, seen) => seen.measured,
 };
 
+const FLAG = /^f\d{1,2}$/;               // a flag's guess: 'f' and the squares from the robot's front to the flag
+const NEAR = 1;                          // a flag this many squares from where the robot stopped (or nearer) was a good guess
+
 /**
- * True when guess `guess` of lesson record `record` matched what happened (`result`): the same choice, or a measured
- * result inside the guessed choice's range (predict.ranges). Also used by the notebook for its pages.
+ * True when `guess` is one he can make in a lesson's guess (`predict` of its record): one of its choices, or – for a
+ * flag on the floor – 'f' and a number of squares.
+ * @param {NonNullable<LessonRecord['predict']>} predict
+ * @param {string} guess
+ */
+export const canGuess = (predict, guess) => (predict.flag ? FLAG.test(guess) : predict.choose.includes(guess));
+
+/**
+ * True when guess `guess` of lesson record `record` matched what happened (`result`): the same choice, a measured
+ * result inside the guessed choice's range (predict.ranges), or a flag within NEAR squares of where the robot
+ * stopped. Also used by the notebook for its pages.
  * @param {LessonRecord} record
  * @param {string} guess
  * @param {string | number} result
  */
 export function guessedRight(record, guess, result) {
+  if (!guess) return false;
+  if (record.predict?.flag) return Math.abs(+guess.slice(1) - +result) <= NEAR;
   const range = record.predict?.ranges?.[guess];
-  return !!guess && (range ? +result >= range[0] && +result <= range[1] : guess === result);
+  return range ? +result >= range[0] && +result <= range[1] : guess === result;
 }
 
 /**
@@ -137,9 +154,9 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
       tell('tip', `steps.${step.say}`, { icon: step.icon ?? lesson.icon, point: step.point ?? null });
     },
 
-    /** He made his guess (one of record.predict.choose): the step it waited for opens. @param {string} choice */
+    /** He made his guess (one of record.predict.choose, or a flag 'f7'): the step it waited for opens. @param {string} choice */
     choose(choice) {
-      if (phase !== 'guess' || !record.predict.choose.includes(choice)) return;
+      if (phase !== 'guess' || !canGuess(record.predict, choice)) return;
       guess = choice;
       phase = 'step';
       onStep(false);

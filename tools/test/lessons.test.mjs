@@ -17,7 +17,9 @@ import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src
 import { EXAMPLES, lessonRobot, toolSpot, canLift } from '../../src/learn/stage.js';
 import { fromTape } from '../../src/learn/checks.js';
 import { allow, createAllow, fits, ALL, BUTTONS } from '../../src/learn/allow.js';
-import { guessedRight } from '../../src/learn/engine.js';
+import { guessedRight, canGuess } from '../../src/learn/engine.js';
+import { createTape, createStopwatch, shownSeconds } from '../../src/sim/measure.js';
+import { LAYOUT } from '../../src/scenes/hall.js';
 import { freshState, upgrade } from '../../src/core/save.js';
 import { createDiary } from '../../src/core/diary.js';
 import { dayView, weekView } from '../../src/core/report.js';
@@ -351,28 +353,109 @@ test('the notebook: a page per guess survives a save and load; damaged pages are
   for (const [l, band] of BANDS) {
     const { predict } = atBand(l, band);
     if (!predict) continue;
-    for (const c of predict.choose) assert.ok(choicePicture(predict, c).length > 20, `${l.id} band ${band}: a picture for ${c}`);
-    assert.ok(resultPicture(predict, predict.ranges ? 3 : predict.answer ?? predict.choose[0]).length > 20, `${l.id}: a picture of what happened`);
+    for (const c of predict.choose ?? ['f3', 'f12']) assert.ok(choicePicture(predict, c).length > 20, `${l.id} band ${band}: a picture for ${c}`);
+    assert.ok(resultPicture(predict, predict.ranges || predict.flag ? 3 : predict.answer ?? predict.choose[0]).length > 20, `${l.id}: a picture of what happened`);
   }
   const s5b2 = atBand(L('s5-tip'), 2);
   assert.deepEqual(['n1', 'n2', 'n3'].map(g => guessedRight(s5b2, g, 3)), [false, false, true], 'a count matches its range');
   assert.ok(guessedRight(L('s5-tip'), 'tips', 'tips') && !guessedRight(L('s5-tip'), 'stays', 'tips'));
 });
 
-test('chapter 0: each measures what really happened and keeps it with the guess; standing still or the arm never ticks', async () => {
-  const tape = setUp(L('c0-tape'));
-  await play(tape, [['drive', 1, 0, 0.6], ['drive', 0, 0, 3]]);
-  assert.equal(tape.done.result, 3, 'a short drive: 3 squares, as the meter counts them');
-  tape.hall?.leave();
-  const far = setUp(L('c0-tape'));
-  await play(far);
-  assert.ok(far.done.result >= 5 && far.done.result <= 9, `to the pins: ${far.done.result} squares`);
-  far.hall?.leave();
+/** Where the robot's front is now in a lesson's hall visit ({ x, z }). */
+const frontNow = s => ({ x: s.hall.look.look.fx, z: s.hall.look.look.fz });
+/** The whole squares between two floor spots (2 units each), as the tape counts them. */
+const squaresBetween = (a, b) => Math.floor(Math.hypot(a.x - b.x, a.z - b.z) / 2);
+
+test('chapter 0, the tape: a drive is measured from where the front stood to where it stopped; the flag guess goes with it', async () => {
+  // a drive measured: he stands a moment, drives at the pins and lets go
+  const tape = setUp(L('c0-tape'), { guess: 'f7' });
+  await play(tape, [['drive', 0, 0, 0.2]]);
+  const start = frontNow(tape);
+  await play(tape, [['drive', 1, 0, 1.2], ['drive', 0, 0, 3]]);
+  assert.ok(tape.done, 'measured once it stood still');
+  assert.equal(tape.done.result, squaresBetween(start, frontNow(tape)), 'the tape counts the whole squares from the start to where it stopped');
+  assert.ok(tape.done.result >= 5 && tape.done.result <= 8, `to the pins: ${tape.done.result} squares`);
+  assert.equal(tape.lesson.guessed, Math.abs(7 - tape.done.result) <= 1, 'a flag a square off still counts as a good guess');
+  assert.deepEqual(tape.game.state.learning.pages.at(-1), { l: 'c0-tape', d: '2026-12-04', g: 'f7', r: tape.done.result }, 'the notebook keeps the flag beside the tape');
+  tape.hall.leave();
+
+  // a nudge (less than 2 squares) is measured but doesn't end it: the next stop measures again from the start
+  const nudge = setUp(L('c0-tape'));
+  await play(nudge, [['drive', 0, 0, 0.2]]);
+  const pad = frontNow(nudge);
+  await play(nudge, [['drive', 1, 0, 0.12], ['drive', 0, 0, 2]]);
+  assert.equal(nudge.done, null, 'a nudge is not the drive');
+  await play(nudge, [['drive', 1, 0, 0.6], ['drive', 0, 0, 3]]);
+  assert.equal(nudge.done.result, squaresBetween(pad, frontNow(nudge)), 'measured from the start pad, not from the nudge');
+  nudge.hall.leave();
+
+  // a wobbly stop: he taps forward again and again (never still for a second) – measured only where it really stops
+  const wobbly = setUp(L('c0-tape'));
+  await play(wobbly, [['drive', 0, 0, 0.2]]);
+  const from = frontNow(wobbly);
+  await play(wobbly, [['drive', 1, 0, 0.5], ...Array.from({ length: 4 }, () => [['drive', 0, 0, 0.5], ['drive', 1, 0, 0.08]]).flat()]);
+  assert.equal(wobbly.done, null, 'still creeping: no measurement yet');
+  await play(wobbly, [['drive', 0, 0, 3]]);
+  assert.equal(wobbly.done.result, squaresBetween(from, frontNow(wobbly)), 'measured where it finally stood still');
+  wobbly.hall.leave();
+
+  // a restart: half way he presses "start again" – the tape starts over on the pad
+  const again = setUp(L('c0-tape'));
+  await play(again, [['drive', 0, 0, 0.2]]);
+  const home = frontNow(again);
+  await play(again, [['drive', 1, 0, 0.9], ['reset'], ['drive', 0, 0, 0.5]]);
+  assert.ok(Math.hypot(frontNow(again).x - home.x, frontNow(again).z - home.z) < 0.5, 'back on the pad');
+  assert.equal(again.done, null);
+  await play(again, [['drive', 1, 0, 0.6], ['drive', 0, 0, 3]]);
+  assert.equal(again.done.result, squaresBetween(home, frontNow(again)), 'measured from the pad after the restart');
+  assert.ok(again.done.result < tape.done.result, 'the short drive after the restart, not the long one before it');
+  again.hall.leave();
+
+  // the same drive twice measures the same (the physics and the tape count steps, never a clock)
+  const twice = [];
+  for (let i = 0; i < 2; i++) {
+    const s = setUp(L('c0-tape'));
+    await play(s, [['drive', 1, 0, 0.7], ['drive', 0, 0, 0.3], ['drive', 0, -1, 0.3], ['drive', 1, 0, 0.4], ['drive', 0, 0, 3]]);
+    twice.push(s.done);
+    s.hall.leave();
+  }
+  assert.deepEqual(twice[0], twice[1]);
+});
+
+test('chapter 0, the stopwatch: it starts as the robot moves off and stops by itself at the finish line', async () => {
   const clock = setUp(L('c0-clock'));
   await play(clock);
-  assert.equal(clock.done.result, 1, 'full speed to the pins takes about a second');
+  assert.equal(clock.done.result, 1, 'full speed to the line: about a second');
   assert.equal(clock.lesson.guessed, true, 'his guess (1 second) matched');
-  clock.hall?.leave();
+  assert.ok(clock.hall.look.look.fz <= LAYOUT.finish.z + 0.3, 'stopped as its front reached the line');
+  clock.hall.leave();
+
+  // he stops short of the line for 2 seconds, then drives on: the clock kept running
+  const pause = setUp(L('c0-clock'), { guess: 'n3' });
+  await play(pause, [['drive', 1, 0, 0.3], ['drive', 0, 0, 2], ['drive', 1, 0, 2]]);
+  assert.equal(pause.done.result, 3, 'the pause is counted');
+  assert.equal(pause.lesson.guessed, true);
+  pause.hall.leave();
+
+  // he stands short of it longer (3 s and more): the clock waits again and times the next go from where it stood
+  const wait = setUp(L('c0-clock'));
+  await play(wait, [['drive', 1, 0, 0.3], ['drive', 0, 0, 4], ['drive', 1, 0, 2]]);
+  assert.equal(wait.done.result, 1, 'timed from the second go');
+  wait.hall.leave();
+
+  // a restart half way: the clock starts again from the pad
+  const again = setUp(L('c0-clock'));
+  await play(again, [['drive', 1, 0, 0.4], ['reset'], ['drive', 0, 0, 1], ['drive', 1, 0, 2]]);
+  assert.equal(again.done.result, 1);
+  again.hall.leave();
+
+  assert.deepEqual(atBand(L('c0-clock'), 1).stage.tools, { clock: 'ring' }, 'band 1: a circle that fills');
+  assert.deepEqual(atBand(L('c0-clock'), 2).stage.tools, { clock: 'seconds' }, 'band 2: whole seconds');
+  const s = setUp(L('c0-clock'), { band: 2 });
+  assert.deepEqual(s.session.hall().tools, { clock: 'seconds' }, 'the hall is told which tools to set out');
+});
+
+test('chapter 0: standing still or moving only the arm measures nothing; the pins are counted when they settle', async () => {
   const book = setUp(L('c0-book'));
   await play(book);
   assert.ok(book.done.result >= 1 && book.done.result <= 10);
@@ -383,4 +466,49 @@ test('chapter 0: each measures what really happened and keeps it with the guess;
     assert.equal(s.done, null, `${id}: no drive, no measurement`);
     s.hall?.leave();
   }
+});
+
+test('the measuring tools on their own: the tape, the stopwatch, the flag guess', () => {
+  const look = (tick, fx, fz) => /** @type {any} */ ({ tick, fx, fz });
+  // the tape: free play measures each drive from where the last one stopped
+  const tape = createTape();
+  const events = [];
+  let tick = 0;
+  /** Move the front from z0 to z1 in `steps` steps, then stand for `rest` steps; note what the tape says. */
+  const go = (t, z0, z1, steps, rest) => {
+    for (let i = 1; i <= steps; i++) { const e = t.see(look(++tick, 0, z0 + (z1 - z0) * i / steps)); if (e) events.push(e); }
+    for (let i = 0; i < rest; i++) { const e = t.see(look(++tick, 0, z1)); if (e) events.push(e); }
+  };
+  go(tape, 10, 10, 1, 10);
+  go(tape, 10, 0.9, 60, 70);
+  assert.deepEqual(events, ['off', 'measured']);
+  assert.equal(tape.squares, 4, '9.1 units: 4 whole squares (a bit over is not a square yet)');
+  go(tape, 0.9, -5.1, 40, 70);
+  assert.equal(tape.squares, 3, 'the next drive is measured from where the last stopped');
+  go(tape, -5.1, -5.1, 1, 300);
+  assert.equal(events.length, 4, 'standing still measures nothing more');
+
+  // the stopwatch: from the go to the line, crossing either way, only between the line's ends
+  const line = { z: 0, x: [-2, 2] };
+  const watch = createStopwatch(line);
+  const run = (x, z0, z1, steps) => { const out = []; for (let i = 1; i <= steps; i++) { const e = watch.see(look(++tick, x, z0 + (z1 - z0) * i / steps)); if (e) out.push(e); } return out; };
+  run(0, 10, 10, 2);
+  assert.deepEqual(run(0, 10, -2, 120), ['go', 'stop']);
+  assert.equal(watch.steps(tick), 100 - 11, 'counted in physics steps: from the step it moved off (the 11th, 1.1 units on) to the one it reached the line (the 100th)');
+  run(0, -2, -2, 61);
+  assert.equal(watch.state, 'wait', 'stopped, then standing: ready for the next go');
+  assert.deepEqual(run(0, -2, 8, 60), ['go', 'stop'], 'crossing back counts too');
+  run(0, 8, 8, 61);
+  assert.deepEqual(run(5, 8, -8, 60), ['go'], 'beside the line is not over it');
+  assert.equal(watch.state, 'run');
+  run(5, -8, -8, 181);
+  assert.equal(watch.state, 'wait', 'standing still 3 s short of the line: it waits again');
+  assert.equal(shownSeconds(0), 0);
+  assert.deepEqual([0.4, 0.85, 1.4, 1.6, 2.49].map(shownSeconds), [1, 1, 1, 2, 2], 'whole seconds, the nearest (a begun one is at least 1)');
+
+  // the flag: a guess of squares, good when it is at most one square off
+  const record = L('c0-tape');
+  assert.ok(canGuess(record.predict, 'f7') && canGuess(record.predict, 'f12') && !canGuess(record.predict, 'n6') && !canGuess(record.predict, 'fx'));
+  assert.deepEqual([4, 5, 6, 7, 8].map(r => guessedRight(record, 'f6', r)), [false, true, true, true, false]);
+  assert.ok(!canGuess(L('c0-clock').predict, 'f3'), 'a card guess takes only its choices');
 });
