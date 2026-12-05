@@ -1,0 +1,115 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   His own programs in the lab (Tæknistofan, D-106): a row of big icon
+   blocks, run by the block runner (src/logic/run.js) on his robot on
+   the lab's square grid. Pure: no page, no 3D, no physics.
+
+   The blocks he has (the lab's first box of blocks, M3's slice):
+     forward  ⬆ "fram" – forward that many squares (1–5)
+     left     ↺ a quarter turn to the left
+     right    ↻ a quarter turn to the right
+     say      💬 a speech bubble with one of the ready lines (SAY)
+   They are saved as the runner's own blocks ({ b: 'forward', squares }
+   …), so the ids and fields are the runner's: NEVER rename one.
+
+   His program is a list of at most MOST blocks; edits make a new list
+   (the old one is never changed – the screen keeps it for undo-free
+   redraws and the save keeps the last one).
+
+   plan() works out where a program should take the robot, square by
+   square – the "map" the runner follows – so a test can check a real
+   run against it, and the lab can tell when the robot slid off its way.
+   --------------------------------------------------------------- */
+import { SQUARE } from './run.js';
+
+export const MOST = 8;                          // the most blocks in his row (they fit across an iPad held sideways)
+export const MOST_SQUARES = 5;                  // "fram" goes 1 … 5 squares (the chooser's buttons)
+/** The ready lines of the say block, in the chooser's order (their words and emoji: T.lab.say in src/text/is.js). */
+export const SAY = ['hi', 'wow', 'yay', 'love', 'haha', 'beep'];
+
+/** The blocks in his box (the palette), in its order: each one's key and the block it puts in his row. */
+export const PALETTE = [
+  { key: 'forward', make: () => ({ b: 'forward', squares: 1 }) },
+  { key: 'left', make: () => ({ b: 'turn', dir: 'left', amount: 'quarter' }) },
+  { key: 'right', make: () => ({ b: 'turn', dir: 'right', amount: 'quarter' }) },
+  { key: 'say', make: () => ({ b: 'say', line: SAY[0] }) },
+];
+
+/** Which palette key a block of his row is ('forward', 'left', 'right', 'say'), or null for one the lab doesn't have. */
+export function kindOf(block) {
+  switch (block?.b) {
+    case 'forward': return 'forward';
+    case 'turn': return block.dir === 'left' ? 'left' : 'right';
+    case 'say': return 'say';
+    default: return null;
+  }
+}
+
+/**
+ * One block as the lab keeps it, or null when it isn't one of his blocks (a damaged save, a block from a newer game):
+ * the number of squares made a whole number 1 … MOST_SQUARES, an unknown line the first one.
+ */
+function cleanBlock(d) {
+  switch (kindOf(d)) {
+    case 'forward': {
+      const n = Math.round(Number(d.squares));
+      return { b: 'forward', squares: Number.isFinite(n) ? Math.min(MOST_SQUARES, Math.max(1, n)) : 1 };
+    }
+    case 'left': case 'right': return { b: 'turn', dir: d.dir === 'left' ? 'left' : 'right', amount: 'quarter' };
+    case 'say': return { b: 'say', line: SAY.includes(d.line) ? d.line : SAY[0] };
+    default: return null;
+  }
+}
+
+/** His program from whatever was saved (anything): only blocks the lab knows, at most MOST. */
+export function cleanProgram(d) {
+  if (!Array.isArray(d)) return [];
+  return d.map(cleanBlock).filter(b => b !== null).slice(0, MOST);
+}
+
+/** The program with `block` put in at place i (0 = first; past the end = last), unless the row is full. */
+export function insert(list, i, block) {
+  if (list.length >= MOST) return list;
+  const at = Math.max(0, Math.min(list.length, i));
+  return [...list.slice(0, at), block, ...list.slice(at)];
+}
+
+/** The program with block `from` moved so it ends up at place `to` (counted in the list without it). */
+export function move(list, from, to) {
+  if (from < 0 || from >= list.length) return list;
+  const rest = list.filter((_, k) => k !== from);
+  return [...rest.slice(0, Math.max(0, Math.min(rest.length, to))), list[from], ...rest.slice(Math.max(0, Math.min(rest.length, to)))];
+}
+
+/** The program without block i. */
+export const remove = (list, i) => list.filter((_, k) => k !== i);
+
+/** The program with block i changed by `patch` (a field and its new value, e.g. { squares: 3 }), kept clean. */
+export function change(list, i, patch) {
+  if (i < 0 || i >= list.length) return list;
+  const next = cleanBlock({ ...list[i], ...patch });
+  return next ? list.map((b, k) => (k === i ? next : b)) : list;
+}
+
+/** The square (column c, row r – whole numbers, 0 = the middle square) that floor point x, z lies in. */
+export const squareOf = (x, z) => ({ c: Math.round(x / SQUARE), r: Math.round(z / SQUARE) });
+
+/**
+ * Where the program should take the robot: from `start` { x, z, heading } (heading in radians, 0 = towards +Z,
+ * growing to the left, as the runner counts it) the pose after every block that moves it, in order – the first
+ * entry is the start itself. Only the moves count; say waits where it is.
+ * @returns {{ x: number, z: number, heading: number }[]}
+ */
+export function plan(blocks, start) {
+  const poses = [{ ...start }];
+  let { x, z, heading } = start;
+  for (const block of blocks) {
+    if (block.b === 'forward') {
+      x += Math.sin(heading) * block.squares * SQUARE;
+      z += Math.cos(heading) * block.squares * SQUARE;
+    } else if (block.b === 'turn') heading += (block.dir === 'left' ? 1 : -1) * Math.PI / 2;
+    else continue;
+    poses.push({ x, z, heading });
+  }
+  return poses;
+}
