@@ -12,7 +12,7 @@ import { buildRobot } from '../../src/parts/build.js';
 import { cleanRobot } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { PARTS } from '../../src/parts/registry.js';
-import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station } from '../../src/learn/course.js';
+import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station, begun } from '../../src/learn/course.js';
 import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src/learn/progress.js';
 import { EXAMPLES, lessonRobot, toolSpot, canLift } from '../../src/learn/stage.js';
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
@@ -41,6 +41,10 @@ import { steer } from '../../src/ui/drive.js';
 import { randomRobot } from '../fuzz.mjs';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 import { setUp, hallVisit, play } from './lessonrig.mjs';
+import { WAITS, keptBack } from '../../src/rewards/gifts.js';
+import { lightAt, createCrossing } from '../../src/sim/shade.js';
+import { createPower } from '../../src/sim/power.js';
+import { addRobot } from '../../src/sim/robot.js';
 import { PALETTE, MAX_PROGRAMS } from '../../src/logic/program.js';
 import { choicePicture, resultPicture, tallyPicture } from '../../src/ui/guesses.js';
 import { pageHtml } from '../../src/ui/notebook.js';
@@ -1664,4 +1668,196 @@ test('chapter 7, the braking lesson: he guesses Earth – Mars slides further; w
   assert.ok(s.done && s.done.result === 'mars' && s.lesson.guessed, 'start again and a clean run: done – Mars further, as he guessed');
   assert.equal(s.lesson.tally[0], 2, 'the Earth try with the steer: 2 squares');
   assert.deepEqual(s.refused, []);
+});
+
+/**
+ * How fast the robot of a lesson's open hall visit goes (units a second, over the ground) while `held` is held for
+ * `seconds` – measured over the last half of that time (it has got up to speed).
+ */
+function speedOf(s, held, seconds) {
+  const { look } = s.hall.look, steps = Math.round(seconds / STEP), from = Math.round(steps / 2);
+  let at = null;
+  for (let i = 0; i < steps; i++) {
+    s.hall.step(held);
+    if (i === from) at = { x: look.x, z: look.z };
+  }
+  return Math.hypot(look.x - at.x, look.z - at.z) / ((steps - from - 1) * STEP);
+}
+
+/** The state of part n in the power model of the open hall visit (src/sim/power.js: 'ok', 'off', 'sag', 'tired' …). */
+const powerOf = (s, n) => s.hall.look.look.power.users.find(u => u.n === n)?.state;
+
+test('chapter 9, Orka, comes after the Moon and Mars on the course map: its stations go on, every lesson at band 1, its Lokaverk last, then its card; the strong packs wait for it', () => {
+  const power = CHAPTERS.find(c => c.id === 'orka'), moon = CHAPTERS.find(c => c.id === 'tunglid');
+  assert.equal(CHAPTERS.indexOf(power), CHAPTERS.indexOf(moon) + 1, 'the station after the Moon and Mars (LEARNING orders it after chapter 7 and 8)');
+  assert.deepEqual(power.lessons.map(l => l.id), ['c9-path', 'c9-hot', 'c9-many', 'c9-sun'], 'the solar cell is the Lokaverk');
+  assert.equal(power.first, moon.first + moon.lessons.length);
+  assert.equal(station('c9-path'), String(moon.first + moon.lessons.length));
+  assert.equal(rewardAfter('c9-sun'), power, 'its card follows its Lokaverk');
+  assert.ok(power.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'orka' && l.band === 1));
+  assert.ok(T.lessons.chapters.orka.name === 'Orka' && typeof T.lessons.chapters.orka.card === 'string' && typeof T.lessons.chapters.orka.title === 'string');
+  assert.deepEqual([...new Set(Object.values(WAITS))], ['orka'], 'the lightning pack, the burst block and the solar cell wait for this chapter');
+  const learning = freshLearning();
+  assert.ok(Object.keys(WAITS).every(id => keptBack([], begun(learning), id)), 'before it: out of his tray');
+  finished(learning, 'c9-path', '2026-12-06');
+  assert.ok(Object.keys(WAITS).every(id => !keptBack([], begun(learning), id)), 'its first lesson finished: all three are in his tray (the card says so honestly)');
+});
+
+test('chapter 9, the shade on its own: no light under the sail; a drive through from either side counts, out the way it came in does not; a crawl is kept', () => {
+  const shade = LAYOUT.shade, [x0, x1] = shade.x, z = (shade.z[0] + shade.z[1]) / 2;
+  assert.ok(lightAt(shade, (x0 + x1) / 2, z) === 0 && lightAt(shade, x1 + 1, z) === 1 && lightAt(shade, (x0 + x1) / 2, shade.z[1] + 1) === 1);
+  const c = createCrossing(shade);
+  const drive = (from, to, tired = false) => {
+    const seen = [];
+    for (let x = from; from < to ? x <= to : x >= to; x += Math.sign(to - from) * 0.2) seen.push(c.see(x, z, tired && lightAt(shade, x, z) === 0));
+    return seen.filter(Boolean);
+  };
+  assert.deepEqual(drive(x1 + 4, x0 - 4), ['in', 'through'], 'from the start\'s side through to the far side');
+  assert.equal(c.crawled, false, 'nothing ran tired: it went');
+  assert.deepEqual(drive(x0 - 4, (x0 + x1) / 2, true), ['in'], 'in from the other side, a crawl in there…');
+  assert.deepEqual(drive((x0 + x1) / 2, x0 - 4), [], '…and back out the way it came: no crossing');
+  c.reset();
+  assert.deepEqual(drive(x1 + 4, x0 - 4, true), ['in', 'through']);
+  assert.equal(c.crawled, true, 'a crawl under the sail is kept');
+  const check = makeCheck({ check: 'crossed', strong: true }), look = { x: 0, z, power: { users: [{ n: 1, work: 1, state: 'tired' }], sources: [], events: [] } };
+  for (let x = x1 + 2; x >= x0 - 2; x -= 0.2) check.see({ ...look, x });
+  assert.ok(check.done && check.result === 'crawls' && check.short, 'the check: a crawl through is done – and short where the step wants it to go');
+});
+
+test('chapter 9, the shade stands clear: its start, the way through and past it to the left wall are free of the hall\'s fixed things and toys; its posts stand outside the dark floor', async () => {
+  const shade = LAYOUT.shade;
+  for (const [x, z] of shade.posts) assert.ok(lightAt(shade, x, z) === 1 && (z < shade.z[0] || z > shade.z[1]), `post ${x}, ${z} outside the dark floor, beside the way`);
+  for (const t of LAYOUT.toys) assert.ok(!(t.pos[0] < shade.start.pos[0] + 3 && t.pos[0] > -25 && t.pos[2] > shade.z[0] - 1 && t.pos[2] < shade.z[1] + 1), `the ${t.kind} at ${t.pos} is not in the way`);
+  const run = await played('c9-sun', [['drive', 1, 0, 8]]);
+  assert.equal(run.lesson.index, 1, 'the solar car drives from the start through the shade and on: nothing stops it');
+});
+
+test('chapter 9, Rafmagnsleiðin: the wheels\' plug pulled out – the arm still lifts, the robot can\'t drive; plugged back in it drives. Only the wheels\' plug can be touched', async () => {
+  const s = setUp(L('c9-path'), { guess: 'allStop' });
+  await play(s, [['plug', 3, 4], ['plug', 3, 6], ['drive', 1, 0, 0.5]]);
+  assert.deepEqual(s.refused, ['plug', 'plug'], 'the arm\'s and the claw\'s plugs sleep (their rings are not shown); the arrows sleep too');
+  assert.ok(s.lesson.index === 0 && powerOf(s, 1) === 'ok');
+  await play(s, [['plug', 3, 1]]);
+  assert.ok(s.lesson.step.say === 'lift' && powerOf(s, 1) === 'off' && powerOf(s, 4) === 'ok', 'the wheels\' plug out: only the wheels have no power');
+  const { look } = s.hall.look, at = { x: look.x, z: look.z };
+  await play(s, [['drive', 1, 0, 1.5], ['drive', 1, 1, 0.5], ['drive', 0, 0, 0.5]]);
+  assert.ok(Math.hypot(look.x - at.x, look.z - at.z) < 0.3 && s.lesson.step.say === 'lift', 'he tries the arrows: it doesn\'t move');
+  await play(s, [['plug', 3, 1], ['hold', 'arm', -1, 1.5]]);
+  assert.deepEqual(s.refused.slice(2), ['plug'], 'the plug can\'t go back in before the arm has moved');
+  assert.ok(s.said.includes('lessons.c9-path.steps.still') && s.lesson.step.say === 'plug', 'the arm moved on its own wire: Hannes says so');
+  await play(s, [['reset'], ['plug', 3, 1], ['drive', 1, 0, 1.2], ['drive', 0, 0, 1]]);
+  s.hall?.leave();
+  assert.deepEqual(s.refused.slice(3), ['reset'], 'no start again in this lesson: nothing to lose');
+  assert.ok(s.done && s.done.result === 'armGoes' && !s.lesson.guessed, 'done: he guessed everything stops – a surprise, only the wheels did');
+});
+
+test('chapter 9, too much power: the lightning pack races (turbo), runs hot after 1.5 s of driving and stops to cool; short taps never heat it; the battery box dropped on it in its place drives on and on', async () => {
+  const s = setUp(L('c9-hot'), { guess: 'hot' });
+  await play(s, [['drive', 1, 0, 0.6], ['drive', 0, 0, 1], ['drive', 1, 0, 0.6], ['drive', 0, 0, 1], ['drive', 1, 0, 0.6], ['drive', 0, 0, 1]]);
+  assert.equal(s.lesson.index, 0, 'three short drives with rests: the heat falls between them – no overheating yet');
+  await play(s, [['reset']]);
+  const turbo = speedOf(s, { up: 1 }, 1.2);
+  await play(s, [['drive', 1, 0, 1.5]]);
+  assert.ok(s.said.includes('lessons.c9-hot.steps.hot') && s.lesson.step.say === 'swap', 'a long drive: it runs hot – Hannes says why, and it is off to the workshop');
+  await play(s, [['add', 'power-aa', 1, 'front'], ['swap', 3, 'power-pack'], ['wire', 3, 1], ['remove', 3]]);
+  assert.deepEqual(s.refused, ['add', 'swap', 'wire', 'remove'], 'only the battery box dropped on the lightning pack: no other socket, no other pack, no wire, no taking off');
+  const before = s.bench.robot.wires;
+  await play(s, [['swap', 3, 'power-aa']]);
+  assert.ok(s.bench.robot.parts.find(p => p.n === 3).part === 'power-aa' && JSON.stringify(s.bench.robot.wires) === JSON.stringify(before), 'the box takes the pack\'s place and its wires');
+  await play(s, [['hall']]);
+  const fine = speedOf(s, { up: 1 }, 1.2);
+  console.log(`  lightning pack: ${turbo.toFixed(1)} units/s (turbo), battery box ${fine.toFixed(1)} – then the pack stops 2 s to cool`);
+  assert.ok(turbo > fine * 1.15, 'on the lightning pack it raced');
+  await play(s, [['drive', 0, 0, 1], ['drive', 1, -0.3, 1], ['drive', 0, 0, 0.5], ['drive', 1, 0, 1.5]]);
+  s.hall?.leave();
+  assert.ok(s.done && s.lesson.guessed && s.done.result === 'hot', 'driving with let-gos adds up to 3 s without a stop: done');
+  assert.ok(!s.said.includes('lessons.c9-hot.steps.hot', s.said.indexOf('lessons.c9-hot.steps.again')), 'the box never ran hot');
+});
+
+test('chapter 9, too many at once: Hannes\'s big car gets two more Hjól – 6 bolts of its battery\'s 5 – and sags; a second battery box wired to it: full speed again', async () => {
+  const s = setUp(L('c9-many'), { guess: 'faster' });
+  await play(s, [['add', 'mover-wheel', 1, 'front'], ['add', 'mover-wheel', 1, 'top-front-left']]);
+  assert.deepEqual(s.refused, ['add'], 'only the two top corners take a Hjól');
+  assert.equal(s.lesson.step.say, 'add', 'one Hjól is not yet both');
+  await play(s, [['add', 'mover-wheel', 1, 'top-front-right'], ['hall'], ['drive', 1, 0, 1.5]]);
+  assert.ok(s.said.includes('lessons.c9-many.steps.slow') && s.lesson.step.say === 'wire', 'it sagged: Hannes says why, and gives it a second battery to wire');
+  assert.ok(s.bench.robot.parts.filter(p => p.part === 'power-aa').length === 2, 'Hannes put the second battery box on its front');
+  await play(s, [['wire', 8, 4], ['wire', 3, 8], ['hall']]);
+  assert.deepEqual(s.refused.slice(1), ['wire', 'wire', 'hall'], 'only the wire from the new battery to the car base; no Prófa before it');
+  await play(s, [['wire', 8, 1], ['hall'], ['drive', 1, 0.4, 1], ['drive', 0, 0, 0.6], ['drive', 1, 0, 2.2]]);
+  s.hall?.leave();
+  assert.ok(s.done && s.done.result === 'slower' && !s.lesson.guessed, 'done: he guessed faster – it was slower');
+});
+
+test('chapter 9, the solar cell (Lokaverk): the solar car crawls under the sail and speeds up in the light; standing in the shade it stays asleep; with a battery box wired to its wheels it drives straight through – then the chapter\'s card', async () => {
+  const s = setUp(L('c9-sun'), { guess: 'goes' });
+  await play(s, [['reset']]);
+  const light = speedOf(s, { up: 1 }, 1);
+  const { look } = s.hall.look, x = () => look.x;
+  while (x() > LAYOUT.shade.x[1] - 3) s.hall.step({ up: 1 });
+  const shaded = speedOf(s, { up: 1 }, 1);
+  assert.equal(powerOf(s, 1), 'tired', 'under the sail the solar cell gives almost nothing: the car base crawls');
+  await play(s, [['drive', 0, 0, 3]]);
+  assert.equal(powerOf(s, 1), 'tired', 'he lets go in the shade: it stays asleep – no light, no filling');
+  await play(s, [['reset']]);
+  assert.ok(s.lesson.index === 0 && x() > LAYOUT.shade.x[1], 'start again: back at the start, the same step');
+  await play(s, [['drive', 1, 0, 6]]);
+  console.log(`  the solar car: ${light.toFixed(1)} units/s in the light, ${shaded.toFixed(1)} under the sail`);
+  assert.ok(shaded < light * 0.6, 'much slower in the shade');
+  assert.equal(s.lesson.step.say, 'add', 'it crawled through: on to the workshop');
+  await play(s, [['add', 'power-aa', 1, 'top-front-left'], ['add', 'power-solar', 1, 'front'], ['add', 'power-aa', 1, 'front'], ['wire', 4, 3], ['wire', 3, 4], ['wire', 4, 1], ['hall']]);
+  assert.deepEqual(s.refused, ['add', 'add', 'wire', 'wire'], 'only a battery box on its front, only its wire to the car base');
+  await play(s, [['drive', 1, 0, 1.2], ['drive', 0, 0, 0.5], ['drive', 1, 0, 2.5]]);
+  s.hall?.leave();
+  assert.ok(s.done && s.done.result === 'crawls' && !s.lesson.guessed, 'done: with the battery it went through; his page keeps the first try – it crawled');
+  assert.equal(rewardAfter('c9-sun')?.id, 'orka', 'and the chapter\'s card comes next');
+});
+
+/**
+ * Robot `data` driven full ahead for `seconds` on an open floor with its power model (light(i): the light on step i):
+ * { speed – units a second over the last half, units – how far in all, events – [step, kind] the power model told }.
+ */
+async function flatRun(data, seconds, light = () => 1) {
+  const w = await createWorld();
+  w.addFloor(800, 800);
+  const built = buildRobot(data, () => {}), bot = addRobot(w, built, { pos: [0, 0.05, 0] }), power = createPower(built.robot), events = [];
+  bot.power(power.gains);
+  const steps = Math.round(seconds / STEP), at = [];
+  for (let i = 0; i < steps; i++) {
+    bot.drive(1, 0);
+    if (power.step(bot.work, light(i))) bot.power(power.gains);
+    events.push(...power.events.map(e => [i, e.kind]));
+    w.step();
+    bot.remember();
+    const t = bot.main.translation();
+    at.push([t.x, t.z]);
+  }
+  w.dispose();
+  const gone = (a, b) => Math.hypot(at[b][0] - at[a][0], at[b][1] - at[a][1]);
+  return { speed: gone(steps >> 1, steps - 1) / ((steps - 1 - (steps >> 1)) * STEP), units: gone(0, steps - 1), events };
+}
+
+test('chapter 9, the numbers behind the lessons (open floor, full ahead): too strong, too many, the solar cell in the light and in the shade', async () => {
+  const wired = (robot, from, to) => ({ ...robot, wires: [...robot.wires, { from, to }] });
+  const box = await flatRun(EXAMPLES.hannes(), 10), bolt = await flatRun(EXAMPLES.lightning(), 10), turbo = await flatRun(EXAMPLES.lightning(), 1.4);
+  const hot = bolt.events.filter(([, k]) => k === 'overheat').map(([i]) => +(i * STEP).toFixed(2));
+  const cooled = bolt.events.filter(([, k]) => k === 'cooled').map(([i]) => +(i * STEP).toFixed(2));
+  const four = await flatRun(EXAMPLES.bigCar(), 3), six = await flatRun(EXAMPLES.bigCarBox(), 3), two = await flatRun(wired(EXAMPLES.bigCarBox(), 8, 1), 3);
+  const solar = await flatRun(EXAMPLES.solar(), 3), shade = await flatRun(EXAMPLES.solar(), 3, () => 0);
+  const helped = await flatRun(wired(addPart(EXAMPLES.solar(), { part: 'power-aa', on: [1, 'front'] }).robot, 4, 1), 3, () => 0);
+  const empty = shade.events.find(([, k]) => k === 'empty');
+  console.log([
+    '  | robot | how | units/s | note |',
+    `  | Hannes's robot | battery box (⚡1) | ${box.speed.toFixed(1)} | ${box.units.toFixed(0)} units in 10 s |`,
+    `  | the same | lightning pack (⚡3) | ${turbo.speed.toFixed(1)} turbo | runs hot at ${hot.join(', ')} s, going again at ${cooled.join(', ')} s; ${bolt.units.toFixed(0)} units in 10 s |`,
+    `  | the big car | 4 bolts of 5 | ${four.speed.toFixed(1)} | |`,
+    `  | the same + 2 Hjól | 6 of 5 | ${six.speed.toFixed(1)} | ${(six.speed / four.speed * 100).toFixed(0)} % |`,
+    `  | + a 2nd battery wired | 5 + 1 | ${two.speed.toFixed(1)} | |`,
+    `  | the solar car | in the light | ${solar.speed.toFixed(1)} | the car base asks 2 of its 1.5 |`,
+    `  | the same | in the shade | ${shade.speed.toFixed(1)} | tired after ${((empty?.[0] ?? 0) * STEP).toFixed(2)} s |`,
+    `  | + a battery box wired | in the shade | ${helped.speed.toFixed(1)} | |`,
+  ].join('\n'));
+  assert.ok(turbo.speed > box.speed * 1.15 && hot[0] < 1.6 && bolt.units < box.units * 0.7, 'too strong: faster for a moment, runs hot after 1.5 s – and gets less far in 10 s');
+  assert.ok(six.speed < four.speed * 0.8 && Math.abs(two.speed - four.speed) < 1, 'too many: two more wheels on one battery slow it; a second battery gives the speed back');
+  assert.ok(shade.speed < solar.speed * 0.6 && empty[0] * STEP < 0.5 && helped.speed > solar.speed, 'in the shade the solar cell gives out at once; a battery carries it – faster than the sun alone');
 });

@@ -39,6 +39,10 @@
                                     the ramp hill to the left wall, a let-go
                                     line across it (its picture
                                     src/scenes/measure.js)
+     the braking straight's middle  the shade (Skugginn, only in the solar
+                                    cell's lesson: src/sim/shade.js): a dark
+                                    sail on four posts; no light under it
+                                    (its picture src/scenes/shade.js)
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -135,6 +139,13 @@ const SCALE = { at: [-19, 13], size: [7, 6], high: 0.25, dial: [-15, 9.6] };
 // speed there even on Mars – leaving room for the longest slide (Mars, about 10 units) before the wall. It crosses the
 // tilt table's place: the table is never out with it
 const BRAKE = { start: [6, 3], line: { x: -8, z: [0, 6] } };
+// the shade (Skugginn, only in the solar cell's lesson: src/sim/shade.js): a dark sail on four posts over the braking
+// straight – its lesson's robot starts where the braking lesson's does and drives through it towards the left wall. The
+// floor under the sail (x from … to, z from … to) has no light; the posts stand just outside it, `high` tall, so a robot
+// driving through the middle passes between them. 10 units long: the solar car crawls through it in about 3 s, and
+// has 10 units to stop past it before the wall. Like the let-go line, it shares its place with the tilt table, never
+// out with it
+const SHADE = { x: [-15, -5], z: [-1, 7], post: 0.6, high: 6 };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -230,6 +241,14 @@ export function courseAt(z) {
   };
 }
 
+/**
+ * The shade's corner posts: [x, z] each, half a post outside the dark floor's corners (a robot driving through the
+ * middle passes between them).
+ * @returns {[number, number][]}
+ */
+const shadePosts = () => SHADE.x.flatMap(x => SHADE.z.map(z => /** @type {[number, number]} */ ([
+  x + Math.sign(x - (SHADE.x[0] + SHADE.x[1]) / 2) * SHADE.post, z + Math.sign(z - (SHADE.z[0] + SHADE.z[1]) / 2) * SHADE.post])));
+
 /** The hall's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
   statics: staticShapes(),
@@ -271,6 +290,13 @@ export const LAYOUT = {
   // the braking straight: where its lesson's robot starts (beside the ramp hill, looking along it to the left wall) and the
   // let-go line across it (src/sim/brake.js)
   brake: { start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, line: BRAKE.line },
+  // the shade (src/sim/shade.js): where its lesson's robot starts (the braking straight's start), the dark floor under
+  // the sail (x and z from … to), its four posts ([x, z]), their height and their physics boxes (there only while the
+  // shade is out: src/scenes/testdrive.js)
+  shade: {
+    start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, x: SHADE.x, z: SHADE.z, posts: shadePosts(), high: SHADE.high,
+    statics: shadePosts().map(([x, z]) => box([SHADE.post, SHADE.high, SHADE.post], [x, SHADE.high / 2, z])),
+  },
   // the flat top of the ramp hill ([x, z] corners) and how high it is; the start pad (middle [x, z], half its width):
   // where the hall sees a robot up on the hill, or a crate pushed onto the pad (src/sim/feats.js)
   hill: { min: [RAMP.x - RAMP.width / 2, RAMP.profile[2][0]], max: [RAMP.x + RAMP.width / 2, RAMP.profile[1][0]], height: RAMP.profile[1][1] },

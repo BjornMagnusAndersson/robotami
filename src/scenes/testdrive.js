@@ -120,6 +120,12 @@
    the robot starts at the jump ramp's run-up. One tool with its own
    start is out at a time. The braking lesson's let-go line (only in
    its lesson) has the lesson's own start: the braking straight.
+   The shade (Skugginn, only in the solar cell's lesson, src/sim/shade.js)
+   lies over the braking straight: no light falls on a robot under it
+   – a solar cell's parts crawl there – and its posts are in the
+   physics world while it is out. Only the plug rings the lesson gate
+   lets him touch show (src/learn/allow.js wires: a lesson pulls one
+   plug at a time).
    The play diary (src/core/diary.js) is told of the squares driven, of
    an arm button held on with the arm as far as it goes, of every grab,
    drop and missed grab, of experiments (the Moon or Mars, the Geysir,
@@ -175,6 +181,8 @@ import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 import { createLook, standingHeight } from '../learn/look.js';
 import { stageToys, pacedCourse } from '../learn/stage.js';
+import { allow } from '../learn/allow.js';
+import { lightAt } from '../sim/shade.js';
 
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);    // how a prize that is away is drawn: at no size
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
@@ -289,9 +297,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const palms = grab.tools.map(t => built.bodies.find(b => b.key === t.palm).node);   // the drawn body each tool's fingers hang on
   const feats = createFeats({ bot, built, toys: toys.list, grab, layout: hall, step: STEP });   // what the hall sees him do (the odometer too)
   const gripAt = new Vector3(), shellPose = new Object3D();
+  // the power model: what every part gets from its sources, step by step; the robot's motors read its gains
+  const power = createPower(built.robot);
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: () => slow });   // (power, the props and the state are made below; read only in steps)
+    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: () => slow, power, light: () => state.light });   // (the props and the state are made below; read only in steps)
   /** @type {{ toys: LessonToy[], see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
@@ -303,8 +313,6 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let dropWait = 0, falling = null;                    // steps until the next drops in; the one falling now ({ body, y: where it rests })
 
   const wires = createWires(built);
-  // the power model: what every part gets from its sources, step by step; the robot's motors read its gains
-  const power = createPower(built.robot);
   const userOf = new Map(power.users.map(u => [u.n, u])), sourceOf = new Map(power.sources.map(s => [s.n, s]));
   const partOf = new Map(built.parts.map(p => [p.n, p]));
   /** Tell the robot's motors and its wired lights how well each part works on its power now. */
@@ -356,6 +364,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let kit = /** @type {Tools} */ ({});                 // the tools he has for free play
   let course = hall.finish;                            // the stopwatch's course and line this visit (a lesson may lay its own: pacedCourse)
   let stand = null;                                    // the stopwatch's stand in the physics world while it is out (at `standsAt`)
+  let sail = null;                                     // the shade's posts in the physics world while it is out
   let standsAt = null;
   /** @type {ReturnType<typeof addTable> | null} */
   let table = null;                                    // the tilt table in the physics world while it is out
@@ -369,7 +378,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /**
    * The stopwatch's stand is solid while the stopwatch is out, at this visit's line (its fixed shape added to the world,
    * moved or taken away); the tilt table, the drop tower and the scale are in the world while they are out (the table's
-   * and the tower's buttons show).
+   * and the tower's buttons show), and so are the shade's posts.
    */
   function standing() {
     const want = tools.isOut('clock') ? course : null;
@@ -384,6 +393,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (dropping && !tower) tower = addDropTower(w, hall.drop);
     if (!dropping && tower) { tower.remove(); tower = null; }
     ui.dropping(dropping);
+    const shading = tools.isOut('shade');
+    if (shading && !sail) sail = w.addStatics(hall.shade.statics);
+    if (!shading && sail) { w.remove(sail); sail = null; }
     const weighing = tools.isOut('scale');
     if (weighing && !scale) scale = addScale(w, hall.scale);
     if (!weighing && scale) { scale.remove(); scale = null; }
@@ -518,6 +530,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     lean: 0, movedAt: -Infinity,                      // steps the robot has leaned far over in a row (lean.js); the last step its wheels or boosters were driven
     heavyAt: -Infinity, then: [], whyAt: Infinity,    // when Hannes last said "too heavy" or "it leans"; the lines he says next (its why …: { key, …options }), the first at step whyAt
     faint: 0, shine: 1,                               // steps a part has worked badly on its power; how bright the robot's lights are (0–1)
+    light: 1,                                         // how much light falls on the robot this step (0 in the shade: src/sim/shade.js)
     glows: 0,                                         // hot parts glowing in the last frame
     cutAt: -Infinity, mowIdle: 0, snipAt: -Infinity,  // the last step a tuft was cut; steps a mower over the bed has cut nothing; the last snip sound
   };
@@ -649,7 +662,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     boost(jets);
     if (input.horn && !state.honking && gadgets.horns) { gadgets.honk(); feel('honk'); feats.note('honk'); }
     state.honking = !!input.horn;
-    if (power.step(bot.work)) regain();                // (the hall is lit everywhere: a solar cell always fills)
+    const at = bot.main.translation();                 // the hall is lit everywhere but in the shade (its lesson): a solar cell fills only in the light
+    state.light = tools.isOut('shade') ? lightAt(hall.shade, at.x, at.z) : 1;
+    if (power.step(bot.work, state.light)) regain();
     table?.step(input.tilt);
     w.step();
     landed = tower?.step(!!input.drop) ?? null;
@@ -1067,8 +1082,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (tell && key !== 'earth') diary.tried(key);
   }
 
+  /**
+   * True when plug ring i is awake: the plugs are, and the lesson gate lets him touch one of its wires (allow.wire – in
+   * free play any; in a lesson only the step's own: its other rings are not shown).
+   */
+  const plugAwake = i => allow.button('plugs') && plugs[i].wires.some(k => allow.wire(built.robot.wires[k].from, built.robot.wires[k].to));
+
   /** Tap on plug ring i: pull plug i out, or push it back in (a side of wheels: one plug, every wheel of it stops). */
   function togglePlug(i) {
+    if (!plugAwake(i)) return;
     const on = !wires.plugged(i);
     wires.plug(i, on);
     repower();
@@ -1184,7 +1206,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     heat();
     if (state.dancing) ui.block(runner.block);
     ui.air(boosters.level);
-    for (let i = 0; i < plugs.length; i++) ui.placePlug(i, toScreen(wires.plugPoint(i, plugAt), spot), wires.plugged(i));
+    for (let i = 0; i < plugs.length; i++) ui.placePlug(i, plugAwake(i) ? toScreen(wires.plugPoint(i, plugAt), spot) : null, wires.plugged(i));
     hum.set(bot.wheelSpeed());
   }
   frame(0);

@@ -17,6 +17,7 @@ import { KEILUHOLLIN } from './lessons/keiluhollin.js';
 import { FORRITIN } from './lessons/forritin.js';
 import { GRUNNUR } from './lessons/grunnur.js';
 import { TUNGLID } from './lessons/tunglid.js';
+import { ORKA } from './lessons/orka.js';
 import { CHECKS } from './checks.js';
 import { EXAMPLES } from './stage.js';
 import { RESULTS, FLAG } from './engine.js';
@@ -40,6 +41,7 @@ export const CHAPTERS = [
   { id: 'forritin', icon: 'blocks', tracks: ['C', 'M'], letter: '', lessons: FORRITIN, card: true },
   { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', lessons: GRUNNUR, card: true },
   { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', lessons: TUNGLID, card: true },
+  { id: 'orka', icon: 'bolt', tracks: ['E', 'P', 'M'], letter: '', lessons: ORKA, card: true },
 ].map((c, i, list) => ({
   ...c, first: 1 + list.slice(0, i).filter(b => b.letter === c.letter).reduce((n, b) => n + b.lessons.length, 0),
 }));
@@ -48,7 +50,7 @@ export const CAP = 4;                    // the highest band a lesson climbs to 
 const PLACES = ['build', 'wires', 'hall', 'lab'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
-  'literal', 'steps', 'line', 'quarters', 'pattern', 'bug'];   // the Hvers vegna card's drawings (src/ui/course.js)
+  'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'path', 'hot', 'share', 'sun'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** The number on lesson `id`'s station on the course map: its chapter's letter and its number ('S2', '9'). @param {string} id */
 export function station(id) {

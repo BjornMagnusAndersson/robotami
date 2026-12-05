@@ -4,7 +4,8 @@
    step is done – always from real game state, never from a button he
    presses. A step's `done` names a check and its numbers (data):
    in the workshop (every change of the robot on the workbench)
-     { check: 'added', part }                        a change put a part `part` on
+     { check: 'added', part, total }                 a change put a part `part` on (total: and now it has
+                                                     at least that many of them)
      { check: 'removed', part }                      a change took a part `part` off
      { check: 'undone' }                             an undo brought a part back
      { check: 'pair' }                               a part with its mirror twin on the other side (Spegla)
@@ -51,6 +52,22 @@
                                                      go to where its front stopped); a let-go away from the line,
                                                      or a drive button pressed again while it slides, spoils the
                                                      try
+   in the test hall, its power (src/sim/power.js, as the look has it)
+     { check: 'live', part, on }                     part `part` has a plugged-in wire from a power
+                                                     source (on: true) – or none (on: false: its plug
+                                                     pulled out)
+     { check: 'power', state, ticks }                a part that works ran in power state `state`
+                                                     ('sag', 'tired', 'hot', 'weak') for `ticks` steps
+                                                     in a row
+     { check: 'event', kind }                        the power model reported `kind` ('overheat': a
+                                                     part ran hot, 'trip': a fuse rested, 'empty')
+     { check: 'smooth', seconds }                    the robot drove (a drive button held) for `seconds`
+                                                     in a row with every working part fine on its
+                                                     power ('ok': no sag, not too strong, not tired)
+     { check: 'crossed', strong }                    the robot drove through the shade and out the far
+                                                     side (src/sim/shade.js); result: 'goes' (no part
+                                                     ran tired under it) or 'crawls'; strong: a
+                                                     crawl is short
    in the lab (Tæknistofan: a look after every physics step – each is
    done when a run of his row ends by itself, not when ■ stops it)
      { check: 'ran', to }                            result: where it went – 'crate' (it pushed a crate
@@ -92,6 +109,7 @@ import { createJump } from '../sim/jump.js';
 import { createBrake } from '../sim/brake.js';
 import { createWeigher } from '../sim/scale.js';
 import { kindOf } from '../logic/program.js';
+import { createCrossing } from '../sim/shade.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
@@ -152,14 +170,14 @@ function spans() {
 
 /** The checks by name: each makes a fresh check from its numbers (see the top of this file). */
 export const CHECKS = {
-  /** A change put a part `part` on. */
-  added: ({ part }) => {
+  /** A change put a part `part` on – and, with `total`, the robot has at least that many of them now. */
+  added: ({ part, total = 0 }) => {
     let done = false;
     return {
       ...quiet(),
       get done() { return done; },
-      /** Done when a change brings a part of that kind that wasn't there. */
-      edit({ why, before, after }) { done ||= why === 'change' && count(after, part) > count(before, part); },
+      /** Done when a change brings a part of that kind that wasn't there (enough of them, with a total). */
+      edit({ why, before, after }) { done ||= why === 'change' && count(after, part) > count(before, part) && count(after, part) >= total; },
     };
   },
 
@@ -582,6 +600,87 @@ Object.assign(CHECKS, {
   restarted: () => {
     let done = false;
     return { ...quiet(), get done() { return done; }, /** "Start again": done. */ again() { done = true; } };
+  },
+});
+
+/** True when a working part of the robot (one that works now) runs in power state `state`. @param {HallLook} look @param {string} state */
+const working = (look, state) => look.power.users.some(u => u.work > 0 && u.state === state);
+
+Object.assign(CHECKS, {
+  /** Part `part` has a plugged-in wire from a power source (on) – or has none: its plug was pulled out (on: false). */
+  live: ({ part, on = true }) => {
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      /** Done when the part's wire is in (or out) as asked. */
+      see(look) { done ||= look.power.users.some(u => u.n === part && (u.state !== 'off') === on); },
+    };
+  },
+
+  /** A working part ran in power state `state` for `ticks` steps in a row (½ s: what Hannes waits before he says "sag"). */
+  power: ({ state, ticks = 30 }) => {
+    let steps = 0, done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      /** A new visit: nothing seen yet. */
+      visit() { steps = 0; },
+      /** Count the steps in a row a working part runs so. */
+      see(look) {
+        steps = working(look, state) ? steps + 1 : 0;
+        done ||= steps >= ticks;
+      },
+    };
+  },
+
+  /** The power model reported `kind` on a step ('overheat', 'trip', 'empty'). */
+  event: ({ kind }) => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** Done once it happens. */ see(look) { done ||= look.power.events.some(e => e.kind === kind); } };
+  },
+
+  /**
+   * The robot drove for `seconds` in a row (a drive button held) with every working part fine on its power ('ok').
+   * Letting go only pauses the count; a part working badly (sag, too strong, tired, resting) starts it again.
+   */
+  smooth: ({ seconds = 3 }) => {
+    let steps = 0, done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      /** A new visit: the count starts again. */
+      visit() { steps = 0; },
+      /** Count the driven steps with every working part fine. */
+      see(look) {
+        if (look.power.users.some(u => u.work > 0 && u.state !== 'ok')) steps = 0;
+        else if (look.going) steps++;
+        done ||= steps * STEP >= seconds;
+      },
+    };
+  },
+
+  /**
+   * The robot drove through the shade and out the far side: result 'goes' when no working part ran tired under it, else
+   * 'crawls' – with `strong`, a crawl is short (src/learn/engine.js sends him back to make it go).
+   */
+  crossed: ({ strong = false }) => {
+    const crossing = createCrossing(LAYOUT.shade);
+    let done = false, result = '';
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return result; },
+      get short() { return strong && result === 'crawls'; },
+      /** A new visit: nothing seen yet. */
+      visit() { if (!done) crossing.reset(); },
+      /** Done on the step it comes out on the far side. */
+      see(look) {
+        if (done || crossing.see(look.x, look.z, working(look, 'tired')) !== 'through') return;
+        result = crossing.crawled ? 'crawls' : 'goes';
+        done = true;
+      },
+    };
   },
 });
 

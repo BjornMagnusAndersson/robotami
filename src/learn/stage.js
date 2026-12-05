@@ -58,6 +58,25 @@ function tower(id, wide) {
   };
 }
 
+/**
+ * Hannes's big car (chapter 9, too many at once): the car base with Heili on top, a battery box on its back and two
+ * Stórhjól on its side sockets, all wired to the battery (2 + 1 + 1 = 4 bolts of its 5). `more`: with the two Hjól he
+ * puts on its top front corners (6 bolts: it sags) and a second battery box on its front – not wired yet.
+ * @param {string} id
+ * @param {boolean} more
+ * @returns {SavedRobot}
+ */
+function bigCar(id, more) {
+  /** A part numbered n of kind `part` on socket `socket` of the car base. @returns {SavedPart} */
+  const put = (n, part, socket) => ({ n, part, on: [1, socket], turn: 0 });
+  const parts = [
+    { n: 1, part: 'chassis-car3', paint: { main: 'ruby', metal: 'chrome', stripe: { pattern: 'twin', color: 'pearl' } } },
+    put(2, 'brain', 'top'), put(3, 'power-aa', 'back'), put(4, 'mover-wheel-big', 'left'), put(5, 'mover-wheel-big', 'right'),
+  ];
+  if (more) parts.push(put(6, 'mover-wheel', 'top-front-left'), put(7, 'mover-wheel', 'top-front-right'), put(8, 'power-aa', 'front'));
+  return { id: `lesson-${id}`, v: 1, name: '', parts, wires: [1, 4, 5].map(to => ({ from: 3, to })) };   // (a side's Y-cable feeds its top Hjól too)
+}
+
 /** A copy of the starter robot changed by fn(data), under a lesson robot's id (never saved: lent, see the top). */
 function fromStarter(id, fn) {
   const data = starterRobot();
@@ -85,6 +104,27 @@ export const EXAMPLES = {
   /** Chapter 2: Hannes's own little robot for the lab – the starter in his colours (it does exactly what the blocks say). */
   hannes: () => fromStarter('hannes', d => {
     for (const p of d.parts) if (p.paint) p.paint = { ...p.paint, main: p.part === 'servo-disk' ? 'onyx' : p.part === 'power-aa' ? 'citrine' : 'aquamarine' };
+  }),
+  /** Chapter 9: Hannes's robot with a lightning pack (⚡3) in its battery box's place – far too strong for its ⚡1 parts. */
+  lightning: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-lightning';
+    Object.assign(d.parts[2], { part: 'power-lightning', paint: { main: 'amethyst', metal: 'gunmetal', stripe: null } });
+    return d;
+  },
+  /** Chapter 9: Hannes's big car – the car base with two Stórhjól on its sides, all on one battery box (4 bolts of its 5). */
+  bigCar: () => bigCar('big-car', false),
+  /** Chapter 9: the big car with two more Hjól on its top front corners (6 of its 5: it sags) and a second battery box on its front, not wired yet. */
+  bigCarBox: () => bigCar('big-car-box', true),
+  /** Chapter 9: Hannes's solar car – the car base and Heili on a solar cell, nothing else. */
+  solar: () => ({
+    id: 'lesson-solar', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: { main: 'citrine', metal: 'steel', stripe: { pattern: 'racing', color: 'onyx' } } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'citrine', metal: 'steel', stripe: null } },
+      { n: 3, part: 'power-solar', on: [1, 'back'], turn: 0 },
+    ],
+    wires: [{ from: 3, to: 1 }],
   }),
   /** S2: the starter without its claw, its arm on the servo's top ring – it pokes straight out and only twists round itself. */
   diskArm: () => fromStarter('disk-arm', d => {
