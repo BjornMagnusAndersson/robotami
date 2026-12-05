@@ -197,9 +197,68 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-legs .w-tri { opacity: .35; }
 :is(.w-low, .w-wide) .w-tipper { transform-origin: 38px 86px; animation: w-down 4s ease-in infinite; }
 @keyframes w-down { 0%, 25% { transform: rotate(0); } 45%, 85% { transform: rotate(-64deg); } 100% { transform: rotate(0); } }
+.w-final .w-table { transform-origin: 176px 108px; animation: w-steep 5s ease-in-out infinite; }
+@keyframes w-steep { 0%, 30% { transform: rotate(0); } 65%, 92% { transform: rotate(40deg); } 100% { transform: rotate(0); } }
+.w-final .w-load { animation: w-sink 5s ease-in-out infinite; }
+@keyframes w-sink { 0%, 8% { transform: translate(0, 0); } 24%, 94% { transform: translate(-6px, 46px); } 100% { transform: translate(0, 0); } }
+.w-final .w-star { transform-box: fill-box; transform-origin: 50% 50%; animation: w-won 5s ease-in-out infinite; }
+@keyframes w-won { 0%, 66% { transform: scale(.2); opacity: 0; } 74%, 92% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(.2); opacity: 0; } }
 .w-weird .w-go { animation: w-go 4s ease-in-out infinite; }
 .w-weird .w-p1 { animation-delay: .3s; } .w-weird .w-p2 { animation-delay: .6s; }
 @keyframes w-go { 0%, 10% { transform: translateX(0); } 60%, 90% { transform: translateX(56px); } 100% { transform: translateX(0); } }
+/* the Moon and Mars's drawings (chapter 7) */
+.w-galileo .w-ball { animation: w-plunge 2.8s cubic-bezier(.5, 0, 1, .5) infinite; }
+@keyframes w-plunge { 0%, 15% { transform: translateY(0); } 50%, 85% { transform: translateY(83px); } 100% { transform: translateY(0); } }
+.w-worlds .w-ball { animation: w-onto 3.6s cubic-bezier(.5, 0, 1, .5) infinite; }
+.w-worlds .w-p1 { animation-name: w-onto-slow; } .w-worlds .w-p2 { animation-name: w-onto-mid; }
+@keyframes w-onto { 0%, 10% { transform: translateY(0); } 30%, 90% { transform: translateY(64px); } 100% { transform: translateY(0); } }
+@keyframes w-onto-mid { 0%, 10% { transform: translateY(0); } 48%, 90% { transform: translateY(64px); } 100% { transform: translateY(0); } }
+@keyframes w-onto-slow { 0%, 10% { transform: translateY(0); } 75%, 90% { transform: translateY(64px); } 100% { transform: translateY(0); } }
+.w-scale .w-pull { transform-origin: 64px 100px; animation: w-shrink 4s ease-in-out infinite; }
+@keyframes w-shrink { 0%, 20% { transform: scaleY(1); } 50%, 85% { transform: scaleY(.2); } 100% { transform: scaleY(1); } }
+.w-scale .w-needle { transform-origin: 152px 54px; animation: w-swing-down 4s ease-in-out infinite; }
+@keyframes w-swing-down { 0%, 20% { transform: rotate(50deg); } 50%, 85% { transform: rotate(-60deg); } 100% { transform: rotate(50deg); } }
+.w-arcs .w-fly { stroke-dasharray: 260; stroke-dashoffset: 260; animation: w-draw 4s ease-out infinite; }
+.w-arcs .w-p1 { animation-delay: .8s; }
+@keyframes w-draw { 0%, 5% { stroke-dashoffset: 260; } 45%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 260; } }
+.w-brake .w-slide { animation: w-slide-earth 4.4s cubic-bezier(.25, .75, .45, 1) infinite; }
+.w-brake .w-p1 { animation-name: w-slide-mars; }
+.w-brake .w-p2 { animation-name: w-slide-moon; animation-timing-function: cubic-bezier(.3, .5, .75, 1); }
+@keyframes w-slide-earth { 0%, 10% { transform: translateX(0); } 30%, 90% { transform: translateX(24px); } 100% { transform: translateX(0); } }
+@keyframes w-slide-mars { 0%, 10% { transform: translateX(0); } 48%, 90% { transform: translateX(60px); } 100% { transform: translateX(0); } }
+@keyframes w-slide-moon { 0%, 10% { transform: translateX(0); } 62%, 90% { transform: translateX(106px); } 100% { transform: translateX(0); } }
+.w-brake .w-tape { opacity: 0; animation: w-taped 4.4s ease-out infinite; }
+@keyframes w-taped { 0%, 62% { opacity: 0; } 68%, 90% { opacity: 1; } 100% { opacity: 0; } }
+.w-steady .w-flip { transform-origin: 46px 44px; animation: w-flip 4s ease-in infinite; }
+@keyframes w-flip { 0%, 10% { transform: translateY(0) rotate(0); } 50% { transform: translateY(40px) rotate(120deg); } 60%, 90% { transform: translateY(46px) rotate(180deg); } 100% { transform: translateY(0) rotate(0); } }
+.w-steady .w-land { animation: w-land 4s ease-in infinite; }
+@keyframes w-land { 0%, 10% { transform: translateY(0); } 50%, 90% { transform: translateY(49px); } 100% { transform: translateY(0); } }
+
+/* chapter 2's drawings: blocks and squares light one after another (w-p0 … w-p4) as the robot goes; hops on the number
+   line; a turn filled a quarter at a time; a pattern coming in block by block; a trail that runs past the plan */
+:is(.w-literal, .w-steps, .w-quarters) :is(.w-blk, .w-sq) { animation: w-lit 5s steps(1) infinite; }
+:is(.w-literal, .w-steps, .w-quarters, .w-line, .w-pattern) .w-p1 { animation-delay: .6s; }
+:is(.w-literal, .w-steps, .w-quarters, .w-pattern) .w-p2 { animation-delay: 1.2s; }
+:is(.w-literal, .w-steps, .w-quarters, .w-pattern) .w-p3 { animation-delay: 1.8s; }
+:is(.w-literal, .w-steps) .w-p4 { animation-delay: 2.4s; }
+.w-steps .w-bot { animation: w-four 5s steps(1) infinite; }
+@keyframes w-four { 0% { transform: translateX(0); } 12% { transform: translateX(34px); } 24% { transform: translateX(68px); } 36% { transform: translateX(102px); } 48%, 85% { transform: translateX(136px); } 100% { transform: translateX(0); } }
+.w-line .w-hop { stroke-width: 5; stroke-dasharray: 130; animation: w-hopline 4s ease-in-out infinite; }
+.w-line .w-p1 { animation-delay: 1s; }
+@keyframes w-hopline { 0%, 5% { stroke-dashoffset: 130; } 30%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 130; } }
+.w-line .num { fill: var(--text); stroke: none; font: 700 16px var(--title); text-anchor: middle; }
+.w-quarters .w-turn { transform-origin: 100px 60px; animation: w-quarter 5s steps(1) infinite; }
+@keyframes w-quarter { 0% { transform: rotate(0); } 12% { transform: rotate(90deg); } 24% { transform: rotate(180deg); } 36% { transform: rotate(270deg); } 48%, 85% { transform: rotate(360deg); } 100% { transform: rotate(0); } }
+.w-pattern .w-in { opacity: 0; animation: w-weigh 4s ease-out infinite; }
+.w-bug .w-trail { stroke-dasharray: 260; animation: w-draw 4s ease-in-out infinite; }
+.w-bug .w-bang { opacity: 0; animation: w-broke 4s ease-in-out infinite; }
+
+/* the chapter's card after its Lokaverk: a gold medal with the chapter's icon, sparks around it */
+.w-medal .w-ring { stroke-width: 7; }
+.w-medal .w-spark { transform-box: fill-box; transform-origin: 50% 50%; animation: w-spark 2.4s ease-in-out infinite; }
+.w-medal .w-p1 { animation-delay: .4s; } .w-medal .w-p2 { animation-delay: .8s; }
+@keyframes w-spark { 0%, 100% { transform: scale(.6); opacity: .4; } 50% { transform: scale(1.15); opacity: 1; } }
+.l-why .l-chapter { font: 700 44px var(--title); color: var(--gold); }
 
 /* The notebook (ui/notebook.js): over the map, the same size; its pages in a grid of cards */
 #notebook {

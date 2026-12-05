@@ -22,9 +22,10 @@ import { SQUARE } from '../logic/run.js';
  * middle is under `floor` lies on the floor (it is 2 high); the robot stands while its top points up at least
  * `upright`; it is up on the hill when it stands at least `hill` of the hill's height higher than at the start, and
  * `inside` units within the edges of its top; a held toy `lifted` units over where it stands has been lifted; a crate
- * on the pad has its middle `inside` within the pad's edges.
+ * on the pad has its middle `inside` within the pad's edges; the robot came to the pins when its middle was within `deck`
+ * units of a pin still standing straight (`straight`) – then a strike isn't a ball's.
  */
-export const FEATS = { lying: 0.5, floor: 1.5, upright: 0.7, hill: 0.75, inside: 0.5, lifted: 1 };
+export const FEATS = { lying: 0.5, floor: 1.5, upright: 0.7, hill: 0.75, inside: 0.5, lifted: 1, deck: 3, straight: 0.97 };
 
 /** How much a body's top points up (1 = upright, 0 = on its side, below 0 = upside down). */
 const upness = body => { const r = body.rotation(); return 1 - 2 * (r.x * r.x + r.z * r.z); };
@@ -53,6 +54,7 @@ export function createFeats({ bot, built, toys, grab = null, layout, step: STEP 
   let planet = 'earth', from = 0;                   // the world it drives on now, and `driven` when it came there
   let blew = 0, boosted = 0;                        // steps a bubble blower had power; steps the boosters blew
   let carry = -1, carryFrom = { x: 0, z: 0 }, carried = 0, lifted = false;   // the toy held now, where it was caught, the most squares a toy was carried; a pin was lifted
+  let came = false;                                 // the robot came to the pins while one still stood (since they last all stood)
 
   /** Start counting again from where the robot stands now (it was put back on the start pad). */
   function reset() {
@@ -94,6 +96,9 @@ export function createFeats({ bot, built, toys, grab = null, layout, step: STEP 
         turned += Math.atan2(Math.sin(h - faced), Math.cos(h - faced));
         faced = h;
       } else faced = heading(main);
+      const standing = pins.filter(t => upness(t.body) >= FEATS.straight);
+      if (standing.length === pins.length) came = false;                  // a fresh rack (tidied, or start again)
+      else came ||= standing.some(({ body }) => { const t = body.translation(); return Math.hypot(t.x - p.x, t.z - p.z) < FEATS.deck; });
       if (blowers.some(n => !gains || gains.get(n) > 0)) blew++;
       if (boosting) boosted++;
       const held = holding();
@@ -147,6 +152,8 @@ export function createFeats({ bot, built, toys, grab = null, layout, step: STEP 
     },
     /** How many pins lie down. */
     get pinsDown() { return pins.filter(t => upness(t.body) < FEATS.lying).length; },
+    /** True while every pin lies down and the robot never came to them: a ball (or a chain) knocked them all – a strike. */
+    get strike() { return pins.length > 0 && !came && pins.every(t => upness(t.body) < FEATS.lying); },
     /** How many dominoes lie down. */
     get dominoesDown() { return dominoes.filter(t => upness(t.body) < FEATS.lying).length; },
     /** How many dominoes there are. */

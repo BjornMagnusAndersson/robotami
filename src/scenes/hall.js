@@ -26,6 +26,19 @@
                                     src/scenes/tilt.js), hinged on its side
                                     towards the pad: a robot tips off it onto
                                     the open floor
+     front left corner              the scale (Vogin, only while it is out:
+                                    src/sim/scale.js, its picture
+                                    src/scenes/scale.js), its dial towards
+                                    the pad
+     left wall, past the Geysir     the drop tower (Fallturn, only while it is
+                                    out: src/sim/drop.js, its picture
+                                    src/scenes/drop.js), its two tubes facing
+                                    the hall
+     ahead of the pad, across the hall  the braking straight (Hemlunin, only in
+                                    its lesson: src/sim/brake.js): from beside
+                                    the ramp hill to the left wall, a let-go
+                                    line across it (its picture
+                                    src/scenes/measure.js)
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -43,6 +56,7 @@ import {
 import { roundBox, ball, merged } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { createToyLooks, createGoal, createGeysirPad } from './hall-toys.js';
+import { createBurst } from '../gfx/burst.js';
 import { createOverload } from '../gfx/overload.js';
 import { createGardenLooks } from './garden.js';
 import { createGarden } from '../sim/garden.js';
@@ -67,7 +81,7 @@ const LANE = { x: 3.5, half: 3.5, from: 5, to: -10.5 };   // the bowling lane: m
 const PINS = { head: [LANE.x, -3], gap: 1.9, rows: 4, height: 3 };   // ten pins in a triangle; gap = from pin to pin
 const GOAL = { x: -10, line: -21, half: 4, height: 4, depth: 3.5, bar: 0.4 };   // the goal's mouth on z = line, the net behind it
 const BALL = [GOAL.x, -17.5];                        // the ball's spot, in front of the goal
-const BOWL = [LANE.x, LANE.from - 1.5];              // the heavy bowling ball's spot (once he has it): at the near end of the lane
+const BOWL = [LANE.x, LANE.from + 3.5];              // the heavy bowling ball's spot (once he has it): beside the pad's front, at the lane's mouth (clear of the braking straight)
 const GEYSIR = { centre: [-22, -6], r: 2.2 };        // the Geysir pad by the left wall
 const DOMINOES = { centre: [12.5, 19.5], r: 4.5, from: -Math.PI / 2, to: Math.PI, count: 14 };   // a hook: ¾ of a circle
 const CRATES = [                                   // crates: [x, y, z, gem colour], 2 units each way; the first four are a tower
@@ -98,17 +112,29 @@ const TOY = {
 // the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
 // lane between the flowers (the first try goes well – the flowers wait to the sides)
 const BED = { centre: [-2, 19.75], half: [7, 3.75], flowers: [[-4.6, -1.4], [-2.4, 1.6], [1.6, -1.6], [4.7, 1.0], [-5.8, 2.3]] };
-// the stopwatch's course (Skeiðklukka, src/scenes/measure.js): its own start spot beside the pad (clear of the crate
-// tower; far enough from the back wall for the camera to stand behind it and see the whole course), straight on over
-// the taped loop to the finish line past the far side of it – about two
-// seconds for the starter robot at full speed (the way ahead of the pad is only a second long: the pins are in the way).
-// The stopwatch stands at the line's right end (the camera looks from the right: Hannes's message is top left), past
-// the end of the bowling lane; the ball and the goal further on.
-const FINISH = { z: -15, x: [-10.6, -1.4], clock: [0.3, -15], start: [-6, 8] };
+// the stopwatch's course (Skeiðklukka, src/scenes/measure.js): its own start spot left of the pad (clear of the crate
+// tower and the garden bed behind it), straight on over the taped loop to the finish line – about two seconds for the
+// starter robot at full speed at z −15 (the way ahead of the pad is only a second long: the pins are in the way). A
+// lesson may lay the line anywhere from `near` to `far` (courseAt): `far` is the last spot before the ball and the goal
+// mouth (a robot crossing it bumps into them after the line), the stopwatch's stand there clear of the crate by the back
+// wall. The stopwatch stands at the line's right end (the camera looks from the right: Hannes's message is top left).
+const FINISH = { z: -15, x: [-10.6, -1.4], clock: -0.2, start: [-6, 12], near: 4, far: -19.5 };
 // the tilt table (Hallaborð): its hinge – the middle of its low edge, on the floor – the plate reaching from there to the
 // far edge by the left wall (width, along −X) and along the hinge (depth), how thick, and its stop lip ([w, h]) along
 // the hinge; clear of the taped loop (it ends at z −1) and the crate tower
 const TABLE = { hinge: [-13, 4], width: 11, depth: 9, thick: 0.5, lip: [0.5, 0.7] };
+// the drop tower (Fallturn): the middle of its base by the left wall, between the Geysir and the goal; from one ball's
+// tube to the other's (along Z); the base [w, h, d]; where a robot starts in front of it, facing it (−X)
+const TOWER = { at: [-22, -14], lanes: 3, base: [4, 0.4, 7], start: [-14, -14] };
+// the scale (Vogin): the plate's middle in the front left corner (between the tilt table's place and the crate by the
+// wall, left of the crate tower), its size (a wide robot fits), its top over the floor; the dial on a post off its
+// front right corner, towards the camera
+const SCALE = { at: [-19, 13], size: [7, 6], high: 0.25, dial: [-15, 9.6] };
+// the braking straight (Hemlunin): the robot's start beside the ramp hill's side, looking at the left wall (−X), between
+// the start pad and the taped loop; the let-go line across its way (x, from z to z) 12 units on – the starter is at full
+// speed there even on Mars – leaving room for the longest slide (Mars, about 10 units) before the wall. It crosses the
+// tilt table's place: the table is never out with it
+const BRAKE = { start: [6, 3], line: { x: -8, z: [0, 6] } };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -190,6 +216,20 @@ function dominoes() {
   });
 }
 
+/**
+ * The stopwatch's course with its finish line across the hall at `z`: { z, x: [from, to] – the line's ends, clock: [x, z]
+ * – the stopwatch's stand at its right end, statics – the stand's physics box (there only while the stopwatch is out:
+ * src/scenes/testdrive.js), start – where the robot starts while the stopwatch is out, near – a line lies at least this
+ * far (units) ahead of the robot's front, far – and no further on than this z }.
+ * @param {number} z
+ */
+export function courseAt(z) {
+  return {
+    z, x: FINISH.x, clock: [FINISH.clock, z], statics: [box([2.4, 5.2, 1.4], [FINISH.clock, 2.6, z])],
+    start: { pos: [FINISH.start[0], 0, FINISH.start[1]], yaw: Math.PI }, near: FINISH.near, far: FINISH.far,
+  };
+}
+
 /** The hall's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
   statics: staticShapes(),
@@ -205,12 +245,8 @@ export const LAYOUT = {
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
   geysir: GEYSIR,
   tape: TAPE,                // the taped line on the floor (a lesson's crate is delivered onto it: src/learn/checks.js)
-  // the stopwatch's course: the finish line (z, from x to x), its stand ([x, z], with its physics box: there only while
-  // the stopwatch is out – src/scenes/testdrive.js) and where the robot starts while the stopwatch is out
-  finish: {
-    z: FINISH.z, x: FINISH.x, clock: FINISH.clock, statics: [box([2.4, 5.2, 1.4], [FINISH.clock[0], 2.6, FINISH.clock[1]])],
-    start: { pos: [FINISH.start[0], 0, FINISH.start[1]], yaw: Math.PI },
-  },
+  // the stopwatch's course: its finish line (see courseAt) at z −15 – a lesson may lay it elsewhere (courseAt)
+  finish: courseAt(FINISH.z),
   // the bowling lane: where a bowling lesson's robot starts (Keiluhöllin, src/learn/lessons/keiluhollin.js) – at the head of
   // the lane, just right of the pad, looking straight down it at the head pin
   lane: { start: { pos: [LANE.x, 0, PAD.centre[1]], yaw: Math.PI } },
@@ -221,6 +257,20 @@ export const LAYOUT = {
   },
   // the tilt table (src/sim/tilt.js): while it is out the robot starts on it (tableSpot), and "start again" puts it there
   table: TABLE,
+  // the drop tower (src/sim/drop.js) and the scale (src/sim/scale.js): while one is out the robot starts by the tower
+  // (facing it) or on the scale (scaleSpot)
+  drop: { ...TOWER, start: { pos: [TOWER.start[0], 0, TOWER.start[1]], yaw: -Math.PI / 2 } },
+  scale: SCALE,
+  // the jump ramp: where a jumping lesson's robot starts (Tunglstökk) – at the far end of the amber arrows, looking
+  // straight up the ramp – and its lip, the far edge of its flat top (a line across the hall at z, y high, from x to x),
+  // where the jump tape measures from (src/sim/jump.js)
+  kicker: {
+    start: { pos: [KICKER.x, 0, RUNUP.to], yaw: Math.PI },
+    lip: { z: KICKER.profile[2][0], y: KICKER.profile[2][1], x: [KICKER.x - KICKER.width / 2, KICKER.x + KICKER.width / 2] },
+  },
+  // the braking straight: where its lesson's robot starts (beside the ramp hill, looking along it to the left wall) and the
+  // let-go line across it (src/sim/brake.js)
+  brake: { start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, line: BRAKE.line },
   // the flat top of the ramp hill ([x, z] corners) and how high it is; the start pad (middle [x, z], half its width):
   // where the hall sees a robot up on the hill, or a crate pushed onto the pad (src/sim/feats.js)
   hill: { min: [RAMP.x - RAMP.width / 2, RAMP.profile[2][0]], max: [RAMP.x + RAMP.width / 2, RAMP.profile[1][0]], height: RAMP.profile[1][1] },
@@ -479,7 +529,7 @@ function hallRoom() {
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
  * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption,
  * fx.sparks(point) and fx.puff(point) the sparks and smoke of a tripped fuse, fx.fizz(point) and fx.glow(i, point, level)
- * a part running hot (src/gfx/overload.js); hidden = things hidden now that show later (made ready ahead: main.js);
+ * a part running hot (src/gfx/overload.js), fx.prize() the sparkles where a prize he has won lands; hidden = things hidden now that show later (made ready ahead: main.js);
  * relight(renderer) captures the hall again (after the graphics were lost).
  */
 export async function createHall(renderer) {
@@ -515,12 +565,17 @@ export async function createHall(renderer) {
   const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR), overload = createOverload();
   // the garden: what it does (the test drive steps it) and its picture; it stays as he left it while he is away
   const lawn = createGarden(LAYOUT.garden), lawnLooks = createGardenLooks(lawn, LAYOUT.garden);
-  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group);
+  // gold and white sparkles where a prize he has won lands (the heavy bowling ball at the lane's mouth)
+  const prize = createBurst({
+    at: new Vector3(BOWL[0], 0.4, BOWL[1]), count: 90, life: 1.6, stagger: 0.25, speed: 9, spread: 0.85, drag: 1.2, gravity: 6,
+    size: [0.7, 0.15], colours: [0xffc247, 0xf4fbff], glow: true,
+  });
+  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group, prize.sprite);
 
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow },
+    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow, prize: prize.fire },
     hidden: [overload.group],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
@@ -535,6 +590,6 @@ export async function createHall(renderer) {
      * Every frame (dt = seconds since the last one; calm = reduced motion): the goal's flash and sparks, the Geysir's
      * steam, an overload's sparks, smoke and fizz, the garden's flowers and clippings.
      */
-    update(t, dt, calm) { goal.update(dt); geysir.update(dt); overload.update(dt); lawnLooks.update(dt, calm); },
+    update(t, dt, calm) { goal.update(dt); geysir.update(dt); overload.update(dt); prize.update(dt); lawnLooks.update(dt, calm); },
   };
 }

@@ -57,7 +57,7 @@ function putAt(body, [x, y, z], yaw) {
  * Put the toys into a physics world `w` (from createWorld). toys = LAYOUT.toys: [{ kind, shape, pos, yaw, mass, … }];
  * goal = LAYOUT.goal: { min: [x, y, z], max: [x, y, z] } – the space inside the net, where the ball's middle counts.
  * report(code, detail) logs an error code (RA.report in the game).
- * Returns { list, step(tick), prizes(kinds), tidy(staged), still, jumps }: list = [{ toy, body, away }] in the order of
+ * Returns { list, step(tick), prizes(kinds), tidy(staged), dropIn(kind, height), still, jumps }: list = [{ toy, body, away }] in the order of
  * toys (away: a prize not in the hall now); jumps counts the times toys were put somewhere at once (the picture
  * shouldn't glide them there).
  */
@@ -160,6 +160,20 @@ export function addToys(w, toys, goal, report) {
       for (const { i, pos, yaw } of staged) { putAt(list[i].body, pos, yaw); put(list[i], true); }
       jumps++;
       scoredAt = null;
+    },
+
+    /**
+     * A prize he has won comes into the hall: it is put `height` units over its spot, awake, and falls onto it (a toy
+     * that isn't a prize, or one that is away, stays as it is). Returns its body, or null.
+     * @param {string} kind
+     * @param {number} height
+     */
+    dropIn(kind, height) {
+      const e = list.find(t => t.toy.kind === kind && t.toy.prize && !t.away);
+      if (!e) return null;
+      const [x, y, z] = e.toy.pos;
+      jump(e.body, [x, y + height, z], e.toy.yaw);
+      return e.body;
     },
 
     /** True while every toy in the hall lies still (asleep), so the picture may be drawn calmly. */

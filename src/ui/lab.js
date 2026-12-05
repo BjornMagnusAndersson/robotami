@@ -35,11 +35,17 @@
      of programs, src/ui/shelf.js) and the robot home to the start
      square (a little robot on the start square: its own button).
    - a speech bubble over the robot while a say block runs.
+   During a lesson the gate (src/learn/allow.js) says what is awake: the
+   box shows only the step's blocks, the row changes only while it shows
+   any, and the buttons sleep unless the step names them (data-allow,
+   src/ui/asleep.js).
    Dragged things float above the finger (the hand covers what is
    under it). Works with fingers and the mouse (pointer events).
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
+import { allow } from '../learn/allow.js';
+import { lull } from './asleep.js';
 import { PALETTE, MOST_SQUARES, MOST_SECONDS, SAY, EMOJI, kindOf, secondsOf, waitBlock, insert, move, remove, change } from '../logic/program.js';
 
 const MOVED = 12;                                        // px a finger moves before a press becomes a drag
@@ -82,18 +88,18 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
 <div id="labBox" role="group" aria-label="${T.lab.box}">${PALETTE.map(({ key, make }) =>
     `<button class="lb-block" data-kind="${key}" data-from="box" aria-label="${T.lab.blocks[key]}">${blockFace(make(), true)}</button>`).join('')}</div>
 <div class="lb-bar">
-  <button id="labRun" aria-label="${T.lab.run}">${iconSvg('play')}</button>
+  <button id="labRun" data-allow="run" aria-label="${T.lab.run}">${iconSvg('play')}</button>
   <div class="lb-prog">
     <div id="labMap" aria-label="${T.lab.map}"><span class="lb-minis"></span><b class="lb-view"></b></div>
     <div id="labRow" role="list" aria-label="${T.lab.row}"></div>
   </div>
-  <button id="labFlag" aria-label="${T.lab.flag}" aria-pressed="false">${iconSvg('flag')}</button>
+  <button id="labFlag" data-allow="flag" aria-label="${T.lab.flag}" aria-pressed="false">${iconSvg('flag')}</button>
 </div>
-<button id="labClear" aria-label="${T.lab.clear}">${iconSvg('sweep')}</button>
+<button id="labClear" data-allow="clear" aria-label="${T.lab.clear}">${iconSvg('sweep')}</button>
 <div class="lb-corner">
-  <button id="labBack" class="word">${iconSvg('shop')}<span>${T.drive.back}</span></button>
-  <button id="labShelf" class="word">${iconSvg('programs')}<span>${T.lab.programs}</span></button>
-  <button id="labHome" aria-label="${T.lab.home}">${iconSvg('startSquare')}</button>
+  <button id="labBack" class="word" data-allow="back">${iconSvg('shop')}<span>${T.drive.back}</span></button>
+  <button id="labShelf" class="word" data-allow="shelf">${iconSvg('programs')}<span>${T.lab.programs}</span></button>
+  <button id="labHome" data-allow="home" aria-label="${T.lab.home}">${iconSvg('startSquare')}</button>
 </div>
 <div id="labChooser" hidden></div>
 <div id="labBubble" hidden><span class="lb-emoji"></span><span class="lb-word"></span></div>`;
@@ -137,6 +143,15 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   row.addEventListener('scroll', view, { passive: true });
   addEventListener('resize', view);
   draw();
+
+  /** The lesson gate changed (or the blocks were just made): the box shows the blocks it allows, the buttons it names. */
+  function gate() {
+    for (const tile of root.querySelectorAll('#labBox [data-kind]')) tile.classList.toggle('asleep', !allow.block(/** @type {HTMLElement} */ (tile).dataset.kind));
+    if (!allow.edits) closeChooser();
+    lull(root);
+  }
+  const ungate = allow.onChange(gate);
+  gate();
 
   /** Scroll the row so place `cell` (a child of the row) is in its middle (as far as the row goes); smooth = glide there. */
   function centre(cell, smooth = true) {
@@ -277,8 +292,10 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   root.addEventListener('pointerdown', e => {
     const el = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('[data-from], #labFlag, #labMap, #labRow'));
     if (!el || press) return;
-    const from = el.id === 'labFlag' ? 'flag' : el.id === 'labMap' ? 'map' : el.id === 'labRow' ? 'pan' : el.dataset.from;
+    // (a row block in a lesson step that leaves the row as it is only slides the row; a sleeping box block does nothing)
+    const from = el.id === 'labFlag' ? 'flag' : el.id === 'labMap' ? 'map' : el.id === 'labRow' || (el.dataset.from === 'row' && !allow.edits) ? 'pan' : el.dataset.from;
     if (busy && from !== 'map' && from !== 'pan') return;    // (while it runs he may only look along the row)
+    if (from === 'box' && !allow.block(el.dataset.kind)) return;
     e.preventDefault();
     cancelAnimationFrame(flick);
     press = { el, from, at: Number(el.dataset.at ?? -1), x: e.clientX, y: e.clientY, fx: e.clientX, fy: e.clientY, id: e.pointerId, ghost: null, gap: -2, pan: null, edge: 0 };
@@ -475,6 +492,7 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', cancel);
       removeEventListener('resize', view);
+      ungate();
       root.remove();
     },
   };

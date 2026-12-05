@@ -17,14 +17,33 @@
    lessons feed them the same thing. With the tilt table out
    (src/sim/tilt.js) the look also says how far the table is tilted
    and how far the robot leans from the table's own up (on the floor:
-   from straight up) – what the tilt meter reads. It also says whether
-   the speed switch is on the snail (src/ui/drive.js).
+   from straight up) – what the tilt meter reads. It also says which
+   world the hall pulls like, how high the robot flies (the jump
+   watch, src/sim/jump.js), what the scale holds up and when the drop
+   tower's balls land (chapter 7), whether its wheels are told to
+   turn (a drive button held: the braking watch sees him let go,
+   src/sim/brake.js) – and whether the speed switch is on the snail
+   (src/ui/drive.js).
    The look is one object, filled again every step: nothing is made
    while the hall runs.
+   In the lab (Tæknistofan, createLabLook) a lesson sees the robot on
+   the grid – the square it stands on, which way it faces (whole
+   quarter turns from the start square's way), the number strip's
+   number there, whether it stands on the gold star – whether a crate
+   has been pushed off its square, and his row's runs: running now, a
+   run that has just ended by itself (not stopped with ■), the blocks
+   it ran and the square they lead to from where the run began (the
+   plan, src/logic/program.js – a robot stopped short by the rim or a
+   crate is not where its blocks lead).
    --------------------------------------------------------------- */
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { hanging } from '../sim/limbs.js';
-import { frontOf } from '../sim/measure.js';
+import { frontOf, frontOn } from '../sim/measure.js';
+import { SQUARE } from '../logic/run.js';
+import { plan } from '../logic/program.js';
+import { LAYOUT as LAB, numberAt } from '../scenes/lab.js';
+
+const BUMP = 0.5;                        // a lab crate this far (units) from where it was set out has been pushed
 
 /**
  * How high a toy's middle is when it stands on the floor (units): half a box's height, a ball's radius, half a pin's
@@ -40,12 +59,15 @@ export function standingHeight({ shape }) {
  * Make the look for a robot in the test hall. bot = the robot in physics (src/sim/robot.js), built = what buildRobot
  * made, limbs = its arms and claws (src/sim/limbs.js), grab = its grabbing (src/sim/grab.js), toys = [{ toy, body }]
  * (src/sim/toys.js list), gain(n) = how well part n works on its power now (0 = none), table() = the tilt table in the
- * world now (src/sim/tilt.js addTable), or null, slow() = true while the speed switch is on the snail. Returns { look,
- * read(tick) }: read() fills the look for this step and returns it.
+ * world now (src/sim/tilt.js addTable), or null; planet() = the world the gravity switch is on; weight() = what the
+ * scale holds up this step (src/sim/scale.js read: 0 without it, null while all on it sleeps); dropped() = the drop
+ * tower's balls landed this step: the steps each fell (src/sim/drop.js), else null; slow() = true while the speed
+ * switch is on the snail. Returns { look, read(tick) }: read() fills the look for this step and returns it.
  * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number,
- *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null), slow?: () => boolean }} options
+ *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null), planet?: () => string,
+ *   weight?: () => number | null, dropped?: () => ({ heavy: number, light: number } | null), slow?: () => boolean }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, slow = () => false }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
@@ -68,6 +90,11 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
     fx: 0, fz: 0,                                 // where its front is over the floor (its nose's middle, `ahead` in front of the main body)
     table: 0,                                     // how far the tilt table is tilted (degrees; 0 without it)
     lean: 0,                                      // how far the robot leans from the table's up – or, without it, from straight up (degrees)
+    going: false,                                 // its wheels are told to turn (a drive button held): false from the step he lets go
+    air: 0,                                       // how high its lowest piece is over the ground under it (src/sim/robot.js clearance: about 0 unless it flies)
+    planet: 'earth',                              // the world the hall pulls like now (the gravity switch: 'earth', 'moon', 'mars')
+    weight: /** @type {number | null} */ (0),     // what the scale holds up (src/sim/scale.js; 0 without it, null while all on it sleeps)
+    drop: /** @type {{ heavy: number, light: number } | null} */ (null),   // the drop tower's balls landed this step: the steps each fell
     slow: false,                                  // the speed switch is on the snail (the arrows drive at half speed)
     claw: 0,                                      // how far its most open claw is open: 0 closed … 1 all the way (as told by the buttons, on its power)
     ready: false,                                 // a toy is in a claw's mouth: closing now catches it (src/sim/grab.js)
@@ -76,7 +103,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
   };
   const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion();
   const UP = { x: 0, y: 1, z: 0 };
-  const { ahead } = frontOf(built);
+  const { ahead } = frontOf(built), spot = { x: 0, z: 0 };   // (spot: where its front is, filled every step)
 
   /** How high servo s's tip is now, in the robot's own frame (up from the main body's middle, along its up). */
   function tipHeight(s) {
@@ -98,8 +125,13 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       const along = 2 * (r.x * r.y - r.w * r.z) * n.x + look.up * n.y + 2 * (r.y * r.z + r.w * r.x) * n.z;
       look.table = under?.angle ?? 0;
       look.lean = (Math.acos(Math.max(-1, Math.min(1, along))) * 180) / Math.PI;
-      const ax = 2 * (r.x * r.z + r.w * r.y), az = 1 - 2 * (r.x * r.x + r.y * r.y), flat = Math.hypot(ax, az) || 1;   // its +Z (ahead) over the floor
-      look.fx = t.x + ahead * ax / flat; look.fz = t.z + ahead * az / flat;
+      const front = frontOn(bot.main, ahead, spot);
+      look.fx = front.x; look.fz = front.z;
+      look.air = Math.min(bot.clearance(), 99);
+      look.going = bot.going;
+      look.planet = planet();
+      look.weight = weight();
+      look.drop = dropped();
       look.slow = slow();
       look.claw = 0;
       for (const j of limbs.joints.claw) if (j.span) look.claw = Math.max(look.claw, j.at / j.span);
@@ -115,6 +147,52 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
         look.servos[i].powered = gain(s.n) > 0;
         look.servos[i].height = tipHeight(s);
       });
+      return look;
+    },
+  };
+}
+
+/** An angle brought into −π … π (the short way round). */
+const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+
+/**
+ * Make the look for a robot in the lab. bot = the robot in physics (src/sim/robot.js), crates = the lesson's crates in
+ * physics ([{ toy, body }], src/sim/toys.js list: toy.pos is where each was set out), goal = the gold star's square ({ c, r }), or null. Returns { look,
+ * read(tick, running, ended, ran) }: read() fills the look for this step – running: his row runs now, ended: a run ended
+ * by itself on this step, ran: the blocks of the last run – and returns it.
+ * @param {{ bot: any, crates: { toy: { pos: number[] }, body: any }[], goal: { c: number, r: number } | null }} options
+ */
+export function createLabLook({ bot, crates, goal }) {
+  /** @type {LabLook} */
+  const look = { tick: 0, square: { c: 0, r: 0 }, facing: 0, number: -1, onGoal: false, bumped: false, running: false, ended: false, ran: [], plan: { c: 0, r: 0 } };
+  const at = { x: 0, z: 0 };
+  return {
+    look,
+    /**
+     * Fill the look for physics step `tick` and return it.
+     * @param {number} tick
+     * @param {boolean} running
+     * @param {boolean} ended
+     * @param {Block[]} ran
+     */
+    read(tick, running, ended, ran) {
+      bot.standing(at);
+      const r = bot.main.rotation(), heading = Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y));
+      if (running && !look.running) {                     // a run begins: where its blocks lead from here
+        const end = plan(ran, { x: at.x, z: at.z, heading }).at(-1);
+        look.plan.c = Math.round(end.x / SQUARE);
+        look.plan.r = Math.round(end.z / SQUARE);
+      }
+      look.tick = tick;
+      look.square.c = Math.round(at.x / SQUARE);           // (the square it stands in: squareOf, src/logic/program.js – filled in, nothing made)
+      look.square.r = Math.round(at.z / SQUARE);
+      look.facing = (((Math.round(wrap(heading - LAB.spawn.yaw) / (Math.PI / 2))) % 4) + 4) % 4;
+      look.number = numberAt(look.square);
+      look.onGoal = !!goal && look.square.c === goal.c && look.square.r === goal.r;
+      look.bumped = crates.some(({ toy, body }) => { const t = body.translation(); return Math.hypot(t.x - toy.pos[0], t.z - toy.pos[2]) > BUMP; });
+      look.running = running;
+      look.ended = ended;
+      look.ran = ran;
       return look;
     },
   };

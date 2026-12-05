@@ -50,6 +50,7 @@ import { PARTS } from '../src/parts/index.js';
 import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
+import { station } from '../src/learn/course.js';
 import { byCount } from '../src/text/count.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
@@ -59,6 +60,7 @@ import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 import { POWER_BUILDS } from './builds.mjs';
 import { LESSONS } from '../src/learn/course.js';
+import { TOP } from '../src/sim/tilt.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
 const TRAY = PARTS.all().filter(d => !keptBack([], new Set(), d.id));   // the parts in the build tray before any gift is opened or lesson done
@@ -2043,17 +2045,26 @@ try {
   //     card opens by itself (no tap) and its one Flott ends the lesson – back to the map with a tick, and the save has
   //     it. S1 shows one tile in the tray; S4 opens Víra with only the battery's and the servo's ports awake and the
   //     workshop's other buttons asleep; Hætta brings everything back – his game as it was, the save the same to the
-  //     byte, every button awake. Chapter 0's tape: the flag first (dragged onto the floor), then only the arrows; the
-  //     tape unrolls and counts, the flag and the count make a notebook page, shown on the card that opens by itself;
-  //     one Flott and he is back on the map. The stopwatch: the guess card, then Hannes points at the finish line out
-  //     on its course, the readout small down in the squares meter's place; it stops by itself at the line, and its card
-  //     opens the same way. Afterwards both stay in the hall as kit buttons. Chapter 1, the bowling alley: its first
+  //     byte, every button awake. Chapter 0's tape: the guess card first (three flags: near, further, far), a tap and the
+  //     flag drops onto the floor – Hannes points at it out in the hall, then only the arrows wake; the tape unrolls and
+  //     counts, the flag and the count make a notebook page, shown on the card that opens by itself; one Flott and he
+  //     is back on the map. The stopwatch: the guess card (1, 2 or 3 seconds), then Hannes points at the finish line out
+  //     on its course (laid where this robot needs one of those), the readout small down in the squares meter's place;
+  //     it stops by itself at the line, and its card opens the same way. Afterwards both stay in the hall as kit buttons. Chapter 1, the bowling alley: its first
   //     station is number 4 (after the lab's 1–3); the first crash asks one pin or many on its card, the robot stands at
   //     the head of the lane and drives straight on; the pins knock each other over – counted on the notebook page,
-  //     the card by itself, a tick on the map. Chapter 3, the strong base: its first station is number 8; the tower
+  //     the card by itself, a tick on the map. Chapter 3, the strong base: its first station follows chapter 2's; the tower
   //     car's guess card (early or late), then the robot stands on the tilt table, only the tilt button and "start
   //     again" awake, the tilt meter small in the squares meter's place; held, the table rises notch by notch until the
-  //     car tips over the lip – the notch on the notebook page, the card by itself, a tick. Afterwards the tape, the
+  //     car tips over the lip – the notch on the notebook page, the card by itself, a tick. Its Lokaverk (its last station,
+  //     "Lokaverk" on its card): the tower car at the workbench, the tray only the chapter's four parts; Prófa as it is,
+  //     the guess card, the car tips – Hannes says so and the workshop opens again by itself; the Lóð off its head
+  //     (a tap on it, Taka af), Prófa: it holds at the top – the meter "14 ★" in gold, Hannes "it held", the card's bars
+  //     end with "14 ★", then the chapter's own card (a medal, "Sterkur grunnur") and a tick. Chapter 2, the first
+  //     programs (station 8, after the bowling alley): Forritaðu Hannes opens in the lab with the guess card; Hannes's
+  //     row is laid (Áfram 2, Áfram 2) and only ▶ is awake; it drives straight into the crate ("oops"); then the turns
+  //     wake in the box, the turn dragged in between, ▶ from the start square: on the star – the card by itself (the
+  //     blocks lighting beside the path), his page, nothing of the lab saved, a tick. Afterwards the tape, the
   //     stopwatch and the tilt table stay in the hall as kit buttons. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
@@ -2134,15 +2145,21 @@ try {
   await page.click('#course [data-lesson="c0-tape"]');
   await page.click('#lessonGo');
   await settled(page, 'hall');
-  ok(await leads(T.lessons['c0-tape'].ask) && await page.locator('#flagTool').isVisible() && await asleep('#drive [data-hold="up"]'),
-    'chapter 0, the tape: Hannes asks where it will stop – the flag first, the arrows asleep');
-  const flagAt = await page.locator('#flagTool').boundingBox(), [fx, fy] = [flagAt.x + flagAt.width / 2, flagAt.y + flagAt.height / 2];
-  await page.mouse.move(fx, fy);
-  await page.mouse.down();
-  for (let i = 1; i <= 10; i++) await page.mouse.move(fx, fy + i * 22);         // dragged down onto the floor ahead
-  await page.mouse.up();
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  const flags = await page.locator('#lessonGuess [data-choice]').evaluateAll(els => els.map(el => el.getAttribute('data-choice')));
+  ok(JSON.stringify(flags) === '["f3","f6","f12"]' && await page.locator('#lessonGuess [data-choice] svg').count() === 3 && await asleep('#drive [data-hold="up"]'),
+    `chapter 0, the tape: the guess card first – a flag near, further or far, a picture each (${flags}); the arrows asleep`);
+  await page.click('#lessonGuess [data-choice="f6"]');
   ok(await leads(T.lessons['c0-tape'].steps.drive) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-hold="armUp"]'),
-    'the flag stands on the floor; then only the arrows are awake');
+    'a tap: the flag drops onto the floor, and once it stands only the arrows wake');
+  await page.waitForSelector('#hannesLine.on', { timeout: 3000 }).catch(() => {});
+  const flagDot = await page.evaluate(() => {
+    const dot = /** @type {SVGCircleElement} */ (document.querySelector('#hannesLine.on .h-dot'));
+    if (!dot) return null;
+    const x = dot.cx.baseVal.value, y = dot.cy.baseVal.value;
+    return { x: Math.round(x), y: Math.round(y), free: !document.elementsFromPoint(x, y).some(el => el.closest('button')) };
+  });
+  ok(!!flagDot && flagDot.free && flagDot.y < page.viewportSize().height * 0.6, `Hannes points at the flag standing out in the hall (${JSON.stringify(flagDot)})`);
   await hold(page, 'up', 600);
   await page.locator('#measure .m-tape:not([hidden])').waitFor({ timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(3000);
@@ -2150,8 +2167,8 @@ try {
   const numbers = await page.locator('#measure .m-num').count();
   ok(tape >= 2 && numbers === tape && !await page.locator('#odometer').isVisible(), `the tape unrolls and counts the squares: ${tape} reitir, a number over each (${numbers}); the squares meter rests`);
   const pages = (await fromSave(page, learned, l => l?.pages?.length > 0))?.pages ?? [];
-  ok(pages.length === 1 && /^f\d+$/.test(pages[0].g) && pages[0].r === tape,
-    `a notebook page: where he put the flag beside the squares the tape counted (${JSON.stringify(pages)})`);
+  ok(pages.length === 1 && pages[0].g === 'f6' && pages[0].r === tape,
+    `a notebook page: the flag he picked beside the squares the tape counted (${JSON.stringify(pages)})`);
   const tapeDone = await doneCard();
   const flottInSight = await page.locator('#lessonWhy [data-act="ok"]').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight);
   ok(tapeDone.every(Boolean) && flottInSight && await page.locator('#lessonWhy .nb-page').isVisible(),
@@ -2163,8 +2180,9 @@ try {
   await page.click('#course [data-lesson="c0-clock"]');
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
-  ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'the stopwatch: the guess card asks first, three pictures');
-  await page.click('#lessonGuess [data-choice="n3"]');
+  const clockChoices = await page.locator('#lessonGuess [data-choice]').evaluateAll(els => els.map(el => el.getAttribute('data-choice')));
+  ok(JSON.stringify(clockChoices) === '["n1","n2","n3"]', `the stopwatch: the guess card asks first – 1, 2 or 3 seconds (${clockChoices})`);
+  await page.click('#lessonGuess [data-choice="n2"]');
   await leads(T.lessons['c0-clock'].steps.drive);
   await page.waitForSelector('#hannesLine.on', { timeout: 3000 }).catch(() => {});
   // Hannes points at the finish line: his callout's end dot out in the hall ahead (the upper part of the picture, on no button)
@@ -2180,15 +2198,15 @@ try {
     `the stopwatch's readout is small and down out of the way, in the squares meter's place (${JSON.stringify(watchBox)}) – the big one stands at the line`);
   await hold(page, 'up', 3000);
   const timed = (await fromSave(page, learned, l => l?.pages?.length > 1))?.pages ?? [];
-  ok(timed.length === 2 && timed[1].l === 'c0-clock' && timed[1].r >= 1 && await leads(T.lessons['c0-clock'].done),
+  ok(timed.length === 2 && timed[1].l === 'c0-clock' && timed[1].r >= 1 && timed[1].r <= 3 && await leads(T.lessons['c0-clock'].done),
     `it stopped by itself at the finish line: ${timed[1]?.r} s on the notebook page, and Hannes says so`);
   const clockDone = await doneCard();
   ok(clockDone.every(Boolean) && await page.locator('#lessonWhy .nb-page').isVisible(), `the stopwatch's card opens by itself with its page (${clockDone})`);
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   const crash = T.lessons['c1-crash'];
-  ok(await page.locator('#course [data-lesson="c1-crash"] span').textContent() === '4' && !!crash,
-    'the bowling alley is on the map after the lab: its first station is number 4');
+  ok(await page.locator('#course [data-lesson="c1-crash"] span').textContent() === station('c1-crash') && !!crash,
+    `the bowling alley is on the map after the lab: its first station is number ${station('c1-crash')}`);
   await page.click('#course [data-lesson="c1-crash"]');
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
@@ -2208,7 +2226,7 @@ try {
   ok(await page.locator('#course [data-lesson="c1-crash"].done').count() === 1, 'one Flott: back on the map, the first crash ticked');
   // fast or slow (chapter 1's new lesson): the guess, the snail, the first short push of the bowling ball
   const fast = T.lessons['c1-fast'];
-  ok(await page.locator('#course [data-lesson="c1-fast"] span').textContent() === '8' && !!fast, 'fast or slow is station 8, after the bowler');
+  ok(await page.locator('#course [data-lesson="c1-fast"] span').textContent() === station('c1-fast') && !!fast, `fast or slow is station ${station('c1-fast')}, after the bowler`);
   await page.click('#course [data-lesson="c1-fast"]');
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
@@ -2228,8 +2246,8 @@ try {
   await page.waitForTimeout(1000);
   await page.click('#courseOpen');
   const tower = T.lessons['c3-tip'];
-  ok(await page.locator('#course [data-lesson="c3-tip"] span').textContent() === '10' && !!tower,
-    'the strong base is on the map after the bowling alley: its first station is number 10');
+  ok(await page.locator('#course [data-lesson="c3-tip"] span').textContent() === station('c3-tip') && !!tower,
+    `the strong base is on the map after the first programs: its first station is number ${station('c3-tip')}`);
   await page.click('#course [data-lesson="c3-tip"]');
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
@@ -2255,6 +2273,159 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c3-tip"].done').count() === 1, 'one Flott: back on the map, the tower ticked');
+  const final = T.lessons['c3-final'];
+  await page.click('#course [data-lesson="c3-final"]');
+  ok(await page.locator('#course [data-lesson="c3-final"] span').textContent() === station('c3-final') && (await page.locator('#course .c-card small').textContent()) === T.lessons.final,
+    `the strong base ends with its Lokaverk: station ${station('c3-final')}, "Lokaverk" on its card`);
+  await page.click('#lessonGo');
+  await page.locator('body[data-mode="build"]').waitFor({ timeout: 8000 }).catch(() => {});
+  const fixTiles = await page.locator('#build .b-tile').evaluateAll(els => els.map(el => el.dataset.part).sort());
+  ok(await leads(final.steps.fix) && JSON.stringify(fixTiles) === '["arm-short","ballast","mover-caster","mover-wheel"]' && !await asleep('#test') && await asleep('#paintOpen'),
+    `the Lokaverk opens at the workbench: "${final.steps.fix}", the tray only the chapter's parts (${fixTiles}), Prófa awake`);
+  await page.click('#test');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Prófa as it is: the guess card – will it hold now?');
+  await page.click('#lessonGuess [data-choice="holds"]');
+  await leads(final.steps.top);
+  await hold(page, 'tilt', 9000);
+  ok(await page.locator('#measure .m-tilt.tipped').count() === 1 && await leads(final.steps.tipped), `as it is the tower car tips: "${final.steps.tipped}"`);
+  await page.locator('body[data-mode="build"]').waitFor({ timeout: 15000 }).catch(() => {});
+  ok(await page.locator('body[data-place="shop"][data-mode="build"]').count() === 1 && await leads(final.steps.fix), 'then the workshop opens again by itself: fix it some more');
+  /** Tap the 3D view over the robot, point by point (only where nothing covers it), until the round menu is open on part n. */
+  const menuOn = async n => {
+    const tray = await page.locator('#build').boundingBox(), size = page.viewportSize();
+    for (let y = 160; y < size.height - 160; y += 24) {
+      for (let x = tray.x + tray.width + 40; x < size.width - 120; x += 24) {
+        if (await page.locator('#build').getAttribute('data-menu') === String(n)) return true;
+        if (await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [x, y])) await page.mouse.click(x, y);
+      }
+    }
+    return await page.locator('#build').getAttribute('data-menu') === String(n);
+  };
+  ok(await menuOn(8), 'a tap on the Lóð on its head opens the round menu');
+  await page.click('#buildMenu [data-do="remove"]');
+  await page.waitForFunction(() => !('busy' in document.getElementById('build').dataset), null, { timeout: 20000 }).catch(() => {});
+  await page.click('#test');
+  await settled(page, 'hall');
+  await leads(final.steps.top);
+  await hold(page, 'tilt', 7000);
+  const heldChip = await page.locator('#measure .m-tilt.held b').waitFor({ timeout: 8000 }).then(() => page.locator('#measure .m-tilt.held b').textContent(), () => null);
+  ok(heldChip === `${TOP} ★` && await page.locator('#measure .m-tilt.tipped').count() === 0 && await leads(final.done),
+    `the Lóð off its head: it holds at the top – the meter shows "${heldChip}" in gold and Hannes says "${final.done}"`);
+  const finalDone = await doneCard();
+  ok(finalDone.every(Boolean) && await page.locator('#lessonWhy .w-final').isVisible() && (await page.locator('#lessonWhy .nb-page').textContent()).includes(`${TOP} ★`),
+    `its card opens by itself: the weight comes down, and his tries as bars end with "${TOP} ★" (${finalDone})`);
+  const firstTry = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c3-final')))?.pages?.find(p => p.l === 'c3-final');
+  ok(!!firstTry && firstTry.g === 'holds' && firstTry.r <= TOP, `the notebook keeps his guess beside the first try (it tipped at ${firstTry?.r})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  ok(await page.locator('#lessonWhy:not([hidden]) .w-medal').isVisible() && (await page.locator('#lessonWhy').textContent()).includes(T.lessons.chapters.grunnur.name)
+    && (await page.locator('#lessonWhy').textContent()).includes(T.lessons.chapterDone), 'Flott: the chapter\'s own card – a medal, "Sterkur grunnur"');
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c3-final"].done').count() === 1, 'its Flott: back on the map, the Lokaverk ticked');
+  const galileo = T.lessons['c7-drop'];
+  ok(await page.locator('#course [data-lesson="c7-drop"] span').textContent() === station('c7-drop') && !!galileo,
+    `the Moon and Mars are on the map after the strong base: its first station is number ${station('c7-drop')}`);
+  await page.click('#course [data-lesson="c7-drop"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'the drop tower: the guess card asks first – the heavy ball, the light one or together');
+  await page.click('#lessonGuess [data-choice="heavy"]');
+  ok(await leads(galileo.steps.drop) && await page.locator('#drive [data-hold="drop"]').isVisible() && !await asleep('#drive [data-hold="drop"]')
+    && await asleep('#drive [data-hold="up"]') && await asleep('#gravity') && await page.locator('#measure .m-drop:not([hidden])').count() === 1,
+    `then only the drop button is awake (the arrows and the planets sleep), the fall bars show, and Hannes leads: "${galileo.steps.drop}"`);
+  const fallsBox = await page.locator('#measure .m-drop').boundingBox();
+  ok(!!fallsBox && fallsBox.height <= 100 && fallsBox.y > page.viewportSize().height / 2, `the fall bars are small and down out of the way (${JSON.stringify(fallsBox)})`);
+  await hold(page, 'drop', 300);
+  const fell = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c7-drop')))?.pages?.find(p => p.l === 'c7-drop');
+  ok(!!fell && fell.g === 'heavy' && fell.r === 'together' && await leads(galileo.done)
+    && await page.locator('#measure .m-falls [data-world="earth"]:not(.none)').count() === 1,
+    `one press: the carriage lifts both balls and lets go – they land together ("${fell?.r}" on the notebook page, Earth's fall bar), and Hannes says so`);
+  const dropDone = await doneCard();
+  ok(dropDone.every(Boolean) && await page.locator('#lessonWhy .nb-page').isVisible() && await page.locator('#lessonWhy .w-galileo').isVisible(),
+    `its card opens by itself: the two balls falling side by side and his page (${dropDone})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c7-drop"].done').count() === 1, 'one Flott: back on the map, the drop ticked');
+  const braking = T.lessons['c7-brake'];
+  await page.click('#course [data-lesson="c7-brake"]');
+  ok(await page.locator('#course [data-lesson="c7-brake"] span').textContent() === station('c7-brake'), `the braking lesson is station ${station('c7-brake')}, after the Moon jump`);
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'the braking straight: the guess card asks first – further on Earth or on Mars');
+  await page.click('#lessonGuess [data-choice="earth"]');
+  ok(await leads(braking.steps.slide) && !await asleep('#drive [data-hold="up"]') && await asleep('#gravity'),
+    `the robot at the start of the straight, the arrows awake (the planets asleep), and Hannes leads: "${braking.steps.slide}"`);
+  await hold(page, 'up', 700);
+  ok(await leads(braking.steps.line), `let go far before the line: Hannes says "${braking.steps.line}"`);
+  await page.click('#reset');
+  await hold(page, 'up', 1300);
+  const earthTape = await page.locator('#measure .m-tape:not([hidden]) b').waitFor({ timeout: 8000 }).then(() => page.locator('#measure .m-tape b').textContent(), () => null);
+  ok(earthTape === '2' && await leads(T.lessons.steps.again), `start again, full speed and let go at the line: the tape from where he let go counts ${earthTape} squares on Earth`);
+  await page.click('#reset');
+  ok(await leads(T.lessons.steps.mars), 'start again: Hannes points at Mars');
+  await page.click('#gravity [data-planet=mars]');
+  ok(await leads(braking.steps.slide2), `on Mars: "${braking.steps.slide2}"`);
+  await hold(page, 'up', 1300);
+  const brakeDone = await doneCard();
+  const marsTape = Number(await page.locator('#measure .m-tape b').textContent());
+  const slid = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c7-brake')))?.pages?.find(p => p.l === 'c7-brake');
+  ok(marsTape >= 4 && !!slid && slid.g === 'earth' && slid.r === 'mars' && brakeDone.every(Boolean) && await page.locator('#lessonWhy .w-brake').isVisible(),
+    `on Mars it slides ${marsTape} squares: the notebook keeps his guess (Earth) beside what happened (Mars), and the card opens – the Moon's robot slides into the wall`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c7-brake"].done').count() === 1 && await page.locator('#lessonWhy:not([hidden]) .w-medal').count() === 0,
+    'one Flott: back on the map, the braking ticked (no chapter card: its Lokaverk comes after it)');
+  const hannesLab = T.lessons['c2-hannes'];
+  ok(await page.locator('#course [data-lesson="c2-hannes"] span').textContent() === station('c2-hannes') && !!hannesLab,
+    `the first programs are on the map after the bowling alley: its first station is number ${station('c2-hannes')}`);
+  const labBefore = JSON.parse(await saveText()).lab;
+  await page.click('#course [data-lesson="c2-hannes"]');
+  await page.click('#lessonGo');
+  await settled(page, 'lab');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('body[data-place="lab"] #lab.on').count() === 1 && await page.locator('#lessonGuess [data-choice]').count() === 2,
+    'Forritaðu Hannes opens in the lab: the guess card first – to the star, or into the crate?');
+  await page.click('#lessonGuess [data-choice="goal"]');
+  /** The kinds of the blocks in his row, in order (and a forward block's number). */
+  const labRow = () => page.locator('#labRow .lb-block').evaluateAll(els => els.map(el => el.dataset.kind + (el.querySelector('.lb-n')?.textContent ?? '')));
+  ok(await leads(hannesLab.steps.watch) && JSON.stringify(await labRow()) === '["forward2","forward2"]' && !await asleep('#labRun')
+    && await asleep('#labBack') && await asleep('#labShelf') && await asleep('#labFlag') && await asleep('#labClear') && await asleep('#labBox [data-kind="forward"]'),
+    `Hannes's row is laid (Áfram 2, Áfram 2), only ▶ is awake – the box, Hreinsa, the flag, the shelf and the way back sleep – and Hannes leads: "${hannesLab.steps.watch}"`);
+  await page.click('#labBox [data-kind="forward"]', { force: true });
+  ok(JSON.stringify(await labRow()) === '["forward2","forward2"]', 'a tap on a sleeping block adds nothing');
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await leads(hannesLab.steps.oops) && await page.locator('#lab').getAttribute('data-square') !== '-2,1',
+    `it drives straight on into the crate (it stopped on ${await page.locator('#lab').getAttribute('data-square')}): Hannes "${hannesLab.steps.oops}"`);
+  ok(await leads(hannesLab.steps.fix) && !await asleep('#labBox [data-kind="left"]') && await asleep('#labBox [data-kind="say"]') && !await asleep('#labClear') && await asleep('#labShelf'),
+    `then Hannes: "${hannesLab.steps.fix}" – the turns and Áfram in the box (say and wait sleep), Hreinsa awake, the shelf still asleep`);
+  /** Drag from the middle of element `from` to the point (x, y) of the screen, the finger moving in steps. */
+  const dragTo = async (from, x, y) => {
+    const b = await page.locator(from).boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 10 });
+    await page.mouse.up();
+  };
+  const between = await page.locator('#labRow .lb-block').nth(1).boundingBox();
+  await dragTo('#labBox [data-kind="left"]', between.x + 10, between.y + between.height / 2);
+  ok(JSON.stringify(await labRow()) === '["forward2","left","forward2"]', `the turn dragged in between (${await labRow()})`);
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await leads(hannesLab.done) && await page.locator('#lab').getAttribute('data-square') === '-2,1',
+    `▶ from the start square again: round the corner onto the star (${await page.locator('#lab').getAttribute('data-square')}), and Hannes: "${hannesLab.done}"`);
+  const turnDone = await doneCard();
+  ok(turnDone.every(Boolean) && await page.locator('#lessonWhy .w-literal').isVisible() && await page.locator('#lessonWhy .nb-page').isVisible(),
+    `its card opens by itself: the blocks lighting beside the path, and his page (${turnDone})`);
+  const literal = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c2-hannes')))?.pages?.find(p => p.l === 'c2-hannes');
+  ok(!!literal && literal.g === 'goal' && literal.r === 'crate', `the notebook: he guessed the star, it went into the crate (${JSON.stringify(literal)})`);
+  ok(JSON.stringify(JSON.parse(await saveText()).lab) === JSON.stringify(labBefore), 'nothing of the lab was saved: no row for Hannes\'s robot, the shelf as it was');
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c2-hannes"].done').count() === 1 && await page.locator('body[data-place="shop"]:not([data-lesson])').count() === 1,
+    'one Flott: back in the workshop on the map, Forritaðu Hannes ticked');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');
@@ -2268,6 +2439,11 @@ try {
   ok(Number(await page.locator('#measure .m-tilt b').textContent()) >= 2, 'held, the table tilts');
   await page.click('#measure [data-tool="table"]');
   ok(await page.locator('#drive [data-hold="tilt"]').isHidden() && await page.locator('#measure .m-tilt').isHidden(), 'a tap puts it away again');
+  await page.click('#measure [data-tool="drop"]');
+  ok(await page.locator('#measure [data-tool="drop"][aria-pressed="true"]').count() === 1 && await page.locator('#drive [data-hold="drop"]').isVisible()
+    && await page.locator('#measure .m-drop:not([hidden])').count() === 1, 'the drop tower stays too: a tap puts it out – its button and its fall bars');
+  await page.click('#measure [data-tool="drop"]');
+  ok(await page.locator('#drive [data-hold="drop"]').isHidden() && await page.locator('#measure .m-drop').isHidden(), 'a tap puts it away again');
   await page.click('#measure [data-tool="clock"]');
   ok(await page.locator('#measure [data-tool="clock"][aria-pressed="true"]').count() === 1 && await page.locator('#measure .m-clock:not([hidden])').count() === 1,
     'a tap puts the stopwatch out');

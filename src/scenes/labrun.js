@@ -29,10 +29,19 @@
    (a card loaded, Hreinsa) that is on no card goes to the shelf's bin.
    The power model runs as in the hall (src/sim/power.js): a robot
    without power to its wheels stays put, and Hannes says why.
+   A lesson in the lab (teach, src/learn/session.js lab): its gold star,
+   crates and number strip on the grid, its row laid for him (and a
+   later step's row as that step opens), a look after every physics
+   step for its checks (src/learn/look.js createLabLook). Meanwhile
+   Hannes says only the lesson's lines, every ▶ starts from the start
+   square with the crates back on their squares (each run a fresh
+   try; the last run's trail stays, faint, to compare), and nothing of
+   the lab is saved – not the row, not the shelf, not its bin. A run
+   that ends on the star throws sparks; one that pushed a crate thuds.
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
-import { Vector3 } from 'three/webgpu';
+import { Vector3, Object3D } from 'three/webgpu';
 import '../parts/index.js';
 import { createLoop } from '../core/loop.js';
 import { play, hum } from '../core/sound.js';
@@ -42,6 +51,9 @@ import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot, standOn } from '../sim/robot.js';
 import { createLimbs } from '../sim/limbs.js';
 import { createPower } from '../sim/power.js';
+import { addToys } from '../sim/toys.js';
+import { labCrates, MOST_CRATES } from '../learn/stage.js';
+import { createLabLook } from '../learn/look.js';
 import { createRunner, SQUARE } from '../logic/run.js';
 import { plan, squareOf, verdict, memoryOf, setAside, takeBack, SAY } from '../logic/program.js';
 import { createWires } from '../gfx/cable.js';
@@ -89,7 +101,16 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     warned: false,                   // Hannes said the wheels have no power (once a run)
     choosing: false,                 // he is choosing a square for the flag
     aside: false,                    // Hreinsa put the row it swept into the shelf's bin (↶ takes it back out)
+    moved: false,                    // the robot has run since it was last put on the start square (a lesson's ▶ puts it back first)
+    tick: 0,                         // physics steps so far (a lesson's look counts them)
   };
+  /** @type {LabWatch | null} */
+  let lesson = null;                 // a lesson watching (teach): its things are out, its look is read every step, nothing is saved
+  /** @type {ReturnType<typeof addToys> | null} */
+  let crates = null;                 // a lesson's crates in physics (src/sim/toys.js)
+  /** @type {ReturnType<typeof createLabLook> | null} */
+  let sight = null;                  // a lesson's look (src/learn/look.js)
+  const placer = new Object3D();     // (a crate's pose, for its picture)
   const at = { x: 0, z: 0 }, head = new Vector3(), screen = new Vector3(), spot = { x: 0, y: 0 };
 
   /** The screen point of world point p (written into out), or null when it is behind the camera. */
@@ -142,13 +163,18 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     },
   }, RA.report);
 
-  /** One physics step: the program → motors, the power, the world; the trail grows behind the robot. */
+  /**
+   * One physics step: the program → motors, the power, the world; the trail grows behind the robot. A lesson sees the
+   * step (a run that ended by itself on it, too).
+   */
   function step() {
     const was = runner.running;
     runner.step();
     if (power.step(bot.work)) regain();
     w.step();
     bot.remember();
+    state.tick++;
+    crates?.step(state.tick);
     if (bot.isWild()) {
       RA.report('RA-F02', 'lab');
       goHome();
@@ -159,6 +185,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
       lab.trail.add(at.x, at.z);
       if (!runner.running) finished();
     }
+    if (lesson) lesson.see(sight.read(state.tick, runner.running, was && !runner.running, state.ran));
   }
   const loop = createLoop({ step, hz: 1 / physics.STEP });
 
@@ -166,20 +193,21 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     program,
     memory,
     calm,
-    /** He changed his program: keep it, and save it. */
-    onChange(blocks) { state.blocks = blocks; onProgram(blocks); },
+    /** He changed his program: keep it, and save it (not a lesson's row). */
+    onChange(blocks) { state.blocks = blocks; if (!lesson) onProgram(blocks); },
     /** He tried to add a block to a full row: Hannes says the brain remembers no more. */
     onFull: tooLong,
-    /** Hreinsa sweeps his row away: a row on no card goes into the shelf's bin (nothing he made is lost). */
+    /** Hreinsa sweeps his row away: a row on no card goes into the shelf's bin (nothing he made is lost; a lesson's row: nowhere). */
     onClear(blocks) {
+      play('whoosh', 0.6);
+      if (lesson) return;
       const bin = setAside(store.shelf, store.bin, blocks);
       state.aside = bin !== store.bin;
       store.keep(store.shelf, bin);
-      play('whoosh', 0.6);
     },
     /** ↶ brought the swept row back: it leaves the bin again (if Hreinsa put it there). */
     onUndo(blocks) {
-      if (state.aside) store.keep(store.shelf, takeBack(store.bin, blocks));
+      if (state.aside && !lesson) store.keep(store.shelf, takeBack(store.bin, blocks));
       state.aside = false;
       play('pop');
     },
@@ -214,6 +242,8 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     }
     guess(false);
     if (state.flag === 'told') clearFlag();
+    if (lesson && state.moved) home();                // a lesson's try: from the start square, the crates back
+    state.moved = true;
     lab.before.copy(lab.trail);
     lab.trail.clear();
     bot.standing(at);
@@ -223,7 +253,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     state.ran = state.blocks.slice(0, memory);
     runner.start(state.ran);
     ui.running(true);
-    hannes.did('labTip');
+    if (!lesson) hannes.did('labTip');
     if (state.blocks.length > memory) tooLong();
     play('blip');
   }
@@ -242,6 +272,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     ui.running(false);
     const real = standingSquare(), guessed = state.flag === 'set' ? lab.flag.square : null;
     ui.mark(real);
+    if (lesson) { tried(real); return; }
     const how = verdict(real, plan(state.ran, state.from), guessed, onGrid);
     /** Hannes's callout to the robot where it stopped. */
     const robot = out => toScreen(head.set(at.x, 1, at.z), out);
@@ -260,6 +291,19 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
       hannes.say('success', 'labRight', { icon: 'star' });
     } else if (how === 'ok') hannes.tip('tip', 'labGuessTip', { icon: 'flag', target: pointAt(document.getElementById('labFlag')) });
     else hannes.say('info', SAYS[how], { icon: how === 'slid' || how === 'drift' ? 'bulb' : 'robot', target: robot });
+  }
+
+  /**
+   * A lesson's run has ended with the robot on square `real` (the lesson's check says what it means, and Hannes says the
+   * lesson's line): on the gold star sparks and a fanfare; a crate pushed off its square, a thud.
+   */
+  function tried(real) {
+    const goal = lesson.goal;
+    if (goal && real.c === goal[0] && real.r === goal[1]) {
+      lab.starred();
+      playFanfare('built');
+      feel('win');
+    } else if (sight.look.bumped) feel('bump');
   }
 
   /** Start choosing a square for the flag (on), or stop: the squares breathe, the camera holds still meanwhile. */
@@ -292,14 +336,21 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     state.flag = 'none';
   }
 
-  /** 🏠: the robot back on the start square, power full, the trails and the flag gone. */
-  function goHome() {
+  /** The robot back on the start square, power full – and a lesson's crates back on their squares. */
+  function home() {
     runner.stop();
-    ui.running(false);
-    guess(false);
     bot.reset(start, lab.spawn.yaw);
     power.reset();
     regain();
+    crates?.tidy();
+    state.moved = false;
+  }
+
+  /** 🏠: the robot back on the start square (home), the trails and the flag gone. */
+  function goHome() {
+    ui.running(false);
+    guess(false);
+    home();
     lab.trail.clear();
     lab.before.clear();
     clearFlag();
@@ -313,10 +364,51 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     plant(lab.squareAt(e.clientX, e.clientY, camera));
   }
 
+  /** Draw a lesson's crates where their bodies are (the others not at all). */
+  function drawCrates() {
+    crates?.list.forEach(({ body }, i) => {
+      const t = body.translation(), q = body.rotation();
+      placer.position.set(t.x, t.y, t.z);
+      placer.quaternion.set(q.x, q.y, q.z, q.w);
+      placer.updateMatrix();
+      lab.crate(i, placer.matrix);
+    });
+    lab.flush();
+  }
+
+  /**
+   * A lesson sets out its things (its gold star, crates, number strip), lays its row and watches every step – or, null,
+   * the lab is his own again (the things gone). The robot starts on the start square.
+   * @param {LabWatch | null} watch
+   */
+  function teach(watch) {
+    lesson = watch;
+    if (crates) for (const { body } of crates.list) w.remove(body);
+    crates = watch?.crates.length ? addToys(w, labCrates(watch.crates), null, RA.report) : null;
+    putAway();
+    const goal = watch?.goal ? { c: watch.goal[0], r: watch.goal[1] } : null;
+    lab.star(goal);
+    lab.numbers(!!watch?.strip);
+    sight = watch ? createLabLook({ bot, crates: crates?.list ?? [], goal }) : null;
+    goHome();
+    if (!watch) return;
+    watch.onRow(blocks => ui.load(blocks));
+    ui.load(watch.row);
+  }
+
+  /** A lesson's things off the grid: no star, no numbers, no crates drawn. */
+  function putAway() {
+    for (let i = 0; i < MOST_CRATES; i++) lab.crate(i, null);
+    lab.flush();
+    lab.star(null);
+    lab.numbers(false);
+  }
+
   /** Every drawn frame: run the physics steps that are due, draw between them, move the speech bubble with the robot. */
   function frame(dt) {
     const alpha = loop.advance(dt);
     bot.sync(alpha);
+    if (crates) drawCrates();
     ui.block(runner.running ? state.ran.indexOf(runner.block) : -1);
     ui.placeBubble(toScreen(head.copy(bot.main.translation()).setY(HEAD), spot));
     hum.set(bot.wheelSpeed());
@@ -328,7 +420,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     enter() {
       ui.show(true);
       addEventListener('pointerup', tapped);
-      hannes.tip('tip', 'labTip', { icon: 'robot', target: pointAt(document.getElementById('labBox')) });
+      if (!lesson) hannes.tip('tip', 'labTip', { icon: 'robot', target: pointAt(document.getElementById('labBox')) });
     },
     /** Back to the workshop: stop the program, hide the blocks, stop the hum, take away any message. */
     leave() {
@@ -344,12 +436,14 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     get still() { return !runner.running && bot.main.isSleeping(); },
     /** True while a program runs: Hannes keeps his unasked tips back. */
     get busy() { return runner.running; },
+    teach,
     /** The robot this session was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
     /** What shows later in the lab and is made ready with it (nothing of the session's own). */
     later: () => [],
-    /** End this session for good: its robot, cables, blocks and physics world go (the lab itself stays). */
+    /** End this session for good: its robot, cables, blocks and physics world go (the lab itself stays, a lesson's things put away). */
     dispose() {
+      putAway();
       shelf.remove();
       ui.remove();
       lights.dispose();

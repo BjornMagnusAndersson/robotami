@@ -9,7 +9,7 @@
    - driven straight through, the robot still knocks most of the pins (the first crash);
    - the speed switch halves the squares driven in a second;
    - the heavy ball is a prize: away (no physics, not drawn, never grabbed) until he has won it, then at the head of the
-     lane, where the robot can push it into the pins;
+     lane (the day he wins it, it drops in onto its spot), where the robot can push it into the pins;
    - a pin that leans on another or lies on its belly comes to rest (it doesn't rock on).
    The table is printed (node --test shows it) so the numbers can be read. Run: npm test */
 import { test } from 'node:test';
@@ -181,8 +181,9 @@ test('the speed switch: the snail drives half as far in a second as the hare; cr
   assert.equal(paceOf(true, 1), SLOW);
 });
 
-test('the heavy ball is a prize: away until he has won it, then at the head of the lane, where the robot pushes it into the pins', async () => {
+test('the heavy ball is a prize: away until he has won it, then at the mouth of the lane (dropping in the day he wins it), where the robot pushes it into the pins', async () => {
   const h = await lane();
+  h.bot.reset([LAYOUT.lane.start.pos[0], 0.05, 15], Math.PI);           // the robot further back, behind the lane's mouth
   const i = h.toys.list.findIndex(e => e.toy.kind === 'heavyBall'), heavy = h.toys.list[i];
   assert.equal(i, LAYOUT.toys.length - 1, 'it is the last toy: the toys before it keep their places');
   assert.ok(heavy.away && !heavy.body.isEnabled(), 'not won yet: away, out of the physics');
@@ -194,8 +195,17 @@ test('the heavy ball is a prize: away until he has won it, then at the head of t
   h.toys.tidy();
   assert.ok(!heavy.away && heavy.body.isEnabled(), 'won: in the hall');
   const p = heavy.body.translation();
-  assert.ok(Math.abs(p.x - LAYOUT.lane.start.pos[0]) < 0.01 && p.z < LAYOUT.lane.start.pos[2] - 3, `at the head of the lane, ahead of the lane's start (${p.x}, ${p.z})`);
-  for (let k = 0; k < 1.0 * SECOND; k++) h.step(1, 0, false);           // the robot at the lane's start drives into it
+  assert.ok(Math.abs(p.x - LAYOUT.lane.start.pos[0]) < 0.01 && p.z < LAYOUT.lane.start.pos[2], `at the lane's mouth, ahead of the lane's start (${p.x}, ${p.z})`);
+  // the day he wins it, it drops in from above its spot (D-126) and comes to rest on it, in under a second
+  const fell = h.toys.dropIn('heavyBall', 10);
+  assert.ok(fell === heavy.body && fell.translation().y > 10, 'dropped in from high over its spot');
+  let landed = -1;
+  for (let k = 0; k < 2 * SECOND && landed < 0; k++) { h.step(0, 0, false); if (fell.translation().y < heavy.toy.pos[1] + 0.15) landed = k / SECOND; }
+  for (let k = 0; k < 2 * SECOND; k++) h.step(0, 0, false);
+  const rest = fell.translation();
+  assert.ok(landed > 0 && landed < 1 && Math.hypot(rest.x - p.x, rest.z - p.z) < 0.5, `it lands on its spot (after ${landed} s, ${rest.x.toFixed(2)}, ${rest.z.toFixed(2)})`);
+  assert.equal(h.toys.dropIn('ball', 10), null, 'only a prize drops in');
+  for (let k = 0; k < 1.3 * SECOND; k++) h.step(1, 0, false);           // the robot drives down the lane into it
   for (let k = 0; k < 8 * SECOND; k++) h.step(0, 0, false);
   const pins = h.toys.list.filter(e => e.toy.kind === 'pin');
   const down = pins.filter(e => upness(e.body) < KNOCKED).length;

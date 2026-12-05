@@ -141,16 +141,41 @@ type Learning = {
 /**
  * The measuring tools in the test hall (src/scenes/measure.js): the tape (Málband), the stopwatch (Skeiðklukka) – how
  * it shows its time: 'ring' (a circle that fills) or 'seconds' (whole seconds) – and the tilt table with its tilt meter
- * (Hallaborð, src/sim/tilt.js) – false / null when not there.
+ * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
+ * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there; and, only in its
+ * lesson (no kit button), the braking line with its tape (src/sim/brake.js).
  */
-type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean };
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; brake?: boolean };
+
+/** A measuring tool's name (its kit button and its key in Tools). */
+type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
 
 /**
  * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
- * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), its look after every step,
- * "start again".
+ * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), the paced finish line it asks for
+ * (the seconds it may take, this visit's pick 0 … 1; null: none), its look after every step, "start again", and
+ * course(line): where the hall laid the finish line (null: its own).
  */
-type LessonWatch = { toys: LessonToy[]; tools: Tools; start: string; see: (look: HallLook) => void; again: () => void };
+type LessonWatch = {
+  toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null;
+  see: (look: HallLook) => void; again: () => void; course: (line: any) => void;
+};
+
+/**
+ * What watches the lab during a lesson (src/learn/session.js lab): the gold star's square ([column, row], or null), the
+ * crates' squares, whether the number strip shows, the row it lays now, its look after every physics step, and where
+ * a later step lays its row (onRow).
+ */
+type LabWatch = {
+  goal: number[] | null; crates: number[][]; strip: boolean; row: Block[];
+  see: (look: LabLook) => void; onRow: (fn: (blocks: Block[]) => void) => void;
+};
+
+/** What a lesson sees in the lab after a physics step (src/learn/look.js createLabLook). */
+type LabLook = {
+  tick: number; square: { c: number; r: number }; facing: number; number: number; onGoal: boolean; bumped: boolean;
+  running: boolean; ended: boolean; ran: Block[]; plan: { c: number; r: number };
+};
 
 /**
  * Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on),
@@ -160,17 +185,21 @@ type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: numbe
 
 /** One step of a lesson's guided path (src/learn/engine.js): see the top of src/learn/lessons/smidjan.js. */
 type LessonStep = {
-  say: string; place: 'build' | 'wires' | 'hall'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
-  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string;
+  say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
+  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string; row?: Block[];
+  pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
   toys?: LessonToy[];
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
-  stage: { robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string };
+  stage: {
+    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[];
+    lab?: { goal?: number[]; crates?: number[][]; strip?: boolean };
+  };
   predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
-  steps: LessonStep[]; words?: string; prize?: string;
+  steps: LessonStep[]; words?: string; keep?: boolean; prize?: string;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;
   solve: any[][];
@@ -185,12 +214,16 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
   tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number; slow: boolean;
+  air: number; going: boolean; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
   toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
 };
 
 /** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
-type Check = { readonly done: boolean; readonly result: number; edit(e: any): void; visit(): void; see(look: HallLook): void; again?(): void; readonly spoilt?: boolean };
+type Check = {
+  readonly done: boolean; readonly result: number | string; edit(e: any): void; visit(): void; see(look: any): void; again?(): void;
+  readonly spoilt?: boolean; readonly short?: boolean;
+};
 
 /**
  * Hannes's wish of the day (src/rewards/wishes.js): the day it is for ('2026-12-03', '' none yet), the wish's id ('' none
@@ -357,6 +390,9 @@ type Place = {
 
 /** The test hall as a place: its session is always a test drive. */
 type HallPlace = Place & { drive?: TestDrive | null };
+
+/** The lab as a place: its session is always a lab session. */
+type LabPlace = Place & { drive?: LabRun | null };
 
 /* ---- the page, as this game uses it ---- */
 

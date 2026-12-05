@@ -36,7 +36,7 @@
      6 Þungt eða létt?    the Lokaverk: the beach ball, then the heavy ball,
                           pushed the same way. Which knocked more? (about
                           2, then 7) The heavy ball is his prize: from then
-                          on it waits at the head of the lane in free play.
+                          on it waits at the lane's mouth in free play.
    A lesson's visit to the hall starts on the hare (the speed switch:
    a ball pushed on the snail may not reach the pins).
    Left out for now: 7 Sanngjörn prófun (Hannes's unfair test needs a
@@ -151,7 +151,7 @@ export const KEILUHOLLIN = [
   {
     id: 'c1-heavy', chapter: 'keiluhollin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: ['data'], minutes: 6, idea: 'momentum', icon: 'heavyBall',
     stage: { robot: 'his', start: 'lane', toys: [BALL] },
-    predict: { choose: ['light', 'heavy'], result: 'most' },
+    predict: { choose: ['beach', 'bowling'], result: 'most' },
     steps: [{ ...push('light'), guess: true }, { ...AGAIN, say: 'swap' }, { ...push('heavy'), toys: [HEAVY] }],
     prize: 'heavyBall',
     why: { anim: 'heavy' },

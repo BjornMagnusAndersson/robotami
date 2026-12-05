@@ -234,8 +234,8 @@
   #dance .icon { width: 40px; height: 40px; }
   #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { width: 72px; height: 72px; }
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 100px); }
-  #drive [data-hold=tilt] { width: 96px; height: 96px; bottom: calc(100% + 8px); }
-  #drive [data-hold=tilt] .icon { width: 60px; height: 60px; }
+  #drive :is([data-hold=tilt], [data-hold=drop]) { width: 96px; height: 96px; bottom: calc(100% + 8px); }
+  #drive :is([data-hold=tilt], [data-hold=drop]) .icon { width: 60px; height: 60px; }
   #nowBlock { padding: 14px; }
   #tidy, #reset, #garden { width: 72px; height: 72px; }
   #tidy .icon, #reset .icon, #back .icon, #garden .icon:not(.gd-round .icon) { width: 44px; height: 44px; }
@@ -259,9 +259,7 @@
   #odometer b, #measure .m-read b { font-size: 30px; }
   #odometer span, #measure .m-read span { font-size: 18px; }
   #measure .m-face { width: 40px; height: 40px; }
-  /* the measuring tools (ui/measure.css): the flag and the kit buttons smaller, the tape's numbers too */
-  #flagTool { width: 96px; height: 96px; }
-  #flagTool .icon { width: 60px; height: 60px; }
+  /* the measuring tools (ui/measure.css): the kit buttons smaller, the tape's numbers too */
   #measure .m-kit button { width: 72px; height: 72px; }
   #measure .m-kit button .icon { width: 44px; height: 44px; }
   #measure .m-num i { width: 36px; height: 36px; margin: -18px 0 0 -18px; font-size: 19px; }
@@ -403,10 +401,9 @@
   #gravity { left: calc(50% + 37px + 4px); bottom: var(--low); transform: none; }
   :is(#odometer, #measureReads) { left: auto; right: calc(50% - 37px + 4px); bottom: calc(var(--low) + 20px); transform: none; }
   /* the measuring tools: the readouts right of the arrows (the robot drives up the middle; the squares meter rests
-     meanwhile), the kit buttons a column over them, the flag where the arrows are (they sleep while he puts it down) */
+     meanwhile), the kit buttons a column over them */
   #measureReads { left: calc(var(--edge) + 3 * var(--key) + 16px); right: auto; bottom: var(--low); }
   #measure .m-kit { left: calc(var(--edge) + 3 * var(--key) + 16px); bottom: calc(var(--low) + 64px); flex-direction: column-reverse; gap: 8px; }
-  #flagTool { bottom: var(--low); }
   #cells { top: calc(var(--top) + 80px); grid-auto-flow: column; }   /* the power meters: a row under Hannes, over the arrows */
 }
 
