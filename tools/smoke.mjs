@@ -2034,6 +2034,72 @@ try {
     `a notebook page: his guess beside the squares the meter counted (${JSON.stringify(pages)}, meter ${await squares(page)})`);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the course: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
+
+  // 28. the lab (Tæknistofan, D-106): "Forrita" opens it with his robot on the grid and the box of blocks. A tap puts
+  //     a block at the end of his row, a drag puts one between two (it floats above the finger), a block dragged up out
+  //     of the row goes in the bin; a tap on a block opens its chooser (2 squares). The flag is planted on a square;
+  //     ▶ runs the row – the running block lights gold, a trail grows behind the robot – and at the end Hannes says
+  //     how the guess went. The row is saved with the robot's id and is there again after a reload
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, {});
+  await start(page);
+  await page.click('#labOpen');
+  await settled(page, 'lab');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0 && await page.locator('#lab.on').count() === 1,
+    `"Forrita" opens the lab with its blocks, no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.labTip, 'Hannes says how it works');
+  /** The kinds of the blocks in his row, in order (and a forward block's number). */
+  const row = () => page.locator('#labRow .lb-block').evaluateAll(els => els.map(el => el.dataset.kind + (el.querySelector('.lb-n')?.textContent ?? '')));
+  for (const kind of ['forward', 'right', 'forward']) await page.click(`#labBox [data-kind=${kind}]`);
+  ok(JSON.stringify(await row()) === '["forward1","right","forward1"]', `a tap puts a block at the end of his row (${await row()})`);
+  /** Drag from the middle of element `from` to the point (x, y) of the screen, the finger moving in steps. */
+  const drag = async (from, x, y) => {
+    const b = await page.locator(from).boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 10 });
+    await page.mouse.up();
+  };
+  const second = await page.locator('#labRow .lb-block').nth(1).boundingBox();
+  await drag('#labBox [data-kind=say]', second.x + 10, second.y + second.height / 2);
+  ok(JSON.stringify(await row()) === '["forward1","say","right","forward1"]', `a block dragged between two goes there (${await row()})`);
+  const said = await page.locator('#labRow .lb-block').nth(1).boundingBox();
+  await drag('#labRow .lb-block >> nth=1', said.x + said.width / 2, said.y - 220);
+  ok(JSON.stringify(await row()) === '["forward1","right","forward1"]', `a block dragged up out of the row goes in the bin (${await row()})`);
+  await page.click('#labRow .lb-block >> nth=0');
+  ok(await page.locator('#labChooser').isVisible() && await page.locator('#labChooser [data-squares]').count() === 5, 'a tap on a block opens its chooser: 1 … 5 squares');
+  await page.click('#labChooser [data-squares="2"]');
+  ok(JSON.stringify(await row()) === '["forward2","right","forward1"]' && await page.locator('#labChooser').isHidden(), `"2" makes it go 2 squares (${await row()})`);
+  await page.click('#labFlag');
+  ok(await page.locator('#labFlag').getAttribute('aria-pressed') === 'true' && await page.locator('#hannesText').textContent() === T.hannesSays.labPick,
+    'the flag: Hannes asks where it will stop');
+  await page.mouse.click(640, 330);                                   // a square on the grid, in front of the robot
+  ok(await page.locator('#labFlag').getAttribute('aria-pressed') === 'false', 'a tap on a square plants the flag');
+  await page.click('#labRun');
+  await page.waitForTimeout(1200);
+  ok(await page.locator('#lab.busy').count() === 1 && await page.locator('#labRow .lb-lit').count() === 1, '▶ runs it: the running block lights gold');
+  await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
+  const results = ['labRight', 'labSlid', 'labNear', 'labMiss'].map(k => T.hannesSays[k]), told = await page.locator('#hannesText').textContent();
+  ok(await page.locator('#lab.busy').count() === 0 && results.includes(told), `at the end Hannes says how the guess went ("${told}")`);
+  const labShot = await page.screenshot();
+  ok(labShot.length > 100000, `the lab is drawn (screenshot ${Math.round(labShot.length / 1024)} KB)`);
+  /** The lab's programs in the save (by robot id: here only the starter robot's). */
+  const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).lab?.programs ?? null, KEY);
+  const programs = await fromSave(page, saved, p => p.starter?.length === 3);
+  ok(JSON.stringify(programs) === JSON.stringify({ starter: [{ b: 'forward', squares: 2 }, { b: 'turn', dir: 'right', amount: 'quarter' }, { b: 'forward', squares: 1 }] }),
+    `his row is saved with his robot's id (${JSON.stringify(programs)})`);
+  await page.click('#labHome');
+  await page.click('#labBack');
+  await settled(page, 'shop');
+  ok(await page.locator('#lab.on').count() === 0 && await page.locator('#labOpen').isVisible(), '"Verkstæði" goes back to the workshop');
+  await page.reload();
+  await waitReady(page);
+  await start(page);
+  await page.click('#labOpen');
+  await settled(page, 'lab');
+  ok(JSON.stringify(await row()) === '["forward2","right","forward1"]', `after a reload his row is there again (${await row()})`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the lab: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
 } finally { await chrome.close(); }
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

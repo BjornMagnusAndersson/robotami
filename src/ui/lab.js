@@ -123,9 +123,9 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     chooser.dataset.kind = kind;
     chooser.hidden = false;
     open = i;
-    const cell = row.children[i].getBoundingClientRect(), box = chooser.getBoundingClientRect();
-    chooser.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - box.width - 8, cell.left + cell.width / 2 - box.width / 2)))}px`;
-    chooser.style.top = `${Math.round(cell.top - box.height - 16)}px`;
+    const cell = row.children[i].getBoundingClientRect(), w = chooser.offsetWidth, h = chooser.offsetHeight;   // (its size as laid out: it pops in)
+    chooser.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, cell.left + cell.width / 2 - w / 2)))}px`;
+    chooser.style.top = `${Math.round(cell.top - h - 16)}px`;
   }
   chooser.addEventListener('click', e => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
@@ -136,16 +136,17 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     closeChooser();
   });
 
-  // dragging and tapping blocks: a press on a block, the box's or the row's, becomes a drag once the finger moves
+  // dragging and tapping blocks: a press on a block, the box's or the row's, becomes a drag once the finger moves. The
+  // finger is followed on the whole page (a row block lifted out of the row is no longer there to follow it)
   let press = null;                                      // { el, from: 'box' | 'row' | 'flag', at, x, y, id, ghost, gap }
   root.addEventListener('pointerdown', e => {
     const el = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('[data-from], #labFlag'));
     if (!el || press || busy) return;
     e.preventDefault();
-    el.setPointerCapture(e.pointerId);
     press = { el, from: el.id === 'labFlag' ? 'flag' : el.dataset.from, at: Number(el.dataset.at ?? -1), x: e.clientX, y: e.clientY, id: e.pointerId, ghost: null, gap: -2 };
   });
-  root.addEventListener('pointermove', e => {
+  /** The finger moves: past MOVED a press becomes a drag; a dragged block makes room where it would go. */
+  const moving = e => {
     if (!press || e.pointerId !== press.id) return;
     if (!press.ghost && Math.hypot(e.clientX - press.x, e.clientY - press.y) < MOVED) return;
     if (!press.ghost) lift(press);
@@ -156,7 +157,7 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     const toBin = press.from === 'row' && at < 0;
     press.ghost.classList.toggle('lb-out', toBin);
     if (at !== press.gap) { press.gap = at; draw(at, press.from === 'row' ? press.at : -1); }
-  });
+  };
   /** The finger is lifted (or taken by the system: cancel): a tap does its tap, a drag drops. */
   const release = (e, cancel) => {
     if (!press || e.pointerId !== press.id) return;
@@ -174,8 +175,13 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     else if (at >= 0) { if (at === p.at) draw(); else edit(move(blocks, p.at, at)); }
     else edit(remove(blocks, p.at));
   };
-  root.addEventListener('pointerup', e => release(e, false));
-  root.addEventListener('pointercancel', e => release(e, true));
+  /** The finger is lifted. */
+  const up = e => release(e, false);
+  /** The system took the finger (a swipe from the edge …). */
+  const cancel = e => release(e, true);
+  addEventListener('pointermove', moving);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', cancel);
   root.addEventListener('contextmenu', e => e.preventDefault());   // no menu on a long press
 
   /** A press became a drag: a copy of the block (or the flag) floats above the finger; a row block leaves its place. */
@@ -249,6 +255,12 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     },
 
     /** Take the blocks off the page (the session is ending). */
-    remove() { removeEventListener('pointerdown', elsewhere); root.remove(); },
+    remove() {
+      removeEventListener('pointerdown', elsewhere);
+      removeEventListener('pointermove', moving);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', cancel);
+      root.remove();
+    },
   };
 }
