@@ -3,32 +3,45 @@
    The lab's blocks (styles in lab.css): his program as a row of big
    icon blocks, laid out with a finger, like the block apps he knows –
    but our own hologram look (D-105, D-106).
-   - the box of blocks, a column on the left: ⬆ áfram, ↺ and ↻ (a
-     quarter turn), 💬 segja. A tap puts that block at the end of his
-     row; a drag puts it where he lets it go (the blocks make room).
-   - his row along the bottom: up to MOST blocks, the empty places
-     shown faintly so he sees where more go. A tap on a block opens
-     its chooser above it: how many squares (big numbers with dots),
-     or what to say (ready words and emoji – no typing) – and the bin.
-     A block dragged along the row moves; dragged up out of the row it
-     goes in the bin.
+   - the box of blocks: ⬆ áfram, ↺ and ↻ (a quarter turn), 💬 segja. A
+     tap puts that block at the end of his row; a drag puts it where he
+     lets it go (the blocks make room).
+   - his row along the bottom: as many places as his robot's brain
+     remembers (memory, src/logic/program.js MEMORY), the empty ones
+     shown faintly so he sees room left. A full row takes no more blocks
+     (it shakes, and onFull lets Hannes say why). A saved row longer
+     than the memory is kept whole: the blocks past it wait, dimmed,
+     behind a line, and don't run.
+     The row is longer than the screen: a sideways slide on it scrolls
+     it (and flicks on); a block is picked up by pulling it up. A held
+     block near either end of the row scrolls it. Over the row a slim
+     map of the whole program – a mini tile per place, the part on the
+     screen outlined, the running block lit – scrolls the row to where
+     it is tapped or dragged. While a program runs the row follows the
+     running block (the middle of the row).
+     A tap on a block opens its chooser above it: how many squares (big
+     numbers with dots), or what to say (ready words and emoji – no
+     typing) – and the bin. A block dragged along the row moves; dragged
+     up out of the row it goes in the bin.
    - ▶ at the start of the row runs it (■ stops it); the block that
      runs lights gold. While it runs the blocks rest.
-   - 🚩 the guess (bottom right): a tap, then a tap on a square of the
-     grid – or drag the flag onto a square.
-   - start again (the robot back on the start square) over the flag,
-     and the way back to the workshop, top right under the gear.
+   - 🚩 the guess, at the row's other end: a tap, then a tap on a square
+     of the grid – or drag the flag onto a square.
+   - start again (the robot back on the start square) and the way back
+     to the workshop, by the gear.
    - a speech bubble over the robot while a say block runs.
    Dragged things float above the finger (the hand covers what is
    under it). Works with fingers and the mouse (pointer events).
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
-import { PALETTE, MOST, MOST_SQUARES, SAY, EMOJI, kindOf, insert, move, remove, change } from '../logic/program.js';
+import { PALETTE, MOST_SQUARES, SAY, EMOJI, kindOf, insert, move, remove, change } from '../logic/program.js';
 
 const MOVED = 12;                                        // px a finger moves before a press becomes a drag
 const LIFT = 70;                                         // px a dragged block floats above the finger
 const OUT = 90;                                          // px above the row: a block dragged this far out goes in the bin
+const EDGE = 70;                                         // px from either end of the row: a block held there scrolls it
+const SLOW = 0.996;                                      // a flick of the row slows down by this much every millisecond
 const ICON = { forward: 'up', left: 'turnLeft', right: 'turnRight', say: 'say' };
 
 /**
@@ -45,13 +58,14 @@ function blockFace(block, inBox = false) {
 const dots = n => `<span class="lb-dots">${'<i></i>'.repeat(n)}</span>`;
 
 /**
- * Build the lab's blocks (hidden until the lab shows). program = his saved program; onChange(blocks) is called after
- * every edit; onRun(), onStop(), onHome(), onBack() by their buttons; onGuess(on) by a tap on the flag (start or stop
+ * Build the lab's blocks (hidden until the lab shows). program = his saved program; memory = how many blocks his robot's
+ * brain runs (the row's places); onChange(blocks) is called after every edit; onFull() when he tries to add a block to a
+ * full row; onRun(), onStop(), onHome(), onBack() by their buttons; onGuess(on) by a tap on the flag (start or stop
  * choosing a square); onHover(x, y) while he drags the flag (screen point; null, null when it is off the screen),
  * onDrop(x, y) when he lets it go.
  * Returns { show(on), running(on), guessing(on), block(i), say(line), placeBubble(point), remove() }.
  */
-export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, onGuess, onHover, onDrop }) {
+export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, onHome, onBack, onGuess, onHover, onDrop }) {
   const root = document.createElement('div');
   root.id = 'lab';
   root.innerHTML = `
@@ -59,34 +73,81 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     `<button class="lb-block" data-kind="${key}" data-from="box" aria-label="${T.lab.blocks[key]}">${blockFace(make(), true)}</button>`).join('')}</div>
 <div class="lb-bar">
   <button id="labRun" aria-label="${T.lab.run}">${iconSvg('play')}</button>
-  <div id="labRow" role="list" aria-label="${T.lab.row}"></div>
+  <div class="lb-prog">
+    <div id="labMap" aria-label="${T.lab.map}"><span class="lb-minis"></span><b class="lb-view"></b></div>
+    <div id="labRow" role="list" aria-label="${T.lab.row}"></div>
+  </div>
+  <button id="labFlag" aria-label="${T.lab.flag}" aria-pressed="false">${iconSvg('flag')}</button>
 </div>
 <div class="lb-corner">
   <button id="labBack" class="word">${iconSvg('shop')}<span>${T.drive.back}</span></button>
   <button id="labHome" aria-label="${T.lab.home}">${iconSvg('reset')}</button>
 </div>
-<button id="labFlag" aria-label="${T.lab.flag}" aria-pressed="false">${iconSvg('flag')}</button>
 <div id="labChooser" hidden></div>
 <div id="labBubble" hidden><span class="lb-emoji"></span><span class="lb-word"></span></div>`;
   document.getElementById('stage').after(root);
 
   const row = root.querySelector('#labRow'), runButton = root.querySelector('#labRun'), flag = root.querySelector('#labFlag');
+  const map = root.querySelector('#labMap'), minis = map.querySelector('.lb-minis'), seen = /** @type {HTMLElement} */ (map.querySelector('.lb-view'));
   const chooser = root.querySelector('#labChooser'), bubble = root.querySelector('#labBubble');
-  let blocks = program, busy = false, lit = -1, open = -1, speaking = false;
+  let blocks = program, busy = false, lit = -1, open = -1, speaking = false, flick = 0;
 
   /**
-   * Draw his row: his blocks in order and the empty places after them. gap = a place held open where a dragged block
-   * would go (−1: none); lifted = the block being dragged out of the row (not drawn).
+   * Draw his row: his blocks in order and the empty places after them, up to the brain's memory (blocks past it dimmed,
+   * a line after the last one that runs), and the map over it. gap = a place held open where a dragged block would go
+   * (−1: none); lifted = the block being dragged out of the row (not drawn).
    */
   function draw(gap = -1, lifted = -1) {
-    const shown = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i !== lifted);
-    const cells = shown.map(({ b, i }) => `<button class="lb-block" data-kind="${kindOf(b)}" data-at="${i}" data-from="row" role="listitem">${blockFace(b)}</button>`);
+    const over = blocks.length > memory;
+    const cells = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i !== lifted).map(({ b, i }) =>
+      `<button class="lb-block${i >= memory ? ' lb-over' : ''}${over && i === memory - 1 ? ' lb-end' : ''}" data-kind="${kindOf(b)}" data-at="${i}" data-from="row" role="listitem">${blockFace(b)}</button>`);
     if (gap >= 0) cells.splice(gap, 0, '<span class="lb-slot lb-gap"></span>');
-    while (cells.length < MOST) cells.push('<span class="lb-slot"></span>');
+    while (cells.length < memory) cells.push('<span class="lb-slot"></span>');
     row.innerHTML = cells.join('');
+    minis.innerHTML = [...row.children].map(c => {
+      const { kind = 'slot', at = '-1' } = /** @type {HTMLElement} */ (c).dataset;
+      return `<i data-kind="${kind}"${Number(at) >= memory ? ' data-over' : ''}></i>`;
+    }).join('');
     lit = -1;
+    view();
   }
+
+  /** The map's outline over the part of the row on the screen (the map hides while the whole row fits). */
+  function view() {
+    const whole = row.scrollWidth;
+    map.classList.toggle('lb-fits', whole <= row.clientWidth + 1);
+    seen.style.left = `${(row.scrollLeft / whole) * 100}%`;
+    seen.style.width = `${(row.clientWidth / whole) * 100}%`;
+  }
+  row.addEventListener('scroll', () => { view(); closeChooser(); }, { passive: true });
+  addEventListener('resize', view);
   draw();
+
+  /** Scroll the row so place `cell` (a child of the row) is in its middle (as far as the row goes); smooth = glide there. */
+  function centre(cell, smooth = true) {
+    const el = /** @type {HTMLElement} */ (cell);
+    if (el) row.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - row.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  /** Scroll the row to the place under screen x on the map (the outline's middle there); smooth = glide there. */
+  function jump(x, smooth) {
+    const box = map.getBoundingClientRect();
+    row.scrollTo({ left: ((x - box.left) / box.width) * row.scrollWidth - row.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  /** A flick: the row slides on at `speed` (px per ms, + = towards the end) and slows down. */
+  function slide(speed) {
+    cancelAnimationFrame(flick);
+    let then = performance.now(), v = speed;
+    /** One frame of the slide. */
+    const on = now => {
+      row.scrollLeft += v * (now - then);
+      v *= SLOW ** (now - then);
+      then = now;
+      if (Math.abs(v) > 0.03) flick = requestAnimationFrame(on);
+    };
+    flick = requestAnimationFrame(on);
+  }
 
   /** His program is now `next`: draw it and tell the game (which saves it). */
   function edit(next) {
@@ -94,6 +155,14 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     blocks = next;
     draw();
     onChange(blocks);
+  }
+
+  /** The row is full: it shakes, and the game says why. */
+  function full() {
+    row.classList.remove('lb-full');
+    void row.offsetWidth;                                // (so the shake plays again)
+    row.classList.add('lb-full');
+    onFull();
   }
 
   /**
@@ -125,7 +194,7 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     open = i;
     const cell = row.children[i].getBoundingClientRect(), w = chooser.offsetWidth, h = chooser.offsetHeight;   // (its size as laid out: it pops in)
     chooser.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, cell.left + cell.width / 2 - w / 2)))}px`;
-    chooser.style.top = `${Math.round(cell.top - h - 16)}px`;
+    chooser.style.top = `${Math.round(Math.max(8, cell.top - h - 16))}px`;
   }
   chooser.addEventListener('click', e => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
@@ -136,34 +205,80 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     closeChooser();
   });
 
-  // dragging and tapping blocks: a press on a block, the box's or the row's, becomes a drag once the finger moves. The
-  // finger is followed on the whole page (a row block lifted out of the row is no longer there to follow it)
-  let press = null;                                      // { el, from: 'box' | 'row' | 'flag', at, x, y, id, ghost, gap }
+  // fingers on the blocks, the row and the map. A press on a block (the box's or the row's) becomes a drag once the
+  // finger moves – a row block only when pulled up: sideways it slides the row. A press on the map scrolls the row
+  // there. The finger is followed on the whole page (a row block lifted out of the row is no longer there to follow it)
+  /** @type {{ el: HTMLElement, from: string, at: number, x: number, y: number, fx: number, fy: number, id: number, ghost: HTMLElement | null, gap: number, pan: { left: number, x: number, t: number, v: number } | null, edge: number } | null} */
+  let press = null;
   root.addEventListener('pointerdown', e => {
-    const el = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('[data-from], #labFlag'));
-    if (!el || press || busy) return;
+    const el = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('[data-from], #labFlag, #labMap, #labRow'));
+    if (!el || press) return;
+    const from = el.id === 'labFlag' ? 'flag' : el.id === 'labMap' ? 'map' : el.id === 'labRow' ? 'pan' : el.dataset.from;
+    if (busy && from !== 'map' && from !== 'pan') return;    // (while it runs he may only look along the row)
     e.preventDefault();
-    press = { el, from: el.id === 'labFlag' ? 'flag' : el.dataset.from, at: Number(el.dataset.at ?? -1), x: e.clientX, y: e.clientY, id: e.pointerId, ghost: null, gap: -2 };
+    cancelAnimationFrame(flick);
+    press = { el, from, at: Number(el.dataset.at ?? -1), x: e.clientX, y: e.clientY, fx: e.clientX, fy: e.clientY, id: e.pointerId, ghost: null, gap: -2, pan: null, edge: 0 };
+    if (from === 'map') jump(e.clientX, true);
   });
-  /** The finger moves: past MOVED a press becomes a drag; a dragged block makes room where it would go. */
+
+  /** The finger moves: the map scrolls the row, a slide pans it; past MOVED a press becomes a drag or a slide. */
   const moving = e => {
     if (!press || e.pointerId !== press.id) return;
-    if (!press.ghost && Math.hypot(e.clientX - press.x, e.clientY - press.y) < MOVED) return;
-    if (!press.ghost) lift(press);
-    const x = e.clientX, y = e.clientY - LIFT;
-    press.ghost.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    if (press.from === 'flag') { onHover(x, y); return; }
-    const at = placeAt(e.clientX, e.clientY, press.from === 'row' ? press.at : -1);
-    const toBin = press.from === 'row' && at < 0;
-    press.ghost.classList.toggle('lb-out', toBin);
-    if (at !== press.gap) { press.gap = at; draw(at, press.from === 'row' ? press.at : -1); }
+    press.fx = e.clientX;
+    press.fy = e.clientY;
+    if (press.from === 'map') { jump(e.clientX, false); return; }
+    if (!press.ghost && !press.pan) {
+      const dx = e.clientX - press.x, dy = e.clientY - press.y;
+      if (Math.hypot(dx, dy) < MOVED) return;
+      if (press.from === 'pan' || (press.from === 'row' && Math.abs(dx) > Math.abs(dy))) press.pan = { left: row.scrollLeft, x: e.clientX, t: e.timeStamp, v: 0 };
+      else lift(press);
+    }
+    if (press.pan) { pan(press.pan, e); return; }
+    press.ghost.style.transform = `translate(${Math.round(e.clientX)}px, ${Math.round(e.clientY - LIFT)}px)`;
+    if (press.from === 'flag') { onHover(e.clientX, e.clientY - LIFT); return; }
+    regap();
   };
-  /** The finger is lifted (or taken by the system: cancel): a tap does its tap, a drag drops. */
+
+  /** The finger slides the row (scroll, the finger's speed for the flick when it lets go). */
+  function pan(p, e) {
+    const was = row.scrollLeft;
+    row.scrollLeft = p.left - (e.clientX - p.x);
+    const dt = Math.max(1, e.timeStamp - p.t);
+    p.v = 0.6 * p.v + 0.4 * ((row.scrollLeft - was) / dt);
+    p.t = e.timeStamp;
+  }
+
+  /** A held block: open the place it would go (none for a new block on a full row); off the row, a row block turns red (the bin). */
+  function regap() {
+    const lifted = press.from === 'row' ? press.at : -1;
+    const at = press.from === 'box' && blocks.length >= memory ? -1 : placeAt(press.fx, press.fy, lifted);
+    press.ghost.classList.toggle('lb-out', press.from === 'row' && placeAt(press.fx, press.fy, lifted) < 0);
+    if (at !== press.gap) { press.gap = at; draw(at, lifted); }
+  }
+
+  /** While a block is held near either end of the row, the row scrolls that way (faster nearer the end); every frame. */
+  function edgeScroll() {
+    if (!press?.ghost) return;
+    const box = row.getBoundingClientRect(), x = press.fx, y = press.fy;
+    if (y > box.top - OUT && y < box.bottom + 40) {
+      const push = x < box.left + EDGE ? x - box.left - EDGE : x > box.right - EDGE ? x - box.right + EDGE : 0;
+      if (push) {
+        row.scrollLeft += push * 0.2;
+        regap();
+      }
+    }
+    press.edge = requestAnimationFrame(edgeScroll);
+  }
+
+  /** The finger is lifted (or taken by the system: cancel): a tap does its tap, a drag drops, a slide flicks on. */
   const release = (e, cancel) => {
     if (!press || e.pointerId !== press.id) return;
     const p = press;
     press = null;
-    if (!p.ghost) { if (!cancel) tap(p); return; }
+    cancelAnimationFrame(p.edge);
+    if (p.from === 'map') return;
+    if (p.pan) { if (!cancel) slide(p.pan.v); return; }
+    if (!p.ghost) { if (!cancel && !busy) tap(p); return; }
     p.ghost.remove();
     if (p.from === 'flag') {
       onHover(null, null);
@@ -171,8 +286,11 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
       return;
     }
     const at = cancel ? -1 : placeAt(e.clientX, e.clientY, p.from === 'row' ? p.at : -1);
-    if (p.from === 'box') { if (at >= 0) edit(insert(blocks, at, PALETTE.find(k => k.key === p.el.dataset.kind).make())); else draw(); }
-    else if (at >= 0) { if (at === p.at) draw(); else edit(move(blocks, p.at, at)); }
+    if (p.from === 'box') {
+      if (at >= 0 && blocks.length >= memory) { draw(); full(); }
+      else if (at >= 0) edit(insert(blocks, at, PALETTE.find(k => k.key === p.el.dataset.kind).make(), memory));
+      else draw();
+    } else if (at >= 0) { if (at === p.at) draw(); else edit(move(blocks, p.at, at)); }
     else edit(remove(blocks, p.at));
   };
   /** The finger is lifted. */
@@ -189,19 +307,24 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
     closeChooser();
     p.ghost = /** @type {HTMLElement} */ (p.el.cloneNode(true));
     p.ghost.classList.add('lb-ghost');
+    p.ghost.classList.remove('lb-over', 'lb-end');
     p.ghost.removeAttribute('id');
     root.append(p.ghost);
     if (p.from === 'row') draw(-1, p.at);
+    if (p.from !== 'flag') p.edge = requestAnimationFrame(edgeScroll);
   }
 
   /** A tap: a box block goes to the end of his row, a row block opens its chooser (again: closes it), the flag starts the guess. */
   function tap(p) {
     if (p.from === 'flag') { onGuess(flag.getAttribute('aria-pressed') !== 'true'); return; }
     if (p.from === 'row') { if (open === p.at) closeChooser(); else openChooser(p.at); return; }
+    if (p.from !== 'box') return;
     closeChooser();
-    if (blocks.length >= MOST) { row.classList.remove('lb-full'); void row.offsetWidth; row.classList.add('lb-full'); return; }
-    edit(insert(blocks, blocks.length, PALETTE.find(k => k.key === p.el.dataset.kind).make()));
-    row.children[blocks.length - 1].classList.add('lb-new');
+    if (blocks.length >= memory) { full(); return; }
+    edit(insert(blocks, blocks.length, PALETTE.find(k => k.key === p.el.dataset.kind).make(), memory));
+    const added = row.children[blocks.length - 1];
+    added.classList.add('lb-new');
+    centre(added);
   }
 
   runButton.addEventListener('click', () => (busy ? onStop() : onRun()));
@@ -211,18 +334,28 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
   const elsewhere = e => { if (open >= 0 && !e.target.closest?.('#labChooser, #labRow')) closeChooser(); };
   addEventListener('pointerdown', elsewhere);
 
-  /** Light block i of his row as the one running now (−1: none); a say block's bubble goes when another block runs. */
+  /**
+   * Light block i of his row (and its mini tile on the map) as the one running now (−1: none); the row glides so it is in
+   * the middle (the first one: it jumps there). A say block's bubble goes when another block runs.
+   */
   function light(i) {
     if (i === lit) return;
     row.children[lit]?.classList.remove('lb-lit');
+    minis.children[lit]?.classList.remove('lb-lit');
+    if (i >= 0) centre(row.children[i], lit >= 0);      // (a run starts: the row jumps to its first block)
     lit = i;
     row.children[i]?.classList.add('lb-lit');
+    minis.children[i]?.classList.add('lb-lit');
     if (speaking && blocks[i]?.b !== 'say') { speaking = false; bubble.hidden = true; }
   }
 
   return {
     /** Show or hide the blocks. */
-    show(on) { root.classList.toggle('on', on); if (!on) closeChooser(); },
+    show(on) {
+      root.classList.toggle('on', on);
+      if (on) view();
+      else closeChooser();
+    },
 
     /** A program runs (on) or has stopped: ▶ becomes ■, the blocks rest, the bubble goes. */
     running(on) {
@@ -256,10 +389,13 @@ export function createLabUI({ program, onChange, onRun, onStop, onHome, onBack, 
 
     /** Take the blocks off the page (the session is ending). */
     remove() {
+      cancelAnimationFrame(flick);
+      if (press) cancelAnimationFrame(press.edge);
       removeEventListener('pointerdown', elsewhere);
       removeEventListener('pointermove', moving);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', cancel);
+      removeEventListener('resize', view);
       root.remove();
     },
   };

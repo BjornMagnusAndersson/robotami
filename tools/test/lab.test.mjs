@@ -1,16 +1,17 @@
-/* Unit tests for the lab (D-106): his program as data (src/logic/program.js) – the edits his fingers make, what a save
-   may hold, the plan of where a program goes and the verdict after a run – and real runs in headless physics on the
-   lab's grid (src/scenes/lab.js LAYOUT): a row of blocks takes the robot to the squares the plan says, also a robot that
-   drifts, and a robot whose wheels skid in a turn is caught sliding off its square. */
+/* Unit tests for the lab (D-106): his program as data (src/logic/program.js) – the edits his fingers make, how long a
+   row its brain runs, what a save may hold, the plan of where a program goes and the verdict after a run – and real
+   runs in headless physics on the lab's grid (src/scenes/lab.js LAYOUT): a row of blocks takes the robot to the squares
+   the plan says, also a robot that drifts, and a robot whose wheels skid in a turn is caught sliding off its square. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starterRig } from './rig.mjs';
 import { BUILDS } from '../builds.mjs';
+import { starterRobot } from '../../src/parts/starter.js';
 import { LAYOUT, onGrid } from '../../src/scenes/lab.js';
 import { standOn } from '../../src/sim/robot.js';
 import { SQUARE } from '../../src/logic/run.js';
 import {
-  PALETTE, SAY, MOST, MOST_SQUARES, EMOJI, kindOf, cleanProgram, insert, move, remove, change, plan, squareOf, verdict,
+  PALETTE, SAY, MEMORY, MOST_SQUARES, memoryOf, EMOJI, kindOf, cleanProgram, insert, move, remove, change, plan, squareOf, verdict,
 } from '../../src/logic/program.js';
 import { freshState, upgrade } from '../../src/core/save.js';
 import { T } from '../../src/text/is.js';
@@ -44,7 +45,7 @@ test('the box of blocks: four blocks, each makes a block the runner knows, with 
   for (const line of SAY) assert.ok(T.lab.say[line] && EMOJI[line], `words and a picture for ${line}`);
 });
 
-test('his fingers\' edits: add at a place, move, bin, change – a new list each time, never past MOST', () => {
+test("his fingers' edits: add at a place, move, bin, change – a new list each time, never past the brain's memory", () => {
   let row = [];
   row = insert(row, 0, forward(1));
   row = insert(row, 99, right);                         // past the end: last
@@ -61,8 +62,37 @@ test('his fingers\' edits: add at a place, move, bin, change – a new list each
   row = remove(row, 0);
   assert.deepEqual(row.map(kindOf), ['right', 'forward']);
   let full = [];
-  for (let i = 0; i < MOST + 3; i++) full = insert(full, i, forward(1));
-  assert.equal(full.length, MOST);
+  for (let i = 0; i < 15; i++) full = insert(full, i, forward(1), 12);
+  assert.equal(full.length, 12, 'a full row takes no more');
+  assert.equal(insert(full, 3, right, 12), full, 'the same list: nothing changed');
+  assert.equal(move(full, 0, 11).length, 12, 'blocks move in a full row');
+});
+
+test("the row's length goes with the brain: Heili 12, Ofurheili 20, no brain 12; any length the table gives works", () => {
+  const starter = starterRobot();
+  assert.equal(memoryOf(starter), 12);
+  const big = { ...starter, parts: starter.parts.map(p => (p.part === 'brain' ? { ...p, part: 'brain-super' } : p)) };
+  assert.equal(memoryOf(big), 20);
+  assert.equal(memoryOf({ parts: starter.parts.filter(p => p.part !== 'brain') }), 12, "no brain: Heili's");
+  assert.equal(memoryOf(null), 12);
+  const was = { ...MEMORY.brains }, top = MEMORY.top;
+  try {                                                  // a bigger brain later is one line in the table: 80 blocks work
+    MEMORY.brains.brain = 80;
+    assert.equal(memoryOf(starter), top, "never past today's top value");
+    MEMORY.top = 80;
+    assert.equal(memoryOf(starter), 80);
+    let row = [];
+    for (let i = 0; i < 90; i++) row = insert(row, i, forward(1), memoryOf(starter));
+    assert.equal(row.length, 80);
+  } finally { Object.assign(MEMORY.brains, was); MEMORY.top = top; }
+});
+
+test("a saved row longer than the brain's memory is kept whole (nothing he made is lost)", () => {
+  const long = Array.from({ length: 20 }, (_, i) => forward(1 + (i % 5)));
+  assert.equal(cleanProgram(long).length, 20);
+  const saved = upgrade({ ...freshState(), lab: { programs: { r001: long } } });
+  assert.deepEqual(saved.lab.programs.r001, long);
+  assert.equal(cleanProgram(Array.from({ length: 80 }, () => right)).length, 80, 'any length');
 });
 
 test('a saved program is read carefully: unknown or damaged blocks go, numbers are mended; a save keeps it per robot', () => {

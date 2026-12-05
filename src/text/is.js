@@ -154,6 +154,7 @@ export const T = {
     labTip: 'Raðaðu kubbum og ýttu á ▶!',             // CHECK  "line up blocks and press ▶!" (the first times in the lab; points at the blocks)
     labEmpty: 'Dragðu fyrst kubb í röðina!',          // CHECK  "first drag a block into the row!" (▶ with an empty row)
     labPick: 'Hvar stoppar hann? Pikkaðu á reit!',    // CHECK  "where will it stop? tap a square!" (he tapped the flag)
+    labFull: 'Heilinn man ekki meira!',              // CHECK  "the brain can't remember more!" (his row is as long as the brain's memory; with the brain icon, no number)
     labGuessTip: 'Spáðu fyrst! Hvar stoppar hann?',   // CHECK  "guess first! where will it stop?" (a run ended without a flag; points at the flag)
     labRight: 'Beint á fánann! Vel spáð!',            // CHECK  "right on the flag! well guessed!"
     labSlid: 'Rétt spáð! En hann rann til.',          // CHECK  "right guess! but it slid" (the plan ends on his flag, the robot slid off it)
@@ -211,6 +212,7 @@ export const T = {
     open: 'Forrita',                                // CHECK  "program": the workshop's button into the lab
     box: 'Kubbar',                                  // CHECK  "blocks": the box of blocks on the left
     row: 'Forritið',                                // CHECK  "the program": his row of blocks
+    map: 'Allt forritið',                           // CHECK  "the whole program": the slim bar over the row (a tap or a drag scrolls the row there)
     blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja' }, // CHECK  the blocks
     run: 'Keyra',                                   // CHECK  "run" (▶)
     stop: 'Stoppa',                                 // CHECK  "stop" (■, while it runs)

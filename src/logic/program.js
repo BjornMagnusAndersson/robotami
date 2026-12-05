@@ -12,9 +12,17 @@
    They are saved as the runner's own blocks ({ b: 'forward', squares }
    …), so the ids and fields are the runner's: NEVER rename one.
 
-   His program is a list of at most MOST blocks; edits make a new list
-   (the old one is never changed – the screen keeps it for undo-free
-   redraws and the save keeps the last one).
+   His program is a list of blocks; edits make a new list (the old one
+   is never changed – the screen keeps it for undo-free redraws and the
+   save keeps the last one).
+
+   How long a row his robot can run goes with its brain: the brain's
+   memory (MEMORY, by brain part id – data only, so a new brain, a
+   memory chip later or a bigger top value is one line here). The row
+   shows the empty places left; a full row takes no more blocks. A saved
+   row longer than the brain's memory (made with Ofurheili, then the
+   brain swapped back) is kept whole: the blocks past the memory wait,
+   dimmed, and only the first ones run – nothing he made is lost.
 
    plan() works out where a program should take the robot, square by
    square – the "map" the runner follows – so a test can check a real
@@ -22,7 +30,12 @@
    --------------------------------------------------------------- */
 import { SQUARE } from './run.js';
 
-export const MOST = 8;                          // the most blocks in his row (they fit across an iPad held sideways)
+/**
+ * How many blocks a robot's brain remembers (the longest row it runs), by brain part id; a robot with no brain gets
+ * Heili's. Steps planned: a third brain or upgrade with 30, then memory chips as rewards – never past `top` (today's top
+ * value, not a limit built into the row, the save or the screen: they take any length).
+ */
+export const MEMORY = { brains: { brain: 12, 'brain-super': 20 }, none: 12, top: 50 };
 export const MOST_SQUARES = 5;                  // "fram" goes 1 … 5 squares (the chooser's buttons)
 /** The ready lines of the say block, in the chooser's order (their words: T.lab.say in src/text/is.js). */
 export const SAY = ['hi', 'wow', 'yay', 'fun', 'haha', 'beep'];
@@ -63,15 +76,21 @@ function cleanBlock(d) {
   }
 }
 
-/** His program from whatever was saved (anything): only blocks the lab knows, at most MOST. */
-export function cleanProgram(d) {
-  if (!Array.isArray(d)) return [];
-  return d.map(cleanBlock).filter(b => b !== null).slice(0, MOST);
+/** How many blocks robot `robot` (saved robot data) can run: its brain's memory (MEMORY). */
+export function memoryOf(robot) {
+  const brain = robot?.parts?.find(p => Object.hasOwn(MEMORY.brains, p.part));
+  return Math.min(MEMORY.top, brain ? MEMORY.brains[brain.part] : MEMORY.none);
 }
 
-/** The program with `block` put in at place i (0 = first; past the end = last), unless the row is full. */
-export function insert(list, i, block) {
-  if (list.length >= MOST) return list;
+/** His program from whatever was saved (anything): only blocks the lab knows – all of them, however many. */
+export function cleanProgram(d) {
+  if (!Array.isArray(d)) return [];
+  return d.map(cleanBlock).filter(b => b !== null);
+}
+
+/** The program with `block` put in at place i (0 = first; past the end = last), unless it holds `most` blocks already. */
+export function insert(list, i, block, most) {
+  if (list.length >= most) return list;
   const at = Math.max(0, Math.min(list.length, i));
   return [...list.slice(0, at), block, ...list.slice(at)];
 }

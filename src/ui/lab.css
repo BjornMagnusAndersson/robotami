@@ -1,12 +1,15 @@
-/* The lab's blocks (built by ui/lab.js): the box of blocks on the left, his row along the bottom with ▶, the guess
-   flag bottom right, start again and the way back top right, the chooser over a block, the speech bubble.
+/* The lab's blocks (built by ui/lab.js): the box of blocks on the left, along the bottom ▶, his row (with the map of
+   the whole program over it) and the guess flag, start again and the way back top right, the chooser over a block, the
+   speech bubble. The phone's layout: src/ui/phone.css.
    Blocks are chunky hologram tiles in their family's colour (--c): go = cyan, turn = violet, say = pink.
-   --lslot is a block's size in his row: as big as lets MOST (8) of them, ▶ and the flag fit across the screen,
-   96 px on an iPad held sideways, never under 72 px. */
-:root { --lslot: clamp(72px, (100vw - 2 * var(--edge) - 290px - 7 * 10px) / 8, 100px); --lbox: clamp(76px, (100vh - 400px) / 4.4, 100px); }
+   --lslot is a block's size in his row (the row scrolls sideways: as long as the brain's memory): 96 px on an iPad
+   held sideways, never under 72 px; --lbox the box's blocks (smaller on a short screen). */
+:root { --lslot: clamp(80px, 100vh / 8.5, 100px); --lbox: clamp(76px, (100vh - 440px) / 4.4, 100px); }
 /* how much of the screen the blocks cover at the bottom and on the left: the camera puts the grid in what is left
    (src/ui/layout.js cssNumber, src/gfx/camera.js makeRoom) */
-:root { --lab-room: .17; --lab-left: .13; }
+:root { --lab-room: .21; --lab-left: .13; }
+/* the wish's star is the test hall's and the workshop's: not in the lab */
+body[data-place=lab] #wish { display: none !important; }
 
 #lab { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
 #lab.on { opacity: 1; visibility: visible; transition: opacity .3s ease; }
@@ -34,19 +37,28 @@
 }
 #lab .lb-emoji { font-size: calc(var(--lslot) * .5); line-height: 1; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
 #lab .lb-block:active { transform: scale(.94); }
+/* blocks past the brain's memory wait, dimmed, behind a red line after the last block that runs (it has no tab: the
+   chain ends there) */
+#labRow .lb-over { opacity: .35; filter: grayscale(.7); }
+#labRow .lb-end::after { display: none; }
+#labRow .lb-end::before {
+  content: ''; position: absolute; right: -7px; top: -8px; bottom: -8px; width: 4px; border-radius: 2px;
+  background: #ff7a5c; box-shadow: 0 0 10px #ff7a5c;
+}
 
 /* the box of blocks: a column on the left, between Hannes and his row (its blocks smaller on a short screen: --lbox) */
 #labBox {
-  position: absolute; left: var(--edge); bottom: calc(var(--low) + 136px); display: grid; gap: 12px; padding: 14px 22px 14px 14px;
+  position: absolute; left: var(--edge); bottom: calc(var(--low) + var(--lslot) + 74px); display: grid; gap: 12px; padding: 14px 22px 14px 14px;
   background: rgba(4, 14, 26, .72) repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
   border: 1.5px solid rgba(63, 216, 255, .45); border-radius: 26px; box-shadow: 0 0 24px rgba(63, 216, 255, .18);
 }
 #labBox .lb-block { --lslot: var(--lbox); }
 
-/* his row along the bottom: ▶ and a rail with a place for every block */
-#lab .lb-bar { position: absolute; left: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: 16px; }
+/* along the bottom: ▶, his program (the map over the row, the row with a place for every block the brain remembers)
+   and the flag */
+#lab .lb-bar { position: absolute; left: var(--edge); right: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: 16px; }
 #labRun {
-  width: 112px; height: 112px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  flex: none; width: 112px; height: 112px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
   color: #1b1203; background: radial-gradient(circle at 40% 35%, #ffe7a6, var(--gold) 55%, #c78a12); border: 3px solid #fff1c4;
   box-shadow: 0 0 30px rgba(255, 194, 71, .65), inset 0 -8px 14px rgba(120, 70, 0, .45);
 }
@@ -54,11 +66,31 @@
 #lab.busy #labRun { animation: lb-beat .9s ease-in-out infinite; }
 #lab.busy #labRun .icon { translate: 0 0; }
 @keyframes lb-beat { 50% { box-shadow: 0 0 46px rgba(255, 194, 71, .95), inset 0 -8px 14px rgba(120, 70, 0, .45); } }
-#labRow {
-  display: flex; gap: 10px; padding: 10px 14px; border-radius: 22px;
+#lab .lb-prog {
+  flex: 1; min-width: 0; padding-top: 6px; border-radius: 22px; pointer-events: auto; touch-action: none;
   background: rgba(4, 14, 26, .78) repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
   border: 1.5px solid rgba(63, 216, 255, .5); box-shadow: 0 0 26px rgba(63, 216, 255, .2), inset 0 0 20px rgba(63, 216, 255, .08);
 }
+/* the row scrolls sideways (ui/lab.js moves it: a finger's slide, the map, the running block) */
+#labRow { position: relative; display: flex; gap: 10px; padding: 14px 14px 12px; overflow: hidden; }
+#labRow > * { flex: none; }
+/* the map of the whole program: a mini tile per place in the block's colour, the part on the screen outlined; its
+   finger place reaches a little above it. Hidden (its room kept) while the whole row fits */
+#labMap { position: relative; height: 22px; margin: 0 14px; }
+#labMap::before { content: ''; position: absolute; inset: -16px 0 -8px; }
+#labMap.lb-fits { visibility: hidden; }
+#labMap .lb-minis { position: absolute; inset: 5px 0; display: flex; gap: 2px; pointer-events: none; }
+#labMap i { --c: #3fd8ff; flex: 1 1 0; min-width: 0; border-radius: 3px; background: var(--c); opacity: .8; }
+#labMap i[data-kind=left], #labMap i[data-kind=right] { --c: #a06bff; }
+#labMap i[data-kind=say] { --c: #ff5fc8; }
+#labMap i[data-kind=slot] { background: rgba(63, 216, 255, .16); }
+#labMap i[data-over] { opacity: .25; }
+#labMap i.lb-lit { --c: var(--gold); opacity: 1; box-shadow: 0 0 8px var(--gold); }
+#labMap .lb-view {
+  position: absolute; top: 0; bottom: 0; border: 2px solid #e8fbff; border-radius: 7px; pointer-events: none;
+  box-shadow: 0 0 10px rgba(63, 216, 255, .8), inset 0 0 6px rgba(63, 216, 255, .5);
+}
+#labRow, #labMap { pointer-events: auto; touch-action: none; }
 #labRow .lb-slot { width: var(--lslot); height: var(--lslot); flex: none; border-radius: 20px; border: 2px dashed rgba(63, 216, 255, .22); }
 #labRow .lb-gap { border: 3px solid var(--gold); background: rgba(255, 194, 71, .12); box-shadow: 0 0 20px rgba(255, 194, 71, .45); animation: lb-pop .18s ease-out; }
 #labRow .lb-block:last-of-type::after { display: none; }
@@ -69,7 +101,7 @@
 /* the block that runs: gold, a little bigger */
 #lab #labRow .lb-lit { --c: var(--gold); transform: scale(1.1) translateY(-8px); z-index: 1; box-shadow: 0 0 34px rgba(255, 194, 71, .9), inset 0 2px 0 rgba(255, 255, 255, .35); }
 /* while it runs the blocks rest */
-#lab.busy #labBox, #lab.busy #labRow .lb-block:not(.lb-lit) { opacity: .5; }
+#lab.busy #labBox, #lab.busy #labRow .lb-block:not(.lb-lit, .lb-over) { opacity: .5; }
 #lab.busy #labBox .lb-block, #lab.busy #labRow .lb-block, #lab.busy #labFlag { pointer-events: none; }
 
 /* a block (or the flag) on the finger: it floats above it, a row block dragged out of the row turns red (the bin) */
@@ -79,9 +111,9 @@
 }
 #lab .lb-ghost.lb-out { --c: #ff5a3c; opacity: .75; scale: .9; }
 
-/* the guess flag, bottom right; glowing while he chooses a square */
+/* the guess flag, at the row's other end; glowing while he chooses a square */
 #labFlag {
-  position: absolute; right: var(--edge); bottom: var(--low); width: 112px; height: 112px; min-width: 0; padding: 0; display: grid; place-items: center;
+  flex: none; width: 112px; height: 112px; min-width: 0; padding: 0; display: grid; place-items: center;
   border-radius: 50%; color: var(--gold); border: 3px solid var(--gold); background: var(--panel); box-shadow: 0 0 22px rgba(255, 194, 71, .35);
 }
 #labFlag .icon { width: 64px; height: 64px; }
@@ -97,7 +129,7 @@
 
 /* a block's chooser: big buttons over the block – numbers with dots, or words with emoji – and the bin */
 #labChooser {
-  position: fixed; z-index: 25; display: flex; gap: 10px; padding: 12px; pointer-events: auto; border-radius: 22px;
+  position: fixed; z-index: 25; display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 16px); gap: 10px; padding: 12px; pointer-events: auto; border-radius: 22px;
   background: rgba(4, 14, 26, .94); border: 2px solid var(--cyan); box-shadow: 0 0 30px rgba(63, 216, 255, .35), 0 14px 30px rgba(0, 0, 0, .5);
   animation: lb-pop .18s ease-out;
 }

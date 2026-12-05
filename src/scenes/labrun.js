@@ -37,7 +37,7 @@ import { addRobot, standOn } from '../sim/robot.js';
 import { createLimbs } from '../sim/limbs.js';
 import { createPower } from '../sim/power.js';
 import { createRunner, SQUARE } from '../logic/run.js';
-import { plan, squareOf, verdict, SAY } from '../logic/program.js';
+import { plan, squareOf, verdict, memoryOf, SAY } from '../logic/program.js';
 import { createWires } from '../gfx/cable.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
 import { createLabUI } from '../ui/lab.js';
@@ -72,8 +72,10 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   regain();
   const wheels = limbs.joints.wheel;
 
+  const memory = memoryOf(robotData);                 // how many blocks its brain runs (the row's places)
   const state = {
     blocks: program,                 // his program now
+    ran: [],                         // the blocks of the last run (the first `memory` of his row)
     flag: 'none',                    // his guess: 'none', 'set' (planted for the next run), 'told' (the last run's result shows)
     from: null,                      // where the running program started ({ x, z, heading }), for the plan
     warned: false,                   // Hannes said the wheels have no power (once a run)
@@ -153,8 +155,11 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
 
   const ui = createLabUI({
     program,
+    memory,
     /** He changed his program: keep it, and save it. */
     onChange(blocks) { state.blocks = blocks; onProgram(blocks); },
+    /** He tried to add a block to a full row: Hannes says the brain remembers no more. */
+    onFull: tooLong,
     onRun: run, onStop: stop, onHome: goHome, onBack, onGuess: guess,
     /** He let the flag go over screen point (x, y): plant it on the square there (off the grid: nothing). */
     onDrop(x, y) { plant(lab.squareAt(x, y, camera)); },
@@ -162,7 +167,15 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     onHover(x, y) { lab.hover(x === null ? null : lab.squareAt(x, y, camera)); lab.choosing(x !== null); },
   });
 
-  /** ▶: run his program from where the robot stands. An empty row: Hannes points at the blocks. */
+  /** Hannes: the brain remembers no more blocks (pointing at the row). */
+  function tooLong() {
+    hannes.say('warning', 'labFull', { icon: 'brain', target: pointAt(document.getElementById('labRow')) });
+  }
+
+  /**
+   * ▶: run his program from where the robot stands – as much of it as the brain remembers (a longer row, from a bigger
+   * brain, keeps the rest: Hannes says why it waits). An empty row: Hannes points at the blocks.
+   */
   function run() {
     if (!state.blocks.length) {
       hannes.say('tip', 'labEmpty', { icon: 'robot', target: pointAt(document.getElementById('labBox')) });
@@ -176,9 +189,11 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     state.from = { x: at.x, z: at.z, heading: heading() };
     state.warned = false;
     lab.trail.add(at.x, at.z);
-    runner.start(state.blocks);
+    state.ran = state.blocks.slice(0, memory);
+    runner.start(state.ran);
     ui.running(true);
     hannes.did('labTip');
+    if (state.blocks.length > memory) tooLong();
     play('blip');
   }
 
@@ -195,7 +210,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   function finished() {
     ui.running(false);
     const real = standingSquare(), guessed = state.flag === 'set' ? lab.flag.square : null;
-    const how = verdict(real, plan(state.blocks, state.from), guessed, onGrid);
+    const how = verdict(real, plan(state.ran, state.from), guessed, onGrid);
     /** Hannes's callout to the robot where it stopped. */
     const robot = out => toScreen(head.set(at.x, 1, at.z), out);
     if (guessed) {
@@ -269,7 +284,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   function frame(dt) {
     const alpha = loop.advance(dt);
     bot.sync(alpha);
-    ui.block(runner.running ? state.blocks.indexOf(runner.block) : -1);
+    ui.block(runner.running ? state.ran.indexOf(runner.block) : -1);
     ui.placeBubble(toScreen(head.copy(bot.main.translation()).setY(HEAD), spot));
     hum.set(bot.wheelSpeed());
   }
