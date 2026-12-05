@@ -3,7 +3,7 @@
    Blocks are chunky hologram tiles in their family's colour (--c): go = cyan, turn = violet, say = pink.
    --lslot is a block's size in his row: as big as lets MOST (8) of them, ▶ and the flag fit across the screen,
    96 px on an iPad held sideways, never under 72 px. */
-:root { --lslot: clamp(72px, (100vw - 2 * var(--edge) - 260px - 7 * 10px) / 8, 100px); --lbox: clamp(76px, (100vh - 400px) / 4.4, 100px); }
+:root { --lslot: clamp(72px, (100vw - 2 * var(--edge) - 290px - 7 * 10px) / 8, 100px); --lbox: clamp(76px, (100vh - 400px) / 4.4, 100px); }
 /* how much of the screen the blocks cover at the bottom and on the left: the camera puts the grid in what is left
    (src/ui/layout.js cssNumber, src/gfx/camera.js makeRoom) */
 :root { --lab-room: .17; --lab-left: .13; }
@@ -67,7 +67,7 @@
 #labRow .lb-new { animation: lb-pop .3s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes lb-pop { from { transform: scale(.4); opacity: 0; } }
 /* the block that runs: gold, a little bigger */
-#labRow .lb-lit { --c: var(--gold); transform: scale(1.1) translateY(-8px); z-index: 1; box-shadow: 0 0 34px rgba(255, 194, 71, .9), inset 0 2px 0 rgba(255, 255, 255, .35); }
+#lab #labRow .lb-lit { --c: var(--gold); transform: scale(1.1) translateY(-8px); z-index: 1; box-shadow: 0 0 34px rgba(255, 194, 71, .9), inset 0 2px 0 rgba(255, 255, 255, .35); }
 /* while it runs the blocks rest */
 #lab.busy #labBox, #lab.busy #labRow .lb-block:not(.lb-lit) { opacity: .5; }
 #lab.busy #labBox .lb-block, #lab.busy #labRow .lb-block, #lab.busy #labFlag { pointer-events: none; }

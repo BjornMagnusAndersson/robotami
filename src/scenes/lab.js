@@ -43,7 +43,7 @@ const RIM = { h: 0.7, t: 0.6 };                     // the low glowing rim round
 const ROOM = { half: 30, height: 30 };              // the lab room round it (room for the camera to stand back)
 const GOLD = 0xffc247, VIOLET = 0xa06bff, PINK = 0xff5fc8;
 const SUN_DIR = new Vector3(-14, -40, -18).normalize();   // the main light: from high up, a little from the front left
-const FLAG = { pole: 3.2, drop: 0.35 };             // the guess flag: how tall its pole is, how long (s) it takes to drop in
+const FLAG = { pole: 4.8, drop: 0.35 };             // the guess flag: its pole (taller than a robot: it shows behind one), how long (s) it takes to drop in
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z] }. */
 const box = (size, pos) => ({ type: 'box', size, pos });
@@ -218,7 +218,8 @@ function codeRow() {
     block.add(at(roundBox(0.9, 0.18, 0.1, glow(0xffffff, 2), 0.05, 1), 0, 0, 0.3));
     g.add(block);
   });
-  g.position.set(0, 3.4, -EDGE - 2.4);
+  g.position.set(0, 6, -EDGE - 6);
+  g.traverse(o => { o.castShadow = false; });           // (light, not things: no shadows on the grid)
   return g;
 }
 
@@ -232,7 +233,7 @@ function flagProp() {
   g.add(at(flatRing(0.78, 0.92, glow(GOLD, 4)), 0, 0.03, 0));
   g.add(at(cylinder(0.07, FLAG.pole, metal('chrome'), 12), 0, FLAG.pole / 2, 0));
   g.add(at(ball(0.16, glow(GOLD, 4), 16), 0, FLAG.pole + 0.1, 0));
-  g.add(at(roundBox(1.3, 0.8, 0.08, glow(GOLD, 2.2), 0.06, 2), 0.7, FLAG.pole - 0.45, 0));
+  g.add(at(roundBox(1.7, 1.05, 0.1, glow(GOLD, 2.2), 0.08, 2), 0.9, FLAG.pole - 0.6, 0));
   for (const o of g.children) o.castShadow = true;
   g.visible = false;
   return g;
@@ -282,7 +283,7 @@ export async function createLab(renderer) {
   const trail = createTrail(GOLD, 0.55), before = createTrail(CYAN, 0.4), miss = createTrail(0xffffff, 0.22, true);
   before.strength.value = 0.35;
   const flag = flagProp(), sparks = createBurst({
-    at: new Vector3(0, 0.6, 0), count: 90, life: 1.4, stagger: 0.15, speed: 9, spread: 0.6, drag: 1.5, gravity: 14, size: [0.35, 0.08], colours: [GOLD, 0xffffff], glow: true,
+    at: new Vector3(0, 1, 0), count: 140, life: 2, stagger: 0.3, speed: 16, spread: 0.55, drag: 0.6, gravity: 14, size: [1.1, 0.3], colours: [GOLD, 0xffffff], glow: true,
   });
   scene.add(blocks, trail.mesh, before.mesh, miss.mesh, flag, sparks.sprite);
   let drop = 1;                                     // how far the flag has dropped in (0 → 1)
