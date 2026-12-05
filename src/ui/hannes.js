@@ -99,6 +99,35 @@ export const pointAt = el => out => {
   return out;
 };
 
+/**
+ * A name whose letters stand for words (H.A.N.N.E.S.), as page markup: for each word its first letter, a dot, and the
+ * rest of the word (shown only when the name is unfolded: the stylesheet). Its words are the .h-word elements.
+ * @param {string[]} words
+ */
+export const nameWords = words => words.map(w => `<span class="h-word"><b>${w[0]}</b><span class="h-dot">.</span><span class="h-rest">${w.slice(1)}</span></span>`).join('');
+
+/**
+ * Hannes's unfolding trick, once the name has been unfolded (open) or folded by the stylesheet: each letter flies from
+ * where it was (before: the words' places on the screen before the change) to its new place, one after the other,
+ * and unfolding, the rest of each word writes itself out. delay: ms before the first letter flies.
+ * @param {Element[]} words
+ * @param {DOMRect[]} before
+ * @param {boolean} open
+ * @param {number} [delay]
+ * @param {number} [gap]  ms between one word and the next
+ */
+export function unfoldWords(words, before, open, delay = 0, gap = 50) {
+  words.forEach((word, i) => {
+    const after = word.getBoundingClientRect();
+    word.animate(
+      [{ transform: `translate(${before[i].left - after.left}px, ${before[i].top - after.top}px)` }, { transform: 'none' }],
+      { duration: 420, delay: delay + i * gap, easing: 'cubic-bezier(.3, 1.4, .5, 1)', fill: 'backwards' });
+    if (open) /** @type {HTMLElement} */ (word.lastChild).animate(
+      [{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }],
+      { duration: 320, delay: delay + 300 + i * gap, easing: 'ease-out', fill: 'backwards' });
+  });
+}
+
 /** A number kept between a lowest and a highest value. */
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
@@ -117,7 +146,7 @@ export function createHannes({ game, calm, onSay = null }) {
   root.hidden = true;
   root.innerHTML = `
 <div class="h-who"><button id="hannesOrb" class="h-ball-button" aria-label="${T.hannes}">${ORB}</button>
-<button id="hannesName" class="h-tag"><span class="h-name">${T.hannesMeaning.map(w => `<span class="h-word"><b>${w[0]}</b><span class="h-dot">.</span><span class="h-rest">${w.slice(1)}</span></span>`).join('')}</span></button></div>
+<button id="hannesName" class="h-tag"><span class="h-name">${nameWords(T.hannesMeaning)}</span></button></div>
 <button id="hannesChip" class="h-chip"><svg class="h-icon" viewBox="0 0 48 48" aria-hidden="true"></svg><span id="hannesText" role="status"></span></button>`;
   document.getElementById('stage').after(root);
   // his callout line is a layer of its own: it lies over the workshop's panels (he points at things in them), which
@@ -334,16 +363,7 @@ export function createHannes({ game, calm, onSay = null }) {
     const open = root.classList.toggle('open');
     nameButton.setAttribute('aria-expanded', open);
     nameButton.setAttribute('aria-label', open ? T.hannesMeaning.join(' ') : T.hannes);
-    if (calm()) return;
-    words.forEach((word, i) => {
-      const after = word.getBoundingClientRect();
-      word.animate(
-        [{ transform: `translate(${before[i].left - after.left}px, ${before[i].top - after.top}px)` }, { transform: 'none' }],
-        { duration: 420, delay: i * 50, easing: 'cubic-bezier(.3, 1.4, .5, 1)', fill: 'backwards' });
-      if (open) /** @type {HTMLElement} */ (word.lastChild).animate(
-        [{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }],
-        { duration: 320, delay: 300 + i * 50, easing: 'ease-out', fill: 'backwards' });
-    });
+    if (!calm()) unfoldWords(words, before, open);
   }
 
   nameButton.setAttribute('aria-expanded', false);

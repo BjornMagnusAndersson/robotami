@@ -151,6 +151,19 @@ export const T = {
     wishSolar: 'Geturðu keyrt á sólarorku?',          // CHECK  "can you drive on solar power?" (a solar cell its only power, three squares)
     wishCarry: 'Geturðu borið keilu þrjá reiti?',      // CHECK  "can you carry a pin three squares?"
     wishDone: 'Vá! Óskin mín rættist! Takk!',         // CHECK  "wow! my wish came true! thanks!" (today's wish done; also a tap on the star after)
+    // the letter hunt (src/ui/egg.js): a letter found, the last one, the name complete, the paint it gives; a tap on the holder; the hints
+    eggFirst: 'Vá! Glóandi stafur! Fleiri eru faldir.', // CHECK  "wow! a glowing letter! more are hidden." (his first letter)
+    eggFound: 'Enn einn stafur! Haltu áfram að leita!', // CHECK  "one more letter! keep looking!" (the 2nd to the 5th)
+    eggLast: 'Bara einn stafur eftir!',             // CHECK  "only one letter left!" (five found)
+    eggAll: 'Vá! Þú fannst alla stafina!',           // CHECK  "wow! you found all the letters!" (all six: the name unfolds on its card)
+    eggPaint: 'Þú fékkst nýjan lit: Magnað gull!',   // CHECK  "you got a new colour: Magnað gull!" (the paint screen opens on it)
+    eggAsk: 'Sex stafir eru faldir. Leitaðu vel!',  // CHECK  "six letters are hidden. look carefully!" (a tap on the holder, no hint yet)
+    eggHintM: 'Ég sá staf glitra í hillunum…',      // CHECK  "I saw a letter glitter on the shelves…" (the bay's parts racks)
+    eggHintA: 'Ég sá staf glitra bak við kassana…', // CHECK  "…behind the crates…" (the test hall's crate tower)
+    eggHintG: 'Ég sá staf glitra bak við blómin…',  // CHECK  "…behind the flowers…" (the test hall's garden)
+    eggHintN: 'Ég sá staf glitra í Tæknistofunni…', // CHECK  "…in the lab…"
+    eggHintU: 'Ég sá staf glitra hjá málningunni…', // CHECK  "…by the paint…" (the paint screen)
+    eggHintS: 'Ég sá staf glitra við bílskúrinn…',  // CHECK  "…by the garage…" (the garage shelf)
     // the lab (src/scenes/labrun.js): his program of blocks and his guess (the flag)
     labTip: 'Raðaðu kubbum og ýttu á ▶!',             // CHECK  "line up blocks and press ▶!" (the first times in the lab; points at the blocks)
     labEmpty: 'Dragðu fyrst kubb í röðina!',          // CHECK  "first drag a block into the row!" (▶ with an empty row)
@@ -178,6 +191,16 @@ export const T = {
   test: 'Prófa',                                    // CHECK
   zoomIn: 'Nær',                                    // CHECK  the magnifier button (for screen readers): "nearer"
   zoomOut: 'Fjær',                                  // CHECK  the same button when a tap backs away: "further away"
+  // the letter hunt (src/ui/egg.js): the holder of the letters he found, the name they spell and its words, the card
+  egg: {
+    holder: 'Stafirnir mínir',                      // CHECK  "my letters" (the holder's name for a screen reader; a tap on it asks Hannes)
+    letter: 'Glóandi stafur',                       // CHECK  "a glowing letter" (a hidden letter's name for a screen reader)
+    name: 'M.A.G.N.U.S.',
+    words: ['Magnaður', 'Alveg', 'Geggjaður', 'Nýsköpunar', 'Uppfinninga', 'Snillingur'], // CHECK  the owner's choice (IDEAS "M.A.G.N.U.S.")
+    made: 'bjó til þennan leik handa þér!',         // CHECK  "made this game for you!" (on the card, under the name's words: they read as one sentence)
+    paint: 'Nýr litur: Magnað gull',                // CHECK  "new colour: Magnað gull" (beside the paint on the card)
+    thanks: 'Takk!',                                // CHECK  "thanks!" (closes the card)
+  },
   wish: 'Ósk',                                      // CHECK  the star button by the magnifier: "wish" (Hannes says his wish of the day again)
   drive: {
     up: 'Áfram',                                    // CHECK
@@ -288,6 +311,7 @@ export const T = {
     ice: 'Ís',                                      // CHECK  gift: frosty pale blue with glints
     aurora: 'Norðurljós',                           // CHECK  gift: drifting green and violet bands
     sunstone: 'Sólsteinn',                          // CHECK  gift: golden orange full of glitter
+    'magnad-gold': 'Magnað gull',                   // CHECK  the letter hunt's paint: shimmering gold with stripes in the six letters' colours
   },
   metals: {
     steel: 'Stál',                                  // CHECK

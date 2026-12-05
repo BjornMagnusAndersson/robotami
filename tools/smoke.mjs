@@ -59,6 +59,7 @@ import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 import { POWER_BUILDS } from './builds.mjs';
 import { LESSONS } from '../src/learn/course.js';
+import { LETTERS, EGG_PAINT } from '../src/rewards/egg.js';
 import { TOP } from '../src/sim/tilt.js';
 
 const QUIET_DAY = '2026-12-01';      // a day before the first gift: no crate in the workshop
@@ -292,7 +293,7 @@ const layoutProblems = page => page.evaluate(() => {
   const seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0 && !el.closest('#title.gone');
   const name = el => el.id ? `#${el.id}` : `${el.className.baseVal ?? el.className}${el.dataset.hold ?? el.dataset.planet ?? el.dataset.tab ?? ''}`;
   const scrolled = el => el.closest('.p-pages, .b-tiles, #menu, #labRow > *, #shelf .gr-cards');      // inside a scrolling list: may run past its edge
-  const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu, #labChooser');
+  const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu, #labChooser, #eggSpot, .egg-letter');
   const boxes = [], gate = document.querySelector('#gate:not([hidden])');
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer, #labRow, #labBox')) {
     if (!seen(el) || (gate && !gate.contains(el))) continue;
@@ -2606,6 +2607,151 @@ try {
       `the run ends a square ahead (${ran}); the start-square button puts the robot back on the start square (${await page.locator('#lab').getAttribute('data-square')})`);
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `Hreinsa, the shelf and Bíða: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
+  }
+
+  // 29. the letter hunt (src/ui/egg.js): six glowing letters hide around the game, each tapped in its place as a child
+  //     would find it – a short turn of the camera in the workshop (the parts rack), the paint panel's corner, the top of
+  //     the garage shelf, in the test hall beside the crate tower and behind the garden's flowers (the camera turned),
+  //     glinting behind a desk screen in the lab. Nothing shows of the hunt before the first find; then each find is saved
+  //     at once, the holder under Hannes lights its letter and Hannes is delighted; a found letter is gone from its
+  //     place. The sixth: the card opens and the name unfolds into its six words (fireworks, the fanfare), "Mála" takes
+  //     him to the workshop's paint screen on the new paint (with its star), which paints the robot. After a reload all
+  //     is kept, and a tap on the full holder plays the name again. A lesson puts the holder to sleep. The holder and
+  //     the card are whole on the screen, every button 72 px or more, on the iPad and on phones. No error codes.
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, {});
+    await start(page);
+    await page.waitForTimeout(1500);
+    /** The letters found, as the save has them (waits for the game's short save delay). */
+    const found = async () => { await page.waitForTimeout(500); return page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.egg.found ?? [], KEY); };
+    /**
+     * Turn the camera in small steps (a drag high on the screen, clear of the robot's plug rings) until the button over
+     * 3D letter `id` shows, still, and nothing lies over its middle; true when it did.
+     */
+    const lookFor = async (id, step, steps) => {
+      const { width, height } = page.viewportSize();
+      /** Where the button over the letter is now ([x, y]), or null while it isn't there or something lies over its middle. */
+      const where = () => page.evaluate(want => {
+        const el = document.getElementById('eggSpot'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return !el.hidden && el.dataset.letter === want && document.elementFromPoint(x, y) === el ? [x, y] : null;
+      }, id);
+      for (let i = 0; i <= steps; i++) {
+        await page.waitForTimeout(700);                     // (the camera glides on a little after a drag)
+        const at = await where();
+        await page.waitForTimeout(300);
+        const still = await where();
+        if (at && still && Math.hypot(at[0] - still[0], at[1] - still[1]) < 6) return true;
+        await page.mouse.move(width * 0.62, height * 0.2); await page.mouse.down();
+        await page.mouse.move(width * 0.62 + step, height * 0.2, { steps: 12 }); await page.mouse.up();
+      }
+      return false;
+    };
+    /** Tap what `selector` finds (a letter) and wait until letter `id` is saved; true when it was. */
+    const tapLetter = async (selector, id) => {
+      await page.click(selector);
+      return page.waitForFunction(([k, want]) => JSON.parse(localStorage.getItem(k) ?? 'null')?.egg.found.includes(want), [KEY, id], { timeout: 5000 }).then(() => true, () => false);
+    };
+    /** The letters the holder shows lit. */
+    const lit = () => page.locator('#eggHolder i.got').evaluateAll(els => els.map(e => e.dataset.letter).join(''));
+    ok(await page.locator('#eggHolder').isHidden() && (await found()).length === 0, 'before the first find nothing of the hunt shows');
+
+    ok(await lookFor('m', 60, 8), 'M: a short turn of the camera in the workshop shows the letter on the parts rack, a button over it');
+    ok(await tapLetter('#eggSpot', 'm'), 'a tap on it saves the find at once');
+    const glad = await page.locator('#hannesText').textContent();
+    await page.waitForTimeout(1300);                       // (the letter flies into the holder)
+    ok(await page.locator('#eggHolder').isVisible() && await lit() === 'm' && glad === T.hannesSays.eggFirst, `the holder appears with M lit (${await lit()}), Hannes: "${glad}"`);
+    const holderBox = await page.locator('#eggHolder').boundingBox();
+    ok(holderBox.height >= 72 && holderBox.width >= 72, `the holder is a full-size touch target (${Math.round(holderBox.width)}×${Math.round(holderBox.height)})`);
+    await page.waitForTimeout(600);
+    ok(!(await page.locator('#eggSpot[data-letter=m]').isVisible()), 'a found letter is gone from its place');
+
+    await page.click('#paintOpen');
+    await page.waitForTimeout(600);
+    ok(await page.locator('.egg-letter[data-letter=u]').isVisible(), 'U glints at the paint panel\'s corner');
+    ok(await tapLetter('.egg-letter[data-letter=u]', 'u') && (await page.locator('.egg-letter[data-letter=u]').isHidden()), 'a tap finds U, and it is gone');
+    ok(await page.locator('#paint [data-key="' + EGG_PAINT + '"]').count() === 0, 'the hunt\'s paint is not in the panel yet');
+    await page.click('#paintOpen');
+    await page.click('#garageOpen');
+    await page.waitForTimeout(800);
+    ok(await page.locator('.egg-letter[data-letter=s]').isVisible(), 'S sits on top of the garage shelf');
+    ok(await tapLetter('.egg-letter[data-letter=s]', 's'), 'a tap finds S');
+    await page.click('#garageOpen');
+    await page.waitForTimeout(1300);
+    ok(await lit() === 'mus', `the holder lights each letter in its place (${await lit()})`);
+
+    await page.click('#test');
+    await settled(page, 'hall');
+    ok(await lookFor('a', -60, 12), 'A: in the test hall a turn of the camera shows it beside the crate tower');
+    ok(await tapLetter('#eggSpot', 'a'), 'a tap finds A');
+    ok(await page.locator('#eggHolder').isVisible(), 'in the hall the holder shows while the letter flies in');
+    ok(await lookFor('g', -60, 16), 'G: turned further, behind the garden\'s flowers');
+    ok(await tapLetter('#eggSpot', 'g'), 'a tap finds G');
+    await page.waitForTimeout(1300);
+    ok(await page.locator('#hannesText').textContent() === T.hannesSays.eggLast, 'five found: Hannes says one is left');
+    await page.click('#back');
+    await settled(page, 'shop');
+
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    ok(await lookFor('n', -50, 8), 'N: in the lab it glints behind a desk screen');
+    ok(await tapLetter('#eggSpot', 'n'), 'a tap finds N: the sixth');
+    await page.waitForFunction(() => document.getElementById('eggCard').classList.contains('open'), null, { timeout: 8000 }).catch(() => {});
+    const words = await page.locator('#eggCard .h-word').evaluateAll(els => els.map(e => e.firstChild.textContent + e.lastChild.textContent));
+    ok(await page.locator('#eggCard').isVisible() && words.join(' ') === T.egg.words.join(' ') && await page.locator('#eggCard .e-made').textContent() === T.egg.made,
+      `the card unfolds the name into its words (${words.join(' ')})`);
+    ok(await page.locator('#hannesText').textContent() === T.hannesSays.eggAll, 'Hannes: all the letters found');
+    ok(JSON.stringify((await found()).sort()) === JSON.stringify(LETTERS.map(l => l.id).sort()), 'all six are saved');
+    // (on the iPad Hannes's name reaches up behind his orb on purpose: a bigger target; the phone checks are the strict ones)
+    const cardProblems = (await layoutProblems(page)).filter(p => !p.startsWith('#hannesOrb overlaps #hannesName'));
+    ok(cardProblems.length === 0, `the card is whole on the iPad's screen, its buttons full size, the place's buttons stepped aside (${cardProblems.slice(0, 3)})`);
+    await page.waitForTimeout(1500);                       // (its buttons fade in after the words)
+    await page.click('#eggCard [data-paint]');
+    await settled(page, 'shop');
+    await page.waitForTimeout(800);
+    const swatch = page.locator(`#paint [data-slot="main"][data-key="${EGG_PAINT}"]`);
+    ok(await page.locator('#paint').isVisible() && await swatch.count() === 1 && await swatch.evaluate(el => el.classList.contains('new') && !!el.querySelector('.p-mark')),
+      '"Mála" goes to the workshop and opens the paint screen on the new paint, with its star');
+    await swatch.click();
+    const golden = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0] ?? null, KEY), r => r.parts.every(p => p.paint.main === EGG_PAINT));
+    ok(golden?.parts.every(p => p.paint.main === EGG_PAINT), 'the new paint paints the robot');
+    await page.click('#paintOpen');
+
+    await page.reload();
+    await waitReady(page);
+    await start(page);
+    await page.waitForTimeout(1500);
+    ok(await lit() === LETTERS.map(l => l.id).join('') && await page.locator('#eggHolder.full').isVisible(), 'after a reload the full holder is still there');
+    await page.click('#eggHolder');
+    ok(await page.locator('#eggCard').isVisible(), 'a tap on the full holder plays the name again');
+    await page.waitForTimeout(2500);
+    await page.click('#eggCard [data-thanks]');
+    ok(await page.locator('#eggCard').isHidden(), '"Takk!" closes the card');
+    await page.click('#courseOpen');
+    await page.click('#course [data-lesson="s1-part"]');
+    await page.click('#lessonGo');
+    await page.waitForTimeout(1500);
+    ok(await page.locator('#eggHolder').evaluate(el => el.classList.contains('asleep')), 'in a lesson the holder sleeps');
+    await page.click('#lessonBar [data-act="stop"]').catch(() => {});
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the letter hunt: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+
+    // the holder and the card on phones, upright and sideways: whole on the screen, nothing over another, every button
+    // 72 px or more
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      page = await newPage(browser, { date: QUIET_DAY, width, height });
+      await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), egg: { found: LETTERS.map(l => l.id), since: 0, hinted: '' } }) });
+      await start(page);
+      await page.waitForTimeout(1500);
+      const holder = await layoutProblems(page);
+      await page.click('#eggHolder');
+      await page.waitForFunction(() => document.getElementById('eggCard').classList.contains('open'), null, { timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(1800);
+      const card = await layoutProblems(page);
+      ok(holder.length === 0 && card.length === 0 && await page.locator('#eggHolder').isHidden(),
+        `${width}×${height}: the holder and the card fit (${[...holder, ...card].slice(0, 3)})`);
+      await page.context().close();
+    }
   }
 } finally { await chrome.close(); }
 

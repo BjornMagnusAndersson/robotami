@@ -122,6 +122,7 @@ type GameState = {
   garden: { stars: number };
   wishes: WishDay;
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
+  egg: EggHunt;
 };
 
 /** A block of a program (src/logic/run.js): its id `b` and its fields (forward: squares; turn: dir, amount; say: line …). */
@@ -208,6 +209,12 @@ type Check = { readonly done: boolean; readonly result: number; edit(e: any): vo
  * were done in all.
  */
 type WishDay = { day: string; id: string; done: boolean; told: boolean; past: string[]; n: number };
+
+/**
+ * The letter hunt (src/rewards/egg.js): the ids of the letters he has found (in the order he found them), the play
+ * sessions since his last find or Hannes's last hint, and the letter Hannes hinted at last ('' none yet).
+ */
+type EggHunt = { found: string[]; since: number; hinted: string };
 
 /** What the test hall can see for sure that he did (src/sim/feats.js). */
 type Feats = ReturnType<typeof import('./sim/feats.js').createFeats>;

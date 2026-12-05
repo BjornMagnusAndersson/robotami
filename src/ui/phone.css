@@ -86,6 +86,21 @@
   #wish .icon { width: 40px; height: 40px; margin-top: -2px; }
   #wish span { font-size: 16px; }
   body:has(#giftCard:not([hidden])) :is(#paintBar, #test) { visibility: hidden; }   /* the card has its own buttons */
+  /* the letter hunt: the holder under Hannes's orb in the workshop (below where his name shows while he is calm), in the
+     top band's middle in the test hall and the lab; while a panel covers a phone's workshop it waits (it shows while a
+     letter flies in); the card a size smaller */
+  #eggHolder { top: calc(var(--top) + 156px); left: calc(var(--edge) - 4px); }
+  body:not([data-place=shop]) #eggHolder { top: calc(var(--top) + 80px); left: 50%; translate: -50% 0; }
+  body[data-mode] #eggHolder:not(.flash) { display: none !important; }
+  #eggCard { gap: 12px; padding: 18px 20px; }
+  .e-name { font-size: 44px; }
+  #eggCard.open .e-name { font-size: 32px; }
+  .e-made { font-size: 22px; }
+  .e-gift { font-size: 19px; }
+  .e-gift .p-chip { width: 56px; height: 56px; }
+  .e-buttons { gap: 12px; }
+  .e-buttons button { min-height: 72px; padding: 0 18px 0 12px; font-size: 24px; }
+  .e-buttons .icon { width: 40px; height: 40px; }
 
   /* the paint panel */
   #paint { padding: 10px; gap: 6px; grid-template-rows: auto auto minmax(0, 1fr); }
@@ -521,4 +536,10 @@
   #lab .lb-corner { top: var(--top); right: calc(var(--edge) + 160px); display: flex; flex-direction: row-reverse; }
   body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 400px); }   /* ends before back, Forritin mín and start again */
   #shelf { inset: calc(var(--top) + 80px) var(--edge) var(--low) auto; width: 380px; }
+}
+
+/* a sideways phone is short: the letter hunt's card puts the name's words in two columns of three, beside each other */
+@media (orientation: landscape) and (max-height: 500px) {
+  #eggCard { gap: 8px; padding: 12px 20px; }
+  #eggCard.open .e-name { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); column-gap: 30px; font-size: 28px; }
 }

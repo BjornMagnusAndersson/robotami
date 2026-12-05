@@ -5,7 +5,9 @@
    metal of joints and trim) and Rendur (stripe pattern and colour) –
    and a fourth, Ljós (the colour of the robot's own lights), once a
    gift has brought colours for it. Paints that arrive as gifts
-   (src/rewards/gifts.js) are locked until their gift is opened.
+   (src/rewards/gifts.js) are locked until their gift is opened, and
+   the letter hunt's own paint (src/rewards/egg.js) until he has found
+   every letter – then it wears a small star.
    - A tap on a colour paints at once: the whole robot ("Allt"), or
      the part he tapped on the robot (glowing brackets mark it) and
      its twin on the other side.
@@ -25,6 +27,7 @@ import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
 import { STRIPES } from '../parts/robot.js';
 import { play } from '../core/sound.js';
 import { isLocked } from '../rewards/gifts.js';
+import { eggLocks, EGG_PAINT } from '../rewards/egg.js';
 import { paintTargets, withPaint } from '../workshop/repaint.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 
@@ -65,11 +68,11 @@ const css = (kind, key) => '#' + PALETTE[kind].hex(key).toString(16).padStart(6,
 
 /**
  * A round colour button: kind 'gem', 'metal' or 'glow', for the paint slot 'main', 'metal', 'stripe' or 'glow'.
- * A locked one (a gift he hasn't opened yet) shows a lock and can't be tapped.
+ * A locked one (a gift he hasn't opened yet) shows a lock and can't be tapped; the letter hunt's paint wears a star.
  */
 const swatch = (kind, slot, key, locked = false) => (locked
   ? `<button class="p-sw p-${kind} locked" data-kind="${kind}" data-key="${key}" aria-label="${PALETTE[kind].names[key]} – ${T.locked}" disabled>${ICONS.lock}</button>`
-  : `<button class="p-sw p-${kind}" data-kind="${kind}" data-slot="${slot}" data-key="${key}" aria-label="${PALETTE[kind].names[key]}"></button>`);
+  : `<button class="p-sw p-${kind}" data-kind="${kind}" data-slot="${slot}" data-key="${key}" aria-label="${PALETTE[kind].names[key]}">${key === EGG_PAINT ? '<i class="p-mark"></i>' : ''}</button>`);
 
 /** A stripe pattern button ('' = no stripes). A locked one shows a lock and can't be tapped. */
 const patternButton = (pattern, locked = false) => (locked
@@ -133,8 +136,11 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes, calm })
   let touch = null;                 // a finger down on the 3D view: { x, y, time }
   let dragged = false;              // the last finger on the panel dragged a colour (so its tap doesn't count)
 
-  /** True while a gift he hasn't opened yet keeps this paint locked (slot as in gifts: 'gem', 'metal', 'stripe', 'glow'). */
-  const locked = (slot, key) => isLocked(game.state.gifts.opened, slot, key);
+  /**
+   * True while a gift he hasn't opened yet keeps this paint locked, or the letter hunt keeps its own (slot as in gifts:
+   * 'gem', 'metal', 'stripe', 'glow').
+   */
+  const locked = (slot, key) => isLocked(game.state.gifts.opened, slot, key) || eggLocks(game.state.egg, slot, key);
 
   /**
    * Fill the panel's tabs and pages with the paints he has now (again when a gift has brought a new one).

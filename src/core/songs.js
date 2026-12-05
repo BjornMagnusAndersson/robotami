@@ -151,6 +151,20 @@ export const SONGS = {
     end: { chord: 'Cadd9', lead: 'E6' },
   },
 
+  // fanfare: the letter hunt is complete and its name unfolds (I – V – vi – IV, then up to a long bright I)
+  magnus: {
+    bpm: 132, level: 1, rounds: 1, shift: { arp: 12 },
+    sections: {
+      M: {
+        bars: 2, chords: 'C G Am F', kick: FOUR, snare: '....x.......x.xX', hat: 'xgxgxgxgxgxgxgxg', bass: '1.8.1.8.1.8.1.8.',
+        pad: 'x-------x-------', arp: '1358135813581358', crash: 'X...............|................',
+        lead: 'E5 - G5 - C6 - - - B5 - G5 - D6 - - -|C6 - E6 - A5 - - - F5 - A5 - C6 - D6 -',
+      },
+    },
+    order: 'M',
+    end: { chord: 'Cadd9', lead: 'E6' },
+  },
+
   // fanfare: Hannes's wish of the day came true (I – vi – IV – V, a little twinkle that climbs and lands high)
   wish: {
     bpm: 136, level: 1, rounds: 1, shift: { arp: 12 },

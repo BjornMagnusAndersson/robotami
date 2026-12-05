@@ -1,0 +1,95 @@
+/* The letter hunt (built by ui/egg.js): the see-through button over a 3D letter, the glowing letters on the workshop's
+   screens, the holder of the letters he found, a letter flying into it, and the card where the name unfolds.
+   --c is a letter's own colour (set by egg.js). */
+
+/* the button over a 3D letter: see-through, right over it (egg.js moves it); a finger on it lights a soft glow */
+#eggSpot {
+  position: fixed; left: 0; top: 0; width: 88px; height: 88px; min-width: 0; min-height: 0; padding: 0;
+  border: 0; border-radius: 50%; background: none;
+}
+#eggSpot:active { background: radial-gradient(circle, rgba(255, 255, 255, .3), transparent 70%); }
+
+/* a letter on a workshop screen: small and dim at the panel's corner, glinting now and then with a twinkle */
+.egg-letter {
+  position: fixed; left: 0; top: 0; display: grid; place-items: center; width: 72px; height: 72px; min-width: 0; min-height: 0;
+  padding: 0; border: 0; border-radius: 50%; background: none;
+}
+.egg-letter[hidden] { display: none; }
+.egg-letter:active { background: radial-gradient(circle, rgba(255, 255, 255, .25), transparent 70%); }
+.egg-letter b {
+  font: 800 38px/1 var(--title); color: var(--c); -webkit-text-stroke: 1px rgba(255, 255, 255, .55);
+  text-shadow: 0 0 6px var(--c), 0 0 16px var(--c); animation: e-glint 3.4s ease-in-out infinite; pointer-events: none;
+}
+.egg-letter::after {
+  content: ''; position: absolute; top: 12px; right: 14px; width: 16px; height: 16px; background: #fff; opacity: 0; pointer-events: none;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  filter: drop-shadow(0 0 4px var(--c)); animation: e-twinkle 3.4s ease-in-out infinite;
+}
+@keyframes e-glint { 0%, 62%, 100% { opacity: .5; } 76% { opacity: 1; filter: brightness(1.5); } }
+@keyframes e-twinkle { 0%, 66%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 76% { opacity: 1; transform: scale(1.2) rotate(45deg); } }
+
+/* the holder: six slots on a small plate under Hannes's name – a dim dot for each letter still hidden, the found ones
+   glowing in their colours, gold all round once the name is complete. In the workshop from the first find on; in the
+   test hall and the lab only while a letter flies in (.flash), beside his name */
+#eggHolder {
+  display: none; position: fixed; top: calc(max(20px, env(safe-area-inset-top)) + 170px); left: calc(var(--edge) - 4px);
+  min-width: 0; min-height: 72px; padding: 0 2px; border: 0; background: none; place-items: center;
+}
+body[data-place=shop] #eggHolder:not([hidden]), body[data-place] #eggHolder.flash:not([hidden]) { display: grid; }
+body:not([data-place=shop]) #eggHolder { left: calc(var(--edge) + 196px); top: calc(max(20px, env(safe-area-inset-top)) + 138px); }
+body[data-show] #eggHolder, body:is([data-mode=build], [data-mode=wires]) #eggHolder:not(.flash),
+body:has(:is(#gate, #menu, #report, #licences, #giftCard, #eggCard):not([hidden])) #eggHolder { display: none !important; }
+#eggHolder:active { background: none; }
+.e-row {
+  display: flex; gap: 4px; padding: 6px 9px; background: var(--panel); border: 1.5px solid rgba(255, 194, 71, .5); border-radius: 8px;
+  box-shadow: 0 0 14px rgba(255, 194, 71, .15);
+}
+.e-row i {
+  position: relative; display: grid; place-items: center; width: 24px; height: 30px; font: 800 24px/1 var(--title); font-style: normal;
+  color: transparent; transition: color .3s ease;
+}
+.e-row i::before { content: ''; position: absolute; width: 7px; height: 7px; border-radius: 50%; background: rgba(159, 240, 255, .35); }
+.e-row i.got { color: var(--c); text-shadow: 0 0 6px var(--c), 0 0 14px var(--c); }
+.e-row i.got::before { display: none; }
+#eggHolder.full .e-row { border-color: var(--gold); animation: e-full 2.6s ease-in-out infinite alternate; }
+@keyframes e-full { from { box-shadow: 0 0 10px rgba(255, 194, 71, .25); } to { box-shadow: 0 0 26px rgba(255, 194, 71, .6); } }
+
+/* a letter on its way to the holder (egg.js moves it) */
+.egg-fly {
+  position: fixed; left: 0; top: 0; z-index: 3; margin: -26px 0 0 -16px; font: 800 48px/1 var(--title); color: var(--c);
+  -webkit-text-stroke: 1px rgba(255, 255, 255, .7); text-shadow: 0 0 10px var(--c), 0 0 26px var(--c), 0 0 46px #fff; pointer-events: none;
+}
+
+/* the card: in the middle of the screen, the name in big glowing letters; unfolded (.open) one word a line with its
+   letter in its colour, then who made the game, the paint and the two buttons. While it is open the place's own
+   buttons step aside (their places kept): only the fireworks, Hannes and the card */
+body:has(#eggCard:not([hidden])) > :not(#stage, #hannes, #hannesLine, #eggCard, .egg-fly, #veil, #gate, #menu, #report, #licences, #toast, #fps) {
+  visibility: hidden !important;
+}
+#eggCard {
+  inset: 50% auto auto 50%; translate: -50% -50%; width: max-content; max-width: calc(100vw - 2 * var(--edge)); max-height: calc(100vh - 24px);
+  display: grid; gap: 16px; justify-items: center; overflow: visible; padding: 24px 40px; text-align: center;
+  border-color: var(--gold); background-color: rgba(5, 16, 28, .96);
+  box-shadow: 0 0 60px rgba(255, 194, 71, .35), inset 0 0 60px rgba(255, 194, 71, .08);
+  animation: e-card .45s cubic-bezier(.3, 1.4, .5, 1);
+}
+@keyframes e-card { from { opacity: 0; scale: .8; } }
+.e-name { display: flex; justify-content: center; font: 800 64px/1.1 var(--title); letter-spacing: .03em; color: var(--text); }
+.e-name .h-word { display: inline-block; }
+.e-name .h-word b { color: var(--c); text-shadow: 0 0 10px var(--c), 0 0 28px var(--c); }
+.e-name .h-dot { color: var(--gold); }
+.e-name .h-rest { display: none; }
+#eggCard.open .e-name { flex-direction: column; align-items: flex-start; font-size: 40px; letter-spacing: .01em; }
+#eggCard.open .h-dot { display: none; }
+#eggCard.open .h-rest { display: inline-block; }
+.e-made { margin: 0; font: 800 28px/1.25 var(--read); color: var(--gold); }
+.e-gift { display: flex; align-items: center; gap: 14px; font: 700 24px var(--title); color: var(--cyan-hi); }
+.e-gift .p-chip { width: 72px; height: 72px; }
+.e-buttons { display: flex; justify-content: center; gap: 18px; }
+.e-buttons button { display: flex; align-items: center; gap: 10px; min-height: 96px; padding: 0 30px 0 20px; font: 700 30px var(--title); }
+.e-buttons [data-paint] { color: var(--gold); border-color: var(--gold); background: rgba(255, 194, 71, .12); }
+.e-buttons .icon { width: 48px; height: 48px; }
+/* before it unfolds only the name shows; once open, the rest fades in after the words */
+#eggCard:not(.open) :is(.e-made, .e-gift, .e-buttons) { display: none; }
+#eggCard.open :is(.e-made, .e-gift, .e-buttons) { animation: e-in .5s 1s ease-out backwards; }
+@keyframes e-in { from { opacity: 0; transform: translateY(12px); } }
