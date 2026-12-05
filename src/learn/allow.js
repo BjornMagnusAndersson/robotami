@@ -34,11 +34,11 @@ import { mirrorSpot } from '../workshop/edit.js';
 /**
  * The buttons a step can wake, by name. In the workshop: build, wires, paint, garage, course (Námskort), undo, weight,
  * test (Prófa), lab (Forrita: no lesson uses the lab yet, so it sleeps in every lesson); in the hall: drive (the arrow cross), arm (arm up / down and the servo picker), claw, dance, boost,
- * horn, reset, tidy, garden, planets, plugs, back (to the workshop); anywhere: wish (the star), gift (the crate's
+ * horn, tilt (the tilt table's button), reset, tidy, garden, planets, plugs, back (to the workshop); anywhere: wish (the star), gift (the crate's
  * badge), hannes (his own tips and lines, besides the lesson's).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
-  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab'];
+  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'tilt', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,
@@ -65,7 +65,8 @@ const bare = p => JSON.stringify({ ...p, turn: 0, paint: null });
 
 /**
  * True when the change of a robot from `before` to `after` (saved data) is allowed by `a`: every part put on is
- * allowed on its socket (or is the mirror twin of a part `a` lets him mirror), every part taken off may be, a part
+ * allowed on its socket (or is the mirror twin of a part `a` lets him mirror), every part taken off may be (or goes
+ * with the part it sits on, which may: Taka af takes what is on a part with it), a part
  * swapped for another (swapPart in edit.js) only where the old one may come off and the new one is allowed, a turn
  * or new paint only where they are awake, every new wire is allowed, a wire pulled out only with unplug – and nothing
  * else changes unless every part is allowed (free play).
@@ -98,7 +99,9 @@ export function fits(a, before, after) {
     if (p.turn !== old.turn && !has(a.turn, p.n)) return false;
     if (JSON.stringify(p.paint) !== JSON.stringify(old.paint) && !has(a.buttons, 'paint')) return false;
   }
-  for (const n of was.keys()) if (!kept.has(n) && !has(a.remove, n)) return false;
+  /** True when part n may come off: it may itself, or it sits (through others) on a part that may and comes off too. */
+  const off = n => has(a.remove, n) || (Array.isArray(was.get(n)?.on) && !kept.has(was.get(n).on[0]) && off(was.get(n).on[0]));
+  for (const n of was.keys()) if (!kept.has(n) && !off(n)) return false;
   /** A wire as 'from:to'. */
   const key = w => `${w.from}:${w.to}`;
   const wired = new Set(lines(before).map(key)), wiring = new Set(lines(after).map(key));

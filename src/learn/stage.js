@@ -21,6 +21,34 @@ import { toolsOf } from '../sim/grab.js';
 import { reachBelow } from '../sim/robot.js';
 import { frontOf } from '../sim/measure.js';
 
+/**
+ * Hannes's tower car (chapter 3, Sterkur grunnur): a build plate on four Hjól – or, `wide`, each Hjól out on a short arm
+ * – with Heili on the plate's front half, the battery box on its back half wired to the wheels, and two Lóð stacked on
+ * Heili's head: heavy and up high. The narrow one tips on the tilt table at about 60°, the wide one hangs on to the
+ * top (70°); with the Lóð moved low it hangs on too (tools/test/lessons.test.mjs).
+ * @param {string} id
+ * @param {boolean} wide
+ * @returns {SavedRobot}
+ */
+function tower(id, wide) {
+  const sides = ['left', 'right', 'left-front', 'right-front'];
+  /** A part numbered n of kind `part` on socket `socket` of part `on`. @returns {SavedPart} */
+  const put = (n, part, on, socket) => ({ n, part, on: [on, socket], turn: 0 });
+  const feet = wide
+    ? sides.flatMap((on, i) => [put(2 + i, 'arm-short', 1, on), put(10 + i, 'mover-wheel', 2 + i, 'end')])
+    : sides.map((on, i) => put(2 + i, 'mover-wheel', 1, on));
+  const wheels = feet.filter(p => p.part === 'mover-wheel').map(p => p.n);
+  return {
+    id: `lesson-${id}`, v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-plate', paint: { main: 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
+      ...feet,
+      put(6, 'brain', 1, 'top-front'), put(7, 'power-aa', 1, 'top-back'), put(8, 'ballast', 6, 'top'), put(9, 'ballast', 8, 'top'),
+    ],
+    wires: wheels.map(to => ({ from: 7, to })),
+  };
+}
+
 /** A copy of the starter robot changed by fn(data), under a lesson robot's id (never saved: lent, see the top). */
 function fromStarter(id, fn) {
   const data = starterRobot();
@@ -48,6 +76,31 @@ export const EXAMPLES = {
   longReach: () => fromStarter('long-reach', d => {
     d.parts[4].part = 'arm-long';
     Object.assign(d.parts[5], { part: 'gripper', turn: 1 });
+  }),
+  /** Chapter 3: the tower car – heavy up high on narrow wheels (tower above). */
+  tower: () => tower('tower', false),
+  /** Chapter 3: the same tower car with its wheels out wide on short arms. */
+  towerWide: () => tower('tower-wide', true),
+  /** Chapter 3: a build plate on two Hjól, Heili and the battery box on top, no Kúluhjól – it falls on its nose. */
+  twoWheels: () => ({
+    id: 'lesson-two-wheels', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-plate', paint: { main: 'aquamarine', metal: 'steel', stripe: { pattern: 'twin', color: 'pearl' } } },
+      { n: 2, part: 'mover-wheel', on: [1, 'left'], turn: 0 }, { n: 3, part: 'mover-wheel', on: [1, 'right'], turn: 0 },
+      { n: 4, part: 'brain', on: [1, 'top-front'], turn: 0 }, { n: 5, part: 'power-aa', on: [1, 'top-back'], turn: 0 },
+    ],
+    wires: [{ from: 5, to: 2 }, { from: 5, to: 3 }],
+  }),
+  /** Chapter 3: Hannes's weird robot – the starter with a wheel spinning on its head, a second arm and a horn. */
+  weird: () => fromStarter('weird', d => {
+    d.parts.push(
+      { n: 7, part: 'mover-wheel', on: [2, 'top'], turn: 0, paint: { main: 'amethyst', metal: 'gold', stripe: null } },
+      { n: 8, part: 'servo-disk', on: [2, 'right'], turn: 1, paint: { main: 'onyx', metal: 'steel', stripe: null } },
+      { n: 9, part: 'arm-short', on: [8, 'horn'], turn: 0, paint: { main: 'amethyst', metal: 'steel', stripe: null } },
+      { n: 10, part: 'claw', on: [9, 'end'], turn: 1, paint: { main: 'amethyst', metal: 'steel', stripe: null } },
+      { n: 11, part: 'horn', on: [2, 'front'], turn: 0 },
+    );
+    d.wires.push({ from: 3, to: 7 }, { from: 3, to: 8 });
   }),
 };
 

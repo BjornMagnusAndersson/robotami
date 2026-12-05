@@ -41,13 +41,18 @@ import { lineOf } from '../text/is.js';
  * What happened, for the notebook (src/ui/notebook.js), by the lesson's `predict.result`: 'answer' – the check of the
  * guess's step saw the answer happen; 'sources' – how many power sources the robot had when it was done; 'check' –
  * the measure of the guess's step (squares, seconds, pins down); 'spread' – whether the tries (the steps marked
- * `tally`) all measured the same ('same') or not ('differ').
+ * `tally`) all measured the same ('same') or not ('differ'); 'most' – the choice of the try that measured the most
+ * (the choices are in the order of the tries: the high Lóð, then the low – the notch each tipped at), or 'same'.
  */
 export const RESULTS = {
   answer: (record) => record.predict.answer,
   sources: (_, seen) => seen.facts?.sources.length ?? 0,
   check: (_, seen) => seen.measured,
   spread: (_, seen) => (new Set(seen.tally).size > 1 ? 'differ' : 'same'),
+  most: (record, seen) => {
+    const most = Math.max(...seen.tally), first = seen.tally.indexOf(most);
+    return seen.tally.lastIndexOf(most) !== first ? 'same' : record.predict.choose[first];
+  },
 };
 
 const FLAG = /^f\d{1,2}$/;               // a flag's guess: 'f' and the squares from the robot's front to the flag

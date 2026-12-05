@@ -21,6 +21,11 @@
                                     the crate tower, glowing arrows over the
                                     taped loop, the finish line past it (only
                                     while the stopwatch is out: src/scenes/measure.js)
+     left, between the pad and the wall the tilt table (Hallaborð, only while it
+                                    is out: src/sim/tilt.js, its picture
+                                    src/scenes/tilt.js), hinged on its side
+                                    towards the pad: a robot tips off it onto
+                                    the open floor
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -91,6 +96,10 @@ const BED = { centre: [-2, 19.75], half: [7, 3.75], flowers: [[-4.6, -1.4], [-2.
 // The stopwatch stands at the line's right end (the camera looks from the right: Hannes's message is top left), past
 // the end of the bowling lane; the ball and the goal further on.
 const FINISH = { z: -15, x: [-10.6, -1.4], clock: [0.3, -15], start: [-6, 8] };
+// the tilt table (Hallaborð): its hinge – the middle of its low edge, on the floor – the plate reaching from there to the
+// far edge by the left wall (width, along −X) and along the hinge (depth), how thick, and its stop lip ([w, h]) along
+// the hinge; clear of the taped loop (it ends at z −1) and the crate tower
+const TABLE = { hinge: [-13, 4], width: 11, depth: 9, thick: 0.5, lip: [0.5, 0.7] };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -200,6 +209,8 @@ export const LAYOUT = {
     flowers: BED.flowers.map(([x, z]) => /** @type {[number, number]} */ ([BED.centre[0] + x, BED.centre[1] + z])),
     start: { pos: [BED.centre[0], 0, 11], yaw: 0 },
   },
+  // the tilt table (src/sim/tilt.js): while it is out the robot starts on it (tableSpot), and "start again" puts it there
+  table: TABLE,
   // the flat top of the ramp hill ([x, z] corners) and how high it is; the start pad (middle [x, z], half its width):
   // where the hall sees a robot up on the hill, or a crate pushed onto the pad (src/sim/feats.js)
   hill: { min: [RAMP.x - RAMP.width / 2, RAMP.profile[2][0]], max: [RAMP.x + RAMP.width / 2, RAMP.profile[1][0]], height: RAMP.profile[1][1] },

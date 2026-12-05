@@ -14,6 +14,7 @@
 import { SMIDJAN } from './lessons/smidjan.js';
 import { STOFAN } from './lessons/stofan.js';
 import { KEILUHOLLIN } from './lessons/keiluhollin.js';
+import { GRUNNUR } from './lessons/grunnur.js';
 import { CHECKS } from './checks.js';
 import { EXAMPLES } from './stage.js';
 import { RESULTS } from './engine.js';
@@ -29,12 +30,13 @@ export const CHAPTERS = [
   { id: 'smidjan', icon: 'build', tracks: ['E', 'P'], letter: 'S', first: 1, lessons: SMIDJAN },
   { id: 'stofan', icon: 'book', tracks: ['M', 'P'], letter: '', first: 1, lessons: STOFAN },
   { id: 'keiluhollin', icon: 'pin', tracks: ['P', 'M', 'E'], letter: '', first: 4, lessons: KEILUHOLLIN },
+  { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', first: 8, lessons: GRUNNUR },
 ];
 
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
 const PLACES = ['build', 'wires', 'hall'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
-const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino'];   // the Hvers vegna card's drawings (src/ui/course.js)
+const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'tilt', 'legs', 'low', 'wide', 'weird'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** Every lesson of the course, by id. */
 export const LESSONS = new Map(CHAPTERS.flatMap(c => c.lessons.map(l => [l.id, l])));
@@ -78,6 +80,7 @@ function stepProblems(step, line) {
   if ((a.sockets ?? []).some(k => !/^\d+:[a-z-]+$/.test(k)) || (a.wires ?? []).some(k => !/^\d+:\d+$/.test(k))) out.push(`${name}: a socket is 'n:socket', a wire 'from:to'`);
   for (const b of a.buttons ?? []) if (!BUTTONS.includes(b)) out.push(`${name}: no button ${b}`);
   for (const key of [step.say, step.after, step.spoilt].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
+  if (step.robot && !(step.robot.startsWith('example:') && EXAMPLES[step.robot.slice(8)])) out.push(`${name}: no ready robot ${step.robot}`);
   return out;
 }
 

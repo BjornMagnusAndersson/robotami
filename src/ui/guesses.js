@@ -6,7 +6,8 @@
    needs no reading to tell them apart.
    - A named choice has its own drawing (PICTURES: an arm straight out
      or on the side; a robot standing or tipped over; tries that knock
-     the same each time or not).
+     the same each time or not; a car on two wheels standing or on its
+     nose; weights up high or down low; a narrow car or a wide one).
    - A numbered choice ('n3') – or a flag's guess ('f7': that many
      squares from the robot to the flag) – shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
@@ -17,12 +18,17 @@
 
 const SERVO = '<rect x="30" y="38" width="40" height="30" rx="6"/><ellipse cx="50" cy="38" rx="14" ry="4"/><circle class="gold" cx="70" cy="53" r="5"/>';
 const CAR = '<rect x="14" y="44" width="40" height="16" rx="5"/><circle class="f" cx="22" cy="64" r="6"/><circle class="f" cx="46" cy="64" r="6"/><rect x="24" y="30" width="20" height="14" rx="4"/>';
+// chapter 3's cars: on one axle, seen from the side (its two wheels one behind the other); the tower car seen from the front
+const AXLE = '<rect x="26" y="40" width="48" height="14" rx="5"/><rect x="34" y="26" width="18" height="14" rx="4"/><circle class="f" cx="50" cy="60" r="8"/>';
+const FRONT = '<rect x="36" y="42" width="28" height="12" rx="4"/><rect x="40" y="30" width="20" height="12" rx="4"/>';
 
 /**
  * The named choices: out – a servo with its arm straight out of the top ring; side – the arm on the ring on its side;
  * stays – a robot holding a crate up on a long arm, standing; tips – the robot lying on its side, its wheels in the
- * air, the crate on the floor; same – three bars of pins the same height; differ – three bars of different heights.
- * None of them hints at the answer.
+ * air, the crate on the floor; same – three bars of pins the same height; differ – three bars of different heights;
+ * stands – a car on one axle standing level, nose – the same car down on its nose; high – the tower car seen from the
+ * front with a gold weight up on a post, low – the weight down low between its wheels; narrow – the tower car on
+ * wheels close together, wide – its wheels out on arms. None of them hints at the answer.
  */
 const PICTURES = {
   out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
@@ -30,16 +36,23 @@ const PICTURES = {
   stays: `${CAR}<path class="gold" d="M44 37L80 18"/><rect class="gold" x="74" y="6" width="14" height="14" rx="2"/><path d="M4 71h92"/>`,
   same: '<path d="M8 71h84"/><rect class="gold" x="18" y="30" width="14" height="41" rx="2"/><rect class="gold" x="43" y="30" width="14" height="41" rx="2"/><rect class="gold" x="68" y="30" width="14" height="41" rx="2"/><path class="dash" d="M10 26h80"/>',
   differ: '<path d="M8 71h84"/><rect class="gold" x="18" y="40" width="14" height="31" rx="2"/><rect class="gold" x="43" y="14" width="14" height="57" rx="2"/><rect class="gold" x="68" y="52" width="14" height="19" rx="2"/>',
+  stands: `${AXLE}<path d="M4 71h92"/><path class="gold" d="M18 30l-6-4M82 30l6-4M50 14v-8"/>`,
+  nose: `<g transform="rotate(16 50 60)">${AXLE}</g><path d="M4 71h92"/><path class="gold" d="M78 74l12-2M76 78l14 0"/>`,
+  high: `${FRONT}<rect x="46" y="12" width="8" height="18"/><rect class="gold f" x="36" y="2" width="28" height="12" rx="3"/><circle class="f" cx="34" cy="62" r="8"/><circle class="f" cx="66" cy="62" r="8"/><path d="M4 71h92"/>`,
+  low: `${FRONT}<rect class="gold f" x="38" y="54" width="24" height="10" rx="3"/><circle class="f" cx="30" cy="62" r="8"/><circle class="f" cx="70" cy="62" r="8"/><path d="M4 71h92"/>`,
+  narrow: `${FRONT}<rect x="46" y="12" width="8" height="18"/><rect x="38" y="4" width="24" height="10" rx="3"/><circle class="gold f" cx="34" cy="62" r="8"/><circle class="gold f" cx="66" cy="62" r="8"/><path d="M4 71h92"/>`,
+  wide: `${FRONT}<rect x="46" y="12" width="8" height="18"/><rect x="38" y="4" width="24" height="10" rx="3"/><path d="M36 50H14M64 50h22"/><circle class="gold f" cx="12" cy="62" r="8"/><circle class="gold f" cx="88" cy="62" r="8"/><path d="M4 71h92"/>`,
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
 };
 
-/** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino. */
+/** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino, a tilt-meter notch. */
 const THINGS = {
   battery: '<rect x="1" y="3" width="12" height="15" rx="2"/><path d="M5 1h4"/><path class="f" d="M8 6l-3 5h3l-1 4 3-5H7Z"/>',
   square: '<rect x="1" y="3" width="12" height="12" rx="1"/>',
   clock: '<circle cx="7" cy="9" r="6"/><path d="M7 9V5M7 9l3 2"/>',
   pin: '<path d="M7 1.5a2 2 0 0 1 1.6 3.2c-.6.9-.2 2.3.6 4.3s1.3 6.5-2.2 7.5c-3.5-1-3-5.5-2.2-7.5s1.2-3.4.6-4.3A2 2 0 0 1 7 1.5Z"/>',
   domino: '<rect x="3.5" y="1.5" width="7" height="15" rx="1.5"/><circle class="f" cx="7" cy="6" r="1"/><circle class="f" cx="7" cy="12" r="1"/>',
+  notch: '<path d="M1.5 16.5h11L1.5 6Z"/>',
 };
 const ROW = 6, CAP = 18;                 // things in a row; at most this many drawn (the number stays beside them)
 

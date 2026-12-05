@@ -1,5 +1,5 @@
 /* The measuring tools on the screen in the test hall (ui/measure.js): the flag to drag onto the floor, the tape's count,
-   the stopwatch's face, the numbers over the tape's squares and the kit buttons. Gold for what measures, cyan for the
+   the stopwatch's face, the tilt meter's notch, the numbers over the tape's squares and the kit buttons. Gold for what measures, cyan for the
    rest, in the hologram style of the drive buttons. */
 #measure { position: absolute; inset: 0; pointer-events: none; }
 /* a tool counts in the squares meter's place: the meter rests – all through a measuring lesson (the tool counts what
@@ -56,6 +56,13 @@
 #measure .m-tape.tick b { animation: tape-tick .28s ease-out; }
 @keyframes tape-tick { from { transform: scale(1.35); color: #fff3d6; } }
 
+/* the tilt meter: a little tilted table and the notch; it counts up with a tick, and pops (ruby-edged) where the robot
+   tipped */
+#measure .m-tilt .icon { width: 44px; height: 44px; }
+#measure .m-tilt.tick b { animation: tape-tick .28s ease-out; }
+#measure .m-tilt.tipped { border-color: #ff5c7a; box-shadow: 0 0 18px rgba(255, 92, 122, .45); }
+#measure .m-tilt.stopped { animation: clock-stop .7s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 100%; }
+
 /* the stopwatch's little face: ten parts of a ring fill gold (a second each), the hand goes round, a gold mark for the
    last run; it pops as it stops (the big one stands at the finish line in the hall) */
 #measure .m-clock[data-mode=ring] { padding-right: 8px; }
@@ -82,4 +89,4 @@
   box-shadow: 0 0 14px rgba(255, 194, 71, .8), 0 3px 8px rgba(0, 0, 0, .45); animation: num-pop .35s cubic-bezier(.3, 1.6, .5, 1) both;
 }
 @keyframes num-pop { from { transform: scale(0) translateY(20px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #measure .m-num i, #measure .m-tape.tick b, #measure .m-clock.stopped, #flagTool { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #measure .m-num i, #measure .m-tape.tick b, #measure .m-tilt.tick b, #measure .m-clock.stopped, #measure .m-tilt.stopped, #flagTool { animation: none; } }

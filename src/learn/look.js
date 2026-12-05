@@ -14,7 +14,10 @@
    as lifting; an arm that only twists round itself keeps its height).
    The lesson checks (src/learn/checks.js) only read looks, so the test
    hall (src/scenes/testdrive.js) and the Node tests that play the
-   lessons feed them the same thing.
+   lessons feed them the same thing. With the tilt table out
+   (src/sim/tilt.js) the look also says how far the table is tilted
+   and how far the robot leans from the table's own up (on the floor:
+   from straight up) – what the tilt meter reads.
    The look is one object, filled again every step: nothing is made
    while the hall runs.
    --------------------------------------------------------------- */
@@ -35,11 +38,13 @@ export function standingHeight({ shape }) {
 /**
  * Make the look for a robot in the test hall. bot = the robot in physics (src/sim/robot.js), built = what buildRobot
  * made, limbs = its arms and claws (src/sim/limbs.js), grab = its grabbing (src/sim/grab.js), toys = [{ toy, body }]
- * (src/sim/toys.js list), gain(n) = how well part n works on its power now (0 = none). Returns { look, read(tick) }:
- * read() fills the look for this step and returns it.
- * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number }} options
+ * (src/sim/toys.js list), gain(n) = how well part n works on its power now (0 = none), table() = the tilt table in the
+ * world now (src/sim/tilt.js addTable), or null. Returns { look, read(tick) }: read() fills the look for this step and
+ * returns it.
+ * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number,
+ *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null) }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
@@ -60,12 +65,15 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
     up: 1,                                        // how upright the robot stands: 1 = upright, 0 = on its side
     x: 0, z: 0,                                   // where its main body is over the floor (the hall's squares meter follows the same point)
     fx: 0, fz: 0,                                 // where its front is over the floor (its nose's middle, `ahead` in front of the main body)
+    table: 0,                                     // how far the tilt table is tilted (degrees; 0 without it)
+    lean: 0,                                      // how far the robot leans from the table's up – or, without it, from straight up (degrees)
     claw: 0,                                      // how far its most open claw is open: 0 closed … 1 all the way (as told by the buttons, on its power)
     ready: false,                                 // a toy is in a claw's mouth: closing now catches it (src/sim/grab.js)
     toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, up: 1, held: false, base: standingHeight(toy) })),   // up: as the robot's
     servos: servos.map(s => ({ n: s.n, powered: false, height: 0 })),   // height: of its tip (see the top)
   };
   const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion();
+  const UP = { x: 0, y: 1, z: 0 };
   const { ahead } = frontOf(built);
 
   /** How high servo s's tip is now, in the robot's own frame (up from the main body's middle, along its up). */
@@ -84,6 +92,10 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
       const r = bot.main.rotation(), t = bot.main.translation();
       look.up = 1 - 2 * (r.x * r.x + r.z * r.z);
       look.x = t.x; look.z = t.z;
+      const under = table(), n = under?.normal ?? UP;               // the robot's up (0, 1, 0) turned by its rotation, against the table's
+      const along = 2 * (r.x * r.y - r.w * r.z) * n.x + look.up * n.y + 2 * (r.y * r.z + r.w * r.x) * n.z;
+      look.table = under?.angle ?? 0;
+      look.lean = (Math.acos(Math.max(-1, Math.min(1, along))) * 180) / Math.PI;
       const ax = 2 * (r.x * r.z + r.w * r.y), az = 1 - 2 * (r.x * r.x + r.y * r.y), flat = Math.hypot(ax, az) || 1;   // its +Z (ahead) over the floor
       look.fx = t.x + ahead * ax / flat; look.fz = t.z + ahead * az / flat;
       look.claw = 0;
