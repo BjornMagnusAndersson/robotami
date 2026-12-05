@@ -191,8 +191,9 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   let way = -1, reached = -1, lifted = -1, best = 0;
   /**
    * On its side or back: swing every arm it has (servo arms, claws on arms, a flipper plate, tentacles) all the way down
-   * and up again, waiting a moment at each end – and pushing on while that lifts it: the arms push it off the canvas
-   * (src/arena/help.js helps when it is nearly up). With nothing to push with it can only wait (the count).
+   * and up again (on its back only the first, to roll it onto its side), waiting a moment at each end – and pushing on
+   * while that lifts it: the arms push it off the canvas (src/arena/help.js helps when it is nearly up). With nothing
+   * to push with it can only wait (the count).
    */
   function getUp(tick) {
     const arm = mine.arms.find(a => a.lifts);
@@ -205,7 +206,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     order.servo = m.me.up < RIGHT.back ? arm.index : -1; order.arm = way;
   }
 
-  /** Swing the first lifting arm up and down (getting up, wriggling free): up for `every` steps, down for as many. */
+  /** Swing the first lifting arm up and down (wriggling free): up for `every` steps, down for as many. */
   function pump(tick, every) {
     const arm = mine.arms.find(a => a.lifts);
     if (!arm) return;
