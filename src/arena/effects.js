@@ -7,9 +7,12 @@
    when the robot is put back in its corner (nothing he built is ever
    lost: after a bout every robot is whole again).
      loose    a hard knock on a moving piece (a wheel, an arm, a
-              flipper plate) loosens its bolts: it rattles for half a
-              second (the tell), then it comes off and falls away with
-              everything on it – a real piece on the canvas
+              flipper plate) or a bolted-on part with nothing on it (a
+              horn, an antenna, a battery box) loosens its bolts: it
+              rattles for half a second (the tell), then it comes off
+              and falls away with everything on it – a real piece on
+              the canvas; its wires go with it (a battery that falls
+              off leaves its robot without power)
      unplug   a hard knock right at a plug pops its wire out: what
               it fed stops (the cable dangles)
      dizzy    a big knock on the brain, or spun round very fast: for
@@ -58,7 +61,8 @@ function looseOf(built) {
 export const W0 = 660;           // force units: the starter robot's weight (mass ≈ 6.7 × gravity 98.1)
 
 /**
- * The effects as data: how long each lasts (steps; Infinity = until the robot is put back in its corner), its tell
+ * The effects as data: how long each lasts (steps; Infinity = until the robot is put back in its corner, 0 = as long as
+ * what causes it lasts), its tell
  * (`tell` steps of warning before it happens, 0: none), what undoes it ('self': it passes by itself, 'corner': back in
  * its corner after the bout), and the look and sound the picture gives it. Their names are in src/text/is.js
  * (T.fight.fx), Hannes's lines (fx…) there too.
@@ -103,7 +107,7 @@ export const FX = {
  * The effects of a bout. w = the physics world (src/sim/world.js), bots and builts = the two robots in physics and as
  * built, sheets = their fight sheets (src/arena/read.js), powers = their power models (src/sim/power.js), owner =
  * collider handle → { robot, n, key } for every robot collider, note(robot, event) = where each event goes (the bout's
- * log). Returns { state, hit(i, n, key, force, kind, at), step(tick, orders, sights), gone(i, key), clear(i) }: state[i]
+ * log). Returns { state, hit(i, n, key, force, kind, at), step(tick, orders, sights), gone(i, n), clear(i) }: state[i]
  * is robot i's effects now ({ dizzy, hot, lifted, flipped, grabbed (held by the other), holding, heat, lost (pieces
  * that came off), unplugged (wires pulled out) … }).
  * @param {{ w: any, bots: any[], builts: Built[], sheets: import('./read.js').Sheet[], powers: any[], owner: Map<number, { robot: number, n: number, key: string }>, note: (robot: number, event: Record<string, any>) => void }} options
@@ -119,7 +123,7 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
     up: 0, air: 0, down: 0,                       // steps it has been lifted / flipped (or righted / down again)
     stress: new Map(), shaking: new Map(),        // what may come off (see looseOf) → bolt stress; coming off → the step it goes
     off: new Set(), lost: [], unplugged: [],      // the pieces that came off; the parts that went with them (numbers); wires pulled out (indices)
-    grip: null, gripFor: 0, gripAt: 0, touching: 0, freeAt: -Infinity,   // the claw's hold on the other robot
+    grip: null, gripAt: 0, touching: 0, freeAt: -Infinity,   // the claw's hold on the other robot: since, pinching for, let go at
   });
   const state = [fresh(), fresh()];
   let tick = 0;
