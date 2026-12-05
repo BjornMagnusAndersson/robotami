@@ -112,7 +112,7 @@ try {
     // the processor back at full speed for the picture: slowed, the busy page draws its next frame only after the poke's
     // sparks and faces are over
     await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    const b = await page.locator('#toy .toy-home').boundingBox();
+    const b = await page.locator('#toy .toy-home').boundingBox({ timeout: 10000 });   // (bounded: once the game is ready the toy is gone)
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);   // (a finger: --old is a touch screen)
     await page.waitForFunction(() => document.getElementById('toy').dataset.pokes);   // the busy page answers within a second or so
   }
