@@ -192,6 +192,23 @@ export function clearSpot(built, spawn, statics) {
 }
 
 /**
+ * Put a robot that was just added at spawn.pos (addRobot) down again so that the middle of its wheels – the point it
+ * turns round on the spot – stands on spawn.pos, clear of the fixed shapes (clearSpot). The lab needs it: a program's
+ * squares are counted from where the robot really stands. Returns the floor spot of its origin ([x, y, z]).
+ * @param {{ standing(out: { x: number, z: number }): void, reset(pos: number[], yaw: number): void }} bot
+ * @param {Built} built
+ * @param {{ pos: number[], yaw: number, area: number }} spawn
+ * @param {{ size: number[], pos: number[], rot?: number[] }[]} statics
+ */
+export function standOn(bot, built, spawn, statics) {
+  const at = { x: 0, z: 0 }, [x, y, z] = spawn.pos;
+  bot.standing(at);
+  const pos = clearSpot(built, { ...spawn, pos: [2 * x - at.x, y, 2 * z - at.z] }, statics);
+  bot.reset(pos, spawn.yaw);
+  return pos;
+}
+
+/**
  * Put a built robot into a physics world `w` (from createWorld) at pos [x, y, z] turned by yaw (radians): pos is the
  * floor spot it stands on. A robot that reaches below its origin is lifted by that much, so it starts standing on
  * its lowest point instead of stuck in the floor (which would throw it across the hall).

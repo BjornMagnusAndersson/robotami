@@ -2,8 +2,9 @@
 /* ---------------------------------------------------------------
    The block runner: it makes a robot do a program, one block at a
    time, in step with the physics (D-007). This is the seed of the
-   lab's interpreter (M3); for now it plays the ready-made dances
-   (src/logic/dances.js).
+   lab's interpreter (M3); it plays the ready-made dances
+   (src/logic/dances.js) and the programs he makes himself in the
+   test hall (Forrita: src/ui/program.js, src/logic/program.js).
 
    A program is plain data: a list of blocks. A block is an object
    whose `b` says which block it is. The ids and field names are
@@ -19,6 +20,8 @@
      { b: 'lights', color: 'ruby' }    the colour of the robot's lights (a gem colour key from src/gfx/paint.js)
      { b: 'beep', note: 'C5' }         play a note (the names in NOTES, src/core/sound.js)
      { b: 'repeat', times: 3, body: [ …blocks ] }
+     { b: 'say', line: 'hello' }       a speech bubble over the robot with one of the ready lines (SAY_LINES in
+                                       src/logic/program.js; its words are in src/text/is.js)
 
    How it runs: step() is called once every physics step, before the
    world moves. It never looks at the clock – only at step counts and
@@ -34,10 +37,13 @@
    block's tiny miss, so small misses don't add up over a long
    program. If the robot was knocked far off (or a block gave up), it
    starts again from where it really is.
-   Lights and beeps take no time. A block the runner doesn't know, or
-   with a value it can't use, is skipped and logged (RA-L01).
+   A block the runner doesn't know, or with a value it can't use, is
+   skipped and logged (RA-L01).
    With a beat (a dance), every block starts on a half beat, so the
-   moves and the notes keep time.
+   moves and the notes keep time, and lights and beeps take no time.
+   Without one (his own programs) lights and beeps take a moment
+   (FLASH), so he sees each block light up and hears each note, and a
+   speech bubble stays SAY beats before the next block begins.
    Nothing is made while a program runs (numbers only).
    --------------------------------------------------------------- */
 
@@ -45,6 +51,8 @@ import { ARM } from '../sim/limbs.js';
 
 export const SQUARE = 2;                 // one floor square (reitur) is 2 units
 const BEAT = 30;                         // physics steps in a beat when the program gives none (half a second)
+const FLASH = 15;                        // steps a light or a beep takes in a program without a beat (a quarter of a second)
+const SAY = 3;                           // beats a speech bubble stays before the next block begins
 const TURNS = { eighth: Math.PI / 4, quarter: Math.PI / 2, half: Math.PI, full: Math.PI * 2 };
 /** Places along the arm's way (src/sim/limbs.js): radians from up, or the robot's own floor place. */
 const ARM_TO = { up: 0, middle: ARM.middle, down: ARM.down, floor: /** @type {const} */ ('floor') };
@@ -78,6 +86,8 @@ const amount = (v, max) => Number.isFinite(v) && v > 0 && v <= max;
  *                   when it is there (src/sim/limbs.js)
  *   lights(color)   set the lights to a gem colour; false if it doesn't know the colour
  *   beep(note)      play a note; false if it doesn't know the note
+ *   say(line)       show a speech bubble with ready line `line`; false if it doesn't know the line (optional: a dance
+ *                   has no say block; without it every say block is skipped)
  * report(code, detail) logs an error code (RA.report in the game).
  * Returns { start(blocks, beat), stop(), step(), running, block }.
  */
@@ -137,7 +147,7 @@ export function createRunner(rig, report) {
 
   /**
    * Begin block b. Returns true if it takes time (step() then works on it every step), false if it is already
-   * over: a light, a beep, a repeat (its body is entered) or a block that can't run.
+   * over: a light or a beep in a dance, a repeat (its body is entered) or a block that can't run.
    */
   function begin(b) {
     age = 0;
@@ -171,8 +181,14 @@ export function createRunner(rig, report) {
         if (!amount(b.beats, MAX.beats)) return skip(b);
         goal = Math.round(b.beats * (beat || BEAT));
         return true;
-      case 'lights': return rig.lights(b.color) ? false : skip(b);
-      case 'beep': return rig.beep(b.note) ? false : skip(b);
+      case 'lights': case 'beep':
+        if (!(b.b === 'lights' ? rig.lights(b.color) : rig.beep(b.note))) return skip(b);
+        goal = FLASH;
+        return !beat;                    // a moment of its own, unless it keeps a dance's time
+      case 'say':
+        if (!rig.say?.(b.line)) return skip(b);
+        goal = SAY * (beat || BEAT);
+        return true;
       case 'repeat':
         if (!Number.isInteger(b.times) || !amount(b.times, MAX.times) || !Array.isArray(b.body) || depth >= MAX.depth) return skip(b);
         depth++;
@@ -216,7 +232,7 @@ export function createRunner(rig, report) {
       return false;
     }
     if (b.b === 'arm' || b.b === 'claw') return rig.reach(b.b, place) || age > PATIENCE.limb;
-    return age >= goal;                  // wait
+    return age >= goal;                  // wait, say, and a light or a beep without a beat
   }
 
   /** The program is over (or was stopped): forget it and stop the wheels. */
@@ -252,7 +268,7 @@ export function createRunner(rig, report) {
       if (depth < 0) return;
       const onTime = !beat || ticks % Math.max(1, beat >> 1) === 0;
       ticks++;
-      // begin the next block; blocks that take no time (lights, beeps, entering a repeat) follow in the same step
+      // begin the next block; blocks that take no time (a dance's lights and beeps, entering a repeat) follow in the same step
       for (let n = 0; !block; n++) {
         if (!onTime || n > MAX.instant) return;
         const b = next();

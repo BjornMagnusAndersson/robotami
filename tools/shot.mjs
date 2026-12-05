@@ -39,7 +39,9 @@
    --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
-   --diary writes a sample diary first (tools/diary-sample.mjs: the mockup's week, 18–24 Jan 2027 – use it with
+   --lab presses "Byrja" and then "Forrita" (the lab); --program=N saves a row of N blocks for the robot first (forward,
+  turns and say in turn; with --robot for that robot, else the starter robot), e.g. --robot=superBrain --program=15 --lab.
+  --diary writes a sample diary first (tools/diary-sample.mjs: the mockup's week, 18–24 Jan 2027 – use it with
    --date=2027-01-21) and, with --menu, opens Námsferill (the learning report); --report=week (or month) picks its tab,
    --all opens its "Sýna allt", --scroll=px scrolls it down. --licences with --menu opens Leyfi (the licences page;
    --scroll=px scrolls it too).
@@ -50,7 +52,7 @@ import { freshState, KEY } from '../src/core/save.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { bases, newRobot } from '../src/workshop/garage.js';
 import { withPaint } from '../src/workshop/repaint.js';
-import { BUILDS, POWER_BUILDS } from './builds.mjs';
+import { BUILDS, POWER_BUILDS, sampleRow } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
 import { sampleBook } from './diary-sample.mjs';
 import { GIFTS, dayOf } from '../src/rewards/gifts.js';
@@ -79,12 +81,13 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), ...(flag('loading') && { cpu: 5 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot') || arg('waiting') || arg('wish') || arg('learned')) {   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('waiting') || arg('wish') || arg('learned') || arg('program')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
     const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
     const waiting = arg('waiting', '').split(',');
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
+    if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = sampleRow(Number(arg('program')));
     for (const id of arg('learned', '').split(',').filter(Boolean)) {
       state.learning.lessons[id] = { t: 1, d: '2026-12-04', s: 0 };
       const { predict } = LESSONS.get(id);                // a lesson with a guess also gets a notebook page: the first choice guessed, the last happened
@@ -113,7 +116,7 @@ try {
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);   // (a finger: --old is a touch screen)
     await page.waitForFunction(() => document.getElementById('toy').dataset.pokes);   // the busy page answers within a second or so
   }
-  if (flag('start') || flag('hall') || flag('show') || flag('wires') || flag('garage')) await start(page, flag('show'));
+  if (flag('start') || flag('hall') || flag('show') || flag('wires') || flag('garage') || flag('lab')) await start(page, flag('show'));
   if (flag('garage')) {
     await page.click('#garageOpen');
     await page.waitForFunction(() => [...document.querySelectorAll('#garage .gr-card:not(.gr-unknown) img')].every(img => !img.hidden && img.complete), null, { timeout: 60000 }).catch(() => {});
@@ -125,6 +128,10 @@ try {
   if (flag('hall')) {
     await page.click('#test');
     await settled(page, 'hall');
+  }
+  if (flag('lab')) {
+    await page.click('#labOpen');
+    await settled(page, 'lab');
   }
   if (arg('unplug')) await page.click(`#drive .plug[data-plug="${arg('unplug')}"]`);
   for (const [key, ms] of (arg('hold', '') ? arg('hold').split(',') : []).map(h => h.split(':'))) await holdDrive(page, key, Number(ms));

@@ -153,6 +153,9 @@
   }
   body[data-mode=garage] #garageOpen { bottom: var(--low); }
   #garageOpen .gr-ico { width: 40px; height: 40px; }
+  /* the way into the lab stands over Bílskúr (the lab itself: at the end of this file) */
+  #labOpen { bottom: calc(var(--low) + 2 * (var(--row) + 8px)); min-height: var(--row); gap: 8px; padding: 0 18px 0 10px; font-size: 22px; }
+  #labOpen .icon { width: 40px; height: 40px; }
   #robotName { bottom: calc(var(--low) + var(--row) + 10px); max-width: calc(100vw - 2 * var(--edge) - 2 * 84px); padding: 4px 22px; font-size: 18px; }
   #garage { padding: 10px 12px; gap: 8px; }
   .gr-head { gap: 8px; min-height: 72px; }
@@ -297,7 +300,7 @@
   #buildInfo { inset: calc(var(--top) + 80px) var(--edge) auto var(--edge); width: auto; }
 
   /* the garage: its button a tile like Prófa; the shelf along the bottom (one row, scrolled sideways) */
-  #garageOpen { flex-direction: column; justify-content: center; gap: 0; min-width: 76px; padding: 2px 8px; font-size: 17px; line-height: 1.1; }
+  #garageOpen, #labOpen { flex-direction: column; justify-content: center; gap: 0; min-width: 76px; padding: 2px 8px; font-size: 17px; line-height: 1.1; }
   #garage { inset: auto var(--edge) calc(var(--low) + var(--row) + 8px) var(--edge); }
 
   /* the gift card along the bottom */
@@ -439,4 +442,49 @@
   #notebookOpen { min-height: 72px; padding: 0 12px; font-size: 18px; }
   #notebookOpen span { display: none; }
   .nb-pages { grid-template-columns: 1fr; }
+}
+
+/* The lab on a phone (ui/lab.css): blocks 72 px, the box two by two, the way back and start again icon tiles like the
+   test hall's (the word stays for screen readers). Sideways: ▶, the row and the flag along the bottom, the box on the
+   left over them, back and start again in the top band beside the magnifier. Upright: the row alone across the bottom
+   (more blocks show), ▶, the box and the flag over it, back and start again under the magnifier. --lab-room and
+   --lab-left: what the blocks cover, for the camera. */
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  :root { --lslot: 72px; --lbox: 72px; }
+  #lab .lb-block { border-width: 2.5px; border-radius: 16px; }
+  #lab .lb-block::after { right: -9px; width: 9px; height: 22px; border-width: 2.5px; }
+  #lab .lb-n { right: 3px; bottom: 3px; min-width: 28px; height: 28px; font-size: 21px; }
+  #lab .lb-bar { gap: 8px; }
+  #labRun, #labFlag { width: 76px; height: 76px; }
+  #labRun .icon { width: 42px; height: 42px; translate: 3px 0; }
+  #labFlag .icon { width: 44px; height: 44px; }
+  #labFlag.lb-ghost { width: 76px; height: 76px; }
+  #lab .lb-prog { padding-top: 4px; border-radius: 18px; }
+  #labMap { height: 16px; margin: 0 10px; }
+  #labMap .lb-minis { inset: 4px 0; }
+  #labRow { gap: 8px; padding: 9px 10px 7px; }
+  #lab #labRow .lb-lit { transform: scale(1.05) translateY(-3px); }
+  #labBox { grid-template-columns: repeat(2, var(--lbox)); gap: 8px; padding: 8px 16px 8px 8px; border-radius: 20px; bottom: calc(var(--low) + var(--lslot) + 44px); }
+  #lab .lb-corner { gap: 8px; }
+  #labBack, #labHome { width: 72px; min-height: 72px; height: 72px; padding: 0; justify-content: center; }
+  #labBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #labBack .icon, #labHome .icon { width: 44px; height: 44px; }
+  #labChooser { gap: 6px; padding: 8px; }
+  #labChooser button { min-width: 72px; min-height: 80px; font-size: 30px; }
+  #labChooser[data-kind=say] button { font-size: 17px; }
+  #labChooser .lb-emoji { font-size: 32px; }
+  #labBubble { padding: 8px 16px; font-size: 22px; }
+  #labBubble .lb-emoji { font-size: 30px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  :root { --lab-room: .38; --lab-left: 0; }
+  #lab .lb-bar { flex-wrap: wrap; justify-content: space-between; align-items: flex-end; row-gap: 8px; }
+  #lab .lb-prog { order: 1; flex: 1 0 100%; }
+  #labBox { left: 50%; translate: -50% 0; bottom: calc(var(--low) + var(--lslot) + 52px); }
+  #lab .lb-corner { top: calc(var(--top) + 156px); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --lab-room: .3; --lab-left: .22; }
+  #lab .lb-corner { top: var(--top); right: calc(var(--edge) + 160px); display: flex; flex-direction: row-reverse; }
+  body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 320px); }   /* ends before back and start again */
 }

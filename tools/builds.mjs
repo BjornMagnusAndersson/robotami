@@ -359,3 +359,11 @@ export const POWER_BUILDS = {
     return { ...car, id: 'burst-flipper', parts: car.parts.map(p => (p.part === 'power-aa' ? { ...p, part: 'power-burst' } : p)) };
   },
 };
+
+const LOOP = [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'right', amount: 'quarter' }, { b: 'forward', squares: 1 },
+  { b: 'turn', dir: 'right', amount: 'quarter' }, { b: 'say', line: 'yay' }];
+/**
+ * A lab row of n blocks as a child might lay it out (src/logic/program.js): forward, a right turn, forward, a right turn,
+ * a cheer, again and again – the robot goes round a square near its start and stays on the grid however long it is.
+ */
+export const sampleRow = n => Array.from({ length: n }, (_, i) => ({ ...LOOP[i % LOOP.length] }));

@@ -19,11 +19,13 @@ import { freshSettings, cleanSettings } from './settings.js';
 import { freshHelp, cleanHelp } from './help.js';
 import { freshLearning, cleanLearning } from '../learn/progress.js';
 import { freshWishes, cleanWishes } from '../rewards/wishes.js';
+import { cleanProgram } from '../logic/program.js';
 
 export const KEY = 'robotami.v1';             // the live game's save (the preview's is 'robotami-preview.v1')
 export const SAVE_VERSION = 1;
 export const BIN_SIZE = 5;                    // robots the garage's recycle bin keeps (src/workshop/garage.js)
 const BACKUP_MARK = 'robotami-backup';        // marks a backup file as ours
+const MOST_PROGRAMS = 200;                    // programs the lab keeps (one per robot: more robots than the garage holds)
 
 /** Default state: everything the game remembers. @returns {GameState} */
 export function freshState() {
@@ -38,6 +40,7 @@ export function freshState() {
     learning: freshLearning(), // the course: the lessons he started, finished and skipped, his band per math area (src/learn/progress.js)
     garden: { stars: 0 },      // the most stars he has earned in the test hall's garden, 0–3 (src/sim/garden.js)
     wishes: freshWishes(),     // Hannes's wish of the day: today's, done or not, told or not; the ones done lately (src/rewards/wishes.js)
+    lab: { programs: {} },     // the lab: his program for each robot, by the robot's id (a list of blocks: src/logic/program.js)
   };
 }
 
@@ -76,6 +79,10 @@ export function upgrade(d) {
   s.learning = cleanLearning(d.learning);     // a save from before the course has none: nothing started yet
   s.garden.stars = Math.round(num(d.garden?.stars, 0, 3, 0));   // a save from before the garden has none: no stars yet
   s.wishes = cleanWishes(d.wishes);           // a save from before the wishes has none: no wish yet
+  // a save from before the lab has none: no programs yet. Each kept clean (a block this version doesn't know is left out)
+  if (isObj(d.lab?.programs)) {
+    for (const [id, list] of Object.entries(d.lab.programs).slice(0, MOST_PROGRAMS)) if (/^[\w-]{1,40}$/.test(id)) s.lab.programs[id] = cleanProgram(list);
+  }
   return s;
 }
 
