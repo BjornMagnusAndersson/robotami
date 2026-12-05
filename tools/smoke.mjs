@@ -23,7 +23,8 @@
    glowing ring and added with the show, one let go elsewhere, tap-tap, the round menu's turn, mirror, take off and
    info, undo, the limits Hannes explains, saved after a reload; a servo put on shows its motion arrow, which fades
    by itself and changes nothing saved; woken there, Hannes explains the chosen part), wiring mode (pull a wire out, lay it by drag and by
-   tap-tap, Hannes's hint, undo, saved, the hall drives on it), the garage (a card per robot with its picture, a new
+   tap-tap, Hannes's hint, undo, saved, the hall drives on it; every ring on its blinking port on phones and the iPad,
+   also backed far out and looking steeply down), the garage (a card per robot with its picture, a new
    robot from a base, a typed name and the name machine, switching robots, a copy, the bin, a share code copied and
    pasted back in, a broken code, the 12-robot limit, the last robot, a robot from a newer game), phone mode (upright
    and sideways: start, paint, build with tap-tap, wiring, the garage, the hall and back, with every button whole on
@@ -44,7 +45,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch, orbit } from './browser.mjs';
 import { PARTS } from '../src/parts/index.js';
 import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
@@ -312,6 +313,45 @@ const layoutProblems = page => page.evaluate(() => {
   }
   return problems;
 });
+
+/**
+ * How far (px) the middle of what blinks in the picture is from each screen point [x, y] in points (a list, in the
+ * same order): everything over the 3D view is hidden for nine pictures a quarter of a second apart (the blink's whole
+ * round, ~3 s), and where red swings (a port without a wire blinks from cyan to amber, src/gfx/ports.js; moving cyan
+ * light hardly has red) within 20 px of a point is its blinking marker. Infinity when nothing blinks there. (The pictures are read on a blank page
+ * of the same browser: the game's page only allows its own files.)
+ */
+async function blinkOffsets(page, points) {
+  await page.evaluate(() => { for (const el of document.body.children) if (el.id !== 'stage') /** @type {HTMLElement} */ (el).style.visibility = 'hidden'; });
+  const pictures = [];
+  for (let i = 0; i < 9; i++) { pictures.push((await page.screenshot()).toString('base64')); await page.waitForTimeout(250); }
+  await page.evaluate(() => { for (const el of document.body.children) /** @type {HTMLElement} */ (el).style.visibility = ''; });
+  const blank = await page.context().newPage();
+  const offsets = await blank.evaluate(async ([pictures, points]) => {
+    const pixels = [];
+    for (const png of pictures) {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), c => c.charCodeAt(0))]));
+      const g = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      g.drawImage(image, 0, 0);
+      pixels.push(g.getImageData(0, 0, image.width, image.height));
+    }
+    const { width, height } = pixels[0], R = 20;
+    return points.map(([x, y]) => {
+      let sum = 0, sx = 0, sy = 0;
+      for (let py = Math.max(0, Math.round(y) - R); py <= Math.min(height - 1, Math.round(y) + R); py++) {
+        for (let px = Math.max(0, Math.round(x) - R); px <= Math.min(width - 1, Math.round(x) + R); px++) {
+          if ((px - x) ** 2 + (py - y) ** 2 > R * R) continue;
+          const red = pixels.map(p => p.data[(py * width + px) * 4]), swing = Math.max(...red) - Math.min(...red);
+          if (swing < 40) continue;                                     // (a little shimmer everywhere: dust, the light's jitter)
+          sum += swing; sx += swing * px; sy += swing * py;
+        }
+      }
+      return sum > 30000 ? Math.hypot(sx / sum - x, sy / sum - y) : null;
+    });
+  }, [pictures, points]);
+  await blank.close();
+  return offsets.map(off => off ?? Infinity);
+}
 
 /** Hold a drive button (up, down, left, right, armUp, armDown, open, close) for ms milliseconds, then wait for the robot to stop. */
 async function hold(page, key, ms) {
@@ -1344,6 +1384,42 @@ try {
     "the left side's plug pulled out: its wheels have no power, and Hannes says so");
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `sides cause no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
+
+  // 20c. every ring sits on its port (B-061), on phones and the iPad, as Víra opens, backed all the way out with the
+  //      magnifier (where the room pushes the camera up – the rings slid far down, over the bottom buttons, on the
+  //      owner's phone) and looking steeply down: the arm car with no wires, so every cyan port's marker blinks in the
+  //      picture (src/gfx/ports.js); the blink's middle must be under its ring's middle, and no ring's middle may sit
+  //      under a button
+  for (const [width, height, views] of [[390, 844, ['open', 'far', 'steep']], [844, 390, ['far']], [1180, 820, ['far']]]) {
+    page = await newPage(browser, { width, height, date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...BUILDS.armBoxCar(), wires: [], id: 'r000', name: 'Prufa' }] }) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#wireOpen');
+    await page.waitForTimeout(1200);                                  // the camera comes closer
+    for (const view of views) {
+      if (view === 'far') {                                           // the magnifier until it offers to come nearer: the far view
+        do { await page.click('#zoom'); await page.waitForTimeout(1000); } while (await page.locator('#zoom').getAttribute('data-goes') === 'out');
+      }
+      if (view === 'steep') { await orbit(page, 0, 300); await page.waitForTimeout(1000); }
+      const rings = await page.locator('#wires .w-port.dead:not([hidden])').evaluateAll(els => els.map(el => {
+        const r = el.getBoundingClientRect();
+        return { n: el.dataset.n, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      }));
+      const off = await blinkOffsets(page, rings.map(r => [r.x, r.y]));
+      const covered = await page.evaluate(rings => {
+        const buttons = [...document.querySelectorAll('button')].filter(b => !b.closest('#wires, #title') && b.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+        return rings.flatMap(({ n, x, y }) => buttons.filter(b => {
+          const c = b.getBoundingClientRect();
+          return x > c.left && x < c.right && y > c.top && y < c.bottom;
+        }).map(b => `${n} under #${b.id}`));
+      }, rings);
+      ok(rings.length === 5 && off.every(o => o < 8) && covered.length === 0,
+        `${width}×${height}, ${view}: each ring's middle on its blinking port (px off – ${rings.map((r, i) => `${r.n}: ${off[i].toFixed(1)}`).join(', ')}), none under a button${covered.length ? ` (${covered})` : ''}`);
+    }
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${width}×${height}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
 
   // 21. the garage ("Bílskúr"): a card for each robot (with its picture); a new robot from a base; its name typed and
   //     spun by the name machine (and shown on the plate in the shop); another robot onto the pad (still there after a
