@@ -72,9 +72,9 @@ const STUCK = { ticks: 50, speed: 0.8, back: 36 };   // wheels driven, slower th
 const BREAK = { gain: 1.2, back: 30, side: 75 };
 const WRIGGLE = { up: 0.88, ticks: 28, pump: 8 };   // tipped this far (its up) against it, or lifted or grabbed: back off, turning, this many steps, the arm pumping
 // getting up: every arm swings all the way down, waits `hold` steps there, all the way up, waits, and so on – but goes
-// on pushing at an end as long as it still lifts the robot (its up grows by `rising` in `hold` steps), for at most
-// `most` steps
-const RIGHT = { hold: 12, rising: 0.01, most: 90 };
+// on pushing at an end as long as it still lifts the robot (its up grows by `rising` within `hold` steps), for at most
+// `most` steps. On its back (its up under `back`) only its first arm swings: a push on one side rolls it onto its side
+const RIGHT = { hold: 12, rising: 0.01, most: 90, back: -0.5 };
 
 /**
  * What a robot looks like to its own brain at one step (src/arena/bout.js writes it): where it stands (x, z), the way it
@@ -99,8 +99,8 @@ const RIGHT = { hold: 12, rising: 0.01, most: 90 };
 
 /**
  * The buttons a brain presses at one step – the same as his in the hall (src/ui/drive.js): forward and turn (−1 … 1),
- * arm (1 up, −1 down, 0 none) on servo number `servo` (an index into its arms), claw (1 open, −1 close), boost and
- * horn (1 held).
+ * arm (1 up, −1 down, 0 none) on servo number `servo` (an index into its arms; −1: every arm at once, as a program's arm
+ * block moves them), claw (1 open, −1 close), boost and horn (1 held).
  * @typedef {{ forward: number, turn: number, arm: number, servo: number, claw: number, boost: number, horn: number }} Order
  */
 
@@ -186,7 +186,9 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     return order;
   }
 
-  let way = -1, wait = -1, best = 0;                 // getting up: where its arms go now (1 up, −1 down), there since, how upright it got there
+  // getting up: where its arms go now (1 up, −1 down), the step they got there (−1: not yet), the step the push last
+  // lifted the robot, and how upright it was then
+  let way = -1, reached = -1, lifted = -1, best = 0;
   /**
    * On its side or back: swing every arm it has (servo arms, claws on arms, a flipper plate, tentacles) all the way down
    * and up again, waiting a moment at each end – and pushing on while that lifts it: the arms push it off the canvas
@@ -196,11 +198,11 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     const arm = mine.arms.find(a => a.lifts);
     if (!arm) return;
     const j = m.me.arms[arm.index], there = way > 0 ? j.at <= 0.02 : j.at >= Math.min(j.floor, j.span) - 0.02;
-    if (there && wait < 0) { wait = tick; best = m.me.up; }
+    if (there && reached < 0) { reached = lifted = tick; best = m.me.up; }
     // (at an end it waits a moment – and on, as long as the push still lifts it: it doesn't let go of what works)
-    if (wait >= 0 && m.me.up > best + RIGHT.rising && tick - wait < RIGHT.most) { best = m.me.up; wait = tick; }
-    if (wait >= 0 && tick - wait >= RIGHT.hold) { way = -way; wait = -1; }
-    order.servo = -1; order.arm = way;
+    if (reached >= 0 && m.me.up > best + RIGHT.rising) { best = m.me.up; lifted = tick; }
+    if (reached >= 0 && (tick - lifted >= RIGHT.hold || tick - reached >= RIGHT.most)) { way = -way; reached = -1; }
+    order.servo = m.me.up < RIGHT.back ? arm.index : -1; order.arm = way;
   }
 
   /** Swing the first lifting arm up and down (getting up, wriggling free): up for `every` steps, down for as many. */

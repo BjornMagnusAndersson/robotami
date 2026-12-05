@@ -11,7 +11,12 @@
    - every effect fires and is undone: dizzy passes, a knocked-off part and a pulled plug come back when the robot is
      put back in its corner, the others pass by themselves in real bouts;
    - weird robots (the fuzz's) and a robot that can't move never break a bout, also against a claw;
-   - tools matter: a claw robot beats the same robot without its claw most of the time. */
+   - tools matter: a claw robot beats the same robot without its claw most of the time;
+   - the flipper (D-115): its plate goes down to the floor as a ramp; on a battery box its snap lifts a robot's front, on
+     a Hleðslupakki it flips it; the flip help finishes only flips that nearly happened, never against a much heavier
+     robot, never twice for one snap; a flip replays exactly;
+   - getting up (D-115): a robot on its back swings its arms to push itself up – a robot with arms sometimes gets up
+     (helped when it is nearly up), a robot with nothing to push with never gets help. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
@@ -25,7 +30,11 @@ import { EFFECTS, W0 } from '../../src/arena/effects.js';
 import { RING, TOP, edgeOf } from '../../src/arena/ring.js';
 import { T } from '../../src/text/is.js';
 import { randomRobot } from '../fuzz.mjs';
-import { runBout, robotByName, describe, toolWorth } from '../fight.mjs';
+import { runBout, robotByName, describe, toolWorth, getsUp } from '../fight.mjs';
+import { HELP, flipNudge, rightNudge } from '../../src/arena/help.js';
+import { addRobot } from '../../src/sim/robot.js';
+import { createLimbs } from '../../src/sim/limbs.js';
+import { createPower } from '../../src/sim/power.js';
 
 const CAP = BOUT.count + BOUT.fight + 1;               // no bout runs past this many steps
 
@@ -91,7 +100,7 @@ test('fair, with his robot the favourite against Kubbur: mostly ring-outs, short
 // per tactic: robots whose bout shows it (the first one uses it), and the move it makes in the log (null: steering only)
 const CASES = [
   ['centre', 'kubbur', 'flippi', null], ['push', 'kubbur', 'starter', null], ['flank', 'kubbur', 'starter', null],
-  ['bait', 'spinnerBot', 'starter', 'sidestep'], ['guard', 'flippi', 'starter', null], ['grab', 'starter', 'kubbur', 'close'],
+  ['bait', 'spinnerBot', 'starter', 'sidestep'], ['guard', 'flippi', 'krabbi', null], ['grab', 'starter', 'kubbur', 'close'],
   ['flip', 'flippi', 'kubbur', 'flip'], ['spin', 'spinnerBot', 'kubbur', 'pass'], ['dash', 'boosterCar', 'kubbur', 'dash'],
 ];
 const natural = [];                                    // every effect event of those bouts (for the effects test)
@@ -201,4 +210,96 @@ test('tools matter: a claw robot beats the same robot without its claw most of t
     console.log(`  ${name} with ${part} ${t.wins[0]} – ${t.wins[1]} without; ${JSON.stringify(t.moves)}`);
     assert.ok(t.wins[0] >= least, `${name} with its ${part} wins at least ${least} of 10 (${t.wins[0]})`);
   }
+});
+
+test('the flip help only finishes a flip that nearly happened: never a much heavier robot, never from a lift, never twice, never a big push', () => {
+  const h = HELP.flip, near = { up: h.up - 0.1, rate: h.spin - h.most / 2, heavier: 1 };
+  assert.equal(flipNudge(near), h.most / 2, 'nearly over and still tipping: the rest of the turn it needs');
+  assert.equal(flipNudge({ ...near, heavier: h.heavier + 0.01 }), 0, 'never against a much heavier robot');
+  assert.equal(flipNudge({ ...near, up: h.up + 0.01 }), 0, 'a robot only lifted at the front (not tipped far): no help');
+  assert.equal(flipNudge({ ...near, rate: h.spin - h.most - 0.01 }), 0, 'turning far too slowly to go over: no help');
+  assert.equal(flipNudge({ ...near, rate: -1 }), 0, 'falling back: no help');
+  assert.equal(flipNudge({ ...near, rate: h.spin + 1 }), 0, 'going over by itself: nothing to add');
+  assert.equal(flipNudge({ ...near, given: true }), 0, 'once a snap');
+  assert.ok(h.most < h.spin, 'the help is never the whole turn: physics does most of it');
+});
+
+test('the getting-up help only finishes what an arm nearly did: never without an arm pressing on the canvas, never while still low', () => {
+  const h = HELP.right, near = { up: h.up + 0.1, rate: h.spin - h.most / 2, pushed: true };
+  assert.equal(rightNudge(near), h.most / 2, 'pushed nearly up by its arm and rising: the rest of the turn');
+  assert.equal(rightNudge({ ...near, pushed: false }), 0, 'nothing pressing on the canvas: no help (arms help you get up)');
+  assert.equal(rightNudge({ ...near, up: h.up - 0.01 }), 0, 'still low on its side or back: no help');
+  assert.equal(rightNudge({ ...near, rate: -0.5 }), 0, 'falling back: no help');
+  assert.equal(rightNudge({ ...near, given: true }), 0, 'once a rise');
+});
+
+test('the flipper plate is a ramp to the floor; its snap lifts a robot on a battery box and flips it on a Hleðslupakki', async () => {
+  // Flippi (its flipper wants ⚡2) lowers its plate and drives it under a standing Kubbur; the plate snaps up – no help,
+  // physics only
+  const kubbur = buildRobot(ROSTER.kubbur.robot(), () => {});
+  const seen = {};
+  for (const source of ['power-aa', 'power-pack']) {
+    const built = buildRobot(robotByName(`flippi@${source}`).data, () => {}), power = createPower(built.robot);
+    const w = await physics.createWorld();
+    w.addStatics(RING.statics);
+    const a = addRobot(w, built, { pos: [0, TOP, -4.5], yaw: 0, team: 0 }), b = addRobot(w, kubbur, { pos: [0, TOP, 4.5], yaw: Math.PI, team: 1 });
+    a.power(power.gains);
+    const limbs = createLimbs(a, built, physics.STEP), plate = limbs.joints.arm[0], mine = new Set(kubbur.bodies.map(x => b.body(x.key).handle));
+    let fired = -1, lowest = 1;
+    for (let t = 0; t < 360; t++) {
+      if (fired < 0) {
+        limbs.reach('arm', 'floor', plate.key);
+        a.drive(t > 20 ? 0.5 : 0, 0);
+        // Kubbur is up on the ramp: something of it within 0.5 of the plate's middle (the flip tactic's own rule)
+        const body = a.body(plate.key), t0 = body.translation(), r = body.rotation();
+        const mid = new Vector3(0, 0.1, -1).applyQuaternion(new Quaternion(r.x, r.y, r.z, r.w)).add(new Vector3(t0.x, t0.y, t0.z));
+        const near = w.world.projectPoint(mid, true, undefined, undefined, undefined, undefined, c => mine.has(c.parent()?.handle));
+        if (near && plate.at >= plate.floor * 0.8 && (near.isInside || Math.hypot(near.point.x - mid.x, near.point.y - mid.y, near.point.z - mid.z) < 0.5)) fired = t;
+      } else { limbs.reach('arm', 0, plate.key); a.drive(0, 0); }
+      w.step();
+      const q = b.main.rotation();
+      if (fired >= 0) lowest = Math.min(lowest, 1 - 2 * (q.x * q.x + q.z * q.z));
+    }
+    const q = b.main.rotation(), up = 1 - 2 * (q.x * q.x + q.z * q.z);
+    seen[source] = { state: power.users.find(u => u.n === 4).state, fired, lowest, up, floor: plate.floor };
+    w.dispose();
+  }
+  console.log(`  battery box (${seen['power-aa'].state}): Kubbur tipped to up ${seen['power-aa'].lowest.toFixed(2)}, ends ${seen['power-aa'].up.toFixed(2)}; pack (${seen['power-pack'].state}): lowest ${seen['power-pack'].lowest.toFixed(2)}, ends ${seen['power-pack'].up.toFixed(2)}`);
+  assert.ok(seen['power-aa'].floor > Math.PI / 2 + 0.2, `arm down swings the plate on past level, down to the floor: a ramp (${seen['power-aa'].floor.toFixed(2)} rad from up)`);
+  assert.deepEqual([seen['power-aa'].state, seen['power-pack'].state], ['weak', 'ok'], 'the flipper wants ⚡2: weak on the battery box, fitted on the pack');
+  assert.ok(seen['power-aa'].fired > 0 && seen['power-pack'].fired > 0, 'Kubbur went up onto the ramp both times');
+  assert.ok(seen['power-aa'].lowest < 0.9 && seen['power-aa'].up > 0.5, 'battery box: its front is lifted, but it is not flipped');
+  assert.ok(seen['power-pack'].up < 0.3, 'Hleðslupakki: flipped over');
+});
+
+test('in bouts: the flip help finishes some flips of a lighter robot, never of a much heavier one; a flip replays exactly', async () => {
+  const light = pair('flippi@power-pack', 'kubbur'), heavy = pair('flipperCar@power-pack', 'flippi');
+  light.styles[0] = heavy.styles[0] = 'careful';
+  let helped = 0, flips = 0, heavyHelped = 0;
+  for (let seed = 0; seed < 6; seed++) {
+    const a = await runBout(light.builts, light.styles, seed), b = await runBout(heavy.builts, heavy.styles, seed);
+    helped += a.bout.log.filter(e => e.kind === 'help' && e.what === 'flip').length;
+    flips += a.bout.log.filter(e => e.robot === 1 && e.kind === 'fx' && e.fx === 'flipped' && e.on).length;
+    heavyHelped += b.bout.log.filter(e => e.robot === 1 && e.kind === 'help' && e.what === 'flip').length;
+    a.bout.dispose(); b.bout.dispose();
+  }
+  console.log(`  Flippi on a pack vs Kubbur: ${flips} flips, ${helped} helps in 6 bouts; the light flipper car vs Flippi (1.8 × its weight): ${heavyHelped} helps`);
+  assert.ok(flips >= 3 && helped >= 1, 'Kubbur gets flipped, now and then with the help');
+  assert.equal(heavyHelped, 0, 'never a help against a much heavier robot');
+  // the same seed: the same bout, flips and helps and all
+  const x = await runBout(light.builts, light.styles, 3), y = await runBout(light.builts, light.styles, 3);
+  assert.ok(x.bout.log.some(e => e.kind === 'act' && e.what === 'flip'), 'it flips in it');
+  assert.equal(JSON.stringify(y.bout.log), JSON.stringify(x.bout.log), 'the same log');
+  assert.equal(y.poses, x.poses, 'the same poses');
+  x.bout.dispose(); y.bout.dispose();
+});
+
+test('getting up: a robot with arms pushes itself up off its back (helped when nearly up); one with nothing to push with is never helped', async () => {
+  const arms = await getsUp('tentacleClaw', 2), none = await getsUp('kubbur', 2);
+  console.log(`  tentacle claw: up ${arms.up} of ${arms.down} (${arms.helped} helped) ${JSON.stringify(arms.ways)}; Kubbur: up ${none.up} of ${none.down} (${none.helped} helped) ${JSON.stringify(none.ways)}`);
+  assert.ok(arms.ways.back.every(m => m !== 'KO' && m !== 'out'), 'the tentacle claw gets up off its back before the count');
+  assert.ok(arms.helped >= 1, 'with a little help now and then');
+  assert.equal(none.helped, 0, 'Kubbur has nothing to push with: never helped');
+  assert.ok(none.ways.back.some(m => m === 'KO'), 'and stays on its back at least once (the count)');
+  assert.deepEqual(await getsUp('tentacleClaw', 2), arms, 'the same every time');
 });

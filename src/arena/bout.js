@@ -6,8 +6,9 @@
    buttons – the wheels, the arm and claw (src/sim/limbs.js), the
    boosters (src/sim/boost.js), the horn – with the same power rule as
    in the test hall (src/sim/power.js: no battery, no drive). Its
-   tools hit for real: what a hit does is src/arena/effects.js. He
-   only watches.
+   tools hit for real: what a hit does is src/arena/effects.js; a flip
+   or a getting-up that nearly happened gets a small help
+   (src/arena/help.js). He only watches.
    The steps, counted from 0 (60 a second, src/sim/world.js STEP):
      'count'  3 s: the robots stand in their corners (3, 2, 1 …)
      'fight'  at most 30 s: the brains drive
@@ -33,8 +34,9 @@
    brains pick ('tactic', 'reflex', 'done'), their tells and moves
    ('tell', 'act'), tool hits ('tool': which tool n hit which part
    `on` of the other robot, how hard), the effects starting and
-   ending ('fx'), honks ('horn'), the end ('won'). bout.events is just
-   this step's: the picture draws them (src/scenes/fight.js).
+   ending ('fx'), the helps ('help'), honks ('horn'), the end ('won').
+   bout.events is just this step's: the picture draws them
+   (src/scenes/fight.js).
    Deterministic: a fresh world for every bout, the robots put in the
    same order, every random number from the bout's seed, only step
    counts – so the same robots and seed give the same bout every time
@@ -189,8 +191,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
 
   /**
    * Robot i's buttons for this step (a brain's order – or one day his own): the wheels (slow while dizzy), the arm
-   * picked up, or down to the floor (src/sim/limbs.js armButton, as in the hall), the claw open or closed, the
-   * boosters, the horn (a honk when it goes down).
+   * picked (or every arm, like a program's arm block) up, or down to the floor (src/sim/limbs.js armButton, as in the
+   * hall), the claw open or closed, the boosters, the horn (a honk when it goes down).
    * @param {number} i
    * @param {import('./brain.js').Order} order
    */
