@@ -374,7 +374,17 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     for (let x = e; x.b.joint; x = byKey.get(x.b.parent)) if (!x.joint) return false;
     return true;
   }
-  const middle = new Vector3();                     // reused by tumble()
+  const middle = new Vector3();                     // reused by tumble() and carry()
+  /** The middle of mass of the pieces `on` (entries of the list), written into `middle`. */
+  function massMiddle(on) {
+    let mass = 0;
+    middle.set(0, 0, 0);
+    for (const { body } of on) {
+      const p = body.worldCom(), m = body.mass();
+      middle.x += p.x * m; middle.y += p.y * m; middle.z += p.z * m; mass += m;
+    }
+    middle.divideScalar(mass || 1);
+  }
 
   const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by overGround()
   const pose = new Matrix4(), placed = new Matrix4(), spot = new Vector3(), turned = new Quaternion();   // reused by overGround()
@@ -497,22 +507,40 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
      */
     tumble(axis, rate, about) {
       const on = list.filter(attached);
-      if (about) middle.copy(about);
-      else {
-        let mass = 0;
-        middle.set(0, 0, 0);
-        for (const { body } of on) {
-          const p = body.worldCom(), m = body.mass();
-          middle.x += p.x * m; middle.y += p.y * m; middle.z += p.z * m; mass += m;
-        }
-        middle.divideScalar(mass || 1);
-      }
+      if (about) middle.copy(about); else massMiddle(on);
       for (const { body } of on) {
         const p = body.worldCom(), v = body.linvel(), s = body.angvel();
         const rx = p.x - middle.x, ry = p.y - middle.y, rz = p.z - middle.z;     // (its speed grows by rate · axis × r)
         body.setLinvel({ x: v.x + rate * (axis.y * rz - axis.z * ry), y: v.y + rate * (axis.z * rx - axis.x * rz), z: v.z + rate * (axis.x * ry - axis.y * rx) }, true);
         body.setAngvel({ x: s.x + rate * axis.x, y: s.y + rate * axis.y, z: s.z + rate * axis.z }, true);
       }
+    },
+
+    /**
+     * Carry the whole robot the way a crane does (a fight's comic help, src/arena/bout.js; the fight lab turns robots
+     * over with it): every piece still on it is turned by `turn` (a Quaternion) about the robot's middle of mass, and
+     * moved by `by` (units), standing still – it stays in one piece, its arms as they are. Returns the height of its
+     * lowest point afterwards.
+     * @param {Quaternion} turn
+     * @param {{ x: number, y: number, z: number }} by
+     */
+    carry(turn, by) {
+      const on = list.filter(attached);
+      massMiddle(on);
+      let low = Infinity;
+      for (const { b, body } of on) {
+        const t = body.translation(), r = body.rotation();
+        spot.set(t.x, t.y, t.z).sub(middle).applyQuaternion(turn).add(middle);
+        spot.x += by.x; spot.y += by.y; spot.z += by.z;
+        turned.copy(turn).multiply(held.set(r.x, r.y, r.z, r.w));
+        body.setTranslation(spot, true);
+        body.setRotation(turned, true);
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        pose.compose(spot, turned, ONE);
+        for (const c of b.colliders) low = Math.min(low, lowPoint(c, placed.multiplyMatrices(pose, c.matrix)));
+      }
+      return low;
     },
 
     /**

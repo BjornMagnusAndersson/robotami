@@ -6,17 +6,19 @@
      node tools/fight.mjs --right=6       getting up by build: robots turned onto their back, side and nose
      node tools/fight.mjs --spin=10       spinner self-tips by mount height, against Kubbur
      node tools/fight.mjs --ladder=12 [--a=starter]  a robot against each robot of the roster (and Flippi on a pack)
+     node tools/fight.mjs --counters=12 [--a=kubbur,starter] [--b=flippi]   each robot plain, with Brynja, with Lóð,
+                                          with both (COUNTERS) against a flipper robot, corners swapped
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
    the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
    (src/arena/brain.js STYLES; the first robot is 'his' unless told). 'name~part' is that robot without that part
-   (e.g. krabbi~claw: Krabbi with no claw), 'name@source' that robot on another power source (e.g. flippi@power-pack).
+   (e.g. krabbi~claw: Krabbi with no claw), 'name@source' that robot on another power source (e.g. flippi@power-pack),
+   'name+counter' that robot with a counter built on (COUNTERS: starter+brynja, kubbur+lod, starter+brynja+lod).
    --log=seed prints that bout step by step.
    Also used by tools/test/fight.test.mjs (runBout, describe, robotByName, toolWorth, turnOver). */
-import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import { Quaternion, Vector3 } from 'three/webgpu';
 import { PARTS } from '../src/parts/index.js';
 import * as physics from '../src/sim/world.js';
 import { buildRobot } from '../src/parts/build.js';
-import { lowPoint } from '../src/sim/robot.js';
 import { TOP } from '../src/arena/ring.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { ROSTER } from '../src/arena/roster.js';
@@ -39,13 +41,37 @@ export function without(data, part) {
 }
 
 /**
+ * What he can build against a flipper (D-115, D-117): counter name → the parts it adds on the robot's root part
+ * ({ part, on: its socket }) – Brynja on the front (a flipper's plate rides up it), a Lóð low on each side (heavy and
+ * low: hard to tip).
+ */
+export const COUNTERS = {
+  brynja: [{ part: 'armour-wedge', on: 'front' }],
+  lod: [{ part: 'ballast', on: 'left' }, { part: 'ballast', on: 'right' }],
+};
+
+/** The same robot (saved data) with counter `name`'s parts (COUNTERS) added on its root part, numbered after its last. */
+export function withCounter(data, name) {
+  const root = data.parts.find(p => !p.on), adds = COUNTERS[name];
+  if (!adds) throw new Error(`no counter called ${name}`);
+  let n = Math.max(...data.parts.map(p => p.n));
+  const parts = [...data.parts, ...adds.map(a => ({ n: ++n, part: a.part, on: [root.n, a.on], turn: 0 }))];
+  return { ...data, parts, lastN: n };
+}
+
+/**
  * A robot's saved data and its brain style by name (see the top of this file; 'name~part' = that robot without that
- * part, 'name@source' = that robot with its power sources swapped for that one).
+ * part, 'name@source' = that robot with its power sources swapped for that one, 'name+counter' = that robot with a
+ * counter of COUNTERS built on, e.g. starter+brynja+lod).
  */
 export function robotByName(name) {
   if (name.includes('@')) {
     const [base, source] = name.split('@'), r = robotByName(base);
     return { ...r, data: { ...r.data, parts: r.data.parts.map(p => (PARTS.get(p.part)?.power === 'source' ? { ...p, part: source } : p)) } };
+  }
+  if (name.includes('+')) {
+    const [base, ...adds] = name.split('+'), r = robotByName(base);
+    return { ...r, data: adds.reduce(withCounter, r.data) };
   }
   if (name.includes('~')) {
     const [base, part] = name.split('~'), r = robotByName(base);
@@ -150,27 +176,12 @@ export async function flipCount(name, sources, foes, n) {
 }
 
 /**
- * Turn physics robot `bot` (built as `built`) over in the middle of the ring: by `angle` radians about `axis`, standing
- * still, its lowest point just over the canvas – onto its back, its side or its nose, to see whether it gets up.
+ * Turn physics robot `bot` over in the middle of the ring: by `angle` radians about `axis`, standing still, its lowest
+ * point just over the canvas – onto its back, its side or its nose, to see whether it gets up.
  */
-export function turnOver(bot, built, axis, angle) {
-  const q = new Quaternion().setFromAxisAngle(axis, angle), c = bot.main.translation(), middle = new Vector3(c.x, c.y, c.z);
-  const at = new Vector3(), pose = new Matrix4(), m = new Matrix4(), ONE = new Vector3(1, 1, 1);
-  let low = Infinity;
-  for (const b of built.bodies) {
-    const body = bot.body(b.key), t = body.translation(), r = body.rotation();
-    at.set(t.x, t.y, t.z).sub(middle).applyQuaternion(q);
-    const turned = q.clone().multiply(new Quaternion(r.x, r.y, r.z, r.w));
-    body.setTranslation({ x: at.x, y: at.y + middle.y, z: at.z }, true);
-    body.setRotation(turned, true);
-    body.setLinvel({ x: 0, y: 0, z: 0 }, true); body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    pose.compose(at.set(at.x, at.y + middle.y, at.z), turned, ONE);
-    for (const col of b.colliders) low = Math.min(low, lowPoint(col, m.multiplyMatrices(pose, col.matrix)));
-  }
-  for (const b of built.bodies) {
-    const body = bot.body(b.key), t = body.translation();
-    body.setTranslation({ x: t.x, y: t.y - low + TOP + 0.05, z: t.z }, true);
-  }
+export function turnOver(bot, axis, angle) {
+  const c = bot.main.translation(), low = bot.carry(new Quaternion().setFromAxisAngle(axis, angle), { x: -c.x, y: 0, z: -c.z });
+  bot.carry(new Quaternion(), { x: 0, y: TOP + 0.05 - low, z: 0 });
 }
 
 /** The ways a robot is turned over for the getting-up table: onto its back, its side, its nose. */
@@ -193,7 +204,7 @@ export async function getsUp(name, n) {
       const bout = await createBout({ physics, builts: [built, lump], styles: [r.style, 'his'], seed });
       while (bout.tick < BOUT.count) bout.step();
       const from = bout.log.length;
-      turnOver(bout.bots[0], built, axis, seed % 2 ? -angle : angle);
+      turnOver(bout.bots[0], axis, seed % 2 ? -angle : angle);
       for (let t = 0; t < BOUT.koAfter + (BOUT.koCount + 2) * 60 && !bout.result; t++) bout.step();
       const mine = bout.log.slice(from).filter(e => e.robot === 0), down = mine.find(e => e.kind === 'fx' && e.fx === 'flipped' && e.on);
       const up = down && mine.find(e => e.kind === 'fx' && e.fx === 'flipped' && !e.on), helped = mine.some(e => e.kind === 'help');
@@ -259,6 +270,39 @@ export async function ladder(name, foes, n) {
   return rows;
 }
 
+/** The counter sets of the counters table: none, each alone, both. */
+export const COUNTER_SETS = ['', '+brynja', '+lod', '+brynja+lod'];
+
+/**
+ * Counters against a flipper: each robot of `bases` plain and with each set of COUNTER_SETS against `foe` (each with its
+ * own style), seeds 0 … n − 1, the corners swapped every other bout. Per row: its wins, how the bouts went, how often it
+ * was flipped (on its side or back) and how often the flipper's snaps hit it. Returns rows { name, wins, how, flipped, snaps }.
+ */
+export async function counterTable(foe, bases, n) {
+  const b = robotByName(foe), other = buildRobot(b.data, () => {}), rows = [];
+  for (const base of bases) {
+    for (const set of COUNTER_SETS) {
+      const name = base + set, a = robotByName(name), mine = buildRobot(a.data, () => {});
+      const row = { name, wins: 0, how: {}, flipped: 0, snaps: 0 };
+      for (let seed = 0; seed < n; seed++) {
+        const swap = seed % 2, me = swap ? 1 : 0;
+        const { result, bout } = await runBout(swap ? [other, mine] : [mine, other], swap ? [b.style, a.style] : [a.style, b.style], seed);
+        const won = result.winner === me;
+        if (won) row.wins++;
+        const k = `${won ? 'won' : 'lost'} ${result.how}`;
+        row.how[k] = (row.how[k] ?? 0) + 1;
+        for (const e of bout.log) {
+          if (e.robot === me && e.kind === 'fx' && e.fx === 'flipped' && e.on) row.flipped++;
+          if (e.robot !== me && e.kind === 'act' && e.what === 'flip') row.snaps++;
+        }
+        bout.dispose();
+      }
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
 /** The command line: a table of bouts, one bout's log, or one of the lab's tables (see the top of this file). */
 async function main() {
   const arg = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
@@ -285,6 +329,13 @@ async function main() {
   if (arg.spin) {
     for (const r of await spinTips(arg.b ?? 'kubbur', Number(arg.spin))) {
       console.log(`${r.mount.padEnd(24)} self-tips ${r.self} | the other tipped ${r.them} | its parts knocked loose ${r.loose} | spinner hits ${r.hits} | won ${r.wins}/${arg.spin}`);
+    }
+    return;
+  }
+  if (arg.counters) {
+    const foe = arg.b ?? 'flippi', bases = (arg.a ?? 'kubbur,starter').split(',');
+    for (const r of await counterTable(foe, bases, Number(arg.counters))) {
+      console.log(`${r.name.padEnd(20)} vs ${foe.padEnd(8)} ${String(r.wins).padStart(2)} – ${String(arg.counters - r.wins).padEnd(2)} | flipped ${String(r.flipped).padStart(2)}, snaps at it ${String(r.snaps).padStart(2)} | ${JSON.stringify(r.how)}`);
     }
     return;
   }
