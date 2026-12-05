@@ -85,7 +85,10 @@ const FREE = { drag: 1.5, grip: 50 };
 // How a servo and a claw finger hold their angle: stiff and damp (a spring, scaled by what they carry), and the most
 // they can push (B-002): a servo lifts a mass of about 5 held 2 units out (the starter's arm needs about 150 of its
 // 1000), so an order to jump can't whip a long arm round, and nothing pushes into the floor or a wall with endless
-// force. A finger carries only itself: it can be much stiffer (it hangs where it is told, not 3° lower) and pushes softly
+// force. A finger carries only itself: it can be much stiffer (it hangs where it is told, not 3° lower) and pushes softly.
+// A stronger servo (a link's strength k) pushes k times as hard and follows k times as quickly: its spring is k² as
+// stiff and k as damped (still just damped enough not to overshoot) – so a load on it (a robot on a flipper's plate)
+// holds it back less, and the flipper snaps up under a robot instead of sinking under it
 const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff: 200000, damp: 300, force: 100 } };
 // A spinner (for a link of speed and strength 1): its top speed in radians per second (a bar 1 unit long flies round at
 // 15 units/s at its tip), how hard its motor pushes (it is up to speed in about a tenth of a second, and the robot
@@ -271,8 +274,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
-        const hold = HOLD[link.joint];
-        joint.setMotorMaxForce(hold.force * (link.strength ?? 1));
+        const k = link.strength ?? 1, kind = HOLD[link.joint];
+        const hold = link.joint === 'servo' ? { stiff: kind.stiff * k * k, damp: kind.damp * k } : kind;
+        joint.setMotorMaxForce(kind.force * k);
         joint.configureMotorPosition(0, hold.stiff, hold.damp);
         servos.set(b.key, { joint, hold, n: b.joint.n, target: 0, moved: false, limits: link.limits ?? [-Infinity, Infinity] });
       }

@@ -422,11 +422,13 @@ PARTS.add({
 
 /*
  * Flipi (flipper), a fight tool: a strong, fast servo in a candy housing swings a big candy plate on a metal hinge.
- * At rest the plate lies folded against the housing (on a robot's front it stands up like a shield); the arm buttons
- * swing it out flat and snap it back hard, so whatever lies on it is flipped into the air. Its servo is geared eight
- * times as fast and three times as strong as a Servó. Metal rails, a rounded metal lip and two glowing slots on the
- * plate, hinge cheeks and pistons on the housing. Paint: main = housing and plate; metal = hinge, cheeks, rails, lip,
- * pistons and bolts; stripe = along the plate.
+ * At rest the plate lies folded against the housing (on a robot's front it stands up like a shield); arm down swings
+ * it out and on down until its lip is just over the floor – a low ramp that gets under whatever drives at it – and
+ * arm up snaps it back hard, like a burst of air, so whatever is on it is tipped up or flipped over. Its servo is
+ * geared twelve times as fast and three times as strong as a Servó, and wants ⚡2 (D-115): on a battery box it snaps
+ * at half speed (it lifts a robot's front, tips a light one), on a Hleðslupakki it really flips. Metal rails, a rounded
+ * metal lip and two glowing slots on the plate, hinge cheeks and pistons on the housing. Paint: main = housing and
+ * plate; metal = hinge, cheeks, rails, lip, pistons and bolts; stripe = along the plate.
  */
 const HINGE = [0, 0.62, 0.12];                         // the plate's hinge (it turns about the part's X axis)
 const PLATE = { size: [1.9, 0.18, 2.0], bevel: 0.08, run: 'z', face: 'y', loop: false };
@@ -459,12 +461,12 @@ function flipperPlateShapes(paint) {
 
 const FLIPPER = {
   plate: {
-    pos: HINGE, axis: [1, 0, 0], joint: 'servo', mass: 0.25, limits: [0, 1.5], speed: 8, strength: 3,
+    pos: HINGE, axis: [1, 0, 0], joint: 'servo', mass: 0.25, limits: [0, 2.2], speed: 12, strength: 3,
     collider: [{ type: 'box', size: [1.94, 0.24, 2.1], pos: [0, 0, -PLATE.size[2] / 2 + 0.01] }],
   },
 };
 PARTS.add({
-  id: 'flipper', family: 'tool', mass: 0.45, power: 'servo', level: 1, draw: 2,
+  id: 'flipper', family: 'tool', mass: 0.45, power: 'servo', level: 2, draw: 2,
   paint: { main: 'ruby', metal: 'gunmetal', stripe: null },
   stripeZones: ['top'],
   size: [2.0, 0.8, 3.95],
