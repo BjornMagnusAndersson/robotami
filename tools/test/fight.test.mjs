@@ -213,9 +213,10 @@ test('tools matter: a claw robot beats the same robot without its claw most of t
 });
 
 test('the flip help only finishes a flip that nearly happened: never a much heavier robot, never from a lift, never twice, never a big push', () => {
-  const h = HELP.flip, near = { up: h.up - 0.1, rate: h.spin - h.most / 2, heavier: 1 };
+  const h = HELP.flip, near = { up: h.up - 0.1, past: h.past + 5, rate: h.spin - h.most / 2, heavier: 1 };
   assert.equal(flipNudge(near), h.most / 2, 'nearly over and still tipping: the rest of the turn it needs');
   assert.equal(flipNudge({ ...near, heavier: h.heavier + 0.01 }), 0, 'never against a much heavier robot');
+  assert.equal(flipNudge({ ...near, past: h.past - 1 }), 0, 'heavy and low: not yet far enough past its own tipping point');
   assert.equal(flipNudge({ ...near, up: h.up + 0.01 }), 0, 'a robot only lifted at the front (not tipped far): no help');
   assert.equal(flipNudge({ ...near, rate: h.spin - h.most - 0.01 }), 0, 'turning far too slowly to go over: no help');
   assert.equal(flipNudge({ ...near, rate: -1 }), 0, 'falling back: no help');

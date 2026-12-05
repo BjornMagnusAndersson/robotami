@@ -3,7 +3,7 @@
    Hannes the ring announcer (FIGHTS.md §10 "Tone": a bout is a
    comical show, Hannes a hyped announcer). He watches what happens
    in the bout and calls out the big moments – as event keys in the
-   bout's log ('say', key: his words are T.hannes[key] in
+   bout's log ('say', key: his words are T.hannesSays[key] in
    src/text/is.js); the picture shows and plays them:
      annHello  the countdown starts: welcome to the ring
      annBang   a big crash
@@ -11,9 +11,9 @@
      annUp     … and gets up again by itself
      annClose  a robot hung over the edge – and came back
      annCrane  the referee's crane comes for a robot that can't get up
-   At most one call every `gap` steps (the crane's always gets in),
-   so he doesn't chatter. Counts steps only: the same bout gives the
-   same calls.
+   At most one call every `gap` steps, so he doesn't chatter (a flip
+   and the crane, the big moments, always get in). Counts steps only:
+   the same bout gives the same calls.
    --------------------------------------------------------------- */
 
 /** The announcer's numbers: steps between calls; an edge distance (units) under which a robot hangs over the edge, and over which it is safely back. */
@@ -29,7 +29,7 @@ export function createAnnouncer(note) {
   let last = -Infinity;
   const hanging = [false, false];                  // each robot hung over the edge just now
 
-  /** Call out `key` about robot i (unless he spoke just now; `always` gets in anyway). */
+  /** Call out `key` about robot i (unless he spoke just now; `always`: the big moments get in anyway). */
   function say(tick, i, key, always = false) {
     if (!always && tick - last < ANNOUNCE.gap) return;
     last = tick;
@@ -48,7 +48,7 @@ export function createAnnouncer(note) {
       for (let k = 0, n = events.length; k < n; k++) {        // (only this step's own events: calls are added after them)
         const e = events[k];
         if (e.kind === 'crane' && e.what === 'hook') say(tick, e.robot, 'annCrane', true);
-        else if (e.kind === 'fx' && e.fx === 'flipped') say(tick, e.robot, e.on ? 'annFlip' : 'annUp');
+        else if (e.kind === 'fx' && e.fx === 'flipped') say(tick, e.robot, e.on ? 'annFlip' : 'annUp', e.on);
       }
       if (hard) say(tick, 0, 'annBang');
       sights.forEach((s, i) => {
