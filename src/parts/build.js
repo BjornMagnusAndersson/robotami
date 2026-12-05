@@ -60,7 +60,7 @@ const setMatrix = (obj, m) => m.decompose(obj.position, obj.quaternion, obj.scal
  * Build a robot. `report` logs problems (RA.report in the game): unknown ids (RA-S06), a part whose build()
  * throws (RA-D01, the part is drawn without it but still works).
  * Returns { robot (cleaned data), group (three.js), parts, bodies, batches, lights } where every body is
- * { key, node, frame, parent, joint, colliders: [{ ...shape, matrix, mass }] } with matrices in the body's frame, and
+ * { key, node, frame, parent, joint, colliders: [{ ...shape, n (its part), matrix, mass }] } with matrices in the body's frame, and
  * batches are the skinned meshes that draw it (see the top of this file) and lights the meshes of its own lights.
  * @param {SavedRobot} data
  * @param {LogProblem} report
@@ -83,15 +83,15 @@ export function buildRobot(data, report) {
     const own = bodies.get(p.group), toOwn = inverse.get(p.group);
     const mainShapes = p.def.collider;
     for (const s of mainShapes) {
-      own.colliders.push({ ...s, mass: p.def.mass / mainShapes.length, matrix: toOwn.clone().multiply(p.matrix).multiply(shapeMatrix(s)) });
+      own.colliders.push({ ...s, n: p.n, mass: p.def.mass / mainShapes.length, matrix: toOwn.clone().multiply(p.matrix).multiply(shapeMatrix(s)) });
     }
     if (p.spacer) {                                   // the spacer stands on the socket, under the part, in the socket's body
       const { mass, ...s } = spacerShape(p.spacer), seat = p.matrix.clone().multiply(new Matrix4().makeTranslation(0, -p.spacer.height, 0));
-      own.colliders.push({ ...s, mass, matrix: toOwn.clone().multiply(seat).multiply(shapeMatrix(s)) });
+      own.colliders.push({ ...s, n: p.n, mass, matrix: toOwn.clone().multiply(seat).multiply(shapeMatrix(s)) });
     }
     for (const [name, link] of Object.entries(p.def.links)) {
       const key = `${p.n}:${name}`, pivot = inverse.get(key).clone().multiply(p.matrix).multiply(new Matrix4().makeTranslation(...link.pos));
-      for (const s of link.collider) bodies.get(key).colliders.push({ ...s, mass: link.mass / link.collider.length, matrix: pivot.clone().multiply(shapeMatrix(s)) });
+      for (const s of link.collider) bodies.get(key).colliders.push({ ...s, n: p.n, mass: link.mass / link.collider.length, matrix: pivot.clone().multiply(shapeMatrix(s)) });
     }
     try {
       const mesh = partMeshes(p, ports);

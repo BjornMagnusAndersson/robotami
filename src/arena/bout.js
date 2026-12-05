@@ -2,9 +2,12 @@
 /* ---------------------------------------------------------------
    One sumo bout in the ring (FIGHTS.md format 1, its smallest
    version): two built robots in their own physics world, each driven
-   by a fight brain (src/arena/brain.js) through its wheels – the same
-   power rule as in the test hall (src/sim/power.js: no battery, no
-   drive). He only watches.
+   by a fight brain (src/arena/brain.js) that presses the robot's own
+   buttons – the wheels, the arm and claw (src/sim/limbs.js), the
+   boosters (src/sim/boost.js), the horn – with the same power rule as
+   in the test hall (src/sim/power.js: no battery, no drive). Its
+   tools hit for real: what a hit does is src/arena/effects.js. He
+   only watches.
    The steps, counted from 0 (60 a second, src/sim/world.js STEP):
      'count'  3 s: the robots stand in their corners (3, 2, 1 …)
      'fight'  at most 30 s: the brains drive
@@ -19,21 +22,34 @@
              little for every second it was pushing forward into the
              other one (so a robot that only waits doesn't win)
    Hits: Rapier reports the contacts between the two robots (contact
-   force events): touching (for the brains), a scrape (pushing hard:
-   small sparks) or a hit (a crash: big sparks, a clang). Each gives
-   { tick, force, at, hard } – at most one every few steps – for the
-   picture and the sound only: the physics already did the pushing.
+   force events): touching (for the brains), and on every piece hit
+   how hard and with what (a tool counts more) – for the effects. For
+   the picture and the sound, step() returns the step's hardest one
+   when it is a scrape (pushing hard: small sparks) or a hit (a crash:
+   big sparks, a clang): { tick, force, at, hard, tool } – at most one
+   every few steps.
+   The log: everything that happens, in order, as { tick (the fight's
+   step), robot (0 his, 1 the other), kind, … } – the tactics the
+   brains pick ('tactic', 'reflex', 'done'), their tells and moves
+   ('tell', 'act'), tool hits ('tool'), the effects starting and
+   ending ('fx'), honks ('horn'), the end ('won'). bout.events is just
+   this step's: the picture draws them (src/scenes/fight.js).
    Deterministic: a fresh world for every bout, the robots put in the
    same order, every random number from the bout's seed, only step
    counts – so the same robots and seed give the same bout every time
    (a bout can be replayed), and another seed another bout.
    A robot whose physics goes wild (NaN, flown off: RA-F02) is put
-   back in its corner.
+   back in its corner, whole.
    --------------------------------------------------------------- */
+import { Quaternion, Vector3 } from 'three/webgpu';
 import { addRobot } from '../sim/robot.js';
 import { createPower } from '../sim/power.js';
+import { createLimbs, armButton } from '../sim/limbs.js';
+import { createBoosters } from '../sim/boost.js';
 import { createRng } from '../core/rng.js';
 import { createBrain, STYLES } from './brain.js';
+import { capabilities } from './read.js';
+import { createEffects, FX } from './effects.js';
 import { RING, HALF, TOP, edgeOf } from './ring.js';
 
 export const BOUT = {
@@ -49,19 +65,23 @@ export const BOUT = {
   hitForce: 1500,          // … this hard a hit (a crash; the starter robot weighs ≈ 660)
   hitGap: 10,              // at most one hit every this many steps
   scrapeGap: 14,           // and one scrape every this many
+  toolGap: 10,             // a robot's tool hits go into the log at most once every this many steps
   pressNear: 5.5,          // pushing forward counts for points within this distance of the other robot
   cheer: 200,              // the winner wiggles this many steps after the bout
 };
 const JITTER = { pos: 0.6, yaw: 0.2 };   // each bout's start spots and turns wander by up to this much (the seed's)
+const FAR = 30;                          // units: a tool further than this from the other robot is just "far"
 
 /**
  * Make a bout. physics = the physics module (src/sim/world.js), builts = [his robot, the other robot] as built
  * (src/parts/build.js buildRobot – the same builts can be used for bout after bout), styles = their brains' style
  * names (src/arena/brain.js STYLES), seed = a number or text: the same seed gives the same bout, report = the error
- * log (RA-F02). Returns { step(), tick, phase, result, bots, count, tactics, sights, canDrive, back(i), dispose() }: step() runs one
- * physics step (60 a second) and returns the hits of that step; result = null while it runs, else { winner (0 = his,
- * 1 = the other), how ('out' | 'ko' | 'points'), tick }; count = the knock-out count (0, or 1 … 5) of the robot that is
- * down now; bots = the two physics robots (src/sim/robot.js: remember/sync for drawing).
+ * log (RA-F02). Returns { step(), tick, phase, result, bots, count, tactics, sights, sheets, effects, log, events,
+ * canDrive, back(i), dispose() }: step() runs one physics step (60 a second) and returns the hits of that step; result =
+ * null while it runs, else { winner (0 = his, 1 = the other), how ('out' | 'ko' | 'points'), tick }; count = the
+ * knock-out count (0, or 1 … 5) of the robot that is down now; bots = the two physics robots (src/sim/robot.js:
+ * remember/sync for drawing); sheets = what each can fight with (src/arena/read.js); effects = what has happened to
+ * each now (src/arena/effects.js state).
  * @param {{ physics: any, builts: Built[], styles?: string[], seed: number | string, report?: LogProblem }} options
  */
 export async function createBout({ physics, builts, styles = ['his', 'pushy'], seed, report = () => {} }) {
@@ -74,10 +94,23 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   }));
   const bots = builts.map((built, i) => addRobot(w, built, { ...spots[i], team: i }));
   const powers = builts.map(b => createPower(b.robot));
-  const brains = builts.map((_, i) => createBrain(createRng(`brain:${seed}:${i}`), STYLES[styles[i]]));
-  const events = new RAPIER.EventQueue(true);
-  /** @type {Map<number, number>} */
-  const owner = new Map();                     // collider handle → which robot (0 or 1)
+  const limbs = builts.map((b, i) => createLimbs(bots[i], b, physics.STEP));
+  const jets = builts.map((b, i) => createBoosters(bots[i], b, physics.STEP));
+  const sheets = builts.map((b, i) => capabilities(b, limbs[i]));
+  /** @type {Record<string, any>[]} */
+  const log = [];
+  /** @type {Record<string, any>[]} */
+  const events = [];
+  const state = { tick: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, lastTool: [-Infinity, -Infinity], count: 0, horn: [false, false] };
+  /** Robot i did something (event: { kind, … }): into the log and this step's events, with the fight's step. */
+  const note = (i, event) => {
+    const e = { tick: state.tick - BOUT.count, robot: i, ...event };
+    log.push(e); events.push(e);
+  };
+  const brains = builts.map((_, i) => createBrain(createRng(`brain:${seed}:${i}`), STYLES[styles[i]], sheets[i], sheets[1 - i], e => note(i, e)));
+  const queue = new RAPIER.EventQueue(true);
+  /** @type {Map<number, { robot: number, n: number, key: string }>} */
+  const owner = new Map();                     // collider handle → which robot, part and piece
 
   /** Robot i's colliders report hard contacts, and are known as robot i's (again after it was put back: new bodies). */
   function listen(i) {
@@ -87,15 +120,39 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
         const c = body.collider(k);
         c.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
         c.setContactForceEventThreshold(BOUT.touchForce);
-        owner.set(c.handle, i);
+        owner.set(c.handle, { robot: i, n: b.colliders[k].n, key: b.key });
       }
     }
   }
   builts.forEach((_, i) => { listen(i); bots[i].power(powers[i].gains); });
+  const effects = createEffects({ w, bots, builts, sheets, powers, owner, note });
 
-  const sights = [0, 1].map(() => ({ x: 0, z: 0, heading: 0, vx: 0, vz: 0, up: 1, edge: HALF, touch: false }));
-  const spot = { x: 0, z: 0 };
-  /** What robot i looks like now (written into sights[i]): where it stands, which way it faces, its speed, how upright. */
+  // each robot's tools, as its brain sees them: where each is now and how far from the other robot
+  const tools = sheets.map(s => [
+    ...s.claws.map(c => ({ kind: 'claw', n: c.n, zone: c.zone })),
+    ...s.flippers.map(f => ({ kind: 'flipper', n: f.n, zone: f.zone })),
+    ...s.spinners.map(f => ({ kind: 'spinner', n: f.n, zone: f.zone })),
+    ...s.scoops.map(f => ({ kind: 'scoop', n: f.n, zone: f.zone })),
+  ]);
+  /** @type {import('./brain.js').Sight[]} */
+  const sights = [0, 1].map(i => ({
+    x: 0, z: 0, heading: 0, vx: 0, vz: 0, up: 1, edge: HALF, touch: false,
+    arms: limbs[i].joints.arm, claw: 0, tank: 1, hitAt: -Infinity, fx: effects.state[i],
+    tools: tools[i].map(t => ({ kind: t.kind, n: t.n, x: 0, y: 0, z: 0, gap: FAR, live: true })),
+  }));
+  const spot = { x: 0, z: 0 }, at = new Vector3(), turn = new Quaternion(), place = new Vector3();
+  /** The world point of `local` (in robot i's body `key`'s frame), written into `at`. */
+  function worldOf(i, key, local) {
+    const body = bots[i].body(key), t = body.translation(), r = body.rotation();
+    return at.copy(local).applyQuaternion(turn.set(r.x, r.y, r.z, r.w)).add(place.set(t.x, t.y, t.z));
+  }
+  /** Only the other robot's colliders: what robot i's tools look for. */
+  const theirs = [0, 1].map(i => c => owner.get(c.handle)?.robot === 1 - i);
+
+  /**
+   * What robot i looks like now (written into sights[i]): where it stands, which way it faces, its speed, how upright,
+   * how open its claw is, its tank, and where its tools are and how far from the other robot.
+   */
   function look(i) {
     const s = sights[i], main = bots[i].main, r = main.rotation(), v = main.linvel();
     bots[i].standing(spot);
@@ -104,15 +161,44 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     s.vx = v.x; s.vz = v.z;
     s.up = 1 - 2 * (r.x * r.x + r.z * r.z);
     s.edge = edgeOf(s.x, s.z);
+    const claw = limbs[i].joints.claw[0];
+    s.claw = claw ? claw.at / (claw.span || 1) : 0;
+    s.tank = jets[i].level;
+    tools[i].forEach((t, k) => {
+      const seen = s.tools[k], p = worldOf(i, t.zone.key, t.zone.at);
+      seen.x = p.x; seen.y = p.y; seen.z = p.z;
+      seen.live = bots[i].gain(t.n) > 0 && !effects.gone(i, t.zone.key);
+      const near = world.projectPoint(p, true, undefined, undefined, undefined, undefined, theirs[i]);
+      seen.gap = !near ? FAR : near.isInside ? 0 : Math.hypot(near.point.x - p.x, near.point.y - p.y, near.point.z - p.z);
+    });
     return s;
   }
   builts.forEach((_, i) => look(i));
 
-  const state = { tick: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, count: 0 };
   /** @type {{ winner: number, how: string, tick: number } | null} */
   let result = null;
-  /** @type {{ tick: number, force: number, at: { x: number, y: number, z: number }, hard: boolean }[]} */
+  /** @type {{ tick: number, force: number, at: { x: number, y: number, z: number }, hard: boolean, tool: string | null }[]} */
   const hits = [];
+  const idle = { forward: 0, turn: 0, arm: 0, servo: 0, claw: 0, boost: 0, horn: 0 };
+  /** @type {import('./brain.js').Order[]} */
+  const orders = [idle, idle];
+
+  /**
+   * Robot i's buttons for this step (a brain's order – or one day his own): the wheels (slow while dizzy), the arm
+   * picked up, or down to the floor (src/sim/limbs.js armButton, as in the hall), the claw open or closed, the
+   * boosters, the horn (a honk when it goes down).
+   * @param {number} i
+   * @param {import('./brain.js').Order} order
+   */
+  function press(i, order) {
+    const slow = effects.state[i].dizzy ? FX.dizzy.slow : 1, limb = limbs[i], arm = limb.joints.arm[order.servo];
+    bots[i].drive(order.forward * slow, order.turn * slow);
+    if (order.arm && arm) limb.reach('arm', armButton(order.arm), arm.key);
+    if (order.claw) limb.reach('claw', order.claw > 0 ? Infinity : 0);
+    if (jets[i].jets.length) jets[i].step(order.boost > 0);
+    if (order.horn && !state.horn[i] && sheets[i].horns) note(i, { kind: 'horn' });
+    state.horn[i] = !!order.horn;
+  }
 
   /** True when robot i is out of the ring: its main body dropped off the platform, or has hung past its edge a while. */
   function isOut(i) {
@@ -125,6 +211,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   function decide(winner, how) {
     result = { winner, how, tick: state.tick };
     state.count = 0;
+    note(winner, { kind: 'won', how });
   }
 
   /** The referee after a fight step: a ring-out, the knock-out count, the bell at the end of the time. */
@@ -155,37 +242,69 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     if (d < BOUT.pressNear && (me.vx * dx + me.vz * dz) / d > 1) state.press[i]++;
   }
 
+  /** A contact point between colliders a and b (handles), written into out; false when they have none left. */
+  function pointOf(a, b, out) {
+    let found = false;
+    world.contactPair(world.getCollider(a), world.getCollider(b), m => {
+      if (found || !m.numSolverContacts()) return;
+      const p = m.solverContactPoint(0);
+      out.x = p.x; out.y = p.y; out.z = p.z; found = true;
+    });
+    return found;
+  }
+
+  // the hardest hit on each piece in this step: "robot:key" → { robot, n, key, force, kind (the hitting tool's), h1, h2 }
+  const blows = new Map();
+  const where = new Vector3();
   /**
-   * Read the contacts between the two robots in the last step: do they touch (both sights' touch), and was it a hard
-   * one – a hit, or a scrape (at most one every few steps)?
+   * Read the contacts between the two robots in the last step: do they touch (both sights' touch); every piece hit gets
+   * the hardest blow of the step (the effects: loose bolts, pulled plugs, a dizzy brain); a tool's hit goes into the
+   * log; and the step's hardest contact may be a hit or a scrape for the picture (at most one every few steps).
    */
-  function noteHits() {
+  function noteHits(fightTick) {
     hits.length = 0;
+    blows.clear();
     let strongest = null;
-    events.drainContactForceEvents(e => {
-      const a = owner.get(e.collider1()), b = owner.get(e.collider2());
-      if (a === undefined || b === undefined || a === b) return;
-      const force = e.totalForceMagnitude();
-      if (!strongest || force > strongest.force) strongest = { force, h1: e.collider1(), h2: e.collider2() };
+    queue.drainContactForceEvents(e => {
+      const h1 = e.collider1(), h2 = e.collider2(), a = owner.get(h1), b = owner.get(h2);
+      if (!a || !b || a.robot === b.robot) return;
+      const force = e.totalForceMagnitude(), ka = sheets[a.robot].tools.get(a.n) ?? null, kb = sheets[b.robot].tools.get(b.n) ?? null;
+      for (const [victim, kind] of [[b, ka], [a, kb]]) {
+        const id = `${victim.robot}:${victim.key}`, blow = blows.get(id);
+        if (!blow || force > blow.force) blows.set(id, { ...victim, force, kind, h1, h2 });
+      }
+      if (!strongest || force > strongest.force) strongest = { force, h1, h2, tool: ka ?? kb, by: ka ? a.robot : kb ? b.robot : -1, n: ka ? a.n : b.n };
     });
     sights[0].touch = sights[1].touch = !!strongest;
+    if (fightTick >= 0 && !result) {
+      for (const blow of blows.values()) effects.hit(blow.robot, blow.n, blow.key, blow.force, blow.kind, () => (pointOf(blow.h1, blow.h2, where) ? where : null));
+    }
     if (!strongest) return hits;
+    if (strongest.tool && strongest.force >= BOUT.scrapeForce && state.tick - state.lastTool[strongest.by] >= BOUT.toolGap) {
+      state.lastTool[strongest.by] = state.tick;
+      sights[strongest.by].hitAt = fightTick;
+      note(strongest.by, { kind: 'tool', tool: strongest.tool, n: strongest.n, force: Math.round(strongest.force) });
+    }
     const hard = strongest.force >= BOUT.hitForce && state.tick - state.lastHit >= BOUT.hitGap;
     if (!hard && (strongest.force < BOUT.scrapeForce || state.tick - state.lastScrape < BOUT.scrapeGap)) return hits;
     if (hard) state.lastHit = state.tick; else state.lastScrape = state.tick;
-    const at = { x: 0, y: 0, z: 0 };
-    let found = false;
-    world.contactPair(world.getCollider(strongest.h1), world.getCollider(strongest.h2), m => {
-      if (found || !m.numSolverContacts()) return;
-      const p = m.solverContactPoint(0);
-      at.x = p.x; at.y = p.y; at.z = p.z; found = true;
-    });
-    if (!found) {                                   // (no contact point left: half way between the two main bodies)
+    const spark = { x: 0, y: 0, z: 0 };
+    if (!pointOf(strongest.h1, strongest.h2, spark)) {        // (no contact point left: half way between the two main bodies)
       const p = bots[0].main.translation(), q = bots[1].main.translation();
-      at.x = (p.x + q.x) / 2; at.y = (p.y + q.y) / 2; at.z = (p.z + q.z) / 2;
+      spark.x = (p.x + q.x) / 2; spark.y = (p.y + q.y) / 2; spark.z = (p.z + q.z) / 2;
     }
-    hits.push({ tick: state.tick, force: strongest.force, at, hard });
+    hits.push({ tick: state.tick, force: strongest.force, at: spark, hard, tool: strongest.tool });
     return hits;
+  }
+
+  /** Robot i is put back whole at spot { pos, yaw }: its effects undone, arms and claws as built, a full tank. */
+  function renew(i, { pos, yaw }) {
+    effects.clear(i);
+    bots[i].reset(pos, yaw);
+    limbs[i].reset();
+    jets[i].reset();
+    listen(i);
+    bots[i].power(powers[i].gains);
   }
 
   return {
@@ -197,38 +316,50 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     get result() { return result; },
     /** The knock-out count shown now: 0, or 1 … 5. */
     get count() { return state.count; },
-    /** What each brain is doing ('push', 'flank' …): for the tests and a look at the fight. */
+    /** What each brain is doing ('push', 'grab' … or a reflex): for the tests and a look at the fight. */
     get tactics() { return brains.map(b => b.tactic); },
     /** The two robots as the brains see them after the last step. */
     sights,
+    /** What each robot can fight with (src/arena/read.js). */
+    sheets,
+    /** The tactics each robot's build lets its brain try (ids). */
+    tried: brains.map(b => b.tactics),
+    /** What has happened to each robot now (src/arena/effects.js state). */
+    effects: effects.state,
+    /** Everything that happened so far (see the top of this file). */
+    log,
+    /** What happened in the last step (the same events as at the end of the log). */
+    events,
     /** Whether each robot can drive at all: a wheel with power (a robot that can't still fights – it is pushed out). */
     canDrive: builts.map((b, i) => b.bodies.some(x => x.joint?.link.joint === 'motor' && (powers[i].gains.get(x.joint.n) ?? 0) > 0)),
     bots,
     /**
-     * One physics step: the brains drive (once the countdown is over; after the bout only the winner, wiggling), the
-     * power models, the world, the referee. Returns the hits of this step (an array that is reused).
+     * One physics step: the brains press their buttons (once the countdown is over; after the bout only the winner,
+     * wiggling), the power models, the world, the hits and effects, the referee. Returns the hits of this step (an
+     * array that is reused).
      */
     step() {
       const fightTick = state.tick - BOUT.count;
+      events.length = 0;
       for (let i = 0; i < 2; i++) {
-        let order = { forward: 0, turn: 0 };
-        if (result) order = i === result.winner && state.tick - result.tick < BOUT.cheer ? brains[i].cheer(state.tick) : order;
-        else if (fightTick >= 0) order = brains[i].think(sights[i], sights[1 - i], fightTick);
-        bots[i].drive(order.forward, order.turn);
+        orders[i] = idle;
+        if (result) orders[i] = i === result.winner && state.tick - result.tick < BOUT.cheer ? brains[i].cheer(state.tick) : idle;
+        else if (fightTick >= 0) orders[i] = brains[i].think(sights[i], sights[1 - i], fightTick);
+        press(i, orders[i]);
         if (powers[i].step(bots[i].work)) bots[i].power(powers[i].gains);
       }
-      w.step(events);
+      w.step(queue);
       for (let i = 0; i < 2; i++) {
         bots[i].remember();
         if (bots[i].isWild()) {
           report('RA-F02', 'ring');
-          bots[i].reset(spots[i].pos, spots[i].yaw);
-          listen(i);
+          renew(i, spots[i]);
         }
         look(i);
       }
-      noteHits();
+      noteHits(fightTick);
       if (!result && fightTick >= 0) {
+        effects.step(fightTick, orders, sights);
         pressing(0); pressing(1);
         referee(fightTick);
       }
@@ -243,15 +374,14 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       const foe = sights[1 - i];
       /** How far corner c is from the other robot. */
       const away = c => Math.hypot(c.pos[0] - foe.x, c.pos[2] - foe.z);
-      const spot = RING.all.reduce((best, c) => (away(c) > away(best) ? c : best));
-      bots[i].reset(spot.pos, spot.yaw);
-      listen(i);
+      const corner = RING.all.reduce((best, c) => (away(c) > away(best) ? c : best));
+      renew(i, corner);
       look(i);
-      return spot.pos;
+      return corner.pos;
     },
     /** End the bout: its world goes (the built robots stay, for the next bout). */
     dispose() {
-      events.free();
+      queue.free();
       for (const bot of bots) bot.remove();
       w.dispose();
     },

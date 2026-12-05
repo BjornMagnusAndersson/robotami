@@ -1,0 +1,306 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   The fight brain's tactics as data (FIGHTS.md §3.4, the catalogue):
+   each says what build it needs (a claw, a flipper …: src/arena/
+   read.js), how good it is right now (a score, 0 to about 1.5, from
+   what the robot sees) and what to do while it runs (`act`: the same
+   buttons a player has – drive, arm up/down with the servo picked,
+   claw open/close, boost, horn – written into the brain's order).
+   A tactic that has done what it came for, or given up, says so
+   (done: 'ok' or 'miss'); a missed one is tried less for a while.
+     centre  back to the middle, facing the other robot
+     push    drive at it and shove it towards the nearest edge
+     flank   swing round to its side, then push it sideways
+     bait    (the matador) it charges at me near the edge: step aside
+             at the last moment, so it flies past
+     guard   near the edge with it coming: turn to face it and meet
+             it head on, a flipper held up as a shield
+     grab    (grab, lift and drag) lower the arm, open the claw (its
+             tell), come at it so the claw's mouth meets it, close;
+             once held, lift a little and drive it to the edge
+     flip    lower the flipper plate (its tell) and drive under it,
+             then snap the plate up; again after it has re-armed
+     spin    (hit and run) the spinner on: a glancing pass at its
+             side, back off when it hits, and again
+     dash    (boost slam) line up a few units away, back up a little
+             (its tell), then boost and ram it
+   The words he may see for each are in src/text/is.js (T.fight.
+   tactics). Every tactic needs driven wheels except guard (a robot
+   that can't drive still turns its best side) – and a robot with no
+   wheels at all just stands; the brain's reflexes (src/arena/
+   brain.js) come before any of these.
+   --------------------------------------------------------------- */
+
+import { TOP } from './ring.js';
+
+/** -1 … 1: a number held inside the range. */
+export const clamp = (v, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, v));
+/** An angle brought into −π … π. */
+export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+/** A soft step from 0 (at a) to 1 (at b), in either direction. */
+export const ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
+
+const TURN_GAIN = 1.8;           // how hard it turns for each radian it faces away from where it wants to go
+const DODGE = { ticks: 40, closing: 5, near: 7.5, side: 6 };   // a sidestep: how long, how fast it must come, how near, how far aside
+// a grab: within `open` units it comes on hard even while its claw is higher than `low` over the canvas (so it isn't
+// shoved back), closes within `close` of it, squeezes for `squeeze` steps, lifts by `lift` (radians) once it holds,
+// swings it round until it is within `swing` radians of straight on to the edge, and gives up after `give` steps
+const GRAB = { open: 7, low: 1.5, close: 0.35, squeeze: 45, lift: 0.45, swing: 0.5, give: 420 };
+const FLIP = { lower: 7, fire: 0.7, rearm: 60, shots: 3, give: 420 };       // plate down within, fire within (units), re-arm steps, shots, give up
+const SPIN = { side: 1.2, away: 40, passes: 3, give: 480 };                 // a pass's aim beside it (units), backing off steps, passes, give up
+const DASH = { near: 4, far: 11, rev: 12, ram: 45, face: 0.97 };            // its range (units), backing-up and ramming steps, how straight it lines up
+
+/**
+ * Drive towards the point (x, z) at `throttle` (0–1): turn to face it, and drive only while facing it roughly.
+ * @param {Mind} m
+ * @param {number} x
+ * @param {number} z
+ * @param {number} throttle
+ */
+export function toward(m, x, z, throttle) {
+  const { me, order } = m, err = wrap(Math.atan2(x - me.x, z - me.z) - me.heading);
+  order.turn = clamp(err * TURN_GAIN);
+  const facing = Math.cos(err);
+  order.forward = facing > 0.35 ? throttle * facing * facing : 0;
+}
+
+/**
+ * Hold the arm buttons so servo `servo` (its index) walks to `place` (radians from up, kept above its floor place):
+ * arm down while it is above it, up while below, nothing once there.
+ * @param {Mind} m
+ * @param {number} servo
+ * @param {number} place
+ */
+export function armTo(m, servo, place) {
+  const j = m.me.arms[servo];
+  if (!j) return;
+  const want = Math.min(place, j.floor, j.span), gap = want - j.at;
+  m.order.servo = servo;
+  m.order.arm = Math.abs(gap) < 0.02 ? 0 : gap > 0 ? -1 : 1;
+}
+
+/** Where the other robot will be soon (it aims a little ahead of it, and a little off: the brain's aim): { x, z }. @param {Mind} m */
+export function ahead(m) {
+  const { foe, c } = m, lead = clamp(c.dist / 14, 0, 0.45);
+  return { x: foe.x + foe.vx * lead + m.aimX, z: foe.z + foe.vz * lead + m.aimZ };
+}
+
+/** The way from the other robot to the edge nearest it: { x, z } (one of ±x, ±z). @param {Mind} m */
+export function edgeWay(m) {
+  const { foe } = m, ex = Math.abs(foe.x) > Math.abs(foe.z) ? Math.sign(foe.x) : 0;
+  return { x: ex, z: ex ? 0 : Math.sign(foe.z) || 1 };
+}
+
+/**
+ * Bring a tool of mine (a sight's tool: where it is now) onto point (x, z): drive so the robot's middle passes beside
+ * the point by as much as the tool sits beside the robot's middle, so the tool – not the nose – meets it.
+ * @param {Mind} m
+ * @param {{ x: number, z: number }} tool
+ * @param {number} x
+ * @param {number} z
+ * @param {number} throttle
+ */
+export function bring(m, tool, x, z, throttle) {
+  const { me } = m, h = me.heading, cos = Math.cos(h), sin = Math.sin(h);
+  const side = (tool.x - me.x) * cos - (tool.z - me.z) * sin;          // how far to its left (+) the tool sits
+  toward(m, x - side * cos, z + side * sin, throttle);
+}
+
+/**
+ * Drag the other robot it holds: swing round on the spot (it goes round with the claw) until the edge nearest it lies
+ * straight on beyond it, then drive it there.
+ * @param {Mind} m
+ */
+function drag(m) {
+  const { me, foe } = m, e = edgeWay(m);
+  const err = wrap(Math.atan2(e.x, e.z) - Math.atan2(foe.x - me.x, foe.z - me.z));
+  if (Math.abs(err) > GRAB.swing) { m.order.turn = Math.sign(err); m.order.forward = 0.3; } else toward(m, foe.x + e.x * 4, foe.z + e.z * 4, 1);
+}
+
+/** Robot sheet `s` can drive: it has driven wheels. @param {import('./read.js').Sheet} s */
+const drives = s => s.wheels > 0;
+
+/**
+ * The tactics, in the order they are listed for a tie. Each: id, family (the corner cards of later will weigh
+ * families), needs(mine, theirs) = the builds can do it at all, score(m) = how good it is now (0 = not at all), act(m)
+ * = what to press this step.
+ * @type {{ id: string, family: string, needs: (mine: import('./read.js').Sheet, theirs: import('./read.js').Sheet) => boolean, score: (m: Mind) => number, act: (m: Mind) => void }[]}
+ */
+export const TACTICS = [
+  {
+    id: 'centre', family: 'defend', needs: drives,
+    score: ({ c, tick }) => (tick < 20 ? 0.9 : ramp(c.myEdge, 4.5, 1.5) * ramp(c.dist, 3, 6) * 0.9 + 0.1),
+    /** Back to the middle, slower as it nears it; in the middle just face the other robot. */
+    act(m) {
+      const far = Math.hypot(m.me.x, m.me.z), at = ahead(m);
+      if (far > 1.5) toward(m, 0, 0, clamp(far / 4, 0.3, 0.8)); else toward(m, at.x, at.z, 0);
+    },
+  },
+  {
+    id: 'push', family: 'push', needs: drives,
+    score: ({ c }) => 0.55 + 0.3 * ramp(c.dist, 9, 3) + 0.35 * ramp(c.foeEdge, 5, 1) + 0.15 * ramp(c.myFace, 0.3, 0.9),
+    /** At it – and the nearer it is to an edge, the more on through towards that edge. */
+    act(m) {
+      const at = ahead(m), e = edgeWay(m), lean = 2 * ramp(m.foe.edge, 7, 2);
+      toward(m, at.x + e.x * lean, at.z + e.z * lean, 1);
+    },
+  },
+  {
+    id: 'flank', family: 'circle', needs: drives,
+    score: ({ c, tick, sideUntil }) => ramp(c.faces, 0.4, 0.9) * ramp(c.dist, 3.5, 6) * ramp(c.dist, 14, 9) * 0.95 + (tick < sideUntil ? 1 : 0),
+    /** A spot beside the other robot (its left or right), then in at its side. */
+    act(m) {
+      const { foe, me, side } = m, hx = Math.sin(foe.heading), hz = Math.cos(foe.heading);
+      const sx = foe.x + hz * 4 * side - hx * 1.5, sz = foe.z - hx * 4 * side - hz * 1.5, at = ahead(m);
+      if (Math.hypot(sx - me.x, sz - me.z) > 1.8) toward(m, sx, sz, 1); else toward(m, at.x, at.z, 1);
+    },
+  },
+  {
+    id: 'bait', family: 'trick', needs: drives,
+    // (near the edge a sidestep is the matador's trick: the one charging may fly out)
+    score: ({ c }) => ramp(c.closing, DODGE.closing * 0.6, DODGE.closing * 1.6) * ramp(c.faces, 0.6, 0.95) * ramp(c.dist, DODGE.near, 3) * (0.6 + 1.4 * ramp(c.myEdge, 6, 2)),
+    /** Aside, at right angles to the line between us – the side nearer the middle; then it is done. */
+    act(m) {
+      const { me, foe, plan, tick } = m;
+      plan.until ??= tick + DODGE.ticks;
+      if (tick >= plan.until) { m.done = 'ok'; return; }
+      const dx = foe.x - me.x, dz = foe.z - me.z, l = Math.hypot(dx, dz) || 1;
+      let px = -dz / l, pz = dx / l;
+      if (px * -me.x + pz * -me.z < 0) { px = -px; pz = -pz; }
+      toward(m, me.x + px * DODGE.side, me.z + pz * DODGE.side, 1);
+    },
+  },
+  {
+    id: 'guard', family: 'defend', needs: () => true,
+    score: ({ c }) => ramp(c.myEdge, 5, 2) * ramp(c.faces, 0.5, 0.9) * ramp(c.dist, 9, 4) * ramp(c.closing, 0.5, 3) * 1.2,
+    /** Face it; meet it head on once it is near (a flipper held up as a shield). */
+    act(m) {
+      const at = ahead(m);
+      toward(m, at.x, at.z, m.c.dist < 3.5 ? 1 : 0);
+      const flipper = m.mine.flippers[0];
+      if (flipper && flipper.servo >= 0) armTo(m, flipper.servo, 0);
+      if (m.c.myEdge > 6) m.done = 'ok';
+    },
+  },
+  {
+    id: 'grab', family: 'grab', needs: (mine) => drives(mine) && mine.claws.length > 0,
+    score: ({ c, me, tool }) => (tool('claw')?.live ? (me.fx.holding ? 2 : 0.9 + 0.3 * ramp(c.dist, 12, 4)) : 0),
+    /**
+     * Lower the arm (the claw at the height of its body), open the claw (the tell), bring its mouth onto the other robot
+     * and close. Once it holds: lift a little, swing it round until the edge nearest it lies beyond it, then drive it
+     * there. An arm that comes down on its head grabs what is up there.
+     */
+    act(m) {
+      const { me, foe, plan, tick, order } = m, claw = m.mine.claws[0], tool = m.tool('claw');
+      const j = claw.servo >= 0 ? me.arms[claw.servo] : null;
+      plan.start ??= tick;
+      plan.busy = true;
+      order.claw = -1;                                           // (held closed unless it is opening for a grab)
+      if (me.fx.holding) {
+        if (!plan.held) { plan.held = tick; m.note({ kind: 'act', what: 'lift' }); }
+        if (j) armTo(m, claw.servo, j.floor - GRAB.lift);
+        drag(m);
+        return;
+      }
+      if (plan.held) { m.done = 'ok'; return; }                 // it held, and has let go (or been made to)
+      if (tick - plan.start > GRAB.give) { m.done = 'miss'; return; }
+      if (j) armTo(m, claw.servo, j.floor);
+      if (plan.shut) {                                          // closing: squeeze, pressing in a little
+        bring(m, tool, foe.x, foe.z, 0.3);
+        if (tick - plan.shut > GRAB.squeeze) m.done = 'miss';
+        return;
+      }
+      if (!plan.open) { plan.open = tick; m.note({ kind: 'tell', what: 'open' }); }
+      order.claw = 1;
+      const at = ahead(m), low = !j || tool.y < TOP + GRAB.low;
+      // (the claw still high and it near: meet it head on – the arm comes down on it – rather than be shoved back)
+      bring(m, tool, at.x, at.z, low ? (m.c.dist < 5 ? 0.6 : 1) : m.c.dist < GRAB.open ? 1 : 0.5);
+      if (me.claw > 0.8 && tool.gap < GRAB.close) { plan.shut = tick; order.claw = -1; m.note({ kind: 'act', what: 'close' }); }
+    },
+  },
+  {
+    id: 'flip', family: 'lift', needs: (mine) => drives(mine) && mine.flippers.some(f => f.servo >= 0),
+    score: ({ c, tool }) => (tool('flipper')?.live ? 0.6 + 0.4 * ramp(c.dist, 12, 4) + 0.3 * ramp(c.foeEdge, 5, 1.5) : 0),
+    /** Plate down and drive under it; snap the plate up once it is on it; again after re-arming. */
+    act(m) {
+      const { me, plan, tick } = m, flipper = m.mine.flippers[0], tool = m.tool('flipper'), j = me.arms[flipper.servo];
+      plan.start ??= tick; plan.shots ??= 0;
+      if (plan.fired !== undefined && tick - plan.fired < FLIP.rearm) {
+        armTo(m, flipper.servo, 0);                              // snapping up, then re-arming
+        if (m.foe.up < 0.6 || m.foe.edge < 0) { m.done = 'ok'; return; }
+        toward(m, m.foe.x, m.foe.z, 0.4);
+        return;
+      }
+      if (plan.shots >= FLIP.shots || tick - plan.start > FLIP.give) { m.done = plan.shots ? 'ok' : 'miss'; return; }
+      const at = ahead(m);
+      bring(m, tool, at.x, at.z, 1);
+      if (m.c.dist < FLIP.lower) {
+        if (!plan.lowered) { plan.lowered = tick; plan.busy = true; m.note({ kind: 'tell', what: 'plate' }); }
+        armTo(m, flipper.servo, j.floor);
+        if (j.at >= j.floor * 0.8 && tool.gap < FLIP.fire) {
+          plan.fired = tick; plan.shots++; plan.lowered = 0;
+          m.order.arm = 1; m.order.servo = flipper.servo;
+          m.note({ kind: 'act', what: 'flip' });
+        }
+      } else armTo(m, flipper.servo, 0);
+    },
+  },
+  {
+    id: 'spin', family: 'hit', needs: (mine) => drives(mine) && mine.spinners.length > 0,
+    score: ({ c, tool }) => (tool('spinner')?.live ? 0.6 + 0.45 * ramp(c.dist, 12, 4) : 0),
+    /** A glancing pass with the spinner at its side; after a hit back off a moment (spinning up again), and again. */
+    act(m) {
+      const { me, plan, tick, side } = m, tool = m.tool('spinner');
+      plan.start ??= tick; plan.passes ??= 0;
+      if (me.hitAt > plan.start && me.hitAt !== plan.lastHit) {
+        plan.lastHit = me.hitAt; plan.away = tick + SPIN.away; plan.passes++;
+        m.note({ kind: 'act', what: 'pass' });
+      }
+      if (plan.away && tick < plan.away) { m.order.forward = -1; m.order.turn = side * 0.6; return; }
+      if (plan.passes >= SPIN.passes) { m.done = 'ok'; return; }
+      if (tick - plan.start > SPIN.give) { m.done = 'miss'; return; }
+      const at = ahead(m), dx = at.x - me.x, dz = at.z - me.z, l = Math.hypot(dx, dz) || 1;
+      bring(m, tool, at.x - (dz / l) * SPIN.side * side, at.z + (dx / l) * SPIN.side * side, 1);
+    },
+  },
+  {
+    id: 'dash', family: 'hit', needs: (mine) => drives(mine) && mine.jets.push > 0.5,
+    score: ({ c, me }) => (me.tank > 0.95 ? ramp(c.dist, DASH.near - 1, DASH.near + 1) * ramp(c.dist, DASH.far + 2, DASH.far - 1) * 1.3 : 0),
+    /** Face it; back up a little (the tell), then boost and ram until it hits or the air runs out. */
+    act(m) {
+      const { me, plan, tick, order } = m, at = ahead(m);
+      if (plan.go === undefined) {
+        toward(m, at.x, at.z, 0);
+        if (Math.cos(wrap(Math.atan2(at.x - me.x, at.z - me.z) - me.heading)) > DASH.face) {
+          plan.go = tick + DASH.rev; plan.busy = true;
+          m.note({ kind: 'tell', what: 'rev' });
+        }
+        return;
+      }
+      if (tick < plan.go) { order.forward = -0.6; order.turn = 0; return; }
+      if (tick === plan.go) m.note({ kind: 'act', what: 'dash' });
+      toward(m, at.x, at.z, 1);
+      order.boost = 1;
+      if (me.touch || tick - plan.go > DASH.ram) m.done = 'ok';
+    },
+  },
+];
+
+/**
+ * What a tactic sees and writes while it thinks and acts (src/arena/brain.js makes it): me = its own robot now, foe =
+ * the other robot as it remembers it (a little old), c = the moment's numbers (distance, who faces whom, edges, how
+ * fast it comes), tick, mine/theirs = the two fight sheets, plan = the running tactic's own notes (new for every
+ * tactic; plan.busy = it is in the middle of a move – the claw open, the plate down: it holds on to it), side (±1,
+ * picked when the tactic starts), aimX/aimZ (where its aim wanders), sideUntil (after a stalemate it
+ * would rather come from the side until this step), order = the buttons it presses,
+ * tool(kind) = its first tool of that kind as it is now, note(event) = into the bout's log, done = set by a tactic that
+ * is finished ('ok') or gives up ('miss').
+ * @typedef {{
+ *   me: import('./brain.js').Sight, foe: import('./brain.js').Picture,
+ *   c: { dist: number, closing: number, faces: number, myFace: number, myEdge: number, foeEdge: number },
+ *   tick: number, mine: import('./read.js').Sheet, theirs: import('./read.js').Sheet, plan: Record<string, any>,
+ *   side: number, aimX: number, aimZ: number, sideUntil: number, order: import('./brain.js').Order,
+ *   tool: (kind: string) => (import('./brain.js').Sight['tools'][number] | undefined),
+ *   note: (event: Record<string, any>) => void, done: '' | 'ok' | 'miss'
+ * }} Mind
+ */

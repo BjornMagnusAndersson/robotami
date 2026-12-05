@@ -1,0 +1,94 @@
+/* The fight lab (FIGHTS.md §6), all in Node – no browser: runs sumo bouts (src/arena/bout.js) between two robots and
+   prints who won, how and with what, or one bout's log as plain lines a person can read.
+     node tools/fight.mjs [--a=starter] [--b=kubbur] [--seeds=0-11] [--log=seed]
+   A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
+   the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
+   (src/arena/brain.js STYLES; the first robot is 'his' unless told). --log=seed prints that bout step by step.
+   Also used by tools/test/fight.test.mjs (runBout, describe, robotByName). */
+import '../src/parts/index.js';
+import * as physics from '../src/sim/world.js';
+import { buildRobot } from '../src/parts/build.js';
+import { starterRobot } from '../src/parts/starter.js';
+import { ROSTER } from '../src/arena/roster.js';
+import { createBout, BOUT } from '../src/arena/bout.js';
+import { BUILDS } from './builds.mjs';
+
+const CAP = BOUT.count + BOUT.fight + 1;               // no bout runs past this many steps
+
+/** A robot's saved data and its brain style by name (see the top of this file). */
+export function robotByName(name) {
+  if (name === 'starter') return { data: starterRobot(), style: 'his' };
+  if (ROSTER[name]) return { data: ROSTER[name].robot(), style: ROSTER[name].style };
+  if (BUILDS[name]) return { data: BUILDS[name](), style: 'his' };
+  throw new Error(`no robot called ${name}`);
+}
+
+/**
+ * Run one bout to its end (or the cap) between builts [a, b] with styles, from seed. Returns { result, steps, hits,
+ * poses (every body's pose every 60 steps: the fingerprint of "the same bout"), tactics (step counts per tactic per
+ * robot), bout } – the bout is left open (dispose it).
+ */
+export async function runBout(builts, styles, seed, report = () => {}) {
+  const bout = await createBout({ physics, builts, styles, seed, report });
+  let hits = 0, poses = '';
+  const tactics = [{}, {}];
+  while (!bout.result && bout.tick < CAP) {
+    hits += bout.step().length;
+    if (bout.phase === 'fight') bout.tactics.forEach((t, i) => { tactics[i][t] = (tactics[i][t] ?? 0) + 1; });
+    if (bout.tick % 60 === 0) for (const bot of bout.bots) { const p = bot.main.translation(); poses += `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)};`; }
+  }
+  return { result: bout.result, steps: bout.tick, hits, poses, tactics, bout };
+}
+
+const TELLS = { open: 'opens its claw wide', plate: 'lowers its flipper plate', rev: 'backs up, revving', steam: 'starts to steam' };
+const ACTS = { close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass, backs off', dash: 'BOOSTS and rams' };
+const FX_ON = { loose: 'rattles: a piece is coming loose', unplug: 'has a wire popped out', dizzy: 'is dizzy', hot: 'runs hot: wheels let go', lifted: 'has its wheels in the air', flipped: 'is on its side', grabbed: 'is GRABBED' };
+const FX_OFF = { loose: 'loses a piece', dizzy: 'is clear-headed again', hot: 'has cooled down', lifted: 'is back on its wheels', flipped: 'is back up', grabbed: 'is free again' };
+
+/** One log event as a line a person can read; names = [the first robot's, the second's]. */
+export function describe(e, names) {
+  const who = names[e.robot], t = `${(e.tick / 60).toFixed(2).padStart(5)} s  ${who.padEnd(8)}`;
+  switch (e.kind) {
+    case 'tactic': return `${t} tactic → ${e.id}`;
+    case 'reflex': return `${t} reflex → ${e.id}`;
+    case 'done': return `${t} ${e.id} ${e.ok ? 'done' : 'gave up'}`;
+    case 'tell': return `${t} (tell) ${TELLS[e.what] ?? e.what}`;
+    case 'act': return `${t} ${ACTS[e.what] ?? e.what}`;
+    case 'tool': return `${t} hits with its ${e.tool} (force ${e.force})`;
+    case 'fx': return `${t} ${e.on ? FX_ON[e.fx] : FX_OFF[e.fx] ?? `${e.fx} over`}${e.key ? ` [${e.key}]` : ''}${e.why ? ` (${e.why})` : ''}`;
+    case 'horn': return `${t} honks`;
+    case 'won': return `${t} WINS (${e.how})`;
+    default: return `${t} ${JSON.stringify(e)}`;
+  }
+}
+
+/** The command line: a table of bouts, or one bout's log. */
+async function main() {
+  const arg = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
+  const a = robotByName(arg.a ?? 'starter'), b = robotByName(arg.b ?? 'kubbur');
+  const styles = [arg.as ?? 'his', arg.bs ?? b.style], names = [arg.a ?? 'starter', arg.b ?? 'kubbur'];
+  const builts = [buildRobot(a.data, console.log), buildRobot(b.data, console.log)];
+  if (arg.log !== undefined) {
+    const r = await runBout(builts, styles, Number(arg.log));
+    console.log(`${names[0]} (${styles[0]}: ${r.bout.tried[0].join(', ')}) vs ${names[1]} (${styles[1]}: ${r.bout.tried[1].join(', ')}), seed ${arg.log}`);
+    for (const e of r.bout.log) console.log(describe(e, names));
+    r.bout.dispose();
+    return;
+  }
+  const [from, to] = (arg.seeds ?? '0-11').split('-').map(Number);
+  const wins = [0, 0], how = {}, tools = [{}, {}], fx = [{}, {}];
+  for (let seed = from; seed <= to; seed++) {
+    const r = await runBout(builts, styles, seed);
+    wins[r.result.winner]++; how[r.result.how] = (how[r.result.how] ?? 0) + 1;
+    for (const e of r.bout.log) {
+      if (e.kind === 'tool') tools[e.robot][e.tool] = (tools[e.robot][e.tool] ?? 0) + 1;
+      if (e.kind === 'fx' && e.on) fx[e.robot][e.fx] = (fx[e.robot][e.fx] ?? 0) + 1;
+    }
+    const top = r.tactics.map(t => Object.entries(t).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, v]) => `${k} ${(v / 60).toFixed(1)}s`).join(', '));
+    console.log(`seed ${seed}: ${names[r.result.winner]} by ${r.result.how} at ${((r.result.tick - BOUT.count) / 60).toFixed(1)} s | ${top[0]} | ${top[1]}`);
+    r.bout.dispose();
+  }
+  console.log(`${names[0]} ${wins[0]} – ${wins[1]} ${names[1]}; ${JSON.stringify(how)}; tool hits ${JSON.stringify(tools)}; effects ${JSON.stringify(fx)}`);
+}
+
+if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) await main();

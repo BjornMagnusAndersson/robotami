@@ -1,202 +1,276 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   The fight brain (Bardagaheili, first version: FIGHTS.md §3): it
-   drives one robot in a sumo bout by pressing the same drive buttons
-   he has (forward and turn), nothing more.
+   The fight brain (Bardagaheili, FIGHTS.md §3): it drives one robot
+   in a bout by pressing the same buttons he has in the test hall –
+   drive (forward and turn), arm up and down (with the servo picked),
+   claw open and close, boost, horn – nothing more. So a player could
+   one day take a robot's buttons over without the bout changing.
+   It reads both robots' builds once (src/arena/read.js): only the
+   tactics its build can do are ever tried (src/arena/tactics.js) – a
+   claw robot grabs, a flipper robot flips, a spinner robot makes
+   passes, a robot with boosters dashes – so two different robots
+   fight visibly differently.
    Every few physics steps it thinks: it looks at the ring (a picture
-   of the other robot a little old – its reaction time) and scores a
-   handful of tactics, each 0–1, times its style's liking for it:
-     push    drive at the other robot (aiming a little ahead of it)
-             and shove it towards the nearest edge
-     flank   swing round to the other robot's side, then push
-     dodge   it charges at me: step aside at the last moment
-     centre  back to the middle, facing it (the middle is safest)
-     unstick wheels turning but going nowhere (not touching it):
-             back off and turn
-     wriggle being lifted (tipping back while nose to nose): back
-             off hard, turning, before it goes over
-     break   touching it, and it gets no nearer an edge: after a
-             while (its patience) back off and come again from the
-             side – no stalemate lasts long
-   Two reflexes come first and are never scored: edge guard (heading
-   out near the edge – steer for the middle) and, once the bout is
-   over, the winner's little victory wiggle.
-   The running tactic gets a bonus and runs at least a moment, so it
-   doesn't dither; among tactics nearly as good as the best it picks
-   at random (its own seeded numbers), and now and then it makes a
-   sensible mistake (the second best). So the same seed always gives
-   the same fight, and another seed another one.
+   of the other robot a little old – its reaction time) and scores
+   the tactics it can do, each times its style's liking for it (the
+   personality). The running tactic gets a bonus and runs at least a
+   moment, so it doesn't dither; among tactics nearly as good as the
+   best it picks at random (its own seeded numbers), now and then it
+   makes a sensible mistake (the second best), and a tactic that just
+   failed is liked less for a while.
+   Reflexes come first and are never scored:
+     dizzy    it can't think: it keeps doing what it did
+     rest     its motors are hot: they let go, so it waits
+     right    on its side or back: pumps its arm and rocks to get up
+     edge     heading out near the edge: steer for the middle (not
+              while it shoves the other robot right in front of it)
+     unstick  wheels turning but going nowhere: back off and turn
+     break    touching it, and it gets no nearer an edge: after a
+              while (its patience) back off and come again from the
+              side – no stalemate lasts long
+     wriggle  lifted, grabbed or tipping back nose to nose: back off
+              hard, turning, swinging its arm, before it goes over
+   And once the bout is over, the winner's little victory wiggle.
+   Everything it does goes into the bout's log (note): the tactic it
+   picks, the reflexes, its tells (the claw opens, the plate goes
+   down) and its moves.
    Pure: no clock, no Math.random – only tick counts and the seeded
    random numbers it is given (src/core/rng.js).
    --------------------------------------------------------------- */
+import { TACTICS, toward, wrap } from './tactics.js';
 
 /**
- * A style: how much it likes each tactic (push, flank, dodge, centre), how many steps old its picture of the other
- * robot is (react), how often it thinks (every, in steps), how far from the edge it starts to worry (edge, units), how
- * far its aim wanders (aim, units), its chance of a sensible mistake (slip) and how many steps it pushes against the
- * other robot without getting it nearer an edge before it tries something else (patience).
- * @typedef {{ push: number, flank: number, dodge: number, centre: number, react: number, every: number, edge: number, aim: number, slip: number, patience: number }} Style
+ * A style (a personality): how much it likes each tactic (like: tactic id → weight; 0 = never), how many steps old its
+ * picture of the other robot is (react), how often it thinks (every, in steps), how far from the edge it starts to
+ * worry (edge, units), how far its aim wanders (aim, units), its chance of a sensible mistake (slip) and how many steps
+ * it pushes against the other robot without getting it nearer an edge before it tries something else (patience).
+ * @typedef {{ like: Record<string, number>, react: number, every: number, edge: number, aim: number, slip: number, patience: number }} Style
  */
 
 /** @type {Record<string, Style>} */
 export const STYLES = {
-  // his robot: as clever as Hannes can make it, the same in every fight (FIGHTS.md §3.5)
-  his: { push: 1.25, flank: 0.35, dodge: 0.8, centre: 0.5, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110 },
+  // his robot: as clever as Hannes can make it, the same in every fight (FIGHTS.md §3.5) – it uses what he built
+  his: { like: { centre: 0.5, push: 1.25, flank: 0.35, bait: 0.8, guard: 0.7, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110 },
   // pushy (Frekja): loves to shove, charges straight, rides close to the edge, reacts a little slower
-  pushy: { push: 1.25, flank: 0.35, dodge: 0.45, centre: 0.5, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110 },
+  pushy: { like: { centre: 0.5, push: 1.25, flank: 0.35, bait: 0.45, guard: 0.3, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110 },
+  // grabby (Krabbi): grabs whenever it can and drags; slow to react, a little careless at the edge
+  grabby: { like: { centre: 0.5, push: 0.8, flank: 0.3, bait: 0.3, guard: 0.4, grab: 1.7, flip: 1, spin: 1, dash: 1 }, react: 12, every: 8, edge: 2.6, aim: 0.6, slip: 0.12, patience: 140 },
+  // careful (Varkárni): keeps to the middle and guards the edge; waits for the moment to flip
+  careful: { like: { centre: 0.8, push: 0.8, flank: 0.4, bait: 0.9, guard: 1.3, grab: 1, flip: 1.6, spin: 1, dash: 1 }, react: 12, every: 6, edge: 3.6, aim: 0.5, slip: 0.1, patience: 90 },
 };
 
 const KEEP = 1.25;           // the running tactic's score counts this much more (commitment) …
-const HOLD = 24;             // … and twice that in its first this many steps (0.4 s), so it hardly ever dithers
+const HOLD = 24;             // … and twice that in its first this many steps (0.4 s), so it hardly ever dithers …
+const BUSY = 2;              // … and this much more again in the middle of a move (the claw open, the plate down)
 const NEAR_BEST = 0.9;       // tactics within this share of the best one may be picked
+const TIRED = { ticks: 180, by: 0.6 };              // a tactic that failed scores this much less for this many steps
 const STUCK = { ticks: 50, speed: 0.8, back: 36 };   // wheels driven, slower than this for this many steps: back off this many
 // pushed it this much nearer an edge in a while, or else back off this many steps – and then rather come from the side
 // for this many more
 const BREAK = { gain: 1.2, back: 30, side: 75 };
-const WRIGGLE = { up: 0.88, ticks: 28 };            // tipped this far (its up) against it: back off, turning, this many steps
-const DODGE = { ticks: 40, closing: 5, near: 7.5, side: 6 };   // a sidestep: how long, how fast it must come, how near, how far aside
-const TURN_GAIN = 1.8;       // how hard it turns for each radian it faces away from where it wants to go
-
-/** -1 … 1: a number held inside the range. */
-const clamp = (v, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, v));
-/** An angle brought into −π … π. */
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-/** A soft step from 0 (at a) to 1 (at b), in either direction. */
-const ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
+const WRIGGLE = { up: 0.88, ticks: 28, pump: 8 };   // tipped this far (its up) against it, or lifted or grabbed: back off, turning, this many steps, the arm pumping
+const RIGHT = { pump: 30, rock: 24 };               // getting up: the arm goes up and down every this many steps, the wheels rock every this many
 
 /**
- * What a robot looks like to a brain at one step: where it stands (x, z), the way it faces (heading: radians, 0 =
- * +z, growing towards +x), its speed over the floor (vx, vz), how upright it is (up: 1 upright, 0 on its side) and how
- * far it is from the nearest edge of the ring (edge, units; below 0 outside), and whether the two robots touch (touch).
- * @typedef {{ x: number, z: number, heading: number, vx: number, vz: number, up: number, edge: number, touch: boolean }} Sight
+ * What a robot looks like to its own brain at one step (src/arena/bout.js writes it): where it stands (x, z), the way it
+ * faces (heading: radians, 0 = +z, growing towards +x), its speed over the floor (vx, vz), how upright it is (up: 1
+ * upright, 0 on its side), how far it is from the nearest edge (edge, units; below 0 outside), whether the two robots
+ * touch (touch), its arms (the arm joints of src/sim/limbs.js: at, span, floor – radians from up), how open its claw
+ * is (claw, 0–1), its tools where they are now (tools: kind, part n, x, y, z, gap = how far the tool's place is from the
+ * other robot, live = it has power and is still on), how full its boosters' tank is (tank, 0–1), the fight step its
+ * tool last hit the other robot (hitAt) and what has happened to it (fx: src/arena/effects.js).
+ * @typedef {{ x: number, z: number, heading: number, vx: number, vz: number, up: number, edge: number, touch: boolean,
+ *   arms: { at: number, span: number, floor: number }[], claw: number,
+ *   tools: { kind: string, n: number, x: number, y: number, z: number, gap: number, live: boolean }[],
+ *   tank: number, hitAt: number,
+ *   fx: { dizzy: number, hot: number, lifted: boolean, flipped: boolean, grabbed: boolean, holding: boolean } }} Sight
  */
 
 /**
- * Make a brain for one robot. rng: its own seeded random numbers (src/core/rng.js); style: one of STYLES (the ring is
- * a square round 0, 0: src/arena/ring.js). Returns { think(me, foe, tick), tactic, cheer(tick) }:
- * think gives the drive order { forward, turn } for this step from what it sees of itself (me) and of the other
- * robot (foe) – it keeps its own memory of the other robot, so the picture it acts on is `react` steps old.
+ * The other robot as a brain remembers it (a copy of its sight a few steps old): where it was, which way it faced, its
+ * speed, how upright, its edge distance, how open its claw was, and whether it held or was held.
+ * @typedef {{ x: number, z: number, heading: number, vx: number, vz: number, up: number, edge: number, claw: number, holding: boolean, grabbed: boolean }} Picture
+ */
+
+/**
+ * The buttons a brain presses at one step – the same as his in the hall (src/ui/drive.js): forward and turn (−1 … 1),
+ * arm (1 up, −1 down, 0 none) on servo number `servo` (an index into its arms), claw (1 open, −1 close), boost and
+ * horn (1 held).
+ * @typedef {{ forward: number, turn: number, arm: number, servo: number, claw: number, boost: number, horn: number }} Order
+ */
+
+/** A blank picture of a robot. @returns {Picture} */
+const blank = () => ({ x: 0, z: 0, heading: 0, vx: 0, vz: 0, up: 1, edge: 10, claw: 0, holding: false, grabbed: false });
+
+/** Copy what a brain remembers of a robot's sight into a picture. @param {Sight} s @param {Picture} p */
+function remember(s, p) {
+  p.x = s.x; p.z = s.z; p.heading = s.heading; p.vx = s.vx; p.vz = s.vz; p.up = s.up; p.edge = s.edge;
+  p.claw = s.claw; p.holding = s.fx.holding; p.grabbed = s.fx.grabbed;
+}
+
+/**
+ * Make a brain for one robot. rng: its own seeded random numbers (src/core/rng.js); style: one of STYLES; mine and
+ * theirs: the two robots' fight sheets (src/arena/read.js); note(event): where its events go (the bout's log). The ring
+ * is a square round 0, 0 (src/arena/ring.js). Returns { think(me, foe, tick), tactic, tactics, cheer(tick) }: think
+ * gives the buttons for this step from what it sees of itself (me) and of the other robot (foe) – it keeps its own
+ * memory of the other robot, so the picture it acts on is `react` steps old; tactics = the ids its build can do.
  * @param {{ next: () => number, range: (a: number, b: number) => number, chance: (p: number) => boolean }} rng
  * @param {Style} style
+ * @param {import('./read.js').Sheet} mine
+ * @param {import('./read.js').Sheet} theirs
+ * @param {(event: Record<string, any>) => void} [note]
  */
-export function createBrain(rng, style) {
-  const seen = [];                                   // the other robot as seen at the last react + 1 steps (oldest first)
-  let tactic = 'centre', since = -Infinity, side = 1, aimX = 0, aimZ = 0, slowFor = 0, backUntil = -1, dodgeUntil = -1;
-  let stall = 0, stallEdge = 0;                      // steps touching it without getting anywhere; its edge distance when they began
-  let sideUntil = -1;                                // after a break: it would rather come from the side until this step
-  const order = { forward: 0, turn: 0 };
+export function createBrain(rng, style, mine, theirs, note = () => {}) {
+  const pictures = Array.from({ length: style.react + 1 }, blank);   // the other robot at the last react + 1 steps
+  let seen = 0;
+  const usable = TACTICS.filter(t => (style.like[t.id] ?? 1) > 0 && t.needs(mine, theirs));
+  const byId = new Map(usable.map(t => [t.id, t]));
+  /** @type {Order} */
+  const order = { forward: 0, turn: 0, arm: 0, servo: 0, claw: 0, boost: 0, horn: 0 };
+  /** @type {import('./tactics.js').Mind} */
+  const m = {
+    me: null, foe: pictures[0], c: { dist: 0, closing: 0, faces: 0, myFace: 0, myEdge: 0, foeEdge: 0 }, tick: 0,
+    mine, theirs, plan: {}, side: 1, aimX: 0, aimZ: 0, sideUntil: -1, order, note, done: '',
+    tool: kind => m.me.tools.find(t => t.kind === kind),
+  };
+  let tactic = 'centre', since = -Infinity, reflex = '';
+  let slowFor = 0, backUntil = -1, stall = 0, stallEdge = 0;
+  const tired = new Map();                           // tactic id → the step until which it is liked less
 
-  /** Drive towards the point (x, z) at `throttle` (0–1): turn to face it, and drive only while facing it roughly. */
-  function toward(me, x, z, throttle) {
-    const err = wrap(Math.atan2(x - me.x, z - me.z) - me.heading);
-    order.turn = clamp(err * TURN_GAIN);
-    const facing = Math.cos(err);
-    order.forward = facing > 0.35 ? throttle * facing * facing : 0;
+  /** The tactic becomes `id` (at step tick): a fresh plan and side, and the log hears of it. */
+  function start(id, tick) {
+    tactic = id; since = tick; m.plan = {}; m.done = '';
+    m.side = rng.chance(0.5) ? 1 : -1;
+    note({ kind: 'tactic', id });
+  }
+
+  /** The moment's numbers (into m.c): how far apart, how fast it comes, who faces whom, how near each is to an edge. */
+  function measure() {
+    const { me, foe, c } = m, dx = foe.x - me.x, dz = foe.z - me.z, dist = Math.hypot(dx, dz) || 1e-6;
+    c.dist = dist;
+    c.closing = (foe.vx * -dx + foe.vz * -dz) / dist;
+    c.faces = Math.cos(wrap(Math.atan2(-dx, -dz) - foe.heading));
+    c.myFace = Math.cos(wrap(Math.atan2(dx, dz) - me.heading));
+    c.myEdge = me.edge; c.foeEdge = foe.edge;
+  }
+
+  /** Think: pick the tactic for the next moment (with commitment, a pick among the nearly best, now and then a slip). */
+  function choose(tick) {
+    /** @type {[string, number][]} */
+    const ranked = [];
+    for (const t of usable) {
+      let v = t.score(m) * (style.like[t.id] ?? 1) * (tick < (tired.get(t.id) ?? -1) ? TIRED.by : 1);
+      if (t.id === tactic) v *= (tick - since < HOLD ? KEEP * 2 : KEEP) * (m.plan.busy ? BUSY : 1);
+      if (v > 0) ranked.push([t.id, v * rng.range(0.9, 1.1)]);
+    }
+    ranked.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    if (!ranked.length) return;
+    const good = ranked.filter(([, v]) => v >= ranked[0][1] * NEAR_BEST);
+    let pick = good[Math.floor(rng.next() * good.length)][0];
+    if (ranked.length > 1 && !m.plan.busy && rng.chance(style.slip)) pick = ranked[1][0];   // (no slip in the middle of a move)
+    if (pick !== tactic) start(pick, tick);
+    // where it aims on the other robot wanders a little each think (a sloppier style wanders further)
+    m.aimX = rng.range(-style.aim, style.aim); m.aimZ = rng.range(-style.aim, style.aim);
+  }
+
+  /** A reflex `id` takes over this step (the log hears when one starts). Returns the order. */
+  function reflexed(id) {
+    if (reflex !== id) note({ kind: 'reflex', id });
+    reflex = id;
     return order;
   }
 
-  /** Score every tactic for this moment (0–1 each, times the style's liking). */
-  function scores(me, foe, tick) {
-    const dx = foe.x - me.x, dz = foe.z - me.z, dist = Math.hypot(dx, dz) || 1e-6;
-    // how much it comes at me: its speed towards me, and whether its front points at me
-    const closing = (foe.vx * -dx + foe.vz * -dz) / dist;
-    const faces = Math.cos(wrap(Math.atan2(-dx, -dz) - foe.heading));
-    const myFace = Math.cos(wrap(Math.atan2(dx, dz) - me.heading));
-    return {
-      push: style.push * (0.55 + 0.3 * ramp(dist, 9, 3) + 0.35 * ramp(foe.edge, 5, 1) + 0.15 * ramp(myFace, 0.3, 0.9)),
-      flank: style.flank * ramp(faces, 0.4, 0.9) * ramp(dist, 3.5, 6) * ramp(dist, 14, 9) * 0.95 + (tick < sideUntil ? 1 : 0),
-      // (near the edge a sidestep is the matador's trick: the one charging may fly out)
-      dodge: style.dodge * ramp(closing, DODGE.closing * 0.6, DODGE.closing * 1.6) * ramp(faces, 0.6, 0.95) * ramp(dist, DODGE.near, 3) * (0.6 + 1.4 * ramp(me.edge, 6, 2)),
-      centre: style.centre * (tick < 20 ? 0.9 : ramp(me.edge, 4.5, 1.5) * ramp(dist, 3, 6) * 0.9 + 0.1),
-    };
-  }
-
-  /** Think: pick the tactic for the next moment (with commitment, a pick among the nearly best, and now and then a slip). */
-  function choose(me, foe, tick) {
-    const s = scores(me, foe, tick);
-    if (tactic in s) s[tactic] *= tick - since < HOLD ? KEEP * 2 : KEEP;
-    const ranked = Object.entries(s).map(([k, v]) => /** @type {[string, number]} */ ([k, v * rng.range(0.9, 1.1)])).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-    const good = ranked.filter(([, v]) => v >= ranked[0][1] * NEAR_BEST);
-    let pick = good[Math.floor(rng.next() * good.length)][0];
-    if (ranked.length > 1 && rng.chance(style.slip)) pick = ranked[1][0];
-    if (pick !== tactic) {
-      tactic = pick; since = tick;
-      side = rng.chance(0.5) ? 1 : -1;
-      if (tactic === 'dodge') dodgeUntil = tick + DODGE.ticks;
-    }
-    // where it aims on the other robot wanders a little each think (a sloppier style wanders further)
-    aimX = rng.range(-style.aim, style.aim); aimZ = rng.range(-style.aim, style.aim);
+  /** Swing the first lifting arm up and down (getting up, wriggling free): up for `every` steps, down for as many. */
+  function pump(tick, every) {
+    const arm = mine.arms.find(a => a.lifts);
+    if (!arm) return;
+    order.servo = arm.index;
+    order.arm = Math.floor(tick / every) % 2 ? -1 : 1;
   }
 
   return {
-    /** The tactic it is following now ('push', 'flank', 'dodge', 'centre', 'unstick', 'wriggle', 'break'). */
-    get tactic() { return tactic; },
+    /** The tactic it is following now (an id of src/arena/tactics.js), or the reflex that has taken over. */
+    get tactic() { return reflex || tactic; },
+    /** The tactics its build can do (ids). */
+    tactics: usable.map(t => t.id),
 
     /**
-     * The drive order for this step. me = how its own robot is now, foe = how the other robot is now (it is remembered
-     * and acted on `react` steps late), tick = the bout's step.
+     * The buttons for this step. me = how its own robot is now, foe = how the other robot is now (it is remembered
+     * and acted on `react` steps late), tick = the fight's step.
      * @param {Sight} me
      * @param {Sight} foe
      * @param {number} tick
      */
     think(me, foe, tick) {
-      seen.push(foe);
-      if (seen.length > style.react + 1) seen.shift();
-      const old = seen[0];
-      if (tick % style.every === 0) choose(me, old, tick);
-      const speed = Math.hypot(me.vx, me.vz), dist = Math.hypot(old.x - me.x, old.z - me.z);
+      remember(foe, pictures[seen % pictures.length]);
+      seen++;
+      m.foe = pictures[seen >= pictures.length ? seen % pictures.length : 0];
+      m.me = me; m.tick = tick;
+      if (me.fx.dizzy) return reflexed('dizzy');                       // it can't think: it keeps doing what it did
+      order.forward = 0; order.turn = 0; order.arm = 0; order.claw = 0; order.boost = 0; order.horn = 0;
+      measure();
+      if (tick % style.every === 0) choose(tick);
+      const old = m.foe, speed = Math.hypot(me.vx, me.vz);
 
-      // a reflex: heading out near the edge (not while pushing the other robot right in front of it) – steer for the middle
+      if (me.fx.hot) return reflexed('rest');                          // the wheels let go: it can only wait
+      if (me.fx.flipped) {                                             // on its side or back: arm up and down, rocking
+        pump(tick, RIGHT.pump);
+        order.forward = Math.floor(tick / RIGHT.rock) % 2 ? -1 : 1;
+        return reflexed('right');
+      }
+      // heading out near the edge (not while pushing the other robot right in front of it) – steer for the middle
       const out = Math.cos(wrap(Math.atan2(me.x, me.z) - me.heading));   // > 0: its front points away from the middle
       const shoving = me.touch && Math.cos(wrap(Math.atan2(old.x - me.x, old.z - me.z) - me.heading)) > 0.7;
-      if (me.edge < style.edge && out > 0.2 && !shoving) { slowFor = 0; return toward(me, 0, 0, 0.8); }
+      if (me.edge < style.edge && out > 0.2 && !shoving) { slowFor = 0; toward(m, 0, 0, 0.8); return reflexed('edge'); }
 
       // stuck: told to drive, going nowhere, not against the other robot – back off, turning
       const pushing = order.forward > 0.5 && speed < STUCK.speed;
       slowFor = pushing && !me.touch ? slowFor + 1 : 0;
-      if (slowFor > STUCK.ticks) { backUntil = tick + STUCK.back; slowFor = 0; tactic = 'unstick'; }
+      if (slowFor > STUCK.ticks) { backUntil = tick + STUCK.back; slowFor = 0; reflexed('unstick'); }
       // touching, and the other robot gets no nearer an edge: out of patience, it backs off to come again from the side
-      if (!me.touch || tick < backUntil) stall = 0;
+      // (not in the middle of a move: a grab or a flip has its own patience)
+      if (!me.touch || tick < backUntil || m.plan.busy) stall = 0;
       else if (stall++ === 0 || old.edge < stallEdge - BREAK.gain) { stall = 1; stallEdge = old.edge; }
       if (stall > (me.edge < 3 ? style.patience / 2 : style.patience)) {     // (pressed against the edge itself: sooner)
-        stall = 0; side = rng.chance(0.5) ? 1 : -1;
-        backUntil = tick + BREAK.back; sideUntil = backUntil + BREAK.side; tactic = 'break'; since = tick;
+        stall = 0; m.side = rng.chance(0.5) ? 1 : -1;
+        backUntil = tick + BREAK.back; m.sideUntil = backUntil + BREAK.side;
+        reflexed('break');
       }
-      // being lifted: wriggle free before it goes over (it notices at its own reaction speed)
-      if (me.up < WRIGGLE.up && me.touch && tick >= backUntil && tick % style.every === 0) {
-        backUntil = tick + WRIGGLE.ticks; tactic = 'wriggle'; side = rng.chance(0.5) ? 1 : -1;
+      // being lifted, held or tipped back against it: wriggle free (it notices at its own reaction speed)
+      const caught = me.fx.grabbed || me.fx.lifted || (me.up < WRIGGLE.up && me.touch && !m.plan.busy);
+      if (caught && tick >= backUntil && tick % style.every === 0) {
+        backUntil = tick + WRIGGLE.ticks; m.side = rng.chance(0.5) ? 1 : -1;
+        reflexed('wriggle');
       }
-      if (tick < backUntil) { order.forward = -1; order.turn = side; return order; }   // backwards in a tight arc, out of its way
+      if (tick < backUntil) {                                          // backwards in a tight arc, out of its way –
+        order.forward = out < -0.2 && me.edge < style.edge + 2 ? 1 : -1;  // forwards when backing would take it out
+        order.turn = m.side;
+        if (reflex === 'wriggle') pump(tick, WRIGGLE.pump);
+        return order;
+      }
+      reflex = '';
 
-      const lead = clamp(dist / 14, 0, 0.45);          // aim where it will be soon
-      const fx = old.x + old.vx * lead + aimX, fz = old.z + old.vz * lead + aimZ;
-      if (tactic === 'dodge' && tick < dodgeUntil) {
-        // aside, at right angles to the line between us – the side nearer the middle
-        const dx = old.x - me.x, dz = old.z - me.z, l = Math.hypot(dx, dz) || 1;
-        let px = -dz / l, pz = dx / l;
-        if (px * -me.x + pz * -me.z < 0) { px = -px; pz = -pz; }
-        return toward(me, me.x + px * DODGE.side, me.z + pz * DODGE.side, 1);
+      const t = byId.get(tactic);
+      if (!t) return order;                                            // (no tactic it can do: it stands)
+      t.act(m);
+      if (m.done) {                                                    // finished, or gave up: think again now
+        note({ kind: 'done', id: tactic, ok: m.done === 'ok' });
+        if (m.done === 'miss') tired.set(tactic, tick + TIRED.ticks);
+        since = -Infinity; m.done = '';
+        const was = tactic;
+        choose(tick);
+        if (tactic === was) start(was, tick);                          // the same again: a fresh try
       }
-      if (tactic === 'flank') {
-        // a spot beside the other robot (its left or right), then in at its side
-        const hx = Math.sin(old.heading), hz = Math.cos(old.heading);
-        const sx = old.x + hz * 4 * side - hx * 1.5, sz = old.z - hx * 4 * side - hz * 1.5;
-        return Math.hypot(sx - me.x, sz - me.z) > 1.8 ? toward(me, sx, sz, 1) : toward(me, fx, fz, 1);
-      }
-      if (tactic === 'centre') {
-        const far = Math.hypot(me.x, me.z);
-        return far > 1.5 ? toward(me, 0, 0, clamp(far / 4, 0.3, 0.8)) : toward(me, fx, fz, 0);   // (in the middle: just face it)
-      }
-      // push (and anything else): at it – and the nearer it is to an edge, the more on through towards that edge
-      const ex = Math.abs(old.x) > Math.abs(old.z) ? Math.sign(old.x) : 0, ez = ex ? 0 : Math.sign(old.z), lean = 2 * ramp(old.edge, 7, 2);
-      return toward(me, fx + ex * lean, fz + ez * lean, 1);
+      return order;
     },
 
-    /** After winning: a happy wiggle on the spot (turning left and right, a little forward and back). */
+    /** After winning: a happy wiggle on the spot (turning left and right, a little forward and back), and a honk. */
     cheer(tick) {
       const beat = Math.floor(tick / 14) % 4;
       order.turn = beat % 2 ? 1 : -1;
       order.forward = beat < 2 ? 0.25 : -0.25;
+      order.arm = 0; order.claw = 0; order.boost = 0;
+      order.horn = beat === 0 ? 1 : 0;
       return order;
     },
   };

@@ -201,7 +201,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const { RAPIER, world } = w;
   const bit = 1 << (team + 1);
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
-  const list = built.bodies.map(b => ({ b, body: null }));
+  const list = built.bodies.map(b => ({ b, body: null, joint: null }));   // joint: what holds it on the body it hangs from
   const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built);   // how far it reaches under its base
   /** How well part n works on the power it gets (0 = it has none, 1 = fully). */
   const gain = n => (powered ? powered.get(n) ?? 0 : 1);
@@ -214,6 +214,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const busy = new Map(built.parts.filter(p => p.def.blower).map(p => [p.n, 1]));
   let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
   let coasting = false;                  // true while the wheel motors have let go (coast)
+  const letGo = new Set();               // why they have let go: 'jet' (a booster blows), 'rest' (a fight's hot motors rest)
 
   /**
    * Make the bodies, colliders and joints at the robot's place, standing still with servos straight. reset() calls it
@@ -229,12 +230,13 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         .setAdditionalSolverIterations(bend ? BEND.rounds : 0));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
-    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false;
+    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false; letGo.clear();
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
       const anchor = new Vector3().setFromMatrixPosition(b.frame).sub(new Vector3().setFromMatrixPosition(parent.b.frame));
       const joint = world.createImpulseJoint(RAPIER.JointData.revolute(anchor, { x: 0, y: 0, z: 0 }, b.joint.axis), parent.body, body, true);
+      byKey.get(b.key).joint = joint;
       const { link } = b.joint;
       if (link.joint === 'motor') {
         // the tyre's radius, how fast its motor turns it at most and how hard it pushes (a link may gear its motor)
@@ -513,8 +515,11 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     /**
      * Let the wheels roll freely (on = true: their motors let go, like a clutch), or let the motors take hold again:
      * then each gearbox starts from the speed its wheel rolls at now, and brings it back to the speed it was told.
+     * why = the reason ('jet': a booster blows, 'rest': a fight's hot motors rest): they let go while any reason holds.
      */
-    coast(on) {
+    coast(on, why = 'jet') {
+      if (on) letGo.add(why); else letGo.delete(why);
+      on = letGo.size > 0;
       if (on === coasting) return;
       coasting = on;
       for (const wh of wheels) {
@@ -526,6 +531,24 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
 
     /** Remember the poses: call after every physics step. */
     remember,
+
+    /**
+     * Piece `key` ('n:link') comes off (knocked loose in a fight): the joint that holds it goes, so it falls away as a
+     * real piece with everything on it, and its motor or servo no longer listens. It stays this robot's (drawn, and
+     * passing through the robot's other pieces) until reset() builds the robot whole again. Returns false for a piece
+     * that has no joint or has already come off.
+     */
+    shed(key) {
+      const e = byKey.get(key);
+      if (!e?.joint) return false;
+      world.removeImpulseJoint(e.joint, true);
+      e.joint = null;
+      wheels = wheels.filter(wh => wh.body !== e.body);
+      spinners = spinners.filter(sp => sp.body !== e.body);
+      servos.delete(key);
+      moving = [...servos.values()];
+      return true;
+    },
 
     /** Move the meshes to the robot's pose between the last two steps (alpha 0–1). */
     sync(alpha) {
