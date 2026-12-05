@@ -1946,11 +1946,12 @@ try {
   // 27. the course (src/ui/course.js): a lesson is a guided path (D-101). Námskort opens the map – every lesson a
   //     station. S3 opens in the hall with only Hætta in the lesson bar; each step wakes only its buttons (open the claw:
   //     the claw; the arrows, dance, planets, the way back and the wish star sleep – a press on a sleeping arrow moves
-  //     nothing), Hannes says each step's line, and the real buttons lift the pin step by step: Hvers vegna? (the card),
-  //     Flott back to the map with a tick, and the save has it. S1 shows one tile in the tray; S4 opens Víra with only the
-  //     battery's and the servo's ports awake and the workshop's other buttons asleep; Hætta brings everything back –
-  //     his game as it was, the save the same to the byte, every button awake. Chapter 0's tape: the guess card first,
-  //     then only the arrows; his guess and the squares driven make a notebook page. No error codes.
+  //     nothing), Hannes says each step's line, and the real buttons lift the pin step by step: done, the Hvers vegna
+  //     card opens by itself (no tap) and its one Flott ends the lesson – back to the map with a tick, and the save has
+  //     it. S1 shows one tile in the tray; S4 opens Víra with only the battery's and the servo's ports awake and the
+  //     workshop's other buttons asleep; Hætta brings everything back – his game as it was, the save the same to the byte, every button awake. Chapter 0's tape: the guess card first,
+  //     then only the arrows; his guess and the squares driven make a notebook page, shown on the card that opens by
+  //     itself; one Flott and he is back on the map. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
   await start(page);
@@ -1984,17 +1985,24 @@ try {
   await hold(page, 'armDown', 3000);
   ok(await leads(S3.steps.close), `the pin in the claw's mouth: "${S3.steps.close}"`);
   await hold(page, 'close', 1500);
+  // the page notes when Hannes says the done line and when the card opens (the test's own waits can't see the gap)
+  await page.evaluate(line => {
+    const at = /** @type {any} */ (window).doneAt = {}, text = document.querySelector('#hannesText'), card = document.querySelector('#lessonWhy');
+    new MutationObserver(() => { at.said ??= text.textContent === line ? performance.now() : undefined; }).observe(text, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(() => { at.card ??= card.hidden ? undefined : performance.now(); }).observe(card, { attributes: true });
+  }, S3.done);
   await hold(page, 'armUp', 3000);
-  await page.locator('#lessonBar [data-act="why"]').waitFor({ timeout: 8000 }).catch(() => {});
-  ok(await page.locator('#lessonBar [data-act="why"]').isVisible() && await page.locator('#hannesText').textContent() === S3.done,
-    `the pin lifted: Hannes says "${S3.done}" and the bar offers Hvers vegna?`);
-  await page.click('#lessonBar [data-act="why"]');
+  /** Wait (no tap) for the Hvers vegna card after a lesson is done: [it opened by itself, the bar is gone]. */
+  const doneCard = async () => [await page.locator('#lessonWhy:not([hidden])').waitFor({ timeout: 8000 }).then(() => true, () => false), await page.locator('#lessonBar').isHidden()];
+  const s3Done = await doneCard();
+  const gap = await page.evaluate(() => Math.round(/** @type {any} */ (window).doneAt.card - /** @type {any} */ (window).doneAt.said));
+  ok(gap >= 1000 && gap <= 2000 && s3Done.every(Boolean), `the pin lifted: Hannes says "${S3.done}", the bar goes, and ${gap} ms later the card opens by itself (${s3Done})`);
   ok(await page.locator('#lessonWhy .l-anim').isVisible() && (await page.locator('#lessonWhy').textContent()).includes(S3.word),
     'the Hvers vegna card: its drawing, its lines and Orð dagsins');
   await page.click('#lessonWhy [data-act="ok"]');
-  await page.click('#lessonBar [data-act="finish"]');
-  await page.locator('#course:not([hidden])').waitFor({ timeout: 8000 }).catch(() => {});
-  ok(await page.locator('#course [data-lesson="s3-lift"].done').count() === 1, 'Flott: back in the workshop, the map shows its tick');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="s3-lift"].done').count() === 1 && await page.locator('body[data-place="shop"]:not([data-lesson])').count() === 1,
+    'one Flott on the card: the lesson ends, back in the workshop, the map shows its tick');
   ok(!!(await fromSave(page, learned, l => !!l?.lessons['s3-lift']?.d))?.lessons['s3-lift']?.d, 'the save has S3 finished');
   await page.click('#course [data-lesson="s1-part"]');
   await page.click('#lessonGo');
@@ -2032,6 +2040,14 @@ try {
   const pages = (await fromSave(page, learned, l => l?.pages?.length > 0))?.pages ?? [];
   ok(pages.length === 1 && pages[0].g === 'n6' && pages[0].r === await squares(page),
     `a notebook page: his guess beside the squares the meter counted (${JSON.stringify(pages)}, meter ${await squares(page)})`);
+  const tapeDone = await doneCard();
+  const flottInSight = await page.locator('#lessonWhy [data-act="ok"]').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight);
+  ok(tapeDone.every(Boolean) && flottInSight && await page.locator('#lessonWhy .nb-page').isVisible(),
+    `chapter 0 done: the card opens by itself with his notebook page, Flott in sight (${tapeDone} ${flottInSight})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c0-tape"].done').count() === 1 && await page.locator('body[data-place="shop"]:not([data-lesson])').count() === 1,
+    'one Flott: back in the workshop on the map, Málbandið ticked');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the course: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 } finally { await chrome.close(); }
