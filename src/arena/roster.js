@@ -1,14 +1,21 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   The robots he can fight (FIGHTS.md §4, the roster). This slice has
-   one: Kubbur, a ruby three-wheeler (the same car as his starter
-   robot, so the fight is fair) with red eyes, a gold horn on its
-   nose and an antenna that wobbles. Its brain is pushy: as keen as
-   his robot's, but slower to react, sloppier in its aim, and it rides
-   close to the edge – so the starter robot wins about two bouts in
-   three, mostly by pushing it out (tools/test/fight.test.mjs checks
-   it). Plain saved-robot data, built from the same parts he has
-   (src/parts/), like the starter robot (src/parts/starter.js).
+   The robots he can fight (FIGHTS.md §4, the roster), each built from
+   the same parts he has (src/parts/), as plain saved-robot data like
+   the starter robot (src/parts/starter.js), each with its own brain
+   style (src/arena/brain.js STYLES) – and each fighting the way its
+   build lets it (src/arena/tactics.js):
+     Kubbur  a ruby three-wheeler (the same car as his starter robot,
+             so the fight is fair) with red eyes, a gold horn on its
+             nose and an antenna that wobbles: no tools, it pushes –
+             slower to react and sloppier than his robot, riding
+             close to the edge, so the starter robot is the favourite
+     Krabbi  a coral three-wheeler with a big claw on its nose (the
+             pincer of a crab): it comes in with the claw open, grabs
+             what it meets and drags it to the edge
+     Flippi  a low sapphire four-wheeler with a flipper plate on its
+             front, standing up like a shield: careful, it guards the
+             edge, lowers the plate when it comes and snaps it up
    Ids are saved later (results per opponent): never rename one.
    Names live in src/text/is.js (T.fight.foes).
    --------------------------------------------------------------- */
@@ -16,6 +23,10 @@
 const RUBY = { main: 'ruby', metal: 'gunmetal', stripe: { pattern: 'chevron', color: 'citrine' }, glow: 'red' };
 const DARK = { main: 'onyx', metal: 'gunmetal', stripe: null, glow: 'red' };
 const GOLD = { main: 'citrine', metal: 'brass', stripe: null };
+const CORAL = { main: 'topaz', metal: 'copper', stripe: { pattern: 'zigzag', color: 'pearl' }, glow: 'pink' };
+const PINCER = { main: 'garnet', metal: 'copper', stripe: null };
+const SAPPHIRE = { main: 'sapphire', metal: 'chrome', stripe: { pattern: 'racing', color: 'ice' }, glow: 'cyan' };
+const PLATE = { main: 'aquamarine', metal: 'chrome', stripe: { pattern: 'chevron', color: 'sapphire' } };
 
 /**
  * The opponents: id → { style (its brain, src/arena/brain.js STYLES), robot() – a fresh copy of its saved-robot data }.
@@ -35,6 +46,34 @@ export const ROSTER = {
       ],
       wires: [{ from: 3, to: 1 }],
       lastN: 5,
+    }),
+  },
+  krabbi: {
+    style: 'grabby',
+    robot: () => ({
+      id: 'foe-krabbi', v: 1, name: '',
+      parts: [
+        { n: 1, part: 'chassis-car3', paint: CORAL },
+        { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: CORAL },
+        { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0, paint: DARK },
+        { n: 4, part: 'claw', on: [1, 'front'], turn: 1, paint: PINCER },
+      ],
+      wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }],
+      lastN: 4,
+    }),
+  },
+  flippi: {
+    style: 'careful',
+    robot: () => ({
+      id: 'foe-flippi', v: 1, name: '',
+      parts: [
+        { n: 1, part: 'chassis-car4', paint: SAPPHIRE },
+        { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: SAPPHIRE },
+        { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0, paint: DARK },
+        { n: 4, part: 'flipper', on: [1, 'front'], turn: 0, paint: PLATE },
+      ],
+      wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }],
+      lastN: 4,
     }),
   },
 };

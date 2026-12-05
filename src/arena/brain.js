@@ -22,14 +22,16 @@
      dizzy    it can't think: it keeps doing what it did
      rest     its motors are hot: they let go, so it waits
      right    on its side or back: pumps its arm and rocks to get up
-     edge     heading out near the edge: steer for the middle (not
-              while it shoves the other robot right in front of it)
      unstick  wheels turning but going nowhere: back off and turn
      break    touching it, and it gets no nearer an edge: after a
               while (its patience) back off and come again from the
               side – no stalemate lasts long
      wriggle  lifted, grabbed or tipping back nose to nose: back off
               hard, turning, swinging its arm, before it goes over
+   And one has the last word over whatever it was going to do:
+     edge     going out near the edge, forwards or backwards: steer
+              for the middle (not while it shoves the other robot
+              right in front of it)
    And once the bout is over, the winner's little victory wiggle.
    Everything it does goes into the bout's log (note): the tactic it
    picks, the reflexes, its tells (the claw opens, the plate goes
@@ -167,7 +169,8 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     if (!ranked.length) return;
     const good = ranked.filter(([, v]) => v >= ranked[0][1] * NEAR_BEST);
     let pick = good[Math.floor(rng.next() * good.length)][0];
-    if (ranked.length > 1 && !m.plan.busy && rng.chance(style.slip)) pick = ranked[1][0];   // (no slip in the middle of a move)
+    // a slip happens when it changes its mind: now and then it takes the second best instead (or keeps on as it was)
+    if (pick !== tactic && ranked.length > 1 && rng.chance(style.slip)) pick = ranked[1][0];
     if (pick !== tactic) start(pick, tick);
     // where it aims on the other robot wanders a little each think (a sloppier style wanders further)
     m.aimX = rng.range(-style.aim, style.aim); m.aimZ = rng.range(-style.aim, style.aim);
@@ -207,10 +210,11 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       m.foe = pictures[seen >= pictures.length ? seen % pictures.length : 0];
       m.me = me; m.tick = tick;
       if (me.fx.dizzy) return reflexed('dizzy');                       // it can't think: it keeps doing what it did
+      const drove = order.forward;                                     // (what it told its wheels last step)
       order.forward = 0; order.turn = 0; order.arm = 0; order.claw = 0; order.boost = 0; order.horn = 0;
       measure();
       if (tick % style.every === 0) choose(tick);
-      const old = m.foe, speed = Math.hypot(me.vx, me.vz);
+      const old = m.foe;
 
       if (me.fx.hot) return reflexed('rest');                          // the wheels let go: it can only wait
       if (me.fx.flipped) {                                             // on its side or back: arm up and down, rocking
@@ -218,14 +222,8 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         order.forward = Math.floor(tick / RIGHT.rock) % 2 ? -1 : 1;
         return reflexed('right');
       }
-      // heading out near the edge (not while pushing the other robot right in front of it) – steer for the middle
-      const out = Math.cos(wrap(Math.atan2(me.x, me.z) - me.heading));   // > 0: its front points away from the middle
-      const shoving = me.touch && Math.cos(wrap(Math.atan2(old.x - me.x, old.z - me.z) - me.heading)) > 0.7;
-      if (me.edge < style.edge && out > 0.2 && !shoving) { slowFor = 0; toward(m, 0, 0, 0.8); return reflexed('edge'); }
-
       // stuck: told to drive, going nowhere, not against the other robot – back off, turning
-      const pushing = order.forward > 0.5 && speed < STUCK.speed;
-      slowFor = pushing && !me.touch ? slowFor + 1 : 0;
+      slowFor = drove > 0.5 && Math.hypot(me.vx, me.vz) < STUCK.speed && !me.touch ? slowFor + 1 : 0;
       if (slowFor > STUCK.ticks) { backUntil = tick + STUCK.back; slowFor = 0; reflexed('unstick'); }
       // touching, and the other robot gets no nearer an edge: out of patience, it backs off to come again from the side
       // (not in the middle of a move: a grab or a flip has its own patience)
@@ -242,24 +240,30 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         backUntil = tick + WRIGGLE.ticks; m.side = rng.chance(0.5) ? 1 : -1;
         reflexed('wriggle');
       }
-      if (tick < backUntil) {                                          // backwards in a tight arc, out of its way –
-        order.forward = out < -0.2 && me.edge < style.edge + 2 ? 1 : -1;  // forwards when backing would take it out
-        order.turn = m.side;
+      if (tick < backUntil) {                                          // backwards in a tight arc, out of its way
+        order.forward = -1; order.turn = m.side;
         if (reflex === 'wriggle') pump(tick, WRIGGLE.pump);
-        return order;
+      } else {
+        reflex = '';
+        const t = byId.get(tactic);
+        t?.act(m);                                                     // (no tactic it can do: it stands)
+        if (m.done) {                                                  // finished, or gave up: think again now
+          note({ kind: 'done', id: tactic, ok: m.done === 'ok' });
+          if (m.done === 'miss') tired.set(tactic, tick + TIRED.ticks);
+          since = -Infinity; m.done = '';
+          const was = tactic;
+          choose(tick);
+          if (tactic === was) start(was, tick);                        // the same again: a fresh try
+        }
       }
-      reflex = '';
-
-      const t = byId.get(tactic);
-      if (!t) return order;                                            // (no tactic it can do: it stands)
-      t.act(m);
-      if (m.done) {                                                    // finished, or gave up: think again now
-        note({ kind: 'done', id: tactic, ok: m.done === 'ok' });
-        if (m.done === 'miss') tired.set(tactic, tick + TIRED.ticks);
-        since = -Infinity; m.done = '';
-        const was = tactic;
-        choose(tick);
-        if (tactic === was) start(was, tick);                          // the same again: a fresh try
+      // the last word: near the edge, going out (forwards or backwards) – steer for the middle instead, unless it is
+      // shoving the other robot right in front of it
+      const out = Math.cos(wrap(Math.atan2(me.x, me.z) - me.heading - (order.forward < 0 ? Math.PI : 0)));   // > 0: it goes away from the middle
+      const shoving = order.forward > 0 && me.touch && Math.cos(wrap(Math.atan2(old.x - me.x, old.z - me.z) - me.heading)) > 0.7;
+      if (me.edge < style.edge && order.forward && out > 0.2 && !shoving) {
+        slowFor = 0;
+        toward(m, 0, 0, 0.8);
+        return reflexed('edge');
       }
       return order;
     },

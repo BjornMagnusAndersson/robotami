@@ -201,7 +201,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const { RAPIER, world } = w;
   const bit = 1 << (team + 1);
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
-  const list = built.bodies.map(b => ({ b, body: null, joint: null }));   // joint: what holds it on the body it hangs from
+  // per body: its physics body, the joint that holds it on the body it hangs from, its colliders (in the order of b.colliders)
+  const list = built.bodies.map(b => ({ b, body: null, joint: null, shapes: [] }));
+  let debris = [];                       // parts knocked off in a fight: { n, body } (see drop)
   const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built);   // how far it reaches under its base
   /** How well part n works on the power it gets (0 = it has none, 1 = fully). */
   const gain = n => (powered ? powered.get(n) ?? 0 : 1);
@@ -228,7 +230,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       const bend = !!e.b.joint && isBend(e.b.joint.link);
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q)
         .setAdditionalSolverIterations(bend ? BEND.rounds : 0));
-      for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
+      e.shapes = e.b.colliders.map(c => world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body));
     }
     wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false; letGo.clear();
     for (const { b, body } of list) {
@@ -291,6 +293,12 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     }
   }
   create();
+
+  /** The pieces knocked off go (the robot is put back whole, or taken out). */
+  function clearDebris() {
+    for (const d of debris) world.removeRigidBody(d.body);
+    debris = [];
+  }
 
   /**
    * Before every physics step: each wheel's gearbox brings its speed a little closer to the speed it was told (at most
@@ -550,6 +558,34 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       return true;
     },
 
+    /**
+     * Part n's own shapes come off the body that carries them (a part bolted on, knocked loose in a fight): they become
+     * a loose piece of their own, at the same place and speed, falling and tumbling as a real piece (still this robot's:
+     * it passes through the robot's other pieces). The robot gets lighter. Returns the new piece's body, or null when the
+     * part has no shapes left on the robot. reset() puts it back on.
+     * @param {number} n
+     */
+    drop(n) {
+      let piece = null;
+      for (const e of list) {
+        const going = e.b.colliders.map((c, k) => (c.n === n && e.shapes[k] ? k : -1)).filter(k => k >= 0);
+        if (!going.length) continue;
+        const t = e.body.translation(), r = e.body.rotation();
+        piece = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(r)
+          .setLinvel(e.body.linvel().x, e.body.linvel().y, e.body.linvel().z).setAngvel(e.body.angvel()));
+        for (const k of going) {
+          world.createCollider(colliderDesc(RAPIER, e.b.colliders[k]).setCollisionGroups(groups), piece);
+          world.removeCollider(e.shapes[k], true);
+          e.shapes[k] = null;
+        }
+        debris.push({ n, body: piece });
+      }
+      return piece;
+    },
+
+    /** The parts knocked off so far ({ n, body }: for drawing them where they lie). */
+    get debris() { return debris; },
+
     /** Move the meshes to the robot's pose between the last two steps (alpha 0–1). */
     sync(alpha) {
       for (let i = 0; i < list.length; i++) poses.place(i, list[i].b.node, alpha);
@@ -558,9 +594,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     /** True when any piece has gone wild (NaN or flown off); the caller resets the robot and logs RA-F02. */
     isWild: () => list.some(e => w.isWild(e.body)),
 
-    /** Put the robot back on its wheels at pos, turned by yaw, standing still. */
+    /** Put the robot back on its wheels at pos, turned by yaw, standing still (whole: what came off is back on). */
     reset(p = place.pos, turn = place.yaw) {
       for (const e of list) world.removeRigidBody(e.body);
+      clearDebris();
       place = { pos: p, yaw: turn };
       create();
       remember(); poses.settle();
@@ -570,6 +607,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     remove() {
       stopGears();
       for (const e of list) world.removeRigidBody(e.body);
+      clearDebris();
     },
   };
 }

@@ -42,13 +42,19 @@ export const ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
 
 const TURN_GAIN = 1.8;           // how hard it turns for each radian it faces away from where it wants to go
 const DODGE = { ticks: 40, closing: 5, near: 7.5, side: 6 };   // a sidestep: how long, how fast it must come, how near, how far aside
-// a grab: within `open` units it comes on hard even while its claw is higher than `low` over the canvas (so it isn't
-// shoved back), closes within `close` of it, squeezes for `squeeze` steps, lifts by `lift` (radians) once it holds,
+// a grab: further than `open` units it comes on slowly while its claw is higher than `low` over the canvas (the arm
+// comes down first), closes within `close` of it, squeezes for `squeeze` steps, lifts by `lift` (radians) once it holds,
 // swings it round until it is within `swing` radians of straight on to the edge, and gives up after `give` steps
 const GRAB = { open: 7, low: 1.5, close: 0.35, squeeze: 45, lift: 0.45, swing: 0.5, give: 420 };
-const FLIP = { lower: 7, fire: 0.7, rearm: 60, shots: 3, give: 420 };       // plate down within, fire within (units), re-arm steps, shots, give up
-const SPIN = { side: 1.2, away: 40, passes: 3, give: 480 };                 // a pass's aim beside it (units), backing off steps, passes, give up
-const DASH = { near: 4, far: 11, rev: 12, ram: 45, face: 0.97 };            // its range (units), backing-up and ramming steps, how straight it lines up
+// a flip: the plate goes down within `lower` units (a ramp in front of it), fires once the other robot is on it (in the
+// plate's hit zone), re-arms for `rearm` steps, at most `shots` times, and it gives up after `give` steps
+const FLIP = { lower: 14, rearm: 60, shots: 3, give: 420 };
+// a spinner pass: aim `side` units beside it; after a hit back off for `away` steps – only with `room` units behind it
+// and the other robot not coming on (else it keeps pressing, the rotor on it); done after `passes`, gives up after `give`
+const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
+// a dash: from `near` to `far` units apart (middle to middle: touching is ≈ 5.5) and not while it comes on fast, it lines
+// up this straight (cosine), backs up for `rev` steps and rams for at most `ram`
+const DASH = { near: 7, far: 13, calm: 3, rev: 12, ram: 45, face: 0.97 };
 
 /**
  * Drive towards the point (x, z) at `throttle` (0–1): turn to face it, and drive only while facing it roughly.
@@ -205,8 +211,8 @@ export const TACTICS = [
       if (plan.held) { m.done = 'ok'; return; }                 // it held, and has let go (or been made to)
       if (tick - plan.start > GRAB.give) { m.done = 'miss'; return; }
       if (j) armTo(m, claw.servo, j.floor);
-      if (plan.shut) {                                          // closing: squeeze, pressing in a little
-        bring(m, tool, foe.x, foe.z, 0.3);
+      if (plan.shut) {                                          // closing: squeeze, pressing on
+        bring(m, tool, foe.x, foe.z, 1);
         if (tick - plan.shut > GRAB.squeeze) m.done = 'miss';
         return;
       }
@@ -214,46 +220,50 @@ export const TACTICS = [
       order.claw = 1;
       const at = ahead(m), low = !j || tool.y < TOP + GRAB.low;
       // (the claw still high and it near: meet it head on – the arm comes down on it – rather than be shoved back)
-      bring(m, tool, at.x, at.z, low ? (m.c.dist < 5 ? 0.6 : 1) : m.c.dist < GRAB.open ? 1 : 0.5);
+      bring(m, tool, at.x, at.z, low || m.c.dist < GRAB.open ? 1 : 0.5);
       if (me.claw > 0.8 && tool.gap < GRAB.close) { plan.shut = tick; order.claw = -1; m.note({ kind: 'act', what: 'close' }); }
     },
   },
   {
     id: 'flip', family: 'lift', needs: (mine) => drives(mine) && mine.flippers.some(f => f.servo >= 0),
-    score: ({ c, tool }) => (tool('flipper')?.live ? 0.6 + 0.4 * ramp(c.dist, 12, 4) + 0.3 * ramp(c.foeEdge, 5, 1.5) : 0),
-    /** Plate down and drive under it; snap the plate up once it is on it; again after re-arming. */
+    score: ({ c, tool }) => (tool('flipper')?.live ? 0.9 + 0.3 * ramp(c.dist, 12, 4) + 0.3 * ramp(c.foeEdge, 5, 1.5) : 0),
+    /**
+     * Plate down while it comes (a ramp in front of it: the tell) and drive under it; snap the plate up once it is on it
+     * and push on behind the plate; again after re-arming. Already against it with the plate up: it pushes behind the
+     * plate (a shield) – it doesn't lower the plate onto it.
+     */
     act(m) {
       const { me, plan, tick } = m, flipper = m.mine.flippers[0], tool = m.tool('flipper'), j = me.arms[flipper.servo];
       plan.start ??= tick; plan.shots ??= 0;
+      const at = ahead(m);
+      bring(m, tool, at.x, at.z, 1);
       if (plan.fired !== undefined && tick - plan.fired < FLIP.rearm) {
         armTo(m, flipper.servo, 0);                              // snapping up, then re-arming
-        if (m.foe.up < 0.6 || m.foe.edge < 0) { m.done = 'ok'; return; }
-        toward(m, m.foe.x, m.foe.z, 0.4);
+        if (m.foe.up < 0.6 || m.foe.edge < 0) m.done = 'ok';
         return;
       }
       if (plan.shots >= FLIP.shots || tick - plan.start > FLIP.give) { m.done = plan.shots ? 'ok' : 'miss'; return; }
-      const at = ahead(m);
-      bring(m, tool, at.x, at.z, 1);
-      if (m.c.dist < FLIP.lower) {
-        if (!plan.lowered) { plan.lowered = tick; plan.busy = true; m.note({ kind: 'tell', what: 'plate' }); }
-        armTo(m, flipper.servo, j.floor);
-        if (j.at >= j.floor * 0.8 && tool.gap < FLIP.fire) {
-          plan.fired = tick; plan.shots++; plan.lowered = 0;
-          m.order.arm = 1; m.order.servo = flipper.servo;
-          m.note({ kind: 'act', what: 'flip' });
-        }
-      } else armTo(m, flipper.servo, 0);
+      plan.busy = m.c.dist < FLIP.lower && (plan.lowered || !me.touch);
+      if (!plan.busy) { armTo(m, flipper.servo, 0); return; }
+      if (!plan.lowered) { plan.lowered = tick; m.note({ kind: 'tell', what: 'plate' }); }
+      armTo(m, flipper.servo, j.floor);
+      if (j.at >= j.floor * 0.8 && tool.gap < flipper.zone.r) {
+        plan.fired = tick; plan.shots++; plan.lowered = 0;
+        m.order.arm = 1; m.order.servo = flipper.servo;
+        m.note({ kind: 'act', what: 'flip' });
+      }
     },
   },
   {
     id: 'spin', family: 'hit', needs: (mine) => drives(mine) && mine.spinners.length > 0,
     score: ({ c, tool }) => (tool('spinner')?.live ? 0.6 + 0.45 * ramp(c.dist, 12, 4) : 0),
-    /** A glancing pass with the spinner at its side; after a hit back off a moment (spinning up again), and again. */
+    /** A glancing pass with the spinner at its side; after a hit back off a moment if it may (spinning up again), and again. */
     act(m) {
       const { me, plan, tick, side } = m, tool = m.tool('spinner');
       plan.start ??= tick; plan.passes ??= 0;
       if (me.hitAt > plan.start && me.hitAt !== plan.lastHit) {
-        plan.lastHit = me.hitAt; plan.away = tick + SPIN.away; plan.passes++;
+        plan.lastHit = me.hitAt; plan.passes++;
+        if (me.edge > SPIN.room && m.c.closing < 2) plan.away = tick + SPIN.away;
         m.note({ kind: 'act', what: 'pass' });
       }
       if (plan.away && tick < plan.away) { m.order.forward = -1; m.order.turn = side * 0.6; return; }
@@ -265,7 +275,7 @@ export const TACTICS = [
   },
   {
     id: 'dash', family: 'hit', needs: (mine) => drives(mine) && mine.jets.push > 0.5,
-    score: ({ c, me }) => (me.tank > 0.95 ? ramp(c.dist, DASH.near - 1, DASH.near + 1) * ramp(c.dist, DASH.far + 2, DASH.far - 1) * 1.3 : 0),
+    score: ({ c, me }) => (me.tank > 0.95 && !me.touch ? ramp(c.dist, DASH.near - 1, DASH.near + 1) * ramp(c.dist, DASH.far + 2, DASH.far - 1) * ramp(c.closing, DASH.calm + 2, DASH.calm) * 1.3 : 0),
     /** Face it; back up a little (the tell), then boost and ram until it hits or the air runs out. */
     act(m) {
       const { me, plan, tick, order } = m, at = ahead(m);

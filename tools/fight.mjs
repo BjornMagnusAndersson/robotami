@@ -3,7 +3,8 @@
      node tools/fight.mjs [--a=starter] [--b=kubbur] [--seeds=0-11] [--log=seed]
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
    the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
-   (src/arena/brain.js STYLES; the first robot is 'his' unless told). --log=seed prints that bout step by step.
+   (src/arena/brain.js STYLES; the first robot is 'his' unless told). 'name~part' is that robot without that part
+   (e.g. krabbi~claw: Krabbi with no claw). --log=seed prints that bout step by step.
    Also used by tools/test/fight.test.mjs (runBout, describe, robotByName). */
 import '../src/parts/index.js';
 import * as physics from '../src/sim/world.js';
@@ -15,8 +16,25 @@ import { BUILDS } from './builds.mjs';
 
 const CAP = BOUT.count + BOUT.fight + 1;               // no bout runs past this many steps
 
-/** A robot's saved data and its brain style by name (see the top of this file). */
+/**
+ * The same robot (saved data) without its parts of id `part`, nor what sits on them, nor their wires: the robot with no
+ * tool, to see what the tool is worth.
+ */
+export function without(data, part) {
+  const gone = new Set(data.parts.filter(p => p.part === part).map(p => p.n));
+  for (let more = true; more;) {
+    more = false;
+    for (const p of data.parts) if (p.on && gone.has(p.on[0]) && !gone.has(p.n)) { gone.add(p.n); more = true; }
+  }
+  return { ...data, parts: data.parts.filter(p => !gone.has(p.n)), wires: data.wires.filter(w => !gone.has(w.from) && !gone.has(w.to)) };
+}
+
+/** A robot's saved data and its brain style by name (see the top of this file; 'name~part' = that robot without that part). */
 export function robotByName(name) {
+  if (name.includes('~')) {
+    const [base, part] = name.split('~'), r = robotByName(base);
+    return { ...r, data: without(r.data, part) };
+  }
   if (name === 'starter') return { data: starterRobot(), style: 'his' };
   if (ROSTER[name]) return { data: ROSTER[name].robot(), style: ROSTER[name].style };
   if (BUILDS[name]) return { data: BUILDS[name](), style: 'his' };

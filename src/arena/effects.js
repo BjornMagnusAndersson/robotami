@@ -31,6 +31,27 @@
    --------------------------------------------------------------- */
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { TOP } from './ring.js';
+import { hanging } from '../sim/limbs.js';
+
+/** The moving joints a hard knock can break (wheels, servos, flipper plates, spinner rotors: not fingers or bends). */
+const BREAKS = new Set(['motor', 'free', 'servo', 'spin']);
+
+/**
+ * What of a built robot can be knocked loose: pieces (a moving body's key → the numbers of the parts on it and on
+ * everything hanging from it) and bolted (bolted-on parts with nothing on them and no moving piece of their own – a
+ * horn, an antenna, a battery box, a scoop). Never the root part or a brain: a robot always stays a robot.
+ * @param {Built} built
+ */
+function looseOf(built) {
+  const carries = new Set(built.robot.parts.map(p => p.on?.[0]));
+  const pieces = new Map(built.bodies.filter(b => b.joint && BREAKS.has(b.joint.link.joint)).map(b => {
+    const keys = new Set(hanging(built, b.key).map(x => x.key));
+    return [b.key, built.parts.filter(p => keys.has(p.group)).map(p => p.n)];
+  }));
+  const bolted = new Set(built.robot.parts.filter(p => p.on && !carries.has(p.n)).map(p => built.parts.find(q => q.n === p.n))
+    .filter(p => p && p.def.family !== 'brain' && !Object.keys(p.def.links).length).map(p => p.n));
+  return { pieces, bolted };
+}
 
 export const W0 = 660;           // force units: the starter robot's weight (mass ≈ 6.7 × gravity 98.1)
 
@@ -55,8 +76,9 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
 
 /**
  * The numbers behind the triggers (forces in W0 after the tool's punch):
- * loose: a hit on a piece over `hold` adds (force − hold) / hold to its bolt stress; at 1 it comes off – at most `most`
- *   pieces per robot in a bout; unplug: a hit of at least `force` within `r` units of a plug; dizzy: a hit of at least
+ * loose: a hit on a piece over `hold` adds (force − hold) / hold to its bolt stress (a bump with no tool only `bump` of
+ *   that; a fight tool built for knocks holds `sturdy` times as much); at 1 it comes off – at most `most` pieces per
+ *   robot in a bout; unplug: a hit of at least `force` within `r` units of a plug; dizzy: a hit of at least
  *   `force` on the brain, or the main body spinning faster than `spin` radians per second – then `calm` steps when it
  *   can't get dizzy again, and its motors run at `slow`; hot: steps of pushing at least `push` of full throttle while
  *   rolling slower than `speed` (units/s) against the other robot warm it by 1 (else it cools by `cool`), at `max` it
@@ -65,9 +87,9 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
  *   the other robot for `ticks` steps while the claw closes holds it; a claw may grab again `again` steps after it let go.
  */
 export const FX = {
-  loose: { hold: 2.2, most: 3 },
+  loose: { hold: 4, bump: 0.5, sturdy: { flipper: 2, spinner: 2, scoop: 2 }, most: 3 },
   unplug: { force: 1.6, r: 0.6 },
-  dizzy: { force: 2.5, spin: 12, calm: 120, slow: 0.3 },
+  dizzy: { force: 4, spin: 12, calm: 120, slow: 0.3 },
   hot: { push: 0.5, speed: 1, max: 240, cool: 0.5, after: 0.4 },
   lifted: { gap: 0.3, ticks: 18 },
   flipped: { up: 0.5, ticks: 30, right: 0.75 },
@@ -87,12 +109,13 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
   const { RAPIER, world } = w;
   const brains = builts.map(b => new Set(b.parts.filter(p => p.def.family === 'brain').map(p => p.n)));
   const driven = builts.map(b => b.bodies.filter(x => x.joint?.link.joint === 'motor').map(x => ({ key: x.key, r: x.joint.link.collider[0].r })));
+  const loose = builts.map(looseOf);
   /** Robot i's effects as new: nothing has happened to it. */
   const fresh = () => ({
     dizzy: 0, calm: 0, hot: 0, heat: 0, lifted: false, flipped: false, grabbed: false, holding: false,
     up: 0, air: 0, down: 0,                       // steps it has been lifted / flipped (or righted / down again)
-    stress: new Map(), shaking: new Map(),        // body key → bolt stress; piece coming off → the step it goes
-    lost: [], unplugged: [],                      // pieces that came off (keys); wires pulled out (their indices)
+    stress: new Map(), shaking: new Map(),        // what may come off (see looseOf) → bolt stress; coming off → the step it goes
+    off: new Set(), lost: [], unplugged: [],      // the pieces that came off; the parts that went with them (numbers); wires pulled out (indices)
     grip: null, gripFor: 0, gripAt: 0, touching: 0, freeAt: -Infinity,   // the claw's hold on the other robot
   });
   const state = [fresh(), fresh()];
@@ -122,29 +145,27 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
   function hit(i, n, key, force, kind, at) {
     const s = state[i], f = force * (kind ? PUNCH[kind] ?? 1 : 1) / W0;
     if (brains[i].has(n) && f >= FX.dizzy.force) dizzy(i, 'knock');
-    const { hold, most } = FX.loose;
-    if (f > hold && key !== 'main' && bots[i].body(key) && !s.lost.includes(key) && !s.shaking.has(key) && s.lost.length + s.shaking.size < most) {
-      const b = builts[i].bodies.find(x => x.key === key);
-      if (b?.joint && ['motor', 'servo'].includes(b.joint.link.joint)) {
-        const stress = (s.stress.get(key) ?? 0) + (f - hold) / hold;
-        s.stress.set(key, stress);
-        if (stress >= 1) {
-          s.shaking.set(key, tick + EFFECTS.loose.tell);
-          tell(i, 'loose', true, { key, n: b.joint.n, tell: EFFECTS.loose.tell });
-        }
+    const { most, sturdy } = FX.loose, piece = loose[i].bolted.has(n) ? `part:${n}` : loose[i].pieces.has(key) ? key : null;
+    const hold = FX.loose.hold * (sturdy[sheets[i].tools.get(n)] ?? 1);
+    if (piece && f > hold && !s.off.has(piece) && !s.lost.includes(n) && s.shaking.size + s.off.size < most) {
+      const stress = (s.stress.get(piece) ?? 0) + ((f - hold) / hold) * (kind ? 1 : FX.loose.bump);
+      s.stress.set(piece, stress);
+      if (stress >= 1 && !s.shaking.has(piece)) {
+        s.shaking.set(piece, tick + EFFECTS.loose.tell);
+        tell(i, 'loose', true, { piece, n, tell: EFFECTS.loose.tell });
       }
     }
     const spot = f >= FX.unplug.force ? at() : null;
     if (spot) {
       let best = null, gap = FX.unplug.r;
       for (const port of sheets[i].ports) {
-        if (s.unplugged.includes(port.wire) || s.lost.includes(port.key)) continue;
+        if (s.unplugged.includes(port.wire) || cut(i, port.wire)) continue;
         const d = worldOf(i, port.key, port.at, a).distanceTo(spot);
         if (d < gap) { gap = d; best = port; }
       }
       if (best) {
         s.unplugged.push(best.wire);
-        powers[i].plug(builts[i].robot.wires.filter((_, k) => !s.unplugged.includes(k)));
+        replug(i);
         tell(i, 'unplug', true, { wire: best.wire, n: best.n });
       }
     }
@@ -159,21 +180,34 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
     tell(i, 'dizzy', true, { why });
   }
 
-  /** Robot i's piece `key` comes off now (its rattle is over). */
-  function comeOff(i, key) {
-    const s = state[i];
-    s.shaking.delete(key);
-    if (!bots[i].shed(key)) return;
-    s.lost.push(key);
-    // a claw that hung on it lets go of what it held
-    if (s.grip && builts[i].bodies.some(b => b.key === s.grip.palm) && lostWith(i, key, s.grip.palm)) letGo(i, 'lost');
-    tell(i, 'loose', false, { key });
+  /** True when wire k of robot i was cut: a part at either end of it came off. */
+  const cut = (i, k) => {
+    const wire = builts[i].robot.wires[k];
+    return state[i].lost.includes(wire.from) || state[i].lost.includes(wire.to);
+  };
+
+  /** Robot i's power model hears which wires still carry power: not the pulled ones, nor those to parts that came off. */
+  function replug(i) {
+    powers[i].plug(builts[i].robot.wires.filter((_, k) => !state[i].unplugged.includes(k) && !cut(i, k)));
   }
 
-  /** True when body `palm` of robot i hangs on piece `key` (or is it): it came off with it. */
-  function lostWith(i, key, palm) {
-    for (let k = palm; k; k = builts[i].bodies.find(b => b.key === k)?.parent) if (k === key) return true;
-    return false;
+  /**
+   * Robot i's piece comes off now (its rattle is over): a moving piece (a body key: its joint breaks, everything on it
+   * goes) or a bolted-on part ('part:n': its own shapes fall off). Its wires go with it, and a claw on it lets go.
+   */
+  function comeOff(i, piece) {
+    const s = state[i];
+    s.shaking.delete(piece);
+    s.off.add(piece);
+    const n = piece.startsWith('part:') ? Number(piece.slice(5)) : 0;
+    if (n ? !bots[i].drop(n) : !bots[i].shed(piece)) return;
+    const parts = n ? [n] : loose[i].pieces.get(piece);
+    s.lost.push(...parts);
+    replug(i);
+    if (s.grip && parts.includes(s.grip.n)) letGo(i, 'lost');
+    const other = state[1 - i];                             // the other robot's claw held this piece: it holds nothing now
+    if (other.grip && !n && hanging(builts[i], piece).some(b => b.key === other.grip.key)) letGo(1 - i, 'lost');
+    tell(i, 'loose', false, { piece, parts });
   }
 
   /**
@@ -233,14 +267,14 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
       if (why) letGo(i, why);
       return;
     }
-    const key = order.claw < 0 && tick - s.freeAt >= FX.grip.again && bots[i].gain(c.n) && !s.lost.some(k => lostWith(i, k, c.palm)) ? pinch(i, c) : null;
+    const key = order.claw < 0 && tick - s.freeAt >= FX.grip.again && bots[i].gain(c.n) && !s.lost.includes(c.n) ? pinch(i, c) : null;
     s.touching = key ? s.touching + 1 : 0;
     if (s.touching >= FX.grip.ticks) fasten(i, c, key);
   }
 
   /** Robot i's wheels after a step: lifted off the canvas? pushing and going nowhere (warming up)? */
   function wheels(i, order, sight) {
-    const s = state[i], wheels = driven[i].filter(d => !s.lost.includes(d.key));
+    const s = state[i], wheels = driven[i].filter(d => !s.off.has(d.key));
     // lifted: every driven wheel's bottom is off the canvas, the robot otherwise right way up and over the canvas
     const up = wheels.length > 0 && sight.up > FX.flipped.up && sight.edge > 0 && wheels.every(d => bots[i].body(d.key).translation().y - d.r > TOP + FX.lifted.gap);
     s.air = up ? s.air + 1 : 0;
@@ -291,8 +325,8 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
       }
     },
 
-    /** True when robot i's body `key` came off in this bout, or hangs on a piece that did. */
-    gone: (i, key) => state[i].lost.some(k => lostWith(i, k, key)),
+    /** True when robot i's part n came off in this bout (on its own, or with the piece it was on). */
+    gone: (i, n) => state[i].lost.includes(n),
 
     /** Robot i is whole and new again (put back in its corner): every effect on it is undone, its wires plugged back in. */
     clear(i) {

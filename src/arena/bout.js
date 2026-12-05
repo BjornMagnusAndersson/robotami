@@ -167,7 +167,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     tools[i].forEach((t, k) => {
       const seen = s.tools[k], p = worldOf(i, t.zone.key, t.zone.at);
       seen.x = p.x; seen.y = p.y; seen.z = p.z;
-      seen.live = bots[i].gain(t.n) > 0 && !effects.gone(i, t.zone.key);
+      seen.live = bots[i].gain(t.n) > 0 && !effects.gone(i, t.n);
       const near = world.projectPoint(p, true, undefined, undefined, undefined, undefined, theirs[i]);
       seen.gap = !near ? FAR : near.isInside ? 0 : Math.hypot(near.point.x - p.x, near.point.y - p.y, near.point.z - p.z);
     });
