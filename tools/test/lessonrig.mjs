@@ -25,7 +25,7 @@ import { addPart, removePart, addWire, mirrorPart, plugIn } from '../../src/work
 import { freshState } from '../../src/core/save.js';
 import { createSession } from '../../src/learn/session.js';
 import { allow } from '../../src/learn/allow.js';
-import { stageToys } from '../../src/learn/stage.js';
+import { stageToys, pacedCourse } from '../../src/learn/stage.js';
 import { createLook, standingHeight } from '../../src/learn/look.js';
 import { fromTape } from '../../src/learn/checks.js';
 import { steer } from '../../src/ui/drive.js';
@@ -38,8 +38,7 @@ const KEYS = { forward: ['up', 'down'], turn: ['left', 'right'], arm: ['armUp', 
  * Set a lesson up as the game does and begin it: { game, bench, session, lesson, said (Hannes's lines, in order),
  * steps (the step lines said, in order), done, refused (script actions the gate didn't let happen) }. his = his robot
  * (saved data; default the starter), state = a whole save to play in instead, band = the band it runs at, guess = the
- * choice he taps on the guess card (default the first) – or, for a flag, 'f' and the squares to where he puts it
- * (default 'f6').
+ * choice he taps on the guess card (default the first).
  */
 export function setUp(record, { his = starterRobot(), state = null, band = record.band, guess = null } = {}) {
   allow.set(null);
@@ -52,7 +51,7 @@ export function setUp(record, { his = starterRobot(), state = null, band = recor
     game, bench, today: () => '2026-12-04',
     say: (level, key) => out.said.push(key),
     onStep: lesson => {
-      if (lesson.phase === 'guess') lesson.choose(guess ?? (lesson.record.predict.flag ? 'f6' : lesson.record.predict.choose[0]));
+      if (lesson.phase === 'guess') lesson.choose(guess ?? lesson.record.predict.choose[0]);
       else { out.steps.push(lesson.step.say); lesson.tellStep(); }
     },
     onDone: result => { out.done = result; },
@@ -63,7 +62,7 @@ export function setUp(record, { his = starterRobot(), state = null, band = recor
 }
 
 /**
- * A visit to the test hall with the robot on the workbench, the lesson watching: { w, bot, limbs, grab, toys, staged,
+ * A visit to the test hall with the robot on the workbench, the lesson watching: { w, bot, limbs, grab, toys, staged, course,
  * look, step(held), run(seconds, held), reset(), leave() }. held: the hold buttons a child has a finger on ({ armDown:
  * 1 } …); only the awake ones count.
  */
@@ -83,10 +82,13 @@ export async function hallVisit(setup) {
   const scale = tools.scale ? addScale(w, LAYOUT.scale) : null;
   const spawn = table ? tableSpot(built, LAYOUT.table) : scale ? scaleSpot(built, LAYOUT.scale)
     : { pos: clearSpot(built, { ...start, pos: [start.pos[0], 0.05, start.pos[2]], area: LAYOUT.spawn.area }, LAYOUT.statics), yaw: start.yaw };
+  // a paced finish line (the stopwatch's lesson): laid where this robot needs the try's seconds, as the game lays it
+  const course = await pacedCourse(watch, built, spawn) ?? LAYOUT.finish;
+  watch?.course(course === LAYOUT.finish ? null : course);
   const bot = addRobot(w, built, spawn);
   const limbs = createLimbs(bot, built, STEP);
   const toys = addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
-  if (watch?.tools.clock) w.addStatics(LAYOUT.finish.statics);
+  if (watch?.tools.clock) w.addStatics(course.statics);
   const staged = watch ? stageToys(watch.toys, built, spawn, LAYOUT.toys, standingHeight) : [];
   toys.tidy(staged);
   const grab = createGrab(w, bot, built, limbs, toys.list);
@@ -118,7 +120,7 @@ export async function hallVisit(setup) {
     watch?.see(look.read(tick));
   }
   return {
-    w, bot, limbs, grab, toys, staged, look, step, table, tower, scale,
+    w, bot, limbs, grab, toys, staged, look, step, table, tower, scale, course,
     /** The world the gravity switch is on now. */
     get planet() { return planet; },
     /** A tap on a planet of the gravity switch (only while it is awake): the world pulls like it from the next step on. */

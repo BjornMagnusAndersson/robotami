@@ -23,6 +23,7 @@
      { check: 'travelled', min, level }              the tape measured a drive of at least `min` squares from the start
                                                      (level: the robot never leaned more than `level`° on the way)
      { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
+                                                     (the visit's own line when the hall laid one: `here.finish`)
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
      { check: 'knocked', kind, min, touch, near, strict }
                                                      toys of `kind` were knocked over (at least `min`) and everything
@@ -333,20 +334,21 @@ Object.assign(CHECKS, {
   },
 
   /**
-   * The stopwatch timed a drive: it started as the robot moved off and stopped as its front crossed the hall's finish
-   * line (LAYOUT.finish) – result = the whole seconds it shows (shownSeconds).
+   * The stopwatch timed a drive: it started as the robot moved off and stopped as its front crossed the finish line –
+   * the one the hall laid for this visit (`here.finish`, a paced line: src/sim/measure.js paceLine), else the hall's
+   * own (LAYOUT.finish) – result = the whole seconds it shows (shownSeconds).
    */
-  timed: () => {
-    const watch = createStopwatch(LAYOUT.finish);
-    let done = false, result = 0;
+  timed: (_, here) => {
+    let watch = null, done = false, result = 0;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return result; },
-      /** A new visit: the stopwatch waits for it to move off. */
-      visit() { if (!done) watch.reset(); },
+      /** A new visit: the stopwatch waits for it to move off (at the line the hall lays for it). */
+      visit() { if (!done) watch = null; },
       /** Done on the step it stops at the line. */
       see(look) {
+        watch ??= createStopwatch(here.finish ?? LAYOUT.finish);
         if (done || watch.see(look) !== 'stop') return;
         done = true;
         result = shownSeconds(watch.seconds(look.tick));
@@ -517,11 +519,13 @@ Object.assign(CHECKS, {
 export const startsAfresh = spec => spec.check === 'restarted';
 
 /**
- * Make the check a step's `done` describes (see the top).
+ * Make the check a step's `done` describes (see the top). here = what the hall laid out for this visit ({ finish: a
+ * paced finish line, or null }), shared with the lesson (src/learn/engine.js course) – read as it is when needed.
  * @param {{ check: string } & Record<string, any>} spec
+ * @param {{ finish: any }} [here]
  * @returns {Check}
  */
-export function makeCheck(spec) {
+export function makeCheck(spec, here = { finish: null }) {
   if (!Object.hasOwn(CHECKS, spec.check)) throw new Error(`no check called ${spec.check}`);
-  return CHECKS[spec.check](spec);
+  return CHECKS[spec.check](spec, here);
 }

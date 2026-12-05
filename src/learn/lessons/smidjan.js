@@ -20,13 +20,16 @@
        (src/learn/stage.js stageToys), tools (the measuring tools set
        out: tape, clock, table – the tilt table, the robot starts on
        it), start (where the robot starts instead of the pad: a place
-       of the hall with its own start – 'lane', 'finish') },
-     predict: { choose: [ids], answer?, ranges?, pictures?, result } – a
+       of the hall with its own start – 'lane', 'finish'), finish (the
+       stopwatch's line laid where his robot needs one of these many
+       seconds, picked each try: [1, 2, 3]) },
+     predict: { choose: [ids], flag?, answer?, ranges?, pictures?, result } – a
        one-tap guess (never wrong), asked at the start of the step
        marked `guess`; result: how what happened is told for the
        notebook (src/learn/engine.js RESULTS); ranges: which measured
        results each choice stands for; pictures: what a numbered choice
-       ('n3') shows three of,
+       ('n3') shows three of; flag: the choices are flags on the floor
+       ('f6': 6 squares ahead), the one he taps planted there,
      steps: the guided path (D-101), in order – each { say (its line:
        T.lessons[id].steps[say], else the shared T.lessons.steps[say]),
        place ('build' | 'wires' | 'hall': the game goes there by

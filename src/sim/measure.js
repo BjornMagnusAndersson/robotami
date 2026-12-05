@@ -24,9 +24,17 @@
      within the line's ends). A robot that stands still for
      MEASURE.giveUp steps before reaching the line puts it back to
      waiting (the next move off starts it again from 0).
+   - A paced finish line (Skeiðklukka's lesson): before he drives,
+     the game test-drives his robot once on a bare floor of its own
+     (trialRun – the real physics and power model, full ahead, as the
+     arrow button drives it) and lays the line where that run's
+     stopwatch would show 1, 2 or 3 seconds (paceLine) – a slow or
+     heavy robot gets a nearer line. Which of them is the game's
+     seeded pick for the try; only lines that fit in the hall.
    --------------------------------------------------------------- */
-import { robotBox } from './robot.js';
-import { STEP } from './world.js';
+import { robotBox, addRobot } from './robot.js';
+import { STEP, createWorld } from './world.js';
+import { createPower } from './power.js';
 
 export const SQUARE = 2;                 // units in a square (reitur) of the hall's floor
 export const MEASURE = {
@@ -52,6 +60,21 @@ export function frontOf(built) {
  * @param {number} seconds
  */
 export const shownSeconds = seconds => (seconds > 0 ? Math.max(1, Math.round(seconds)) : 0);
+
+/**
+ * Where the front of a robot is over the floor (its nose's middle): `ahead` units in front of its main body `body`
+ * (a physics body), written into `out` ({ x, z }) and returned.
+ * @param {any} body
+ * @param {number} ahead
+ * @param {{ x: number, z: number }} out
+ */
+export function frontOn(body, ahead, out) {
+  const r = body.rotation(), t = body.translation();
+  const ax = 2 * (r.x * r.z + r.w * r.y), az = 1 - 2 * (r.x * r.x + r.y * r.y), flat = Math.hypot(ax, az) || 1;   // its +Z (ahead) over the floor
+  out.x = t.x + ahead * ax / flat;
+  out.z = t.z + ahead * az / flat;
+  return out;
+}
 
 /** The distance between two floor spots { x, z }. */
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -158,4 +181,56 @@ export function createStopwatch(line) {
     /** The seconds it shows at step `tick`. @param {number} tick */
     seconds(tick) { return this.steps(tick) * STEP; },
   };
+}
+
+const TRIAL = { settle: 60, steps: 4 * 60 };     // a trial run: the robot settles this many steps, then drives this many from moving off
+
+/**
+ * Test-drive robot `built` once, full ahead, on a bare floor in a physics world of its own (the real physics and power
+ * model, as the arrow button drives it in the hall): returns how far its front has come along the way it faced –
+ * ahead[i] = units, i physics steps after it moved off (MEASURE.start from where it stood: the step the stopwatch
+ * starts on) – or null when it never moved off (no wheels, no power).
+ * @param {Built} built
+ * @returns {Promise<number[] | null>}
+ */
+export async function trialRun(built) {
+  const w = await createWorld();
+  try {
+    w.addFloor(400, 400);
+    const bot = addRobot(w, built, { pos: [0, 0.05, 0], yaw: 0 }), power = createPower(built.robot), { ahead } = frontOf(built);
+    bot.power(power.gains);
+    const at = { x: 0, z: 0 }, run = [];
+    /** One physics step with the arrow forward held (or not), the power model following what the parts do. */
+    const step = go => {
+      bot.drive(go ? 1 : 0, 0, false);
+      if (power.step(bot.work)) bot.power(power.gains);
+      w.step();
+    };
+    for (let i = 0; i < TRIAL.settle; i++) step(false);
+    const from = { ...frontOn(bot.main, ahead, at) };
+    for (let i = 0; i < TRIAL.steps * 2 && run.length < TRIAL.steps; i++) {
+      step(true);
+      frontOn(bot.main, ahead, at);
+      if (run.length || apart(at, from) > MEASURE.start) run.push(at.z - from.z);   // (it faced +Z)
+    }
+    return run.length ? run : null;
+  } finally {
+    w.dispose();
+  }
+}
+
+/**
+ * Where to lay a paced finish line for one try: `run` = a trial run (trialRun), `choices` = the seconds it may take
+ * ([1, 2, 3]), `pick` = the try's seeded pick (0 … 1), `room` = how far ahead of the robot's front the line may lie at
+ * most (units). The lines that fit (at least `near` units ahead, at most `room`) are the choices; the pick takes one.
+ * Returns { seconds, ahead – units ahead of the robot's front at the start } or null (none fits: the line stays put).
+ * @param {number[] | null} run
+ * @param {number[]} choices
+ * @param {number} pick
+ * @param {{ near: number, room: number }} fits
+ */
+export function paceLine(run, choices, pick, { near, room }) {
+  const lines = (run ? choices : []).map(seconds => ({ seconds, ahead: run[Math.round(seconds / STEP)] }))
+    .filter(l => l.ahead !== undefined && l.ahead >= near && l.ahead <= room);
+  return lines.length ? lines[Math.min(lines.length - 1, Math.floor(pick * lines.length))] : null;
 }

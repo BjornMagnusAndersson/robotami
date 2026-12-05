@@ -23,7 +23,9 @@
      happened). A tap on Hannes says the step again.
    - The guess card (one tap, two or three big pictures) comes at the
      start of the step it belongs to; nothing else is awake until he
-     has guessed.
+     has guessed. A flag's card (Málbandið): the flag he taps drops
+     onto the floor of the hall that far ahead, and once it stands the
+     step opens.
    - The lesson bar (top right where Námskort was): Hætta – the one way
      out while it runs: the lesson ends, his own robot is back, he is
      in the workshop with everything open again; nothing is lost and
@@ -128,15 +130,16 @@ const ANIMS = {
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
  * screen also points at a part: pointAtPart(n)); here(): where he is ('shop' or 'hall'); go(name, whileCovered): go
  * to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
- * askFlag(done): in the test hall, he puts the flag on the floor (src/scenes/measure.js) – done(squares); hallSpot(name,
- * out): the screen spot of a thing in the test hall ('finish', 'flag') written into out, or null.
+ * plantFlag(squares, landed): in the test hall, the flag he picked drops onto the floor that many squares ahead of the
+ * robot (src/scenes/measure.js plant) – landed() once it stands; hallSpot(name, out): the screen spot of a thing in the
+ * test hall ('finish', 'flag') written into out, or null.
  * Returns { active, hall(), kit(), measuring(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
- *   cover: (name: string, fn: () => void) => Promise<void>, askFlag: (done: (squares: number) => void) => void,
+ *   cover: (name: string, fn: () => void) => Promise<void>, plantFlag: (squares: number, landed: () => void) => void,
  *   hallSpot: (name: string, out: { x: number, y: number }) => ({ x: number, y: number } | null) }} options
  */
-export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, askFlag, hallSpot }) {
+export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, plantFlag, hallSpot }) {
   /** His progress in the save (read each time: an imported backup replaces the state). */
   const learning = () => game.state.learning;
   const openButton = Object.assign(document.createElement('button'), { id: 'courseOpen', innerHTML: label('course', W.map) });
@@ -335,28 +338,24 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   });
 
   /**
-   * The guess: the card – the question and a big picture button per choice (its band's words and pictures) – or, for a
-   * flag, Hannes asks and points at the flag: where he puts it on the floor is his guess ('f' and the squares to it).
+   * The guess: the card – the question and a big picture button per choice (its band's words and pictures).
    * @param {Lesson} lesson
    */
   function showGuess(lesson) {
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
-    if (predict.flag) {
-      say('tip', lesson.key('ask'), { icon: 'flag', point: '#flagTool' });
-      askFlag(squares => { if (session.lesson === lesson) lesson.choose(`f${squares}`); });
-      return;
-    }
     guessCard.innerHTML = `<h2>${W.guess}</h2><p>${text('ask')}</p><div class="l-choices">${predict.choose.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${text(`choices.${c}`)}</span></button>`).join('')}</div>`;
     guessCard.hidden = false;
   }
 
+  // a tap on a choice is his guess – a flag's first drops onto the floor, and the step opens once it stands
   guessCard.addEventListener('click', e => {
-    const choice = /** @type {HTMLElement} */ (e.target).closest('[data-choice]')?.getAttribute('data-choice');
-    if (!choice || !session.lesson) return;
+    const choice = /** @type {HTMLElement} */ (e.target).closest('[data-choice]')?.getAttribute('data-choice'), lesson = session.lesson;
+    if (!choice || !lesson || lesson.phase !== 'guess') return;
     play('blip');
     guessCard.hidden = true;
-    session.lesson.choose(choice);
+    if (lesson.record.predict.flag) plantFlag(+choice.slice(1), () => { if (session.lesson === lesson) lesson.choose(choice); });
+    else lesson.choose(choice);
   });
 
   /**
@@ -424,7 +423,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
       if (!lesson) return null;
       const { phase, line } = lesson;
       const key = lesson.key(phase === 'done' ? 'done' : phase === 'guess' ? 'ask' : `steps.${line.say}`);
-      const point = phase === 'step' ? line.point ?? null : phase === 'guess' && lesson.record.predict.flag ? '#flagTool' : null;
+      const point = phase === 'step' ? line.point ?? null : null;
       return { level: 'info', key, icon: line?.icon ?? lesson.step?.icon ?? lesson.record.icon, fresh: true, target: where(point) };
     },
   });

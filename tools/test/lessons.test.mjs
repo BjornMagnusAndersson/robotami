@@ -18,7 +18,7 @@ import { EXAMPLES, lessonRobot, toolSpot, canLift } from '../../src/learn/stage.
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
 import { allow, createAllow, fits, ALL, BUTTONS } from '../../src/learn/allow.js';
 import { guessedRight, canGuess } from '../../src/learn/engine.js';
-import { createTape, createStopwatch, shownSeconds } from '../../src/sim/measure.js';
+import { createTape, createStopwatch, shownSeconds, paceLine } from '../../src/sim/measure.js';
 import { createTiltMeter, notchOf, tableSpot, addTable, notchShown, TILT, TOP, HELD } from '../../src/sim/tilt.js';
 import { addDropTower, dropShapes, DROP } from '../../src/sim/drop.js';
 import { addScale, scaleSpot, createWeigher } from '../../src/sim/scale.js';
@@ -26,7 +26,9 @@ import { createJump } from '../../src/sim/jump.js';
 import { createWorld, PLANETS, STEP } from '../../src/sim/world.js';
 import { clearSpot } from '../../src/sim/robot.js';
 import { balanceOf } from '../../src/workshop/balance.js';
-import { LAYOUT } from '../../src/scenes/hall.js';
+import { LAYOUT, courseAt } from '../../src/scenes/hall.js';
+import { createMeasure } from '../../src/scenes/measure.js';
+import { Scene, PerspectiveCamera, Vector3 } from 'three/webgpu';
 import { freshState, upgrade } from '../../src/core/save.js';
 import { createDiary } from '../../src/core/diary.js';
 import { dayView, weekView } from '../../src/core/report.js';
@@ -36,6 +38,7 @@ import { withPaint } from '../../src/workshop/repaint.js';
 import { robotFacts } from '../../src/workshop/facts.js';
 import { steer } from '../../src/ui/drive.js';
 import { randomRobot } from '../fuzz.mjs';
+import { BUILDS, POWER_BUILDS } from '../builds.mjs';
 import { setUp, hallVisit, play } from './lessonrig.mjs';
 import { choicePicture, resultPicture, tallyPicture } from '../../src/ui/guesses.js';
 import { pageHtml } from '../../src/ui/notebook.js';
@@ -380,17 +383,27 @@ const frontNow = s => ({ x: s.hall.look.look.fx, z: s.hall.look.look.fz });
 const squaresBetween = (a, b) => Math.floor(Math.hypot(a.x - b.x, a.z - b.z) / 2);
 
 test('chapter 0, the tape: a drive is measured from where the front stood to where it stopped; the flag guess goes with it', async () => {
-  // a drive measured: he stands a moment, drives at the pins and lets go
-  const tape = setUp(L('c0-tape'), { guess: 'f7' });
+  // a drive measured: on the stopwatch's course (a clear run), he picked the middle flag, drives at it and lets go
+  const tape = setUp(L('c0-tape'), { guess: 'f6' });
   await play(tape, [['drive', 0, 0, 0.2]]);
   const start = frontNow(tape);
-  await play(tape, [['drive', 1, 0, 1.2], ['drive', 0, 0, 3]]);
+  assert.ok(Math.abs(start.x - LAYOUT.finish.start.pos[0]) < 0.5, 'it starts on the course, not the pad (the pins aren\'t in the way)');
+  await play(tape, [['drive', 1, 0, 0.8], ['drive', 0, 0, 3]]);
   assert.ok(tape.done, 'measured once it stood still');
   assert.equal(tape.done.result, squaresBetween(start, frontNow(tape)), 'the tape counts the whole squares from the start to where it stopped');
-  assert.ok(tape.done.result >= 5 && tape.done.result <= 8, `to the pins: ${tape.done.result} squares`);
-  assert.equal(tape.lesson.guessed, Math.abs(7 - tape.done.result) <= 1, 'a flag a square off still counts as a good guess');
-  assert.deepEqual(tape.game.state.learning.pages.at(-1), { l: 'c0-tape', d: '2026-12-04', g: 'f7', r: tape.done.result }, 'the notebook keeps the flag beside the tape');
+  assert.ok(tape.done.result >= 4 && tape.done.result <= 8, `about the middle flag: ${tape.done.result} squares`);
+  assert.equal(tape.lesson.guessed, Math.abs(6 - tape.done.result) <= 1, 'a flag a square off still counts as a good guess');
+  assert.deepEqual(tape.game.state.learning.pages.at(-1), { l: 'c0-tape', d: '2026-12-04', g: 'f6', r: tape.done.result }, 'the notebook keeps the flag beside the tape');
   tape.hall.leave();
+
+  // the far flag (12 squares): a child holding the arrow, letting go, then a nudge more – no wall, pin or crate on the way
+  const far = setUp(L('c0-tape'), { guess: 'f12' });
+  await play(far, [['drive', 0, 0, 0.2]]);
+  const farFrom = frontNow(far);
+  await play(far, [['drive', 1, 0, 1.6], ['drive', 0, 0, 0.4], ['drive', 1, 0, 0.3], ['drive', 0, 0, 3]]);
+  assert.ok(far.done && far.done.result >= 10 && far.done.result <= 14, `near the far flag: ${far.done?.result} squares`);
+  assert.equal(far.done.result, squaresBetween(farFrom, frontNow(far)));
+  far.hall.leave();
 
   // a nudge (less than 2 squares) is measured but doesn't end it: the next stop measures again from the start
   const nudge = setUp(L('c0-tape'));
@@ -412,15 +425,15 @@ test('chapter 0, the tape: a drive is measured from where the front stood to whe
   assert.equal(wobbly.done.result, squaresBetween(from, frontNow(wobbly)), 'measured where it finally stood still');
   wobbly.hall.leave();
 
-  // a restart: half way he presses "start again" – the tape starts over on the pad
+  // a restart: half way he presses "start again" – the tape starts over at the start
   const again = setUp(L('c0-tape'));
   await play(again, [['drive', 0, 0, 0.2]]);
   const home = frontNow(again);
-  await play(again, [['drive', 1, 0, 0.9], ['reset'], ['drive', 0, 0, 0.5]]);
-  assert.ok(Math.hypot(frontNow(again).x - home.x, frontNow(again).z - home.z) < 0.5, 'back on the pad');
+  await play(again, [['drive', 1, 0, 1.2], ['reset'], ['drive', 0, 0, 0.5]]);
+  assert.ok(Math.hypot(frontNow(again).x - home.x, frontNow(again).z - home.z) < 0.5, 'back at the start');
   assert.equal(again.done, null);
   await play(again, [['drive', 1, 0, 0.6], ['drive', 0, 0, 3]]);
-  assert.equal(again.done.result, squaresBetween(home, frontNow(again)), 'measured from the pad after the restart');
+  assert.equal(again.done.result, squaresBetween(home, frontNow(again)), 'measured from the start after the restart');
   assert.ok(again.done.result < tape.done.result, 'the short drive after the restart, not the long one before it');
   again.hall.leave();
 
@@ -435,43 +448,93 @@ test('chapter 0, the tape: a drive is measured from where the front stood to whe
   assert.deepEqual(twice[0], twice[1]);
 });
 
-test('chapter 0, the stopwatch: on its own course it starts as the robot moves off and stops by itself at the finish line', async () => {
-  const clock = setUp(L('c0-clock'), { guess: 'n3' });
-  await play(clock, [['drive', 0, 0, 0.2]]);
-  const start = frontNow(clock);
-  assert.ok(Math.abs(start.x - LAYOUT.finish.start.pos[0]) < 0.5 && start.z > LAYOUT.finish.z + 20,
-    `the robot starts on the course, the line 20 units and more ahead (${start.x.toFixed(1)}, ${start.z.toFixed(1)})`);
-  await play(clock);
-  assert.equal(clock.done.result, 2, 'full speed to the line: about two seconds (long enough to watch)');
-  assert.equal(clock.lesson.guessed, true, 'his guess (3 seconds: 2 to 5) matched');
-  assert.ok(clock.hall.look.look.fz <= LAYOUT.finish.z + 0.3, 'stopped as its front reached the line');
-  clock.hall.leave();
+/**
+ * A stopwatch lesson set up with his robot `make()` after he has finished it `t` times (each try its own pick), its line
+ * laid for `seconds` only when given (as if the pick fell on it).
+ */
+function clockTry(make, { t = 0, seconds = null, guess = 'n2', band = 1 } = {}) {
+  const state = { ...freshState(), robots: [make()] };
+  state.learning.lessons['c0-clock'] = { t, d: '2026-12-01' };
+  const s = setUp(L('c0-clock'), { his: make(), state, guess, band });
+  if (seconds) {
+    const hall = s.session.hall;
+    s.session.hall = () => ({ ...hall(), finish: { seconds: [seconds], pick: 0 } });
+  }
+  return s;
+}
 
-  // he stops short of the line for 2 seconds, then drives on: the clock kept running
-  const pause = setUp(L('c0-clock'), { guess: 'n3' });
+test('chapter 0, the stopwatch: the line lies where his robot needs 1, 2 or 3 seconds, picked anew each try; it times the drive to it', async () => {
+  // try after try: a line his starter reaches at full speed in the line's own whole seconds – not always the same
+  const answers = new Set();
+  for (let t = 0; t < 6; t++) {
+    const clock = clockTry(starterRobot, { t });
+    await play(clock, [['drive', 0, 0, 0.2]]);
+    const start = frontNow(clock), line = clock.hall.course;
+    assert.ok(line.seconds && Math.abs(start.x - LAYOUT.finish.start.pos[0]) < 0.5, `try ${t}: a paced line, the robot on the course`);
+    await play(clock, [['drive', 1, 0, 4]]);
+    assert.equal(clock.done?.result, line.seconds, `try ${t}: a line laid for ${line.seconds} s takes ${line.seconds} s`);
+    assert.ok(clock.hall.look.look.fz <= line.z + 0.3, 'stopped as its front reached the line');
+    assert.equal(clock.lesson.guessed, line.seconds === 2, 'his guess (2 seconds) matched only a 2-second line');
+    answers.add(line.seconds);
+    clock.hall.leave();
+  }
+  assert.ok(answers.size >= 2, `the answer varies from try to try (${[...answers]})`);
+  const same = [clockTry(starterRobot, { t: 3 }), clockTry(starterRobot, { t: 3 })];
+  for (const s of same) await play(s, [['drive', 0, 0, 0.1]]);
+  assert.equal(same[0].hall.course.z, same[1].hall.course.z, 'the same try lays the same line (seeded, never the clock)');
+  for (const s of same) s.hall.leave();
+
+  // the 2-second line: he stops short of it for 2 seconds, then drives on – the clock kept running
+  const pause = clockTry(starterRobot, { seconds: 2 });
   await play(pause, [['drive', 1, 0, 0.5], ['drive', 0, 0, 2], ['drive', 1, 0, 3]]);
-  assert.equal(pause.done.result, 4, 'the pause is counted');
-  assert.equal(pause.lesson.guessed, true);
+  assert.ok(pause.done.result >= 4, `the pause is counted (${pause.done.result} s)`);
   pause.hall.leave();
 
   // he stands short of it longer (3 s and more): the clock waits again and times the next go from where it stood
-  const wait = setUp(L('c0-clock'));
+  const wait = clockTry(starterRobot, { seconds: 2 });
   await play(wait, [['drive', 1, 0, 0.5], ['drive', 0, 0, 4], ['drive', 1, 0, 3]]);
-  assert.equal(wait.done.result, 1, 'timed from the second go');
+  assert.ok(wait.done.result <= 2, `timed from the second go, not from the first (${wait.done.result} s)`);
   wait.hall.leave();
 
   // a restart half way: the robot is back at the course's start and the clock starts again from 0
-  const again = setUp(L('c0-clock'));
+  const again = clockTry(starterRobot, { seconds: 2 });
+  await play(again, [['drive', 0, 0, 0.2]]);
+  const home = frontNow(again);
   await play(again, [['drive', 1, 0, 0.8], ['reset'], ['drive', 0, 0, 1]]);
-  assert.ok(Math.hypot(frontNow(again).x - start.x, frontNow(again).z - start.z) < 0.5, 'back at the course start');
+  assert.ok(Math.hypot(frontNow(again).x - home.x, frontNow(again).z - home.z) < 0.5, 'back at the course start');
   await play(again, [['drive', 1, 0, 3]]);
-  assert.equal(again.done.result, 2);
+  assert.equal(again.done.result, 2, 'the line stays where it was for the try');
   again.hall.leave();
 
   assert.deepEqual(atBand(L('c0-clock'), 1).stage.tools, { clock: 'ring' }, 'band 1: a circle that fills');
   assert.deepEqual(atBand(L('c0-clock'), 2).stage.tools, { clock: 'seconds' }, 'band 2: whole seconds');
   const s = setUp(L('c0-clock'), { band: 2 });
-  assert.deepEqual(s.session.hall().tools, { clock: 'seconds' }, 'the hall is told which tools to set out');
+  const watch = s.session.hall();
+  assert.deepEqual([watch.tools, watch.finish.seconds], [{ clock: 'seconds' }, [1, 2, 3]], 'the hall is told which tools to set out and the paced line');
+  assert.ok(watch.finish.pick >= 0 && watch.finish.pick < 1);
+});
+
+test('the paced line fits typical robots: full ahead, each line laid for 1, 2 or 3 s shows that many seconds (a table)', async () => {
+  const robots = { starter: starterRobot, ...Object.fromEntries(['plateCar', 'car4', 'boxCar', 'bigWheelCar', 'armBoxCar', 'monsterCar', 'mowerCar', 'octopus', 'steadyCar'].map(k => [k, BUILDS[k]])),
+    hungryCar: POWER_BUILDS.hungryCar, solarCar: POWER_BUILDS.solarCar, twoBoxCar: POWER_BUILDS.twoBoxCar };
+  const table = [];
+  for (const [name, make] of Object.entries(robots)) {
+    const row = [name.padEnd(12)];
+    for (const seconds of [1, 2, 3]) {
+      const s = clockTry(make, { seconds });
+      await play(s, [['drive', 1, 0, 5]]);
+      const line = s.hall.course;
+      s.hall.leave();
+      if (!line.seconds) { row.push(`${seconds} s: -`.padEnd(22)); continue; }   // (no room in the hall for this one)
+      const ahead = LAYOUT.finish.start.pos[2] - line.z;
+      row.push(`${seconds} s: ${ahead.toFixed(1)} u → ${s.done?.result} s`.padEnd(22));
+      assert.equal(s.done?.result, seconds, `${name}: a ${seconds}-second line (${ahead.toFixed(1)} units)`);
+    }
+    table.push(row.join(' '));
+  }
+  console.log(`  paced lines (units from where the robot starts → what the stopwatch showed):\n  ${table.join('\n  ')}`);
+  assert.ok(table.every(r => r.includes('1 s: ') && !r.includes('1 s: -')), 'every typical robot gets at least the 1-second line');
+  assert.ok(table.filter(r => !r.includes('2 s: -')).length >= 10, 'most get the 2-second line');
 });
 
 test('chapter 0: standing still or moving only the arm measures nothing; the pins are counted when they settle', async () => {
@@ -534,11 +597,43 @@ test('the measuring tools on their own: the tape, the stopwatch, the flag guess'
   assert.equal(shownSeconds(0), 0);
   assert.deepEqual([0.4, 0.85, 1.4, 1.6, 2.49].map(shownSeconds), [1, 1, 1, 2, 2], 'whole seconds, the nearest (a begun one is at least 1)');
 
-  // the flag: a guess of squares, good when it is at most one square off
+  // the flag: a guess of squares (near, middle, far on the card), good when it is at most one square off
   const record = L('c0-tape');
-  assert.ok(canGuess(record.predict, 'f7') && canGuess(record.predict, 'f12') && !canGuess(record.predict, 'n6') && !canGuess(record.predict, 'fx'));
+  assert.ok(canGuess(record.predict, 'f6') && canGuess(record.predict, 'f12') && !canGuess(record.predict, 'f7') && !canGuess(record.predict, 'n6'));
   assert.deepEqual([4, 5, 6, 7, 8].map(r => guessedRight(record, 'f6', r)), [false, true, true, true, false]);
+
+  // the paced line: of the lines that fit (near enough to start, room enough in the hall), the try's pick takes one
+  const trial = Array.from({ length: 240 }, (_, i) => i * 0.2);        // 12 units a second
+  const fits = { near: 4, room: 30 };
+  assert.deepEqual([0, 0.4, 0.99].map(pick => paceLine(trial, [1, 2, 3], pick, fits).seconds), [1, 1, 2], '3 s (36 units) has no room: 1 or 2');
+  assert.equal(paceLine(trial, [1, 2, 3], 0, fits).ahead, 12);
+  assert.equal(paceLine(trial.map(u => u / 4), [1, 2, 3], 0, fits).seconds, 2, "a slow robot's 1-second line would be under its nose: 2 or 3");
+  assert.equal(paceLine(null, [1, 2, 3], 0.5, fits), null, "a robot that never moved off: the hall's own line");
   assert.ok(!canGuess(L('c0-clock').predict, 'f3'), 'a card guess takes only its choices');
+});
+
+test("the flag drops at the distance on his card, ahead of the robot's front; the stopwatch's line and Hannes's pointer move with the course", () => {
+  const ui = /** @type {any} */ (new Proxy({}, { get: () => () => {} }));
+  const camera = new PerspectiveCamera(40, 1.4, 0.3, 200);
+  camera.position.set(-6, 25, 40);
+  const tools = createMeasure({ hall: { ...LAYOUT, scene: new Scene() }, built: buildRobot(starterRobot(), () => {}), camera, ui, toScreen: () => null, calm: () => true,
+    tower: () => null, onHeld: () => {} });
+  const at = new Vector3();
+  for (const squares of [3, 6, 12]) {
+    tools.set({ tape: true }, true);
+    tools.see(/** @type {any} */ ({ tick: 1, fx: -6, fz: 10 }));      // the robot's front at the course's start
+    let landed = 0;
+    tools.plant(squares, Math.PI, () => landed++);
+    assert.equal(landed, 0, 'it falls first');
+    tools.frame(1 / 60, 2);
+    const flag = tools.spot('flag', at);
+    assert.ok(landed === 1 && Math.abs(flag.x + 6) < 1e-9 && Math.abs(flag.z - (10 - squares * 2)) < 1e-9, `${squares} squares ahead: down at z ${flag.z}, then the lesson goes on`);
+  }
+  tools.set({ clock: 'ring' }, true, courseAt(-5));
+  assert.equal(tools.spot('finish', at).z, -5, 'Hannes points at the line where the course has it');
+  tools.set({ clock: 'ring' }, false);
+  assert.equal(tools.spot('finish', at).z, LAYOUT.finish.z, "free play: the hall's own line");
+  tools.dispose();
 });
 
 /** Play a lesson at `band` with `script` (its guess `guess`); the visit is left. Returns the set-up (done, said, …). */
