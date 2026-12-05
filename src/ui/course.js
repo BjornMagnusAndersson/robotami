@@ -151,6 +151,15 @@ const ANIMS = {
     <path class="${i % 2 ? 'gold' : ''}" d="${i % 2 ? `M${24 + i * 46} 66v-8q0-6 6-6h8M${34 + i * 46} 48l4 4-4 4` : `M${38 + i * 46} 66v-8q0-6-6-6h-8M${28 + i * 46} 48l-4 4 4 4`}"/></g>`).join('')}`,
   // the plan (dashed) goes up and turns to the star; the gold trail follows it – and runs on past the star into the
   // crates, right where the wrong number is
+  // chapter 9's: a battery's two wires – gold pulses run to the arm (it swings) and stop at the pulled-out plug on the
+  // wheel's wire (the wheel stays still)
+  path: '<rect x="14" y="44" width="46" height="30" rx="6"/><path class="f" d="M40 50l-8 9h6l-3 8 9-10h-6Z"/><path class="w-wire" d="M60 52C96 52 110 34 140 34"/><path class="w-run gold" d="M60 52C96 52 110 34 140 34"/><circle cx="156" cy="30" r="12"/><g class="w-turn"><rect class="gold" x="152" y="2" width="8" height="28" rx="3"/></g><path class="w-wire" d="M60 66C80 66 88 84 98 88"/><rect class="gold" x="98" y="82" width="12" height="12" rx="2"/><path class="w-wire" d="M118 92C126 94 132 96 140 96"/><circle class="f" cx="156" cy="96" r="14"/>',
+  // a lightning battery's pulses race along its wire into a wheel that glows hotter and hotter – steam puffs off it
+  hot: '<rect x="14" y="44" width="46" height="30" rx="6"/><path class="gold f" d="M42 47l-12 13h8l-4 10 13-14h-8Z"/><path class="w-wire" d="M60 59C96 59 110 80 136 80"/><path class="w-run gold" d="M60 59C96 59 110 80 136 80"/><circle class="w-heat gold f" cx="156" cy="80" r="16"/><path class="w-steam gold" d="M146 54c-4-4 4-7 0-11M156 54c-4-4 4-7 0-11M166 54c-4-4 4-7 0-11"/>',
+  // one battery's meter fills a segment per part that drinks from it – the sixth runs past the dashed line: too many
+  share: `<rect x="10" y="40" width="40" height="28" rx="6"/><path class="f" d="M34 45l-8 8h6l-3 7 8-9h-6Z"/>${[0, 1, 2, 3, 4, 5].map(i => `<rect class="w-sq w-p${i}${i === 5 ? ' gold' : ''}" x="${60 + i * 22}" y="44" width="18" height="22" rx="3"/>`).join('')}<path class="gold dash" d="M168 32v46"/><path d="M60 96h102"/>`,
+  // the sun's rays fall on a solar panel and gold pulses run from it along the wire to a wheel
+  sun: '<circle class="gold f" cx="30" cy="28" r="11"/><path class="gold w-ray" d="M30 6v6M30 44v6M8 28h6M46 28h6M14 12l4 4M42 40l4 4M14 44l4-4M42 16l4-4"/><path class="gold dash w-ray" d="M42 42L66 60M50 36L84 56"/><rect x="60" y="60" width="44" height="10" rx="2" transform="rotate(-12 82 65)"/><path d="M82 70v14"/><path class="w-wire" d="M104 74C130 74 140 94 158 94"/><path class="w-run gold" d="M104 74C130 74 140 94 158 94"/><circle class="f" cx="174" cy="94" r="14"/>',
   bug: '<path class="dash" d="M60 104V44H120"/><path class="gold f" d="M120 32l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/><path class="gold thick w-trail" d="M60 104V44H160"/><rect x="164" y="24" width="28" height="28" rx="3"/><rect x="164" y="56" width="28" height="28" rx="3"/><path class="gold w-bang" d="M150 30l8 8M158 30l-8 8"/>',
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
@@ -447,7 +456,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {
       const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
-      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.brake);
+      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.brake || tools.shade);
     },
     /**
      * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one

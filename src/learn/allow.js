@@ -7,7 +7,11 @@
    to show:
      parts    the part ids the tray shows (src/ui/build.js)
      sockets  'n:socket' – the free sockets that glow and take a part
-     remove   part numbers whose round menu offers "Taka af"
+     remove   part numbers whose round menu offers "Taka af" (and that
+              a part of their kind may be dropped on: it takes their place)
+     swap     part numbers a part of their kind may be dropped on – it
+              takes their place (swapPart in src/workshop/edit.js) – while
+              "Taka af" stays asleep
      mirror   part numbers whose round menu offers "Spegla"
      turn     part numbers whose round menu offers "Snúa"
      info     part numbers whose round menu offers "Upplýsingar"
@@ -51,14 +55,15 @@ export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', '
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,
- *   turn: number[] | null, info: number[] | null, wires: string[] | null, unplug: boolean, blocks: string[] | null, buttons: string[] | null }} Allowed
+ *   turn: number[] | null, info: number[] | null, swap: number[] | null, wires: string[] | null, unplug: boolean, blocks: string[] | null,
+ *   buttons: string[] | null }} Allowed
  */
 
 /** Free play: everything is allowed. @type {Allowed} */
-export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, wires: null, unplug: true, blocks: null, buttons: null });
+export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, swap: null, wires: null, unplug: true, blocks: null, buttons: null });
 
 /** Nothing is allowed (what a lesson step starts from). @type {Allowed} */
-export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], wires: [], unplug: false, blocks: [], buttons: [] });
+export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], swap: [], wires: [], unplug: false, blocks: [], buttons: [] });
 
 /** A step's description – only what it names, the rest asleep. @param {Partial<Allowed>} step @returns {Allowed} */
 export const only = step => ({ ...NONE, ...step });
@@ -76,7 +81,7 @@ const bare = p => JSON.stringify({ ...p, turn: 0, paint: null });
  * True when the change of a robot from `before` to `after` (saved data) is allowed by `a`: every part put on is
  * allowed on its socket (or is the mirror twin of a part `a` lets him mirror), every part taken off may be (or goes
  * with the part it sits on, which may: Taka af takes what is on a part with it), a part
- * swapped for another (swapPart in edit.js) only where the old one may come off and the new one is allowed, a turn
+ * swapped for another (swapPart in edit.js) only where the old one may be swapped (or come off) and the new one is allowed, a turn
  * or new paint only where they are awake, every new wire is allowed, a wire pulled out only with unplug (one that goes
  * with a part taken off isn't pulled out) – and nothing else changes unless every part is allowed (free play).
  * @param {Allowed} a
@@ -101,7 +106,7 @@ export function fits(a, before, after) {
     if (!old) { if (!((has(a.parts, p.part) && has(a.sockets, seat(p))) || twin(p))) return false; continue; }
     if (old === p) continue;
     if (p.part !== old.part) {          // a swap: in its place, as it was turned, with new paint if it likes
-      if (!(has(a.parts, p.part) && has(a.remove, p.n)) || seat(p) !== seat(old) || p.turn !== old.turn) return false;
+      if (!(has(a.parts, p.part) && (has(a.swap, p.n) || has(a.remove, p.n))) || seat(p) !== seat(old) || p.turn !== old.turn) return false;
       continue;
     }
     if (a.parts !== null && bare(p) !== bare(old)) return false;
@@ -143,6 +148,8 @@ export function createAllow() {
     socket: (n, socket) => has(now.sockets, `${n}:${socket}`),
     /** True when the round menu on part n may offer `what` ('turn' | 'mirror' | 'remove' | 'info'). @param {'turn' | 'mirror' | 'remove' | 'info'} what @param {number} n */
     act: (what, n) => has(now[what], n),
+    /** True when a part of its kind may be dropped on part n, taking its place (swap – or it may come off). @param {number} n */
+    swap: n => has(now.swap, n) || has(now.remove, n),
     /** True when a tap on part n may open its round menu (it offers something). @param {number} n */
     tap: n => ['turn', 'mirror', 'remove', 'info'].some(what => has(now[what], n)),
     /** True when a wire from part `from` to part `to` may be laid. @param {number} from @param {number} to */

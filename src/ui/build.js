@@ -285,7 +285,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
    */
   function showRings(id) {
     const free = whyNot(bench.robot, [id]) ? [] : socketSpots(bench.robot, bench.built).filter(s => allow.socket(s.n, s.socket));
-    const swaps = swapSpots(bench.robot, bench.built, id).filter(s => allow.act('remove', s.swap));
+    const swaps = swapSpots(bench.robot, bench.built, id).filter(s => allow.swap(s.swap));
     spots = [...free, ...swaps];
     rings = free.length;
     centres.clear();

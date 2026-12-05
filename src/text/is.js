@@ -477,6 +477,7 @@ export const T = {
       forritin: { name: 'Fyrstu forritin', intro: 'Vélmenni gera nákvæmlega það sem stendur!', card: 'Nú kanntu að forrita – prófaðu Forrita!' }, // CHECK  "first programs" · "robots do exactly what is written!" · the chapter's card after its Lokaverk: "now you can program – try Forrita!"
       grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
       tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?', title: 'Geimfarar', card: 'Fallturninn, vogin og stökkmálið eru þín!' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?" · the chapter's card after its Lokaverk: "astronauts" · "the drop tower, the scale and the jump tape are yours!"
+      orka: { name: 'Orka', intro: 'Hvaðan kemur rafmagnið?', title: 'Rafvirki', card: 'Sólarsellan, eldingarpakkinn og skotkubburinn eru þín!' }, // CHECK  "power (energy)" · "where does the electricity come from?" · the chapter's card after its Lokaverk: "electrician" · "the solar cell, the lightning pack and the burst block are yours!" (they came into his tray with the chapter's first lesson)
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
     chapterDone: 'Þú kláraðir kaflann!',            // CHECK  "you finished the chapter!" – over the chapter's card after its Lokaverk
@@ -956,6 +957,70 @@ export const T = {
       why: ['Lóð neðst gera lendinguna stöðuga.', 'En þungt vélmenni er hægara.'], // CHECK  "weights low make the landing steady" · "but a heavy robot is slower"
       word: 'stöðugleiki',                          // CHECK  "steadiness"
     },
+    'c9-path': {
+      title: 'Rafmagnsleiðin',                       // CHECK  "the power path"
+      hook: 'Rafmagnið fer eftir snúrunum!',         // CHECK  "the electricity goes along the cables!"
+      ask: 'Hvað stoppar ef snúra hjólanna fer?',    // CHECK  "what stops if the wheels' cable comes out?"
+      choices: { allStop: 'Allt stoppar', armGoes: 'Armurinn virkar enn' }, // CHECK  "everything stops" · "the arm still works"
+      steps: {
+        pull: 'Taktu snúru hjólanna úr!',            // CHECK  "pull the wheels' cable out!" (Hannes points at its plug ring)
+        lift: 'Lyftu nú arminum!',                   // CHECK  "now lift the arm!"
+        still: 'Armurinn virkar! Hann á sína snúru.', // CHECK  "the arm works! it has its own cable."
+        plug: 'Settu snúruna aftur í!',              // CHECK  "put the cable back in!"
+        drive: 'Keyrðu nú af stað!',                 // CHECK  "now drive off!"
+      },
+      done: 'Hver hlutur þarf sína leið!',           // CHECK  "every part needs its own path!"
+      why: ['Rafmagnið þarf leið alla leið.', 'Engin snúra – ekkert rafmagn.'], // CHECK  "the electricity needs a path all the way" · "no cable – no electricity"
+      word: 'rafrás',                               // CHECK  "a circuit"
+    },
+    'c9-hot': {
+      title: 'Of mikið rafmagn!',                    // CHECK  "too much power!"
+      hook: 'Eldingarpakkinn er sá sterkasti!',      // CHECK  "the lightning pack is the strongest!"
+      ask: 'Hvað gerist með svona sterkt rafmagn?',  // CHECK  "what happens with such strong power?"
+      choices: { better: 'Hann verður betri', hot: 'Hann ofhitnar' }, // CHECK  "it gets better" · "it overheats"
+      steps: {
+        drive: 'Keyrðu af stað!',                    // CHECK  "drive off!"
+        hot: 'Heitt! Of sterkt fyrir hjólin.',       // CHECK  "hot! too strong for the wheels." (after it ran hot and stopped to cool)
+        swap: 'Dragðu rafhlöðuboxið á eldingarpakkann!', // CHECK  "drag the battery box onto the lightning pack!" (it takes its place, its wires stay)
+        again: 'Keyrðu nú lengi!',                   // CHECK  "now drive for a long time!"
+      },
+      done: 'Jafn sterkt rafmagn – ekkert hitnar!',  // CHECK  "power just as strong – nothing gets hot!"
+      why: ['Of sterkt rafmagn hitar hlutinn.', 'Veldu jafn sterkt rafmagn og hluturinn.'], // CHECK  "too strong power heats the part" · "choose power as strong as the part"
+      word: 'spenna',                               // CHECK  "voltage"
+    },
+    'c9-many': {
+      title: 'Of margir í einu',                     // CHECK  "too many at once"
+      hook: 'Fleiri hjól – hraðari bíll?',           // CHECK  "more wheels – a faster car?"
+      ask: 'Hvernig keyrir hann með fleiri hjól?',   // CHECK  "how does it drive with more wheels?"
+      choices: { faster: 'Hraðar', slower: 'Hægar' }, // CHECK  "faster" · "slower"
+      steps: {
+        add: 'Settu tvö hjól ofan á bílinn!',        // CHECK  "put two wheels on top of the car!"
+        drive: 'Keyrðu af stað!',                    // CHECK  "drive off!"
+        slow: 'Úff! Allir drekka úr sömu rafhlöðu.', // CHECK  "oof! everyone drinks from the same battery." (it sagged)
+        wire: 'Hér er önnur rafhlaða. Tengdu hana!', // CHECK  "here is another battery. connect it!" (Hannes has put it on; he lays the wire)
+        again: 'Keyrðu aftur!',                      // CHECK  "drive again!"
+      },
+      done: 'Tvær rafhlöður – nóg fyrir alla!',      // CHECK  "two batteries – enough for everyone!"
+      why: ['Hver rafhlaða ræður við visst mikið.', 'Of margir í einu – allt hægist.'], // CHECK  "each battery can manage only so much" · "too many at once – everything slows"
+      word: 'afl',                                  // CHECK  "power (capacity)"
+    },
+    'c9-sun': {
+      title: 'Sólarsellan',                          // CHECK  "the solar cell"
+      hook: 'Sólarbíllinn minn keyrir á ljósi!',     // CHECK  "my solar car runs on light!"
+      ask: 'Hvað gerist í skugganum?',               // CHECK  "what happens in the shade?"
+      choices: { goes: 'Hann keyrir áfram', crawls: 'Hann hægir á sér' }, // CHECK  "it keeps driving" · "it slows down"
+      steps: {
+        drive: 'Keyrðu í gegnum skuggann!',          // CHECK  "drive through the shade!" (Hannes points at it)
+        crawled: 'Hann skreið! Ekkert ljós í skugga.', // CHECK  "it crawled! no light in the shade."
+        add: 'Settu rafhlöðubox framan á!',          // CHECK  "put a battery box on the front!"
+        wire: 'Tengdu rafhlöðuna við hjólin!',       // CHECK  "connect the battery to the wheels!"
+        cross: 'Keyrðu aftur í gegnum skuggann!',    // CHECK  "drive through the shade again!"
+        crawl: 'Hann skreið enn! Prófaðu aftur.',    // CHECK  "it still crawled! try again."
+      },
+      done: 'Rafhlaðan hjálpaði í skugganum!',       // CHECK  "the battery helped in the shade!"
+      why: ['Sólarsellan breytir ljósi í rafmagn.', 'Í skugga hvílist hún – rafhlaðan hjálpar.'], // CHECK  "the solar cell turns light into electricity" · "in the shade it rests – the battery helps"
+      word: 'sólarorka',                            // CHECK  "solar energy"
+    },
   },
 
   // grown-up menu
@@ -1206,6 +1271,7 @@ export const T = {
       chain: { name: 'Keðjuverkun', about: 'eðlisfræði', lesson: 'í keðju verður hver kubbur að ná þeim næsta', then: '', ask: ['„Af hverju hættu kubbarnir að detta?“', 'Ef hann bendir á of langt bil milli kubba hefur hann skilið það.'] }, // CHECK
       design: { name: 'Eigið vélmenni', about: 'smíði', lesson: 'hann getur sett það sem hann kann saman í eigið vélmenni', then: '', ask: ['„Hvað getur vélmennið þitt gert?“', 'Leyfðu honum að sýna þér það í prófunarsalnum.'] }, // CHECK
       powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
+      solar: { name: 'Sólarorka', about: 'rafmagn', lesson: 'sólarsella gefur rafmagn bara þegar ljós fellur á hana', then: '', ask: ['„Af hverju hægði sólarbíllinn á sér í skugganum?“', 'Ef hann segir að sólarsellan þurfi ljós hefur hann skilið það.'] }, // CHECK
     },
     problems: {
       tipped: 'Það valt í prófunarsalnum',          // CHECK  "it tipped over in the test hall"

@@ -235,6 +235,19 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-bug .w-trail { stroke-dasharray: 260; animation: w-draw 4s ease-in-out infinite; }
 .w-bug .w-bang { opacity: 0; animation: w-broke 4s ease-in-out infinite; }
 
+/* chapter 9's drawings: pulses along wires (one stopping at a pulled plug), a wheel too hot, a meter filling past the
+   line, sunlight turning into a pulse */
+:is(.w-path, .w-hot, .w-sun) .w-wire { stroke-width: 5; opacity: .5; }
+:is(.w-path, .w-sun) .w-run { stroke-width: 7; stroke-dasharray: 18 200; animation: w-run 2.4s linear infinite; }
+.w-path .w-turn { transform-origin: 156px 30px; animation: w-swing 2.4s ease-in-out infinite alternate; }
+.w-hot .w-run { stroke-width: 7; stroke-dasharray: 18 200; animation: w-run 1s linear infinite; }
+.w-hot .w-heat { animation: w-glow 2.4s ease-in-out infinite; }
+.w-hot .w-steam { opacity: 0; animation: w-broke 2.4s ease-in-out infinite; }
+.w-share .w-sq { animation: w-lit 5s steps(1) infinite; }
+.w-share .w-p1 { animation-delay: .5s; } .w-share .w-p2 { animation-delay: 1s; } .w-share .w-p3 { animation-delay: 1.5s; }
+.w-share .w-p4 { animation-delay: 2s; } .w-share .w-p5 { animation-delay: 2.5s; }
+.w-sun .w-ray { animation: w-glow 2.4s ease-in-out infinite; }
+
 /* the chapter's card after its Lokaverk: a gold medal with the chapter's icon, sparks around it */
 .w-medal .w-ring { stroke-width: 7; }
 .w-medal .w-spark { transform-box: fill-box; transform-origin: 50% 50%; animation: w-spark 2.4s ease-in-out infinite; }

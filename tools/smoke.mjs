@@ -2388,6 +2388,36 @@ try {
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c2-hannes"].done').count() === 1 && await page.locator('body[data-place="shop"]:not([data-lesson])').count() === 1,
     'one Flott: back in the workshop on the map, Forritaðu Hannes ticked');
+  const path = T.lessons['c9-path'];
+  ok(await page.locator('#course [data-lesson="c9-path"] span').textContent() === station('c9-path') && !!path,
+    `power is on the map after the Moon and Mars: its first station is number ${station('c9-path')}`);
+  await page.click('#course [data-lesson="c9-path"]');
+  await page.click('#lessonGo');
+  await settled(page, 'hall');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Rafmagnsleiðin opens in the hall: the guess card first – everything stops, or the arm still works?');
+  await page.click('#lessonGuess [data-choice="allStop"]');
+  ok(await leads(path.steps.pull) && await page.locator('#drive .plug[data-group="1"]').isVisible() && await page.locator('#drive .plug[data-group="4"]').isHidden()
+    && await page.locator('#drive .plug[data-group="6"]').isHidden() && await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-hold="armUp"]'),
+    `only the wheels' plug ring shows (the arm's and the claw's are hidden), the buttons sleep, and Hannes leads: "${path.steps.pull}"`);
+  await page.click('#drive .plug[data-group="1"]');
+  ok(await leads(path.steps.lift) && await page.locator('#drive .plug[data-group="1"]').isHidden() && !await asleep('#drive [data-hold="armDown"]'),
+    `the plug is out: the rings go, the arm buttons wake, and Hannes: "${path.steps.lift}"`);
+  await hold(page, 'up', 800);
+  ok(Number(await page.locator('#odometer b').textContent()) === 0, 'the arrows: without the wheels\' cable the robot doesn\'t move');
+  await hold(page, 'armDown', 1500);
+  ok(await leads(path.steps.still), `the arm still moves – Hannes: "${path.steps.still}"`);
+  ok(await leads(path.steps.plug) && await page.locator('#drive .plug[data-group="1"].out').isVisible(), `then: "${path.steps.plug}" – the ring shows again, marked out`);
+  await page.click('#drive .plug[data-group="1"]');
+  ok(await leads(path.steps.drive), `plugged back in: "${path.steps.drive}"`);
+  await hold(page, 'up', 1200);
+  const pathDone = await doneCard();
+  const pulled = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c9-path')))?.pages?.find(p => p.l === 'c9-path');
+  ok(pathDone.every(Boolean) && await page.locator('#lessonWhy .w-path').isVisible() && !!pulled && pulled.g === 'allStop' && pulled.r === 'armGoes',
+    `it drives: the card opens by itself – a pulse stopping at the pulled plug – and his page: he guessed everything stops, the arm still worked (${JSON.stringify(pulled)})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c9-path"].done').count() === 1, 'one Flott: back on the map, Rafmagnsleiðin ticked');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');

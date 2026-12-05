@@ -12,7 +12,9 @@
      scale getting heavier or lighter; a car landing on its wheels or
      on its side; a car holding on the steep tilt table, or lying
      beside it; a robot on the gold star, or bumping into a crate; a
-     turn to the left or to the right).
+     turn to the left or to the right; chapter 9's: a robot asleep or one
+   still waving its arm; one zooming with a star or one steaming; a car
+   racing or creeping; a car under the shade's sail rushing on or asleep).
    - A numbered choice ('n3') shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
      pins, dominoes) – a guess drawn as outlines, what happened filled in, so
@@ -44,6 +46,9 @@ const STEEP = (x, car) => `<path d="M4 74h92"/><g transform="translate(${x} 0) r
 const ON_PLATE = '<rect x="56" y="50" width="24" height="9" rx="3"/><rect x="62" y="40" width="12" height="10" rx="2"/><circle class="f" cx="60" cy="62" r="4"/><circle class="f" cx="76" cy="62" r="4"/>';
 // a gold star (the meter's "held") with its middle at (cx, cy)
 const STAR = (cx, cy) => `<path class="gold f" transform="translate(${cx - 60} ${cy - 34}) scale(.6)" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>`;
+// chapter 9's: Zzz over a robot (it sleeps); the shade's sail on its posts over a car
+const ZZZ = '<path class="gold" d="M64 22h8l-8 9h8M76 10h7l-7 8h7"/>';
+const SAIL = '<path d="M14 71V12M86 71V12"/><path class="thick" d="M14 12q36 8 72 0"/>';
 // a robot on the scale's platform, an arrow beside it (down: heavier, up: lighter)
 const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" height="7" rx="2"/><rect x="28" y="38" width="30" height="24" rx="5"/><path class="gold thick" d="${arrow}"/>`;
 
@@ -55,8 +60,10 @@ const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" heigh
  * front with a gold weight up on a post, low – the weight down low between its wheels; narrow – the tower car on
  * wheels close together, wide – its wheels out on arms; holds – a car standing on the steep tilt table and a star, falls –
  * the table steep and the car lying on its side beside it; goal – a robot on a square under a gold star, crate – a robot
- * against a crate, bump lines over it; left, right – a big arrow turning a quarter that way. None of them hints at the
- * answer.
+ * against a crate, bump lines over it; left, right – a big arrow turning a quarter that way; allStop – the robot with
+ * a Zzz, armGoes – the robot with its arm swinging up; better – a robot rushing with a star, hot – a robot with steam rising off it; faster – a car racing (long lines),
+ * slower – a car creeping (one short line, a snail's shell); goes – a car rushing under the shade's sail, crawls – the
+ * car asleep under it. None of them hints at the answer.
  */
 const PICTURES = {
   out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
@@ -84,6 +91,14 @@ const PICTURES = {
   falls: `${STEEP(-16, '')}<rect x="80" y="50" width="9" height="24" rx="3"/><rect x="89" y="56" width="9" height="12" rx="2"/><circle class="f" cx="76" cy="54" r="4"/><circle class="f" cx="76" cy="70" r="4"/><path class="gold" d="M58 24q12 2 16 16M64 14q18 4 22 24"/>`,
   goal: `<path d="M4 71h92"/><rect class="dash" x="14" y="62" width="40" height="9"/>${CAR}${STAR(34, 14)}`,
   crate: `<path d="M4 71h92"/>${CAR}<rect class="gold" x="58" y="34" width="32" height="32" rx="3"/><path class="gold" d="M58 24l-4-8M70 20v-9M82 24l4-8"/>`,
+  allStop: `${CAR}<path d="M4 71h92"/>${ZZZ}`,
+  armGoes: `${CAR}<path d="M4 71h92"/><path class="gold thick" d="M44 34L64 16"/><path class="gold" d="M72 10q10 6 8 18M80 4q14 10 10 28"/>`,
+  better: `${CAR}<path d="M4 71h92"/><path class="gold" d="M2 46h8M0 54h10M4 62h6"/>${STAR(78, 22)}`,
+  hot: `${CAR}<path d="M4 71h92"/><path class="gold thick" d="M24 26c-4-4 4-7 0-11M34 26c-4-4 4-7 0-11M44 26c-4-4 4-7 0-11"/>`,
+  faster: `<g transform="translate(30 0)">${CAR}</g><path d="M4 71h92"/><path class="gold thick" d="M4 46h34M8 54h30M12 62h24"/>`,
+  slower: `${CAR}<path d="M4 71h92"/><path class="gold" d="M4 54h6"/><path class="gold" d="M64 70a11 11 0 1 1 20 0M70 70a5 5 0 1 1 9 0"/><path class="gold" d="M60 70h32"/>`,
+  goes: `${SAIL}<g transform="translate(18 0)">${CAR}</g><path d="M4 71h92"/><path class="gold thick" d="M20 50h8M22 58h10"/>`,
+  crawls: `${SAIL}<g transform="translate(18 0)">${CAR}</g><path d="M4 71h92"/><g transform="translate(-6 10)">${ZZZ}</g>`,
   left: '<path class="gold thick" d="M70 70V42q0-16-16-16H26"/><path class="gold f" d="M28 12L10 26l18 14Z"/>',
   right: '<path class="gold thick" d="M30 70V42q0-16 16-16h28"/><path class="gold f" d="M72 12l18 14-18 14Z"/>',
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',

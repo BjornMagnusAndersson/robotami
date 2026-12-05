@@ -61,6 +61,7 @@ export const ICONS = {
   mower: '<path class="thick" d="M3 17h10l8 7"/><path class="f" d="M8 35a16 11 0 0 1 32 0Z"/><circle class="f" cx="24" cy="21" r="3.2"/><path class="thick" d="M6 38h36"/><path d="M11 46l2-5M19 46l2-5M27 46l2-5M35 46l2-5"/>',
   horn: '<circle cx="10" cy="26" r="6"/><path d="M16 23l15-9v24l-15-9Z"/><path class="thick" d="M37 19l6-4M38 26h7M37 33l6 4"/>',
   jet: '<path d="M4 15h13l9 6v6l-9 6H4Z"/><path d="M10 15v18"/><path class="thick" d="M32 24h12M31 14.5l9-4.5M31 33.5l9 4.5"/>',
+  sun: `<circle class="f" cx="24" cy="24" r="8.5"/>${around('<path class="thick" d="M24 3.5v6"/>', 8)}`,
   steam: '<path d="M7 43h34"/><path class="thick" d="M15 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M24 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M33 36c-4-4.5 4-8 0-12.5s4-8 0-12.5"/>',
   // the gravity switch: Earth (land on a globe), the Moon (craters), Mars (an ice cap and dunes)
   earth: '<circle cx="24" cy="24" r="18.5"/><path class="f" d="M13.5 11.5c4.5-2.5 10-1.5 11 2.5s-3 5.5-2 9.5-4 6.5-7.5 3.5-1-6-3.5-8.5.2-5.3 2-7Z"/><path class="f" d="M30 26.5c3.5-1.2 7.5.2 7.3 3.4s-3.3 6.6-6.3 7.6-3.4-3-2.4-6-1.1-4 1.4-5Z"/>',

@@ -143,9 +143,9 @@ type Learning = {
  * it shows its time: 'ring' (a circle that fills) or 'seconds' (whole seconds) – and the tilt table with its tilt meter
  * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
  * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there; and, only in its
- * lesson (no kit button), the braking line with its tape (src/sim/brake.js).
+ * lesson (no kit button), the braking line with its tape (src/sim/brake.js) and the shade (Skugginn, src/sim/shade.js).
  */
-type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; brake?: boolean };
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; brake?: boolean; shade?: boolean };
 
 /** A measuring tool's name (its kit button and its key in Tools). */
 type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
@@ -216,7 +216,15 @@ type HallLook = {
   air: number; going: boolean; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
   toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
+  light: number;
+  power: { users: PowerUser[]; sources: PowerSource[]; events: { kind: string; n: number }[] };
 };
+
+/** A part that uses power, as the power model has it now (src/sim/power.js createPower users). */
+type PowerUser = { n: number; level: number; draw: number; state: string; gain: number; work: number; heat: number; cool: number };
+
+/** A power source, as the power model has it now (src/sim/power.js createPower sources). */
+type PowerSource = { n: number; level: number; capacity: number; full: number; left: number; load: number; rest: number; tired: boolean; live: boolean; light: boolean };
 
 /** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
 type Check = {

@@ -198,7 +198,9 @@ PARTS.add({
 
 /*
  * Sólarsella (solar cell): a wide panel of blue cells on dark glass, under a metal grid, in a chunky frame, tilted towards
- * the light on a short metal neck and a round foot. Weak, but it never runs out in the light. A gold power-out knob on
+ * the light on a short metal neck and a round foot. Weak, but it never runs out in the light – and like a real solar cell
+ * it stores almost nothing (Orka 0.005: a third of a second for the car base), so in the shade its parts crawl at
+ * once (tired, src/sim/power.js) until light falls on it again (the shade, lesson 66). A gold power-out knob on
  * the front of its foot and one on the back: the cable takes the one facing further up – the front one when they are
  * level (twinPorts). Paint: main = the frame; metal = foot, neck, hinge and the grid; no stripes (the panel is all
  * glass).
@@ -222,7 +224,7 @@ function solarShapes(paint) {
 }
 
 PARTS.add({
-  id: 'power-solar', family: 'power', mass: 0.4, power: 'source', level: 1, capacity: 1.5, energy: 0.2, light: true,
+  id: 'power-solar', family: 'power', mass: 0.4, power: 'source', level: 1, capacity: 1.5, energy: 0.005, light: true,
   paint: { main: 'citrine', metal: 'steel', stripe: null },
   size: [2.1, 1.3, 1.6],
   sockets: [],

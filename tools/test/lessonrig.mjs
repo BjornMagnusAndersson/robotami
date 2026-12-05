@@ -5,7 +5,9 @@
    game stages them. The hold buttons count only while the gate has them awake (steer, src/ui/drive.js), as on the
    page. Like the page (src/ui/course.js), the rig goes where each step happens: into the hall for a hall step, out of
    it for a workshop step; the guess is made with the first choice unless told otherwise. Buttons are held like a
-   child holds them (seconds, a direction), never set to exact angles.
+   child holds them (seconds, a direction), never set to exact angles. A plug ring is tapped only while the gate has it
+   awake (its wire allowed, src/scenes/testdrive.js plugAwake); with the shade out no light falls on the robot under
+   it (src/sim/shade.js) and its posts stand in the world; "start again" fills the power, as in the game.
    In the lab (as src/scenes/labrun.js runs a lesson there): the lab's grid in physics, the robot on the start square,
    the lesson's crates, gold star and row, his row's edits as his fingers make them (src/logic/program.js) – only what
    the gate has awake – and ▶ running the row through the block runner, every run from the start square.
@@ -27,7 +29,8 @@ import { LAYOUT as LAB } from '../../src/scenes/lab.js';
 import { createRunner } from '../../src/logic/run.js';
 import { PALETTE, SAY, memoryOf, insert, change, remove, move } from '../../src/logic/program.js';
 import { createBench } from '../../src/workshop/bench.js';
-import { addPart, removePart, addWire, mirrorPart, plugIn } from '../../src/workshop/edit.js';
+import { addPart, removePart, addWire, mirrorPart, plugIn, swapPart } from '../../src/workshop/edit.js';
+import { lightAt } from '../../src/sim/shade.js';
 import { freshState } from '../../src/core/save.js';
 import { createSession } from '../../src/learn/session.js';
 import { allow } from '../../src/learn/allow.js';
@@ -84,6 +87,7 @@ export async function hallVisit(setup) {
   const tools = watch?.tools ?? {};
   const start = tools.clock ? LAYOUT.finish.start : tools.drop ? LAYOUT.drop.start : watch?.start ? LAYOUT[watch.start].start : LAYOUT.spawn;
   const table = tools.table ? addTable(w, LAYOUT.table) : null;
+  if (tools.shade) w.addStatics(LAYOUT.shade.statics);
   const tower = tools.drop ? addDropTower(w, LAYOUT.drop) : null;
   const scale = tools.scale ? addScale(w, LAYOUT.scale) : null;
   const spawn = table ? tableSpot(built, LAYOUT.table) : scale ? scaleSpot(built, LAYOUT.scale)
@@ -103,8 +107,10 @@ export async function hallVisit(setup) {
   const on = n => (power.gains.get(n) ?? 0) > 0;
   const servos = limbs.joints.arm, servo = servos[Math.max(0, servos.findIndex(j => j.lifts))];
   let planet = 'earth', landed = null;                    // the gravity switch (every visit begins on Earth); the drop tower's balls landed this step
+  let light = 1;                                          // how much light falls on the robot (0 under the shade's sail)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed });
+    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, power, light: () => light });
+  const out = new Set();                                  // the wires whose plugs he has pulled out ('from:to')
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, tilt: 0, drop: 0 };
   let tick = 0;
 
@@ -116,7 +122,9 @@ export async function hallVisit(setup) {
     if ((forward || turn) && wheels) bot.drive(forward * creep, turn * HAND_SPIN * creep, false); else bot.drive(0, 0, false);
     if (arm && servo && on(servo.n)) limbs.reach('arm', armButton(arm), servo.key);
     if (claw && limbs.joints.claw.some(j => on(j.n))) limbs.reach('claw', claw > 0 ? Infinity : 0);
-    if (power.step(bot.work)) bot.power(power.gains);
+    const at = bot.main.translation();
+    light = tools.shade ? lightAt(LAYOUT.shade, at.x, at.z) : 1;
+    if (power.step(bot.work, light)) bot.power(power.gains);
     table?.step(tilt);
     w.step();
     landed = tower?.step(!!drop) ?? null;
@@ -136,6 +144,17 @@ export async function hallVisit(setup) {
       w.setGravity(PLANETS[key]);
       return true;
     },
+    /**
+     * A tap on the plug ring of the wire from part `from` to part `to` (only while it is awake: the plugs are, and the
+     * gate lets him touch that wire): pulled out, or pushed back in – the power model feels it from the next step.
+     */
+    plug(from, to) {
+      const key = `${from}:${to}`;
+      if (!allow.button('plugs') || !allow.wire(from, to)) return false;
+      if (!out.delete(key)) out.add(key);
+      power.plug(built.robot.wires.filter(w => !out.has(`${w.from}:${w.to}`)));
+      return true;
+    },
     /** Hold the buttons in `held` for `seconds` (stops once the lesson is done). */
     run(seconds, held = {}) {
       for (let i = 0; i < seconds / STEP && !setup.done; i++) step(held);
@@ -148,6 +167,8 @@ export async function hallVisit(setup) {
       tower?.reset();
       bot.reset(spawn.pos, spawn.yaw);
       limbs.reset();
+      power.reset();
+      bot.power(power.gains);
       toys.tidy(staged);
       watch?.again();
       return true;
@@ -270,11 +291,12 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
 /**
  * Play a lesson's `solve` script (its band's own when it has one) – or another script – on a set-up lesson, going
  * where each step happens first (the hall for a hall step, out of it for a workshop step).
- * Steps: ['add', part, n, socket] · ['remove', n] · ['mirror', n] · ['undo'] · ['wire', from, to] · ['hall'] (he
+ * Steps: ['add', part, n, socket] · ['remove', n] · ['mirror', n] · ['swap', n, part] (the part dropped on part n) ·
+ * ['undo'] · ['wire', from, to] · ['hall'] (he
  * presses Prófa: a new visit, when Prófa is awake) · ['hold', 'arm' | 'claw' | 'forward' | 'turn' | 'tilt' | 'drop', dir, s] ·
  * ['planet', key] (a tap on the gravity switch) · in the lab LAB_ACTIONS (labVisit act) ·
  * ['lift'] (claw open, arm down, close, arm up) · ['push'] (S6: steer the crate onto the taped line) · ['drive',
- * forward, turn, s] · ['reset'] (start again). A workshop action the gate refuses leaves the robot as it was and is
+ * forward, turn, s] · ['reset'] (start again) · ['plug', from, to] (a tap on that wire's plug ring). A workshop action the gate refuses leaves the robot as it was and is
  * noted in setup.refused. Returns the hall visit open at the end (or null).
  */
 export async function play(setup, script = setup.lesson.record.solve) {
@@ -305,10 +327,12 @@ export async function play(setup, script = setup.lesson.record.solve) {
     } else if (what === 'remove') change(what, removePart(robot, args[0]).robot);
     else if (what === 'mirror') { const { robot: next, ns } = mirrorPart(robot, args[0]); change(what, plugIn(next, ns, allow.wire)); }
     else if (what === 'wire') change(what, addWire(robot, args[0], args[1]));
+    else if (what === 'swap') change(what, swapPart(robot, args[0], args[1], { may: allow.wire }).robot);
     else if (what === 'undo') { if (!bench.undo()) setup.refused.push(what); }
     else if (!hall) setup.refused.push(what);            // a hall action in the workshop: there is no such button
     else if (what === 'reset') { if (!hall.reset()) setup.refused.push(what); }
     else if (what === 'planet') { if (!hall.gravity(args[0])) setup.refused.push(what); }
+    else if (what === 'plug') { if (!hall.plug(args[0], args[1])) setup.refused.push(what); }
     else if (what === 'hold') hall.run(args[2], held(args[0], args[1]));
     else if (what === 'drive') hall.run(args[2], { ...(args[0] && held('forward', args[0])), ...(args[1] && held('turn', args[1])) });
     else if (what === 'lift') {
