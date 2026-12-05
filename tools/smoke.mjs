@@ -1954,7 +1954,10 @@ try {
   //     tape unrolls and counts, the flag and the count make a notebook page, shown on the card that opens by itself;
   //     one Flott and he is back on the map. The stopwatch: the guess card, then Hannes points at the finish line out
   //     on its course, the readout small down in the squares meter's place; it stops by itself at the line, and its card
-  //     opens the same way. Afterwards both stay in the hall as kit buttons. No error codes.
+  //     opens the same way. Afterwards both stay in the hall as kit buttons. Chapter 1, the bowling alley: its first
+  //     station is number 4 (after the lab's 1–3); the first crash asks one pin or many on its card, the robot stands at
+  //     the head of the lane and drives straight on; the pins knock each other over – counted on the notebook page,
+  //     the card by itself, a tick on the map. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
   await start(page);
@@ -2086,6 +2089,26 @@ try {
   ok(clockDone.every(Boolean) && await page.locator('#lessonWhy .nb-page').isVisible(), `the stopwatch's card opens by itself with its page (${clockDone})`);
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  const crash = T.lessons['c1-crash'];
+  ok(await page.locator('#course [data-lesson="c1-crash"] span').textContent() === '4' && !!crash,
+    'the bowling alley is on the map after the lab: its first station is number 4');
+  await page.click('#course [data-lesson="c1-crash"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'the first crash: the guess card asks first – one pin, or many');
+  await page.click('#lessonGuess [data-choice="n9"]');
+  ok(await leads(crash.steps.drive) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-hold="armUp"]'),
+    `then only the arrows are awake, and Hannes leads: "${crash.steps.drive}"`);
+  await hold(page, 'up', 2500);
+  const crashed = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c1-crash')))?.pages?.find(p => p.l === 'c1-crash');
+  ok(!!crashed && crashed.g === 'n9' && crashed.r >= 2 && await leads(crash.done),
+    `straight down the lane the pins knock each other over: ${crashed?.r} on the notebook page, and Hannes says so`);
+  const crashDone = await doneCard();
+  ok(crashDone.every(Boolean) && await page.locator('#lessonWhy .nb-page').isVisible() && await page.locator('#lessonWhy .w-hop').isVisible(),
+    `its card opens by itself: the hopping push and his page (${crashDone})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c1-crash"].done').count() === 1, 'one Flott: back on the map, the first crash ticked');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');

@@ -23,11 +23,18 @@
      { check: 'travelled', min }                     the tape measured a drive of at least `min` squares from the start
      { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
+     { check: 'knocked', kind, min, touch, near, strict }
+                                                     toys of `kind` were knocked over (at least `min`) and everything
+                                                     lay still again – the robot's front came `near` no more than
+                                                     `touch` of their places while they stood straight (strict: at
+                                                     all); the rest fell by the chain, or by the ball he pushed
+     { check: 'restarted' }                          he pressed "start again" (the toys set out for the next try)
    A check hears two things: edit({ why, before, after, facts }) – the
    robot on the workbench was changed ('change'), undone ('undo') or
    put there ('show'); facts = its facts (src/workshop/facts.js) – and
    see(look) after every physics step in the test hall
-   (src/learn/look.js); visit() starts a new visit to the hall. Its
+   (src/learn/look.js); visit() starts a new visit to the hall; a check
+   with again() hears "start again" itself (restarted). Its
    `done` turns true once and stays so. Sizes are in units (1 square = 2
    units); time is counted in physics steps (60 a second), never read
    from a clock. A measuring check also has a `result` once done
@@ -47,6 +54,8 @@ const SETTLED = 90;                // pins down: the count unchanged and the rob
 const DOWN = 0.5;                  // a pin whose middle is this much lower than when it stands has fallen
 const READY = 20;                  // in reach: a toy in a claw's mouth this many steps in a row (⅓ s)
 const TIPPED = { up: 0.35, ticks: 60 };   // fell over: this little upright (on its side) for this many steps in a row (1 s)
+const NEAR = 1.5;                  // knocked: the robot's front this near to where a toy stood (while it still stands straight) is a touch
+const STRAIGHT = 0.97;             // …standing straight: this upright (a toy already falling leans more)
 
 /** How many parts of kind `part` a saved robot has. */
 const count = (robot, part) => robot.parts.filter(p => p?.part === part).length;
@@ -345,7 +354,59 @@ Object.assign(CHECKS, {
       },
     };
   },
+
+  /**
+   * Toys of `kind` were knocked over – leaning more than a standing robot may (UPRIGHT) – at least `min` of them, and
+   * then everything settled (the count unchanged and the robot still for a moment). The robot's front may come `near`
+   * no more than `touch` of the places where they stood at the start, while they still stood straight – one already
+   * falling may be pushed on (the chain of dominoes running ahead of it) – or, `strict`, at all (the pins the ball he
+   * pushed knocked: the robot stops before them). The others fell by themselves. A try where it came near more can't
+   * be done: he starts again. result = the toys of `kind` knocked over.
+   */
+  knocked: ({ kind, min = 1, touch = 0, near = NEAR, strict = false }) => {
+    const still = stillness(), touched = new Set();
+    /** @type {{ x: number, z: number }[] | null} */
+    let home = null;
+    let count = 0, same = 0, done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return count; },
+      /** True once the robot came near more of them than it may: this try can't be done. */
+      get spoilt() { return touched.size > touch; },
+      /** A new visit (the toys are set up again): where they stand at the next look is where they stood. */
+      visit() { still.reset(); touched.clear(); home = null; count = 0; same = 0; },
+      /** Count the toys knocked over and the ones the robot came near; done when they and the robot have settled. */
+      see(look) {
+        const resting = still.see(look);
+        if (done) return;
+        home ??= look.toys.map(t => ({ x: t.x, z: t.z }));
+        let down = 0;
+        look.toys.forEach((t, i) => {
+          if (t.kind !== kind) return;
+          if (t.up < UPRIGHT) down++;
+          if ((strict || t.up > STRAIGHT) && Math.hypot(look.fx - home[i].x, look.fz - home[i].z) < near) touched.add(i);
+        });
+        same = down === count ? same + 1 : 0;
+        count = down;
+        done = count >= min && touched.size <= touch && same >= SETTLED && resting >= SETTLED;
+      },
+    };
+  },
+
+  /** He pressed "start again" in the hall (the robot back at its start, the toys set out for the next try). */
+  restarted: () => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** "Start again": done. */ again() { done = true; } };
+  },
 });
+
+/**
+ * True when a step's check (its `done`) asks him to start again: the toys are set out afresh for a new try there, so a
+ * later "start again" goes back to the step after it, not before (src/learn/engine.js again).
+ * @param {{ check: string }} spec
+ */
+export const startsAfresh = spec => spec.check === 'restarted';
 
 /**
  * Make the check a step's `done` describes (see the top).

@@ -16,7 +16,10 @@
        'example:<key>' – src/learn/stage.js EXAMPLES; always lent: his
        saved robot is never changed by a lesson), needs ('lift': his
        robot must pick things up, else Hannes lends the starter),
-       toys: [{ kind, at: 'tool' | [x, z], height, ahead }] },
+       toys: [{ kind, at: 'tool' | 'front' | [x, z], height, ahead }]
+       (src/learn/stage.js stageToys), tools (the measuring tools set
+       out), start (where the robot starts instead of the pad: a place
+       of the hall with its own start – 'lane', 'finish') },
      predict: { choose: [ids], answer?, ranges?, pictures?, result } – a
        one-tap guess (never wrong), asked at the start of the step
        marked `guess`; result: how what happened is told for the
@@ -32,7 +35,9 @@
        'hall:finish' / 'hall:flag' in the test hall, or a button's CSS
        selector), icon, done (the check that ends it:
        src/learn/checks.js), guess (the guess comes first), after (a
-       line said as it ends, before the next step) },
+       line said as it ends, before the next step), tally (what its
+       check measured is kept: one try of several), spoilt (a line said
+       once when the try can't count any more) },
        In the hall "start again" stays awake and takes him back to the
        first step of that visit (the toys set out again),
      words: the band's own lines (T.lessons[id][words]), each falling back

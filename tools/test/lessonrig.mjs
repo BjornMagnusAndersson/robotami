@@ -70,8 +70,9 @@ export async function hallVisit(setup) {
   w.addStatics(LAYOUT.statics);
   const built = buildRobot(bench.robot, () => {});
   const watch = session.hall();
-  // the start pad – or, with the stopwatch out, its course's start, and its stand at the finish line (as in the game)
-  const start = watch?.tools.clock ? LAYOUT.finish.start : LAYOUT.spawn;
+  // the start pad – or, with the stopwatch out, its course's start, and its stand at the finish line; or the start of the
+  // place the lesson names (the bowling lane) – as in the game
+  const start = watch?.tools.clock ? LAYOUT.finish.start : watch?.start ? LAYOUT[watch.start].start : LAYOUT.spawn;
   const spawn = { pos: clearSpot(built, { ...start, pos: [start.pos[0], 0.05, start.pos[2]], area: LAYOUT.spawn.area }, LAYOUT.statics), yaw: start.yaw };
   const bot = addRobot(w, built, spawn);
   const limbs = createLimbs(bot, built, STEP);

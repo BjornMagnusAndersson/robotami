@@ -15,7 +15,7 @@ import { PARTS } from '../../src/parts/registry.js';
 import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson } from '../../src/learn/course.js';
 import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src/learn/progress.js';
 import { EXAMPLES, lessonRobot, toolSpot, canLift } from '../../src/learn/stage.js';
-import { fromTape } from '../../src/learn/checks.js';
+import { fromTape, makeCheck } from '../../src/learn/checks.js';
 import { allow, createAllow, fits, ALL, BUTTONS } from '../../src/learn/allow.js';
 import { guessedRight, canGuess } from '../../src/learn/engine.js';
 import { createTape, createStopwatch, shownSeconds } from '../../src/sim/measure.js';
@@ -31,6 +31,7 @@ import { steer } from '../../src/ui/drive.js';
 import { randomRobot } from '../fuzz.mjs';
 import { setUp, hallVisit, play } from './lessonrig.mjs';
 import { choicePicture, resultPicture } from '../../src/ui/guesses.js';
+import { pageHtml } from '../../src/ui/notebook.js';
 
 const L = id => LESSONS.get(id);
 const words = line => line.split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
@@ -56,7 +57,7 @@ test('every lesson record is sound: its steps (place, gate, check, line), guess,
 test('every line Hannes says in a lesson is at most 7 words, and the why card is 2 short lines', () => {
   for (const [l, band] of BANDS) {
     const s = setUp(l, { band });
-    const keys = [s.lesson.key('hook'), s.lesson.key('done'), ...s.lesson.record.steps.flatMap(st => [st.say, st.after].filter(Boolean).map(n => s.lesson.key(`steps.${n}`)))];
+    const keys = [s.lesson.key('hook'), s.lesson.key('done'), ...s.lesson.record.steps.flatMap(st => [st.say, st.after, st.spoilt].filter(Boolean).map(n => s.lesson.key(`steps.${n}`)))];
     for (const key of keys) {
       assert.notEqual(lineOf(key), key, `${l.id} band ${band}: ${key} exists`);
       assert.ok(words(lineOf(key)) <= 7, `${l.id}: "${lineOf(key)}" is ${words(lineOf(key))} words`);
@@ -526,4 +527,131 @@ test('the measuring tools on their own: the tape, the stopwatch, the flag guess'
   assert.ok(canGuess(record.predict, 'f7') && canGuess(record.predict, 'f12') && !canGuess(record.predict, 'n6') && !canGuess(record.predict, 'fx'));
   assert.deepEqual([4, 5, 6, 7, 8].map(r => guessedRight(record, 'f6', r)), [false, true, true, true, false]);
   assert.ok(!canGuess(L('c0-clock').predict, 'f3'), 'a card guess takes only its choices');
+});
+
+/** Play a lesson at `band` with `script` (its guess `guess`); the visit is left. Returns the set-up (done, said, …). */
+async function played(id, script, { band = 1, guess = null } = {}) {
+  const s = setUp(L(id), { band, guess });
+  await play(s, script);
+  s.hall?.leave();
+  return s;
+}
+/** A hand's drive: turn for `turn` seconds first (− right, + left), hold forward `hold` seconds, then let go. */
+const aimed = (turn, hold, rest = 4) => [...(turn ? [['drive', 0, Math.sign(turn), Math.abs(turn)]] : []), ['drive', 1, 0, hold], ['drive', 0, 0, rest]];
+
+test('chapter 1, Keiluhöllin, comes after chapter 0 on the course map: its stations go on from 4, every lesson in it', () => {
+  assert.deepEqual(CHAPTERS.map(c => c.id), ['smidjan', 'stofan', 'keiluhollin'], 'the bowling alley is the station after the lab');
+  const bowling = CHAPTERS[2];
+  assert.deepEqual(bowling.lessons.map(l => l.id), ['c1-crash', 'c1-rolls', 'c1-domino', 'c1-bowler']);
+  assert.ok(bowling.first === CHAPTERS[1].first + CHAPTERS[1].lessons.length, 'its first station is number 4, after the lab\'s 1–3');
+  assert.ok(bowling.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'keiluhollin'));
+  assert.equal(nextLesson('c0-book'), null, 'a chapter\'s last lesson leads to no other chapter\'s');
+  assert.equal(nextLesson('c1-crash').id, 'c1-rolls');
+  assert.ok(T.lessons.chapters.keiluhollin.name === 'Keiluhöllin');
+  // its lessons say where the robot starts, and lessonProblems knows the hall's starts
+  const moon = lessonProblems({ ...L('c1-crash'), stage: { robot: 'his', start: 'moon' } }, T.lessons);
+  assert.ok(moon.length && moon.every(p => p === 'no start in the hall called moon'), moon.join());
+});
+
+test('chapter 1, the first crash: from the head of the lane a child\'s uneven drives knock many pins – they knock each other', async () => {
+  const s = setUp(L('c1-crash'), { guess: 'n9' });
+  await play(s, [['drive', 0, 0, 0.2]]);
+  const at = s.hall.look.look;
+  assert.ok(Math.abs(at.fx - LAYOUT.lane.start.pos[0]) < 0.3 && at.fz > 7, `the robot starts at the head of the lane (${at.fx.toFixed(1)}, ${at.fz.toFixed(1)})`);
+  s.hall.leave();
+  for (const [turn, hold] of [[0, 1.2], [0, 2.5], [-0.05, 2], [0.05, 2], [-0.1, 3], [0.1, 1.5]]) {
+    const run = await played('c1-crash', aimed(turn, hold), { guess: 'n9' });
+    assert.ok(run.done?.result >= 5, `turned ${turn} s, held ${hold} s: ${run.done?.result} pins`);
+    assert.ok(run.lesson.guessed, 'many fell: his guess "Margar" was right');
+  }
+  assert.equal((await played('c1-crash', aimed(0, 0.6))).done, null, 'a short drive that stops before the pins knocks none: not done yet');
+  const b2 = await played('c1-crash', aimed(0, 2.5), { band: 2, guess: 'n10' });
+  assert.ok(b2.done.result >= 9 && b2.lesson.guessed, `band 2: straight down the lane, ${b2.done.result} of ten`);
+});
+
+test('chapter 1, many rolls: start again stands the pins up for the next roll; uneven aims knock different counts', async () => {
+  const s = setUp(L('c1-rolls'), { guess: 'differ' });
+  await play(s, aimed(-0.15, 2, 3));
+  const pinsUp = () => s.hall.look.look.toys.filter(t => t.kind === 'pin' && t.up > 0.97).length;
+  assert.ok(s.lesson.step.say === 'again' && pinsUp() < 10, 'a roll knocked pins: Hannes asks for "start again"');
+  await play(s, [['drive', 1, 0, 1]]);
+  assert.equal(s.lesson.step.say, 'again', 'the arrows sleep meanwhile: driving does nothing');
+  await play(s, [['reset'], ['drive', 0, 0, 0.1]]);
+  assert.ok(s.lesson.step.say === 'roll2' && pinsUp() === 10, 'start again: the second roll, every pin standing');
+  await play(s, [['drive', 1, 0, 0.5], ['reset']]);
+  assert.equal(s.lesson.step.say, 'roll2', 'start again in the middle of a roll goes back to that roll, not the first');
+  await play(s, [...aimed(-0.2, 2, 3), ['reset'], ...aimed(-0.05, 2, 3)]);
+  s.hall?.leave();
+  assert.deepEqual([s.done?.guess, s.done?.result, s.lesson.guessed], ['differ', 'differ', true], 'three rolls, not all the same');
+  const tally = s.lesson.tally, card = pageHtml({ l: 'c1-rolls', d: '', g: 'differ', r: 'differ' }, tally);
+  assert.ok(tally.length === 3 && tally.every(n => n >= 1 && n <= 10), `each roll's pins kept: ${tally}`);
+  assert.ok(card.match(/class="gold solid"/g).length === 3 && tally.every(n => card.includes(`>${n}</text>`)), 'the card shows his three rolls as picture bars, each with its number');
+  assert.deepEqual(s.game.state.learning.pages.at(-1), { l: 'c1-rolls', d: '2026-12-04', g: 'differ', r: 'differ' }, 'the notebook keeps it');
+  const b2 = await played('c1-rolls', atBand(L('c1-rolls'), 2).solve, { band: 2 });
+  assert.equal(b2.steps.filter(k => k.startsWith('roll')).length, 5, 'band 2: five rolls');
+});
+
+test('chapter 1, the domino gap: the claw a little down, the drive creeps and the chain runs ahead – it stops at the gap too long', async () => {
+  const s = setUp(L('c1-domino'));
+  await play(s, [['drive', 0, 0, 0.1]]);
+  const row = s.hall.staged.map(t => t.pos);
+  const gaps = row.slice(1).map((p, i) => Math.hypot(p[0] - row[i][0], p[2] - row[i][2]).toFixed(1));
+  assert.deepEqual(gaps, ['2.0', '2.4', '2.8', '3.2', '3.6'], 'Hannes set a row out ahead of the claw, each gap longer');
+  s.hall.leave();
+  // a child's uneven presses: the arm held down a while (it stops by itself once low enough), the drive short or long
+  for (const [arm, hold] of [[1, 0.3], [1.2, 1], [2, 2], [3, 3], [2, 8]]) {
+    const run = await played('c1-domino', [['hold', 'arm', -1, arm], ...aimed(0, hold)], { guess: 'n3' });
+    assert.equal(run.done?.result, 5, `arm ${arm} s, drive ${hold} s: five fall, the sixth stands (${run.done?.result})`);
+    assert.ok(run.lesson.guessed, 'his guess "Bara sumir" was right');
+  }
+  const b2 = await played('c1-domino', L('c1-domino').solve, { band: 2, guess: 'n6' });
+  assert.ok(b2.done.result === 5 && !b2.lesson.guessed, 'band 2: he guessed all six, five fell – a surprise, never wrong');
+});
+
+test('chapter 1, the bowler: a push and a stop – the ball knocks the pins; a robot that drives into them doesn\'t count, Hannes says so', async () => {
+  for (const [turn, hold] of [[0, 0.5], [0, 0.7], [0.05, 0.6], [-0.05, 0.6], [0, 0.9]]) {
+    const run = setUp(L('c1-bowler'));
+    await play(run, aimed(turn, hold, 5));
+    const down = run.hall.look.look.toys.filter(t => t.kind === 'pin' && t.up < 0.82).length;
+    assert.ok(run.done && down >= 1, `turned ${turn} s, pushed ${hold} s: the ball knocked ${down}`);
+    run.hall.leave();
+  }
+  const short = setUp(L('c1-bowler'));
+  await play(short, aimed(0, 0.3, 4));
+  assert.equal(short.done, null, 'a little push: the ball stops short of the pins');
+  await play(short, aimed(0, 0.6, 5));
+  short.hall?.leave();
+  assert.ok(short.done, 'he pushes it again: it rolls into the pins');
+  const s = setUp(L('c1-bowler'));
+  await play(s, aimed(0, 3, 5));
+  const told = s.said.filter(k => k === 'lessons.c1-bowler.steps.near').length;
+  assert.ok(s.done === null && told === 1, `he drove on into the pins: not done, and Hannes said so once (${told})`);
+  await play(s, [['reset'], ...aimed(0, 0.7, 5)]);
+  s.hall?.leave();
+  assert.ok(s.done && s.said.at(-2) === 'lessons.c1-bowler.steps.push', 'start again: the step again, and a push and a stop counts');
+});
+
+test('the knocked and restarted checks on their own: falls counted once settled, touches only while a toy stands straight', () => {
+  /** A look with the robot's front at (0, fz) and dominoes at z 0, −2, −4 leaning `ups`. */
+  const look = (fz, ups) => /** @type {any} */ ({ fx: 0, fz, toys: ups.map((up, i) => ({ kind: 'domino', x: 0, z: -2 * i, y: 1, up })) });
+  const check = makeCheck({ check: 'knocked', kind: 'domino', min: 1, touch: 1, near: 0.6 });
+  check.see(look(3, [1, 1, 1]));
+  check.see(look(0.3, [1, 1, 1]));                               // the robot comes up to the first: one touch
+  for (let i = 0; i < 20; i++) check.see(look(0.3, [0.5, 0.9, 1]));
+  check.see(look(-1.8, [0.1, 0.5, 1]));                          // it follows on to the second as it falls: no touch
+  assert.ok(!check.spoilt && !check.done);
+  for (let i = 0; i < 100; i++) check.see(look(-1.8, [0.1, 0.1, 1]));
+  assert.ok(check.done && check.result === 2 && !check.spoilt, 'two down, settled: done');
+  const spoilt = makeCheck({ check: 'knocked', kind: 'domino', min: 1, touch: 1, near: 0.6 });
+  spoilt.see(look(0.3, [1, 1, 1]));
+  spoilt.see(look(-3.7, [0.1, 1, 1]));                           // straight on to the third, still standing
+  for (let i = 0; i < 100; i++) spoilt.see(look(-3.7, [0.1, 0.1, 0.1]));
+  assert.ok(spoilt.spoilt && !spoilt.done, 'it pushed one more than it may: spoilt, never done');
+  spoilt.visit();
+  assert.ok(!spoilt.spoilt, 'a new visit forgets');
+  const again = makeCheck({ check: 'restarted' });
+  again.see(look(0, [1, 1, 1]));
+  assert.ok(!again.done);
+  again.again();
+  assert.ok(again.done, '"start again" is what it waits for');
 });

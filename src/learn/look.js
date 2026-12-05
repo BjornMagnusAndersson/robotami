@@ -6,8 +6,8 @@
    nose, down on the floor: what the measuring tools follow,
    src/sim/measure.js), its claws (how far open, and whether a
    toy is in a claw's mouth – closing now would catch it), every toy
-   (where it is, whether a claw holds it, how high its middle is when
-   it stands on the floor) and every servo (whether
+   (where it is, how upright it stands, whether a claw holds it, how
+   high its middle is when it stands on the floor) and every servo (whether
    it has power, and how high its tip is: the piece it carries farthest
    from its axis – the end of the arm, the claw – measured in the
    robot's own frame, so driving over the hill or leaning doesn't count
@@ -62,7 +62,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
     fx: 0, fz: 0,                                 // where its front is over the floor (its nose's middle, `ahead` in front of the main body)
     claw: 0,                                      // how far its most open claw is open: 0 closed … 1 all the way (as told by the buttons, on its power)
     ready: false,                                 // a toy is in a claw's mouth: closing now catches it (src/sim/grab.js)
-    toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, held: false, base: standingHeight(toy) })),
+    toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, up: 1, held: false, base: standingHeight(toy) })),   // up: as the robot's
     servos: servos.map(s => ({ n: s.n, powered: false, height: 0 })),   // height: of its tip (see the top)
   };
   const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion();
@@ -92,8 +92,9 @@ export function createLook({ bot, built, limbs, grab, toys, gain }) {
       held.clear();
       for (const tool of grab?.tools ?? []) if (tool.joint) held.add(tool.held);
       toys.forEach(({ body }, i) => {
-        const t = body.translation(), seen = look.toys[i];
+        const t = body.translation(), q = body.rotation(), seen = look.toys[i];
         seen.x = t.x; seen.y = t.y; seen.z = t.z; seen.held = held.has(i);
+        seen.up = 1 - 2 * (q.x * q.x + q.z * q.z);
       });
       servos.forEach((s, i) => {
         look.servos[i].powered = gain(s.n) > 0;

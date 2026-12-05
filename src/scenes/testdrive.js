@@ -83,7 +83,9 @@
    looks there (src/ui/wish.js).
    A lesson (src/learn/, teach()): its toys are set out where it needs
    them (and set out again by "start again" – which also takes the
-   lesson back to the visit's first step – and "Raða aftur"), and after
+   lesson back to the visit's first step – and "Raða aftur"); a lesson
+   may start the robot somewhere else than the pad (the head of the
+   bowling lane: there "start again" takes it too), and after
    every physics step it gets a look at the hall (src/learn/look.js) –
    its check sees the job done from real game state.
    The measuring tools (src/scenes/measure.js – the tape, the flag, the
@@ -269,9 +271,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const mowers = mowersOf(built), blades = mowers.map(() => ({ x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, r: 0 })), cutting = [];
   const card = createGardenCard({ onGo: () => (mowers.length ? toGarden(false) : onLend()) });
   const clipRng = createRng('clippings'), chute = new Vector3(), push = new Vector3(), flowerAt = new Vector3();
-  const startSpot = { pos: clearSpot(built, { ...hall.garden.start, pos: [hall.garden.start.pos[0], 0.05, hall.garden.start.pos[2]], area: hall.spawn.area }, hall.statics), yaw: hall.garden.start.yaw };
+  /** Where this robot stands clear at a start of the hall ({ pos, yaw }: the garden's, the stopwatch's course's, the lane's). */
+  const clearAt = at => ({ pos: clearSpot(built, { ...at, pos: [at.pos[0], 0.05, at.pos[2]], area: hall.spawn.area }, hall.statics), yaw: at.yaw });
+  const startSpot = clearAt(hall.garden.start);
   // the stopwatch's course start (LAYOUT.finish in src/scenes/hall.js): while the stopwatch is out the robot starts there
-  const courseStart = { pos: clearSpot(built, { ...hall.finish.start, pos: [hall.finish.start.pos[0], 0.05, hall.finish.start.pos[2]], area: hall.spawn.area }, hall.statics), yaw: hall.finish.start.yaw };
+  const courseStart = clearAt(hall.finish.start);
+  let lessonStart = null;                              // a lesson's own start (the bowling lane), while it watches
 
   const ui = createDriveUI({ onReset: () => reset(), onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick,
     onGarden: () => card.open(garden.best, lawn.share > 0) });
@@ -310,8 +315,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return at && toScreen(at, out);
   }
 
-  /** Where the robot starts now ("start again" too): the stopwatch's course while the stopwatch is out, else the pad. */
-  const home = () => (tools.isOut('clock') ? courseStart : spawn);
+  /**
+   * Where the robot starts now ("start again" too): the stopwatch's course while the stopwatch is out, else the start
+   * of the lesson watching (the bowling lane), else the pad.
+   */
+  const home = () => (tools.isOut('clock') ? courseStart : lessonStart ?? spawn);
   const way = new Vector3();                           // the way the camera looks ahead along (from where the robot started)
   let ahead = 0;                                       // how far ahead of the robot it looks (units; 0: at the robot)
 
@@ -1032,7 +1040,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       lesson = watch;
       grab.letGo();
       if (watch) { noteSquares(); feats.reset(); state.noted = 0; }   // a lesson's visit measures from 0 (its check counts the same way)
-      staged = watch ? stageToys(watch.toys, built, spawn, hall.toys, standingHeight) : [];
+      lessonStart = watch?.start ? clearAt(hall[watch.start].start) : null;
+      staged = watch ? stageToys(watch.toys, built, lessonStart ?? spawn, hall.toys, standingHeight) : [];
       toys.tidy(staged);
       kit = watch ? {} : has;
       tools.set(watch ? watch.tools : { tape: kit.tape && kept.tape, clock: kept.clock ? kit.clock : null }, !!watch);
@@ -1042,6 +1051,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       ahead = 0;
       ui.root.classList.toggle('measuring', !!watch && tools.shown);   // (a lesson's tools count; the squares meter rests)
       if ((watch && tools.shown) || tools.isOut('clock')) measureFromStart();   // the floor ahead, the flag, the course in the picture
+      else if (lessonStart) reset(lessonStart);                        // the lesson's own start (the bowling lane)
     },
 
     /** The lesson asks where he thinks the robot will stop: the flag (src/scenes/measure.js askFlag). */

@@ -13,22 +13,28 @@
    --------------------------------------------------------------- */
 import { SMIDJAN } from './lessons/smidjan.js';
 import { STOFAN } from './lessons/stofan.js';
+import { KEILUHOLLIN } from './lessons/keiluhollin.js';
 import { CHECKS } from './checks.js';
 import { EXAMPLES } from './stage.js';
 import { RESULTS } from './engine.js';
 import { BUTTONS, NONE } from './allow.js';
 import { PARTS } from '../parts/registry.js';
+import { LAYOUT } from '../scenes/hall.js';
 
-/** The chapters on the course map, in order: id (saved), icon, tracks, the letter before its stations' numbers, the lessons. */
+/**
+ * The chapters on the course map, in order: id (saved), icon, tracks, the letter before its stations' numbers and the
+ * number of its first station (the lab's are 1–3, the bowling alley's go on from 4), the lessons.
+ */
 export const CHAPTERS = [
-  { id: 'smidjan', icon: 'build', tracks: ['E', 'P'], letter: 'S', lessons: SMIDJAN },
-  { id: 'stofan', icon: 'book', tracks: ['M', 'P'], letter: '', lessons: STOFAN },
+  { id: 'smidjan', icon: 'build', tracks: ['E', 'P'], letter: 'S', first: 1, lessons: SMIDJAN },
+  { id: 'stofan', icon: 'book', tracks: ['M', 'P'], letter: '', first: 1, lessons: STOFAN },
+  { id: 'keiluhollin', icon: 'pin', tracks: ['P', 'M', 'E'], letter: '', first: 4, lessons: KEILUHOLLIN },
 ];
 
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
 const PLACES = ['build', 'wires', 'hall'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
-const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page'];   // the Hvers vegna card's drawings (src/ui/course.js)
+const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** Every lesson of the course, by id. */
 export const LESSONS = new Map(CHAPTERS.flatMap(c => c.lessons.map(l => [l.id, l])));
@@ -71,12 +77,12 @@ function stepProblems(step, line) {
   for (const id of a.parts ?? []) if (!PARTS.get(id)) out.push(`${name}: no part ${id}`);
   if ((a.sockets ?? []).some(k => !/^\d+:[a-z-]+$/.test(k)) || (a.wires ?? []).some(k => !/^\d+:\d+$/.test(k))) out.push(`${name}: a socket is 'n:socket', a wire 'from:to'`);
   for (const b of a.buttons ?? []) if (!BUTTONS.includes(b)) out.push(`${name}: no button ${b}`);
-  for (const key of [step.say, step.after].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
+  for (const key of [step.say, step.after, step.spoilt].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
   return out;
 }
 
 /**
- * What is wrong with lesson record `l` (plain English, empty when nothing): its id, kind, robot, steps (each band's),
+ * What is wrong with lesson record `l` (plain English, empty when nothing): its id, kind, robot, start, steps (each band's),
  * guess, animation and the words it needs in `text` (T.lessons, src/text/is.js; a step line may be a shared one:
  * T.lessons.steps).
  * @param {LessonRecord} l
@@ -92,6 +98,7 @@ export function lessonProblems(l, text) {
     const line = path => [own, text[l.id], text].map(at => path.split('.').reduce((v, k) => v?.[k], at)).find(v => v !== undefined);
     if (r.words && !text[l.id]?.[r.words]) out.push(`band ${band}: no words ${r.words}`);
     if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
+    if (r.stage.start && !LAYOUT[r.stage.start]?.start) out.push(`no start in the hall called ${r.stage.start}`);
     if (!r.steps?.length) out.push(`band ${band}: no steps`);
     for (const step of r.steps ?? []) out.push(...stepProblems(step, line).map(p => `band ${band}: ${p}`));
     const guesses = (r.steps ?? []).filter(s => s.guess).length;

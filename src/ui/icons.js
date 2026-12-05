@@ -138,6 +138,12 @@ export const ICONS = {
   flag: '<path class="thick" d="M12 44V5"/><path class="f" d="M14 6h24l-6 8.5 6 8.5H14Z"/><path d="M5 44h14"/>',
   say: '<path d="M6 11a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v15a6 6 0 0 1-6 6H22l-10 9v-9a6 6 0 0 1-6-6Z"/><circle class="f" cx="16" cy="18.5" r="2.6"/><circle class="f" cx="24" cy="18.5" r="2.6"/><circle class="f" cx="32" cy="18.5" r="2.6"/>',
   blocks: '<rect x="3" y="17" width="13" height="13" rx="3"/><rect x="18" y="17" width="13" height="13" rx="3"/><rect x="33" y="17" width="12" height="13" rx="3"/><path class="f" d="M7.5 20.5l5 3-5 3Z"/><path d="M16 23.5h2M31 23.5h2"/><path class="thick" d="M9 38h30"/><path d="M9 10h30" stroke-dasharray="3 4"/>',
+  // the bowling alley (src/learn/lessons/keiluhollin.js): one pin hit by a speed-lined ball, three bars of different
+  // heights (tries), dominoes toppling in a row, the big ball with its slices
+  pin: `${pin(30)}<circle class="f" cx="12" cy="36" r="7"/><path d="M2 24h8M4 29h5"/>`,
+  bars: '<path d="M5 43h38"/><rect class="f" x="8" y="22" width="8" height="21" rx="1.5"/><rect class="f" x="20" y="10" width="8" height="33" rx="1.5"/><rect class="f" x="32" y="28" width="8" height="15" rx="1.5"/>',
+  domino: '<path d="M2 44h44"/><rect class="f" x="4" y="22" width="6" height="22" rx="1.5" transform="rotate(40 10 44)"/><rect class="f" x="15" y="22" width="6" height="22" rx="1.5" transform="rotate(20 21 44)"/><rect x="26" y="22" width="6" height="22" rx="1.5"/><rect x="37" y="22" width="6" height="22" rx="1.5"/>',
+  ball: '<circle cx="24" cy="24" r="18"/><path d="M24 6c-8 6-8 30 0 36M24 6c8 6 8 30 0 36M7 19h34"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

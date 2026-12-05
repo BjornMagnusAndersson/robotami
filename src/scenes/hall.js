@@ -192,6 +192,9 @@ export const LAYOUT = {
     z: FINISH.z, x: FINISH.x, clock: FINISH.clock, statics: [box([2.4, 5.2, 1.4], [FINISH.clock[0], 2.6, FINISH.clock[1]])],
     start: { pos: [FINISH.start[0], 0, FINISH.start[1]], yaw: Math.PI },
   },
+  // the bowling lane: where a bowling lesson's robot starts (Keiluhöllin, src/learn/lessons/keiluhollin.js) – at the head of
+  // the lane, just right of the pad, looking straight down it at the head pin
+  lane: { start: { pos: [LANE.x, 0, PAD.centre[1]], yaw: Math.PI } },
   garden: {
     centre: BED.centre, half: BED.half,
     flowers: BED.flowers.map(([x, z]) => /** @type {[number, number]} */ ([BED.centre[0] + x, BED.centre[1] + z])),

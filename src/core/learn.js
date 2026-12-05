@@ -149,6 +149,9 @@ export const IDEAS = {
   design: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   measure: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   predict: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  momentum: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  tries: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  chain: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
 };
 
 /** The date as 'YYYY-MM-DD' (the device's own day). @param {Date} at */
