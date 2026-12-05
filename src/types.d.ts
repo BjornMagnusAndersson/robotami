@@ -166,6 +166,7 @@ type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: numbe
 type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string;
+  pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */

@@ -29,6 +29,12 @@
    notebook compares them, RESULTS spread). A try that can't count any
    more (its check is `spoilt`: the robot pushed the pins itself) makes
    Hannes say the step's `spoilt` line once, pointing at "start again".
+   A step with a mark to reach (`pass`: the least its check may
+   measure – the Lokaverk's "held at the top") sends the lesson back to
+   the step named `back` when a try falls short: Hannes says its
+   `missed` line and the earlier step opens again (fix it, try again –
+   as often as it takes). After HINT_AFTER such misses the step he is
+   sent back to says its `hint` instead of its own line.
    What Hannes says goes through say(level, key, options) – the keys
    are T.lessons[id] lines (src/text/is.js), resolved by Hannes; a step
    line carries its `point`.
@@ -56,6 +62,7 @@ export const RESULTS = {
 };
 
 const FLAG = /^f\d{1,2}$/;               // a flag's guess: 'f' and the squares from the robot's front to the flag
+const HINT_AFTER = 2;                    // misses (tries short of a step's pass) before the step he goes back to gives its hint
 const NEAR = 1;                          // a flag this many squares from where the robot stopped (or nearer) was a good guess
 
 /**
@@ -92,12 +99,13 @@ export function guessedRight(record, guess, result) {
 export function createLesson({ lesson, band, say, onStep = () => {}, onDone = () => {} }) {
   const record = atBand(lesson, band), steps = record.steps;
   let phase = /** @type {'hook' | 'guess' | 'step' | 'done'} */ ('hook');
-  let index = -1, guess = '', visits = 0, spoiltTold = false;
+  let index = -1, guess = '', visits = 0, spoiltTold = false, misses = 0;
   /** @type {Check} */
   let check = null;
   /** @type {string | number} */
   let result = '';                                       // what happened, once done (RESULTS)
-  const seen = { facts: null, measured: 0, tally: /** @type {number[]} */ ([]) };   // what the notebook's result is made from (RESULTS)
+  // what the notebook's result is made from (RESULTS): the facts, what the guess's step measured (its first try) and every try
+  const seen = { facts: null, measured: 0, tried: false, tally: /** @type {number[]} */ ([]) };
 
   /**
    * The text key of one of this lesson's lines: the band's own words when the record has some (`words`, e.g. 'b2':
@@ -121,12 +129,27 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
     onStep(read);
   }
 
-  /** After each thing heard: once the step's check is done, its after-line and the next step – or the lesson done. */
+  /**
+   * The open step's line as said now: its own – or, once he has missed HINT_AFTER times, its hint when it has one.
+   * @returns {{ say: string, point?: string, icon?: string }}
+   */
+  const lineNow = () => (steps[index].hint && misses >= HINT_AFTER ? steps[index].hint : steps[index]);
+
+  /**
+   * After each thing heard: once the step's check is done – a try short of the step's `pass` goes back to its `back`
+   * step – its after-line and the next step, or the lesson done.
+   */
   function after() {
     if (phase !== 'step' || !check.done) return;
     const step = steps[index];
-    if (step.guess) seen.measured = check.result;
+    if (step.guess && !seen.tried) { seen.measured = check.result; seen.tried = true; }
     if (step.tally) seen.tally.push(check.result);
+    if (step.pass !== undefined && +check.result < step.pass) {
+      misses++;
+      tell('warning', `steps.${step.missed}`, { icon: step.icon ?? lesson.icon });
+      enter(steps.findIndex(s => s.say === step.back), true);
+      return;
+    }
     if (step.after) tell('warning', `steps.${step.after}`, { icon: step.icon ?? lesson.icon });
     if (index < steps.length - 1) { enter(index + 1, !!step.after); return; }
     phase = 'done';
@@ -166,11 +189,14 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
       enter(0, true);
     },
 
+    /** The open step's line as said now (its hint after HINT_AFTER misses), or null before the first step. */
+    get line() { return index < 0 ? null : lineNow(); },
+
     /** Hannes says the open step's line, pointing at the one thing to touch (the game calls it once the step's place shows). */
     tellStep() {
       if (phase !== 'step') return;
-      const step = steps[index];
-      tell('tip', `steps.${step.say}`, { icon: step.icon ?? lesson.icon, point: step.point ?? null });
+      const line = lineNow();
+      tell('tip', `steps.${line.say}`, { icon: line.icon ?? steps[index].icon ?? lesson.icon, point: line.point ?? null });
     },
 
     /** He made his guess (one of record.predict.choose, or a flag 'f7'): the step it waited for opens. @param {string} choice */

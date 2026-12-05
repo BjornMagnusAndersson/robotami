@@ -271,13 +271,14 @@ function finishLine(finish, L) {
  * robot as built, camera = the hall's camera (to put the flag where his finger points), ui = the tools' screen pieces
  * (src/ui/measure.js), toScreen(p, out) = a world point's screen spot (null: behind the camera), calm() = true with
  * calm motion (the tape unrolls at once), tower() = the drop tower in the physics world while it is out (src/sim/drop.js
- * addDropTower), else null. Returns { see(look), frame(dt, tick), set(tools, lesson), reset(), flag(x,
- * y, planted), askFlag(done), toggle(key, mode), isOut(key), spot(name, at), shown, meshes, ui, dispose() } (see each).
+ * addDropTower), else null; onHeld() = a robot has just held at the top of the tilt table. Returns { see(look),
+ * frame(dt, tick), set(tools, lesson), reset(), flag(x, y, planted), askFlag(done), toggle(key, mode), isOut(key),
+ * spot(name, at), shown, meshes, ui, dispose() } (see each).
  * @param {{ hall: any, built: Built, camera: any, ui: ReturnType<typeof import('../ui/measure.js').createMeasureUI>,
  *   toScreen: (p: Vector3, out: { x: number, y: number }) => ({ x: number, y: number } | null), calm: () => boolean,
- *   tower: () => (ReturnType<typeof import('../sim/drop.js').addDropTower> | null) }} options
+ *   tower: () => (ReturnType<typeof import('../sim/drop.js').addDropTower> | null), onHeld: () => void }} options
  */
-export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower }) {
+export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, onHeld }) {
   const L = looksOnce(), { side } = frontOf(built), group = new Group();
   // the tape: the case, the ribbon (1 unit long, laid along +X from the case's mouth; stretched to the length shown),
   // its hook, and the two witness lines from the tape to where the front was and stopped
@@ -419,15 +420,19 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower }
     ui.tilt(out.table ? 0 : null, false);
   }
 
-  /** One physics step's look on the tilt table: the plate turns, the meter counts its notches and sees the robot tip. */
+  /**
+   * One physics step's look on the tilt table: the plate turns, the meter counts its notches and sees the robot tip – or
+   * hold at the top (a chime, "14 ★", and onHeld).
+   */
   function seeTable(look) {
-    const e = meter.see(look);
+    const e = meter.see(look), held = e === 'done' && meter.held;
     if (e === 'tip') { tipped = meter.at; play('clunk', 1); }
+    if (held) { play('chime', 1); onHeld(); }
     table.set(look.table, tipped);
-    if (meter.notch === notch && e !== 'tip') return;
+    if (meter.notch === notch && e !== 'tip' && !held) return;
     if (meter.notch > notch) play('note', 0.4, SCALE[Math.min(meter.notch, SCALE.length) - 1]);
     notch = meter.notch;
-    ui.tilt(meter.tipped ? meter.at : notch, meter.tipped);
+    ui.tilt(meter.tipped || meter.held ? meter.at : notch, meter.tipped);
   }
 
   /** The drop tower, its balls on the pad, and the fall bars (none yet), shown while it is out. */

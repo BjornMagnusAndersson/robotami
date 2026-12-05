@@ -324,6 +324,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     hall, built, camera, toScreen, calm,
     ui: createMeasureUI(ui.root, { onTool: key => toggleTool(/** @type {ToolKey} */ (key)), onFlag: (x, y, planted) => tools.flag(x, y, planted) }),
     tower: () => tower,
+    onHeld: () => hannes.say('success', 'held', { icon: 'star' }),   // (in a lesson its own lines lead: src/ui/hannes.js)
   });
   let kit = /** @type {Tools} */ ({});                 // the tools he has for free play
   let stand = null;                                    // the stopwatch's stand in the physics world while it is out

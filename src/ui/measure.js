@@ -18,7 +18,9 @@
      each popping up where the tape passes it.
    - the tilt meter (Hallamælir) while the tilt table is out: a little
      tilted table and the notch it is at (0 … 14, "hök"), counting up as
-     it tilts; it holds the notch where the robot tipped, with a pop.
+     it tilts; it holds the notch where the robot tipped, with a pop –
+     or, for a robot that held at the top, the top notch with a gold
+     star ("14 ★").
    - the drop tower's fall bars while it is out: a little tower and a
      gold bar beside each world's picture (Earth, Mars, the Moon) as
      long as the last fall there took – the one falling now grows as
@@ -35,6 +37,7 @@
 import { T } from '../text/is.js';
 import { byCount } from '../text/count.js';
 import { iconSvg } from './icons.js';
+import { notchShown } from '../sim/tilt.js';
 
 const LIFT = 90;                         // px: a dragged flag goes down this far above the finger (the hand would cover it)
 const MOVED = 14;                        // px: a finger that moved less than this tapped (the flag waits for a tap on the floor)
@@ -194,21 +197,23 @@ export function createMeasureUI(root, { onTool, onFlag }) {
     },
 
     /**
-     * The tilt meter: the notch the table is at (null: the table isn't out) – or, tipped, the notch the robot tipped at,
-     * held with a pop.
-     * @param {number | null} notch
+     * The tilt meter: the notch the table is at (null: the table isn't out) – or, once the meter has told (src/sim/tilt.js
+     * at), the notch the robot tipped at (tipped), or HELD: the top notch with a gold star. Either is kept, with a pop.
+     * @param {number | null} at
      * @param {boolean} tipped
      */
-    tilt(notch, tipped) {
-      tiltChip.hidden = notch === null;
-      const key = `${notch}:${tipped}`;
-      if (notch === null || key === shownTilt) return;
+    tilt(at, tipped) {
+      tiltChip.hidden = at === null;
+      const key = `${at}:${tipped}`;
+      if (at === null || key === shownTilt) return;
       shownTilt = key;
-      notchCount.textContent = String(notch);
-      notchWord.textContent = byCount(T.drive.notches, notch);
+      const { notch, held } = notchShown(at), word = byCount(T.drive.notches, notch);
+      notchCount.textContent = held ? `${notch} ★` : String(notch);
+      notchWord.textContent = word;
       tiltChip.classList.toggle('tipped', tipped);
-      tiltChip.setAttribute('aria-label', `${notch} ${byCount(T.drive.notches, notch)}`);
-      pop(tiltChip, tipped ? 'stopped' : 'tick');
+      tiltChip.classList.toggle('held', held);
+      tiltChip.setAttribute('aria-label', `${notch} ${word}${held ? ' ★' : ''}`);
+      pop(tiltChip, tipped || held ? 'stopped' : 'tick');
     },
 
     /**

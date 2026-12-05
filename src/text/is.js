@@ -54,6 +54,7 @@ export const T = {
     goal: 'Mark! Boltinn fór inn!',                 // CHECK  the ball went into the goal in the test hall
     geysir: 'Gufan úr Geysi skaut vélmenninu upp!', // CHECK  the Geysir pad threw the robot up (said the first time)
     wow: 'Vá! Vélmennið flýgur!',                   // CHECK  big air off a ramp (slow motion)
+    held: 'Hann hélt! Alla leið upp!',              // CHECK  "it held! all the way up!" – a robot stood at the top of the tilt table (the meter shows 14 ★)
     gravityEarth: 'Jörðin togar fast. Allt dettur hratt!', // CHECK  the gravity switch: Earth
     gravityMoon: 'Tunglið togar sex sinnum minna!', // CHECK  the gravity switch: the Moon (1/6 of Earth's pull)
     gravityMars: 'Vélmenni keyra á Mars í alvöru!', // CHECK  the gravity switch: Mars (real rovers drive there)
@@ -474,10 +475,11 @@ export const T = {
       smidjan: { name: 'Smiðjan', intro: 'Smiðir byrja á verkstæðinu!' }, // CHECK  "the workshop" · "builders start in the workshop!"
       stofan: { name: 'Rannsóknastofan', intro: 'Vísindafólk mælir allt!' }, // CHECK  "the lab" · "scientists measure everything!"
       keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
-      grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?' }, // CHECK  "a strong base" · "why do robots tip over?"
+      grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
       tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?"
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
+    chapterDone: 'Þú kláraðir kaflann!',            // CHECK  "you finished the chapter!" – over the chapter's card after its Lokaverk
     start: 'Byrja',                                 // CHECK  the station card's button
     stop: 'Hætta',                                  // CHECK  leave the lesson (his game comes back as it was)
     why: 'Hvers vegna?',                            // CHECK
@@ -754,6 +756,21 @@ export const T = {
       done: 'Skrítið vélmenni komst líka í mark!',   // CHECK  "a weird robot made it to the finish too!"
       why: ['Það eru margar leiðir að markinu.', 'Skrítið vélmenni getur líka unnið!'], // CHECK  "there are many ways to the goal" · "a weird robot can win too!"
       word: 'hönnun',                               // CHECK  "design"
+    },
+    'c3-final': {
+      title: 'Turninn stendur',                      // CHECK  "the tower stands" – the chapter's Lokaverk (after Turninn valt, "the tower tipped")
+      hook: 'Turnbíllinn minn veltur alltaf! Lagaðu hann!', // CHECK  "my tower car always tips over! fix it!" (two weights up on its head)
+      ask: 'Heldur hann núna alla leið upp?',        // CHECK  "does it hold now, all the way up?" (his fixed car, before its first try)
+      choices: { holds: 'Já, hann heldur!', falls: 'Nei, hann veltur' }, // CHECK  "yes, it holds!" · "no, it tips over"
+      steps: {
+        fix: 'Gerðu hann stöðugan – á þinn hátt!',  // CHECK  "make it steady – your own way!" (any part, any ring; then Prófa)
+        top: 'Hallaðu borðinu alla leið upp!',       // CHECK  "tilt the table all the way up!"
+        tipped: 'Hann valt! Lögum hann betur.',      // CHECK  "it tipped! let's fix it better." (back to the workshop by itself)
+        low: 'Settu lóðin niður á plötuna!',         // CHECK  the hint after two tips: "put the weights down on the plate!" (Hannes points at the Lóð)
+      },
+      done: 'Hann hélt! Þú lagaðir hann!',           // CHECK  "it held! you fixed it!"
+      why: ['Þungt neðst og breitt – þá heldur hann.', 'Prófaðu, lagaðu og prófaðu aftur!'], // CHECK  "heavy low and wide – then it holds" · "test, fix and test again!"
+      word: 'endurbót',                             // CHECK  "an improvement" (test, fix, test again)
     },
     'c7-drop': {
       title: 'Hvor lendir fyrst?',                   // CHECK  "which lands first?"
