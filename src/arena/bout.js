@@ -18,10 +18,11 @@
      points  the time ran out: the one nearer the middle wins, plus a
              little for every second it was pushing forward into the
              other one (so a robot that only waits doesn't win)
-   Hits: Rapier reports hard contacts between the two robots (contact
-   force events); each gives a hit { tick, force, at } (at most one
-   every few steps), for the sparks and the clang – a picture only,
-   the physics already did the pushing.
+   Hits: Rapier reports the contacts between the two robots (contact
+   force events): touching (for the brains), a scrape (pushing hard:
+   small sparks) or a hit (a crash: big sparks, a clang). Each gives
+   { tick, force, at, hard } – at most one every few steps – for the
+   picture and the sound only: the physics already did the pushing.
    Deterministic: a fresh world for every bout, the robots put in the
    same order, every random number from the bout's seed, only step
    counts – so the same robots and seed give the same bout every time
@@ -44,11 +45,14 @@ export const BOUT = {
   outPast: 0.3,            // … or its centre of mass this far past the edge
   outTicks: 30,            // … for this many steps
   touchForce: 60,          // the two robots touch: their contact pushes at least this hard (force units)
-  hitForce: 1800,          // a contact this hard (the starter robot weighs ≈ 660) is a hit
+  scrapeForce: 250,        // a contact this hard is a scrape (pushing: small sparks)
+  hitForce: 1500,          // … this hard a hit (a crash; the starter robot weighs ≈ 660)
   hitGap: 10,              // at most one hit every this many steps
+  scrapeGap: 14,           // and one scrape every this many
   pressNear: 5.5,          // pushing forward counts for points within this distance of the other robot
 };
 const JITTER = { pos: 0.6, yaw: 0.2 };   // each bout's start spots and turns wander by up to this much (the seed's)
+const CLEAR = 6;                          // a robot nearer than this to the other's corner is in its way there
 
 /**
  * Make a bout. physics = the physics module (src/sim/world.js), builts = [his robot, the other robot] as built
@@ -104,10 +108,10 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   }
   builts.forEach((_, i) => look(i));
 
-  const state = { tick: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, count: 0 };
+  const state = { tick: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, count: 0 };
   /** @type {{ winner: number, how: string, tick: number } | null} */
   let result = null;
-  /** @type {{ tick: number, force: number, at: { x: number, y: number, z: number } }[]} */
+  /** @type {{ tick: number, force: number, at: { x: number, y: number, z: number }, hard: boolean }[]} */
   const hits = [];
 
   /** True when robot i is out of the ring: its main body dropped off the platform, or has hung past its edge a while. */
@@ -152,7 +156,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
 
   /**
    * Read the contacts between the two robots in the last step: do they touch (both sights' touch), and was it a hard
-   * one – a hit (at most one every few steps)?
+   * one – a hit, or a scrape (at most one every few steps)?
    */
   function noteHits() {
     hits.length = 0;
@@ -164,8 +168,10 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       if (!strongest || force > strongest.force) strongest = { force, h1: e.collider1(), h2: e.collider2() };
     });
     sights[0].touch = sights[1].touch = !!strongest;
-    if (!strongest || strongest.force < BOUT.hitForce || state.tick - state.lastHit < BOUT.hitGap) return hits;
-    state.lastHit = state.tick;
+    if (!strongest) return hits;
+    const hard = strongest.force >= BOUT.hitForce && state.tick - state.lastHit >= BOUT.hitGap;
+    if (!hard && (strongest.force < BOUT.scrapeForce || state.tick - state.lastScrape < BOUT.scrapeGap)) return hits;
+    if (hard) state.lastHit = state.tick; else state.lastScrape = state.tick;
     const at = { x: 0, y: 0, z: 0 };
     let found = false;
     world.contactPair(world.getCollider(strongest.h1), world.getCollider(strongest.h2), m => {
@@ -177,7 +183,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       const p = bots[0].main.translation(), q = bots[1].main.translation();
       at.x = (p.x + q.x) / 2; at.y = (p.y + q.y) / 2; at.z = (p.z + q.z) / 2;
     }
-    hits.push({ tick: state.tick, force: strongest.force, at });
+    hits.push({ tick: state.tick, force: strongest.force, at, hard });
     return hits;
   }
 
@@ -226,11 +232,19 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       state.tick++;
       return hits;
     },
-    /** Put robot i back in its corner, whole and standing still (the loser bounces back after the bout). */
+    /**
+     * Put robot i back in its corner, whole and standing still (the loser bounces back after the bout) – and the other
+     * one too if it stands in the way there (the winner may have chased it into that corner). Returns the robots put back.
+     */
     back(i) {
-      bots[i].reset(spots[i].pos, spots[i].yaw);
-      listen(i);
-      look(i);
+      const [x, , z] = spots[i].pos, other = 1 - i;
+      const again = Math.hypot(sights[other].x - x, sights[other].z - z) < CLEAR ? [i, other] : [i];
+      for (const k of again) {
+        bots[k].reset(spots[k].pos, spots[k].yaw);
+        listen(k);
+        look(k);
+      }
+      return again;
     },
     /** End the bout: its world goes (the built robots stay, for the next bout). */
     dispose() {
