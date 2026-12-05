@@ -120,7 +120,7 @@ try {
     }
   }
   const { first, still, words, ready } = await page.evaluate(() => bar), startS = ready / 1000, barStill = still / 1000;
-  ok(ready > 0 && startS < START_S, `the slow start is done in ${startS.toFixed(0)} s (under ${START_S})`);
+  ok(ready > 0 && startS < START_S, `the slow start is done in ${ready ? startS.toFixed(0) : `over ${START_S}`} s (under ${START_S})`);
   ok(barStill < BAR_S, `once the game's files are read (${(first / 1000).toFixed(0)} s) its loading bar never stands still longer than ${barStill.toFixed(1)} s (under ${BAR_S}; ${words})`);
   const shown = await page.evaluate(() => toy.shown), slow = [...shown].sort((a, b) => a - b);
   ok(touches >= 6 && counted === pokes, `the loading toy answers every touch while the game starts: ${counted} of ${pokes} pokes counted (${touches} touches)`);
