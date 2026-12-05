@@ -114,6 +114,20 @@ body:has(#paint:not([hidden])) #test { display: none; }  /* painting is its own 
   background: var(--shine), linear-gradient(165deg, #14e89a 8%, #18a0a8 38%, #8a3cff 70%, #2a1466);
   box-shadow: 0 0 14px rgba(34, 214, 160, .6), inset 0 0 0 1.5px rgba(255, 255, 255, .2);
 }
+/* the letter hunt's paint: gold with slanting stripes in the six letters' colours, and a small gold star on the
+   button (.p-mark) – he found it himself */
+.p-gem[data-key=magnad-gold]::before {
+  background: var(--shine), var(--dots),
+    repeating-linear-gradient(-30deg, transparent 0 7px, #ff4f7a 7px 9px, transparent 9px 16px, #ffa526 16px 18px, transparent 18px 25px,
+      #4dff9a 25px 27px, transparent 27px 34px, #3fd8ff 34px 36px, transparent 36px 43px, #b07bff 43px 45px, transparent 45px 52px),
+    radial-gradient(circle at 44% 38%, #fff0b8, #ffc247 45%, #7a4a00);
+  box-shadow: 0 0 14px rgba(255, 194, 71, .75), inset 0 0 0 1.5px rgba(255, 255, 255, .3);
+}
+.p-sw .p-mark {
+  position: absolute; top: -1px; right: -1px; width: 26px; height: 26px; background: var(--gold); pointer-events: none;
+  clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 79% 92%, 50% 71%, 21% 92%, 31% 57%, 2% 35%, 38% 35%);
+  filter: drop-shadow(0 0 4px rgba(255, 194, 71, .9));
+}
 .p-metal[data-key=rainbow]::before {
   background: radial-gradient(circle, #6a6a7a 0 9%, #fff 10% 13%, transparent 14%), repeating-radial-gradient(circle, rgba(0, 0, 0, .13) 0 1px, transparent 1px 4px),
     conic-gradient(from -35deg, #ff9a9a, #ffe28a, #a8ff9a, #8ae4ff, #b89aff, #ff9ad8, #ff9a9a);
