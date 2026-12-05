@@ -40,6 +40,9 @@
    - The hall (src/scenes/testdrive.js teach): the lesson's toys are set
      out, its check gets a look after every physics step, and "start
      again" goes back to the first step of the visit.
+   - The lab (src/scenes/labrun.js teach): the lesson's gold star,
+     crates and number strip are set out, its row of blocks is laid,
+     and its check gets a look after every physics step.
    No scores, no timers, nothing locked (P11): every lesson of a
    chapter is open. Everything is DOM + SVG + CSS (course.css).
    --------------------------------------------------------------- */
@@ -120,17 +123,39 @@ const ANIMS = {
   // two robots jump: the light one turns over in the air and lands on its back; the one with a gold weight low at its
   // back lands on its wheels
   steady: '<path d="M8 108h184"/><g class="w-flip"><rect x="26" y="34" width="40" height="16" rx="5"/><rect x="40" y="18" width="12" height="16" rx="3"/><circle class="f" cx="34" cy="54" r="5"/><circle class="f" cx="58" cy="54" r="5"/></g><g class="w-land"><rect x="126" y="34" width="40" height="16" rx="5"/><rect x="140" y="18" width="12" height="16" rx="3"/><rect class="gold f" x="128" y="26" width="12" height="8" rx="2"/><circle class="f" cx="134" cy="54" r="5"/><circle class="f" cx="158" cy="54" r="5"/></g>',
+  // chapter 2's: Hannes's blocks (up, a left turn, up) light one by one beside the path, each square lighting as the
+  // robot reaches it – exactly what the blocks say
+  literal: `${[0, 1, 2].map(i => `<rect class="w-blk w-p${i * 2}" x="14" y="${10 + i * 36}" width="30" height="30" rx="5"/>`).join('')}
+    <path class="gold" d="M29 32V16M23 22l6-6 6 6M29 104V88M23 94l6-6 6 6M36 68v-8q0-6-6-6h-10M24 50l-4 4 4 4"/>
+    ${[[146, 90], [146, 64], [146, 38], [120, 38], [94, 38]].map(([x, y], i) => `<rect class="w-sq w-p${i}" x="${x}" y="${y}" width="22" height="22" rx="2"/>`).join('')}
+    <path class="gold f" d="M105 22l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/>`,
+  // a ⬆ block and the squares ahead: the robot hops square by square, each lighting as it lands, to the star
+  steps: `<rect class="gold" x="14" y="14" width="40" height="36" rx="6"/><path class="gold" d="M34 42V22M27 29l7-7 7 7"/>
+    ${[0, 1, 2, 3, 4].map(i => `<rect class="w-sq w-p${i}" x="${24 + i * 34}" y="78" width="30" height="30" rx="3"/>`).join('')}
+    <g class="w-bot"><rect class="f" x="30" y="84" width="18" height="18" rx="4"/></g><path class="gold f" d="M163 58l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/>`,
+  // the number line 0 … 6: a hop of three, then three more – it lands on six
+  line: `<path d="M10 92h180"/>${[0, 1, 2, 3, 4, 5, 6].map(n => `<path d="M${16 + n * 28} 86v12"/><text class="num" x="${16 + n * 28}" y="116">${n}</text>`).join('')}
+    <path class="gold w-hop w-p0" d="M16 84q42-56 84 0"/><path class="gold w-hop w-p1" d="M100 84q42-56 84 0"/>`,
+  // a whole turn in four quarters: the quarters fill one by one as the arrow turns a quarter at a time
+  quarters: `${['M100 60V16A44 44 0 0 1 144 60Z', 'M100 60h44A44 44 0 0 1 100 104Z', 'M100 60v44A44 44 0 0 1 56 60Z', 'M100 60H56A44 44 0 0 1 100 16Z']
+    .map((d, i) => `<path class="w-sq w-p${i}" d="${d}"/>`).join('')}<g class="w-turn"><path class="gold thick" d="M100 60V26M90 36l10-10 10 10"/></g>`,
+  // a dance as a pattern: left, right, left, right – the blocks come in one by one, the last one gold
+  pattern: `${[0, 1, 2, 3].map(i => `<g class="w-in w-p${i}"><rect class="${i % 2 ? 'gold' : ''}" x="${12 + i * 46}" y="36" width="38" height="44" rx="6"/>
+    <path class="${i % 2 ? 'gold' : ''}" d="${i % 2 ? `M${24 + i * 46} 66v-8q0-6 6-6h8M${34 + i * 46} 48l4 4-4 4` : `M${38 + i * 46} 66v-8q0-6-6-6h-8M${28 + i * 46} 48l-4 4 4 4`}"/></g>`).join('')}`,
+  // the plan (dashed) goes up and turns to the star; the gold trail follows it – and runs on past the star into the
+  // crates, right where the wrong number is
+  bug: '<path class="dash" d="M60 104V44H120"/><path class="gold f" d="M120 32l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/><path class="gold thick w-trail" d="M60 104V44H160"/><rect x="164" y="24" width="28" height="28" rx="3"/><rect x="164" y="56" width="28" height="28" rx="3"/><path class="gold w-bang" d="M150 30l8 8M158 30l-8 8"/>',
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
 /**
  * Build the course's screens and wire them up. game: { state, persist() }; bench: the workbench; hannes: the helper;
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
- * screen also points at a part: pointAtPart(n)); here(): where he is ('shop' or 'hall'); go(name, whileCovered): go
- * to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
+ * screen also points at a part: pointAtPart(n)); here(): where he is ('shop', 'hall' or 'lab'); go(name, whileCovered):
+ * go to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
  * askFlag(done): in the test hall, he puts the flag on the floor (src/scenes/measure.js) – done(squares); hallSpot(name,
  * out): the screen spot of a thing in the test hall ('finish', 'flag') written into out, or null.
- * Returns { active, hall(), kit(), measuring(), explain() } (see each).
+ * Returns { active, hall(), lab(), kit(), measuring(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
  *   cover: (name: string, fn: () => void) => Promise<void>, askFlag: (done: (squares: number) => void) => void,
@@ -236,9 +261,13 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   /** Open the workshop screen of a step's place ('build' or 'wires'). @param {string} place */
   const openScreen = place => (place === 'build' ? build.open() : wiring.open());
 
+  /** True when `place` (a step's) is one of the places with physics: the test hall or the lab. @param {string} place */
+  const away = place => place === 'hall' || place === 'lab';
+
   /**
    * Start lesson `id`: the map closes; behind the wipe the lesson's robot goes on the pad and the first step's place
-   * opens (the test hall, or the build screen or Víra under a wipe with the lesson's name); Hannes says the hook.
+   * opens (the test hall or the lab, or the build screen or Víra under a wipe with the lesson's name); Hannes says the
+   * hook.
    * @param {string} id
    */
   async function begin(id) {
@@ -248,13 +277,13 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     const start = () => {
       document.body.dataset.lesson = id;
       session.begin(id);
-      if (first !== 'hall') openScreen(first);
+      if (!away(first)) openScreen(first);
     };
     /** The wipe has lifted (made below). */
     let opened = () => {};
     line = new Promise(resolve => { opened = resolve; });   // the first step waits for the wipe to lift
     showBar();
-    await (first === 'hall' ? go('hall', start) : cover(W[id].title, start));
+    await (away(first) ? go(first, start) : cover(W[id].title, start));
     opened();
   }
 
@@ -262,13 +291,13 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   const wait = ms => new Promise(done => setTimeout(done, ms));
 
   /**
-   * Go where a step happens, if he isn't there: the test hall, or the build screen or Víra (from the hall behind the
-   * wipe).
+   * Go where a step happens, if he isn't there: the test hall or the lab, or the build screen or Víra (from the hall or
+   * the lab behind the wipe).
    * @param {string} place
    */
   async function reach(place) {
-    if (place === 'hall') { if (here() !== 'hall') await go('hall'); return; }
-    if (here() === 'hall') await go('shop', () => openScreen(place));
+    if (away(place)) { if (here() !== place) await go(place); return; }
+    if (here() !== 'shop') await go('shop', () => openScreen(place));
     else if (modes.now !== place) openScreen(place);
   }
 
@@ -316,7 +345,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     hannes.hide();
     /** Behind the wipe: the lesson's screen closes, the lesson ends. */
     const back = () => { modes.close(); session.stop(); delete document.body.dataset.lesson; };
-    await (here() === 'hall' ? go('shop', back) : cover('', back));
+    await (here() !== 'shop' ? go('shop', back) : cover('', back));
     ending = false;
     line = Promise.resolve();
     then?.();
@@ -408,6 +437,8 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
      * again" – as a new visit; or null without a lesson.
      */
     hall: () => session.hall(),
+    /** He goes into the lab: what the lesson sets out there (labrun.js teach), as a new visit; or null without a lesson. */
+    lab: () => session.lab(),
     kit,
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {

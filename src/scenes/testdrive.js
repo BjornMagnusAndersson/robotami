@@ -345,7 +345,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   function standing() {
     const want = tools.isOut('clock');
     if (want && !stand) stand = w.addStatics(hall.finish.statics);
-    if (!want && stand) { w.removeStatics(stand); stand = null; }
+    if (!want && stand) { w.remove(stand); stand = null; }
     const tilting = tools.isOut('table');
     if (tilting && !table) table = addTable(w, hall.table);
     if (!tilting && table) { table.remove(); table = null; }

@@ -50,6 +50,7 @@ import { PARTS } from '../src/parts/index.js';
 import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
+import { station } from '../src/learn/course.js';
 import { byCount } from '../src/text/count.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
@@ -2041,7 +2042,11 @@ try {
   //     "Lokaverk" on its card): the tower car at the workbench, the tray only the chapter's four parts; Prófa as it is,
   //     the guess card, the car tips – Hannes says so and the workshop opens again by itself; the Lóð off its head
   //     (a tap on it, Taka af), Prófa: it holds at the top – the meter "14 ★" in gold, Hannes "it held", the card's bars
-  //     end with "14 ★", then the chapter's own card (a medal, "Sterkur grunnur") and a tick. Afterwards the tape, the
+  //     end with "14 ★", then the chapter's own card (a medal, "Sterkur grunnur") and a tick. Chapter 2, the first
+  //     programs (station 8, after the bowling alley): Forritaðu Hannes opens in the lab with the guess card; Hannes's
+  //     row is laid (Áfram 2, Áfram 2) and only ▶ is awake; it drives straight into the crate ("oops"); then the turns
+  //     wake in the box, the turn dragged in between, ▶ from the start square: on the star – the card by itself (the
+  //     blocks lighting beside the path), his page, nothing of the lab saved, a tick. Afterwards the tape, the
   //     stopwatch and the tilt table stay in the hall as kit buttons. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
@@ -2195,8 +2200,8 @@ try {
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c1-crash"].done').count() === 1, 'one Flott: back on the map, the first crash ticked');
   const tower = T.lessons['c3-tip'];
-  ok(await page.locator('#course [data-lesson="c3-tip"] span').textContent() === '8' && !!tower,
-    'the strong base is on the map after the bowling alley: its first station is number 8');
+  ok(await page.locator('#course [data-lesson="c3-tip"] span').textContent() === station('c3-tip') && !!tower,
+    `the strong base is on the map after the first programs: its first station is number ${station('c3-tip')}`);
   await page.click('#course [data-lesson="c3-tip"]');
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
@@ -2224,8 +2229,8 @@ try {
   ok(await page.locator('#course [data-lesson="c3-tip"].done').count() === 1, 'one Flott: back on the map, the tower ticked');
   const final = T.lessons['c3-final'];
   await page.click('#course [data-lesson="c3-final"]');
-  ok(await page.locator('#course [data-lesson="c3-final"] span').textContent() === '13' && (await page.locator('#course .c-card small').textContent()) === T.lessons.final,
-    'the strong base ends with its Lokaverk: station 13, "Lokaverk" on its card');
+  ok(await page.locator('#course [data-lesson="c3-final"] span').textContent() === station('c3-final') && (await page.locator('#course .c-card small').textContent()) === T.lessons.final,
+    `the strong base ends with its Lokaverk: station ${station('c3-final')}, "Lokaverk" on its card`);
   await page.click('#lessonGo');
   await page.locator('body[data-mode="build"]').waitFor({ timeout: 8000 }).catch(() => {});
   const fixTiles = await page.locator('#build .b-tile').evaluateAll(els => els.map(el => el.dataset.part).sort());
@@ -2273,8 +2278,8 @@ try {
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c3-final"].done').count() === 1, 'its Flott: back on the map, the Lokaverk ticked');
   const galileo = T.lessons['c7-drop'];
-  ok(await page.locator('#course [data-lesson="c7-drop"] span').textContent() === '14' && !!galileo,
-    'the Moon and Mars are on the map after the strong base: its first station is number 14');
+  ok(await page.locator('#course [data-lesson="c7-drop"] span').textContent() === station('c7-drop') && !!galileo,
+    `the Moon and Mars are on the map after the strong base: its first station is number ${station('c7-drop')}`);
   await page.click('#course [data-lesson="c7-drop"]');
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
@@ -2296,6 +2301,56 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c7-drop"].done').count() === 1, 'one Flott: back on the map, the drop ticked');
+  const hannesLab = T.lessons['c2-hannes'];
+  ok(await page.locator('#course [data-lesson="c2-hannes"] span').textContent() === station('c2-hannes') && !!hannesLab,
+    `the first programs are on the map after the bowling alley: its first station is number ${station('c2-hannes')}`);
+  const labBefore = JSON.parse(await saveText()).lab;
+  await page.click('#course [data-lesson="c2-hannes"]');
+  await page.click('#lessonGo');
+  await settled(page, 'lab');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('body[data-place="lab"] #lab.on').count() === 1 && await page.locator('#lessonGuess [data-choice]').count() === 2,
+    'Forritaðu Hannes opens in the lab: the guess card first – to the star, or into the crate?');
+  await page.click('#lessonGuess [data-choice="goal"]');
+  /** The kinds of the blocks in his row, in order (and a forward block's number). */
+  const labRow = () => page.locator('#labRow .lb-block').evaluateAll(els => els.map(el => el.dataset.kind + (el.querySelector('.lb-n')?.textContent ?? '')));
+  ok(await leads(hannesLab.steps.watch) && JSON.stringify(await labRow()) === '["forward2","forward2"]' && !await asleep('#labRun')
+    && await asleep('#labBack') && await asleep('#labShelf') && await asleep('#labFlag') && await asleep('#labClear') && await asleep('#labBox [data-kind="forward"]'),
+    `Hannes's row is laid (Áfram 2, Áfram 2), only ▶ is awake – the box, Hreinsa, the flag, the shelf and the way back sleep – and Hannes leads: "${hannesLab.steps.watch}"`);
+  await page.click('#labBox [data-kind="forward"]', { force: true });
+  ok(JSON.stringify(await labRow()) === '["forward2","forward2"]', 'a tap on a sleeping block adds nothing');
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await leads(hannesLab.steps.oops) && await page.locator('#lab').getAttribute('data-square') !== '-2,1',
+    `it drives straight on into the crate (it stopped on ${await page.locator('#lab').getAttribute('data-square')}): Hannes "${hannesLab.steps.oops}"`);
+  ok(await leads(hannesLab.steps.fix) && !await asleep('#labBox [data-kind="left"]') && await asleep('#labBox [data-kind="say"]') && !await asleep('#labClear') && await asleep('#labShelf'),
+    `then Hannes: "${hannesLab.steps.fix}" – the turns and Áfram in the box (say and wait sleep), Hreinsa awake, the shelf still asleep`);
+  /** Drag from the middle of element `from` to the point (x, y) of the screen, the finger moving in steps. */
+  const dragTo = async (from, x, y) => {
+    const b = await page.locator(from).boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 10 });
+    await page.mouse.up();
+  };
+  const between = await page.locator('#labRow .lb-block').nth(1).boundingBox();
+  await dragTo('#labBox [data-kind="left"]', between.x + 10, between.y + between.height / 2);
+  ok(JSON.stringify(await labRow()) === '["forward2","left","forward2"]', `the turn dragged in between (${await labRow()})`);
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await leads(hannesLab.done) && await page.locator('#lab').getAttribute('data-square') === '-2,1',
+    `▶ from the start square again: round the corner onto the star (${await page.locator('#lab').getAttribute('data-square')}), and Hannes: "${hannesLab.done}"`);
+  const turnDone = await doneCard();
+  ok(turnDone.every(Boolean) && await page.locator('#lessonWhy .w-literal').isVisible() && await page.locator('#lessonWhy .nb-page').isVisible(),
+    `its card opens by itself: the blocks lighting beside the path, and his page (${turnDone})`);
+  const literal = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c2-hannes')))?.pages?.find(p => p.l === 'c2-hannes');
+  ok(!!literal && literal.g === 'goal' && literal.r === 'crate', `the notebook: he guessed the star, it went into the crate (${JSON.stringify(literal)})`);
+  ok(JSON.stringify(JSON.parse(await saveText()).lab) === JSON.stringify(labBefore), 'nothing of the lab was saved: no row for Hannes\'s robot, the shelf as it was');
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c2-hannes"].done').count() === 1 && await page.locator('body[data-place="shop"]:not([data-lesson])').count() === 1,
+    'one Flott: back in the workshop on the map, Forritaðu Hannes ticked');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');

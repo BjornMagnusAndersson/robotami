@@ -475,6 +475,7 @@ export const T = {
       smidjan: { name: 'Smiðjan', intro: 'Smiðir byrja á verkstæðinu!' }, // CHECK  "the workshop" · "builders start in the workshop!"
       stofan: { name: 'Rannsóknastofan', intro: 'Vísindafólk mælir allt!' }, // CHECK  "the lab" · "scientists measure everything!"
       keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
+      forritin: { name: 'Fyrstu forritin', intro: 'Vélmenni gera nákvæmlega það sem stendur!', card: 'Nú kanntu að forrita – prófaðu Forrita!' }, // CHECK  "first programs" · "robots do exactly what is written!" · the chapter's card after its Lokaverk: "now you can program – try Forrita!"
       grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
       tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?"
     },
@@ -494,6 +495,7 @@ export const T = {
       moon: 'Ýttu á tunglið!',                      // CHECK  "press the Moon!" (the gravity switch: Hannes points at the Moon)
       mars: 'Ýttu á Mars!',                         // CHECK  "press Mars!"
       again: 'Byrjaðu aftur!',                      // CHECK  "start again!" (Hannes points at the start-again button: the robot goes back for the next try)
+      missed: 'Ekki alveg! Prófaðu aftur.',          // CHECK  "not quite! try again." (a lab run that stopped off its mark: the same step opens again)
     },
     notebook: {                                     // the lab notebook (src/ui/notebook.js)
       title: 'Rannsóknabók',                        // CHECK  "lab notebook"
@@ -692,6 +694,108 @@ export const T = {
       done: 'Boltinn bar hreyfinguna áfram!',        // CHECK  "the ball carried the motion on!"
       why: ['Boltinn ber hreyfinguna áfram.', 'Vélmennið ýtir – boltinn fellir.'], // CHECK  "the ball carries the motion on" · "the robot pushes – the ball knocks down"
       word: 'skriðþungi',                           // CHECK  "momentum"
+    },
+    'c2-hannes': {
+      title: 'Forritaðu Hannes',                     // CHECK  "program Hannes"
+      hook: 'Ég bjó til forrit fyrir vélmennið mitt.', // CHECK  "I made a program for my robot." (it lacks a turn)
+      ask: 'Hvert fer vélmennið?',                   // CHECK  "where does the robot go?"
+      choices: { goal: 'Á stjörnuna', crate: 'Á kassann' }, // CHECK  "to the star" · "into the crate"
+      steps: {
+        watch: 'Keyrðu forritið mitt!',              // CHECK  "run my program!" (Hannes points at ▶)
+        oops: 'Úps! Hann gerði bara það sem stóð.',  // CHECK  "oops! it only did what was written."
+        fix: 'Hann þarf að beygja. Bættu við beygju!', // CHECK  "it needs to turn. add a turn!" (Hannes points at ↺ in the box)
+        here: 'Settu beygjuna hérna á milli!',        // CHECK  the hint after two misses: "put the turn here, in between!" (he points at the second block)
+      },
+      done: 'Nú komst hann á stjörnuna!',            // CHECK  "now it got to the star!"
+      why: ['Tölva gerir nákvæmlega það sem stendur…', '…ekki það sem við meinum!'], // CHECK  "a computer does exactly what is written…" · "…not what we mean!"
+      word: 'forrit',                               // CHECK  "a program"
+    },
+    'c2-steps': {
+      title: 'Fyrstu skrefin',                       // CHECK  "the first steps"
+      hook: 'Hvað fer Áfram 1 langt?',               // CHECK  "how far does Áfram 1 go?"
+      ask: 'Hvað fer hann marga reiti?',             // CHECK  "how many squares does it go?"
+      choices: { n1: 'Einn reit', n2: 'Tvo reiti', n3: 'Þrjá reiti' }, // CHECK  "one square" · "two squares" · "three squares"
+      steps: {
+        one: 'Keyrðu og teldu reitina!',             // CHECK  "run it and count the squares!"
+        oneSquare: 'Hann fór einn reit!',            // CHECK  "it went one square!" (Áfram 1)
+        count: 'Teldu reitina að stjörnunni. Veldu töluna!', // CHECK  "count the squares to the star. pick the number!" (he points at the block: a tap opens its numbers)
+        four: 'Ýttu á kubbinn og veldu fjóra!',      // CHECK  the hint: "tap the block and pick four!"
+      },
+      done: 'Beint á stjörnuna!',                    // CHECK  "right on the star!"
+      why: ['Vélmennið gerir nákvæmlega það sem stendur.', 'Eitt skref í einu, í röð.'], // CHECK  "the robot does exactly what is written" · "one step at a time, in order"
+      word: 'röð',                                  // CHECK  "order (a sequence)"
+      b2: {                                         // band 2: the star 6 squares ahead (more than one block)
+        count: 'Stjarnan er langt í burtu! Notaðu tvo kubba.', // CHECK  "the star is far away! use two blocks."
+        four: 'Fimm og einn eru sex!',                // CHECK  the hint: "five and one are six!"
+      },
+    },
+    'c2-line': {
+      title: 'Talnalínan',                           // CHECK  "the number line"
+      hook: 'Sjáðu tölurnar á gólfinu!',             // CHECK  "look at the numbers on the floor!" (the strip beside the robot's way: 0 … 7)
+      ask: 'Hvar lendir hann eftir þrjá og tvo?',   // CHECK  "where does it land after three and two?" (Áfram 3, Áfram 2)
+      choices: { n4: 'Á fjórum', n5: 'Á fimm', n6: 'Á sex' }, // CHECK  "on four" · "on five" · "on six"
+      steps: {
+        hop: 'Keyrðu og sjáðu hvar hann lendir!',    // CHECK  "run it and see where it lands!"
+        five: 'Þrír og tveir eru fimm!',             // CHECK  "three and two are five!"
+        six: 'Láttu hann lenda á sex!',              // CHECK  "make it land on six!" (he points at the second block)
+        plus: 'Þrír og þrír eru sex!',               // CHECK  the hint: "three and three are six!"
+      },
+      done: 'Beint á sex!',                          // CHECK  "right on six!"
+      why: ['Að leggja saman er að fara áfram.', 'Þrír og þrír í viðbót eru sex.'], // CHECK  "adding is going forward" · "three and three more are six"
+      word: 'talnalína',                            // CHECK  "a number line"
+    },
+    'c2-turn': {
+      title: 'Beygjan',                              // CHECK  "the turn"
+      hook: 'Stjarnan er fyrir handan hornið!',      // CHECK  "the star is round the corner!"
+      ask: 'Hvert á hann að beygja?',                // CHECK  "which way must it turn?"
+      choices: { left: 'Til vinstri', right: 'Til hægri' }, // CHECK  "to the left" · "to the right"
+      steps: {
+        turn: 'Beygðu og keyrðu að stjörnunni!',     // CHECK  "turn and drive to the star!"
+        then: 'Fyrst beygja, svo áfram!',            // CHECK  the hint: "first a turn, then forward!"
+        spin: 'Snúðu honum heilan hring!',           // CHECK  "turn it a whole way round!"
+        round: 'Ekki heill hringur! Prófaðu aftur.', // CHECK  "not a whole way round! try again."
+        four: 'Fjórar beygjur, allar eins!',         // CHECK  the hint: "four turns, all the same!"
+      },
+      done: 'Fjórir fjórðungar – heill hringur!',    // CHECK  "four quarters – a whole turn!"
+      why: ['Fjórir fjórðungar eru heill hringur.', 'Vinstri er vinstri vélmennisins.'], // CHECK  "four quarters make a whole turn" · "left is the robot's left"
+      word: 'fjórðungur',                           // CHECK  "a quarter"
+      b2: {                                         // band 2: the star round two corners
+        hook: 'Stjarnan er handan við tvö horn!',    // CHECK  "the star is round two corners!"
+        then: 'Beygðu til hægri og svo til vinstri!', // CHECK  the hint: "turn right and then left!"
+      },
+    },
+    'c2-dance': {
+      title: 'Danspartý',                            // CHECK  "dance party"
+      hook: 'Ég bjó til dans! Horfðu á.',            // CHECK  "I made a dance! watch."
+      ask: 'Hvaða spor kemur næst?',                 // CHECK  "which move comes next?"
+      choices: { left: 'Vinstri', right: 'Hægri' }, // CHECK  "left" · "right"
+      steps: {
+        watch: 'Keyrðu dansinn minn!',               // CHECK  "run my dance!"
+        next: 'Bættu næsta spori við dansinn!',      // CHECK  "add the next move to the dance!"
+        pattern: 'Vinstri, hægri, vinstri, hægri!',  // CHECK  the hint: "left, right, left, right!"
+      },
+      done: 'Flottur dans! Hann fór á hilluna þína.', // CHECK  "a great dance! it went on your shelf." (Forritin mín)
+      why: ['Sama röð gefur sama dans.', 'Vinstri, hægri, aftur og aftur: mynstur!'], // CHECK  "the same order gives the same dance" · "left, right, again and again: a pattern!"
+      word: 'mynstur',                              // CHECK  "a pattern"
+      b2: {                                         // band 2: an ABB dance
+        pattern: 'Vinstri, hægri, hægri – og aftur!', // CHECK  the hint: "left, right, right – and again!"
+      },
+    },
+    'c2-bugs': {
+      title: 'Finndu villuna',                       // CHECK  "find the bug" – the chapter's Lokaverk (LEARNING's Villuveiðar)
+      hook: 'Forritið mitt keyrir á kassana!',       // CHECK  "my program drives into the crates!"
+      ask: 'Hvert fer vélmennið?',                   // CHECK  "where does the robot go?"
+      choices: { goal: 'Á stjörnuna', crate: 'Á kassana' }, // CHECK  "to the star" · "into the crates"
+      steps: {
+        watch: 'Keyrðu forritið mitt!',              // CHECK  "run my program!"
+        bug: 'Flott villa! Finnum hana saman.',      // CHECK  "a great bug! let's find it together."
+        fix: 'Hvaða kubbur er vitlaus? Lagaðu hann!', // CHECK  "which block is wrong? fix it!" (the trail shows where it went off)
+        number: 'Þessi tala er of stór!',            // CHECK  the hint: "this number is too big!" (he points at it)
+        turn: 'Þessi beygja fer vitlausa leið!',     // CHECK  the band-2 hint: "this turn goes the wrong way!"
+      },
+      done: 'Villan er fundin! Forritið virkar.',    // CHECK  "the bug is found! the program works."
+      why: ['Flott villa! Nú vitum við meira.', 'Prófum kubb fyrir kubb og berum saman.'], // CHECK  "a great bug! now we know more" · "let's test block by block and compare"
+      word: 'villuleit',                            // CHECK  "bug hunting (debugging)"
     },
     'c3-tip': {
       title: 'Turninn valt',                         // CHECK  "the tower tipped"
@@ -1081,6 +1185,10 @@ export const T = {
       momentum: { name: 'Hreyfing berst áfram', about: 'eðlisfræði', lesson: 'hlutur á ferð gefur því sem hann rekst á hreyfinguna sína', then: '', ask: ['„Af hverju féllu keilur sem vélmennið snerti ekki?“', 'Ef hann segir að ein keila felli aðrar hefur hann skilið það.'] }, // CHECK
       tries: { name: 'Mörg köst segja meira', about: 'tilraunir', lesson: 'eitt kast getur verið heppni, mörg köst segja meira', then: '', ask: ['„Felldir þú jafn margar keilur í hvert sinn?“', 'Ef hann segir að köstin hafi verið misjöfn og að fleiri köst segi meira hefur hann skilið það.'] }, // CHECK
       gravity: { name: 'Þyngdarkraftur', about: 'eðlisfræði', lesson: 'allt fellur jafn hratt, en hver hnöttur togar misfast', then: '', ask: ['„Af hverju féll kúlan hægar á tunglinu?“', 'Ef hann segir að tunglið togi minna en jörðin hefur hann skilið það.'] }, // CHECK
+      program: { name: 'Forrit eru nákvæm', about: 'forritun', lesson: 'vélmenni gerir nákvæmlega það sem kubbarnir segja, í röð', then: '', ask: ['„Af hverju keyrði vélmennið á kassann?“', 'Ef hann bendir á kubbinn sem gleymdist hefur hann skilið það.'] }, // CHECK
+      numberLine: { name: 'Talnalína', about: 'stærðfræði', lesson: 'að leggja saman er að fara áfram á talnalínu', then: '', ask: ['„Hvar lendir vélmennið ef það fer 3 og svo 4?“', 'Ef hann telur áfram frá 3 hefur hann skilið það.'] }, // CHECK
+      turns: { name: 'Fjórðungar úr hring', about: 'stærðfræði', lesson: 'fjórar fjórðungsbeygjur eru heill hringur', then: '', ask: ['„Hvað þarf margar beygjur í heilan hring?“', 'Snúið ykkur saman heilan hring í fjórum beygjum.'] }, // CHECK
+      pattern: { name: 'Mynstur', about: 'stærðfræði', lesson: 'mynstur er eitthvað sem endurtekur sig', then: '', ask: ['„Hvaða spor kemur næst í dansinum?“', 'Klappið mynstur saman og látið hann halda áfram.'] }, // CHECK
       chain: { name: 'Keðjuverkun', about: 'eðlisfræði', lesson: 'í keðju verður hver kubbur að ná þeim næsta', then: '', ask: ['„Af hverju hættu kubbarnir að detta?“', 'Ef hann bendir á of langt bil milli kubba hefur hann skilið það.'] }, // CHECK
       design: { name: 'Eigið vélmenni', about: 'smíði', lesson: 'hann getur sett það sem hann kann saman í eigið vélmenni', then: '', ask: ['„Hvað getur vélmennið þitt gert?“', 'Leyfðu honum að sýna þér það í prófunarsalnum.'] }, // CHECK
       powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK

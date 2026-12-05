@@ -19,13 +19,18 @@
      flag       his guess: a gold flag that drops onto a square
      miss       a dashed line from his flag to where the robot stopped
      sparks     a burst of gold sparks when the robot stops on his flag
+     star       a lesson's goal: a gold star spinning over a square, a
+                ring of light under it
+     crates     a lesson's crates (the hall's crates, drawn the same)
+     numbers    a lesson's number strip: big gold numbers 0, 1, 2 … on
+                the squares beside the robot's way ahead (LAYOUT.strip)
    While he chooses a square for the flag, every square breathes and
    the one under his finger lights gold (choosing, hover).
    LAYOUT is the part without pictures (tests and physics use it).
    Units: 1 = 10 cm, the floor is y = 0, the grid's middle square has
    its middle at the origin (square lines at odd numbers).
    --------------------------------------------------------------- */
-import { Scene, Group, Mesh, PlaneGeometry, DirectionalLight, HemisphereLight, Vector3, Vector2, Color, Plane, Raycaster, MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending } from 'three/webgpu';
+import { Scene, Group, Mesh, PlaneGeometry, DirectionalLight, HemisphereLight, Vector3, Vector2, Color, Plane, Raycaster, MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, Shape, ExtrudeGeometry, CanvasTexture, SRGBColorSpace, Matrix4 } from 'three/webgpu';
 import { positionWorld, float, vec2, vec3, abs, max, mix, step, smoothstep, fract, floor, color, sin, uniform, mx_fractal_noise_float } from 'three/tsl';
 import { roundBox, ball, ring, flatRing, cylinder, merged, at } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
@@ -35,6 +40,8 @@ import { createTrail } from '../gfx/trail.js';
 import { createBurst } from '../gfx/burst.js';
 import { captureRoom } from '../gfx/line.js';
 import { sheet } from './bay-props.js';
+import { createToyLooks } from './hall-toys.js';
+import { labCrates, MOST_CRATES } from '../learn/stage.js';
 import { SQUARE } from '../logic/run.js';
 
 const GRID = 4;                                     // squares from the middle square to the edge: a 9 × 9 grid
@@ -44,6 +51,8 @@ const ROOM = { half: 30, height: 30 };              // the lab room round it (ro
 const GOLD = 0xffc247, VIOLET = 0xa06bff, PINK = 0xff5fc8;
 const SUN_DIR = new Vector3(-14, -40, -18).normalize();   // the main light: from high up, a little from the front left
 const FLAG = { pole: 4.8, drop: 0.35 };             // the guess flag: its pole (taller than a robot: it shows behind one), how long (s) it takes to drop in
+const STAR = { r: 0.95, hover: 3.6, spin: 1.2 };     // a lesson's gold star: its size, how high it floats (over a robot), turns a second
+const NUMBERS = 8;                                  // the number strip's numbers: 0 … 7 (to the grid's far edge)
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z] }. */
 const box = (size, pos) => ({ type: 'box', size, pos });
@@ -62,10 +71,16 @@ export const LAYOUT = {
   // the start square: the middle of the second row from the camera (a row behind it for a long robot), looking away from
   // the camera (−Z), so his left is the robot's left; it stands on it with the middle of its wheels (standOn, src/sim/robot.js)
   spawn: { pos: [0, 0.05, (GRID - 1) * SQUARE], yaw: Math.PI, area: EDGE - 1 },
+  // a lesson's number strip (Talnalínan): the squares straight ahead of the start square are numbered 0 (the start
+  // square's row), 1, 2 … – drawn on the column beside them (`beside`), so the robot never covers a number
+  strip: { c: 0, zero: GRID - 1, beside: -1 },
 };
 
 /** True when square (c, r) is on the grid. */
 export const onGrid = ({ c, r }) => Math.abs(c) <= GRID && Math.abs(r) <= GRID;
+
+/** The number strip's number on square (c, r) – the squares straight ahead of the start square – or −1 off it. */
+export const numberAt = ({ c, r }) => (c === LAYOUT.strip.c && r <= LAYOUT.strip.zero && onGrid({ c, r }) ? LAYOUT.strip.zero - r : -1);
 
 /**
  * The floor: dark navy resin, glossy on the grid (the robot is mirrored in it). The grid's squares are drawn with
@@ -240,11 +255,61 @@ function flagProp() {
 }
 
 /**
+ * A lesson's goal: a gold star (five points, thick, bevelled) floating over its square, a gold ring of light on the floor
+ * under it. Hidden until a lesson puts it on a square; it spins and bobs (update).
+ */
+function starProp() {
+  const g = new Group(), shape = new Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2, r = i % 2 ? STAR.r * 0.45 : STAR.r;
+    if (i) shape.lineTo(Math.sin(a) * r, Math.cos(a) * r); else shape.moveTo(0, r);
+  }
+  const geometry = new ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }).center();
+  const star = new Mesh(geometry, glow(GOLD, 3.2));
+  star.position.y = STAR.hover;
+  g.add(star, at(flatRing(0.85, 0.98, glow(GOLD, 3)), 0, 0.03, 0), at(cylinder(0.08, STAR.hover - 0.6, glow(GOLD, 1.2), 8), 0, (STAR.hover - 0.6) / 2, 0));
+  g.visible = false;
+  return { group: g, star };
+}
+
+/**
+ * A lesson's number strip: the numbers 0 … NUMBERS − 1 drawn big in gold on the squares beside the robot's way ahead
+ * (LAYOUT.strip), lying on the floor and read from the camera's side – 0 by the start square. Drawn once into a texture.
+ */
+function numbersProp() {
+  const cell = 128, canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
+  canvas.width = cell;
+  canvas.height = cell * NUMBERS;
+  pen.font = `700 ${cell * 0.72}px Oxanium, system-ui, sans-serif`;
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.lineWidth = 6;
+  pen.strokeStyle = 'rgba(3, 8, 14, .9)';
+  pen.fillStyle = '#ffffff';
+  for (let n = 0; n < NUMBERS; n++) {                // the far end (the highest number) at the texture's top
+    const y = (NUMBERS - 1 - n + 0.5) * cell;
+    pen.strokeText(String(n), cell / 2, y);
+    pen.fillText(String(n), cell / 2, y);
+  }
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  const material = new MeshBasicNodeMaterial({ map, transparent: true, depthWrite: false, color: new Color(GOLD).multiplyScalar(2.2) });
+  const { c, zero, beside } = LAYOUT.strip;
+  const mesh = new Mesh(new PlaneGeometry(SQUARE * 0.9, SQUARE * NUMBERS), material);
+  mesh.rotation.x = -Math.PI / 2;                    // flat on the floor, its top towards the far wall
+  mesh.position.set((c + beside) * SQUARE, 0.04, (zero - (NUMBERS - 1) / 2) * SQUARE);
+  mesh.visible = false;
+  return mesh;
+}
+
+/**
  * Build the lab (in turn, see gfx/line.js). Needs the started renderer (to capture the room into the environment map).
- * Returns { scene, sun, view, update, statics, spawn, grid, edge, trail, before, miss, flag, sparks, choosing(on),
- * hover(square), squareAt(x, y, camera), relight }: trail/before/miss are trails (src/gfx/trail.js); flag.at(square) plants
- * the guess flag on a square (it drops in), flag.hide(); sparks.fire() at the flag; squareAt(x, y, camera) = the
- * square under screen point (x, y) – { c, r } – or null off the grid; relight(renderer) captures the room again.
+ * Returns { scene, sun, view, update, statics, spawn, grid, edge, trail, before, miss, flag, sparks, star(square), starred(),
+ * numbers(on), crate(i, matrix), flush(), choosing(on), hover(square), squareAt(x, y, camera), relight }:
+ * trail/before/miss are trails (src/gfx/trail.js); flag.at(square) plants the guess flag on a square (it drops in),
+ * flag.hide(); sparks.fire() at the flag; star, starred, numbers and crate show a lesson's things; squareAt(x, y,
+ * camera) = the square under screen point (x, y) – { c, r } – or null off the grid; relight(renderer) captures the room
+ * again.
  */
 export async function createLab(renderer) {
   const scene = new Scene();
@@ -288,12 +353,18 @@ export async function createLab(renderer) {
   scene.add(blocks, trail.mesh, before.mesh, miss.mesh, flag, sparks.sprite);
   let drop = 1;                                     // how far the flag has dropped in (0 → 1)
 
+  // a lesson's things: its gold star, its crates (all hidden until a lesson sets them out: a crate drawn at no size), its numbers
+  const star = starProp(), crateLooks = createToyLooks(labCrates(Array(MOST_CRATES).fill([0, 0]))), numbers = numbersProp(), none = new Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < MOST_CRATES; i++) crateLooks.put(i, none);
+  crateLooks.flush();
+  scene.add(star.group, crateLooks.group, numbers);
+
   const ray = new Raycaster(), plane = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3(), ndc = new Vector2();
   const target = new Vector3(0, 2, 0.5);                // (well inside the room: the camera is kept inside it, looking at this)
   return {
     ...LAYOUT, scene, sun, relight, trail, before, miss, sparks,
     /** The things shown later (made ready with the lab's picture pipeline: src/main.js). */
-    hidden: [flag, sparks.sprite, trail.mesh, before.mesh, miss.mesh],
+    hidden: [flag, sparks.sprite, trail.mesh, before.mesh, miss.mesh, star.group, crateLooks.group, numbers],
     flag: {
       /** Plant the flag on square { c, r }: it drops in from above. */
       at({ c, r }) {
@@ -309,6 +380,22 @@ export async function createLab(renderer) {
       /** The square the flag stands on. */
       get square() { return { c: Math.round(flag.position.x / SQUARE), r: Math.round(flag.position.z / SQUARE) }; },
     },
+    /** A lesson's gold star on square { c, r } (null: none), with the sparks ready over it. */
+    star(square) {
+      star.group.visible = !!square;
+      if (square) star.group.position.set(square.c * SQUARE, 0, square.r * SQUARE);
+    },
+    /** Fire the sparks at the gold star (the robot stopped on it). */
+    starred() {
+      sparks.sprite.position.copy(star.group.position);
+      sparks.fire();
+    },
+    /** Show a lesson's number strip (on) or not. */
+    numbers(on) { numbers.visible = on; },
+    /** A lesson's crate i drawn at a pose (a Matrix4), or not drawn (null); flush() after the last. */
+    crate(i, matrix) { crateLooks.put(i, matrix ?? none); },
+    /** Send the crates' new poses to the graphics chip (once a frame). */
+    flush: () => crateLooks.flush(),
     /** While he chooses a square for his flag (on), the squares breathe and the one under his finger lights. */
     choosing(on) { choosing.value = on ? 1 : 0; if (!on) hover.value.set(99, 99); },
     /** Light square { c, r } as the one under his finger (null: none). */
@@ -332,6 +419,10 @@ export async function createLab(renderer) {
     update(t, dt, calm) {
       advance(calm ? 0 : dt);
       blocks.children.forEach((b, i) => { b.position.y = calm ? 0 : Math.sin(t * 1.3 + i * 0.9) * 0.25; });
+      if (star.group.visible && !calm) {
+        star.star.rotation.y = t * STAR.spin;
+        star.star.position.y = STAR.hover + Math.sin(t * 2) * 0.15;
+      }
       if (drop < 1) {
         drop = Math.min(1, drop + dt / FLAG.drop);
         flag.position.y = (1 - drop) * (1 - drop) * 6;

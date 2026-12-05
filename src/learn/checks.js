@@ -43,6 +43,23 @@
                                                      whole squares it flew – or, measure 'landing', 'wheels' or
                                                      'flip'); upright: only a landing on its wheels counts (one
                                                      on its side spoils the try)
+   in the lab (Tæknistofan: a look after every physics step – each is
+   done when a run of his row ends by itself, not when ■ stops it)
+     { check: 'ran', to }                            result: where it went – 'crate' (it pushed a crate
+                                                     away), 'goal' (it stopped on the gold star) or
+                                                     'off'; to 'goal': a try that doesn't stop on the star
+                                                     – where its blocks lead – is short
+     { check: 'landed', on }                         result: the number of the strip it stopped on (the
+                                                     squares from the start square, straight ahead);
+                                                     on: a try that stops on another number, or whose
+                                                     blocks lead elsewhere (the rim stopped it), is short
+     { check: 'danced', moves }                      result: the blocks it ran; a try whose blocks aren't
+                                                     the moves `moves` (palette keys, in order) is short
+     { check: 'spun', quarters }                     result: its quarter turns (left minus right); a try
+                                                     that doesn't turn that many one way round and face
+                                                     as it began is short
+   A short try (`short`) can't be the step's: a step with a `back`
+   sends him back for another (src/learn/engine.js).
    A check hears two things: edit({ why, before, after, facts }) – the
    robot on the workbench was changed ('change'), undone ('undo') or
    put there ('show'); facts = its facts (src/workshop/facts.js) – and
@@ -65,6 +82,7 @@ import { createTape, createStopwatch, stillness, shownSeconds } from '../sim/mea
 import { createTiltMeter } from '../sim/tilt.js';
 import { createJump } from '../sim/jump.js';
 import { createWeigher } from '../sim/scale.js';
+import { kindOf } from '../logic/program.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
@@ -507,6 +525,59 @@ Object.assign(CHECKS, {
     let done = false;
     return { ...quiet(), get done() { return done; }, /** "Start again": done. */ again() { done = true; } };
   },
+});
+
+/** True when a lab run stopped on the square its blocks lead to (nothing stopped it short). @param {LabLook} look */
+const planned = look => look.square.c === look.plan.c && look.square.r === look.plan.r;
+
+/**
+ * A lab check: done on the step a run of his row ends by itself (look.ended); result = what judge(look) measured;
+ * miss(look, result, from) – the try missed the step's mark (from: the way the robot faced as the run began, in quarter
+ * turns: look.facing).
+ * @param {(look: LabLook) => string | number} judge
+ * @param {(look: LabLook, result: string | number, from: number) => boolean} [miss]
+ */
+function runEnds(judge, miss = () => false) {
+  let done = false, short = false, from = -1, result = /** @type {string | number} */ (0);
+  return {
+    ...quiet(),
+    get done() { return done; },
+    get result() { return result; },
+    get short() { return short; },
+    /** Note the way it faces as a run begins; done when a run ends: measure it, and whether it missed. @param {LabLook} look */
+    see(look) {
+      if (done) return;
+      if (!look.running && !look.ended) { from = -1; return; }
+      if (from < 0) from = look.facing;
+      if (!look.ended) return;
+      result = judge(look);
+      short = miss(look, result, from);
+      done = true;
+    },
+  };
+}
+
+Object.assign(CHECKS, {
+  /**
+   * A run ended: where it went ('crate', 'goal', 'off'); to 'goal' – short unless it stopped on the gold star, where its
+   * blocks lead.
+   */
+  ran: ({ to = '' }) => runEnds(look => (look.bumped ? 'crate' : look.onGoal ? 'goal' : 'off'), (look, went) => !!to && (went !== to || !planned(look))),
+
+  /** A run ended: the strip number it stopped on (−1 off the strip); on – short unless it is that number, where its blocks lead. */
+  landed: ({ on = -1 }) => runEnds(look => look.number, (look, n) => on >= 0 && (n !== on || !planned(look))),
+
+  /** A run ended: how many blocks it ran; short unless its blocks were `moves` (palette keys, in order). */
+  danced: ({ moves }) => runEnds(look => look.ran.length, look => look.ran.map(kindOf).join() !== moves.join()),
+
+  /**
+   * A run ended: its quarter turns, left minus right; short unless that is `quarters` one way round (either way) and
+   * the robot faces as it did when the run began.
+   */
+  spun: ({ quarters = 4 }) => runEnds(
+    look => look.ran.filter(b => b.b === 'turn').reduce((n, b) => n + (b.dir === 'left' ? 1 : -1), 0),
+    (look, n, from) => Math.abs(+n) !== quarters || look.facing !== from,
+  ),
 });
 
 /**
