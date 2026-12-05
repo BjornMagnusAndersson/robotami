@@ -92,7 +92,7 @@ type PartSpec = {
   level?: number; draw?: number; paint: Paint; stripeZones?: unknown[];
   capacity?: number; energy?: number; refill?: number; light?: boolean; ports?: number;
   sockets: Socket[]; collider: Collider[]; links?: Record<string, Link>;
-  port?: Vec3; portDir?: Vec3; sparkPoint?: Vec3; smokePoint?: Vec3;
+  port?: Vec3; portDir?: Vec3; twinPort?: boolean; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
   mows?: { link: string; r: number };
   keepClear?: Collider[];
@@ -241,7 +241,11 @@ type Game = {
 /* ---- the workshop's shared pieces (each is whatever its maker returns) ---- */
 
 /** A part of a built robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
-type PlacedPart = { n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null };
+/** port = its power port in robot space, and the way its cable leaves it (src/parts/robot.js portAt), or null. */
+type PlacedPart = {
+  n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null;
+  port: { pos: import('three/webgpu').Vector3; dir: import('three/webgpu').Vector3 } | null;
+};
 
 /** The spacer a part sits on where it would sink into its parent: its height and its socket's size (src/parts/seat.js). */
 type Spacer = { height: number; size: string };

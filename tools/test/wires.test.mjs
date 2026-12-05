@@ -11,7 +11,7 @@ import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { needsPower, poweredParts } from '../../src/sim/power.js';
 import { wireRoutes, curvePoints, unpluggedPoints, span, insideRobot, densify, GAP, RADIUS, SPAN_SAMPLES, MAX_POINTS } from '../../src/parts/wires.js';
-import { cableFindings, coveredPort, tidyFindings } from '../validate.mjs';
+import { cableFindings, coveredPort, tidyFindings, winding } from '../validate.mjs';
 import { BUILDS } from '../builds.mjs';
 import { mirrorPart } from '../../src/workshop/edit.js';
 import { randomRobot } from '../fuzz.mjs';
@@ -217,13 +217,39 @@ test("the crane he builds (B-055): the servo's and the gripper's cables leave th
   assert.ok(apart.every(d => d > 2 * RADIUS - 0.05), `never through it (${Math.min(...apart).toFixed(2)} apart at the least)`);
 });
 
-test('the cranes he might build (192: both cars, both servos, both ears, every turn): cables mostly tidy (B-055)', () => {
+test('the cranes he might build (192: both cars, both servos, both ears, every turn): every crane's cables tidy (B-055)', () => {
   const untidy = craneFamily().filter(({ data }) => tidyFindings(buildRobot(data, () => {})).length);
   console.log(`  ${untidy.length} of 192 cranes with untidy cables`);
   // measured 39 once each loom's way is found as a tree and its cables laid side by side along it (124 before, when each
-  // cable looked for its own way and then cost more on top of another); 12 of them have the servo's port facing down
-  // into the car (turned 2 on the left ear), so its cable has to come out underneath
-  assert.ok(untidy.length <= 40, untidy.map(c => c.label).join(', '));
+  // cable looked for its own way and then cost more on top of another; 30 of the 39 had the servo's port facing down
+  // into the car); 0 once servos take their cable in the gland facing up or back, a step between two grid cubes pulled
+  // onto different shapes costs its gap as air and a cable laid along a loom keeps within 0.35 of it
+  assert.deepEqual(untidy.map(c => c.label), []);
+});
+
+test('a servo turned any way on a side takes its cable in the gland facing up or back – never down into the car (B-055)', () => {
+  for (const { label, data } of craneFamily()) {
+    const servo = buildRobot(data, () => {}).parts.find(p => p.n === 4), { port, portDir } = servo.def;
+    // one of its two glands: its port, or the port mirrored across the servo's middle (x → −x)
+    const glands = [1, -1].map(s => ({ pos: new Vector3(s * port[0], port[1], port[2]).applyMatrix4(servo.matrix), dir: new Vector3(s * portDir[0], portDir[1], portDir[2]).transformDirection(servo.matrix) }));
+    assert.ok(glands.some(g => g.pos.distanceTo(servo.port.pos) < 1e-9 && g.dir.distanceTo(servo.port.dir) < 1e-9), `${label}: a gland`);
+    assert.ok(servo.port.dir.y > -1e-9, `${label}: the cable leaves up or sideways, not down (${servo.port.dir.toArray().map(v => v.toFixed(2))})`);
+    if (Math.abs(servo.port.dir.y) < 1e-9) assert.ok(servo.port.dir.z < -0.99, `${label}: side by side, the one at the back`);
+  }
+  // the starter's arm and its mirror image (Spegla) take their cables at the back, both the same
+  const sides = [starterRobot(), mirrorPart(starterRobot(), 4).robot].map(r => buildRobot(r, () => {}).parts.filter(p => p.def.id === 'servo-disk').map(p => p.port.dir.toArray().map(v => Math.round(v))));
+  assert.deepEqual(sides, [[[0, 0, -1]], [[0, 0, -1], [0, 0, -1]]]);
+});
+
+test("the Servó crane (B-055): no cable winds round in a loop – it doesn't zigzag between a fender's corner and the brain's back", () => {
+  // the 4-wheeler with a Servó on the brain's ear lifting a long arm, a short arm and a gripper: the gripper's cable
+  // from the battery wound 471° round, stepping between grid cubes pulled onto different shapes (now 204°)
+  const built = buildRobot(ROBOTS.crane('servo-disk'), () => {});
+  assert.deepEqual(tidyFindings(built), []);
+  for (const route of wireRoutes(built)) for (const { key, points } of route.segments) {
+    const wind = winding(densify(points, 0.1));
+    assert.ok(wind <= 360, `wire ${route.from}→${route.to} winds ${Math.round(wind)}° round in body ${key}`);
+  }
 });
 
 test('weird robots (50 fuzzed): cables mostly tidy', () => {
@@ -234,7 +260,8 @@ test('weird robots (50 fuzzed): cables mostly tidy', () => {
     robots += found.length > 0;
   }
   console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
-  // measured 17 findings on 6 robots once each loom's way is found as a tree (B-055; 18 on 7 before); 18 on 7 once
+  // measured 16 on 7 once servos have a gland on each side and a step's gap between shapes costs as air (B-055: other
+  // robots are routed a little differently; seeds 2 and 3, 150 robots each, went 101 → 95 findings); 17 findings on 6 robots once each loom's way is found as a tree (B-055; 18 on 7 before); 18 on 7 once
   // cables no longer kink back where two grid cubes pull onto different shapes (B-052; 19 on 8 before); 28 on 11 when the Kraftservó came (a new part draws other robots); 12 on 9 with the five
   // power sources and the other gift parts (25 on 8 before them; 29 on 9 before the looms and hollow joints): 30-part
   // robots whose cables have to cross a crowd of moving pieces
