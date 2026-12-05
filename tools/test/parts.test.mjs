@@ -8,8 +8,9 @@ import { Vector3, Quaternion, Euler } from 'three/webgpu';
 import { PARTS } from '../../src/parts/index.js';
 import { partProblems } from '../../src/parts/registry.js';
 import { buildRobot } from '../../src/parts/build.js';
+import { leadBlocked } from '../../src/parts/wires.js';
 import { lookOf } from '../../src/gfx/paint.js';
-import { STRIPES, cleanRobot, placeParts } from '../../src/parts/robot.js';
+import { STRIPES } from '../../src/parts/robot.js';
 import { starterRobot } from '../../src/parts/starter.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { addRobot } from '../../src/sim/robot.js';
@@ -86,13 +87,14 @@ test('every part with a power port, turned any way on any side, takes its cable 
   for (const def of parts.filter(d => d.port && d.family !== 'chassis')) {
     const glands = [{ pos: def.port, dir: def.portDir }, ...(def.twinPort ? [def.twinPort] : [])];
     for (const [host, sockets] of hosts) for (const socket of sockets) for (const turn of [0, 1, 2, 3]) {
-      const robot = cleanRobot({ id: 'p', v: 1, name: '', parts: [{ n: 1, part: host }, { n: 2, part: def.id, on: [1, socket], turn }], wires: [] }, () => {});
-      const placed = placeParts(robot).parts.find(p => p.n === 2), where = `${def.id} on ${host} ${socket}, turn ${turn}`;
+      const robot = { id: 'p', v: 1, name: '', parts: [{ n: 1, part: host }, { n: 2, part: def.id, on: [1, socket], turn }], wires: [] };
+      const built = buildRobot(robot, () => {}), placed = built.parts.find(p => p.n === 2), where = `${def.id} on ${host} ${socket}, turn ${turn}`;
       const ways = glands.map(g => new Vector3(...g.dir).transformDirection(placed.matrix));
+      const open = glands.map((g, i) => !leadBlocked(built, { pos: new Vector3(...g.pos).applyMatrix4(placed.matrix), dir: ways[i] }));
       const at = glands.findIndex((g, i) => new Vector3(...g.pos).applyMatrix4(placed.matrix).distanceTo(placed.port.pos) < 1e-9 && ways[i].distanceTo(placed.port.dir) < 1e-9);
       assert.ok(at >= 0, `${where}: its cable plugs into one of its glands`);
       assert.ok(placed.port.dir.y > -1e-9, `${where}: the cable leaves down (${placed.port.dir.toArray().map(v => v.toFixed(2))})`);
-      assert.ok(ways.every(w => w.y < placed.port.dir.y + 1e-9), `${where}: a gland facing further up is left empty`);
+      assert.ok(ways.every((w, i) => !open[i] || w.y < placed.port.dir.y + 1e-9), `${where}: a gland its plug fits in, facing further up, is left empty`);
     }
   }
 });

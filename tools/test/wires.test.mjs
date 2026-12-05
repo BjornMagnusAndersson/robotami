@@ -241,6 +241,32 @@ test('a servo turned any way on a side takes its cable in the gland facing up or
   assert.deepEqual(sides, [[[0, 0, -1]], [[0, 0, -1], [0, 0, -1]]]);
 });
 
+test("a lamp, booster, bubble blower, spinner, gripper or servo on the 3-wheeler's side, turned any way: its cable never runs into the car's own wheel (B-059)", () => {
+  // the car's side sockets sit just in front of its wheels: a part's back gland there faces the tyre a hand's breadth
+  // away, so the cable ran straight into it (24 of these 56 builds); now it takes its other gland
+  const bad = [];
+  for (const part of ['light', 'booster', 'bubbles', 'spinner', 'gripper', 'servo-disk', 'servo-strong']) for (const side of ['left', 'right']) for (let turn = 0; turn < 4; turn++) {
+    const built = buildRobot({ id: 's', v: 1, name: '', parts: [{ n: 1, part: 'chassis-car3' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 }, { n: 4, part, on: [1, side], turn }], wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }] }, () => {});
+    const found = [...cableFindings(built), ...tidyFindings(built)].filter(f => f.includes('→4'));
+    if (found.length) bad.push(`${part} on the ${side}, turn ${turn}: ${found.join('; ')}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("a battery on the 3-wheeler's back corner, turned any way: its cables never run through a part (B-059)", () => {
+  // the starter with its battery moved there: a battery's own port faced the brain or the car's wheel right in
+  // front of it in 11 of these 20 builds; now it takes a gland it can run straight out of
+  const bad = [];
+  for (const source of PARTS.all().filter(d => d.power === 'source')) for (let turn = 0; turn < 4; turn++) {
+    const data = starterRobot();
+    Object.assign(data.parts.find(p => p.n === 3), { part: source.id, on: [1, 'top-back-left'], turn });
+    const found = cableFindings(buildRobot(data, () => {}));
+    if (found.length) bad.push(`${source.id}, turn ${turn}: ${found.join('; ')}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("the Servó crane (B-055): no cable winds round in a loop – it doesn't zigzag between a fender's corner and the brain's back", () => {
   // the 4-wheeler with a Servó on the brain's ear lifting a long arm, a short arm and a gripper: the gripper's cable
   // from the battery wound 471° round, stepping between grid cubes pulled onto different shapes (now 204°)
@@ -260,7 +286,9 @@ test('weird robots (50 fuzzed): cables mostly tidy', () => {
     robots += found.length > 0;
   }
   console.log(`  50 fuzzed robots: ${findings} tidy findings on ${robots} robots`);
-  // measured 14 on 7 once every powered part has a second gland and takes its cable in the one facing up (wheels, tools,
+  // measured 16 on 8 once a part takes its cable in a gland it can run straight out of (B-059): cables that ran into a
+  // part right in front of their port were left out of this count – now they have a way, a few of them long (all
+  // findings counted, covered ports too: 28 → 18; cables through a part 31 → 18); 14 on 7 once every powered part has a second gland and takes its cable in the one facing up (wheels, tools,
   // lights, batteries: none leaves down any more); 16 on 7 once servos have a gland on each side and a step's gap between shapes costs as air (B-055: other
   // robots are routed a little differently; seeds 2 and 3, 150 robots each, went 101 → 95 findings); 17 findings on 6 robots once each loom's way is found as a tree (B-055; 18 on 7 before); 18 on 7 once
   // cables no longer kink back where two grid cubes pull onto different shapes (B-052; 19 on 8 before); 28 on 11 when the Kraftservó came (a new part draws other robots); 12 on 9 with the five
