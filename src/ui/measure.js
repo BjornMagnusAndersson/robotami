@@ -16,9 +16,13 @@
      stopwatch is the one in the hall.
    - a number over each square of the tape as it unrolls (1, 2, 3 …),
      each popping up where the tape passes it.
+   - the tilt meter (Hallamælir) while the tilt table is out: a little
+     tilted table and the notch it is at (0 … 14, "hök"), counting up as
+     it tilts; it holds the notch where the robot tipped, with a pop.
    - the kit: once a lesson has given him a tool, a round button for
-     it above the arrows (Málband, Skeiðklukka): a tap puts the tool
-     out or away. Not in a lesson (the lesson sets its tools out).
+     it above the arrows (Málband, Skeiðklukka, Hallaborð): a tap puts
+     the tool out or away. Not in a lesson (the lesson sets its tools
+     out).
    Everything is DOM + SVG + CSS, inside the drive buttons' layer (so
    it shows and hides with them).
    --------------------------------------------------------------- */
@@ -50,10 +54,10 @@ const FACE = `<svg class="m-face" viewBox="0 0 100 100" aria-hidden="true">
 
 /**
  * Build the tools' screen pieces inside `root` (the drive buttons' layer, src/ui/drive.js). onTool(key) = a kit button
- * was tapped ('tape' or 'clock'); onFlag(x, y, planted) = the flag is over screen point (x, y) – planted: he let go
- * there (or tapped there), else it is still being dragged; (null, null, false): it went back to its button.
- * Returns { kit(tools), on(key, shown), flag(asking), tape(n), clock(mode, seconds, last, running), marks(points),
- * clear(), remove() } (see each).
+ * was tapped ('tape', 'clock' or 'table'); onFlag(x, y, planted) = the flag is over screen point (x, y) – planted: he
+ * let go there (or tapped there), else it is still being dragged; (null, null, false): it went back to its button.
+ * Returns { kit(tools), on(key, shown), flag(asking), tape(n), clock(mode, seconds, last, running), tilt(notch, tipped),
+ * marks(points), clear(), remove() } (see each).
  * @param {HTMLElement} root
  * @param {{ onTool: (key: string) => void, onFlag: (x: number | null, y: number | null, planted: boolean) => void }} options
  */
@@ -64,9 +68,10 @@ export function createMeasureUI(root, { onTool, onFlag }) {
 <div class="m-kit">
   <button data-tool="tape" aria-pressed="false" aria-label="${T.drive.tape}" hidden>${iconSvg('tape')}</button>
   <button data-tool="clock" aria-pressed="false" aria-label="${T.drive.clock}" hidden>${iconSvg('clock')}</button>
+  <button data-tool="table" aria-pressed="false" aria-label="${T.drive.table}" hidden>${iconSvg('tilt')}</button>
 </div>
 <button id="flagTool" aria-label="${T.drive.flag}" hidden>${iconSvg('flag')}</button>
-<div id="measureReads"><div class="m-read m-clock" hidden>${FACE}<b></b><span></span></div><div class="m-read m-tape" hidden>${iconSvg('tape')}<b>0</b><span></span></div></div>
+<div id="measureReads"><div class="m-read m-clock" hidden>${FACE}<b></b><span></span></div><div class="m-read m-tape" hidden>${iconSvg('tape')}<b>0</b><span></span></div><div class="m-read m-tilt" hidden>${iconSvg('tilt')}<b>0</b><span></span></div></div>
 <div class="m-marks"></div>
 <div class="m-catch" hidden></div>`;
   root.append(box);
@@ -77,9 +82,10 @@ export function createMeasureUI(root, { onTool, onFlag }) {
   const clockChip = /** @type {HTMLElement} */ (box.querySelector('.m-clock'));
   const fill = clockChip.querySelector('.m-fill'), hand = clockChip.querySelector('.m-hand'), last = clockChip.querySelector('.m-last');
   const seconds = clockChip.querySelector('b'), secondsWord = clockChip.querySelector('span'), marksBox = box.querySelector('.m-marks');
+  const tiltChip = /** @type {HTMLElement} */ (box.querySelector('.m-tilt')), notchCount = tiltChip.querySelector('b'), notchWord = tiltChip.querySelector('span');
   /** @type {HTMLElement[]} */
   const marks = [];                     // the number bubbles over the tape's squares (made as they are needed, kept for the next tape)
-  let shownTape = -1, shownClock = '';  // what the readouts show now (the page changes only when it changes)
+  let shownTape = -1, shownClock = '', shownTilt = '';  // what the readouts show now (the page changes only when it changes)
   let ran = false;                      // the stopwatch was running when last shown (it pops as it stops)
 
   for (const b of kitButtons) b.addEventListener('click', () => onTool(b.dataset.tool));
@@ -170,6 +176,24 @@ export function createMeasureUI(root, { onTool, onFlag }) {
       seconds.textContent = mode === 'seconds' ? String(whole) : '';
       secondsWord.textContent = mode === 'seconds' ? byCount(T.drive.seconds, whole) : '';
       clockChip.setAttribute('aria-label', `${whole} ${byCount(T.drive.seconds, whole)}`);
+    },
+
+    /**
+     * The tilt meter: the notch the table is at (null: the table isn't out) – or, tipped, the notch the robot tipped at,
+     * held with a pop.
+     * @param {number | null} notch
+     * @param {boolean} tipped
+     */
+    tilt(notch, tipped) {
+      tiltChip.hidden = notch === null;
+      const key = `${notch}:${tipped}`;
+      if (notch === null || key === shownTilt) return;
+      shownTilt = key;
+      notchCount.textContent = String(notch);
+      notchWord.textContent = byCount(T.drive.notches, notch);
+      tiltChip.classList.toggle('tipped', tipped);
+      tiltChip.setAttribute('aria-label', `${notch} ${byCount(T.drive.notches, notch)}`);
+      pop(tiltChip, tipped ? 'stopped' : 'tick');
     },
 
     /**

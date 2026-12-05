@@ -97,6 +97,8 @@ export const ICONS = {
   weight: '<path class="thick" d="M17 19.5a7 7 0 1 1 14 0"/><path class="f" d="M13.5 18h21l5 24h-31Z"/>',
   // a car tipping onto one side, an arrow turning over: "it leans!"
   lean: '<path class="thick" d="M3 44h42"/><g transform="rotate(-25 38 40)"><path d="M7 31v-8l7-7.5h16l8 7.5h6V31Z"/><circle class="f" cx="15" cy="34.5" r="5"/><circle class="f" cx="37" cy="34.5" r="5"/></g><path d="M5 22a20 20 0 0 1 8-13"/><path class="f" d="M9.5 5.5l7.5 1.5-5 5.5Z"/>',
+  // the tilt table: a plate rising from its hinge on the floor, a ram pushing it up, an arrow: up it goes
+  tilt: '<path class="thick" d="M3 44h42"/><path class="thick" d="M42 41L8 22"/><circle class="f" cx="42" cy="41" r="3"/><path d="M20 43l-4-16"/><path d="M8 4v10M3.5 8.5L8 4l4.5 4.5"/>',
   // wiring: a plug pulled out (a plug with a stroke through it)
   unplug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/><path class="thick" d="M7 7l34 34"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner

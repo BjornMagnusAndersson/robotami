@@ -90,6 +90,17 @@ const ANIMS = {
   tries: `<path d="M20 108h160"/>${[[40, 40], [88, 78], [136, 24]].map(([x, h], i) => `<rect class="gold w-bar w-p${i}" x="${x}" y="${108 - h}" width="24" height="${h}" rx="2"/>`).join('')}`,
   // a row of dominoes: the first three topple onto each other, the fourth stands past a gap too long to reach (a gold ✕)
   domino: `<path d="M8 104h184"/>${[20, 50, 80, 146, 176].map((x, i) => `<rect class="${i < 3 ? `w-fall w-p${i}` : ''}" x="${x}" y="56" width="10" height="48" rx="2"/>`).join('')}<path class="gold thick w-gap" d="M133 80l10 10M143 80l-10 10"/>`,
+  // the tilt table rises from its hinge (right); the tower car on it with its gold centre of weight leans, and as the
+  // dot passes over its lower wheel it tips over the lip
+  tilt: '<path d="M8 112h184"/><g class="w-table"><rect x="40" y="100" width="136" height="8" rx="2"/><rect x="168" y="88" width="8" height="12" rx="2"/><g class="w-bot"><rect x="124" y="88" width="40" height="10" rx="3"/><rect x="134" y="56" width="20" height="32" rx="3"/><rect class="gold" x="130" y="40" width="28" height="14" rx="3"/><circle class="gold f" cx="144" cy="62" r="5"/></g></g><circle class="f" cx="176" cy="108" r="4"/>',
+  // two feet are a line: a box on two dots rocks over; three feet make a triangle (shaded): a box on it stands
+  legs: '<path d="M8 104h184"/><path class="gold" d="M26 104h48"/><circle class="gold f" cx="26" cy="104" r="5"/><circle class="gold f" cx="74" cy="104" r="5"/><g class="w-rock"><rect x="38" y="56" width="24" height="44" rx="4"/></g><path class="gold f w-tri" d="M118 104l32-26 32 26Z"/><circle class="gold f" cx="118" cy="104" r="5"/><circle class="gold f" cx="182" cy="104" r="5"/><circle class="gold f" cx="150" cy="78" r="5"/><rect x="138" y="46" width="24" height="44" rx="4"/>',
+  // two cars on the same slope: the gold weight up high tips its car over; down low, the other car stays
+  low: '<path d="M6 108l86-28M108 108l86-28"/><g class="w-tipper"><rect x="34" y="72" width="30" height="10" rx="3" transform="rotate(-18 49 77)"/><rect x="45" y="44" width="6" height="28" transform="rotate(-18 48 72)"/><rect class="gold f" x="38" y="34" width="20" height="12" rx="3" transform="rotate(-18 48 40)"/></g><g transform="rotate(-18 151 90)"><rect x="136" y="78" width="30" height="10" rx="3"/><rect class="gold f" x="140" y="68" width="22" height="10" rx="3"/></g>',
+  // a narrow car and a wide one on the same slope: the narrow one tips, the wide one's feet hold it
+  wide: '<path d="M6 108l86-28M108 108l86-28"/><g class="w-tipper"><g transform="rotate(-18 48 82)"><rect x="40" y="46" width="16" height="30" rx="3"/><circle class="gold f" cx="42" cy="80" r="5"/><circle class="gold f" cx="54" cy="80" r="5"/></g></g><g transform="rotate(-18 151 92)"><rect x="143" y="56" width="16" height="30" rx="3"/><path d="M143 84h-24M159 84h24"/><circle class="gold f" cx="117" cy="90" r="5"/><circle class="gold f" cx="185" cy="90" r="5"/></g>',
+  // three odd robots – a wheel on the head, three arms, sideways – all roll up to the same gold flag
+  weird: '<path d="M8 108h184"/><path class="gold" d="M178 108V30"/><path class="gold f" d="M178 30l-20 8 20 8Z"/><g class="w-go w-p0"><rect x="14" y="80" width="26" height="20" rx="4"/><circle cx="27" cy="72" r="8"/></g><g class="w-go w-p1"><rect x="52" y="80" width="22" height="20" rx="4"/><path d="M52 84l-10-12M74 84l10-12M63 80V64"/></g><g class="w-go w-p2"><rect x="92" y="70" width="18" height="30" rx="4"/><circle class="f" cx="101" cy="104" r="4"/></g>',
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
@@ -361,7 +372,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {
       const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
-      return !!(tools.tape || tools.clock);
+      return !!(tools.tape || tools.clock || tools.table);
     },
     /**
      * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one

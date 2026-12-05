@@ -20,7 +20,8 @@
      { check: 'tipped' }                             the robot lies on its side (fell over) for a moment
      { check: 'delivered', kind, near }              a toy of `kind` rests on the taped line (within `near` of it)
      { check: 'wave', swings, size }                 a servo swung its tip up and down: `swings` turns of at least `size`
-     { check: 'travelled', min }                     the tape measured a drive of at least `min` squares from the start
+     { check: 'travelled', min, level }              the tape measured a drive of at least `min` squares from the start
+                                                     (level: the robot never leaned more than `level`° on the way)
      { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
      { check: 'knocked', kind, min, touch, near, strict }
@@ -29,6 +30,8 @@
                                                      `touch` of their places while they stood straight (strict: at
                                                      all); the rest fell by the chain, or by the ball he pushed
      { check: 'restarted' }                          he pressed "start again" (the toys set out for the next try)
+     { check: 'tilted' }                             on the tilt table the robot tipped over and lies still – or
+                                                     held all the way to the top (result: the notch)
    A check hears two things: edit({ why, before, after, facts }) – the
    robot on the workbench was changed ('change'), undone ('undo') or
    put there ('show'); facts = its facts (src/workshop/facts.js) – and
@@ -38,15 +41,17 @@
    `done` turns true once and stays so. Sizes are in units (1 square = 2
    units); time is counted in physics steps (60 a second), never read
    from a clock. A measuring check also has a `result` once done
-   (squares driven, whole seconds, pins down): the notebook keeps it
-   beside his guess. The tape and the stopwatch are the hall's own
-   (src/sim/measure.js): what he sees them measure is what the lesson
+   (squares driven, whole seconds, pins down, the tilt table's notch):
+   the notebook keeps it beside his guess. The tape, the stopwatch and
+   the tilt meter are the hall's own (src/sim/measure.js,
+   src/sim/tilt.js): what he sees them measure is what the lesson
    counts.
    --------------------------------------------------------------- */
 import { LAYOUT } from '../scenes/hall.js';
 import { STEP } from '../sim/world.js';
 import { otherSide } from '../workshop/edit.js';
 import { createTape, createStopwatch, stillness, shownSeconds } from '../sim/measure.js';
+import { createTiltMeter } from '../sim/tilt.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
@@ -291,20 +296,26 @@ Object.assign(CHECKS, {
 
   /**
    * The tape measured a drive of at least `min` squares, from where the robot stood at the start of the visit to where
-   * it stopped (a shorter drive is measured too, and the next stop measures again from the start): result = the
-   * whole squares on the tape.
+   * it stopped (a shorter drive is measured too, and the next stop measures again from the start) – with `level`, a
+   * drive on which the robot leaned more than that many degrees (on its nose) doesn't count: result = the whole squares
+   * on the tape.
    */
-  travelled: ({ min = 2 }) => {
+  travelled: ({ min = 2, level = 180 }) => {
     const tape = createTape({ fromStart: true });
-    let done = false;
+    let done = false, leaned = false;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return tape.squares; },
       /** A new visit: the tape starts where the robot stands. */
-      visit() { if (!done) tape.reset(); },
-      /** Done when the tape has measured a long enough drive. */
-      see(look) { done ||= tape.see(look) === 'measured' && tape.squares >= min; },
+      visit() { if (!done) { tape.reset(); leaned = false; } },
+      /** Done when the tape has measured a long enough drive, level all the way when it must be. */
+      see(look) {
+        const e = tape.see(look);
+        if (e === 'off') leaned = false;
+        leaned ||= tape.driving && look.lean > level;
+        done ||= e === 'measured' && tape.squares >= min && !leaned;
+      },
     };
   },
 
@@ -391,6 +402,24 @@ Object.assign(CHECKS, {
         count = down;
         done = count >= min && touched.size <= touch && same >= SETTLED && resting >= SETTLED;
       },
+    };
+  },
+
+  /**
+   * On the tilt table: the robot tipped over and now lies still – or stood on it all the way to the top for a moment.
+   * result = the notch it began to tip at (src/sim/tilt.js createTiltMeter; the top notch when it held).
+   */
+  tilted: () => {
+    const meter = createTiltMeter();
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return meter.at ?? 0; },
+      /** A new visit: the table is flat again. */
+      visit() { if (!done) meter.reset(); },
+      /** Done when the meter has its answer. */
+      see(look) { done ||= meter.see(look) === 'done'; },
     };
   },
 

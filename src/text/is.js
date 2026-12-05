@@ -200,6 +200,9 @@ export const T = {
     clock: 'Skeiðklukka',                           // CHECK  the stopwatch's button (once its lesson is done): drives to the finish line are timed
     flag: 'Flagg',                                  // CHECK  the flag he puts on the floor (a guess: where will the robot stop?)
     seconds: ['sekúnda', 'sekúndur'],               // CHECK  the stopwatch's whole seconds: 1, 21 … sekúnda / 0, 2, 3 … sekúndur
+    table: 'Hallandi borð',                         // CHECK  "a tilting table": the tilt table's button (once its lesson is done) – the robot stands on it, tilted until it tips
+    tilt: 'Halla borðinu',                          // CHECK  "tilt the table": the hold button (for screen readers) – held, the table's far edge rises
+    notches: ['hak', 'hök'],                        // CHECK  the tilt meter's notches (5° each): 1, 21 … hak / 0, 2, 3 … hök
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {
@@ -456,6 +459,7 @@ export const T = {
       smidjan: { name: 'Smiðjan', intro: 'Smiðir byrja á verkstæðinu!' }, // CHECK  "the workshop" · "builders start in the workshop!"
       stofan: { name: 'Rannsóknastofan', intro: 'Vísindafólk mælir allt!' }, // CHECK  "the lab" · "scientists measure everything!"
       keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
+      grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?' }, // CHECK  "a strong base" · "why do robots tip over?"
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
     start: 'Byrja',                                 // CHECK  the station card's button
@@ -468,6 +472,7 @@ export const T = {
     guessNew: 'Óvænt! Nú vitum við meira.',         // CHECK  "a surprise! now we know more." (a guess is never wrong)
     steps: {                                        // step lines every lesson says alike
       test: 'Ýttu á Prófa!',                        // CHECK  "press Prófa!" (Hannes points at it)
+      tilt: 'Haltu takkanum inni – hallaðu borðinu!', // CHECK  "hold the button down – tilt the table!" (the tilt table: Hannes points at its button)
     },
     notebook: {                                     // the lab notebook (src/ui/notebook.js)
       title: 'Rannsóknabók',                        // CHECK  "lab notebook"
@@ -666,6 +671,70 @@ export const T = {
       done: 'Boltinn bar hreyfinguna áfram!',        // CHECK  "the ball carried the motion on!"
       why: ['Boltinn ber hreyfinguna áfram.', 'Vélmennið ýtir – boltinn fellir.'], // CHECK  "the ball carries the motion on" · "the robot pushes – the ball knocks down"
       word: 'skriðþungi',                           // CHECK  "momentum"
+    },
+    'c3-tip': {
+      title: 'Turninn valt',                         // CHECK  "the tower tipped"
+      hook: 'Turnbíllinn minn stendur á borðinu!',   // CHECK  "my tower car stands on the table!" (the tilt table; two weights up on its head)
+      ask: 'Veltur hann snemma eða seint?',          // CHECK  "does it tip early or late?" (after few notches or many)
+      choices: { n5: 'Snemma', n10: 'Seint' },       // CHECK  "early" · "late"
+      done: 'Hann valt yfir brúnina!',               // CHECK  "it tipped over the edge!"
+      why: ['Þyngdarpunkturinn fór út fyrir hjólin.', 'Þá veltur vélmennið.'], // CHECK  "the centre of weight went outside the wheels" · "then the robot tips over"
+      word: 'þyngdarpunktur',                       // CHECK  "centre of weight"
+      b2: {                                         // band 2: a count of notches
+        ask: 'Á hvaða haki veltur hann?',            // CHECK  "at which notch does it tip?"
+        choices: { n5: 'Um fimm', n10: 'Um tíu', n14: 'Efst' }, // CHECK  "about five" · "about ten" · "at the top"
+      },
+    },
+    'c3-legs': {
+      title: 'Tveir, þrír, fjórir',                  // CHECK  "two, three, four"
+      hook: 'Þessi bíll er bara á tveimur hjólum.',  // CHECK  "this car is only on two wheels."
+      ask: 'Getur hann staðið á tveimur hjólum?',    // CHECK  "can it stand on two wheels?"
+      choices: { stands: 'Já, hann stendur', nose: 'Nei, hann dettur' }, // CHECK  "yes, it stands" · "no, it falls"
+      steps: {
+        drive: 'Keyrðu! Hvað gerist?',               // CHECK  "drive! what happens?" (it scrapes along on its nose)
+        nose: 'Hann datt á nefið!',                  // CHECK  "it fell on its nose!"
+        caster: 'Settu kúluhjól undir nefið!',       // CHECK  "put a ball wheel under its nose!" (the Kúluhjól in the tray)
+        level: 'Keyrðu aftur á þremur hjólum!',      // CHECK  "drive again on three wheels!"
+      },
+      done: 'Þrír fætur – hann stendur!',            // CHECK  "three feet – it stands!"
+      why: ['Tveir fætur eru lína. Hún veltur.', 'Þrír fætur eru þríhyrningur. Hann stendur!'], // CHECK  "two feet are a line – it tips" · "three feet are a triangle – it stands!"
+      word: 'þrífótur',                             // CHECK  "a tripod"
+    },
+    'c3-low': {
+      title: 'Þungt neðst',                          // CHECK  "heavy at the bottom"
+      hook: 'Lóðin eru uppi á hausnum á honum.',     // CHECK  "the weights are up on its head."
+      ask: 'Hvort stendur lengur á borðinu?',        // CHECK  "which stands longer on the table?"
+      choices: { high: 'Lóð uppi', low: 'Lóð niðri' }, // CHECK  "weights up" · "weights down"
+      steps: {
+        off: 'Taktu lóðin af hausnum!',              // CHECK  "take the weights off its head!" (a tap on the bottom one: Taka af)
+        low: 'Settu lóð neðst að framan!',           // CHECK  "put a weight low at the front!"
+        more: 'Settu hitt lóðið ofan á það!',        // CHECK  "put the other weight on top of it!"
+        again: 'Hallaðu borðinu aftur!',             // CHECK  "tilt the table again!"
+      },
+      done: 'Þungt neðst – hann stóð lengur!',       // CHECK  "heavy low – it stood longer!"
+      why: ['Þungt neðst er stöðugt.', 'Þungt efst vaggar og veltur.'], // CHECK  "heavy low is steady" · "heavy high wobbles and tips"
+      word: 'stöðugur',                             // CHECK  "steady"
+    },
+    'c3-wide': {
+      title: 'Breitt eða mjótt?',                    // CHECK  "wide or narrow?"
+      hook: 'Turnbíllinn aftur! Nú prófum við hjólin.', // CHECK  "the tower car again! now we test the wheels."
+      ask: 'Hvor stendur lengur á borðinu?',         // CHECK  "which stands longer on the table?"
+      choices: { narrow: 'Mjór bíll', wide: 'Breiður bíll' }, // CHECK  "a narrow car" · "a wide car"
+      steps: {
+        wide: 'Ég setti hjólin langt út. Prófaðu!',  // CHECK  "I put the wheels far out. test it!" (the same car, its wheels on short arms)
+        again: 'Hallaðu borðinu aftur!',             // CHECK  "tilt the table again!"
+      },
+      done: 'Breiðari bíll stendur lengur!',         // CHECK  "a wider car stands longer!"
+      why: ['Breiðir fætur gefa punktinum meira pláss.', 'Þess vegna standa kranar gleitt.'], // CHECK  "wide feet give the dot more room" · "that is why cranes stand with legs wide apart"
+      word: 'breidd',                               // CHECK  "width"
+    },
+    'c3-weird': {
+      title: 'Skrítið virkar líka',                  // CHECK  "weird works too"
+      hook: 'Skrítna vélmennið mitt! Kemst það í mark?', // CHECK  "my weird robot! does it make it to the finish?" (a wheel on its head, two arms, a horn)
+      steps: { drive: 'Keyrðu yfir marklínuna!' },   // CHECK  "drive over the finish line!"
+      done: 'Skrítið vélmenni komst líka í mark!',   // CHECK  "a weird robot made it to the finish too!"
+      why: ['Það eru margar leiðir að markinu.', 'Skrítið vélmenni getur líka unnið!'], // CHECK  "there are many ways to the goal" · "a weird robot can win too!"
+      word: 'hönnun',                               // CHECK  "design"
     },
   },
 

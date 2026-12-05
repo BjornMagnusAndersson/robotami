@@ -21,9 +21,16 @@
      and stops by itself as its front crosses the line (a ding, the
      line flashes); the last run stays as a gold mark. Its stand is
      solid while it is out (a physics box: src/scenes/testdrive.js).
-   The sums are src/sim/measure.js – the same ones the lesson checks
-   use – fed the hall's look after every physics step; this file only
-   shows them. Drawing only: nothing here moves the physics.
+   - Hallaborð and Hallamælir (the tilt table and its tilt meter,
+     src/scenes/tilt.js): the table turning as the physics turns it
+     (src/sim/tilt.js – the test drive adds it to the world while it is
+     out), its gauge reading the slope; a note for every notch it
+     passes, a clunk as the robot tips (the gauge keeps a ruby mark
+     there), the notch on the screen.
+   The sums are src/sim/measure.js and src/sim/tilt.js – the same ones
+   the lesson checks use – fed the hall's look after every physics
+   step; this file only shows them. Drawing only: nothing here moves
+   the physics.
    --------------------------------------------------------------- */
 import { BoxGeometry, CircleGeometry, Color, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, Vector3 } from 'three/webgpu';
 import { uniform, uv, positionLocal, positionWorld, float, abs, fract, step, length, atan, mix, max, color, vec2, smoothstep, sin, cos } from 'three/tsl';
@@ -33,6 +40,8 @@ import { overlay, CYAN, AMBER } from '../gfx/holo.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { motionTime } from '../gfx/motion.js';
 import { createTape, createStopwatch, frontOf, shownSeconds, SQUARE } from '../sim/measure.js';
+import { createTiltMeter } from '../sim/tilt.js';
+import { createTableLooks } from './tilt.js';
 import { play, NOTES } from '../core/sound.js';
 
 const TAPE = { width: 0.85, thick: 0.05, aside: 0.9, speed: 6, slowest: 3, zip: 0.35 };   // the tape: units wide, thick; how far beside the robot; unrolls at units/s, at most seconds; zips back in seconds
@@ -245,7 +254,7 @@ function finishLine(finish, L) {
  * robot as built, camera = the hall's camera (to put the flag where his finger points), ui = the tools' screen pieces
  * (src/ui/measure.js), toScreen(p, out) = a world point's screen spot (null: behind the camera), calm() = true with
  * calm motion (the tape unrolls at once). Returns { see(look), frame(dt, tick), set(tools, lesson), reset(), flag(x,
- * y, planted), askFlag(done), toggle(key, mode), isOut(key), shown, meshes, ui, dispose() } (see each).
+ * y, planted), askFlag(done), toggle(key, mode), isOut(key), spot(name, at), shown, meshes, ui, dispose() } (see each).
  * @param {{ hall: any, built: Built, camera: any, ui: ReturnType<typeof import('../ui/measure.js').createMeasureUI>,
  *   toScreen: (p: Vector3, out: { x: number, y: number }) => ({ x: number, y: number } | null), calm: () => boolean }} options
  */
@@ -262,15 +271,15 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
   const flag = flagToy(), flagRing = flat(2 * FLAG.ring, 2 * FLAG.ring, L.flagRing), stopRing = flat(1.6, 1.6, L.stopRing);
   const guessLine = new Mesh(new PlaneGeometry(1, 0.28).translate(0.5, 0, 0).rotateX(-Math.PI / 2), L.guess);
   guessLine.castShadow = guessLine.receiveShadow = false;
-  const finish = finishLine(hall.finish, L);
-  group.add(tapeRoot, flag, flagRing, stopRing, guessLine, finish.group);
+  const finish = finishLine(hall.finish, L), table = createTableLooks(hall.table);
+  group.add(tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, table.group);
   for (const o of [tapeRoot, flag, flagRing, stopRing, guessLine, finish.group]) o.visible = false;
   hall.scene.add(group);
   const meshes = [];
   group.traverse(o => { if (/** @type {any} */ (o).isMesh) meshes.push(o); });
 
   // what is out, and what it measures
-  const out = { tape: false, clock: /** @type {'ring' | 'seconds' | null} */ (null) };
+  const out = { tape: false, clock: /** @type {'ring' | 'seconds' | null} */ (null), table: false };
   let lesson = false;                                      // a lesson set the tools out (no kit buttons; the tape measures from the start)
   let tape = createTape(), watch = createStopwatch(hall.finish);
   let last = null;                                         // the last look (where the robot's front is now)
@@ -286,6 +295,9 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
   const numbers = [];                                      // the screen spots of the tape's numbers (filled again every frame)
   const spots = [];                                        // their own { x, y } objects, kept from frame to frame
   let press = 0;                                           // the stopwatch's button: how far in (eases out again)
+  let meter = createTiltMeter();                           // the tilt meter's sums (src/sim/tilt.js)
+  let tipped = null;                                       // the notch the last robot tipped at on the table (the gauge's ruby mark), or null
+  let notch = 0;                                           // the notch the table was at last step (a note as it passes the next)
 
   /** Put the tape away at once (nothing shown), and its numbers and count off the screen. */
   function tapeAway() {
@@ -374,6 +386,26 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
     if (!out.clock) ui.clock(null, 0, null, false, 0);
   }
 
+  /** The tilt table, flat, and its meter at 0: shown (and the HUD meter) while it is out. */
+  function showTable() {
+    meter = createTiltMeter();
+    notch = 0;
+    table.show(out.table);
+    table.set(0, tipped);
+    ui.tilt(out.table ? 0 : null, false);
+  }
+
+  /** One physics step's look on the tilt table: the plate turns, the meter counts its notches and sees the robot tip. */
+  function seeTable(look) {
+    const e = meter.see(look);
+    if (e === 'tip') { tipped = meter.at; play('clunk', 1); }
+    table.set(look.table, tipped);
+    if (meter.notch === notch && e !== 'tip') return;
+    if (meter.notch > notch) play('note', 0.4, SCALE[Math.min(meter.notch, SCALE.length) - 1]);
+    notch = meter.notch;
+    ui.tilt(meter.tipped ? meter.at : notch, meter.tipped);
+  }
+
   /** The floor spot under screen point (x, y), or null when it isn't on the driving floor. */
   function floorAt(x, y) {
     p.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera);
@@ -402,10 +434,10 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
     ui,
 
     /** True while a tool is out (the test drive reads the look every step then). */
-    get shown() { return out.tape || !!out.clock; },
+    get shown() { return out.tape || !!out.clock || out.table; },
 
     /**
-     * Which tools are out for this visit: `tools` ({ tape, clock }; a lesson's – or, in free play, the ones he has put
+     * Which tools are out for this visit: `tools` ({ tape, clock, table }; a lesson's – or, in free play, the ones he has put
      * out with the kit buttons); lesson = a lesson set them (the tape measures from the start; no kit buttons).
      * @param {Tools} tools
      * @param {boolean} inLesson
@@ -413,6 +445,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
     set(tools, inLesson) {
       out.tape = !!tools.tape;
       out.clock = tools.clock ?? null;
+      out.table = !!tools.table;
       lesson = inLesson;
       tape = createTape({ fromStart: lesson });
       watch = createStopwatch(hall.finish);
@@ -423,14 +456,20 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
       ui.flag(false);
       tapeAway();
       showClock();
+      tipped = null;
+      showTable();
     },
 
-    /** "Start again": the robot is back on the pad – the tape rolls up, the stopwatch waits at 0 (the flag stays). */
+    /**
+     * "Start again": the robot is back where it starts – the tape rolls up, the stopwatch waits at 0 (the flag stays), the
+     * tilt table lies flat (its gauge keeps the mark where the last robot tipped).
+     */
     reset() {
       tape.reset();
       watch.reset();
       start = last = null;
       tapeAway();
+      if (out.table) showTable();
     },
 
     /** One physics step's look (only while a tool is out): the tape and the stopwatch follow the robot. @param {HallLook} look */
@@ -447,6 +486,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
         if (e === 'go') { play('blip', 0.8); press = 1; before = run; }
         if (e === 'stop') { play('chime', 1); press = 1; L.flash.value = L.lineFlash.value = 1; run = watch.seconds(look.tick); }
       }
+      if (out.table) seeTable(look);
     },
 
     /** Every drawn frame (dt: real seconds; tick: the physics step now, with the part since). */
@@ -496,28 +536,37 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm }) {
       done(Math.round(Math.hypot(spotOn.x - from.x, spotOn.z - from.z) / SQUARE));
     },
 
-    /** Free play: put a tool out or away (a kit button) – shown from now on. @param {'tape' | 'clock'} key @param {'ring' | 'seconds'} [mode] */
+    /**
+     * Free play: put a tool out or away (a kit button) – shown from now on. The stopwatch and the tilt table each give
+     * the robot its own start, so one of them out puts the other away.
+     * @param {'tape' | 'clock' | 'table'} key
+     * @param {'ring' | 'seconds'} [mode]
+     */
     toggle(key, mode = 'ring') {
-      if (key === 'tape') { out.tape = !out.tape; tape = createTape(); if (!out.tape) tapeAway(); }
-      else { out.clock = out.clock ? null : mode; watch = createStopwatch(hall.finish); before = run = null; showClock(); }
+      const on = !out[key];
+      if (key === 'tape') { out.tape = on; tape = createTape(); if (!on) tapeAway(); }
+      const clock = key === 'clock' ? on : !(key === 'table' && on) && !!out.clock, tilt = key === 'table' ? on : !(key === 'clock' && on) && out.table;
+      if (clock !== !!out.clock) { out.clock = clock ? mode : null; watch = createStopwatch(hall.finish); before = run = null; showClock(); }
+      if (tilt !== out.table) { out.table = tilt; showTable(); }
       start = null;
       play(out[key] ? 'pop' : 'blip', 0.7);
     },
 
-    /** Is tool `key` out now? @param {'tape' | 'clock'} key */
+    /** Is tool `key` out now? @param {'tape' | 'clock' | 'table'} key */
     isOut: key => !!out[key],
 
     /**
      * Where Hannes points in the hall (a lesson step's `point: 'hall:<name>'`): 'finish' – the finish line's right end,
      * by the stopwatch (its middle is under Hannes's message on some iPads, and he doesn't point under his own
-     * message), 'flag' – the flag standing on the floor. The world spot (written into `at`), or null while it isn't
-     * there.
+     * message), 'flag' – the flag standing on the floor, 'table' – the tilt meter's gauge. The world spot (written into
+     * `at`), or null while it isn't there.
      * @param {string} name
      * @param {Vector3} at
      */
     spot(name, at) {
       if (name === 'finish' && out.clock) return at.set(hall.finish.x[1] - 1, 0.3, hall.finish.z);
       if (name === 'flag' && flagAt) return at.set(flagAt.x, FLAG.pole * 0.6, flagAt.z);
+      if (name === 'table' && out.table) return table.spot(at);
       return null;
     },
 

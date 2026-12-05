@@ -8,6 +8,9 @@
      the lesson starts (src/learn/engine.js). Every step it opens sets
      the lesson gate (src/learn/allow.js): only what the step needs is
      awake.
+   - A step may bring another of Hannes's ready robots (its `robot`):
+     it is lent to the workbench as the step opens (the same robot, its
+     wheels set wide …), so the next try changes one thing.
    - Every change on the workbench and every look in the test hall go
      to the lesson; "start again" in the hall takes it back to the
      first step of that visit.
@@ -20,7 +23,7 @@
    --------------------------------------------------------------- */
 import { LESSONS, bandFor, atBand } from './course.js';
 import { createLesson } from './engine.js';
-import { lessonRobot } from './stage.js';
+import { lessonRobot, EXAMPLES } from './stage.js';
 import { allow } from './allow.js';
 import { finished, noted } from './progress.js';
 import { diary } from '../core/diary.js';
@@ -39,12 +42,16 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
   /** @type {Lesson | null} */
   let lesson = null;
   let before = bench.robot;                // the robot on the workbench before its last build (for the checks)
+  let brought = -1;                        // the step whose own robot was lent last (a step's `robot` comes once as it opens)
 
   /** The lesson record `id` as it runs at his band now. @param {string} id */
   const plan = id => { const l = LESSONS.get(id); return atBand(l, bandFor(l, game.state.learning.bands)); };
 
-  /** The open step changed: the gate follows it, then the page. @param {boolean} read */
+  /** The open step changed: its own robot comes (once, as it opens), the gate follows it, then the page. @param {boolean} read */
   function stepped(read) {
+    const robot = lesson.step?.robot;
+    if (robot && brought !== lesson.index) bench.lend(EXAMPLES[robot.slice(8)]());
+    brought = robot ? lesson.index : -1;
     allow.set(lesson.allow);
     onStep(lesson, read);
   }

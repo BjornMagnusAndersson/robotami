@@ -1957,7 +1957,11 @@ try {
   //     opens the same way. Afterwards both stay in the hall as kit buttons. Chapter 1, the bowling alley: its first
   //     station is number 4 (after the lab's 1–3); the first crash asks one pin or many on its card, the robot stands at
   //     the head of the lane and drives straight on; the pins knock each other over – counted on the notebook page,
-  //     the card by itself, a tick on the map. No error codes.
+  //     the card by itself, a tick on the map. Chapter 3, the strong base: its first station is number 8; the tower
+  //     car's guess card (early or late), then the robot stands on the tilt table, only the tilt button and "start
+  //     again" awake, the tilt meter small in the squares meter's place; held, the table rises notch by notch until the
+  //     car tips over the lip – the notch on the notebook page, the card by itself, a tick. Afterwards the tape, the
+  //     stopwatch and the tilt table stay in the hall as kit buttons. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
   await start(page);
@@ -2109,11 +2113,47 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c1-crash"].done').count() === 1, 'one Flott: back on the map, the first crash ticked');
+  const tower = T.lessons['c3-tip'];
+  ok(await page.locator('#course [data-lesson="c3-tip"] span').textContent() === '8' && !!tower,
+    'the strong base is on the map after the bowling alley: its first station is number 8');
+  await page.click('#course [data-lesson="c3-tip"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'the tower car: the guess card asks first – does it tip early or late');
+  await page.click('#lessonGuess [data-choice="n10"]');
+  ok(await leads(T.lessons.steps.tilt) && await page.locator('#drive [data-hold="tilt"]').isVisible() && !await asleep('#drive [data-hold="tilt"]')
+    && await asleep('#drive [data-hold="up"]') && await page.locator('#measure .m-tilt:not([hidden])').count() === 1,
+    `then only the tilt button is awake (the arrows sleep), the tilt meter shows, and Hannes leads: "${T.lessons.steps.tilt}"`);
+  const meterBox = await page.locator('#measure .m-tilt').boundingBox();
+  ok(!!meterBox && meterBox.height <= 80 && meterBox.y > page.viewportSize().height / 2, `the tilt meter is small and down out of the way (${JSON.stringify(meterBox)})`);
+  await hold(page, 'up', 1500);
+  ok((await page.locator('#measure .m-tilt b').textContent()) === '0', 'a press on a sleeping arrow moves nothing: the table is still flat');
+  await hold(page, 'tilt', 3000);
+  const halfway = Number(await page.locator('#measure .m-tilt b').textContent());
+  ok(halfway >= 4 && halfway <= 9 && await page.locator('#measure .m-tilt.tipped').count() === 0, `held 3 s the table is up ${halfway} notches – the car still stands`);
+  await hold(page, 'tilt', 6000);
+  const tipped = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c3-tip')))?.pages?.find(p => p.l === 'c3-tip');
+  ok(!!tipped && tipped.g === 'n10' && tipped.r >= 9 && tipped.r <= 13 && await page.locator('#measure .m-tilt.tipped').count() === 1 && await leads(tower.done),
+    `held on, the car tips over the lip at notch ${tipped?.r}: on the notebook page and the meter, and Hannes says so`);
+  const towerDone = await doneCard();
+  ok(towerDone.every(Boolean) && await page.locator('#lessonWhy .nb-page').isVisible() && await page.locator('#lessonWhy .w-tilt').isVisible(),
+    `its card opens by itself: the tilting table and his page (${towerDone})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c3-tip"].done').count() === 1, 'one Flott: back on the map, the tower ticked');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');
-  ok(await page.locator('#measure [data-tool="tape"]').isVisible() && await page.locator('#measure [data-tool="clock"]').isVisible(),
-    'after the lessons the tape and the stopwatch stay in the hall: a kit button for each');
+  ok(await page.locator('#measure [data-tool="tape"]').isVisible() && await page.locator('#measure [data-tool="clock"]').isVisible()
+    && await page.locator('#measure [data-tool="table"]').isVisible(),
+    'after the lessons the tape, the stopwatch and the tilt table stay in the hall: a kit button for each');
+  await page.click('#measure [data-tool="table"]');
+  ok(await page.locator('#measure [data-tool="table"][aria-pressed="true"]').count() === 1 && await page.locator('#drive [data-hold="tilt"]').isVisible()
+    && await page.locator('#measure .m-tilt:not([hidden])').count() === 1, 'a tap puts the tilt table out: its button and its meter');
+  await hold(page, 'tilt', 1500);
+  ok(Number(await page.locator('#measure .m-tilt b').textContent()) >= 2, 'held, the table tilts');
+  await page.click('#measure [data-tool="table"]');
+  ok(await page.locator('#drive [data-hold="tilt"]').isHidden() && await page.locator('#measure .m-tilt').isHidden(), 'a tap puts it away again');
   await page.click('#measure [data-tool="clock"]');
   ok(await page.locator('#measure [data-tool="clock"][aria-pressed="true"]').count() === 1 && await page.locator('#measure .m-clock:not([hidden])').count() === 1,
     'a tap puts the stopwatch out');
