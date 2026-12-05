@@ -40,7 +40,7 @@ import { SQUARE } from '../logic/run.js';
 const GRID = 4;                                     // squares from the middle square to the edge: a 9 × 9 grid
 const EDGE = (GRID + 0.5) * SQUARE;                 // the grid's edge (units from the middle)
 const RIM = { h: 0.7, t: 0.6 };                     // the low glowing rim round the grid: height, thickness
-const ROOM = { half: 30, height: 20 };              // the lab room round it (room for the camera to stand back)
+const ROOM = { half: 30, height: 30 };              // the lab room round it (room for the camera to stand back)
 const GOLD = 0xffc247, VIOLET = 0xa06bff, PINK = 0xff5fc8;
 const SUN_DIR = new Vector3(-14, -40, -18).normalize();   // the main light: from high up, a little from the front left
 const FLAG = { pole: 3.2, drop: 0.35 };             // the guess flag: how tall its pole is, how long (s) it takes to drop in
@@ -104,7 +104,7 @@ function floorMaterial(choosing, hover) {
   m.colorNode = mix(outside, grid, inside);
   m.roughnessNode = mix(float(0.42), mottle.mul(0.08).add(0.12), inside);
   m.metalnessNode = float(0.35);
-  m.emissiveNode = /** @type {any} */ (color(CYAN)).mul(lines.mul(0.5).add(crosses.mul(1.1)).add(tile.mul(0.07)).add(border.mul(1.8)).add(breathe))
+  m.emissiveNode = /** @type {any} */ (color(CYAN)).mul(lines.mul(0.38).add(crosses.mul(0.85)).add(tile.mul(0.07)).add(border.mul(1.8)).add(breathe))
     .add(/** @type {any} */ (color(GOLD)).mul(frame.mul(1.6).add(arrow.mul(1.3)).add(under.mul(smoothstep(0.55, 0.95, edgeOfSquare).mul(2.4).add(0.35)))));
   return m;
 }
@@ -218,7 +218,7 @@ function codeRow() {
     block.add(at(roundBox(0.9, 0.18, 0.1, glow(0xffffff, 2), 0.05, 1), 0, 0, 0.3));
     g.add(block);
   });
-  g.position.set(0, 9.5, -EDGE - 4);
+  g.position.set(0, 3.4, -EDGE - 2.4);
   return g;
 }
 
@@ -288,7 +288,7 @@ export async function createLab(renderer) {
   let drop = 1;                                     // how far the flag has dropped in (0 → 1)
 
   const ray = new Raycaster(), plane = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3(), ndc = new Vector2();
-  const target = new Vector3(0, 1.5, -1);                // (well inside the room: the camera is kept inside it, looking at this)
+  const target = new Vector3(0, 2, 0.5);                // (well inside the room: the camera is kept inside it, looking at this)
   return {
     ...LAYOUT, scene, sun, relight, trail, before, miss, sparks,
     /** The things shown later (made ready with the lab's picture pipeline: src/main.js). */
@@ -323,9 +323,9 @@ export async function createLab(renderer) {
     // the camera: from behind the start square, high enough to see the whole grid; it may swing round a good way but
     // not under the desks' height, and stays inside the room
     view: {
-      target, eye: new Vector3(0, 17, 25), arc: 1.4, lowest: 1.3, far: 40,
+      target, eye: new Vector3(0, 23, 26), arc: 1.4, lowest: 1.3, far: 42,
       bounds: { min: new Vector3(-ROOM.half + 2, 0, -ROOM.half + 2), max: new Vector3(ROOM.half - 2, ROOM.height - 1.5, ROOM.half - 2) },
-      phone: { far: 46, bounds: { min: new Vector3(-ROOM.half + 1, 0, -ROOM.half + 1), max: new Vector3(ROOM.half - 1, ROOM.height - 1, ROOM.half - 1) } },
+      phone: { far: 48, bounds: { min: new Vector3(-ROOM.half + 1, 0, -ROOM.half + 1), max: new Vector3(ROOM.half - 1, ROOM.height - 1, ROOM.half - 1) } },
     },
     /** Every frame (dt = seconds since the last one; calm = reduced motion): the room's lights and screens, the bobbing blocks, the flag dropping in, the sparks. */
     update(t, dt, calm) {

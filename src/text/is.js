@@ -159,7 +159,7 @@ export const T = {
     labSlid: 'Rétt spáð! En hann rann til.',          // CHECK  "right guess! but it slid" (the plan ends on his flag, the robot slid off it)
     labNear: 'Munaði bara einum reit!',               // CHECK  "only one square off!"
     labMiss: 'Hann stoppaði hér. Prófaðu aftur!',     // CHECK  "it stopped here. try again!" (points at the robot)
-    labWall: 'Bamm! Hann keyrði á vegginn.',          // CHECK  "bang! it drove into the wall" (the program leads off the grid)
+    labWall: 'Úps! Hann keyrði á vegginn.',           // CHECK  "oops! it drove into the wall" (the program leads off the grid)
     labDrift: 'Hann rann aðeins til!',                // CHECK  "it slid a little!" (it stopped off its planned square)
   },
 
@@ -218,7 +218,7 @@ export const T = {
     flag: 'Spá',                                    // CHECK  "guess": the flag
     bin: 'Henda',                                   // CHECK  "throw away": the bin in a block's chooser
     // the say block's ready lines (their pictures: EMOJI in src/logic/program.js)
-    say: { hi: 'Halló!', wow: 'Vá!', yay: 'Jibbí!', fun: 'Gaman!', haha: 'Haha!', beep: 'Bíp bopp!' }, // CHECK
+    say: { hi: 'Halló!', wow: 'Vá!', yay: 'Jibbí!', fun: 'Gaman!', haha: 'Haha!', beep: 'Ég er vélmenni!' }, // CHECK
   },
   // the gravity switch's three worlds (captions under the drawn planets)
   planets: { earth: 'Jörðin', moon: 'Tunglið', mars: 'Mars' }, // CHECK

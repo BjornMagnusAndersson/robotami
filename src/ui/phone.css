@@ -153,6 +153,9 @@
   }
   body[data-mode=garage] #garageOpen { bottom: var(--low); }
   #garageOpen .gr-ico { width: 40px; height: 40px; }
+  /* the way into the lab stands over Bílskúr (the lab itself is laid out for an iPad: a phone's comes later) */
+  #labOpen { bottom: calc(var(--low) + 2 * (var(--row) + 8px)); min-height: var(--row); gap: 8px; padding: 0 18px 0 10px; font-size: 22px; }
+  #labOpen .icon { width: 40px; height: 40px; }
   #robotName { bottom: calc(var(--low) + var(--row) + 10px); max-width: calc(100vw - 2 * var(--edge) - 2 * 84px); padding: 4px 22px; font-size: 18px; }
   #garage { padding: 10px 12px; gap: 8px; }
   .gr-head { gap: 8px; min-height: 72px; }
@@ -297,7 +300,7 @@
   #buildInfo { inset: calc(var(--top) + 80px) var(--edge) auto var(--edge); width: auto; }
 
   /* the garage: its button a tile like Prófa; the shelf along the bottom (one row, scrolled sideways) */
-  #garageOpen { flex-direction: column; justify-content: center; gap: 0; min-width: 76px; padding: 2px 8px; font-size: 17px; line-height: 1.1; }
+  #garageOpen, #labOpen { flex-direction: column; justify-content: center; gap: 0; min-width: 76px; padding: 2px 8px; font-size: 17px; line-height: 1.1; }
   #garage { inset: auto var(--edge) calc(var(--low) + var(--row) + 8px) var(--edge); }
 
   /* the gift card along the bottom */
