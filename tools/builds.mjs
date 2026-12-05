@@ -296,6 +296,16 @@ export const BUILDS = {
     return { ...robot, id: 'super-brain', parts: robot.parts.map(p => (p.part === 'brain' ? { ...p, part: 'brain-super', paint: { main: 'amethyst', metal: 'rose-gold', stripe: null } } : p)) };
   },
   mowerCar: () => ({ ...lend(starterRobot(), 'mower'), id: 'mower-car' }),
+  /** The starter robot made steady: a Lóð low on each side of the car, below its centre of weight. */
+  steadyCar: () => {
+    const robot = starterRobot();
+    return { ...robot, id: 'steady-car', parts: [...robot.parts, { n: 7, part: 'ballast', on: [1, 'left'], turn: 0 }, { n: 8, part: 'ballast', on: [1, 'right'], turn: 0 }] };
+  },
+  /** The starter robot with the armour wedge on its front: its lip skims the floor. */
+  armourCar: () => {
+    const robot = starterRobot();
+    return { ...robot, id: 'armour-car', parts: [...robot.parts, { n: 7, part: 'armour-wedge', on: [1, 'front'], turn: 0 }] };
+  },
   /** The special robot of 24 December (src/parts/ready.js): tentacles, shoulder spikes, square feet, riveted plates. */
   octopus: () => READY.octopus(),
   /** The ready 3-wheeler with a scoop on its front for pushing the ball about. */

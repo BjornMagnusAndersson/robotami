@@ -193,7 +193,7 @@ test('quiet when nothing is wrong: robots driven hard, the short arm with a pin,
     for (const [f, t] of [[1, 0], [-1, 0], [1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [0, 0]]) { r.drive(f, t); r.run(1.2); }
   };
   const found = [];
-  for (const [name, data] of [['starter', starterRobot()], ...['plateCar', 'car4', 'bigWheelCar', 'monsterCar', 'crane', 'armBoxCar', 'wristArm', 'strongArm'].map(n => [n, BUILDS[n]()])]) {
+  for (const [name, data] of [['starter', starterRobot()], ...['plateCar', 'car4', 'bigWheelCar', 'monsterCar', 'crane', 'armBoxCar', 'wristArm', 'strongArm', 'steadyCar', 'armourCar'].map(n => [n, BUILDS[n]()])]) {
     const r = await rig(data);
     await rough(r);
     found.push(`${name} ${r.most}`);
