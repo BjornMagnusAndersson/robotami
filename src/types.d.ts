@@ -189,6 +189,7 @@ type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string; row?: Block[];
   pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
+  toys?: LessonToy[];
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
@@ -199,7 +200,7 @@ type LessonRecord = {
     lab?: { goal?: number[]; crates?: number[][]; strip?: boolean };
   };
   predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
-  steps: LessonStep[]; words?: string; keep?: boolean;
+  steps: LessonStep[]; words?: string; keep?: boolean; prize?: string;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;
   solve: any[][];
@@ -213,7 +214,7 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
-  tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number;
+  tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number; slow: boolean;
   air: number; going: boolean; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
   toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];

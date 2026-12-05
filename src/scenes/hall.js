@@ -60,6 +60,7 @@ import {
 import { roundBox, ball, merged } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { createToyLooks, createGoal, createGeysirPad } from './hall-toys.js';
+import { createBurst } from '../gfx/burst.js';
 import { createOverload } from '../gfx/overload.js';
 import { createGardenLooks } from './garden.js';
 import { createGarden } from '../sim/garden.js';
@@ -84,6 +85,7 @@ const LANE = { x: 3.5, half: 3.5, from: 5, to: -10.5 };   // the bowling lane: m
 const PINS = { head: [LANE.x, -3], gap: 1.9, rows: 4, height: 3 };   // ten pins in a triangle; gap = from pin to pin
 const GOAL = { x: -10, line: -21, half: 4, height: 4, depth: 3.5, bar: 0.4 };   // the goal's mouth on z = line, the net behind it
 const BALL = [GOAL.x, -17.5];                        // the ball's spot, in front of the goal
+const BOWL = [LANE.x, LANE.from + 3.5];              // the heavy bowling ball's spot (once he has it): beside the pad's front, at the lane's mouth (clear of the braking straight)
 const GEYSIR = { centre: [-22, -6], r: 2.2 };        // the Geysir pad by the left wall
 const DOMINOES = { centre: [12.5, 19.5], r: 4.5, from: -Math.PI / 2, to: Math.PI, count: 14 };   // a hook: ¾ of a circle
 const CRATES = [                                   // crates: [x, y, z, gem colour], 2 units each way; the first four are a tower
@@ -93,14 +95,22 @@ const CRATES = [                                   // crates: [x, y, z, gem colo
 const RAINBOW = ['ruby', 'topaz', 'citrine', 'peridot', 'emerald', 'turquoise', 'aquamarine', 'sapphire', 'amethyst', 'rose-quartz'];
 // how each kind of toy behaves (see addLoose in src/sim/world.js): light, so even a small robot knocks them about
 const TOY = {
-  // a pin is a slim post with a round belly, standing on the post's narrow base: it topples (rather than slides) when hit low.
+  // a pin is a slim post with a round belly, standing on the post's narrow base (its rim a little rounded, so a pin that
+  // rocks back onto its base settles instead of rolling round on the rim): the post grips the floor, so a hit pin topples
+  // rather than slides; its smooth belly slips off the ball and the other pins, so a knocked pin falls on into the next
+  // ones instead of wedging between them; a little bounce, so they scatter (the numbers: tools/test/bowling.test.mjs). It
+  // settles (src/sim/toys.js): lying on its side it rolls out soon, and pins rocking against each other are put to rest.
   // grab: where a claw may hold a toy (src/sim/grab.js) – a pin anywhere along its line from the belly to the neck, a
   // crate up to half a unit from its middle (tall jaws round its top half hold it), the others by their middle
-  pin: { shape: [{ type: 'cylinder', r: 0.3, h: PINS.height }, { type: 'ball', r: 0.52, at: [0, -0.5, 0] }], mass: 0.4, friction: 0.9, damping: 1.5,
-    grab: { line: [[0, -0.9, 0], [0, 1.2, 0]] } },
+  pin: { shape: [{ type: 'cylinder', r: 0.3, h: PINS.height, round: 0.05 }, { type: 'ball', r: 0.52, at: [0, -0.5, 0], grip: 0.4 }],
+    mass: 0.4, friction: 0.9, bounce: 0.4, damping: 1, settles: true, grab: { line: [[0, -0.9, 0], [0, 1.2, 0]] } },
   domino: { shape: { type: 'box', size: [1.6, 2.8, 0.45] }, mass: 0.3, friction: 0.5 },   // thin along its row (local z)
   crate: { shape: { type: 'box', size: [2, 2, 2] }, mass: 0.8, friction: 0.6, grab: { round: 0.5 } },
-  ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },
+  ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },   // the beach ball: light and bouncy
+  // the heavy bowling ball (chapter 1's prize, src/learn/lessons/keiluhollin.js): as heavy as seven or eight pins, and
+  // polished (slick: it rolls on off a pin it hits instead of pressing it into the floor), so it ploughs on through
+  // them. A prize is in the hall only once he has won it, or while a lesson sets it out (src/sim/toys.js)
+  heavyBall: { shape: { type: 'ball', r: 1.1 }, mass: 3, friction: 0.1, slick: true, bounce: 0.1, damping: 0.3, prize: true },
 };
 // the garden behind the pad: a bed of grass (centre, half its size) with flowers in it ([x, z] from the bed's middle);
 // the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
@@ -248,6 +258,7 @@ export const LAYOUT = {
   toys: [
     ...pins(), ...dominoes(), ...CRATES.map(([x, y, z, paint]) => toy('crate', [x, y, z], 0, paint)),
     toy('ball', [BALL[0], TOY.ball.shape.r, BALL[1]]),
+    toy('heavyBall', [BOWL[0], TOY.heavyBall.shape.r, BOWL[1]]),   // (a prize: last, so the toys before it keep their places)
   ],
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
@@ -544,7 +555,7 @@ function hallRoom() {
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
  * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption,
  * fx.sparks(point) and fx.puff(point) the sparks and smoke of a tripped fuse, fx.fizz(point) and fx.glow(i, point, level)
- * a part running hot (src/gfx/overload.js); hidden = things hidden now that show later (made ready ahead: main.js);
+ * a part running hot (src/gfx/overload.js), fx.prize() the sparkles where a prize he has won lands; hidden = things hidden now that show later (made ready ahead: main.js);
  * relight(renderer) captures the hall again (after the graphics were lost).
  */
 export async function createHall(renderer) {
@@ -580,12 +591,17 @@ export async function createHall(renderer) {
   const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR), overload = createOverload();
   // the garden: what it does (the test drive steps it) and its picture; it stays as he left it while he is away
   const lawn = createGarden(LAYOUT.garden), lawnLooks = createGardenLooks(lawn, LAYOUT.garden);
-  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group);
+  // gold and white sparkles where a prize he has won lands (the heavy bowling ball at the lane's mouth)
+  const prize = createBurst({
+    at: new Vector3(BOWL[0], 0.4, BOWL[1]), count: 90, life: 1.6, stagger: 0.25, speed: 9, spread: 0.85, drag: 1.2, gravity: 6,
+    size: [0.7, 0.15], colours: [0xffc247, 0xf4fbff], glow: true,
+  });
+  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group, prize.sprite);
 
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow },
+    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow, prize: prize.fire },
     hidden: [overload.group],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
@@ -600,6 +616,6 @@ export async function createHall(renderer) {
      * Every frame (dt = seconds since the last one; calm = reduced motion): the goal's flash and sparks, the Geysir's
      * steam, an overload's sparks, smoke and fizz, the garden's flowers and clippings.
      */
-    update(t, dt, calm) { goal.update(dt); geysir.update(dt); overload.update(dt); lawnLooks.update(dt, calm); },
+    update(t, dt, calm) { goal.update(dt); geysir.update(dt); overload.update(dt); prize.update(dt); lawnLooks.update(dt, calm); },
   };
 }

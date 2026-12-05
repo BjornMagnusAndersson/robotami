@@ -27,11 +27,13 @@
                                                      (the visit's own line when the hall laid one: `here.finish`)
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
      { check: 'knocked', kind, min, touch, near, strict }
-                                                     toys of `kind` were knocked over (at least `min`) and everything
-                                                     lay still again – the robot's front came `near` no more than
+                                                     he drove, toys of `kind` were knocked over (at least `min`:
+                                                     0 counts too) and everything lay still again, the robot and
+                                                     every toy – the robot's front came `near` no more than
                                                      `touch` of their places while they stood straight (strict: at
                                                      all); the rest fell by the chain, or by the ball he pushed
      { check: 'restarted' }                          he pressed "start again" (the toys set out for the next try)
+     { check: 'paced', slow }                        the speed switch is on the snail (slow: true) or the hare
      { check: 'tilted' }                             on the tilt table the robot tipped over and lies still – or
                                                      held all the way to the top (result: the notch it tipped at,
                                                      or HELD: src/sim/tilt.js)
@@ -112,6 +114,10 @@ import { createCrossing } from '../sim/shade.js';
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
 const SETTLED = 90;                // pins down: the count unchanged and the robot still this many steps (1½ s)
+// knocked: a toy that moves more than `stir` in a step (units) isn't still yet (a ball rolling on towards them) – more
+// than `jump` and it was put somewhere (a lesson's step set it out), not rolled; he drove once the robot's front is
+// `drove` from where it stood
+const KNOCK = { stir: 0.01, jump: 1, drove: 0.5 };
 const DOWN = 0.5;                  // a pin whose middle is this much lower than when it stands has fallen
 const READY = 20;                  // in reach: a toy in a claw's mouth this many steps in a row (⅓ s)
 const TIPPED = { up: 0.35, ticks: 60 };   // fell over: this little upright (on its side) for this many steps in a row (1 s)
@@ -134,6 +140,12 @@ export function fromTape(x, z) {
 
 /** A check that hears nothing (the base of the others): it is done when its own test says so. */
 const quiet = () => ({ done: false, result: 0, edit(_) {}, visit() {}, see(_) {} });
+
+/** The middle of some toys over the floor ({ x, z }; the hall's middle for none). @param {{ x: number, z: number }[]} toys */
+function middle(toys) {
+  const n = toys.length || 1;
+  return { x: toys.reduce((s, t) => s + t.x, 0) / n, z: toys.reduce((s, t) => s + t.z, 0) / n };
+}
 
 /**
  * Per servo, the lowest and highest its tip has been this visit while it had power (built on as each look comes):
@@ -424,18 +436,20 @@ Object.assign(CHECKS, {
   },
 
   /**
-   * Toys of `kind` were knocked over – leaning more than a standing robot may (UPRIGHT) – at least `min` of them, and
-   * then everything settled (the count unchanged and the robot still for a moment). The robot's front may come `near`
-   * no more than `touch` of the places where they stood at the start, while they still stood straight – one already
-   * falling may be pushed on (the chain of dominoes running ahead of it) – or, `strict`, at all (the pins the ball he
-   * pushed knocked: the robot stops before them). The others fell by themselves. A try where it came near more can't
-   * be done: he starts again. result = the toys of `kind` knocked over.
+   * He drove, toys of `kind` were knocked over – leaning more than a standing robot may (UPRIGHT) – at least `min` of
+   * them (none may count, once the ball he pushed has rolled: a slow ball that stopped short), and then everything
+   * settled (the count unchanged, the robot still, they and every other toy still for a moment – or rolling away from
+   * them: a ball still rolling towards them may knock more). The robot's front may come `near` no more than `touch` of the places where they stood at the
+   * start, while they still stood straight – one already falling may be pushed on (the chain of dominoes running ahead
+   * of it) – or, `strict`, at all (the pins the ball he pushed knocked: the robot stops before them). The others fell
+   * by themselves. A try where it came near more can't be done: he starts again. result = the toys of `kind` knocked
+   * over.
    */
   knocked: ({ kind, min = 1, touch = 0, near = NEAR, strict = false }) => {
     const still = stillness(), touched = new Set();
     /** @type {{ x: number, z: number }[] | null} */
-    let home = null;
-    let count = 0, same = 0, done = false;
+    let home = null, last = null, mid = null, from = null;
+    let count = 0, same = 0, calm = 0, drove = false, rolled = false, done = false;
     return {
       ...quiet(),
       get done() { return done; },
@@ -443,21 +457,31 @@ Object.assign(CHECKS, {
       /** True once the robot came near more of them than it may: this try can't be done. */
       get spoilt() { return touched.size > touch; },
       /** A new visit (the toys are set up again): where they stand at the next look is where they stood. */
-      visit() { still.reset(); touched.clear(); home = null; count = 0; same = 0; },
+      visit() { still.reset(); touched.clear(); home = last = mid = from = null; count = same = calm = 0; drove = rolled = false; },
       /** Count the toys knocked over and the ones the robot came near; done when they and the robot have settled. */
       see(look) {
         const resting = still.see(look);
         if (done) return;
+        from ??= { x: look.fx, z: look.fz };
+        drove ||= Math.hypot(look.fx - from.x, look.fz - from.z) > KNOCK.drove;
         home ??= look.toys.map(t => ({ x: t.x, z: t.z }));
-        let down = 0;
+        last ??= look.toys.map(t => ({ x: t.x, y: t.y, z: t.z }));
+        mid ??= middle(look.toys.filter(t => t.kind === kind));
+        let down = 0, stirred = false;
         look.toys.forEach((t, i) => {
+          const was = last[i], dx = t.x - was.x, dz = t.z - was.z;
+          const step = Math.abs(dx) + Math.abs(t.y - was.y) + Math.abs(dz), moved = step > KNOCK.stir && step < KNOCK.jump;
+          stirred ||= moved && (t.kind === kind || dx * (mid.x - t.x) + dz * (mid.z - t.z) > 0);   // (another toy: only on its way to them)
+          rolled ||= moved && t.kind !== kind;
+          Object.assign(was, { x: t.x, y: t.y, z: t.z });
           if (t.kind !== kind) return;
           if (t.up < UPRIGHT) down++;
           if ((strict || t.up > STRAIGHT) && Math.hypot(look.fx - home[i].x, look.fz - home[i].z) < near) touched.add(i);
         });
         same = down === count ? same + 1 : 0;
+        calm = stirred ? 0 : calm + 1;
         count = down;
-        done = count >= min && touched.size <= touch && same >= SETTLED && resting >= SETTLED;
+        done = drove && count >= min && (min > 0 || rolled) && touched.size <= touch && same >= SETTLED && calm >= SETTLED && resting >= SETTLED;
       },
     };
   },
@@ -478,6 +502,12 @@ Object.assign(CHECKS, {
       /** Done when the meter has its answer. */
       see(look) { done ||= meter.see(look) === 'done'; },
     };
+  },
+
+  /** The speed switch is where the step wants it: on the snail (slow) or on the hare. */
+  paced: ({ slow = false }) => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** Done once the switch is there. */ see(look) { done ||= look.slow === slow; } };
   },
 
   /** The gravity switch is on `world`: the hall pulls like it. */

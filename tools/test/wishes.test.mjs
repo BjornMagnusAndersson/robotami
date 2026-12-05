@@ -138,6 +138,7 @@ test('scripted successes in the hall fire their wish; near misses don\'t', async
   h.run(1.6, drive(1)).run(3);
   assert.ok(h.fired.has('pins'), `five pins down (${h.feats.pinsDown})`);
   assert.ok(!h.fired.has('lift') && !h.fired.has('carry'), 'pins knocked over are not lifted or carried');
+  assert.ok(!h.fired.has('strike'), `the robot driven through them is no strike, however many fall (${h.feats.pinsDown}; the strike is a ball's, D-126)`);
   // a strike, every pin pushed over by hand
   h = await hall();
   for (const t of kind(h, 'pin').slice(0, 9)) lay(t.body);

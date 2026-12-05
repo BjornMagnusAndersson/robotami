@@ -20,9 +20,10 @@
    from straight up) – what the tilt meter reads. It also says which
    world the hall pulls like, how high the robot flies (the jump
    watch, src/sim/jump.js), what the scale holds up and when the drop
-   tower's balls land (chapter 7) – and whether its wheels are told to
+   tower's balls land (chapter 7), whether its wheels are told to
    turn (a drive button held: the braking watch sees him let go,
-   src/sim/brake.js). For the power lessons (chapter 9) it says what
+   src/sim/brake.js), whether the speed switch is on the snail
+   (src/ui/drive.js) – and, for the power lessons (chapter 9), what
    the power model has now (src/sim/power.js: every part that uses
    power and its state – no wire, sagging, tired, too hot … – every
    source with its Orka left, and what happened on this step: a part
@@ -65,16 +66,17 @@ export function standingHeight({ shape }) {
  * (src/sim/toys.js list), gain(n) = how well part n works on its power now (0 = none), table() = the tilt table in the
  * world now (src/sim/tilt.js addTable), or null; planet() = the world the gravity switch is on; weight() = what the
  * scale holds up this step (src/sim/scale.js read: 0 without it, null while all on it sleeps); dropped() = the drop
- * tower's balls landed this step: the steps each fell (src/sim/drop.js), else null; power = the robot's power model
- * (src/sim/power.js createPower: its users, sources and events – lists it fills again every step, read as they are);
- * light() = how much light falls on the robot this step (src/sim/shade.js lightAt; 1 without the shade). Returns
- * { look, read(tick) }: read() fills the look for this step and returns it.
+ * tower's balls landed this step: the steps each fell (src/sim/drop.js), else null; slow() = true while the speed
+ * switch is on the snail; power = the robot's power model (src/sim/power.js createPower: its users, sources and events
+ * – lists it fills again every step, read as they are); light() = how much light falls on the robot this step
+ * (src/sim/shade.js lightAt; 1 without the shade). Returns { look, read(tick) }: read() fills the look for this step and
+ * returns it.
  * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number,
  *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null), planet?: () => string,
- *   weight?: () => number | null, dropped?: () => ({ heavy: number, light: number } | null),
+ *   weight?: () => number | null, dropped?: () => ({ heavy: number, light: number } | null), slow?: () => boolean,
  *   power: { users: PowerUser[], sources: PowerSource[], events: { kind: string, n: number }[] }, light?: () => number }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, power, light = () => 1 }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1 }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
@@ -102,6 +104,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
     planet: 'earth',                              // the world the hall pulls like now (the gravity switch: 'earth', 'moon', 'mars')
     weight: /** @type {number | null} */ (0),     // what the scale holds up (src/sim/scale.js; 0 without it, null while all on it sleeps)
     drop: /** @type {{ heavy: number, light: number } | null} */ (null),   // the drop tower's balls landed this step: the steps each fell
+    slow: false,                                  // the speed switch is on the snail (the arrows drive at half speed)
     claw: 0,                                      // how far its most open claw is open: 0 closed … 1 all the way (as told by the buttons, on its power)
     ready: false,                                 // a toy is in a claw's mouth: closing now catches it (src/sim/grab.js)
     toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, up: 1, held: false, base: standingHeight(toy) })),   // up: as the robot's
@@ -140,6 +143,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       look.planet = planet();
       look.weight = weight();
       look.drop = dropped();
+      look.slow = slow();
       look.light = light();
       look.claw = 0;
       for (const j of limbs.joints.claw) if (j.span) look.claw = Math.max(look.claw, j.at / j.span);

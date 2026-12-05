@@ -60,10 +60,11 @@ const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" heigh
  * front with a gold weight up on a post, low – the weight down low between its wheels; narrow – the tower car on
  * wheels close together, wide – its wheels out on arms; holds – a car standing on the steep tilt table and a star, falls –
  * the table steep and the car lying on its side beside it; goal – a robot on a square under a gold star, crate – a robot
- * against a crate, bump lines over it; left, right – a big arrow turning a quarter that way; allStop – the robot with
- * a Zzz, armGoes – the robot with its arm swinging up; better – a robot rushing with a star, hot – a robot with steam rising off it; faster – a car racing (long lines),
- * slower – a car creeping (one short line, a snail's shell); goes – a car rushing under the shade's sail, crawls – the
- * car asleep under it. None of them hints at the answer.
+ * against a crate, bump lines over it; left, right – a big arrow turning a quarter that way; slow – the snail pushing
+ * the ball, fast – the hare; beach – the big beach ball, bowling – the heavy bowling ball; allStop – the robot with a
+ * Zzz, armGoes – the robot with its arm swinging up; better – a robot rushing with a star, hot – a robot with steam
+ * rising off it; faster – a car racing (long lines), slower – a car creeping (one short line, a snail's shell); goes – a
+ * car rushing under the shade's sail, crawls – the car asleep under it. None of them hints at the answer.
  */
 const PICTURES = {
   out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
@@ -101,6 +102,10 @@ const PICTURES = {
   crawls: `${SAIL}<g transform="translate(18 0)">${CAR}</g><path d="M4 71h92"/><g transform="translate(-6 10)">${ZZZ}</g>`,
   left: '<path class="gold thick" d="M70 70V42q0-16-16-16H26"/><path class="gold f" d="M28 12L10 26l18 14Z"/>',
   right: '<path class="gold thick" d="M30 70V42q0-16 16-16h28"/><path class="gold f" d="M72 12l18 14-18 14Z"/>',
+  slow: `<g transform="translate(8 22)">${ICONS.slow}</g><circle class="gold" cx="76" cy="58" r="13"/><path d="M4 71h92"/>`,
+  fast: `<g transform="translate(8 22)">${ICONS.fast}</g><circle class="gold" cx="76" cy="58" r="13"/><path d="M4 71h92"/>`,
+  beach: '<circle class="gold" cx="50" cy="44" r="26"/><path class="gold" d="M50 18c-11 8-11 44 0 52M50 18c11 8 11 44 0 52M24 38h52"/><path d="M4 71h92"/>',
+  bowling: '<circle class="gold f" cx="50" cy="51" r="20"/><circle cx="43" cy="42" r="3"/><circle cx="53" cy="39" r="3"/><circle cx="52" cy="50" r="3.4"/><path d="M4 71h92"/>',
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
 };
 

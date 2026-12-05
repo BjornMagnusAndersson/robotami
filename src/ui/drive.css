@@ -60,6 +60,22 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive [data-hold=down] { grid-area: 3 / 2; }
 #drive .hub { grid-area: 2 / 2; display: grid; place-items: center; color: rgba(63, 216, 255, .45); }
 #drive .hub .icon { width: 70px; height: 70px; }
+/* the speed switch in the cross's top corners: the snail (Hægt) left of the up arrow, the hare (Hratt) right of it –
+   round, a little smaller than the arrows; the chosen one glows gold, the other rests dimmed */
+#drive .pace {
+  width: max(72px, calc(var(--key) * .84)); height: max(72px, calc(var(--key) * .84)); min-width: 0; min-height: 0; padding: 0;
+  place-self: center; display: grid; place-items: center; border-radius: 50%; color: var(--cyan-hi);
+  background: var(--panel); border: 2px solid rgba(63, 216, 255, .5); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); opacity: .62;
+  transition: opacity .2s ease, transform .08s ease, box-shadow .2s ease, background-color .2s ease;
+}
+#drive .pace .icon { width: 56px; height: 56px; }
+#drive [data-pace=slow] { grid-area: 1 / 1; }
+#drive [data-pace=fast] { grid-area: 1 / 3; }
+#drive .pace:active { transform: scale(.94); }
+#drive .pace[aria-pressed=true] {
+  opacity: 1; color: var(--gold); border-color: var(--gold); background-color: rgba(60, 44, 8, .85);
+  box-shadow: 0 0 24px rgba(255, 194, 71, .55), inset 0 0 18px rgba(255, 194, 71, .28);
+}
 
 /* the dance button: over the arm and claw buttons, as wide as both; gold and beating while the robot dances */
 #dance {
