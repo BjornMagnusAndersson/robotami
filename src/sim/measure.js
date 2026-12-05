@@ -86,25 +86,25 @@ export function stillness() {
  */
 export function createTape({ fromStart = false } = {}) {
   const still = stillness();
-  const t = { home: null, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, units: 0, squares: 0, measured: false, driving: false };
+  const t = { first: null, rest: null, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, units: 0, squares: 0, measured: false, driving: false };
   return {
     /** Start again: where the robot stands at the next look is the start, nothing measured. */
-    reset() { still.reset(); Object.assign(t, { home: null, units: 0, squares: 0, measured: false, driving: false }); },
+    reset() { still.reset(); Object.assign(t, { first: null, rest: null, units: 0, squares: 0, measured: false, driving: false }); },
     /** One physics step's look. @param {HallLook} look */
     see(look) {
       const steps = still.see(look), at = still.at;
-      t.home ??= { ...at };
+      t.first ??= { ...at };
+      t.rest ??= { ...at };                              // where it stands (a drive begins when it moves off from here)
       if (!t.driving) {
-        if (apart(at, t.home) <= MEASURE.start) return '';
-        Object.assign(t, { driving: true, measured: false, from: { ...t.home } });
+        if (apart(at, t.rest) <= MEASURE.start) return '';
+        Object.assign(t, { driving: true, measured: false, from: { ...(fromStart ? t.first : t.rest) } });
         return 'off';
       }
       if (steps < MEASURE.still.ticks) return '';
       t.to = { ...at };
       t.units = apart(t.from, t.to);
       t.squares = Math.floor(t.units / SQUARE);
-      Object.assign(t, { driving: false, measured: true });
-      if (!fromStart) t.home = { ...at };
+      Object.assign(t, { driving: false, measured: true, rest: { ...at } });
       return 'measured';
     },
     get from() { return t.from; },

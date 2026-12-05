@@ -87,13 +87,14 @@ const ANIMS = {
  * Build the course's screens and wire them up. game: { state, persist() }; bench: the workbench; hannes: the helper;
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
  * screen also points at a part: pointAtPart(n)); here(): where he is ('shop' or 'hall'); go(name, whileCovered): go
- * to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs.
- * Returns { active, hall(), explain() } (see each).
+ * to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
+ * askFlag(done): in the test hall, he puts the flag on the floor (src/scenes/measure.js) – done(squares).
+ * Returns { active, hall(), kit(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
- *   cover: (name: string, fn: () => void) => Promise<void> }} options
+ *   cover: (name: string, fn: () => void) => Promise<void>, askFlag: (done: (squares: number) => void) => void }} options
  */
-export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover }) {
+export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, askFlag }) {
   /** His progress in the save (read each time: an imported backup replaces the state). */
   const learning = () => game.state.learning;
   const openButton = Object.assign(document.createElement('button'), { id: 'courseOpen', innerHTML: label('course', W.map) });
@@ -279,9 +280,18 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     if (act === 'stop') end();
   });
 
-  /** The guess card: the question and a big picture button per choice (its band's words and pictures). @param {Lesson} lesson */
+  /**
+   * The guess: the card – the question and a big picture button per choice (its band's words and pictures) – or, for a
+   * flag, Hannes asks and points at the flag: where he puts it on the floor is his guess ('f' and the squares to it).
+   * @param {Lesson} lesson
+   */
   function showGuess(lesson) {
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
+    if (predict.flag) {
+      say('tip', lesson.key('ask'), { icon: 'flag', point: '#flagTool' });
+      askFlag(squares => { if (session.lesson === lesson) lesson.choose(`f${squares}`); });
+      return;
+    }
     guessCard.innerHTML = `<h2>${W.guess}</h2><p>${text('ask')}</p><div class="l-choices">${predict.choose.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${text(`choices.${c}`)}</span></button>`).join('')}</div>`;
     guessCard.hidden = false;
@@ -325,6 +335,12 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
      */
     hall: () => session.hall(),
     /**
+     * The measuring tools he has for free play in the test hall: those of every lesson he has finished (their stage's
+     * tools as they run at his band – the stopwatch in whole seconds from band 2).
+     * @returns {Tools}
+     */
+    kit: () => Object.assign({}, ...CHAPTERS.flatMap(c => c.lessons).filter(l => isDone(learning(), l.id)).map(l => session.plan(l.id).stage.tools ?? {})),
+    /**
      * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one
      * thing – or the guess's question, or the idea once done (else null).
      * @returns {Said | null}
@@ -334,7 +350,8 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
       if (!lesson) return null;
       const { phase, step } = lesson;
       const key = lesson.key(phase === 'done' ? 'done' : phase === 'guess' ? 'ask' : `steps.${step.say}`);
-      return { level: 'info', key, icon: step?.icon ?? lesson.record.icon, fresh: true, target: phase === 'step' ? where(step.point ?? null) : null };
+      const point = phase === 'step' ? step.point ?? null : phase === 'guess' && lesson.record.predict.flag ? '#flagTool' : null;
+      return { level: 'info', key, icon: step?.icon ?? lesson.record.icon, fresh: true, target: where(point) };
     },
   });
 }

@@ -487,6 +487,15 @@ test('the measuring tools on their own: the tape, the stopwatch, the flag guess'
   assert.equal(tape.squares, 3, 'the next drive is measured from where the last stopped');
   go(tape, -5.1, -5.1, 1, 300);
   assert.equal(events.length, 4, 'standing still measures nothing more');
+  // a lesson's tape: every drive from the start; standing after a measurement starts no new drive
+  const fromPad = createTape({ fromStart: true });
+  events.length = 0;
+  go(fromPad, 10, 10, 1, 10);
+  go(fromPad, 10, 3.5, 40, 70);
+  go(fromPad, 3.5, 3.5, 1, 300);
+  go(fromPad, 3.5, -0.2, 40, 70);
+  assert.deepEqual(events, ['off', 'measured', 'off', 'measured'], 'one measurement per stop');
+  assert.equal(fromPad.squares, 5, '10.2 units from the start: 5 squares');
 
   // the stopwatch: from the go to the line, crossing either way, only between the line's ends
   const line = { z: 0, x: [-2, 2] };

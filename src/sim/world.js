@@ -73,6 +73,9 @@ export async function createWorld() {
       return body;
     },
 
+    /** Take fixed shapes added with addStatics (its returned body) out of the world again. */
+    removeStatics(body) { world.removeRigidBody(body); },
+
     /**
      * A loose thing that can be pushed, knocked over or kicked (a toy): shape = { type: 'box', size: [w, h, d] } |
      * { type: 'cylinder', r, h } (standing up) | { type: 'ball', r }, each with an optional `at` [x, y, z] (its middle

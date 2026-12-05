@@ -1949,8 +1949,10 @@ try {
   //     nothing), Hannes says each step's line, and the real buttons lift the pin step by step: Hvers vegna? (the card),
   //     Flott back to the map with a tick, and the save has it. S1 shows one tile in the tray; S4 opens Víra with only the
   //     battery's and the servo's ports awake and the workshop's other buttons asleep; Hætta brings everything back –
-  //     his game as it was, the save the same to the byte, every button awake. Chapter 0's tape: the guess card first,
-  //     then only the arrows; his guess and the squares driven make a notebook page. No error codes.
+  //     his game as it was, the save the same to the byte, every button awake. Chapter 0's tape: the flag first (dragged
+  //     onto the floor), then only the arrows; the tape unrolls and counts, the flag and the count make a notebook page.
+  //     The stopwatch: the guess card, then it stops by itself at the finish line. Afterwards both stay in the hall as
+  //     kit buttons. No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
   await start(page);
@@ -2022,16 +2024,48 @@ try {
   await page.click('#courseOpen');
   await page.click('#course [data-lesson="c0-tape"]');
   await page.click('#lessonGo');
-  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
-  ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'chapter 0: the guess card asks first, three pictures');
-  await page.click('#lessonGuess [data-choice="n6"]');
   await settled(page, 'hall');
-  ok(await leads(T.lessons['c0-tape'].steps.drive) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-hold="armUp"]'), 'then only the arrows are awake');
+  ok(await leads(T.lessons['c0-tape'].ask) && await page.locator('#flagTool').isVisible() && await asleep('#drive [data-hold="up"]'),
+    'chapter 0, the tape: Hannes asks where it will stop – the flag first, the arrows asleep');
+  const flagAt = await page.locator('#flagTool').boundingBox(), [fx, fy] = [flagAt.x + flagAt.width / 2, flagAt.y + flagAt.height / 2];
+  await page.mouse.move(fx, fy);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(fx, fy + i * 22);         // dragged down onto the floor ahead
+  await page.mouse.up();
+  ok(await leads(T.lessons['c0-tape'].steps.drive) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-hold="armUp"]'),
+    'the flag stands on the floor; then only the arrows are awake');
   await hold(page, 'up', 600);
-  await page.waitForTimeout(2000);
+  await page.locator('#measure .m-tape:not([hidden])').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  const tape = Number(await page.locator('#measure .m-tape b').textContent());
+  const numbers = await page.locator('#measure .m-num').count();
+  ok(tape >= 2 && numbers === tape && !await page.locator('#odometer').isVisible(), `the tape unrolls and counts the squares: ${tape} reitir, a number over each (${numbers}); the squares meter rests`);
   const pages = (await fromSave(page, learned, l => l?.pages?.length > 0))?.pages ?? [];
-  ok(pages.length === 1 && pages[0].g === 'n6' && pages[0].r === await squares(page),
-    `a notebook page: his guess beside the squares the meter counted (${JSON.stringify(pages)}, meter ${await squares(page)})`);
+  ok(pages.length === 1 && /^f\d+$/.test(pages[0].g) && pages[0].r === tape,
+    `a notebook page: where he put the flag beside the squares the tape counted (${JSON.stringify(pages)})`);
+  await page.click('#lessonBar [data-act="finish"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 15000 }).catch(() => {});
+  await page.click('#course [data-lesson="c0-clock"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'the stopwatch: the guess card asks first, three pictures');
+  await page.click('#lessonGuess [data-choice="n1"]');
+  await leads(T.lessons['c0-clock'].steps.drive);
+  ok(await page.locator('#measure .m-clock:not([hidden])').count() === 1, 'the stopwatch shows, waiting');
+  await hold(page, 'up', 2000);
+  const timed = (await fromSave(page, learned, l => l?.pages?.length > 1))?.pages ?? [];
+  ok(timed.length === 2 && timed[1].l === 'c0-clock' && timed[1].r >= 1 && await page.locator('#hannesText').textContent() === T.lessons['c0-clock'].done,
+    `it stopped by itself at the finish line: ${timed[1]?.r} s on the notebook page, and Hannes says so`);
+  await page.click('#lessonBar [data-act="finish"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 15000 }).catch(() => {});
+  await page.click('#course .panel-x');
+  await page.click('#test');
+  await settled(page, 'hall');
+  ok(await page.locator('#measure [data-tool="tape"]').isVisible() && await page.locator('#measure [data-tool="clock"]').isVisible(),
+    'after the lessons the tape and the stopwatch stay in the hall: a kit button for each');
+  await page.click('#measure [data-tool="clock"]');
+  ok(await page.locator('#measure [data-tool="clock"][aria-pressed="true"]').count() === 1 && await page.locator('#measure .m-clock:not([hidden])').count() === 1,
+    'a tap puts the stopwatch out');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the course: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 } finally { await chrome.close(); }
