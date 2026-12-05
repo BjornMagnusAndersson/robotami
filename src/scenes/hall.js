@@ -483,10 +483,12 @@ export async function createHall(renderer) {
     hidden: [overload.group],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
-    // never come between it and the robot
+    // never come between it and the robot. On a phone (a small picture) he may back away further, out over the walkway
+    // to the hall's own walls: from that high up the low walls stay below its line of sight (B-049)
     view: {
       target: new Vector3(sx, lift, sz), eye: new Vector3(sx + 6, lift + 8, sz + 15), arc: Infinity, lowest: 1.3, far: 37,
       bounds: { min: new Vector3(-reach, 0, -reach), max: new Vector3(reach, ROOM.height, reach) },
+      phone: { far: 44, bounds: { min: new Vector3(-ROOM.half + 1, 0, -ROOM.half + 1), max: new Vector3(ROOM.half - 1, ROOM.height, ROOM.half - 1) } },
     },
     /**
      * Every frame (dt = seconds since the last one; calm = reduced motion): the goal's flash and sparks, the Geysir's

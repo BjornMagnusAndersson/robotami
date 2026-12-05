@@ -25,6 +25,8 @@
      to the workshop, top right under the gear.
    - the gravity switch: three big planets – Earth, the Moon, Mars –
      the chosen one glows (bottom middle; on the right when upright).
+     On a phone it is folded to the chosen planet: a tap on it unfolds
+     the other two, a tap on one of them picks it and folds them away.
    - a meter: how many squares (reitir) the robot has driven.
    - the power meters, top left under Hannes: one small card per power
      source (src/sim/power.js) with its strength (⚡), its energy (Orka:
@@ -180,7 +182,16 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   root.querySelector('#garden').addEventListener('click', onGarden);
   const pips = [...root.querySelectorAll('#garden .gd-round .icon')];
   const planets = [...root.querySelectorAll('.planet')];
-  for (const b of planets) b.addEventListener('click', () => onGravity(b.dataset.planet));
+  const planetSwitch = root.querySelector('#gravity');
+  // a tap on the chosen planet unfolds the switch (.open), a tap on any planet folds it again – on a phone the folded
+  // switch shows only the chosen planet (phone.css); an iPad always shows all three
+  for (const b of planets) {
+    b.addEventListener('click', () => {
+      const unfold = b.getAttribute('aria-pressed') === 'true' && !planetSwitch.classList.contains('open');
+      onGravity(b.dataset.planet);
+      planetSwitch.classList.toggle('open', unfold);
+    });
+  }
   root.querySelector('#back').addEventListener('click', onBack);
 
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');

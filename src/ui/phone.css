@@ -13,17 +13,20 @@
        colour or a part is dragged up onto the robot), sideways the paint panel stands on the right and scrolls up and
        down. The build tray and the garage stand on the left at full height; Hannes and the button row step to their
        right meanwhile, and his message goes under his orb.
-     - The test hall: sideways like the iPad (arrows bottom left, arm and claw bottom right, the planets between them),
-       with "back", "tidy" and "start again" in a row beside the magnifier; upright the arrows sit bottom left with the
-       planets beside them, arm and claw in a row above, dance under Hannes, and back / tidy / start again in a column
-       under the magnifier (on a short phone "back" stands beside the magnifier instead, so the column ends above
-       the arm buttons).
-   Numbers the code reads from here (src/ui/layout.js): --hall-room (how much of the screen's height the test hall's
+     - The test hall: sideways like the iPad (arrows bottom left, arm and claw bottom right, the planets and the
+       squares meter between them), with "back", the garden, "tidy" and "start again" in a row beside the magnifier;
+       upright the arrows sit bottom left with the planets beside them, "tidy" and "start again" over the planets, arm
+       and claw in a row over the arrows, dance under Hannes, and back and the garden under the magnifier (on a short
+       phone "back" stands beside the magnifier instead). The planets are folded to the chosen one (a tap unfolds the
+       others above it), so the robot has more room (B-049).
+   Numbers the code reads from here (src/ui/layout.js): --phone (1: the phone layout is on – the camera's lens may be
+   wider and it may back away further, src/main.js, B-049), --hall-room (how much of the screen's height the test hall's
    buttons cover at the bottom: the camera lifts the robot above them), --card-room (the same for the gift card),
    --badge-top / --badge-bottom (the crate's badge stays clear of the buttons), --r on #buildMenu (the round menu). */
 
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
   :root {
+    --phone: 1;
     --edge: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
     --top: max(12px, env(safe-area-inset-top));
     --low: max(12px, env(safe-area-inset-bottom));
@@ -184,6 +187,10 @@
   /* the grown-up menu: the whole screen inside the safe area, one column */
   .panel { font-size: 18px; }
   #menu, #licences { inset: var(--top) var(--edge) var(--low); padding: 16px 18px; }
+  /* the licence texts in the reading font, their hand-wrapped lines running on as words (src/ui/licences.js, B-058) */
+  #licences pre { font: 16px/1.45 var(--read); overflow-wrap: anywhere; }
+  #licences .lc-soft { white-space: normal; }
+  #licences .lc-list { margin-right: 80px; }          /* a column of its own for the X, which stays while the page scrolls */
   .panel-x { width: 72px; height: 72px; margin: -6px -8px 6px 12px; }
   .panel-x .icon { width: 40px; height: 40px; }
   .panel h2 { font-size: 24px; }
@@ -258,6 +265,10 @@
   #drive .cell > .icon { right: -12px; top: -12px; width: 30px; height: 30px; padding: 3px; }
   #drive .planet { width: 72px; height: 72px; font-size: 16px; border-radius: 14px; }
   #drive .planet .icon { width: 38px; height: 38px; }
+  /* the gravity switch folded to the chosen planet (a tap on it unfolds the other two above it, src/ui/drive.js) */
+  #gravity { flex-direction: column; }
+  #gravity:not(.open) .planet[aria-pressed=false] { display: none; }
+  #drive .planet[aria-pressed=true] { order: 1; }
   #drive .plug { left: -38px; top: -38px; width: 76px; height: 76px; }
   #servos { gap: 4px; right: calc(100% + 6px); }
   #drive .servo { width: var(--key); font-size: 34px; border-radius: 14px; }
@@ -265,7 +276,7 @@
 
 /* ---- an upright phone ---- */
 @media (orientation: portrait) and (max-width: 600px) {
-  :root { --hall-room: .45; --badge-top: calc(var(--top) + 276px); }      /* (the crate's badge stays under the magnifier and the wish's star) */
+  :root { --hall-room: .36; --badge-top: calc(var(--top) + 276px); }      /* (the crate's badge stays under the magnifier and the wish's star) */
   /* the magnifier under the gear (the top band is full), the wish's star under it; the info card lies there while it is read */
   #zoom { top: calc(var(--top) + 78px); right: var(--edge); }
   #wish { top: calc(var(--top) + 156px); right: var(--edge); }
@@ -313,9 +324,15 @@
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { left: calc(var(--edge) + var(--key) + 88px); right: auto; }
   #odometer { left: var(--edge); right: auto; top: calc(var(--top) + 160px); bottom: auto; transform: none; }
   #cells { top: calc(var(--top) + 212px); }          /* the power meters: a column under the squares meter */
-  #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back, tidy, start again: a column under the magnifier */
+  #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back and the garden: a column under the magnifier */
   #drive .corner { display: flex; top: calc(var(--top) + 156px); }
-  @media (max-height: 740px) {                       /* a short phone: back beside the magnifier, the other two under it */
+  /* tidy and start again: a column over the folded planets, bottom right (the robot keeps the right side) */
+  #tidy, #reset { position: fixed; right: var(--edge); }
+  #reset { bottom: calc(var(--low) + var(--key) + 6px); }
+  #tidy { bottom: calc(var(--low) + 2 * var(--key) + 12px); }
+  #drive:has(#gravity.open) :is(#tidy, #reset) { visibility: hidden; }    /* the unfolded planets stand there meanwhile */
+  @media (max-height: 740px) {                       /* a short phone: back beside the magnifier, the garden under it */
+    :root { --hall-room: .48; }                      /* (the buttons at the bottom cover half of it: the robot higher) */
     #drive .corner { top: calc(var(--top) + 78px); }
     #back { position: absolute; top: 0; right: 78px; }
     #drive .pair { margin-top: 78px; }
@@ -364,12 +381,13 @@
   /* the gift card along the bottom, over the button row */
   #giftCard { width: min(620px, calc(100vw - 2 * var(--edge))); }
 
-  /* the test hall: like the iPad held sideways; back, tidy and start again in a row beside the magnifier */
+  /* the test hall: like the iPad held sideways; back, garden, tidy and start again in a row beside the magnifier */
   #drive .corner { top: var(--top); right: calc(var(--edge) + 160px); display: flex; flex-direction: row; gap: 8px; }
-  body[data-place=hall] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 480px); }
-  /* the planets and the squares meter in the middle of the free space between the arrows and the arm buttons */
-  #gravity { left: calc(50% + 37px); bottom: var(--low); }
-  #odometer { left: calc(50% + 37px); bottom: calc(var(--low) + 84px + 8px); }
+  body[data-place=hall] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 560px); }   /* ends before back, garden, tidy and start again */
+  /* the squares meter and the (folded) planets side by side in the middle of the free space between the arrows and the
+     arm buttons; the planets unfold upwards */
+  #gravity { left: calc(50% + 37px + 4px); bottom: var(--low); transform: none; }
+  #odometer { left: auto; right: calc(50% - 37px + 4px); bottom: calc(var(--low) + 20px); transform: none; }
   #cells { top: calc(var(--top) + 80px); grid-auto-flow: column; }   /* the power meters: a row under Hannes, over the arrows */
 }
 

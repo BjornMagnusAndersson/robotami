@@ -28,7 +28,7 @@
    pasted back in, a broken code, the 12-robot limit, the last robot, a robot from a newer game), phone mode (upright
    and sideways: start, paint, build with tap-tap, wiring, the garage, the hall and back, with every button whole on
    the screen, at least 72 px, not overlapping another, and no text under 16 px; a pinch zooms, and so does a tap on
-   the magnifier button), WebGPU failing at the start (a
+   the magnifier button; the planets are folded to the chosen one and unfold on a tap), WebGPU failing at the start (a
    too-small GPU buffer, as on an iPad 9: logged as RA-G05, the title says it tries lighter graphics, the game starts
    again a tier lower, then on WebGL 2), and at the end a short
    pass of the monkey; before it the play diary and the learning report (a part that misses 3 times, an undo storm
@@ -1571,7 +1571,8 @@ try {
   await page.context().close();
 
   // 23. phone mode, upright and sideways (src/ui/phone.css): on every screen each button is whole on the screen, at
-  //     least 72 px and clear of the others, and no text is under 16 px; a part is added by tap-tap, the hall drives
+  //     least 72 px and clear of the others, and no text is under 16 px; a part is added by tap-tap, the hall drives;
+  //     the planets show only the chosen one until it is tapped (B-049)
   for (const [width, height] of [[390, 844], [844, 390]]) {
     const size = `${width}×${height}`;
     page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
@@ -1627,6 +1628,19 @@ try {
     await page.click('#test');
     await settled(page, 'hall');
     await looks('test hall');
+    /** The planets on the screen now ('*' marks the chosen one). */
+    const planetsSeen = () => page.evaluate(() => [...document.querySelectorAll('#gravity .planet')].filter(b => b.checkVisibility())
+      .map(b => b.dataset.planet + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(' '));
+    const folded = await planetsSeen();
+    await page.click('#gravity [data-planet=earth]');
+    const unfolded = await planetsSeen();
+    await looks('test hall, planets unfolded');
+    await page.click('#gravity [data-planet=moon]');
+    const moon = await planetsSeen();
+    await page.click('#gravity [data-planet=moon]');
+    await page.click('#gravity [data-planet=earth]');
+    ok(folded === 'earth*' && unfolded === 'earth* moon mars' && moon === 'moon*' && await planetsSeen() === 'earth*',
+      `${size}: the planets show the chosen one; a tap on it unfolds the others, a pick folds them (${folded} → ${unfolded} → ${moon})`);
     /** How far apart the plug rings are on the screen (px): they follow the robot, so a nearer camera spreads them apart. */
     const spread = () => page.evaluate(() => {
       const at = [...document.querySelectorAll('#drive .plug:not([hidden])')].map(el => el.getBoundingClientRect()).map(r => [r.x + r.width / 2, r.y + r.height / 2]);
