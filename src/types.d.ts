@@ -121,11 +121,14 @@ type GameState = {
   learning: Learning;
   garden: { stars: number };
   wishes: WishDay;
-  lab: { programs: Record<string, Block[]> };
+  lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
 };
 
 /** A block of a program (src/logic/run.js): its id `b` and its fields (forward: squares; turn: dir, amount; say: line …). */
 type Block = { b: string; [field: string]: any };
+
+/** A program on his shelf (Forritin mín) or in its bin (src/logic/program.js): its blocks. */
+type ProgramCard = { blocks: Block[] };
 
 /* ---- the course (src/learn/) ---- */
 

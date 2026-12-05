@@ -1,7 +1,10 @@
 /* Unit tests for the lab (D-106): his program as data (src/logic/program.js) – the edits his fingers make, how long a
-   row its brain runs, what a save may hold, the plan of where a program goes and the verdict after a run – and real
-   runs in headless physics on the lab's grid (src/scenes/lab.js LAYOUT): a row of blocks takes the robot to the squares
-   the plan says, also a robot that drifts, and a robot whose wheels skid in a turn is caught sliding off its square. */
+   row its brain runs, what a save may hold, the plan of where a program goes and the verdict after a run, his shelf of
+   programs (Forritin mín: save, load, copy, bin, restore, 12 at most, nothing lost) and the move of old saves' rows onto
+   it – and real runs in headless physics on the lab's grid (src/scenes/lab.js LAYOUT): a row of blocks takes the robot
+   to the squares the plan says, also a robot that drifts, and a robot whose wheels skid in a turn is caught sliding
+   off its square; a program from the shelf runs on other robots too; the wait block (Bíða) stands still its seconds,
+   counted in physics steps. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starterRig } from './rig.mjs';
@@ -11,13 +14,16 @@ import { LAYOUT, onGrid } from '../../src/scenes/lab.js';
 import { standOn } from '../../src/sim/robot.js';
 import { SQUARE } from '../../src/logic/run.js';
 import {
-  PALETTE, SAY, MEMORY, MOST_SQUARES, memoryOf, EMOJI, kindOf, cleanProgram, insert, move, remove, change, plan, squareOf, verdict,
+  PALETTE, SAY, MEMORY, MOST_SQUARES, MOST_SECONDS, MAX_PROGRAMS, memoryOf, EMOJI, kindOf, secondsOf, waitBlock, cleanProgram, insert, move,
+  remove, change, plan, squareOf, verdict, freshLab, cardOf, saveCard, copyCard, throwCard, restoreCard, setAside, takeBack,
 } from '../../src/logic/program.js';
+import { BIN_SIZE } from '../../src/core/save.js';
+import { sampleShelf, SAMPLE_PROGRAMS } from '../builds.mjs';
 import { freshState, upgrade } from '../../src/core/save.js';
 import { T } from '../../src/text/is.js';
 
 const forward = squares => ({ b: 'forward', squares }), left = { b: 'turn', dir: 'left', amount: 'quarter' };
-const right = { b: 'turn', dir: 'right', amount: 'quarter' }, say = line => ({ b: 'say', line });
+const right = { b: 'turn', dir: 'right', amount: 'quarter' }, say = line => ({ b: 'say', line }), wait = waitBlock;
 const START = { x: 0, z: (LAYOUT.grid - 1) * SQUARE, heading: Math.PI };     // the start square, looking away from the camera
 
 /** His robot (or `data`) standing on the lab's start square with the middle of its wheels, settled. */
@@ -36,8 +42,8 @@ function runOnGrid(s, blocks) {
   return { end, path, want, square: squareOf(end.x, end.z), off: Math.hypot(end.x - want.x, end.z - want.z) };
 }
 
-test('the box of blocks: four blocks, each makes a block the runner knows, with words and pictures', () => {
-  assert.deepEqual(PALETTE.map(k => k.key), ['forward', 'left', 'right', 'say']);
+test('the box of blocks: five blocks, each makes a block the runner knows, with words and pictures', () => {
+  assert.deepEqual(PALETTE.map(k => k.key), ['forward', 'left', 'right', 'say', 'wait']);
   for (const { key, make } of PALETTE) {
     assert.equal(kindOf(make()), key);
     assert.ok(T.lab.blocks[key], `words for ${key}`);
@@ -99,10 +105,10 @@ test('a saved program is read carefully: unknown or damaged blocks go, numbers a
   assert.deepEqual(cleanProgram('nope'), []);
   assert.deepEqual(cleanProgram([forward(2.6), { b: 'moonwalk' }, null, { b: 'turn', dir: 'left', amount: 'half' }, say(42), forward(-3)]),
     [forward(3), left, say(SAY[0]), forward(1)]);
-  assert.deepEqual(freshState().lab, { programs: {} });
+  assert.deepEqual(freshState().lab, { programs: {}, shelf: [], bin: [] });
   const saved = upgrade({ ...freshState(), lab: { programs: { r001: [forward(2), right, { b: 'zap' }], 'bad id!': [forward(1)], r002: 'x' } } });
   assert.deepEqual(saved.lab.programs, { r001: [forward(2), right], r002: [] });
-  assert.deepEqual(upgrade({ robots: [] }).lab, { programs: {} }, 'a save from before the lab');
+  assert.deepEqual(upgrade({ robots: [] }).lab, { programs: {}, shelf: [], bin: [] }, 'a save from before the lab');
 });
 
 test('the plan: squares forward the way it faces, quarter turns left and right; say waits where it is', () => {
@@ -169,4 +175,129 @@ test('a program that leads off the grid stops at the rim (the lab says it hit th
   assert.equal(verdict(r.square, r.path, null, onGrid), 'wall');
   assert.ok(!r.end.wild && r.end.up > 0.9, 'standing, not thrown about');
   s.w.dispose();
+});
+
+test('the wait block (Bíða): 1 … 5 whole seconds, kept as the runner\'s wait in half-second beats; it never moves the plan', () => {
+  assert.deepEqual(wait(1), { b: 'wait', beats: 2 }, 'a new wait block: 1 second');
+  assert.equal(secondsOf(wait(4)), 4);
+  let row = insert([], 0, wait(1), 12);
+  row = change(row, 0, wait(3));
+  assert.deepEqual(row, [wait(3)]);
+  assert.deepEqual(change(row, 0, wait(9)), [wait(MOST_SECONDS)], 'kept to 5 seconds');
+  assert.deepEqual(cleanProgram([{ b: 'wait', beats: 3 }, { b: 'wait', beats: -4 }, { b: 'wait', beats: 'x' }, { b: 'wait', beats: 40 }]),
+    [wait(2), wait(1), wait(1), wait(5)], 'a saved wait is mended to whole seconds 1 … 5');
+  const path = plan([forward(1), wait(2), right, wait(1), forward(1)], START);
+  assert.equal(path.length, 4, 'waits take no step on the plan');
+  assert.deepEqual(squareOf(path.at(-1).x, path.at(-1).z), { c: 1, r: 2 }, 'forward, a right turn (to his right), forward');
+});
+
+test('Bíða in physics: the robot stands still for its seconds – 60 physics steps a second, as the runner counts', async () => {
+  const s = await onStart();
+  const before = s.pose(), steps = s.run([wait(2)]), after = s.pose();
+  console.log(`  wait 2 s: ${steps} steps, moved ${Math.hypot(after.x - before.x, after.z - before.z).toFixed(4)}`);
+  assert.ok(Math.abs(steps - 120) <= 2, `2 seconds = 120 steps (${steps})`);
+  assert.ok(Math.hypot(after.x - before.x, after.z - before.z) < 0.02, 'it stood still');
+  const plain = s.run([forward(1), forward(1)]), paused = s.run([right, right, forward(1), wait(1), forward(1)]) - s.run([right, right]);
+  console.log(`  forward, forward: ${plain} steps; with a 1 s wait between: ${paused}`);
+  assert.ok(Math.abs(paused - plain - 60) < 20, `a 1 s wait between two moves adds about 60 steps (${paused - plain})`);
+  for (const n of [1, 3, 5]) assert.ok(Math.abs(s.run([wait(n)]) - 60 * n) <= 2, `${n} s = ${60 * n} steps`);
+  assert.deepEqual(s.reports, []);
+  s.w.dispose();
+});
+
+test('his shelf: Vista puts the row on a new card (once – a card holding it already is found), never past 12; nothing changes in place', () => {
+  let shelf = freshLab().shelf;
+  const a = [forward(2), right], b = [left, say('wow')];
+  const first = saveCard(shelf, a);
+  assert.deepEqual(first, { shelf: [{ blocks: a }], at: 0 });
+  assert.notEqual(first.shelf[0].blocks, a, 'the card keeps its own copy of the row');
+  shelf = first.shelf;
+  assert.deepEqual(saveCard(shelf, [forward(2), right]), { shelf, at: 0 }, 'the same blocks again: that card, no second one');
+  assert.deepEqual(saveCard(shelf, []), { why: 'empty' });
+  shelf = saveCard(shelf, b).shelf;
+  assert.equal(cardOf(shelf, b), 1);
+  assert.equal(cardOf(shelf, [forward(3)]), -1);
+  let full = [];
+  for (let i = 1; full.length < MAX_PROGRAMS; i++) full = saveCard(full, [forward(1 + (i % 5)), ...Array(Math.floor(i / 5)).fill(right)]).shelf;
+  assert.equal(MAX_PROGRAMS, 12);
+  assert.deepEqual(saveCard(full, [left, left, left]), { why: 'full' });
+  assert.deepEqual(saveCard(full, full[3].blocks), { shelf: full, at: 3 }, 'a full shelf still finds a card it has');
+  assert.deepEqual(copyCard(full, 0), { why: 'full' });
+  const copied = copyCard(shelf, 0);
+  assert.deepEqual(copied.shelf.map(c => c.blocks), [a, a, b], 'a copy goes right after its card');
+  assert.equal(copied.at, 1);
+  assert.deepEqual(shelf.map(c => c.blocks), [a, b], 'the old shelf is untouched');
+});
+
+test('his shelf\'s bin: thrown cards and rows he left, newest first, the last 5; a tap fetches one back (not onto a full shelf)', () => {
+  const programs = Array.from({ length: 7 }, (_, i) => [forward(1 + (i % 5)), ...(i >= 5 ? [left] : [])]);
+  let shelf = programs.slice(0, 3).map(blocks => ({ blocks })), bin = [];
+  ({ shelf, bin } = throwCard(shelf, bin, 1));
+  assert.deepEqual(shelf.map(c => c.blocks), [programs[0], programs[2]]);
+  assert.deepEqual(bin.map(c => c.blocks), [programs[1]]);
+  for (const p of programs.slice(3)) bin = setAside(shelf, bin, p);
+  assert.equal(bin.length, BIN_SIZE, 'the bin keeps the last 5');
+  assert.deepEqual(bin[0].blocks, programs[6], 'newest first');
+  assert.equal(setAside(shelf, bin, programs[0]), bin, 'a row a card holds is not put in the bin');
+  assert.equal(setAside(shelf, bin, []), bin, 'nor an empty row');
+  assert.equal(setAside(shelf, bin, programs[6]), bin, 'nor the bin\'s newest again');
+  const back = restoreCard(shelf, bin, 2);
+  assert.deepEqual(back.shelf.at(-1).blocks, bin[2].blocks, 'fetched back onto the end of the shelf');
+  assert.equal(back.at, 2);
+  assert.equal(back.bin.length, BIN_SIZE - 1);
+  const full = sampleShelf(MAX_PROGRAMS).map((c, i) => ({ blocks: [...c.blocks, ...Array(i).fill(left)] }));
+  assert.deepEqual(restoreCard(full, bin, 0), { why: 'full' }, 'a full shelf: it stays in the bin');
+  const had = restoreCard([{ blocks: bin[0].blocks }], bin, 0);
+  assert.deepEqual([had.shelf.length, had.at, had.bin.length], [1, 0, BIN_SIZE - 1], 'one the shelf holds already: no second card, it leaves the bin');
+  assert.deepEqual(takeBack(bin, programs[5]).map(c => c.blocks), bin.filter(c => c.blocks !== bin[1].blocks).map(c => c.blocks), 'undo takes a swept row back out');
+  assert.equal(takeBack(bin, [right, right, right]), bin);
+});
+
+test('nothing he made is lost: loading cards, sweeping and fetching back – every row he built is on a card, in the bin or in the row', () => {
+  let shelf = [], bin = [], row = [];
+  const kept = [];
+  /** He lays blocks: his row is now `blocks`. */
+  const build = blocks => { row = blocks; kept.push(blocks); };
+  /** A card is loaded: the row he leaves goes to the bin unless a card holds it (as src/ui/shelf.js does). */
+  const load = i => { bin = setAside(shelf, bin, row); row = [...shelf[i].blocks]; };
+  build([forward(1), right]);
+  shelf = saveCard(shelf, row).shelf;
+  build([forward(2), left, say('hi')]);
+  load(0);                                                // the unsaved row → the bin
+  build([...row, wait(2)]);
+  shelf = saveCard(shelf, row).shelf;
+  build([right, right]);
+  bin = setAside(shelf, bin, row); row = [];              // Hreinsa
+  build([forward(5)]);
+  load(1);
+  const everywhere = [...shelf.map(c => c.blocks), ...bin.map(c => c.blocks), row];
+  for (const blocks of kept) assert.ok(everywhere.some(b => JSON.stringify(b) === JSON.stringify(blocks)), `kept: ${blocks.map(kindOf).join(' ')}`);
+});
+
+test('an old save\'s rows (one per robot) move onto the shelf – each once, empty ones not – and stay each robot\'s row', () => {
+  const a = [forward(2), right, say('wow')], b = [left, forward(1)];
+  const old = { robots: [], lab: { programs: { starter: a, r001: [...a], r002: [], r003: b, r004: [{ b: 'zap' }] } } };
+  const lab = upgrade(old).lab;
+  assert.deepEqual(lab.programs, { starter: a, r001: a, r002: [], r003: b, r004: [] }, 'every robot keeps its row');
+  assert.deepEqual(lab.shelf.map(c => c.blocks), [a, b], 'the rows with blocks are on the shelf, each once');
+  assert.deepEqual(lab.bin, []);
+  const many = Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`r${i}`, [forward(1 + (i % 5)), ...Array(Math.floor(i / 5)).fill(left)]]));
+  assert.equal(upgrade({ lab: { programs: many } }).lab.shelf.length, 15, 'more rows than the shelf holds: all of them (nothing lost)');
+  const now = upgrade({ lab: { programs: { starter: a }, shelf: [{ blocks: b }, { blocks: 'x' }, null, { blocks: [forward(9), { b: 'zap' }] }], bin: [{ blocks: a }, 7] } }).lab;
+  assert.deepEqual(now.shelf.map(c => c.blocks), [b, [forward(5)]], 'a save with a shelf keeps it as it is (cleaned), its rows are not added again');
+  assert.deepEqual(now.bin.map(c => c.blocks), [a]);
+  assert.deepEqual(upgrade(JSON.parse(JSON.stringify(upgrade(old)))).lab, lab, 'saved and read again: the same');
+});
+
+test('a program from the shelf runs on every robot: the starter, Ofurheili\'s robot and a plate car each run all its blocks', async () => {
+  const card = SAMPLE_PROGRAMS[5];                        // forward 3, wait, left, forward 3, wait, say
+  for (const [name, data] of [['starter', starterRobot()], ['super brain', BUILDS.superBrain()], ['plate car', BUILDS.plateCar()]]) {
+    const s = await onStart({ data });
+    const r = runOnGrid(s, card), how = verdict(r.square, r.path, null, onGrid);
+    console.log(`  ${name}: square (${r.square.c}, ${r.square.r}), the plan's (${squareOf(r.want.x, r.want.z).c}, ${squareOf(r.want.x, r.want.z).r}), ${r.off.toFixed(2)} off – ${how}`);
+    assert.deepEqual(s.said.map(l => l.line), ['hi'], `${name}: every block ran, to the say at its end`);
+    assert.ok(['ok', 'drift'].includes(how) && !r.end.wild && r.end.up > 0.9, `${name}: it drove the program (where it ended is its own lesson)`);
+    assert.deepEqual(s.reports, []);
+    s.w.dispose();
+  }
 });

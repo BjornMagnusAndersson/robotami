@@ -3,9 +3,9 @@
    The lab's blocks (styles in lab.css): his program as a row of big
    icon blocks, laid out with a finger, like the block apps he knows –
    but our own hologram look (D-105, D-106).
-   - the box of blocks: ⬆ áfram, ↺ and ↻ (a quarter turn), 💬 segja. A
-     tap puts that block at the end of his row; a drag puts it where he
-     lets it go (the blocks make room).
+   - the box of blocks: ⬆ áfram, ↺ and ↻ (a quarter turn), 💬 segja,
+     ⏳ bíða. A tap puts that block at the end of his row; a drag puts it
+     where he lets it go (the blocks make room).
    - his row along the bottom: as many places as his robot's brain
      remembers (memory, src/logic/program.js MEMORY), the empty ones
      shown faintly so he sees room left. A full row takes no more blocks
@@ -19,39 +19,48 @@
      screen outlined, the running block lit – scrolls the row to where
      it is tapped or dragged. While a program runs the row follows the
      running block (the middle of the row).
-     A tap on a block opens its chooser above it: how many squares (big
-     numbers with dots), or what to say (ready words and emoji – no
-     typing) – and the bin. A block dragged along the row moves; dragged
-     up out of the row it goes in the bin.
+     A tap on a block opens its chooser above it: how many squares or
+     seconds (big numbers with dots), or what to say (ready words and
+     emoji – no typing) – and the bin. A block dragged along the row
+     moves; dragged up out of the row it goes in the bin.
+   - Hreinsa (a broom, over the flag): the whole row is swept away at
+     once – and the broom turns into ↶, which brings it all back, until
+     he lays the next block (the row he swept is kept in the shelf's bin
+     too, if it is on no card: onClear).
    - ▶ at the start of the row runs it (■ stops it); the block that
      runs lights gold. While it runs the blocks rest.
    - 🚩 the guess, at the row's other end: a tap, then a tap on a square
      of the grid – or drag the flag onto a square.
-   - start again (the robot back on the start square) and the way back
-     to the workshop, by the gear.
+   - by the gear: the way back to the workshop, Forritin mín (his shelf
+     of programs, src/ui/shelf.js) and the robot home to the start
+     square (a little robot on the start square: its own button).
    - a speech bubble over the robot while a say block runs.
    Dragged things float above the finger (the hand covers what is
    under it). Works with fingers and the mouse (pointer events).
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
-import { PALETTE, MOST_SQUARES, SAY, EMOJI, kindOf, insert, move, remove, change } from '../logic/program.js';
+import { PALETTE, MOST_SQUARES, MOST_SECONDS, SAY, EMOJI, kindOf, secondsOf, waitBlock, insert, move, remove, change } from '../logic/program.js';
 
 const MOVED = 12;                                        // px a finger moves before a press becomes a drag
 const LIFT = 70;                                         // px a dragged block floats above the finger
 const OUT = 90;                                          // px above the row: a block dragged this far out goes in the bin
 const EDGE = 70;                                         // px from either end of the row: a block held there scrolls it
 const SLOW = 0.996;                                      // a flick of the row slows down by this much every millisecond
-const ICON = { forward: 'up', left: 'turnLeft', right: 'turnRight', say: 'say' };
+const SWEEP = { ms: 360, each: 30 };                     // Hreinsa: how long a block takes to fly off, and how much later the next one starts
+const ICON = { forward: 'up', left: 'turnLeft', right: 'turnRight', say: 'say', wait: 'hourglass' };
+
+/** The number on a block: a forward block's squares, a wait block's seconds; null for the others. */
+const numberOf = block => (block.b === 'forward' ? block.squares : block.b === 'wait' ? secondsOf(block) : null);
 
 /**
- * The inside of a block: its icon and a forward block's number; a say block in his row shows its line's emoji (in the
- * box, a speech bubble: it may say any of them).
+ * The inside of a block: its icon and the number of a forward or a wait block; a say block in his row shows its line's
+ * emoji (in the box, a speech bubble: it may say any of them).
  */
 function blockFace(block, inBox = false) {
-  const kind = kindOf(block);
+  const kind = kindOf(block), n = numberOf(block);
   if (kind === 'say' && !inBox) return `<span class="lb-emoji">${EMOJI[block.line]}</span>`;
-  return iconSvg(ICON[kind]) + (kind === 'forward' ? `<b class="lb-n">${block.squares}</b>` : '');
+  return iconSvg(ICON[kind]) + (n === null ? '' : `<b class="lb-n">${n}</b>`);
 }
 
 /** A row of n dots (a number shown as dots, for counting). */
@@ -59,13 +68,14 @@ const dots = n => `<span class="lb-dots">${'<i></i>'.repeat(n)}</span>`;
 
 /**
  * Build the lab's blocks (hidden until the lab shows). program = his saved program; memory = how many blocks his robot's
- * brain runs (the row's places); onChange(blocks) is called after every edit; onFull() when he tries to add a block to a
- * full row; onRun(), onStop(), onHome(), onBack() by their buttons; onGuess(on) by a tap on the flag (start or stop
- * choosing a square); onHover(x, y) while he drags the flag (screen point; null, null when it is off the screen),
- * onDrop(x, y) when he lets it go.
- * Returns { show(on), running(on), guessing(on), block(i), say(line), placeBubble(point), remove() }.
+ * brain runs (the row's places); calm() = true for calm motion (Hreinsa's sweep is then just gone); onChange(blocks) is
+ * called after every edit; onFull() when he tries to add a block to a full row; onClear(blocks) when Hreinsa sweeps his
+ * row away (those blocks), onUndo(blocks) when ↶ brought it back; onRun(), onStop(), onHome(), onBack(), onShelf() by
+ * their buttons; onGuess(on) by a tap on the flag (start or stop choosing a square); onHover(x, y) while he drags the
+ * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go.
+ * Returns { show(on), running(on), mark(square), guessing(on), load(blocks), block(i), say(line), placeBubble(point), remove() }.
  */
-export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, onHome, onBack, onGuess, onHover, onDrop }) {
+export function createLabUI({ program, memory, calm, onChange, onFull, onClear, onUndo, onRun, onStop, onHome, onBack, onShelf, onGuess, onHover, onDrop }) {
   const root = document.createElement('div');
   root.id = 'lab';
   root.innerHTML = `
@@ -79,9 +89,11 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
   </div>
   <button id="labFlag" aria-label="${T.lab.flag}" aria-pressed="false">${iconSvg('flag')}</button>
 </div>
+<button id="labClear" aria-label="${T.lab.clear}">${iconSvg('sweep')}</button>
 <div class="lb-corner">
   <button id="labBack" class="word">${iconSvg('shop')}<span>${T.drive.back}</span></button>
-  <button id="labHome" aria-label="${T.lab.home}">${iconSvg('reset')}</button>
+  <button id="labShelf" class="word">${iconSvg('programs')}<span>${T.lab.programs}</span></button>
+  <button id="labHome" aria-label="${T.lab.home}">${iconSvg('startSquare')}</button>
 </div>
 <div id="labChooser" hidden></div>
 <div id="labBubble" hidden><span class="lb-emoji"></span><span class="lb-word"></span></div>`;
@@ -89,8 +101,10 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
 
   const row = root.querySelector('#labRow'), runButton = root.querySelector('#labRun'), flag = root.querySelector('#labFlag');
   const map = root.querySelector('#labMap'), minis = map.querySelector('.lb-minis'), seen = /** @type {HTMLElement} */ (map.querySelector('.lb-view'));
-  const chooser = root.querySelector('#labChooser'), bubble = root.querySelector('#labBubble');
+  const chooser = root.querySelector('#labChooser'), bubble = root.querySelector('#labBubble'), clear = /** @type {HTMLButtonElement} */ (root.querySelector('#labClear'));
   let blocks = program, busy = false, lit = -1, open = -1, speaking = false, flick = 0;
+  /** @type {Block[] | null} */
+  let swept = null;                                      // the row Hreinsa swept away, while ↶ can still bring it back
 
   /**
    * Draw his row: his blocks in order and the empty places after them, up to the brain's memory (blocks past it dimmed,
@@ -110,6 +124,7 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
     }).join('');
     lit = -1;
     view();
+    clear.disabled = !blocks.length && !swept;
   }
 
   /** The map's outline over the part of the row on the screen (the map hides while the whole row fits). */
@@ -149,12 +164,58 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
     flick = requestAnimationFrame(on);
   }
 
-  /** His program is now `next`: draw it and tell the game (which saves it). */
+  /** His program is now `next`: draw it and tell the game (which saves it). After any edit ↶ is the broom again. */
   function edit(next) {
     if (next === blocks) return;
     blocks = next;
+    unsweep();
     draw();
     onChange(blocks);
+  }
+
+  /** ↶ can no longer bring a swept row back: the button is Hreinsa's broom again. */
+  function unsweep() {
+    swept = null;
+    clear.innerHTML = iconSvg('sweep');
+    clear.setAttribute('aria-label', T.lab.clear);
+    clear.classList.remove('lb-undo');
+  }
+
+  /** Every block of the row pops in (a row that came back, or a program from his shelf). */
+  function popIn() {
+    for (const el of row.querySelectorAll('.lb-block')) el.classList.add('lb-new');
+  }
+
+  /**
+   * Hreinsa: the whole row is swept away – the blocks fly off one after another (calm motion: at once) – and the broom
+   * becomes ↶. ↶ (before he lays a new block) brings the row back.
+   */
+  function sweep() {
+    closeChooser();
+    if (swept) {
+      const back = swept;
+      edit(back);
+      popIn();
+      centre(row.children[0], false);
+      onUndo(back);
+      return;
+    }
+    if (!blocks.length) return;
+    const gone = blocks, cells = [...row.querySelectorAll('.lb-block')];
+    root.classList.add('sweeping');                      // (meanwhile the buttons rest: lab.css)
+    onClear(gone);
+    const flights = calm() ? [] : cells.map((el, i) => el.animate(
+      [{ transform: 'none', opacity: 1 }, { transform: `translate(${140 + (i % 3) * 30}px, -${120 + (i % 4) * 25}px) rotate(${i % 2 ? 40 : -30}deg) scale(.3)`, opacity: 0 }],
+      { duration: SWEEP.ms, delay: Math.min(i, 12) * SWEEP.each, easing: 'cubic-bezier(.5, 0, .9, .5)', fill: 'forwards' }).finished);
+    Promise.all(flights).catch(() => {}).then(() => {
+      root.classList.remove('sweeping');
+      edit([]);
+      swept = gone;
+      clear.innerHTML = iconSvg('undo');
+      clear.setAttribute('aria-label', T.undo);
+      clear.classList.add('lb-undo');
+      clear.disabled = false;
+    });
   }
 
   /** The row is full: it shakes, and the game says why. */
@@ -184,10 +245,12 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
   /** Open the chooser over block i of his row: its numbers or its lines, and the bin. */
   function openChooser(i) {
     const b = blocks[i], kind = kindOf(b);
-    const choices = kind === 'forward'
-      ? Array.from({ length: MOST_SQUARES }, (_, k) => `<button data-squares="${k + 1}" aria-pressed="${b.squares === k + 1}"><b>${k + 1}</b>${dots(k + 1)}</button>`)
-      : kind === 'say' ? SAY.map(line => `<button data-line="${line}" aria-pressed="${b.line === line}"><span class="lb-emoji">${EMOJI[line]}</span><span>${T.lab.say[line]}</span></button>`)
-        : [];
+    /** The chooser's numbers 1 … most, with dots (`field`: what a tap sets), the block's own pressed. */
+    const numbers = (field, most) => Array.from({ length: most }, (_, k) => `<button data-${field}="${k + 1}" aria-pressed="${numberOf(b) === k + 1}"><b>${k + 1}</b>${dots(k + 1)}</button>`);
+    const choices = kind === 'forward' ? numbers('squares', MOST_SQUARES)
+      : kind === 'wait' ? numbers('seconds', MOST_SECONDS)
+        : kind === 'say' ? SAY.map(line => `<button data-line="${line}" aria-pressed="${b.line === line}"><span class="lb-emoji">${EMOJI[line]}</span><span>${T.lab.say[line]}</span></button>`)
+          : [];
     chooser.innerHTML = `${choices.join('')}<button class="lb-bin" data-bin aria-label="${T.lab.bin}">${iconSvg('trash')}</button>`;
     chooser.dataset.kind = kind;
     chooser.hidden = false;
@@ -201,6 +264,7 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
     if (!b || open < 0) return;
     if (b.dataset.bin !== undefined) edit(remove(blocks, open));
     else if (b.dataset.squares) edit(change(blocks, open, { squares: Number(b.dataset.squares) }));
+    else if (b.dataset.seconds) edit(change(blocks, open, waitBlock(Number(b.dataset.seconds))));
     else if (b.dataset.line) edit(change(blocks, open, { line: b.dataset.line }));
     closeChooser();
   });
@@ -332,6 +396,8 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
   runButton.addEventListener('click', () => (busy ? onStop() : onRun()));
   root.querySelector('#labHome').addEventListener('click', onHome);
   root.querySelector('#labBack').addEventListener('click', onBack);
+  root.querySelector('#labShelf').addEventListener('click', () => { closeChooser(); onShelf(); });
+  clear.addEventListener('click', () => { if (!busy) sweep(); });
   /** A finger anywhere else closes the chooser. */
   const elsewhere = e => { if (open >= 0 && !e.target.closest?.('#labChooser, #labRow')) closeChooser(); };
   addEventListener('pointerdown', elsewhere);
@@ -369,8 +435,19 @@ export function createLabUI({ program, memory, onChange, onFull, onRun, onStop, 
       else light(-1);
     },
 
+    /** Note the square the robot stands on ({ c, r }) when a run ends or it went home – as data on the page, for the browser tests. */
+    mark({ c, r }) { root.dataset.square = `${c},${r}`; },
+
     /** He is choosing a square for the flag (on) or not: the flag button glows. */
     guessing(on) { flag.setAttribute('aria-pressed', String(on)); },
+
+    /** His row is now `next` (a program from his shelf): it pops in from its beginning, and the game is told (it saves it). */
+    load(next) {
+      closeChooser();
+      edit(next);
+      popIn();
+      centre(row.children[0], false);
+    },
 
     block: light,
 

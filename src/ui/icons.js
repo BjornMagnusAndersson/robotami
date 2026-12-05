@@ -146,6 +146,15 @@ export const ICONS = {
   bars: '<path d="M5 43h38"/><rect class="f" x="8" y="22" width="8" height="21" rx="1.5"/><rect class="f" x="20" y="10" width="8" height="33" rx="1.5"/><rect class="f" x="32" y="28" width="8" height="15" rx="1.5"/>',
   domino: '<path d="M2 44h44"/><rect class="f" x="4" y="22" width="6" height="22" rx="1.5" transform="rotate(40 10 44)"/><rect class="f" x="15" y="22" width="6" height="22" rx="1.5" transform="rotate(20 21 44)"/><rect x="26" y="22" width="6" height="22" rx="1.5"/><rect x="37" y="22" width="6" height="22" rx="1.5"/>',
   ball: '<circle cx="24" cy="24" r="18"/><path d="M24 6c-8 6-8 30 0 36M24 6c8 6 8 30 0 36M7 19h34"/>',
+  // the wait block (bíða): an hourglass with sand run half way down
+  hourglass: '<path class="thick" d="M10 5h28M10 43h28"/><path d="M14 6c0 10 7 13 7 18s-7 8-7 18h20c0-10-7-13-7-18s7-8 7-18Z"/><path class="f" d="M18.5 13h11c-1 3.5-5.5 6-5.5 8.5 0-2.5-4.5-5-5.5-8.5ZM16.5 40c.5-4 5.5-7 7.5-7.5 2 .5 7 3.5 7.5 7.5Z"/>',
+  // the robot home to the start square: a little robot standing on the lab's start square (a floor tile seen from the
+  // front, its arrow pointing ahead), a curved arrow bringing it back
+  startSquare: '<path d="M3.5 45L9 31h30l5.5 14Z"/><path class="f" d="M24 34.5l4.5 6h-9Z"/><rect x="15" y="12" width="18" height="15" rx="4"/><circle class="f" cx="20.5" cy="19.5" r="2.2"/><circle class="f" cx="27.5" cy="19.5" r="2.2"/><path d="M24 12V8.5"/><circle class="f" cx="24" cy="6.5" r="2.4"/><path class="thick" d="M41 23a10 10 0 0 0-4.5-14.5"/><path class="f" d="M39.5 3.5l-1.5 9.5-6.5-6Z"/>',
+  // Hreinsa (clear the row): a broom sweeping, with dust flying
+  sweep: '<g transform="rotate(32 24 24)"><path class="thick" d="M24 1v20"/><rect class="f" x="17" y="20" width="14" height="6" rx="2"/><path d="M18 27l-5 16q11 3 22 0l-5-16"/><path d="M22 28l-2.5 14M26 28l2.5 14"/></g><circle class="f" cx="7" cy="40" r="2.4"/><circle class="f" cx="4" cy="33" r="1.8"/><circle class="f" cx="12" cy="45" r="1.6"/>',
+  // his programs (Forritin mín): two cards, the front one with a path drawn on it from a start square to a dot
+  programs: '<rect x="13" y="4" width="28" height="31" rx="5"/><rect class="f" x="6" y="12" width="29" height="32" rx="5" fill-opacity=".2"/><path class="thick" d="M14 38V28h13v-9"/><circle class="f" cx="27" cy="18" r="3.6"/><path d="M10.5 35h7v6h-7Z"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */
