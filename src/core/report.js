@@ -80,8 +80,8 @@ const spanOf = (from, to) => (dateOf(from).getUTCMonth() === dateOf(to).getUTCMo
   ? `${dateOf(from).getUTCDate()}.–${dateOf(to).getUTCDate()}. ${T.diary.months[dateOf(to).getUTCMonth()]}` : `${shortDate(from)} – ${shortDate(to)}`);
 /** Minutes in words: "3 klst. 15 mín." or "42 mín.". */
 const minutesText = m => (m >= 60 ? fill(R.hoursMin, { h: Math.floor(m / 60), m: m % 60 }) : fill(R.min, { m }));
-/** A line's minutes, all rooms together. */
-const totalOf = l => Object.values(l?.min ?? {}).reduce((a, b) => a + b, 0);
+/** A line's minutes, all rooms together (a lesson's time is in the rooms already). */
+const totalOf = l => ROOMS.reduce((sum, room) => sum + (l?.min[room] ?? 0), 0);
 
 /**
  * How strong an entry is as evidence (the story's order): known 6 > his own way 5 > no hint 4 > came back 3 > with a

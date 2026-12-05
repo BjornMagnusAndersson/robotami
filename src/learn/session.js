@@ -33,6 +33,9 @@
    - stop(): the gate opens again (free play, exactly as before) and
      his own robot is back on the pad. A lesson stopped before it was
      done leaves the save as it was, to the byte.
+   - The play diary (src/core/diary.js) notes each lesson begun, done,
+     and left before its end (with the step it was on), and counts the
+     minutes from its start until it is closed.
    --------------------------------------------------------------- */
 import { LESSONS, bandFor, atBand } from './course.js';
 import { createLesson } from './engine.js';
@@ -89,6 +92,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     if (lesson.record.keep && ran.length) keep(game.state.lab, ran);
     game.persist();
     diary.lesson(idea, id, result);
+    diary.note('lessonDone', id);
     onDone(result);
   }
 
@@ -97,6 +101,15 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     const saved = saveCard(lab.shelf, blocks);
     if (saved.shelf) lab.shelf = saved.shelf;
     else lab.bin = setAside(lab.shelf, lab.bin, blocks);
+  }
+
+  /**
+   * The play diary hears that the lesson ends (closed, or another begun): its time stops, and a lesson closed before
+   * its end is noted with the step it was on (1 = the first).
+   */
+  function ended() {
+    if (lesson && lesson.phase !== 'done') diary.note('lessonLeft', `${lesson.record.id}-${lesson.index + 1}`);
+    diary.closed('lesson');
   }
 
   // every build of the robot on the workbench is a change the lesson's check hears (with the robot's facts)
@@ -119,6 +132,9 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
      */
     begin(id, band = bandFor(LESSONS.get(id), game.state.learning.bands)) {
       const record = LESSONS.get(id);
+      ended();
+      diary.note('lessonStart', id);
+      diary.opened('lesson');
       laid = -1;
       ran = [];
       bench.lend(lessonRobot(atBand(record, band).stage, bench.robot, r => buildRobot(r, () => {})));
@@ -168,6 +184,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     },
     /** End the lesson (stopped, or done and closed): free play again, his own robot back on the pad. */
     stop() {
+      ended();
       lesson = null;
       toLab = null;
       ran = [];

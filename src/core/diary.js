@@ -48,7 +48,9 @@ const HARD = 4;                               // the kinds of stuck moment a day
 const QUICK = 10;                             // seconds: a screen closed sooner than this was "left at once"
 const HOME = 'shop';                          // the place he is in whenever he isn't elsewhere: leaving it quickly says nothing
 const WRITE_MS = 2000;                        // notes are written this long after the first one (several in one write)
-export const ROOMS = ['build', 'hall', 'wires', 'paint', 'garage', 'shop'];   // the rooms whose minutes a day line keeps (shop: the rest of the workshop)
+export const ROOMS = ['build', 'hall', 'wires', 'paint', 'garage', 'shop', 'lab', 'garden'];   // the rooms whose minutes a day line keeps (shop: the rest of the workshop; hall: the rest of the test hall)
+export const ALONGSIDE = ['lesson'];          // time a day line keeps too, spent in the rooms at the same time (in a lesson): never added to the rooms' total
+const INSIDE = { shop: ['build', 'wires', 'paint', 'garage'], hall: ['garden'] };   // screens open inside a room: their time is taken off the room's
 
 /**
  * Every kind of moment the diary notes. group: 'stuck' (a sign he was stuck or gave up), 'made' (what he made and
@@ -73,6 +75,7 @@ export const KINDS = {
   helpWake: { group: 'stuck', about: 'Calm Hannes was woken for help. Detail = the screen.' },
   helpAgain: { group: 'stuck', about: 'Calm Hannes glowed about a problem and he tapped him to hear it. Detail = the screen.' },
   told: { group: 'stuck', about: 'Hannes had to say that something can\'t be done. Detail = the key of his line.' },
+  lessonLeft: { group: 'stuck', about: 'A lesson was closed before its end. Detail = the lesson and the step it was on (c2-bugs-3: its 3rd step).' },
   session: { group: 'made', about: 'The game was started ("Byrja").' },
   partOn: { group: 'made', about: 'A part was added to a robot. Detail = the part.' },
   partOff: { group: 'made', about: 'A part was taken off a robot. Detail = the part.' },
@@ -93,7 +96,10 @@ export const KINDS = {
   drop: { group: 'made', about: 'A claw opened and let go of a toy it held. Detail = the toy.' },
   bigAir: { group: 'made', about: 'A big jump off a ramp (the slow-motion moment).' },
   helpRest: { group: 'made', about: 'Hannes was made calm (a tap on his face). Detail = the screen.' },
-  time: { group: 'time', about: 'Seconds with a screen open, while he was playing. Detail = the screen (shop and hall are the places; the others are inside the shop).' },
+  lessonStart: { group: 'made', about: 'A lesson on the course map was started. Detail = the lesson.' },
+  lessonDone: { group: 'made', about: 'A lesson was played to its end. Detail = the lesson.' },
+  programRun: { group: 'made', about: 'A program was run in the lab (the ▶ button). Detail = how many blocks ran.' },
+  time: { group: 'time', about: 'Seconds with a screen open, while he was playing. Detail = the screen: shop, hall and lab are the places; build, wires, paint and garage are inside the shop; garden is inside the hall (from the garden card\'s Byrja until he leaves the hall); lesson runs alongside them (from a lesson\'s start until it is closed).' },
   more: { group: 'made', about: 'Notes beyond the day\'s limit, counted together.' },
 };
 
@@ -217,8 +223,9 @@ function roll(book, today) {
 }
 
 /**
- * A day's counts from its detailed notes, for its day line: minutes per room (the workshop's own: its time without
- * the modes inside it), sessions, robots made, and the stuck moments per kind (the HARD most frequent, most first).
+ * A day's counts from its detailed notes, for its day line: minutes per room (a room's own: its time without the
+ * screens inside it – the workshop's modes, the hall's garden) and in a lesson (ALONGSIDE), sessions, robots made, and
+ * the stuck moments per kind (the HARD most frequent, most first).
  * @param {DiaryDay['notes']} notes
  */
 export function countsOf(notes) {
@@ -232,8 +239,8 @@ export function countsOf(notes) {
     else if (['robotNew', 'robotCopy', 'robotCode'].includes(kind)) robots += n;
     else if (KINDS[kind]?.group === 'stuck') hard[kind] = (hard[kind] ?? 0) + n;
   }
-  seconds.shop = Math.max(0, (seconds.shop ?? 0) - ['build', 'wires', 'paint', 'garage'].reduce((sum, mode) => sum + (seconds[mode] ?? 0), 0));
-  const min = Object.fromEntries(ROOMS.map(room => /** @type {[string, number]} */ ([room, Math.round((seconds[room] ?? 0) / 60)])).filter(([, m]) => m > 0));
+  for (const [room, inside] of Object.entries(INSIDE)) seconds[room] = Math.max(0, (seconds[room] ?? 0) - inside.reduce((sum, screen) => sum + (seconds[screen] ?? 0), 0));
+  const min = Object.fromEntries([...ROOMS, ...ALONGSIDE].map(room => /** @type {[string, number]} */ ([room, Math.round((seconds[room] ?? 0) / 60)])).filter(([, m]) => m > 0));
   return { min, s, robots, hard: /** @type {[string, number][]} */ (Object.entries(hard).sort((a, b) => b[1] - a[1]).slice(0, HARD)) };
 }
 

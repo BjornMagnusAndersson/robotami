@@ -9,7 +9,7 @@
    planet glows and Hannes says a fact; the hall opens on Earth again), "tidy the toys",
    back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the gear's
    short tap vs. hold, the sound, vibration and
-   font settings (kept across a reload), the music (the workshop radio after the opening show, the dance's song, the
+   font settings (kept across a reload), the switch of the daily report home (off at first; nothing sent without an address), the music (the workshop radio after the opening show, the dance's song, the
    music settings; every song rendered offline and measured: peak, loudness, band balance, the kick on the grid, no
    clicks, a seamless loop – tools/music.mjs), every sound rendered offline (no clipping, not silent, the right length), a
    damaged save (RA-S02, backup used), a save from before Hannes's help (kept, help at its defaults), a bad backup file (RA-S04), a good backup file (replaces the state), a game
@@ -654,6 +654,19 @@ try {
   await pick(page, 'help', 'normal');
   await page.waitForTimeout(400);
   ok(await page.locator('#hannes.resting').count() === 0, 'help "venjuleg" wakes him again');
+  // the daily report to the owner (src/core/report-home.js): off at first, its two lines on show; on and off are saved
+  // at once; with no address in the code nothing is sent and nothing is logged; the page may talk to Google's script hosts
+  const home = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).reportHome, KEY);
+  ok(await chosen(page, 'reportHome') === '0' && await page.locator('#menu [data-t="homeWhat"]').isVisible() && await page.locator('#menu [data-t="homeWhy"]').isVisible()
+    && await page.locator('#homeSent').isHidden(), 'the report switch is off at first, with what is sent and why under it');
+  await pick(page, 'reportHome', '1');
+  await page.waitForTimeout(600);
+  ok(await chosen(page, 'reportHome') === '1' && (await home()).on === true && (await home()).sent === '', 'switched on: saved, nothing sent without an address');
+  await pick(page, 'reportHome', '0');
+  await page.waitForTimeout(600);
+  ok((await home()).on === false && (await codes(page)).length === 0, `switched off again: saved, no error (${await codes(page)})`);
+  ok(await page.evaluate(() => /connect-src 'self' https:\/\/script\.google\.com https:\/\/script\.googleusercontent\.com(;|$)/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content)),
+    'the page may post the report to Google\'s script hosts, and nowhere else new');
 
   // 8. every sound, rendered offline: below the limiter's knee (0.6, so a single sound never leans on it), loud enough
   //    to hear, and fading out within its stated length (the hum keeps going to the end)

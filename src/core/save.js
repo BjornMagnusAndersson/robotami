@@ -42,6 +42,7 @@ export function freshState() {
     wishes: freshWishes(),     // Hannes's wish of the day: today's, done or not, told or not; the ones done lately (src/rewards/wishes.js)
     lab: freshLab(),           // the lab: the row he builds for each robot (by its id), his shelf of programs and its bin (src/logic/program.js)
     egg: freshEgg(),           // the letter hunt: the letters he has found, sessions since the last find or hint, the last hint (src/rewards/egg.js)
+    reportHome: { on: false, sent: '', at: '' },   // the daily report to the owner: the grown-up's switch (off), the day and time it last went (src/core/report-home.js)
   };
 }
 
@@ -84,6 +85,11 @@ export function upgrade(d) {
   // kept clean (a block this version doesn't know is left out)
   s.lab = cleanLab(d.lab);
   s.egg = cleanEgg(d.egg);                    // a save from before the letter hunt has none: nothing found yet
+  // the report home: off unless the save says on, its stamps only when they look like a day and a time (a save from
+  // before it has none: off, never sent)
+  s.reportHome.on = d.reportHome?.on === true;
+  if (typeof d.reportHome?.sent === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.reportHome.sent)) s.reportHome.sent = d.reportHome.sent;
+  if (typeof d.reportHome?.at === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(d.reportHome.at)) s.reportHome.at = d.reportHome.at;
   return s;
 }
 
@@ -125,15 +131,16 @@ export function createStore(storage, report, saveKey = KEY) {
 }
 
 /**
- * The text of a backup file: the save (`state`) and Námsferill's part beside it (`diary`: what a diary file holds,
- * diaryPart in src/core/diary.js, with its own version; left out when null).
+ * What a backup file holds: the save (`state`) and Námsferill's part beside it (`diary`: what a diary file holds,
+ * diaryPart in src/core/diary.js, with its own version; left out when null). The daily report home sends one too.
  * @param {GameState} state
  * @param {object | null} [diary]
  * @param {Date} [now]
  */
-export function backupText(state, diary = null, now = new Date()) {
-  return JSON.stringify({ game: BACKUP_MARK, savedAt: now.toISOString(), state, ...(diary && { diary }) }, null, 1);
-}
+export const backupOf = (state, diary = null, now = new Date()) => ({ game: BACKUP_MARK, savedAt: now.toISOString(), state, ...(diary && { diary }) });
+
+/** The text of a backup file (see backupOf). @param {Parameters<typeof backupOf>} args */
+export const backupText = (...args) => JSON.stringify(backupOf(...args), null, 1);
 
 /**
  * What a backup file's text holds: { state (the save, upgraded), diary (Námsferill's part as it is in the file – the

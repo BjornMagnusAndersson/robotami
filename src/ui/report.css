@@ -3,7 +3,7 @@
    Cards: cyan = the story and the question for home, gold = the best of the day, amber = what he was working on
    (never red). Every button is 72 px or more; nothing needs hover. Phone sizes: src/ui/phone.css. */
 #report {
-  --r-build: #3987e5; --r-hall: #d95926; --r-wires: #199e70; --r-paint: #c98500; --r-garage: #d55181; --r-shop: #5d7385;
+  --r-build: #3987e5; --r-hall: #d95926; --r-wires: #199e70; --r-paint: #c98500; --r-garage: #d55181; --r-shop: #5d7385; --r-lab: #7a5fd6; --r-garden: #5a9a2a;
   --soft: #a9c4d4; --line: #1e3a52; --card: #0c1d2e; --card-hi: #12283d;
   background-color: rgba(4, 16, 26, .985); padding: 0; font: 400 18px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-user-select: text; user-select: text; touch-action: pan-y;
@@ -64,6 +64,8 @@ text.rp-soft { font-size: 13px; }
 .rp-r-paint { stroke: var(--r-paint); background: var(--r-paint); }
 .rp-r-garage { stroke: var(--r-garage); background: var(--r-garage); }
 .rp-r-shop { stroke: var(--r-shop); background: var(--r-shop); }
+.rp-r-lab { stroke: var(--r-lab); background: var(--r-lab); }
+.rp-r-garden { stroke: var(--r-garden); background: var(--r-garden); }
 .rp-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
 .rp-tile { padding: 12px; background: var(--card-hi); border: 1px solid var(--line); border-radius: 14px; }
 .rp-tile b { display: block; font: 800 34px/1.1 var(--title); color: var(--cyan-hi); }

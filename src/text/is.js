@@ -1110,6 +1110,12 @@ export const T = {
   helpMuch: 'Mikil',                                // CHECK  "much": his tips never fade
   helpNormal: 'Venjuleg',                           // CHECK  "normal": a tip stops once he has done the thing twice
   helpLittle: 'Lítil',                              // CHECK  "little": he starts every game resting
+  // the daily report to the owner (src/core/report-home.js): one switch in the grown-up menu, what and why in two lines
+  homeTitle: 'Framvinda',                           // CHECK  "progress" (the heading)
+  homeSend: 'Senda framvindu til Magnúsar',         // CHECK  "send progress to Magnús" (the switch)
+  homeWhat: 'Leikurinn sendir einu sinni á dag hvað hann gerir og hve lengi, ásamt vélmennunum hans og villukóðum. Aldrei neitt sem hann skrifar.', // CHECK  "once a day the game sends what he does and for how long, with his robots and error codes. Never anything he types."
+  homeWhy: 'Svo Magnús sjái hvað honum finnst skemmtilegt, búi til meira af því og lagi það sem er erfitt.', // CHECK  "so Magnús sees what he enjoys, makes more of it and fixes what is hard"
+  homeSent: 'Síðasta sending var {day}.',           // CHECK  "the last sending was <5. desember>"
   errors: 'Villukóðar',
   errorsCopy: 'Afrita',
   errorsClear: 'Hreinsa',
@@ -1167,11 +1173,16 @@ export const T = {
       drop: 'Sleppti: {what}',                      // CHECK  "let go of: …"
       bigAir: 'Stökk hátt af rampi',                // CHECK  "jumped high off a ramp"
       helpRest: 'Gerði Hannes rólegan: {what}',     // CHECK  "made Hannes calm: …"
+      lessonStart: 'Byrjaði á verkefni: {what}',    // CHECK  "started a lesson: …"
+      lessonDone: 'Kláraði verkefni: {what}',       // CHECK  "finished a lesson: …"
+      lessonLeft: 'Hætti í verkefni áður en því lauk: {what}', // CHECK  "stopped a lesson before it ended: <lesson>-<step>"
+      programRun: 'Keyrði forrit (kubbar: {what})',  // CHECK  "ran a program (blocks: n)"
       more: 'Fleira',                               // CHECK  "more" (notes past the day's limit)
     },
     // what a note was about, where the game has no word for it elsewhere (screens, joints, directions)
     what: {
       shop: 'á verkstæðinu', hall: 'í prófunarsalnum', build: 'Smíða', paint: 'Mála', wires: 'Víra', garage: 'Bílskúr', // CHECK
+      lab: 'í Tæknistofunni', garden: 'í garðinum', lesson: 'í verkefni', // CHECK  "in the lab, in the garden, in a lesson"
       wheels: 'hjólin', servo: 'servóið', fingers: 'klóin', up: 'upp', down: 'niður', // CHECK
       pin: 'keila', crate: 'kassi', domino: 'dómínókubbur', ball: 'bolti', // CHECK  the hall's toys: bowling pin, crate, domino, ball
     },
@@ -1214,7 +1225,7 @@ export const T = {
     time: 'Tíminn í dag',                           // CHECK  "the time today"
     minutes: 'mínútur',                             // CHECK
     workshop: 'Verkstæðið',                         // CHECK  "the workshop" (all its time, in "Sýna allt")
-    rooms: { build: 'Smíða', hall: 'Prófunarsalur', wires: 'Víra', paint: 'Mála', garage: 'Bílskúr', shop: 'Annað' }, // CHECK  "Annað" = the rest of the workshop
+    rooms: { build: 'Smíða', hall: 'Prófunarsalur', wires: 'Víra', paint: 'Mála', garage: 'Bílskúr', shop: 'Annað', lab: 'Tæknistofan', garden: 'Garðsláttur', lesson: 'Í verkefnum' }, // CHECK  "Annað" = the rest of the workshop; "Í verkefnum" = in lessons (alongside the rooms, not in the ring)
     tiles: ['Lagaði sjálfur', 'Prófaði nýtt', 'Smíða → prófa', 'Mínútur'], // CHECK  "fixed it himself · tried something new · build → test · minutes"
     best: 'Það besta í dag',                        // CHECK  "the best today"
     bestText: '{problem}. Hann {how} – {then}.',    // CHECK  the highlight in one go
@@ -1242,6 +1253,7 @@ export const T = {
       helpAgain: 'Bað Hannes að útskýra aftur.',    // CHECK  "asked Hannes to explain again"
       missed: 'Að hitta á hringina með hlut.',      // CHECK  "hitting the rings with a part"
       grabMiss: 'Að grípa hlut með klónni.',        // CHECK  "grabbing a thing with the claw" (missed 3 times, not caught that day)
+      lessonLeft: 'Hætti í verkefni áður en því lauk.', // CHECK  "stopped a lesson before it ended"
     },
     ask: 'Spurðu hann',                             // CHECK  "ask him"
     askAny: { q: 'Hvað smíðaðir þú í dag?', note: 'Að segja frá því sem hann gerði festir það í minni.' }, // CHECK  "what did you build today? – telling about it makes it stick"

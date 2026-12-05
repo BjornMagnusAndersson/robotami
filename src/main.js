@@ -23,6 +23,7 @@ import { T } from './text/is.js';
 import { createStart, textOf } from './core/start.js';
 import { createStore } from './core/save.js';
 import { startDiary } from './core/diary.js';
+import { startReportHome } from './core/report-home.js';
 import { startRenderer, watchStart, regained } from './gfx/renderer.js';
 import { createPipeline } from './gfx/pipeline.js';
 import { createQuality, smallDevice, oldSafari } from './gfx/quality.js';
@@ -674,6 +675,7 @@ async function boot() {
   });
   document.body.classList.add('ready');
   RA.started();
+  startReportHome({ game, diary });                     // the daily report to the owner, if a grown-up turned it on (a little later)
 }
 
 /**

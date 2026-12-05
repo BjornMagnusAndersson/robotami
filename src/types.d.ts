@@ -123,7 +123,11 @@ type GameState = {
   wishes: WishDay;
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
   egg: EggHunt;
+  reportHome: ReportHome;
 };
+
+/** The daily report to the owner (src/core/report-home.js): the grown-up's switch, the day ('YYYY-MM-DD') and time (ISO) it last went ('' = never). */
+type ReportHome = { on: boolean; sent: string; at: string };
 
 /** A block of a program (src/logic/run.js): its id `b` and its fields (forward: squares; turn: dir, amount; say: line …). */
 type Block = { b: string; [field: string]: any };

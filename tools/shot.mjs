@@ -16,7 +16,8 @@
    --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);
    --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu (answering
-   its gate's sum); --gate holds the gear and leaves the gate's sum unanswered;
+   its gate's sum); --gate holds the gear and leaves the gate's sum unanswered; --see=selector (last of all) scrolls
+   that element into the middle of whatever it scrolls in (--menu --see="[data-setting=reportHome]": the report switch);
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
    taps that element, @x,y taps that point of the screen (e.g. a part of the robot), hold=key:ms holds a drive button, wait=ms waits,
@@ -179,6 +180,10 @@ try {
     await page.click('#licencesOpen');
     await page.waitForSelector('#licences .lc-entry, #licences .lc-list p');
     await page.locator('#licences').evaluate((el, y) => { el.scrollTop = y; }, Number(arg('scroll', 0)));
+    await page.waitForTimeout(300);
+  }
+  if (arg('see')) {
+    await page.locator(arg('see')).first().evaluate(el => el.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(300);
   }
   await page.screenshot({ path: out });
