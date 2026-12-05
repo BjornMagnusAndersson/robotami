@@ -86,6 +86,12 @@
    lesson back to the visit's first step – and "Raða aftur"), and after
    every physics step it gets a look at the hall (src/learn/look.js) –
    its check sees the job done from real game state.
+   The measuring tools (src/scenes/measure.js – the tape, the flag, the
+   stopwatch at the finish line): a lesson sets its tools out (and puts
+   the camera high over the way ahead); once he has finished their
+   lessons he puts them out or away with their kit buttons. While one
+   is out it gets the same look every step; the stopwatch's stand is
+   solid only while it stands there.
    The play diary (src/core/diary.js) is told of the squares driven, of
    an arm button held on with the arm as far as it goes, of every grab,
    drop and missed grab, of experiments (the Moon or Mars, the Geysir,

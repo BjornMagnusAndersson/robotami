@@ -17,6 +17,8 @@
      behind the pad, right          a domino hook
      behind the pad, left           the garden: grass and flowers to mow
                                     (src/sim/garden.js, its picture garden.js)
+     ahead, level with the head pin the stopwatch's finish line (only while
+                                    the stopwatch is out: src/scenes/measure.js)
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
