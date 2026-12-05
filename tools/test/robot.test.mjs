@@ -81,6 +81,9 @@ test('the test parts follow the part standard, and a bad part is refused', () =>
   assert.throws(() => PARTS.add({ ...PARTS.get('test-battery'), id: 'flat-battery', energy: undefined }), /capacity \(Afl\) and energy/);
   assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'free-servo', draw: undefined }), /draw/);
   assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'super-servo', level: 4 }), /level/);
+  // a twin port is the port mirrored across the part's middle (x → −x): one on the middle, or leaving along it, has no twin
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'one-gland-servo', port: [0, 0.5, 0], portDir: [-1, 0, 0], twinPort: true }), /twinPort/);
+  assert.throws(() => PARTS.add({ ...PARTS.get('test-servo'), id: 'back-gland-servo', port: [0.3, 0.5, -0.5], portDir: [0, 0, -1], twinPort: true }), /twinPort/);
 });
 
 test('a good robot comes through cleaning unchanged', () => {

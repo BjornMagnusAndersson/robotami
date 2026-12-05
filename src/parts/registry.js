@@ -25,6 +25,8 @@
                          links that this one hangs from (listed before it: a chain of
                          segments); without it a link hangs from the part's fixed piece
      port, portDir       where the power wire plugs in, and the way the cable leaves it (a unit [x, y, z])
+     twinPort            true for a part with a cable gland on each side: the second is the port mirrored across the
+                         part's middle (x → −x), and the cable plugs into the one facing up or back (robot.js portAt)
      sparkPoint, smokePoint   positions for the effects
      hitZone             fight tools: where they hit, a ball { pos, r } in part units
                          (on a moving piece when it names its `link`), for the arena later
@@ -124,6 +126,7 @@ export function partProblems(def) {
     ...(def.keepClear ? shapeProblems('keepClear', def.keepClear) : []),
     ...['jet', 'blower'].map(k => def[k] && !(isVec(def[k].pos) && isVec(def[k].dir) && Math.abs(Math.hypot(...def[k].dir) - 1) < 1e-6) && `${k} needs { pos: [x, y, z], dir: a unit [x, y, z] }`),
     def.port && !(isVec(def.port) && isVec(def.portDir) && Math.abs(Math.hypot(...def.portDir) - 1) < 1e-6) && 'port needs [x, y, z] and a unit portDir (the way the cable leaves)',
+    def.twinPort && !(def.port && def.port[0] !== 0 && def.portDir[0] !== 0) && 'twinPort needs a port off the middle that leaves sideways (its twin is it mirrored, x → −x)',
   ];
   const ids = new Set();
   for (const s of def.sockets || []) {

@@ -226,7 +226,7 @@ const lengthOf = points => points.reduce((sum, p, i) => sum + (i ? p.distanceTo(
  * over and down again (an arch) winds 180°, one that coils winds 360° or more – the most of the three. Where the cable
  * runs nearly along the axis it is looking along, the turning starts again (a coil round that axis never does).
  */
-function winding(points) {
+export function winding(points) {
   let most = 0;
   for (const axis of [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]) {
     let sum = 0, before = null;

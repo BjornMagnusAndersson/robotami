@@ -14,8 +14,9 @@ const SWING = Math.PI * 0.75;              // a servo turns this far either way 
 const CYAN = 0x3fd8ff;                     // power glows cyan (the HUD's cyan)
 
 /*
- * Servó (servo with a turning disk), an actuator: an armoured servo body on a bolted metal flange, cooling fins on
- * one side, two pistons on the back and a glowing cyan bearing under a metal disk that turns to an angle (±135°:
+ * Servó (servo with a turning disk), an actuator: an armoured servo body on a bolted metal flange, a cable gland on
+ * each side (twinPort: the cable plugs into the one facing up or back, so it never leaves straight down into what the
+ * servo sits on), cooling fins round one of them, two pistons on the back and a glowing cyan bearing under a metal disk that turns to an angle (±135°:
  * an arm built pointing up reaches past level, down to the floor; D-062) and holds it. The disk has a gold face with a candy cap, and a chunky horn sticks out of it: a part on the horn
  * socket swings round as the disk turns (an arm on a servo on the robot's side lifts up and down), a part on the
  * disk socket spins on the spot. Paint: main = body, disk cap and the plate on the horn; metal = flange, fins,
@@ -28,10 +29,10 @@ function bodyShapes(paint) {
   const g = new Group();
   g.add(at(roundBox(1.6, 0.14, 0.9, paint.metal, 0.06, 1), 0, 0.07, 0));                // flange
   g.add(at(roundBox(...BODY.size, paint.main, BODY.bevel, 2), 0, 0.55, 0));              // body
-  for (const y of [0.35, 0.52, 0.69]) g.add(at(box(0.16, 0.07, 0.86, paint.metal), 0.64, y, 0));    // cooling fins
+  for (const y of [0.35, 0.52, 0.69]) for (const z of [0.325, -0.325]) g.add(at(box(0.16, 0.07, 0.21, paint.metal), 0.64, y, z));   // cooling fins, either side of a gland
   for (const x of [0.3, -0.3]) g.add(piston([x, 0.14, -0.62], [x, 0.92, -0.62], 0.07, paint.metal, metal('chrome')));
   g.add(at(cylinder(0.5, 0.04, glow(CYAN, 3), 20), 0, 1.0, 0));                         // glowing bearing
-  g.add(at(cylinder(0.14, 0.22, paint.metal, 12), -0.64, 0.5, 0, 0, 0, QUARTER));       // cable gland (power in), on the side
+  for (const x of [-0.64, 0.64]) g.add(at(cylinder(0.14, 0.22, paint.metal, 12), x, 0.5, 0, 0, 0, QUARTER));   // cable glands (power in), on both sides
   g.add(bolts([[0.66, 0.14, 0.26], [-0.66, 0.14, 0.26], [0.66, 0.14, -0.26], [-0.66, 0.14, -0.26]], paint.metal, 0.1));
   return g;
 }
@@ -65,7 +66,7 @@ PARTS.add({
   ],
   collider: [{ type: 'box', size: [1.15, 0.98, 1.15], pos: [0, 0.49, 0] }, { type: 'box', size: [1.6, 0.14, 0.9], pos: [0, 0.07, 0] }],
   links: SERVO,
-  port: [-0.75, 0.5, 0], portDir: [-1, 0, 0],
+  port: [-0.75, 0.5, 0], portDir: [-1, 0, 0], twinPort: true,
   sparkPoint: [0, 0.9, 0.5], smokePoint: [0, 1.1, -0.4],
   /** The servo's meshes; the disk and horn go in the child named 'disk'. */
   build(look) {
@@ -80,7 +81,8 @@ PARTS.add({
  * Kraftservó (the strong servo, a gift part): the Servó's big brother – twice as strong (its disk's `strength`: it
  * lifts what makes a Servó strain, D-078), a little heavier, and it wants ⚡2: on the battery box (⚡1) it runs weak,
  * on the Hleðslupakki at full speed (src/sim/power.js). The same family look, beefed up: a wider body with armour
- * cheeks on both sides, a deeper stack of cooling fins, two fat pistons on the back, a deep glowing bearing, a
+ * cheeks on both sides, a cable gland on each (twinPort, like the Servó's; eight-sided nuts, so the part stays within
+ * its triangle budget), a deeper stack of cooling fins round one of them, two fat pistons on the back, a deep glowing bearing, a
  * wider flange; the disk is bigger with six bolts round its gold face, and the horn is longer and thicker with
  * a rib on top. Its rings sit where a Servó's do (disk on top, horn out in front), a little higher and further out.
  * Paint: main = body, disk cap and the plates on the horn; metal = flange, cheeks, fins, pistons, disk, horn, rib and
@@ -95,10 +97,10 @@ function strongBodyShapes(paint) {
   g.add(at(roundBox(1.9, 0.18, 1.2, paint.metal, 0.07, 1), 0, 0.09, 0));                 // flange
   g.add(at(roundBox(...STRONG.size, paint.main, STRONG.bevel, 2), 0, 0.64, 0));          // body
   for (const x of [0.62, -0.62]) g.add(at(roundBox(0.2, 0.84, 1.06, paint.metal, 0.08, 1), x, 0.62, 0));   // armour cheeks
-  for (const y of [0.34, 0.5, 0.66, 0.82]) g.add(at(box(0.14, 0.08, 0.9, paint.metal), 0.78, y, 0));   // cooling fins
+  for (const y of [0.25, 0.37, 0.83, 0.95]) g.add(at(box(0.14, 0.08, 0.9, paint.metal), 0.78, y, 0));   // cooling fins, two under a gland and two over it
   for (const x of [0.32, -0.32]) g.add(piston([x, 0.18, -0.76], [x, 1.04, -0.76], 0.095, paint.metal, metal('chrome')));
   g.add(at(cylinder(0.6, 0.11, glow(CYAN, 3), 16), 0, 1.195, 0));                       // a deep glowing bearing
-  g.add(at(cylinder(0.15, 0.22, paint.metal, 12), -0.79, 0.6, 0, 0, 0, QUARTER));       // cable gland (power in), on the side
+  for (const x of [-0.79, 0.79]) g.add(at(cylinder(0.15, 0.22, paint.metal, 8), x, 0.6, 0, 0, 0, QUARTER));   // cable glands (power in), on both sides: eight-sided nuts
   g.add(bolts([[0.8, 0.18, 0.4], [-0.8, 0.18, 0.4], [0.8, 0.18, -0.4], [-0.8, 0.18, -0.4]], paint.metal, 0.11));
   return g;
 }
@@ -137,7 +139,7 @@ PARTS.add({
   ],
   collider: [{ type: 'box', size: [1.4, 1.14, 1.4], pos: [0, 0.57, 0] }, { type: 'box', size: [1.9, 0.18, 1.2], pos: [0, 0.09, 0] }],
   links: STRONG_LINKS,
-  port: [-0.9, 0.6, 0], portDir: [-1, 0, 0],
+  port: [-0.9, 0.6, 0], portDir: [-1, 0, 0], twinPort: true,
   sparkPoint: [0, 1.05, 0.6], smokePoint: [0, 1.25, -0.5],
   /** The strong servo's meshes; the disk and horn go in the child named 'disk'. */
   build(look) {
