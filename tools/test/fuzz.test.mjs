@@ -45,14 +45,16 @@ const CABLES_PER_ROBOT = 0.4;
 // wide flange on the 3-wheeler's sides and back corners. The horn's bell hangs out over its foot, so it is lifted there
 // too. The free wheel is a Hjól's tyre on an axle: where the Hjól is. The mower's wide dome, standing up off a top corner
 // or a side, reaches into the car's own wheel or the brain's antenna like the other tools; on a front it hangs clear.
-// Ofurheili is lifted wherever Heili is; nothing new sinks into its own sockets.)
+// Ofurheili is lifted wherever Heili is; nothing new sinks into its own sockets. The armour wedge is wide and long, made
+// for a front: off a side, a top corner or the brain's top it reaches into a wheel, a mudguard or the antenna, like the
+// mower; the Lóð only when its carry handles are turned along the 3-wheeler's side, into its wheel.)
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner', 'mower'];
 const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
 const BRAINS = ['brain', 'brain-super'];      // Ofurheili sits wherever Heili does, a size bigger
-const SIDE = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', 'claw', ...TOOLS, 'light-bar', 'horn'];
-const CORNER3 = [...BODIES, ...BRAINS, ...BIG, 'mower'], BACK3 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', ...TOOLS, 'light-bar', 'horn'];
-const CORNER4 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'light-bar', 'horn'];
+const SIDE = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', 'claw', ...TOOLS, 'ballast', 'armour-wedge', 'light-bar', 'horn'];
+const CORNER3 = [...BODIES, ...BRAINS, ...BIG, 'mower', 'armour-wedge'], BACK3 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', ...TOOLS, 'armour-wedge', 'light-bar', 'horn'];
+const CORNER4 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'armour-wedge', 'light-bar', 'horn'];
 const SPACED = {
   'chassis-car3.top': BODIES,
   'chassis-car3.left': SIDE,
@@ -67,7 +69,7 @@ const SPACED = {
   'chassis-car4.top-front-right': CORNER4,
   'chassis-car4.top-back-left': CORNER4,
   'chassis-car4.top-back-right': CORNER4,
-  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', ...BRAINS, 'power-pack', 'power-solar', ...BIG, 'mower'],
+  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', ...BRAINS, 'power-pack', 'power-solar', ...BIG, 'mower', 'armour-wedge'],
 };
 
 test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`, async () => {
@@ -173,10 +175,10 @@ test('the checks catch a robot that breaks the rules', () => {
 test('a robot starts on the start pad, or on the nearest clear spot when it is too big for it (B-018)', () => {
   const spawn = { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] };
   assert.deepEqual(clearSpot(buildRobot(starterRobot(), () => {}), spawn, LAYOUT.statics), spawn.pos, 'the starter robot: on the pad');
-  // case 2:58 is too big for the pad: there it would reach into something fixed (the fuzz draws from the whole catalogue:
+  // case 2:50 is too big for the pad: there it would reach into something fixed (the fuzz draws from the whole catalogue:
   // a new part draws other robots, so pick a new case then)
-  const wide = buildRobot(randomRobot('2:58').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
-  assert.notDeepEqual(spot, spawn.pos, "case 2:58 doesn't fit on the pad");
+  const wide = buildRobot(randomRobot('2:50').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
+  assert.notDeepEqual(spot, spawn.pos, "case 2:50 doesn't fit on the pad");
   assert.ok(Math.abs(spot[0]) <= LAYOUT.spawn.area && Math.abs(spot[2]) <= LAYOUT.spawn.area && spot[1] === spawn.pos[1], `inside the driving area (${spot})`);
   assert.ok(Math.hypot(spot[0] - spawn.pos[0], spot[2] - spawn.pos[2]) < 5, `and near the pad (${spot})`);
   assert.deepEqual(clearSpot(wide, { ...spawn, pos: spot }, LAYOUT.statics), spot, 'where it was put, it fits');

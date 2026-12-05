@@ -1,8 +1,10 @@
 /* ---------------------------------------------------------------
-   Tool family (Armar og verkfæri): arms and the things on their ends.
+   Tool family (Armar og verkfæri): arms and the things on their ends,
+   and what a robot carries to stand firm and take a push: the Lóð
+   (a heavy weight) and the armour wedge (both in the Botnar tab).
    --------------------------------------------------------------- */
 import { Group } from 'three/webgpu';
-import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, rod, tyre, lathe, ball } from '../gfx/shapes.js';
+import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, rod, tyre, lathe, ball, ring } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
 import { glow, metal, rubber, gem } from '../gfx/paint.js';
@@ -10,6 +12,12 @@ import { PARTS, linkGroup } from './registry.js';
 
 const QUARTER = Math.PI / 2;
 const CYAN = 0x3fd8ff;                     // power glows cyan (the HUD's cyan)
+
+/**
+ * A group that turns an upright drawing of a part for a robot's front (y up, z forward, the socket at the origin) into
+ * the part's own space (y = out of its socket): a quarter turn about x. On a front socket (turn 0) it stands as drawn.
+ */
+const frontUp = g => at(new Group().add(g), 0, 0, 0, -QUARTER, 0, 0);
 
 /*
  * Stuttur armur (short arm), a hydraulic limb: a candy armour sleeve round a metal core, between two round metal
@@ -570,7 +578,7 @@ PARTS.add({
  * holds the dome out in front of the robot and low over the floor, braced by two pistons. Its blade cuts the grass of
  * the test hall's garden – and a flower, if it goes over one (src/sim/garden.js). Nothing sharp shows: the dome and its
  * bumper cover the blade all round, like a real mower's deck.
- * Drawn upright (MOW_UP turns it): on a front socket (turn 0) the boom points forward and the dome hangs below it, its
+ * Drawn upright (frontUp turns it): on a front socket (turn 0) the boom points forward and the dome hangs below it, its
  * blade 0.3 above the floor under the 3-wheeler. A cable gland on top of the boom and one out of each of its sides (the
  * cable takes the one facing up or back, twinPorts). Paint: main = dome, boom and pinwheel cap; metal = mount plate,
  * neck, pistons, chute, blade, hub, glands and bolts; stripe = along the top of the boom.
@@ -578,12 +586,6 @@ PARTS.add({
 const MOW = { z: 1.35, blade: -0.95, r: 1.05 };          // the dome's middle (forward of the socket), the blade's height (under it)
 const MOW_BOOM = { size: [0.62, 0.22, 0.75], bevel: 0.08, run: 'z', face: 'y', loop: false };
 const MOW_BOOM_AT = [0, 0.02, 0.555];
-
-/**
- * A group that turns the mower's upright drawing (y up, z forward: as on a robot's front) into the part's own space
- * (y = out of its socket): a quarter turn about x.
- */
-const mowUp = g => at(new Group().add(g), 0, 0, 0, -QUARTER, 0, 0);
 
 /** The mower's fixed shapes, upright: mount plate, boom, neck, pistons, dome on its bumper ring, chute, glands, bolts. */
 function mowerShapes(paint) {
@@ -601,7 +603,7 @@ function mowerShapes(paint) {
   deck.add(at(roundBox(0.34, 0.22, 0.5, paint.metal, 0.08, 1), -1.0, -0.02, -0.2, 0, 0.35, 0));   // clippings chute
   deck.add(at(cylinder(0.36, 0.02, glow(CYAN, 3), 20), 0, 0.515, 0));                       // glowing ring under the cap
   g.add(at(deck, 0, MOW.blade, MOW.z));
-  return mowUp(g);
+  return frontUp(g);
 }
 
 /** The blade's shapes round its pivot, upright: hub, three paddles, and the stalk up to the pinwheel cap on the dome. */
@@ -616,7 +618,7 @@ function mowBladeShapes(paint) {
   g.add(at(roundCylinder(0.28, 0.08, paint.main, 0.03, 16), 0, 0.56, 0));                  // pinwheel cap
   for (let i = 0; i < 3; i++) g.add(at(box(0.24, 0.03, 0.07, glow(CYAN, 3)), 0, 0.61, 0, 0, i * Math.PI / 3, 0));   // its glowing spokes
   g.add(at(cylinder(0.07, 0.04, metal('gold'), 6), 0, 0.62, 0));
-  return mowUp(g);
+  return frontUp(g);
 }
 
 const MOWER = {
@@ -645,7 +647,105 @@ PARTS.add({
   build(look) {
     const g = bakePiece('mower', mowerShapes, look);
     const blade = linkGroup('blade', MOWER.blade).add(bakePiece('mower:blade', mowBladeShapes, look));
-    if (look.stripe) g.add(mowUp(at(stripes(look.pattern, look.stripe, MOW_BOOM), ...MOW_BOOM_AT)));
+    if (look.stripe) g.add(frontUp(at(stripes(look.pattern, look.stripe, MOW_BOOM), ...MOW_BOOM_AT)));
     return g.add(blade);
+  },
+});
+
+/*
+ * Lóð (a weight): a heavy candy ingot to make a robot steady – put it low and the robot is hard to tip, put it high
+ * and it wobbles (physics decides; the weight view shows its centre of weight move). A stepped block on a metal foot
+ * with a metal band round its waist, a round metal weight boss on its front and back, a fat carry handle out of each
+ * end and a round metal pad on top: a socket, so another Lóð (or anything) stacks on it. No power. Its weight sits in
+ * one collider round the block, so the weight view and the physics put it where it looks. Paint: main = the block;
+ * metal = foot, band, bosses, handles, top pad and bolts; stripe = over the top step from front to back.
+ */
+const INGOT = { size: /** @type {Vec3} */ ([1.1, 0.18, 0.72]), bevel: 0.07, run: 'z', face: 'y' };   // the top step (and its stripes' zone)
+const INGOT_TOP = 0.74;                    // the middle of the top step
+const INGOT_PAD = 0.86;                    // the top of the pad on it: the socket
+
+/** The Lóð's shapes: foot, block, top step, band, bosses, handles, top pad, bolts. */
+function ballastShapes(paint) {
+  const g = new Group();
+  g.add(at(roundBox(1.5, 0.14, 1.04, paint.metal, 0.06, 1), 0, 0.07, 0));                 // foot
+  g.add(at(roundBox(1.4, 0.52, 0.94, paint.main, 0.16, 2), 0, 0.4, 0));                    // block
+  g.add(at(roundBox(...INGOT.size, paint.main, INGOT.bevel, 2), 0, INGOT_TOP, 0));         // top step
+  g.add(at(roundBox(1.44, 0.1, 0.98, paint.metal, 0.04, 1), 0, 0.42, 0));                  // band round its waist
+  for (const s of [1, -1]) {
+    g.add(at(roundCylinder(0.17, 0.1, paint.metal, 0.03, 12), 0, 0.42, s * 0.5, QUARTER, 0, 0));      // weight boss
+    g.add(at(ring(0.24, 0.075, paint.metal, 8, Math.PI), s * 0.7, 0.42, 0, 0, s * QUARTER, 0));      // carry handle
+  }
+  g.add(at(cylinder(0.3, 0.05, paint.metal, 16), 0, INGOT_PAD - 0.025, 0));                // top pad
+  g.add(bolts([[0.44, 0.83, 0.25], [-0.44, 0.83, 0.25], [0.44, 0.83, -0.25], [-0.44, 0.83, -0.25]], paint.metal, 0.07));
+  return g;
+}
+
+PARTS.add({
+  id: 'ballast', family: 'tool', tab: 'chassis', mass: 2, power: 'none',
+  paint: { main: 'onyx', metal: 'brass', stripe: null },
+  stripeZones: ['top'],
+  size: [2.0, 0.9, 1.1],
+  sockets: [{ id: 'top', pos: [0, INGOT_PAD, 0], normal: [0, 1, 0], size: 'm' }],
+  collider: [{ type: 'box', size: [1.6, 0.86, 1.0], pos: [0, 0.43, 0] }],
+  /** The Lóð's meshes (no moving pieces); its stripes lie over the top step. */
+  build(look) {
+    const g = bakePiece('ballast', ballastShapes, look);
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, INGOT), 0, INGOT_TOP, 0));
+    return g;
+  },
+});
+
+/*
+ * Brynja (an armour wedge) for a robot's front: a wide candy plate sloping from a metal beam at the socket down to a
+ * rounded metal lip just above the floor, on two pistons, with metal skid rails along it, fins along its edges and
+ * rivets along its top. A robot driven at it – a flipper's low plate, a caster, a bumper – rides up it instead of
+ * getting under (the plate and lip are smooth: low friction), and it gets under a robot it drives into; a crate it
+ * pushes along in front of it. Made for the ready 3-wheeler: on its front (or, turned, on its sides) the lip skims the
+ * floor; on a lower socket it props the robot's nose up, on a higher one it hangs above the floor (physics decides).
+ * No power. Drawn upright (frontUp turns it); on a side, turn it a quarter so the slope points down. Paint: main = the
+ * plate; metal = beam, hinge, lip, rails, fins, pistons and rivets; stripe = down the plate.
+ */
+const WEDGE = { slope: Math.PI / 6, top: [0.05, 0.3], lip: [-1.13, 2.34], lipR: 0.11 };   // its angle; [y, z] of the plate's top edge and its lip
+const WEDGE_PLATE = {
+  size: /** @type {Vec3} */ ([2.8, 0.16, Math.hypot(WEDGE.top[0] - WEDGE.lip[0], WEDGE.lip[1] - WEDGE.top[1])]),
+  bevel: 0.06, run: 'z', face: 'y', loop: false,
+};
+const WEDGE_MID = [0, (WEDGE.top[0] + WEDGE.lip[0]) / 2, (WEDGE.top[1] + WEDGE.lip[1]) / 2];   // the plate's middle, upright
+
+/** The wedge's shapes, upright: beam, hinge, lip, pistons, and the plate with its skid rails, edge fins and rivets. */
+function wedgeShapes(paint) {
+  const g = new Group(), [w, , len] = WEDGE_PLATE.size;
+  g.add(at(roundBox(2.4, 0.5, 0.3, paint.metal, 0.08, 1), 0, 0, 0.15));                    // beam on the socket
+  g.add(at(cylinder(0.14, w, paint.metal, 12), 0, ...WEDGE.top, 0, 0, QUARTER));           // hinge along its top
+  g.add(at(cylinder(WEDGE.lipR, w + 0.1, paint.metal, 12), 0, ...WEDGE.lip, 0, 0, QUARTER));   // lip
+  for (const s of [1, -1]) g.add(piston([s * 0.8, -0.2, 0.12], [s * 0.8, -0.62, 1.25], 0.07, paint.metal, metal('chrome')));
+  // the plate and what lies on it, in its own space: y = out of its top, z = down the slope
+  const deck = at(new Group(), ...WEDGE_MID, WEDGE.slope, 0, 0);
+  deck.add(roundBox(...WEDGE_PLATE.size, paint.main, WEDGE_PLATE.bevel, 2));                 // plate
+  for (const s of [1, -1]) {
+    deck.add(at(box(0.12, 0.08, len - 0.5, paint.metal), s * 0.75, 0.1, 0.1));              // skid rail
+    deck.add(at(roundBox(0.1, 0.34, len - 0.2, paint.metal, 0.04, 1), s * (w / 2 + 0.05), 0.06, 0));   // edge fin
+  }
+  deck.add(bolts([-1.0, -0.5, 0, 0.5, 1.0].map(x => [x, 0.08, -len / 2 + 0.3]), paint.metal, 0.07));   // rivets along its top
+  return frontUp(g.add(deck));
+}
+
+PARTS.add({
+  id: 'armour-wedge', family: 'tool', tab: 'chassis', mass: 0.6, power: 'none',
+  paint: { main: 'citrine', metal: 'gunmetal', stripe: null },
+  stripeZones: ['top'],
+  size: [3.05, 2.5, 2.5],
+  sockets: [],
+  // part space = upright (x, z, -y); the plate and lip are smooth, so what they push slides up them
+  collider: [
+    { type: 'box', size: [2.4, 0.3, 0.5], pos: [0, 0.15, 0] },                                                  // beam
+    { type: 'box', size: WEDGE_PLATE.size, pos: [0, WEDGE_MID[2], -WEDGE_MID[1]], rot: [WEDGE.slope - QUARTER, 0, 0], friction: 0.1 },
+    { type: 'capsule', r: WEDGE.lipR, h: WEDGE_PLATE.size[0], pos: [0, WEDGE.lip[1], -WEDGE.lip[0]], rot: [0, 0, QUARTER], friction: 0.05 },
+  ],
+  /** The wedge's meshes (no moving pieces); its stripes run down the plate. */
+  build(look) {
+    const g = bakePiece('armour-wedge', wedgeShapes, look);
+    if (look.stripe) g.add(frontUp(at(stripes(look.pattern, look.stripe, WEDGE_PLATE), ...WEDGE_MID, WEDGE.slope, 0, 0)));
+    return g;
   },
 });
