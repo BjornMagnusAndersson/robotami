@@ -10,13 +10,15 @@
 import '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { starterRobot } from '../../src/parts/starter.js';
-import { createWorld, STEP } from '../../src/sim/world.js';
+import { createWorld, STEP, PLANETS } from '../../src/sim/world.js';
 import { addRobot, clearSpot } from '../../src/sim/robot.js';
 import { createLimbs, armButton } from '../../src/sim/limbs.js';
 import { createGrab, GRAB } from '../../src/sim/grab.js';
 import { addToys } from '../../src/sim/toys.js';
 import { createPower } from '../../src/sim/power.js';
 import { addTable, tableSpot } from '../../src/sim/tilt.js';
+import { addDropTower } from '../../src/sim/drop.js';
+import { addScale, scaleSpot } from '../../src/sim/scale.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { createBench } from '../../src/workshop/bench.js';
 import { addPart, removePart, addWire, mirrorPart, plugIn } from '../../src/workshop/edit.js';
@@ -30,7 +32,7 @@ import { steer } from '../../src/ui/drive.js';
 
 const HAND_SPIN = 0.5;                                     // the turn buttons' speed (src/scenes/testdrive.js)
 // a script's button and direction → the hold button a child presses (src/ui/drive.js)
-const KEYS = { forward: ['up', 'down'], turn: ['left', 'right'], arm: ['armUp', 'armDown'], claw: ['open', 'close'], tilt: ['tilt', 'tilt'] };
+const KEYS = { forward: ['up', 'down'], turn: ['left', 'right'], arm: ['armUp', 'armDown'], claw: ['open', 'close'], tilt: ['tilt', 'tilt'], drop: ['drop', 'drop'] };
 
 /**
  * Set a lesson up as the game does and begin it: { game, bench, session, lesson, said (Hannes's lines, in order),
@@ -71,11 +73,15 @@ export async function hallVisit(setup) {
   w.addStatics(LAYOUT.statics);
   const built = buildRobot(bench.robot, () => {});
   const watch = session.hall();
-  // the start pad – or, with the stopwatch out, its course's start, and its stand at the finish line; or the start of the
-  // place the lesson names (the bowling lane); or, with the tilt table out, on the table – as in the game
-  const start = watch?.tools.clock ? LAYOUT.finish.start : watch?.start ? LAYOUT[watch.start].start : LAYOUT.spawn;
-  const table = watch?.tools.table ? addTable(w, LAYOUT.table) : null;
-  const spawn = table ? tableSpot(built, LAYOUT.table)
+  // the start pad – or, with the stopwatch out, its course's start, and its stand at the finish line; or, with the drop
+  // tower out, in front of it; or the start of the place the lesson names (the bowling lane, the jump ramp); or, with
+  // the tilt table or the scale out, on it – as in the game
+  const tools = watch?.tools ?? {};
+  const start = tools.clock ? LAYOUT.finish.start : tools.drop ? LAYOUT.drop.start : watch?.start ? LAYOUT[watch.start].start : LAYOUT.spawn;
+  const table = tools.table ? addTable(w, LAYOUT.table) : null;
+  const tower = tools.drop ? addDropTower(w, LAYOUT.drop) : null;
+  const scale = tools.scale ? addScale(w, LAYOUT.scale) : null;
+  const spawn = table ? tableSpot(built, LAYOUT.table) : scale ? scaleSpot(built, LAYOUT.scale)
     : { pos: clearSpot(built, { ...start, pos: [start.pos[0], 0.05, start.pos[2]], area: LAYOUT.spawn.area }, LAYOUT.statics), yaw: start.yaw };
   const bot = addRobot(w, built, spawn);
   const limbs = createLimbs(bot, built, STEP);
@@ -88,13 +94,15 @@ export async function hallVisit(setup) {
   bot.power(power.gains);
   const on = n => (power.gains.get(n) ?? 0) > 0;
   const servos = limbs.joints.arm, servo = servos[Math.max(0, servos.findIndex(j => j.lifts))];
-  const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table });
-  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, tilt: 0 };
+  let planet = 'earth', landed = null;                    // the gravity switch (every visit begins on Earth); the drop tower's balls landed this step
+  const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
+    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed });
+  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, tilt: 0, drop: 0 };
   let tick = 0;
 
   /** One physics step with the buttons held as given (the test hall's step, src/scenes/testdrive.js). */
   function step(held = {}) {
-    const { forward, turn, arm, claw, tilt } = steer(held, allow.button, input);
+    const { forward, turn, arm, claw, tilt, drop } = steer(held, allow.button, input);
     const creep = grab.creep ? GRAB.creep : 1;
     const wheels = limbs.joints.wheel.some(j => on(j.n));
     if ((forward || turn) && wheels) bot.drive(forward * creep, turn * HAND_SPIN * creep, false); else bot.drive(0, 0, false);
@@ -103,13 +111,23 @@ export async function hallVisit(setup) {
     if (power.step(bot.work)) bot.power(power.gains);
     table?.step(tilt);
     w.step();
+    landed = tower?.step(!!drop) ?? null;
     bot.remember();
     grab.step();
     toys.step(++tick);
     watch?.see(look.read(tick));
   }
   return {
-    w, bot, limbs, grab, toys, staged, look, step, table,
+    w, bot, limbs, grab, toys, staged, look, step, table, tower, scale,
+    /** The world the gravity switch is on now. */
+    get planet() { return planet; },
+    /** A tap on a planet of the gravity switch (only while it is awake): the world pulls like it from the next step on. */
+    gravity(key) {
+      if (!allow.button('planets')) return false;
+      planet = key;
+      w.setGravity(PLANETS[key]);
+      return true;
+    },
     /** Hold the buttons in `held` for `seconds` (stops once the lesson is done). */
     run(seconds, held = {}) {
       for (let i = 0; i < seconds / STEP && !setup.done; i++) step(held);
@@ -119,6 +137,7 @@ export async function hallVisit(setup) {
       if (!allow.button('reset')) return false;
       grab.reset();
       table?.reset();
+      tower?.reset();
       bot.reset(spawn.pos, spawn.yaw);
       limbs.reset();
       toys.tidy(staged);
@@ -137,7 +156,8 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
  * Play a lesson's `solve` script (its band's own when it has one) – or another script – on a set-up lesson, going
  * where each step happens first (the hall for a hall step, out of it for a workshop step).
  * Steps: ['add', part, n, socket] · ['remove', n] · ['mirror', n] · ['undo'] · ['wire', from, to] · ['hall'] (he
- * presses Prófa: a new visit, when Prófa is awake) · ['hold', 'arm' | 'claw' | 'forward' | 'turn' | 'tilt', dir, s] ·
+ * presses Prófa: a new visit, when Prófa is awake) · ['hold', 'arm' | 'claw' | 'forward' | 'turn' | 'tilt' | 'drop', dir, s] ·
+ * ['planet', key] (a tap on the gravity switch) ·
  * ['lift'] (claw open, arm down, close, arm up) · ['push'] (S6: steer the crate onto the taped line) · ['drive',
  * forward, turn, s] · ['reset'] (start again). A workshop action the gate refuses leaves the robot as it was and is
  * noted in setup.refused. Returns the hall visit open at the end (or null).
@@ -170,6 +190,7 @@ export async function play(setup, script = setup.lesson.record.solve) {
     else if (what === 'undo') { if (!bench.undo()) setup.refused.push(what); }
     else if (!hall) setup.refused.push(what);            // a hall action in the workshop: there is no such button
     else if (what === 'reset') { if (!hall.reset()) setup.refused.push(what); }
+    else if (what === 'planet') { if (!hall.gravity(args[0])) setup.refused.push(what); }
     else if (what === 'hold') hall.run(args[2], held(args[0], args[1]));
     else if (what === 'drive') hall.run(args[2], { ...(args[0] && held('forward', args[0])), ...(args[1] && held('turn', args[1])) });
     else if (what === 'lift') {

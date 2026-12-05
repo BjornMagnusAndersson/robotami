@@ -20,6 +20,11 @@ import { allow, createAllow, fits, ALL, BUTTONS } from '../../src/learn/allow.js
 import { guessedRight, canGuess } from '../../src/learn/engine.js';
 import { createTape, createStopwatch, shownSeconds } from '../../src/sim/measure.js';
 import { createTiltMeter, notchOf, tableSpot, TILT, TOP } from '../../src/sim/tilt.js';
+import { addDropTower, dropShapes, DROP } from '../../src/sim/drop.js';
+import { addScale, scaleSpot, createWeigher } from '../../src/sim/scale.js';
+import { createJump } from '../../src/sim/jump.js';
+import { createWorld, PLANETS, STEP } from '../../src/sim/world.js';
+import { clearSpot } from '../../src/sim/robot.js';
 import { balanceOf } from '../../src/workshop/balance.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { freshState, upgrade } from '../../src/core/save.js';
@@ -40,7 +45,7 @@ const words = line => line.split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
 /** Every band a lesson is written for: [record, band]. */
 const BANDS = [...LESSONS.values()].flatMap(l => [l.band, ...Object.keys(l.levels ?? {}).map(Number)].map(b => [l, b]));
 // every hold button a child could press in the hall (src/ui/drive.js), and the gate name each belongs to
-const HOLDS = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn', tilt: 'tilt' };
+const HOLDS = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn', tilt: 'tilt', drop: 'drop' };
 
 test('every lesson record is sound: its steps (place, gate, check, line), guess, animation and every line it needs', () => {
   const ids = CHAPTERS.flatMap(c => c.lessons.map(l => l.id));
@@ -148,8 +153,8 @@ test('the gate with no lesson allows everything: free play is unchanged (300 ran
   }
   for (const name of BUTTONS) assert.ok(gate.button(name), name);
   assert.ok(gate.part('claw') && gate.socket(1, 'left') && gate.tap(3) && gate.wire(3, 4) && gate.port(4, 'in') && gate.unplug);
-  const held = { up: 1, down: 0, left: 1, right: 0, armUp: 0, armDown: 1, open: 1, close: 0, boost: 1, horn: 1, tilt: 1 };
-  assert.deepEqual(steer(held, gate.button, {}), { forward: 1, turn: 1, arm: -1, claw: 1, boost: 1, horn: 1, tilt: 1 }, 'every button counts');
+  const held = { up: 1, down: 0, left: 1, right: 0, armUp: 0, armDown: 1, open: 1, close: 0, boost: 1, horn: 1, tilt: 1, drop: 1 };
+  assert.deepEqual(steer(held, gate.button, {}), { forward: 1, turn: 1, arm: -1, claw: 1, boost: 1, horn: 1, tilt: 1, drop: 1 }, 'every button counts');
 });
 
 /**
@@ -179,6 +184,7 @@ function probe(s, where) {
   for (const w of robot.wires) refused(removeWire(robot, w.from, w.to), 'pulling a wire out');
   if (!a.buttons.includes('undo')) { assert.equal(bench.undo(), false, `${where}: undo`); assert.equal(bench.robot, robot); }
   for (const name of ['build', 'wires', 'paint', 'garage', 'course', 'back', 'dance', 'planets', 'garden', 'tidy', 'plugs', 'wish', 'gift', 'hannes', 'boost', 'horn']) {
+    if (a.buttons.includes(name)) continue;                 // (the gravity switch is awake where a step asks him to change worlds)
     assert.equal(allow.button(name), false, `${where}: ${name} sleeps`);
   }
   for (const [key, name] of Object.entries(HOLDS)) {
@@ -669,7 +675,7 @@ const tilting = (holds, gap = 0.6) => holds.flatMap((h, i) => [...(i ? [['drive'
 const HANDS = [[16], Array(40).fill(0.4), [3, 2, 1, 12], [7, 10]];
 
 test('chapter 3, Sterkur grunnur, comes after the bowling alley on the course map: its stations go on from 8, every lesson in it', () => {
-  assert.deepEqual(CHAPTERS.map(c => c.id), ['smidjan', 'stofan', 'keiluhollin', 'grunnur']);
+  assert.deepEqual(CHAPTERS.slice(0, 4).map(c => c.id), ['smidjan', 'stofan', 'keiluhollin', 'grunnur']);
   const base = CHAPTERS[3];
   assert.deepEqual(base.lessons.map(l => l.id), ['c3-tip', 'c3-legs', 'c3-low', 'c3-wide', 'c3-weird']);
   assert.equal(base.first, CHAPTERS[2].first + CHAPTERS[2].lessons.length, 'its first station is number 8, after the bowling alley\'s 4–7');
@@ -825,4 +831,231 @@ test('chapter 3, weird works too: Hannes\'s weird robot – a wheel on its head,
   }
   const built = buildRobot(EXAMPLES.weird(), () => {});
   assert.ok(['mover-wheel', 'claw', 'horn'].every(id => built.parts.filter(p => p.def.id === id).length >= 1) && built.parts.filter(p => p.def.id === 'claw').length === 2);
+});
+
+/* ---- chapter 7, Tunglið og Mars ---- */
+
+/** A hall visit of lesson `id` with everything awake (for the props on their own): the lesson's tools out, as in the game. */
+async function freeVisit(id, robot = null) {
+  const s = setUp(L(id));
+  allow.set(null);
+  if (robot) s.bench.lend(robot);
+  return { s, h: await hallVisit(s) };
+}
+
+/** Run hall visit h for `seconds` with buttons `held`, feeding watch(look) after every step (stops when it says true). */
+function watchRun(h, seconds, held, watch) {
+  for (let i = 0; i < seconds / STEP; i++) { h.step(typeof held === 'function' ? held(i) : held); if (watch(h.look.look)) return true; }
+  return false;
+}
+
+/** Hannes's weird robot with two Lóð at the back of its body (the steady lesson's fix). */
+const weirdWeighted = () => {
+  const d = EXAMPLES.weird();
+  d.parts.push({ n: 20, part: 'ballast', on: [1, 'top-back-left'], turn: 0 }, { n: 21, part: 'ballast', on: [1, 'top-back-right'], turn: 0 });
+  return d;
+};
+
+test('chapter 7, Tunglið og Mars, comes after the strong base on the course map: stations from 13, every lesson at band 1, its props stay in the kit', () => {
+  const moon = CHAPTERS.find(c => c.id === 'tunglid'), base = CHAPTERS.find(c => c.id === 'grunnur');
+  assert.equal(CHAPTERS.indexOf(moon), CHAPTERS.indexOf(base) + 1);
+  assert.deepEqual(moon.lessons.map(l => l.id), ['c7-drop', 'c7-worlds', 'c7-scale', 'c7-jump', 'c7-steady']);
+  assert.equal(moon.first, base.first + base.lessons.length, 'its first station is number 13');
+  assert.ok(moon.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'tunglid' && l.band === 1));
+  assert.equal(T.lessons.chapters.tunglid.name, 'Tunglið og Mars');
+  const s = setUp(L('c7-drop'));
+  assert.ok(s.session.plan('c7-drop').stage.tools.drop && s.session.plan('c7-scale').stage.tools.scale && s.session.plan('c7-jump').stage.tools.jump);
+  s.session.stop();
+});
+
+test('chapter 7, the drop tower and the scale stand clear: nothing fixed or loose in their way, of each other, of the tilt table; the robot starts clear', () => {
+  /** The floor box { x: [from, to], z: [from, to] } of a static shape. */
+  const boxOf = ({ size: [w, , d], pos: [x, , z] }) => ({ x: [x - w / 2, x + w / 2], z: [z - d / 2, z + d / 2] });
+  /** True when two floor boxes overlap (with a margin m). */
+  const meet = (a, b, m = 0) => a.x[0] - m < b.x[1] && a.x[1] + m > b.x[0] && a.z[0] - m < b.z[1] && a.z[1] + m > b.z[0];
+  const { at: [sx, sz], size: [sw, sd], dial: [dx, dz] } = LAYOUT.scale;
+  const tower = boxOf(dropShapes(LAYOUT.drop)[0]), scale = { x: [Math.min(sx - sw / 2, dx - 0.6), sx + sw / 2], z: [Math.min(sz - sd / 2, dz - 0.9), sz + sd / 2] };
+  const { hinge: [hx, hz], width, depth } = LAYOUT.table, table = { x: [hx - width, hx + 1], z: [hz - depth / 2, hz + depth / 2] };
+  const fixed = LAYOUT.statics.filter(b => b.pos[1] - b.size[1] / 2 > -0.5).map(boxOf);   // (not the floor)
+  for (const [name, b] of [['tower', tower], ['scale', scale]]) {
+    for (const f of fixed) assert.ok(!meet(b, f), `${name} meets a fixed shape at ${f.x}, ${f.z}`);
+    for (const t of LAYOUT.toys) assert.ok(!meet(b, { x: [t.pos[0], t.pos[0]], z: [t.pos[2], t.pos[2]] }, 1.6), `${name}: a ${t.kind} at (${t.pos[0]}, ${t.pos[2]}) is in the way`);
+    assert.ok(!meet(b, table), `${name} meets the tilt table`);
+    const pad = LAYOUT.pad, square = { x: [pad.centre[0] - pad.half, pad.centre[0] + pad.half], z: [pad.centre[1] - pad.half, pad.centre[1] + pad.half] };
+    assert.ok(!meet(b, square, 0.5), `${name} is on the start pad`);
+  }
+  assert.ok(!meet(tower, scale, 2), 'the tower and the scale are apart');
+  for (const make of [starterRobot, EXAMPLES.weird, EXAMPLES.tower]) {
+    const built = buildRobot(make(), () => {});
+    // in front of the tower: nothing in the way, so the robot starts right there
+    const at = LAYOUT.drop.start, spot = clearSpot(built, { ...at, pos: [at.pos[0], 0.05, at.pos[2]], area: LAYOUT.spawn.area }, [...LAYOUT.statics, ...dropShapes(LAYOUT.drop)]);
+    assert.ok(Math.hypot(spot[0] - at.pos[0], spot[2] - at.pos[2]) < 0.01, `${make.name} starts in front of the tower`);
+    // on the scale: its middle over the plate's
+    const on = scaleSpot(built, LAYOUT.scale);
+    assert.ok(Math.abs(on.pos[0] - sx) < sw / 2 && Math.abs(on.pos[2] - sz) < sd / 2 && on.pos[1] > LAYOUT.scale.high, `${make.name} stands on the scale`);
+  }
+});
+
+test('chapter 7, the drop tower on its own: heavy and light land on the same step on every world – Earth fastest, the Moon slowest; a press while it works is nothing', async () => {
+  const times = {};
+  for (const planet of ['earth', 'mars', 'moon']) {
+    const w = await createWorld();
+    w.addStatics(LAYOUT.statics);
+    w.setGravity(PLANETS[planet]);
+    const tower = addDropTower(w, LAYOUT.drop);
+    let landed = null, bounce = [0, 0], t = 0;
+    for (; t < 600 && !landed; t++) { w.step(); landed = tower.step(t < 5 || (t > 60 && t < 70)); }   // a press, and another while it lifts
+    assert.ok(landed, `${planet}: both landed`);
+    assert.equal(landed.heavy, landed.light, `${planet}: heavy and light land on the same step`);
+    assert.equal(tower.phase, 'landed');
+    for (let i = 0; i < 60; i++) { w.step(); tower.step(false); tower.balls.forEach((b, k) => { bounce[k] = Math.max(bounce[k], b.translation().y); }); }
+    assert.ok(bounce[1] > bounce[0], `${planet}: the light foam ball bounces higher (${bounce.map(b => b.toFixed(2))})`);
+    times[planet] = landed.heavy;
+    tower.reset();
+    assert.ok(tower.phase === 'ready' && tower.balls.every(b => Math.abs(b.translation().y - (LAYOUT.drop.base[1] + DROP.r)) < 1e-3), 'reset: the balls back on the pad');
+    tower.remove();
+    w.dispose();
+  }
+  console.log(`  the balls fell in ${Object.entries(times).map(([k, n]) => `${k} ${n} steps (${(n * STEP).toFixed(2)} s)`).join(', ')}`);
+  // free fall from 20 units: √(2h/g) – 0.64 s, 1.04 s, 1.57 s (counted to the step the ball touches the pad)
+  for (const [planet, steps] of Object.entries(times)) assert.ok(Math.abs(steps * STEP - Math.sqrt(2 * DROP.high / PLANETS[planet])) < 0.05, `${planet}: ${steps} steps`);
+  assert.ok(times.earth < times.mars && times.mars < times.moon);
+});
+
+test('chapter 7, the scale on its own: the starter reads about 67 on Earth, a sixth of that on the Moon, three eighths on Mars; the reading stands while it sleeps; an empty plate reads nothing', async () => {
+  const { h } = await freeVisit('c7-scale', starterRobot());
+  const read = {};
+  for (const planet of ['earth', 'moon', 'mars']) {
+    if (planet !== 'earth') h.gravity(planet);
+    const weigher = createWeigher();
+    assert.ok(watchRun(h, 3, {}, look => weigher.see(look) === 'steady'), `${planet}: it settles`);
+    watchRun(h, 2, {}, look => { weigher.see(look); return false; });
+    assert.ok(weigher.steady, `${planet}: it stays settled (the robot asleep on it)`);
+    read[planet] = weigher.reading;
+  }
+  console.log(`  the starter weighs ${Object.entries(read).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`);
+  assert.ok(Math.abs(read.earth - 67) < 3, 'Earth: about 67 (its mass, 6.7, × 10)');
+  assert.ok(Math.abs(read.moon / read.earth - PLANETS.moon / PLANETS.earth) < 0.02 && Math.round(read.moon) === 11, 'the Moon: about a sixth');
+  assert.ok(Math.abs(read.mars / read.earth - PLANETS.mars / PLANETS.earth) < 0.02 && Math.round(read.mars) === 25, 'Mars: about three eighths');
+  h.leave();
+  const w = await createWorld();
+  w.addStatics(LAYOUT.statics);
+  const plate = addScale(w, LAYOUT.scale);
+  w.step();
+  assert.equal(plate.read(), null, 'nothing on it: nothing awake touches it');
+  plate.remove();
+  w.dispose();
+});
+
+test('chapter 7, the jump watch on its own: off the jump ramp the starter lands about 1 square past the lip on Earth and 3 on the Moon; a hop off the hill isn\'t measured', async () => {
+  const flown = {};
+  for (const planet of ['earth', 'moon']) {
+    const { h } = await freeVisit('c7-jump');
+    h.gravity(planet);
+    const jump = createJump(LAYOUT.kicker.lip);
+    let air = 0;
+    assert.ok(watchRun(h, 9, { up: 1 }, look => { const e = jump.see(look); if (e === 'land') air = jump.steps; return e === 'done'; }), `${planet}: it jumped and landed`);
+    flown[planet] = { squares: jump.squares, units: jump.units, air };
+    assert.ok(jump.to.z < LAYOUT.kicker.lip.z && jump.from.z === LAYOUT.kicker.lip.z, 'measured from the lip to the nose');
+    h.leave();
+  }
+  console.log(`  past the lip: ${Object.entries(flown).map(([k, f]) => `${k} ${f.units.toFixed(1)} units (${f.squares} squares) after ${f.air} steps in the air`).join(', ')}`);
+  assert.equal(flown.earth.squares, 1);
+  assert.equal(flown.moon.squares, 3);
+  assert.ok(flown.moon.air > 3 * flown.earth.air, 'on the Moon it is in the air more than three times as long');
+  // a jump that didn't leave from the ramp's lip is not counted
+  const jump = createJump(LAYOUT.kicker.lip), look = /** @type {any} */ ({ air: 0, x: 0, z: 10, fx: 0, fz: 8, up: 1 });
+  const seen = [];
+  for (let i = 0; i < 120; i++) { look.air = i > 10 && i < 60 ? 1 : 0; seen.push(jump.see(look)); }
+  assert.ok(seen.every(e => e === ''), 'a hop off the hill: nothing');
+});
+
+test('chapter 7, which lands first: a press drops both balls – they land together, whatever he guessed; a long press or two presses make one drop', async () => {
+  for (const [guess, script] of [['heavy', [['hold', 'drop', 1, 0.2], ['drive', 0, 0, 4]]], ['together', [['hold', 'drop', 1, 3], ['drive', 0, 0, 2]]], ['light', [['hold', 'drop', 1, 0.1], ['drive', 0, 0, 0.5], ['hold', 'drop', 1, 0.1], ['drive', 0, 0, 4]]]]) {
+    const run = await played('c7-drop', script, { guess });
+    assert.ok(run.done && run.done.result === 'together', `guessed ${guess}: done, they landed together`);
+    assert.equal(run.lesson.guessed, guess === 'together');
+  }
+  const s = setUp(L('c7-drop'));
+  await play(s, [['drive', 0, 0, 3]]);
+  assert.ok(!s.done, 'no press: nothing falls');
+  assert.deepEqual(s.refused, [], 'waiting is no wrong move');
+  await play(s, [['reset'], ['planet', 'moon']]);
+  assert.deepEqual(s.refused, ['reset', 'planet'], 'start again and the planets sleep in this lesson');
+  s.hall.leave();
+});
+
+test('chapter 7, falling on the Moon: three drops on Earth, the Moon and Mars – the Moon\'s fall is the longest; a wrong planet first just waits for the right one', async () => {
+  const s = setUp(L('c7-worlds'), { guess: 'mars' });
+  await play(s, [['hold', 'drop', 1, 0.3], ['drive', 0, 0, 4], ['planet', 'mars'], ['drive', 0, 0, 1]]);
+  assert.equal(s.lesson.step.say, 'moon', 'tapped Mars when asked for the Moon: the step still waits');
+  await play(s, [['planet', 'moon'], ['hold', 'drop', 1, 0.3], ['drive', 0, 0, 5], ['planet', 'mars'], ['hold', 'drop', 1, 2], ['drive', 0, 0, 3]]);
+  s.hall?.leave();
+  assert.ok(s.done, 'done');
+  const [earth, moon, mars] = s.lesson.tally;
+  console.log(`  falls in tenths of a second: Earth ${earth}, the Moon ${moon}, Mars ${mars}`);
+  assert.ok(earth < mars && mars < moon && moon >= 2 * earth, 'the Moon\'s is the longest, more than twice the Earth\'s');
+  assert.ok(s.done.result === 'moon' && !s.lesson.guessed, 'he guessed Mars: a surprise');
+});
+
+test('chapter 7, the scale: his robot weighs less on the Moon and Mars – a weird robot too; a wrong planet first just waits', async () => {
+  for (const his of [starterRobot(), EXAMPLES.weird(), EXAMPLES.tower()]) {
+    const s = setUp(L('c7-scale'), { his, guess: 'heavier' });
+    await play(s, [['drive', 0, 0, 2], ['planet', 'mars'], ['drive', 0, 0, 2]]);
+    assert.equal(s.lesson.step?.say, 'moon', 'Mars when asked for the Moon: the step still waits');
+    await play(s, [['planet', 'moon'], ['drive', 0, 0, 2.5], ['planet', 'mars'], ['drive', 0, 0, 2.5]]);
+    s.hall?.leave();
+    assert.ok(s.done && s.done.result === 'lighter' && !s.lesson.guessed, `${his.id}: done – lighter; he guessed heavier`);
+  }
+});
+
+test('chapter 7, Moon jump: the starter lands about 1 square past the lip on Earth and 3 on the Moon; a stop before the lip doesn\'t count – start again does', async () => {
+  const s = setUp(L('c7-jump'), { guess: 'moon' });
+  await play(s, [['drive', 1, 0, 0.8], ['drive', 0, 0, 3]]);
+  assert.equal(s.lesson.index, 0, 'let go before the ramp: no jump yet');
+  await play(s, [['reset'], ['drive', 0, 0, 0.6], ['drive', 1, 0, 7], ['reset'], ['planet', 'moon'], ['drive', 1, 0, 0.8], ['drive', 0, 0, 0.4], ['drive', 1, 0, 7]]);
+  s.hall?.leave();
+  assert.ok(s.done, 'done');
+  assert.deepEqual(s.lesson.tally, [1, 3], 'squares past the lip: Earth 1, the Moon 3');
+  assert.ok(s.done.result === 'moon' && s.lesson.guessed);
+});
+
+test('chapter 7, a steady landing: the weird robot mostly goes over landing a Moon jump; with two Lóð at its back it always lands on its wheels – and climbs the ramp slower', async () => {
+  /** How a child drives at the ramp: waits `wait` seconds, then holds on – or lets go once it has landed (lets). */
+  const tries = [0, 0.2, 0.45, 0.7, 1, 1.3].flatMap(wait => [[wait, false], [wait, true]]);
+  const outcome = { plain: [], weighted: [] }, lip = { plain: 0, weighted: 0 };
+  for (const [name, make] of [['plain', EXAMPLES.weird], ['weighted', weirdWeighted]]) {
+    for (const [wait, lets] of tries) {
+      const { h } = await freeVisit('c7-steady', make());
+      h.gravity('moon');
+      const jump = createJump(LAYOUT.kicker.lip);
+      let landed = false, at = 0;
+      watchRun(h, 11, i => (i * STEP < wait || (lets && landed) ? {} : { up: 1 }), look => {
+        at ||= look.z < LAYOUT.kicker.lip.z ? look.tick : 0;
+        const e = jump.see(look);
+        landed ||= e === 'land';
+        return e === 'done';
+      });
+      outcome[name].push(jump.state === 'ground' && landed ? (jump.upright ? 'w' : 'o') : '-');
+      lip[name] += (at * STEP - wait) / tries.length;
+      h.leave();
+    }
+  }
+  console.log(`  Moon landings (w on its wheels, o over): plain ${outcome.plain.join('')}, with two Lóð ${outcome.weighted.join('')}; over the lip after ${lip.plain.toFixed(2)} s / ${lip.weighted.toFixed(2)} s`);
+  assert.ok(outcome.plain.filter(o => o === 'o').length >= tries.length / 2, 'the weird robot goes over in at least half the tries');
+  assert.ok(outcome.weighted.every(o => o === 'w'), 'with the Lóð it lands on its wheels every time');
+  assert.ok(lip.weighted > lip.plain + 0.3, 'heavier: slower up the ramp');
+  // the lesson: the first jump's landing is what happened; the weighted jump must land on its wheels
+  const s = setUp(L('c7-steady'), { guess: 'wheels' });
+  await play(s);
+  s.hall?.leave();
+  assert.ok(s.done && ['wheels', 'flip'].includes(s.done.result), `done; the first landing: ${s.done?.result}`);
+  // a tip on the weighted try spoils it (Hannes says so once) and start again goes back to the Moon step
+  const spoilt = makeCheck({ check: 'jumped', upright: true }), look = /** @type {any} */ ({ air: 0, x: 21, z: 4, fx: 21, fz: 2, up: 1, tick: 0 });
+  for (let i = 0; i < 400; i++) {                         // off the lip, in the air for 40 steps, down 5 units on, then over
+    look.air = i > 20 && i < 60 ? 1 : 0;
+    look.z = i < 60 ? -1 : -6; look.fz = look.z - 2; look.up = i > 70 ? 0 : 1;
+    spoilt.see(look);
+  }
+  assert.ok(spoilt.spoilt && !spoilt.done, 'landed on its side: spoilt, not done');
 });

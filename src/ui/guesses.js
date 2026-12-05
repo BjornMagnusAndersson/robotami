@@ -7,7 +7,10 @@
    - A named choice has its own drawing (PICTURES: an arm straight out
      or on the side; a robot standing or tipped over; tries that knock
      the same each time or not; a car on two wheels standing or on its
-     nose; weights up high or down low; a narrow car or a wide one).
+     nose; weights up high or down low; a narrow car or a wide one; a
+     heavy and a light ball falling; the three worlds; a robot on a
+     scale getting heavier or lighter; a car landing on its wheels or
+     on its side).
    - A numbered choice ('n3') – or a flag's guess ('f7': that many
      squares from the robot to the flag) – shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
@@ -15,12 +18,19 @@
      the two lie side by side like picture bars (LEARNING P3: robot
      first, then pictures, the number last and small).
    --------------------------------------------------------------- */
+import { ICONS } from './icons.js';
 
 const SERVO = '<rect x="30" y="38" width="40" height="30" rx="6"/><ellipse cx="50" cy="38" rx="14" ry="4"/><circle class="gold" cx="70" cy="53" r="5"/>';
 const CAR = '<rect x="14" y="44" width="40" height="16" rx="5"/><circle class="f" cx="22" cy="64" r="6"/><circle class="f" cx="46" cy="64" r="6"/><rect x="24" y="30" width="20" height="14" rx="4"/>';
 // chapter 3's cars: on one axle, seen from the side (its two wheels one behind the other); the tower car seen from the front
 const AXLE = '<rect x="26" y="40" width="48" height="14" rx="5"/><rect x="34" y="26" width="18" height="14" rx="4"/><circle class="f" cx="50" cy="60" r="8"/>';
 const FRONT = '<rect x="36" y="42" width="28" height="12" rx="4"/><rect x="40" y="30" width="20" height="12" rx="4"/>';
+// chapter 7's: the heavy ball (filled) and the light one (a gold outline) over a floor, at heights (cy) each
+const BALLS = (heavy, light) => `<path d="M4 71h92"/><circle class="f" cx="32" cy="${heavy}" r="9"/><circle class="gold" cx="68" cy="${light}" r="9"/>`;
+// a world as on the gravity switch (its 48 × 48 icon, larger, in the middle)
+const WORLD = key => `<g transform="translate(22 12) scale(1.18)">${ICONS[key]}</g>`;
+// a robot on the scale's platform, an arrow beside it (down: heavier, up: lighter)
+const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" height="7" rx="2"/><rect x="28" y="38" width="30" height="24" rx="5"/><path class="gold thick" d="${arrow}"/>`;
 
 /**
  * The named choices: out – a servo with its arm straight out of the top ring; side – the arm on the ring on its side;
@@ -42,6 +52,16 @@ const PICTURES = {
   low: `${FRONT}<rect class="gold f" x="38" y="54" width="24" height="10" rx="3"/><circle class="f" cx="30" cy="62" r="8"/><circle class="f" cx="70" cy="62" r="8"/><path d="M4 71h92"/>`,
   narrow: `${FRONT}<rect x="46" y="12" width="8" height="18"/><rect x="38" y="4" width="24" height="10" rx="3"/><circle class="gold f" cx="34" cy="62" r="8"/><circle class="gold f" cx="66" cy="62" r="8"/><path d="M4 71h92"/>`,
   wide: `${FRONT}<rect x="46" y="12" width="8" height="18"/><rect x="38" y="4" width="24" height="10" rx="3"/><path d="M36 50H14M64 50h22"/><circle class="gold f" cx="12" cy="62" r="8"/><circle class="gold f" cx="88" cy="62" r="8"/><path d="M4 71h92"/>`,
+  heavy: `${BALLS(60, 24)}<path class="dash" d="M32 14v34"/>`,
+  light: `${BALLS(24, 60)}<path class="dash" d="M68 14v34"/>`,
+  together: `${BALLS(60, 60)}<path class="gold dash" d="M14 46h72"/>`,
+  earth: WORLD('earth'),
+  moon: WORLD('moon'),
+  mars: WORLD('mars'),
+  heavier: SCALE('M82 16v36M74 44l8 8 8-8'),
+  lighter: SCALE('M82 52V16M74 24l8-8 8 8'),
+  wheels: `${CAR}<path d="M4 71h92"/><path class="gold" d="M10 24q10-14 24-6M60 24q10-8 22 0"/>`,
+  flip: `<g transform="rotate(90 40 52)">${CAR}</g><path d="M4 71h92"/><path class="gold" d="M70 30q10 6 6 18M80 22q14 10 8 28"/>`,
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
 };
 

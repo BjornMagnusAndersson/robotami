@@ -182,6 +182,25 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-weird .w-go { animation: w-go 4s ease-in-out infinite; }
 .w-weird .w-p1 { animation-delay: .3s; } .w-weird .w-p2 { animation-delay: .6s; }
 @keyframes w-go { 0%, 10% { transform: translateX(0); } 60%, 90% { transform: translateX(56px); } 100% { transform: translateX(0); } }
+/* the Moon and Mars's drawings (chapter 7) */
+.w-galileo .w-ball { animation: w-plunge 2.8s cubic-bezier(.5, 0, 1, .5) infinite; }
+@keyframes w-plunge { 0%, 15% { transform: translateY(0); } 50%, 85% { transform: translateY(83px); } 100% { transform: translateY(0); } }
+.w-worlds .w-ball { animation: w-onto 3.6s cubic-bezier(.5, 0, 1, .5) infinite; }
+.w-worlds .w-p1 { animation-name: w-onto-slow; } .w-worlds .w-p2 { animation-name: w-onto-mid; }
+@keyframes w-onto { 0%, 10% { transform: translateY(0); } 30%, 90% { transform: translateY(64px); } 100% { transform: translateY(0); } }
+@keyframes w-onto-mid { 0%, 10% { transform: translateY(0); } 48%, 90% { transform: translateY(64px); } 100% { transform: translateY(0); } }
+@keyframes w-onto-slow { 0%, 10% { transform: translateY(0); } 75%, 90% { transform: translateY(64px); } 100% { transform: translateY(0); } }
+.w-scale .w-pull { transform-origin: 64px 100px; animation: w-shrink 4s ease-in-out infinite; }
+@keyframes w-shrink { 0%, 20% { transform: scaleY(1); } 50%, 85% { transform: scaleY(.2); } 100% { transform: scaleY(1); } }
+.w-scale .w-needle { transform-origin: 152px 54px; animation: w-swing-down 4s ease-in-out infinite; }
+@keyframes w-swing-down { 0%, 20% { transform: rotate(50deg); } 50%, 85% { transform: rotate(-60deg); } 100% { transform: rotate(50deg); } }
+.w-arcs .w-fly { stroke-dasharray: 260; stroke-dashoffset: 260; animation: w-draw 4s ease-out infinite; }
+.w-arcs .w-p1 { animation-delay: .8s; }
+@keyframes w-draw { 0%, 5% { stroke-dashoffset: 260; } 45%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 260; } }
+.w-steady .w-flip { transform-origin: 46px 44px; animation: w-flip 4s ease-in infinite; }
+@keyframes w-flip { 0%, 10% { transform: translateY(0) rotate(0); } 50% { transform: translateY(40px) rotate(120deg); } 60%, 90% { transform: translateY(46px) rotate(180deg); } 100% { transform: translateY(0) rotate(0); } }
+.w-steady .w-land { animation: w-land 4s ease-in infinite; }
+@keyframes w-land { 0%, 10% { transform: translateY(0); } 50%, 90% { transform: translateY(49px); } 100% { transform: translateY(0); } }
 
 /* The notebook (ui/notebook.js): over the map, the same size; its pages in a grid of cards */
 #notebook {

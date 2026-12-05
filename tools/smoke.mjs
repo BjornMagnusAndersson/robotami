@@ -2141,6 +2141,30 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c3-tip"].done').count() === 1, 'one Flott: back on the map, the tower ticked');
+  const galileo = T.lessons['c7-drop'];
+  ok(await page.locator('#course [data-lesson="c7-drop"] span').textContent() === '13' && !!galileo,
+    'the Moon and Mars are on the map after the strong base: its first station is number 13');
+  await page.click('#course [data-lesson="c7-drop"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'the drop tower: the guess card asks first – the heavy ball, the light one or together');
+  await page.click('#lessonGuess [data-choice="heavy"]');
+  ok(await leads(galileo.steps.drop) && await page.locator('#drive [data-hold="drop"]').isVisible() && !await asleep('#drive [data-hold="drop"]')
+    && await asleep('#drive [data-hold="up"]') && await asleep('#gravity') && await page.locator('#measure .m-drop:not([hidden])').count() === 1,
+    `then only the drop button is awake (the arrows and the planets sleep), the fall bars show, and Hannes leads: "${galileo.steps.drop}"`);
+  const fallsBox = await page.locator('#measure .m-drop').boundingBox();
+  ok(!!fallsBox && fallsBox.height <= 100 && fallsBox.y > page.viewportSize().height / 2, `the fall bars are small and down out of the way (${JSON.stringify(fallsBox)})`);
+  await hold(page, 'drop', 300);
+  const fell = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c7-drop')))?.pages?.find(p => p.l === 'c7-drop');
+  ok(!!fell && fell.g === 'heavy' && fell.r === 'together' && await leads(galileo.done)
+    && await page.locator('#measure .m-falls [data-world="earth"]:not(.none)').count() === 1,
+    `one press: the carriage lifts both balls and lets go – they land together ("${fell?.r}" on the notebook page, Earth's fall bar), and Hannes says so`);
+  const dropDone = await doneCard();
+  ok(dropDone.every(Boolean) && await page.locator('#lessonWhy .nb-page').isVisible() && await page.locator('#lessonWhy .w-galileo').isVisible(),
+    `its card opens by itself: the two balls falling side by side and his page (${dropDone})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c7-drop"].done').count() === 1, 'one Flott: back on the map, the drop ticked');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');
@@ -2154,6 +2178,11 @@ try {
   ok(Number(await page.locator('#measure .m-tilt b').textContent()) >= 2, 'held, the table tilts');
   await page.click('#measure [data-tool="table"]');
   ok(await page.locator('#drive [data-hold="tilt"]').isHidden() && await page.locator('#measure .m-tilt').isHidden(), 'a tap puts it away again');
+  await page.click('#measure [data-tool="drop"]');
+  ok(await page.locator('#measure [data-tool="drop"][aria-pressed="true"]').count() === 1 && await page.locator('#drive [data-hold="drop"]').isVisible()
+    && await page.locator('#measure .m-drop:not([hidden])').count() === 1, 'the drop tower stays too: a tap puts it out – its button and its fall bars');
+  await page.click('#measure [data-tool="drop"]');
+  ok(await page.locator('#drive [data-hold="drop"]').isHidden() && await page.locator('#measure .m-drop').isHidden(), 'a tap puts it away again');
   await page.click('#measure [data-tool="clock"]');
   ok(await page.locator('#measure [data-tool="clock"][aria-pressed="true"]').count() === 1 && await page.locator('#measure .m-clock:not([hidden])').count() === 1,
     'a tap puts the stopwatch out');
