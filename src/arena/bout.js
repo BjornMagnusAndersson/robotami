@@ -31,7 +31,8 @@
    The log: everything that happens, in order, as { tick (the fight's
    step), robot (0 his, 1 the other), kind, … } – the tactics the
    brains pick ('tactic', 'reflex', 'done'), their tells and moves
-   ('tell', 'act'), tool hits ('tool'), the effects starting and
+   ('tell', 'act'), tool hits ('tool': which tool n hit which part
+   `on` of the other robot, how hard), the effects starting and
    ending ('fx'), honks ('horn'), the end ('won'). bout.events is just
    this step's: the picture draws them (src/scenes/fight.js).
    Deterministic: a fresh world for every bout, the robots put in the
@@ -273,7 +274,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
         const id = `${victim.robot}:${victim.key}`, blow = blows.get(id);
         if (!blow || force > blow.force) blows.set(id, { ...victim, force, kind, h1, h2 });
       }
-      if (!strongest || force > strongest.force) strongest = { force, h1, h2, tool: ka ?? kb, by: ka ? a.robot : kb ? b.robot : -1, n: ka ? a.n : b.n };
+      if (!strongest || force > strongest.force) strongest = { force, h1, h2, tool: ka ?? kb, by: ka ? a.robot : kb ? b.robot : -1, n: ka ? a.n : b.n, on: ka ? b.n : a.n };
     });
     sights[0].touch = sights[1].touch = !!strongest;
     if (fightTick >= 0 && !result) {
@@ -283,7 +284,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     if (strongest.tool && strongest.force >= BOUT.scrapeForce && state.tick - state.lastTool[strongest.by] >= BOUT.toolGap) {
       state.lastTool[strongest.by] = state.tick;
       sights[strongest.by].hitAt = fightTick;
-      note(strongest.by, { kind: 'tool', tool: strongest.tool, n: strongest.n, force: Math.round(strongest.force) });
+      note(strongest.by, { kind: 'tool', tool: strongest.tool, n: strongest.n, on: strongest.on, force: Math.round(strongest.force) });
     }
     const hard = strongest.force >= BOUT.hitForce && state.tick - state.lastHit >= BOUT.hitGap;
     if (!hard && (strongest.force < BOUT.scrapeForce || state.tick - state.lastScrape < BOUT.scrapeGap)) return hits;

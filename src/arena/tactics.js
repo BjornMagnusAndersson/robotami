@@ -52,9 +52,9 @@ const FLIP = { lower: 14, rearm: 60, shots: 3, give: 420 };
 // a spinner pass: aim `side` units beside it; after a hit back off for `away` steps – only with `room` units behind it
 // and the other robot not coming on (else it keeps pressing, the rotor on it); done after `passes`, gives up after `give`
 const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
-// a dash: from `near` to `far` units apart (middle to middle: touching is ≈ 5.5) and not while it comes on fast, it lines
-// up this straight (cosine), backs up for `rev` steps and rams for at most `ram`
-const DASH = { near: 7, far: 13, calm: 3, rev: 12, ram: 45, face: 0.97 };
+// a dash: from `near` to `far` units apart (middle to middle: touching is ≈ 5.5) it lines up this straight (cosine),
+// backs up for `rev` steps and rams for at most `ram`
+const DASH = { near: 7, far: 20, rev: 12, ram: 45, face: 0.97 };
 
 /**
  * Drive towards the point (x, z) at `throttle` (0–1): turn to face it, and drive only while facing it roughly.
@@ -275,7 +275,7 @@ export const TACTICS = [
   },
   {
     id: 'dash', family: 'hit', needs: (mine) => drives(mine) && mine.jets.push > 0.5,
-    score: ({ c, me }) => (me.tank > 0.95 && !me.touch ? ramp(c.dist, DASH.near - 1, DASH.near + 1) * ramp(c.dist, DASH.far + 2, DASH.far - 1) * ramp(c.closing, DASH.calm + 2, DASH.calm) * 1.3 : 0),
+    score: ({ c, me, plan, running }) => ((me.tank > 0.95 || (running === 'dash' && plan.busy)) && !me.touch ? ramp(c.dist, DASH.near - 1, DASH.near + 1) * ramp(c.dist, DASH.far + 2, DASH.far - 1) * 1.3 : 0),
     /** Face it; back up a little (the tell), then boost and ram until it hits or the air runs out. */
     act(m) {
       const { me, plan, tick, order } = m, at = ahead(m);
@@ -299,7 +299,7 @@ export const TACTICS = [
 /**
  * What a tactic sees and writes while it thinks and acts (src/arena/brain.js makes it): me = its own robot now, foe =
  * the other robot as it remembers it (a little old), c = the moment's numbers (distance, who faces whom, edges, how
- * fast it comes), tick, mine/theirs = the two fight sheets, plan = the running tactic's own notes (new for every
+ * fast it comes), tick, mine/theirs = the two fight sheets, running = the tactic running now, plan = its own notes (new for every
  * tactic; plan.busy = it is in the middle of a move – the claw open, the plate down: it holds on to it), side (±1,
  * picked when the tactic starts), aimX/aimZ (where its aim wanders), sideUntil (after a stalemate it
  * would rather come from the side until this step), order = the buttons it presses,
@@ -308,7 +308,7 @@ export const TACTICS = [
  * @typedef {{
  *   me: import('./brain.js').Sight, foe: import('./brain.js').Picture,
  *   c: { dist: number, closing: number, faces: number, myFace: number, myEdge: number, foeEdge: number },
- *   tick: number, mine: import('./read.js').Sheet, theirs: import('./read.js').Sheet, plan: Record<string, any>,
+ *   tick: number, mine: import('./read.js').Sheet, theirs: import('./read.js').Sheet, running: string, plan: Record<string, any>,
  *   side: number, aimX: number, aimZ: number, sideUntil: number, order: import('./brain.js').Order,
  *   tool: (kind: string) => (import('./brain.js').Sight['tools'][number] | undefined),
  *   note: (event: Record<string, any>) => void, done: '' | 'ok' | 'miss'

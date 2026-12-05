@@ -132,16 +132,16 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   /** @type {import('./tactics.js').Mind} */
   const m = {
     me: null, foe: pictures[0], c: { dist: 0, closing: 0, faces: 0, myFace: 0, myEdge: 0, foeEdge: 0 }, tick: 0,
-    mine, theirs, plan: {}, side: 1, aimX: 0, aimZ: 0, sideUntil: -1, order, note, done: '',
+    mine, theirs, running: 'centre', plan: {}, side: 1, aimX: 0, aimZ: 0, sideUntil: -1, order, note, done: '',
     tool: kind => m.me.tools.find(t => t.kind === kind),
   };
-  let tactic = 'centre', since = -Infinity, reflex = '';
+  let tactic = m.running, since = -Infinity, reflex = '';
   let slowFor = 0, backUntil = -1, stall = 0, stallEdge = 0;
   const tired = new Map();                           // tactic id → the step until which it is liked less
 
   /** The tactic becomes `id` (at step tick): a fresh plan and side, and the log hears of it. */
   function start(id, tick) {
-    tactic = id; since = tick; m.plan = {}; m.done = '';
+    tactic = id; m.running = id; since = tick; m.plan = {}; m.done = '';
     m.side = rng.chance(0.5) ? 1 : -1;
     note({ kind: 'tactic', id });
   }

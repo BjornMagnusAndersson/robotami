@@ -76,6 +76,7 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
 
 /**
  * The numbers behind the triggers (forces in W0 after the tool's punch):
+ * (dizzy: only a tool's knock on the brain counts, not two noses bumping.)
  * loose: a hit on a piece over `hold` adds (force − hold) / hold to its bolt stress (a bump with no tool only `bump` of
  *   that; a fight tool built for knocks holds `sturdy` times as much); at 1 it comes off – at most `most` pieces per
  *   robot in a bout; unplug: a hit of at least `force` within `r` units of a plug; dizzy: a hit of at least
@@ -89,8 +90,8 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
 export const FX = {
   loose: { hold: 4, bump: 0.5, sturdy: { flipper: 2, spinner: 2, scoop: 2 }, most: 3 },
   unplug: { force: 1.6, r: 0.6 },
-  dizzy: { force: 4, spin: 12, calm: 120, slow: 0.3 },
-  hot: { push: 0.5, speed: 1, max: 240, cool: 0.5, after: 0.4 },
+  dizzy: { force: 6, spin: 12, calm: 120, slow: 0.3 },
+  hot: { push: 0.5, speed: 1, max: 300, cool: 0.5, after: 0.4 },
   lifted: { gap: 0.3, ticks: 18 },
   flipped: { up: 0.5, ticks: 30, right: 0.75 },
   grip: { ticks: 10, again: 60 },
@@ -144,7 +145,7 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
    */
   function hit(i, n, key, force, kind, at) {
     const s = state[i], f = force * (kind ? PUNCH[kind] ?? 1 : 1) / W0;
-    if (brains[i].has(n) && f >= FX.dizzy.force) dizzy(i, 'knock');
+    if (kind && brains[i].has(n) && f >= FX.dizzy.force) dizzy(i, 'knock');
     const { most, sturdy } = FX.loose, piece = loose[i].bolted.has(n) ? `part:${n}` : loose[i].pieces.has(key) ? key : null;
     const hold = FX.loose.hold * (sturdy[sheets[i].tools.get(n)] ?? 1);
     if (piece && f > hold && !s.off.has(piece) && !s.lost.includes(n) && s.shaking.size + s.off.size < most) {

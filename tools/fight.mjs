@@ -72,7 +72,7 @@ export function describe(e, names) {
     case 'done': return `${t} ${e.id} ${e.ok ? 'done' : 'gave up'}`;
     case 'tell': return `${t} (tell) ${TELLS[e.what] ?? e.what}`;
     case 'act': return `${t} ${ACTS[e.what] ?? e.what}`;
-    case 'tool': return `${t} hits with its ${e.tool} (force ${e.force})`;
+    case 'tool': return `${t} hits with its ${e.tool} (part ${e.on}, force ${e.force})`;
     case 'fx': return `${t} ${e.on ? FX_ON[e.fx] : FX_OFF[e.fx] ?? `${e.fx} over`}${e.key ? ` [${e.key}]` : ''}${e.why ? ` (${e.why})` : ''}`;
     case 'horn': return `${t} honks`;
     case 'won': return `${t} WINS (${e.how})`;

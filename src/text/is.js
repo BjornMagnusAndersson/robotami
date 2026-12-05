@@ -195,7 +195,16 @@ export const T = {
   fight: {
     open: 'Bardagi',                                // CHECK  the workshop's button to the ring: "fight"
     mine: 'Þitt vélmenni',                          // CHECK  his robot's name plate when it has no name: "your robot"
-    foes: { kubbur: 'Kubbur' },                     // CHECK  the other robots' names ("Kubbur": a little block)
+    foes: { kubbur: 'Kubbur', krabbi: 'Krabbi', flippi: 'Flippi' }, // CHECK  the other robots' names ("Kubbur": a little block, "Krabbi": a crab, "Flippi": a flipper)
+    // CHECK  what each robot's fight brain is doing (src/arena/tactics.js and the reflexes in src/arena/brain.js): for a name bubble over it
+    tactics: {
+      centre: 'Miðjan', push: 'Ýta', flank: 'Hringsóla', bait: 'Nautabaninn', guard: 'Verja', grab: 'Grípa og draga',
+      flip: 'Velta', spin: 'Snúðshögg', dash: 'Loftskellur',
+      edge: 'Brúnarvörn', right: 'Rétta sig', wriggle: 'Losna', rest: 'Hvíla', dizzy: 'Smá svimi', unstick: 'Losna', break: 'Aftur á bak',
+    },
+    // CHECK  what happened to a robot in the fight (src/arena/effects.js EFFECTS): "a part came loose", "a wire popped out",
+    // "a little dizzy", "too hot", "wheels in the air", "upside down", "grabbed"
+    fx: { loose: 'Hluti losnaði!', unplug: 'Vír kipptist úr!', dizzy: 'Smá svimi!', hot: 'Of heitt!', lifted: 'Hjól á lofti!', flipped: 'Á hvolfi!', grabbed: 'Gripinn!' },
     go: 'Af stað!',                                 // CHECK  after 3, 2, 1: "go!"
     won: 'Sigur!',                                  // CHECK  his robot won: "victory!"
     lost: 'Næstum!',                                // CHECK  the other robot won: "almost!"
