@@ -46,8 +46,8 @@ export const STYLES = {
   pushy: { push: 1.25, flank: 0.35, dodge: 0.45, centre: 0.5, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110 },
 };
 
-const HOLD = 24;             // a tactic runs at least this many steps (0.4 s) before another may take over
-const KEEP = 1.25;           // the running tactic's score counts this much more (commitment)
+const KEEP = 1.25;           // the running tactic's score counts this much more (commitment) …
+const HOLD = 24;             // … and twice that in its first this many steps (0.4 s), so it hardly ever dithers
 const NEAR_BEST = 0.9;       // tactics within this share of the best one may be picked
 const STUCK = { ticks: 50, speed: 0.8, back: 36 };   // wheels driven, slower than this for this many steps: back off this many
 // pushed it this much nearer an edge in a while, or else back off this many steps – and then rather come from the side
@@ -114,7 +114,7 @@ export function createBrain(rng, style) {
   /** Think: pick the tactic for the next moment (with commitment, a pick among the nearly best, and now and then a slip). */
   function choose(me, foe, tick) {
     const s = scores(me, foe, tick);
-    if (tick - since < HOLD && tactic in s) s[tactic] *= KEEP * 2; else if (tactic in s) s[tactic] *= KEEP;
+    if (tactic in s) s[tactic] *= tick - since < HOLD ? KEEP * 2 : KEEP;
     const ranked = Object.entries(s).map(([k, v]) => /** @type {[string, number]} */ ([k, v * rng.range(0.9, 1.1)])).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
     const good = ranked.filter(([, v]) => v >= ranked[0][1] * NEAR_BEST);
     let pick = good[Math.floor(rng.next() * good.length)][0];
@@ -157,7 +157,7 @@ export function createBrain(rng, style) {
       if (slowFor > STUCK.ticks) { backUntil = tick + STUCK.back; slowFor = 0; tactic = 'unstick'; }
       // touching, and the other robot gets no nearer an edge: out of patience, it backs off to come again from the side
       if (!me.touch || tick < backUntil) stall = 0;
-      else if (stall++ === 0 || foe.edge < stallEdge - BREAK.gain) { stall = 1; stallEdge = foe.edge; }
+      else if (stall++ === 0 || old.edge < stallEdge - BREAK.gain) { stall = 1; stallEdge = old.edge; }
       if (stall > (me.edge < 3 ? style.patience / 2 : style.patience)) {     // (pressed against the edge itself: sooner)
         stall = 0; side = rng.chance(0.5) ? 1 : -1;
         backUntil = tick + BREAK.back; sideUntil = backUntil + BREAK.side; tactic = 'break'; since = tick;
@@ -185,9 +185,7 @@ export function createBrain(rng, style) {
       }
       if (tactic === 'centre') {
         const far = Math.hypot(me.x, me.z);
-        if (far > 1.5) return toward(me, 0, 0, clamp(far / 4, 0.3, 0.8));
-        toward(me, fx, fz, 0);                          // in the middle: just face it
-        return order;
+        return far > 1.5 ? toward(me, 0, 0, clamp(far / 4, 0.3, 0.8)) : toward(me, fx, fz, 0);   // (in the middle: just face it)
       }
       // push (and anything else): at it – and the nearer it is to an edge, the more on through towards that edge
       const ex = Math.abs(old.x) > Math.abs(old.z) ? Math.sign(old.x) : 0, ez = ex ? 0 : Math.sign(old.z), lean = 2 * ramp(old.edge, 7, 2);

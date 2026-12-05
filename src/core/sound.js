@@ -308,10 +308,10 @@ export const SOUNDS = {
   },
   // the ring's bell (src/scenes/fight.js): one bright ding of a big brass bell – its ringing partials, a little apart
   bell: {
-    len: 1.2,
+    len: 0.95,
     /** A struck bell: the hum, the strike note and its inharmonic partials, the high ones dying first, and the clack. */
     play(ac, out, t) {
-      [[1, 0.2, 1.15], [2.0, 0.12, 0.9], [2.76, 0.08, 0.6], [5.4, 0.05, 0.35], [8.9, 0.03, 0.2]].forEach(([k, peak, decay]) =>
+      [[1, 0.2, 0.9], [2.0, 0.12, 0.75], [2.76, 0.08, 0.55], [5.4, 0.05, 0.35], [8.9, 0.03, 0.2]].forEach(([k, peak, decay]) =>
         tone(ac, out, t, { f0: 740 * k, peak, attack: 0.003, decay }));
       noise(ac, out, t, { type: 'highpass', freq: 3500, q: 0.7, peak: 0.08, decay: 0.03 });
     },
@@ -329,13 +329,13 @@ export const SOUNDS = {
   },
   // the robot fans cheer: a swelling roar of the crowd (a band of noise) under happy little robot chirps going up
   cheer: {
-    len: 1.4,
+    len: 0.95,
     /** A roar that swells and fades, and eight chirps from all over the crowd. */
     play(ac, out, t) {
-      noise(ac, out, t, { freq: 1400, to: 2200, q: 0.6, peak: 0.16, attack: 0.3, decay: 1.05 });
-      noise(ac, out, t, { type: 'lowpass', freq: 600, q: 0.5, peak: 0.08, attack: 0.25, decay: 0.9 });
+      noise(ac, out, t, { freq: 1400, to: 2200, q: 0.6, peak: 0.16, attack: 0.25, decay: 0.65 });
+      noise(ac, out, t, { type: 'lowpass', freq: 600, q: 0.5, peak: 0.08, attack: 0.2, decay: 0.6 });
       [1046, 1319, 1175, 1568, 1397, 1760, 1568, 2093].forEach((f, i) =>
-        tone(ac, out, t + 0.05 + i * 0.11, { type: 'triangle', f0: f * 0.8, f1: f, glide: 0.07, peak: 0.07, decay: 0.16 }));
+        tone(ac, out, t + 0.05 + i * 0.09, { type: 'triangle', f0: f * 0.8, f1: f, glide: 0.07, peak: 0.07, decay: 0.16 }));
     },
   },
   // a felt bump: a short deep drop (the iPad's stand-in for vibration)

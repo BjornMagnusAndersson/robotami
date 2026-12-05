@@ -15,12 +15,12 @@
    where the loser comes back whole.
    --------------------------------------------------------------- */
 import {
-  Scene, Group, Mesh, PlaneGeometry, DirectionalLight, HemisphereLight, Vector3, Color, InstancedMesh, Object3D,
-  MeshStandardNodeMaterial,
+  Scene, Group, Mesh, PlaneGeometry, CylinderGeometry, DirectionalLight, HemisphereLight, Vector3, Color, InstancedMesh, Object3D,
+  MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, DoubleSide,
 } from 'three/webgpu';
 import {
   positionWorld, positionLocal, float, vec3, abs, max, mix, step, smoothstep, fract, length, color, time, sin, atan,
-  mx_fractal_noise_float, uniform, instanceIndex, hash,
+  mx_fractal_noise_float, uniform, instanceIndex, hash, uv,
 } from 'three/tsl';
 import { roundBox, box, cylinder, ball, merged, at } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
@@ -265,6 +265,25 @@ function rig() {
   return g;
 }
 
+/**
+ * Beams of light from the rig's corner lamps down onto the ring: soft see-through cones, brightest at the lamp and
+ * fading out towards the canvas (they add light: a dark arena with the ring in a pool of light). One shared shape.
+ */
+function beams() {
+  const g = new Group(), h = RIG.y - 1.4 - TOP, shape = new CylinderGeometry(0.6, 4.2, h, 24, 1, true);
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });
+  m.colorNode = color(0xfff1d8);
+  m.opacityNode = uv().y.pow(1.8).mul(0.07);                           // (uv y = 1 at the top, at the lamp)
+  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const top = new Vector3(x * RIG.half * 0.6, RIG.y - 1.4, z * RIG.half), foot = new Vector3(x * 3.5, TOP, z * 3.5);
+    const cone = new Mesh(shape, m);
+    cone.position.copy(top).add(foot).multiplyScalar(0.5);
+    cone.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), top.clone().sub(foot).normalize());
+    g.add(cone);
+  }
+  return g;
+}
+
 /** The arena hall: dark walls with tall light strips (bright shapes for the robots' paint to reflect) and a glowing band. */
 function hall() {
   const g = new Group(), R = ROOM.half, Y = ROOM.height, wall = metal('gunmetal');
@@ -345,6 +364,7 @@ export async function createRing(renderer) {
   floor.receiveShadow = true;
   const rope = ropes(), crowd = fans();
   scene.add(floor, merged(hall(), false), merged(stands(), false), merged(rig(), false), merged(platform()), merged(mats()), merged(posts()), rope.group, crowd.group);
+  const light = beams();
 
   const sun = new DirectionalLight(0xfff3e6, 5.5);
   sun.position.copy(SUN_DIR).multiplyScalar(-70);
@@ -365,6 +385,7 @@ export async function createRing(renderer) {
   }
   await relight(renderer);
   scene.environmentIntensity = 0.9;
+  scene.add(light);                                  // (after the capture: the beams are no light to reflect)
 
   const fx = effects();
   scene.add(fx.group);
