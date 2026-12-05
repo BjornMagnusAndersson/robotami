@@ -78,22 +78,26 @@ export async function createWorld() {
 
     /**
      * A loose thing that can be pushed, knocked over or kicked (a toy): shape = { type: 'box', size: [w, h, d] } |
-     * { type: 'cylinder', r, h } (standing up) | { type: 'ball', r }, each with an optional `at` [x, y, z] (its middle
-     * from the body's middle) – or a list of them for a lumpier thing (a bowling pin: a slim post and a round belly).
+     * { type: 'cylinder', r, h, round? } (standing up; round = how rounded its rims are) | { type: 'ball', r }, each with
+     * an optional `at` [x, y, z] (its middle from the body's middle) and its own `grip` – or a list of them for a lumpier
+     * thing (a bowling pin: a slim post that grips the floor and a smooth round belly).
      * Its middle at pos [x, y, z], turned by yaw (radians, round the up axis). mass (shared by the shapes); friction
-     * (grip); bounce (0 = none, 1 = all); damping = how quickly its rolling and spinning die down (so a rolling ball or
-     * pin comes to rest and can sleep). Returns its body.
+     * (grip); slick = its own low grip wins against anything it touches (a polished ball slides off a pin instead of
+     * pressing it into the floor); bounce (0 = none, 1 = all); damping = how quickly its rolling and spinning die down
+     * (so a rolling ball or pin comes to rest and can sleep). Returns its body.
      */
-    addLoose({ shape, pos, yaw = 0, mass, friction = 0.6, bounce = 0, damping = 0 }) {
+    addLoose({ shape, pos, yaw = 0, mass, friction = 0.6, slick = false, bounce = 0, damping = 0 }) {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...pos).setRotation(quaternion([0, yaw, 0]))
         .setAngularDamping(damping).setLinearDamping(damping * 0.3).setAdditionalSolverIterations(TOY_ROUNDS));
-      const shapes = [shape].flat();
-      for (const { type, size, r, h, at = [0, 0, 0] } of shapes) {
+      const shapes = [shape].flat(), rule = RAPIER.CoefficientCombineRule;
+      for (const { type, size, r, h, round = 0, at = [0, 0, 0], grip = friction } of shapes) {
         const desc = type === 'box' ? RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)
-          : type === 'cylinder' ? RAPIER.ColliderDesc.cylinder(h / 2, r) : RAPIER.ColliderDesc.ball(r);
+          : type === 'cylinder' ? (round ? RAPIER.ColliderDesc.roundCylinder(h / 2 - round, r - round, round) : RAPIER.ColliderDesc.cylinder(h / 2, r))
+          : RAPIER.ColliderDesc.ball(r);
         // the bouncier of the two surfaces wins, so a bouncy ball bounces on any floor
-        world.createCollider(desc.setTranslation(...at).setMass(mass / shapes.length).setFriction(friction).setRestitution(bounce)
-          .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max), body);
+        desc.setTranslation(...at).setMass(mass / shapes.length).setFriction(grip).setRestitution(bounce).setRestitutionCombineRule(rule.Max);
+        if (slick) desc.setFrictionCombineRule(rule.Min);
+        world.createCollider(desc, body);
       }
       return body;
     },

@@ -61,7 +61,7 @@ export const WISHES = [
   { id: 'boost', band: 1, needs: ['booster'], hall: f => f.boosted >= 0.5 },
   { id: 'bubbles', band: 1, needs: ['bubbles'], hall: f => f.blew >= 3 },
   // a bit harder
-  { id: 'strike', band: 2, hall: f => f.pinsDown >= 10 },
+  { id: 'strike', band: 2, hall: f => f.strike },          // with a ball: the robot driven through them is no strike (owner, D-126)
   { id: 'crate', band: 2, hall: f => f.crateOnPad },
   { id: 'moonJump', band: 2, hall: f => f.count('air', 'moon') + f.count('geysir', 'moon') > 0 },
   { id: 'marsHill', band: 2, hall: f => f.planet === 'mars' && f.onHill },

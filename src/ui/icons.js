@@ -152,6 +152,11 @@ export const ICONS = {
   bars: '<path d="M5 43h38"/><rect class="f" x="8" y="22" width="8" height="21" rx="1.5"/><rect class="f" x="20" y="10" width="8" height="33" rx="1.5"/><rect class="f" x="32" y="28" width="8" height="15" rx="1.5"/>',
   domino: '<path d="M2 44h44"/><rect class="f" x="4" y="22" width="6" height="22" rx="1.5" transform="rotate(40 10 44)"/><rect class="f" x="15" y="22" width="6" height="22" rx="1.5" transform="rotate(20 21 44)"/><rect x="26" y="22" width="6" height="22" rx="1.5"/><rect x="37" y="22" width="6" height="22" rx="1.5"/>',
   ball: '<circle cx="24" cy="24" r="18"/><path d="M24 6c-8 6-8 30 0 36M24 6c8 6 8 30 0 36M7 19h34"/>',
+  // the heavy bowling ball: three finger holes, sitting heavy on the floor
+  heavyBall: '<circle class="thick" cx="24" cy="25" r="16.5"/><circle class="f" cx="18.5" cy="17.5" r="2.7"/><circle class="f" cx="26.5" cy="15.5" r="2.7"/><circle class="f" cx="25.5" cy="24.5" r="3.1"/><path class="thick" d="M8 45h32"/>',
+  // the drive speed switch: a snail (slow, careful) and a running hare with speed lines (fast)
+  slow: '<path class="thick" d="M4 39h27c5 0 8.5-3 9.5-8l.8-4"/><circle class="thick" cx="19.5" cy="27" r="11"/><path d="M19.5 27a3 3 0 1 1 3-3 6.5 6.5 0 1 1-6.5-6.5"/><path d="M40.5 27l-3-9M43.5 27l1.3-9"/><circle class="f" cx="37" cy="16.5" r="2.2"/><circle class="f" cx="45" cy="16.5" r="2.2"/>',
+  fast: '<ellipse class="f" cx="24" cy="29" rx="12.5" ry="7"/><circle class="f" cx="37.5" cy="22.5" r="5.5"/><path class="thick" d="M34 18L27 5.5M38.5 17.5L37.5 4.5M34 33.5l9.5 6M16 33.5l-7.5 7"/><path d="M2 21h6M1 27h5M2 33h6"/>',
   // the wait block (bíða): an hourglass with sand run half way down
   hourglass: '<path class="thick" d="M10 5h28M10 43h28"/><path d="M14 6c0 10 7 13 7 18s-7 8-7 18h20c0-10-7-13-7-18s7-8 7-18Z"/><path class="f" d="M18.5 13h11c-1 3.5-5.5 6-5.5 8.5 0-2.5-4.5-5-5.5-8.5ZM16.5 40c.5-4 5.5-7 7.5-7.5 2 .5 7 3.5 7.5 7.5Z"/>',
   // the robot home to the start square: a little robot standing on the lab's start square (a floor tile seen from the

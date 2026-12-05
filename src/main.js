@@ -490,7 +490,7 @@ async function boot() {
       await newPipeline(veilAt);
       document.body.dataset.place = name;
       placeMusic(name);
-      if (here === places.hall) await places.hall.drive.teach(course.hall(), course.kit());   // a lesson watches the hall (or nothing does: the measuring tools he has)
+      if (here === places.hall) await places.hall.drive.teach(course.hall(), course.kit(), course.won(), course.wonToday());   // a lesson watches the hall (or nothing does: the measuring tools and prizes he has)
       if (here === places.lab) places.lab.drive.teach(course.lab());                         // a lesson sets out its things in the lab (or nothing does)
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered

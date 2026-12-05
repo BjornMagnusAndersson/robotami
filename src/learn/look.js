@@ -20,9 +20,10 @@
    from straight up) – what the tilt meter reads. It also says which
    world the hall pulls like, how high the robot flies (the jump
    watch, src/sim/jump.js), what the scale holds up and when the drop
-   tower's balls land (chapter 7) – and whether its wheels are told to
+   tower's balls land (chapter 7), whether its wheels are told to
    turn (a drive button held: the braking watch sees him let go,
-   src/sim/brake.js).
+   src/sim/brake.js) – and whether the speed switch is on the snail
+   (src/ui/drive.js).
    The look is one object, filled again every step: nothing is made
    while the hall runs.
    In the lab (Tæknistofan, createLabLook) a lesson sees the robot on
@@ -60,13 +61,13 @@ export function standingHeight({ shape }) {
  * (src/sim/toys.js list), gain(n) = how well part n works on its power now (0 = none), table() = the tilt table in the
  * world now (src/sim/tilt.js addTable), or null; planet() = the world the gravity switch is on; weight() = what the
  * scale holds up this step (src/sim/scale.js read: 0 without it, null while all on it sleeps); dropped() = the drop
- * tower's balls landed this step: the steps each fell (src/sim/drop.js), else null. Returns { look, read(tick) }:
- * read() fills the look for this step and returns it.
+ * tower's balls landed this step: the steps each fell (src/sim/drop.js), else null; slow() = true while the speed
+ * switch is on the snail. Returns { look, read(tick) }: read() fills the look for this step and returns it.
  * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number,
  *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null), planet?: () => string,
- *   weight?: () => number | null, dropped?: () => ({ heavy: number, light: number } | null) }} options
+ *   weight?: () => number | null, dropped?: () => ({ heavy: number, light: number } | null), slow?: () => boolean }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
@@ -94,6 +95,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
     planet: 'earth',                              // the world the hall pulls like now (the gravity switch: 'earth', 'moon', 'mars')
     weight: /** @type {number | null} */ (0),     // what the scale holds up (src/sim/scale.js; 0 without it, null while all on it sleeps)
     drop: /** @type {{ heavy: number, light: number } | null} */ (null),   // the drop tower's balls landed this step: the steps each fell
+    slow: false,                                  // the speed switch is on the snail (the arrows drive at half speed)
     claw: 0,                                      // how far its most open claw is open: 0 closed … 1 all the way (as told by the buttons, on its power)
     ready: false,                                 // a toy is in a claw's mouth: closing now catches it (src/sim/grab.js)
     toys: toys.map(({ toy }) => ({ kind: toy.kind, x: 0, y: 0, z: 0, up: 1, held: false, base: standingHeight(toy) })),   // up: as the robot's
@@ -130,6 +132,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       look.planet = planet();
       look.weight = weight();
       look.drop = dropped();
+      look.slow = slow();
       look.claw = 0;
       for (const j of limbs.joints.claw) if (j.span) look.claw = Math.max(look.claw, j.at / j.span);
       look.ready = !!grab?.ready;

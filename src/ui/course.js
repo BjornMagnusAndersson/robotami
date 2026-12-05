@@ -93,6 +93,13 @@ const ANIMS = {
   // a robot drives at a row of pins: a gold arc hops robot → pin → pin, each pin toppling as the arc reaches it
   hop: `<path d="M8 104h184"/><rect x="12" y="72" width="36" height="22" rx="5"/><circle class="f" cx="21" cy="98" r="5"/><circle class="f" cx="39" cy="98" r="5"/>${[0, 1, 2].map(i =>
     `<rect class="w-pin w-p${i}" x="${88 + i * 36}" y="58" width="12" height="46" rx="6"/><path class="gold w-arc w-p${i}" d="M${52 + i * 36} 56q19 -28 38 0"/>`).join('')}`,
+  // the same push twice: a slow ball (one short gold speed line) rolls up and knocks one pin; a fast ball (long speed
+  // lines) gets there sooner and knocks all three
+  speed: `<path d="M8 54h184M8 112h184"/><g class="w-ball w-slow"><circle class="f" cx="22" cy="44" r="10"/><path class="gold" d="M2 44h6"/></g><g class="w-ball w-fast"><circle class="f" cx="22" cy="102" r="10"/><path class="gold" d="M-22 102h26M-16 94h20M-16 110h20"/></g>${[0, 1, 2].map(i =>
+    `<rect class="w-pin ${i ? '' : 'w-late'}" x="${140 + i * 18}" y="26" width="9" height="28" rx="4"/><rect class="w-pin w-p${i}" x="${140 + i * 18}" y="84" width="9" height="28" rx="4"/>`).join('')}`,
+  // the same push for both: the big light ball bounces back off the first pin; the heavy ball rolls on through them all
+  heavy: `<path d="M8 54h184M8 112h184"/><g class="w-ball w-bounce"><circle cx="24" cy="38" r="16"/><path d="M24 22c-6 4-6 28 0 32M8 34h32"/></g><g class="w-ball w-plough"><circle class="gold f" cx="24" cy="101" r="11"/></g>${[0, 1, 2].map(i =>
+    `<rect class="w-pin ${i ? '' : 'w-wobble'}" x="${140 + i * 18}" y="26" width="9" height="28" rx="4"/><rect class="w-pin w-p${i}" x="${140 + i * 18}" y="84" width="9" height="28" rx="4"/>`).join('')}`,
   // three tries as bars that grow to different heights: one try alone could be any of them
   tries: `<path d="M20 108h160"/>${[[40, 40], [88, 78], [136, 24]].map(([x, h], i) => `<rect class="gold w-bar w-p${i}" x="${x}" y="${108 - h}" width="24" height="${h}" rx="2"/>`).join('')}`,
   // a row of dominoes: the first three topple onto each other, the fourth stands past a gap too long to reach (a gold ✕)
@@ -163,7 +170,7 @@ const ANIMS = {
  * plantFlag(squares, landed): in the test hall, the flag he picked drops onto the floor that many squares ahead of the
  * robot (src/scenes/measure.js plant) – landed() once it stands; hallSpot(name, out): the screen spot of a thing in the
  * test hall ('finish', 'flag') written into out, or null.
- * Returns { active, hall(), lab(), kit(), measuring(), explain() } (see each).
+ * Returns { active, hall(), lab(), kit(), won(), wonToday(), measuring(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
  *   cover: (name: string, fn: () => void) => Promise<void>, plantFlag: (squares: number, landed: () => void) => void,
@@ -220,6 +227,12 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    * @returns {Tools}
    */
   const kit = () => Object.assign({}, ...CHAPTERS.flatMap(c => c.lessons).filter(l => isDone(learning(), l.id)).map(l => session.plan(l.id).stage.tools ?? {}));
+
+  /** The prize toys he has won (the heavy bowling ball): those of every lesson he has finished that has one. */
+  const won = () => CHAPTERS.flatMap(c => c.lessons).filter(l => l.prize && isDone(learning(), l.id)).map(l => l.prize);
+
+  /** The prize toys he won today (their lesson first finished today): they drop into the hall the first time he sees it. */
+  const wonToday = () => CHAPTERS.flatMap(c => c.lessons).filter(l => l.prize && learning().lessons[l.id]?.d === dayOf(new Date())).map(l => l.prize);
 
   /* ---- the map ---- */
 
@@ -444,6 +457,8 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     /** He goes into the lab: what the lesson sets out there (labrun.js teach), as a new visit; or null without a lesson. */
     lab: () => session.lab(),
     kit,
+    won,
+    wonToday,
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {
       const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();

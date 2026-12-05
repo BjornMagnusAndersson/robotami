@@ -522,6 +522,23 @@ try {
   await page.waitForTimeout(500);
   ok(await squares(page) === 0, 'start again: the robot is back on the start pad (squares meter at 0)');
 
+  // the speed switch in the arrows' top corners: the hall opens on the hare; on the snail ⬆ held 1 s drives about half as far
+  /** Which end of the speed switch glows ('slow' or 'fast'). */
+  const pace = () => page.locator('#drive .pace[aria-pressed=true]').getAttribute('data-pace');
+  ok(await pace() === 'fast', 'the speed switch starts on the hare');
+  await page.click('#drive .pace[data-pace=slow]');
+  await hold(page, 'up', 1000);
+  const slowly = await squares(page);
+  await page.click('#drive .pace[data-pace=fast]');
+  await page.click('#reset');
+  await page.waitForTimeout(500);
+  await hold(page, 'up', 1000);                                       // the hare again, right after (a busy machine slows both alike)
+  const fully = await squares(page);
+  ok(slowly >= 1 && slowly <= Math.ceil(fully * 0.65), `on the snail ⬆ held 1 s drives about half as far as on the hare (${slowly} squares; ${fully})`);
+  await page.click('#reset');
+  await page.waitForTimeout(500);
+  ok(await pace() === 'fast' && await squares(page) === 0, 'a tap on the hare: full speed again');
+
   // the gravity switch: each planet glows when tapped and Hannes says a fact about it; "tidy" puts the toys back
   /** The planet the gravity switch shows as chosen. */
   const planet = () => page.locator('#gravity [aria-pressed=true]').getAttribute('data-planet');
@@ -2208,6 +2225,27 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c1-crash"].done').count() === 1, 'one Flott: back on the map, the first crash ticked');
+  // fast or slow (chapter 1's new lesson): the guess, the snail, the first short push of the bowling ball
+  const fast = T.lessons['c1-fast'];
+  ok(await page.locator('#course [data-lesson="c1-fast"] span').textContent() === station('c1-fast') && !!fast, `fast or slow is station ${station('c1-fast')}, after the bowler`);
+  await page.click('#course [data-lesson="c1-fast"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'fast or slow: the guess card asks first – the snail or the hare');
+  await page.click('#lessonGuess [data-choice="fast"]');
+  ok(await leads(fast.steps.slow) && !await asleep('#drive [data-pace="slow"]') && await asleep('#drive [data-hold="up"]'),
+    `then only the speed switch is awake (the arrows sleep), and Hannes leads: "${fast.steps.slow}"`);
+  await page.click('#drive [data-pace="slow"]');
+  ok(await leads(fast.steps.push1) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-pace="fast"]')
+    && await page.locator('#drive [data-pace="slow"][aria-pressed="true"]').count() === 1,
+    `on the snail the arrows wake and the switch sleeps; Hannes leads: "${fast.steps.push1}"`);
+  await hold(page, 'up', 750);
+  const rolled = await page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, fast.steps.again, { timeout: 25000 }).then(() => true, () => false);
+  ok(rolled && !await asleep('#reset'), `the bowling ball rolled into the pins and everything lay still: Hannes leads "${fast.steps.again}"`);
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(1000);
+  await page.click('#courseOpen');
   const tower = T.lessons['c3-tip'];
   ok(await page.locator('#course [data-lesson="c3-tip"] span').textContent() === station('c3-tip') && !!tower,
     `the strong base is on the map after the first programs: its first station is number ${station('c3-tip')}`);
