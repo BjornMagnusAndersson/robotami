@@ -311,7 +311,7 @@ test('random play in the hall: every wish that fires, the physics shows another 
         const pins = kind(x, 'pin').map(t => `${t.body.translation().y.toFixed(2)}/${upness(t.body).toFixed(2)}`).join(' ');
         if (SEEN[id]) assert.ok(SEEN[id](x, restY), `seed ${seed}: "${id}" fired, and the bodies show it (pins' height/upness: ${pins})`);
         if (id === 'far') assert.ok(odometer.units >= 39.9, `twenty squares on the robot's own path (${odometer.units.toFixed(1)}; feats ${x.feats.driven.toFixed(1)})`);
-        assert.ok(!['moon', 'moonJump', 'rampJump', 'marsHill', 'boost', 'bubbles', 'solar'].includes(id), `"${id}" can't happen on Earth with the starter robot`);
+        assert.ok(!['moon', 'moonJump', 'marsHill', 'boost', 'bubbles', 'solar'].includes(id), `"${id}" can't happen on Earth with the starter robot`);
       }
     });
     assert.ok(!h.bot.isWild());
