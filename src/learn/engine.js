@@ -35,7 +35,8 @@
    after that one; the step asking for it is done by it. A step marked
    `tally` keeps what its check measured (one try of several: the
    notebook compares them, RESULTS spread). A try that can't count any
-   more (its check is `spoilt`: the robot pushed the pins itself) makes
+   more (its check is `spoilt`: the robot pushed the pins itself, no pin fell, a pin
+   lies knocked over, the robot tipped over) makes
    Hannes say the step's `spoilt` line once, pointing at "start again"
    (or at what the line's own `point` names: the flag he stopped short
    of) – once each time it happens.

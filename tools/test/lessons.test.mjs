@@ -2823,7 +2823,7 @@ test('S1 ends with something he sees: Prófa and a short drive on the wheel he p
   await play(s, [['drive', 1, 0, 1.5], ['drive', 0, 0, 2]]);
   s.hall?.leave();
   assert.ok(s.done && s.steps.join() === 'on,off,back,test,drive', `done after ${s.steps}`);
-  assert.equal(s.bench.robot.parts.filter(p => p.part === 'mover-wheel').length, 3, 'the wheel is back on – and it drove');
+  assert.equal(s.bench.robot.parts.filter(p => p.part === 'mover-wheel').length, starterRobot().parts.filter(p => p.part === 'mover-wheel').length + 1, 'the new wheel is on (it came back with undo) – and it drove');
   const b3 = setUp(L('s1-part'), { band: 3 });
   await play(b3);
   b3.hall?.leave();
@@ -2913,7 +2913,7 @@ test('Keilukast: a second throw he aims himself – turn and throw; the first is
   await play(s, [['reset'], ['drive', 0, 1, 0.15], ['throw', 6]]);
   s.hall?.leave();
   assert.ok(s.done && s.done.result >= 1, `a second throw, aimed a little: ${s.done?.result} pins`);
-  assert.equal(s.steps.join(), 'throw,reload,aim');
+  assert.deepEqual([...new Set(s.steps)], ['throw', 'reload', 'aim'], 'the three steps in order (the last said again after the miss)');
 });
 
 test('Hittu hringinn, band 2: the ring is off to one side – Hannes says it went past the ring, not just "too short"', async () => {
@@ -2944,15 +2944,17 @@ test('Stöðug lending: the first landing gets its own line (it went over / it s
     assert.ok(!s.done && s.said.at(-2) === 'lessons.c7-steady.steps.over' && s.lesson.step.say === 'weights', `try ${tries}: it went over – back to the workshop`);
   }
   assert.equal(s.lesson.line.say, 'back', 'after two: Hannes says heavy at the back keeps it steady');
-  // a child puts a Lóð at the front, then moves it: the front goes over, the back holds
+  // his own way: one Lóð, on the front ring he picked (not the two at the back Hannes used to dictate) – it lands on its wheels
   await play(s, [['add', 'ballast', 1, 'front'], ['hall'], ...JUMPS]);
-  const front = s.done ? 'held' : s.said.at(-2) === 'lessons.c7-steady.steps.over' ? 'over' : '?';
-  await play(s, [['add', 'ballast', 1, 'top-back-left'], ['add', 'ballast', 1, 'top-back-right'], ['hall'], ...JUMPS]);
   s.hall?.leave();
-  console.log(`  a Lóð at the front: ${front}; two at the back: ${s.done ? 'held' : 'over'}`);
-  assert.deepEqual(s.refused, [], 'the workshop took every Lóð he put on');
-  assert.ok(s.done, 'with weights at the back it lands on its wheels');
-  assert.equal(s.steps.filter(k => k === 'weights').length, 4, 'the workshop opened after the first jump and after every landing that went over');
+  assert.deepEqual(s.refused, [], 'the workshop took the Lóð where he put it');
+  assert.ok(s.done && s.said.at(-1) === 'lessons.c7-steady.done', 'with weight on it lands on its wheels: done');
+  assert.equal(s.steps.filter(k => k === 'weights').length, 3, 'the workshop opened after the first jump and after each landing that went over');
+  // and two Lóð at the back (what the lesson used to dictate) still do it
+  const back = setUp(L('c7-steady'), { guess: 'flip' });
+  await play(back, [...JUMPS, ['add', 'ballast', 1, 'top-back-left'], ['add', 'ballast', 1, 'top-back-right'], ['hall'], ...JUMPS]);
+  back.hall?.leave();
+  assert.ok(back.done && back.refused.length === 0, 'two at the back: done');
 });
 
 test('Sólarsellan: the battery box goes where he likes – any free ring – and a wire to the wheels gets the solar car through the shade', async () => {
