@@ -25,7 +25,9 @@
      number the dial shows.
    - the kit: once a lesson has given him a tool, a round button for
      it above the arrows (Málband, Skeiðklukka, Hallaborð, Fallturn,
-     Vog, Stökkmál): a tap puts the tool out or away. Not in a lesson
+     Vog, Stökkmál, Hæðarmerki): a tap puts the tool out or away. The
+     buttons are in two groups (the first three, the later ones) so a
+     phone can put them in two places. Not in a lesson
      (the lesson sets its tools out).
    Everything is DOM + SVG + CSS, inside the drive buttons' layer (so
    it shows and hides with them).
@@ -74,13 +76,17 @@ export function createMeasureUI(root, { onTool, onMark }) {
   box.id = 'measure';
   box.innerHTML = `
 <div class="m-kit">
+  <div class="m-kit-first">
   <button data-tool="tape" aria-pressed="false" aria-label="${T.drive.tape}" hidden>${iconSvg('tape')}</button>
   <button data-tool="clock" aria-pressed="false" aria-label="${T.drive.clock}" hidden>${iconSvg('clock')}</button>
   <button data-tool="table" aria-pressed="false" aria-label="${T.drive.table}" hidden>${iconSvg('tilt')}</button>
+  </div>
+  <div class="m-kit-more">
   <button data-tool="drop" aria-pressed="false" aria-label="${T.drive.tower}" hidden>${iconSvg('drop')}</button>
   <button data-tool="scale" aria-pressed="false" aria-label="${T.drive.scale}" hidden>${iconSvg('scale')}</button>
   <button data-tool="jump" aria-pressed="false" aria-label="${T.drive.jump}" hidden>${iconSvg('jump')}</button>
   <button data-tool="hill" aria-pressed="false" aria-label="${T.drive.hill}" hidden>${iconSvg('hill')}</button>
+  </div>
 </div>
 <div id="measureReads"><div class="m-read m-clock" hidden>${FACE}<b></b><span></span></div><div class="m-read m-tape" hidden>${iconSvg('tape')}<b>0</b><span></span></div><div class="m-read m-tilt" hidden>${iconSvg('tilt')}<b>0</b><span></span></div><div class="m-read m-drop" role="img" aria-label="${T.drive.fall}" hidden>${iconSvg('drop')}<div class="m-falls">${WORLDS.map(k =>
     `<div data-world="${k}">${iconSvg(k)}<i></i></div>`).join('')}</div></div><div class="m-read m-weight" hidden>${iconSvg('scale')}<b>0</b></div></div>

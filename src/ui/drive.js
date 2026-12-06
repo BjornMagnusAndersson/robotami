@@ -19,7 +19,8 @@
      the button shows how much air is left in the tank, and fills up
      again when it is let go (src/sim/boost.js).
    - the horn button beside it (only for a robot with a horn, the part
-     "Flauta"): a press honks.
+     "Flauta"): a press honks once, however short (counted when the
+     finger goes down).
    - the throw button, big and gold over the dance button (only for a
      robot with a throwing arm, the part "Kastari"): a press throws
      (src/sim/throw.js). Beside the tilt or drop button when one shows.
@@ -88,11 +89,11 @@ const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" data-
 
 /**
  * The robot's input from the hold buttons held now (`held`: 1 or 0 per key; a key not there: 0), counting only the buttons that are awake
- * (`awake(name)`: the lesson gate) – written into `input` ({ forward, turn, arm, claw } from -1 to 1, boost, horn, throw,
+ * (`awake(name)`: the lesson gate) – written into `input` ({ forward, turn, arm, claw } from -1 to 1, boost, throw,
  * tilt, drop and letgo 0 or 1) and returned.
  * @param {Record<string, number>} held
  * @param {(name: string) => boolean} awake
- * @param {{ forward: number, turn: number, arm: number, claw: number, boost: number, horn: number, throw: number, tilt: number, drop: number, letgo: number }} input
+ * @param {{ forward: number, turn: number, arm: number, claw: number, boost: number, throw: number, tilt: number, drop: number, letgo: number }} input
  */
 export function steer(held, awake, input) {
   /** A key's hold, while its button is awake. */
@@ -102,7 +103,6 @@ export function steer(held, awake, input) {
   input.arm = on('armUp') - on('armDown');
   input.claw = on('open') - on('close');
   input.boost = on('boost');
-  input.horn = on('horn');
   input.throw = on('throw');
   input.tilt = on('tilt');
   input.drop = on('drop');
@@ -130,7 +130,7 @@ function blockIcon(block) {
  * Returns { input, root, show(on), pace(slow), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
  * boosters(count), horns(count), throwers(count), tapped(key), tilting(on), dropping(on), holding(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
  * cell(i, orka, load, state), garden(stars) }:
- * input = { forward, turn, arm, claw } from -1 to 1 and boost, horn, throw, tilt, drop and letgo (0 or 1), kept up to date while buttons
+ * input = { forward, turn, arm, claw } from -1 to 1 and boost, throw, tilt, drop and letgo (0 or 1), kept up to date while buttons
  * are held (the game reads it every physics step).
  */
 export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden, onPace }) {
@@ -159,10 +159,10 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   document.getElementById('stage').after(root);
 
   const held = { up: 0, down: 0, left: 0, right: 0, armUp: 0, armDown: 0, open: 0, close: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0, letgo: 0 };
-  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0, letgo: 0 };
+  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, throw: 0, tilt: 0, drop: 0, letgo: 0 };
   // presses that must never be lost, however short (a quick tap can fall between two physics steps on a slow iPad):
   // counted when the finger goes down, taken by the game at its next step (tapped)
-  const taps = { throw: 0, letgo: 0 };
+  const taps = { throw: 0, letgo: 0, horn: 0 };
   /** Work out the robot's input from the buttons held now (the awake ones). */
   const update = () => steer(held, allow.button, input);
 
@@ -366,9 +366,9 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     /** Show the horn button for a robot with horns (count > 0), or take it away. */
     horns(count) { horn.hidden = count < 1; },
     /**
-     * True when button `key` (one whose presses are counted: throw, letgo) went down since this was last asked – the press
+     * True when button `key` (one whose presses are counted: throw, letgo, horn) went down since this was last asked – the press
      * is taken, so each one counts once.
-     * @param {'throw' | 'letgo'} key
+     * @param {'throw' | 'letgo' | 'horn'} key
      */
     tapped(key) {
       const any = taps[key] > 0;
