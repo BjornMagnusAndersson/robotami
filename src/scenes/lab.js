@@ -4,7 +4,8 @@
    A dark navy room with cyan light and gold accents. In its middle a
    glossy floor with a grid of 9 × 9 glowing squares (reitir, 2 units
    each, the same squares as the test hall's), a low glowing rim round
-   it, and the start square: a gold frame with an arrow, in the middle
+   it (a strip of plain floor wide of the grid behind the start square,
+   so a big robot can turn there), and the start square: a gold frame with an arrow, in the middle
    of the second row from the camera, so the robot starts looking away
    from him – his left is the robot's left.
    Round it: hologram desks with screens on both sides, a big screen
@@ -47,6 +48,8 @@ import { SQUARE } from '../logic/run.js';
 const GRID = 4;                                     // squares from the middle square to the edge: a 9 × 9 grid
 const EDGE = (GRID + 0.5) * SQUARE;                 // the grid's edge (units from the middle)
 const RIM = { h: 0.7, t: 0.6 };                     // the low glowing rim round the grid: height, thickness
+const BACK = SQUARE;                                // the rim stands this far behind the grid's back edge: room for any robot to turn on the start square (B-068)
+const RIM_Z = { front: -EDGE, back: EDGE + BACK };  // the rim's front and back walls: where the floor ends along the room (the sides stand at ±EDGE)
 const ROOM = { half: 30, height: 30 };              // the lab room round it (room for the camera to stand back)
 const GOLD = 0xffc247, VIOLET = 0xa06bff, PINK = 0xff5fc8;
 const SUN_DIR = new Vector3(-14, -40, -18).normalize();   // the main light: from high up, a little from the front left
@@ -60,13 +63,13 @@ const box = (size, pos) => ({ type: 'box', size, pos });
 /** The lab's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
   grid: GRID, edge: EDGE,
-  // the floor, and the rim round the grid: a robot driving off the grid stops at it
+  // the floor, and the rim round the grid: a robot driving off the grid stops at it (behind the start square a strip of
+  // plain floor lies between the grid and the rim)
   statics: [
     box([2 * ROOM.half, 1, 2 * ROOM.half], [0, -0.5, 0]),
-    ...[-1, 1].flatMap(s => [
-      box([2 * EDGE + 2 * RIM.t, RIM.h, RIM.t], [0, RIM.h / 2, s * (EDGE + RIM.t / 2)]),
-      box([RIM.t, RIM.h, 2 * EDGE], [s * (EDGE + RIM.t / 2), RIM.h / 2, 0]),
-    ]),
+    box([2 * EDGE + 2 * RIM.t, RIM.h, RIM.t], [0, RIM.h / 2, RIM_Z.front - RIM.t / 2]),
+    box([2 * EDGE + 2 * RIM.t, RIM.h, RIM.t], [0, RIM.h / 2, RIM_Z.back + RIM.t / 2]),
+    ...[-1, 1].map(s => box([RIM.t, RIM.h, RIM_Z.back - RIM_Z.front], [s * (EDGE + RIM.t / 2), RIM.h / 2, (RIM_Z.back + RIM_Z.front) / 2])),
   ],
   // the start square: the middle of the second row from the camera (a row behind it for a long robot), looking away from
   // the camera (−Z), so his left is the robot's left; it stands on it with the middle of its wheels (standOn, src/sim/robot.js)
@@ -143,17 +146,19 @@ function wallMaterial() {
   return m;
 }
 
-/** The low rim round the grid: gunmetal blocks with a cyan light strip along their top, gold posts with lamps at the corners. */
+/** The low rim round the grid and the strip behind it: gunmetal blocks with a cyan light strip along their top, gold posts with lamps at the corners. */
 function rim() {
-  const g = new Group(), L = 2 * EDGE + 2 * RIM.t, mid = EDGE + RIM.t / 2;
+  const g = new Group(), L = 2 * EDGE + 2 * RIM.t, mid = EDGE + RIM.t / 2, long = RIM_Z.back - RIM_Z.front, middle = (RIM_Z.back + RIM_Z.front) / 2;
+  for (const z of [RIM_Z.front - RIM.t / 2, RIM_Z.back + RIM.t / 2]) {
+    g.add(at(roundBox(L, RIM.h, RIM.t, metal('gunmetal'), 0.15, 2), 0, RIM.h / 2, z));
+    g.add(at(roundBox(L - 1.4, 0.1, 0.16, glow(CYAN, 3), 0.04, 1), 0, RIM.h + 0.02, z));
+  }
   for (const s of [-1, 1]) {
-    g.add(at(roundBox(L, RIM.h, RIM.t, metal('gunmetal'), 0.15, 2), 0, RIM.h / 2, s * mid));
-    g.add(at(roundBox(RIM.t, RIM.h, 2 * EDGE, metal('gunmetal'), 0.15, 2), s * mid, RIM.h / 2, 0));
-    g.add(at(roundBox(L - 1.4, 0.1, 0.16, glow(CYAN, 3), 0.04, 1), 0, RIM.h + 0.02, s * mid));
-    g.add(at(roundBox(0.16, 0.1, 2 * EDGE - 1.4, glow(CYAN, 3), 0.04, 1), s * mid, RIM.h + 0.02, 0));
-    for (const t of [-1, 1]) {
-      g.add(at(roundBox(1.2, 1.3, 1.2, metal('gold'), 0.2, 2), s * mid, 0.65, t * mid));
-      g.add(at(ball(0.3, beacon(AMBER), 16), s * mid, 1.5, t * mid));
+    g.add(at(roundBox(RIM.t, RIM.h, long, metal('gunmetal'), 0.15, 2), s * mid, RIM.h / 2, middle));
+    g.add(at(roundBox(0.16, 0.1, long - 1.4, glow(CYAN, 3), 0.04, 1), s * mid, RIM.h + 0.02, middle));
+    for (const z of [RIM_Z.front - RIM.t / 2, RIM_Z.back + RIM.t / 2]) {
+      g.add(at(roundBox(1.2, 1.3, 1.2, metal('gold'), 0.2, 2), s * mid, 0.65, z));
+      g.add(at(ball(0.3, beacon(AMBER), 16), s * mid, 1.5, z));
     }
   }
   return g;

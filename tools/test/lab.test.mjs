@@ -169,6 +169,20 @@ test('a car on four driven wheels skids in its turns: it stops off its square, a
   s.w.dispose();
 });
 
+test('four right turns on the start square: every ready robot spins in place and stays on its square (B-068)', async () => {
+  const robots = { starter: starterRobot, ...BUILDS }, shoved = [];
+  for (const [name, make] of Object.entries(robots)) {
+    const s = await onStart({ data: make() });
+    const before = s.pose();
+    s.run([right, right, right, right]);
+    const after = s.pose(), off = apart(before, after);
+    if (name === 'starter') assert.ok(off < 0.1, `the starter's whole turn ends in the middle of its square (${off.toFixed(2)} off)`);
+    if (off >= SQUARE / 2) shoved.push(`${name} ${off.toFixed(2)}`);
+    s.w.dispose();
+  }
+  assert.deepEqual(shoved, [], 'no robot is shoved half a square or more by the rim behind the start square');
+});
+
 test('a program that leads off the grid stops at the rim (the lab says it hit the wall)', async () => {
   const s = await onStart();
   const r = runOnGrid(s, [forward(5), forward(5)]);
@@ -344,8 +358,7 @@ test('the step button: one block per tap – and the run ends on the same square
     { name: "Villuveiðar's bug, into the crates", blocks: [forward(2), right, forward(3)], crates: [[3, 0], [3, 1], [3, 2]] },
     { name: 'turns, a wait and a say', blocks: [left, forward(3), wait(2), right, right, forward(1), say('wow')], crates: [] },
     { name: 'Forritaðu Hannes: straight into a crate', blocks: [forward(2), forward(2)], crates: [[0, -1]] },
-    // (two squares out first: on the start square the starter's arm sweeps into the rim behind it as it turns)
-    { name: 'a whole turn on the spot', blocks: [forward(2), right, right, right, right, forward(1)], crates: [] },
+    { name: 'a whole turn on the spot', blocks: [right, right, right, right, forward(1)], crates: [] },
   ];
   for (const { name, blocks, crates } of programs) {
     const straight = await withCrates(crates);

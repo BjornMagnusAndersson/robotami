@@ -41,7 +41,7 @@ const icon = name => `<svg class="gr-ico" viewBox="0 0 48 48" aria-hidden="true"
 /** A number for an SVG attribute (two decimals are plenty for a picture this small). */
 const n2 = v => Math.round(v * 100) / 100;
 
-/** A place along the floor kept on the grid: a robot that drives off it stops at the rim (about its half width inside). */
+/** A place along the floor kept on the grid: a robot that drives off it stops at the rim (about its half width inside; behind the grid the picture stops at its edge). */
 const onFloor = v => Math.max(-E + 0.8, Math.min(E - 0.8, v));
 
 /** The lab's grid lines: every square's edge, from rim to rim (one path). */
