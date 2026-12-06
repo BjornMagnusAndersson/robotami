@@ -25,6 +25,16 @@
    through the block runner (src/logic/run.js), which takes the place
    of the buttons until the dance is over or he stops it; then the
    robot tidies up (arm up, claw closed) and the buttons work again.
+   His own programs run here too (src/ui/programs.js): the program
+   button opens his cards (a lesson's: its own program), ▶ runs the
+   chosen one from where the robot stands – through the same runner,
+   so it does the same as in the lab (2-unit squares in both); as much
+   of it as the brain remembers (fit: a longer one – Hannes says the
+   brain's number). A strip shows the running block, ■ stops it, and
+   a press on any hold button stops it at once and drives instead. A
+   say block's speech bubble floats over the robot. What a program
+   does counts for the wishes like his own driving (src/sim/feats.js
+   sees the robot, not the buttons), and one run to its end is noted.
    The dance has its own song (src/core/music.js): the music is told
    every frame how far the dance has come, and the robot's beeps are
    played by the band's lead. The music follows the dance; the dance
@@ -169,6 +179,11 @@ import { mowersOf, bladeOf, GARDEN } from '../sim/garden.js';
 import { createFeats } from '../sim/feats.js';
 import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
 import { createRunner } from '../logic/run.js';
+import { memoryOf, fit, sizeOf, SAY } from '../logic/program.js';
+import { createProgramUI } from '../ui/programs.js';
+import { createBubble } from '../ui/blocks.js';
+import { fill } from '../core/report.js';
+import { T } from '../text/is.js';
 import { DANCES } from '../logic/dances.js';
 import { createWires } from '../gfx/cable.js';
 import { createRobotLights, DIM } from '../gfx/eyeglow.js';
@@ -197,6 +212,7 @@ const TIPPED_TICKS = 90;                             // lying on its side this l
 const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw', boost: 'noPowerBoost' };   // what Hannes says, per kind of joint
 const DANCE = DANCES[0];                             // the dance the button plays
 const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
+const HEAD = 2.4;                                    // a speech bubble's spot over the robot's main body (units)
 export const AIR = { height: 0.5, ticks: 8 };             // big air: every piece this high over the ground, this many steps
 const SLOW = { pace: 0.25, calm: 0.5, seconds: 1.2, ease: 10 };   // slow motion: speed (calm = with reduced motion), at most this long (real s)
 // a consequence Hannes explains (too heavy, the power lines): the why comes this many steps after it (2 s), and he
@@ -258,10 +274,11 @@ const picked = new Map();                            // the servo the arm button
  * called after every physics step with what the hall saw him do (src/sim/feats.js), onTipped() = the robot has lain
  * on its side for a moment (the build screen may say why later: createTipWatch in src/workshop/goal.js), measuring() =
  * true when a measuring tool may come out in the hall now (a lesson's, or one he has: their looks are made ready with
- * the hall only then – on the old iPad every new look costs seconds).
+ * the hall only then – on the old iPad every new look costs seconds), programs() = his programs to run in the hall (each
+ * a list of blocks: src/ui/programs.js).
  * Returns { enter(), leave(), frame(dt), toGarden(lent), still, busy, robotData, dispose() }.
  */
-export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped, measuring }) {
+export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped, measuring, programs }) {
   const { STEP, PLANETS } = physics, w = await physics.createWorld();
   w.addStatics(hall.statics);
   const built = buildRobot(robotData, RA.report);
@@ -305,7 +322,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
     planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light });   // (the props and the state are made below; read only in steps)
-  /** @type {{ toys: LessonToy[], see: (look: HallLook) => void, again: () => void } | null} */
+  /** @type {{ toys: LessonToy[], program: Block[] | null, see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
   let staged = [];
@@ -356,6 +373,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   ui.horns(gadgets.horns);
   ui.garden(lawn.stars);
   pick(servo, false);
+  const memory = memoryOf(robotData);                  // how many blocks its brain runs
+  const shelf = createProgramUI(ui.root, ui.root.querySelector('#dance'), { onRun: runProgram, onStop: () => runner.stop() });
+  const bubble = createBubble(ui.root);                // a say block's speech bubble over the robot
 
   // the measuring tools (src/scenes/measure.js): set out by a lesson, or – once he has them – by their kit buttons
   const tools = createMeasure({
@@ -517,7 +537,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   const lift = hall.view.target.y - hall.spawn.pos[1];  // the camera looks this far above the robot's feet
-  const follow = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), servoAt = new Vector3(), spot = { x: 0, y: 0 };
+  const follow = new Vector3(), above = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), servoAt = new Vector3(), spot = { x: 0, y: 0 };
   const partAt = new Vector3(), toBody = new Matrix4(), pointing = new Vector3();
   const state = {
     tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, dancing: false, planet: 'earth',
@@ -530,6 +550,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     used: 0, lifted: 0,                               // steps of this visit he drove or moved it (or it danced); steps its arm lifted with power
     driving: false, boosting: false,                  // a drive button was held last step (letting go may bring the boost tip); the boosters blew
     honking: false,                                   // the horn button was held last step (a honk comes when it goes down)
+    program: false,                                   // one of his programs runs (not the dance)
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
     lean: 0, movedAt: -Infinity,                      // steps the robot has leaned far over in a row (lean.js); the last step its wheels or boosters were driven
     heavyAt: -Infinity, then: [], whyAt: Infinity,    // when Hannes last said "too heavy" or "it leans"; the lines he says next (its why …: { key, …options }), the first at step whyAt
@@ -618,7 +639,42 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       if (gadgets.horns) { gadgets.honk(); play('honk', 0.5, NOTES[note] / 2); }       // its horns honk the tune an octave lower
       return true;
     },
+    /** A speech bubble with ready line `line` over the robot, with a chirp; false for a line that is none. */
+    say(line) {
+      if (!SAY.includes(line)) return false;
+      bubble.say(line);
+      play('chime', 0.7);
+      return true;
+    },
   }, RA.report);
+
+  /**
+   * ▶ in the program row: his program runs from where the robot stands (any dance ends) – as much as its brain remembers;
+   * a longer one, Hannes says the brain's number.
+   * @param {Block[]} blocks
+   */
+  function runProgram(blocks) {
+    dance(false);
+    const ran = fit(blocks, memory);
+    runner.start(ran);
+    state.program = true;
+    shelf.running(blocks);
+    warned.clear();
+    diary.note('programRun', String(sizeOf(ran)));
+    if (sizeOf(blocks) > memory) hannes.say('warning', fill(T.hannesSays.labMemory, { n: memory }), { icon: 'brain' });
+    play('blip');
+  }
+
+  /** His programs on the program row: a lesson's own program (a lesson without one: none), else his. */
+  function deal() { shelf.cards(lesson ? (lesson.program ? [lesson.program] : []) : programs(), memory); }
+
+  /** His program has stopped (run to its end: `done`, or stopped): the cards come back. */
+  function programOver(done) {
+    state.program = false;
+    shelf.running(null);
+    bubble.hide();
+    if (done) feats.note('program');
+  }
 
   /** Start the dance (on = true), or end it: the robot stops, its lights go back and it tidies up. */
   function dance(on) {
@@ -627,6 +683,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     ui.dancing(on);
     warned.clear();
     if (on) {
+      if (state.program) programOver(false);
       runner.start(DANCE.blocks, DANCE.beat);
       state.danceTick = loop.tick;                    // the runner's first step is the next one
       state.song = danceMusic(DANCE.id, DANCE.beat, STEP);
@@ -645,11 +702,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     let jets = false;                                                     // the boost button counts (a program has no boost block)
     state.tick = tick;
     if (pressing || state.dancing) state.used++;
-    if (runner.running && !state.dancing && pressing) runner.stop();      // he takes over while the robot tidies up
+    if (runner.running && !state.dancing && pressing) runner.stop();      // he takes over: his program, or the tidying up after a dance, stops
     if (runner.running) {
       runner.step();
-      if (!runner.running) { dance(false); feats.note('dance'); }        // danced to the end
+      if (!runner.running && state.dancing) { dance(false); feats.note('dance'); }        // danced to the end
+      else if (!runner.running && state.program) programOver(true);                      // his program ran to its end
     } else {
+      if (state.program) programOver(false);                                             // stopped (■, or a button)
       const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);        // the speed switch; creeping while he aims at a toy
       drive(input.forward * pace, input.turn * HAND_SPIN * pace, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
@@ -1214,6 +1273,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     meters();
     heat();
     if (state.dancing) ui.block(runner.block);
+    if (state.program) shelf.block(runner.at, runner.round);
+    if (bubble.speaking && runner.block?.b !== 'say') bubble.hide();
+    if (bubble.speaking) bubble.place(toScreen(above.copy(main.position).setY(main.position.y + HEAD), spot));
     ui.air(boosters.level);
     for (let i = 0; i < plugs.length; i++) ui.placePlug(i, plugAwake(i) ? toScreen(wires.plugPoint(i, plugAt), spot) : null, wires.plugged(i));
     hum.set(bot.wheelSpeed());
@@ -1224,6 +1286,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     /** The hall is on screen: show the buttons, on Earth, a new visit's counts; Hannes says how to drive (when his manners allow: help.js). */
     enter() {
       planet('earth', false);
+      deal();
       Object.assign(state, { used: 0, lifted: 0 });
       ui.show(true);
       hannes.tip('tip', 'driveTip', { icon: 'wheel' });
@@ -1244,9 +1307,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      * True while nothing moves: no dance and no slow motion, and the physics has put the robot and every toy to sleep
      * (the picture may be drawn calmly).
      */
-    get still() { return !state.dancing && state.pace === 1 && bot.main.isSleeping() && toys.still && (!tower || tower.phase === 'ready'); },
-    /** True while he drives (a button held) or the robot dances: Hannes keeps his unasked tips back. */
-    get busy() { const { input } = ui; return state.dancing || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.tilt || input.drop); },
+    get still() { return !state.dancing && !state.program && state.pace === 1 && bot.main.isSleeping() && toys.still && (!tower || tower.phase === 'ready'); },
+    /** True while he drives (a button held), the robot dances or runs his program: Hannes keeps his unasked tips back. */
+    get busy() { const { input } = ui; return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.tilt || input.drop); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
     /**
@@ -1268,6 +1331,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       snailTry = !!paced?.slow;                                        // a try laid for the snail (3 seconds): driven on it, shown on the switch
       watch?.course(paced);
       lesson = watch;
+      deal();
       grab.letGo();
       if (watch) { noteSquares(); feats.reset(); state.noted = 0; }   // a lesson's visit measures from 0 (its check counts the same way)
       lessonStart = watch?.start ? clearAt(hall[watch.start].start) : null;
@@ -1305,6 +1369,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */
     dispose() {
       tools.dispose();
+      shelf.remove();
       ui.remove();
       card.remove();
       gadgets.dispose();

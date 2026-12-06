@@ -15,11 +15,14 @@
    - A tap on a card loads it into his row (the panel closes, Hannes
      points at ▶). The row he had is never lost: a card holds it
      already, or it goes to the bin.
-   - The card that holds his row now is gold; under the cards Afrita
-     (a copy, next to it) and Henda (into the bin) work on that card.
+   - The card that holds his row now is gold; under the cards Henda
+     (into the bin) works on that card. (No Afrita: a copy comes from
+     changing a program and pressing Vista – D-121.)
    - Ruslið: the last 5 programs thrown away or left (src/core/save.js
      BIN_SIZE, as the garage's); a tap fetches one back onto the shelf.
    The lists are changed by the pure functions in src/logic/program.js.
+   The test hall shows the same cards (src/ui/programs.js: pathPicture,
+   blockDots).
    What a player can see is on the panel as data- attributes too
    (view, cards, bin, gold) for the browser tests.
    --------------------------------------------------------------- */
@@ -29,7 +32,7 @@ import { play } from '../core/sound.js';
 import { pointAt } from './hannes.js';
 import { LAYOUT } from '../scenes/lab.js';
 import { SQUARE } from '../logic/run.js';
-import { MAX_PROGRAMS, plan, kindOf, cardOf, saveCard, copyCard, throwCard, restoreCard, setAside } from '../logic/program.js';
+import { MAX_PROGRAMS, plan, unroll, kindOf, cardOf, saveCard, throwCard, restoreCard, setAside } from '../logic/program.js';
 
 const START = { x: LAYOUT.spawn.pos[0], z: LAYOUT.spawn.pos[2], heading: LAYOUT.spawn.yaw };   // where every program starts on a card: the start square
 const E = LAYOUT.edge;                                   // the grid's edge: the picture shows the grid and nothing round it
@@ -58,10 +61,10 @@ const GRID_LINES = Array.from({ length: 2 * LAYOUT.grid }, (_, k) => {
  * squares across, so a short path is big); a path that runs off the grid stops at its rim, as the robot does.
  * @param {Block[]} blocks
  */
-function pathPicture(blocks) {
+export function pathPicture(blocks) {
   const path = plan(blocks, START).map(p => ({ ...p, x: onFloor(p.x), z: onFloor(p.z) })), stops = [];
   let moves = 0;
-  for (const b of blocks) {
+  for (const b of unroll(blocks)) {
     if (b.b === 'forward' || b.b === 'turn') moves++;
     else if (b.b === 'say' || b.b === 'wait') stops.push({ kind: b.b, at: path[moves] });
   }
@@ -86,7 +89,7 @@ ${stops.map(({ kind, at }) => `<circle class="ps-${kind}" cx="${n2(at.x)}" cy="$
 }
 
 /** The blocks of a program as dots in their colours (how many blocks it has, to count; small dots for a long one). */
-const blockDots = blocks => `<span class="ps-dots${blocks.length > 24 ? ' ps-many' : ''}">${blocks.map(b => `<i data-kind="${kindOf(b)}"></i>`).join('')}</span>`;
+export const blockDots = blocks => `<span class="ps-dots${blocks.length > 24 ? ' ps-many' : ''}">${blocks.map(b => `<i data-kind="${kindOf(b)}"></i>`).join('')}</span>`;
 
 /**
  * Build the shelf panel (hidden). store = his programs in the save: { shelf, bin, keep(shelf, bin) }; row() = his row
@@ -105,7 +108,6 @@ export function createShelf({ store, row, load, hannes }) {
     </div>
     <div class="gr-body"></div>
     <div class="gr-acts ps-acts">
-      <button data-act="copy">${icon('copy')}<span>${T.garage.copy}</span></button>
       <button data-act="remove">${icon('toss')}<span>${T.garage.remove}</span></button>
     </div>`;
   document.getElementById('lab').append(panel);
@@ -169,21 +171,13 @@ export function createShelf({ store, row, load, hannes }) {
     say('success', 'labLoaded', 'play', pointAt(document.getElementById('labRun')));
   }
 
-  /** Afrita or Henda on the gold card (the one that holds his row). */
-  function act(what) {
+  /** Henda: the gold card (the one that holds his row) into the bin. */
+  function toss() {
     const { shelf, bin } = store, gold = cardOf(shelf, row());
     if (gold < 0) return;
-    if (what === 'copy') {
-      const done = copyCard(shelf, gold);
-      if (done.why) { say('tip', 'labShelfFull', 'programs'); return; }
-      store.keep(done.shelf, bin);
-      fresh = done.at;
-      play('pop');
-    } else {
-      const done = throwCard(shelf, bin, gold);
-      store.keep(done.shelf, done.bin);
-      play('whoosh', 0.4);
-    }
+    const done = throwCard(shelf, bin, gold);
+    store.keep(done.shelf, done.bin);
+    play('whoosh', 0.4);
     render();
   }
 
@@ -206,7 +200,7 @@ export function createShelf({ store, row, load, hannes }) {
     else if (b.dataset.save !== undefined) save();
     else if (b.dataset.i !== undefined) choose(Number(b.dataset.i));
     else if (b.dataset.bin !== undefined) fetch(Number(b.dataset.bin));
-    else if (b.dataset.act) act(b.dataset.act);
+    else if (b.dataset.act === 'remove') toss();
   });
 
   /** Close the panel. */

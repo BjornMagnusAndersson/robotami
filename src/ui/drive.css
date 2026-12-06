@@ -90,6 +90,57 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #dance .icon { width: 56px; height: 56px; flex: none; }
 #drive.dancing #dance { color: #fff3d6; background-color: rgba(60, 44, 8, .85); animation: dance-beat .533s ease-out infinite; }
 @keyframes dance-beat { 0% { box-shadow: 0 0 44px rgba(255, 194, 71, .95), inset 0 0 26px rgba(255, 194, 71, .45); } 100% { box-shadow: 0 0 14px rgba(255, 194, 71, .35), inset 0 0 14px rgba(255, 194, 71, .15); } }
+/* his programs (ui/programs.js): the program button over the dance button, as wide (cyan: his own, the dance is
+   Hannes's). Its panel takes the planets' place, bottom middle (they hide while it shows): his program cards (the
+   path picture and the dots, as in Forritin mín) and a big gold ▶ – while it runs a slim strip of the program's blocks,
+   the running one lit, and ■ */
+#programs {
+  grid-column: 1 / -1; width: 100%; min-height: 96px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 18px 0 12px;
+  font: 700 30px var(--title); letter-spacing: .04em; color: var(--cyan-hi); background: var(--panel) repeating-linear-gradient(0deg, rgba(63, 216, 255, .06) 0 1px, transparent 1px 4px);
+  box-shadow: 0 0 20px rgba(63, 216, 255, .25), inset 0 0 18px rgba(63, 216, 255, .12), 0 6px 18px rgba(0, 0, 0, .4);
+}
+#programs[hidden] { display: none; }
+#programs .icon { width: 56px; height: 56px; flex: none; }
+#programs[aria-expanded=true] { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 26px rgba(255, 194, 71, .45), inset 0 0 18px rgba(255, 194, 71, .18); }
+#programPanel {
+  --lslot: 66px; position: absolute; left: 50%; bottom: calc(var(--low) + 74px); transform: translateX(-50%); z-index: 2;
+  display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 14px;
+  max-width: calc(100vw - 2 * var(--edge) - 5 * var(--key) - 120px); pointer-events: auto;
+  background: rgba(4, 14, 26, .86) repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
+  border: 1.5px solid rgba(63, 216, 255, .55); border-radius: 26px; box-shadow: 0 0 26px rgba(63, 216, 255, .22), 0 8px 20px rgba(0, 0, 0, .45);
+  animation: pg-in .25s cubic-bezier(.3, 1.4, .5, 1);
+}
+@keyframes pg-in { from { opacity: 0; translate: 0 24px; } }
+#programPanel[hidden] { display: none; }
+#drive:has(#programPanel:not([hidden])) #gravity { visibility: hidden; }
+#programPanel .pg-cards { flex: 0 1 auto; min-width: 0; display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 4px; }
+#programPanel .pg-card {
+  flex: none; width: 108px; min-width: 0; min-height: 0; padding: 6px 6px 8px; display: grid; gap: 5px; border-radius: 16px;
+  border: 2px solid rgba(63, 216, 255, .4); background: linear-gradient(0deg, rgba(63, 216, 255, .16), rgba(63, 216, 255, .03) 60%, transparent);
+}
+#programPanel .pg-card .ps-pic { display: grid; width: 100%; aspect-ratio: 1; }
+#programPanel .pg-card[aria-pressed=true] { border-color: var(--gold); background: linear-gradient(0deg, rgba(255, 194, 71, .26), rgba(255, 194, 71, .05) 60%, transparent); box-shadow: 0 0 18px rgba(255, 194, 71, .5); }
+#programPanel .pg-card[aria-pressed=true] .ps-path { box-shadow: 0 0 0 2.5px var(--gold), 0 0 14px rgba(255, 194, 71, .5); }
+#programPanel .pg-row { display: none; }
+#programPanel[data-state=run] .pg-cards { display: none; }
+#programPanel[data-state=run] .pg-row { display: flex; gap: 10px; min-width: 0; width: min(480px, 60vw); padding: 12px 14px 10px; overflow: hidden; }
+#programPanel .pg-row > * { flex: none; }
+#programPanel .pg-row .lb-block { --lslot: 66px; border-radius: 15px; border-width: 2.5px; }
+#programPanel .pg-row .lb-block::after { right: -9px; width: 9px; height: 20px; border-width: 2.5px; }
+#programPanel .pg-row .lb-block:last-of-type::after { display: none; }
+#drive #programPanel .pg-row .lb-lit { --c: var(--gold); transform: scale(1.08) translateY(-4px); box-shadow: 0 0 26px rgba(255, 194, 71, .9); }
+#programPanel .pg-row .lb-rounds i { width: 7px; height: 7px; }
+#programGo {
+  flex: none; width: 104px; height: 104px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  color: #1b1203; background: radial-gradient(circle at 40% 35%, #ffe7a6, var(--gold) 55%, #c78a12); border: 3px solid #fff1c4;
+  box-shadow: 0 0 28px rgba(255, 194, 71, .65), inset 0 -8px 14px rgba(120, 70, 0, .45);
+}
+#programGo .icon { width: 56px; height: 56px; translate: 4px 0; }
+#programPanel[data-state=run] #programGo { animation: lb-beat .9s ease-in-out infinite; }
+#programPanel[data-state=run] #programGo .icon { translate: 0 0; }
+@media (max-aspect-ratio: 1/1) {                    /* an upright iPad: over the arrows, across */
+  #programPanel { left: var(--edge); right: var(--edge); transform: none; bottom: calc(var(--low) + 3 * var(--key) + 90px); max-width: none; justify-content: space-between; }
+}
 /* while it dances the hold buttons rest: dim, and deaf to fingers */
 #drive .hold, #drive .cap, #drive .hub { transition: opacity .3s ease, transform .08s ease, background-color .08s ease; }
 #drive.dancing .hold { opacity: .28; pointer-events: none; }

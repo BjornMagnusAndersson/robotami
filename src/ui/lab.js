@@ -4,8 +4,16 @@
    icon blocks, laid out with a finger, like the block apps he knows –
    but our own hologram look (D-105, D-106).
    - the box of blocks: ⬆ áfram, ↺ and ↻ (a quarter turn), 💬 segja,
-     ⏳ bíða. A tap puts that block at the end of his row; a drag puts it
-     where he lets it go (the blocks make room).
+     ⏳ bíða, 🔁 aftur. A tap puts that block at the end of his row – into
+     the Aftur when the row ends with one; a drag puts it where he lets
+     it go (the blocks make room).
+   - Aftur (D-131) holds blocks and does them 2–9 times: in the row it is
+     drawn round them (src/ui/blocks.js), and a block let go anywhere
+     between its head and its end goes inside – an empty one has a hole
+     for it. A block dragged out of it leaves it; the head carries the
+     whole loop. No Aftur inside an Aftur: one let go inside goes right
+     after it. It takes one place of the brain's memory, and the blocks
+     inside one each, however many times it does them.
    - his row along the bottom: as many places as his robot's brain
      remembers (memory, src/logic/program.js MEMORY), the empty ones
      shown faintly so he sees room left. A full row takes no more blocks
@@ -19,16 +27,18 @@
      screen outlined, the running block lit – scrolls the row to where
      it is tapped or dragged. While a program runs the row follows the
      running block (the middle of the row).
-     A tap on a block opens its chooser above it: how many squares or
-     seconds (big numbers with dots), or what to say (ready words and
-     emoji – no typing) – and the bin. A block dragged along the row
-     moves; dragged up out of the row it goes in the bin.
+     A tap on a block opens its chooser above it: how many squares,
+     seconds or times (big numbers with dots), or what to say (ready
+     words and emoji – no typing) – and the bin. A block dragged along
+     the row moves; dragged up out of the row it goes in the bin.
+     ▶ with a row longer than the memory: the red line pulses (pulse).
    - Hreinsa (a broom, over the flag): the whole row is swept away at
      once – and the broom turns into ↶, which brings it all back, until
      he lays the next block (the row he swept is kept in the shelf's bin
      too, if it is on no card: onClear).
    - ▶ at the start of the row runs it (■ stops it); the block that
-     runs lights gold. While it runs the blocks rest.
+     runs lights gold (inside an Aftur, its head's dots count the
+     rounds). While it runs the blocks rest.
    - the step button beside ▶ (two footprints; only once chapter 2 is
      won, stepper): one block per tap – the block lights and runs, then
      the robot waits and the next block glows; ▶ runs the rest. While a
@@ -52,7 +62,11 @@ import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { allow } from '../learn/allow.js';
 import { lull } from './asleep.js';
-import { PALETTE, MOST_SQUARES, MOST_SECONDS, SAY, EMOJI, kindOf, secondsOf, waitBlock, insert, move, remove, change } from '../logic/program.js';
+import { blockFace, numberOf, dots, cellHtml, showRounds, createBubble } from './blocks.js';
+import {
+  PALETTE, MOST_SQUARES, MOST_SECONDS, TIMES, SAY, EMOJI, kindOf, waitBlock, insert, move, remove, change, sizeOf, cellsOf, placeBefore, placeKey,
+  blockAt, sameProgram,
+} from '../logic/program.js';
 
 const MOVED = 12;                                        // px a finger moves before a press becomes a drag
 const LIFT = 70;                                         // px a dragged block floats above the finger
@@ -60,23 +74,9 @@ const OUT = 90;                                          // px above the row: a 
 const EDGE = 70;                                         // px from either end of the row: a block held there scrolls it
 const SLOW = 0.996;                                      // a flick of the row slows down by this much every millisecond
 const SWEEP = { ms: 360, each: 30 };                     // Hreinsa: how long a block takes to fly off, and how much later the next one starts
-const ICON = { forward: 'up', left: 'turnLeft', right: 'turnRight', say: 'say', wait: 'hourglass' };
 
-/** The number on a block: a forward block's squares, a wait block's seconds; null for the others. */
-const numberOf = block => (block.b === 'forward' ? block.squares : block.b === 'wait' ? secondsOf(block) : null);
-
-/**
- * The inside of a block: its icon and the number of a forward or a wait block; a say block in his row shows its line's
- * emoji (in the box, a speech bubble: it may say any of them).
- */
-function blockFace(block, inBox = false) {
-  const kind = kindOf(block), n = numberOf(block);
-  if (kind === 'say' && !inBox) return `<span class="lb-emoji">${EMOJI[block.line]}</span>`;
-  return iconSvg(ICON[kind]) + (n === null ? '' : `<b class="lb-n">${n}</b>`);
-}
-
-/** A row of n dots (a number shown as dots, for counting). */
-const dots = n => `<span class="lb-dots">${'<i></i>'.repeat(n)}</span>`;
+/** A place from a cell's data-at ('3', or '3.1' inside a repeat: src/logic/program.js placeKey). @returns {number | [number, number]} */
+const placeOf = key => (key.includes('.') ? /** @type {[number, number]} */ (key.split('.').map(Number)) : Number(key));
 
 /**
  * Build the lab's blocks (hidden until the lab shows). program = his saved program; memory = how many blocks his robot's
@@ -85,7 +85,8 @@ const dots = n => `<span class="lb-dots">${'<i></i>'.repeat(n)}</span>`;
  * row away (those blocks), onUndo(blocks) when ↶ brought it back; onRun(), onStop(), onHome(), onBack(), onShelf() by
  * their buttons; onGuess(on) by a tap on the flag (start or stop choosing a square); onHover(x, y) while he drags the
  * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go; onStep() by the step button.
- * Returns { show(on), stepper(on), running(mode), mark(square), guessing(on), load(blocks), block(i, next), say(line), placeBubble(point), remove() }.
+ * Returns { show(on), stepper(on), running(mode), mark(square), guessing(on), load(blocks), block(at, next, round), pulse(), say(line),
+ * placeBubble(point), remove() }.
  */
 export function createLabUI({ program, memory, calm, onChange, onFull, onClear, onUndo, onRun, onStep, onStop, onHome, onBack, onShelf, onGuess, onHover, onDrop }) {
   const root = document.createElement('div');
@@ -109,15 +110,19 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   <button id="labShelf" class="word" data-allow="shelf">${iconSvg('programs')}<span>${T.lab.programs}</span></button>
   <button id="labHome" data-allow="home" aria-label="${T.lab.home}">${iconSvg('startSquare')}</button>
 </div>
-<div id="labChooser" hidden></div>
-<div id="labBubble" hidden><span class="lb-emoji"></span><span class="lb-word"></span></div>`;
+<div id="labChooser" hidden></div>`;
   document.getElementById('stage').after(root);
 
   const row = root.querySelector('#labRow'), runButton = root.querySelector('#labRun'), stepButton = /** @type {HTMLButtonElement} */ (root.querySelector('#labStep'));
   const flag = root.querySelector('#labFlag');
   const map = root.querySelector('#labMap'), minis = map.querySelector('.lb-minis'), seen = /** @type {HTMLElement} */ (map.querySelector('.lb-view'));
-  const chooser = root.querySelector('#labChooser'), bubble = root.querySelector('#labBubble'), clear = /** @type {HTMLButtonElement} */ (root.querySelector('#labClear'));
-  let blocks = program, busy = false, lit = -1, cue = -1, open = -1, speaking = false, flick = 0;
+  const chooser = root.querySelector('#labChooser'), clear = /** @type {HTMLButtonElement} */ (root.querySelector('#labClear'));
+  const bubble = createBubble(root);
+  let blocks = program, busy = false, lit = -1, cue = -1, flick = 0;
+  /** @type {number | [number, number] | null} */
+  let open = null;                                       // the place of the block whose chooser is open
+  /** @type {ReturnType<typeof cellsOf>} */
+  let cells = [];                                        // the row's cells as drawn (src/logic/program.js cellsOf)
   /** @type {'idle' | 'run' | 'step' | 'wait'} */
   let mode = 'idle';                                     // no program runs, ▶ runs it, one block runs (step button), it waits for the next tap
   let fresh = true;                                      // nothing of this run lit yet (the row jumps to its first block, then glides)
@@ -125,25 +130,37 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   let swept = null;                                      // the row Hreinsa swept away, while ↶ can still bring it back
 
   /**
-   * Draw his row: his blocks in order and the empty places after them, up to the brain's memory (blocks past it dimmed,
-   * a line after the last one that runs), and the map over it. gap = a place held open where a dragged block would go
-   * (−1: none); lifted = the block being dragged out of the row (not drawn).
+   * Draw his row: a cell for every block in order (an Aftur round the blocks it holds) and the empty places after them,
+   * up to the brain's memory (blocks past it dimmed, a red line after the last one that runs), and the map over it.
+   * gap = a cell held open where a dragged block would go, before cell `gap` of the row as drawn (−1: none); lifted =
+   * the place of the block being dragged out of the row (not drawn – nor, for an Aftur, the blocks inside it).
+   * @param {number} [gap]
+   * @param {number | [number, number] | null} [lifted]
    */
-  function draw(gap = -1, lifted = -1) {
-    const over = blocks.length > memory;
-    const cells = blocks.map((b, i) => ({ b, i })).filter(({ i }) => i !== lifted).map(({ b, i }) =>
-      `<button class="lb-block${i >= memory ? ' lb-over' : ''}${over && i === memory - 1 ? ' lb-end' : ''}" data-kind="${kindOf(b)}" data-at="${i}" data-from="row" role="listitem">${blockFace(b)}</button>`);
-    if (gap >= 0) cells.splice(gap, 0, '<span class="lb-slot lb-gap"></span>');
-    while (cells.length < memory) cells.push('<span class="lb-slot"></span>');
-    row.innerHTML = cells.join('');
+  function draw(gap = -1, lifted = null) {
+    const shown = lifted === null ? blocks : remove(blocks, lifted), held = lifted === null ? 1 : sizeOf([blockAt(blocks, lifted)]);
+    cells = cellsOf(shown);
+    const long = sizeOf(blocks) > memory, html = cells.map(cell => cellHtml(cell, { memory, long }));
+    if (gap >= 0) html.splice(gap, 0, `<span class="lb-slot lb-gap${inside(gap, lifted) ? ' lb-in' : ''}"></span>`);
+    for (let free = memory - sizeOf(shown) - (gap >= 0 ? held : 0); free > 0; free--) html.push('<span class="lb-slot"></span>');
+    row.innerHTML = html.join('');
     minis.innerHTML = [...row.children].map(c => {
-      const { kind = 'slot', at = '-1' } = /** @type {HTMLElement} */ (c).dataset;
-      return `<i data-kind="${kind}"${Number(at) >= memory ? ' data-over' : ''}></i>`;
+      const { kind = c.classList.contains('lb-loopEnd') ? 'repeat' : 'slot' } = /** @type {HTMLElement} */ (c).dataset;
+      return `<i data-kind="${kind}"${c.classList.contains('lb-over') ? ' data-over' : ''}${c.classList.contains('lb-end') ? ' data-end' : ''}></i>`;
     }).join('');
     lit = cue = -1;
     view();
     clear.disabled = !blocks.length && !swept;
   }
+
+  /** True when a block let go before drawn cell `gap` goes inside an Aftur (not an Aftur itself: it goes after). */
+  function inside(gap, lifted) {
+    const kind = cells[gap]?.kind, moving = lifted === null ? press?.el.dataset.kind : kindOf(blockAt(blocks, lifted));
+    return (kind === 'in' || kind === 'hole' || kind === 'end') && moving !== 'repeat';
+  }
+
+  /** The drawn cell (its place in the row's children, the map's tiles) of the block at place `at` (−1: none). */
+  const cellOf = at => (at === -1 ? -1 : cells.findIndex(c => c.kind !== 'end' && c.kind !== 'hole' && placeKey(c.at) === placeKey(at)));
 
   /** The map's outline over the part of the row on the screen (the map hides while the whole row fits). */
   function view() {
@@ -254,44 +271,52 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   }
 
   /**
-   * The place in his row (0 … blocks without the lifted one) for screen point (x, y): how many places' middles lie left
-   * of x – counted on the row's even spacing, so an open gap doesn't move the answer (no flicker) – or −1 when y is not
-   * near the row.
+   * The cell of his row as drawn (without the lifted block) a block let go at screen point (x, y) goes before: how many
+   * cells' middles lie left of x – where they stand without the open gap, so the gap doesn't move the answer (no
+   * flicker) – or −1 when y is not near the row.
    */
-  function placeAt(x, y, lifted) {
+  function placeAt(x, y) {
     const box = row.getBoundingClientRect();
     if (y < box.top - OUT || y > box.bottom + 40) return -1;
-    const first = row.children[0].getBoundingClientRect(), pitch = first.width + parseFloat(getComputedStyle(row).columnGap);
-    const count = blocks.length - (lifted >= 0 ? 1 : 0);
-    return Math.max(0, Math.min(count, Math.floor((x - first.left - first.width / 2) / pitch) + 1));
+    let g = 0, shift = 0;
+    for (const el of row.children) {
+      const r = el.getBoundingClientRect();
+      if (el.classList.contains('lb-gap')) { shift = r.width + parseFloat(getComputedStyle(row).columnGap); continue; }
+      if (el.classList.contains('lb-slot') || r.left - shift + r.width / 2 >= x) break;
+      g++;
+    }
+    return g;
   }
 
   /** Close the chooser. */
-  function closeChooser() { chooser.hidden = true; open = -1; }
+  function closeChooser() { chooser.hidden = true; open = null; }
 
-  /** Open the chooser over block i of his row: its numbers or its lines, and the bin. */
-  function openChooser(i) {
-    const b = blocks[i], kind = kindOf(b);
-    /** The chooser's numbers 1 … most, with dots (`field`: what a tap sets), the block's own pressed. */
-    const numbers = (field, most) => Array.from({ length: most }, (_, k) => `<button data-${field}="${k + 1}" aria-pressed="${numberOf(b) === k + 1}"><b>${k + 1}</b>${dots(k + 1)}</button>`);
+  /** Open the chooser over the block at place `at` of his row: its numbers or its lines, and the bin. */
+  function openChooser(at) {
+    const b = blockAt(blocks, at), kind = kindOf(b);
+    /** The chooser's numbers from … most, with dots (`field`: what a tap sets), the block's own pressed. */
+    const numbers = (field, most, from = 1) => Array.from({ length: most - from + 1 }, (_, k) => k + from)
+      .map(n => `<button data-${field}="${n}" aria-pressed="${numberOf(b) === n}"><b>${n}</b>${dots(n)}</button>`);
     const choices = kind === 'forward' ? numbers('squares', MOST_SQUARES)
       : kind === 'wait' ? numbers('seconds', MOST_SECONDS)
-        : kind === 'say' ? SAY.map(line => `<button data-line="${line}" aria-pressed="${b.line === line}"><span class="lb-emoji">${EMOJI[line]}</span><span>${T.lab.say[line]}</span></button>`)
-          : [];
+        : kind === 'repeat' ? numbers('times', TIMES.most, TIMES.fewest)
+          : kind === 'say' ? SAY.map(line => `<button data-line="${line}" aria-pressed="${b.line === line}"><span class="lb-emoji">${EMOJI[line]}</span><span>${T.lab.say[line]}</span></button>`)
+            : [];
     chooser.innerHTML = `${choices.join('')}<button class="lb-bin" data-bin aria-label="${T.lab.bin}">${iconSvg('trash')}</button>`;
     chooser.dataset.kind = kind;
     chooser.hidden = false;
-    open = i;
-    const cell = row.children[i].getBoundingClientRect(), w = chooser.offsetWidth, h = chooser.offsetHeight;   // (its size as laid out: it pops in)
+    open = at;
+    const cell = row.children[cellOf(at)].getBoundingClientRect(), w = chooser.offsetWidth, h = chooser.offsetHeight;   // (its size as laid out: it pops in)
     chooser.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, cell.left + cell.width / 2 - w / 2)))}px`;
     chooser.style.top = `${Math.round(Math.max(8, cell.top - h - 16))}px`;
   }
   chooser.addEventListener('click', e => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
-    if (!b || open < 0) return;
+    if (!b || open === null) return;
     if (b.dataset.bin !== undefined) edit(remove(blocks, open));
     else if (b.dataset.squares) edit(change(blocks, open, { squares: Number(b.dataset.squares) }));
     else if (b.dataset.seconds) edit(change(blocks, open, waitBlock(Number(b.dataset.seconds))));
+    else if (b.dataset.times) edit(change(blocks, open, { times: Number(b.dataset.times) }));
     else if (b.dataset.line) edit(change(blocks, open, { line: b.dataset.line }));
     closeChooser();
   });
@@ -299,7 +324,7 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   // fingers on the blocks, the row and the map. A press on a block (the box's or the row's) becomes a drag once the
   // finger moves – a row block only when pulled up: sideways it slides the row. A press on the map scrolls the row
   // there. The finger is followed on the whole page (a row block lifted out of the row is no longer there to follow it)
-  /** @type {{ el: HTMLElement, from: string, at: number, x: number, y: number, fx: number, fy: number, id: number, ghost: HTMLElement | null, gap: number, pan: { left: number, x: number, t: number, v: number } | null, edge: number } | null} */
+  /** @type {{ el: HTMLElement, from: string, at: number | [number, number] | null, x: number, y: number, fx: number, fy: number, id: number, ghost: HTMLElement | null, gap: number, pan: { left: number, x: number, t: number, v: number } | null, edge: number } | null} */
   let press = null;
   root.addEventListener('pointerdown', e => {
     const el = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('[data-from], #labFlag, #labMap, #labRow'));
@@ -310,7 +335,7 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
     if (from === 'box' && !allow.block(el.dataset.kind)) return;
     e.preventDefault();
     cancelAnimationFrame(flick);
-    press = { el, from, at: Number(el.dataset.at ?? -1), x: e.clientX, y: e.clientY, fx: e.clientX, fy: e.clientY, id: e.pointerId, ghost: null, gap: -2, pan: null, edge: 0 };
+    press = { el, from, at: from === 'row' ? placeOf(el.dataset.at) : null, x: e.clientX, y: e.clientY, fx: e.clientX, fy: e.clientY, id: e.pointerId, ghost: null, gap: -2, pan: null, edge: 0 };
     if (from === 'map') jump(e.clientX, true);
   });
 
@@ -345,8 +370,8 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
 
   /** A held block: open the place it would go (none for a new block on a full row); off the row, a row block turns red (the bin). */
   function regap() {
-    const lifted = press.from === 'row' ? press.at : -1, near = placeAt(press.fx, press.fy, lifted);
-    const at = press.from === 'box' && blocks.length >= memory ? -1 : near;
+    const lifted = press.from === 'row' ? press.at : null, near = placeAt(press.fx, press.fy);
+    const at = press.from === 'box' && sizeOf(blocks) >= memory ? -1 : near;
     press.ghost.classList.toggle('lb-out', press.from === 'row' && near < 0);
     if (at !== press.gap) { press.gap = at; draw(at, lifted); }
   }
@@ -380,13 +405,15 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
       if (!cancel) onDrop(e.clientX, e.clientY - LIFT);
       return;
     }
-    const at = cancel ? -1 : placeAt(e.clientX, e.clientY, p.from === 'row' ? p.at : -1);
+    const g = cancel ? -1 : placeAt(e.clientX, e.clientY);    // (the cells as drawn now: without the lifted block)
     if (p.from === 'box') {
-      if (at >= 0 && blocks.length >= memory) { draw(); full(); }
-      else if (at >= 0) edit(insert(blocks, at, PALETTE.find(k => k.key === p.el.dataset.kind).make(), memory));
+      if (g >= 0 && sizeOf(blocks) >= memory) { draw(); full(); }
+      else if (g >= 0) edit(insert(blocks, placeBefore(cells, g, blocks), make(p.el.dataset.kind), memory));
       else draw();
-    } else if (at >= 0) { if (at === p.at) draw(); else edit(move(blocks, p.at, at)); }
-    else edit(remove(blocks, p.at));
+    } else if (g >= 0) {
+      const rest = remove(blocks, p.at), next = move(blocks, p.at, placeBefore(cells, g, rest));
+      if (sameProgram(next, blocks)) draw(); else edit(next);
+    } else edit(remove(blocks, p.at));
   };
   /** The finger is lifted. */
   const up = e => release(e, false);
@@ -402,23 +429,33 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
     closeChooser();
     p.ghost = /** @type {HTMLElement} */ (p.el.cloneNode(true));
     p.ghost.classList.add('lb-ghost');
-    p.ghost.classList.remove('lb-over', 'lb-end');
+    p.ghost.classList.remove('lb-over', 'lb-end', 'lb-in', 'lb-lit', 'lb-next');
     p.ghost.removeAttribute('id');
     root.append(p.ghost);
     if (p.from === 'row') draw(-1, p.at);
+    if (p.from === 'row' && p.el.dataset.kind === 'repeat') p.ghost.classList.add('lb-carry');   // (it carries the blocks inside it)
     if (p.from !== 'flag') p.edge = requestAnimationFrame(edgeScroll);
   }
 
-  /** A tap: a box block goes to the end of his row, a row block opens its chooser (again: closes it), the flag starts the guess. */
+  /** A new block of palette key `kind`. */
+  const make = kind => PALETTE.find(k => k.key === kind).make();
+
+  /**
+   * A tap: a box block goes to the end of his row – into the Aftur when the row ends with one (not another Aftur: no
+   * repeat in a repeat) – a row block opens its chooser (again: closes it), the flag starts the guess.
+   */
   function tap(p) {
     if (p.from === 'flag') { onGuess(flag.getAttribute('aria-pressed') !== 'true'); return; }
-    if (p.from === 'row') { if (open === p.at) closeChooser(); else openChooser(p.at); return; }
+    if (p.from === 'row') { if (open !== null && placeKey(open) === placeKey(p.at)) closeChooser(); else openChooser(p.at); return; }
     if (p.from !== 'box') return;
     closeChooser();
-    if (blocks.length >= memory) { full(); return; }
-    edit(insert(blocks, blocks.length, PALETTE.find(k => k.key === p.el.dataset.kind).make(), memory));
-    const added = row.children[blocks.length - 1];
-    added.classList.add('lb-new');
+    if (sizeOf(blocks) >= memory) { full(); return; }
+    const kind = p.el.dataset.kind, last = blocks.length - 1;
+    /** @type {number | [number, number]} */
+    const at = blocks[last]?.b === 'repeat' && kind !== 'repeat' ? [last, blocks[last].body.length] : blocks.length;
+    edit(insert(blocks, at, make(kind), memory));
+    const added = row.children[cellOf(at)];
+    added?.classList.add('lb-new');
     centre(added);
   }
 
@@ -429,7 +466,7 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   root.querySelector('#labShelf').addEventListener('click', () => { closeChooser(); onShelf(); });
   clear.addEventListener('click', () => { if (!busy) sweep(); });
   /** A finger anywhere else closes the chooser. */
-  const elsewhere = e => { if (open >= 0 && !e.target.closest?.('#labChooser, #labRow')) closeChooser(); };
+  const elsewhere = e => { if (open !== null && !e.target.closest?.('#labChooser, #labRow')) closeChooser(); };
   addEventListener('pointerdown', elsewhere);
 
   /** Move mark `name` (a class) from block `from` of his row (and its mini tile on the map) to block `to` (−1: none). */
@@ -441,19 +478,25 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   }
 
   /**
-   * Light block i of his row (and its mini tile on the map) as the one running now, and block `next` as the one the next
-   * step runs while it waits (−1: none); the row glides so the lit one is in the middle (a run's first one: it jumps
-   * there). A say block's bubble goes when another block runs, or it waits.
+   * Light the block at place `at` of his row (and its mini tile on the map) as the one running now, and the block at
+   * place `next` as the one the next step runs while it waits (−1: none); inside an Aftur its head's dots show the
+   * round it is on (`round`). The row glides so the lit one is in the middle (a run's first one: it jumps there). A say
+   * block's bubble goes when another block runs, or it waits.
+   * @param {number | [number, number]} at
+   * @param {number | [number, number]} [next]
+   * @param {number} [round]
    */
-  function light(i, next = -1) {
-    if (i === lit && next === cue) return;
+  function light(at, next = -1, round = 0) {
+    const i = cellOf(at), k = cellOf(next), loop = [at, next].find(Array.isArray)?.[0] ?? -1;
+    showRounds(row, loop, round);
+    if (i === lit && k === cue) return;
     mark('lb-lit', lit, i);
-    mark('lb-next', cue, next);
+    mark('lb-next', cue, k);
     lit = i;
-    cue = next;
-    const focus = i >= 0 ? i : next;
+    cue = k;
+    const focus = i >= 0 ? i : k;
     if (focus >= 0) { centre(row.children[focus], !fresh); fresh = false; }
-    if (speaking && blocks[i]?.b !== 'say') { speaking = false; bubble.hidden = true; }
+    if (bubble.speaking && cells[i]?.block?.b !== 'say') bubble.hide();
   }
 
   return {
@@ -502,20 +545,20 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
 
     block: light,
 
-    /** Show a speech bubble with ready line `line` over the robot (placeBubble moves it). */
-    say(line) {
-      bubble.querySelector('.lb-emoji').textContent = EMOJI[line];
-      bubble.querySelector('.lb-word').textContent = T.lab.say[line];
-      bubble.hidden = false;
-      speaking = true;
+    /** ▶ with a row longer than the brain's memory: the red line after the last block that runs pulses once (its mini tile too). */
+    pulse() {
+      for (const el of root.querySelectorAll('#labRow .lb-end, #labMap i[data-end]')) {
+        el.classList.remove('lb-pulse');
+        void (/** @type {HTMLElement} */ (el).offsetWidth);   // (so the pulse plays again)
+        el.classList.add('lb-pulse');
+      }
     },
 
+    /** Show a speech bubble with ready line `line` over the robot (placeBubble moves it). */
+    say: bubble.say,
+
     /** Put the speech bubble's tip at screen point { x, y } (or hide it: null) – only while it shows. */
-    placeBubble(point) {
-      if (!speaking) return;
-      bubble.style.visibility = point ? '' : 'hidden';
-      if (point) bubble.style.transform = `translate(${Math.round(point.x)}px, ${Math.round(point.y)}px)`;
-    },
+    placeBubble: bubble.place,
 
     /** Take the blocks off the page (the session is ending). */
     remove() {

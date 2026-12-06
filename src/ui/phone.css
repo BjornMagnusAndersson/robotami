@@ -247,6 +247,15 @@
   #drive .cap { font-size: 16px; }
   #dance { min-height: 72px; padding: 0 12px 0 8px; gap: 6px; font-size: 20px; }
   #dance .icon { width: 40px; height: 40px; }
+  #programs { min-height: 72px; padding: 0 12px 0 8px; gap: 6px; font-size: 20px; }
+  #programs .icon { width: 40px; height: 40px; }
+  /* his programs' panel across the top, under Hannes's message (the bottom is full of buttons) */
+  #programPanel { --lslot: 56px; left: var(--edge); right: var(--edge); top: calc(var(--top) + 80px); bottom: auto; transform: none; max-width: none; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 20px; }
+  #programPanel .pg-card { width: 84px; padding: 4px 4px 6px; border-radius: 12px; }
+  #programPanel[data-state=run] .pg-row { flex: 1; width: auto; padding: 9px 10px 7px; gap: 8px; }
+  #programPanel .pg-row .lb-block { --lslot: 56px; }
+  #programGo { width: 76px; height: 76px; }
+  #programGo .icon { width: 42px; height: 42px; }
   #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { width: 72px; height: 72px; }
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 100px); }
   #drive :is([data-hold=tilt], [data-hold=drop]) { width: 96px; height: 96px; bottom: calc(100% + 8px); }
@@ -346,6 +355,13 @@
     flex-direction: column; gap: 0; font-size: 16px;
   }
   #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { position: fixed; left: calc(var(--edge) + var(--key) + 8px); top: calc(var(--top) + 80px); right: auto; }
+  #programs {                                        /* his programs: a tile like the dance's, under it (the squares meter and the power meters move down) */
+    position: fixed; left: var(--edge); top: calc(var(--top) + 160px); width: var(--key); padding: 2px 0;
+    flex-direction: column; gap: 0; font-size: 16px;
+  }
+  #drive:has(#programs:not([hidden])) :is(#odometer, #measureReads) { top: calc(var(--top) + 240px); }
+  #drive:has(#programs:not([hidden])) #cells { top: calc(var(--top) + 292px); }
+  #programPanel { top: auto; bottom: calc(var(--low) + 4 * var(--key) + 50px); }   /* his program row over the arm buttons (the top is full) */
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { left: calc(var(--edge) + var(--key) + 88px); right: auto; }
   :is(#odometer, #measureReads) { left: var(--edge); right: auto; top: calc(var(--top) + 160px); bottom: auto; transform: none; }
   /* the measuring tools' kit buttons: a column on the right between the garden and tidy (the arm buttons are over the arrows) */
@@ -420,6 +436,10 @@
   #measureReads { left: calc(var(--edge) + 3 * var(--key) + 16px); right: auto; bottom: var(--low); }
   #measure .m-kit { left: calc(var(--edge) + 3 * var(--key) + 16px); bottom: calc(var(--low) + 64px); flex-direction: column-reverse; gap: 8px; }
   #cells { top: calc(var(--top) + 80px); grid-auto-flow: column; }   /* the power meters: a row under Hannes, over the arrows */
+  /* his programs' button and the dance button side by side, tiles with the icon over the word */
+  #programPanel { left: calc(var(--edge) + 3 * var(--key) + 24px); right: calc(var(--edge) + 2 * var(--key) + 22px); }   /* his program row between the arrows and the arm buttons' column */
+  #drive .acts #programs { grid-column: 1; flex-direction: column; gap: 0; padding: 2px 0; font-size: 16px; }
+  #drive:has(#programs:not([hidden])) #dance { grid-column: 2; flex-direction: column; gap: 0; padding: 2px 0; font-size: 16px; }
 }
 
 /* The course on a phone (ui/course.css): the map button and the lesson bar are 72 px round icons – upright in a
@@ -481,8 +501,8 @@
    --lab-left: what the blocks cover, for the camera. */
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
   :root { --lslot: 72px; --lbox: 72px; }
-  #lab .lb-block { border-width: 2.5px; border-radius: 16px; }
-  #lab .lb-block::after { right: -9px; width: 9px; height: 22px; border-width: 2.5px; }
+  :is(#lab, #drive) .lb-block { border-width: 2.5px; border-radius: 16px; }
+  :is(#lab, #drive) .lb-block::after { right: -9px; width: 9px; height: 22px; border-width: 2.5px; }
   #lab .lb-bar { gap: 8px; }
   #labRun, #labFlag { width: 76px; height: 76px; }
   #labStep { width: 72px; height: 72px; }
@@ -520,8 +540,8 @@
   #labChooser button { min-width: 72px; min-height: 80px; font-size: 30px; }
   #labChooser[data-kind=say] button { font-size: 17px; }
   #labChooser .lb-emoji { font-size: 32px; }
-  #labBubble { padding: 8px 16px; font-size: 22px; }
-  #labBubble .lb-emoji { font-size: 30px; }
+  .lb-bubble { padding: 8px 16px; font-size: 22px; }
+  .lb-bubble .lb-emoji { font-size: 30px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
   :root { --lab-room: .42; --lab-left: 0; }

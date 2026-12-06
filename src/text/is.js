@@ -170,6 +170,7 @@ export const T = {
     labStepTip: 'Nýr takki! Eitt skref í einu.',      // CHECK  "a new button! one step at a time" (the step button, once chapter 2 is won; points at it)
     labPick: 'Hvar stoppar hann? Pikkaðu á reit!',    // CHECK  "where will it stop? tap a square!" (he tapped the flag)
     labFull: 'Heilinn man ekki meira!',              // CHECK  "the brain can't remember more!" (his row is as long as the brain's memory; with the brain icon, no number)
+    labMemory: 'Ég man bara {n}!',                   // CHECK  "I only remember 12!" (▶ with a row longer than the brain's memory – {n} = its number; every time, D-119)
     labGuessTip: 'Spáðu fyrst! Hvar stoppar hann?',   // CHECK  "guess first! where will it stop?" (a run ended without a flag; points at the flag)
     labRight: 'Beint á fánann! Vel spáð!',            // CHECK  "right on the flag! well guessed!"
     labSlid: 'Rétt spáð! En hann rann til.',          // CHECK  "right guess! but it slid" (the plan ends on his flag, the robot slid off it)
@@ -216,6 +217,7 @@ export const T = {
     close: 'Loka kló',                              // CHECK
     dance: 'Dansa',                                 // CHECK  the dance button: the robot does a ready-made dance
     danceStop: 'Stoppa',                            // CHECK  the same button while it dances
+    programs: 'Forrit',                             // CHECK  "programs": the hall's button that opens his program cards (▶ runs one there)
     back: 'Verkstæði',                              // CHECK  back to the workshop
     reset: 'Aftur á byrjunarreit',                  // CHECK  the robot back on its wheels on the start pad
     squares: ['reitur', 'reitir'],                  // CHECK  squares driven: 1, 21, 31 … reitur / 0, 2, 3 … reitir
@@ -258,7 +260,7 @@ export const T = {
     box: 'Kubbar',                                  // CHECK  "blocks": the box of blocks on the left
     row: 'Forritið',                                // CHECK  "the program": his row of blocks
     map: 'Allt forritið',                           // CHECK  "the whole program": the slim bar over the row (a tap or a drag scrolls the row there)
-    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja', wait: 'Bíða' }, // CHECK  the blocks
+    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja', wait: 'Bíða', repeat: 'Aftur' }, // CHECK  the blocks ("Aftur": again – does the blocks inside it 2–9 times)
     run: 'Keyra',                                   // CHECK  "run" (▶)
     stop: 'Stoppa',                                 // CHECK  "stop" (■, while it runs)
     step: 'Eitt skref',                             // CHECK  "one step": the step button beside ▶ (one block per tap)
@@ -845,6 +847,21 @@ export const T = {
       b2: {                                         // band 2: an ABB dance
         pattern: 'Vinstri, hægri, hægri – og aftur!', // CHECK  the hint: "left, right, right – and again!"
       },
+    },
+    'c2-pins': {
+      title: 'Keiluforritið',                        // CHECK  "the bowling program"
+      hook: 'Forritið mitt keyrir á keilurnar!',     // CHECK  "my program drives at the pins!"
+      ask: 'Falla sömu keilur í hvert sinn?',        // CHECK  "do the same pins fall each time?"
+      choices: { same: 'Já, alltaf eins', differ: 'Nei, misjafnt' }, // CHECK  "yes, always the same" · "no, it varies"
+      steps: {
+        run1: 'Ýttu á ▶ og horfðu!',                 // CHECK  "press ▶ and watch!" (Hannes's program row opens by itself)
+        again: 'Aftur á byrjunarreit – næsta ferð!', // CHECK  "back to the start – the next run!" (points at the start-again button; the pins stand up again)
+        run2: 'Keyrðu forritið aftur!',              // CHECK  "run the program again!"
+        run3: 'Og einu sinni enn!',                  // CHECK  "and once more!"
+      },
+      done: 'Forritið gerir alltaf eins!',           // CHECK  "the program always does the same!"
+      why: ['Forritið gerir alltaf eins.', 'Höndin okkar gerir aldrei alveg eins.'], // CHECK  "the program always does the same" · "our hand never does quite the same"
+      word: 'nákvæmni',                             // CHECK  "precision"
     },
     'c2-bugs': {
       title: 'Finndu villuna',                       // CHECK  "find the bug" – the chapter's Lokaverk (LEARNING's Villuveiðar)

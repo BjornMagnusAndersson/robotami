@@ -94,11 +94,12 @@ const amount = (v, max) => Number.isFinite(v) && v > 0 && v <= max;
  *   say(line)       show a speech bubble with ready line `line`; false if it doesn't know the line (optional: a dance
  *                   has no say block; without it every say block is skipped)
  * report(code, detail) logs an error code (RA.report in the game).
- * Returns { start(blocks, beat), stop(), step(), pace(on), more(), running, block, at, paced, waiting, coming }.
+ * Returns { start(blocks, beat), stop(), step(), pace(on), more(), running, block, at, round, paced, waiting, coming }.
  */
 export function createRunner(rig, report) {
   // where we are in the program: a stack of block lists (the program, then the body of each repeat we are inside)
   const lists = new Array(MAX.depth + 1).fill(null), index = new Int32Array(MAX.depth + 1), left = new Int32Array(MAX.depth + 1);
+  const times = new Int32Array(MAX.depth + 1);        // how many times each list is done in all
   let depth = -1;                        // the innermost list we are in; −1 = no program
   let block = null;                      // the block running now
   let age = 0;                           // steps this block has run
@@ -205,7 +206,7 @@ export function createRunner(rig, report) {
       case 'repeat':
         if (!Number.isInteger(b.times) || !amount(b.times, MAX.times) || !Array.isArray(b.body) || depth >= MAX.depth) return skip(b);
         depth++;
-        lists[depth] = b.body; index[depth] = 0; left[depth] = b.times;
+        lists[depth] = b.body; index[depth] = 0; left[depth] = times[depth] = b.times;
         return false;
       default: return skip(b);
     }
@@ -262,7 +263,7 @@ export function createRunner(rig, report) {
      */
     start(blocks, stepsPerBeat = 0) {
       end();
-      depth = 0; lists[0] = blocks; index[0] = 0; left[0] = 1;
+      depth = 0; lists[0] = blocks; index[0] = 0; left[0] = times[0] = 1;
       ticks = 0; beat = stepsPerBeat;
       paced = granted = false;
       landed();
@@ -286,8 +287,22 @@ export function createRunner(rig, report) {
     /** The block that is running now (for showing it in the program), or null. */
     get block() { return block; },
 
-    /** Where in the program the running block is (its place in the list; inside a repeat, the repeat's), or −1. */
-    get at() { return block ? index[0] - 1 : -1; },
+    /**
+     * Where in the program the running block is: its place in the list, or – inside a repeat – [the repeat's place, its
+     * place inside it] (deeper repeats, in a dance: the place of the one they are in); −1 when no block runs.
+     * @returns {number | [number, number]}
+     */
+    get at() { return !block ? -1 : depth > 0 ? [index[0] - 1, index[1] - 1] : index[0] - 1; },
+
+    /**
+     * Which time round the repeat it is in is going (1, 2 …) – for the block running now, or while it waits for the next
+     * block, the one that block is in; 0 outside a repeat.
+     */
+    get round() {
+      const d = block ? depth : ahead();
+      if (d < 1) return 0;
+      return times[1] - left[1] + 1 + (!block && index[1] >= lists[1].length ? 1 : 0);
+    },
 
     /** True while it runs one block at a time. */
     get paced() { return paced; },
@@ -295,10 +310,17 @@ export function createRunner(rig, report) {
     /** True while it runs one block at a time and waits for more() to begin the next block (the robot stands). */
     get waiting() { return paced && !block && !granted && ahead() >= 0; },
 
-    /** Where in the program the next block is (its place in the list; inside a repeat, the repeat's), or −1 at the end. */
+    /**
+     * Where in the program the next block is, as `at` says it (a repeat comes next: its first block inside), or −1 at the
+     * end (or while a block runs).
+     * @returns {number | [number, number]}
+     */
     get coming() {
       const d = block ? -1 : ahead();
-      return d < 0 ? -1 : d > 0 ? index[0] - 1 : index[0];
+      if (d < 0) return -1;
+      if (d > 0) return [index[0] - 1, index[1] < lists[1].length ? index[1] : 0];
+      const next = lists[0][index[0]];
+      return next?.b === 'repeat' && Array.isArray(next.body) && next.body.length ? [index[0], 0] : index[0];
     },
 
     /** One physics step of the program. Call it before the world steps. */

@@ -25,6 +25,8 @@
      and number strip, lays its own row of blocks (a step's `row`:
      Hannes's program, laid as the step opens) and sees every physics
      step there. The lab saves nothing of a lesson's rows.
+   - In the test hall a step's `row` is the program the lesson gives
+     him there: the only card his program button shows (Keiluforritið).
    - Done: the only time a lesson writes the save – the lesson ticked
      on the course map, his guess on a notebook page, and for a lesson
      that keeps his program (`keep`) the row of his last run on a
@@ -76,7 +78,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     const robot = lesson.step?.robot;
     if (robot && brought !== lesson.index) bench.lend(EXAMPLES[robot.slice(8)]());
     brought = robot ? lesson.index : -1;
-    const row = lesson.step?.row;
+    const row = lesson.step?.place === 'lab' ? lesson.step.row : null;
     if (row && laid !== lesson.index) toLab?.(row);
     laid = row ? lesson.index : laid;
     allow.set(lesson.allow);
@@ -146,7 +148,8 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
      * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson's toys (the open
      * step's: they may change as the steps go on), its measuring tools, where the robot starts, the paced finish line it
      * asks for (the seconds it may take and this visit's pick; null: none), its look after every physics step, "start
-     * again", and where the hall laid the line (course) – as a new visit; or null without a lesson.
+     * again", where the hall laid the line (course) and the program the lesson gives him there (program: the open step's
+     * row, or the last one laid before it; null: none) – as a new visit; or null without a lesson.
      * @returns {LessonWatch | null}
      */
     hall() {
@@ -156,6 +159,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       const pick = createRng(`${id}:${game.state.learning.lessons[id]?.t ?? 0}:${++visits}`).next();
       return {
         get toys() { return played.toys; }, tools, start, finish: finish && { seconds: finish, pick },
+        get program() { return played.record.steps.slice(0, played.index + 1).findLast(s => s.row)?.row ?? null; },
         see: look => lesson?.see(look), again: () => lesson?.again(), course: line => lesson?.course(line),
       };
     },

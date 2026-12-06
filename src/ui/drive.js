@@ -25,6 +25,8 @@
      let go and it stays. "Start again" lays it flat.
    - the drop button in the same place (only while the drop tower is
      out, src/sim/drop.js): a press lifts the two balls and lets go.
+   - his program button over the dance button (only once he has a
+     program; it and its row of cards: src/ui/programs.js).
    - the dance button over them: tap it and the robot does a ready-made
      dance (a program); tap again to stop. While it dances the hold
      buttons rest, and a round chip shows the block that is running.
