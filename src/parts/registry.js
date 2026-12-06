@@ -22,7 +22,9 @@
                          hinge nothing drives: what is on it swings down by its own
                          weight and hangs straight below the hinge (a crane's fork),
                          'fling' is a throwing arm (the Kastari: src/sim/throw.js swings
-                         it; the arm buttons never move it);
+                         it; the arm buttons never move it), 'pen' is a pen arm's lift
+                         (the Pennaarmur: src/sim/pen.js lowers its pen to the floor and
+                         lifts it; the arm buttons never move it);
                          gearing: speed = how fast it turns and strength = how hard it
                          pushes (a bend: how stiff its spring is; a hang: how hard its
                          damper is), both times the normal one of its kind (1; see
@@ -45,6 +47,8 @@
      fork                a fork: { link, seat: [x, y, z], ahead: [x, y, z] } – the moving piece its tines are on, where a
                          crate's middle sits on them and the way they point (a unit), in part units at rest; a crate
                          at its lowered tips is scooped onto them when the arm lifts (src/sim/grab.js)
+     pen                 a pen arm (the Pennaarmur): { link: its 'pen' link, tip: the tip of its nib, in part units
+                         at rest } – where it draws on the floor (src/sim/pen.js)
      keepClear           where cables never run (shapes like collider): its face, a tool's working end
      jet                 an air-jet booster's nozzle: { pos, dir (a unit [x, y, z]) } – the air leaves pos along dir
                          and pushes the robot the other way (src/sim/boost.js)
@@ -64,7 +68,7 @@ export const FAMILIES = ['brain', 'power', 'chassis', 'mover', 'tool', 'sensor',
 // Only the tray uses them; a part's family stays what it is (saved robots never see a tab).
 export const TABS = ['brain', 'power', 'chassis', 'mover', 'arm', 'tool', 'sensor', 'look'];
 export const POWER = ['none', 'motor', 'servo', 'claw', 'tool', 'light', 'sensor', 'source'];
-export const JOINTS = ['motor', 'free', 'servo', 'finger', 'spin', 'bend', 'hang', 'fling'];
+export const JOINTS = ['motor', 'free', 'servo', 'finger', 'spin', 'bend', 'hang', 'fling', 'pen'];
 
 /** True for a wheel's moving piece: a round tyre on an axle, driven by a motor or turning freely. @param {Link} link */
 export const isWheel = link => link.joint === 'motor' || link.joint === 'free';
@@ -147,6 +151,7 @@ export function partProblems(def) {
     def.mows && !(def.mows.r > 0 && links[def.mows.link]?.joint === 'spin') && 'mows needs { link: a spin link of this part, r }',
     def.throws && !(links[def.throws.link]?.joint === 'fling' && isVec(def.throws.seat)) && 'throws needs { link: a fling link of this part, seat: [x, y, z] }',
     def.fork && !(links[def.fork.link] && isVec(def.fork.seat) && isWay(def.fork.ahead)) && 'fork needs { link: a link of this part, seat: [x, y, z], ahead: a unit [x, y, z] }',
+    def.pen && !(links[def.pen.link]?.joint === 'pen' && isVec(def.pen.tip)) && 'pen needs { link: a pen link of this part, tip: [x, y, z] }',
     ...(def.keepClear ? shapeProblems('keepClear', def.keepClear) : []),
     ...['jet', 'blower'].map(k => def[k] && !(isVec(def[k].pos) && isWay(def[k].dir)) && `${k} needs { pos: [x, y, z], dir: a unit [x, y, z] }`),
     def.port && !(isVec(def.port) && isWay(def.portDir)) && 'port needs [x, y, z] and a unit portDir (the way the cable leaves)',

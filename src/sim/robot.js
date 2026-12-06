@@ -39,6 +39,8 @@
               fling() lets its spring go – the arm swings round with a
               steady push (src/sim/throw.js lets the ball go and winds
               it back)
+     'pen'    a pen arm's lift (the Pennaarmur): a gentle servo that
+              lowers the pen onto the floor and lifts it (src/sim/pen.js)
    Servos, fingers and spinners can be geared too (their link's
    strength: a flipper pushes harder than a servo; a bend's spring is
    that much stiffer; a hang's damper that much harder).
@@ -98,8 +100,10 @@ const FREE = { drag: 1.5, grip: 50 };
 // How a servo and a claw finger hold their angle: stiff and damp (a spring, scaled by what they carry), and the most
 // they can push (B-002): a servo lifts a mass of about 5 held 2 units out (the starter's arm needs about 150 of its
 // 1000), so an order to jump can't whip a long arm round, and nothing pushes into the floor or a wall with endless
-// force. A finger carries only itself: it can be much stiffer (it hangs where it is told, not 3° lower) and pushes softly
-const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff: 200000, damp: 300, force: 100 } };
+// force. A finger carries only itself: it can be much stiffer (it hangs where it is told, not 3° lower) and pushes softly.
+// A pen arm's lift (the Pennaarmur) holds like a servo but pushes only a little more than its pen weighs: lowered onto
+// the floor it rests its nib there and never heaves the robot up
+const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff: 200000, damp: 300, force: 100 }, pen: { stiff: 10000, damp: 200, force: 40 } };
 // A spinner (for a link of speed and strength 1): its top speed in radians per second (a bar 1 unit long flies round at
 // 15 units/s at its tip), how hard its motor pushes (it is up to speed in about a tenth of a second, and the robot
 // hardly twists the other way) and how gently it coasts to a stop without power (in about a second and a half)

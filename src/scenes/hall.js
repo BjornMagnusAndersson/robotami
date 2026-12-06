@@ -84,6 +84,7 @@ import { createOverload } from '../gfx/overload.js';
 import { createGardenLooks } from './garden.js';
 import { createRangeLooks } from './range.js';
 import { createPlaygroundLooks } from './playground.js';
+import { createInk } from '../gfx/ink.js';
 import { createGarden } from '../sim/garden.js';
 import { gem, metal, glow, glass } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
@@ -727,7 +728,7 @@ function hallRoom() {
 
 /**
  * Build the test hall (in turn, see gfx/line.js). Needs the started renderer (to capture the hall into the environment map).
- * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, garden, lawn, lawnLooks, toyLooks, fx, hidden, relight }:
+ * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, garden, lawn, lawnLooks, toyLooks, fx, ink, hidden, relight }:
  * lawn = the garden's grass and flowers as they are now (src/sim/garden.js; LAYOUT.garden is where the garden lies), lawnLooks
  * their picture (garden.js); statics, spawn, toys, goal
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
@@ -735,7 +736,8 @@ function hallRoom() {
  * fx.sparks(point) and fx.puff(point) the sparks and smoke of a tripped fuse, fx.fizz(point) and fx.glow(i, point, level)
  * a part running hot (src/gfx/overload.js), fx.prize() the sparkles where a prize he has won lands, fx.hit(kind, i) a
  * thrown ball's hit on a floor ring or a bin (it flashes and sparkles: src/scenes/range.js), fx.trail the last throws'
- * trail of dots (src/scenes/range.js); hidden = things hidden now that show later (made ready ahead: main.js);
+ * trail of dots (src/scenes/range.js); ink = what pen arms draw on the floor (src/gfx/ink.js: it stays until "start
+ * again"); hidden = things hidden now that show later (made ready ahead: main.js);
  * relight(renderer) captures the hall again (after the graphics were lost).
  */
 export async function createHall(renderer) {
@@ -777,16 +779,17 @@ export async function createHall(renderer) {
     size: [0.7, 0.15], colours: [0xffc247, 0xf4fbff], glow: true,
   });
   const range = createRangeLooks(LAYOUT.throwing);   // the ball rack, the bins and the floor rings
-  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group, prize.sprite, range.group, createPlaygroundLooks(LAYOUT.playground));
+  const ink = createInk();
+  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group, prize.sprite, range.group, createPlaygroundLooks(LAYOUT.playground), ink.mesh);
 
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, fx: {
+    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, ink, fx: {
       goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow, prize: prize.fire,
       hit: range.hit, trail: range.trail,
     },
-    hidden: [overload.group, ...range.trail.meshes],
+    hidden: [overload.group, ...range.trail.meshes, ink.mesh],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
     // never come between it and the robot. On a phone (a small picture) he may back away further, out over the walkway

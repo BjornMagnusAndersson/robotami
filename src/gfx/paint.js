@@ -5,7 +5,7 @@
    materials made from them. Every part asks for its materials here,
    so each colour exists once on the GPU however many parts use it.
    --------------------------------------------------------------- */
-import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { Color, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   normalView, normalViewGeometry, positionGeometry, positionViewDirection, hash, vec2, vec3, float, floor, fract, dot, color, mix, step, smoothstep,
   mx_noise_float, materialEmissive, uv, userData,
@@ -262,6 +262,18 @@ export const waving = (key, length) => cached(`waving:${key}:${length}`, () => {
 
 /** Black rubber for tyres – or, with a colour, matte rubber of that colour (a free wheel's grey hub). */
 export const rubber = (hex = 0x141416) => cached(`rubber:${hex}`, () => new MeshStandardNodeMaterial({ color: hex, roughness: 0.85 }));
+
+const INK_LIGHT = 0.5;            // ink is at least this light (HSL), so a dark paint (onyx, garnet) still glows on the floor
+const inkColor = new Color(), inkHsl = { h: 0, s: 0, l: 0 };
+/**
+ * The colour (a number) a pen painted `key` draws with (the Pennaarmur's ink: its main paint) – a gem's or a metal's
+ * colour, lifted to INK_LIGHT if it is darker. An unknown key draws in ruby.
+ * @param {string} key
+ */
+export function inkOf(key) {
+  inkColor.setHex(GEMS[key] ?? METALS[key]?.[0] ?? GEMS.ruby).getHSL(inkHsl);
+  return inkColor.setHSL(inkHsl.h, inkHsl.s, Math.max(INK_LIGHT, inkHsl.l)).getHex();
+}
 
 /** Glossy black glass (visors, screens). */
 export const glass = () => cached('glass', () =>

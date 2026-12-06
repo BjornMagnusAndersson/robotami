@@ -145,6 +145,17 @@ export const EXAMPLES = {
     Object.assign(d.parts[2], { part: 'power-lightning', paint: { main: 'amethyst', metal: 'gunmetal', stripe: null } });
     return d;
   },
+  /**
+   * Chapter 4: Hannes's drawing robot – his robot with a Pennaarmur on the car's front, wired to the battery box: its lime
+   * pen draws where it drives (lab or hall).
+   */
+  pen: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-pen';
+    d.parts.push({ n: 7, part: 'pen-arm', on: [1, 'front'], turn: 0, paint: { main: 'peridot', metal: 'steel', stripe: null } });
+    d.wires.push({ from: 3, to: 7 });
+    return d;
+  },
   /** Chapter 10: Hannes's forklift – his robot with the Lyftigaffall on its arm's end in the claw's place (it needs no wire). */
   forklift: () => {
     const d = EXAMPLES.hannes();

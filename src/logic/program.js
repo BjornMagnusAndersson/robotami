@@ -19,9 +19,12 @@
               new one goes down (ARMS)
      claw     the claw: open or closed (the runner's own claw block:
               { b: 'claw', open }) – a new one opens
+     pen      the pen arm's pen: down (it draws) or up (the runner's own
+              pen block: { b: 'pen', down }) – a new one lifts it (the
+              pen is down when the robot starts)
    The arm and claw blocks are in the box only for a robot that has
-   that part – in free play once chapter 10 has begun
-   (src/scenes/labrun.js offered).
+   that part – in free play once chapter 10 has begun – and the pen
+   block for a robot with a pen arm (src/scenes/labrun.js offered).
    They are saved as the runner's own blocks ({ b: 'forward', squares }
    …), so the ids and fields are the runner's: NEVER rename one.
 
@@ -92,9 +95,10 @@ export const PALETTE = [
   { key: 'repeat', make: () => ({ b: 'repeat', times: TIMES.fewest, body: [] }) },
   { key: 'arm', make: () => ({ b: 'arm', to: 'floor' }) },
   { key: 'claw', make: () => ({ b: 'claw', open: true }) },
+  { key: 'pen', make: () => ({ b: 'pen', down: false }) },
 ];
 
-/** Which palette key a block of his row is ('forward', 'left', 'right', 'say', 'wait', 'repeat', 'arm', 'claw'), or null for one the lab doesn't have. */
+/** Which palette key a block of his row is ('forward', 'left', 'right', 'say', 'wait', 'repeat', 'arm', 'claw', 'pen'), or null for one the lab doesn't have. */
 export function kindOf(block) {
   switch (block?.b) {
     case 'forward': return 'forward';
@@ -104,6 +108,7 @@ export function kindOf(block) {
     case 'repeat': return 'repeat';
     case 'arm': return 'arm';
     case 'claw': return 'claw';
+    case 'pen': return 'pen';
     default: return null;
   }
 }
@@ -120,7 +125,8 @@ const whole = (v, most) => {
 /**
  * One block as the lab keeps it, or null when it isn't one of his blocks (a damaged save, a block from a newer game):
  * the number of squares made a whole number 1 … MOST_SQUARES, a wait whole seconds 1 … MOST_SECONDS, an unknown line
- * the first one, an arm block's unknown place down to the floor, a claw block open unless it says closed, a repeat's times whole 2 … 9 and the blocks inside it kept clean – no repeat inside a repeat (inside:
+ * the first one, an arm block's unknown place down to the floor, a claw block open unless it says closed, a pen block up
+ * unless it says down, a repeat's times whole 2 … 9 and the blocks inside it kept clean – no repeat inside a repeat (inside:
  * this block is inside one).
  */
 function cleanBlock(d, inside = false) {
@@ -131,6 +137,7 @@ function cleanBlock(d, inside = false) {
     case 'wait': return waitBlock(whole(d.beats / BEATS, MOST_SECONDS));
     case 'arm': return { b: 'arm', to: ARMS.includes(d.to) ? d.to : 'floor' };
     case 'claw': return { b: 'claw', open: d.open !== false };
+    case 'pen': return { b: 'pen', down: d.down === true };
     case 'repeat': return inside ? null : {
       b: 'repeat', times: Math.max(TIMES.fewest, whole(d.times, TIMES.most)),
       body: Array.isArray(d.body) ? d.body.map(b => cleanBlock(b, true)).filter(b => b !== null) : [],

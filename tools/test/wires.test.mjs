@@ -27,7 +27,7 @@ test('only parts that use power need a wire: motors, servos, claws, tools and li
     'chassis-car3': true, 'chassis-car4': true, 'chassis-plate': false, 'chassis-box': false, brain: false, 'brain-super': false, 'power-aa': false,
     'power-pack': false, 'power-lightning': false, 'power-burst': false, 'power-solar': false,
     'servo-disk': true, 'servo-strong': true, 'mover-wheel': true, 'mover-wheel-big': true, 'mover-caster': false, 'arm-short': false, claw: true,
-    'arm-long': false, turntable: true, gripper: true, scoop: false, flipper: true, spinner: true, mower: true, 'lifter-fork': false, ballast: false, 'armour-wedge': false, thrower: true,
+    'arm-long': false, turntable: true, gripper: true, scoop: false, flipper: true, spinner: true, mower: true, 'lifter-fork': false, ballast: false, 'armour-wedge': false, thrower: true, 'pen-arm': true,
     'mover-wheel-monster': true, 'mover-wheel-free': false, booster: true, 'light-bar': true, bubbles: true,
     light: true, horn: false, antenna: false, flag: false, 'eye-screen': true,
     'arm-tentacle': false, 'mover-feet': false, 'shoulder-spikes': false, 'plate-riveted': false,

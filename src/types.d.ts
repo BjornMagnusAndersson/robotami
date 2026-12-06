@@ -98,6 +98,8 @@ type PartSpec = {
   /** a throwing arm (the Kastari): its fling link and where a ball sits in its cup with the arm at rest (part units) */
   throws?: { link: string; seat: number[] };
   fork?: { link: string; seat: Vec3; ahead: Vec3 };
+  /** a pen arm (the Pennaarmur): its pen link and the tip of its nib (part units, at rest) */
+  pen?: { link: string; tip: Vec3 };
   keepClear?: Collider[];
   jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean;
   /** ports = how many brain ports the robot uses (a brain lights that many port lights; 0 for a part on its own). */

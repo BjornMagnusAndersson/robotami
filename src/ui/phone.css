@@ -256,8 +256,11 @@
   #programPanel .pg-row .lb-block { --lslot: 56px; }
   #programGo { width: 76px; height: 76px; }
   #programGo .icon { width: 42px; height: 42px; }
-  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { width: 72px; height: 72px; }
+  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn], #drive #pen { width: 72px; height: 72px; }
+  #drive #pen .icon { width: 46px; height: 46px; }
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 100px); }
+  #drive #pen:not([hidden]) ~ :is([data-hold=boost], [data-hold=horn]) { right: calc(100% + 100px); }
+  #drive #pen:not([hidden]) ~ [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 184px); }
   #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) { width: 96px; height: 96px; bottom: calc(100% + 8px); }
   #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) .icon { width: 60px; height: 60px; }
   #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: 104px; }
@@ -355,7 +358,7 @@
     position: fixed; left: var(--edge); top: calc(var(--top) + 80px); width: var(--key); padding: 2px 0;
     flex-direction: column; gap: 0; font-size: 16px;
   }
-  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { position: fixed; left: calc(var(--edge) + var(--key) + 8px); top: calc(var(--top) + 80px); right: auto; }
+  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn], #drive #pen { position: fixed; left: calc(var(--edge) + var(--key) + 8px); top: calc(var(--top) + 80px); right: auto; }
   #programs {                                        /* his programs: a tile like the dance's, under it (the squares meter and the power meters move down) */
     position: fixed; left: var(--edge); top: calc(var(--top) + 160px); width: var(--key); padding: 2px 0;
     flex-direction: column; gap: 0; font-size: 16px;
@@ -364,6 +367,8 @@
   #drive:has(#programs:not([hidden])) #cells { top: calc(var(--top) + 292px); }
   #programPanel { top: auto; bottom: calc(var(--low) + 4 * var(--key) + 50px); }   /* his program row over the arm buttons (the top is full) */
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { left: calc(var(--edge) + var(--key) + 88px); right: auto; }
+  #drive #pen:not([hidden]) ~ :is([data-hold=boost], [data-hold=horn]) { left: calc(var(--edge) + var(--key) + 88px); right: auto; }
+  #drive #pen:not([hidden]) ~ [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { left: calc(var(--edge) + var(--key) + 168px); right: auto; }
   :is(#odometer, #measureReads) { left: var(--edge); right: auto; top: calc(var(--top) + 160px); bottom: auto; transform: none; }
   /* the measuring tools' kit buttons (seven when he has them all): columns of two on the right, the first at the edge under the
      garden and the next ones to its left, over the ground in front of the robot – above the arm buttons and the arrows */
