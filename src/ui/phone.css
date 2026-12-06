@@ -531,7 +531,7 @@
   #ringBack { width: 72px; min-height: 72px; padding: 0; justify-content: center; }
   #ringBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* icon only; the word stays for screen readers */
   #ringBack .icon { width: 44px; height: 44px; }
-  .f-title { bottom: calc(var(--low) + var(--row) + 70px); padding: 6px 22px 10px; }
+  .f-title { left: auto; right: var(--edge); bottom: var(--low); margin: 0; padding: 6px 22px 10px; }
   .f-title .f-name { font-size: 18px; }
   .f-title strong { font-size: 40px; }
   .f-bubble { font-size: 20px; padding: 4px 12px 6px; }
@@ -541,6 +541,7 @@
 @media (orientation: portrait) and (max-width: 600px) {
   #ringOpen { flex-direction: column; justify-content: center; gap: 0; min-width: 76px; padding: 2px 8px; font-size: 17px; line-height: 1.1; }
   .f-plates { bottom: calc(var(--low) + var(--row) + 12px); }
+  .f-title { left: 0; right: 0; bottom: calc(var(--low) + var(--row) + 76px); margin: 0 auto; }
   #ringBack { top: calc(var(--top) + 156px); }
 }
 @media (orientation: landscape) and (max-height: 500px) {

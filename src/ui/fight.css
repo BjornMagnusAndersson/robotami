@@ -94,7 +94,7 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 @keyframes f-title-r { from { opacity: 0; transform: translateX(60vw) skewX(12deg); } to { opacity: 1; transform: none; } }
 @keyframes f-shine { from { transform: scale(.6); filter: brightness(2.2); } 40% { transform: scale(1.08); } to { transform: none; filter: none; } }
 
-/* a robot's little bubble ("Ha ha!", "Úff!", "Jei!", "Takk!"): over the robot, pops up and floats away */
+/* a robot's little bubble ("Haha!", "Úff!", "Jei!", "Takk!"): over the robot, pops up and floats away */
 .f-bubble {
   position: absolute; left: 0; top: 0; transform: translate(calc(var(--x, -999px) - 50%), calc(var(--y, -999px) - 100%));
   padding: 6px 18px 8px; border-radius: 22px; background: #fff; color: #172033; font: 800 30px var(--read); white-space: nowrap;

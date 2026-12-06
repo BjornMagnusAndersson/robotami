@@ -10,7 +10,7 @@
    - the big words in the middle: the countdown 3, 2, 1, "Af stað!",
      and the knock-out count 1 … 5 in red while a robot lies on its
      back;
-   - little bubbles over a robot: "Ha ha!" when it taunts, "Úff!" when
+   - little bubbles over a robot: "Haha!" when it taunts, "Úff!" when
      it hangs over the edge, "Jei!" when it cheers, "Takk!" when it
      bows (placed every frame over the robot by the fight);
    - after the bout a banner: a cup and "Sigur!" when his robot won,

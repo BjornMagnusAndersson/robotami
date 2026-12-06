@@ -375,7 +375,7 @@ function stage() {
   coneMat.colorNode = mix(tint, color(0xfff1dc), uv().y.pow(0.7));
   // (softer towards its sides as seen from the camera, like light in a haze: brightest through its middle)
   const through = abs(dot(normalView, positionViewDirection)).pow(1.5);
-  coneMat.opacityNode = uv().y.pow(1.4).mul(0.24).add(0.04).mul(through).mul(k);
+  coneMat.opacityNode = uv().y.pow(1.2).mul(0.36).add(0.06).mul(through).mul(k);
   const cone = new Mesh(coneShape, coneMat);
   const poolMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
   const r = length(uv().sub(0.5)).mul(2);
@@ -388,7 +388,7 @@ function stage() {
   const sweeps = [BLUE, RED].map(c => {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });
     m.colorNode = color(c).mul(1.4);
-    m.opacityNode = uv().y.pow(1.2).mul(0.16).mul(sweepK);
+    m.opacityNode = uv().y.pow(1.2).mul(0.3).mul(abs(dot(normalView, positionViewDirection))).mul(sweepK);
     return new Mesh(sweepShape, m);
   });
   const sweep = new Group().add(...sweeps);

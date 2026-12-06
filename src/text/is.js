@@ -304,11 +304,11 @@ export const T = {
     // CHECK  ring titles (D-148): each robot of his gets one at its entrance, picked by its id (src/arena/titles.js) –
     // "the steel fist", "the thunder wheel", "the screw king", "the gear troll", "the stainless giant", "the wheel hero",
     // "the iron tough guy", "the lightning", "the machine lion", "the power cat", "the great spark", "the strong teddy"
-    titles: ['Stálhnefinn', 'Þrumuhjólið', 'Skrúfukóngurinn', 'Tannhjólatröllið', 'Ryðfríi risinn', 'Hjólahetjan',
+    titles: ['Stálhnefinn', 'Þrumuhjólið', 'Skrúfukóngurinn', 'Gírtröllið', 'Ryðfríi risinn', 'Hjólahetjan',
       'Járnjaxlinn', 'Eldingin', 'Vélaljónið', 'Kraftakötturinn', 'Neistinn mikli', 'Bangsinn sterki'],
     foeTitles: { kubbur: 'Kassinn ógurlegi', krabbi: 'Klípumeistarinn', flippi: 'Veltikóngurinn' }, // CHECK  "the terrible box", "the pinch master", "the flip king"
     // CHECK  little bubbles over a robot in the ring: a taunt, a near ring-out, its victory cheer, its bow after losing
-    bubbles: { taunt: 'Ha ha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!' },
+    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!' },
     pick: 'Veldu andstæðing',                       // CHECK  the row of opponents after a bout (for screen readers): "pick an opponent"
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)

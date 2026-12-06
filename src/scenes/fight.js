@@ -21,7 +21,7 @@
      robot going over plays in slow motion for a moment; a robot on
      its back is counted 1 … 5. Hannes the announcer calls the big
      moments (src/arena/show.js) and a robot that taunts says
-     "Ha ha!". A flipper snapping whooshes, a horn honks.
+     "Haha!". A flipper snapping whooshes, a horn honks.
      The end: the fans jump and cheer, confetti bursts over the winner
      ("Jei!", its horn honks), and a moment later the loser comes back
      to its corner whole in a column of light (nothing he built is
@@ -94,7 +94,9 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   const pair = () => [mine, foes.get(foe)];
   const pictured = [...foes.keys()].map(id => ({ id, name: T.fight.foes[id], picture: pictures.robot(ROSTER[id].robot()) }));
   const ui = createFightUI({ onAgain: () => again(false), onBack, onPick: id => pick(id) });
+  /** The two robots' names for their title cards (his robot's, or "your robot" when it has none). */
   const names = () => [robotData.name || T.fight.mine, T.fight.foes[foe]];
+  /** The two robots' ring titles. */
   const titles = () => [titleOf(robotData), titleOf({}, foe)];
 
   /** @type {Awaited<ReturnType<typeof createBout>> | null} */
