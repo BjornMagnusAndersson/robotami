@@ -7,16 +7,25 @@
    to show:
      parts    the part ids the tray shows (src/ui/build.js)
      sockets  'n:socket' – the free sockets that glow and take a part
-     remove   part numbers whose round menu offers "Taka af"
+     remove   part numbers whose round menu offers "Taka af" (and that
+              a part of their kind may be dropped on: it takes their place)
+     swap     part numbers a part of their kind may be dropped on – it
+              takes their place (swapPart in src/workshop/edit.js) – while
+              "Taka af" stays asleep
      mirror   part numbers whose round menu offers "Spegla"
      turn     part numbers whose round menu offers "Snúa"
      info     part numbers whose round menu offers "Upplýsingar"
      wires    'from:to' – the wires that may be laid; only their ports
               wake in Víra (src/ui/wires.js)
      unplug   wires may be pulled out (in Víra and in the hall)
+     blocks   the lab's blocks (src/logic/program.js PALETTE keys) its
+              box shows; while it shows any, his row may be changed
+              (blocks laid, moved, binned, their numbers chosen) – with
+              none the row rests (src/ui/lab.js)
      buttons  the names of the buttons that are awake (BUTTONS): the
               workshop's row, Prófa, the hall's drive buttons, the
-              wish star, the gift badge, Hannes's own tips
+              lab's buttons, the wish star, the gift badge, Hannes's own
+              tips
    A list names what is allowed; null allows anything. With no lesson
    the description is ALL (everything, as in free play – the game is
    exactly as it was). A step's description names only what it needs:
@@ -33,23 +42,30 @@ import { mirrorSpot } from '../workshop/edit.js';
 
 /**
  * The buttons a step can wake, by name. In the workshop: build, wires, paint, garage, course (Námskort), undo, weight,
- * test (Prófa), lab (Forrita: no lesson uses the lab yet, so it sleeps in every lesson); in the hall: drive (the arrow cross), arm (arm up / down and the servo picker), claw, dance, boost,
- * horn, tilt (the tilt table's button), drop (the drop tower's button), reset, tidy, garden, planets, plugs, back (to the workshop); anywhere: wish (the star), gift (the crate's
- * badge), hannes (his own tips and lines, besides the lesson's).
+ * test (Prófa), lab (Forrita: a lab lesson goes there by itself, so it sleeps in every lesson); in the hall: drive (the
+ * arrow cross), pace (the Hægt/Hratt switch), arm (arm up / down and the servo picker), claw, dance, boost, horn, throw (the Kastari's), pen (the pen arm's: down or up), tilt (the tilt table's button), drop
+ * (the drop tower's button), programs (his programs: the program button and its ▶ / ■), reset, tidy, garden, planets, plugs, back
+ * (to the workshop – from the hall or the lab), mark1 / mark2 / mark3 (the three rolling marks on the hill, low to high: a tap sets
+ * the robot on one) and letgo (the button that lets it go); in
+ * the lab: run (▶ and ■), step (one block at a time – once chapter 2 is won), home (the robot back on the start square),
+ * clear (Hreinsa and its ↶), flag (the guess flag), shelf (Forritin mín); anywhere: wish (the star), gift (the crate's badge), hannes (his own tips and lines, besides the
+ * lesson's), egg (the letter hunt: its hidden letters and its holder – no lesson wakes it, so they sleep in every lesson).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
-  'drive', 'arm', 'claw', 'dance', 'boost', 'horn', 'tilt', 'drop', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab'];
+  'drive', 'pace', 'arm', 'claw', 'dance', 'programs', 'boost', 'horn', 'throw', 'pen', 'tilt', 'drop', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab',
+  'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,
- *   turn: number[] | null, info: number[] | null, wires: string[] | null, unplug: boolean, buttons: string[] | null }} Allowed
+ *   turn: number[] | null, info: number[] | null, swap: number[] | null, wires: string[] | null, unplug: boolean, blocks: string[] | null,
+ *   buttons: string[] | null }} Allowed
  */
 
 /** Free play: everything is allowed. @type {Allowed} */
-export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, wires: null, unplug: true, buttons: null });
+export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, swap: null, wires: null, unplug: true, blocks: null, buttons: null });
 
 /** Nothing is allowed (what a lesson step starts from). @type {Allowed} */
-export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], wires: [], unplug: false, buttons: [] });
+export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], swap: [], wires: [], unplug: false, blocks: [], buttons: [] });
 
 /** A step's description – only what it names, the rest asleep. @param {Partial<Allowed>} step @returns {Allowed} */
 export const only = step => ({ ...NONE, ...step });
@@ -67,7 +83,7 @@ const bare = p => JSON.stringify({ ...p, turn: 0, paint: null });
  * True when the change of a robot from `before` to `after` (saved data) is allowed by `a`: every part put on is
  * allowed on its socket (or is the mirror twin of a part `a` lets him mirror), every part taken off may be (or goes
  * with the part it sits on, which may: Taka af takes what is on a part with it), a part
- * swapped for another (swapPart in edit.js) only where the old one may come off and the new one is allowed, a turn
+ * swapped for another (swapPart in edit.js) only where the old one may be swapped (or come off) and the new one is allowed, a turn
  * or new paint only where they are awake, every new wire is allowed, a wire pulled out only with unplug (one that goes
  * with a part taken off isn't pulled out) – and nothing else changes unless every part is allowed (free play).
  * @param {Allowed} a
@@ -92,7 +108,7 @@ export function fits(a, before, after) {
     if (!old) { if (!((has(a.parts, p.part) && has(a.sockets, seat(p))) || twin(p))) return false; continue; }
     if (old === p) continue;
     if (p.part !== old.part) {          // a swap: in its place, as it was turned, with new paint if it likes
-      if (!(has(a.parts, p.part) && has(a.remove, p.n)) || seat(p) !== seat(old) || p.turn !== old.turn) return false;
+      if (!(has(a.parts, p.part) && (has(a.swap, p.n) || has(a.remove, p.n))) || seat(p) !== seat(old) || p.turn !== old.turn) return false;
       continue;
     }
     if (a.parts !== null && bare(p) !== bare(old)) return false;
@@ -130,10 +146,17 @@ export function createAllow() {
     },
     /** True when the tray may show part `id`. @param {string} id */
     part: id => has(now.parts, id),
+    /**
+     * True when a lesson step names part `id` itself: the lesson lends it, so the tray shows it even while it is still kept
+     * back from him (a chapter he hasn't begun – its Lokaverk may be the first lesson he plays). @param {string} id
+     */
+    lends: id => now.parts !== null && now.parts.includes(id),
     /** True when the free socket `socket` of part n may take a part. @param {number} n @param {string} socket */
     socket: (n, socket) => has(now.sockets, `${n}:${socket}`),
     /** True when the round menu on part n may offer `what` ('turn' | 'mirror' | 'remove' | 'info'). @param {'turn' | 'mirror' | 'remove' | 'info'} what @param {number} n */
     act: (what, n) => has(now[what], n),
+    /** True when a part of its kind may be dropped on part n, taking its place (swap – or it may come off). @param {number} n */
+    swap: n => has(now.swap, n) || has(now.remove, n),
     /** True when a tap on part n may open its round menu (it offers something). @param {number} n */
     tap: n => ['turn', 'mirror', 'remove', 'info'].some(what => has(now[what], n)),
     /** True when a wire from part `from` to part `to` may be laid. @param {number} from @param {number} to */
@@ -142,6 +165,10 @@ export function createAllow() {
     port: (n, kind) => now.unplug || now.wires === null || now.wires.some(w => w.split(':')[kind === 'out' ? 0 : 1] === String(n)),
     /** True when wires may be pulled out. */
     get unplug() { return now.unplug; },
+    /** True when the lab's box may show block `key` (a PALETTE key, src/logic/program.js). @param {string} key */
+    block: key => has(now.blocks, key),
+    /** True when his row in the lab may be changed: the box shows a block (or all of them). */
+    get edits() { return now.blocks === null || now.blocks.length > 0; },
     /** True when the button called `name` (BUTTONS) is awake. @param {string} name */
     button: name => has(now.buttons, name),
     /** True when this change of the robot is allowed now (fits). @param {SavedRobot} before @param {SavedRobot} after */

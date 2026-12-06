@@ -30,9 +30,20 @@
               built, the harder it pushes back – so a tentacle sags
               under its own weight and more under a load, and wobbles
               when the servo it hangs on swings it
+     'hang'   a free hinge nothing drives (a crane fork's): what hangs
+              on it swings down by its own weight until it hangs straight
+              below the hinge, whichever way the arm above it points – so
+              a fork's tines stay level while the arm lifts – and a damper
+              calms its swinging
+     'fling'  a throwing arm (the Kastari): held like a servo until
+              fling() lets its spring go – the arm swings round with a
+              steady push (src/sim/throw.js lets the ball go and winds
+              it back)
+     'pen'    a pen arm's lift (the Pennaarmur): a gentle servo that
+              lowers the pen onto the floor and lifts it (src/sim/pen.js)
    Servos, fingers and spinners can be geared too (their link's
    strength: a flipper pushes harder than a servo; a bend's spring is
-   that much stiffer).
+   that much stiffer; a hang's damper that much harder).
    The robot's own pieces never bump into each other (collision
    groups), so a weird build can't shake itself apart; they do hit the
    floor, walls and other robots.
@@ -47,6 +58,10 @@
    one rule fewer, D-104). work(n) tells the power model how hard part n works now;
    a part that works without a motor of its own says so with busy()
    (a booster while it blows; a bubble blower blows all the time).
+   On a slope: reset() may tip the robot nose down by a pitch (a robot set on the
+   ramp hill's slope lies along it, not flat), hold(true) freezes every piece where it
+   is (set on a mark, until it is let go) and slow(keep) slows every piece
+   (the hill's sand: a rolling cart comes to a stop on it).
    Flying: lift(speed) throws the whole robot upwards (the test hall's
    geysir), and clearance() tells how high it is over whatever is
    under it (to notice a big jump); tumble(axis, rate, about) turns
@@ -89,8 +104,10 @@ const FREE = { drag: 1.5, grip: 50 };
 // force. A finger carries only itself: it can be much stiffer (it hangs where it is told, not 3° lower) and pushes softly.
 // A stronger servo (a link's strength k) pushes k times as hard and follows k times as quickly: its spring is k² as
 // stiff and k as damped (still just damped enough not to overshoot) – so a load on it (a robot on a flipper's plate)
-// holds it back less, and the flipper snaps up under a robot instead of sinking under it
-const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff: 200000, damp: 300, force: 100 } };
+// holds it back less, and the flipper snaps up under a robot instead of sinking under it.
+// A pen arm's lift (the Pennaarmur) holds like a servo but pushes only a little more than its pen weighs: lowered onto
+// the floor it rests its nib there and never heaves the robot up
+const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff: 200000, damp: 300, force: 100 }, pen: { stiff: 10000, damp: 200, force: 40 } };
 // A spinner (for a link of speed and strength 1): its top speed in radians per second (a bar 1 unit long flies round at
 // 15 units/s at its tip), how hard its motor pushes (it is up to speed in about a tenth of a second, and the robot
 // hardly twists the other way) and how gently it coasts to a stop without power (in about a second and a half)
@@ -101,9 +118,32 @@ const SPIN = { speed: 15, grip: 1000, force: 60, coast: 2 };
 // with a heavy tool on its end is hard for the solver: with the world's 4 rounds its springs gave way far past their
 // limits, so the bodies on bends get `rounds` more
 const BEND = { stiff: 1000, damp: 12, force: 800, rounds: 4 };
+// A hang (for a link of strength 1): its damper – the torque against each radian per second it swings, and the most it
+// pushes. Soft, so what hangs on it swings back below the hinge quickly when the arm above moves, and calms down in a
+// few swings
+const HANG = { damp: 30, force: 400 };
+// A throwing arm (a 'fling' joint): held at rest like a servo (hold); let go, its spring swings it round at most `spin`
+// radians per second, pushing as hard as fling() is told
+const FLING = { hold: { stiff: 10000, damp: 200, force: 1000 }, spin: 60 };
+// A heavy body on light wheels: the solver passes the body's weight through each wheel's axle and the tyre's grip one
+// round at a time, so with the world's 4 rounds a robot that weighs a lot for each wheel (its weight ÷ its motor wheels ÷
+// its lightest wheel) never quite settles: its brake holds, yet it creeps on at ≈ 0.1 units/s for ever (B-066; the
+// starter with four Lóð is 15). A robot past `load` gets `rounds` more for each 1 over it, at most `most` (the ready
+// robots are 4–7, and are solved just as before); the lighter ones that chatter are put to sleep (PARKED)
+const HEAVY = { load: 11, rounds: 3, most: 24 };
+// A robot standing on braked wheels is put to sleep, the world's own way of lying still, when no piece of it has moved more
+// than `move` units or turned more than `turn` radians between two looks (every `every` steps) for `after` steps (3
+// seconds: a robot that is just standing about). A body that weighs a few times a wheel – a Lóð on the head, a Kastari, a second arm
+// – never settles to sleep by itself in the world's 4 rounds: its contacts keep chattering (shaking on the spot) and push
+// it on at 0.1–0.2 units/s, awake for ever (B-066, B-009), while a robot that something is really carrying (the tilt
+// table) or an arm still settling moves about ten times more. Asleep it stays exactly where it is until something wakes it,
+// and nothing else about it changes (more solver rounds would have changed how its arms swing and how it tips). An order
+// to an arm joint starts the wait again. Only a robot that stands fairly level (its up at least `level` straight up: the
+// cosine of 37°) is put to sleep: one leaning against the tilt table's lip or tipping over is left to the physics
+const PARKED = { after: 180, every: 6, move: 0.08, turn: 0.03, level: 0.8 };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const TOUCH = 0.2;                      // tilt(): a piece whose lowest point is this near the ground under it touches it
-const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
+const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), ONE = new Vector3(1, 1, 1);
 
 /** A Rapier collider description for one of our collider shapes (see SHAPES in src/parts/registry.js). */
 function colliderDesc(RAPIER, c) {
@@ -130,6 +170,20 @@ function reachAlong(c, m, k) {
 /** The height of the lowest point of a collider shape placed by matrix m. */
 export function lowPoint(c, m) {
   return m.elements[13] - reachAlong(c, m, 1);
+}
+
+/**
+ * How many extra solver rounds a built robot's bodies get (see HEAVY): 0 for one with no motor wheel, else HEAVY.rounds
+ * for each 1 its load (its whole weight ÷ its motor wheels ÷ its lightest motor wheel) is over HEAVY.load, at most HEAVY.most.
+ * @param {Built} built
+ */
+export function heavyRounds(built) {
+  /** What a body weighs: its colliders' masses added up. */
+  const weight = b => b.colliders.reduce((sum, c) => sum + c.mass, 0);
+  const wheels = built.bodies.filter(b => b.joint?.link.joint === 'motor').map(weight);
+  if (!wheels.length) return 0;
+  const load = built.bodies.reduce((sum, b) => sum + weight(b), 0) / wheels.length / Math.min(...wheels);
+  return Math.min(HEAVY.most, Math.max(0, Math.ceil((load - HEAVY.load) * HEAVY.rounds)));
 }
 
 /**
@@ -228,42 +282,44 @@ export function standOn(bot, built, spawn, statics) {
  * its lowest point instead of stuck in the floor (which would throw it across the hall).
  * team (0–14) keeps its pieces from hitting each other but lets them hit other robots.
  */
-export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) {
+export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team = 0 } = {}) {
   const { RAPIER, world } = w;
   const bit = 1 << (team + 1);
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
   // per body: its physics body, the joint that holds it on the body it hangs from, its colliders (in the order of b.colliders)
   const list = built.bodies.map(b => ({ b, body: null, joint: null, shapes: [] }));
   let debris = [];                       // parts knocked off in a fight: { n, body } (see drop)
-  const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built);   // how far it reaches under its base
+  const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built), heavy = heavyRounds(built);   // how far it reaches under its base
   /** How well part n works on the power it gets (0 = it has none, 1 = fully). */
   const gain = n => (powered ? powered.get(n) ?? 0 : 1);
-  let wheels = [], servos = new Map(), spinners = [], place = { pos, yaw }, powered = null;   // powered: part number → gain (null = all work fully)
+  let wheels = [], servos = new Map(), spinners = [], place = { pos, yaw, pitch }, powered = null;   // powered: part number → gain (null = all work fully)
   // the last drive order, so an unchanged one isn't given again: every motor change wakes the robot, and a robot that is
   // woken every step never falls asleep (then the physics and the picture never get to rest)
   let lastDrive = null;
   let moving = [];                       // the servos and fingers as a list (work() and gears() go through them every step)
   // how hard the parts without a motor of their own work now, 0–1 (see busy): a bubble blower blows whenever it has power
   const busy = new Map(built.parts.filter(p => p.def.blower).map(p => [p.n, 1]));
+  let stood = 0, calm = 0;               // steps in a row every wheel has been braked; steps in a row it barely moved as well
   let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
   let coasting = false;                  // true while the wheel motors have let go (coast)
   const letGo = new Set();               // why they have let go: 'jet' (a booster blows), 'rest' (a fight's hot motors rest)
+  let frozen = false;                    // true while every piece is held where it is (hold)
 
   /**
    * Make the bodies, colliders and joints at the robot's place, standing still with servos straight. reset() calls it
    * again after removing the old bodies, so a robot whose physics broke (NaN) always comes back whole.
    */
   function create() {
-    const at = new Matrix4().compose(new Vector3(place.pos[0], place.pos[1] + below, place.pos[2]), new Quaternion().setFromAxisAngle(UP, place.yaw), ONE);
+    const at = new Matrix4().compose(new Vector3(place.pos[0], place.pos[1] + below, place.pos[2]), new Quaternion().setFromAxisAngle(UP, place.yaw).multiply(new Quaternion().setFromAxisAngle(RIGHT, place.pitch)), ONE);
     const t = new Vector3(), q = new Quaternion(), s = new Vector3();
     for (const e of list) {
       at.clone().multiply(e.b.frame).decompose(t, q, s);
       const bend = !!e.b.joint && isBend(e.b.joint.link);
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q)
-        .setAdditionalSolverIterations(bend ? BEND.rounds : 0));
+        .setAdditionalSolverIterations(Math.max(heavy, bend ? BEND.rounds : 0)));
       e.shapes = e.b.colliders.map(c => world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body));
     }
-    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false; letGo.clear();
+    wheels = []; servos = new Map(); spinners = []; lastDrive = null; stood = calm = 0; shifting = false; coasting = false; frozen = false; letGo.clear();
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
@@ -297,13 +353,19 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
         joint.setMotorMaxForce(BEND.force * k);
         joint.configureMotorPosition(0, BEND.stiff * k, BEND.damp * k);
+      } else if (link.joint === 'hang') {
+        const k = link.strength ?? 1;
+        joint.configureMotorModel(RAPIER.MotorModel.ForceBased);   // a torque against its swinging, whatever hangs on it
+        if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
+        joint.setMotorMaxForce(HANG.force * k);
+        joint.configureMotorVelocity(0, HANG.damp * k);
       } else if (link.joint === 'spin') {
         joint.setMotorMaxForce(SPIN.force * (link.strength ?? 1));
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
-        const k = link.strength ?? 1, kind = HOLD[link.joint];
-        const hold = link.joint === 'servo' ? { stiff: kind.stiff * k * k, damp: kind.damp * k } : kind;
+        const k = link.strength ?? 1, kind = link.joint === 'fling' ? FLING.hold : HOLD[link.joint];
+        const hold = link.joint === 'servo' ? { ...kind, stiff: kind.stiff * k * k, damp: kind.damp * k } : kind;
         joint.setMotorMaxForce(kind.force * k);
         joint.configureMotorPosition(0, hold.stiff, hold.damp);
         servos.set(b.key, { joint, hold, n: b.joint.n, target: 0, moved: false, limits: link.limits ?? [-Infinity, Infinity] });
@@ -339,6 +401,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
    */
   function gears() {
     for (const s of moving) s.moved = false;
+    park();
     if (!shifting) return;
     shifting = false;
     for (const wh of wheels) {
@@ -349,6 +412,37 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       wh.joint.configureMotorVelocity((wh.sign * wh.speed) / wh.r, braked ? MOTOR_BRAKE : wh.grip);
       limit(wh, braked);
     }
+  }
+
+  // every piece's pose at the last look and now (see stirred)
+  const looks = list.map(() => ({ at: new Vector3(), turn: new Quaternion(), nowAt: new Vector3(), nowTurn: new Quaternion() }));
+  /** True when a piece has moved or turned more than PARKED allows since the last look; remembers where they all are now. */
+  function stirred() {
+    let away = false;
+    list.forEach((e, i) => {
+      const look = looks[i], t = e.body.translation(), r = e.body.rotation();
+      look.nowAt.set(t.x, t.y, t.z); look.nowTurn.set(r.x, r.y, r.z, r.w);
+      away ||= look.at.distanceTo(look.nowAt) > PARKED.move || look.turn.angleTo(look.nowTurn) > PARKED.turn;
+      look.at.copy(look.nowAt); look.turn.copy(look.nowTurn);
+    });
+    return away;
+  }
+
+  /** An order to an arm joint: wake the robot, and it must lie quiet a while again before it sleeps (see park). */
+  function stir() {
+    list[0].body.wakeUp();
+    calm = 0;
+  }
+
+  /** Put the robot to sleep once it has stood on braked wheels and barely moved for PARKED.after steps. */
+  function park() {
+    if (!wheels.length || coasting || !wheels.every(wh => !wh.speed && !wh.want)) { stood = calm = 0; return; }
+    if (++stood % PARKED.every || list[0].body.isSleeping()) return;
+    const r = list[0].body.rotation(), moved = stirred();
+    calm = moved || 1 - 2 * (r.x * r.x + r.z * r.z) < PARKED.level ? 0 : calm + PARKED.every;
+    if (calm < PARKED.after) return;
+    for (const e of list) e.body.sleep();
+    calm = 0;                                                  // woken again (a knock), it must lie quiet a while before it sleeps
   }
 
   /** How hard wheel wh's motor may push now: nothing while coasting, the gearbox's hold while braked, else its torque. */
@@ -416,6 +510,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     return spin.dot(axis.copy(wh.axis).applyQuaternion(facing.set(r.x, r.y, r.z, r.w))) * wh.r * wh.sign;
   }
   return {
+    /** The collision groups of the robot's pieces: a thing given them rides along with it (it no longer bumps into the robot). */
+    groups,
+
     /** The main body (the root part's group). It changes when the robot is reset. */
     get main() { return list[0].body; },
 
@@ -457,7 +554,28 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       servo.target = to;
       servo.moved = true;
       servo.joint.configureMotorPosition(to, servo.hold.stiff, servo.hold.damp);
-      list[0].body.wakeUp();
+      stir();
+    },
+
+    /**
+     * A throwing arm's spring (the 'fling' joint of body `key`): push > 0 lets it go – the arm swings round towards its
+     * far limit with that steady push (the caller scales it by the power the part gets); push 0 takes hold of it again,
+     * at the angle it was last told (aim).
+     * @param {string} key
+     * @param {number} push
+     */
+    fling(key, push) {
+      const servo = servos.get(key);
+      if (!servo) return;
+      if (push > 0) {
+        servo.joint.setMotorMaxForce(push);
+        servo.joint.configureMotorVelocity(FLING.spin, servo.hold.stiff);
+      } else {
+        servo.joint.setMotorMaxForce(servo.hold.force);
+        servo.joint.configureMotorPosition(servo.target, servo.hold.stiff, servo.hold.damp);
+      }
+      servo.moved = true;
+      stir();
     },
 
     /**
@@ -636,6 +754,32 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       shifting = !on && wheels.length > 0;
     },
 
+    /**
+     * Hold every piece where it is (on = true: set on a hill mark – nothing moves, nothing falls), or let them go again
+     * (standing still, then gravity takes them).
+     */
+    hold(on) {
+      if (on === frozen) return;
+      frozen = on;
+      for (const { body } of list) {
+        body.setBodyType(on ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic, true);
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      }
+    },
+
+    /** True while every piece is held where it is (hold). */
+    get frozen() { return frozen; },
+
+    /** Slow every piece, moving and turning, to `keep` (0 – 1) of its speed: one step of the hill's sand taking the speed out of a rolling cart. @param {number} keep */
+    slow(keep) {
+      for (const { body } of list) {
+        const v = body.linvel(), a = body.angvel();
+        body.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, false);
+        body.setAngvel({ x: a.x * keep, y: a.y * keep, z: a.z * keep }, false);
+      }
+    },
+
     /** Remember the poses: call after every physics step. */
     remember,
 
@@ -693,11 +837,11 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     /** True when any piece has gone wild (NaN or flown off); the caller resets the robot and logs RA-F02. */
     isWild: () => list.some(e => w.isWild(e.body)),
 
-    /** Put the robot back on its wheels at pos, turned by yaw, standing still (whole: what came off is back on). */
-    reset(p = place.pos, turn = place.yaw) {
+    /** Put the robot back on its wheels at pos, turned by yaw (and tipped nose down by pitch), standing still (whole: what came off is back on). */
+    reset(p = place.pos, turn = place.yaw, pitch = place.pitch) {
       for (const e of list) world.removeRigidBody(e.body);
       clearDebris();
-      place = { pos: p, yaw: turn };
+      place = { pos: p, yaw: turn, pitch };
       create();
       remember(); poses.settle();
     },

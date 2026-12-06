@@ -22,6 +22,9 @@ const pin = x => `<path class="f" d="M${x} 44c-3.6 0-4-7-2-12.5s1.4-8 .3-10.5a3.
 /** A magnifier: a round glass with a handle (the zoom button; its + or − goes in the glass). */
 const lens = '<circle cx="20" cy="20" r="14.5"/><path class="thick" d="M31 31l11.5 11.5"/>';
 
+/** A bare footprint pointing up, its heel's middle at 0, 0 (place it with a transform): the sole and four toes. */
+const foot = '<path d="M0-8c4 0 5.5 4 5 8-.4 3-1.4 4.5-1.4 7 0 2.5-1.6 4-3.6 4s-3.6-1.5-3.6-4c0-3-1.4-5-1.4-8.5C-5-5.5-3-8 0-8Z"/><circle cx="-2.6" cy="-11.6" r="2.3"/><circle cx="1" cy="-12.6" r="1.8"/><circle cx="3.8" cy="-11.6" r="1.6"/><circle cx="5.8" cy="-9.6" r="1.35"/>';
+
 /** A fat arrow that comes up from below and bends round to the left (turn left on the spot). */
 const turn = '<path class="thick" d="M35 42V26a11 11 0 0 0-11-11h-7"/><path class="f" d="M19 3.5L5 15l14 11.5Z"/>';
 
@@ -43,9 +46,14 @@ export const ICONS = {
   // the arm: a shoulder and an arm with a gripper, and which way it goes
   armUp: '<circle cx="14" cy="38" r="5.5"/><path class="thick" d="M14 32.5V18"/><path d="M8.5 6v6a5.5 5.5 0 0 0 11 0V6"/><path class="thick" d="M36 42V12M28.5 19.5L36 12l7.5 7.5"/>',
   armDown: '<circle cx="10" cy="13" r="5.5"/><path class="thick" d="M15.5 13H28"/><path d="M42 7.5h-6a5.5 5.5 0 0 0 0 11h6"/><path class="thick" d="M24 25v17M16.5 34.5L24 42l7.5-7.5"/>',
+  // half way: the arm straight forward (the program block's "Armur fram"), an arrow along it
+  armHalf: '<circle cx="9" cy="32" r="5.5"/><path class="thick" d="M14.5 32H28"/><path d="M42 26.5h-6a5.5 5.5 0 0 0 0 11h6"/><path class="thick" d="M8 12h28M28.5 4.5L36 12l-7.5 7.5"/>',
   // the claw: fingers spread out, or pressed together (arrows pushing in)
   clawOpen: `${palm}<path class="thick" d="M18.5 32.5L8 18V6M29.5 32.5L40 18V6"/>`,
   clawClose: `${palm}<path class="thick" d="M20.5 32.5V8M27.5 32.5V8"/><path d="M3.5 20h9M8.5 15.5l4.5 4.5-4.5 4.5M44.5 20h-9M39.5 15.5L35 20l4.5 4.5"/>`,
+  // the pen arm: a fat marker drawing a wavy line (down), or lifted off a dotted floor with an arrow up (up)
+  penDown: '<path d="M19 4h10v19l-5 9-5-9Z"/><path d="M19 11h10"/><path class="thick" d="M5 41c5-5 9-5 13-2s9 4 13 0 7-3 12 0"/>',
+  penUp: '<path d="M13 3h10v17l-5 9-5-9Z"/><path d="M13 10h10"/><path d="M5 42h38" stroke-dasharray="3 5"/><path class="thick" d="M37 33V9M30.5 15.5L37 9l6.5 6.5"/>',
   // programs: dance (two notes), stop, turn on the spot, wait
   dance: '<path class="thick" d="M17 35V11.5l20-4.5v23.5"/><path class="thick" d="M17 19.5L37 15"/><ellipse class="f" cx="12" cy="35.5" rx="6" ry="4.8"/><ellipse class="f" cx="32" cy="31" rx="6" ry="4.8"/>',
   stop: '<rect class="f" x="10" y="10" width="28" height="28" rx="6"/>',
@@ -60,7 +68,9 @@ export const ICONS = {
   flower: `${Array.from({ length: 6 }, (_, i) => `<circle class="f" transform="rotate(${i * 60} 24 17)" cx="24" cy="7.5" r="5"/>`).join('')}<circle cx="24" cy="17" r="5"/><path class="thick" d="M24 26v18"/><path class="f" d="M24 38c-2-6-8-8-13-7 1 5 7 8 13 7Z"/>`,
   mower: '<path class="thick" d="M3 17h10l8 7"/><path class="f" d="M8 35a16 11 0 0 1 32 0Z"/><circle class="f" cx="24" cy="21" r="3.2"/><path class="thick" d="M6 38h36"/><path d="M11 46l2-5M19 46l2-5M27 46l2-5M35 46l2-5"/>',
   horn: '<circle cx="10" cy="26" r="6"/><path d="M16 23l15-9v24l-15-9Z"/><path class="thick" d="M37 19l6-4M38 26h7M37 33l6 4"/>',
+  throw: '<path d="M5 41h24v-5H5Z"/><path d="M13 36l4-6 4 6"/><path class="thick" d="M17 30L31 14"/><circle cx="35" cy="10" r="5"/><path d="M41 18c3 5 3 11 1 17M35 24c1 3 1 7 0 10"/>',
   jet: '<path d="M4 15h13l9 6v6l-9 6H4Z"/><path d="M10 15v18"/><path class="thick" d="M32 24h12M31 14.5l9-4.5M31 33.5l9 4.5"/>',
+  sun: `<circle class="f" cx="24" cy="24" r="8.5"/>${around('<path class="thick" d="M24 3.5v6"/>', 8)}`,
   steam: '<path d="M7 43h34"/><path class="thick" d="M15 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M24 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M33 36c-4-4.5 4-8 0-12.5s4-8 0-12.5"/>',
   // the gravity switch: Earth (land on a globe), the Moon (craters), Mars (an ice cap and dunes)
   earth: '<circle cx="24" cy="24" r="18.5"/><path class="f" d="M13.5 11.5c4.5-2.5 10-1.5 11 2.5s-3 5.5-2 9.5-4 6.5-7.5 3.5-1-6-3.5-8.5.2-5.3 2-7Z"/><path class="f" d="M30 26.5c3.5-1.2 7.5.2 7.3 3.4s-3.3 6.6-6.3 7.6-3.4-3-2.4-6-1.1-4 1.4-5Z"/>',
@@ -103,6 +113,13 @@ export const ICONS = {
   drop: '<path class="thick" d="M4 44h40"/><path d="M8 44V4M40 44V4M8 4h32"/><circle class="f" cx="17" cy="33" r="5.5"/><circle cx="31" cy="33" r="5.5"/><path d="M17 12v10M31 12v10"/>',
   // the scale: a platform on a foot with a round dial on a post, its needle
   scale: '<path class="thick" d="M3 44h42"/><rect x="5" y="34" width="38" height="6" rx="2"/><path d="M24 34v-6"/><circle cx="24" cy="17" r="11"/><path class="thick" d="M24 17l6-6"/>',
+  // the hill's marks: a slope with a ball at its top, a dotted roll down it and out along the floor; let go: a ball with an arrow down the slope
+  hill: '<path class="thick" d="M3 44h42"/><path class="f" d="M5 14l30 30H5Z"/><circle cx="11" cy="9" r="5"/><path d="M18 12l24 26" stroke-dasharray="3 4"/>',
+  letgo: '<circle class="f" cx="15" cy="15" r="9"/><path class="thick" d="M25 25l15 15M42 28v14H28"/>',
+  // the seesaw: a plank tipped on a little stand, a crate riding its high end
+  seesaw: '<path class="thick" d="M3 44h42"/><path class="f" d="M24 31l-6.5 13h13Z"/><path class="thick" d="M4 37L44 23"/><rect class="f" x="31" y="12" width="10" height="10" rx="2" transform="rotate(-19 36 17)"/>',
+  // ice: a six-armed snowflake
+  ice: around('<path class="thick" d="M24 24V5"/><path d="M19.5 9.5L24 13l4.5-3.5"/>', 6),
   // a jump off a ramp: the ramp, a dotted arc through the air, a landing mark
   jump: '<path class="thick" d="M3 44h42"/><path class="f" d="M3 44l15-10v10Z"/><path d="M18 33q12-26 26 7" stroke-dasharray="3 4"/><path class="thick" d="M38 44l6-4"/>',
   // wiring: a plug pulled out (a plug with a stroke through it)
@@ -149,6 +166,8 @@ export const ICONS = {
   // the lab (src/ui/lab.js): run (a fat triangle), the guess flag on its pole, a speech bubble, and three blocks in a
   // row snapped together with a play mark (the way into the lab)
   play: '<path class="f" d="M13 7.5Q13 5 15.3 6.3L40 21.8Q42.3 24 40 26.2L15.3 41.7Q13 43 13 40.5Z"/>',
+  // the step button (one block at a time): a step taken – the foot behind faint, the one in front bright
+  step: `<g class="f" stroke-width="1.2" opacity=".45" transform="translate(16 31) rotate(-8) scale(-1 1)">${foot}</g><g class="f" stroke-width="1.2" transform="translate(31 19) rotate(8)">${foot}</g>`,
   flag: '<path class="thick" d="M12 44V5"/><path class="f" d="M14 6h24l-6 8.5 6 8.5H14Z"/><path d="M5 44h14"/>',
   say: '<path d="M6 11a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v15a6 6 0 0 1-6 6H22l-10 9v-9a6 6 0 0 1-6-6Z"/><circle class="f" cx="16" cy="18.5" r="2.6"/><circle class="f" cx="24" cy="18.5" r="2.6"/><circle class="f" cx="32" cy="18.5" r="2.6"/>',
   blocks: '<rect x="3" y="17" width="13" height="13" rx="3"/><rect x="18" y="17" width="13" height="13" rx="3"/><rect x="33" y="17" width="12" height="13" rx="3"/><path class="f" d="M7.5 20.5l5 3-5 3Z"/><path d="M16 23.5h2M31 23.5h2"/><path class="thick" d="M9 38h30"/><path d="M9 10h30" stroke-dasharray="3 4"/>',
@@ -158,6 +177,11 @@ export const ICONS = {
   bars: '<path d="M5 43h38"/><rect class="f" x="8" y="22" width="8" height="21" rx="1.5"/><rect class="f" x="20" y="10" width="8" height="33" rx="1.5"/><rect class="f" x="32" y="28" width="8" height="15" rx="1.5"/>',
   domino: '<path d="M2 44h44"/><rect class="f" x="4" y="22" width="6" height="22" rx="1.5" transform="rotate(40 10 44)"/><rect class="f" x="15" y="22" width="6" height="22" rx="1.5" transform="rotate(20 21 44)"/><rect x="26" y="22" width="6" height="22" rx="1.5"/><rect x="37" y="22" width="6" height="22" rx="1.5"/>',
   ball: '<circle cx="24" cy="24" r="18"/><path d="M24 6c-8 6-8 30 0 36M24 6c8 6 8 30 0 36M7 19h34"/>',
+  // the heavy bowling ball: three finger holes, sitting heavy on the floor
+  heavyBall: '<circle class="thick" cx="24" cy="25" r="16.5"/><circle class="f" cx="18.5" cy="17.5" r="2.7"/><circle class="f" cx="26.5" cy="15.5" r="2.7"/><circle class="f" cx="25.5" cy="24.5" r="3.1"/><path class="thick" d="M8 45h32"/>',
+  // the drive speed switch: a snail (slow, careful) and a running hare with speed lines (fast)
+  slow: '<path class="thick" d="M4 39h27c5 0 8.5-3 9.5-8l.8-4"/><circle class="thick" cx="19.5" cy="27" r="11"/><path d="M19.5 27a3 3 0 1 1 3-3 6.5 6.5 0 1 1-6.5-6.5"/><path d="M40.5 27l-3-9M43.5 27l1.3-9"/><circle class="f" cx="37" cy="16.5" r="2.2"/><circle class="f" cx="45" cy="16.5" r="2.2"/>',
+  fast: '<ellipse class="f" cx="24" cy="29" rx="12.5" ry="7"/><circle class="f" cx="37.5" cy="22.5" r="5.5"/><path class="thick" d="M34 18L27 5.5M38.5 17.5L37.5 4.5M34 33.5l9.5 6M16 33.5l-7.5 7"/><path d="M2 21h6M1 27h5M2 33h6"/>',
   // the wait block (bíða): an hourglass with sand run half way down
   hourglass: '<path class="thick" d="M10 5h28M10 43h28"/><path d="M14 6c0 10 7 13 7 18s-7 8-7 18h20c0-10-7-13-7-18s7-8 7-18Z"/><path class="f" d="M18.5 13h11c-1 3.5-5.5 6-5.5 8.5 0-2.5-4.5-5-5.5-8.5ZM16.5 40c.5-4 5.5-7 7.5-7.5 2 .5 7 3.5 7.5 7.5Z"/>',
   // the robot home to the start square: a little robot standing on the lab's start square (a floor tile seen from the
@@ -167,6 +191,8 @@ export const ICONS = {
   sweep: '<g transform="rotate(32 24 24)"><path class="thick" d="M24 1v20"/><rect class="f" x="17" y="20" width="14" height="6" rx="2"/><path d="M18 27l-5 16q11 3 22 0l-5-16"/><path d="M22 28l-2.5 14M26 28l2.5 14"/></g><circle class="f" cx="7" cy="40" r="2.4"/><circle class="f" cx="4" cy="33" r="1.8"/><circle class="f" cx="12" cy="45" r="1.6"/>',
   // his programs (Forritin mín): two cards, the front one with a path drawn on it from a start square to a dot
   programs: '<rect x="13" y="4" width="28" height="31" rx="5"/><rect class="f" x="6" y="12" width="29" height="32" rx="5" fill-opacity=".2"/><path class="thick" d="M14 38V28h13v-9"/><circle class="f" cx="27" cy="18" r="3.6"/><path d="M10.5 35h7v6h-7Z"/>',
+  // the repeat block (Aftur): two arrows chasing each other round a loop
+  repeat: '<path class="thick" d="M8 29v-6a9 9 0 0 1 9-9h15"/><path class="f" d="M30 5l11 9-11 9Z"/><path class="thick" d="M40 19v6a9 9 0 0 1-9 9H16"/><path class="f" d="M18 25L7 34l11 9Z"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

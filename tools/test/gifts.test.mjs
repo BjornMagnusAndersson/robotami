@@ -195,7 +195,7 @@ test('the three strong power packs wait for the power chapter: kept out of the t
   /** The ids of the parts the tray shows (as src/ui/build.js fills it) for someone with these gifts and this progress. */
   const tray = (opened, learning) => trayOf(PARTS.all().filter(d => !keptBack(opened, begun(learning), d.id))).flatMap(g => g.parts.map(d => d.id));
   const packs = ['power-lightning', 'power-burst', 'power-solar'];
-  assert.deepEqual(Object.keys(WAITS).sort(), [...packs].sort());
+  assert.deepEqual(Object.keys(WAITS).filter(id => WAITS[id] === 'orka').sort(), [...packs].sort());
   for (const id of packs) assert.ok(PARTS.get(id), `${id} is a part`);
   const fresh = freshLearning(), all = GIFTS.map(g => g.id);
   for (const opened of [[], all]) assert.deepEqual(tray(opened, fresh).filter(id => packs.includes(id)), [], 'none of the three in the tray');
@@ -210,6 +210,20 @@ test('the three strong power packs wait for the power chapter: kept out of the t
   for (const id of packs) assert.equal(keptBack([], new Set(['orka']), id), false, id);
   assert.equal(keptBack([], new Set(['orka']), 'booster'), true, 'a gift part still waits for its gift');
   assert.equal(keptBack(['gift-plasma'], new Set(), 'booster'), false);
+});
+
+test('the Kastari waits for chapter 6 (Kastvélin): out of the tray with every gift opened and the power chapter begun, in it once Kastvélin has begun', () => {
+  assert.equal(WAITS.thrower, 'kastvelin');
+  const all = GIFTS.map(g => g.id);
+  assert.equal(keptBack(all, new Set(['orka', ...CHAPTERS.map(c => c.id).filter(id => id !== 'kastvelin')]), 'thrower'), true, 'kept back');
+  assert.equal(keptBack([], new Set(['kastvelin']), 'thrower'), false, 'his once the chapter has begun');
+});
+
+test('the Lyftigaffall waits for chapter 5 (Kraninn): out of the tray with every gift opened and every other chapter begun, in it once Kraninn has begun', () => {
+  assert.equal(WAITS['lifter-fork'], 'kraninn');
+  const all = GIFTS.map(g => g.id), others = new Set(CHAPTERS.map(c => c.id).filter(id => id !== 'kraninn'));
+  assert.equal(keptBack(all, others, 'lifter-fork'), true, 'kept back');
+  assert.equal(keptBack([], new Set(['kraninn']), 'lifter-fork'), false, 'his once the chapter has begun');
 });
 
 test('a robot that has a kept-back pack (a share code, a backup) builds whole, round-trips its share code and drives on it', async () => {

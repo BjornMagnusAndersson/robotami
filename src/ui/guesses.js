@@ -11,7 +11,10 @@
      heavy and a light ball falling; the three worlds; a robot on a
      scale getting heavier or lighter; a car landing on its wheels or
      on its side; a car holding on the steep tilt table, or lying
-     beside it).
+     beside it; a robot on the gold star, or bumping into a crate; a
+     turn to the left or to the right; chapter 9's: a robot asleep or one
+   still waving its arm; one zooming with a star or one steaming; a car
+   racing or creeping; a car under the shade's sail rushing on or asleep).
    - A numbered choice ('n3') shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
      pins, dominoes) – a guess drawn as outlines, what happened filled in, so
@@ -43,8 +46,24 @@ const STEEP = (x, car) => `<path d="M4 74h92"/><g transform="translate(${x} 0) r
 const ON_PLATE = '<rect x="56" y="50" width="24" height="9" rx="3"/><rect x="62" y="40" width="12" height="10" rx="2"/><circle class="f" cx="60" cy="62" r="4"/><circle class="f" cx="76" cy="62" r="4"/>';
 // a gold star (the meter's "held") with its middle at (cx, cy)
 const STAR = (cx, cy) => `<path class="gold f" transform="translate(${cx - 60} ${cy - 34}) scale(.6)" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>`;
+// chapter 9's: Zzz over a robot (it sleeps); the shade's sail on its posts over a car
+const ZZZ = '<path class="gold" d="M64 22h8l-8 9h8M76 10h7l-7 8h7"/>';
+const SAIL = '<path d="M14 71V12M86 71V12"/><path class="thick" d="M14 12q36 8 72 0"/>';
 // a robot on the scale's platform, an arrow beside it (down: heavier, up: lighter)
 const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" height="7" rx="2"/><rect x="28" y="38" width="30" height="24" rx="5"/><path class="gold thick" d="${arrow}"/>`;
+
+// chapter 6's: the Kastari seen from the side (its housing on the floor at the left, its arm up and back, the cup at its
+// tip), a floor ring further on, a wall of crates between; a lightning bolt or a battery box behind the Kastari
+const CATAPULT = '<path d="M4 71h92"/><rect x="4" y="58" width="22" height="13" rx="3"/><path class="thick" d="M15 60L8 44"/><circle cx="8" cy="40" r="4"/>';
+/** The thrown ball, a gold dot with its middle at (cx, cy). */
+const BALL = (cx, cy) => `<circle class="gold f" cx="${cx}" cy="${cy}" r="4"/>`;
+const RING = '<ellipse class="gold" cx="72" cy="70" rx="12" ry="3"/>';
+const WALL = '<rect x="38" y="51" width="10" height="20" rx="1"/>';
+const BOLT = '<path class="gold f" d="M34 50l-7 10h5l-2 9 8-11h-5l2-8Z"/>';
+const CRANE = `${CAR}<path class="thick" d="M44 34L84 14"/><rect x="80" y="0" width="16" height="16" rx="2"/><path d="M4 71h92"/>`;   // a car holding a crate far out on a long arm
+// chapter 4's drawing cart from above, its front up: the body, a wheel on each side of its middle
+const CART = '<rect x="32" y="20" width="36" height="46" rx="7"/><rect class="f" x="20" y="33" width="9" height="18" rx="2"/><rect class="f" x="71" y="33" width="9" height="18" rx="2"/>';
+const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" d="M34 59l-3 5h3l-1 4 3-5h-3Z"/>';
 
 /**
  * The named choices: out – a servo with its arm straight out of the top ring; side – the arm on the ring on its side;
@@ -53,9 +72,31 @@ const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" heigh
  * stands – a car on one axle standing level, nose – the same car down on its nose; high – the tower car seen from the
  * front with a gold weight up on a post, low – the weight down low between its wheels; narrow – the tower car on
  * wheels close together, wide – its wheels out on arms; holds – a car standing on the steep tilt table and a star, falls –
- * the table steep and the car lying on its side beside it. None of them hints at the answer.
+ * the table steep and the car lying on its side beside it; goal – a robot on a square under a gold star, crate – a robot
+ * against a crate, bump lines over it; left, right – a big arrow turning a quarter that way; slow – the snail pushing
+ * the ball, fast – the hare; beach – the big beach ball, bowling – the heavy bowling ball; allStop – the robot with a
+ * Zzz, armGoes – the robot with its arm swinging up; better – a robot rushing with a star, hot – a robot with steam
+ * rising off it; faster – a car racing (long lines), slower – a car creeping (one short line, a snail's shell); goes – a
+ * car rushing under the shade's sail, crawls – the car asleep under it; chapter 9's hill: further – a ball high on a slope and a
+ * long gold arrow across the floor, equal – a high ball and a low one with two arrows of the same length; chapter 10's: stack –
+ * a crate on top of another, up – a crate held up on a fork's tines over another; now – ▶ and the car right beside it, later
+ * – ▶, an hourglass and the car; front – the start square with an arrow pointing away (as the robot starts), back – the arrow
+ * pointing back; chapter 6's: straight – the Kastari's ball flying on in a straight line, arc – in an arc down to the
+ * floor; strong – a lightning bolt by the Kastari and a long arc, plain – a battery box and the same arc (the one that
+ * throws further); short, in, long – an arc coming down before a floor ring, in it, past it; over – an arc over a wall
+ * into the ring, bump – the ball hitting the wall; chapter 5's: shortArm, longArm – a car holding a crate up on a short
+ * arm, on a long one; atFront, atBack – a car holding a crate far out, a weight on its front or its back; claw, gripper
+ * – the claw's fingers or the Gripur's wide jaws over a crate; chapter 4's: square – a pen's line round a square, stairs –
+ * a line going up in steps; frontPen, middlePen – the drawing cart from above, its pen (gold) on its front or in its
+ * middle between the wheels. None of them hints at the answer.
  */
 const PICTURES = {
+  stack: '<path d="M4 71h92"/><rect x="35" y="41" width="30" height="30" rx="3"/><rect class="gold" x="35" y="10" width="30" height="30" rx="3"/>',
+  up: '<path d="M4 71h92"/><rect x="35" y="41" width="30" height="30" rx="3"/><rect class="gold" x="35" y="2" width="30" height="24" rx="3"/><path class="thick" d="M30 28h40"/><path class="dash" d="M50 30v8"/>',
+  now: `<g transform="translate(2 18) scale(.75)">${ICONS.play}</g><g transform="translate(40 0)">${CAR}</g><path d="M4 71h92"/>`,
+  later: `<g transform="translate(0 2) scale(.6)">${ICONS.play}</g><g transform="translate(0 38) scale(.6)">${ICONS.hourglass}</g><g transform="translate(40 0)">${CAR}</g><path d="M4 71h92"/>`,
+  front: '<rect class="dash" x="26" y="40" width="48" height="34" rx="2"/><path class="gold thick" d="M50 62V14"/><path class="gold f" d="M36 24l14-18 14 18Z"/>',
+  back: '<rect class="dash" x="26" y="6" width="48" height="34" rx="2"/><path class="gold thick" d="M50 18v48"/><path class="gold f" d="M36 56l14 18 14-18Z"/>',
   out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
   side: `${SERVO}<rect class="gold f" x="72" y="20" width="8" height="34" rx="3" transform="rotate(30 76 53)"/>`,
   stays: `${CAR}<path class="gold" d="M44 37L80 18"/><rect class="gold" x="74" y="6" width="14" height="14" rx="2"/><path d="M4 71h92"/>`,
@@ -79,7 +120,44 @@ const PICTURES = {
   flip: `<g transform="rotate(90 40 52)">${CAR}</g><path d="M4 71h92"/><path class="gold" d="M70 30q10 6 6 18M80 22q14 10 8 28"/>`,
   holds: `${STEEP(0, ON_PLATE)}${STAR(24, 14)}`,
   falls: `${STEEP(-16, '')}<rect x="80" y="50" width="9" height="24" rx="3"/><rect x="89" y="56" width="9" height="12" rx="2"/><circle class="f" cx="76" cy="54" r="4"/><circle class="f" cx="76" cy="70" r="4"/><path class="gold" d="M58 24q12 2 16 16M64 14q18 4 22 24"/>`,
+  goal: `<path d="M4 71h92"/><rect class="dash" x="14" y="62" width="40" height="9"/>${CAR}${STAR(34, 14)}`,
+  crate: `<path d="M4 71h92"/>${CAR}<rect class="gold" x="58" y="34" width="32" height="32" rx="3"/><path class="gold" d="M58 24l-4-8M70 20v-9M82 24l4-8"/>`,
+  allStop: `${CAR}<path d="M4 71h92"/>${ZZZ}`,
+  armGoes: `${CAR}<path d="M4 71h92"/><path class="gold thick" d="M44 34L64 16"/><path class="gold" d="M72 10q10 6 8 18M80 4q14 10 10 28"/>`,
+  better: `${CAR}<path d="M4 71h92"/><path class="gold" d="M2 46h8M0 54h10M4 62h6"/>${STAR(78, 22)}`,
+  hot: `${CAR}<path d="M4 71h92"/><path class="gold thick" d="M24 26c-4-4 4-7 0-11M34 26c-4-4 4-7 0-11M44 26c-4-4 4-7 0-11"/>`,
+  faster: `<g transform="translate(30 0)">${CAR}</g><path d="M4 71h92"/><path class="gold thick" d="M4 46h34M8 54h30M12 62h24"/>`,
+  slower: `${CAR}<path d="M4 71h92"/><path class="gold" d="M4 54h6"/><path class="gold" d="M64 70a11 11 0 1 1 20 0M70 70a5 5 0 1 1 9 0"/><path class="gold" d="M60 70h32"/>`,
+  goes: `${SAIL}<g transform="translate(18 0)">${CAR}</g><path d="M4 71h92"/><path class="gold thick" d="M20 50h8M22 58h10"/>`,
+  crawls: `${SAIL}<g transform="translate(18 0)">${CAR}</g><path d="M4 71h92"/><g transform="translate(-6 10)">${ZZZ}</g>`,
+  further: '<path d="M4 71h92"/><path class="f" d="M6 24l30 47H6Z"/><circle class="gold f" cx="15" cy="26" r="6"/><path class="gold thick" d="M42 62h46M80 54l8 8-8 8"/>',
+  equal: '<path d="M4 71h92"/><path class="f" d="M6 24l30 47H6Z"/><circle class="gold f" cx="15" cy="26" r="6"/><circle class="gold f" cx="26" cy="46" r="6"/><path class="gold thick" d="M44 30h30M66 22l8 8-8 8M44 56h30M66 48l8 8-8 8"/>',
+  left: '<path class="gold thick" d="M70 70V42q0-16-16-16H26"/><path class="gold f" d="M28 12L10 26l18 14Z"/>',
+  right: '<path class="gold thick" d="M30 70V42q0-16 16-16h28"/><path class="gold f" d="M72 12l18 14-18 14Z"/>',
+  slow: `<g transform="translate(8 22)">${ICONS.slow}</g><circle class="gold" cx="76" cy="58" r="13"/><path d="M4 71h92"/>`,
+  fast: `<g transform="translate(8 22)">${ICONS.fast}</g><circle class="gold" cx="76" cy="58" r="13"/><path d="M4 71h92"/>`,
+  beach: '<circle class="gold" cx="50" cy="44" r="26"/><path class="gold" d="M50 18c-11 8-11 44 0 52M50 18c11 8 11 44 0 52M24 38h52"/><path d="M4 71h92"/>',
+  bowling: '<circle class="gold f" cx="50" cy="51" r="20"/><circle cx="43" cy="42" r="3"/><circle cx="53" cy="39" r="3"/><circle cx="52" cy="50" r="3.4"/><path d="M4 71h92"/>',
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
+  straight: `${CATAPULT}<path class="gold dash" d="M20 38H86"/>${BALL(90, 38)}`,
+  arc: `${CATAPULT}<path class="gold dash" d="M20 38Q54 -10 86 64"/>${BALL(88, 66)}`,
+  strong: `${CATAPULT}${BOLT}<path class="gold dash" d="M20 38Q56 -12 88 64"/>${BALL(90, 66)}`,
+  plain: `${CATAPULT}${BOX}<path class="gold dash" d="M20 38Q56 -12 88 64"/>${BALL(90, 66)}`,
+  short: `${CATAPULT}${RING}<path class="gold dash" d="M20 38Q38 10 54 64"/>${BALL(56, 66)}`,
+  in: `${CATAPULT}${RING}<path class="gold dash" d="M20 38Q50 0 72 64"/>${BALL(74, 66)}`,
+  long: `${CATAPULT}${RING}<path class="gold dash" d="M20 38Q62 -14 90 64"/>${BALL(92, 66)}`,
+  over: `${CATAPULT}${WALL}${RING}<path class="gold dash" d="M20 38Q50 -6 72 64"/>${BALL(74, 66)}`,
+  shortArm: `${CAR}<path class="gold thick" d="M44 34L58 22"/><rect class="gold" x="54" y="6" width="16" height="16" rx="2"/><path d="M4 71h92"/>`,
+  longArm: `${CAR}<path class="gold thick" d="M44 34L84 14"/><rect class="gold" x="80" y="0" width="16" height="16" rx="2"/><path d="M4 71h92"/>`,
+  atFront: `${CRANE}<rect class="gold f" x="52" y="36" width="12" height="10" rx="2"/>`,
+  atBack: `${CRANE}<rect class="gold f" x="4" y="36" width="12" height="10" rx="2"/>`,
+  claw: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M42 12v22l6 6M58 12v22l-6 6"/><path d="M42 12h16M50 12V2"/>',
+  gripper: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M24 16v38h6M76 16v38h-6"/><path d="M24 16h52M50 16V2"/>',
+  bump: `${CATAPULT}${WALL}${RING}<path class="gold dash" d="M20 38Q32 26 40 42"/>${BALL(42, 46)}<path class="gold" d="M34 50l-5 4M36 56l-6 1M48 36l5-4"/>`,
+  square: '<path class="gold thick" d="M30 66V18h40v48Z"/><circle class="f" cx="30" cy="66" r="5"/>',
+  stairs: '<path class="gold thick" d="M12 68h19V52h19V36h19V20h19"/><circle class="f" cx="12" cy="68" r="5"/>',
+  frontPen: `${CART}<path class="gold" d="M50 15v5"/><circle class="gold f" cx="50" cy="9" r="6"/>`,
+  middlePen: `${CART}<circle class="dash" cx="50" cy="42" r="10"/><circle class="gold f" cx="50" cy="42" r="6"/>`,
 };
 
 /** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino, a tilt-meter notch. */
@@ -148,12 +226,16 @@ export const choicePicture = (predict, choice) => PICTURES[choice] ?? (predict.f
 
 /**
  * The picture of what happened (a lesson's result, src/learn/engine.js RESULTS): the drawing of the choice that
- * happened, the squares the tape measured (a flag's guess), or that many things, filled in.
+ * happened, the squares the tape measured (a flag's guess), or that many things, filled in – also for a numbered
+ * choice that is the answer ('n8').
  * @param {NonNullable<LessonRecord['predict']>} predict
  * @param {string | number} result
  */
-export const resultPicture = (predict, result) => (typeof result !== 'number' ? PICTURES[result] ?? ''
-  : predict.flag ? lane(result, true) : things(predict.pictures, result, true));
+export function resultPicture(predict, result) {
+  const n = typeof result === 'number' ? result : /^n\d+$/.test(result) ? +result.slice(1) : null;   // (a numbered answer: 'n8')
+  if (n === null) return PICTURES[result] ?? '';
+  return predict.flag ? lane(n, true) : things(predict.pictures, n, true);
+}
 
 /**
  * His tries as picture bars (a lesson's tally, src/learn/engine.js): a gold bar per try, as tall as what it measured

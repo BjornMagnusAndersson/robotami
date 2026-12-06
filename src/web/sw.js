@@ -44,6 +44,7 @@ const storedPage = () => caches.open(CACHE).then(c => c.match('index.html'));
 
 self.addEventListener('fetch', e => {
   const req = e.request;
+  // only this site's GET requests: anything else (the report home's POST to the owner's sheet) goes past, never stored
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   // The page: network first (so updates arrive), this build's stored page when offline or the server fails.
   if (req.mode === 'navigate') {

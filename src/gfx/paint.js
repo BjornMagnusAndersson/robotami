@@ -5,22 +5,29 @@
    materials made from them. Every part asks for its materials here,
    so each colour exists once on the GPU however many parts use it.
    --------------------------------------------------------------- */
-import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { Color, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   normalView, normalViewGeometry, positionGeometry, positionViewDirection, hash, vec2, vec3, float, floor, fract, dot, color, mix, step, smoothstep,
   mx_noise_float, materialEmissive, uv, userData,
 } from 'three/tsl';
 import { lively, motionTime as time } from './motion.js';   // every paint that moves by itself stands still with calm motion
+import { LETTERS, EGG_PAINT } from '../rewards/egg.js';
+
+/** Chapter 10's own paint (Vélmennið vinnur): his once its Lokaverk is done (src/ui/paint.js) – never rename. */
+export const CHAPTER_PAINT = 'blueprint-gold';
 
 /**
  * Gem colours: candy paint over metal. The last row are special finishes that arrive as gifts
- * (src/rewards/gifts.js): each has its own recipe in FINISHES below; its colour here is what a light shows.
+ * (src/rewards/gifts.js) – one that all six letters of the letter hunt unlock, and chapter 10's (CHAPTER_PAINT): each has its own recipe in FINISHES
+ * below; its colour here is what a light shows.
  */
 export const GEMS = {
   emerald: 0x11a66a, peridot: 0x9ccb2d, amber: 0xffaa00, citrine: 0xf2c200, topaz: 0xf08a24,
   ruby: 0xd3123f, garnet: 0x8e1b2e, 'rose-quartz': 0xf06a9e, amethyst: 0x8a4fd8, sapphire: 0x1f4fd1,
   aquamarine: 0x3fc6e0, turquoise: 0x1fb5a8, onyx: 0x17171c, pearl: 0xf2eee6,
   stardust: 0x1b2a8c, opal: 0xdff1f4, lava: 0xff5a1c, plasma: 0xff3df0, ice: 0xbfe9ff, aurora: 0x22d6a0, sunstone: 0xffa928,
+  [EGG_PAINT]: 0xffc247,   // the letter hunt's own paint (src/rewards/egg.js): found, not given
+  [CHAPTER_PAINT]: 0xf2b640,   // the engineer's gold (chapter 10's card): earned, not given
 };
 
 /**
@@ -91,6 +98,9 @@ const facing = normalView.dot(positionViewDirection).clamp();
  * The special finishes (gifts): what each changes on the ordinary gem coat. Keys as in GEMS.
  * They only add maths to the material: no pictures, nothing extra to draw.
  */
+/** A thin line along every whole number of v (1 on the line, 0 off it): the grid of the blueprint gold. */
+const gridLine = v => float(1).sub(smoothstep(0.03, 0.07, fract(v)));
+
 const FINISHES = {
   /** Night blue with twinkling stars. */
   stardust(m) { m.metalness = 0.6; m.normalNode = flakeNormal(90, 0.3); m.emissiveNode = glitter(24, 0xcfe0ff, 0.06); },
@@ -129,6 +139,34 @@ const FINISHES = {
   },
   /** Golden orange full of glitter. */
   sunstone(m) { m.metalness = 0.75; m.roughness = 0.24; m.normalNode = flakeNormal(70, 0.35); m.emissiveNode = glitter(24, 0xffe9a8, 0.07); },
+  /**
+   * Magnað gull (the letter hunt): shiny gold with thin slanting stripes in the six letters' colours, one after the
+   * other, a gleam that sweeps along them and a little glitter.
+   */
+  [EGG_PAINT](m) {
+    const along = positionGeometry.y.mul(2.4).add(positionGeometry.x.mul(1.4)).add(positionGeometry.z.mul(1.0));
+    const k = fract(along), which = floor(along).mod(LETTERS.length);
+    const line = smoothstep(0.39, 0.43, k).mul(float(1).sub(smoothstep(0.57, 0.61, k)));      // a stripe in the middle of each band
+    const tint = LETTERS.slice(1).reduce((c, l, i) => mix(c, color(l.colour), step(i + 0.5, which)), /** @type {any} */ (color(LETTERS[0].colour)));
+    const gleam = along.mul(0.9).sub(time.mul(1.7)).sin().mul(0.5).add(0.5).pow(6);
+    m.metalness = 0.85; m.roughness = 0.2;
+    m.normalNode = flakeNormal(80, 0.28);
+    m.colorNode = mix(color(GEMS[EGG_PAINT]), tint, line.mul(0.8));
+    m.emissiveNode = tint.mul(line).mul(gleam.mul(2.4).add(0.3)).add(color(0xffd27a).mul(gleam.mul(0.2))).add(glitter(26, 0xfff2c0, 0.05));
+  },
+  /**
+   * Teikningagull (chapter 10's paint, CHAPTER_PAINT): deep polished gold with an engineer's fine grid of thin glowing
+   * cyan lines on it, like a blueprint – a gleam sweeps along the lines now and then.
+   */
+  [CHAPTER_PAINT](m) {
+    const p = positionGeometry.mul(2.6);
+    const grid = gridLine(p.x).max(gridLine(p.y)).max(gridLine(p.z));
+    const gleam = p.x.add(p.y).mul(0.6).sub(time.mul(1.4)).sin().mul(0.5).add(0.5).pow(8);
+    m.metalness = 0.9; m.roughness = 0.18;
+    m.normalNode = flakeNormal(90, 0.18);
+    m.colorNode = mix(color(GEMS[CHAPTER_PAINT]), color(0x3fd8ff), grid.mul(0.55));
+    m.emissiveNode = color(0x3fd8ff).mul(grid).mul(gleam.mul(2.2).add(0.3));
+  },
 };
 
 /** A new gem coat material (see gem). */
@@ -224,6 +262,18 @@ export const waving = (key, length) => cached(`waving:${key}:${length}`, () => {
 
 /** Black rubber for tyres – or, with a colour, matte rubber of that colour (a free wheel's grey hub). */
 export const rubber = (hex = 0x141416) => cached(`rubber:${hex}`, () => new MeshStandardNodeMaterial({ color: hex, roughness: 0.85 }));
+
+const INK_LIGHT = 0.5;            // ink is at least this light (HSL), so a dark paint (onyx, garnet) still glows on the floor
+const inkColor = new Color(), inkHsl = { h: 0, s: 0, l: 0 };
+/**
+ * The colour (a number) a pen painted `key` draws with (the Pennaarmur's ink: its main paint) – a gem's or a metal's
+ * colour, lifted to INK_LIGHT if it is darker. An unknown key draws in ruby.
+ * @param {string} key
+ */
+export function inkOf(key) {
+  inkColor.setHex(GEMS[key] ?? METALS[key]?.[0] ?? GEMS.ruby).getHSL(inkHsl);
+  return inkColor.setHSL(inkHsl.h, inkHsl.s, Math.max(INK_LIGHT, inkHsl.l)).getHex();
+}
 
 /** Glossy black glass (visors, screens). */
 export const glass = () => cached('glass', () =>

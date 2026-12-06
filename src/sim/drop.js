@@ -81,7 +81,7 @@ const smooth = k => k * k * (3 - 2 * k);
  * step(press) – one physics step after the world's, with the drop button held (press true) or not: a new press while
  * ready starts a lift; returns { heavy, light } (the steps each took to fall) on the step the last ball lands, else
  * null – reset() (the balls back on the pad, ready), remove() }.
- * @param {{ RAPIER: any, world: any, addStatics: (shapes: any[]) => any, removeStatics: (body: any) => void }} w
+ * @param {{ RAPIER: any, world: any, addStatics: (shapes: any[]) => any, remove: (body: any) => void }} w
  * @param {{ at: number[], lanes: number, base: number[] }} tower
  */
 export function addDropTower(w, tower) {
@@ -162,7 +162,7 @@ export function addDropTower(w, tower) {
     /** Take the tower and its balls out of the world. */
     remove() {
       for (const b of balls) world.removeRigidBody(b);
-      w.removeStatics(fixed);
+      w.remove(fixed);
     },
   };
 }

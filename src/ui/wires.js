@@ -80,8 +80,8 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
   row.querySelector('#paintOpen').before(openButton);
   const layer = Object.assign(document.createElement('div'), { id: 'wires', hidden: true });
   const unplug = Object.assign(document.createElement('button'), { id: 'unplug', hidden: true, innerHTML: iconSvg('unplug') + T.unplug });
-  layer.append(unplug);
   document.getElementById('stage').after(layer);        // over the 3D view, under Hannes and every button
+  layer.after(unplug);                                  // "Taka úr sambandi" is a sibling, not in the layer: it lies over every button (wires.css), so none at the edge can hide it
   const canvas = document.querySelector('#stage canvas');
 
   // the hologram the robot turns into while wiring; `flash` lights up a part that has just got power
@@ -162,7 +162,7 @@ export function createWiring({ bench, shop, camera, orbit, hannes, modes, row })
       Object.assign(el.dataset, { n, kind, group: members.join(' '), wired: plugs().filter(c => c[kind === 'out' ? 'from' : 'to'] === n).length });
       el.setAttribute('aria-label', `${T.parts[part.def.id] ?? ''} – ${kind === 'out' ? T.portOut : T.portIn}`);
       el.classList.toggle('dead', missing.has(n));
-      unplug.before(el);
+      layer.append(el);
       const ring = {
         n, kind, el, x: 0, y: 0, seen: false, asleep: false,
         pos: part.port.pos, dir: part.port.dir,

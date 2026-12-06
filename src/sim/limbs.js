@@ -49,6 +49,10 @@ export const STRAIN = { gap: 0.3, up: 0.82, ticks: 45 };
 const FLAT = 0.05;                       // units: a load that can rise less than this is lifted by nothing
 const TIE = 1e-6;                        // heights closer than this (per unit of lever) count as the same
 const FLOOR = { step: 0.01, gap: 0.1 };  // floorPlace: radians per look, and units above the floor it stops
+// an arm with something hanging on a free hinge (a fork), told down, goes on no further than this (radians) past where it
+// really is: set down on something, it rests its load there instead of pressing on and heaving its robot up, so the
+// robot can back away from a crate it set down
+const REST = 0.04;
 
 /**
  * Where an arm button held in the hall sends the servo he picked (dir 1 = up, -1 = down): up, or down to its floor place
@@ -124,13 +128,16 @@ export function tooWeak({ behind, up }) {
  * The floor place of servo-type body `b` of a built robot whose way goes from angle `from` to angle `to` (up to down):
  * how far along that way the lowest point of what it turns first comes down to the floor the rest of the robot stands
  * on (the lowest point of the rest of it, as built) – all the way down if it never gets there. Looked for in small
- * steps (`FLOOR.step` radians), stopping `FLOOR.gap` above the floor so the tool doesn't drag.
+ * steps (`FLOOR.step` radians), stopping `gap` above the floor – FLOOR.gap: the tool doesn't drag (a pen: 0, its nib
+ * touches). What hangs on a free hinge on the way (a fork, joint 'hang') is looked at hanging straight down from it, as
+ * far as its hinge lets it.
  * @param {Built} built
  * @param {Built['bodies'][number]} b
  * @param {number} from
  * @param {number} to
+ * @param {number} [gap]
  */
-export function floorPlace(built, b, from, to) {
+export function floorPlace(built, b, from, to, gap = FLOOR.gap) {
   const dir = to < from ? -1 : 1, span = Math.abs(to - from);
   const turning = hanging(built, b.key), keys = new Set(turning.map(t => t.key)), m = new Matrix4();
   let floor = Infinity;
@@ -140,14 +147,41 @@ export function floorPlace(built, b, from, to) {
   }
   const pivot = new Vector3().setFromMatrixPosition(b.frame), axis = b.joint.axis.clone().normalize();
   const turn = new Matrix4(), round = new Matrix4(), back = new Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z);
+  const hangs = turning.filter(b => b.joint?.link.joint === 'hang').map(b => ({ b, under: new Set(hanging(built, b.key).map(h => h.key)) }));
+  const swing = new Matrix4(), at = new Vector3(), com = new Vector3(), hinge = new Vector3(), way = new Vector3();
   /** The height of the lowest point of what it turns, at place p. */
   const lowest = p => {
     turn.makeTranslation(pivot.x, pivot.y, pivot.z).multiply(round.makeRotationAxis(axis, from + dir * p)).multiply(back);
     let low = Infinity;
-    for (const body of turning) for (const c of body.colliders) low = Math.min(low, lowPoint(c, m.multiplyMatrices(turn, body.frame).multiply(c.matrix)));
+    for (const body of turning) {
+      const hang = hangs.find(h => h.under.has(body.key));
+      const place = hang ? swing.multiplyMatrices(hangDown(hang), turn) : turn;
+      for (const c of body.colliders) low = Math.min(low, lowPoint(c, m.multiplyMatrices(place, body.frame).multiply(c.matrix)));
+    }
     return low;
   };
-  for (let p = 0; p < span; p += FLOOR.step) if (lowest(p) <= floor + FLOOR.gap) return p;
+  /**
+   * The turn about a free hinge's axis (as `turn` now places it) that brings the middle of the mass of what hangs on it
+   * straight below the hinge – kept inside the hinge's limits (its angle as built is 0).
+   * @param {{ b: Built['bodies'][number], under: Set<string> }} hang
+   */
+  function hangDown({ b, under }) {
+    hinge.setFromMatrixPosition(b.frame).applyMatrix4(turn);
+    way.copy(b.joint.axis).transformDirection(turn);
+    let mass = 0;
+    com.set(0, 0, 0);
+    for (const body of turning) {
+      if (!under.has(body.key)) continue;
+      for (const c of body.colliders) { com.addScaledVector(at.setFromMatrixPosition(m.multiplyMatrices(turn, body.frame).multiply(c.matrix)), c.mass); mass += c.mass; }
+    }
+    const out = com.divideScalar(mass).sub(hinge), down = at.set(0, -1, 0);
+    out.addScaledVector(way, -out.dot(way));
+    down.addScaledVector(way, -down.dot(way));
+    const [lo, hi] = b.joint.link.limits ?? [-Math.PI, Math.PI];
+    const angle = Math.min(hi, Math.max(lo, Math.atan2(way.dot(out.clone().cross(down)), out.dot(down))));
+    return swing.makeTranslation(hinge.x, hinge.y, hinge.z).multiply(new Matrix4().makeRotationAxis(way, angle)).multiply(new Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z));
+  }
+  for (let p = 0; p < span; p += FLOOR.step) if (lowest(p) <= floor + gap) return p;
   return span;
 }
 
@@ -172,20 +206,21 @@ export function createLimbs(bot, built, dt) {
    * The moving pieces of one kind of joint ('motor', 'servo', 'finger'), by part number: key, part n, the angle at
    * place 0 (from), which way the angle grows along the way (dir), how far the way goes (span), whether its turning
    * lifts anything, the place it is at when built (home) and is told to hold now (at), the place where it reaches the
-   * floor (all the way along for what doesn't), and how far one step moves it (its link's speed times the limb's rate).
+   * floor (all the way along for what doesn't), how far one step moves it (its link's speed times the limb's rate), and
+   * whether it rests what it lowers (a fork hangs on it: see REST).
    */
   const pieces = (kind, way, rate) => built.bodies
     .filter(b => b.joint?.link.joint === kind)
     .sort((a, b) => a.joint.n - b.joint.n || (a.key < b.key ? -1 : 1))
     .map(b => {
-      const { from, to, lifts, floor = Infinity } = way(b), dir = to < from ? -1 : 1, span = Math.abs(to - from);
+      const { from, to, lifts, floor = Infinity, rests = false } = way(b), dir = to < from ? -1 : 1, span = Math.abs(to - from);
       const home = Math.min(span, Math.max(0, -from * dir));            // the place of the angle it was built at (0)
-      return { key: b.key, n: b.joint.n, from, dir, span, lifts, home, at: home, floor, step: rate * (b.joint.link.speed ?? 1) * dt };
+      return { key: b.key, n: b.joint.n, from, dir, span, lifts, home, at: home, floor, rests, step: rate * (b.joint.link.speed ?? 1) * dt };
     });
   /** A servo's way: from up to down, and where on it the floor is. */
   const armWay = b => {
     const { up, down, lifts } = upAndDown(built, b);
-    return { from: up, to: down, lifts, floor: lifts ? floorPlace(built, b, up, down) : Infinity };
+    return { from: up, to: down, lifts, floor: lifts ? floorPlace(built, b, up, down) : Infinity, rests: hanging(built, b.key).some(h => h.joint?.link.joint === 'hang') };
   };
   /** A finger's way: from closed to open, inside its own limits. */
   const clawWay = b => {
@@ -216,7 +251,8 @@ export function createLimbs(bot, built, dt) {
       for (const j of joints[limb]) {
         if (only !== null && j.key !== only) continue;
         const want = only === null && !j.lifts ? j.home : Math.min(j.span, Math.max(0, place === 'floor' ? j.floor : place));
-        const gap = want - j.at;
+        let gap = want - j.at;
+        if (j.rests && gap > 0) gap = Math.min(gap, Math.max(0, (bot.angle(j.key) - j.from) * j.dir + REST - j.at));   // down: not far past where it is
         if (gap === 0) continue;
         there = false;
         const step = j.step * bot.gain(j.n);                             // on less power it walks slower

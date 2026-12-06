@@ -5,6 +5,12 @@
    – loose bodies he knocks over with his robot – plus a goal that
    notices the ball, and the Geysir pad that throws the robot up.
    No program needed: he drives into things and physics does the rest.
+   A prize (the heavy bowling ball) is a toy he wins: until then it is
+   away – out of the physics and not drawn – except while a lesson
+   sets it out. The seesaw's plank is a toy too, on a hinge: it only
+   turns on its stand, is put back like the others, and is never
+   carried off; the playground watch sees it tip over and the robot
+   slide on the ice (for Hannes).
 
    Everything here counts physics steps, never the clock, so the same
    drive always gives the same result (and the tests can check it).
@@ -23,8 +29,37 @@ const GEYSIR = {
   land: 8,                       // …to this falling speed (units/s), so it lands softly on every world and stays on its wheels
 };
 
+// toys that settle (the pins: `settles` in LAYOUT) come to rest: when every one of them that is awake has kept within
+// `move` units of one spot and its top within `tilt` of how upright it was for `quiet` steps (a second), they are put to
+// sleep together – Rapier waits until each is perfectly still, and a pin leaning on another (and the pin it leans on)
+// can rock in place for many seconds; and while one lies on its side (its top points up less than `lying`) it rolls
+// out with `roll` damping – on its round belly a pin would roll on in long slow circles. Anything that touches one
+// wakes it again, as ever
+const REST = { move: 0.25, tilt: 0.04, quiet: 60, lying: 0.3, roll: 3 };
+
+// No toy flies faster than this (units per second: 5 m/s) – except a thrown ball (`fast`), which is meant to fly. A
+// weird robot can squeeze a light pin between two of its parts and fire it off at 100 to 200 units/s: over the low
+// walls and out of the hall, where it falls for ever until it is put back (RA-F02, B-074). Real play is far slower (a
+// heavy ball pushed at full speed sends a pin off at about 20), so the limit is felt only when a robot would have made
+// a pin fly like a cannonball: it falls and rolls like a real pin instead
+export const TOP_SPEED = 50;
+
+/** How much a body's top points up (1 = upright, 0 = on its side). */
+const upness = body => { const r = body.rotation(); return 1 - 2 * (r.x * r.x + r.z * r.z); };
+
 /** A rotation round the up axis by yaw (radians), as a quaternion for Rapier. */
 const turned = yaw => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
+
+/**
+ * Slow a body that moves faster than TOP_SPEED down to it (it keeps flying the same way).
+ * @param {any} body
+ */
+function slowDown(body) {
+  const v = body.linvel(), speed = Math.hypot(v.x, v.y, v.z);
+  if (speed <= TOP_SPEED) return;
+  const k = TOP_SPEED / speed;
+  body.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, false);
+}
 
 /**
  * Put a body back at pos, turned by yaw, standing still (and awake, so it settles and then sleeps by itself).
@@ -43,19 +78,60 @@ function putAt(body, [x, y, z], yaw) {
  * Put the toys into a physics world `w` (from createWorld). toys = LAYOUT.toys: [{ kind, shape, pos, yaw, mass, … }];
  * goal = LAYOUT.goal: { min: [x, y, z], max: [x, y, z] } – the space inside the net, where the ball's middle counts.
  * report(code, detail) logs an error code (RA.report in the game).
- * Returns { list, step(tick), tidy(staged), still, jumps }: list = [{ toy, body }] in the order of toys; jumps counts the
- * times toys were put somewhere at once (the picture shouldn't glide them there).
+ * Returns { list, step(tick), prizes(kinds), tidy(staged), dropIn(kind, height), still, jumps }: list = [{ toy, body, away }] in the order of
+ * toys (away: a prize not in the hall now); jumps counts the times toys were put somewhere at once (the picture
+ * shouldn't glide them there).
  */
 export function addToys(w, toys, goal, report) {
-  const list = toys.map(toy => ({ toy, body: w.addLoose(toy) }));
+  const list = toys.map(toy => ({ toy, body: w.addLoose(toy), away: false }));
+  let won = new Set();                        // the kinds of prize that are in the hall (he has won them)
+  for (const e of list) if (e.toy.prize) put(e, false);
+  // per toy that settles: the spot and uprightness it has kept to and for how many steps, and whether it rolls out lying
+  const calm = list.map(() => ({ x: 0, y: 0, z: 0, up: 1, steps: 0, lies: false }));
   const ball = list.find(e => e.toy.kind === 'ball');
   let scoredAt = null;                        // the step of the last goal, until the ball is back on its spot
   let jumps = 0;
+
+  /** Put a toy into the hall (in = true) or take it away: out of the physics, and not drawn. */
+  function put(e, inside) {
+    e.away = !inside;
+    e.body.setEnabled(inside);
+  }
 
   /** Put a toy somewhere at once (see putAt), counted in jumps. */
   function jump(body, pos, yaw) {
     putAt(body, pos, yaw);
     jumps++;
+  }
+
+  /**
+   * After a step, for a toy that settles: whether it has kept to one spot (c: where, how upright, for how many steps),
+   * and it rolls out while it lies on its side (see REST).
+   */
+  function keep(e, c) {
+    const p = e.body.translation(), up = upness(e.body);
+    if (Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) > REST.move || Math.abs(up - c.up) > REST.tilt) Object.assign(c, { x: p.x, y: p.y, z: p.z, up, steps: 0 });
+    else c.steps++;
+    const lies = up < REST.lying;
+    if (lies === c.lies) return;
+    e.body.setAngularDamping(lies ? REST.roll : e.toy.damping ?? 0);
+    c.lies = lies;
+  }
+
+  /**
+   * True when something awake that isn't one of the settling toys touches one of them – a robot resting against a lying
+   * pin. A toy put to sleep then is left out of its island: with no contacts to hold it up it falls through the floor,
+   * asleep, and goes wild (B-074). They are put to rest once nothing awake touches them.
+   */
+  function pushedOn() {
+    const mine = new Set(list.filter(e => e.toy.settles).map(e => e.body));
+    let found = false;
+    for (const body of mine) {
+      for (let k = 0; k < body.numColliders(); k++) {
+        w.world.contactPairsWith(body.collider(k), other => { const o = other.parent(); if (o && !o.isFixed() && !mine.has(o) && !o.isSleeping()) found = true; });
+      }
+    }
+    return found;
   }
 
   /** True when the ball's middle is inside the goal. */
@@ -68,15 +144,24 @@ export function addToys(w, toys, goal, report) {
     list,
 
     /**
-     * After every physics step: a toy whose physics went wild goes back to its place (RA-F02); the ball in the goal
-     * counts once and comes back to its spot after a while. Returns true on the step a goal is scored.
+     * After every physics step: a toy whose physics went wild goes back to its place (RA-F02); one that flies faster
+     * than TOP_SPEED is slowed down to it; the pins come to rest when they all lie still; the ball in the goal counts
+     * once and comes back to its spot after a while. Returns true on the step a goal is scored.
      */
     step(tick) {
-      for (const { toy, body } of list) {
-        if (body.isSleeping() || !w.isWild(body)) continue;
-        report('RA-F02', toy.kind);
-        jump(body, toy.pos, toy.yaw);
-      }
+      let awake = 0, quiet = true;
+      list.forEach((e, i) => {
+        if (e.away || e.body.isSleeping()) { calm[i].steps = 0; return; }   // (woken, it starts counting again)
+        if (w.isWild(e.body)) {
+          report('RA-F02', e.toy.kind);
+          jump(e.body, e.toy.pos, e.toy.yaw);
+        } else if (!e.toy.fast) slowDown(e.body);
+        if (!e.toy.settles) return;
+        awake++;
+        keep(e, calm[i]);
+        quiet &&= calm[i].steps >= REST.quiet;
+      });
+      if (awake && quiet && !pushedOn()) list.forEach((e, i) => { if (e.toy.settles) e.body.sleep(); calm[i].steps = 0; });
       if (!ball) return false;
       if (scoredAt === null) {
         if (!inGoal()) return false;
@@ -92,19 +177,45 @@ export function addToys(w, toys, goal, report) {
     },
 
     /**
+     * The prizes in the hall from the next tidy on: the kinds he has won (none while a lesson watches – it sets out
+     * what it needs).
+     * @param {Iterable<string>} kinds
+     */
+    prizes(kinds) { won = new Set(kinds); },
+
+    /**
      * Every toy back in its place, standing still: the pins up, the dominoes in their row, the tower built, the ball on
-     * its spot – or, for the toys a lesson set out (staged: [{ i, pos, yaw }], src/learn/stage.js), the lesson's place.
+     * its spot, the prizes he has won on theirs – or, for the toys a lesson set out (staged: [{ i, pos, yaw }],
+     * src/learn/stage.js), the lesson's place (a prize too).
      * @param {{ i: number, pos: number[], yaw: number }[]} [staged]
      */
     tidy(staged = []) {
-      for (const { toy, body } of list) putAt(body, toy.pos, toy.yaw);
-      for (const { i, pos, yaw } of staged) putAt(list[i].body, pos, yaw);
+      list.forEach((e, i) => {
+        calm[i].steps = 0;
+        putAt(e.body, e.toy.pos, e.toy.yaw);
+        if (e.toy.prize) put(e, won.has(e.toy.kind));
+      });
+      for (const { i, pos, yaw } of staged) { putAt(list[i].body, pos, yaw); put(list[i], true); }
       jumps++;
       scoredAt = null;
     },
 
-    /** True while every toy lies still (asleep), so the picture may be drawn calmly. */
-    get still() { return list.every(e => e.body.isSleeping()); },
+    /**
+     * A prize he has won comes into the hall: it is put `height` units over its spot, awake, and falls onto it (a toy
+     * that isn't a prize, or one that is away, stays as it is). Returns its body, or null.
+     * @param {string} kind
+     * @param {number} height
+     */
+    dropIn(kind, height) {
+      const e = list.find(t => t.toy.kind === kind && t.toy.prize && !t.away);
+      if (!e) return null;
+      const [x, y, z] = e.toy.pos;
+      jump(e.body, [x, y + height, z], e.toy.yaw);
+      return e.body;
+    },
+
+    /** True while every toy in the hall lies still (asleep), so the picture may be drawn calmly. */
+    get still() { return list.every(e => e.away || e.body.isSleeping()); },
 
     /** How many times toys have been put somewhere at once (tidied, put back, the ball back on its spot). */
     get jumps() { return jumps; },
@@ -144,5 +255,35 @@ export function createGeysir({ centre: [cx, cz], r }) {
 
     /** Ready again, as at the start (the robot was put back on the start pad). */
     reset() { onFor = 0; armed = true; },
+  };
+}
+
+const PLAY = { over: 1.5, slide: 4 };   // the seesaw is tipped over once it has turned this many times its resting tilt; the robot slides on ice faster than this (units/s)
+
+/**
+ * What the playground sees (LAYOUT.playground in src/scenes/hall.js): playground = { strips }, plank = the seesaw's plank
+ * (its toy and body, from addToys' list; its resting pose is its place). Returns { step(bot) }: after every physics
+ * step, 'seesaw' on the step the plank tips over onto its other end, 'ice' on the step the robot starts going fast on
+ * the ice strip, else ''.
+ * @param {{ strips: { kind: string, x: number[], z: number[] }[] }} playground
+ * @param {{ toy: any, body: any } | undefined} plank
+ */
+export function createPlayground({ strips }, plank) {
+  const ice = strips.filter(s => s.kind === 'ice'), feet = { x: 0, z: 0 }, rest = Math.abs(plank?.toy.plank.tilt ?? 0);
+  let over = false, sliding = false;
+  return {
+    /** After every physics step: bot = the robot (src/sim/robot.js). */
+    step(bot) {
+      let seen = '';
+      if (plank) {
+        const turned = Math.abs(2 * Math.asin(Math.max(-1, Math.min(1, plank.body.rotation().z))));
+        if (turned > PLAY.over * rest !== over) { over = !over; if (over) seen = 'seesaw'; }
+      }
+      bot.standing(feet);
+      const v = bot.main.linvel(), fast = Math.hypot(v.x, v.z) > PLAY.slide;
+      const onIce = fast && ice.some(({ x, z }) => feet.x > x[0] && feet.x < x[1] && feet.z > z[0] && feet.z < z[1]);
+      if (onIce !== sliding) { sliding = onIce; if (onIce) seen ||= 'ice'; }
+      return seen;
+    },
   };
 }

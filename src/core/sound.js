@@ -275,6 +275,17 @@ export const SOUNDS = {
     /** C6, E6, G6, C7. */
     play(ac, out, t) { [1047, 1319, 1568, 2093].forEach((f, i) => bell(ac, out, t + i * 0.09, f, 0.44, 0.17)); },
   },
+  // the letter hunt (src/ui/egg.js): a letter is found – a note sweeping up into a bright bell and its fifth; pitch = the
+  // note it starts from (each letter found starts higher)
+  letter: {
+    len: 0.7,
+    /** A sine gliding up an octave, then two bells above it. */
+    play(ac, out, t, pitch = NOTES.C5) {
+      tone(ac, out, t, { f0: pitch, f1: pitch * 2, glide: 0.18, peak: 0.22, attack: 0.01, decay: 0.3 });
+      bell(ac, out, t + 0.16, pitch * 2, 0.45, 0.24);
+      bell(ac, out, t + 0.26, pitch * 3, 0.38, 0.14);
+    },
+  },
   // the garden (src/sim/garden.js): the blade cuts grass – a short leafy swish
   snip: {
     len: 0.09,

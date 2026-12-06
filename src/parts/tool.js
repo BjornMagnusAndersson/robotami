@@ -7,7 +7,7 @@ import { Group } from 'three/webgpu';
 import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, rod, tyre, lathe, ball, ring } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
-import { glow, metal, rubber, gem } from '../gfx/paint.js';
+import { glow, metal, rubber, gem, inkOf } from '../gfx/paint.js';
 import { PARTS, linkGroup } from './registry.js';
 
 const QUARTER = Math.PI / 2;
@@ -655,6 +655,143 @@ PARTS.add({
 });
 
 /*
+ * Lyftigaffall (a lifting fork, chapter 5's reward): a crane fork – a candy carriage with two thick polished metal
+ * tines, hung from a tall C-shaped hanger on a free hinge (joint 'hang', no limits). On an arm (turned a quarter, as the
+ * claw is) the hinge lies across the robot, so the fork hangs straight below it whichever way the arm points: the tines
+ * stay level while the arm lifts, as a forklift's do. The hinge sits at the end of a jib that bends down from the socket
+ * (a swan neck), so lifted, the crate hangs clear ahead of the arm instead of bumping into it. Anywhere else it hangs
+ * as physics lets it (on a low front its tines meet the floor and it pushes). The hinge is right over a carried crate's middle,
+ * so the fork hangs level empty and loaded, and the top beam clears a crate. The tines end in thin sloped chisel tips.
+ * A crate at the tips of the lowered fork is scooped onto the tines when the arm lifts, and one set down stays put
+ * while the tines slide out (src/sim/grab.js: the `fork` field). No power. Drawn upright (frontUp turns it).
+ * Chunky toy blocks, not pipes: a square jib, a metal elbow block, a square neck with a light strip, a square beam and
+ * mast meeting at a metal corner block. Paint:
+ * main = jib, neck, beam, mast and carriage; metal = flange, elbow, clevis, knuckle, corner block, tines, chisel tips and
+ * bolts; stripe =
+ * across the carriage's front.
+ */
+const FORK = {
+  pivot: 1.42,        // the hinge, this far out from the socket …
+  knee: 1.1,          // … and this far below it (the swan neck)
+  drop: 3.0,          // the tines' tops, this far below the hinge (a crate, 2 tall, fits well under the beam)
+  back: -1.0,         // the carriage's front, this far behind the hinge (forward is +z, drawn upright)
+  reach: 1.2,         // the tine tips, this far ahead of the hinge
+  tineX: 0.5,         // the tines' middles, this far to each side
+  tineW: 0.36, tineT: 0.2,   // a tine's width and thickness
+  tip: 0.7,           // its chisel tip's length
+  chisel: 0.02,       // the chisel plate's thickness
+};
+const FORK_SLOPE = Math.atan2(FORK.tineT - FORK.chisel, FORK.tip);   // the chisel's slope: its top meets the tine's top
+const FORK_LOW = -FORK.drop - FORK.tineT;                              // the tines' undersides, below the hinge
+const CARRIAGE = { size: /** @type {Vec3} */ ([1.8, 0.95, 0.22]), bevel: 0.08, run: 'x', face: 'z', loop: false };   // (and its stripes' zone)
+const CARRIAGE_MID = [FORK_LOW + CARRIAGE.size[1] / 2, FORK.back - 0.11];   // its middle [y, z] from the hinge: its front is the tines' back end
+const BEAM = { y: -0.25, h: 0.36, z0: FORK.back - 0.36, z1: 0.25 };   // the hanger's top beam, over the crate
+const SEAT = [-FORK.drop + 1.02, FORK.back + 1.05];                   // a crate's middle on the tines, against the carriage [y, z]
+const SLICK = 0.02;                // the tines are polished: they slide out from under a crate set down without dragging it along
+
+/**
+ * A box shape drawn upright ([w, h, d] at [x, y, z], tilted `tilt` radians about x) as a collider in the part's own
+ * space – the same quarter turn about x that frontUp gives the drawing.
+ * @param {Vec3} size
+ * @param {Vec3} pos
+ * @param {number} [tilt]
+ * @returns {Collider}
+ */
+const uprightBox = (size, [x, y, z], tilt = 0) => ({ type: 'box', size, pos: [x, z, -y], rot: [tilt - QUARTER, 0, 0] });
+
+/** Where a chisel tip's plate lies, drawn upright round the hinge: its middle [y, z]. Its front bottom edge is at the tines' undersides. */
+function chiselMid() {
+  const half = FORK.tip / Math.cos(FORK_SLOPE) / 2, s = Math.sin(FORK_SLOPE), c = Math.cos(FORK_SLOPE);
+  return [FORK_LOW + half * s + (FORK.chisel / 2) * c, FORK.reach - half * c + (FORK.chisel / 2) * s];
+}
+
+/**
+ * The fork's fixed shapes, upright: the flange on the socket, the candy jib with its light ring, the candy neck bending
+ * down to the hinge, the metal clevis round the hinge pin.
+ */
+function forkMountShapes(paint) {
+  const g = new Group(), jib = FORK.pivot - 0.15;
+  g.add(at(roundCylinder(0.42, 0.18, paint.metal, 0.06, 12), 0, 0, 0.09, QUARTER, 0, 0));   // flange
+  g.add(at(roundBox(0.8, 0.66, jib, paint.main, 0.09, 1), 0, 0, 0.15 + jib / 2));             // jib: a chunky beam
+  g.add(at(cylinder(0.33, 0.04, glow(CYAN, 2), 12), 0, 0, 0.24, QUARTER, 0, 0));             // its light ring
+  g.add(at(box(0.86, 0.86, 0.86, paint.metal), 0, 0, FORK.pivot));                  // the elbow block where the jib turns down
+  g.add(at(roundBox(0.66, FORK.knee - 0.3, 0.62, paint.main, 0.09, 1), 0, -FORK.knee / 2 - 0.05, FORK.pivot));   // neck down to the hinge
+  g.add(at(box(0.04, FORK.knee - 0.8, 0.07, glow(CYAN, 2)), 0.335, -FORK.knee / 2 - 0.05, FORK.pivot));   // a light strip down its side
+  for (const s of [1, -1]) g.add(at(box(0.14, 0.62, 0.56, paint.metal), s * 0.29, -FORK.knee, FORK.pivot));   // clevis cheek
+  g.add(at(cylinder(0.08, 0.78, paint.metal, 8), 0, -FORK.knee, FORK.pivot, 0, 0, QUARTER));          // hinge pin
+  return frontUp(g);
+}
+
+/**
+ * The hanging fork's shapes round its hinge, upright: the knuckle with glowing ends, the top beam, the mast down to the
+ * carriage, the carriage with its top rail, glowing seam and gold hexagon, and two L-shaped metal tines (a shank up
+ * the carriage, the tine and its chisel tip), bolts.
+ */
+function forkHangerShapes(paint) {
+  const g = new Group(), chrome = metal('chrome');
+  g.add(at(cylinder(0.27, 0.46, paint.metal, 10), 0, 0, 0, 0, 0, QUARTER));                  // knuckle
+  for (const s of [1, -1]) g.add(at(cylinder(0.15, 0.02, glow(CYAN, 3), 6), s * 0.235, 0, 0, 0, 0, QUARTER));   // its glowing ends
+  g.add(at(roundBox(0.66, BEAM.h, BEAM.z1 - BEAM.z0, paint.main, 0.08, 1), 0, BEAM.y, (BEAM.z0 + BEAM.z1) / 2));   // top beam
+  const [, ch] = CARRIAGE.size, [cy, cz] = CARRIAGE_MID, mastTop = BEAM.y - BEAM.h / 2 + 0.05, mastLow = FORK_LOW + ch;
+  g.add(at(roundBox(0.66, mastTop - mastLow + 0.1, 0.44, paint.main, 0.08, 1), 0, (mastTop + mastLow) / 2, FORK.back - 0.2));   // mast
+  g.add(at(box(0.8, 0.6, 0.6, paint.metal), 0, BEAM.y, BEAM.z0 + 0.3));                 // the corner block where the beam meets it
+  g.add(at(box(0.04, mastTop - mastLow - 0.5, 0.07, glow(CYAN, 2)), 0.335, (mastTop + mastLow) / 2, FORK.back - 0.2));   // a light strip down its side
+  g.add(piston([0, BEAM.y - 0.1, BEAM.z0 + 0.5], [0, mastLow + 0.2, FORK.back - 0.32], 0.07, paint.metal, chrome));   // brace, behind the mast
+  g.add(at(roundBox(...CARRIAGE.size, paint.main, CARRIAGE.bevel, 1), 0, cy, cz));                                // carriage
+  g.add(at(roundBox(1.9, 0.14, 0.3, paint.metal, 0.06, 1), 0, FORK_LOW + ch - 0.02, cz));                         // its top rail
+  g.add(at(box(1.3, 0.04, 0.05, glow(CYAN, 3)), 0, FORK_LOW + ch - 0.2, FORK.back + 0.01));             // glowing seam under it
+  g.add(at(cylinder(0.17, 0.05, metal('gold'), 6), 0, FORK_LOW + ch - 0.48, FORK.back + 0.02, QUARTER, 0, 0));   // gold hexagon
+  g.add(at(cylinder(0.1, 0.05, glow(CYAN, 3), 6), 0, FORK_LOW + ch - 0.48, FORK.back + 0.04, QUARTER, 0, 0));    // its glowing core
+  const [my, mz] = chiselMid(), flat = FORK.reach - FORK.tip - FORK.back;
+  for (const s of [1, -1]) {
+    const x = s * FORK.tineX;
+    g.add(at(roundBox(FORK.tineW, ch - 0.1, 0.16, paint.metal, 0.06, 1), x, FORK_LOW + (ch - 0.1) / 2, FORK.back + 0.08));   // shank up the carriage
+    g.add(at(roundBox(FORK.tineW, FORK.tineT, flat, paint.metal, 0.07, 1), x, FORK_LOW + FORK.tineT / 2, FORK.back + flat / 2));   // tine
+    g.add(at(box(FORK.tineW, FORK.chisel, FORK.tip / Math.cos(FORK_SLOPE), paint.metal), x, my, mz, FORK_SLOPE, 0, 0));   // chisel tip
+  }
+  g.add(bolts([[0.62, cy + 0.2, FORK.back + 0.01, 'z'], [-0.62, cy + 0.2, FORK.back + 0.01, 'z'], [0.17, BEAM.y + BEAM.h / 2, -0.5, 'y'], [-0.17, BEAM.y + BEAM.h / 2, -0.5, 'y']], paint.metal, 0.08));
+  return frontUp(g);
+}
+
+const LIFTER = {
+  hanger: {
+    // drawn upright the hinge is at y = -knee, z = pivot: in the part's own space [0, pivot, knee]
+    pos: [0, FORK.pivot, FORK.knee], axis: [1, 0, 0], joint: 'hang', mass: 0.4,
+    collider: [
+      uprightBox([0.5, 0.7, BEAM.z1 - BEAM.z0], [0, -0.13, (BEAM.z0 + BEAM.z1) / 2]),                                // knuckle and beam
+      uprightBox([CARRIAGE.size[0], CARRIAGE.size[1], 0.38], [0, CARRIAGE_MID[0], FORK.back - 0.03]),                // carriage and the tines' shanks
+      ...[1, -1].flatMap(s => [
+        { ...uprightBox([FORK.tineW, FORK.tineT, FORK.reach - FORK.tip - FORK.back], [s * FORK.tineX, FORK_LOW + FORK.tineT / 2, (FORK.reach - FORK.tip + FORK.back) / 2]), friction: SLICK },   // tine
+        { ...uprightBox([FORK.tineW, FORK.chisel, FORK.tip / Math.cos(FORK_SLOPE)], [s * FORK.tineX, ...chiselMid()], FORK_SLOPE), friction: SLICK },   // chisel tip
+      ]),
+    ],
+  },
+};
+PARTS.add({
+  id: 'lifter-fork', family: 'tool', mass: 0.25, power: 'none',
+  paint: { main: 'amber', metal: 'steel', stripe: null },
+  stripeZones: ['face'],
+  size: [1.95, FORK.pivot + FORK.reach + 0.05, Math.round(200 * (FORK.knee - FORK_LOW + 0.05)) / 100],
+  sockets: [],
+  collider: [
+    uprightBox([0.84, 0.84, FORK.pivot + 0.2], [0, 0, (FORK.pivot + 0.2) / 2]),                                     // flange and jib
+    uprightBox([0.62, FORK.knee + 0.35, 0.62], [0, (0.35 - FORK.knee) / 2, FORK.pivot]),                            // neck and clevis
+  ],
+  links: LIFTER,
+  // where a crate's middle sits on the tines and the way they point (src/sim/grab.js scoops a crate onto them)
+  fork: { link: 'hanger', seat: [0, FORK.pivot + SEAT[1], FORK.knee - SEAT[0]], ahead: [0, 1, 0] },
+  // where the crate rides, between the tines and the beam
+  keepClear: [uprightBox([1.9, FORK.drop - 0.5, FORK.reach - FORK.back], [0, -FORK.knee - FORK.drop / 2 - 0.25, FORK.pivot + (FORK.reach + FORK.back) / 2])],
+  /** The fork's meshes; the hanging fork goes in the child named 'hanger'. */
+  build(look) {
+    const g = bakePiece('lifter-fork', forkMountShapes, look);
+    const hanger = linkGroup('hanger', LIFTER.hanger).add(bakePiece('lifter-fork:hanger', forkHangerShapes, look));
+    if (look.stripe) hanger.add(frontUp(at(stripes(look.pattern, look.stripe, CARRIAGE), 0, ...CARRIAGE_MID)));
+    return g.add(hanger);
+  },
+});
+
+/*
  * Lóð (a weight): a heavy candy ingot to make a robot steady – put it low and the robot is hard to tip, put it high
  * and it wobbles (physics decides; the weight view shows its centre of weight move). A stepped block on a metal foot
  * with a metal band round its waist, a round metal weight boss on its front and back, a fat carry handle out of each
@@ -749,5 +886,212 @@ PARTS.add({
     const g = bakePiece('armour-wedge', wedgeShapes, look);
     if (look.stripe) g.add(frontUp(at(stripes(look.pattern, look.stripe, WEDGE_PLATE), ...WEDGE_MID, WEDGE.slope, 0, 0)));
     return g;
+  },
+});
+
+/*
+ * Kastari (a throwing arm), a lab catapult – a toy, never a cannon: a candy housing with a glowing seam carries two
+ * metal cheeks; between them a fat coiled spring drum turns a candy arm with a round metal cup on its end. At rest the
+ * arm lies back with the cup low behind the housing on a rubber cradle; the throw button lets the spring go – the arm
+ * whips up and over, lets the ball go as it points half way up (an eighth of a turn: the throw that flies furthest) and
+ * swings on to a soft stop, then winds back to rest (src/sim/throw.js). It throws along its own front (+Z): on a robot's
+ * top that is ahead; turned, on a side, on the head – wherever it points (weird is allowed). Its arm is a joint of its
+ * own kind ('fling'): the arm buttons never move it. Cable glands on both sides. Paint: main = housing, arm and the
+ * cup's rim; metal = cheeks, axle, spring drum, cup, cradle posts and bolts; stripe = along the housing's top.
+ */
+const FLING = { pivot: /** @type {Vec3} */ ([0, 1.0, 0.6]), rest: -0.25, length: 1.9 };   // the arm's pivot; its angle at rest (below level, back); pivot to cup
+const HOUSING = { size: /** @type {Vec3} */ ([1.3, 0.5, 1.9]), bevel: 0.18, run: 'z', face: 'y', loop: false };   // (and its stripes' zone)
+const HOUSING_AT = [0, 0.25, -0.05];
+// the cup's bowl, a side profile ([radius, height] round its axis, the axis = the way the cup faces): from the middle of
+// its underside out and up its outside, over the rounded rim and down the inside to the middle of its floor (that way
+// round, both its sides face out of the cup's metal)
+const BOWL = [[0, -0.06], [0.16, -0.05], [0.36, 0], [0.53, 0.16], [0.56, 0.33], [0.5, 0.38], [0.44, 0.34], [0.36, 0.2], [0.22, 0.09], [0, 0.06]];
+const RIM = [[0.52, 0.27], [0.6, 0.31], [0.6, 0.39], [0.52, 0.42], [0.46, 0.38]];   // a fat candy roll round the cup's rim, the same way round
+// where a ball sits in the cup: its middle, in the arm's own frame (the arm along −Z, the cup facing +Y)
+const CUP_SEAT = /** @type {Vec3} */ ([0, 0.36, -FLING.length]);
+
+/** The Kastari's fixed shapes: housing, glowing seam, cheeks with bosses, axle, the cradle, glands, bolts. */
+function throwerBaseShapes(paint) {
+  const g = new Group(), [px, py, pz] = FLING.pivot, ringGlow = glow(CYAN, 2);
+  g.add(at(roundBox(...HOUSING.size, paint.main, HOUSING.bevel, 2), ...HOUSING_AT));                // housing
+  g.add(at(box(0.9, 0.04, 0.06, ringGlow), 0, 0.51, -0.62));                                        // glowing seam over the cradle
+  for (const s of [1, -1]) {
+    g.add(at(roundBox(0.2, 0.9, 0.62, paint.metal, 0.08, 1), s * 0.56, 0.72, pz));                  // cheek
+    g.add(at(cylinder(0.22, 0.1, paint.metal, 10), s * 0.69, py, pz, 0, 0, QUARTER));               // boss on its outside
+    g.add(at(cylinder(0.17, 0.03, ringGlow, 10), s * 0.745, py, pz, 0, 0, QUARTER));                  // its glowing ring
+    g.add(at(cylinder(0.1, 0.16, paint.metal, 8), s * 0.68, 0.25, 0.3, 0, 0, QUARTER));              // cable gland (power in)
+    g.add(at(box(0.14, 0.42, 0.14, paint.metal), s * 0.3, 0.62, -1.05));                            // cradle post
+  }
+  g.add(at(cylinder(0.08, 1.3, metal('chrome'), 12), px, py, pz, 0, 0, QUARTER));                    // axle
+  g.add(at(box(0.78, 0.14, 0.24, rubber()), 0, 0.86, -1.05));                                       // the cradle's rubber pad
+  g.add(bolts([[0.42, 0.5, -0.4], [-0.42, 0.5, -0.4], [0.42, 0.5, 0.62], [-0.42, 0.5, 0.62]], paint.metal, 0.07));
+  return g;
+}
+
+/**
+ * The arm's shapes round its pivot, drawn along −Z with the cup facing +Y and then tipped back to its rest angle: the
+ * spring drum with its coils and glowing ring, the candy arm with a metal spine, the cup (a metal bowl with a candy rim).
+ */
+function throwerArmShapes(paint) {
+  const arm = new Group(), coil = metal('chrome');
+  arm.add(at(cylinder(0.3, 0.82, paint.metal, 12), 0, 0, 0, 0, 0, QUARTER));                       // spring drum
+  for (const x of [-0.22, 0, 0.22]) arm.add(at(cylinder(0.33, 0.07, coil, 10), x, 0, 0, 0, 0, QUARTER));   // its coils
+  arm.add(at(cylinder(0.312, 0.05, glow(CYAN, 2.5), 16), 0.36, 0, 0, 0, 0, QUARTER));              // glowing ring
+  arm.add(at(roundBox(0.34, 0.28, 1.5, paint.main, 0.1, 1), 0, 0, -0.95));                          // the arm
+  arm.add(at(box(0.12, 0.06, 1.2, paint.metal), 0, 0.16, -0.95));                                    // its spine
+  arm.add(at(cylinder(0.2, 0.3, paint.metal, 12), 0, -0.02, -FLING.length + 0.42, QUARTER, 0, 0));   // the cup's neck
+  arm.add(at(lathe(BOWL, paint.metal, 16), 0, -0.02, -FLING.length));                               // the cup
+  arm.add(at(lathe(RIM, paint.main, 12), 0, -0.02, -FLING.length));                                 // its candy rim
+  return at(new Group().add(arm), 0, 0, 0, FLING.rest, 0, 0);
+}
+
+/** A point of the arm's own frame (see throwerArmShapes) round the pivot as the arm lies at rest. @param {number[]} p */
+const atRest = ([x, y, z]) => [x, y * Math.cos(FLING.rest) - z * Math.sin(FLING.rest), y * Math.sin(FLING.rest) + z * Math.cos(FLING.rest)];
+
+const THROWER = {
+  arm: {
+    pos: FLING.pivot, axis: [1, 0, 0], joint: 'fling', mass: 0.25, limits: [0, 2.0],
+    collider: [
+      { type: 'box', size: [0.34, 0.3, 1.7], pos: atRest([0, 0, -0.85]), rot: [FLING.rest, 0, 0] },              // the arm
+      { type: 'cylinder', r: 0.55, h: 0.45, pos: atRest([0, 0.15, -FLING.length]), rot: [FLING.rest, 0, 0] },   // the cup
+    ],
+  },
+};
+PARTS.add({
+  id: 'thrower', family: 'tool', mass: 0.6, power: 'servo', level: 1, draw: 1,
+  paint: { main: 'aquamarine', metal: 'brass', stripe: null },
+  stripeZones: ['top'],
+  size: [1.6, 1.35, 3.9],
+  sockets: [],
+  collider: [{ type: 'box', size: [1.3, 0.5, 1.9], pos: HOUSING_AT }, { type: 'box', size: [1.3, 0.9, 0.62], pos: [0, 0.72, FLING.pivot[2]] }],
+  links: THROWER,
+  throws: { link: 'arm', seat: atRest(CUP_SEAT).map((v, k) => v + FLING.pivot[k]) },
+  port: [0.76, 0.25, 0.3], portDir: [1, 0, 0], twinPorts: [{ pos: [-0.76, 0.25, 0.3], dir: [-1, 0, 0] }],
+  sparkPoint: [0, FLING.pivot[1], FLING.pivot[2]], smokePoint: [0, 0.55, -0.4],
+  /** The Kastari's meshes; the arm goes in the child named 'arm'. */
+  build(look) {
+    const g = bakePiece('thrower', throwerBaseShapes, look);
+    const arm = linkGroup('arm', THROWER.arm).add(bakePiece('thrower:arm', throwerArmShapes, look));
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, HOUSING), ...HOUSING_AT));
+    return g.add(arm);
+  },
+});
+
+/*
+ * Pennaarmur (a pen arm, chapter 4's reward): a fat toy marker on a little lifting arm, so a robot draws where it drives.
+ * A candy shoulder on the socket holds a metal drum between two cheeks (the lift's servo, glowing rings on its ends);
+ * from the drum a candy boom reaches forward to a metal clamp, and the marker stands in the clamp, nib down: a candy cap
+ * with a glowing button, the barrel with a glowing ink window and a rubber grip, a metal cone and a glowing nib. The
+ * button, the window and the nib glow in the ink's colour – the pen's own main paint (inkOf): a pink pen draws pink.
+ * As built the boom is raised (PEN.rest): the pen is up. Its joint is a 'pen' (src/sim/pen.js lowers it until the nib
+ * touches the floor, and lifts it again; the arm buttons never move it): lowered on a socket 1.25 high (the ready
+ * 3-wheeler's front) the boom lies level and the pen stands straight; lower down it stops sooner, higher up it reaches
+ * further – and from too high, turned the wrong way or upside down the nib never gets there (physics decides). Its
+ * shapes are smooth (no friction): a pen on the floor glides. Drawn upright (frontUp turns it): on a front or back socket
+ * it works as it is; on a side, turn it a quarter so the pen hangs down. Cable glands on top and out of both sides.
+ * Paint: main = shoulder, boom, cap and barrel (and the ink); metal = flange, cheeks, drum, clamp, cone and glands;
+ * stripe = along the boom.
+ */
+const PEN = {
+  pivot: 0.62,        // the drum's middle, this far out from the socket (upright z)
+  boom: 1.0,          // the clamp's middle, this far ahead of the drum
+  tip: 1.25,          // the nib's tip, this far below the boom (with the boom level)
+  rest: 0.44,         // as built the boom is raised this much (radians): the pen is up
+  down: 1.05,         // it goes at most this far down from there (radians): the nib reaches 1.54 below the drum
+};
+const PEN_BOOM = { size: /** @type {Vec3} */ ([0.36, 0.3, 0.86]), bevel: 0.12, run: 'z', face: 'y', loop: false };   // (and its stripes' zone)
+const PEN_BOOM_Z = 0.5;                 // the boom's middle, ahead of the drum
+const SLIDE = 0;                        // the pen's shapes have no friction: it glides over the floor
+
+/**
+ * An upright point of the pen's moving piece (drawn with the boom level, round the drum) as the piece is built: tipped
+ * up by PEN.rest. @param {number[]} p @returns {Vec3}
+ */
+const penRest = ([x, y, z]) => [x, y * Math.cos(PEN.rest) + z * Math.sin(PEN.rest), -y * Math.sin(PEN.rest) + z * Math.cos(PEN.rest)];
+
+/**
+ * A collider shape drawn upright – [x, y, z] in the upright drawing, tilted `tilt` radians about x – in the part's own
+ * space: the quarter turn about x that frontUp gives the drawing (shapes stand along their own y).
+ * @param {Collider} shape
+ * @param {Vec3} pos
+ * @param {number} [tilt]
+ * @returns {Collider}
+ */
+const upright = (shape, [x, y, z], tilt = 0) => ({ ...shape, pos: [x, z, -y], rot: [tilt - QUARTER, 0, 0] });
+
+/** The pen arm's fixed shapes, upright: flange, shoulder, the cheeks round the drum with their bosses, glands. */
+function penBaseShapes(paint) {
+  const g = new Group(), ringGlow = glow(CYAN, 2.5);
+  g.add(at(roundCylinder(0.4, 0.16, paint.metal, 0.05, 12), 0, 0, 0.08, QUARTER, 0, 0));      // flange
+  g.add(at(roundBox(0.78, 0.66, 0.42, paint.main, 0.16, 1), 0, 0, 0.36));                      // shoulder
+  for (const s of [1, -1]) {
+    g.add(at(roundBox(0.14, 0.56, 0.5, paint.metal, 0.06, 1), s * 0.33, 0, PEN.pivot));        // cheek
+    g.add(at(cylinder(0.17, 0.08, paint.metal, 8), s * 0.44, 0, PEN.pivot, 0, 0, QUARTER));     // boss on its outside
+    g.add(at(cylinder(0.13, 0.02, ringGlow, 8), s * 0.485, 0, PEN.pivot, 0, 0, QUARTER));       // its glowing ring
+    g.add(at(cylinder(0.09, 0.1, paint.metal, 8), s * 0.43, 0.12, 0.3, 0, 0, QUARTER));          // cable gland out of the side
+  }
+  g.add(at(cylinder(0.09, 0.1, paint.metal, 8), 0, 0.37, 0.3));                                // cable gland on top (power in)
+  return frontUp(g);
+}
+
+/**
+ * The pen's own shapes round the drum, drawn with the boom level and then tipped up to its rest: the drum, the boom, the
+ * clamp, the cap, the barrel and its grip, and the metal cone (what glows is penGlow's).
+ */
+function penArmShapes(paint) {
+  const arm = new Group(), z = PEN.boom;
+  arm.add(at(cylinder(0.2, 0.52, paint.metal, 12), 0, 0, 0, 0, 0, QUARTER));                     // drum
+  arm.add(at(roundBox(...PEN_BOOM.size, paint.main, PEN_BOOM.bevel, 1), 0, 0, PEN_BOOM_Z));      // boom
+  arm.add(at(roundCylinder(0.33, 0.34, paint.metal, 0.06, 12), 0, 0, z));                        // clamp
+  arm.add(at(box(0.08, 0.2, 0.14, paint.metal), 0, 0, z + 0.36));                                // its screw block
+  arm.add(at(roundCylinder(0.27, 0.28, paint.main, 0.08, 12), 0, 0.32, z));                       // cap
+  arm.add(at(cylinder(0.24, 0.9, paint.main, 16), 0, -0.3, z));                                   // barrel
+  arm.add(at(cylinder(0.255, 0.24, rubber(), 16), 0, -0.6, z));                                   // grip
+  arm.add(at(lathe([[0.24, 0], [0.24, -0.06], [0.12, -0.26], [0.085, -0.32]], paint.metal, 14), 0, -0.75, z));   // cone
+  return frontUp(at(new Group().add(arm), 0, 0, 0, -PEN.rest, 0, 0));
+}
+
+/** The pen's glowing bits in ink colour `hex`, placed like penArmShapes: the cap's button, the ink window, the nib. */
+function penGlow(hex) {
+  const g = new Group(), ink = glow(hex, 3), z = PEN.boom;
+  g.add(at(cylinder(0.12, 0.05, ink, 12), 0, 0.48, z));                                         // button on the cap
+  g.add(at(cylinder(0.245, 0.12, ink, 16), 0, -0.3, z));                                       // ink window round the barrel
+  g.add(at(lathe([[0.086, 0], [0.075, -0.07], [0.04, -0.15], [0.014, -0.18], [0, -0.18]], ink, 12), 0, -1.07, z));   // nib
+  return frontUp(at(new Group().add(g), 0, 0, 0, -PEN.rest, 0, 0));
+}
+
+const PEN_ARM = {
+  pen: {
+    pos: [0, PEN.pivot, 0], axis: [1, 0, 0], joint: 'pen', mass: 0.15, limits: [0, PEN.down],
+    collider: [
+      upright({ type: 'box', size: [0.52, 0.42, 0.42], friction: SLIDE }, [0, 0, 0], -PEN.rest),                                  // drum
+      upright({ type: 'box', size: PEN_BOOM.size, friction: SLIDE }, penRest([0, 0, PEN_BOOM_Z]), -PEN.rest),                      // boom
+      upright({ type: 'capsule', r: 0.26, h: 1.2, friction: SLIDE }, penRest([0, -0.39, PEN.boom]), -PEN.rest),                    // the pen
+    ],
+  },
+};
+const PEN_TIP = penRest([0, -PEN.tip, PEN.boom]);   // the nib's tip, round the drum, as built
+PARTS.add({
+  id: 'pen-arm', family: 'tool', mass: 0.3, power: 'servo', level: 1, draw: 0.5,
+  paint: { main: 'rose-quartz', metal: 'steel', stripe: null },
+  stripeZones: ['top'],
+  size: [1.0, 2.15, 1.9],
+  sockets: [],
+  collider: [
+    upright({ type: 'box', size: [0.8, 0.68, 0.46] }, [0, 0, 0.23]),                     // flange and shoulder
+    upright({ type: 'box', size: [0.8, 0.56, 0.5] }, [0, 0, PEN.pivot]),                 // cheeks
+  ],
+  links: PEN_ARM,
+  pen: { link: 'pen', tip: [PEN_TIP[0], PEN.pivot + PEN_TIP[2], -PEN_TIP[1]] },
+  // the boom and the pen, all the way it swings
+  keepClear: [upright({ type: 'box', size: [0.6, 1.9, 1.4] }, [0, -0.6, PEN.pivot + 0.75])],
+  port: [0, 0.3, -0.42], portDir: [0, 0, -1], twinPorts: [{ pos: [0.48, 0.3, -0.12], dir: [1, 0, 0] }, { pos: [-0.48, 0.3, -0.12], dir: [-1, 0, 0] }],
+  sparkPoint: [0, PEN.pivot, 0], smokePoint: [0, 0.36, -0.3],
+  /** The pen arm's meshes; the pen goes in the child named 'pen', its glowing bits in the colour of its ink. */
+  build(look) {
+    const g = bakePiece('pen-arm', penBaseShapes, look);
+    const pen = linkGroup('pen', PEN_ARM.pen).add(bakePiece('pen-arm:pen', penArmShapes, look), penGlow(inkOf(look.keys.main)));
+    if (look.stripe) pen.add(frontUp(at(new Group().add(at(stripes(look.pattern, look.stripe, PEN_BOOM), 0, 0, PEN_BOOM_Z)), 0, 0, 0, -PEN.rest, 0, 0)));
+    return g.add(pen);
   },
 });

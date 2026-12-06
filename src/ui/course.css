@@ -159,16 +159,34 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-page .w-bar { transform-origin: 129px 102px; animation: w-grow 3s ease-out infinite; }
 @keyframes w-grow { 0%, 15% { transform: scaleY(0); } 60%, 100% { transform: scaleY(1); } }
 /* the bowling alley's drawings: one after another (w-p0, w-p1, w-p2) */
-:is(.w-hop, .w-tries, .w-domino) .w-p1 { animation-delay: .5s; }
-:is(.w-hop, .w-tries, .w-domino) .w-p2 { animation-delay: 1s; }
+:is(.w-hop, .w-tries, .w-domino, .w-same) .w-p1 { animation-delay: .5s; }
+:is(.w-hop, .w-tries, .w-domino, .w-same) .w-p2 { animation-delay: 1s; }
 .w-hop .w-pin { transform-box: fill-box; transform-origin: 100% 100%; animation: w-topple 3.6s ease-in infinite; }
 .w-hop .w-arc { opacity: 0; animation: w-hopping 3.6s linear infinite; }
 @keyframes w-hopping { 0%, 6% { opacity: 0; } 12%, 20% { opacity: 1; } 28%, 100% { opacity: 0; } }
 @keyframes w-topple { 0%, 18% { transform: rotate(0); } 28%, 85% { transform: rotate(62deg); } 100% { transform: rotate(0); } }
-.w-tries .w-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: w-grow 3.6s ease-out infinite; }
+:is(.w-tries, .w-same) .w-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: w-grow 3.6s ease-out infinite; }
 .w-domino .w-fall { transform-box: fill-box; transform-origin: 100% 100%; animation: w-topple 4s ease-in infinite; }
 .w-domino .w-gap { opacity: 0; animation: w-broke 4s ease-in-out infinite; }
 @keyframes w-broke { 0%, 40% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }
+/* fast or slow, heavy or light: two lanes, the same three pins at the end of each */
+:is(.w-speed, .w-heavy) .w-pin { transform-box: fill-box; transform-origin: 100% 100%; }
+.w-speed .w-slow { animation: w-roll-slow 4s ease-out infinite; }
+.w-speed .w-fast { animation: w-roll-fast 4s ease-in infinite; }
+@keyframes w-roll-slow { 0%, 8% { transform: none; } 70%, 92% { transform: translateX(106px); } 100% { transform: none; } }
+@keyframes w-roll-fast { 0%, 8% { transform: none; } 30%, 92% { transform: translateX(106px); } 100% { transform: none; } }
+:is(.w-speed, .w-heavy) :is(.w-p0, .w-p1, .w-p2) { animation: w-hit 4s ease-in infinite; }
+:is(.w-speed, .w-heavy) .w-p1 { animation-delay: .15s; }
+:is(.w-speed, .w-heavy) .w-p2 { animation-delay: .3s; }
+@keyframes w-hit { 0%, 30% { transform: none; } 40%, 88% { transform: rotate(70deg); } 100% { transform: none; } }
+.w-speed .w-late { animation: w-hit-late 4s ease-in infinite; }
+@keyframes w-hit-late { 0%, 70% { transform: none; } 78%, 92% { transform: rotate(70deg); } 100% { transform: none; } }
+.w-heavy .w-bounce { animation: w-bounce 4s ease-in-out infinite; }
+@keyframes w-bounce { 0%, 8% { transform: none; } 30% { transform: translateX(100px); } 46%, 92% { transform: translateX(70px); } 100% { transform: none; } }
+.w-heavy .w-wobble { animation: w-wobble 4s ease-in-out infinite; }
+@keyframes w-wobble { 0%, 29% { transform: none; } 34% { transform: rotate(12deg); } 40% { transform: rotate(-6deg); } 46%, 100% { transform: none; } }
+.w-heavy .w-plough { animation: w-plough 4s ease-in infinite; }
+@keyframes w-plough { 0%, 8% { transform: none; } 30% { transform: translateX(108px); } 48%, 92% { transform: translateX(150px); } 100% { transform: none; } }
 /* the strong base's drawings (chapter 3) */
 .w-tilt .w-table { transform-origin: 176px 108px; animation: w-raise 4.4s ease-in-out infinite; }
 @keyframes w-raise { 0%, 10% { transform: rotate(0); } 60%, 90% { transform: rotate(28deg); } 100% { transform: rotate(0); } }
@@ -216,12 +234,102 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-steady .w-land { animation: w-land 4s ease-in infinite; }
 @keyframes w-land { 0%, 10% { transform: translateY(0); } 50%, 90% { transform: translateY(49px); } 100% { transform: translateY(0); } }
 
+/* chapter 2's drawings: blocks and squares light one after another (w-p0 … w-p4) as the robot goes; hops on the number
+   line; a turn filled a quarter at a time; a pattern coming in block by block; a trail that runs past the plan */
+:is(.w-literal, .w-steps, .w-quarters) :is(.w-blk, .w-sq) { animation: w-lit 5s steps(1) infinite; }
+:is(.w-literal, .w-steps, .w-quarters, .w-line, .w-pattern) .w-p1 { animation-delay: .6s; }
+:is(.w-literal, .w-steps, .w-quarters, .w-pattern) .w-p2 { animation-delay: 1.2s; }
+:is(.w-literal, .w-steps, .w-quarters, .w-pattern) .w-p3 { animation-delay: 1.8s; }
+:is(.w-literal, .w-steps) .w-p4 { animation-delay: 2.4s; }
+.w-steps .w-bot { animation: w-four 5s steps(1) infinite; }
+@keyframes w-four { 0% { transform: translateX(0); } 12% { transform: translateX(34px); } 24% { transform: translateX(68px); } 36% { transform: translateX(102px); } 48%, 85% { transform: translateX(136px); } 100% { transform: translateX(0); } }
+.w-line .w-hop { stroke-width: 5; stroke-dasharray: 130; animation: w-hopline 4s ease-in-out infinite; }
+.w-line .w-p1 { animation-delay: 1s; }
+@keyframes w-hopline { 0%, 5% { stroke-dashoffset: 130; } 30%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 130; } }
+.w-line .num { fill: var(--text); stroke: none; font: 700 16px var(--title); text-anchor: middle; }
+.w-quarters .w-turn { transform-origin: 100px 60px; animation: w-quarter 5s steps(1) infinite; }
+@keyframes w-quarter { 0% { transform: rotate(0); } 12% { transform: rotate(90deg); } 24% { transform: rotate(180deg); } 36% { transform: rotate(270deg); } 48%, 85% { transform: rotate(360deg); } 100% { transform: rotate(0); } }
+.w-pattern .w-in { opacity: 0; animation: w-weigh 4s ease-out infinite; }
+.w-bug .w-trail { stroke-dasharray: 260; animation: w-draw 4s ease-in-out infinite; }
+.w-bug .w-bang { opacity: 0; animation: w-broke 4s ease-in-out infinite; }
+
+/* chapter 9's drawings: pulses along wires (one stopping at a pulled plug), a wheel too hot, a meter filling past the
+   line, sunlight turning into a pulse */
+:is(.w-path, .w-hot, .w-sun) .w-wire { stroke-width: 5; opacity: .5; }
+:is(.w-path, .w-sun) .w-run { stroke-width: 7; stroke-dasharray: 18 200; animation: w-run 2.4s linear infinite; }
+.w-path .w-turn { transform-origin: 156px 30px; animation: w-swing 2.4s ease-in-out infinite alternate; }
+.w-hot .w-run { stroke-width: 7; stroke-dasharray: 18 200; animation: w-run 1s linear infinite; }
+.w-hot .w-heat { animation: w-glow 2.4s ease-in-out infinite; }
+.w-hot .w-steam { opacity: 0; animation: w-broke 2.4s ease-in-out infinite; }
+.w-share .w-sq { animation: w-lit 5s steps(1) infinite; }
+.w-share .w-p1 { animation-delay: .5s; } .w-share .w-p2 { animation-delay: 1s; } .w-share .w-p3 { animation-delay: 1.5s; }
+.w-share .w-p4 { animation-delay: 2s; } .w-share .w-p5 { animation-delay: 2.5s; }
+.w-sun .w-ray { animation: w-glow 2.4s ease-in-out infinite; }
+/* chapter 9's hill: the balls roll down the slope and out along the floor – the high one much farther – and the tapes show */
+.w-hill .w-hi { animation: w-roll-hi 4.4s cubic-bezier(.3, .5, .6, 1) infinite; }
+.w-hill .w-lo { animation: w-roll-lo 4.4s cubic-bezier(.3, .5, .6, 1) infinite; }
+.w-hill .w-tapes { opacity: 0; animation: w-taped 4.4s ease-out infinite; }
+@keyframes w-roll-hi { 0%, 10% { transform: translate(0, 0); } 55%, 90% { transform: translate(149px, 56px); } 100% { transform: translate(0, 0); } }
+@keyframes w-roll-lo { 0%, 10% { transform: translate(0, 0); } 42%, 90% { transform: translate(57px, 22px); } 100% { transform: translate(0, 0); } }
+
+/* chapter 10's drawings: the stacking program's moves coming in one by one, a signal crawling from the Earth to Mars,
+   the big job's small steps coming together round a star */
+.w-stacker .w-in { opacity: 0; animation: w-weigh 4s ease-out infinite; }
+.w-stacker .w-p1 { animation-delay: .4s; } .w-stacker .w-p2 { animation-delay: .8s; } .w-stacker .w-p3 { animation-delay: 1.2s; }
+.w-signal .w-wire { stroke-width: 5; opacity: .5; }
+.w-signal .w-run { stroke-width: 9; stroke-dasharray: 10 200; animation: w-run 4.8s linear infinite; }
+:is(.w-job, .w-crane) .w-in { animation: w-in 3.6s ease-in-out infinite; }
+:is(.w-job, .w-crane) .w-1 { --x: 40px; --y: 20px; } :is(.w-job, .w-crane) .w-2 { --x: -40px; --y: 20px; }
+:is(.w-job, .w-crane) .w-3 { --x: 40px; --y: -14px; } :is(.w-job, .w-crane) .w-4 { --x: -40px; --y: -20px; }
+:is(.w-job, .w-crane) .w-star { transform-origin: 100px 56px; animation: w-star 3.6s ease-in-out infinite; }
+
+/* chapter 5's drawings: the crate sliding out along the arm as the effort arrow at its joint grows; the claw and the
+   Gripur each lifting what they fit, one after the other; a crate set down on the middle of another (the crane's
+   parts coming together round a star move as the big job's, above) */
+.w-lever .w-load { animation: w-out 4s ease-in-out infinite; }
+@keyframes w-out { 0%, 15% { transform: translateX(0); } 55%, 85% { transform: translateX(88px); } 100% { transform: translateX(0); } }
+.w-lever .w-pull { transform-box: fill-box; transform-origin: 50% 100%; animation: w-effort 4s ease-in-out infinite; }
+@keyframes w-effort { 0%, 15% { transform: scaleY(.35); } 55%, 85% { transform: scaleY(1.15); } 100% { transform: scaleY(.35); } }
+.w-tools .w-lift { animation: w-lift 4s ease-in-out infinite; }
+.w-tools .w-p1 { animation-delay: 2s; }
+.w-stack .w-set { animation: w-set 4s ease-in-out infinite; }
+@keyframes w-set { 0%, 10% { transform: translate(-64px, -30px); } 45% { transform: translate(0, -30px); } 70%, 90% { transform: translate(0, 0); } 100% { transform: translate(-64px, -30px); } }
+
+/* chapter 4's drawings: eight blocks fade as one Aftur takes their place and the square draws itself; two pens' lines
+   draw themselves, the front one's ears first; three hops of two along the number line; a rectangle's sides light one
+   after another with their lengths */
+.w-loop .w-many { animation: w-fade 5s ease-in-out infinite; }
+.w-loop .w-few { opacity: 0; animation: w-fade 5s ease-in-out infinite reverse; }
+@keyframes w-fade { 0%, 25% { opacity: 1; } 45%, 85% { opacity: .12; } 100% { opacity: 1; } }
+:is(.w-loop, .w-ears) .w-fly { stroke-dasharray: 260; stroke-dashoffset: 260; animation: w-draw 5s ease-in-out infinite; }
+.w-loop .w-fly { animation-delay: 1.5s; }
+.w-ears .w-p1 { animation-delay: 1s; }
+.w-times .w-hop { stroke-width: 5; stroke-dasharray: 130; stroke-dashoffset: 130; animation: w-hopline 5s ease-in-out infinite; }
+.w-times .w-p1 { animation-delay: .8s; } .w-times .w-p2 { animation-delay: 1.6s; }
+.w-times .num { fill: var(--text); stroke: none; font: 700 16px var(--title); text-anchor: middle; }
+.w-perimeter .w-side { stroke-dasharray: 100; stroke-dashoffset: 100; animation: w-side 5s ease-out infinite; }
+.w-perimeter .num { fill: var(--text); stroke: none; font: 700 18px var(--title); text-anchor: middle; }
+.w-perimeter text.num:is(.w-p0, .w-p1, .w-p2, .w-p3) { opacity: 0; animation: w-show 5s steps(1) infinite; }
+.w-perimeter .w-p1 { animation-delay: .7s; } .w-perimeter .w-p2 { animation-delay: 1.4s; } .w-perimeter .w-p3 { animation-delay: 2.1s; }
+@keyframes w-side { 0% { stroke-dashoffset: 100; } 14%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 100; } }
+@keyframes w-show { 0% { opacity: 0; } 14%, 90% { opacity: 1; } 100% { opacity: 0; } }
+
 /* the chapter's card after its Lokaverk: a gold medal with the chapter's icon, sparks around it */
 .w-medal .w-ring { stroke-width: 7; }
 .w-medal .w-spark { transform-box: fill-box; transform-origin: 50% 50%; animation: w-spark 2.4s ease-in-out infinite; }
 .w-medal .w-p1 { animation-delay: .4s; } .w-medal .w-p2 { animation-delay: .8s; }
 @keyframes w-spark { 0%, 100% { transform: scale(.6); opacity: .4; } 50% { transform: scale(1.15); opacity: 1; } }
+/* the thrower's drawings (chapter 6): arcs that draw themselves, one after another; the pull's arrow grows as the ball flies */
+:is(.w-fling, .w-farther, .w-aim, .w-over) .w-fly { stroke-dasharray: 260; stroke-dashoffset: 260; animation: w-draw 4s ease-in infinite; }
+:is(.w-farther, .w-aim) .w-p1 { animation-delay: 1s; }
+.w-fling .w-pull { transform-box: fill-box; transform-origin: 50% 0; animation: w-grow 4s ease-in infinite; }
 .l-why .l-chapter { font: 700 44px var(--title); color: var(--gold); }
+/* a prize (the lab's step button): its button beside the words, as he will find it (lab.css #labStep) */
+.l-why .l-prize { display: flex; align-items: center; gap: 16px; text-align: left; }
+.l-prize .icon {
+  flex: none; width: 76px; height: 76px; padding: 12px; box-sizing: border-box; border-radius: 50%; color: var(--gold);
+  border: 3px solid var(--gold); background: var(--panel); box-shadow: 0 0 22px rgba(255, 194, 71, .55);
+}
 
 /* The notebook (ui/notebook.js): over the map, the same size; its pages in a grid of cards */
 #notebook {

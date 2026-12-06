@@ -42,6 +42,9 @@
    - The hall (src/scenes/testdrive.js teach): the lesson's toys are set
      out, its check gets a look after every physics step, and "start
      again" goes back to the first step of the visit.
+   - The lab (src/scenes/labrun.js teach): the lesson's gold star,
+     crates and number strip are set out, its row of blocks is laid,
+     and its check gets a look after every physics step.
    No scores, no timers, nothing locked (P11): every lesson of a
    chapter is open. Everything is DOM + SVG + CSS (course.css).
    --------------------------------------------------------------- */
@@ -64,6 +67,12 @@ const DONE_MS = 1400;                    // the done moment (the sound, Hannes's
 
 /** A button's inside: an icon and a word. */
 const label = (icon, word) => `${iconSvg(icon)}<span>${word}</span>`;
+
+/** Four icons (keys of ICONS) in the corners that come together round a gold star, and back (the jobs' drawings). @param {string[]} keys */
+const aroundStar = keys => `${keys.map((k, i) => `<g class="w-in w-${i + 1}"><g transform="translate(${[[16, 10], [136, 10], [16, 66], [136, 66]][i].join(' ')}) scale(.9)">${ICONS[k]}</g></g>`).join('')}<path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>`;
+
+/** The Kastari in a drawing, seen from the side on the floor (y 108) with its left side at x: housing, arm up and back, cup. */
+const KASTARI = (x, tint = '') => `<path d="M4 108h192"/><g class="${tint}"><rect x="${x}" y="92" width="34" height="16" rx="4"/><path class="thick" d="M${x + 17} 94L${x + 6} 72"/><circle cx="${x + 5}" cy="67" r="6"/></g>`;
 
 /*
  * The Hvers vegna card's drawings (200 × 120, looping by themselves in course.css; still with calm motion): each shows
@@ -90,6 +99,13 @@ const ANIMS = {
   // a robot drives at a row of pins: a gold arc hops robot → pin → pin, each pin toppling as the arc reaches it
   hop: `<path d="M8 104h184"/><rect x="12" y="72" width="36" height="22" rx="5"/><circle class="f" cx="21" cy="98" r="5"/><circle class="f" cx="39" cy="98" r="5"/>${[0, 1, 2].map(i =>
     `<rect class="w-pin w-p${i}" x="${88 + i * 36}" y="58" width="12" height="46" rx="6"/><path class="gold w-arc w-p${i}" d="M${52 + i * 36} 56q19 -28 38 0"/>`).join('')}`,
+  // the same push twice: a slow ball (one short gold speed line) rolls up and knocks one pin; a fast ball (long speed
+  // lines) gets there sooner and knocks all three
+  speed: `<path d="M8 54h184M8 112h184"/><g class="w-ball w-slow"><circle class="f" cx="22" cy="44" r="10"/><path class="gold" d="M2 44h6"/></g><g class="w-ball w-fast"><circle class="f" cx="22" cy="102" r="10"/><path class="gold" d="M-22 102h26M-16 94h20M-16 110h20"/></g>${[0, 1, 2].map(i =>
+    `<rect class="w-pin ${i ? '' : 'w-late'}" x="${140 + i * 18}" y="26" width="9" height="28" rx="4"/><rect class="w-pin w-p${i}" x="${140 + i * 18}" y="84" width="9" height="28" rx="4"/>`).join('')}`,
+  // the same push for both: the big light ball bounces back off the first pin; the heavy ball rolls on through them all
+  heavy: `<path d="M8 54h184M8 112h184"/><g class="w-ball w-bounce"><circle cx="24" cy="38" r="16"/><path d="M24 22c-6 4-6 28 0 32M8 34h32"/></g><g class="w-ball w-plough"><circle class="gold f" cx="24" cy="101" r="11"/></g>${[0, 1, 2].map(i =>
+    `<rect class="w-pin ${i ? '' : 'w-wobble'}" x="${140 + i * 18}" y="26" width="9" height="28" rx="4"/><rect class="w-pin w-p${i}" x="${140 + i * 18}" y="84" width="9" height="28" rx="4"/>`).join('')}`,
   // three tries as bars that grow to different heights: one try alone could be any of them
   tries: `<path d="M20 108h160"/>${[[40, 40], [88, 78], [136, 24]].map(([x, h], i) => `<rect class="gold w-bar w-p${i}" x="${x}" y="${108 - h}" width="24" height="${h}" rx="2"/>`).join('')}`,
   // a row of dominoes: the first three topple onto each other, the fourth stands past a gap too long to reach (a gold ✕)
@@ -127,18 +143,100 @@ const ANIMS = {
   // two robots jump: the light one turns over in the air and lands on its back; the one with a gold weight low at its
   // back lands on its wheels
   steady: '<path d="M8 108h184"/><g class="w-flip"><rect x="26" y="34" width="40" height="16" rx="5"/><rect x="40" y="18" width="12" height="16" rx="3"/><circle class="f" cx="34" cy="54" r="5"/><circle class="f" cx="58" cy="54" r="5"/></g><g class="w-land"><rect x="126" y="34" width="40" height="16" rx="5"/><rect x="140" y="18" width="12" height="16" rx="3"/><rect class="gold f" x="128" y="26" width="12" height="8" rx="2"/><circle class="f" cx="134" cy="54" r="5"/><circle class="f" cx="158" cy="54" r="5"/></g>',
+  // chapter 2's: Hannes's blocks (up, a left turn, up) light one by one beside the path, each square lighting as the
+  // robot reaches it – exactly what the blocks say
+  literal: `${[0, 1, 2].map(i => `<rect class="w-blk w-p${i * 2}" x="14" y="${10 + i * 36}" width="30" height="30" rx="5"/>`).join('')}
+    <path class="gold" d="M29 32V16M23 22l6-6 6 6M29 104V88M23 94l6-6 6 6M36 68v-8q0-6-6-6h-10M24 50l-4 4 4 4"/>
+    ${[[146, 90], [146, 64], [146, 38], [120, 38], [94, 38]].map(([x, y], i) => `<rect class="w-sq w-p${i}" x="${x}" y="${y}" width="22" height="22" rx="2"/>`).join('')}
+    <path class="gold f" d="M105 22l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/>`,
+  // a ⬆ block and the squares ahead: the robot hops square by square, each lighting as it lands, to the star
+  steps: `<rect class="gold" x="14" y="14" width="40" height="36" rx="6"/><path class="gold" d="M34 42V22M27 29l7-7 7 7"/>
+    ${[0, 1, 2, 3, 4].map(i => `<rect class="w-sq w-p${i}" x="${24 + i * 34}" y="78" width="30" height="30" rx="3"/>`).join('')}
+    <g class="w-bot"><rect class="f" x="30" y="84" width="18" height="18" rx="4"/></g><path class="gold f" d="M163 58l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/>`,
+  // the number line 0 … 6: a hop of three, then three more – it lands on six
+  line: `<path d="M10 92h180"/>${[0, 1, 2, 3, 4, 5, 6].map(n => `<path d="M${16 + n * 28} 86v12"/><text class="num" x="${16 + n * 28}" y="116">${n}</text>`).join('')}
+    <path class="gold w-hop w-p0" d="M16 84q42-56 84 0"/><path class="gold w-hop w-p1" d="M100 84q42-56 84 0"/>`,
+  // a whole turn in four quarters: the quarters fill one by one as the arrow turns a quarter at a time
+  quarters: `${['M100 60V16A44 44 0 0 1 144 60Z', 'M100 60h44A44 44 0 0 1 100 104Z', 'M100 60v44A44 44 0 0 1 56 60Z', 'M100 60H56A44 44 0 0 1 100 16Z']
+    .map((d, i) => `<path class="w-sq w-p${i}" d="${d}"/>`).join('')}<g class="w-turn"><path class="gold thick" d="M100 60V26M90 36l10-10 10 10"/></g>`,
+  // a dance as a pattern: left, right, left, right – the blocks come in one by one, the last one gold
+  pattern: `${[0, 1, 2, 3].map(i => `<g class="w-in w-p${i}"><rect class="${i % 2 ? 'gold' : ''}" x="${12 + i * 46}" y="36" width="38" height="44" rx="6"/>
+    <path class="${i % 2 ? 'gold' : ''}" d="${i % 2 ? `M${24 + i * 46} 66v-8q0-6 6-6h8M${34 + i * 46} 48l4 4-4 4` : `M${38 + i * 46} 66v-8q0-6-6-6h-8M${28 + i * 46} 48l-4 4 4 4`}"/></g>`).join('')}`,
+  // the plan (dashed) goes up and turns to the star; the gold trail follows it – and runs on past the star into the
+  // crates, right where the wrong number is
+  // chapter 9's: a battery's two wires – gold pulses run to the arm (it swings) and stop at the pulled-out plug on the
+  // wheel's wire (the wheel stays still)
+  path: '<rect x="14" y="44" width="46" height="30" rx="6"/><path class="f" d="M40 50l-8 9h6l-3 8 9-10h-6Z"/><path class="w-wire" d="M60 52C96 52 110 34 140 34"/><path class="w-run gold" d="M60 52C96 52 110 34 140 34"/><circle cx="156" cy="30" r="12"/><g class="w-turn"><rect class="gold" x="152" y="2" width="8" height="28" rx="3"/></g><path class="w-wire" d="M60 66C80 66 88 84 98 88"/><rect class="gold" x="98" y="82" width="12" height="12" rx="2"/><path class="w-wire" d="M118 92C126 94 132 96 140 96"/><circle class="f" cx="156" cy="96" r="14"/>',
+  // a lightning battery's pulses race along its wire into a wheel that glows hotter and hotter – steam puffs off it
+  hot: '<rect x="14" y="44" width="46" height="30" rx="6"/><path class="gold f" d="M42 47l-12 13h8l-4 10 13-14h-8Z"/><path class="w-wire" d="M60 59C96 59 110 80 136 80"/><path class="w-run gold" d="M60 59C96 59 110 80 136 80"/><circle class="w-heat gold f" cx="156" cy="80" r="16"/><path class="w-steam gold" d="M146 54c-4-4 4-7 0-11M156 54c-4-4 4-7 0-11M166 54c-4-4 4-7 0-11"/>',
+  // one battery's meter fills a segment per part that drinks from it – the sixth runs past the dashed line: too many
+  share: `<rect x="10" y="40" width="40" height="28" rx="6"/><path class="f" d="M34 45l-8 8h6l-3 7 8-9h-6Z"/>${[0, 1, 2, 3, 4, 5].map(i => `<rect class="w-sq w-p${i}${i === 5 ? ' gold' : ''}" x="${60 + i * 22}" y="44" width="18" height="22" rx="3"/>`).join('')}<path class="gold dash" d="M168 32v46"/><path d="M60 96h102"/>`,
+  // the sun's rays fall on a solar panel and gold pulses run from it along the wire to a wheel
+  sun: '<circle class="gold f" cx="30" cy="28" r="11"/><path class="gold w-ray" d="M30 6v6M30 44v6M8 28h6M46 28h6M14 12l4 4M42 40l4 4M14 44l4-4M42 16l4-4"/><path class="gold dash w-ray" d="M42 42L66 60M50 36L84 56"/><rect x="60" y="60" width="44" height="10" rx="2" transform="rotate(-12 82 65)"/><path d="M82 70v14"/><path class="w-wire" d="M104 74C130 74 140 94 158 94"/><path class="w-run gold" d="M104 74C130 74 140 94 158 94"/><circle class="f" cx="174" cy="94" r="14"/>',
+  // chapter 9's hill: two balls let go from a low mark and a high one – the high one rolls on far out along the floor, the low one
+  // stops soon; a gold tape lies under each roll
+  hill: '<path d="M6 104h188"/><path class="f" d="M10 34v70h70Z"/><g class="w-roll w-lo"><circle class="gold f" cx="61" cy="75" r="7"/></g><g class="w-roll w-hi"><circle class="gold f" cx="27" cy="41" r="7"/></g><path class="gold thick w-tapes" d="M84 111h94M84 117h38"/>',
+  // the program's three runs (▶ over them) knock the same pins – three gold bars, all as tall; beside them three runs
+  // by hand, three bars of different heights
+  same: `<path d="M8 108h184"/><path class="dash" d="M100 12v96"/><path class="gold f" d="M38 14l14 9-14 9Z"/>${[0, 1, 2].map(i => `<rect class="gold w-bar w-p${i}" x="${14 + i * 26}" y="48" width="18" height="60" rx="2"/>`).join('')}${[64, 30, 48].map((h, i) => `<rect class="w-bar w-p${i}" x="${114 + i * 26}" y="${108 - h}" width="18" height="${h}" rx="2"/>`).join('')}`,
+  bug: '<path class="dash" d="M60 104V44H120"/><path class="gold f" d="M120 32l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/><path class="gold thick w-trail" d="M60 104V44H160"/><rect x="164" y="24" width="28" height="28" rx="3"/><rect x="164" y="56" width="28" height="28" rx="3"/><path class="gold w-bang" d="M150 30l8 8M158 30l-8 8"/>',
+  // the stacking program as a strip of its moves – arm down, forward, arm forward, forward, arm down – coming in one by
+  // one, the last one gold (LEARNING 67: the arm's moves as a strip of icons)
+  stacker: `${['armDown', 'up', 'armHalf', 'armDown'].map((k, i) => `<g class="w-in w-p${i}"><rect class="${i === 3 ? 'gold' : ''}" x="${12 + i * 46}" y="36" width="38" height="44" rx="6"/>
+    <g transform="translate(${15 + i * 46} 42) scale(.67)">${ICONS[k]}</g></g>`).join('')}`,
+  // a signal from the Earth to Mars: the dot of light crawls along the long way between them (LEARNING 69)
+  signal: `<g transform="translate(4 36)">${ICONS.earth}</g><g transform="translate(148 36)">${ICONS.mars}</g><path class="w-wire" d="M54 60C84 20 118 20 146 60"/><path class="w-run gold" d="M54 60C84 20 118 20 146 60"/>`,
+  // the big job breaks into its small steps: the crate, the arm down, the arm forward, driving – coming together round a
+  // gold star (LEARNING 73)
+  job: aroundStar(['crate', 'armDown', 'armHalf', 'up']),
+  // chapter 6's (the Kastari, seen from the side at the left): a ball's arc draws itself – over it a steady arrow
+  // forward, and beside it an arrow down that grows as the ball flies: forward, while the Earth pulls it down
+  fling: `${KASTARI(10)}<path class="gold w-fly" pathLength="260" d="M20 62Q96 -14 172 104"/><path class="gold thick" d="M70 18h52M114 11l9 7-9 7"/><g class="w-pull"><path class="gold thick" d="M156 34v34"/><path class="gold" d="M149 62l7 9 7-9"/></g>`,
+  // the same throw twice: on a battery box a short arc; on a lightning pack a long one, landing far further
+  farther: `${KASTARI(10)}<path class="w-fly w-p0" pathLength="260" d="M20 62Q56 12 92 104"/><path class="gold w-fly w-p1" pathLength="260" d="M20 62Q104 -28 184 104"/><rect x="70" y="20" width="14" height="20" rx="3"/><path class="gold f" d="M150 6l-11 15h7l-4 12 12-16h-7l3-11Z"/>`,
+  // the first throw comes down short of the ring; the Kastari drives nearer (the arrow along the floor) and the next
+  // throw lands in it
+  aim: `<ellipse class="gold" cx="150" cy="106" rx="22" ry="5"/>${KASTARI(10)}<path class="w-fly w-p0" pathLength="260" d="M20 62Q58 10 96 104"/><path class="gold thick" d="M36 116h34M64 110l7 6-7 6"/>${KASTARI(56, 'gold')}<path class="gold w-fly w-p1" pathLength="260" d="M66 62Q108 4 150 104"/>`,
+  // a ball's arc goes up over a wall and comes down into the ring behind it
+  over: `<ellipse class="gold" cx="160" cy="106" rx="22" ry="5"/><rect x="86" y="70" width="20" height="38" rx="2"/><path d="M86 89h20"/>${KASTARI(10)}<path class="gold w-fly" pathLength="260" d="M20 62Q92 -26 160 104"/>`,
+  // chapter 5's: a crate slides out along the arm, and the gold arrow at its joint grows – further out is harder to
+  // hold: the arm is a lever (LEARNING 33)
+  lever: '<path d="M8 108h184"/><rect x="18" y="74" width="54" height="24" rx="5"/><circle class="f" cx="30" cy="102" r="6"/><circle class="f" cx="60" cy="102" r="6"/><rect x="58" y="56" width="128" height="8" rx="4"/><circle class="gold f" cx="58" cy="60" r="7"/><g class="w-load"><rect class="gold" x="68" y="36" width="20" height="20" rx="3"/></g><g class="w-pull"><path class="gold thick" d="M40 50V22"/><path class="gold" d="M33 28l7-9 7 9"/></g>',
+  // each tool lifts what it fits: the claw's fingers round a pin, the Gripur's wide jaws round a crate (LEARNING 36)
+  tools: '<path d="M8 108h184"/><g class="w-lift"><rect x="45" y="50" width="12" height="56" rx="6"/><path class="gold thick" d="M34 28v32l11 8M68 28v32l-11 8"/><path d="M34 28h34M51 28V8"/></g><g class="w-lift w-p1"><rect x="124" y="64" width="40" height="42" rx="3"/><path d="M124 85h40"/><path class="gold thick" d="M114 40v52h10M174 40v52h-10"/><path d="M114 40h60M144 40V8"/></g>',
+  // a crate on the fork comes along high and is set down on the middle of the one below – the gold line through
+  // their middles (LEARNING 37)
+  stack: '<path d="M8 108h184"/><rect x="80" y="72" width="40" height="36" rx="3"/><path class="gold dash" d="M100 8v100"/><g class="w-set"><rect class="gold" x="80" y="34" width="40" height="36" rx="3"/><path class="thick" d="M76 72h52M76 72V20"/></g>',
+  // arm, counterweight and grip come together round a gold star: a crane (LEARNING 40)
+  crane: aroundStar(['arm', 'weight', 'clawClose', 'crate']),
+  // chapter 4's: Hannes's eight blocks (forward, a right turn, four times over) fade, one Aftur holding the two of them
+  // with a gold 4 takes their place, and the same square draws itself beside them (LEARNING 25)
+  loop: `${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<g class="w-many"><rect x="${8 + (i % 4) * 24}" y="${10 + Math.floor(i / 4) * 26}" width="20" height="20" rx="4"/>
+    <path class="${i % 2 ? 'gold' : ''}" d="${i % 2 ? `M${14 + (i % 4) * 24} ${24 + Math.floor(i / 4) * 26}v-4q0-4 4-4h5M${21 + (i % 4) * 24} ${13 + Math.floor(i / 4) * 26}l3 3-3 3` : `M${18 + (i % 4) * 24} ${26 + Math.floor(i / 4) * 26}v-12M${14 + (i % 4) * 24} ${18 + Math.floor(i / 4) * 26}l4-4 4 4`}"/></g>`).join('')}
+    <g class="w-few"><rect class="gold" x="8" y="70" width="92" height="40" rx="8"/><rect x="16" y="80" width="20" height="20" rx="4"/><path d="M26 96V84M22 88l4-4 4 4"/>
+    <rect x="42" y="80" width="20" height="20" rx="4"/><path class="gold" d="M48 94v-4q0-4 4-4h5M55 83l3 3-3 3"/><text class="num" x="82" y="97">4</text></g>
+    <path class="gold w-fly" pathLength="260" d="M130 96V36H190V96Z"/>`,
+  // two pens on one cart, one program: the pen on its front swings round every corner (the ears), the pen in its middle
+  // draws the square (the robot's own way)
+  ears: '<path class="w-fly" pathLength="260" d="M70 70V10A20 20 0 0 1 90 30H150A20 20 0 0 1 130 50V110A20 20 0 0 1 110 90H50A20 20 0 0 1 70 70"/><path class="gold thick w-fly w-p1" pathLength="260" d="M70 90V30H130V90Z"/>',
+  // the number line 0 … 6: three hops of two – it lands on six, three times two (LEARNING 26)
+  times: `<path d="M10 92h180"/>${[0, 1, 2, 3, 4, 5, 6].map(n => `<path d="M${16 + n * 28} 86v12"/><text class="num" x="${16 + n * 28}" y="116">${n}</text>`).join('')}
+    ${[0, 1, 2].map(i => `<path class="gold w-hop w-p${i}" d="M${16 + i * 56} 84q28-44 56 0"/>`).join('')}`,
+  // a rectangle two squares long and one wide: its sides light gold one after another, each with its length (LEARNING 29)
+  perimeter: `<path class="dash" d="M70 34v40"/>${[['M30 74V34', 18, 60, 1], ['M30 34h80', 70, 26, 2], ['M110 34v40', 122, 60, 1], ['M110 74H30', 70, 94, 2]]
+    .map(([d, x, y, n], i) => `<path class="gold thick w-side w-p${i}" pathLength="100" d="${d}"/><text class="num w-p${i}" x="${x}" y="${y}">${n}</text>`).join('')}<text class="num" x="164" y="60">= 6</text>`,
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
 /**
  * Build the course's screens and wire them up. game: { state, persist() }; bench: the workbench; hannes: the helper;
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
- * screen also points at a part: pointAtPart(n)); here(): where he is ('shop' or 'hall'); go(name, whileCovered): go
- * to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
+ * screen also points at a part: pointAtPart(n)); here(): where he is ('shop', 'hall' or 'lab'); go(name, whileCovered):
+ * go to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
  * plantFlag(squares, landed): in the test hall, the flag he picked drops onto the floor that many squares ahead of the
  * robot (src/scenes/measure.js plant) – landed() once it stands; hallSpot(name, out): the screen spot of a thing in the
  * test hall ('finish', 'flag') written into out, or null.
- * Returns { active, hall(), kit(), measuring(), explain() } (see each).
+ * Returns { active, hall(), lab(), kit(), won(), wonToday(), measuring(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
  *   cover: (name: string, fn: () => void) => Promise<void>, plantFlag: (squares: number, landed: () => void) => void,
@@ -196,6 +294,12 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    */
   const kit = () => Object.assign({}, ...CHAPTERS.flatMap(c => c.lessons).filter(l => isDone(learning(), l.id)).map(l => session.plan(l.id).stage.tools ?? {}));
 
+  /** The prize toys he has won (the heavy bowling ball): those of every lesson he has finished that has one. */
+  const won = () => CHAPTERS.flatMap(c => c.lessons).filter(l => l.prize && isDone(learning(), l.id)).map(l => l.prize);
+
+  /** The prize toys he won today (their lesson first finished today): they drop into the hall the first time he sees it. */
+  const wonToday = () => CHAPTERS.flatMap(c => c.lessons).filter(l => l.prize && learning().lessons[l.id]?.d === dayOf(new Date())).map(l => l.prize);
+
   /* ---- the map ---- */
 
   /** Draw the map: per chapter its name and stations, ticks on finished lessons, the next one gold, the chosen one lit. */
@@ -244,9 +348,13 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   /** Open the workshop screen of a step's place ('build' or 'wires'). @param {string} place */
   const openScreen = place => (place === 'build' ? build.open() : wiring.open());
 
+  /** True when `place` (a step's) is one of the places with physics: the test hall or the lab. @param {string} place */
+  const away = place => place === 'hall' || place === 'lab';
+
   /**
    * Start lesson `id`: the map closes; behind the wipe the lesson's robot goes on the pad and the first step's place
-   * opens (the test hall, or the build screen or Víra under a wipe with the lesson's name); Hannes says the hook.
+   * opens (the test hall or the lab, or the build screen or Víra under a wipe with the lesson's name); Hannes says the
+   * hook.
    * @param {string} id
    */
   async function begin(id) {
@@ -256,13 +364,13 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     const start = () => {
       document.body.dataset.lesson = id;
       session.begin(id);
-      if (first !== 'hall') openScreen(first);
+      if (!away(first)) openScreen(first);
     };
     /** The wipe has lifted (made below). */
     let opened = () => {};
     line = new Promise(resolve => { opened = resolve; });   // the first step waits for the wipe to lift
     showBar();
-    await (first === 'hall' ? go('hall', start) : cover(W[id].title, start));
+    await (away(first) ? go(first, start) : cover(W[id].title, start));
     opened();
   }
 
@@ -270,13 +378,13 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   const wait = ms => new Promise(done => setTimeout(done, ms));
 
   /**
-   * Go where a step happens, if he isn't there: the test hall, or the build screen or Víra (from the hall behind the
-   * wipe).
+   * Go where a step happens, if he isn't there: the test hall or the lab, or the build screen or Víra (from the hall or
+   * the lab behind the wipe).
    * @param {string} place
    */
   async function reach(place) {
-    if (place === 'hall') { if (here() !== 'hall') await go('hall'); return; }
-    if (here() === 'hall') await go('shop', () => openScreen(place));
+    if (away(place)) { if (here() !== place) await go(place); return; }
+    if (here() !== 'shop') await go('shop', () => openScreen(place));
     else if (modes.now !== place) openScreen(place);
   }
 
@@ -324,7 +432,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     hannes.hide();
     /** Behind the wipe: the lesson's screen closes, the lesson ends. */
     const back = () => { modes.close(); session.stop(); delete document.body.dataset.lesson; };
-    await (here() === 'hall' ? go('shop', back) : cover('', back));
+    await (here() !== 'shop' ? go('shop', back) : cover('', back));
     ending = false;
     line = Promise.resolve();
     then?.();
@@ -380,8 +488,9 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
 
   /**
    * The chapter's own card, after its Lokaverk (in the Hvers vegna card's place): a gold medal with the chapter's icon,
-   * "Þú kláraðir kaflann!", the card's title (its own, or the chapter's name) and what stays his – and Flott.
-   * @param {{ id: string, icon: string }} chapter
+   * "Þú kláraðir kaflann!", the card's title (its own, or the chapter's name) and what stays his (a prize: its icon beside
+   * the words, as its button looks) – and Flott.
+   * @param {{ id: string, icon: string, prize?: string }} chapter
    */
   function showChapter(chapter) {
     const c = W.chapters[chapter.id];
@@ -389,7 +498,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     whyCard.innerHTML = `<svg class="l-anim w-medal" viewBox="0 0 200 120" aria-hidden="true"><circle class="gold w-ring" cx="100" cy="60" r="50"/><circle cx="100" cy="60" r="40"/>
       <g transform="translate(70 30) scale(1.25)">${ICONS[chapter.icon]}</g>${[[26, 22], [174, 22], [20, 96], [180, 96]].map(([x, y], i) =>
         `<g transform="translate(${x - 50} ${y - 28}) scale(.5)"><path class="gold f w-spark w-p${i % 3}" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/></g>`).join('')}</svg>
-      <div class="l-why"><h2>${W.chapterDone}</h2><p class="l-chapter">${c.title ?? c.name}</p><p>${c.card}</p></div>
+      <div class="l-why"><h2>${W.chapterDone}</h2><p class="l-chapter">${c.title ?? c.name}</p><p${chapter.prize ? ' class="l-prize"' : ''}>${chapter.prize ? iconSvg(chapter.prize) : ''}${c.card}</p></div>
       <button class="big" data-act="ok">${label('done', W.ok)}</button>`;
     whyCard.hidden = false;
   }
@@ -412,11 +521,15 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
      * again" – as a new visit; or null without a lesson.
      */
     hall: () => session.hall(),
+    /** He goes into the lab: what the lesson sets out there (labrun.js teach), as a new visit; or null without a lesson. */
+    lab: () => session.lab(),
     kit,
+    won,
+    wonToday,
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {
       const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
-      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.brake);
+      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.hill || tools.brake || tools.shade);
     },
     /**
      * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one

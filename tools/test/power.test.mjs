@@ -250,9 +250,9 @@ test('the solar cell never runs down in the light, runs down in the shade and wa
   power.step(n => (n === 3 ? 1 : 0));
   assert.ok(Math.abs(power.gains.get(3) - (1.5 / 2) ** POWER.sag) < 1e-9, 'the car asks for 2 of its 1.5: a slow crawl');
   assert.deepEqual(run(power, 20000, [3]), [], '…that never trips the fuse or runs down');
-  // in the shade it lives on what it has stored: 0.2 Orka = 720 bolt-steps
+  // in the shade it lives on what it has stored – almost nothing, like a real solar cell: 0.005 Orka = 18 bolt-steps
   const shade = [];
-  for (let i = 0; i < 721; i++) { power.step(n => (n === 2 ? 1 : 0), 0); shade.push(...power.events.map(e => e.kind)); }
+  for (let i = 0; i < 19; i++) { power.step(n => (n === 2 ? 1 : 0), 0); shade.push(...power.events.map(e => e.kind)); }
   assert.deepEqual(shade, ['empty']);
   for (let i = 0; i < 600; i++) { power.step(() => 0, 0); assert.equal(power.events.length, 0, 'no light, no filling'); }
   assert.ok(run(power, 200, []).includes('awake 1'), 'back in the light it wakes');

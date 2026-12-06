@@ -13,16 +13,24 @@
      the claw comes down" is worked out from the robot itself
      (toolSpot), so a crate is in reach of whatever arm he built;
    - the stopwatch's line, when the lesson asks for a paced one
-     (pacedCourse): where his own robot needs 1, 2 or 3 seconds.
+     (pacedCourse): where his own robot needs 1, 2 or 3 seconds – on
+     the speed switch's hare, or its snail (a 3-second try).
+   - in the lab: the lesson's crates, each on a square of the grid
+     (labCrates) – the hall's own crate, so it is pushed the same.
    Plain data and sums: tested in Node.
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import { starterRobot } from '../parts/starter.js';
+import { starterRobot, cartRobot } from '../parts/starter.js';
 import { hanging, upAndDown } from '../sim/limbs.js';
 import { toolsOf } from '../sim/grab.js';
 import { reachBelow } from '../sim/robot.js';
 import { frontOf, trialRun, paceLine } from '../sim/measure.js';
 import { courseAt, LAYOUT } from '../scenes/hall.js';
+import { SQUARE } from '../logic/run.js';
+import { SLOW } from '../ui/drive.js';
+
+const CRATE_PAINTS = ['ruby', 'citrine', 'sapphire', 'emerald'];   // the lab's crates, in turn (the lab draws as many: src/scenes/lab.js)
+export const MOST_CRATES = CRATE_PAINTS.length;
 
 /**
  * Hannes's tower car (chapter 3, Sterkur grunnur): a build plate on four Hjól – or, `wide`, each Hjól out on a short arm
@@ -52,6 +60,25 @@ function tower(id, wide) {
   };
 }
 
+/**
+ * Hannes's big car (chapter 9, too many at once): the car base with Heili on top, a battery box on its back and two
+ * Stórhjól on its side sockets, all wired to the battery (2 + 1 + 1 = 4 bolts of its 5). `more`: with the two Hjól he
+ * puts on its top front corners (6 bolts: it sags) and a second battery box on its front – not wired yet.
+ * @param {string} id
+ * @param {boolean} more
+ * @returns {SavedRobot}
+ */
+function bigCar(id, more) {
+  /** A part numbered n of kind `part` on socket `socket` of the car base. @returns {SavedPart} */
+  const put = (n, part, socket) => ({ n, part, on: [1, socket], turn: 0 });
+  const parts = [
+    { n: 1, part: 'chassis-car3', paint: { main: 'ruby', metal: 'chrome', stripe: { pattern: 'twin', color: 'pearl' } } },
+    put(2, 'brain', 'top'), put(3, 'power-aa', 'back'), put(4, 'mover-wheel-big', 'left'), put(5, 'mover-wheel-big', 'right'),
+  ];
+  if (more) parts.push(put(6, 'mover-wheel', 'top-front-left'), put(7, 'mover-wheel', 'top-front-right'), put(8, 'power-aa', 'front'));
+  return { id: `lesson-${id}`, v: 1, name: '', parts, wires: [1, 4, 5].map(to => ({ from: 3, to })) };   // (a side's Y-cable feeds its top Hjól too)
+}
+
 /** A copy of the starter robot changed by fn(data), under a lesson robot's id (never saved: lent, see the top). */
 function fromStarter(id, fn) {
   const data = starterRobot();
@@ -61,10 +88,137 @@ function fromStarter(id, fn) {
 }
 
 /**
+ * The lab's crates for a lesson's squares ([column, row] each, src/scenes/lab.js): the hall's crate (its shape, weight and
+ * grip) standing in the middle of each square, a colour each – at most MOST_CRATES.
+ * @param {number[][]} squares
+ * @returns {{ kind: string, shape: any, mass: number, friction: number, paint: string, pos: number[] }[]}
+ */
+export function labCrates(squares) {
+  const crate = LAYOUT.toys.find(t => t.kind === 'crate');
+  return squares.slice(0, MOST_CRATES).map(([c, r], i) => ({ ...crate, paint: CRATE_PAINTS[i], pos: [c * SQUARE, crate.shape.size[1] / 2, r * SQUARE] }));
+}
+
+/**
  * Hannes's ready robots for lessons (plain saved-robot data, a fresh copy each time). The key is used by the lesson
  * records ('example:<key>'); nothing of them is saved.
  */
 export const EXAMPLES = {
+  /** Chapter 2: Hannes's own little robot for the lab – the starter in his colours (it does exactly what the blocks say). */
+  hannes: () => fromStarter('hannes', d => {
+    for (const p of d.parts) if (p.paint) p.paint = { ...p.paint, main: p.part === 'servo-disk' ? 'onyx' : p.part === 'power-aa' ? 'citrine' : 'aquamarine' };
+  }),
+  /** Chapter 9: Hannes's robot with a lightning pack (⚡3) in its battery box's place – far too strong for its ⚡1 parts. */
+  lightning: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-lightning';
+    Object.assign(d.parts[2], { part: 'power-lightning', paint: { main: 'amethyst', metal: 'gunmetal', stripe: null } });
+    return d;
+  },
+  /** Chapter 9: Hannes's big car – the car base with two Stórhjól on its sides, all on one battery box (4 bolts of its 5). */
+  bigCar: () => bigCar('big-car', false),
+  /** Chapter 9: the big car with two more Hjól on its top front corners (6 of its 5: it sags) and a second battery box on its front, not wired yet. */
+  bigCarBox: () => bigCar('big-car-box', true),
+  /** Chapter 9: Hannes's cart – a build plate on four Frjáls hjól with Heili on top: no motor, no battery, no wire. It rolls when pushed or let go on a slope. */
+  cart: () => ({ ...cartRobot(), id: 'lesson-cart' }),
+  /** Chapter 9: Hannes's solar car – the car base and Heili on a solar cell, nothing else. */
+  solar: () => ({
+    id: 'lesson-solar', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: { main: 'citrine', metal: 'steel', stripe: { pattern: 'racing', color: 'onyx' } } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'citrine', metal: 'steel', stripe: null } },
+      { n: 3, part: 'power-solar', on: [1, 'back'], turn: 0 },
+    ],
+    wires: [{ from: 3, to: 1 }],
+  }),
+  /** Chapter 6: Hannes's throwing robot – his robot with a Kastari on Heili's head, wired to the battery box. */
+  thrower: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-thrower';
+    d.parts.push({ n: 7, part: 'thrower', on: [2, 'top'], turn: 0 });
+    d.wires.push({ from: 3, to: 7 });
+    return d;
+  },
+  /** Chapter 6: the throwing robot with a lightning pack (⚡3) in its battery box's place – a turbo throw. */
+  throwerLightning: () => {
+    const d = EXAMPLES.thrower();
+    d.id = 'lesson-thrower-lightning';
+    Object.assign(d.parts[2], { part: 'power-lightning', paint: { main: 'amethyst', metal: 'gunmetal', stripe: null } });
+    return d;
+  },
+  /**
+   * Chapter 4: Hannes's drawing robot – his robot with a Pennaarmur on the car's front, wired to the battery box: its lime
+   * pen draws where it drives (lab or hall).
+   */
+  pen: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-pen';
+    d.parts.push({ n: 7, part: 'pen-arm', on: [1, 'front'], turn: 0, paint: { main: 'peridot', metal: 'steel', stripe: null } });
+    d.wires.push({ from: 3, to: 7 });
+    return d;
+  },
+  /**
+   * Chapter 4: Teiknarinn, Hannes's drawing robot – the drawing cart (its wheels in its middle) with Heili on its front,
+   * the battery box on its back and a Pennaarmur in its pen well, both wired: the pen draws right between the wheels, so
+   * a square program draws a square.
+   */
+  drawer: () => {
+    const paint = { main: 'aquamarine', metal: 'steel', stripe: { pattern: 'racing', color: 'citrine' } };
+    return {
+      id: 'lesson-drawer', v: 1, name: '',
+      parts: [
+        { n: 1, part: 'chassis-draw', paint },
+        { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint },
+        { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0, paint: { main: 'citrine', metal: 'steel', stripe: null } },
+        { n: 4, part: 'pen-arm', on: [1, 'pen'], turn: 0, paint: { main: 'peridot', metal: 'steel', stripe: null } },
+      ],
+      wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }],
+    };
+  },
+  /**
+   * Chapter 4: Teiknarinn with a second, pink Pennaarmur on its front: one program, two lines – the middle pen draws the
+   * path, the front one swings round every turn.
+   */
+  twoPens: () => {
+    const d = EXAMPLES.drawer();
+    d.id = 'lesson-two-pens';
+    d.parts.push({ n: 5, part: 'pen-arm', on: [1, 'front'], turn: 0, paint: { main: 'rose-quartz', metal: 'steel', stripe: null } });
+    d.wires.push({ from: 3, to: 5 });
+    return d;
+  },
+  /** Chapter 10: Hannes's forklift – his robot with the Lyftigaffall on its arm's end in the claw's place (it needs no wire). */
+  forklift: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-forklift';
+    d.parts[5] = { n: 6, part: 'lifter-fork', on: [5, 'end'], turn: 1 };
+    d.wires = d.wires.filter(w => w.to !== 6);
+    return d;
+  },
+  /** Chapter 5: Hannes's crane – his robot with a Gripur in the claw's place, turned to close across a crate. */
+  crane: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-crane';
+    Object.assign(d.parts[5], { part: 'gripper', turn: 1 });
+    return d;
+  },
+  /** Chapter 5: the same crane on a long arm – a crate held far out tips it over onto its nose. */
+  craneLong: () => {
+    const d = EXAMPLES.crane();
+    d.id = 'lesson-crane-long';
+    d.parts[4].part = 'arm-long';
+    return d;
+  },
+  /**
+   * Chapter 5: Kraninn, Hannes's crane robot – the forklift in topaz and onyx, with a Lóð on Heili's back to weigh
+   * against the load (it scoops a crate, carries it and stacks it on another: tools/test/lessons.test.mjs).
+   */
+  kraninn: () => {
+    const d = EXAMPLES.forklift();
+    d.id = 'lesson-kraninn';
+    const topaz = { main: 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } };
+    for (const p of d.parts) if ([1, 2, 5].includes(p.n)) p.paint = topaz;
+    d.parts.push({ n: 7, part: 'ballast', on: [2, 'back'], turn: 0 });
+    return d;
+  },
   /** S2: the starter without its claw, its arm on the servo's top ring – it pokes straight out and only twists round itself. */
   diskArm: () => fromStarter('disk-arm', d => {
     d.parts = d.parts.filter(p => p.n !== 6);
@@ -165,9 +319,11 @@ function noseOf(built) {
 
 /**
  * Where a lesson's toys go in the hall: for each entry of the stage's `toys` – { kind, at: 'tool', height, ahead }
- * (where the robot's tool comes down to `height`, `ahead` units further forward), { kind, at: 'front', ahead } (`ahead`
- * units in front of the middle of the robot's nose, on the floor) or { kind, at: [x, z] } (a spot in the hall) – the
- * hall toy it moves (the last of that kind in `layout`, then the one before …) and its place.
+ * (where the robot's tool comes down to `height`, `ahead` units further forward), { kind, at: 'front', ahead, side }
+ * (`ahead` units in front of the middle of the robot's nose, on the floor – and `side` units to its left: in line with
+ * a fork on its arm) or { kind, at: [x, z] } (a spot in the hall); `up`: that many units over the floor (a crate on
+ * other crates: the game stacks them for him) – the hall toy it moves (the last of that kind in `layout`, then the one
+ * before …) and its place.
  * spawn = where the robot starts ({ pos, yaw }). An entry that can't be placed (no tool) is left out.
  * Returns [{ i, pos: [x, y, z], yaw }].
  * @param {LessonToy[]} toys
@@ -185,21 +341,21 @@ export function stageToys(toys, built, spawn, layout, standing) {
     if (want.at === 'tool' || want.at === 'front') {
       const spot = want.at === 'tool' ? toolSpot(built, want.height ?? 2) : noseOf(built);
       if (!spot) continue;
-      const p = new Vector3(spot.x, 0, spot.z + (want.ahead ?? 0)).applyMatrix4(turn);
+      const p = new Vector3(spot.x + (want.side ?? 0), 0, spot.z + (want.ahead ?? 0)).applyMatrix4(turn);
       x = spawn.pos[0] + p.x; z = spawn.pos[2] + p.z;
     } else [x, z] = want.at;
     used.add(i);
-    out.push({ i, pos: [x, standing(layout[i]), z], yaw: spawn.yaw });
+    out.push({ i, pos: [x, standing(layout[i]) + (want.up ?? 0), z], yaw: spawn.yaw });
   }
   return out;
 }
 
 /**
  * The stopwatch's course for a visit whose lesson asks for a paced line (`watch.finish`: the seconds it may take and the
- * try's pick): robot `built` is test-driven once (src/sim/measure.js trialRun) and the line laid where it needs that
- * many seconds from `start` ({ pos, yaw }: where it really starts, along the course). Returns the course with its
- * line there (courseAt in src/scenes/hall.js) and the seconds it was laid for, or null: no paced line asked for, or
- * none fits (the hall's own line).
+ * try's pick): robot `built` is test-driven on the speed switch's hare and on its snail (src/sim/measure.js trialRun)
+ * and the line laid where it needs that many seconds from `start` ({ pos, yaw }: where it really starts, along the
+ * course). Returns the course with its line there (courseAt in src/scenes/hall.js), the seconds it was laid for and
+ * whether the try is driven on the snail (slow), or null: no paced line asked for, or none fits (the hall's own line).
  * @param {LessonWatch | null} watch
  * @param {Built} built
  * @param {{ pos: number[], yaw: number }} start
@@ -208,6 +364,7 @@ export async function pacedCourse(watch, built, start) {
   if (!watch?.finish) return null;
   const { near, far } = LAYOUT.finish, way = Math.cos(start.yaw);   // (the course runs along z: way = +1 or −1)
   const front = start.pos[2] + way * frontOf(built).ahead;
-  const line = paceLine(await trialRun(built), watch.finish.seconds, watch.finish.pick, { near, room: (far - front) / way });
-  return line && { ...courseAt(front + way * line.ahead), seconds: line.seconds };
+  const runs = { fast: await trialRun(built, 1), slow: await trialRun(built, SLOW) };
+  const line = paceLine(runs, watch.finish.seconds, watch.finish.pick, { near, room: (far - front) / way });
+  return line && { ...courseAt(front + way * line.ahead), seconds: line.seconds, slow: line.slow };
 }

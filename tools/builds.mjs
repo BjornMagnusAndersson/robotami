@@ -2,7 +2,7 @@
    the way the player might build them: used by the drive and tool tests (tools/test/wheels.test.mjs,
    tools/test/tools.test.mjs) and the contact sheet (`npm run parts -- builds`). A fresh copy every call. */
 import { READY } from '../src/parts/ready.js';
-import { starterRobot } from '../src/parts/starter.js';
+import { starterRobot, cartRobot } from '../src/parts/starter.js';
 import { lend } from '../src/workshop/edit.js';
 
 /** A brain on `on` and a battery box on `power` of part 1, the battery wired to every part numbered in `wired`. */
@@ -29,14 +29,7 @@ export const BUILDS = {
    * A cart (lesson 63's): a build plate on four Frjáls hjól with a brain on top – no motor, no battery, no wire. Pushed,
    * towed or let go on a slope it rolls.
    */
-  freeCart: () => ({
-    id: 'free-cart', v: 1, name: '', wires: [],
-    parts: [
-      { n: 1, part: 'chassis-plate', paint: { main: 'peridot', metal: 'steel', stripe: { pattern: 'chevron', color: 'pearl' } } },
-      ...['left', 'right', 'left-front', 'right-front'].map((on, i) => ({ n: i + 2, part: 'mover-wheel-free', on: [1, on], turn: 0 })),
-      { n: 6, part: 'brain', on: [1, 'top'], turn: 0 },
-    ],
-  }),
+  freeCart: () => ({ ...cartRobot(), id: 'free-cart' }),
   /** The ready 4-wheeler with a brain and a battery box: the battery on its back, wired to the car. */
   car4: () => ({
     id: 'car4', v: 1, name: '',
@@ -306,6 +299,12 @@ export const BUILDS = {
     const robot = starterRobot();
     return { ...robot, id: 'armour-car', parts: [...robot.parts, { n: 7, part: 'armour-wedge', on: [1, 'front'], turn: 0 }] };
   },
+  /** The starter robot with a Kastari on its head (chapter 6's throwing arm): it throws over its own nose. */
+  throwerCar: () => withThrowers('thrower-car', [[2, 'top', 0]]),
+  /** Two Kastarar, one on each side of the car (on spacers, clear of its wheels): one press, two balls. */
+  twinThrower: () => withThrowers('twin-thrower', [[1, 'left', 0], [1, 'right', 0]]),
+  /** A Kastari turned round on the head: it throws backwards, over the battery box (weird is allowed). */
+  backThrower: () => withThrowers('back-thrower', [[2, 'top', 2]]),
   /** The special robot of 24 December (src/parts/ready.js): tentacles, shoulder spikes, square feet, riveted plates. */
   octopus: () => READY.octopus(),
   /** The ready 3-wheeler with a scoop on its front for pushing the ball about. */
@@ -316,7 +315,50 @@ export const BUILDS = {
       { n: 2, part: 'scoop', on: [1, 'front'], turn: 0 },
     ], { brain: 'top', power: 'back', wired: [1] }),
   }),
+  /**
+   * The crane fork on the starter's arm (chapter 5's reward): the claw swapped for the Lyftigaffall, turned a quarter as
+   * the claw is, so its hinge lies across the robot and it hangs level. It takes no power: the claw's wire goes.
+   */
+  forkArm: () => forkOn(starterRobot(), 'fork-arm', [5, 'end'], 1),
+  /** The starter robot with a Pennaarmur (chapter 4's pen arm) on the car's front, wired to the battery box: it draws where it drives. */
+  penCar: () => withPen('pen-car', [1, 'front'], 0),
+  /** The starter robot with a Pennaarmur on the car's left side, turned a quarter so its pen hangs down. */
+  sidePen: () => withPen('side-pen', [1, 'left'], 1),
+  /** The drawing cart (chapter 4's) as he might build it: Heili on its front, the battery box on its back and a Pennaarmur in its pen well, both wired. */
+  drawCart: () => ({
+    id: 'draw-cart', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-draw' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 }, { n: 4, part: 'pen-arm', on: [1, 'pen'], turn: 0 },
+    ],
+    wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }],
+  }),
 };
+
+/**
+ * The starter robot with a Pennaarmur on socket `on` ([part n, socket id]) turned `turn`, wired to the battery box, as robot `id`.
+ * @param {string} id
+ * @param {[number, string]} on
+ * @param {number} turn
+ */
+export function withPen(id, on, turn) {
+  const robot = starterRobot(), n = robot.parts.length + 1;
+  return { ...robot, id, parts: [...robot.parts, { n, part: 'pen-arm', on, turn }], wires: [...robot.wires, { from: 3, to: n }] };
+}
+
+/**
+ * Robot `robot` (saved data) with a Lyftigaffall on socket `on` ([part n, socket id]) turned `turn`, as robot `id`: one on
+ * the arm's end takes the claw's place (and the claw's wire goes with it); anywhere else it is one part more.
+ */
+export function forkOn(robot, id, on, turn) {
+  const claw = robot.parts.find(p => p.part === 'claw' && p.on[0] === on[0] && p.on[1] === on[1]);
+  const n = claw?.n ?? Math.max(...robot.parts.map(p => p.n)) + 1, fork = { n, part: 'lifter-fork', on, turn };
+  return {
+    ...robot, id,
+    parts: claw ? robot.parts.map(p => (p === claw ? fork : p)) : [...robot.parts, fork],
+    wires: robot.wires.filter(w => w.to !== claw?.n),
+  };
+}
 
 /**
  * The ready 3-wheeler with a brain, two Stórhjól on its sides and two Hjól on its top front corners too (2 + 1 + 1 +
@@ -332,6 +374,21 @@ const sixBolts = (id, sources, wires) => ({
   ],
   wires: wires.map(([source, to]) => ({ from: 5 + source, to })),
 });
+
+/**
+ * The starter robot with Kastarar (throwing arms) on it: spots = [[part n it goes on, socket, turn]], each wired to the
+ * battery box.
+ * @param {string} id
+ * @param {[number, string, number][]} spots
+ */
+function withThrowers(id, spots) {
+  const robot = starterRobot(), n = robot.parts.length;
+  return {
+    ...robot, id,
+    parts: [...robot.parts, ...spots.map(([on, socket, turn], i) => ({ n: n + 1 + i, part: 'thrower', on: [on, socket], turn }))],
+    wires: [...robot.wires, ...spots.map((_, i) => ({ from: 3, to: n + 1 + i }))],
+  };
+}
 
 /** The starter robot's shape with another power source in the battery box's place. */
 const starterOn = (id, source) => ({
@@ -376,6 +433,9 @@ const LOOP = [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'right', amount: '
  * A lab row of n blocks as a child might lay it out (src/logic/program.js): forward, a right turn, forward, a right turn,
  * a cheer, again and again – the robot goes round a square near its start and stays on the grid however long it is.
  */
+/** The square with a loop (chapter 4's first program): Aftur 4 × [⬆ 2, ↻] – 2 squares a side. */
+export const squareRow = () => [{ b: 'repeat', times: 4, body: [{ b: 'forward', squares: 2 }, { b: 'turn', dir: 'right', amount: 'quarter' }] }];
+
 export const sampleRow = n => Array.from({ length: n }, (_, i) => ({ ...LOOP[i % LOOP.length] }));
 
 const F = squares => ({ b: 'forward', squares }), L = { b: 'turn', dir: 'left', amount: 'quarter' };

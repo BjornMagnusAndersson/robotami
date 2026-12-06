@@ -39,6 +39,29 @@
                                     the ramp hill to the left wall, a let-go
                                     line across it (its picture
                                     src/scenes/measure.js)
+     the braking straight's middle  the shade (Skugginn, only in the solar
+                                    cell's lesson: src/sim/shade.js): a dark
+                                    sail on four posts; no light under it
+                                    (its picture src/scenes/shade.js)
+     back, beside the ramp hill     the throwing corner (the Kastari's,
+                                    src/sim/throw.js; its picture
+                                    src/scenes/range.js): the ball rack, a
+                                    bin either side of the crate by the back
+                                    wall, and target rings on the floor –
+                                    behind the lane's end, straight ahead of
+                                    the pad and in the taped loop
+     the ramp hill's back slope     the rolling marks (Hæðarmerki, only while
+                                    they are out: src/sim/roll.js, their
+                                    picture src/scenes/hill.js): three glowing
+                                    marks up the slope and the sand run-out
+                                    behind its foot, to the back wall
+     behind the pad, left of the garden  the seesaw (Vegasalt): a wide plank on a
+                                    stand, its low end towards the garden, the
+                                    high end towards the corner (physics: a toy
+                                    on a hinge; picture hall-toys.js; its stand
+                                    src/scenes/playground.js), a rubber mat
+                                    where its high end comes down
+     back left corner               an ice strip: slide and spin
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -56,8 +79,12 @@ import {
 import { roundBox, ball, merged } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { createToyLooks, createGoal, createGeysirPad } from './hall-toys.js';
+import { createBurst } from '../gfx/burst.js';
 import { createOverload } from '../gfx/overload.js';
 import { createGardenLooks } from './garden.js';
+import { createRangeLooks } from './range.js';
+import { createPlaygroundLooks } from './playground.js';
+import { createInk } from '../gfx/ink.js';
 import { createGarden } from '../sim/garden.js';
 import { gem, metal, glow, glass } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
@@ -80,23 +107,35 @@ const LANE = { x: 3.5, half: 3.5, from: 5, to: -10.5 };   // the bowling lane: m
 const PINS = { head: [LANE.x, -3], gap: 1.9, rows: 4, height: 3 };   // ten pins in a triangle; gap = from pin to pin
 const GOAL = { x: -10, line: -21, half: 4, height: 4, depth: 3.5, bar: 0.4 };   // the goal's mouth on z = line, the net behind it
 const BALL = [GOAL.x, -17.5];                        // the ball's spot, in front of the goal
+const BOWL = [LANE.x, LANE.from + 3.5];              // the heavy bowling ball's spot (once he has it): beside the pad's front, at the lane's mouth (clear of the braking straight)
 const GEYSIR = { centre: [-22, -6], r: 2.2 };        // the Geysir pad by the left wall
 const DOMINOES = { centre: [12.5, 19.5], r: 4.5, from: -Math.PI / 2, to: Math.PI, count: 14 };   // a hook: ¾ of a circle
 const CRATES = [                                   // crates: [x, y, z, gem colour], 2 units each way; the first four are a tower
   [-12, 1, 12, 'ruby'], [-12, 3, 12, 'sapphire'], [-12, 5, 12, 'citrine'], [-12, 7, 12, 'emerald'],
-  [-21, 1, 18, 'turquoise'], [2, 1, -20, 'amethyst'],
+  [-23.6, 1, 23.6, 'turquoise'], [2, 1, -20, 'amethyst'],
 ];
 const RAINBOW = ['ruby', 'topaz', 'citrine', 'peridot', 'emerald', 'turquoise', 'aquamarine', 'sapphire', 'amethyst', 'rose-quartz'];
 // how each kind of toy behaves (see addLoose in src/sim/world.js): light, so even a small robot knocks them about
 const TOY = {
-  // a pin is a slim post with a round belly, standing on the post's narrow base: it topples (rather than slides) when hit low.
+  // a pin is a slim post with a round belly, standing on the post's narrow base (its rim a little rounded, so a pin that
+  // rocks back onto its base settles instead of rolling round on the rim): the post grips the floor, so a hit pin topples
+  // rather than slides; its smooth belly slips off the ball and the other pins, so a knocked pin falls on into the next
+  // ones instead of wedging between them; a little bounce, so they scatter (the numbers: tools/test/bowling.test.mjs). It
+  // settles (src/sim/toys.js): lying on its side it rolls out soon, and pins rocking against each other are put to rest.
   // grab: where a claw may hold a toy (src/sim/grab.js) – a pin anywhere along its line from the belly to the neck, a
   // crate up to half a unit from its middle (tall jaws round its top half hold it), the others by their middle
-  pin: { shape: [{ type: 'cylinder', r: 0.3, h: PINS.height }, { type: 'ball', r: 0.52, at: [0, -0.5, 0] }], mass: 0.4, friction: 0.9, damping: 1.5,
-    grab: { line: [[0, -0.9, 0], [0, 1.2, 0]] } },
+  pin: { shape: [{ type: 'cylinder', r: 0.3, h: PINS.height, round: 0.05 }, { type: 'ball', r: 0.52, at: [0, -0.5, 0], grip: 0.4 }],
+    mass: 0.4, friction: 0.9, bounce: 0.4, damping: 1, settles: true, grab: { line: [[0, -0.9, 0], [0, 1.2, 0]] } },
   domino: { shape: { type: 'box', size: [1.6, 2.8, 0.45] }, mass: 0.3, friction: 0.5 },   // thin along its row (local z)
   crate: { shape: { type: 'box', size: [2, 2, 2] }, mass: 0.8, friction: 0.6, grab: { round: 0.5 } },
-  ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },
+  ball: { shape: { type: 'ball', r: 1.4 }, mass: 0.5, friction: 0.7, bounce: 0.55, damping: 0.6 },   // the beach ball: light and bouncy
+  // the heavy bowling ball (chapter 1's prize, src/learn/lessons/keiluhollin.js): as heavy as seven or eight pins, and
+  // polished (slick: it rolls on off a pin it hits instead of pressing it into the floor), so it ploughs on through
+  // them. A prize is in the hall only once he has won it, or while a lesson sets it out (src/sim/toys.js)
+  heavyBall: { shape: { type: 'ball', r: 1.1 }, mass: 3, friction: 0.1, slick: true, bounce: 0.1, damping: 0.3, prize: true },
+  // a throwing ball (the Kastari's, src/sim/throw.js): small, a little heavier than a pin is for its size, bouncy; fast =
+  // it is never lost through a thin thing when it flies (the physics looks between its steps)
+  throwBall: { shape: { type: 'ball', r: 0.4 }, mass: 0.25, friction: 0.6, bounce: 0.45, damping: 0.3, fast: true },
 };
 // the garden behind the pad: a bed of grass (centre, half its size) with flowers in it ([x, z] from the bed's middle);
 // the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
@@ -125,6 +164,51 @@ const SCALE = { at: [-19, 13], size: [7, 6], high: 0.25, dial: [-15, 9.6] };
 // speed there even on Mars – leaving room for the longest slide (Mars, about 10 units) before the wall. It crosses the
 // tilt table's place: the table is never out with it
 const BRAKE = { start: [6, 3], line: { x: -8, z: [0, 6] } };
+// the shade (Skugginn, only in the solar cell's lesson: src/sim/shade.js): a dark sail on four posts over the braking
+// straight – its lesson's robot starts where the braking lesson's does and drives through it towards the left wall. The
+// floor under the sail (x from … to, z from … to) has no light; the posts stand just outside it, `high` tall, so a robot
+// driving through the middle passes between them. 10 units long: the solar car crawls through it in about 3 s, and
+// has 10 units to stop past it before the wall. Like the let-go line, it shares its place with the tilt table, never
+// out with it
+const SHADE = { x: [-15, -5], z: [-1, 7], post: 0.6, high: 6 };
+// the throwing corner (src/sim/throw.js): the ball rack by the ramp hill's side at the back of the hall, a little past
+// the lane's end (knocked pins roll out before it) – a trough on a cabinet (its middle line x, from z … to z: the low
+// front end towards the hall's middle, the high end at the back), how wide, its floor's height at the front, how steeply it rises to the back (radians), how
+// high its rails stand over its floor, and the balls in it (they roll down to the front); two bins (their middles [x, z])
+// against the back wall, either side of the crate there, how wide (from the middle to the outside of the wall), high and
+// thick their walls are; the rings on the floor ([x, z, radius]): behind the lane's end, where a throw from beside the
+// rack lands, straight ahead of the start pad, where his very first throw lands (the ring lights at once), and further
+// in the taped loop. Nothing of it stands in a lane, a ramp's way down or a lesson's place (the rings are only light on
+// the floor)
+const RACK = { x: 7.9, z: [-12.6, -18.2], width: 1.4, floor: 1.2, slope: 0.08, rail: 0.5, balls: 6 };
+const BINS = [[-0.5, -22.6], [6.8, -22.6]];
+const BIN = { r: 1.5, h: 1.4, wall: 0.2 };
+const RINGS = [[3.5, -16, 2.6], [-1, -4.4, 2.2], [-11, -10, 2.6]];
+// where the throwing lessons start (chapter 6, src/learn/lessons/kastvelin.js): in line with the ring in the taped loop,
+// facing it, a little more than one throw away – the first throw comes down short of it; clear of the crate tower
+const AIMING = [-11, 8];
+// the rolling marks (src/sim/roll.js): three marks up the ramp hill's back slope (z, low to high), a robot set on one
+// lies along the slope facing down it, `lift` over it; the sand behind the slope's foot (to the back wall, the hill's
+// width) slows what rolls on it by `slow` units/s each second – a free cart from the three marks comes to a stop 3, 5
+// and 6 units past the foot (1, 2 and 3 squares), and a long robot still stops before the wall. The back slope is
+// the roll's way: the front one runs into the domino hook; nothing of the throwing corner stands on it
+const ROLL = { marks: [-15, -12, -9], lift: 0.1, slow: 25, end: -24.5 };
+// the seesaw (Vegasalt): a wide plank (the starter is 6 across: room to drive on a little crooked) on a stand behind the pad, left of the garden, along the
+// front wall – its middle [x, z], how long, wide and thick, how high its middle turns on the stand, how far its ends
+// taper to a thin edge (toe: a robot's caster slides up onto the low end instead of bumping into it), how heavy, the
+// seats along each half (one a unit; seat 1 nearest the middle) – and a weight under its low end (towards the garden,
+// +X): with nobody on it that end always comes back down, so he can always drive on from the garden side; past the
+// middle the robot outweighs it and the plank tips. The high end looks at the corner, with room to roll off
+const SEESAW = { at: [-14, 20], length: 8, width: 9, thick: 0.3, high: 0.65, toe: 2, mass: 2, seats: 4, weight: 1.5 };
+// the floor strips, 0.06 high (a wheel rolls straight on): ice in the back left corner (a robot driving in slides and
+// spins), and a rubber mat where the seesaw's high end comes down (a robot rolling off it grips) – x and z from … to, and
+// its grip, what it multiplies a tyre's grip by: ice slippery but still drivable (a robot let go slides about three
+// times as far), rubber grippier than the floor. Clear of the goal's side, the scale's place and the corner's crate
+const STRIPS = [
+  { kind: 'ice', x: [-24.6, -15.4], z: [-24.6, -18.6], grip: 0.15 },
+  { kind: 'rubber', x: [-24.6, -18.6], z: [16.2, 22.2], grip: 1.5 },
+];
+const STRIP_HIGH = 0.06;
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -171,7 +255,89 @@ function rampShapes(ramp) {
   });
 }
 
-/** Every fixed physics shape of the hall: floor, hall walls, low walls, the ramp hill, the jump ramp and the goal. */
+/** How high the ball rack's trough floor is at z (it rises from its front end to the back). */
+const rackFloor = z => RACK.floor + (RACK.z[0] - z) * Math.tan(RACK.slope);
+
+/**
+ * The ball rack's fixed shapes: the cabinet, the sloped trough floor on it, a rail along each side, a stop at each end.
+ */
+function rackShapes() {
+  const { x, z: [front, back], width, floor, slope, rail } = RACK, len = front - back, mid = (front + back) / 2, along = len / Math.cos(slope);
+  const y = rackFloor(mid);
+  return [
+    box([width, floor - 0.2, len], [x, (floor - 0.2) / 2, mid]),
+    box([width, 0.2, along], [x, y - 0.1, mid], [slope, 0, 0]),
+    ...[-1, 1].map(s => box([0.2, rail + 0.2, along], [x + s * (width - 0.2) / 2, y + rail / 2 - 0.1, mid], [slope, 0, 0])),
+    ...[[front - 0.1, floor], [back + 0.1, rackFloor(back)]].map(([z, h]) => box([width, rail + 0.4, 0.2], [x, h + rail / 2 - 0.2, z])),
+  ];
+}
+
+/** A bin's fixed shapes: eight walls round its middle [x, z] (an octagon; the hall's floor is its floor). */
+function binShapes([bx, bz]) {
+  const { r, h, wall } = BIN, side = 2 * r * Math.tan(Math.PI / 8) + wall / 2;
+  return Array.from({ length: 8 }, (_, k) => {
+    const a = k * Math.PI / 4;
+    return box([side, h, wall], [bx + Math.sin(a) * (r - wall / 2), h / 2, bz + Math.cos(a) * (r - wall / 2)], [0, a, 0]);
+  });
+}
+
+/**
+ * The throwing balls lying in the rack's trough, one touching the next up the slope from the front stop: each one's
+ * middle stands its radius out from the trough's floor (along the floor's way up, tipped by the slope).
+ */
+function rackBalls() {
+  const { r } = TOY.throwBall.shape, { slope } = RACK, z0 = RACK.z[0] - 0.2 - r;
+  return Array.from({ length: RACK.balls }, (_, i) => {
+    const z = z0 - i * 2 * r * Math.cos(slope), touch = z - r * Math.sin(slope);
+    return toy('throwBall', [RACK.x, rackFloor(touch) + r * Math.cos(slope), z], 0, RAINBOW[(i * 3) % RAINBOW.length]);
+  });
+}
+
+/**
+ * How far the seesaw's plank is tipped when it rests on its low end (radians round the z axis; negative: the +X end
+ * down): the low end's bottom corner (half a length out, half a thickness under its middle) touches the floor.
+ */
+function seesawTilt() {
+  const { length: l, thick: t, high } = SEESAW;
+  return Math.atan2(t, l) - Math.asin(high / Math.hypot(l / 2, t / 2));
+}
+
+/** A point [x, y, z] of the level plank (from its middle), turned by the plank's resting tilt. */
+function tipped([x, y, z]) {
+  const a = seesawTilt();
+  return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
+}
+
+/**
+ * The seesaw's plank as a toy on a hinge (src/sim/world.js addLoose): its shape is a slab whose top is shorter than its
+ * bottom (the ends taper to a thin edge), drawn in the pose it rests in – tipped onto its low end – so putting it back
+ * in its place (yaw 0) puts it back resting; it turns round the z axis through its middle, and the weight hangs under
+ * its low end. `plank` tells the picture its size (src/scenes/hall-toys.js).
+ */
+function seesaw() {
+  const { at: [x, z], length: l, width: w, thick: t, toe, high, mass, weight } = SEESAW;
+  const corners = [[l / 2, -t / 2], [l / 2 - toe, t / 2]];
+  const points = corners.flatMap(([cx, cy]) => [-1, 1].flatMap(sx => [-1, 1].map(sz => tipped([sx * cx, cy, sz * w / 2]))));
+  return {
+    kind: 'seesaw', shape: { type: 'hull', points }, pos: [x, high, z], yaw: 0, paint: 'sapphire', mass, friction: 0.9, damping: 0.4,
+    hinge: { axis: [0, 0, 1], weight, at: tipped([l / 2 - 1, -t / 2, 0]) },
+    plank: { length: l, width: w, thick: t, toe, tilt: seesawTilt(), seats: SEESAW.seats },
+  };
+}
+
+/**
+ * The seesaw's stand, as a fixed shape (its picture: src/scenes/playground.js): a block under the plank's middle, a
+ * little lower than the plank's underside even when it is fully tipped (a robot under the plank bumps it).
+ */
+function seesawStand() {
+  const { at: [x, z], width, thick, high } = SEESAW, h = high - thick / 2 - 0.1;
+  return box([0.7, h, width - 0.8], [x, h / 2, z]);
+}
+
+/** The floor strips as fixed shapes, each with its own grip: a slab STRIP_HIGH over the floor (and as deep under it). */
+const stripShapes = () => STRIPS.map(({ x, z, grip }) => ({ ...box([x[1] - x[0], 2 * STRIP_HIGH, z[1] - z[0]], [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2]), grip }));
+
+/** Every fixed physics shape of the hall: floor, hall walls, low walls, the ramp hill, the jump ramp, the goal, the ball rack and the bins, the seesaw's stand and the floor strips. */
 function staticShapes() {
   const R = ROOM.half, H = HALF + WALL.t / 2, L = 2 * HALF + 2 * WALL.t;
   return [
@@ -181,7 +347,7 @@ function staticShapes() {
     box([L, WALL.h, WALL.t], [0, WALL.h / 2, -H]), box([L, WALL.h, WALL.t], [0, WALL.h / 2, H]),
     box([WALL.t, WALL.h, L], [-H, WALL.h / 2, 0]), box([WALL.t, WALL.h, L], [H, WALL.h / 2, 0]),
     ...rampShapes(RAMP), ...rampShapes(KICKER),
-    ...goalShapes(),
+    ...goalShapes(), ...rackShapes(), ...BINS.flatMap(binShapes), seesawStand(), ...stripShapes(),
   ];
 }
 
@@ -220,6 +386,24 @@ export function courseAt(z) {
   };
 }
 
+/**
+ * The shade's corner posts: [x, z] each, half a post outside the dark floor's corners (a robot driving through the
+ * middle passes between them).
+ * @returns {[number, number][]}
+ */
+const shadePosts = () => SHADE.x.flatMap(x => SHADE.z.map(z => /** @type {[number, number]} */ ([
+  x + Math.sign(x - (SHADE.x[0] + SHADE.x[1]) / 2) * SHADE.post, z + Math.sign(z - (SHADE.z[0] + SHADE.z[1]) / 2) * SHADE.post])));
+
+/** The rolling marks' layout (see ROLL): where the marks stand on the hill's back slope, the foot and the sand behind it. */
+function rollLayout() {
+  const [[top, high], [foot, low]] = [RAMP.profile[2], RAMP.profile[3]], rise = (high - low) / (top - foot);   // (the back slope: z and height at its top and its foot)
+  return {
+    x: RAMP.x, yaw: Math.PI, pitch: Math.atan(rise), lift: ROLL.lift, foot, slow: ROLL.slow,
+    marks: ROLL.marks.map(z => ({ z, y: low + (z - foot) * rise })),
+    sand: { x: [RAMP.x - RAMP.width / 2, RAMP.x + RAMP.width / 2], z: [foot, ROLL.end] },
+  };
+}
+
 /** The hall's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
   statics: staticShapes(),
@@ -229,6 +413,9 @@ export const LAYOUT = {
   toys: [
     ...pins(), ...dominoes(), ...CRATES.map(([x, y, z, paint]) => toy('crate', [x, y, z], 0, paint)),
     toy('ball', [BALL[0], TOY.ball.shape.r, BALL[1]]),
+    toy('heavyBall', [BOWL[0], TOY.heavyBall.shape.r, BOWL[1]]),   // (new toys go after the ones before, so those keep their places)
+    ...rackBalls(),
+    seesaw(),
   ],
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
@@ -260,10 +447,39 @@ export const LAYOUT = {
   // the braking straight: where its lesson's robot starts (beside the ramp hill, looking along it to the left wall) and the
   // let-go line across it (src/sim/brake.js)
   brake: { start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, line: BRAKE.line },
+  // the shade (src/sim/shade.js): where its lesson's robot starts (the braking straight's start), the dark floor under
+  // the sail (x and z from … to), its four posts ([x, z]), their height and their physics boxes (there only while the
+  // shade is out: src/scenes/testdrive.js)
+  shade: {
+    start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, x: SHADE.x, z: SHADE.z, posts: shadePosts(), high: SHADE.high,
+    statics: shadePosts().map(([x, z]) => box([SHADE.post, SHADE.high, SHADE.post], [x, SHADE.high / 2, z])),
+  },
   // the flat top of the ramp hill ([x, z] corners) and how high it is; the start pad (middle [x, z], half its width):
   // where the hall sees a robot up on the hill, or a crate pushed onto the pad (src/sim/feats.js)
   hill: { min: [RAMP.x - RAMP.width / 2, RAMP.profile[2][0]], max: [RAMP.x + RAMP.width / 2, RAMP.profile[1][0]], height: RAMP.profile[1][1] },
   pad: PAD,
+  // the rolling marks (src/sim/roll.js): the hill's middle line x, the way a robot set on a mark faces (down the back
+  // slope) and how far it is tipped (the slope's angle), the marks (z, and the slope's height there), how far over the
+  // slope a robot is set, the slope's foot (where the tape starts), the sand (x and z from … to) and how fast it slows
+  roll: rollLayout(),
+  // the throwing corner (src/sim/throw.js; its picture src/scenes/range.js): the ball rack – where a ball comes home (over
+  // its high end, it rolls down behind the others), its floor space (x and z from … to), its shape (RACK) – the floor
+  // rings and the bins, and where a throwing lesson's robot starts (AIMING)
+  throwing: {
+    rack: {
+      ...RACK, home: [RACK.x, rackFloor(RACK.z[1]) + 1.4, RACK.z[1] + 0.6],
+      min: [RACK.x - RACK.width / 2 - 0.5, RACK.z[1] - 0.5], max: [RACK.x + RACK.width / 2 + 0.5, RACK.z[0] + 0.5],
+    },
+    rings: RINGS.map(([x, z, r]) => ({ at: [x, z], r })),
+    bins: BINS.map(at => ({ at, ...BIN })),
+    start: { pos: [AIMING[0], 0, AIMING[1]], yaw: Math.PI },
+  },
+  // the playground: the seesaw (its stand's middle [x, z], its size and how high it turns; where a robot drives on from
+  // the garden side, facing the plank's low end) and the floor strips ({ kind, x, z, grip } each, how high they are)
+  playground: {
+    seesaw: { ...SEESAW, start: { pos: [SEESAW.at[0] + SEESAW.length / 2 + 5, 0, SEESAW.at[1]], yaw: -Math.PI / 2 } },
+    strips: STRIPS, high: STRIP_HIGH,
+  },
 };
 
 
@@ -512,13 +728,16 @@ function hallRoom() {
 
 /**
  * Build the test hall (in turn, see gfx/line.js). Needs the started renderer (to capture the hall into the environment map).
- * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, garden, lawn, lawnLooks, toyLooks, fx, hidden, relight }:
+ * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, garden, lawn, lawnLooks, toyLooks, fx, ink, hidden, relight }:
  * lawn = the garden's grass and flowers as they are now (src/sim/garden.js; LAYOUT.garden is where the garden lies), lawnLooks
  * their picture (garden.js); statics, spawn, toys, goal
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
  * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption,
  * fx.sparks(point) and fx.puff(point) the sparks and smoke of a tripped fuse, fx.fizz(point) and fx.glow(i, point, level)
- * a part running hot (src/gfx/overload.js); hidden = things hidden now that show later (made ready ahead: main.js);
+ * a part running hot (src/gfx/overload.js), fx.prize() the sparkles where a prize he has won lands, fx.hit(kind, i) a
+ * thrown ball's hit on a floor ring or a bin (it flashes and sparkles: src/scenes/range.js), fx.trail the last throws'
+ * trail of dots (src/scenes/range.js); ink = what pen arms draw on the floor (src/gfx/ink.js: it stays until "start
+ * again"); hidden = things hidden now that show later (made ready ahead: main.js);
  * relight(renderer) captures the hall again (after the graphics were lost).
  */
 export async function createHall(renderer) {
@@ -554,13 +773,23 @@ export async function createHall(renderer) {
   const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR), overload = createOverload();
   // the garden: what it does (the test drive steps it) and its picture; it stays as he left it while he is away
   const lawn = createGarden(LAYOUT.garden), lawnLooks = createGardenLooks(lawn, LAYOUT.garden);
-  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group);
+  // gold and white sparkles where a prize he has won lands (the heavy bowling ball at the lane's mouth)
+  const prize = createBurst({
+    at: new Vector3(BOWL[0], 0.4, BOWL[1]), count: 90, life: 1.6, stagger: 0.25, speed: 9, spread: 0.85, drag: 1.2, gravity: 6,
+    size: [0.7, 0.15], colours: [0xffc247, 0xf4fbff], glow: true,
+  });
+  const range = createRangeLooks(LAYOUT.throwing);   // the ball rack, the bins and the floor rings
+  const ink = createInk();
+  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group, prize.sprite, range.group, createPlaygroundLooks(LAYOUT.playground), ink.mesh);
 
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, fx: { goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow },
-    hidden: [overload.group],
+    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, ink, fx: {
+      goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow, prize: prize.fire,
+      hit: range.hit, trail: range.trail,
+    },
+    hidden: [overload.group, ...range.trail.meshes, ink.mesh],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
     // never come between it and the robot. On a phone (a small picture) he may back away further, out over the walkway
@@ -572,8 +801,8 @@ export async function createHall(renderer) {
     },
     /**
      * Every frame (dt = seconds since the last one; calm = reduced motion): the goal's flash and sparks, the Geysir's
-     * steam, an overload's sparks, smoke and fizz, the garden's flowers and clippings.
+     * steam, an overload's sparks, smoke and fizz, the garden's flowers and clippings, the throwing corner's flashes.
      */
-    update(t, dt, calm) { goal.update(dt); geysir.update(dt); overload.update(dt); lawnLooks.update(dt, calm); },
+    update(t, dt, calm) { goal.update(dt); geysir.update(dt); overload.update(dt); prize.update(dt); lawnLooks.update(dt, calm); range.update(dt); },
   };
 }

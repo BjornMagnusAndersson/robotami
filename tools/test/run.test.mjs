@@ -170,3 +170,26 @@ test('"arm to the floor" brings the claw down to a crate on the floor; with a gr
   assert.equal(lifted.floor, 6, 'with "floor" every crate is lifted');
   assert.equal(lifted.down, 0, 'with "down" none is (the gripper stops above it)');
 });
+
+test('one block at a time (the step button): every block that takes time waits for its own tap – also inside a repeat; a block it skips takes none of its own', async () => {
+  const s = await starterRig();
+  const program = [beep('C5'), { b: 'moonwalk' }, { b: 'repeat', times: 2, body: [forward(0.5), beep('E5')] }, beep('G5')];
+  s.runner.start(program);
+  s.runner.pace(true);
+  const taps = [];
+  for (let n = 0; s.runner.running && n < 5000; n++) {
+    if (s.runner.waiting) {
+      const heard = s.beeps.length;
+      for (let i = 0; i < 30; i++) s.tick();
+      assert.equal(s.beeps.length, heard, 'nothing runs until the tap');
+      taps.push(s.runner.coming);
+      s.runner.more();
+    }
+    s.tick();
+  }
+  assert.deepEqual(s.beeps.map(b => b.note), ['C5', 'E5', 'E5', 'G5']);
+  assert.deepEqual(taps, [0, 1, [2, 1], [2, 0], [2, 1], 3], 'six taps for the six blocks that take time; the next one shown by its place (inside the repeat: [the repeat\'s, its place inside])');
+  assert.deepEqual(s.reports, ['RA-L01 moonwalk'], 'the block it can\'t run is skipped on the way');
+  assert.ok(!s.runner.waiting && s.runner.coming === -1, 'over: nothing waits');
+  s.w.dispose();
+});

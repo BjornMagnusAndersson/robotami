@@ -27,6 +27,7 @@ export const STEP = 1 / 60;           // seconds per physics step
 // that touches no toy drives as before, and a sleeping toy costs nothing
 const TOY_ROUNDS = 4;
 const WILD = 400;                     // a body further than this from the middle (40 m) has flown off
+const FLOOR_GRIP = 0.9;               // how a place's fixed shapes grip (rubbery), unless a shape has its own grip
 
 let ready = null;
 
@@ -40,12 +41,24 @@ function quaternion([x, y, z]) {
   };
 }
 
+/** A point or direction [x, y, z] as a vector for Rapier. */
+const vector = ([x, y, z]) => ({ x, y, z });
+
 /** Start Rapier's WebAssembly (once; later calls reuse it). The game does this early, while the title shows. */
 export const startPhysics = () => (ready ??= RAPIER.init().catch(e => { ready = null; throw e; }));   // a failed start may be tried again
 
 /** Make a physics world (starting Rapier first if needed). Returns helpers around the Rapier world. */
 export async function createWorld() {
   await startPhysics();
+  return makeWorld();
+}
+
+/**
+ * Make a physics world at once (Rapier must have started: startPhysics or createWorld has finished). A brand-new world
+ * has no history, so the same things put into it play out the same every time – the test hall's "start again" makes a
+ * new one (src/sim/hallworld.js).
+ */
+export function makeWorld() {
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   world.timestep = STEP;
   world.lengthUnit = UNITS_PER_METRE;
@@ -57,43 +70,63 @@ export async function createWorld() {
     /** A flat, fixed floor whose top is at height y, w × d units, with rubbery friction. */
     addFloor(w, d, y = 0) {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, y - 0.5, 0));
-      world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 0.5, d / 2).setFriction(0.9), body);
+      world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 0.5, d / 2).setFriction(FLOOR_GRIP), body);
       return body;
     },
 
     /**
      * A place's fixed shapes (floor, walls, ramps …) as one fixed body. shapes: [{ type: 'box', size: [w, h, d],
-     * pos: [x, y, z], rot: [x, y, z] (radians, optional) }] – the `statics` a place gives (e.g. the test hall).
+     * pos: [x, y, z], rot: [x, y, z] (radians, optional), grip (optional) }] – the `statics` a place gives (e.g. the test
+     * hall). Every shape grips like the floor (FLOOR_GRIP) unless it has its own grip: then it multiplies the grip of
+     * whatever touches it – ice (less than 1: even rubber tyres slip) or a rubber mat (more than 1: tyres grip
+     * harder) – so a slippery caster ball stays slippery on the mat, and a robot still steers there.
      */
     addStatics(shapes) {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-      for (const { size: [w, h, d], pos: [x, y, z], rot = [0, 0, 0] } of shapes) {
-        world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setRotation(quaternion(rot)).setFriction(0.9), body);
+      for (const { size: [w, h, d], pos: [x, y, z], rot = [0, 0, 0], grip } of shapes) {
+        const desc = RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setRotation(quaternion(rot)).setFriction(grip ?? FLOOR_GRIP);
+        if (grip !== undefined) desc.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Multiply);
+        world.createCollider(desc, body);
       }
       return body;
     },
 
-    /** Take fixed shapes added with addStatics (its returned body) out of the world again. */
-    removeStatics(body) { world.removeRigidBody(body); },
+    /** Take a body out of the world again: fixed shapes added with addStatics (its returned body), or a loose thing. */
+    remove(body) { world.removeRigidBody(body); },
 
     /**
      * A loose thing that can be pushed, knocked over or kicked (a toy): shape = { type: 'box', size: [w, h, d] } |
-     * { type: 'cylinder', r, h } (standing up) | { type: 'ball', r }, each with an optional `at` [x, y, z] (its middle
-     * from the body's middle) – or a list of them for a lumpier thing (a bowling pin: a slim post and a round belly).
+     * { type: 'cylinder', r, h, round? } (standing up; round = how rounded its rims are) | { type: 'ball', r } |
+     * { type: 'hull', points: [[x, y, z], …] } (the smallest lump round the points), each with an optional `at` [x, y, z]
+     * (its middle from the body's middle) and its own `grip` – or a list of them for a lumpier thing (a bowling pin: a
+     * slim post that grips the floor and a smooth round belly).
      * Its middle at pos [x, y, z], turned by yaw (radians, round the up axis). mass (shared by the shapes); friction
-     * (grip); bounce (0 = none, 1 = all); damping = how quickly its rolling and spinning die down (so a rolling ball or
-     * pin comes to rest and can sleep). Returns its body.
+     * (grip); slick = its own low grip wins against anything it touches (a polished ball slides off a pin instead of
+     * pressing it into the floor); bounce (0 = none, 1 = all); damping = how quickly its rolling and spinning die down
+     * (so a rolling ball or pin comes to rest and can sleep); fast = it may fly fast (a thrown ball): the physics looks
+     * between its steps too, so it never passes through a thin thing. hinge = { axis: [x, y, z], weight, at: [x, y, z] }:
+     * it can only turn round that axis through its middle, which stays where it is (a seesaw's plank on its stand), and
+     * carries an extra weight at `at` (from its middle). Returns its body.
      */
-    addLoose({ shape, pos, yaw = 0, mass, friction = 0.6, bounce = 0, damping = 0 }) {
-      const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...pos).setRotation(quaternion([0, yaw, 0]))
-        .setAngularDamping(damping).setLinearDamping(damping * 0.3).setAdditionalSolverIterations(TOY_ROUNDS));
-      const shapes = [shape].flat();
-      for (const { type, size, r, h, at = [0, 0, 0] } of shapes) {
+    addLoose({ shape, pos, yaw = 0, mass, friction = 0.6, slick = false, bounce = 0, damping = 0, fast = false, hinge = null }) {
+      const bodyDesc = RAPIER.RigidBodyDesc.dynamic().setTranslation(...pos).setRotation(quaternion([0, yaw, 0]))
+        .setAngularDamping(damping).setLinearDamping(damping * 0.3).setAdditionalSolverIterations(TOY_ROUNDS).setCcdEnabled(fast);
+      if (hinge) bodyDesc.setAdditionalMassProperties(hinge.weight, vector(hinge.at), { x: 0.01, y: 0.01, z: 0.01 }, { x: 0, y: 0, z: 0, w: 1 });
+      const body = world.createRigidBody(bodyDesc);
+      if (hinge) {
+        const stand = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...pos).setRotation(quaternion([0, yaw, 0])));
+        world.createImpulseJoint(RAPIER.JointData.revolute({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, vector(hinge.axis)), stand, body, true);
+      }
+      const shapes = [shape].flat(), rule = RAPIER.CoefficientCombineRule;
+      for (const { type, size, r, h, points, round = 0, at = [0, 0, 0], grip = friction } of shapes) {
         const desc = type === 'box' ? RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)
-          : type === 'cylinder' ? RAPIER.ColliderDesc.cylinder(h / 2, r) : RAPIER.ColliderDesc.ball(r);
+          : type === 'cylinder' ? (round ? RAPIER.ColliderDesc.roundCylinder(h / 2 - round, r - round, round) : RAPIER.ColliderDesc.cylinder(h / 2, r))
+          : type === 'hull' ? RAPIER.ColliderDesc.convexHull(new Float32Array(points.flat()))
+          : RAPIER.ColliderDesc.ball(r);
         // the bouncier of the two surfaces wins, so a bouncy ball bounces on any floor
-        world.createCollider(desc.setTranslation(...at).setMass(mass / shapes.length).setFriction(friction).setRestitution(bounce)
-          .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max), body);
+        desc.setTranslation(...at).setMass(mass / shapes.length).setFriction(grip).setRestitution(bounce).setRestitutionCombineRule(rule.Max);
+        if (slick) desc.setFrictionCombineRule(rule.Min);
+        world.createCollider(desc, body);
       }
       return body;
     },

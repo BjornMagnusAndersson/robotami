@@ -28,3 +28,17 @@ export const starterRobot = () => ({
   ],
   wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }, { from: 3, to: 6 }],
 });
+
+/**
+ * A cart (lesson 63's, the hill's marks): a build plate on four Frjáls hjól with a brain on top – no motor, no battery, no
+ * wire. Pushed, towed or let go on a slope it rolls (a fresh copy every time).
+ * @returns {SavedRobot}
+ */
+export const cartRobot = () => ({
+  id: 'cart', v: 1, name: '', wires: [],
+  parts: [
+    { n: 1, part: 'chassis-plate', paint: { main: 'peridot', metal: 'steel', stripe: { pattern: 'chevron', color: 'pearl' } } },
+    ...['left', 'right', 'left-front', 'right-front'].map((on, i) => /** @type {SavedPart} */ ({ n: i + 2, part: 'mover-wheel-free', on: [1, on], turn: 0 })),
+    { n: 6, part: 'brain', on: [1, 'top'], turn: 0 },
+  ],
+});

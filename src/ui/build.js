@@ -203,12 +203,12 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
 
   /**
    * Fill the tray: a tab per job with parts, a tile per part – all but the parts kept back (a gift he hasn't opened
-   * yet, a chapter he hasn't begun: keptBack in src/rewards/gifts.js), and in a lesson only the parts its step allows
-   * (none: the tray stays away). The pictures come in as they are made.
+   * yet, a chapter he hasn't begun: keptBack in src/rewards/gifts.js) unless a lesson lends it, and in a lesson only the
+   * parts its step allows (none: the tray stays away). The pictures come in as they are made.
    */
   function fill() {
     const { gifts, learning } = game.state, chapters = begun(learning);
-    const groups = trayOf(PARTS.all().filter(d => !keptBack(gifts.opened, chapters, d.id) && allow.part(d.id)));
+    const groups = trayOf(PARTS.all().filter(d => (allow.lends(d.id) || !keptBack(gifts.opened, chapters, d.id)) && allow.part(d.id)));
     stocked = groups.length > 0;
     tray.hidden = !open || !stocked;
     tab = [tab, FIRST_TAB, groups[0]?.tab].find(t => groups.some(g => g.tab === t)) ?? null;
@@ -285,7 +285,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
    */
   function showRings(id) {
     const free = whyNot(bench.robot, [id]) ? [] : socketSpots(bench.robot, bench.built).filter(s => allow.socket(s.n, s.socket));
-    const swaps = swapSpots(bench.robot, bench.built, id).filter(s => allow.act('remove', s.swap));
+    const swaps = swapSpots(bench.robot, bench.built, id).filter(s => allow.swap(s.swap));
     spots = [...free, ...swaps];
     rings = free.length;
     centres.clear();

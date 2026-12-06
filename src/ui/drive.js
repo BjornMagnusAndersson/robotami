@@ -4,6 +4,11 @@
    - a cross of big arrows for the left thumb: hold to drive, let go
      to stop. Each button follows its own finger, so forward and left
      can be held together (two thumbs) – but one finger does it all.
+   - the speed switch in the cross's top corners: a snail (Hægt: the
+     arrows drive at half speed – for careful jobs) and a hare (Hratt:
+     full speed); the chosen one glows. A stopwatch try that is driven
+     on the snail holds it there: the snail shows with the arrows, the
+     hare sleeps.
    - arm up / down and claw open / close for the right thumb: hold to
      move, let go and it stays where it is.
    - the servo picker beside the arm buttons (only for a robot with
@@ -13,13 +18,23 @@
      a booster, the part "Loftþota"): hold it and the boosters blow;
      the button shows how much air is left in the tank, and fills up
      again when it is let go (src/sim/boost.js).
+   - the pen button left of the dance button (only for a robot with a
+     pen arm, the part "Pennaarmur"): a tap lifts the pen, another puts
+     it down again (it glows while the pen draws); the boost and horn
+     buttons move over for it.
    - the horn button beside it (only for a robot with a horn, the part
-     "Flauta"): a press honks.
+     "Flauta"): a press honks once, however short (counted when the
+     finger goes down).
+   - the throw button, big and gold over the dance button (only for a
+     robot with a throwing arm, the part "Kastari"): a press throws
+     (src/sim/throw.js). Beside the tilt or drop button when one shows.
    - the tilt button over the dance button (only while the tilt table
      is out, src/sim/tilt.js): hold it and the table's far edge rises;
      let go and it stays. "Start again" lays it flat.
    - the drop button in the same place (only while the drop tower is
      out, src/sim/drop.js): a press lifts the two balls and lets go.
+   - his program button over the dance button (only once he has a
+     program; it and its row of cards: src/ui/programs.js).
    - the dance button over them: tap it and the robot does a ready-made
      dance (a program); tap again to stop. While it dances the hold
      buttons rest, and a round chip shows the block that is running.
@@ -59,19 +74,30 @@ const MOST_CELLS = 4;                                    // the most power meter
 const STEPS = 20;                                        // a meter's bars move in this many steps (the page changes only then)
 const OVER = 1.5;                                        // the Afl bar is this many times the capacity long (the fuse's limit: src/sim/power.js)
 
+// how fast the arrows drive with the speed switch on the snail (of full speed): half – the squares in a second halve
+export const SLOW = 0.5;
+
+/**
+ * How fast the arrows drive now (of full speed): the speed switch's (slow: on the snail), or the grab help's creep
+ * while the robot lines up to grab a toy (creep: GRAB.creep in src/sim/grab.js, or 1) when that is slower.
+ * @param {boolean} slow
+ * @param {number} creep
+ */
+export const paceOf = (slow, creep) => Math.min(slow ? SLOW : 1, creep);
+
 // each hold button's name in the lesson gate (src/learn/allow.js BUTTONS)
-const GATE = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn', tilt: 'tilt', drop: 'drop' };
+const GATE = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn', throw: 'throw', tilt: 'tilt', drop: 'drop', letgo: 'letgo' };
 
 /** A hold button: icon `name`, data-hold key, label for screen readers, its name in the lesson gate. */
 const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" data-allow="${GATE[key]}" aria-label="${T.drive[key]}">${iconSvg(icon)}</button>`;
 
 /**
  * The robot's input from the hold buttons held now (`held`: 1 or 0 per key; a key not there: 0), counting only the buttons that are awake
- * (`awake(name)`: the lesson gate) – written into `input` ({ forward, turn, arm, claw } from -1 to 1, boost, horn,
- * tilt and drop 0 or 1) and returned.
+ * (`awake(name)`: the lesson gate) – written into `input` ({ forward, turn, arm, claw } from -1 to 1, boost, throw,
+ * tilt, drop and letgo 0 or 1) and returned.
  * @param {Record<string, number>} held
  * @param {(name: string) => boolean} awake
- * @param {{ forward: number, turn: number, arm: number, claw: number, boost: number, horn: number, tilt: number, drop: number }} input
+ * @param {{ forward: number, turn: number, arm: number, claw: number, boost: number, throw: number, tilt: number, drop: number, letgo: number }} input
  */
 export function steer(held, awake, input) {
   /** A key's hold, while its button is awake. */
@@ -81,9 +107,10 @@ export function steer(held, awake, input) {
   input.arm = on('armUp') - on('armDown');
   input.claw = on('open') - on('close');
   input.boost = on('boost');
-  input.horn = on('horn');
+  input.throw = on('throw');
   input.tilt = on('tilt');
   input.drop = on('drop');
+  input.letgo = on('letgo');
   return input;
 }
 
@@ -95,6 +122,7 @@ function blockIcon(block) {
     case 'turn': return block.dir === 'left' ? 'turnLeft' : 'turnRight';
     case 'arm': return block.to === 'up' ? 'armUp' : 'armDown';
     case 'claw': return block.open ? 'clawOpen' : 'clawClose';
+    case 'pen': return block.down ? 'penDown' : 'penUp';
     default: return 'wait';
   }
 }
@@ -103,22 +131,24 @@ function blockIcon(block) {
  * Build the drive buttons (hidden until the hall shows). onReset() is called by the start-again button, onBack()
  * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button, onTidy() by the tidy-up
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
- * in the picker (0, 1 …), onGarden() by the garden button.
- * Returns { input, root, show(on), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
- * boosters(count), horns(count), tilting(on), dropping(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
+ * in the picker (0, 1 …), onGarden() by the garden button, onPace(slow) by the speed switch (true: the snail), onPen() by
+ * the pen button.
+ * Returns { input, root, show(on), pace(slow), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
+ * boosters(count), horns(count), pens(count), pen(down), throwers(count), tapped(key), tilting(on), dropping(on), holding(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
  * cell(i, orka, load, state), garden(stars) }:
- * input = { forward, turn, arm, claw } from -1 to 1 and boost, horn, tilt and drop (0 or 1), kept up to date while buttons
+ * input = { forward, turn, arm, claw } from -1 to 1 and boost, throw, tilt, drop and letgo (0 or 1), kept up to date while buttons
  * are held (the game reads it every physics step).
  */
-export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden }) {
+export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden, onPace, onPen }) {
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
-<div class="pad">${holdButton('up', 'up')}${holdButton('left', 'left')}<span class="hub" data-allow="drive">${iconSvg('wheel')}</span>${holdButton('right', 'right')}${holdButton('down', 'down')}</div>
+<div class="pad" role="group">${['slow', 'fast'].map(key => `<button class="pace" data-pace="${key}" data-allow="pace" aria-pressed="false" aria-label="${T.drive.pace}: ${T.drive[key]}">${iconSvg(key)}</button>`).join('')}${holdButton('up', 'up')}${holdButton('left', 'left')}<span class="hub" data-allow="drive">${iconSvg('wheel')}</span>${holdButton('right', 'right')}${holdButton('down', 'down')}</div>
 <div class="acts">
   <button id="dance" class="word" aria-pressed="false" data-allow="dance">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
   <svg id="nowBlock" class="icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
-  ${holdButton('boost', 'jet')}${holdButton('horn', 'horn')}${holdButton('tilt', 'tilt')}${holdButton('drop', 'drop')}
+  <button id="pen" data-allow="pen" aria-pressed="true" aria-label="${T.drive.pen}" hidden>${iconSvg('penDown')}</button>
+  ${holdButton('boost', 'jet')}${holdButton('horn', 'horn')}${holdButton('tilt', 'tilt')}${holdButton('drop', 'drop')}${holdButton('letgo', 'letgo')}${holdButton('throw', 'throw')}
   <span class="cap" data-limb="arm" data-allow="arm">${T.drive.arm}</span><span class="cap" data-limb="claw" data-allow="claw">${T.drive.claw}</span>
   ${holdButton('armUp', 'armUp')}${holdButton('open', 'clawOpen')}
   ${holdButton('armDown', 'armDown')}${holdButton('close', 'clawClose')}
@@ -135,8 +165,11 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 <div class="plugs" data-allow="plugs"></div>`;
   document.getElementById('stage').after(root);
 
-  const held = { up: 0, down: 0, left: 0, right: 0, armUp: 0, armDown: 0, open: 0, close: 0, boost: 0, horn: 0, tilt: 0, drop: 0 };
-  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, tilt: 0, drop: 0 };
+  const held = { up: 0, down: 0, left: 0, right: 0, armUp: 0, armDown: 0, open: 0, close: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0, letgo: 0 };
+  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, throw: 0, tilt: 0, drop: 0, letgo: 0 };
+  // presses that must never be lost, however short (a quick tap can fall between two physics steps on a slow iPad):
+  // counted when the finger goes down, taken by the game at its next step (tapped)
+  const taps = { throw: 0, letgo: 0, horn: 0 };
   /** Work out the robot's input from the buttons held now (the awake ones). */
   const update = () => steer(held, allow.button, input);
 
@@ -154,6 +187,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       finger = e.pointerId;
       button.setPointerCapture(finger);
       held[key] = 1; button.classList.add('on'); update();
+      if (key in taps && allow.button(GATE[key])) taps[key]++;
     });
     button.addEventListener('pointerup', release);
     button.addEventListener('pointercancel', release);
@@ -200,11 +234,15 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     });
   }
   root.querySelector('#back').addEventListener('click', onBack);
+  const paces = [...root.querySelectorAll('.pace')];
+  for (const b of paces) b.addEventListener('click', () => onPace(/** @type {HTMLElement} */ (b).dataset.pace === 'slow'));
 
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');
   const picker = root.querySelector('#servos'), boost = root.querySelector('[data-hold=boost]'), horn = root.querySelector('[data-hold=horn]');
-  const tilter = root.querySelector('[data-hold=tilt]'), dropper = root.querySelector('[data-hold=drop]');
-  boost.hidden = horn.hidden = tilter.hidden = dropper.hidden = true;
+  const tilter = root.querySelector('[data-hold=tilt]'), dropper = root.querySelector('[data-hold=drop]'), thrower = root.querySelector('[data-hold=throw]'), letter = root.querySelector('[data-hold=letgo]');
+  boost.hidden = horn.hidden = tilter.hidden = dropper.hidden = thrower.hidden = letter.hidden = true;
+  const penButton = /** @type {HTMLButtonElement} */ (root.querySelector('#pen'));
+  penButton.addEventListener('click', onPen);
   const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells');
   let cells = [];                                        // per power meter: its element and its two bars' (orka, load), and what they show now (o, l, state)
   let rings = [];                                        // per plug: { el, x, y, plugged } as last shown
@@ -244,6 +282,20 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       shown = b;
       nowBlock.innerHTML = ICONS[blockIcon(b)];
       nowBlock.dataset.block = b.b;
+    },
+
+    /**
+     * Mark the chosen speed on the speed switch (slow: the snail, else the hare); held: a lesson's try holds it there,
+     * so the chosen one shows with the arrows even while the lesson's gate puts the switch to sleep (still deaf to fingers).
+     * @param {boolean} slow
+     * @param {boolean} [held]
+     */
+    pace(slow, held = false) {
+      for (const b of paces) {
+        const chosen = (/** @type {HTMLElement} */ (b).dataset.pace === 'slow') === slow;
+        b.setAttribute('aria-pressed', String(chosen));
+        b.classList.toggle('held', held && chosen);
+      }
     },
 
     /** Mark the chosen world on the gravity switch ('earth', 'moon' or 'mars'). */
@@ -322,11 +374,33 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     boosters(count) { boost.hidden = count < 1; },
     /** Show the horn button for a robot with horns (count > 0), or take it away. */
     horns(count) { horn.hidden = count < 1; },
+    /** Show the pen button for a robot with pen arms (count > 0), or take it away. */
+    pens(count) { penButton.hidden = count < 1; },
+    /** The pen button shows the pen down (it draws: lit) or up. @param {boolean} down */
+    pen(down) {
+      if (penButton.getAttribute('aria-pressed') === String(down)) return;
+      penButton.setAttribute('aria-pressed', String(down));
+      penButton.innerHTML = iconSvg(down ? 'penDown' : 'penUp');
+    },
+    /**
+     * True when button `key` (one whose presses are counted: throw, letgo, horn) went down since this was last asked – the press
+     * is taken, so each one counts once.
+     * @param {'throw' | 'letgo' | 'horn'} key
+     */
+    tapped(key) {
+      const any = taps[key] > 0;
+      taps[key] = 0;
+      return any;
+    },
+    /** Show the throw button for a robot with throwing arms (count > 0), or take it away. */
+    throwers(count) { thrower.hidden = count < 1; },
     /** Show the tilt button while the tilt table is out (on), or take it away (let go). @param {boolean} on */
     tilting(on) {
       tilter.hidden = !on;
       if (!on) { held.tilt = 0; tilter.classList.remove('on'); update(); }
     },
+    /** Show the let-go button while the robot is held on a hill mark (on), or take it away. @param {boolean} on */
+    holding(on) { if (letter.hidden === on) letter.hidden = !on; },
     /** Show the drop button while the drop tower is out (on), or take it away (let go). @param {boolean} on */
     dropping(on) {
       dropper.hidden = !on;

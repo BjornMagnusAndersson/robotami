@@ -13,19 +13,32 @@
      wheels set wide …), so the next try changes one thing.
    - Every change on the workbench and every look in the test hall go
      to the lesson; "start again" in the hall takes it back to the
-     first step of that visit.
+     first step of that visit. A step may set out other toys (its
+     `toys`): the hall sets them out as it opens.
    - A stage with `finish` (Skeiðklukka: [1, 2, 3]) asks the hall for
      a finish line his robot needs one of those many seconds for: each
      visit brings its own seeded pick (from the lesson, how often he
      has finished it and the visit – never the clock), so the answer
      isn't always the same; the hall lays the line (src/sim/measure.js
      paceLine) and tells the lesson where (course).
+   - In the lab (Tæknistofan) the lesson sets out its gold star, crates
+     and number strip (and how many seconds a sent row takes to reach a
+     robot far away: `delay`, Mars), lays its own row of blocks (a step's `row`:
+     Hannes's program, laid as the step opens) and sees every physics
+     step there. The lab saves nothing of a lesson's rows.
+   - In the test hall a step's `row` is the program the lesson gives
+     him there: the only card his program button shows (Keiluforritið).
    - Done: the only time a lesson writes the save – the lesson ticked
-     on the course map, his guess on a notebook page – and Námsferill
-     is told.
+     on the course map, his guess on a notebook page, and for a lesson
+     that keeps his program (`keep`) the row of his last run on a
+     card of his shelf (Forritin mín; a full shelf: its bin) – and
+     Námsferill is told.
    - stop(): the gate opens again (free play, exactly as before) and
      his own robot is back on the pad. A lesson stopped before it was
      done leaves the save as it was, to the byte.
+   - The play diary (src/core/diary.js) notes each lesson begun, done,
+     and left before its end (with the step it was on), and counts the
+     minutes from its start until it is closed.
    --------------------------------------------------------------- */
 import { LESSONS, bandFor, atBand } from './course.js';
 import { createLesson } from './engine.js';
@@ -33,6 +46,7 @@ import { lessonRobot, EXAMPLES } from './stage.js';
 import { allow } from './allow.js';
 import { finished, noted } from './progress.js';
 import { diary } from '../core/diary.js';
+import { saveCard, setAside } from '../logic/program.js';
 import { buildRobot } from '../parts/build.js';
 import { robotFacts } from '../workshop/facts.js';
 import { createRng } from '../core/rng.js';
@@ -51,6 +65,11 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
   let before = bench.robot;                // the robot on the workbench before its last build (for the checks)
   let brought = -1;                        // the step whose own robot was lent last (a step's `robot` comes once as it opens)
   let visits = 0;                          // his visits to the test hall in this lesson (each its own pick of a paced line)
+  let laid = -1;                           // the step whose own row was laid last in the lab (a step's `row` comes once as it opens)
+  /** @type {((blocks: Block[]) => void) | null} */
+  let toLab = null;                        // lays a row in the lab (while the lab watches the lesson)
+  /** @type {Block[]} */
+  let ran = [];                            // the blocks of the last run in the lab that ended by itself
 
   /** The lesson record `id` as it runs at his band now. @param {string} id */
   const plan = id => { const l = LESSONS.get(id); return atBand(l, bandFor(l, game.state.learning.bands)); };
@@ -60,6 +79,9 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     const robot = lesson.step?.robot;
     if (robot && brought !== lesson.index) bench.lend(EXAMPLES[robot.slice(8)]());
     brought = robot ? lesson.index : -1;
+    const row = lesson.step?.place === 'lab' ? lesson.step.row : null;
+    if (row && laid !== lesson.index) toLab?.(row);
+    laid = row ? lesson.index : laid;
     allow.set(lesson.allow);
     onStep(lesson, read);
   }
@@ -70,9 +92,27 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     allow.set(lesson.allow);               // done: nothing is awake until he closes it (Flott)
     finished(learning, id, today());
     if (result.guess) noted(learning, { l: id, d: today(), g: result.guess, r: result.result });
+    if (lesson.record.keep && ran.length) keep(game.state.lab, ran);
     game.persist();
     diary.lesson(idea, id, result);
+    diary.note('lessonDone', id);
     onDone(result);
+  }
+
+  /** Put program `blocks` on a new card of his shelf – or, the shelf full, in its bin (nothing he made is lost). */
+  function keep(lab, blocks) {
+    const saved = saveCard(lab.shelf, blocks);
+    if (saved.shelf) lab.shelf = saved.shelf;
+    else lab.bin = setAside(lab.shelf, lab.bin, blocks);
+  }
+
+  /**
+   * The play diary hears that the lesson ends (closed, or another begun): its time stops, and a lesson closed before
+   * its end is noted with the step it was on (1 = the first).
+   */
+  function ended() {
+    if (lesson && lesson.phase !== 'done') diary.note('lessonLeft', `${lesson.record.id}-${lesson.index + 1}`);
+    diary.closed('lesson');
   }
 
   // every build of the robot on the workbench is a change the lesson's check hears (with the robot's facts)
@@ -95,31 +135,65 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
      */
     begin(id, band = bandFor(LESSONS.get(id), game.state.learning.bands)) {
       const record = LESSONS.get(id);
+      ended();
+      diary.note('lessonStart', id);
+      diary.opened('lesson');
+      laid = -1;
+      ran = [];
       bench.lend(lessonRobot(atBand(record, band).stage, bench.robot, r => buildRobot(r, () => {})));
       lesson = createLesson({ lesson: record, band, say, onStep: stepped, onDone: done });
       visits = 0;
       lesson.begin();
     },
     /**
-     * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson's toys, its
-     * measuring tools, where the robot starts, the paced finish line it asks for (the seconds it may take and this
-     * visit's pick; null: none), its look after every physics step, "start again", and where the hall laid the line
-     * (course) – as a new visit; or null without a lesson.
+     * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson (its id), its toys (the open
+     * step's: they may change as the steps go on), its measuring tools, where the robot starts, the paced finish line it
+     * asks for (the seconds it may take and this visit's pick; null: none), its look after every physics step, "start
+     * again", where the hall laid the line (course) and the program the lesson gives him there (program: the open step's
+     * row, or the last one laid before it; null: none) – as a new visit; or null without a lesson.
      * @returns {LessonWatch | null}
      */
     hall() {
       if (!lesson) return null;
       lesson.visit();
-      const { id } = lesson.record, { toys = [], tools = {}, start = '', finish = null } = lesson.record.stage;
+      const { id } = lesson.record, { tools = {}, start = '', finish = null } = lesson.record.stage, played = lesson;
       const pick = createRng(`${id}:${game.state.learning.lessons[id]?.t ?? 0}:${++visits}`).next();
       return {
-        toys, tools, start, finish: finish && { seconds: finish, pick },
+        id, get toys() { return played.toys; }, tools, start, finish: finish && { seconds: finish, pick },
+        get program() { return played.record.steps.slice(0, played.index + 1).findLast(s => s.row)?.row ?? null; },
         see: look => lesson?.see(look), again: () => lesson?.again(), course: line => lesson?.course(line),
+      };
+    },
+    /**
+     * He goes into the lab: what the lesson sets out there (src/scenes/labrun.js teach) – its gold star, crates and
+     * number strip, the row it lays now (the open step's, or the last one laid), its look after every physics step, and
+     * where later steps lay their rows (onRow) – as a new visit; or null without a lesson.
+     * @returns {LabWatch | null}
+     */
+    lab() {
+      if (!lesson) return null;
+      lesson.visit();
+      const { goal = null, crates = [], strip = false, delay = 0 } = lesson.record.stage.lab ?? {};
+      const steps = lesson.record.steps.slice(0, lesson.index + 1);
+      return {
+        goal, crates, strip, delay,
+        row: steps.findLast(s => s.row)?.row ?? [],
+        /** A physics step in the lab: the lesson sees it (a run that ended by itself is kept: `keep`). */
+        see(look) {
+          if (look.ended) ran = look.ran;
+          lesson?.see(look);
+        },
+        /** Where a later step's row is laid. */
+        onRow(fn) { toLab = fn; },
       };
     },
     /** End the lesson (stopped, or done and closed): free play again, his own robot back on the pad. */
     stop() {
+      ended();
       lesson = null;
+      toLab = null;
+      ran = [];
+      laid = -1;
       allow.set(null);
       bench.lend(null);
     },

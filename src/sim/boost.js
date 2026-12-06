@@ -32,15 +32,23 @@ import { nozzleOn } from '../parts/build.js';
 export const BOOST = { push: 420, top: 32, ticks: 40, refill: 2 };
 
 /**
+ * The boosters of a built robot as nozzles: { n, key, node, at, dir, firing } (see nozzleOn; firing = it blew in the last
+ * step). The picture of the air (src/gfx/gadgets.js) reads the same list.
+ * @param {Built} built
+ */
+export const jetsOf = built => built.parts.filter(p => p.def.jet).map(p => ({ ...nozzleOn(built, p, p.def.jet), firing: false }));
+
+/**
  * The boosters of a robot in physics. bot = the robot (src/sim/robot.js), built = what buildRobot made, dt = seconds
- * per physics step. Returns { jets, level, step(held), reset() }: jets lists the boosters as
- * { n, key, node, at, dir, firing } (see nozzleOn; firing = it blew in the last step).
+ * per physics step, jets = its nozzles (jetsOf(built), the default; the test hall hands in the list its picture already
+ * reads, so a new physics world keeps the same one). Returns { jets, level, step(held), reset() }.
  * @param {any} bot
  * @param {Built} built
  * @param {number} dt
+ * @param {ReturnType<typeof jetsOf>} [jets]
  */
-export function createBoosters(bot, built, dt) {
-  const jets = built.parts.filter(p => p.def.jet).map(p => ({ ...nozzleOn(built, p, p.def.jet), firing: false }));
+export function createBoosters(bot, built, dt, jets = jetsOf(built)) {
+  for (const jet of jets) jet.firing = false;            // (a list handed in may still show the last world's blowing)
   const full = BOOST.ticks * BOOST.refill;
   let tank = full;                                       // the air left: a step of blowing takes BOOST.refill, a step of rest gives 1
   const turn = new Quaternion(), way = new Vector3(), arm = new Vector3();

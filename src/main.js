@@ -25,6 +25,7 @@ import { T } from './text/is.js';
 import { createStart, textOf } from './core/start.js';
 import { createStore } from './core/save.js';
 import { startDiary } from './core/diary.js';
+import { startReportHome } from './core/report-home.js';
 import { startRenderer, watchStart, regained } from './gfx/renderer.js';
 import { createPipeline } from './gfx/pipeline.js';
 import { createQuality, smallDevice, oldSafari } from './gfx/quality.js';
@@ -35,7 +36,7 @@ import { createHall } from './scenes/hall.js';
 import { createTestDrive } from './scenes/testdrive.js';
 import { createLab } from './scenes/lab.js';
 import { createLabRun } from './scenes/labrun.js';
-import { cleanProgram } from './logic/program.js';
+import { cleanProgram, cardOf } from './logic/program.js';
 import { createRing } from './scenes/ring.js';
 import { createFight } from './scenes/fight.js';
 import { iconSvg } from './ui/icons.js';
@@ -55,8 +56,9 @@ import { createWiring } from './ui/wires.js';
 import { createModes, createUndo } from './ui/modes.js';
 import { createDelivery } from './ui/delivery.js';
 import { createWish } from './ui/wish.js';
+import { createEgg } from './ui/egg.js';
 import { keptBack } from './rewards/gifts.js';
-import { begun } from './learn/course.js';
+import { begun, won } from './learn/course.js';
 import { createGarage } from './ui/garage.js';
 import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
@@ -229,10 +231,13 @@ async function boot() {
   game.state.robots = padReady(game.state.robots, starterRobot(), freshId());
   const bench = createBench({ game, shop, calm });
   const built = bench.show();
+  // the letter hunt: its letters hide in each place as it is built (their sparks are made ready with the place)
+  const egg = createEgg({ game, hannes, camera, calm });
+  const shopLetters = egg.dress('shop', shop.scene);
   // (later: what shows in a place later and is made ready with it, see newPipeline – in the shop the assembly show's
   // bolts and sparks, the robot's lights until their part has arrived, its cables and port markers during the show)
-  /** @type {{ shop: Place, hall?: HallPlace, lab?: Place, ring?: Place }} */
-  const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later()], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
+  /** @type {{ shop: Place, hall?: HallPlace, lab?: LabPlace, ring?: Place }} */
+  const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later(), ...shopLetters], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   places.shop.orbit.onPhone(onPhone());                // on a phone the camera may back away further (B-049)
   let here = places.shop, moving = false;
   const zoom = createZoom(() => here.orbit);            // the magnifier button works the camera of the place he is in
@@ -276,10 +281,11 @@ async function boot() {
   const delivery = createDelivery({ game, shop, camera, orbit: places.shop.orbit, hannes, paint, build, garage, pictures, modes, calm, prepare });
   // Hannes's wish of the day: its star by the magnifier; the hall and his changes tell it when it is done
   const wish = createWish({ game, hannes, bench, calm });
+  egg.connect({ paint, modes, go });
 
   // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
   const course = createCourse({
-    game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : 'hall'), go, cover,
+    game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : here === places.lab ? 'lab' : 'hall'), go, cover,
     plantFlag: (squares, landed) => (places.hall?.drive ? places.hall.drive.plantFlag(squares, landed) : landed()),
     hallSpot: (name, out) => places.hall?.drive?.onScreen(name, out) ?? null,
   });
@@ -363,12 +369,13 @@ async function boot() {
     try {
       const hall = await inTurn(() => createHall(renderer));     // not while a compile is under way (gfx/line.js)
       rooms.push(hall.relight);
+      const letters = egg.dress('hall', hall.scene);
       const orbit = createOrbit(camera, renderer.domElement, hall.view);
       orbit.onPhone(onPhone());
       orbit.makeRoom(0, cssNumber('--hall-room'));       // on a phone the drive buttons cover the bottom: the robot is lifted above them
       // (later: what shows in the hall later and is made ready with it – an overload's sparks, the test drive's servo rings)
       const place = {
-        ...hall, look: LOOK.hall, orbit, physics, drive: null, later: () => [...hall.hidden, ...(place.drive?.later() ?? [])],
+        ...hall, look: LOOK.hall, orbit, physics, drive: null, later: () => [...hall.hidden, ...letters, ...(place.drive?.later() ?? [])],
         /** A test drive with robotData (his robot, or it with a part lent to it). */
         start(robotData) {
           /** True while part id is still kept back from him (a gift he hasn't opened, a chapter he hasn't begun). */
@@ -376,6 +383,11 @@ async function boot() {
           return createTestDrive({
             hall, physics, robotData, hannes, camera, orbit, onBack: () => go('shop'), calm, locked,
             garden, onLend: () => lendMower(place), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring,
+            /** His programs to run in the hall: the row he is building for this robot in the lab (unless a card holds it), then his shelf's cards. */
+            programs() {
+              const { programs, shelf } = game.state.lab, row = cleanProgram(programs[robotData.id]), cards = shelf.map(c => c.blocks);
+              return row.length && cardOf(shelf, row) < 0 ? [row, ...cards] : cards;
+            },
           });
         },
       };
@@ -394,6 +406,7 @@ async function boot() {
     try {
       const lab = await inTurn(() => createLab(renderer));
       rooms.push(lab.relight);
+      const letters = egg.dress('lab', lab.scene);
       const orbit = createOrbit(camera, renderer.domElement, lab.view);
       orbit.onPhone(onPhone());
       orbit.makeRoom(0, cssNumber('--lab-room'), cssNumber('--lab-left'));   // the blocks cover the left and the bottom: the grid sits in what is left
@@ -405,10 +418,14 @@ async function boot() {
         keep(shelf, bin) { Object.assign(game.state.lab, { shelf, bin }); game.persist(); },
       };
       const place = {
-        ...lab, look: LOOK.lab, orbit, physics, drive: null, later: () => lab.hidden,
+        ...lab, look: LOOK.lab, orbit, physics, drive: null, later: () => [...lab.hidden, ...letters],
         /** A lab session with robotData (his robot) and the row he was building for it last time. */
         start: robotData => createLabRun({
           lab, physics, robotData, program: cleanProgram(game.state.lab.programs[robotData.id]), store, hannes, camera, orbit, calm, onBack: () => go('shop'),
+          /** The step button is his once he has finished chapter 2 (Fyrstu forritin). */
+          canStep: () => won(game.state.learning, 'step'),
+          /** The arm and claw blocks are his once chapter 10 (Vélmennið vinnur) has begun. */
+          canArm: () => begun(game.state.learning).has('vinnur'),
           /** He changed his row: keep it with his robot's id, and save. */
           onProgram(blocks) { game.state.lab.programs[robotData.id] = blocks; game.persist(); },
         }),
@@ -513,7 +530,8 @@ async function boot() {
       await newPipeline(veilAt);
       document.body.dataset.place = name;
       placeMusic(name);
-      if (here === places.hall) await places.hall.drive.teach(course.hall(), course.kit());   // a lesson watches the hall (or nothing does: the measuring tools he has)
+      if (here === places.hall) await places.hall.drive.teach(course.hall(), course.kit(), course.won(), course.wonToday());   // a lesson watches the hall (or nothing does: the measuring tools and prizes he has)
+      if (here === places.lab) places.lab.drive.teach(course.lab());                         // a lesson sets out its things in the lab (or nothing does)
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');
@@ -556,7 +574,7 @@ async function boot() {
     // a pace of its own ('floor', gfx/quality.js) is drawn at that pace while he plays too.
     const real = timer.getDelta();
     sinceDrawn += real;
-    const quiet = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && !build.busy;
+    const quiet = (!here.drive || here.drive.still) && !delivery.busy && !shop.assembling && !build.busy && !egg.busy;
     const next = paceFor(quiet ? idle.still(real) : 0, quality.tier.fps);
     if (next !== pace) {
       if (next.rest !== pace.rest) { if (next.rest) diary.pause(); else diary.resume(); }   // resting: nobody is playing
@@ -582,6 +600,7 @@ async function boot() {
     const still = calm();
     setMotionCalm(still);                              // paints, lights and cables that move by themselves stand still
     here.update(timer.getElapsed(), dt, still);
+    egg.update(dt, still);
     if (here === places.shop) { delivery.update(dt); wiring.update(dt); }
     if (drawing && !pace.calm) quality.frame(sinceDrawn * 1000);   // only lively frames drawn in full tell how fast the iPad is
     // the sun's shadow: every lively frame; when calm only while something in it still moves, 10 times a second
@@ -674,6 +693,7 @@ async function boot() {
     document.body.dataset.place = 'shop';
     document.body.dataset.show = 'assembly';
     diary.note('session');
+    egg.session();
     diary.opened('shop');
     $('skip').hidden = false;
     // iPad Safari only lets sound start inside a tap; Hannes says hello once it can be heard
@@ -698,6 +718,7 @@ async function boot() {
   ringButton.addEventListener('click', () => go('ring'));
   document.body.classList.add('ready');
   RA.started();
+  startReportHome({ game, diary });                     // the daily report to the owner, if a grown-up turned it on (a little later)
 }
 
 /**

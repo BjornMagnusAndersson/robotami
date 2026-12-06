@@ -11,25 +11,28 @@
    The paint rule: a new part wears the robot's colours – the coat,
    metal, stripes and light colour of the part it goes on – so what he
    adds matches what he has. Parts whose colour tells what they are
-   (power sources are blue) keep their own, and don't pass theirs on:
-   a part on a battery box takes the colours of the part under the box.
+   (power sources are blue, the Lóð is an onyx and brass weight) keep
+   their own, and don't pass theirs on: a part on a battery box takes
+   the colours of the part under the box.
    --------------------------------------------------------------- */
 import { Matrix4, Vector3 } from 'three/webgpu';
-import { PARTS, TABS, tabOf, isBend } from '../parts/registry.js';
+import { PARTS, TABS, tabOf, undriven } from '../parts/registry.js';
 import { onSocket, spacerOf } from '../parts/seat.js';
 import { freeSockets, canSwap } from './edit.js';
 import { MAIN } from '../parts/robot.js';
 
 export const SNAP_PX = 70;                              // a finger this close (screen pixels) to a socket's ring snaps onto it
 const RING = { s: 0.32, m: 0.48, l: 0.7 };              // the radius of a socket's ring by its size (units)
-const OWN_COLOURS = ['power'];                          // families that keep their own colours (see the top of this file)
 const OFF_AXIS = 0.3;                                   // a socket this far (units) from its joint's axis swings round it
+
+/** True for a part that keeps its own colours (see the top of this file): a power source, or the Lóð (D-117). @param {PartDef | undefined} def */
+const keepsOwn = def => def?.family === 'power' || def?.id === 'ballast';
 
 /** True for a plain object. */
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** True when a part has moving pieces of its own that turn (a servo, a wheel, a claw – not a tentacle's springy segments). @param {PartDef} def */
-const moves = def => Object.values(def.links).some(link => !isBend(link));
+/** True when a part has moving pieces of its own that turn (a servo, a wheel, a claw – not a tentacle's springy segments or a fork's free hinge). @param {PartDef} def */
+const moves = def => Object.values(def.links).some(link => !undriven(link));
 
 /**
  * The tray: the tabs that have parts, in the order of TABS, each with its parts – [{ tab, parts: [def] }]. In a tab the
@@ -144,11 +147,11 @@ export function nearest(seen, x, y, reach = SNAP_PX) {
  */
 export function paintFor(robot, parentN, def) {
   const own = structuredClone(def.paint);
-  if (OWN_COLOURS.includes(def.family)) return own;
+  if (keepsOwn(def)) return own;
   const parts = (Array.isArray(robot.parts) ? robot.parts : []).filter(isObj);
   let from = parts.find(p => p.n === parentN);
   // past parts that keep their own colours, down towards the base (at most once round every part: a damaged save could loop)
-  for (let hops = 0; from && OWN_COLOURS.includes(PARTS.get(from.part)?.family) && hops < parts.length; hops++) {
+  for (let hops = 0; from && keepsOwn(PARTS.get(from.part)) && hops < parts.length; hops++) {
     from = Array.isArray(from.on) ? parts.find(p => p.n === from.on[0]) : null;
   }
   if (!from) return own;

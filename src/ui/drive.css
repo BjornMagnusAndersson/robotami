@@ -60,6 +60,25 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive [data-hold=down] { grid-area: 3 / 2; }
 #drive .hub { grid-area: 2 / 2; display: grid; place-items: center; color: rgba(63, 216, 255, .45); }
 #drive .hub .icon { width: 70px; height: 70px; }
+/* the speed switch in the cross's top corners: the snail (Hægt) left of the up arrow, the hare (Hratt) right of it –
+   round, a little smaller than the arrows; the chosen one glows gold, the other rests dimmed */
+#drive .pace {
+  width: max(72px, calc(var(--key) * .84)); height: max(72px, calc(var(--key) * .84)); min-width: 0; min-height: 0; padding: 0;
+  place-self: center; display: grid; place-items: center; border-radius: 50%; color: var(--cyan-hi);
+  background: var(--panel); border: 2px solid rgba(63, 216, 255, .5); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); opacity: .62;
+  transition: opacity .2s ease, transform .08s ease, box-shadow .2s ease, background-color .2s ease;
+}
+#drive .pace .icon { width: 56px; height: 56px; }
+#drive [data-pace=slow] { grid-area: 1 / 1; }
+#drive [data-pace=fast] { grid-area: 1 / 3; }
+#drive .pace:active { transform: scale(.94); }
+#drive .pace[aria-pressed=true] {
+  opacity: 1; color: var(--gold); border-color: var(--gold); background-color: rgba(60, 44, 8, .85);
+  box-shadow: 0 0 24px rgba(255, 194, 71, .55), inset 0 0 18px rgba(255, 194, 71, .28);
+}
+/* held by a lesson's try (the stopwatch's 3 seconds on the snail): it shows with the arrows even while the lesson's
+   gate puts the switch to sleep (page.css .asleep) – still deaf to fingers; not before he may drive (his guess first) */
+#drive .pad:has([data-hold=up]:not(.asleep)) .pace.held { visibility: visible !important; }
 
 /* the dance button: over the arm and claw buttons, as wide as both; gold and beating while the robot dances */
 #dance {
@@ -71,6 +90,57 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #dance .icon { width: 56px; height: 56px; flex: none; }
 #drive.dancing #dance { color: #fff3d6; background-color: rgba(60, 44, 8, .85); animation: dance-beat .533s ease-out infinite; }
 @keyframes dance-beat { 0% { box-shadow: 0 0 44px rgba(255, 194, 71, .95), inset 0 0 26px rgba(255, 194, 71, .45); } 100% { box-shadow: 0 0 14px rgba(255, 194, 71, .35), inset 0 0 14px rgba(255, 194, 71, .15); } }
+/* his programs (ui/programs.js): the program button over the dance button, as wide (cyan: his own, the dance is
+   Hannes's). Its panel takes the planets' place, bottom middle (they hide while it shows): his program cards (the
+   path picture and the dots, as in Forritin mín) and a big gold ▶ – while it runs a slim strip of the program's blocks,
+   the running one lit, and ■ */
+#programs {
+  grid-column: 1 / -1; width: 100%; min-height: 96px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 18px 0 12px;
+  font: 700 30px var(--title); letter-spacing: .04em; color: var(--cyan-hi); background: var(--panel) repeating-linear-gradient(0deg, rgba(63, 216, 255, .06) 0 1px, transparent 1px 4px);
+  box-shadow: 0 0 20px rgba(63, 216, 255, .25), inset 0 0 18px rgba(63, 216, 255, .12), 0 6px 18px rgba(0, 0, 0, .4);
+}
+#programs[hidden] { display: none; }
+#programs .icon { width: 56px; height: 56px; flex: none; }
+#programs[aria-expanded=true] { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 26px rgba(255, 194, 71, .45), inset 0 0 18px rgba(255, 194, 71, .18); }
+#programPanel {
+  --lslot: 66px; position: absolute; left: 50%; bottom: calc(var(--low) + 74px); transform: translateX(-50%); z-index: 2;
+  display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 14px;
+  max-width: calc(100vw - 2 * var(--edge) - 5 * var(--key) - 120px); pointer-events: auto;
+  background: rgba(4, 14, 26, .86) repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
+  border: 1.5px solid rgba(63, 216, 255, .55); border-radius: 26px; box-shadow: 0 0 26px rgba(63, 216, 255, .22), 0 8px 20px rgba(0, 0, 0, .45);
+  animation: pg-in .25s cubic-bezier(.3, 1.4, .5, 1);
+}
+@keyframes pg-in { from { opacity: 0; translate: 0 24px; } }
+#programPanel[hidden] { display: none; }
+#drive:has(#programPanel:not([hidden])) #gravity { visibility: hidden; }
+#programPanel .pg-cards { flex: 0 1 auto; min-width: 0; display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; padding: 4px; }
+#programPanel .pg-card {
+  flex: none; width: 108px; min-width: 0; min-height: 0; padding: 6px 6px 8px; display: grid; gap: 5px; border-radius: 16px;
+  border: 2px solid rgba(63, 216, 255, .4); background: linear-gradient(0deg, rgba(63, 216, 255, .16), rgba(63, 216, 255, .03) 60%, transparent);
+}
+#programPanel .pg-card .ps-pic { display: grid; width: 100%; aspect-ratio: 1; }
+#programPanel .pg-card[aria-pressed=true] { border-color: var(--gold); background: linear-gradient(0deg, rgba(255, 194, 71, .26), rgba(255, 194, 71, .05) 60%, transparent); box-shadow: 0 0 18px rgba(255, 194, 71, .5); }
+#programPanel .pg-card[aria-pressed=true] .ps-path { box-shadow: 0 0 0 2.5px var(--gold), 0 0 14px rgba(255, 194, 71, .5); }
+#programPanel .pg-row { display: none; }
+#programPanel[data-state=run] .pg-cards { display: none; }
+#programPanel[data-state=run] .pg-row { display: flex; gap: 10px; min-width: 0; width: min(480px, 60vw); padding: 12px 14px 10px; overflow: hidden; }
+#programPanel .pg-row > * { flex: none; }
+#programPanel .pg-row .lb-block { --lslot: 66px; border-radius: 15px; border-width: 2.5px; }
+#programPanel .pg-row .lb-block::after { right: -9px; width: 9px; height: 20px; border-width: 2.5px; }
+#programPanel .pg-row .lb-block:last-of-type::after { display: none; }
+#drive #programPanel .pg-row .lb-lit { --c: var(--gold); transform: scale(1.08) translateY(-4px); box-shadow: 0 0 26px rgba(255, 194, 71, .9); }
+#programPanel .pg-row .lb-rounds i { width: 7px; height: 7px; }
+#programGo {
+  flex: none; width: 104px; height: 104px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  color: #1b1203; background: radial-gradient(circle at 40% 35%, #ffe7a6, var(--gold) 55%, #c78a12); border: 3px solid #fff1c4;
+  box-shadow: 0 0 28px rgba(255, 194, 71, .65), inset 0 -8px 14px rgba(120, 70, 0, .45);
+}
+#programGo .icon { width: 56px; height: 56px; translate: 4px 0; }
+#programPanel[data-state=run] #programGo { animation: lb-beat .9s ease-in-out infinite; }
+#programPanel[data-state=run] #programGo .icon { translate: 0 0; }
+@media (max-aspect-ratio: 1/1) {                    /* an upright iPad: over the arrows, across */
+  #programPanel { left: var(--edge); right: var(--edge); transform: none; bottom: calc(var(--low) + 3 * var(--key) + 90px); max-width: none; justify-content: space-between; }
+}
 /* while it dances the hold buttons rest: dim, and deaf to fingers */
 #drive .hold, #drive .cap, #drive .hub { transition: opacity .3s ease, transform .08s ease, background-color .08s ease; }
 #drive.dancing .hold { opacity: .28; pointer-events: none; }
@@ -94,6 +164,16 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive [data-hold=boost][data-air="0"] { opacity: .45; }
 #drive.dancing [data-hold=boost] { opacity: 0; }
 
+/* the pen button (a robot with a pen arm): left of the dance button, round; it glows orange while the pen draws. The
+   boost and horn buttons move over for it */
+#drive #pen { position: absolute; right: calc(100% + 16px); top: 0; width: 96px; height: 96px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+#drive #pen .icon { width: 60px; height: 60px; }
+#drive #pen[hidden] { display: none; }
+#drive #pen[aria-pressed=true] { color: #ffb27a; border-color: #ff8a3d; box-shadow: 0 0 24px rgba(255, 138, 61, .55), inset 0 0 18px rgba(255, 138, 61, .25); }
+#drive.dancing #pen { opacity: 0; }
+#drive #pen:not([hidden]) ~ :is([data-hold=boost], [data-hold=horn]) { right: calc(100% + 124px); }
+#drive #pen:not([hidden]) ~ [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 232px); }
+
 /* the horn button (a robot with a horn): where the boost button is – or left of it, for a robot with both */
 #drive [data-hold=horn] { position: absolute; right: calc(100% + 16px); top: 0; width: 96px; height: 96px; border-radius: 50%; }
 #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 124px); }
@@ -101,13 +181,15 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive.dancing [data-hold=horn] { opacity: 0; }
 
 /* the tilt button (while the tilt table is out): big and gold over the dance button, under the right thumb – hold it and
-   the table tilts */
-#drive :is([data-hold=tilt], [data-hold=drop]) {
+   the table tilts; the drop button (the drop tower), the let-go button (a robot held on a hill mark) and the throw button
+   (a robot with a Kastari) the same – the throw button beside the other when one of them shows too */
+#drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) {
   position: absolute; right: 0; bottom: calc(100% + 16px); width: 132px; height: 132px; border-radius: 50%;
   color: var(--gold); border-color: var(--gold); box-shadow: 0 0 24px rgba(255, 194, 71, .45), inset 0 0 18px rgba(255, 194, 71, .2);
 }
-#drive :is([data-hold=tilt], [data-hold=drop]) .icon { width: 84px; height: 84px; }
-#drive :is([data-hold=tilt], [data-hold=drop])[hidden] { display: none; }
+#drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) .icon { width: 84px; height: 84px; }
+#drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw])[hidden] { display: none; }
+#drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: 148px; }
 
 /* arm and claw, bottom right: a column each, with a gold caption */
 #drive .acts { position: absolute; right: var(--edge); bottom: var(--low); display: grid; grid-template-columns: repeat(2, var(--key)); gap: 8px 14px; justify-items: center; }

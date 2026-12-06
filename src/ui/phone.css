@@ -86,6 +86,21 @@
   #wish .icon { width: 40px; height: 40px; margin-top: -2px; }
   #wish span { font-size: 16px; }
   body:has(#giftCard:not([hidden])) :is(#paintBar, #test) { visibility: hidden; }   /* the card has its own buttons */
+  /* the letter hunt: the holder under Hannes's orb in the workshop (below where his name shows while he is calm), in the
+     top band's middle in the test hall and the lab; while a panel covers a phone's workshop it waits (it shows while a
+     letter flies in); the card a size smaller */
+  #eggHolder { top: calc(var(--top) + 156px); left: calc(var(--edge) - 4px); }
+  body:not([data-place=shop]) #eggHolder { top: calc(var(--top) + 80px); left: 50%; translate: -50% 0; }
+  body[data-mode] #eggHolder:not(.flash) { display: none !important; }
+  #eggCard { gap: 12px; padding: 18px 20px; }
+  .e-name { font-size: 44px; }
+  #eggCard.open .e-name { font-size: 32px; }
+  .e-made { font-size: 22px; }
+  .e-gift { font-size: 19px; }
+  .e-gift .p-chip { width: 56px; height: 56px; }
+  .e-buttons { gap: 12px; }
+  .e-buttons button { min-height: 72px; padding: 0 18px 0 12px; font-size: 24px; }
+  .e-buttons .icon { width: 40px; height: 40px; }
 
   /* the paint panel */
   #paint { padding: 10px; gap: 6px; grid-template-rows: auto auto minmax(0, 1fr); }
@@ -232,10 +247,23 @@
   #drive .cap { font-size: 16px; }
   #dance { min-height: 72px; padding: 0 12px 0 8px; gap: 6px; font-size: 20px; }
   #dance .icon { width: 40px; height: 40px; }
-  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { width: 72px; height: 72px; }
+  #programs { min-height: 72px; padding: 0 12px 0 8px; gap: 6px; font-size: 20px; }
+  #programs .icon { width: 40px; height: 40px; }
+  /* his programs' panel across the top, under Hannes's message (the bottom is full of buttons) */
+  #programPanel { --lslot: 56px; left: var(--edge); right: var(--edge); top: calc(var(--top) + 80px); bottom: auto; transform: none; max-width: none; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 20px; }
+  #programPanel .pg-card { width: 84px; padding: 4px 4px 6px; border-radius: 12px; }
+  #programPanel[data-state=run] .pg-row { flex: 1; width: auto; padding: 9px 10px 7px; gap: 8px; }
+  #programPanel .pg-row .lb-block { --lslot: 56px; }
+  #programGo { width: 76px; height: 76px; }
+  #programGo .icon { width: 42px; height: 42px; }
+  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn], #drive #pen { width: 72px; height: 72px; }
+  #drive #pen .icon { width: 46px; height: 46px; }
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 100px); }
-  #drive :is([data-hold=tilt], [data-hold=drop]) { width: 96px; height: 96px; bottom: calc(100% + 8px); }
-  #drive :is([data-hold=tilt], [data-hold=drop]) .icon { width: 60px; height: 60px; }
+  #drive #pen:not([hidden]) ~ :is([data-hold=boost], [data-hold=horn]) { right: calc(100% + 100px); }
+  #drive #pen:not([hidden]) ~ [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 184px); }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) { width: 96px; height: 96px; bottom: calc(100% + 8px); }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) .icon { width: 60px; height: 60px; }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: 104px; }
   #nowBlock { padding: 14px; }
   #tidy, #reset, #garden { width: 72px; height: 72px; }
   #tidy .icon, #reset .icon, #back .icon, #garden .icon:not(.gd-round .icon) { width: 44px; height: 44px; }
@@ -330,11 +358,24 @@
     position: fixed; left: var(--edge); top: calc(var(--top) + 80px); width: var(--key); padding: 2px 0;
     flex-direction: column; gap: 0; font-size: 16px;
   }
-  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { position: fixed; left: calc(var(--edge) + var(--key) + 8px); top: calc(var(--top) + 80px); right: auto; }
+  #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn], #drive #pen { position: fixed; left: calc(var(--edge) + var(--key) + 8px); top: calc(var(--top) + 80px); right: auto; }
+  #programs {                                        /* his programs: a tile like the dance's, under it (the squares meter and the power meters move down) */
+    position: fixed; left: var(--edge); top: calc(var(--top) + 160px); width: var(--key); padding: 2px 0;
+    flex-direction: column; gap: 0; font-size: 16px;
+  }
+  #drive:has(#programs:not([hidden])) :is(#odometer, #measureReads) { top: calc(var(--top) + 240px); }
+  #drive:has(#programs:not([hidden])) #cells { top: calc(var(--top) + 292px); }
+  #programPanel { top: auto; bottom: calc(var(--low) + 4 * var(--key) + 50px); }   /* his program row over the arm buttons (the top is full) */
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { left: calc(var(--edge) + var(--key) + 88px); right: auto; }
+  #drive #pen:not([hidden]) ~ :is([data-hold=boost], [data-hold=horn]) { left: calc(var(--edge) + var(--key) + 88px); right: auto; }
+  #drive #pen:not([hidden]) ~ [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { left: calc(var(--edge) + var(--key) + 168px); right: auto; }
   :is(#odometer, #measureReads) { left: var(--edge); right: auto; top: calc(var(--top) + 160px); bottom: auto; transform: none; }
-  /* the measuring tools' kit buttons: a column on the right between the garden and tidy (the arm buttons are over the arrows) */
-  #measure .m-kit { left: auto; right: var(--edge); bottom: auto; top: calc(var(--top) + 336px); flex-direction: column; gap: 8px; }
+  /* the measuring tools' kit buttons (seven when he has them all): columns of two on the right, the first at the edge under the
+     garden and the next ones to its left, over the ground in front of the robot – above the arm buttons and the arrows */
+  #measure .m-kit {
+    left: auto; right: var(--edge); bottom: auto; top: calc(var(--top) + 314px); width: calc(4 * var(--key) + 3 * 8px); height: calc(2 * var(--key) + 8px);
+    flex-flow: column wrap-reverse; align-content: flex-start; gap: 8px;
+  }
   #cells { top: calc(var(--top) + 212px); }          /* the power meters: a column under the squares meter */
   #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back and the garden: a column under the magnifier */
   #drive .corner { display: flex; top: calc(var(--top) + 156px); }
@@ -401,10 +442,21 @@
   #gravity { left: calc(50% + 37px + 4px); bottom: var(--low); transform: none; }
   :is(#odometer, #measureReads) { left: auto; right: calc(50% - 37px + 4px); bottom: calc(var(--low) + 20px); transform: none; }
   /* the measuring tools: the readouts right of the arrows (the robot drives up the middle; the squares meter rests
-     meanwhile), the kit buttons a column over them */
+     meanwhile), the first three kit buttons a column over them, the later four two by two right of the robot */
   #measureReads { left: calc(var(--edge) + 3 * var(--key) + 16px); right: auto; bottom: var(--low); }
-  #measure .m-kit { left: calc(var(--edge) + 3 * var(--key) + 16px); bottom: calc(var(--low) + 64px); flex-direction: column-reverse; gap: 8px; }
+  #measure .m-kit { display: contents; }
+  #measure :is(.m-kit-first, .m-kit-more) { position: absolute; display: flex; gap: 6px; }
+  #measure .m-kit-first { left: calc(var(--edge) + 3 * var(--key) + 16px); bottom: calc(var(--low) + 64px); flex-direction: column-reverse; }
+  #measure .m-kit-more { top: calc(var(--top) + 80px); right: calc(var(--edge) + 2 * var(--key) + 22px); width: calc(2 * var(--key) + 6px); flex-flow: row-reverse wrap; align-content: flex-start; }
   #cells { top: calc(var(--top) + 80px); grid-auto-flow: column; }   /* the power meters: a row under Hannes, over the arrows */
+  /* his programs' button and the dance button side by side, tiles with the icon over the word */
+  #programPanel { left: calc(var(--edge) + 3 * var(--key) + 24px); right: calc(var(--edge) + 2 * var(--key) + 22px); }   /* his program row between the arrows and the arm buttons' column */
+  #drive .acts #programs { grid-column: 1; flex-direction: column; gap: 0; padding: 2px 0; font-size: 16px; }
+  #drive:has(#programs:not([hidden])) #dance { grid-column: 2; flex-direction: column; gap: 0; padding: 2px 0; font-size: 16px; }
+  /* the big hold buttons – tilt, drop, throw, let go: left of the arm buttons, at their foot (over them they reached the
+     gear and the magnifier: holding the tilt button opened the grown-up gate); beside another one the throw button moves over */
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=throw], [data-hold=letgo]) { right: calc(100% + 8px); bottom: 0; }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: calc(100% + 112px); }
 }
 
 /* The course on a phone (ui/course.css): the map button and the lesson bar are 72 px round icons – upright in a
@@ -489,17 +541,20 @@
   #ringBack { top: var(--top); right: calc(var(--edge) + 160px); }
   body[data-place=ring] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 320px); }   /* ends before the way back */
 /* The lab on a phone (ui/lab.css): blocks 72 px, the way back, Forritin mín and the robot home icon tiles like the
-   test hall's (the word stays for screen readers), Hreinsa a 72 px circle over the flag. Sideways: ▶, the row and the
-   flag along the bottom, the box three by two on the left over them, the tiles in the top band beside the magnifier,
-   the shelf at full height on the right. Upright: the row alone across the bottom (more blocks show), ▶, the box two by
-   three and the flag over it, the tiles under the magnifier, the shelf over everything under Hannes. --lab-room and
+   test hall's (the word stays for screen readers), Hreinsa a 72 px circle over the flag. Sideways: ▶, the step button,
+   the row and the flag along the bottom, the box three by two on the left over them, the tiles in the top band beside
+   the magnifier, the shelf at full height on the right. Upright: the row alone across the bottom (more blocks show), ▶,
+   the box two by three and the flag over it, the step button over ▶ (as Hreinsa over the flag), the tiles under the
+   magnifier, the shelf over everything under Hannes. --lab-room and
    --lab-left: what the blocks cover, for the camera. */
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
   :root { --lslot: 72px; --lbox: 72px; }
-  #lab .lb-block { border-width: 2.5px; border-radius: 16px; }
-  #lab .lb-block::after { right: -9px; width: 9px; height: 22px; border-width: 2.5px; }
+  :is(#lab, #drive) .lb-block { border-width: 2.5px; border-radius: 16px; }
+  :is(#lab, #drive) .lb-block::after { right: -9px; width: 9px; height: 22px; border-width: 2.5px; }
   #lab .lb-bar { gap: 8px; }
   #labRun, #labFlag { width: 76px; height: 76px; }
+  #labStep { width: 72px; height: 72px; }
+  #labStep .icon { width: 46px; height: 46px; }
   #labRun .icon { width: 42px; height: 42px; translate: 3px 0; }
   #labFlag .icon { width: 44px; height: 44px; }
   #labFlag.lb-ghost { width: 76px; height: 76px; }
@@ -533,8 +588,8 @@
   #labChooser button { min-width: 72px; min-height: 80px; font-size: 30px; }
   #labChooser[data-kind=say] button { font-size: 17px; }
   #labChooser .lb-emoji { font-size: 32px; }
-  #labBubble { padding: 8px 16px; font-size: 22px; }
-  #labBubble .lb-emoji { font-size: 30px; }
+  .lb-bubble { padding: 8px 16px; font-size: 22px; }
+  .lb-bubble .lb-emoji { font-size: 30px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
   :root { --lab-room: .42; --lab-left: 0; }
@@ -543,6 +598,7 @@
   #labBox { left: 50%; translate: -50% 0; bottom: calc(var(--low) + var(--lslot) + 52px); }
   #lab .lb-corner { top: calc(var(--top) + 156px); }
   #labClear { bottom: calc(var(--low) + var(--lslot) + 136px); }
+  #labStep { position: absolute; left: 2px; bottom: calc(var(--lslot) + 136px); }
   #shelf { inset: calc(var(--top) + 156px) var(--edge) var(--low); width: auto; }
   #shelf .ps-title .gr-ico { display: none; }                /* (the words fit beside the count) */
 }
@@ -552,4 +608,10 @@
   #lab .lb-corner { top: var(--top); right: calc(var(--edge) + 160px); display: flex; flex-direction: row-reverse; }
   body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 400px); }   /* ends before back, Forritin mín and start again */
   #shelf { inset: calc(var(--top) + 80px) var(--edge) var(--low) auto; width: 380px; }
+}
+
+/* a sideways phone is short: the letter hunt's card puts the name's words in two columns of three, beside each other */
+@media (orientation: landscape) and (max-height: 500px) {
+  #eggCard { gap: 8px; padding: 12px 20px; }
+  #eggCard.open .e-name { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); column-gap: 30px; font-size: 28px; }
 }

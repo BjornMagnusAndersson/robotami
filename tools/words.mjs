@@ -33,6 +33,7 @@ const SAMPLES = {
 // Lines where a placeholder means something else than in SAMPLES
 const SAMPLES_BY_KEY = {
   'report.hoursMin': { h: '2' },                      // {h} = hours here, not "hann"
+  homeSent: { day: '5. desember' },                   // {day} = a date here (the grown-up menu's line under the report switch)
 };
 const COUNTS = ['n', 'done', 'shown'];
 // Short forms that are not words (sun, mán …; jan, feb …): nothing to check

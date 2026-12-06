@@ -8,6 +8,7 @@
 
 /* the kit: a round button per tool he has, above the arrows (gold while the tool is out) */
 #measure .m-kit { position: absolute; left: var(--edge); bottom: calc(var(--low) + 3 * var(--key) + 16px + 22px); display: flex; gap: 14px; }
+#measure :is(.m-kit-first, .m-kit-more) { display: contents; }   /* (one row; a phone places the two groups apart: phone.css) */
 #measure .m-kit button {
   width: 96px; height: 96px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
   color: var(--cyan-hi); background: var(--panel); border: 2px solid rgba(63, 216, 255, .6); box-shadow: 0 0 16px rgba(63, 216, 255, .22);
@@ -21,6 +22,19 @@
 }
 #measure .m-kit button[hidden] { display: none; }
 
+
+/* the hill's marks: a round tap button over each tile (its colour in --tint), round, 96 px (ui/measure.js hill: no smaller than 72 px, nearer each other on a small screen); a sleeping one
+   (the lesson gate: ui/asleep.js) is not seen and deaf; the buttons follow the tiles on screen (ui/measure.js hill) */
+#measure .m-hill { position: absolute; inset: 0; pointer-events: none; }
+#measure .m-hill[hidden], #measure .m-mark[hidden] { display: none; }
+#measure .m-mark {
+  position: absolute; left: calc(var(--ring, 96px) / -2); top: calc(var(--ring, 96px) / -2); width: var(--ring, 96px); height: var(--ring, 96px); min-width: 0; min-height: 0; padding: 0; border-radius: 50%;
+  pointer-events: auto; background: transparent; border: 3px solid rgba(255, 255, 255, .35); box-shadow: 0 0 18px rgba(255, 255, 255, .2);
+}
+#measure .m-mark[data-mark="0"] { border-color: #3fd8ff; box-shadow: 0 0 20px rgba(63, 216, 255, .55); }
+#measure .m-mark[data-mark="1"] { border-color: #9dff5a; box-shadow: 0 0 20px rgba(157, 255, 90, .55); }
+#measure .m-mark[data-mark="2"] { border-color: #ff5fa8; box-shadow: 0 0 20px rgba(255, 95, 168, .55); }
+#measure .m-mark:active { background: rgba(255, 255, 255, .22); }   /* (not scaled: the button's place is its inline transform) */
 
 /* the readouts, small, in the squares meter's place (drive.css, phone.css place it): the stopwatch, then the tape's
    count, side by side – chips like the meter's, gold for what measures */

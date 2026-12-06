@@ -95,6 +95,11 @@ type PartSpec = {
   port?: Vec3; portDir?: Vec3; twinPorts?: { pos: Vec3; dir: Vec3 }[]; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
   mows?: { link: string; r: number };
+  /** a throwing arm (the Kastari): its fling link and where a ball sits in its cup with the arm at rest (part units) */
+  throws?: { link: string; seat: number[] };
+  fork?: { link: string; seat: Vec3; ahead: Vec3 };
+  /** a pen arm (the Pennaarmur): its pen link and the tip of its nib (part units, at rest) */
+  pen?: { link: string; tip: Vec3 };
   keepClear?: Collider[];
   jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean;
   /** ports = how many brain ports the robot uses (a brain lights that many port lights; 0 for a part on its own). */
@@ -123,7 +128,12 @@ type GameState = {
   wishes: WishDay;
   fights: { bouts: number; won: number };
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
+  egg: EggHunt;
+  reportHome: ReportHome;
 };
+
+/** The daily report to the owner (src/core/report-home.js): the grown-up's switch, the day ('YYYY-MM-DD') and time (ISO) it last went ('' = never). */
+type ReportHome = { on: boolean; sent: string; at: string };
 
 /** A block of a program (src/logic/run.js): its id `b` and its fields (forward: squares; turn: dir, amount; say: line …). */
 type Block = { b: string; [field: string]: any };
@@ -143,13 +153,14 @@ type Learning = {
  * The measuring tools in the test hall (src/scenes/measure.js): the tape (Málband), the stopwatch (Skeiðklukka) – how
  * it shows its time: 'ring' (a circle that fills) or 'seconds' (whole seconds) – and the tilt table with its tilt meter
  * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
- * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there; and, only in its
- * lesson (no kit button), the braking line with its tape (src/sim/brake.js).
+ * jump tape (it measures every jump off a ramp, src/sim/jump.js) and the rolling marks (three marks up the ramp hill's back
+ * slope with the tape for how far a robot rolls, src/sim/roll.js) – false / null when not there; and, only in its
+ * lesson (no kit button), the braking line with its tape (src/sim/brake.js) and the shade (Skugginn, src/sim/shade.js).
  */
-type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; brake?: boolean };
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; hill?: boolean; brake?: boolean; shade?: boolean };
 
 /** A measuring tool's name (its kit button and its key in Tools). */
-type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
+type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
 
 /**
  * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
@@ -158,29 +169,49 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
  * course(line): where the hall laid the finish line (null: its own).
  */
 type LessonWatch = {
-  toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null;
+  id: string; toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null; program: Block[] | null;
   see: (look: HallLook) => void; again: () => void; course: (line: any) => void;
+};
+
+/**
+ * What watches the lab during a lesson (src/learn/session.js lab): the gold star's square ([column, row], or null), the
+ * crates' squares, whether the number strip shows, the row it lays now, its look after every physics step, and where
+ * a later step lays its row (onRow).
+ */
+type LabWatch = {
+  goal: number[] | null; crates: number[][]; strip: boolean; delay: number; row: Block[];
+  see: (look: LabLook) => void; onRow: (fn: (blocks: Block[]) => void) => void;
+};
+
+/** What a lesson sees in the lab after a physics step (src/learn/look.js createLabLook). */
+type LabLook = {
+  tick: number; square: { c: number; r: number }; facing: number; number: number; onGoal: boolean; bumped: boolean;
+  stack: number; lifted: boolean; running: boolean; ended: boolean; ran: Block[]; plan: { c: number; r: number };
 };
 
 /**
  * Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on),
  * `ahead` in front of its nose, or a spot in the hall.
  */
-type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: number; ahead?: number };
+type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: number; ahead?: number; side?: number; up?: number };
 
 /** One step of a lesson's guided path (src/learn/engine.js): see the top of src/learn/lessons/smidjan.js. */
 type LessonStep = {
-  say: string; place: 'build' | 'wires' | 'hall'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
-  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string;
+  say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
+  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string; row?: Block[];
   pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
+  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[];
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
-  stage: { robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[] };
+  stage: {
+    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[];
+    lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number };
+  };
   predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
-  steps: LessonStep[]; words?: string;
+  steps: LessonStep[]; words?: string; keep?: boolean; prize?: string;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;
   solve: any[][];
@@ -194,14 +225,41 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
-  tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number;
-  air: number; going: boolean; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
+  tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number; slow: boolean;
+  air: number; going: boolean; mark: number; rolling: number; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
   toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
+  light: number;
+  power: { users: PowerUser[]; sources: PowerSource[]; events: { kind: string; n: number }[] };
+  throws: HallThrows;
 };
 
+/**
+ * What the throwing arms and the throwing corner did on a physics step (src/scenes/testdrive.js, src/sim/throw.js): how
+ * many balls were let go, where thrown balls touched down (the floor ring each came down in, −1: none) and the rings
+ * and bins they lit.
+ */
+type HallThrows = {
+  released: number; landed: { ball: number; x: number; z: number; ring: number }[]; hits: { kind: 'ring' | 'bin'; i: number; ball: number }[];
+};
+
+/** The rolling marks' layout (LAYOUT.roll in src/scenes/hall.js): see src/sim/roll.js. */
+type RollLayout = {
+  x: number; yaw: number; pitch: number; lift: number; foot: number; slow: number;
+  marks: { z: number; y: number }[]; sand: { x: number[]; z: number[] };
+};
+
+/** A part that uses power, as the power model has it now (src/sim/power.js createPower users). */
+type PowerUser = { n: number; level: number; draw: number; state: string; gain: number; work: number; heat: number; cool: number };
+
+/** A power source, as the power model has it now (src/sim/power.js createPower sources). */
+type PowerSource = { n: number; level: number; capacity: number; full: number; left: number; load: number; rest: number; tired: boolean; live: boolean; light: boolean };
+
 /** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
-type Check = { readonly done: boolean; readonly result: number; edit(e: any): void; visit(): void; see(look: HallLook): void; again?(): void; readonly spoilt?: boolean };
+type Check = {
+  readonly done: boolean; readonly result: number | string; edit(e: any): void; visit(): void; see(look: any): void; again?(): void;
+  readonly spoilt?: boolean; readonly short?: boolean;
+};
 
 /**
  * Hannes's wish of the day (src/rewards/wishes.js): the day it is for ('2026-12-03', '' none yet), the wish's id ('' none
@@ -209,6 +267,12 @@ type Check = { readonly done: boolean; readonly result: number; edit(e: any): vo
  * were done in all.
  */
 type WishDay = { day: string; id: string; done: boolean; told: boolean; past: string[]; n: number };
+
+/**
+ * The letter hunt (src/rewards/egg.js): the ids of the letters he has found (in the order he found them), the play
+ * sessions since his last find or Hannes's last hint, and the letter Hannes hinted at last ('' none yet).
+ */
+type EggHunt = { found: string[]; since: number; hinted: string };
 
 /** What the test hall can see for sure that he did (src/sim/feats.js). */
 type Feats = ReturnType<typeof import('./sim/feats.js').createFeats>;
@@ -371,6 +435,9 @@ type Place = {
 
 /** The test hall as a place: its session is always a test drive. */
 type HallPlace = Place & { drive?: TestDrive | null };
+
+/** The lab as a place: its session is always a lab session. */
+type LabPlace = Place & { drive?: LabRun | null };
 
 /* ---- the page, as this game uses it ---- */
 
