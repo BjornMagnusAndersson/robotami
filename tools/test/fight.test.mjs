@@ -304,3 +304,20 @@ test('getting up: a robot with arms pushes itself up off its back (helped when n
   assert.ok(none.ways.back.some(m => m === 'KO'), 'and stays on its back at least once (the count)');
   assert.deepEqual(await getsUp('tentacleClaw', 2), arms, 'the same every time');
 });
+
+test('every robot gets a ring title of its own: the same id always the same one, the opponents their own (D-148); the save keeps the opponent he picked', async () => {
+  const { titleOf } = await import('../../src/arena/titles.js');
+  const { T } = await import('../../src/text/is.js');
+  const { freshState, upgrade } = await import('../../src/core/save.js');
+  const ids = Array.from({ length: 40 }, (_, i) => `r${String(i).padStart(3, '0')}`);
+  for (const id of ids) {
+    assert.ok(T.fight.titles.includes(titleOf({ id })), `${id} has a title from the list`);
+    assert.equal(titleOf({ id }), titleOf({ id, name: 'Annað nafn' }), 'a new name keeps the title');
+  }
+  assert.ok(new Set(ids.map(id => titleOf({ id }))).size >= 8, 'robots get different titles');
+  for (const id of Object.keys(ROSTER)) assert.equal(titleOf({}, id), T.fight.foeTitles[id], `${id} has its own title`);
+  assert.equal(freshState().fights.foe, FIRST_FOE);
+  assert.equal(upgrade({ ...freshState(), fights: { bouts: 3, won: 1, foe: 'flippi' } }).fights.foe, 'flippi');
+  assert.equal(upgrade({ ...freshState(), fights: { bouts: 3, won: 1 } }).fights.foe, FIRST_FOE, 'an older save starts with the first opponent');
+  assert.equal(upgrade({ ...freshState(), fights: { bouts: 3, won: 1, foe: '<b>' } }).fights.foe, FIRST_FOE, 'a broken id is dropped');
+});

@@ -11,7 +11,7 @@
    quality tier (a new device starts at medium otherwise); --start presses "Byrja" (and skips the
    opening show with a tap); --show presses "Byrja" and lets the opening show play (--wait=2500 is the middle of it;
    --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --ring presses
-   "Byrja" and then "Bardagi" (the ring: a bout starts at once – --wait=ms picks the moment, 3 s of countdown first); --hold=key:ms,key:ms… then holds drive buttons one after
+   "Byrja" and then "Bardagi" (the ring: the entrance, about 6 s, then 3 s of countdown and the bout – --wait=ms picks the moment); --foe=flippi:8 puts that opponent in the ring and makes 8 the next bout's seed; --hold=key:ms,key:ms… then holds drive buttons one after
    the other (keys: up down left right armUp armDown open close boost); --unplug=i taps plug ring i (before the holds);
    --dance=ms taps the dance button (after the holds) and lets the robot dance that long;
    --drag=dx,dy orbits the camera by dragging that many pixels;
@@ -87,7 +87,7 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), ...(flag('loading') && { cpu: 5 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg')) {   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg') || arg('foe')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
     const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
@@ -95,6 +95,7 @@ try {
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
     if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : sampleRow(Number(arg('program')));
     if (arg('shelf')) state.lab.shelf = sampleShelf(Number(arg('shelf')));
+    if (arg('foe')) { const [foe, bouts = '0'] = arg('foe').split(':'); state.fights = { bouts: Number(bouts), won: 0, foe }; }
     if (arg('egg')) state.egg.found = arg('egg') === 'all' ? LETTERS.map(l => l.id) : arg('egg').split(',');
     for (const id of arg('learned', '').split(',').filter(Boolean)) {
       state.learning.lessons[id] = { t: 1, d: '2026-12-04', s: 0 };

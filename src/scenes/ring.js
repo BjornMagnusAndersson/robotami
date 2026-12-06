@@ -16,13 +16,13 @@
    --------------------------------------------------------------- */
 import {
   Scene, Group, Mesh, PlaneGeometry, CylinderGeometry, DirectionalLight, HemisphereLight, Vector3, Color, InstancedMesh, Object3D,
-  MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, DoubleSide,
+  MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, DoubleSide, SpotLight,
 } from 'three/webgpu';
 import {
   positionWorld, positionLocal, float, vec3, abs, max, mix, step, smoothstep, fract, length, color, time, sin, atan,
-  mx_fractal_noise_float, uniform, instanceIndex, hash, uv,
+  mx_fractal_noise_float, uniform, instanceIndex, hash, uv, normalView, positionViewDirection, dot,
 } from 'three/tsl';
-import { roundBox, box, cylinder, ball, merged, at } from '../gfx/shapes.js';
+import { roundBox, box, cylinder, ball, flatRing, ring as torus, merged, at } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { gem, metal, glow, rubber, GEMS } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
@@ -34,6 +34,8 @@ const TIERS = [{ d: 21, y: 0.8 }, { d: 24.5, y: 2.2 }, { d: 28, y: 3.6 }];   // 
 const FANS_PER_ROW = 13;                              // robot fans along each side of each tier
 const RIG = { y: 25, half: 14 };                      // the lighting rig over the ring: its height, half its size
 const SCREEN = { y: 19.5, w: 8, h: 4.2 };              // the screen cube under the rig
+const SPOT = { r: 3.2, light: 2600 };                 // the entrance's followspot: its pool's radius on the canvas, its light (candela)
+const DIM = { sun: 0.78, sky: 0.65, room: 0.7 };      // how much of the sun, the sky light and the room's reflections the dimmed hall loses
 const BLUE = 0x2f8cff, RED = 0xff3b3b, CYAN = 0x6fe6ff, GOLD = 0xffc247;
 const SUN_DIR = new Vector3(-8, -42, -12).normalize();  // nearly straight down: shadows under the robots, shafts through the rig
 const FAN_COLOURS = ['ruby', 'sapphire', 'emerald', 'citrine', 'amethyst', 'turquoise', 'topaz', 'rose-quartz', 'peridot', 'pearl'];
@@ -268,12 +270,13 @@ function rig() {
 /**
  * Beams of light from the rig's corner lamps down onto the ring: soft see-through cones, brightest at the lamp and
  * fading out towards the canvas (they add light: a dark arena with the ring in a pool of light). One shared shape.
+ * lit = a uniform 0–1: how much they shine (they go out while the hall is dimmed for an entrance).
  */
-function beams() {
+function beams(lit) {
   const g = new Group(), h = RIG.y - 1.4 - TOP, shape = new CylinderGeometry(0.6, 4.2, h, 24, 1, true);
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });
   m.colorNode = color(0xfff1d8);
-  m.opacityNode = uv().y.pow(1.8).mul(0.07);                           // (uv y = 1 at the top, at the lamp)
+  m.opacityNode = uv().y.pow(1.8).mul(0.07).mul(lit);                  // (uv y = 1 at the top, at the lamp)
   for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     const top = new Vector3(x * RIG.half * 0.6, RIG.y - 1.4, z * RIG.half), foot = new Vector3(x * 3.5, TOP, z * 3.5);
     const cone = new Mesh(shape, m);
@@ -349,6 +352,126 @@ function effects() {
   };
 }
 
+
+/**
+ * The entrance's stage (D-148, FIGHTS.md §10 "Tone"): the hall's lights go down and a followspot from the rig picks out
+ * one corner – a real light (no shadow of its own: cheap on an old iPad), a see-through cone that glows (whiter at the
+ * lamp, the corner's colour lower down) and a pool of light on the canvas with a bright rim. On the better quality
+ * tiers two coloured beams also sweep over the fans. And the referee's crane (D-119): a striped hook on a cable from the
+ * rig that comes down for a robot left on its back and takes it up onto its wheels. Nothing here is physics.
+ * Returns { group, light, sweep, dim(on), spot(corner), crane(point), update(dt, rich) }; the dimming itself is done by
+ * the ring (update gives the level).
+ */
+function stage() {
+  const group = new Group();
+  const k = uniform(0), tint = uniform(new Color(BLUE)), sweepK = uniform(0);
+  // the followspot's light: aimed at a target that moves with the pool
+  const light = new SpotLight(0xfff1dc, 0, 80, 0.16, 0.5, 2);
+  light.castShadow = false;
+  const aim = new Object3D();
+  light.target = aim;
+  const coneShape = new CylinderGeometry(0.35, SPOT.r, 1, 32, 1, true).translate(0, -0.5, 0);   // (its top at 0: scaled to its length)
+  const coneMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });
+  coneMat.colorNode = mix(tint, color(0xfff1dc), uv().y.pow(0.7));
+  // (softer towards its sides as seen from the camera, like light in a haze: brightest through its middle)
+  const through = abs(dot(normalView, positionViewDirection)).pow(1.5);
+  coneMat.opacityNode = uv().y.pow(1.4).mul(0.24).add(0.04).mul(through).mul(k);
+  const cone = new Mesh(coneShape, coneMat);
+  const poolMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
+  const r = length(uv().sub(0.5)).mul(2);
+  poolMat.colorNode = mix(color(0xfff6e6), tint, smoothstep(0.4, 0.95, r));
+  poolMat.opacityNode = smoothstep(1, 0.6, r).mul(0.2).add(ink(r.sub(0.93), 0.035).mul(0.9)).mul(k);
+  const pool = flatRing(0, SPOT.r * 1.15, poolMat, 64);
+  pool.castShadow = pool.receiveShadow = false;
+  // the fans' sweeping beams (blue and red, from high in the hall's corners)
+  const sweepShape = new CylinderGeometry(0.5, 4.5, 1, 24, 1, true).translate(0, -0.5, 0);
+  const sweeps = [BLUE, RED].map(c => {
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });
+    m.colorNode = color(c).mul(1.4);
+    m.opacityNode = uv().y.pow(1.2).mul(0.16).mul(sweepK);
+    return new Mesh(sweepShape, m);
+  });
+  const sweep = new Group().add(...sweeps);
+  // the referee's crane: a cable down from the rig and a striped block with a hook under it
+  const crane = new Group(), steel = metal('chrome');
+  const cable = cylinder(0.07, 1, metal('gunmetal'), 8);
+  cable.geometry = cable.geometry.clone().translate(0, 0.5, 0);
+  const hook = new Group().add(
+    at(roundBox(1.3, 0.6, 0.7, gem('citrine'), 0.12, 2), 0, 0.75, 0),
+    at(roundBox(1.32, 0.16, 0.72, gem('onyx'), 0.05, 1), 0, 0.75, 0),
+    at(torus(0.38, 0.1, steel, 24, Math.PI * 1.5), 0, 0.05, 0, Math.PI / 2, 0, 0),
+  );
+  crane.add(cable, hook);
+  for (const m of [cone, ...sweeps]) m.castShadow = m.receiveShadow = false;
+  group.add(cone, pool, sweep, crane, aim);
+  group.visible = false;
+  crane.visible = false;
+
+  const foot = new Vector3(), top = new Vector3(), want = new Vector3(), down = new Vector3(0, -1, 0), dir = new Vector3();
+  const at3 = new Vector3();                         // where the crane's hook is (the robot's top), or where it rises from
+  const now = { dim: 0, k: 0, wantDim: 0, corner: -1, hook: 0, lift: 0, time: 0 };
+  /** The followspot's lamp for corner point p (x, z): on the rig, nearly over it (a little further back). */
+  const lampOver = (p, out) => out.set(p.x * 0.9, RIG.y - 1.4, p.z * 0.5 - 2);
+  /** Point mesh m (hanging down from `from`) at `to`, stretched to reach it. */
+  function hang(m, from, to) {
+    dir.subVectors(to, from);
+    m.position.copy(from);
+    m.scale.set(1, dir.length(), 1);
+    m.quaternion.setFromUnitVectors(down, dir.normalize());
+  }
+
+  return {
+    group, light, sweep,
+    get level() { return now.dim; },
+    /** The hall's lights down (on) or back up. */
+    dim(on) { now.wantDim = on ? 1 : 0; },
+    /** The followspot on start corner c (0 his, 1 the other's: its pool slides over), or off (−1). */
+    spot(c) {
+      if (c >= 0 && now.corner < 0) foot.set(RING.corners[c].pos[0], TOP, RING.corners[c].pos[2]);   // (it fades in where it is wanted)
+      now.corner = c;
+      if (c >= 0) tint.value.set(c === 0 ? BLUE : RED);
+    },
+    /** The crane's hook at point p (a robot's top, while the crane holds it), or null: it rises back up into the rig. */
+    crane(p) {
+      if (p) { at3.copy(p); now.hook = 1; } else now.hook = 0;
+    },
+    /** Every frame: the lights fade, the pool slides after its corner, the beams sweep, the hook comes and goes. */
+    update(dt, rich) {
+      now.time += dt;
+      now.dim += Math.sign(now.wantDim - now.dim) * Math.min(Math.abs(now.wantDim - now.dim), dt * 2.2);
+      const wantK = now.corner >= 0 ? 1 : 0;
+      now.k += Math.sign(wantK - now.k) * Math.min(Math.abs(wantK - now.k), dt * 3);
+      k.value = now.k;
+      sweepK.value = rich ? now.dim : 0;
+      sweep.visible = rich && now.dim > 0;
+      if (now.corner >= 0) {
+        const c = RING.corners[now.corner].pos;
+        foot.lerp(want.set(c[0], TOP, c[2]), Math.min(1, dt * 5));
+      }
+      lampOver(foot, top);
+      hang(cone, top, foot);
+      pool.position.set(foot.x, TOP + 0.03, foot.z);
+      light.position.copy(top);
+      aim.position.copy(foot);
+      light.intensity = SPOT.light * now.k;
+      for (let i = 0; i < 2; i++) {                  // the sweeps swing slowly over the stands on each side
+        const a = now.time * 0.7 + i * Math.PI, s = i ? 1 : -1;
+        hang(sweeps[i], want.set(s * (ROOM.half - 4), ROOM.height - 3, -s * (ROOM.half - 4)), dir.set(Math.sin(a) * 24, 2, Math.cos(a * 0.8) * 24));
+      }
+      // the crane: down quickly onto the robot's top, then (let go) back up into the rig
+      now.lift += Math.sign(now.hook - now.lift) * Math.min(Math.abs(now.hook - now.lift), dt * (now.hook ? 6 : 1.5));
+      crane.visible = now.lift > 0.001;
+      if (crane.visible) {
+        const y = at3.y + (1 - now.lift) * (RIG.y - 2 - at3.y);
+        hook.position.set(at3.x, y, at3.z);
+        cable.position.set(at3.x, y + 1.05, at3.z);
+        cable.scale.set(1, Math.max(0.01, RIG.y - 1 - (y + 1.05)), 1);
+      }
+      group.visible = now.k > 0.001 || sweep.visible || crane.visible;
+      cone.visible = pool.visible = now.k > 0.001;
+    },
+  };
+}
 /**
  * Build the ring (in turn, see gfx/line.js). Needs the started renderer (to capture the arena into the environment
  * map). Returns { scene, sun, view, statics, corners, update, fx, hidden, relight }: statics and corners are RING's
@@ -364,7 +487,7 @@ export async function createRing(renderer) {
   floor.receiveShadow = true;
   const rope = ropes(), crowd = fans();
   scene.add(floor, merged(hall(), false), merged(stands(), false), merged(rig(), false), merged(platform()), merged(mats()), merged(posts()), rope.group, crowd.group);
-  const light = beams();
+  const lit = uniform(1), light = beams(lit), show = stage();
 
   const sun = new DirectionalLight(0xfff3e6, 5.5);
   sun.position.copy(SUN_DIR).multiplyScalar(-70);
@@ -375,7 +498,8 @@ export async function createRing(renderer) {
   sun.shadow.normalBias = 0.03;
   sun.shadow.autoUpdate = false;                   // drawn again only when main.js says so (src/core/pace.js)
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 20, far: 120 });
-  scene.add(sun, sun.target, new HemisphereLight(0xbcd6ff, 0x1a1d24, 0.45));
+  const sky = new HemisphereLight(0xbcd6ff, 0x1a1d24, 0.45);
+  scene.add(sun, sun.target, sky);
 
   const arena = { far: 200, position: new Vector3(0, 9, 0), room: [...scene.children] };
   /** Capture the arena's reflections (its environment map) with `renderer`: when it is built, and again after the graphics were lost. In turn. */
@@ -385,15 +509,16 @@ export async function createRing(renderer) {
   }
   await relight(renderer);
   scene.environmentIntensity = 0.9;
-  scene.add(light);                                  // (after the capture: the beams are no light to reflect)
+  scene.add(light, show.group, show.light);          // (after the capture: the beams and the stage are no light to reflect)
+  const full = { sun: sun.intensity, sky: sky.intensity, room: scene.environmentIntensity };
 
   const fx = effects();
   scene.add(fx.group);
   const flashes = [0, 0, 0, 0];
-  let cheer = 0;
+  let cheer = 0, rich = false;
   const target = new Vector3(0, TOP + 1.5, 0);
   return {
-    ...RING, scene, sun, relight, hidden: [fx.group],
+    ...RING, scene, sun, relight, hidden: [fx.group, show.group],
     fx: {
       hit: fx.hit, confetti: fx.confetti, beam: fx.beam,
       /** One side's ropes flash (a robot went through them). */
@@ -401,15 +526,27 @@ export async function createRing(renderer) {
       /** The fans cheer this much (0 calm … 1 jumping); it fades by itself. */
       cheer(level) { cheer = Math.max(cheer, level); },
     },
+    /** The entrance's lights and the referee's crane (see stage): dim(on), spot(corner), crane(point). */
+    stage: {
+      dim: show.dim, spot: show.spot, crane: show.crane,
+      /** Whether the quality tier has room for the whole show (the fans' sweeping beams). */
+      rich(on) { rich = on; },
+    },
     // the camera goes all the way round the ring, above the ropes; on a phone it may back away further
     view: {
       target, eye: new Vector3(0, TOP + 19, 29), arc: Infinity, lowest: 1.2, far: 42,
       bounds: { min: new Vector3(-ROOM.half + 2, 0, -ROOM.half + 2), max: new Vector3(ROOM.half - 2, ROOM.height - 2, ROOM.half - 2) },
       phone: { far: 50, bounds: { min: new Vector3(-ROOM.half + 2, 0, -ROOM.half + 2), max: new Vector3(ROOM.half - 2, ROOM.height - 2, ROOM.half - 2) } },
     },
-    /** Every frame (dt = seconds since the last one; calm = reduced motion): the effects, the ropes' flashes fading, the fans. */
+    /** Every frame (dt = seconds since the last one; calm = reduced motion): the effects, the stage and the hall's lights, the ropes' flashes fading, the fans. */
     update(_, dt, calm) {
       fx.update(dt);
+      show.update(dt, rich);
+      const d = show.level;
+      sun.intensity = full.sun * (1 - DIM.sun * d);
+      sky.intensity = full.sky * (1 - DIM.sky * d);
+      scene.environmentIntensity = full.room * (1 - DIM.room * d);
+      lit.value = 1 - d;
       for (let i = 0; i < 4; i++) {
         flashes[i] = Math.max(0, flashes[i] - dt * 1.5);
         rope.flash[i].value = flashes[i];

@@ -181,6 +181,8 @@ export const T = {
     annUp: 'Hann stóð upp aftur!',                    // CHECK  … and gets up by itself: "it got up again!"
     annClose: 'Úff! Rétt slapp!',                     // CHECK  hung over the edge and came back: "phew! just made it!"
     annCrane: 'Kraninn kemur til hjálpar!',           // CHECK  the referee's crane lifts a robot that can't get up: "the crane comes to help!"
+    annBlue: 'Í bláa horninu…',                       // CHECK  the entrance: his robot drops into its corner: "in the blue corner…"
+    annRed: 'Og í rauða horninu…',                     // CHECK  … then the other robot into its own: "and in the red corner…"
     // the letter hunt (src/ui/egg.js): a letter found, the last one, the name complete, the paint it gives; a tap on the holder; the hints
     eggFirst: 'Vá! Glóandi stafur! Fleiri eru faldir.', // CHECK  "wow! a glowing letter! more are hidden." (his first letter)
     eggFound: 'Enn einn stafur! Haltu áfram að leita!', // CHECK  "one more letter! keep looking!" (the 2nd to the 5th)
@@ -299,6 +301,15 @@ export const T = {
     how: { out: 'Út úr hringnum!', ko: 'Á hvolfi!', points: 'Nær miðjunni!' }, // CHECK  how it was decided: "out of the ring!", "upside down!", "nearer the middle!"
     again: 'Aftur!',                                // CHECK  another bout: "again!"
     wins: 'Sigrar',                                 // CHECK  his wins in the ring so far (the count by his name plate; screen readers)
+    // CHECK  ring titles (D-148): each robot of his gets one at its entrance, picked by its id (src/arena/titles.js) –
+    // "the steel fist", "the thunder wheel", "the screw king", "the gear troll", "the stainless giant", "the wheel hero",
+    // "the iron tough guy", "the lightning", "the machine lion", "the power cat", "the great spark", "the strong teddy"
+    titles: ['Stálhnefinn', 'Þrumuhjólið', 'Skrúfukóngurinn', 'Tannhjólatröllið', 'Ryðfríi risinn', 'Hjólahetjan',
+      'Járnjaxlinn', 'Eldingin', 'Vélaljónið', 'Kraftakötturinn', 'Neistinn mikli', 'Bangsinn sterki'],
+    foeTitles: { kubbur: 'Kassinn ógurlegi', krabbi: 'Klípumeistarinn', flippi: 'Veltikóngurinn' }, // CHECK  "the terrible box", "the pinch master", "the flip king"
+    // CHECK  little bubbles over a robot in the ring: a taunt, a near ring-out, its victory cheer, its bow after losing
+    bubbles: { taunt: 'Ha ha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!' },
+    pick: 'Veldu andstæðing',                       // CHECK  the row of opponents after a bout (for screen readers): "pick an opponent"
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {

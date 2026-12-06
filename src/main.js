@@ -451,7 +451,8 @@ async function boot() {
         ...ring, look: LOOK.ring, orbit, physics, drive: null, later: () => [...ring.hidden, ...(place.drive?.later() ?? [])],
         /** A fight with robotData (his robot); the fights fought and won are kept in the save. */
         start: robotData => createFight({
-          ring, physics, robotData, hannes, orbit, onBack: () => go('shop'), record: game.state.fights, persist: () => game.persist(),
+          ring, physics, robotData, hannes, orbit, camera, pictures, rich: () => !['low', 'floor'].includes(quality.tier.name),
+          onBack: () => go('shop'), record: game.state.fights, persist: () => game.persist(),
         }),
       };
       await freshDrive(place);

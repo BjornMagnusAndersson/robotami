@@ -177,6 +177,32 @@ export const SONGS = {
     order: 'W',
     end: { chord: 'C', lead: 'C6' },
   },
+
+  // fanfare: his robot lands in its corner at the ring's entrance – the hero's jingle (♭VI – ♭VII – I, climbing high)
+  entrance: {
+    bpm: 128, level: 1, rounds: 1, shift: { arp: 12 },
+    sections: {
+      E: {
+        bars: 1, chords: 'Ab Bb', kick: 'x.......x.......', snare: '....x.......xgXX', hat: 'xgxgxgxgxgxgxgxg', bass: '1.1.1.1.1.1.1.1.',
+        pad: 'x-------x-------', arp: '1358135813581358', crash: 'X...............', lead: 'C5 - - Eb5 - - Ab5 - C6 - - - D6 - - -',
+      },
+    },
+    order: 'E',
+    end: { chord: 'C', lead: 'E6' },
+  },
+
+  // fanfare: the other robot lands in its corner – the comic villain's jingle (i – ♭VI, ending hanging on V: dun dun DUN)
+  rival: {
+    bpm: 120, level: 1, rounds: 1, shift: { arp: 12 },
+    sections: {
+      R: {
+        bars: 1, chords: 'Cm Ab', kick: 'x.......x.......', snare: '....x.......xXXX', hat: 'x.x.x.x.x.x.x.x.', bass: '1.1.1.1.1.1.1.1.',
+        pad: 'x-------x-------', arp: '1358135813581358', lead: 'G4 - . G4 - . C5 - Eb5 - - - C5 - Ab4 -',
+      },
+    },
+    order: 'R',
+    end: { chord: 'G', lead: 'G4' },
+  },
 };
 
 // the music of each place (the keys of document.body.dataset.place)

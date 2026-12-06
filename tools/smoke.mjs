@@ -8,7 +8,7 @@
    the dance button: the dance plays to its end, a second tap stops it, the gravity switch (Moon, Mars, Earth: the
    planet glows and Hannes says a fact; the hall opens on Earth again), "tidy the toys",
    back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the ring
-   ("Bardagi": the countdown, a bout to a winner all by itself, the banner and "Aftur!", the save counts it, back), the gear's
+   ("Bardagi": the entrance with the title cards, the countdown, a bout to a winner all by itself, the banner, "Aftur!" and the opponents, the save counts it, back), the gear's
    short tap vs. hold, the sound, vibration and
    font settings (kept across a reload), the switch of the daily report home (off at first; nothing sent without an address), the music (the workshop radio after the opening show, the dance's song, the
    music settings; every song rendered offline and measured: peak, loudness, band balance, the kick on the grid, no
@@ -642,17 +642,28 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `driving, the arm, the claw, the plugs and going back cause no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
-  // 5b. the ring, through the real buttons: "Bardagi" opens it; his robot and Kubbur count down, fight a bout by
-  //     themselves to a winner (a ring-out, a knock-out or points – at most 30 s), the banner and "Aftur!" follow and the
-  //     save counts the bout (and a win); "Aftur!" starts another countdown, "Verkstæði" goes back to the workshop
+  // 5b. the ring, through the real buttons: "Bardagi" opens it; the entrance: his robot drops into the blue corner with
+  //     its title card (its name and ring title) and Hannes's "Í bláa horninu…", then Kubbur into the red one; they
+  //     count down (Hannes says the robot fights by itself), fight a bout by themselves to a winner (a ring-out, a
+  //     knock-out or points – at most 30 s), the banner, "Aftur!" and the opponents' pictures follow and the save counts
+  //     the bout (and a win); "Aftur!" starts another countdown at once (no entrance), "Verkstæði" goes back
   await page.click('#ringOpen');
   await settled(page, 'ring');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0 && await page.locator('#fight.on').count() === 1,
     `"Bardagi" opens the ring with its screen, no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
-  ok(await page.locator('#hannesText').textContent() === T.hannesSays.fightHello, 'Hannes says the robot fights by itself');
   /** Where the bout is: #fight's data-phase. */
   const phase = () => page.locator('#fight').getAttribute('data-phase');
-  ok(await phase() === 'count' && ['3', '2', '1'].includes(await page.locator('#fight .f-big').textContent()), 'the countdown shows 3, 2, 1');
+  await page.locator('#fight .f-title').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
+  const card = await page.locator('#fight .f-title strong').textContent();
+  ok(await phase() === 'entrance' && T.fight.titles.includes(card) && await page.locator('#hannesText').textContent() === T.hannesSays.annBlue,
+    `the entrance: his robot's title card ("${card}") and Hannes's call`);
+  await page.locator('#fight .f-title strong', { hasText: T.fight.foeTitles.kubbur }).waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await page.locator('#fight .f-title strong').textContent() === T.fight.foeTitles.kubbur, `then Kubbur's ("${T.fight.foeTitles.kubbur}")`);
+  await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'count', null, { timeout: 15000 }).catch(() => {});
+  ok(await phase() === 'count' && ['3', '2', '1'].includes(await page.locator('#fight .f-big').textContent()) && await page.locator('#fight .f-title').isHidden(),
+    'the countdown shows 3, 2, 1 (the title card has gone)');
+  await page.waitForTimeout(200);
+  ok(await page.locator('#hannesText').textContent() === T.hannesSays.fightHello, 'Hannes says the robot fights by itself');
   await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'fight', null, { timeout: 15000 });
   await page.waitForTimeout(2500);
   const ringShot = await page.screenshot();
@@ -662,10 +673,11 @@ try {
   const winner = Number(await page.locator('#fight').getAttribute('data-winner'));
   ok(await phase() === 'over' && [0, 1].includes(winner), `the bout ends with a winner by itself (${winner === 0 ? 'his robot' : 'Kubbur'}, after ${((Date.now() - boutStart) / 1000 + 2.5).toFixed(0)} s)`);
   await page.locator('#again').waitFor({ state: 'visible', timeout: 15000 });
+  ok(await page.locator('#fight .f-pick').count() === 3 && await page.locator('#fight .f-pick.on[data-foe=kubbur]').count() === 1, 'the three opponents show beside it, Kubbur ringed');
   ok(await page.locator('.f-result b').textContent() === (winner === 0 ? T.fight.won : T.fight.lost), `then the banner says "${winner === 0 ? T.fight.won : T.fight.lost}" and "Aftur!" shows`);
   await page.waitForTimeout(500);
   const fights = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).fights, KEY), f => f.bouts === 1);
-  ok(JSON.stringify(fights) === JSON.stringify({ bouts: 1, won: winner === 0 ? 1 : 0 }), `the save counts the bout (and the win): ${JSON.stringify(fights)}`);
+  ok(JSON.stringify(fights) === JSON.stringify({ bouts: 1, won: winner === 0 ? 1 : 0, foe: 'kubbur' }), `the save counts the bout (and the win): ${JSON.stringify(fights)}`);
   await page.click('#again');
   await page.waitForTimeout(300);
   ok(await phase() === 'count' && await page.locator('.f-result').isHidden() && await page.locator('#again').isHidden(), '"Aftur!" starts another countdown');
@@ -758,7 +770,7 @@ try {
   //     no click in the smooth voices, a seamless loop (±1.5 dB), silence at both ends
   const music = await measureMusic(page);
   for (const [key, m] of Object.entries(music)) {
-    const range = key === 'radio' ? [-27, -22] : ['built', 'gift'].includes(key) ? [-24, -18] : [-23, -18];
+    const range = key === 'radio' ? [-27, -22] : ['built', 'gift', 'entrance', 'rival'].includes(key) ? [-24, -18] : [-23, -18];
     const highs = SONGS[key].soft ? 0.005 : 0.02;
     ok(m.peak < 0.6 && m.lufs > range[0] && m.lufs < range[1] && m.bands.low > 0.55 && m.bands.low < 0.85 && m.bands.mid > 0.12
       && m.bands.mid < 0.4 && m.bands.high > highs && m.bands.high < 0.15 && m.hits > 0 && m.grid < 3 && m.rough < 0.04
