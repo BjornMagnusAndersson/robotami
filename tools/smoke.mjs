@@ -2592,9 +2592,9 @@ try {
   ok(await leads(arms.steps.again), `in the hall again: "${arms.steps.again}"`);
   await liftCrate();
   const armDone = await doneCard();
-  const tipped = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c5-arm')))?.pages?.find(p => p.l === 'c5-arm');
-  ok(armDone.every(Boolean) && await page.locator('#lessonWhy .w-lever').isVisible() && !!tipped && tipped.g === 'shortArm' && tipped.r === 'longArm',
-    `the long arm tips it over: the card opens by itself – the crate sliding out along the lever – and his page: he guessed short, the long one tipped (${JSON.stringify(tipped)})`);
+  const armPage = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c5-arm')))?.pages?.find(p => p.l === 'c5-arm');
+  ok(armDone.every(Boolean) && await page.locator('#lessonWhy .w-lever').isVisible() && !!armPage && armPage.g === 'shortArm' && armPage.r === 'longArm',
+    `the long arm tips it over: the card opens by itself – the crate sliding out along the lever – and his page: he guessed short, the long one tipped (${JSON.stringify(armPage)})`);
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c5-arm"].done').count() === 1, 'one Flott: back on the map, Stuttur eða langur? ticked');
