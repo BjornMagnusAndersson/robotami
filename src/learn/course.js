@@ -116,7 +116,7 @@ function stepProblems(step, line, steps) {
   for (const b of a.buttons ?? []) if (!BUTTONS.includes(b)) out.push(`${name}: no button ${b}`);
   for (const k of a.blocks ?? []) if (!PALETTE.some(p => p.key === k)) out.push(`${name}: no block ${k}`);
   if (step.row && !(['lab', 'hall'].includes(step.place) && cleanProgram(step.row).length === step.row.length)) out.push(`${name}: a row is the lab's or the hall's, of blocks it knows`);
-  for (const key of [step.say, step.after, step.missed, step.close, step.loopless, step.slow?.say, ...[step.spoilt, step.hint ?? []].flat().map(l => (typeof l === 'string' ? l : l?.say))].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
+  for (const key of [step.say, ...(typeof step.after === 'object' ? Object.values(step.after) : [step.after]), step.missed, step.close, step.loopless, step.slow?.say, ...[step.spoilt, step.hint ?? []].flat().map(l => (typeof l === 'string' ? l : l?.say))].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
   const back = steps.findIndex(s => s.say === step.back);
   if ((step.pass !== undefined || step.back) && !(back >= 0 && back <= steps.indexOf(step) && step.missed)) out.push(`${name}: a mark to reach needs a step to go back to (this or an earlier one) and a line for it`);
   if (step.done?.at && !onGrid({ c: step.done.at[0], r: step.done.at[1] })) out.push(`${name}: the square it asks for is on the lab's grid`);

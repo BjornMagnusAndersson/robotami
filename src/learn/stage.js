@@ -36,12 +36,14 @@ export const MOST_CRATES = CRATE_PAINTS.length;
  * Hannes's tower car (chapter 3, Sterkur grunnur): a build plate on four Hjól – or, `wide`, each Hjól out on a short arm
  * – with Heili on the plate's front half, the battery box on its back half wired to the wheels, and two Lóð stacked on
  * Heili's head: heavy and up high. The narrow one tips on the tilt table at about 60°, the wide one hangs on to the
- * top (70°); with the Lóð moved low it hangs on too (tools/test/lessons.test.mjs).
+ * top (70°); with the Lóð moved low it hangs on too (tools/test/lessons.test.mjs). `tall`: a third Lóð on the stack, in
+ * another colour (a tower that is plainly another car: chapter 3's wide-or-narrow lesson).
  * @param {string} id
  * @param {boolean} wide
+ * @param {boolean} [tall]
  * @returns {SavedRobot}
  */
-function tower(id, wide) {
+function tower(id, wide, tall = false) {
   const sides = ['left', 'right', 'left-front', 'right-front'];
   /** A part numbered n of kind `part` on socket `socket` of part `on`. @returns {SavedPart} */
   const put = (n, part, on, socket) => ({ n, part, on: [on, socket], turn: 0 });
@@ -52,9 +54,10 @@ function tower(id, wide) {
   return {
     id: `lesson-${id}`, v: 1, name: '',
     parts: [
-      { n: 1, part: 'chassis-plate', paint: { main: 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
+      { n: 1, part: 'chassis-plate', paint: { main: tall ? 'ruby' : 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
       ...feet,
       put(6, 'brain', 1, 'top-front'), put(7, 'power-aa', 1, 'top-back'), put(8, 'ballast', 6, 'top'), put(9, 'ballast', 8, 'top'),
+      ...(tall ? [put(14, 'ballast', 9, 'top')] : []),
     ],
     wires: wheels.map(to => ({ from: 7, to })),
   };
@@ -238,6 +241,10 @@ export const EXAMPLES = {
   tower: () => tower('tower', false),
   /** Chapter 3: the same tower car with its wheels out wide on short arms. */
   towerWide: () => tower('tower-wide', true),
+  /** Chapter 3: a taller tower car (three Lóð on its head, another colour) – the wide-or-narrow lesson's, so it isn't the same tipping car again. */
+  towerTall: () => tower('tower-tall', false, true),
+  /** Chapter 3: the taller tower car with its wheels out wide on short arms. */
+  towerTallWide: () => tower('tower-tall-wide', true, true),
   /** Chapter 3: a build plate on two Hjól, Heili and the battery box on top, no Kúluhjól – it falls on its nose. */
   twoWheels: () => ({
     id: 'lesson-two-wheels', v: 1, name: '',

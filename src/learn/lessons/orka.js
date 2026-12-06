@@ -121,7 +121,7 @@ export const ORKA = [
     stage: { robot: 'example:bigCar', start: 'brake' },
     predict: { choose: ['faster', 'slower'], answer: 'slower', result: 'answer' },
     steps: [
-      { say: 'add', place: 'build', allow: { parts: ['mover-wheel'], sockets: ['1:top-front-left', '1:top-front-right'] }, point: 'tile:mover-wheel', icon: 'wheel', done: { check: 'added', part: 'mover-wheel', total: 2 } },
+      { say: 'add', place: 'build', allow: { parts: ['mover-wheel'], sockets: ['1:top-front-left', '1:top-front-right'] }, point: 'tile:mover-wheel', icon: 'wheel', done: { check: 'added', part: 'mover-wheel', total: 2 }, after: 'spin' },
       test('build'),
       { say: 'drive', guess: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'power', state: 'sag' }, after: 'slow' },
       { say: 'wire', robot: 'example:bigCarBox', place: 'wires', allow: { wires: ['8:1'] }, point: 'port:8:out', icon: 'plug', done: { check: 'wire', from: 8, to: 1 } },
@@ -137,7 +137,7 @@ export const ORKA = [
     predict: { choose: ['goes', 'crawls'], result: 'check' },
     steps: [
       { say: 'drive', guess: true, place: 'hall', allow: DRIVE, point: 'hall:shade', icon: 'up', done: { check: 'crossed' }, after: 'crawled' },
-      { say: 'add', place: 'build', allow: { parts: ['power-aa'], sockets: ['1:front'] }, point: 'tile:power-aa', icon: 'battery', done: { check: 'added', part: 'power-aa' } },
+      { say: 'add', place: 'build', allow: { parts: ['power-aa'], sockets: null, buttons: ['undo'] }, point: 'tile:power-aa', icon: 'battery', done: { check: 'added', part: 'power-aa' } },
       { say: 'wire', place: 'wires', allow: { wires: ['4:1'] }, point: 'port:4:out', icon: 'plug', done: { check: 'wire', from: 4, to: 1 } },
       test('wires'),
       { say: 'cross', place: 'hall', allow: DRIVE, point: 'hall:shade', icon: 'up', done: { check: 'crossed', strong: true }, back: 'cross', missed: 'crawl' },

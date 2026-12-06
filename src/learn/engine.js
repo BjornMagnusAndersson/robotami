@@ -12,7 +12,8 @@
         src/learn/checks.js). The check hears every change on the
         workbench (edit) and, in the test hall, every physics step
         (see); the moment it is done the next step opens by itself
-        (after its `after` line, when it has one).
+        (after its `after` line, when it has one – or the line its check's result
+        picks, when `after` is a table: { flip: 'line', wheels: 'line' }).
      3. Spá: the step marked `guess` first asks the lesson's guess
         (one tap on a card, never wrong – for a lesson with
         `predict.flag` Hannes has planted a flag on the floor, a
@@ -186,8 +187,9 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
       enter(steps.findIndex(s => s.say === step.back), true);
       return;
     }
-    if (step.after) tell('warning', `steps.${step.after}`, { icon: step.icon ?? lesson.icon });
-    if (index < steps.length - 1) { enter(index + 1, !!step.after); return; }
+    const told = typeof step.after === 'object' ? step.after[check.result] : step.after;   // (one line for every try, or one by what it measured)
+    if (told) tell('warning', `steps.${told}`, { icon: step.icon ?? lesson.icon });
+    if (index < steps.length - 1) { enter(index + 1, !!told); return; }
     phase = 'done';
     result = record.predict ? RESULTS[record.predict.result](record, seen) : '';
     tell('success', has(`results.${result}`) ? `results.${result}` : 'done', { icon: 'star' });
