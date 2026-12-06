@@ -1,6 +1,7 @@
 /* Unit tests for how the starter robot's wheel motors feel (src/sim/robot.js): the gearboxes take the wheels to a new
    speed smoothly, so a full-throttle start or stop with the drive buttons keeps the robot flat and straight (B-010),
-   and a stopped wheel holds, so a robot parked on a slope stays where it is (B-009) and a heavy one stops and stays put (B-066). */
+   and a stopped wheel holds, so a robot parked on a slope stays where it is (B-009) and a heavy one stops and stays put (B-066);
+   whatever he piles on it, a robot he has stopped never creeps on its own and falls asleep (B-066 left). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starterRig, turnBetween, apart } from './rig.mjs';
@@ -10,6 +11,7 @@ import { starterRobot } from '../../src/parts/starter.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { heavyRounds } from '../../src/sim/robot.js';
 import { BUILDS } from '../builds.mjs';
+import { EXAMPLES } from '../../src/learn/stage.js';
 
 /** Run the rig's physics for `seconds` with the drive buttons held at (forward, turn); each(pose) after every step. */
 function hold(s, seconds, forward, turn, each) {
@@ -74,6 +76,38 @@ test('a heavy robot stops and stays put on a flat floor: the starter with four L
     assert.ok(s.bot.main.isSleeping(), `${name}: and falls asleep`);
     s.w.dispose();
   }
+});
+
+/** The starter with one Lóð on its head (a body that weighs a few wheels: it used to creep for ever once stopped). */
+const lodOnHead = () => { const d = starterRobot(); d.parts.push({ n: 20, part: 'ballast', on: [2, 'top'], turn: 0 }); return d; };
+
+test('a stopped robot stays put and falls asleep, whatever is piled on it: a Lóð on the head, Hannes the thrower, a full brain, the tower cars (B-066 left)', async () => {
+  const robots = { 'starter + Lóð on its head': lodOnHead, 'the thrower': EXAMPLES.thrower, 'full brain': BUILDS.fullBrain, 'the tower car': EXAMPLES.tower, 'the wide tower car': EXAMPLES.towerWide };
+  for (const [name, make] of Object.entries(robots)) for (const way of [1, -1]) {
+    const s = await starterRig({ data: make() });
+    hold(s, 1, way, 0, () => {});
+    hold(s, 7, 0, 0, () => {});                      // (stops in a second or two, asleep three seconds after)
+    const stopped = s.pose();
+    s.still(5);
+    const crept = apart(stopped, s.pose());
+    console.log(`  ${name}, ${way > 0 ? 'forward' : 'back'}: crept ${crept.toFixed(4)} units in 5 s`);
+    assert.ok(crept < 0.05, `${name}: it stays where it stopped (crept ${crept.toFixed(4)} units in 5 s)`);
+    assert.ok(s.bot.main.isSleeping(), `${name}: and falls asleep`);
+    s.w.dispose();
+  }
+});
+
+test('a Lóð on the head, driven up the hall ramp and stopped: it stays put on the slope and falls asleep', async () => {
+  const s = await starterRig({ data: lodOnHead(), statics: LAYOUT.statics, pos: [13, 0.05, 12], yaw: Math.PI });
+  s.run([{ b: 'forward', squares: 3 }]);
+  s.still(6);                                            // (it settles: asleep after about 3 seconds)
+  const parked = s.pose();
+  s.still(5);
+  const crept = apart(parked, s.pose());
+  console.log(`  up the front slope: crept ${crept.toFixed(4)} units in 5 s`);
+  assert.ok(parked.y > 0.3 && crept < 0.05, `on the slope, it stays put (crept ${crept.toFixed(4)} units in 5 s)`);
+  assert.ok(s.bot.main.isSleeping(), 'and falls asleep');
+  s.w.dispose();
 });
 
 test('only a robot much heavier than its wheels gets extra solver rounds (the ready robots are solved as before)', () => {
