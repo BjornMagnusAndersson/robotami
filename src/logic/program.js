@@ -59,6 +59,8 @@
    plan() works out where a program should take the robot, square by
    square – the "map" the runner follows – so a test can check a real
    run against it, and the lab can tell when the robot slid off its way.
+   outline() works out the lines a pen between the wheels draws on the
+   way (chapter 4's shapes), and rectangleOf() whether they make one.
    --------------------------------------------------------------- */
 import { SQUARE } from './run.js';
 import { BIN_SIZE } from '../core/save.js';
@@ -274,6 +276,53 @@ export function plan(blocks, start) {
     poses.push({ x, z, heading });
   }
   return poses;
+}
+
+// the way "forward" goes on the lab's grid after that many quarter turns to the left: [columns, rows] per square
+const WAYS = [[0, -1], [-1, 0], [0, 1], [1, 0]];
+
+/**
+ * What a pen right between the robot's wheels (the drawing cart's) draws when the robot does `blocks`, in floor squares:
+ * each side from one square's middle to the next that it goes along with its pen down – once, however often it goes
+ * there – as a 'c,r c,r' key. It starts on square 0, 0 with its pen down; a pen block lifts it or puts it down; a repeat
+ * does its blocks again (unroll). Only the shape counts, so where it starts and which way it faces don't matter.
+ * @param {Block[]} blocks
+ * @returns {Set<string>}
+ */
+export function outline(blocks) {
+  const lines = new Set();
+  let c = 0, r = 0, way = 0, down = true;
+  for (const b of unroll(blocks)) {
+    if (b.b === 'turn') way = (way + (b.dir === 'left' ? 1 : 3)) % 4;
+    else if (b.b === 'pen') down = b.down;
+    else if (b.b === 'forward') {
+      for (let i = 0; i < b.squares; i++) {
+        const from = `${c},${r}`;
+        c += WAYS[way][0];
+        r += WAYS[way][1];
+        if (down) lines.add([from, `${c},${r}`].sort().join(' '));
+      }
+    }
+  }
+  return lines;
+}
+
+/**
+ * The rectangle that drawn sides `lines` (outline) make, as [long, short] sides in squares – or null when they make no
+ * rectangle: every side of its outline drawn, and nothing else (a square: two the same).
+ * @param {Set<string>} lines
+ * @returns {number[] | null}
+ */
+export function rectangleOf(lines) {
+  const sides = [...lines].map(line => line.split(' ').map(sq => sq.split(',').map(Number)));
+  if (!sides.length) return null;
+  const cs = sides.flat().map(e => e[0]), rs = sides.flat().map(e => e[1]);
+  const [c0, c1, r0, r1] = [Math.min(...cs), Math.max(...cs), Math.min(...rs), Math.max(...rs)];
+  const w = c1 - c0, h = r1 - r0;
+  /** True when a side ([from, to] squares) runs along an edge of the rectangle (both its ends on the same edge). @param {number[][]} side */
+  const along = ([a, b]) => (a[0] === b[0] && (a[0] === c0 || a[0] === c1)) || (a[1] === b[1] && (a[1] === r0 || a[1] === r1));
+  // a rectangle's outline has 2 × (w + h) sides; that many, all along its edges (each once: lines is a set), is all of it
+  return w > 0 && h > 0 && lines.size === 2 * (w + h) && sides.every(along) ? [Math.max(w, h), Math.min(w, h)] : null;
 }
 
 /**

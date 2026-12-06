@@ -61,6 +61,8 @@ const RING = '<ellipse class="gold" cx="72" cy="70" rx="12" ry="3"/>';
 const WALL = '<rect x="38" y="51" width="10" height="20" rx="1"/>';
 const BOLT = '<path class="gold f" d="M34 50l-7 10h5l-2 9 8-11h-5l2-8Z"/>';
 const CRANE = `${CAR}<path class="thick" d="M44 34L84 14"/><rect x="80" y="0" width="16" height="16" rx="2"/><path d="M4 71h92"/>`;   // a car holding a crate far out on a long arm
+// chapter 4's drawing cart from above, its front up: the body, a wheel on each side of its middle
+const CART = '<rect x="32" y="20" width="36" height="46" rx="7"/><rect class="f" x="20" y="33" width="9" height="18" rx="2"/><rect class="f" x="71" y="33" width="9" height="18" rx="2"/>';
 const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" d="M34 59l-3 5h3l-1 4 3-5h-3Z"/>';
 
 /**
@@ -84,7 +86,9 @@ const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" 
  * throws further); short, in, long – an arc coming down before a floor ring, in it, past it; over – an arc over a wall
  * into the ring, bump – the ball hitting the wall; chapter 5's: shortArm, longArm – a car holding a crate up on a short
  * arm, on a long one; atFront, atBack – a car holding a crate far out, a weight on its front or its back; claw, gripper
- * – the claw's fingers or the Gripur's wide jaws over a crate. None of them hints at the answer.
+ * – the claw's fingers or the Gripur's wide jaws over a crate; chapter 4's: square – a pen's line round a square, stairs –
+ * a line going up in steps; frontPen, middlePen – the drawing cart from above, its pen (gold) on its front or in its
+ * middle between the wheels. None of them hints at the answer.
  */
 const PICTURES = {
   stack: '<path d="M4 71h92"/><rect x="35" y="41" width="30" height="30" rx="3"/><rect class="gold" x="35" y="10" width="30" height="30" rx="3"/>',
@@ -150,6 +154,10 @@ const PICTURES = {
   claw: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M42 12v22l6 6M58 12v22l-6 6"/><path d="M42 12h16M50 12V2"/>',
   gripper: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M24 16v38h6M76 16v38h-6"/><path d="M24 16h52M50 16V2"/>',
   bump: `${CATAPULT}${WALL}${RING}<path class="gold dash" d="M20 38Q32 26 40 42"/>${BALL(42, 46)}<path class="gold" d="M34 50l-5 4M36 56l-6 1M48 36l5-4"/>`,
+  square: '<path class="gold thick" d="M30 66V18h40v48Z"/><circle class="f" cx="30" cy="66" r="5"/>',
+  stairs: '<path class="gold thick" d="M12 68h19V52h19V36h19V20h19"/><circle class="f" cx="12" cy="68" r="5"/>',
+  frontPen: `${CART}<path class="gold" d="M50 15v5"/><circle class="gold f" cx="50" cy="9" r="6"/>`,
+  middlePen: `${CART}<circle class="dash" cx="50" cy="42" r="10"/><circle class="gold f" cx="50" cy="42" r="6"/>`,
 };
 
 /** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino, a tilt-meter notch. */
@@ -218,12 +226,16 @@ export const choicePicture = (predict, choice) => PICTURES[choice] ?? (predict.f
 
 /**
  * The picture of what happened (a lesson's result, src/learn/engine.js RESULTS): the drawing of the choice that
- * happened, the squares the tape measured (a flag's guess), or that many things, filled in.
+ * happened, the squares the tape measured (a flag's guess), or that many things, filled in – also for a numbered
+ * choice that is the answer ('n8').
  * @param {NonNullable<LessonRecord['predict']>} predict
  * @param {string | number} result
  */
-export const resultPicture = (predict, result) => (typeof result !== 'number' ? PICTURES[result] ?? ''
-  : predict.flag ? lane(result, true) : things(predict.pictures, result, true));
+export function resultPicture(predict, result) {
+  const n = typeof result === 'number' ? result : /^n\d+$/.test(result) ? +result.slice(1) : null;   // (a numbered answer: 'n8')
+  if (n === null) return PICTURES[result] ?? '';
+  return predict.flag ? lane(n, true) : things(predict.pictures, n, true);
+}
 
 /**
  * His tries as picture bars (a lesson's tally, src/learn/engine.js): a gold bar per try, as tall as what it measured

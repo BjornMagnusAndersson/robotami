@@ -295,6 +295,25 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-stack .w-set { animation: w-set 4s ease-in-out infinite; }
 @keyframes w-set { 0%, 10% { transform: translate(-64px, -30px); } 45% { transform: translate(0, -30px); } 70%, 90% { transform: translate(0, 0); } 100% { transform: translate(-64px, -30px); } }
 
+/* chapter 4's drawings: eight blocks fade as one Aftur takes their place and the square draws itself; two pens' lines
+   draw themselves, the front one's ears first; three hops of two along the number line; a rectangle's sides light one
+   after another with their lengths */
+.w-loop .w-many { animation: w-fade 5s ease-in-out infinite; }
+.w-loop .w-few { opacity: 0; animation: w-fade 5s ease-in-out infinite reverse; }
+@keyframes w-fade { 0%, 25% { opacity: 1; } 45%, 85% { opacity: .12; } 100% { opacity: 1; } }
+:is(.w-loop, .w-ears) .w-fly { stroke-dasharray: 260; stroke-dashoffset: 260; animation: w-draw 5s ease-in-out infinite; }
+.w-loop .w-fly { animation-delay: 1.5s; }
+.w-ears .w-p1 { animation-delay: 1s; }
+.w-times .w-hop { stroke-width: 5; stroke-dasharray: 130; stroke-dashoffset: 130; animation: w-hopline 5s ease-in-out infinite; }
+.w-times .w-p1 { animation-delay: .8s; } .w-times .w-p2 { animation-delay: 1.6s; }
+.w-times .num { fill: var(--text); stroke: none; font: 700 16px var(--title); text-anchor: middle; }
+.w-perimeter .w-side { stroke-dasharray: 100; stroke-dashoffset: 100; animation: w-side 5s ease-out infinite; }
+.w-perimeter .num { fill: var(--text); stroke: none; font: 700 18px var(--title); text-anchor: middle; }
+.w-perimeter text.num:is(.w-p0, .w-p1, .w-p2, .w-p3) { opacity: 0; animation: w-show 5s steps(1) infinite; }
+.w-perimeter .w-p1 { animation-delay: .7s; } .w-perimeter .w-p2 { animation-delay: 1.4s; } .w-perimeter .w-p3 { animation-delay: 2.1s; }
+@keyframes w-side { 0% { stroke-dashoffset: 100; } 14%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 100; } }
+@keyframes w-show { 0% { opacity: 0; } 14%, 90% { opacity: 1; } 100% { opacity: 0; } }
+
 /* the chapter's card after its Lokaverk: a gold medal with the chapter's icon, sparks around it */
 .w-medal .w-ring { stroke-width: 7; }
 .w-medal .w-spark { transform-box: fill-box; transform-origin: 50% 50%; animation: w-spark 2.4s ease-in-out infinite; }

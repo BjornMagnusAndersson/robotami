@@ -49,13 +49,18 @@ const CABLES_PER_ROBOT = 0.4;
 // for a front: off a side, a top corner or the brain's top it reaches into a wheel, a mudguard or the antenna, like the
 // mower; the Lóð only when its carry handles are turned along the 3-wheeler's side, into its wheel. The Lyftigaffall is
 // measured as built – its tall hanger standing out of its swan neck – so like the other tools it reaches into the
-// cars' wheels and guards on their sides, corners and tops; in play it hangs from its hinge.)
-const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
+// cars' wheels and guards on their sides, corners and tops; in play it hangs from its hinge. The drawing cart is lifted
+// where the 3-wheeler is; on its own sides wide parts reach into its mudguards, as on the 3-wheeler's – but not the
+// claw: its sides sit in front of the wheels – and in its pen well anything wider than the well reaches into the pods
+// on both sides of it. The Pennaarmur is made for the well: as built it fits, turned it reaches into a pod.)
+const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-draw', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner', 'mower', 'lifter-fork'];
 const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
 const BRAINS = ['brain', 'brain-super'];      // Ofurheili sits wherever Heili does, a size bigger
 const SIDE = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', 'claw', ...TOOLS, 'ballast', 'armour-wedge', 'thrower', 'light-bar', 'horn'];
 const CORNER3 = [...BODIES, ...BRAINS, ...BIG, 'mower', 'armour-wedge'], BACK3 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', ...TOOLS, 'armour-wedge', 'thrower', 'light-bar', 'horn'];
+const DRAW_SIDE = SIDE.filter(id => id !== 'claw');
+const WELL = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-solar', 'servo-disk', 'servo-strong', ...BIG, 'arm-long', 'arm-tentacle', ...TOOLS, 'armour-wedge', 'thrower', 'pen-arm', 'light-bar', 'horn'];
 const CORNER4 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'armour-wedge', 'thrower', 'light-bar', 'horn'];
 const SPACED = {
   'chassis-car3.top': [...BODIES, 'lifter-fork'],
@@ -66,12 +71,16 @@ const SPACED = {
   'chassis-car3.top-back-left': BACK3,
   'chassis-car3.top-back-right': BACK3,
   'chassis-car4.top': [...BODIES, 'flipper', 'lifter-fork', 'thrower'],
-  'chassis-car4.back': ['chassis-car4', 'chassis-plate', 'chassis-box'],
+  'chassis-car4.back': ['chassis-car4', 'chassis-draw', 'chassis-plate', 'chassis-box'],
   'chassis-car4.top-front-left': CORNER4,
   'chassis-car4.top-front-right': CORNER4,
   'chassis-car4.top-back-left': CORNER4,
   'chassis-car4.top-back-right': CORNER4,
-  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', ...BRAINS, 'power-pack', 'power-solar', ...BIG, 'mower', 'armour-wedge', 'thrower'],
+  'chassis-draw.top': BODIES,
+  'chassis-draw.left': DRAW_SIDE,
+  'chassis-draw.right': DRAW_SIDE,
+  'chassis-draw.pen': WELL,
+  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-draw', 'chassis-box', ...BRAINS, 'power-pack', 'power-solar', ...BIG, 'mower', 'armour-wedge', 'thrower'],
 };
 
 test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`, async () => {

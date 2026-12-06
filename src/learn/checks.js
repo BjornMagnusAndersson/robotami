@@ -92,10 +92,11 @@
                                                      away), 'goal' (it stopped on the gold star) or
                                                      'off'; to 'goal': a try that doesn't stop on the star
                                                      – where its blocks lead – is short
-     { check: 'landed', on }                         result: the number of the strip it stopped on (the
+     { check: 'landed', on, loop }                   result: the number of the strip it stopped on (the
                                                      squares from the start square, straight ahead);
                                                      on: a try that stops on another number, or whose
-                                                     blocks lead elsewhere (the rim stopped it), is short
+                                                     blocks lead elsewhere (the rim stopped it), is
+                                                     short – and (loop) one without an Aftur
      { check: 'danced', moves }                      result: the blocks it ran; a try whose blocks aren't
                                                      the moves `moves` (palette keys, in order) is short
      { check: 'spun', quarters }                     result: its quarter turns (left minus right); a try
@@ -110,6 +111,12 @@
      { check: 'home', loop }                         result: its quarter turns (left minus right); a try
                                                      that doesn't end on its start square facing as it
                                                      began, or (loop) has no Aftur, is short
+     { check: 'drew', sides, loop }                  result: the squares a pen between the wheels drew
+                                                     along (outline, src/logic/program.js: a shape's way
+                                                     round); a try whose lines aren't a rectangle of
+                                                     `sides` ([long, short] squares: [2, 2] a square), or
+                                                     whose blocks lead elsewhere (it bumped into the
+                                                     rim), or (loop) without an Aftur, is short
    A short try (`short`) can't be the step's: a step with a `back`
    sends him back for another (src/learn/engine.js).
    A check hears two things: edit({ why, before, after, facts }) – the
@@ -136,7 +143,7 @@ import { createJump } from '../sim/jump.js';
 import { createBrake } from '../sim/brake.js';
 import { createRoll } from '../sim/roll.js';
 import { createWeigher } from '../sim/scale.js';
-import { kindOf, unroll } from '../logic/program.js';
+import { kindOf, unroll, outline, rectangleOf } from '../logic/program.js';
 import { createCrossing } from '../sim/shade.js';
 import { ON_TOP } from './look.js';
 
@@ -887,6 +894,9 @@ Object.assign(CHECKS, {
   },
 });
 
+/** True when the blocks of a lab run had an Aftur. @param {LabLook} look */
+const looped = look => look.ran.some(b => b.b === 'repeat');
+
 /** True when a lab run stopped on the square its blocks lead to (nothing stopped it short). @param {LabLook} look */
 const planned = look => look.square.c === look.plan.c && look.square.r === look.plan.r;
 
@@ -925,8 +935,11 @@ Object.assign(CHECKS, {
    */
   ran: ({ to = '' }) => runEnds(look => (look.bumped ? 'crate' : look.onGoal ? 'goal' : 'off'), (look, went) => !!to && (went !== to || !planned(look))),
 
-  /** A run ended: the strip number it stopped on (−1 off the strip); on – short unless it is that number, where its blocks lead. */
-  landed: ({ on = -1 }) => runEnds(look => look.number, (look, n) => on >= 0 && (n !== on || !planned(look))),
+  /**
+   * A run ended: the strip number it stopped on (−1 off the strip); on – short unless it is that number, where its blocks
+   * lead; loop – short without an Aftur.
+   */
+  landed: ({ on = -1, loop = false }) => runEnds(look => look.number, (look, n) => (on >= 0 && (n !== on || !planned(look))) || (loop && !looped(look))),
 
   /** A run ended: how many blocks it ran; short unless its blocks were `moves` (palette keys, in order). */
   danced: ({ moves }) => runEnds(look => look.ran.length, look => look.ran.map(kindOf).join() !== moves.join()),
@@ -947,7 +960,16 @@ Object.assign(CHECKS, {
    */
   home: ({ loop = false }) => runEnds(
     look => unroll(look.ran).filter(b => b.b === 'turn').reduce((n, b) => n + (b.dir === 'left' ? 1 : -1), 0),
-    (look, _, from, start) => look.facing !== from || look.square.c !== start.c || look.square.r !== start.r || (loop && !look.ran.some(b => b.b === 'repeat')),
+    (look, _, from, start) => look.facing !== from || look.square.c !== start.c || look.square.r !== start.r || (loop && !looped(look)),
+  ),
+
+  /**
+   * A run ended: how many squares the pen between the wheels drew along; short unless its lines make a rectangle of
+   * `sides` ([long, short]) and the robot stopped where its blocks lead – and, `loop`, the run had an Aftur.
+   */
+  drew: ({ sides, loop = false }) => runEnds(
+    look => outline(look.ran).size,
+    look => rectangleOf(outline(look.ran))?.join() !== sides.join() || !planned(look) || (loop && !looped(look)),
   ),
 
   spun: ({ quarters = 4 }) => runEnds(
