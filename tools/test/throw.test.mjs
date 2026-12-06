@@ -30,10 +30,10 @@ const { rings, bins, rack } = LAYOUT.throwing;
 /**
  * The hall's fixed shapes with only its throwing balls (in the rack), and `robot` standing at [x, z] facing yaw (0 = +Z,
  * π = −Z, the way the start pad faces), loaded (as the hall starts it; loaded: false – its cups empty). unplug = the
- * Kastari's wire pulled. Returns { w, bot, toys, arms, range,
+ * Kastari's wire pulled, share = a sharing lesson's bins ({ keep, home }: createRange). Returns { w, bot, toys, arms, range,
  * hits, events, landed (where thrown balls came down), step(press), run(seconds) }.
  */
-async function hall(robot, [x, z], yaw = Math.PI, { unplug = false, loaded = true } = {}) {
+async function hall(robot, [x, z], yaw = Math.PI, { unplug = false, loaded = true, share = undefined } = {}) {
   const w = await createWorld();
   w.addStatics(LAYOUT.statics);
   const data = unplug ? { ...robot, wires: robot.wires.filter(wire => robot.parts.find(p => p.n === wire.to)?.part !== 'thrower') } : robot;
@@ -42,7 +42,7 @@ async function hall(robot, [x, z], yaw = Math.PI, { unplug = false, loaded = tru
   const toys = addToys(w, BALLS, LAYOUT.goal, () => {});
   const power = createPower(built.robot);
   bot.power(power.gains);
-  const throwers = createThrowers(w, bot, built, toys.list, () => false), range = createRange(LAYOUT.throwing, toys.list, () => false, throwers.byCup);
+  const throwers = createThrowers(w, bot, built, toys.list, () => false), range = createRange(LAYOUT.throwing, toys.list, () => false, throwers.byCup, share);
   const hits = [], events = [], landed = [];
   /** One physics step, as the test drive takes it; press = the throw button goes down. */
   const step = (press = false) => {
@@ -114,7 +114,7 @@ test('a stronger source throws further (turbo); an empty cup swings dry, then ta
   plain.run(1.5);
   assert.equal(plain.arms[0].phase, 'rest');
   // a ball put down behind it, by the cup, hops in
-  const spare = plain.toys.list.find(t => !t.riding && t.body.translation().z > -5 && t.body.translation().z < 5) ?? plain.toys.list.at(-1);
+  const spare = plain.toys.list.find(t => !t.riding && !t.away && t.body.translation().z > -5 && t.body.translation().z < 5) ?? plain.toys.list.findLast(t => !t.riding && !t.away);
   const seat = plain.arms[0].at;
   spare.body.setTranslation({ x: seat.x + 1.5, y: 0.4, z: seat.z + 0.5 }, true);
   plain.run(1.5);
@@ -165,6 +165,25 @@ test('a ball thrown into a bin from about a throw away lights it; one dropped in
   const p = ball.body.translation();
   assert.ok(Math.hypot(p.x - bx, p.z - bz) < bins[1].r, 'it stays in the bin');
   h.w.dispose();
+});
+
+test('the bins of a sharing lesson keep their balls and count them; the others send theirs to the heap by the robot like the rest', async () => {
+  const heap = [-2.3, 2.6, -3.9], h = await hall(BUILDS.throwerCar(), [0, 0], Math.PI, { share: { keep: [0], home: heap } });
+  const [a, b] = h.toys.list.filter(t => !t.riding);
+  a.body.setTranslation({ x: bins[0].at[0], y: 4, z: bins[0].at[1] }, true);
+  b.body.setTranslation({ x: bins[1].at[0], y: 4, z: bins[1].at[1] }, true);
+  h.run(2);
+  assert.deepEqual(h.range.inBins, [1, 1, 0], 'one in each, counted');
+  h.run(THROW.home * STEP + 2);
+  assert.deepEqual(h.range.inBins, [1, 0, 0], 'the kept bin still holds its ball; the other one went home');
+  const p = b.body.translation();
+  assert.ok(Math.abs(p.x - heap[0]) < 3 && Math.abs(p.z - heap[2]) < 3, `it came home to the heap by the robot (${p.x.toFixed(1)}, ${p.z.toFixed(1)}), not to the rack`);
+  h.w.dispose();
+  const plain = await hall(BUILDS.throwerCar(), [0, 0]), ball = plain.toys.list.find(t => !t.riding);
+  ball.body.setTranslation({ x: bins[0].at[0], y: 4, z: bins[0].at[1] }, true);
+  plain.run(THROW.home * STEP + 3);
+  assert.deepEqual(plain.range.inBins, [0, 0, 0], 'free play: a ball in a bin goes home like any other');
+  plain.w.dispose();
 });
 
 test('at the rack an empty cup takes a ball, and the next rolls down to the front; a ball left lying comes home', async () => {

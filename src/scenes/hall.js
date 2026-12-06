@@ -174,15 +174,19 @@ const SHADE = { x: [-15, -5], z: [-1, 7], post: 0.6, high: 6 };
 // the throwing corner (src/sim/throw.js): the ball rack by the ramp hill's side at the back of the hall, a little past
 // the lane's end (knocked pins roll out before it) – a trough on a cabinet (its middle line x, from z … to z: the low
 // front end towards the hall's middle, the high end at the back), how wide, its floor's height at the front, how steeply it rises to the back (radians), how
-// high its rails stand over its floor, and the balls in it (they roll down to the front); two bins (their middles [x, z])
-// against the back wall, either side of the crate there, how wide (from the middle to the outside of the wall), high and
-// thick their walls are; the rings on the floor ([x, z, radius]): behind the lane's end, where a throw from beside the
+// high its rails stand over its floor, and the balls in it (they roll down to the front); three bins (their middles [x, z]) in a row
+// against the back wall, the right one in front of the crate there and the left one beside the goal's net – how wide (from
+// the middle to the outside of the wall), high and thick their walls are; the rings on the floor ([x, z, radius]): behind the lane's end, where a throw from beside the
 // rack lands, straight ahead of the start pad, where his very first throw lands (the ring lights at once), and further
 // in the taped loop. Nothing of it stands in a lane, a ramp's way down or a lesson's place (the rings are only light on
 // the floor)
 const RACK = { x: 7.9, z: [-12.6, -18.2], width: 1.4, floor: 1.2, slope: 0.08, rail: 0.5, balls: 6 };
-const BINS = [[-0.5, -22.6], [6.8, -22.6]];
-const BIN = { r: 1.5, h: 1.4, wall: 0.2 };
+const BINS = [[-4.2, -22.6], [-0.5, -22.6], [3.2, -22.6]];
+const BIN = { r: 1.5, h: 2.3, wall: 0.2 };
+// where the sharing lesson starts (src/learn/lessons/vinnur.js c10-share): a throw from the bins, a little turned to
+// the middle one (so his first throw lands in it), left of the bowling pins – the robot's tail is clear of the pin at x 0.7; its balls lie in a heap behind it – the balls that miss
+// come home to the heap, not to the rack – and `extra` more balls than the rack's six come out for it
+const SHARING = { at: [-2.3, -9.3], yaw: Math.PI - 0.13, heap: [-2.3, -3.9], extra: 6 };
 const RINGS = [[3.5, -16, 2.6], [-1, -4.4, 2.2], [-11, -10, 2.6]];
 // where the throwing lessons start (chapter 6, src/learn/lessons/kastvelin.js): in line with the ring in the taped loop,
 // facing it, a little more than one throw away – the first throw comes down short of it; clear of the crate tower
@@ -291,6 +295,15 @@ function rackBalls() {
     const z = z0 - i * 2 * r * Math.cos(slope), touch = z - r * Math.sin(slope);
     return toy('throwBall', [RACK.x, rackFloor(touch) + r * Math.cos(slope), z], 0, RAINBOW[(i * 3) % RAINBOW.length]);
   });
+}
+
+/**
+ * Six more throwing balls for the sharing lesson (src/learn/lessons/vinnur.js): away from the hall like a prize (hidden,
+ * out of the physics) until a lesson sets them out beside the robot – they go home to the rack's top end like the others.
+ */
+function shareBalls() {
+  const at = rackBalls()[0].pos;   // (hidden, they wait on the rack's first ball's spot)
+  return Array.from({ length: SHARING.extra }, (_, i) => ({ ...toy('throwBall', at, 0, RAINBOW[(i * 3 + 1) % RAINBOW.length]), prize: true }));
 }
 
 /**
@@ -416,6 +429,7 @@ export const LAYOUT = {
     toy('heavyBall', [BOWL[0], TOY.heavyBall.shape.r, BOWL[1]]),   // (new toys go after the ones before, so those keep their places)
     ...rackBalls(),
     seesaw(),
+    ...shareBalls(),
   ],
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
@@ -426,6 +440,8 @@ export const LAYOUT = {
   // the bowling lane: where a bowling lesson's robot starts (Keiluhöllin, src/learn/lessons/keiluhollin.js) – at the head of
   // the lane, just right of the pad, looking straight down it at the head pin
   lane: { start: { pos: [LANE.x, 0, PAD.centre[1]], yaw: Math.PI } },
+  // the sharing lesson's start, and where the heap of its balls lies (the height balls dropped there fall from)
+  sharing: { start: { pos: [SHARING.at[0], 0, SHARING.at[1]], yaw: SHARING.yaw }, heap: [SHARING.heap[0], 2.6, SHARING.heap[1]] },
   garden: {
     centre: BED.centre, half: BED.half,
     flowers: BED.flowers.map(([x, z]) => /** @type {[number, number]} */ ([BED.centre[0] + x, BED.centre[1] + z])),

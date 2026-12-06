@@ -232,6 +232,9 @@ const ANIMS = {
   // a rectangle two squares long and one wide: its sides light gold one after another, each with its length (LEARNING 29)
   perimeter: `<path class="dash" d="M70 34v40"/>${[['M30 74V34', 18, 60, 1], ['M30 34h80', 70, 26, 2], ['M110 34v40', 122, 60, 1], ['M110 74H30', 70, 94, 2]]
     .map(([d, x, y, n], i) => `<path class="gold thick w-side w-p${i}" pathLength="100" d="${d}"/><text class="num w-p${i}" x="${x}" y="${y}">${n}</text>`).join('')}<text class="num" x="164" y="60">= 6</text>`,
+  // two bins and a pile of balls dealt out one by one, a ball to each bin in turn: both bins end with the same (LEARNING 70)
+  deal: `${[22, 112].map(x => `<path d="M${x} 44v54q0 10 10 10h46q10 0 10-10V44"/>`).join('')}${[[44, 98], [136, 98], [66, 98], [158, 98], [55, 78], [147, 78]]
+    .map(([x, y], i) => `<circle class="gold f w-dealt w-p${i}" cx="${x}" cy="${y}" r="9"/>`).join('')}`,
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
@@ -480,14 +483,15 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
 
   /**
    * The Hvers vegna card of lesson `l`: its drawing, its two lines, Orð dagsins – and, after a lesson with a guess just
-   * played (`played`), how the guess went (never "wrong": a surprise means we know more).
+   * played (`played`), how the guess went (never "wrong": a surprise means we know more). Its two lines are those of the
+   * band just played (a lesson's `words` may say them with its own numbers).
    * @param {LessonRecord} l
    * @param {Lesson | null} played
    */
   function showWhy(l, played) {
-    const w = W[l.id], page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally) : '';
+    const w = W[l.id], why = [0, 1].map(i => (played ? lineOf(played.key(`why.${i}`)) : w.why[i])), page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally) : '';
     whyCard.innerHTML = `<svg class="l-anim w-${l.why.anim}" viewBox="0 0 200 120" aria-hidden="true">${ANIMS[l.why.anim]}</svg>
-      <div class="l-why"><h2>${W.why}</h2><p>${w.why[0]}</p><p>${w.why[1]}</p>${page}
+      <div class="l-why"><h2>${W.why}</h2><p>${why[0]}</p><p>${why[1]}</p>${page}
       <p class="l-word"><small>${W.word}</small><b>${w.word}</b></p></div>
       <button class="big" data-act="ok">${label('done', W.ok)}</button>`;
     whyCard.hidden = false;

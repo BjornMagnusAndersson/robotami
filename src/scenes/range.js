@@ -32,7 +32,7 @@ import { createBurst } from '../gfx/burst.js';
 import { flashGlow } from './hall-toys.js';
 
 const GOLD = 0xffc247, CYAN = 0x3fd8ff;
-const BIN_COATS = ['emerald', 'amethyst'];          // the bins' candy coats, in order
+const BIN_COATS = ['emerald', 'amethyst', 'citrine'];          // the bins' candy coats, in order
 const FADE = 1.2;                                   // a flash fades in this many seconds
 const POLE = 3.2;                                   // the rack's beacon pole: how tall
 // the trail: at most this many dots a throw, each this big; how strongly the last throw's and the one before glow; the

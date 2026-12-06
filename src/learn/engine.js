@@ -37,7 +37,10 @@
    Hannes says its `missed` line – or, for a try that came close (its
    check's `near`: a square off), its `close` line ("Næstum!") – and
    that step opens again (fix it, try again – as often as it takes). After HINT_AFTER such misses the
-   step he is sent back to says its `hint` instead of its own line.
+   step he is sent back to says its `hint` instead of its own line. A
+   step marked `sweep` also has the toys put back as the new try opens
+   (the balls go home: `toys` then hands the hall a fresh list, which
+   sets them all out again – the robot stays where it stands).
    What Hannes says goes through say(level, key, options) – the keys
    are T.lessons[id] lines (src/text/is.js), resolved by Hannes; a step
    line carries its `point`.
@@ -103,7 +106,8 @@ export function guessedRight(record, guess, result) {
 export function createLesson({ lesson, band, say, onStep = () => {}, onDone = () => {} }) {
   const record = atBand(lesson, band), steps = record.steps;
   let phase = /** @type {'hook' | 'guess' | 'step' | 'done'} */ ('hook');
-  let index = -1, guess = '', visits = 0, spoiltTold = false, misses = 0;
+  let index = -1, guess = '', visits = 0, spoiltTold = false, misses = 0, sweeps = 0;
+  const handed = { list: /** @type {LessonToy[]} */ (NO_TOYS), sweeps: 0, out: /** @type {LessonToy[]} */ (NO_TOYS) };   // the toys last handed to the hall (a sweep hands it a copy)
   const here = { finish: null };                         // what the hall laid out for this visit (a paced finish line), read by the checks
   /** @type {Check} */
   let check = null;
@@ -156,6 +160,7 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
     if (step.tally) seen.tally.push(+check.result);
     if (step.back && (check.short || (step.pass !== undefined && +check.result < step.pass))) {
       misses++;
+      if (step.sweep) sweeps++;
       tell('warning', `steps.${check.near && step.close ? step.close : step.missed}`, { icon: step.icon ?? lesson.icon });
       enter(steps.findIndex(s => s.say === step.back), true);
       return;
@@ -182,7 +187,11 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
      * for one try, the heavy ball for the next), else the stage's.
      * @returns {LessonToy[]}
      */
-    get toys() { return steps.slice(0, index + 1).findLast(s => s.toys)?.toys ?? record.stage.toys ?? NO_TOYS; },
+    get toys() {
+      const list = steps.slice(0, index + 1).findLast(s => s.toys)?.toys ?? record.stage.toys ?? NO_TOYS;
+      if (list !== handed.list || sweeps !== handed.sweeps) Object.assign(handed, { list, sweeps, out: sweeps ? [...list] : list });
+      return handed.out;
+    },
     /** What the gate lets him do now: the open step's allow – nothing while a guess waits or once done. */
     get allow() { return phase === 'step' ? steps[index].allow : {}; },
     /** His guess ('' = none yet). */

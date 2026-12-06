@@ -90,7 +90,7 @@ export function standingHeight({ shape }) {
  *   power: { users: PowerUser[], sources: PowerSource[], events: { kind: string, n: number }[] }, light?: () => number,
  *   hill?: { mark: number, from: number }, throws?: HallThrows }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1, hill = { mark: -1, from: -1 }, throws = { released: 0, landed: [], hits: [] } }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1, hill = { mark: -1, from: -1 }, throws = { released: 0, landed: [], hits: [], bins: [] } }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);

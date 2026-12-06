@@ -1463,6 +1463,24 @@ export const T = {
         },
       },
     },
+    'c10-share': {
+      title: 'Deilum boltunum',                      // CHECK  "let's share the balls"
+      hook: 'Skiptum boltunum jafnt í körfurnar!',   // CHECK  "let's share the balls equally into the bins!"
+      ask: 'Hvað fær hver karfa marga bolta?',       // CHECK  "how many balls does each bin get?"
+      choices: { n2: 'Tvo', n3: 'Þrjá', n4: 'Fjóra' }, // CHECK  "two" · "three" · "four" (accusative: balls to each bin)
+      steps: {
+        share: 'Kastaðu jafn mörgum í hverja körfu!', // CHECK  "throw the same number into each bin!" (Hannes points at the throw button)
+        each: 'Settu þrjá bolta í hvora körfu!',        // CHECK  the hint: "put three balls in each bin!"
+      },
+      done: 'Jafnt í öllum körfum! Það er deiling!', // CHECK  "the same in every bin! that is sharing (division)!"
+      why: ['Skiptum 6 boltum í 2 körfur…', '…3 í hverja. Það er deiling!'], // CHECK  "let's share 6 balls into 2 bins…" · "…3 in each. that is division!"
+      word: 'deiling',                              // CHECK  "division (sharing equally)"
+      b2: {                                         // band 2: twelve balls, three bins
+        hook: 'Skiptum tólf boltum í þrjár körfur!', // CHECK  band 2: "let's share twelve balls into three bins!"
+        steps: { each: 'Settu fjóra bolta í hverja körfu!' }, // CHECK  band 2's hint: "four balls in each bin!"
+        why: ['Skiptum 12 boltum í 3 körfur…', '…4 í hverja. Það er deiling!'], // CHECK  "let's share 12 balls into 3 bins…" · "…4 in each. that is division!"
+      },
+    },
     'c10-dance': {
       title: 'Danssmiðjan',                          // CHECK  "the dance workshop"
       hook: 'Búum til dans sem endar heima!',        // CHECK  "let's make a dance that ends at home!"
@@ -1769,6 +1787,7 @@ export const T = {
       loop: { name: 'Endurtekning', about: 'forritun', lesson: 'Aftur-kubburinn gerir sama verkið mörgum sinnum', then: '', ask: ['„Af hverju er forritið með Aftur styttra?“', 'Ef hann segir að Aftur geri sömu kubbana aftur hefur hann skilið það.'] }, // CHECK
       times: { name: 'Margföldun', about: 'stærðfræði', lesson: 'sama hoppið aftur og aftur er margföldun', then: '', ask: ['„Hvar lendir þú eftir þrjú hopp af tveimur?“', 'Ef hann telur 2, 4, 6 hefur hann skilið það.'] }, // CHECK
       perimeter: { name: 'Ummál', about: 'stærðfræði', lesson: 'leiðin hringinn í kringum form er allar hliðarnar lagðar saman', then: '', ask: ['„Hvað eru margir reitir hringinn um rétthyrninginn?“', 'Ef hann leggur saman allar fjórar hliðarnar hefur hann skilið það.'] }, // CHECK
+      divide: { name: 'Deiling', about: 'stærðfræði', lesson: 'að skipta jafnt er deiling', then: '', ask: ['„Hvað fær hver karfa marga bolta?“', 'Ef hann segir hvað kemur í hverja körfu hefur hann skilið það.'] }, // CHECK
       pivot: { name: 'Snúningsmiðja', about: 'eðlisfræði', lesson: 'vélmenni snýst um miðjuna milli hjólanna', then: '', ask: ['„Af hverju teiknaði fremri penninn eyru?“', 'Ef hann bendir á miðjuna milli hjólanna hefur hann skilið það.'] }, // CHECK
       height: { name: 'Hæð gefur hraða', about: 'eðlisfræði', lesson: 'því hærra sem hluturinn byrjar, því hraðar og lengra rúllar hann', then: '', ask: ['„Af hverju rúllaði hann lengra af efsta merkinu?“', 'Ef hann segir að hærra upp gefi meiri hraða niðri hefur hann skilið það.'] }, // CHECK
       solar: { name: 'Sólarorka', about: 'rafmagn', lesson: 'sólarsella gefur rafmagn bara þegar ljós fellur á hana', then: '', ask: ['„Af hverju hægði sólarbíllinn á sér í skugganum?“', 'Ef hann segir að sólarsellan þurfi ljós hefur hann skilið það.'] }, // CHECK

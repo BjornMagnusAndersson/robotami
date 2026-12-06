@@ -2,7 +2,7 @@
 /* ---------------------------------------------------------------
    Chapter 10 – Vélmennið vinnur (the robot works): programs that do
    real jobs with what he learned in chapters 1–9 (LEARNING.md §3,
-   lessons 67, 68, 69, 72, 73). Data only, like chapter S
+   lessons 67, 68, 69, 70, 72, 73). Data only, like chapter S
    (src/learn/lessons/smidjan.js has the record's fields). Every lesson
    happens in the lab (Tæknistofan), like chapter 2's: the stage's
    `lab` sets out the crates and the gold star, a step's `row` is
@@ -50,11 +50,39 @@
                         small steps: lift the crate, then carry it to
                         the far crate and stack it (band 2: a crate wall
                         in the way – round it). Then the chapter card
-   Left out: 70 Deilum
-   boltunum (the bins come with the throwing job), 71 Keilumeistarinn
-   (his own program at the pins runs in the hall already: Forrit,
-   D-138, and Keiluforritið, L16). Lesson ids are saved: never rename.
+     70 Deilum boltunum  (the one lesson here in the test hall, with the Kastari
+                        of chapter 6) the balls must go into the bins, the
+                        same in each: he guesses how many each bin gets
+                        (pictures of balls), then throws them in by eye –
+                        6 balls into 2 bins (3 each); band 2: 12 into 3
+                        (4 each). The balls that land in a bin stay in it;
+                        a miss comes home to the heap by the robot and is
+                        thrown again. A bin with too many: "Næstum!" and
+                        the balls go home at once (the robot stays as it
+                        aimed), the hint after two misses
+   Left out: 71 Keilumeistarinn (his own program at the pins runs in the
+   hall already: Forrit, D-138, and Keiluforritið, L16); 70's leftover
+   (13 ÷ 4) and the scoop's trips (Aukaverk). Lesson ids are saved:
+   never rename.
    --------------------------------------------------------------- */
+import { LAYOUT } from '../../scenes/hall.js';
+
+// the sharing lesson's balls: all but the one in the cup lie in a heap on the floor behind the robot's start – rows of six
+// (LAYOUT.sharing.heap is where a miss comes home to), `n` of them
+const [HEAP_X, , HEAP_Z] = LAYOUT.sharing.heap;
+/** The sharing lesson's `n` heap balls, as toys the stage sets out. */
+const heap = n => Array.from({ length: n }, (_, i) => ({ kind: 'throwBall', at: [HEAP_X + ((i % 6) - 2.5) * 0.9, HEAP_Z + Math.floor(i / 6)] }));
+/** The tests' child: `n` throws, each waiting for its ball to settle (a ball that bounces out comes home before the next). */
+const THROWS = n => Array.from({ length: n }, () => ['throw', 5]);
+/** A turn of `s` seconds (+ left, − right) to aim at the next bin, and a moment's rest. */
+const TURN = s => [['drive', 0, Math.sign(s), Math.abs(s)], ['drive', 0, 0, 0.5]];
+const THROW_BUTTON = '[data-hold=throw]';
+const AIM = { buttons: ['drive', 'pace', 'throw', 'reset'] };
+/** The sharing step: throw the balls into the bins `bins`, `each` in every one; too many in one: "Næstum!", the balls go home, the same step again. */
+const share = (bins, each) => /** @type {LessonStep} */ ({
+  say: 'share', guess: true, place: 'hall', allow: AIM, point: THROW_BUTTON, icon: 'throw',
+  done: { check: 'shared', bins, each }, back: 'share', missed: 'nearly', sweep: true, hint: { say: 'each', point: THROW_BUTTON, icon: 'throw' },
+});
 
 /** A forward block (`squares` squares), a right quarter turn, the arm blocks (src/logic/program.js) as his row holds them. */
 const F = squares => ({ b: 'forward', squares });
@@ -148,6 +176,20 @@ export const VINNUR = [
       { say: 'plan', place: 'lab', row: [], allow: make(['forward', 'left', 'right']), point: box('left'), icon: 'star', done: { check: 'ran', to: 'goal' }, back: 'plan', missed: 'missed', hint: { say: 'turn', point: box('left'), icon: 'turnLeft' } },
     ], solve: [...PLAY, ['tap', 'left'], ['tap', 'forward'], ['number', 1, 2], ['tap', 'right'], ['tap', 'forward'], ['number', 3, 4], ['run']] } },
     solve: [...PLAY, ['tap', 'left'], ['tap', 'forward'], ['number', 2, 2], ['run']],
+  },
+  {
+    id: 'c10-share', chapter: 'vinnur', tracks: ['M', 'C'], kind: 'play', band: 1, areas: ['count'], minutes: 7, idea: 'division', icon: 'throw',
+    // six balls, two bins: 3 each
+    stage: { robot: 'example:thrower', start: 'sharing', share: [0, 1], toys: heap(5) },
+    predict: { choose: ['n2', 'n3', 'n4'], answer: 'n3', pictures: 'ball', result: 'answer' },
+    steps: [share([0, 1], 3)],
+    why: { anim: 'deal' },
+    // band 2: twelve balls, three bins: 4 each (the robot starts aimed at the middle one; the bins are 3.7 apart: a third of a second's turn to the next)
+    levels: { 2: { words: 'b2', stage: { robot: 'example:thrower', start: 'sharing', share: [0, 1, 2], toys: heap(11) },
+      predict: { choose: ['n2', 'n3', 'n4'], answer: 'n4', pictures: 'ball', result: 'answer' }, steps: [share([0, 1, 2], 4)],
+      solve: [...THROWS(4), ...TURN(-0.3), ...THROWS(4), ...TURN(0.6), ...THROWS(4)] } },
+    // three into the middle bin (the first goes there by itself), a little turn left, three into the left one
+    solve: [...THROWS(3), ...TURN(0.3), ...THROWS(3)],
   },
   {
     id: 'c10-dance', chapter: 'vinnur', tracks: ['C', 'M'], kind: 'program', band: 1, areas: ['count'], minutes: 7, idea: 'pattern', icon: 'dance', keep: true,
