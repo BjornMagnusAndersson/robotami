@@ -29,12 +29,15 @@
 /**
  * The one step of a measuring lesson: his guess first, then he drives (and may start again) until `done` – a check
  * that measures (src/learn/checks.js). Hannes points at `point`: where to drive to (the flag he put down, the finish
- * line), or the arrow forward.
+ * line), or the arrow forward. `slow`: the line he says instead, with the snail, on a try driven on the snail (the
+ * stopwatch's 3 seconds: src/sim/measure.js paceLine).
  * @param {any} done
  * @param {string} [point]
+ * @param {string} [slow]
  * @returns {LessonStep[]}
  */
-const drive = (done, point = '[data-hold=up]') => [{ say: 'drive', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point, icon: 'up', done }];
+const drive = (done, point = '[data-hold=up]', slow = '') =>
+  [{ say: 'drive', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point, icon: 'up', done, ...(slow ? { slow: { say: slow, point, icon: 'slow' } } : {}) }];
 
 /** @type {LessonRecord[]} */
 export const STOFAN = [
@@ -50,7 +53,7 @@ export const STOFAN = [
     id: 'c0-clock', chapter: 'stofan', tracks: ['M', 'P'], kind: 'measure', band: 1, areas: ['time'], minutes: 5, idea: 'measure', icon: 'clock',
     stage: { robot: 'his', tools: { clock: 'ring' }, finish: [1, 2, 3] },
     predict: { choose: ['n1', 'n2', 'n3'], ranges: { n1: [0, 1], n2: [2, 2], n3: [3, 99] }, pictures: 'clock', result: 'check' },
-    steps: drive({ check: 'timed' }, 'hall:finish'),
+    steps: drive({ check: 'timed' }, 'hall:finish', 'driveSlow'),
     why: { anim: 'clock' },
     levels: { 2: { stage: { robot: 'his', tools: { clock: 'seconds' }, finish: [1, 2, 3] } } },   // band 2: the stopwatch shows whole seconds
     solve: [['drive', 1, 0, 4]],

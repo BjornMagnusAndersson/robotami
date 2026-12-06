@@ -75,8 +75,11 @@
    Speed switch: the snail (Hægt) drives the arrows at half speed, the
    hare (Hratt) at full; it stays as he set it while the game is open
    and starts on the hare (not saved, like the planets) – a lesson's
-   visit starts on the hare too. Programs and the dance keep their own
-   speeds.
+   visit starts on the hare too. A stopwatch try laid for the snail
+   (3 seconds: src/learn/stage.js pacedCourse) holds the switch on it
+   for that visit – the snail shows even while the lesson's gate puts
+   the switch to sleep – and lets go when he leaves. Programs and
+   the dance keep their own speeds.
    Picking things up (src/sim/grab.js): a ring of light on the ground
    under the claw shows where it will close, the nearest toy in its
    reach glows (src/gfx/aim.js), and while one glows – or a lowered
@@ -301,7 +304,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const power = createPower(built.robot);
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: () => slow, power, light: () => state.light });   // (the props and the state are made below; read only in steps)
+    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light });   // (the props and the state are made below; read only in steps)
   /** @type {{ toys: LessonToy[], see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
@@ -363,6 +366,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   });
   let kit = /** @type {Tools} */ ({});                 // the tools he has for free play
   let course = hall.finish;                            // the stopwatch's course and line this visit (a lesson may lay its own: pacedCourse)
+  let snailTry = false;                                // this visit's try is driven on the snail (its paced line was laid for it): the switch holds it
   let stand = null;                                    // the stopwatch's stand in the physics world while it is out (at `standsAt`)
   let sail = null;                                     // the shade's posts in the physics world while it is out
   let standsAt = null;
@@ -646,7 +650,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       runner.step();
       if (!runner.running) { dance(false); feats.note('dance'); }        // danced to the end
     } else {
-      const pace = paceOf(slow, grab.creep ? GRAB.creep : 1);           // the speed switch; creeping while he aims at a toy
+      const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);        // the speed switch; creeping while he aims at a toy
       drive(input.forward * pace, input.turn * HAND_SPIN * pace, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       const there = !!input.arm && reach('arm', armButton(input.arm), servos[servo]?.key ?? null);   // up, or down to the floor
@@ -1064,8 +1068,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     play('success');
   }
 
-  /** The speed switch: the arrows drive slowly (on = true: the snail) or fast from the next step on. */
+  /** The arrows drive on the snail: the speed switch is on it, or this visit's try holds it there. */
+  function snail() { return slow || snailTry; }
+
+  /** The speed switch: the arrows drive slowly (on = true: the snail) or fast from the next step on – unless this visit's try holds it on the snail. */
   function setPace(on) {
+    if (snailTry) return;
     if (on !== slow) { play('blip'); feel('snap'); }
     slow = on;
     ui.pace(on);
@@ -1254,14 +1262,17 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      * @param {string[]} [fresh] the prizes he won today: the first time he sees the hall after, each drops in
      */
     async teach(watch, has = {}, won = [], fresh = []) {
-      // a paced line (the stopwatch's lesson): his robot test-driven once, the line laid where it needs the try's seconds
-      course = await pacedCourse(watch, built, courseStart).catch(e => { RA.report('RA-F03', 'trial run', e); return null; }) ?? hall.finish;
-      watch?.course(course === hall.finish ? null : course);
+      // a paced line (the stopwatch's lesson): his robot test-driven, the line laid where it needs the try's seconds
+      const paced = await pacedCourse(watch, built, courseStart).catch(e => { RA.report('RA-F03', 'trial run', e); return null; });
+      course = paced ?? hall.finish;
+      snailTry = !!paced?.slow;                                        // a try laid for the snail (3 seconds): driven on it, shown on the switch
+      watch?.course(paced);
       lesson = watch;
       grab.letGo();
       if (watch) { noteSquares(); feats.reset(); state.noted = 0; }   // a lesson's visit measures from 0 (its check counts the same way)
       lessonStart = watch?.start ? clearAt(hall[watch.start].start) : null;
-      if (watch) { slow = false; ui.pace(false); }                     // a lesson's visit starts on the hare (its steps may switch)
+      if (watch) slow = false;                                         // a lesson's visit starts on the hare (its steps may switch)
+      ui.pace(snail(), snailTry);
       toys.prizes(watch ? [] : won);
       stage();
       coming = watch ? [] : fresh.filter(kind => won.includes(kind) && !arrived.has(kind));

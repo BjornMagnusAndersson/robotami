@@ -193,7 +193,7 @@ type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string; row?: Block[];
   pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
-  toys?: LessonToy[];
+  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[];
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */

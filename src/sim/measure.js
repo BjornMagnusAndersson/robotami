@@ -25,12 +25,19 @@
      MEASURE.giveUp steps before reaching the line puts it back to
      waiting (the next move off starts it again from 0).
    - A paced finish line (Skeiðklukka's lesson): before he drives,
-     the game test-drives his robot once on a bare floor of its own
-     (trialRun – the real physics and power model, full ahead, as the
-     arrow button drives it) and lays the line where that run's
-     stopwatch would show 1, 2 or 3 seconds (paceLine) – a slow or
-     heavy robot gets a nearer line. Which of them is the game's
-     seeded pick for the try; only lines that fit in the hall.
+     the game test-drives his robot on a bare floor of its own
+     (trialRun – the real physics and power model, as the arrow
+     button drives it), once on the speed switch's hare (full ahead)
+     and once on its snail, and lays the line where a run's stopwatch
+     would show 1, 2 or 3 seconds (paceLine) – a slow or heavy robot
+     gets a nearer line. A 3-second try is driven on the snail (on the
+     hare most robots would need more room than the hall has); a
+     shorter one on the hare – or on the snail too when the hare's
+     line won't fit (a very fast robot's 2 seconds, a robot whose fuse
+     blows at full speed). Which line is the game's seeded pick for
+     the try; only lines that fit in the hall, and only where the
+     robot is still driving on (a robot that runs out of power stops
+     short: no honest line after that).
    --------------------------------------------------------------- */
 import { robotBox, addRobot } from './robot.js';
 import { STEP, createWorld } from './world.js';
@@ -183,17 +190,23 @@ export function createStopwatch(line) {
   };
 }
 
-const TRIAL = { settle: 60, steps: 4 * 60 };     // a trial run: the robot settles this many steps, then drives this many from moving off
+// a trial run: the robot settles this many steps, then drives this many from moving off; his drive in the hall may come
+// out up to `slack` units off it, so a line is honest only where the stopwatch shows its seconds anywhere that close
+const TRIAL = { settle: 60, steps: 4 * 60, slack: 0.5 };
+// a paced try this many seconds long (or longer) is driven on the speed switch's snail (D-124: 3 s fits the hall then)
+export const SNAIL_FROM = 3;
 
 /**
- * Test-drive robot `built` once, full ahead, on a bare floor in a physics world of its own (the real physics and power
- * model, as the arrow button drives it in the hall): returns how far its front has come along the way it faced –
- * ahead[i] = units, i physics steps after it moved off (MEASURE.start from where it stood: the step the stopwatch
- * starts on) – or null when it never moved off (no wheels, no power).
+ * Test-drive robot `built` once, the arrow forward held at `pace` (of full speed: 1 the hare, SLOW in src/ui/drive.js
+ * the snail), on a bare floor in a physics world of its own (the real physics and power model, as the arrow button
+ * drives it in the hall): returns how far its front has come along the way it faced – ahead[i] = units, i physics
+ * steps after it moved off (MEASURE.start from where it stood: the step the stopwatch starts on) – or null when it
+ * never moved off (no wheels, no power).
  * @param {Built} built
+ * @param {number} pace
  * @returns {Promise<number[] | null>}
  */
-export async function trialRun(built) {
+export async function trialRun(built, pace) {
   const w = await createWorld();
   try {
     w.addFloor(400, 400);
@@ -202,7 +215,7 @@ export async function trialRun(built) {
     const at = { x: 0, z: 0 }, run = [];
     /** One physics step with the arrow forward held (or not), the power model following what the parts do. */
     const step = go => {
-      bot.drive(go ? 1 : 0, 0, false);
+      bot.drive(go ? pace : 0, 0, false);
       if (power.step(bot.work)) bot.power(power.gains);
       w.step();
     };
@@ -220,17 +233,28 @@ export async function trialRun(built) {
 }
 
 /**
- * Where to lay a paced finish line for one try: `run` = a trial run (trialRun), `choices` = the seconds it may take
- * ([1, 2, 3]), `pick` = the try's seeded pick (0 … 1), `room` = how far ahead of the robot's front the line may lie at
- * most (units). The lines that fit (at least `near` units ahead, at most `room`) are the choices; the pick takes one.
- * Returns { seconds, ahead – units ahead of the robot's front at the start } or null (none fits: the line stays put).
- * @param {number[] | null} run
+ * Where to lay a paced finish line for one try: `runs` = its robot's trial runs on the hare (`fast`) and on the snail
+ * (`slow`) (trialRun), `choices` = the seconds it may take ([1, 2, 3]), `pick` = the try's seeded pick (0 … 1), `room`
+ * = how far ahead of the robot's front the line may lie at most (units). A choice of SNAIL_FROM seconds or more is laid
+ * from the snail's run, a shorter one from the hare's – or the snail's when the hare's line won't do. A line does when
+ * it fits (at least `near` units ahead, at most `room`) and the run shows its seconds anywhere within TRIAL.slack of it
+ * (the robot still driving on there: one that runs out of power and stops short has no honest line); the pick takes
+ * one of the choices that have one. Returns { seconds, ahead – units ahead of the robot's front at the
+ * start, slow – driven on the snail } or null (none fits: the line stays put).
+ * @param {{ fast: number[] | null, slow: number[] | null }} runs
  * @param {number[]} choices
  * @param {number} pick
  * @param {{ near: number, room: number }} fits
  */
-export function paceLine(run, choices, pick, { near, room }) {
-  const lines = (run ? choices : []).map(seconds => ({ seconds, ahead: run[Math.round(seconds / STEP)] }))
-    .filter(l => l.ahead !== undefined && l.ahead >= near && l.ahead <= room);
+export function paceLine(runs, choices, pick, { near, room }) {
+  /** The line run `run` gives for `seconds` (slow: the snail's run), or null when it won't do. */
+  const lineOf = (run, seconds, slow) => {
+    const ahead = run?.[Math.round(seconds / STEP)];
+    if (ahead === undefined || ahead < near || ahead > room) return null;
+    /** The whole seconds the stopwatch shows as the front first gets `units` ahead (NaN: it never does). */
+    const shows = units => { const i = run.findIndex(u => u >= units); return i < 0 ? NaN : shownSeconds(i * STEP); };
+    return shows(ahead - TRIAL.slack) === seconds && shows(ahead + TRIAL.slack) === seconds ? { seconds, ahead, slow } : null;
+  };
+  const lines = choices.map(s => (s < SNAIL_FROM && lineOf(runs.fast, s, false)) || lineOf(runs.slow, s, true)).filter(l => l !== null);
   return lines.length ? lines[Math.min(lines.length - 1, Math.floor(pick * lines.length))] : null;
 }

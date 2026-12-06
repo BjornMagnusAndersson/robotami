@@ -529,27 +529,34 @@ test('chapter 0, the stopwatch: the line lies where his robot needs 1, 2 or 3 se
   assert.ok(watch.finish.pick >= 0 && watch.finish.pick < 1);
 });
 
-test('the paced line fits typical robots: full ahead, each line laid for 1, 2 or 3 s shows that many seconds (a table)', async () => {
-  const robots = { starter: starterRobot, ...Object.fromEntries(['plateCar', 'car4', 'boxCar', 'bigWheelCar', 'armBoxCar', 'monsterCar', 'mowerCar', 'octopus', 'steadyCar'].map(k => [k, BUILDS[k]])),
-    hungryCar: POWER_BUILDS.hungryCar, solarCar: POWER_BUILDS.solarCar, twoBoxCar: POWER_BUILDS.twoBoxCar };
+test('the paced line fits every build: 1 and 2 s on the hare (the snail when it won\'t fit), 3 s on the snail – each shows its seconds (a table)', async () => {
+  const robots = { starter: starterRobot, ...BUILDS, ...POWER_BUILDS };
+  // the builds that can't have every line: freeCart has no power and never moves off; the lightning pack ("soon empty")
+  // stops after about 1½ seconds on the hare or the snail – no honest 2 or 3-second line (it would stop short of it)
+  const SHORT = { freeCart: [], lightningCar: [1] };
   const table = [];
   for (const [name, make] of Object.entries(robots)) {
-    const row = [name.padEnd(12)];
+    const row = [name.padEnd(13)], got = [];
     for (const seconds of [1, 2, 3]) {
       const s = clockTry(make, { seconds });
-      await play(s, [['drive', 1, 0, 5]]);
-      const line = s.hall.course;
+      await play(s, [['drive', 0, 0, 1], ['drive', 1, 0, 6]]);         // (the robot has stood a while: his guess comes first)
+      const line = s.hall.course, snail = s.hall.snailTry, said = s.lesson.line.say;
       s.hall.leave();
-      if (!line.seconds) { row.push(`${seconds} s: -`.padEnd(22)); continue; }   // (no room in the hall for this one)
+      if (!line.seconds) { row.push(`${seconds} s: -`.padEnd(24)); continue; }   // (no line his robot needs that long for)
+      got.push(seconds);
       const ahead = LAYOUT.finish.start.pos[2] - line.z;
-      row.push(`${seconds} s: ${ahead.toFixed(1)} u → ${s.done?.result} s`.padEnd(22));
+      row.push(`${seconds} s: ${ahead.toFixed(1).padStart(4)} u${snail ? ' snigill' : '        '} → ${s.done?.result} s`.padEnd(24));
       assert.equal(s.done?.result, seconds, `${name}: a ${seconds}-second line (${ahead.toFixed(1)} units)`);
+      assert.ok(line.z >= LAYOUT.finish.far, `${name}: the ${seconds}-second line is in the hall`);
+      assert.equal(snail, line.slow, `${name}: the try is driven on the snail exactly when its line was laid for it`);
+      assert.equal(said, snail ? 'driveSlow' : 'drive', `${name}: Hannes's line says why on the snail`);
+      if (seconds === 3) assert.ok(snail, `${name}: a 3-second try is driven on the snail`);
     }
     table.push(row.join(' '));
+    assert.deepEqual(got, SHORT[name] ?? [1, 2, 3], `${name}: gets the 1, 2 and 3-second lines`);
   }
-  console.log(`  paced lines (units from where the robot starts → what the stopwatch showed):\n  ${table.join('\n  ')}`);
-  assert.ok(table.every(r => r.includes('1 s: ') && !r.includes('1 s: -')), 'every typical robot gets at least the 1-second line');
-  assert.ok(table.filter(r => !r.includes('2 s: -')).length >= 10, 'most get the 2-second line');
+  console.log(`  paced lines (units from where the robot starts, on the snail or not → what the stopwatch showed):\n  ${table.join('\n  ')}`);
+  assert.ok(table[0].startsWith('starter') && !table[0].split('3 s')[0].includes('snigill'), "the starter's 1 and 2 s stay on the hare");
 });
 
 test('chapter 0: standing still or moving only the arm measures nothing; the pins are counted when they settle', async () => {
@@ -617,13 +624,19 @@ test('the measuring tools on their own: the tape, the stopwatch, the flag guess'
   assert.ok(canGuess(record.predict, 'f6') && canGuess(record.predict, 'f12') && !canGuess(record.predict, 'f7') && !canGuess(record.predict, 'n6'));
   assert.deepEqual([4, 5, 6, 7, 8].map(r => guessedRight(record, 'f6', r)), [false, true, true, true, false]);
 
-  // the paced line: of the lines that fit (near enough to start, room enough in the hall), the try's pick takes one
-  const trial = Array.from({ length: 240 }, (_, i) => i * 0.2);        // 12 units a second
+  // the paced line: 1 and 2 s from the hare's trial run, 3 s from the snail's; of the lines that do (near enough to
+  // start, room enough in the hall, the robot still driving on there) the try's pick takes one
+  const hare = Array.from({ length: 240 }, (_, i) => i * 0.2);          // 12 units a second
+  const runsOf = (fast, slow = fast.map(u => u / 2)) => ({ fast, slow });
   const fits = { near: 4, room: 30 };
-  assert.deepEqual([0, 0.4, 0.99].map(pick => paceLine(trial, [1, 2, 3], pick, fits).seconds), [1, 1, 2], '3 s (36 units) has no room: 1 or 2');
-  assert.equal(paceLine(trial, [1, 2, 3], 0, fits).ahead, 12);
-  assert.equal(paceLine(trial.map(u => u / 4), [1, 2, 3], 0, fits).seconds, 2, "a slow robot's 1-second line would be under its nose: 2 or 3");
-  assert.equal(paceLine(null, [1, 2, 3], 0.5, fits), null, "a robot that never moved off: the hall's own line");
+  /** Every line the picks can take: [seconds, units ahead, on the snail]. */
+  const lines = runs => [0, 0.34, 0.67, 0.99].map(pick => paceLine(runs, [1, 2, 3], pick, fits)).map(l => l && [l.seconds, Math.round(l.ahead * 10) / 10, l.slow]);
+  assert.deepEqual(lines(runsOf(hare)), [[1, 12, false], [2, 24, false], [3, 18, true], [3, 18, true]], '3 s (36 units on the hare) fits on the snail');
+  assert.deepEqual(lines(runsOf(hare.map(u => u * 1.5))), [[1, 18, false], [2, 18, true], [3, 27, true], [3, 27, true]], "a fast robot's 2 s won't fit on the hare: on the snail");
+  assert.deepEqual(lines(runsOf(hare.map(u => u / 4))), [[2, 6, false], [2, 6, false], [3, 4.5, true], [3, 4.5, true]], "a slow robot's 1-second line would be under its nose: 2 or 3");
+  assert.deepEqual(lines(runsOf(hare.map(u => Math.min(u, 15)), hare.map(u => Math.min(u / 2, 15)))), [[1, 12, false], [1, 12, false], [2, 12, true], [2, 12, true]],
+    'a robot that runs out of power at 15 units: no line where it has stopped (2 s on the hare, 3 s on the snail)');
+  assert.equal(paceLine({ fast: null, slow: null }, [1, 2, 3], 0.5, fits), null, "a robot that never moved off: the hall's own line");
   assert.ok(!canGuess(L('c0-clock').predict, 'f3'), 'a card guess takes only its choices');
 });
 
