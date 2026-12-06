@@ -162,7 +162,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     },
     /**
      * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson (its id), its toys (the open
-     * step's: they may change as the steps go on), its measuring tools, where the robot starts, the bins it has him fill (share), the paced finish line it
+     * step's: they may change as the steps go on), its measuring tools, where the robot starts, the bins it has him fill (share), the seesaw it sets out, the paced finish line it
      * asks for (the seconds it may take and this visit's pick; null: none), its look after every physics step, "start
      * again", where the hall laid the line (course), the flag it plants (flag: its squares ahead; 0: none) and where
      * (planted), and the program the lesson gives him there (program: the open step's row, or the last one laid before
@@ -172,10 +172,10 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     hall() {
       if (!lesson) return null;
       lesson.visit();
-      const { id } = lesson.record, { tools = {}, start = '', finish = null, share = [] } = lesson.record.stage, played = lesson;
+      const { id } = lesson.record, { tools = {}, start = '', finish = null, share = [], seesaw = null } = lesson.record.stage, played = lesson;
       const pick = createRng(`${id}:${game.state.learning.lessons[id]?.t ?? 0}:${++visits}`).next();
       return {
-        id, get toys() { return played.toys; }, tools, start, share, finish: finish && { seconds: finish, pick }, flag: played.flag,
+        id, get toys() { return played.toys; }, tools, start, share, seesaw, finish: finish && { seconds: finish, pick }, flag: played.flag,
         get program() { return played.record.steps.slice(0, played.index + 1).findLast(s => s.row)?.row ?? null; },
         see: look => lesson?.see(look), again: () => lesson?.again(), course: line => lesson?.course(line), planted: at => lesson?.planted(at),
       };

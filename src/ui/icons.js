@@ -118,6 +118,10 @@ export const ICONS = {
   letgo: '<circle class="f" cx="15" cy="15" r="9"/><path class="thick" d="M25 25l15 15M42 28v14H28"/>',
   // the seesaw: a plank tipped on a little stand, a crate riding its high end
   seesaw: '<path class="thick" d="M3 44h42"/><path class="f" d="M24 31l-6.5 13h13Z"/><path class="thick" d="M4 37L44 23"/><rect class="f" x="31" y="12" width="10" height="10" rx="2" transform="rotate(-19 36 17)"/>',
+  // the seesaw's supports going out: a level plank on its stand, a block under each end with an arrow pushing it away
+  supports: '<path class="thick" d="M3 22h42"/><path class="f" d="M24 22l-5 9h10Z"/><rect class="f" x="4" y="28" width="9" height="14" rx="2"/><rect class="f" x="35" y="28" width="9" height="14" rx="2"/><path class="thick" d="M3 46h42"/><path d="M16 36h-6M32 36h6"/>',
+  // a crate on a seat (the seesaw lesson's guess pictures use it too)
+  seat: '<rect class="f" x="12" y="14" width="24" height="22" rx="4"/><path class="thick" d="M6 42h36"/><path d="M12 25h24"/>',
   // ice: a six-armed snowflake
   ice: around('<path class="thick" d="M24 24V5"/><path d="M19.5 9.5L24 13l4.5-3.5"/>', 6),
   // a jump off a ramp: the ramp, a dotted arc through the air, a landing mark

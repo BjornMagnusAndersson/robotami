@@ -2462,10 +2462,10 @@ test('chapter 6, Veggurinn (Lokaverk): he puts the Kastari on the starter\'s hea
   assert.equal(throwOnly.result, 'bump', 'down on the wall (or before it): bump');
 });
 
-test('chapter 5, Kraninn, comes after Endurtekning on the course map: five lessons at band 1, its Lokaverk last, then its card; the Lyftigaffall is his once it begins', () => {
+test('chapter 5, Kraninn, comes after Endurtekning on the course map: six lessons at band 1, its Lokaverk last, then its card; the Lyftigaffall is his once it begins', () => {
   const crane = CHAPTERS.find(c => c.id === 'kraninn'), base = CHAPTERS.find(c => c.id === 'endurtekning');
   assert.equal(CHAPTERS.indexOf(crane), CHAPTERS.indexOf(base) + 1, 'after chapter 4');
-  assert.deepEqual(crane.lessons.map(l => l.id), ['c5-tools', 'c5-arm', 'c5-weight', 'c5-stack', 'c5-final'], 'the right tool first (the Gripur is new when it is asked about), Kranaverkið is the Lokaverk');
+  assert.deepEqual(crane.lessons.map(l => l.id), ['c5-tools', 'c5-arm', 'c5-weight', 'c5-seesaw', 'c5-stack', 'c5-final'], 'the right tool first (the Gripur is new when it is asked about), the seesaw after the counterweight, Kranaverkið is the Lokaverk');
   assert.equal(station('c5-tools'), String(base.first + base.lessons.length));
   assert.ok(!T.lessons['c5-weight'].why.some(line => T.lessons['s5-tip'].why.includes(line)), 'the counterweight card says its own thing, not the one in S5');
   assert.ok(L('c5-weight').why.anim === 'counter' && L('s5-tip').why.anim === 'seesaw', 'and draws its own picture: a crane with its back weight');
@@ -2554,6 +2554,81 @@ test('chapter 5, Mótvægið: the long crane tips with the crate; a Lóð at the
   assert.deepEqual([s.done.guess, s.done.result, s.lesson.guessed], ['atFront', 'atBack', false]);
   const right = await played('c5-weight', [['lift'], ['add', 'ballast', 2, 'back'], ['hall'], ['lift']], { guess: 'atBack' });
   assert.ok(right.done && right.lesson.guessed && right.done.visits === 2, 'the Lóð at the back first time: done on the next visit');
+});
+
+/** The crates on a side of the lesson seesaw, seat by seat ([[seat, count], …]). */
+const crates = (s, side) => s.hall.beam.crates[side].flatMap((n, seat) => (n ? [[seat, n]] : []));
+
+test('chapter 5, Vegasaltið, band 1: a wrong guess, a first try that tips right back, a fix that tips the other way (Næstum, the supports lift it back by themselves), the hint after two misses, then level for 2 s – only the right seats take crates, and only when the step lets him', async () => {
+  const s = setUp(L('c5-seesaw'), { guess: 'rightDown' });
+  await play(s, [['drive', 0, 0, 0.5]]);
+  assert.deepEqual([crates(s, 'left'), crates(s, 'right')], [[[3, 2]], [[3, 1]]], 'Hannes\'s crates: 2 on the left\'s seat 3, 1 on the right\'s');
+  await play(s, [['seat', 'right', 3]]);
+  assert.deepEqual(s.refused, ['seat'], 'the first step wakes only the supports button: the seats sleep');
+  s.refused.length = 0;
+  await play(s, [['supports', 3]]);
+  assert.equal(s.lesson.step.say, 'level', 'it tipped (left down): the next step opens');
+  assert.equal(s.lesson.result, '', 'not done yet');
+  assert.ok(s.said.includes('lessons.c5-seesaw.steps.heavier'), 'Hannes says which side went down');
+  await play(s, [['drive', 0, 0, 3]]);
+  assert.equal(s.hall.beam.phase, 'held', 'the supports lifted it back level by themselves');
+  assert.deepEqual([crates(s, 'left'), crates(s, 'right')], [[[3, 2]], [[3, 1]]], 'with every crate where it was');
+  await play(s, [['seat', 'left', 3], ['seat', 'right', 3], ['seat', 'right', 3], ['supports', 3]]);
+  assert.deepEqual(s.refused, ['seat'], 'the left side is Hannes\'s: asleep');
+  assert.ok(!s.done && s.said.filter(k => k === 'lessons.c5-seesaw.steps.near').length === 1, 'three crates (9) against two (6): it tips the other way – Næstum');
+  assert.equal(s.hall.beam.down > 0 || s.hall.beam.phase !== 'free', true);
+  await play(s, [['drive', 0, 0, 3], ['seat', 'right', 3], ['seat', 'right', 3]]);
+  assert.deepEqual(crates(s, 'right'), [[3, 4]], 'four crates (12): he overshoots on purpose');
+  await play(s, [['supports', 3], ['drive', 0, 0, 3]]);
+  assert.equal(s.said.at(-1), 'lessons.c5-seesaw.steps.same', 'two misses: the hint, pointing at the seat');
+  await play(s, [['unseat', 'right', 3], ['unseat', 'right', 3], ['unseat', 'right', 3], ['supports', 3]]);
+  assert.ok(!s.done, 'a crate and the supports out: the right side is lighter');
+  await play(s, [['drive', 0, 0, 3], ['seat', 'right', 3], ['supports', 3]]);
+  await play(s, [['drive', 0, 0, 2.5]]);
+  assert.ok(s.done, 'two against two on seat 3: it holds level for 2 s – done');
+  assert.deepEqual([s.done.guess, s.done.result, s.lesson.guessed], ['rightDown', 'leftDown', false], 'the first try went left down: his guess was a surprise, not wrong');
+  assert.deepEqual(s.refused.filter(r => r !== 'seat'), [], 'every press was one the lesson allowed');
+  s.hall.leave();
+});
+
+test('chapter 5, Vegasaltið, band 1: a right guess is a right guess; three on seat 2 is as good as two on seat 3 – any right-hand seats; "start again" brings Hannes\'s crates back', async () => {
+  const s = setUp(L('c5-seesaw'), { guess: 'leftDown' });
+  await play(s, [['supports', 3], ['drive', 0, 0, 3]]);
+  await play(s, [['seat', 'right', 3], ['reset']]);
+  assert.deepEqual(crates(s, 'right'), [[3, 1]], 'start again: a new beam with Hannes\'s crates');
+  await play(s, [['supports', 3], ['drive', 0, 0, 3], ['unseat', 'right', 3], ['seat', 'right', 2], ['seat', 'right', 2], ['seat', 'right', 2], ['supports', 3], ['drive', 0, 0, 3]]);
+  assert.ok(s.done && s.lesson.guessed && s.lesson.result === 'leftDown', 'three crates on seat 2 (6) against two on seat 3 (6): level');
+  s.hall.leave();
+});
+
+test('chapter 5, Vegasaltið, band 2 and 3: how many crates? – one seat is his; a wrong count tips (Næstum), the right one holds; the guess and the answer are told apart', async () => {
+  for (const [band, left, seat, right, wrong, guess] of [[2, [[4, 1]], 2, 2, 1, 'n1'], [3, [[4, 3]], 6, 2, 1, 'n3']]) {
+    const s = setUp(L('c5-seesaw'), { band, guess });
+    const rec = atBand(L('c5-seesaw'), band);
+    assert.equal(rec.predict.answer, 'n2');
+    await play(s, [['drive', 0, 0, 0.5]]);
+    assert.deepEqual(crates(s, 'left'), left);
+    await play(s, [['seat', 'right', seat === 2 ? 1 : 5], ['seat', 'left', 4]]);
+    assert.deepEqual(s.refused, ['seat', 'seat'], 'only seat ' + seat + ' on the right is his');
+    s.refused.length = 0;
+    for (let i = 0; i < wrong; i++) await play(s, [['seat', 'right', seat]]);
+    await play(s, [['supports', 3], ['drive', 0, 0, 3]]);
+    assert.ok(!s.done && s.said.includes('lessons.c5-seesaw.steps.near'), 'one crate: too light – it tips, Næstum');
+    await play(s, [['seat', 'right', seat], ['supports', 3], ['drive', 0, 0, 2.5]]);
+    assert.ok(s.done && s.lesson.result === 'n2', 'two crates hold it level');
+    assert.equal(s.lesson.guessed, guess === 'n2');
+    assert.deepEqual(s.refused, []);
+    s.hall.leave();
+  }
+  const right = setUp(L('c5-seesaw'), { band: 2, guess: 'n2' });
+  await play(right, atBand(L('c5-seesaw'), 2).solve);
+  assert.ok(right.done && right.lesson.guessed, 'the right guess, placed at once: done on the first try');
+  right.hall.leave();
+  const b3 = setUp(L('c5-seesaw'), { band: 3, guess: 'n2' });
+  await play(b3, atBand(L('c5-seesaw'), 3).solve);
+  assert.ok(b3.done && b3.lesson.guessed);
+  assert.equal(lineOf(b3.lesson.key('why.1')), '2 kassar á sæti 6 eru líka 12. Jafnvægi!');
+  b3.hall.leave();
 });
 
 test('chapter 5, Rétta verkfærið: the claw comes down on the crate and up empty (too small); Hannes puts the Gripur on – up empty without closing, then it lifts the crate', async () => {

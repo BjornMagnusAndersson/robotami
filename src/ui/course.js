@@ -84,6 +84,20 @@ const aroundStar = keys => `${keys.map((k, i) => `<g class="w-in w-${i + 1}"><g 
 /** The Kastari in a drawing, seen from the side on the floor (y 108) with its left side at x: housing, arm up and back, cup. */
 const KASTARI = (x, tint = '') => `<path d="M4 108h192"/><g class="${tint}"><rect x="${x}" y="92" width="34" height="16" rx="4"/><path class="thick" d="M${x + 17} 94L${x + 6} 72"/><circle cx="${x + 5}" cy="67" r="6"/></g>`;
 
+/**
+ * A level beam with a block of dots on each side: left and right are [rows, columns] – a seat's crates, a row of dots for
+ * each crate – so a beam in balance shows the same number of dots both sides, as 2 rows of 3 and 3 rows of 2. The sum
+ * stands over each block.
+ * @param {number[]} left
+ * @param {number[]} right
+ */
+const equalOf = (left, right) => {
+  /** One side's block of dots, centred on x, standing on the beam; k = its place in the show (the left first). */
+  const side = ([rows, cols], x, k) => `<g class="w-dots w-p${k}">${Array.from({ length: rows * cols }, (_, i) =>
+    `<circle class="gold f" cx="${x - ((cols - 1) * 14) / 2 + (i % cols) * 14}" cy="${70 - Math.floor(i / cols) * 14}" r="5"/>`).join('')}<text class="num" x="${x}" y="${66 - rows * 14}">${rows * cols}</text></g>`;
+  return `<path class="thick" d="M14 82h172"/><path class="f" d="M100 84l-14 26h28Z"/>${side(left, 54, 0)}${side(right, 146, 1)}`;
+};
+
 /*
  * The Hvers vegna card's drawings (200 × 120, looping by themselves in course.css; still with calm motion): each shows
  * its lesson's one idea without words.
@@ -248,6 +262,10 @@ const ANIMS = {
   // two bins and a pile of balls dealt out one by one, a ball to each bin in turn: both bins end with the same (LEARNING 70)
   deal: `${[22, 112].map(x => `<path d="M${x} 44v54q0 10 10 10h46q10 0 10-10V44"/>`).join('')}${[[44, 98], [136, 98], [66, 98], [158, 98], [55, 78], [147, 78]]
     .map(([x, y], i) => `<circle class="gold f w-dealt w-p${i}" cx="${x}" cy="${y}" r="9"/>`).join('')}`,
+  // a level beam with its crates as dots – each side a block of rows × columns (a seat's crates, one row for each crate): both blocks have the same number of dots (LEARNING 35)
+  equal: equalOf([2, 3], [3, 2]),
+  equal2: equalOf([1, 4], [2, 2]),
+  equal3: equalOf([3, 4], [2, 6]),
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
@@ -547,8 +565,8 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    * @param {Lesson | null} played
    */
   function showWhy(l, played) {
-    const w = W[l.id], why = [0, 1].map(i => (played ? lineOf(played.key(`why.${i}`)) : w.why[i])), page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally) : '';
-    whyCard.innerHTML = `<svg class="l-anim w-${l.why.anim}" viewBox="0 0 200 120" aria-hidden="true">${ANIMS[l.why.anim]}</svg>
+    const w = W[l.id], anim = played?.record.why.anim ?? l.why.anim, why = [0, 1].map(i => (played ? lineOf(played.key(`why.${i}`)) : w.why[i])), page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally) : '';
+    whyCard.innerHTML = `<svg class="l-anim w-${anim}" viewBox="0 0 200 120" aria-hidden="true">${ANIMS[anim]}</svg>
       <div class="l-why"><h2>${W.why}</h2><p>${why[0]}</p><p>${why[1]}</p>${page}
       <p class="l-word"><small>${W.word}</small><b>${w.word}</b></p></div>
       <button class="big" data-act="ok">${label('done', W.ok)}</button>`;

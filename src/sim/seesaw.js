@@ -34,8 +34,9 @@ export const SEESAW = {
   mass: 1,                               // one crate's weight
   most: 4,                               // the most crates on one seat
   beam: 8,                               // the plank's own weight
-  thick: 0.3,                            // the plank's thickness
-  depth: 1.8,                            // …and how wide it is (front to back)
+  thick: 0.45,                           // the plank's thickness
+  depth: 3,                              // …and how wide it is (front to back: the crates stand on its back half, the seat numbers lie on its front half)
+  crateZ: -0.55,                         // a crate's middle, from the plank's middle towards the back
   edge: 0.8,                             // the plank goes this many seat steps past the last seat
   slant: 12,                             // the stop: how far it turns either way (degrees)
   damping: 1,                            // the swing is damped (a swing down, not a crash)
@@ -66,7 +67,7 @@ export const moment = counts => counts.reduce((sum, n, seat) => sum + n * seat, 
  * side, left / right – the crates Hannes puts on: [[seat, count], …] }.
  * Returns { phase ('held' – the supports hold it level, 'free' – the supports are out, 'lifting'), down (degrees, + = the
  * right side down), tries (how often the supports went out), rest (steps it has lain still at its stop), level (steps it has
- * been level), crates (per side: crates on each seat), seats, half, out(), add(side, seat), take(side, seat), step() (after
+ * been level), raise (how far lifted, 0 … 1), crates (per side: crates on each seat), seats, half, out(), add(side, seat), take(side, seat), step() (after
  * every physics step), remove() }.
  * @param {{ RAPIER: any, world: any }} w
  * @param {{ at: number[], pivot: number }} layout
@@ -96,7 +97,7 @@ export function addSeesaw(w, layout, spec) {
     if (!n) return;
     const x = (side === 'left' ? -1 : 1) * seatX(seat), [cw, ch] = SEESAW.crate;
     parts[side][seat] = [
-      world.createCollider(RAPIER.ColliderDesc.cuboid(cw / 2, (n * ch) / 2, cw / 2).setTranslation(x, SEESAW.thick / 2 + (n * ch) / 2, 0).setDensity(0), body),
+      world.createCollider(RAPIER.ColliderDesc.cuboid(cw / 2, (n * ch) / 2, cw / 2).setTranslation(x, SEESAW.thick / 2 + (n * ch) / 2, SEESAW.crateZ).setDensity(0), body),
       world.createCollider(RAPIER.ColliderDesc.ball(0.05).setTranslation(x, 0, 0).setMass(n * SEESAW.mass).setCollisionGroups(0), body),
     ];
   }
@@ -118,6 +119,8 @@ export function addSeesaw(w, layout, spec) {
     get tries() { return m.tries; },
     get rest() { return m.rest; },
     get level() { return m.level; },
+    /** How far the supports have lifted the beam back level: 0 … 1 (0 unless they are lifting it). */
+    get raise() { return m.phase === 'lifting' ? m.lift / SEESAW.lift : 0; },
     /** How far the right side is down, in degrees (+: right down, −: left down). */
     get down() { return -angle() / RAD; },
 

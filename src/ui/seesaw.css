@@ -1,0 +1,36 @@
+/* The lesson seesaw's buttons (ui/seesaw.js): the big "Stoðir burt!" button at the bottom middle, and over each seat a tap
+   area on its tile (a crate goes on: a glowing gold ring with a plus) and one over its crates (the top crate comes off:
+   see-through, a soft ring as the finger goes down). They follow the beam on the screen. A sleeping one (the lesson gate,
+   ui/asleep.js) is not seen and deaf; while the beam is free they rest (.busy). */
+#seesaw { position: absolute; inset: 0; pointer-events: none; }
+#seesaw[hidden] { display: none; }
+#seesawOut {
+  position: absolute; left: 50%; bottom: calc(var(--low) + 12px); transform: translateX(-50%); z-index: 2; pointer-events: auto;
+  min-height: 96px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 28px 0 18px;
+  font: 700 34px var(--title); letter-spacing: .04em; color: var(--gold); border-color: var(--gold);
+  background: var(--panel) repeating-linear-gradient(0deg, rgba(255, 194, 71, .06) 0 1px, transparent 1px 4px);
+  box-shadow: 0 0 26px rgba(255, 194, 71, .4), inset 0 0 18px rgba(255, 194, 71, .16), 0 6px 18px rgba(0, 0, 0, .4);
+  transition: opacity .2s ease, transform .08s ease;
+}
+#seesawOut .icon { width: 64px; height: 64px; flex: none; }
+#seesawOut:active { transform: translateX(-50%) scale(.95); }
+#seesaw.busy #seesawOut { opacity: .45; pointer-events: none; }
+#seesaw .ss-seats { position: absolute; inset: 0; }
+#seesaw :is(.ss-put, .ss-take) {
+  position: absolute; left: 0; top: 0; min-width: 0; min-height: 0; padding: 0; pointer-events: auto; background: transparent; border: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+#seesaw :is(.ss-put, .ss-take)[hidden], #seesaw :is(.ss-put, .ss-take).closed { display: none; }
+#seesaw.busy :is(.ss-put, .ss-take) { pointer-events: none; }
+/* the tile's tap area: wide as a seat, 96 tall, a gold ring with a plus (it asks for a crate) */
+#seesaw .ss-put { width: var(--w, 72px); height: 96px; margin: -48px 0 0 calc(var(--w, 72px) / -2); border-radius: 22px; }
+#seesaw .ss-put::after {
+  content: '+'; position: absolute; inset: 14px 4px; display: grid; place-items: center; border-radius: 18px; border: 3px dashed rgba(255, 194, 71, .75);
+  font: 700 34px var(--title); color: var(--gold); text-shadow: 0 0 12px rgba(255, 194, 71, .8); animation: ss-ask 1.6s ease-in-out infinite;
+}
+@keyframes ss-ask { 50% { opacity: .45; } }
+#seesaw.busy .ss-put::after { animation: none; opacity: 0; }
+#seesaw .ss-put:active::after { background: rgba(255, 194, 71, .25); }
+/* the crates' tap area: wide as a seat, as tall as the stack (at least 72) */
+#seesaw .ss-take { width: var(--w, 72px); height: var(--h, 72px); margin: calc(var(--h, 72px) / -2) 0 0 calc(var(--w, 72px) / -2); border-radius: 14px; }
+#seesaw .ss-take:active { background: rgba(255, 255, 255, .18); }

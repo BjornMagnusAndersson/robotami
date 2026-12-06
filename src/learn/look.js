@@ -83,15 +83,16 @@ export function standingHeight({ shape }) {
  * (src/sim/shade.js lightAt; 1 without the shade); hill = the hill's physics (src/sim/roll.js addHill: the mark the robot is
  * held on, the one it rolls from – or −1); throws = what the throwing arms and the throwing corner did on the step
  * (HallThrows – the hall fills it again every step, read as it is); arm() = the arm button he holds now (1 up, −1
- * down, 0 none – only while the gate has it awake: src/ui/drive.js steer). Returns { look, read(tick) }: read() fills
+ * down, 0 none – only while the gate has it awake: src/ui/drive.js steer); seesaw() = the lesson seesaw's physics, or null
+ * (src/sim/seesaw.js). Returns { look, read(tick) }: read() fills
  * the look for this step and returns it.
  * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number,
  *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null), planet?: () => string,
  *   weight?: () => number | null, dropped?: () => ({ heavy: number, light: number } | null), slow?: () => boolean,
  *   power: { users: PowerUser[], sources: PowerSource[], events: { kind: string, n: number }[] }, light?: () => number,
- *   hill?: { mark: number, from: number }, throws?: HallThrows, arm?: () => number }} options
+ *   hill?: { mark: number, from: number }, throws?: HallThrows, arm?: () => number, seesaw?: () => SeesawLook | null }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1, hill = { mark: -1, from: -1 }, throws = { released: 0, landed: [], hits: [], bins: [] }, arm = () => 0 }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1, hill = { mark: -1, from: -1 }, throws = { released: 0, landed: [], hits: [], bins: [] }, arm = () => 0, seesaw = () => null }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
@@ -130,6 +131,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
     light: 1,                                     // how much light falls on it: 1 in the open, 0 in the shade
     power: { users: power.users, sources: power.sources, events: power.events },   // the power model as it is now (its own lists)
     throws,                                       // what the throwing arms and the corner did on this step (the hall's own object)
+    seesaw: /** @type {SeesawLook | null} */ (null),   // the lesson seesaw (src/sim/seesaw.js), while its lesson has it out
   };
   const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion();
   const UP = { x: 0, y: 1, z: 0 };
@@ -160,6 +162,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       look.air = Math.min(bot.clearance(), 99);
       look.going = bot.going;
       look.arm = arm();
+      look.seesaw = seesaw();
       look.mark = hill.mark;
       look.rolling = hill.from;
       look.planet = planet();
