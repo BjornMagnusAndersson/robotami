@@ -52,6 +52,16 @@ const SAIL = '<path d="M14 71V12M86 71V12"/><path class="thick" d="M14 12q36 8 7
 // a robot on the scale's platform, an arrow beside it (down: heavier, up: lighter)
 const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" height="7" rx="2"/><rect x="28" y="38" width="30" height="24" rx="5"/><path class="gold thick" d="${arrow}"/>`;
 
+// chapter 6's: the Kastari seen from the side (its housing on the floor at the left, its arm up and back, the cup at its
+// tip), a floor ring further on, a wall of crates between; a lightning bolt or a battery box behind the Kastari
+const CATAPULT = '<path d="M4 71h92"/><rect x="4" y="58" width="22" height="13" rx="3"/><path class="thick" d="M15 60L8 44"/><circle cx="8" cy="40" r="4"/>';
+/** The thrown ball, a gold dot with its middle at (cx, cy). */
+const BALL = (cx, cy) => `<circle class="gold f" cx="${cx}" cy="${cy}" r="4"/>`;
+const RING = '<ellipse class="gold" cx="72" cy="70" rx="12" ry="3"/>';
+const WALL = '<rect x="38" y="51" width="10" height="20" rx="1"/>';
+const BOLT = '<path class="gold f" d="M34 50l-7 10h5l-2 9 8-11h-5l2-8Z"/>';
+const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" d="M34 59l-3 5h3l-1 4 3-5h-3Z"/>';
+
 /**
  * The named choices: out – a servo with its arm straight out of the top ring; side – the arm on the ring on its side;
  * stays – a robot holding a crate up on a long arm, standing; tips – the robot lying on its side, its wheels in the
@@ -68,7 +78,10 @@ const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" heigh
  * long gold arrow across the floor, equal – a high ball and a low one with two arrows of the same length; chapter 10's: stack –
  * a crate on top of another, up – a crate held up on a fork's tines over another; now – ▶ and the car right beside it, later
  * – ▶, an hourglass and the car; front – the start square with an arrow pointing away (as the robot starts), back – the arrow
- * pointing back. None of them hints at the answer.
+ * pointing back; chapter 6's: straight – the Kastari's ball flying on in a straight line, arc – in an arc down to the
+ * floor; strong – a lightning bolt by the Kastari and a long arc, plain – a battery box and the same arc (the one that
+ * throws further); short, in, long – an arc coming down before a floor ring, in it, past it; over – an arc over a wall
+ * into the ring, bump – the ball hitting the wall. None of them hints at the answer.
  */
 const PICTURES = {
   stack: '<path d="M4 71h92"/><rect x="35" y="41" width="30" height="30" rx="3"/><rect class="gold" x="35" y="10" width="30" height="30" rx="3"/>',
@@ -119,6 +132,15 @@ const PICTURES = {
   beach: '<circle class="gold" cx="50" cy="44" r="26"/><path class="gold" d="M50 18c-11 8-11 44 0 52M50 18c11 8 11 44 0 52M24 38h52"/><path d="M4 71h92"/>',
   bowling: '<circle class="gold f" cx="50" cy="51" r="20"/><circle cx="43" cy="42" r="3"/><circle cx="53" cy="39" r="3"/><circle cx="52" cy="50" r="3.4"/><path d="M4 71h92"/>',
   tips: '<rect x="46" y="27" width="16" height="40" rx="5"/><circle class="f" cx="68" cy="35" r="6"/><circle class="f" cx="68" cy="59" r="6"/><rect x="32" y="37" width="14" height="20" rx="4"/><path class="gold" d="M38 62L20 59"/><rect class="gold" x="6" y="57" width="14" height="14" rx="2"/><path d="M4 71h92"/><path class="gold" d="M80 18q8 6 4 16M86 12q12 10 6 24"/>',
+  straight: `${CATAPULT}<path class="gold dash" d="M20 38H86"/>${BALL(90, 38)}`,
+  arc: `${CATAPULT}<path class="gold dash" d="M20 38Q54 -10 86 64"/>${BALL(88, 66)}`,
+  strong: `${CATAPULT}${BOLT}<path class="gold dash" d="M20 38Q56 -12 88 64"/>${BALL(90, 66)}`,
+  plain: `${CATAPULT}${BOX}<path class="gold dash" d="M20 38Q56 -12 88 64"/>${BALL(90, 66)}`,
+  short: `${CATAPULT}${RING}<path class="gold dash" d="M20 38Q38 10 54 64"/>${BALL(56, 66)}`,
+  in: `${CATAPULT}${RING}<path class="gold dash" d="M20 38Q50 0 72 64"/>${BALL(74, 66)}`,
+  long: `${CATAPULT}${RING}<path class="gold dash" d="M20 38Q62 -14 90 64"/>${BALL(92, 66)}`,
+  over: `${CATAPULT}${WALL}${RING}<path class="gold dash" d="M20 38Q50 -6 72 64"/>${BALL(74, 66)}`,
+  bump: `${CATAPULT}${WALL}${RING}<path class="gold dash" d="M20 38Q32 26 40 42"/>${BALL(42, 46)}<path class="gold" d="M34 50l-5 4M36 56l-6 1M48 36l5-4"/>`,
 };
 
 /** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino, a tilt-meter notch. */

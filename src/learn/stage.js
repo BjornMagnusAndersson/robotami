@@ -130,6 +130,21 @@ export const EXAMPLES = {
     ],
     wires: [{ from: 3, to: 1 }],
   }),
+  /** Chapter 6: Hannes's throwing robot – his robot with a Kastari on Heili's head, wired to the battery box. */
+  thrower: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-thrower';
+    d.parts.push({ n: 7, part: 'thrower', on: [2, 'top'], turn: 0 });
+    d.wires.push({ from: 3, to: 7 });
+    return d;
+  },
+  /** Chapter 6: the throwing robot with a lightning pack (⚡3) in its battery box's place – a turbo throw. */
+  throwerLightning: () => {
+    const d = EXAMPLES.thrower();
+    d.id = 'lesson-thrower-lightning';
+    Object.assign(d.parts[2], { part: 'power-lightning', paint: { main: 'amethyst', metal: 'gunmetal', stripe: null } });
+    return d;
+  },
   /** Chapter 10: Hannes's forklift – his robot with the Lyftigaffall on its arm's end in the claw's place (it needs no wire). */
   forklift: () => {
     const d = EXAMPLES.hannes();

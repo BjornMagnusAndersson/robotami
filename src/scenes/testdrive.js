@@ -106,6 +106,9 @@
    bin, lights it with sparkles and a chime (D-131: no numbers or
    score); Hannes cheers now and then (once in half a minute for
    each). A throw with an empty cup: Hannes points at the ball rack.
+   A row of glowing dots shows where the last ball flew, the throw
+   before faintly beside it (src/scenes/range.js trail): they stay from
+   visit to visit of one lesson, so a lesson can compare two throws.
    What the hall sees for sure that he did (src/sim/feats.js: the
    squares driven, the robot up on the hill, pins down, a goal …) is
    handed to watch(feats) after every step: Hannes's wish of the day
@@ -260,6 +263,9 @@ const BEHIND = { back: 12, up: 15 };
 // 1180 × 820 and on phones)
 const MEASURING = { back: 29, up: 21, right: 1, ahead: 12, left: 5 };
 const JUMPING = { back: 26, up: 25, right: 1, ahead: 10, left: 0 };   // the same for the jump tape: the ramp is near (chapter 7's view)
+// …and for a throwing lesson (chapter 6): from behind and off to the robot's right, looking half a throw ahead – the
+// ball's whole arc and its trail of dots, up to where it comes down, in the picture from the side
+const THROWING = { back: 26, up: 22, right: 12, ahead: 8, left: 0 };
 // with the tilt table out: the camera in front of it, looking along the hinge from this far out (+Z), this high, this
 // far towards the open floor (+X) – the table rising on the left, the robot tipping off it to the right
 const TABLE_VIEW = { out: 20, up: 9, right: 3 };
@@ -279,6 +285,7 @@ const STRONGER = { 'servo-disk': { part: 'servo-strong', soon: 'strongServoSoon'
 const kept = { tape: false, clock: false, table: false, drop: false, scale: false, jump: false, hill: false };   // the measuring tools he put out in free play (kit buttons), while the game is open
 let slow = false;                                    // the speed switch is on the snail (while the game is open)
 const arrived = new Set();                           // the prizes he won today that have dropped into the hall (while the game is open)
+let trailOf = '';                                    // the lesson the throwing trail in the hall was drawn in ('': free play), while the game is open
 // a prize he has just won drops into the hall: this many steps (1 s) after the hall shows, from this high (units) onto
 // its spot – a thump, sparkles and a chime as it lands (within `land` units of its spot); with calm motion it is just there
 const DROP = { wait: 60, height: 10, land: 0.15 };
@@ -339,8 +346,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   hall.scene.add(aim.group);
   const palms = grab.tools.map(t => built.bodies.find(b => b.key === t.palm).node);   // the drawn body each tool's fingers hang on
   // throwing: the robot's throwing arms (it starts with a ball in every cup) and the throwing corner's targets
-  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(hall.throwing, toys.list, grab.holds);
+  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(hall.throwing, toys.list, grab.holds, throwers.byCup);
   throwers.fill();
+  const throws = { released: 0, landed: range.landed, hits: range.hits };   // what the throwing did on a step (a lesson's look reads it)
+  let trailed = -1;                                    // the ball the trail follows (the last one thrown) while it flies, else −1
   const rackAt = new Vector3(hall.throwing.rack.home[0], hall.throwing.rack.home[1], hall.throwing.rack.z[0]);   // where Hannes points for a ball
   const feats = createFeats({ bot, built, toys: toys.list, grab, layout: hall, step: STEP });   // what the hall sees him do (the odometer too)
   const gripAt = new Vector3(), shellPose = new Object3D();
@@ -348,7 +357,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const power = createPower(built.robot);
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill });   // (the props and the state are made below; read only in steps)
+    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws });   // (the props and the state are made below; read only in steps)
   /** @type {{ toys: LessonToy[], program: Block[] | null, see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
@@ -478,11 +487,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let aside = 0;                                       // …and how far to the way's left (units: the measuring way runs up the picture's right half)
 
   /**
-   * A measuring tool sets the way (a measuring lesson, or the stopwatch's course): the robot to its start – the
-   * course's, when the stopwatch is out – and the camera high behind it, looking ahead over where it will go.
+   * A measuring tool sets the way (a measuring lesson, or the stopwatch's course) – or a throwing lesson does: the robot
+   * to its start – the course's, when the stopwatch is out – and the camera high behind it (view: how), looking ahead
+   * over where it will go.
    */
-  function measureFromStart() {
-    const at = home(), fx = Math.sin(at.yaw), fz = Math.cos(at.yaw), view = tools.isOut('jump') ? JUMPING : MEASURING;
+  function measureFromStart(view = tools.isOut('jump') ? JUMPING : MEASURING) {
+    const at = home(), fx = Math.sin(at.yaw), fz = Math.cos(at.yaw);
     if (at !== spawn) reset(at);
     way.set(fx, 0, fz);
     ahead = view.ahead;
@@ -807,8 +817,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       return;
     }
     grabbed(grab.step());
+    throws.released = 0;
     flung(tick, throwers.step(fling));
     for (const hit of range.step()) struck(tick, hit);
+    trail(tick);
     if (toys.step(tick)) scored();
     prizeIn();
     mow(tick);
@@ -995,17 +1007,35 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /**
    * What the throwing arms did in this step (src/sim/throw.js events): a throw whooshes – with an empty cup Hannes says
-   * where the balls are (his line runs to the rack); a ball let go is watched for where it comes down; a ball hopping
-   * into a cup pops.
+   * where the balls are (his line runs to the rack); a ball let go is watched for where it comes down, and the trail
+   * starts following it; a ball hopping into a cup pops.
    */
   function flung(tick, events) {
     for (const e of events) {
       if (e.kind === 'throw') {
         feel('fling');
         if (e.ball < 0) explain(tick, 'throwEmpty', null, 'tip', { icon: 'throw', target: out => toScreen(rackAt, out) });
-      } else if (e.kind === 'release') range.thrown(e.ball);
-      else play('pop', 0.5);
+      } else if (e.kind === 'release') {
+        range.thrown(e.ball);
+        throws.released++;
+        hall.fx.trail.start();
+        trailed = e.ball;
+      } else play('pop', 0.5);
     }
+  }
+
+  /**
+   * After every step: the trail follows the ball thrown last – a dot every other step while it flies, and its mark
+   * where it comes down (src/scenes/range.js).
+   */
+  function trail(tick) {
+    if (trailed < 0) return;
+    const down = range.landed.find(l => l.ball === trailed);
+    if (down) { hall.fx.trail.land(down.x, down.z); trailed = -1; return; }
+    if (!range.flying(trailed)) { trailed = -1; return; }
+    if (tick % 2) return;
+    const { x, y, z } = toys.list[trailed].body.translation();
+    hall.fx.trail.add(x, y, z);
   }
 
   /** A ball hit a target (src/sim/throw.js): it lights up with sparkles and a chime; Hannes cheers now and then. */
@@ -1441,6 +1471,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       snailTry = !!paced?.slow;                                        // a try laid for the snail (3 seconds): driven on it, shown on the switch
       watch?.course(paced);
       lesson = watch;
+      if ((watch?.id ?? '') !== trailOf) hall.fx.trail.clear();     // the last throws' dots stay from visit to visit of one lesson (or of free play)
+      trailOf = watch?.id ?? '';
       deal();
       grab.letGo();
       if (watch) { noteSquares(); feats.reset(); state.noted = 0; }   // a lesson's visit measures from 0 (its check counts the same way)
@@ -1464,6 +1496,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       else if (tower) toTower();                                       // in front of the drop tower, looking up it
       else if (tools.isOut('hill')) toHill();                          // the hill's marks: the slope's foot in the picture
       else if ((watch && tools.shown) || tools.isOut('clock') || tools.isOut('jump')) measureFromStart();   // the floor ahead, the flag, the course or the ramp in the picture
+      else if (watch && throwers.arms.length) measureFromStart(THROWING);  // a throwing lesson: the arc in the picture
       else if (lessonStart) reset(lessonStart);                        // the lesson's own start (the bowling lane)
     },
 

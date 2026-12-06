@@ -146,6 +146,11 @@ export function createAllow() {
     },
     /** True when the tray may show part `id`. @param {string} id */
     part: id => has(now.parts, id),
+    /**
+     * True when a lesson step names part `id` itself: the lesson lends it, so the tray shows it even while it is still kept
+     * back from him (a chapter he hasn't begun – its Lokaverk may be the first lesson he plays). @param {string} id
+     */
+    lends: id => now.parts !== null && now.parts.includes(id),
     /** True when the free socket `socket` of part n may take a part. @param {number} n @param {string} socket */
     socket: (n, socket) => has(now.sockets, `${n}:${socket}`),
     /** True when the round menu on part n may offer `what` ('turn' | 'mirror' | 'remove' | 'info'). @param {'turn' | 'mirror' | 'remove' | 'info'} what @param {number} n */

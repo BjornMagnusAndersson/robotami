@@ -23,7 +23,9 @@
      Without a ball the arm swings all the same (a dry throw).
    - the rack: a ball that has lain still away from the rack for a
      while comes home – put in at the rack's top end, where it rolls
-     down behind the others – so the rack is never empty for long.
+     down behind the others – so the rack is never empty for long. A
+     ball lying by a robot's cup waits there for its turn (a lesson
+     sets a few out beside the robot: each throw, the next hops in).
    The targets (LAYOUT.throwing in src/scenes/hall.js): a thrown ball
    that comes down inside a floor ring is a hit on that ring (its
    first touch down after the throw); any ball that drops into a bin
@@ -260,6 +262,15 @@ export function createThrowers(w, bot, built, toys, grabbed) {
     /** How many balls have been put straight into a cup (the picture must not glide them there). */
     get filled() { return filled; },
 
+    /**
+     * True while ball i (a toy index) lies within reach of a cup – waiting for its turn (the throwing corner leaves it
+     * there: createRange waits). @param {number} i
+     */
+    byCup(i) {
+      const c = toys[i].body.translation();
+      return !toys[i].riding && arms.some(arm => Math.hypot(c.x - arm.at.x, c.z - arm.at.z) < THROW.reach);
+    },
+
     /** Every arm lets its ball drop (the toys are about to be put back, or the robot is). */
     letGo() { for (const arm of arms) letBallGo(arm, false); },
 
@@ -279,19 +290,24 @@ export function createThrowers(w, bot, built, toys, grabbed) {
  * The throwing corner (LAYOUT.throwing: { rack: { home: [x, y, z] – where a ball comes home, min / max: [x, z] – the
  * rack's floor space }, rings: [{ at: [x, z], r }], bins: [{ at: [x, z], r, h }] }) watching the hall's toys (its
  * balls: kind 'throwBall'). thrown(i) tells it toy i was just thrown. Call step() after every physics step. Returns
- * { step(), thrown(i), reset() }: step() returns this step's hits [{ kind: 'ring' | 'bin', i (which one), ball }] and
- * puts home a ball that has lain still away from the rack long enough (counted in `homed`); grabbed(i) = true while a
- * claw holds toy i (it is never sent home out of the claw).
+ * { step(), thrown(i), reset(), hits, landed }: step() returns this step's hits [{ kind: 'ring' | 'bin', i (which one),
+ * ball }] (also in `hits`), notes in `landed` where thrown balls touched down on this step ([{ ball, x, z, ring }]: the
+ * floor ring it came down in, −1: none, or not on the floor) and puts home a ball that has lain still away from the
+ * rack long enough (counted in `homed`). grabbed(i) = true while a claw holds toy i; waits(i) = true while ball i lies
+ * by a robot's cup, waiting for its turn (createThrowers byCup): neither is sent home.
  * @param {any} layout
  * @param {{ toy: any, body: any, away?: boolean, riding?: boolean }[]} toys
  * @param {(i: number) => boolean} grabbed
+ * @param {(i: number) => boolean} [waits]
  */
-export function createRange(layout, toys, grabbed) {
+export function createRange(layout, toys, grabbed, waits = () => false) {
   const { rack, rings, bins } = layout;
   const balls = toys.flatMap((t, i) => (t.toy.kind === 'throwBall' ? [{ i, r: t.toy.shape.r, air: false, fall: 0, still: 0, bin: -1 }] : []));
   const byToy = new Map(balls.map(b => [b.i, b]));
   /** @type {{ kind: 'ring' | 'bin', i: number, ball: number }[]} */
   const hits = [];
+  /** @type {{ ball: number, x: number, z: number, ring: number }[]} */
+  const landed = [];
   let homed = 0;
 
   /** The bin ball b's middle is in now (inside its wall, under its rim), or −1. */
@@ -303,9 +319,12 @@ export function createRange(layout, toys, grabbed) {
     /** Toy i was just thrown: its first touch down counts for the floor rings. @param {number} i */
     thrown(i) { const b = byToy.get(i); if (b) Object.assign(b, { air: true, fall: 0, bin: -1 }); },
 
+    /** True while toy i is thrown and hasn't come down yet (its trail is drawn). @param {number} i */
+    flying: i => !!byToy.get(i)?.air,
+
     /** After every physics step: the hits of this step (see above), and balls that come home. */
     step() {
-      hits.length = 0;
+      hits.length = landed.length = 0;
       for (const b of balls) {
         const t = toys[b.i];
         if (t.away) continue;
@@ -321,10 +340,11 @@ export function createRange(layout, toys, grabbed) {
             b.air = false;
             const ring = c.y < b.r + 0.1 ? rings.findIndex(({ at: [x, z], r }) => Math.hypot(c.x - x, c.z - z) < r) : -1;
             if (ring >= 0) hits.push({ kind: 'ring', i: ring, ball: b.i });
+            landed.push({ ball: b.i, x: c.x, z: c.z, ring });
           }
         }
         const lying = t.body.isSleeping() || Math.hypot(s.x, s.y, s.z) < THROW.still;
-        b.still = lying && !onRack(c) ? b.still + 1 : 0;
+        b.still = lying && !onRack(c) && !waits(b.i) ? b.still + 1 : 0;
         if (b.still < THROW.home) continue;
         const [x, y, z] = rack.home;
         t.body.setTranslation({ x, y, z }, true);
@@ -338,6 +358,12 @@ export function createRange(layout, toys, grabbed) {
 
     /** How many times balls have come home (the picture must not glide them there). */
     get homed() { return homed; },
+
+    /** This step's hits (what step() returned). */
+    hits,
+
+    /** Where thrown balls touched down on this step (see above). */
+    landed,
 
     /** Everything as at the start (the toys were put back). */
     reset() { for (const b of balls) Object.assign(b, { air: false, fall: 0, still: 0, bin: -1 }); },

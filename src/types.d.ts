@@ -166,7 +166,7 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
  * course(line): where the hall laid the finish line (null: its own).
  */
 type LessonWatch = {
-  toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null; program: Block[] | null;
+  id: string; toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null; program: Block[] | null;
   see: (look: HallLook) => void; again: () => void; course: (line: any) => void;
 };
 
@@ -228,6 +228,16 @@ type HallLook = {
   servos: { n: number; powered: boolean; height: number }[];
   light: number;
   power: { users: PowerUser[]; sources: PowerSource[]; events: { kind: string; n: number }[] };
+  throws: HallThrows;
+};
+
+/**
+ * What the throwing arms and the throwing corner did on a physics step (src/scenes/testdrive.js, src/sim/throw.js): how
+ * many balls were let go, where thrown balls touched down (the floor ring each came down in, −1: none) and the rings
+ * and bins they lit.
+ */
+type HallThrows = {
+  released: number; landed: { ball: number; x: number; z: number; ring: number }[]; hits: { kind: 'ring' | 'bin'; i: number; ball: number }[];
 };
 
 /** The rolling marks' layout (LAYOUT.roll in src/scenes/hall.js): see src/sim/roll.js. */

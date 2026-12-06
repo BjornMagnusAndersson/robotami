@@ -30,7 +30,7 @@ const { rings, bins, rack } = LAYOUT.throwing;
  * The hall's fixed shapes with only its throwing balls (in the rack), and `robot` standing at [x, z] facing yaw (0 = +Z,
  * π = −Z, the way the start pad faces), loaded (as the hall starts it; loaded: false – its cups empty). unplug = the
  * Kastari's wire pulled. Returns { w, bot, toys, arms, range,
- * hits, events, step(press), run(seconds), landing(i) }.
+ * hits, events, landed (where thrown balls came down), step(press), run(seconds) }.
  */
 async function hall(robot, [x, z], yaw = Math.PI, { unplug = false, loaded = true } = {}) {
   const w = await createWorld();
@@ -41,8 +41,8 @@ async function hall(robot, [x, z], yaw = Math.PI, { unplug = false, loaded = tru
   const toys = addToys(w, BALLS, LAYOUT.goal, () => {});
   const power = createPower(built.robot);
   bot.power(power.gains);
-  const throwers = createThrowers(w, bot, built, toys.list, () => false), range = createRange(LAYOUT.throwing, toys.list, () => false);
-  const hits = [], events = [];
+  const throwers = createThrowers(w, bot, built, toys.list, () => false), range = createRange(LAYOUT.throwing, toys.list, () => false, throwers.byCup);
+  const hits = [], events = [], landed = [];
   /** One physics step, as the test drive takes it; press = the throw button goes down. */
   const step = (press = false) => {
     if (power.step(bot.work)) bot.power(power.gains);
@@ -51,13 +51,14 @@ async function hall(robot, [x, z], yaw = Math.PI, { unplug = false, loaded = tru
     for (const e of throwers.step(press)) { events.push({ ...e }); if (e.kind === 'release') range.thrown(e.ball); }
     toys.step(0);
     hits.push(...range.step().map(h => ({ ...h })));
+    landed.push(...range.landed.map(l => ({ ...l })));
   };
   /** Run `seconds` of physics with no button. */
   const run = seconds => { for (let i = 0; i < seconds * SECOND; i++) step(); };
   run(0.5);
   if (loaded) throwers.fill();
   run(0.5);
-  return { w, bot, toys, arms: throwers.arms, throwers, range, hits, events, step, run };
+  return { w, bot, toys, arms: throwers.arms, throwers, range, hits, events, landed, step, run };
 }
 
 /**
@@ -199,4 +200,25 @@ test('weird builds: two Kastarar throw two balls with one press, one turned roun
   assert.deepEqual(dead.events.filter(e => e.kind !== 'load'), [], 'no power: no throw');
   assert.ok(dead.arms[0].held, 'the ball stays in its cup');
   for (const h of [twin, back, dead]) h.w.dispose();
+});
+
+test('where a thrown ball comes down is told once, with the ring it came down in; a ball lying by the cup waits there for its turn instead of going home', async () => {
+  const h = await hall(BUILDS.throwerCar(), [LAYOUT.spawn.pos[0], LAYOUT.spawn.pos[2]]);
+  const thrown = h.arms[0].ball;
+  throwOnce(h);
+  h.run(1);
+  assert.equal(h.landed.length, 1, 'told once');
+  assert.ok(h.landed[0].ball === thrown && h.landed[0].ring === 1, 'the ring straight ahead of the pad');
+  assert.ok(!h.range.flying(thrown), 'it flies no more');
+  // a ball laid beside the empty cup hops in; another laid by the full cup lies there – past the time it would go home
+  const [a, b] = h.toys.list.filter((t, i) => i !== thrown && !t.riding);
+  const seat = h.arms[0].at;
+  a.body.setTranslation({ x: seat.x + 2, y: 0.4, z: seat.z + 1 }, true);
+  h.run(1.5);
+  assert.ok(h.arms[0].held && h.toys.list[h.arms[0].ball] === a, 'the first hops into the empty cup');
+  b.body.setTranslation({ x: seat.x + 2.5, y: 0.4, z: seat.z + 2 }, true);
+  h.run(THROW.home * STEP + 2);
+  const p = b.body.translation();
+  assert.ok(Math.hypot(p.x - seat.x, p.z - seat.z) < THROW.reach, 'the other still lies by the robot, waiting');
+  h.w.dispose();
 });

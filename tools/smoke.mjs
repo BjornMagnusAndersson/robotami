@@ -2522,6 +2522,28 @@ try {
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c2-hannes"].done').count() === 1 && await page.locator('body[data-place="shop"]:not([data-lesson])').count() === 1,
     'one Flott: back in the workshop on the map, Forritaðu Hannes ticked');
+  const first = T.lessons['c6-first'];
+  ok(await page.locator('#course [data-lesson="c6-first"] span').textContent() === station('c6-first') && !!first,
+    `the thrower is on the map after a strong base: its first station is number ${station('c6-first')}`);
+  await page.click('#course [data-lesson="c6-first"]');
+  await page.click('#lessonGo');
+  await settled(page, 'hall');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Fyrsta kastið opens in the hall: the guess card first – straight ahead, or in an arc?');
+  await page.click('#lessonGuess [data-choice="straight"]');
+  ok(await leads(first.steps.throw) && await page.locator('#drive [data-hold="throw"]').isVisible() && !await asleep('#drive [data-hold="throw"]')
+    && await asleep('#drive [data-hold="up"]'), `Hannes's robot has the big throw button, awake; the arrows sleep – Hannes: "${first.steps.throw}"`);
+  await hold(page, 'throw', 200);
+  ok(await leads(first.steps.arc), `it flies in an arc into the ring ahead: "${first.steps.arc}"`);
+  ok(await leads(first.steps.again), `the ball beside the robot hops into the cup: "${first.steps.again}"`);
+  await hold(page, 'throw', 200);
+  const firstDone = await doneCard();
+  const flung = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c6-first')))?.pages?.find(p => p.l === 'c6-first');
+  ok(firstDone.every(Boolean) && await page.locator('#lessonWhy .w-fling').isVisible() && !!flung && flung.g === 'straight' && flung.r === 'arc',
+    `two throws: the card opens by itself – an arc, forward and pulled down – and his page: he guessed straight, it flew in an arc (${JSON.stringify(flung)})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c6-first"].done').count() === 1, 'one Flott: back on the map, Fyrsta kastið ticked');
   const path = T.lessons['c9-path'];
   ok(await page.locator('#course [data-lesson="c9-path"] span').textContent() === station('c9-path') && !!path,
     `power is on the map after the Moon and Mars: its first station is number ${station('c9-path')}`);

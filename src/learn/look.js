@@ -29,7 +29,10 @@
    power and its state – no wire, sagging, tired, too hot … – every
    source with its Orka left, and what happened on this step: a part
    ran hot, a fuse rested, a source ran empty) and how much light falls
-   on the robot (the shade, src/sim/shade.js).
+   on the robot (the shade, src/sim/shade.js) – and, for the throwing
+   lessons (chapter 6), what the throwing arms and the throwing corner
+   did on this step (src/sim/throw.js): balls let go, where thrown
+   balls came down, the rings and bins they lit.
    The look is one object, filled again every step: nothing is made
    while the hall runs.
    In the lab (Tæknistofan, createLabLook) a lesson sees the robot on
@@ -76,14 +79,17 @@ export function standingHeight({ shape }) {
  * tower's balls landed this step: the steps each fell (src/sim/drop.js), else null; slow() = true while the speed
  * switch is on the snail; power = the robot's power model (src/sim/power.js createPower: its users, sources and events
  * – lists it fills again every step, read as they are); light() = how much light falls on the robot this step
- * (src/sim/shade.js lightAt; 1 without the shade); hill = the hill's physics (src/sim/roll.js addHill: the mark the robot is held on, the one it rolls from – or −1). Returns { look, read(tick) }: read() fills the look for this step and
- * returns it.
+ * (src/sim/shade.js lightAt; 1 without the shade); hill = the hill's physics (src/sim/roll.js addHill: the mark the robot is
+ * held on, the one it rolls from – or −1); throws = what the throwing arms and the throwing corner did on the step
+ * (HallThrows – the hall fills it again every step, read as it is). Returns { look, read(tick) }: read() fills the look
+ * for this step and returns it.
  * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number,
  *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null), planet?: () => string,
  *   weight?: () => number | null, dropped?: () => ({ heavy: number, light: number } | null), slow?: () => boolean,
- *   power: { users: PowerUser[], sources: PowerSource[], events: { kind: string, n: number }[] }, light?: () => number, hill?: { mark: number, from: number } }} options
+ *   power: { users: PowerUser[], sources: PowerSource[], events: { kind: string, n: number }[] }, light?: () => number,
+ *   hill?: { mark: number, from: number }, throws?: HallThrows }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1, hill = { mark: -1, from: -1 } }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1, hill = { mark: -1, from: -1 }, throws = { released: 0, landed: [], hits: [] } }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
@@ -120,6 +126,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
     servos: servos.map(s => ({ n: s.n, powered: false, height: 0 })),   // height: of its tip (see the top)
     light: 1,                                     // how much light falls on it: 1 in the open, 0 in the shade
     power: { users: power.users, sources: power.sources, events: power.events },   // the power model as it is now (its own lists)
+    throws,                                       // what the throwing arms and the corner did on this step (the hall's own object)
   };
   const held = new Set(), p = new Vector3(), q = new Quaternion(), main = new Quaternion();
   const UP = { x: 0, y: 1, z: 0 };
