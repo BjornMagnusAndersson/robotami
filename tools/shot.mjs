@@ -41,7 +41,7 @@
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
    --lab presses "Byrja" and then "Forrita" (the lab); --program=N saves a row of N blocks for the robot first (forward,
-  turns and say in turn; with --robot for that robot, else the starter robot), e.g. --robot=superBrain --program=15 --lab; --program=square: Aftur 4 × [⬆ 2, ↻];
+  turns and say in turn; with --robot for that robot, else the starter robot), e.g. --robot=superBrain --program=15 --lab; --program=square: Aftur 4 × [⬆ 2, ↻]; --program=dash: ⬆ 5, ⬆ 5 (off the theatre's front);
   --shelf=N puts N programs on his shelf (tools/builds.mjs sampleShelf; --do=#labShelf opens it).
   --bands=count:2,… sets his bands in those math areas (a lesson runs at its band for them: --bands=count:2 and
   --do="#courseOpen;[data-lesson=c10-courier];#lessonGo" opens Sendillinn by the squares' names).
@@ -58,7 +58,7 @@ import { freshState, KEY } from '../src/core/save.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { bases, newRobot } from '../src/workshop/garage.js';
 import { withPaint } from '../src/workshop/repaint.js';
-import { BUILDS, POWER_BUILDS, sampleRow, sampleShelf, squareRow } from './builds.mjs';
+import { BUILDS, POWER_BUILDS, dashRow, sampleRow, sampleShelf, squareRow } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
 import { sampleBook } from './diary-sample.mjs';
 import { GIFTS, dayOf } from '../src/rewards/gifts.js';
@@ -94,7 +94,7 @@ try {
     const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
     const waiting = arg('waiting', '').split(',');
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
-    if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : sampleRow(Number(arg('program')));
+    if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : arg('program') === 'dash' ? dashRow() : sampleRow(Number(arg('program')));
     if (arg('shelf')) state.lab.shelf = sampleShelf(Number(arg('shelf')));
     if (arg('bands')) state.learning.bands = Object.fromEntries(arg('bands').split(',').map(p => p.split(':')).map(([area, band]) => [area, Number(band)]));
     if (arg('egg')) state.egg.found = arg('egg') === 'all' ? LETTERS.map(l => l.id) : arg('egg').split(',');

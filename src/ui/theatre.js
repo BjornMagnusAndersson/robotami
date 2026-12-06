@@ -7,10 +7,11 @@
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
+import { createBubble } from './blocks.js';
 
 /**
  * Make the theatre's buttons (hidden until show(true)). onAgain = the show again, onBack = back to the lab.
- * Returns { show(on), part(name), remove() }.
+ * Returns { show(on), part(name), bubbles, remove() }: bubbles = a speech bubble for each of the two robots (src/ui/blocks.js).
  */
 export function createTheatreUI({ onAgain, onBack }) {
   const root = document.createElement('div');
@@ -22,7 +23,9 @@ export function createTheatreUI({ onAgain, onBack }) {
   const again = /** @type {HTMLButtonElement} */ (root.querySelector('#theatreAgain'));
   again.addEventListener('click', onAgain);
   root.querySelector('#theatreBack').addEventListener('click', onBack);
+  const bubbles = [createBubble(root), createBubble(root)];
   return /** @satisfies {Sealed} */ ({
+    bubbles,
     /** Show the buttons, or hide them. */
     show(on) { root.classList.toggle('on', on); },
     /** The show's part now (src/logic/show.js ORDER) – on the page as data-part; once it is over the play-again button comes up. */

@@ -31,7 +31,7 @@ import {
 } from 'three/webgpu';
 import {
   positionWorld, normalView, positionViewDirection, attribute, uv, float, vec2, vec3, abs, max, min, mix, step, smoothstep, fract, floor, color, sin,
-  uniform, hash, range, dot, normalize, mx_noise_float, mx_fractal_noise_float,
+  uniform, hash, range, instanceIndex, dot, normalize, mx_noise_float, mx_fractal_noise_float,
 } from 'three/tsl';
 import { roundBox, box, cylinder, ball, ring, tube, merged, at } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
@@ -46,6 +46,10 @@ const CURTAIN = { z: 3, half: 13.6, top: 16.4, gather: 3.1, folds: 9, flat: 0.28
 const FOOT = { z: 5.45, count: 13, lip: 0.55 };     // the footlights' row, how many lamps, the trough's height over the stage
 const SPOT = { angle: 0.115, penumbra: 0.45, power: 22, lamps: [[-14, 22, 16], [14, 22, 16]] };   // the follow spots: cone half-angle, soft edge, brightness, where the lamps hang
 const HOUSE = { half: 26, back: 44, height: 28, wall: CURTAIN.z + 1.9 };   // the auditorium: half its width, its back wall (z), its ceiling, the proscenium wall (z)
+// What the show's light costs, by quality tier (gfx/quality.js): the size of each follow spot's shadow picture (0 = no
+// shadow) and the share of the dust specks that are there. Tiers not named here get the full show.
+const TIER_LOOK = { low: { shadows: [1024, 0], dust: 0.5 }, floor: { shadows: [512, 0], dust: 0.25 } };
+const FULL_LOOK = { shadows: [1024, 1024], dust: 1 };
 const WARM = 0xffcf8a, SPOT_WHITE = 0xfff0d8, RED = 0x8c0f1c, GOLD = 0xffc247;
 // The stage floor is the lab's grid (Tæknistofan, src/scenes/lab.js): the same 9 × 9 squares of the same size, so a row of
 // blocks plays on the stage exactly as it drove in the lab. Its front edge lies just behind the curtain line (the curtains
@@ -341,9 +345,10 @@ function beamMaterial(level, time) {
 
 /**
  * Specks of dust in the air over the stage that light up inside the follow spots' cones (and are almost invisible
- * outside them): GPU sprites, each drifting slowly on its own loop. cones = [{ apex, axis, level }] as uniforms.
+ * outside them): GPU sprites, each drifting slowly on its own loop. cones = [{ apex, axis, level }] as uniforms; keep (a
+ * uniform, 0–1) is the share of the specks that are there (the quality tier: fewer on an old iPad).
  */
-function beamDust(cones, time) {
+function beamDust(cones, time, keep) {
   const base = range(new Vector3(-12, STAGE.h, -15), new Vector3(12, STAGE.h + 16, 4));
   const phase = range(new Vector3(0, 0, 0), new Vector3(6.28, 6.28, 6.28)), speed = range(0.05, 0.16);
   const t = time.mul(speed);
@@ -354,7 +359,7 @@ function beamDust(cones, time) {
   const bright = mix(float(0.02), float(1), lit).mul(twinkle);
   const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
   m.positionNode = pos;
-  m.scaleNode = range(0.04, 0.09);
+  m.scaleNode = range(0.04, 0.09).mul(step(hash(instanceIndex), keep));
   const soft = float(1).sub(uv().sub(0.5).length().mul(2)).clamp().pow(2);
   m.colorNode = color(0xfff2da).mul(bright.mul(1.8));
   m.opacityNode = soft.mul(bright);
@@ -366,7 +371,7 @@ function beamDust(cones, time) {
 
 /**
  * Build the theatre (in turn, see gfx/line.js). Needs the started renderer (to capture the room into the environment
- * map). Returns { scene, sun, view, wide, relight, statics, marks, stage, hidden, curtains(k, swing), house(level),
+ * map). Returns { scene, sun, view, wide, relight, statics, marks, grid, hidden, setTier(tier), curtains(k, swing), house(level),
  * footlights(level), spot(i, x, z, level), update, stirs }: curtains(k, swing) opens them k of the way (0 = shut, 1 =
  * open; swing = how far their lower part lags as they move), house(level) the house lights (1 = on, 0 = dark for the
  * show), footlights(level) the footlights, spot(i, x, z, level) points follow spot i at floor point (x, z) at
@@ -466,7 +471,7 @@ export async function createTheatre(renderer) {
     scene.add(light, light.target, cone);
     return { light, cone, apex: uniform(light.position.clone()), axis: uniform(new Vector3(0, -1, 0)), level: level[i] };
   });
-  const dust = beamDust(spots, time);
+  const keep = uniform(1), dust = beamDust(spots, time, keep);
   dust.visible = false;
   scene.add(dust);
 
@@ -502,6 +507,20 @@ export async function createTheatre(renderer) {
     /** The things shown later (made ready with the theatre's picture pipeline: src/main.js). */
     hidden: [dust, ...spots.map(s => s.cone)],
     curtains,
+    /** Fit the show's light to the quality tier: the follow spots' shadows (one, or a smaller one, on a weak device) and the dust specks. */
+    setTier({ name }) {
+      const look = TIER_LOOK[name] ?? FULL_LOOK;
+      spots.forEach(({ light }, i) => {
+        const size = look.shadows[i];
+        light.castShadow = size > 0;
+        if (size > 0 && light.shadow.mapSize.x !== size) {
+          light.shadow.map?.dispose();                    // (a picture of the old size is freed; the next frame draws a new one)
+          light.shadow.map = null;
+          light.shadow.mapSize.set(size, size);
+        }
+      });
+      keep.value = look.dust;
+    },
     /** True while the curtains move (the picture is not calm then). */
     stirs: () => swinging !== 0 || (open > 0 && open < 1),
     /** The house lights: 1 = on (before and after the show), 0 = dark (during it). */

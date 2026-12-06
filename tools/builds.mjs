@@ -436,6 +436,9 @@ const LOOP = [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'right', amount: '
 /** The square with a loop (chapter 4's first program): Aftur 4 × [⬆ 2, ↻] – 2 squares a side. */
 export const squareRow = () => [{ b: 'repeat', times: 4, body: [{ b: 'forward', squares: 2 }, { b: 'turn', dir: 'right', amount: 'quarter' }] }];
 
+/** A row that drives off the front of the theatre's stage: ⬆ 5, ⬆ 5 (the theatre's guard brings the robot back to its mark, D-151). */
+export const dashRow = () => [{ b: 'forward', squares: 5 }, { b: 'forward', squares: 5 }];
+
 export const sampleRow = n => Array.from({ length: n }, (_, i) => ({ ...LOOP[i % LOOP.length] }));
 
 const F = squares => ({ b: 'forward', squares }), L = { b: 'turn', dir: 'left', amount: 'quarter' };

@@ -429,6 +429,7 @@ type Place = {
   view: Shop['view'];
   update(time: number, dt: number, reducedMotion: boolean): void;
   stirs?(): boolean;
+  setTier?(tier: Tier): void;
   later?(): import('three/webgpu').Object3D[];
   relight(renderer: any, onStep?: (k: number) => void): Promise<void>;
   look: PlaceLook;

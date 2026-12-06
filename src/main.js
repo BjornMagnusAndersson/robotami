@@ -204,7 +204,8 @@ async function boot() {
   const fit = tier => renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
   const quality = createQuality(tier => {
     fit(tier);
-    if (pipeline && pipeline.ssr !== tier.ssr) newPipeline(); else pipeline?.setQuality(tier);
+    if (pipeline && pipeline.ssr !== tier.ssr) newPipeline();
+    else if (pipeline) { here.setTier?.(tier); pipeline.setQuality(tier); }
   }, { pinned: switches.tier });
   start.about(`${backend} ${quality.tier.name}`);
   // on WebGPU: if starting fails or gets stuck, or the first frames fail, start again a tier lower, then on WebGL 2
@@ -254,6 +255,7 @@ async function boot() {
     return inTurn(async () => {
       ready = false;
       pipeline?.dispose();
+      here.setTier?.(quality.tier);
       pipeline = createPipeline(renderer, here.scene, camera, here.sun, here.look, quality.tier);
       try { await pipeline.warmUp(here.later?.() ?? [], onStep); } finally { ready = true; }   // (a warm-up that failed still lets it draw)
     });

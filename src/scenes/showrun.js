@@ -35,6 +35,8 @@ import { createRobotLights } from '../gfx/eyeglow.js';
 import { createShowStage } from '../sim/show.js';
 import { DANCES } from '../logic/dances.js';
 import { createTheatreUI } from '../ui/theatre.js';
+import { screenPoint } from '../gfx/screen.js';
+import { SAY } from '../logic/program.js';
 
 const SPOT_LAG = 3;                     // how quickly a follow spot catches up with its robot (per second)
 const FADE = 1.2;                       // how quickly the house lights and footlights change (per second)
@@ -42,6 +44,7 @@ const SWING = 1.1;                      // how far the curtains' lower part lags
 const WING = 17;                        // where a follow spot starts its swing: this far out at the side (units)
 const CLAPS = [0.8, 1, 0.6];             // the applause as the robots bow: one burst of claps a second, this loud
 const SAYS = { corner: 'theatreCorner', wall: 'theatreWall', off: 'theatreOff', tipped: 'theatreTipped', stuck: 'theatreStuck' };   // what Hannes says when the guard brings a robot back, by reason
+const HEAD = 3.4;                       // a speech bubble's spot over a robot's middle (units over the stage's floor)
 const HALF = 10.5;                      // the camera shows at least this far either side of the stage's middle (both robots, some stage)
 
 /**
@@ -61,6 +64,7 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
   }
   const lights = built.map(b => createRobotLights(b));
   const pair = cast.every(p => p.dance);             // two dancers: only the first one's notes sound (they play the same tune)
+  let introduced = false;                            // Hannes has said what the show is (once a visit)
   /** @type {ReturnType<typeof danceMusic>} */
   let song = null;                                   // the dance's song while a dancer plays (null: music is off, or no dancer)
   const stage = createShowStage({
@@ -76,8 +80,13 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
         if (!(song && cast[i].dance && song.lead(NOTES[note], stage.clock.steps))) play('note', 0.8, NOTES[note]);
         return true;
       },
-      /** A say block: a chirp (speech bubbles on the stage come later). */
-      say() { play('chime', 0.6); return true; },
+      /** A say block: a speech bubble over the robot (frame() moves it with the robot), with a chirp; false for a line it doesn't know. */
+      say(i, line) {
+        if (!SAY.includes(line)) return false;
+        ui.bubbles[i].say(line);
+        play('chime', 0.6);
+        return true;
+      },
       /** The guard brought a robot back to its mark: Hannes says why, so the moment is a lesson, not a failure. */
       guard: (_i, reason) => hannes.say('info', SAYS[reason], { icon: 'robot' }),
     },
@@ -88,7 +97,7 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
   // what the frame shows: the house lights and footlights (eased), each spot's aim, the camera's glide
   const look = { house: 1, foot: 0.4 };
   const aims = theatre.marks.map(m => new Vector3(m.pos[0], 0, m.pos[2]));
-  const at = { x: 0, z: 0 }, eye = new Vector3(), seat = new Vector3(), target = new Vector3();
+  const at = { x: 0, z: 0 }, head = new Vector3(), spot = { x: 0, y: 0 }, eye = new Vector3(), seat = new Vector3(), target = new Vector3();
   let glide = 1;                                     // how far the camera has glided from the wide look to the stage (1 = done, or he took over)
 
   /** One physics step: what a part of the show starting now sounds like (and the applause through the bow), then the show's step. */
@@ -102,7 +111,11 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
   /** A part of the show begins: its sounds and music (and the buttons know: the play-again button once it is over). */
   function cue(part) {
     ui.part(part);
-    if (part === 'opening') play('whoosh', 0.45);
+    if (part === 'opening') {
+      play('whoosh', 0.45);
+      if (!introduced) hannes.say('info', 'theatreTip', { icon: 'theatre' });   // Hannes says what is on, as the curtains open (the first show of a visit)
+      introduced = true;
+    }
     else if (part === 'finding') play('clunk', 0.6);
     else if (part === 'playing' && cast.some(p => p.dance)) song = danceMusic(DANCES[0].id, DANCES[0].beat, physics.STEP);
     else if (part === 'bowing') {
@@ -173,6 +186,11 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
     for (const p of stage.players) p.bot.sync(alpha);
     if (song && stage.clock.part === 'playing') song.follow(stage.clock.steps + alpha);
     show(dt);
+    stage.players.forEach((p, i) => {                 // a speech bubble stays while its say block runs, over its robot
+      const bubble = ui.bubbles[i];
+      if (bubble.speaking && p.runner.block?.b !== 'say') bubble.hide();
+      bubble.place(screenPoint(camera, head.copy(p.bot.main.translation()).setY(theatre.stage.h + HEAD), spot));
+    });
   }
   frame(0);
 
