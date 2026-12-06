@@ -87,7 +87,10 @@ body[data-place=lab] #wish { display: none !important; }
   border: 1.5px solid rgba(63, 216, 255, .45); border-radius: 26px; box-shadow: 0 0 24px rgba(63, 216, 255, .18);
 }
 #labBox .lb-block { --lslot: var(--lbox); }
-#labBox .lb-block[hidden] { display: none; }   /* a block this robot has no part for (the arm, the claw) */
+/* a block this robot has no part for (the arm, the claw), or one the lesson step hasn't woken, takes no room: the box shrinks
+   to the blocks he may use, and is gone while there are none */
+#labBox .lb-block:is([hidden], .asleep) { display: none !important; }
+#labBox:not(:has(.lb-block:not([hidden], .asleep))) { display: none; }
 /* an iPad held sideways but not tall (1180 × 820, 1024 × 768): the six blocks two by two, so the box ends under Hannes */
 @media (orientation: landscape) and (max-height: 900px) and (min-height: 501px) {
   :root { --lbox: 76px; --lab-left: .19; }

@@ -210,6 +210,7 @@ import { createServoGlow } from '../gfx/servoglow.js';
 import { createGadgets } from '../gfx/gadgets.js';
 import { createAim } from '../gfx/aim.js';
 import { createDriveUI, paceOf } from '../ui/drive.js';
+import { cssNumber } from '../ui/layout.js';
 import { createMeasureUI } from '../ui/measure.js';
 import { createMeasure } from './measure.js';
 import { createGardenCard } from '../ui/garden.js';
@@ -264,8 +265,9 @@ const BEHIND = { back: 12, up: 15 };
 const MEASURING = { back: 29, up: 21, right: 1, ahead: 12, left: 5 };
 const JUMPING = { back: 26, up: 25, right: 1, ahead: 10, left: 0 };   // the same for the jump tape: the ramp is near (chapter 7's view)
 // …and for a throwing lesson (chapter 6): from behind and off to the robot's right, looking half a throw ahead – the
-// ball's whole arc and its trail of dots, up to where it comes down, in the picture from the side
-const THROWING = { back: 26, up: 22, right: 12, ahead: 8, left: 0 };
+// ball's whole arc and its trail of dots, up to where it comes down, in the picture from the side. On a phone Hannes's
+// message box covers the top of the picture, so the camera backs away and rises (`phone`) to bring the top of the arc under it
+const THROWING = { back: 26, up: 22, right: 12, ahead: 8, left: 0, phone: { back: 31, up: 26, right: 14, ahead: 10 } };
 // with the tilt table out: the camera in front of it, looking along the hinge from this far out (+Z), this high, this
 // far towards the open floor (+X) – the table rising on the left, the robot tipping off it to the right
 const TABLE_VIEW = { out: 20, up: 9, right: 3 };
@@ -489,10 +491,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /**
    * A measuring tool sets the way (a measuring lesson, or the stopwatch's course) – or a throwing lesson does: the robot
-   * to its start – the course's, when the stopwatch is out – and the camera high behind it (view: how), looking ahead
+   * to its start – the course's, when the stopwatch is out – and the camera high behind it (wanted: how – a throwing view has a phone's own numbers), looking ahead
    * over where it will go.
    */
-  function measureFromStart(view = tools.isOut('jump') ? JUMPING : MEASURING) {
+  function measureFromStart(wanted = tools.isOut('jump') ? JUMPING : MEASURING) {
+    const view = cssNumber('--phone') > 0 && wanted.phone ? { ...wanted, ...wanted.phone } : wanted;
     const at = home(), fx = Math.sin(at.yaw), fz = Math.cos(at.yaw);
     if (at !== spawn) reset(at);
     way.set(fx, 0, fz);
@@ -621,7 +624,6 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     noted: 0,                                         // the squares of this drive the play diary has been told of
     used: 0, lifted: 0,                               // steps of this visit he drove or moved it (or it danced); steps its arm lifted with power
     driving: false, boosting: false,                  // a drive button was held last step (letting go may bring the boost tip); the boosters blew
-    honking: false,                                   // the horn button was held last step (a honk comes when it goes down)
     program: false,                                   // one of his programs runs (not the dance)
     liftAt: -Infinity, strain: 0,                     // the last step the arm-up button was held; steps the servo has strained (limbs.js)
     lean: 0, movedAt: -Infinity,                      // steps the robot has leaned far over in a row (lean.js); the last step its wheels or boosters were driven
@@ -774,6 +776,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const { input } = ui, pressing = input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop;
     let jets = false;                                                     // the boost button counts (a program has no boost block)
     const tapped = ui.tapped('throw');                                    // the throw button went down since the last step (taken every step)
+    const honked = ui.tapped('horn');                                     // …and the horn button
     if (ui.tapped('letgo') && hill.mark >= 0) { hill.letGo(); play('blip'); }   // the let-go button: the robot held on a mark rolls
     let fling = false;                                                    // …and throws now (not while a program runs: it has no throw block yet)
     state.tick = tick;
@@ -800,8 +803,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
 
     boost(jets);
-    if (input.horn && !state.honking && gadgets.horns) { gadgets.honk(); feel('honk'); feats.note('honk'); }
-    state.honking = !!input.horn;
+    if (honked && gadgets.horns) { gadgets.honk(); feel('honk'); feats.note('honk'); }
     const at = bot.main.translation();                 // the hall is lit everywhere but in the shade (its lesson): a solar cell fills only in the light
     state.light = tools.isOut('shade') ? lightAt(hall.shade, at.x, at.z) : 1;
     if (power.step(bot.work, state.light)) regain();

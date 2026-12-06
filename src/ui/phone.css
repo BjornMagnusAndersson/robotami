@@ -365,8 +365,12 @@
   #programPanel { top: auto; bottom: calc(var(--low) + 4 * var(--key) + 50px); }   /* his program row over the arm buttons (the top is full) */
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { left: calc(var(--edge) + var(--key) + 88px); right: auto; }
   :is(#odometer, #measureReads) { left: var(--edge); right: auto; top: calc(var(--top) + 160px); bottom: auto; transform: none; }
-  /* the measuring tools' kit buttons: a column on the right between the garden and tidy (the arm buttons are over the arrows) */
-  #measure .m-kit { left: auto; right: var(--edge); bottom: auto; top: calc(var(--top) + 336px); flex-direction: column; gap: 8px; }
+  /* the measuring tools' kit buttons (seven when he has them all): columns of two on the right, the first at the edge under the
+     garden and the next ones to its left, over the ground in front of the robot – above the arm buttons and the arrows */
+  #measure .m-kit {
+    left: auto; right: var(--edge); bottom: auto; top: calc(var(--top) + 314px); width: calc(4 * var(--key) + 3 * 8px); height: calc(2 * var(--key) + 8px);
+    flex-flow: column wrap-reverse; align-content: flex-start; gap: 8px;
+  }
   #cells { top: calc(var(--top) + 212px); }          /* the power meters: a column under the squares meter */
   #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back and the garden: a column under the magnifier */
   #drive .corner { display: flex; top: calc(var(--top) + 156px); }
@@ -433,9 +437,12 @@
   #gravity { left: calc(50% + 37px + 4px); bottom: var(--low); transform: none; }
   :is(#odometer, #measureReads) { left: auto; right: calc(50% - 37px + 4px); bottom: calc(var(--low) + 20px); transform: none; }
   /* the measuring tools: the readouts right of the arrows (the robot drives up the middle; the squares meter rests
-     meanwhile), the kit buttons a column over them */
+     meanwhile), the first three kit buttons a column over them, the later four two by two right of the robot */
   #measureReads { left: calc(var(--edge) + 3 * var(--key) + 16px); right: auto; bottom: var(--low); }
-  #measure .m-kit { left: calc(var(--edge) + 3 * var(--key) + 16px); bottom: calc(var(--low) + 64px); flex-direction: column-reverse; gap: 8px; }
+  #measure .m-kit { display: contents; }
+  #measure :is(.m-kit-first, .m-kit-more) { position: absolute; display: flex; gap: 6px; }
+  #measure .m-kit-first { left: calc(var(--edge) + 3 * var(--key) + 16px); bottom: calc(var(--low) + 64px); flex-direction: column-reverse; }
+  #measure .m-kit-more { top: calc(var(--top) + 80px); right: calc(var(--edge) + 2 * var(--key) + 22px); width: calc(2 * var(--key) + 6px); flex-flow: row-reverse wrap; align-content: flex-start; }
   #cells { top: calc(var(--top) + 80px); grid-auto-flow: column; }   /* the power meters: a row under Hannes, over the arrows */
   /* his programs' button and the dance button side by side, tiles with the icon over the word */
   #programPanel { left: calc(var(--edge) + 3 * var(--key) + 24px); right: calc(var(--edge) + 2 * var(--key) + 22px); }   /* his program row between the arrows and the arm buttons' column */

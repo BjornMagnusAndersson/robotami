@@ -1879,6 +1879,16 @@ try {
   await page.waitForTimeout(300);
   const honks = await page.evaluate(() => window.buzzes.filter(b => b === '25,30,60').length);
   ok(honks === 1, `a press on the horn button honks once (${honks}×)`);
+  // a tap shorter than one physics step (down and up in the same instant, as on a slow frame) still honks: the press is
+  // counted when the finger goes down (a made-up finger: the page can't capture it, so capturing is turned off)
+  await page.evaluate(() => {
+    const horn = document.querySelector("#drive [data-hold=horn]");
+    horn.setPointerCapture = () => {};
+    for (const type of ['pointerdown', 'pointerup']) horn.dispatchEvent(new PointerEvent(type, { pointerId: 77, bubbles: true }));
+  });
+  await page.waitForTimeout(300);
+  const quick = await page.evaluate(() => window.buzzes.filter(b => b === '25,30,60').length);
+  ok(quick === 2, `a tap too quick for one physics step honks too (${quick} honks in all)`);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `honking causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
@@ -1902,6 +1912,23 @@ try {
     const cheered = await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.throwRing, { timeout: 8000 }).then(() => true, () => false);
     ok(cheered, `${size}: a quick tap throws, and the ball lands in the ring ahead of the pad: Hannes cheers (${await page.locator('#hannesText').textContent()})`);
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: throwing causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 23f. the measuring kit with all seven tools (every lesson done) on a phone, upright and sideways: every kit button
+  //      shows whole, 72 px or more, and none overlaps the arrows, the arm buttons or the other buttons
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    const size = `${width}×${height}`, kitState = freshState();
+    for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+    page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify(kitState) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#test');
+    await settled(page, 'hall');
+    const tools = await page.locator('#measure [data-tool]:visible').count();
+    const p = await layoutProblems(page);
+    ok(tools === 7 && p.length === 0, `${size} the hall with all seven measuring tools: ${tools} kit buttons, buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
     await page.context().close();
   }
 
@@ -2488,8 +2515,7 @@ try {
   ok(await leads(hannesLab.steps.watch) && JSON.stringify(await labRow()) === '["forward2","forward2"]' && !await asleep('#labRun')
     && await asleep('#labBack') && await asleep('#labShelf') && await asleep('#labFlag') && await asleep('#labClear') && await asleep('#labBox [data-kind="forward"]'),
     `Hannes's row is laid (Áfram 2, Áfram 2), only ▶ is awake – the box, Hreinsa, the flag, the shelf and the way back sleep – and Hannes leads: "${hannesLab.steps.watch}"`);
-  await page.click('#labBox [data-kind="forward"]', { force: true });
-  ok(JSON.stringify(await labRow()) === '["forward2","forward2"]', 'a tap on a sleeping block adds nothing');
+  ok(await page.locator('#labBox [data-kind="forward"]').isHidden() && JSON.stringify(await labRow()) === '["forward2","forward2"]', 'a sleeping block is not in the box at all (it takes no room), so a tap cannot add it');
   await page.click('#labRun');
   await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
   await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
@@ -2522,8 +2548,8 @@ try {
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c2-hannes"].done').count() === 1 && await page.locator('body[data-place="shop"]:not([data-lesson])').count() === 1,
     'one Flott: back in the workshop on the map, Forritaðu Hannes ticked');
-  const first = T.lessons['c6-first'];
-  ok(await page.locator('#course [data-lesson="c6-first"] span').textContent() === station('c6-first') && !!first,
+  const flung1 = T.lessons['c6-first'];
+  ok(await page.locator('#course [data-lesson="c6-first"] span').textContent() === station('c6-first') && !!flung1,
     `the thrower is on the map after a strong base: its first station is number ${station('c6-first')}`);
   await page.click('#course [data-lesson="c6-first"]');
   await page.click('#lessonGo');
@@ -2531,11 +2557,11 @@ try {
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Fyrsta kastið opens in the hall: the guess card first – straight ahead, or in an arc?');
   await page.click('#lessonGuess [data-choice="straight"]');
-  ok(await leads(first.steps.throw) && await page.locator('#drive [data-hold="throw"]').isVisible() && !await asleep('#drive [data-hold="throw"]')
-    && await asleep('#drive [data-hold="up"]'), `Hannes's robot has the big throw button, awake; the arrows sleep – Hannes: "${first.steps.throw}"`);
+  ok(await leads(flung1.steps.throw) && await page.locator('#drive [data-hold="throw"]').isVisible() && !await asleep('#drive [data-hold="throw"]')
+    && await asleep('#drive [data-hold="up"]'), `Hannes's robot has the big throw button, awake; the arrows sleep – Hannes: "${flung1.steps.throw}"`);
   await hold(page, 'throw', 200);
-  ok(await leads(first.steps.arc), `it flies in an arc into the ring ahead: "${first.steps.arc}"`);
-  ok(await leads(first.steps.again), `the ball beside the robot hops into the cup: "${first.steps.again}"`);
+  ok(await leads(flung1.steps.arc), `it flies in an arc into the ring ahead: "${flung1.steps.arc}"`);
+  ok(await leads(flung1.steps.again), `the ball beside the robot hops into the cup: "${flung1.steps.again}"`);
   await hold(page, 'throw', 200);
   const firstDone = await doneCard();
   const flung = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c6-first')))?.pages?.find(p => p.l === 'c6-first');

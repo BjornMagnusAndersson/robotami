@@ -38,10 +38,11 @@ body[data-rest] .w-port::before { animation-play-state: paused; }       /* resti
 @keyframes w-call { 50% { transform: scale(1.25); border-color: var(--c); } }
 @media (prefers-reduced-motion: reduce) { .w-port::before, .w-port::after { animation: none !important; } }
 
-/* Pull the chosen wire out: next to its plug */
+/* Pull the chosen wire out: next to its plug (wires.js keeps it on the screen) – over every other button (z-index), the magnifier
+   and the gear too, which sit at the edges where it is pushed; away while the grown-up's gate or menu is open (like the magnifier) */
 #unplug {
-  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; min-height: 96px; padding: 0 26px 0 14px;
+  position: fixed; z-index: 3; left: 0; top: 0; display: flex; align-items: center; gap: 10px; min-height: 96px; padding: 0 26px 0 14px;
   background: var(--panel); border-color: var(--warning); color: var(--text); font: 700 28px var(--title); box-shadow: 0 0 22px rgba(255, 176, 32, .3);
 }
-#unplug[hidden] { display: none; }
+#unplug[hidden], body:has(:is(#gate, #menu, #report, #licences):not([hidden])) #unplug { display: none; }
 #unplug .icon { width: 52px; height: 52px; color: var(--warning); }
