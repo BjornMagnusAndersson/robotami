@@ -50,6 +50,15 @@ export const startPhysics = () => (ready ??= RAPIER.init().catch(e => { ready = 
 /** Make a physics world (starting Rapier first if needed). Returns helpers around the Rapier world. */
 export async function createWorld() {
   await startPhysics();
+  return makeWorld();
+}
+
+/**
+ * Make a physics world at once (Rapier must have started: startPhysics or createWorld has finished). A brand-new world
+ * has no history, so the same things put into it play out the same every time – the test hall's "start again" makes a
+ * new one (src/sim/hallworld.js).
+ */
+export function makeWorld() {
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   world.timestep = STEP;
   world.lengthUnit = UNITS_PER_METRE;
