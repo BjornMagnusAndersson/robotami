@@ -2119,8 +2119,11 @@ try {
   //     programs (station 8, after the bowling alley): Forritaðu Hannes opens in the lab with the guess card; Hannes's
   //     row is laid (Áfram 2, Áfram 2) and only ▶ is awake; it drives straight into the crate ("oops"); then the turns
   //     wake in the box, the turn dragged in between, ▶ from the start square: on the star – the card by itself (the
-  //     blocks lighting beside the path), his page, nothing of the lab saved, a tick. Afterwards the tape, the
-  //     stopwatch and the tilt table stay in the hall as kit buttons. No error codes.
+  //     blocks lighting beside the path), his page, nothing of the lab saved, a tick. Chapter 9's second station, the hill's
+  //     marks (Hærra upp, lengra): the guess card, then only the low mark's round tap button over its tile is awake; a tap sets
+  //     the cart on it, the let-go button wakes, a press lets it roll down onto the sand and the tape counts a square, and
+  //     Hannes goes on to the top mark. Afterwards the tape, the stopwatch and the tilt table stay in the hall as kit buttons.
+  //     No error codes.
   page = await newPage(browser, { date: QUIET_DAY });
   await seed(page, url, {});
   await start(page);
@@ -2549,6 +2552,31 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c9-path"].done').count() === 1, 'one Flott: back on the map, Rafmagnsleiðin ticked');
+  // chapter 9's second station: the hill's marks – the guess, then only the low mark is awake (its round tap button over the
+  // glowing tile), a tap sets the cart on it and the let-go button wakes, a press lets it roll down onto the sand and the
+  // tape counts the squares; Hannes goes on to the top mark. Hætta puts everything back.
+  const hillT = T.lessons['c9-hill'];
+  ok(await page.locator('#course [data-lesson="c9-hill"] span').textContent() === station('c9-hill') && !!hillT, `the hill's marks are station ${station('c9-hill')}, after the power path`);
+  await page.click('#course [data-lesson="c9-hill"]');
+  await page.click('#lessonGo');
+  await settled(page, 'hall');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Hærra upp, lengra opens in the hall: the guess card first – further, or just as far?');
+  await page.click('#lessonGuess [data-choice="further"]');
+  ok(await leads(hillT.steps.low) && await page.locator('#measure .m-mark[data-mark="0"]').isVisible() && !await asleep('#measure .m-mark[data-mark="0"]')
+    && await asleep('#measure .m-mark[data-mark="1"]') && await asleep('#measure .m-mark[data-mark="2"]') && await asleep('#drive [data-hold="up"]') && await page.locator('#drive [data-hold="letgo"]').isHidden(),
+    `only the low mark's tap button is awake (the others and the arrows sleep, no let-go button yet), and Hannes leads: "${hillT.steps.low}"`);
+  await page.click('#measure .m-mark[data-mark="0"]');
+  ok(await leads(hillT.steps.let) && await page.locator('#drive [data-hold="letgo"]').isVisible() && !await asleep('#drive [data-hold="letgo"]') && await asleep('#measure .m-mark[data-mark="0"]'),
+    `a tap sets the cart on the mark: the let-go button wakes and Hannes points at it – "${hillT.steps.let}"`);
+  await hold(page, 'letgo', 150);
+  await page.locator('#measure .m-tape:not([hidden])').waitFor({ timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  ok(await page.locator('#measure .m-tape b').textContent() === '1' && await page.locator('#drive [data-hold="letgo"]').isHidden() && await leads(hillT.steps.high) && !await asleep('#measure .m-mark[data-mark="2"]'),
+    `it rolled down onto the sand: the tape counts 1 square, the let-go button goes, and Hannes goes on to the top mark – "${hillT.steps.high}"`);
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.click('#courseOpen');
   const stack = T.lessons['c10-stack'];
   ok(await page.locator('#course [data-lesson="c10-stack"] span').textContent() === station('c10-stack') && !!stack,
     `the robot at work is on the map after power: its first station is number ${station('c10-stack')}`);

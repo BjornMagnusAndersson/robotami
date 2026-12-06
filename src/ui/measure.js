@@ -34,10 +34,13 @@ import { T } from '../text/is.js';
 import { byCount } from '../text/count.js';
 import { iconSvg } from './icons.js';
 import { notchShown } from '../sim/tilt.js';
+import { lull } from './asleep.js';
 
 const RING = 10;                         // seconds once round the clock face (a part of the ring per second)
 const R = 38, C = 2 * Math.PI * R;       // the clock face's ring: its radius in the 100 × 100 picture and its length
 const WORLDS = ['earth', 'mars', 'moon'];                // the fall bars, top to bottom
+const RING_MOST = 96, RING_LEAST = 72;                   // the hill's tap rings: as wide as the marks are far apart on screen, between these (px)
+const HILL = [0, 1, 2];                                  // the hill's three marks (a tap button over each)
 const LONGEST = 2;                                       // seconds a full fall bar stands for (the Moon's fall is about 1.6)
 
 /** Play element el's CSS pop (its class `name`) from the start again. @param {HTMLElement} el @param {string} name */
@@ -59,13 +62,14 @@ const FACE = `<svg class="m-face" viewBox="0 0 100 100" aria-hidden="true">
 
 /**
  * Build the tools' screen pieces inside `root` (the drive buttons' layer, src/ui/drive.js). onTool(key) = a kit button
- * was tapped ('tape', 'clock', 'table', 'drop', 'scale' or 'jump'). Returns { kit(tools), on(key, shown), tape(n),
- * clock(mode, seconds, last, running), tilt(notch, tipped), falls(times, now), weight(n), marks(points), clear(),
+ * was tapped ('tape', 'clock', 'table', 'drop', 'scale', 'jump' or 'hill'), onMark(i) = a tap on hill mark i (0 = the lowest).
+ * Returns { kit(tools), on(key, shown), tape(n), clock(mode, seconds, last, running), tilt(notch, tipped), falls(times, now),
+ * weight(n), marks(points), hill(points), clear(),
  * remove() } (see each).
  * @param {HTMLElement} root
- * @param {{ onTool: (key: string) => void }} options
+ * @param {{ onTool: (key: string) => void, onMark: (i: number) => void }} options
  */
-export function createMeasureUI(root, { onTool }) {
+export function createMeasureUI(root, { onTool, onMark }) {
   const box = document.createElement('div');
   box.id = 'measure';
   box.innerHTML = `
@@ -76,11 +80,14 @@ export function createMeasureUI(root, { onTool }) {
   <button data-tool="drop" aria-pressed="false" aria-label="${T.drive.tower}" hidden>${iconSvg('drop')}</button>
   <button data-tool="scale" aria-pressed="false" aria-label="${T.drive.scale}" hidden>${iconSvg('scale')}</button>
   <button data-tool="jump" aria-pressed="false" aria-label="${T.drive.jump}" hidden>${iconSvg('jump')}</button>
+  <button data-tool="hill" aria-pressed="false" aria-label="${T.drive.hill}" hidden>${iconSvg('hill')}</button>
 </div>
 <div id="measureReads"><div class="m-read m-clock" hidden>${FACE}<b></b><span></span></div><div class="m-read m-tape" hidden>${iconSvg('tape')}<b>0</b><span></span></div><div class="m-read m-tilt" hidden>${iconSvg('tilt')}<b>0</b><span></span></div><div class="m-read m-drop" role="img" aria-label="${T.drive.fall}" hidden>${iconSvg('drop')}<div class="m-falls">${WORLDS.map(k =>
     `<div data-world="${k}">${iconSvg(k)}<i></i></div>`).join('')}</div></div><div class="m-read m-weight" hidden>${iconSvg('scale')}<b>0</b></div></div>
-<div class="m-marks"></div>`;
+<div class="m-marks"></div>
+<div class="m-hill" hidden>${HILL.map((_, i) => `<button class="m-mark" data-mark="${i}" data-allow="mark${i + 1}" aria-label="${T.drive.mark} ${i + 1}" hidden></button>`).join('')}</div>`;
   root.append(box);
+  lull(box);
 
   const kitButtons = /** @type {HTMLElement[]} */ ([...box.querySelectorAll('[data-tool]')]);
   const tapeChip = /** @type {HTMLElement} */ (box.querySelector('.m-tape')), count = tapeChip.querySelector('b'), word = tapeChip.querySelector('span');
@@ -96,7 +103,9 @@ export function createMeasureUI(root, { onTool }) {
   let shownTape = -1, shownClock = '', shownTilt = '';  // what the readouts show now (the page changes only when it changes)
   let ran = false;                      // the stopwatch was running when last shown (it pops as it stops)
 
+  const markButtons = /** @type {HTMLElement[]} */ ([...box.querySelectorAll('.m-mark')]), hillBox = /** @type {HTMLElement} */ (box.querySelector('.m-hill'));
   for (const b of kitButtons) b.addEventListener('click', () => onTool(b.dataset.tool));
+  for (const b of markButtons) b.addEventListener('click', () => onMark(Number(b.dataset.mark)));
 
   return /** @satisfies {Sealed} */ ({
     /** The tools he has for free play (a button each), or none in a lesson ({}). @param {Tools} tools */
@@ -211,6 +220,22 @@ export function createMeasureUI(root, { onTool }) {
         const p = points[i];
         el.hidden = !p;
         if (p) el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+      });
+    },
+
+    /**
+     * The tap buttons over the hill's marks: points[i] = the screen spot { x, y } of mark i's tile (null: behind the camera) – or
+     * points null: the marks aren't out.
+     * @param {({ x: number, y: number } | null)[] | null} points
+     */
+    hill(points) {
+      hillBox.hidden = !points;
+      const [a, b] = points ?? [];
+      if (a && b) hillBox.style.setProperty('--ring', `${Math.round(Math.min(RING_MOST, Math.max(RING_LEAST, Math.hypot(a.x - b.x, a.y - b.y))))}px`);   // (round buttons as wide as the marks are far apart – never under 72 px)
+      markButtons.forEach((b, i) => {
+        const p = points?.[i];
+        b.hidden = !p;
+        if (p) b.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       });
     },
 

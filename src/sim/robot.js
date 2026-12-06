@@ -56,6 +56,10 @@
    one rule fewer, D-104). work(n) tells the power model how hard part n works now;
    a part that works without a motor of its own says so with busy()
    (a booster while it blows; a bubble blower blows all the time).
+   On a slope: reset() may tip the robot nose down by a pitch (a robot set on the
+   ramp hill's slope lies along it, not flat), hold(true) freezes every piece where it
+   is (set on a mark, until it is let go) and slow(keep) slows every piece
+   (the hill's sand: a rolling cart comes to a stop on it).
    Flying: lift(speed) throws the whole robot upwards (the test hall's
    geysir), and clearance() tells how high it is over whatever is
    under it (to notice a big jump).
@@ -121,7 +125,7 @@ const FLING = { hold: { stiff: 10000, damp: 200, force: 1000 }, spin: 60 };
 const HEAVY = { load: 11, rounds: 3, most: 24 };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const TOUCH = 0.2;                      // tilt(): a piece whose lowest point is this near the ground under it touches it
-const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
+const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), ONE = new Vector3(1, 1, 1);
 
 /** A Rapier collider description for one of our collider shapes (see SHAPES in src/parts/registry.js). */
 function colliderDesc(RAPIER, c) {
@@ -260,7 +264,7 @@ export function standOn(bot, built, spawn, statics) {
  * its lowest point instead of stuck in the floor (which would throw it across the hall).
  * team (0–14) keeps its pieces from hitting each other but lets them hit other robots.
  */
-export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) {
+export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team = 0 } = {}) {
   const { RAPIER, world } = w;
   const bit = 1 << (team + 1);
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
@@ -268,7 +272,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built), heavy = heavyRounds(built);   // how far it reaches under its base
   /** How well part n works on the power it gets (0 = it has none, 1 = fully). */
   const gain = n => (powered ? powered.get(n) ?? 0 : 1);
-  let wheels = [], servos = new Map(), spinners = [], place = { pos, yaw }, powered = null;   // powered: part number → gain (null = all work fully)
+  let wheels = [], servos = new Map(), spinners = [], place = { pos, yaw, pitch }, powered = null;   // powered: part number → gain (null = all work fully)
   // the last drive order, so an unchanged one isn't given again: every motor change wakes the robot, and a robot that is
   // woken every step never falls asleep (then the physics and the picture never get to rest)
   let lastDrive = null;
@@ -277,13 +281,14 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const busy = new Map(built.parts.filter(p => p.def.blower).map(p => [p.n, 1]));
   let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
   let coasting = false;                  // true while the wheel motors have let go (coast)
+  let frozen = false;                    // true while every piece is held where it is (hold)
 
   /**
    * Make the bodies, colliders and joints at the robot's place, standing still with servos straight. reset() calls it
    * again after removing the old bodies, so a robot whose physics broke (NaN) always comes back whole.
    */
   function create() {
-    const at = new Matrix4().compose(new Vector3(place.pos[0], place.pos[1] + below, place.pos[2]), new Quaternion().setFromAxisAngle(UP, place.yaw), ONE);
+    const at = new Matrix4().compose(new Vector3(place.pos[0], place.pos[1] + below, place.pos[2]), new Quaternion().setFromAxisAngle(UP, place.yaw).multiply(new Quaternion().setFromAxisAngle(RIGHT, place.pitch)), ONE);
     const t = new Vector3(), q = new Quaternion(), s = new Vector3();
     for (const e of list) {
       at.clone().multiply(e.b.frame).decompose(t, q, s);
@@ -292,7 +297,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         .setAdditionalSolverIterations(Math.max(heavy, bend ? BEND.rounds : 0)));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
-    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false;
+    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false; frozen = false;
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
@@ -620,6 +625,32 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       shifting = !on && wheels.length > 0;
     },
 
+    /**
+     * Hold every piece where it is (on = true: set on a hill mark – nothing moves, nothing falls), or let them go again
+     * (standing still, then gravity takes them).
+     */
+    hold(on) {
+      if (on === frozen) return;
+      frozen = on;
+      for (const { body } of list) {
+        body.setBodyType(on ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic, true);
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      }
+    },
+
+    /** True while every piece is held where it is (hold). */
+    get frozen() { return frozen; },
+
+    /** Slow every piece, moving and turning, to `keep` (0 – 1) of its speed: one step of the hill's sand taking the speed out of a rolling cart. @param {number} keep */
+    slow(keep) {
+      for (const { body } of list) {
+        const v = body.linvel(), a = body.angvel();
+        body.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, false);
+        body.setAngvel({ x: a.x * keep, y: a.y * keep, z: a.z * keep }, false);
+      }
+    },
+
     /** Remember the poses: call after every physics step. */
     remember,
 
@@ -631,10 +662,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     /** True when any piece has gone wild (NaN or flown off); the caller resets the robot and logs RA-F02. */
     isWild: () => list.some(e => w.isWild(e.body)),
 
-    /** Put the robot back on its wheels at pos, turned by yaw, standing still. */
-    reset(p = place.pos, turn = place.yaw) {
+    /** Put the robot back on its wheels at pos, turned by yaw (and tipped nose down by pitch), standing still. */
+    reset(p = place.pos, turn = place.yaw, pitch = place.pitch) {
       for (const e of list) world.removeRigidBody(e.body);
-      place = { pos: p, yaw: turn };
+      place = { pos: p, yaw: turn, pitch };
       create();
       remember(); poses.settle();
     },

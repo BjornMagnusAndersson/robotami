@@ -167,6 +167,9 @@ const ANIMS = {
   share: `<rect x="10" y="40" width="40" height="28" rx="6"/><path class="f" d="M34 45l-8 8h6l-3 7 8-9h-6Z"/>${[0, 1, 2, 3, 4, 5].map(i => `<rect class="w-sq w-p${i}${i === 5 ? ' gold' : ''}" x="${60 + i * 22}" y="44" width="18" height="22" rx="3"/>`).join('')}<path class="gold dash" d="M168 32v46"/><path d="M60 96h102"/>`,
   // the sun's rays fall on a solar panel and gold pulses run from it along the wire to a wheel
   sun: '<circle class="gold f" cx="30" cy="28" r="11"/><path class="gold w-ray" d="M30 6v6M30 44v6M8 28h6M46 28h6M14 12l4 4M42 40l4 4M14 44l4-4M42 16l4-4"/><path class="gold dash w-ray" d="M42 42L66 60M50 36L84 56"/><rect x="60" y="60" width="44" height="10" rx="2" transform="rotate(-12 82 65)"/><path d="M82 70v14"/><path class="w-wire" d="M104 74C130 74 140 94 158 94"/><path class="w-run gold" d="M104 74C130 74 140 94 158 94"/><circle class="f" cx="174" cy="94" r="14"/>',
+  // chapter 9's hill: two balls let go from a low mark and a high one – the high one rolls on far out along the floor, the low one
+  // stops soon; a gold tape lies under each roll
+  hill: '<path d="M6 104h188"/><path class="f" d="M10 34v70h70Z"/><g class="w-roll w-lo"><circle class="gold f" cx="61" cy="75" r="7"/></g><g class="w-roll w-hi"><circle class="gold f" cx="27" cy="41" r="7"/></g><path class="gold thick w-tapes" d="M84 111h94M84 117h38"/>',
   // the program's three runs (▶ over them) knock the same pins – three gold bars, all as tall; beside them three runs
   // by hand, three bars of different heights
   same: `<path d="M8 108h184"/><path class="dash" d="M100 12v96"/><path class="gold f" d="M38 14l14 9-14 9Z"/>${[0, 1, 2].map(i => `<rect class="gold w-bar w-p${i}" x="${14 + i * 26}" y="48" width="18" height="60" rx="2"/>`).join('')}${[64, 30, 48].map((h, i) => `<rect class="w-bar w-p${i}" x="${114 + i * 26}" y="${108 - h}" width="18" height="${h}" rx="2"/>`).join('')}`,
@@ -484,7 +487,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {
       const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
-      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.brake || tools.shade);
+      return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.hill || tools.brake || tools.shade);
     },
     /**
      * What Hannes says when asked during a lesson (a tap on his face): the open step's line again, pointing at its one

@@ -265,6 +265,12 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-share .w-p1 { animation-delay: .5s; } .w-share .w-p2 { animation-delay: 1s; } .w-share .w-p3 { animation-delay: 1.5s; }
 .w-share .w-p4 { animation-delay: 2s; } .w-share .w-p5 { animation-delay: 2.5s; }
 .w-sun .w-ray { animation: w-glow 2.4s ease-in-out infinite; }
+/* chapter 9's hill: the balls roll down the slope and out along the floor – the high one much farther – and the tapes show */
+.w-hill .w-hi { animation: w-roll-hi 4.4s cubic-bezier(.3, .5, .6, 1) infinite; }
+.w-hill .w-lo { animation: w-roll-lo 4.4s cubic-bezier(.3, .5, .6, 1) infinite; }
+.w-hill .w-tapes { opacity: 0; animation: w-taped 4.4s ease-out infinite; }
+@keyframes w-roll-hi { 0%, 10% { transform: translate(0, 0); } 55%, 90% { transform: translate(149px, 56px); } 100% { transform: translate(0, 0); } }
+@keyframes w-roll-lo { 0%, 10% { transform: translate(0, 0); } 42%, 90% { transform: translate(57px, 22px); } 100% { transform: translate(0, 0); } }
 
 /* chapter 10's drawings: the stacking program's moves coming in one by one, a signal crawling from the Earth to Mars,
    the big job's small steps coming together round a star */

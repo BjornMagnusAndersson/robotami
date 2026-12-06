@@ -64,9 +64,10 @@ const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" heigh
  * the ball, fast – the hare; beach – the big beach ball, bowling – the heavy bowling ball; allStop – the robot with a
  * Zzz, armGoes – the robot with its arm swinging up; better – a robot rushing with a star, hot – a robot with steam
  * rising off it; faster – a car racing (long lines), slower – a car creeping (one short line, a snail's shell); goes – a
- * car rushing under the shade's sail, crawls – the car asleep under it; chapter 10's: stack – a crate on top of
- * another, up – a crate held up on a fork's tines over another; now – ▶ and the car right beside it, later – ▶, an
- * hourglass and the car; front – the start square with an arrow pointing away (as the robot starts), back – the arrow
+ * car rushing under the shade's sail, crawls – the car asleep under it; chapter 9's hill: further – a ball high on a slope and a
+ * long gold arrow across the floor, equal – a high ball and a low one with two arrows of the same length; chapter 10's: stack –
+ * a crate on top of another, up – a crate held up on a fork's tines over another; now – ▶ and the car right beside it, later
+ * – ▶, an hourglass and the car; front – the start square with an arrow pointing away (as the robot starts), back – the arrow
  * pointing back. None of them hints at the answer.
  */
 const PICTURES = {
@@ -109,6 +110,8 @@ const PICTURES = {
   slower: `${CAR}<path d="M4 71h92"/><path class="gold" d="M4 54h6"/><path class="gold" d="M64 70a11 11 0 1 1 20 0M70 70a5 5 0 1 1 9 0"/><path class="gold" d="M60 70h32"/>`,
   goes: `${SAIL}<g transform="translate(18 0)">${CAR}</g><path d="M4 71h92"/><path class="gold thick" d="M20 50h8M22 58h10"/>`,
   crawls: `${SAIL}<g transform="translate(18 0)">${CAR}</g><path d="M4 71h92"/><g transform="translate(-6 10)">${ZZZ}</g>`,
+  further: '<path d="M4 71h92"/><path class="f" d="M6 24l30 47H6Z"/><circle class="gold f" cx="15" cy="26" r="6"/><path class="gold thick" d="M42 62h46M80 54l8 8-8 8"/>',
+  equal: '<path d="M4 71h92"/><path class="f" d="M6 24l30 47H6Z"/><circle class="gold f" cx="15" cy="26" r="6"/><circle class="gold f" cx="26" cy="46" r="6"/><path class="gold thick" d="M44 30h30M66 22l8 8-8 8M44 56h30M66 48l8 8-8 8"/>',
   left: '<path class="gold thick" d="M70 70V42q0-16-16-16H26"/><path class="gold f" d="M28 12L10 26l18 14Z"/>',
   right: '<path class="gold thick" d="M30 70V42q0-16 16-16h28"/><path class="gold f" d="M72 12l18 14-18 14Z"/>',
   slow: `<g transform="translate(8 22)">${ICONS.slow}</g><circle class="gold" cx="76" cy="58" r="13"/><path d="M4 71h92"/>`,

@@ -20,7 +20,7 @@
    Plain data and sums: tested in Node.
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
-import { starterRobot } from '../parts/starter.js';
+import { starterRobot, cartRobot } from '../parts/starter.js';
 import { hanging, upAndDown } from '../sim/limbs.js';
 import { toolsOf } from '../sim/grab.js';
 import { reachBelow } from '../sim/robot.js';
@@ -118,6 +118,8 @@ export const EXAMPLES = {
   bigCar: () => bigCar('big-car', false),
   /** Chapter 9: the big car with two more Hjól on its top front corners (6 of its 5: it sags) and a second battery box on its front, not wired yet. */
   bigCarBox: () => bigCar('big-car-box', true),
+  /** Chapter 9: Hannes's cart – a build plate on four Frjáls hjól with Heili on top: no motor, no battery, no wire. It rolls when pushed or let go on a slope. */
+  cart: () => ({ ...cartRobot(), id: 'lesson-cart' }),
   /** Chapter 9: Hannes's solar car – the car base and Heili on a solar cell, nothing else. */
   solar: () => ({
     id: 'lesson-solar', v: 1, name: '',

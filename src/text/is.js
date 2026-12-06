@@ -248,6 +248,9 @@ export const T = {
     scale: 'Vog',                                   // CHECK  "scale": its button (once its lesson is done) – the robot stands on it and is weighed
     weight: 'Þyngd',                                // CHECK  "weight": the scale's chip (for screen readers) – what it reads
     jump: 'Stökkmæling',                            // CHECK  "jump measuring": its button (once its lesson is done) – every jump off the jump ramp is measured with the tape
+    hill: 'Brekkumerki',                            // CHECK  "hill marks": its button (once its lesson is done) – three marks up the hill's back slope, the tape measures how far a robot rolls
+    mark: 'Merki',                                  // CHECK  "mark": a tap on a mark sets the robot on it (for screen readers)
+    letgo: 'Sleppa',                                // CHECK  "let go": the button that lets the robot go from the mark (for screen readers)
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {
@@ -1115,6 +1118,23 @@ export const T = {
       why: ['Sólarsellan breytir ljósi í rafmagn.', 'Í skugga hvílist hún – rafhlaðan hjálpar.'], // CHECK  "the solar cell turns light into electricity" · "in the shade it rests – the battery helps"
       word: 'sólarorka',                            // CHECK  "solar energy"
     },
+    'c9-hill': {
+      title: 'Hærra upp, lengra',                    // CHECK  "higher up, further"
+      hook: 'Bíllinn rúllar niður brekkuna!',        // CHECK  "the cart rolls down the hill!"
+      ask: 'Rúllar hann lengra af hærra merki?',     // CHECK  "does it roll further from a higher mark?"
+      choices: { further: 'Lengra', equal: 'Jafnlangt' }, // CHECK  "further" · "just as far"
+      steps: {
+        low: 'Settu bílinn á neðsta merkið!',       // CHECK  "put the cart on the lowest mark!" (Hannes points at the mark)
+        high: 'Nú á efsta merkið!',                  // CHECK  "now on the top mark!"
+        mid: 'Og nú á miðjumerkið!',                 // CHECK  "and now on the middle mark!"
+        let: 'Slepptu honum!',                       // CHECK  "let go of it!" (Hannes points at the let-go button)
+        lowDone: 'Svona langt! Prófum hærra.',       // CHECK  "this far! let's try higher." (after the first roll)
+        highDone: 'Miklu lengra! Nú miðjuna.',       // CHECK  "much further! now the middle." (after the top mark's roll)
+      },
+      done: 'Af hærra merki rúllar hann lengra!',    // CHECK  "from a higher mark it rolls further!"
+      why: ['Hæðin geymir orku.', 'Niðri verður hún að hraða.'], // CHECK  "the height stores energy" · "down below it turns into speed"
+      word: 'hæðarorka',                            // CHECK  "height energy"
+    },
     'c10-stack': {
       title: 'Kassastöflun',                         // CHECK  "crate stacking" (LEARNING's Sjálfvirki staflarinn: 'staflari' isn't in BÍN)
       hook: 'Lyftarinn minn staflar kössum!',        // CHECK  "my forklift stacks crates!" (Hannes's robot with the Lyftigaffall)
@@ -1460,6 +1480,7 @@ export const T = {
       chain: { name: 'Keðjuverkun', about: 'eðlisfræði', lesson: 'í keðju verður hver kubbur að ná þeim næsta', then: '', ask: ['„Af hverju hættu kubbarnir að detta?“', 'Ef hann bendir á of langt bil milli kubba hefur hann skilið það.'] }, // CHECK
       design: { name: 'Eigið vélmenni', about: 'smíði', lesson: 'hann getur sett það sem hann kann saman í eigið vélmenni', then: '', ask: ['„Hvað getur vélmennið þitt gert?“', 'Leyfðu honum að sýna þér það í prófunarsalnum.'] }, // CHECK
       powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
+      height: { name: 'Hæð gefur hraða', about: 'eðlisfræði', lesson: 'því hærra sem hluturinn byrjar, því hraðar og lengra rúllar hann', then: '', ask: ['„Af hverju rúllaði hann lengra af efsta merkinu?“', 'Ef hann segir að hærra upp gefi meiri hraða niðri hefur hann skilið það.'] }, // CHECK
       solar: { name: 'Sólarorka', about: 'rafmagn', lesson: 'sólarsella gefur rafmagn bara þegar ljós fellur á hana', then: '', ask: ['„Af hverju hægði sólarbíllinn á sér í skugganum?“', 'Ef hann segir að sólarsellan þurfi ljós hefur hann skilið það.'] }, // CHECK
     },
     problems: {

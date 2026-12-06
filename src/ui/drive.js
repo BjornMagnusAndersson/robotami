@@ -81,7 +81,7 @@ export const SLOW = 0.5;
 export const paceOf = (slow, creep) => Math.min(slow ? SLOW : 1, creep);
 
 // each hold button's name in the lesson gate (src/learn/allow.js BUTTONS)
-const GATE = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn', throw: 'throw', tilt: 'tilt', drop: 'drop' };
+const GATE = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn', throw: 'throw', tilt: 'tilt', drop: 'drop', letgo: 'letgo' };
 
 /** A hold button: icon `name`, data-hold key, label for screen readers, its name in the lesson gate. */
 const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" data-allow="${GATE[key]}" aria-label="${T.drive[key]}">${iconSvg(icon)}</button>`;
@@ -89,10 +89,10 @@ const holdButton = (key, icon) => `<button class="hold" data-hold="${key}" data-
 /**
  * The robot's input from the hold buttons held now (`held`: 1 or 0 per key; a key not there: 0), counting only the buttons that are awake
  * (`awake(name)`: the lesson gate) – written into `input` ({ forward, turn, arm, claw } from -1 to 1, boost, horn, throw,
- * tilt and drop 0 or 1) and returned.
+ * tilt, drop and letgo 0 or 1) and returned.
  * @param {Record<string, number>} held
  * @param {(name: string) => boolean} awake
- * @param {{ forward: number, turn: number, arm: number, claw: number, boost: number, horn: number, throw: number, tilt: number, drop: number }} input
+ * @param {{ forward: number, turn: number, arm: number, claw: number, boost: number, horn: number, throw: number, tilt: number, drop: number, letgo: number }} input
  */
 export function steer(held, awake, input) {
   /** A key's hold, while its button is awake. */
@@ -106,6 +106,7 @@ export function steer(held, awake, input) {
   input.throw = on('throw');
   input.tilt = on('tilt');
   input.drop = on('drop');
+  input.letgo = on('letgo');
   return input;
 }
 
@@ -127,9 +128,9 @@ function blockIcon(block) {
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
  * in the picker (0, 1 …), onGarden() by the garden button, onPace(slow) by the speed switch (true: the snail).
  * Returns { input, root, show(on), pace(slow), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
- * boosters(count), horns(count), throwers(count), tapped(key), tilting(on), dropping(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
+ * boosters(count), horns(count), throwers(count), tapped(key), tilting(on), dropping(on), holding(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
  * cell(i, orka, load, state), garden(stars) }:
- * input = { forward, turn, arm, claw } from -1 to 1 and boost, horn, throw, tilt and drop (0 or 1), kept up to date while buttons
+ * input = { forward, turn, arm, claw } from -1 to 1 and boost, horn, throw, tilt, drop and letgo (0 or 1), kept up to date while buttons
  * are held (the game reads it every physics step).
  */
 export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden, onPace }) {
@@ -140,7 +141,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 <div class="acts">
   <button id="dance" class="word" aria-pressed="false" data-allow="dance">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
   <svg id="nowBlock" class="icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
-  ${holdButton('boost', 'jet')}${holdButton('horn', 'horn')}${holdButton('tilt', 'tilt')}${holdButton('drop', 'drop')}${holdButton('throw', 'throw')}
+  ${holdButton('boost', 'jet')}${holdButton('horn', 'horn')}${holdButton('tilt', 'tilt')}${holdButton('drop', 'drop')}${holdButton('letgo', 'letgo')}${holdButton('throw', 'throw')}
   <span class="cap" data-limb="arm" data-allow="arm">${T.drive.arm}</span><span class="cap" data-limb="claw" data-allow="claw">${T.drive.claw}</span>
   ${holdButton('armUp', 'armUp')}${holdButton('open', 'clawOpen')}
   ${holdButton('armDown', 'armDown')}${holdButton('close', 'clawClose')}
@@ -157,11 +158,11 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 <div class="plugs" data-allow="plugs"></div>`;
   document.getElementById('stage').after(root);
 
-  const held = { up: 0, down: 0, left: 0, right: 0, armUp: 0, armDown: 0, open: 0, close: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0 };
-  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0 };
+  const held = { up: 0, down: 0, left: 0, right: 0, armUp: 0, armDown: 0, open: 0, close: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0, letgo: 0 };
+  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0, letgo: 0 };
   // presses that must never be lost, however short (a quick tap can fall between two physics steps on a slow iPad):
   // counted when the finger goes down, taken by the game at its next step (tapped)
-  const taps = { throw: 0 };
+  const taps = { throw: 0, letgo: 0 };
   /** Work out the robot's input from the buttons held now (the awake ones). */
   const update = () => steer(held, allow.button, input);
 
@@ -231,8 +232,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');
   const picker = root.querySelector('#servos'), boost = root.querySelector('[data-hold=boost]'), horn = root.querySelector('[data-hold=horn]');
-  const tilter = root.querySelector('[data-hold=tilt]'), dropper = root.querySelector('[data-hold=drop]'), thrower = root.querySelector('[data-hold=throw]');
-  boost.hidden = horn.hidden = tilter.hidden = dropper.hidden = thrower.hidden = true;
+  const tilter = root.querySelector('[data-hold=tilt]'), dropper = root.querySelector('[data-hold=drop]'), thrower = root.querySelector('[data-hold=throw]'), letter = root.querySelector('[data-hold=letgo]');
+  boost.hidden = horn.hidden = tilter.hidden = dropper.hidden = thrower.hidden = letter.hidden = true;
   const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells');
   let cells = [];                                        // per power meter: its element and its two bars' (orka, load), and what they show now (o, l, state)
   let rings = [];                                        // per plug: { el, x, y, plugged } as last shown
@@ -365,9 +366,9 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     /** Show the horn button for a robot with horns (count > 0), or take it away. */
     horns(count) { horn.hidden = count < 1; },
     /**
-     * True when button `key` (one whose presses are counted: throw) went down since this was last asked – the press
+     * True when button `key` (one whose presses are counted: throw, letgo) went down since this was last asked – the press
      * is taken, so each one counts once.
-     * @param {'throw'} key
+     * @param {'throw' | 'letgo'} key
      */
     tapped(key) {
       const any = taps[key] > 0;
@@ -381,6 +382,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       tilter.hidden = !on;
       if (!on) { held.tilt = 0; tilter.classList.remove('on'); update(); }
     },
+    /** Show the let-go button while the robot is held on a hill mark (on), or take it away. @param {boolean} on */
+    holding(on) { if (letter.hidden === on) letter.hidden = !on; },
     /** Show the drop button while the drop tower is out (on), or take it away (let go). @param {boolean} on */
     dropping(on) {
       dropper.hidden = !on;

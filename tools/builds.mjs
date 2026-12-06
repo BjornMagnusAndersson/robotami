@@ -2,7 +2,7 @@
    the way the player might build them: used by the drive and tool tests (tools/test/wheels.test.mjs,
    tools/test/tools.test.mjs) and the contact sheet (`npm run parts -- builds`). A fresh copy every call. */
 import { READY } from '../src/parts/ready.js';
-import { starterRobot } from '../src/parts/starter.js';
+import { starterRobot, cartRobot } from '../src/parts/starter.js';
 import { lend } from '../src/workshop/edit.js';
 
 /** A brain on `on` and a battery box on `power` of part 1, the battery wired to every part numbered in `wired`. */
@@ -29,14 +29,7 @@ export const BUILDS = {
    * A cart (lesson 63's): a build plate on four Frjáls hjól with a brain on top – no motor, no battery, no wire. Pushed,
    * towed or let go on a slope it rolls.
    */
-  freeCart: () => ({
-    id: 'free-cart', v: 1, name: '', wires: [],
-    parts: [
-      { n: 1, part: 'chassis-plate', paint: { main: 'peridot', metal: 'steel', stripe: { pattern: 'chevron', color: 'pearl' } } },
-      ...['left', 'right', 'left-front', 'right-front'].map((on, i) => ({ n: i + 2, part: 'mover-wheel-free', on: [1, on], turn: 0 })),
-      { n: 6, part: 'brain', on: [1, 'top'], turn: 0 },
-    ],
-  }),
+  freeCart: () => ({ ...cartRobot(), id: 'free-cart' }),
   /** The ready 4-wheeler with a brain and a battery box: the battery on its back, wired to the car. */
   car4: () => ({
     id: 'car4', v: 1, name: '',
