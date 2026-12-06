@@ -27,7 +27,7 @@ test('the tray: every part once, under its tab, tabs in their order, none empty'
 
 test("the tray goes by job: the bases with the weight and the armour, wheels alone, the servo next to the turntable with the arms, the tools for an arm's end", () => {
   const ids = tab => trayOf(PARTS.all()).find(g => g.tab === tab).parts.map(d => d.id);
-  assert.deepEqual(ids('chassis'), ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box', 'ballast', 'armour-wedge'], 'the Lóð and the armour go on the body: with the bases');
+  assert.deepEqual(ids('chassis'), ['chassis-car3', 'chassis-car4', 'chassis-draw', 'chassis-plate', 'chassis-box', 'ballast', 'armour-wedge'], 'the Lóð and the armour go on the body: with the bases');
   assert.deepEqual(ids('mover'), ['mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-wheel-free', 'mover-caster', 'mover-feet', 'booster']);
   assert.deepEqual(ids('arm'), ['servo-disk', 'servo-strong', 'turntable', 'arm-short', 'arm-long', 'arm-tentacle'], 'a tentacle goes with the arms: its springy segments don\'t turn by themselves');
   assert.deepEqual(ids('tool').sort(), ['claw', 'flipper', 'gripper', 'lifter-fork', 'mower', 'pen-arm', 'scoop', 'spinner', 'thrower']);

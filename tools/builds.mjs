@@ -324,6 +324,15 @@ export const BUILDS = {
   penCar: () => withPen('pen-car', [1, 'front'], 0),
   /** The starter robot with a Pennaarmur on the car's left side, turned a quarter so its pen hangs down. */
   sidePen: () => withPen('side-pen', [1, 'left'], 1),
+  /** The drawing cart (chapter 4's) as he might build it: Heili on its front, the battery box on its back and a Pennaarmur in its pen well, both wired. */
+  drawCart: () => ({
+    id: 'draw-cart', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-draw' }, { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 }, { n: 4, part: 'pen-arm', on: [1, 'pen'], turn: 0 },
+    ],
+    wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }],
+  }),
 };
 
 /**

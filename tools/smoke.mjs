@@ -2705,6 +2705,42 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c10-stack"].done').count() === 1, 'one Flott: back on the map, Sjálfvirki staflarinn ticked');
+  // chapter 4's first station: Teiknarinn's pen sits between its wheels – Hannes's eight blocks draw a square on the
+  // grid; his Aftur does it twice (half a square: "Næstum!"); its chooser set to 4 draws the whole square
+  const squareT = T.lessons['c4-square'];
+  ok(await page.locator('#course [data-lesson="c4-square"] span').textContent() === station('c4-square') && !!squareT,
+    `the loops are on the map after the strong base: their first station is number ${station('c4-square')}`);
+  await page.click('#course [data-lesson="c4-square"]');
+  await page.click('#lessonGo');
+  await settled(page, 'lab');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Ferningurinn opens in the lab: the guess card first – a square, or stairs?');
+  await page.click('#lessonGuess [data-choice="stairs"]');
+  ok(await leads(squareT.steps.watch) && JSON.stringify(await labRow()) === JSON.stringify(Array(4).fill(['forward1', 'right']).flat()) && !await asleep('#labRun')
+    && await page.locator('#labBox [data-kind="forward"]').isHidden(),
+    `Hannes's eight blocks are laid (⬆1 ↻, four times), only ▶ is awake – Hannes: "${squareT.steps.watch}"`);
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await leads(squareT.steps.eight), `the pen between the wheels drew a square: Hannes "${squareT.steps.eight}"`);
+  ok(await leads(squareT.steps.fold) && (await labRow())[0]?.startsWith('repeat') && !await asleep('#labBox [data-kind="repeat"]'),
+    `then Hannes's Aftur is laid (it does ⬆1 ↻ twice) – "${squareT.steps.fold}"`);
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await leads(T.lessons.steps.nearly), `twice: half a square – Hannes "${T.lessons.steps.nearly}"`);
+  await page.click('#labRow [data-at="0"]');
+  await page.click('#labChooser [data-times="4"]');
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await leads(squareT.done), `Aftur 4: the whole square – Hannes: "${squareT.done}"`);
+  const squareDone = await doneCard();
+  const squared = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c4-square')))?.pages?.find(p => p.l === 'c4-square');
+  ok(squareDone.every(Boolean) && await page.locator('#lessonWhy .w-loop').isVisible() && !!squared && squared.g === 'stairs' && squared.r === 'square',
+    `its card opens by itself – eight blocks folding into one Aftur – and his page: he guessed stairs, the pen drew a square (${JSON.stringify(squared)})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c4-square"].done').count() === 1, 'one Flott: back on the map, Ferningurinn ticked');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');

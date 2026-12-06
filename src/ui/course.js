@@ -209,6 +209,22 @@ const ANIMS = {
   stack: '<path d="M8 108h184"/><rect x="80" y="72" width="40" height="36" rx="3"/><path class="gold dash" d="M100 8v100"/><g class="w-set"><rect class="gold" x="80" y="34" width="40" height="36" rx="3"/><path class="thick" d="M76 72h52M76 72V20"/></g>',
   // arm, counterweight and grip come together round a gold star: a crane (LEARNING 40)
   crane: aroundStar(['arm', 'weight', 'clawClose', 'crate']),
+  // chapter 4's: Hannes's eight blocks (forward, a right turn, four times over) fade, one Aftur holding the two of them
+  // with a gold 4 takes their place, and the same square draws itself beside them (LEARNING 25)
+  loop: `${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<g class="w-many"><rect x="${8 + (i % 4) * 24}" y="${10 + Math.floor(i / 4) * 26}" width="20" height="20" rx="4"/>
+    <path class="${i % 2 ? 'gold' : ''}" d="${i % 2 ? `M${14 + (i % 4) * 24} ${24 + Math.floor(i / 4) * 26}v-4q0-4 4-4h5M${21 + (i % 4) * 24} ${13 + Math.floor(i / 4) * 26}l3 3-3 3` : `M${18 + (i % 4) * 24} ${26 + Math.floor(i / 4) * 26}v-12M${14 + (i % 4) * 24} ${18 + Math.floor(i / 4) * 26}l4-4 4 4`}"/></g>`).join('')}
+    <g class="w-few"><rect class="gold" x="8" y="70" width="92" height="40" rx="8"/><rect x="16" y="80" width="20" height="20" rx="4"/><path d="M26 96V84M22 88l4-4 4 4"/>
+    <rect x="42" y="80" width="20" height="20" rx="4"/><path class="gold" d="M48 94v-4q0-4 4-4h5M55 83l3 3-3 3"/><text class="num" x="82" y="97">4</text></g>
+    <path class="gold w-fly" pathLength="260" d="M130 96V36H190V96Z"/>`,
+  // two pens on one cart, one program: the pen on its front swings round every corner (the ears), the pen in its middle
+  // draws the square (the robot's own way)
+  ears: '<path class="w-fly" pathLength="260" d="M70 70V10A20 20 0 0 1 90 30H150A20 20 0 0 1 130 50V110A20 20 0 0 1 110 90H50A20 20 0 0 1 70 70"/><path class="gold thick w-fly w-p1" pathLength="260" d="M70 90V30H130V90Z"/>',
+  // the number line 0 … 6: three hops of two – it lands on six, three times two (LEARNING 26)
+  times: `<path d="M10 92h180"/>${[0, 1, 2, 3, 4, 5, 6].map(n => `<path d="M${16 + n * 28} 86v12"/><text class="num" x="${16 + n * 28}" y="116">${n}</text>`).join('')}
+    ${[0, 1, 2].map(i => `<path class="gold w-hop w-p${i}" d="M${16 + i * 56} 84q28-44 56 0"/>`).join('')}`,
+  // a rectangle two squares long and one wide: its sides light gold one after another, each with its length (LEARNING 29)
+  perimeter: `<path class="dash" d="M70 34v40"/>${[['M30 74V34', 18, 60, 1], ['M30 34h80', 70, 26, 2], ['M110 34v40', 122, 60, 1], ['M110 74H30', 70, 94, 2]]
+    .map(([d, x, y, n], i) => `<path class="gold thick w-side w-p${i}" pathLength="100" d="${d}"/><text class="num w-p${i}" x="${x}" y="${y}">${n}</text>`).join('')}<text class="num" x="164" y="60">= 6</text>`,
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 

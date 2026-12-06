@@ -16,7 +16,8 @@
    In the lab (as src/scenes/labrun.js runs a lesson there): the lab's grid in physics, the robot on the start square,
    the lesson's crates (with the grab help), gold star and row, his row's edits as his fingers make them
    (src/logic/program.js) – only what the gate has awake – and ▶ running the row through the block runner, every run
-   from the start square (a lesson far away: once its signal has got there).
+   from the start square (a lesson far away: once its signal has got there). Its pens go down as it opens and draw as
+   in the lab (src/sim/pen.js): what each nib drew on the last run is kept (lab.ink: a list of floor points per pen).
    Used by lessons.test.mjs. */
 import '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
@@ -27,6 +28,7 @@ import { createLimbs, armButton } from '../../src/sim/limbs.js';
 import { createGrab, GRAB } from '../../src/sim/grab.js';
 import { addToys } from '../../src/sim/toys.js';
 import { createPower } from '../../src/sim/power.js';
+import { createPens } from '../../src/sim/pen.js';
 import { createThrowers, createRange } from '../../src/sim/throw.js';
 import { addTable, tableSpot } from '../../src/sim/tilt.js';
 import { addDropTower } from '../../src/sim/drop.js';
@@ -334,13 +336,15 @@ export async function labVisit(setup) {
   const limbs = createLimbs(bot, built, STEP);
   const power = createPower(built.robot);
   bot.power(power.gains);
+  const pens = createPens(w, bot, built, STEP);
+  pens.down(true);
   const watch = session.lab();
   const crates = addToys(w, labCrates(watch?.crates ?? []), null, () => {});
   const grab = createGrab(w, bot, built, limbs, crates.list);
   const goal = watch?.goal ? { c: watch.goal[0], r: watch.goal[1] } : null;
   const sight = createLabLook({ bot, crates: crates.list, goal });
   const memory = memoryOf(bench.robot);
-  const out = { w, bot, look: sight.look, row: watch?.row ?? [], ran: [], runs: 0, swept: null, moved: false };
+  const out = { w, bot, look: sight.look, row: watch?.row ?? [], ran: [], runs: 0, swept: null, moved: false, pens, ink: pens.pens.map(() => []) };
   watch?.onRow(blocks => { out.row = blocks; out.swept = null; });
   let tick = 0, signal = 0;
   const runner = createRunner({
@@ -353,6 +357,8 @@ export async function labVisit(setup) {
       bot.drive(live ? f : 0, live ? t : 0, true);
     },
     lights: () => true, beep: () => false, say: line => SAY.includes(line),
+    /** The pens down or up; true when they are there (as the lab does). */
+    pen(down) { pens.down(down); return pens.there; },
   }, () => {});
 
   /** One physics step: the program, the power, the world; the lesson sees it (a run that ended by itself on this step). */
@@ -363,6 +369,8 @@ export async function labVisit(setup) {
     w.step();
     bot.remember();
     grab.step();
+    pens.step();
+    pens.pens.forEach((p, i) => { if (p.touching) out.ink[i].push({ x: p.point.x, z: p.point.z }); });
     crates.step(++tick);
     if (signal > 0 && --signal === 0) runner.start(out.ran);
     watch?.see(sight.read(tick, runner.running, was && !runner.running, out.ran));
@@ -374,6 +382,9 @@ export async function labVisit(setup) {
     grab.reset();
     bot.reset(start, LAB.spawn.yaw);
     limbs.reset();
+    pens.reset();
+    pens.down(true);
+    for (const line of out.ink) line.length = 0;
     power.reset();
     bot.power(power.gains);
     crates.tidy();
@@ -402,6 +413,7 @@ export async function labVisit(setup) {
     tap: kind => allow.block(kind) && edit(insert(out.row, out.row.length, make(kind), memory)),
     put: (kind, at) => allow.block(kind) && edit(insert(out.row, at, make(kind), memory)),
     number: (i, n) => allow.edits && edit(change(out.row, i, { squares: n })),
+    times: (i, n) => allow.edits && edit(change(out.row, i, { times: n })),
     arm: (i, to) => allow.edits && edit(change(out.row, i, { to })),
     bin: i => allow.edits && edit(remove(out.row, i)),
     move: (from, to) => allow.edits && edit(move(out.row, from, to)),
@@ -435,7 +447,7 @@ export async function labVisit(setup) {
 }
 
 /** What a script does in the lab (labVisit act): outside the lab there is no such thing to touch. */
-export const LAB_ACTIONS = ['tap', 'put', 'number', 'arm', 'bin', 'move', 'clear', 'unsweep', 'home', 'run', 'stop'];
+export const LAB_ACTIONS = ['tap', 'put', 'number', 'times', 'arm', 'bin', 'move', 'clear', 'unsweep', 'home', 'run', 'stop'];
 
 /** The held buttons for a script's [button, direction] ('arm', -1 → { armDown: 1 }). */
 const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });

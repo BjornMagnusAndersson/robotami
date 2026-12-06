@@ -156,6 +156,35 @@ export const EXAMPLES = {
     d.wires.push({ from: 3, to: 7 });
     return d;
   },
+  /**
+   * Chapter 4: Teiknarinn, Hannes's drawing robot – the drawing cart (its wheels in its middle) with Heili on its front,
+   * the battery box on its back and a Pennaarmur in its pen well, both wired: the pen draws right between the wheels, so
+   * a square program draws a square.
+   */
+  drawer: () => {
+    const paint = { main: 'aquamarine', metal: 'steel', stripe: { pattern: 'racing', color: 'citrine' } };
+    return {
+      id: 'lesson-drawer', v: 1, name: '',
+      parts: [
+        { n: 1, part: 'chassis-draw', paint },
+        { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint },
+        { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0, paint: { main: 'citrine', metal: 'steel', stripe: null } },
+        { n: 4, part: 'pen-arm', on: [1, 'pen'], turn: 0, paint: { main: 'peridot', metal: 'steel', stripe: null } },
+      ],
+      wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }],
+    };
+  },
+  /**
+   * Chapter 4: Teiknarinn with a second, pink Pennaarmur on its front: one program, two lines – the middle pen draws the
+   * path, the front one swings round every turn.
+   */
+  twoPens: () => {
+    const d = EXAMPLES.drawer();
+    d.id = 'lesson-two-pens';
+    d.parts.push({ n: 5, part: 'pen-arm', on: [1, 'front'], turn: 0, paint: { main: 'rose-quartz', metal: 'steel', stripe: null } });
+    d.wires.push({ from: 3, to: 5 });
+    return d;
+  },
   /** Chapter 10: Hannes's forklift – his robot with the Lyftigaffall on its arm's end in the claw's place (it needs no wire). */
   forklift: () => {
     const d = EXAMPLES.hannes();
