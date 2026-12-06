@@ -345,7 +345,7 @@ export async function labVisit(setup) {
   const sight = createLabLook({ bot, crates: crates.list, goal });
   const memory = memoryOf(bench.robot);
   const out = { w, bot, look: sight.look, row: watch?.row ?? [], ran: [], runs: 0, swept: null, moved: false, pens, ink: pens.pens.map(() => []) };
-  watch?.onRow(blocks => { out.row = blocks; out.swept = null; });
+  watch?.onStep(row => { if (row) { out.row = row; out.swept = null; } });
   let tick = 0, signal = 0;
   const runner = createRunner({
     /** The robot's main body. */

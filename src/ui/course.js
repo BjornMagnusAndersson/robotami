@@ -189,6 +189,13 @@ const ANIMS = {
   // the big job breaks into its small steps: the crate, the arm down, the arm forward, driving – coming together round a
   // gold star (LEARNING 73)
   job: aroundStar(['crate', 'armDown', 'armHalf', 'up']),
+  // the squares' names (LEARNING 68): a grid of 5 × 4 squares, letters under it and numbers beside it – column C lights up from
+  // its letter, then row 4 from its number, and where they cross C4 lights gold
+  cross: `${[0, 1, 2, 3, 4].flatMap(i => [0, 1, 2, 3].map(j => `<rect x="${60 + i * 20}" y="${10 + j * 20}" width="18" height="18" rx="2"/>`)).join('')}
+    <rect class="gold w-col" x="100" y="10" width="18" height="78" rx="2"/><rect class="gold w-row" x="60" y="10" width="98" height="18" rx="2"/>
+    <rect class="gold f w-meet" x="100" y="10" width="18" height="18" rx="2"/>
+    ${[...'ABCDE'].map((l, i) => `<text class="num${i === 2 ? ' w-l' : ''}" x="${69 + i * 20}" y="108">${l}</text>`).join('')}
+    ${[4, 3, 2, 1].map((n, j) => `<text class="num${n === 4 ? ' w-n' : ''}" x="46" y="${24 + j * 20}">${n}</text>`).join('')}`,
   // chapter 6's (the Kastari, seen from the side at the left): a ball's arc draws itself – over it a steady arrow
   // forward, and beside it an arrow down that grows as the ball flies: forward, while the Earth pulls it down
   fling: `${KASTARI(10)}<path class="gold w-fly" pathLength="260" d="M20 62Q96 -14 172 104"/><path class="gold thick" d="M70 18h52M114 11l9 7-9 7"/><g class="w-pull"><path class="gold thick" d="M156 34v34"/><path class="gold" d="M149 62l7 9 7-9"/></g>`,

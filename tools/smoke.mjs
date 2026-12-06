@@ -320,23 +320,36 @@ const layoutProblems = page => page.evaluate(() => {
 });
 
 /**
- * How many pixels of the 3D view are pen-arm pink (the Pennaarmur's ink and its own glow: src/gfx/ink.js) – everything
- * over the 3D view hidden for the picture, which is read on a blank page of the same browser (as blinkOffsets does).
+ * How many pixels of the 3D view are of colour `kind` – 'pink': the Pennaarmur's ink and its own glow (src/gfx/ink.js);
+ * 'red': a lab square glowing red, its middle bloomed pink-white (Sendillinn); 'cyan': the lab's glowing letters – within
+ * `box` ([left, top, right, bottom] in points; the whole view without one). Everything over the 3D view is hidden for
+ * the picture, which is read on a blank page of the same browser (as blinkOffsets does).
+ * @param {any} page
+ * @param {'pink' | 'red' | 'cyan'} kind
+ * @param {number[]} [box]
  */
-async function inkPixels(page) {
+async function pixels(page, kind, box = [0, 0, Infinity, Infinity]) {
   await page.evaluate(() => { for (const el of document.body.children) if (el.id !== 'stage') /** @type {HTMLElement} */ (el).style.visibility = 'hidden'; });
   const picture = (await page.screenshot()).toString('base64');
   await page.evaluate(() => { for (const el of document.body.children) /** @type {HTMLElement} */ (el).style.visibility = ''; });
   const blank = await page.context().newPage();
-  const count = await blank.evaluate(async png => {
+  const count = await blank.evaluate(async ([png, kind, [left, top, right, bottom]]) => {
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), c => c.charCodeAt(0))]));
     const g = new OffscreenCanvas(image.width, image.height).getContext('2d');
     g.drawImage(image, 0, 0);
-    const { data } = g.getImageData(0, 0, image.width, image.height);
+    const { data, width } = g.getImageData(0, 0, image.width, image.height);
+    const is = {
+      pink: (r, gr, b) => r > 170 && b > 90 && gr < 0.6 * r,
+      red: (r, gr, b) => r > 200 && gr < 0.6 * r && b < 0.65 * r,
+      cyan: (r, gr, b) => gr > 180 && b > 200,
+    }[kind];
     let n = 0;
-    for (let i = 0; i < data.length; i += 4) if (data[i] > 170 && data[i + 2] > 90 && data[i + 1] < 0.6 * data[i]) n++;
+    for (let i = 0; i < data.length; i += 4) {
+      const x = (i / 4) % width, y = Math.floor(i / 4 / width);
+      if (x >= left && x < right && y >= top && y < bottom && is(data[i], data[i + 1], data[i + 2])) n++;
+    }
     return n;
-  }, picture);
+  }, [picture, kind, box.map(v => Math.min(v, 1e6))]);
   await blank.close();
   return count;
 }
@@ -2705,6 +2718,38 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c10-stack"].done').count() === 1, 'one Flott: back on the map, Sjálfvirki staflarinn ticked');
+  // Sendillinn (L68): the squares' names round the grid, three coloured squares; Hannes's program to the blue one
+  // delivers the first parcel, then the red one glows for his own – a square short is "Næstum!", Áfram 4 delivers
+  const courier = T.lessons['c10-courier'];
+  await page.click('#course [data-lesson="c10-courier"]');
+  await page.click('#lessonGo');
+  await settled(page, 'lab');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  const letters = await pixels(page, 'cyan', [430, 85, 975, 150]);
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3 && letters > 800,
+    `Sendillinn opens in the lab: the letters A–I stand along the far edge (${letters} bright cyan pixels), the guess card asks which of three coloured squares`);
+  await page.click('#lessonGuess [data-choice="red"]');
+  ok(await leads(courier.steps.watch) && JSON.stringify(await labRow()) === '["forward3","right","forward2"]',
+    `he guesses red; Hannes's row is laid (Áfram 3, right, Áfram 2) – "${courier.steps.watch}"`);
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await leads(courier.steps.first) && await leads(courier.steps.one) && JSON.stringify(await labRow()) === '[]',
+    `it stops on the blue square: "${courier.steps.first}" – then "${courier.steps.one}" from an empty row`);
+  await page.waitForTimeout(800);
+  const red = await pixels(page, 'red');
+  ok(red > 400, `the red square glows on the grid (${red} red pixels)`);
+  for (let i = 0; i < 3; i++) await page.click('#labBox [data-kind="forward"]');
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await leads(T.lessons.steps.nearly), `Áfram 1 three times: a square short of red – "${T.lessons.steps.nearly}"`);
+  await page.click('#labBox [data-kind="forward"]');
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await leads(courier.steps.got) && await leads(courier.steps.two), `four: on the red square – "${courier.steps.got}", and on to the green one`);
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.click('#courseOpen');
   // chapter 4's first station: Teiknarinn's pen sits between its wheels – Hannes's eight blocks draw a square on the
   // grid; his Aftur does it twice (half a square: "Næstum!"); its chooser set to 4 draws the whole square
   const squareT = T.lessons['c4-square'];
@@ -3283,15 +3328,15 @@ try {
     await page.click('#labOpen');
     await settled(page, 'lab');
     ok(await page.locator('#labBox [data-kind=pen]').isVisible() && await page.locator('#labRow [data-kind=pen]').count() === 1, 'a robot with a pen arm: the pen block is in the box and in his row');
-    const before = await inkPixels(page);
+    const before = await pixels(page, 'pink');
     await page.click('#labRun');
     await page.waitForTimeout(800);
     await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(400);
-    const drawn = await inkPixels(page);
+    const drawn = await pixels(page, 'pink');
     await page.click('#labHome');
     await page.waitForTimeout(600);
-    const cleared = await inkPixels(page);
+    const cleared = await pixels(page, 'pink');
     ok(drawn > before + 150 && cleared < before + 60, `pen down, ↻, ⬆ 2: a pink line on the grid; the start square takes it away (${before} → ${drawn} → ${cleared} pink pixels)`);
     await page.click('#labBack');
     await settled(page, 'shop');

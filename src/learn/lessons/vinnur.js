@@ -2,7 +2,7 @@
 /* ---------------------------------------------------------------
    Chapter 10 – Vélmennið vinnur (the robot works): programs that do
    real jobs with what he learned in chapters 1–9 (LEARNING.md §3,
-   lessons 67, 69, 72, 73). Data only, like chapter S
+   lessons 67, 68, 69, 72, 73). Data only, like chapter S
    (src/learn/lessons/smidjan.js has the record's fields). Every lesson
    happens in the lab (Tæknistofan), like chapter 2's: the stage's
    `lab` sets out the crates and the gold star, a step's `row` is
@@ -25,6 +25,16 @@
                         first: on top, or up in the air?); he adds the
                         arm-down block and it stacks (band 2: two
                         blocks missing – drive on, set it down)
+     68 Sendillinn      the courier: three coloured squares glow on the
+                        grid (red, green, blue). Which one does
+                        Hannes's program reach? (blue – a parcel pops
+                        up over it); then he takes a parcel to the red
+                        one (straight ahead) and the green one (round a
+                        corner) – a square off is "Næstum!", and again.
+                        Band 2: no colours – the squares have names,
+                        the column's letter, then the row's number
+                        (C4; src/scenes/lab.js nameOf): Hannes names
+                        one and its column and row light and cross
      69 Marsstilling    a robot far away can't be driven with buttons:
                         the whole row is sent and reaches it 3 seconds
                         later (guess: does it start at once?); then the
@@ -40,8 +50,7 @@
                         small steps: lift the crate, then carry it to
                         the far crate and stack it (band 2: a crate wall
                         in the way – round it). Then the chapter card
-   Left out: 68 Sendillinn (the coordinates need letters and numbers –
-   or coloured squares – on the lab's floor: a drawing job), 70 Deilum
+   Left out: 70 Deilum
    boltunum (the bins come with the throwing job), 71 Keilumeistarinn
    (his own program at the pins runs in the hall already: Forrit,
    D-138, and Keiluforritið, L16). Lesson ids are saved: never rename.
@@ -50,6 +59,7 @@
 /** A forward block (`squares` squares), a right quarter turn, the arm blocks (src/logic/program.js) as his row holds them. */
 const F = squares => ({ b: 'forward', squares });
 const R = { b: 'turn', dir: 'right', amount: 'quarter' };
+const L = { b: 'turn', dir: 'left', amount: 'quarter' };
 const DOWN = { b: 'arm', to: 'floor' }, HALF = { b: 'arm', to: 'middle' };
 /** An Aftur doing `body` `times` times. */
 const loop = (times, body) => ({ b: 'repeat', times, body });
@@ -69,6 +79,16 @@ const make = blocks => ({ blocks, buttons: ['run', 'home', 'clear'] });
 const A = [-1.35, -1], B = [-1.35, -2.15];
 // the Lokaverk: B a square further on; band 2: a crate wall where the straight way would put it down, and B round it
 const FAR = [-1.35, -3.15], WALL = [-1.35, -2.15], ROUND = [-3.55, -2.85];
+
+// Sendillinn's squares ([column, row]; the start square is [0, 3], E2): band 1 the coloured ones – red straight ahead
+// (E6: Áfram 4), green round a corner (B4: 2, left, 3), blue where Hannes's program goes (G5: 3, right, 2); band 2 named
+// ones – C4 where Hannes's goes (2, left, 2), then G3 (1, right, 2) and D7 (5, left, 1)
+const RED = [0, -1], GREEN = [-3, 1], BLUE = [2, 0];
+const C4 = [-2, 1], G3 = [2, 2], D7 = [-1, -2];
+/** The courier's own delivery to square `at`: from an empty row, as often as it takes (a square off: "Næstum!"). */
+const toSpot = (say, at, point, hint) => /** @type {LessonStep} */ ({
+  say, place: 'lab', row: [], allow: make(['forward', 'left', 'right']), point, icon: 'parcel', done: { check: 'reached', at }, back: say, missed: 'missed', close: 'nearly', hint,
+});
 
 /** The tests' child: ▶ and watch. */
 const PLAY = [['run']];
@@ -91,6 +111,26 @@ export const VINNUR = [
       { say: 'fix', place: 'lab', allow: make(['forward', 'arm']), point: box('forward'), icon: 'up', done: { check: 'stacked', on: 1 }, back: 'fix', missed: 'missed', hint: { say: 'end', point: block(2), icon: 'armDown' } },
     ], solve: [...PLAY, ['tap', 'forward'], ['number', 3, 2], ['tap', 'arm'], ['run']] } },
     solve: [...PLAY, ['tap', 'arm'], ['run']],
+  },
+  {
+    id: 'c10-courier', chapter: 'vinnur', tracks: ['M', 'C'], kind: 'program', band: 1, areas: ['count'], minutes: 8, idea: 'program', icon: 'parcel',
+    stage: { robot: 'example:hannes', lab: { spots: [RED, GREEN, BLUE], coloured: true } },
+    // which coloured square does Hannes's program reach? (it delivers the first parcel there)
+    predict: { choose: ['red', 'green', 'blue'], squares: { red: RED, green: GREEN, blue: BLUE }, answer: 'blue', result: 'answer' },
+    steps: [
+      { say: 'watch', guess: true, place: 'lab', row: [F(3), R, F(2)], allow: WATCH, point: RUN, icon: 'play', done: { check: 'reached' }, after: 'first' },
+      { ...toSpot('one', RED, box('forward'), { say: 'count', point: box('forward'), icon: 'up' }), after: 'got' },
+      toSpot('two', GREEN, box('left'), { say: 'turn', point: box('left'), icon: 'turnLeft' }),
+    ],
+    why: { anim: 'cross' },
+    // band 2: the squares by name, no colours – Hannes's program to C4, then his own to G3 and D7
+    levels: { 2: { words: 'b2', stage: { robot: 'example:hannes', lab: { spots: [C4, G3, D7], coloured: false } },
+      predict: { choose: ['G4', 'C4', 'E6'], answer: 'C4', result: 'answer' }, steps: [
+        { say: 'watch', guess: true, place: 'lab', row: [F(2), L, F(2)], allow: WATCH, point: RUN, icon: 'play', done: { check: 'reached' }, after: 'first' },
+        { ...toSpot('one', G3, box('forward'), { say: 'name', point: box('right'), icon: 'turnRight' }), after: 'got' },
+        toSpot('two', D7, box('forward'), { say: 'name', point: box('left'), icon: 'turnLeft' }),
+      ], solve: [...PLAY, ['tap', 'forward'], ['tap', 'right'], ['tap', 'forward'], ['number', 2, 2], ['run'], ['tap', 'forward'], ['number', 0, 5], ['tap', 'left'], ['tap', 'forward'], ['run']] } },
+    solve: [...PLAY, ['tap', 'forward'], ['number', 0, 4], ['run'], ['tap', 'forward'], ['number', 0, 2], ['tap', 'left'], ['tap', 'forward'], ['number', 2, 3], ['run']],
   },
   {
     id: 'c10-mars', chapter: 'vinnur', tracks: ['C'], kind: 'program', band: 1, areas: ['count'], minutes: 7, idea: 'program', icon: 'mars',
