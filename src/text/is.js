@@ -193,6 +193,12 @@ export const T = {
     labLoaded: 'Ýttu á ▶ og sjáðu!',                  // CHECK  "press ▶ and see!" (he tapped a card: it is his row now; points at ▶)
     labShelfFull: 'Hillan er full! Hentu einu fyrst.', // CHECK  "the shelf is full! throw one away first" (12 programs)
     theatreTip: 'Vélmennin þín leika á sviðinu!',     // CHECK  "your robots perform on the stage!" (Hannes asked, in the theatre)
+    // the theatre's guard brought a robot back to its mark (src/sim/show.js): what Hannes says it did
+    theatreCorner: 'Þú forritaðir hann út í horn!',   // CHECK  "you programmed it into a corner!"
+    theatreWall: 'Hann rakst á vegginn!',             // CHECK  "it ran into the wall!"
+    theatreOff: 'Hann fór út af sviðinu!',            // CHECK  "it went off the stage!"
+    theatreTipped: 'Hann valt um koll!',              // CHECK  "it tipped over!"
+    theatreStuck: 'Hann komst ekki lengra!',          // CHECK  "it couldn't get further!"
   },
 
   // the places' names, shown while the screen wipes from one to the other

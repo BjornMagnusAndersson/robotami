@@ -4,7 +4,7 @@
    Tæknistofan, where his robots play their programs for an audience.
    Seen from the stalls:
      the stage     raised, of warm varnished floorboards, with gold
-                   tape marks where the two robots stand
+                   tape squares – the lab's grid – where the two robots stand
      the curtains  heavy red velvet in deep folds, on a track: they
                    slide apart and bunch up at the sides (curtains(k)),
                    under a swagged valance with a gold fringe
@@ -37,18 +37,40 @@ import { roundBox, box, cylinder, ball, ring, tube, merged, at } from '../gfx/sh
 import { ink, toLine } from '../gfx/lines.js';
 import { metal, glow } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
+import { LAYOUT as LAB } from './lab.js';
+import { SQUARE } from '../logic/run.js';
 
-export const STAGE = { h: 2, half: 15, front: 6, back: -12 };   // the stage's top, half its width, its front and back edges (z)
+export const STAGE = { h: 2, half: 15, front: 6, back: -20 };   // the stage's top, half its width, its front and back edges (z)
 const OPENING = { half: 13, top: 15.5 };            // the proscenium's opening: half its width, the top of it
 const CURTAIN = { z: 3, half: 13.6, top: 16.4, gather: 3.1, folds: 9, flat: 0.28, deep: 1.05 };   // the curtain line, how wide a half is, its top; bunched width; folds; fold depth closed and open
 const FOOT = { z: 5.45, count: 13, lip: 0.55 };     // the footlights' row, how many lamps, the trough's height over the stage
 const SPOT = { angle: 0.115, penumbra: 0.45, power: 22, lamps: [[-14, 22, 16], [14, 22, 16]] };   // the follow spots: cone half-angle, soft edge, brightness, where the lamps hang
 const HOUSE = { half: 26, back: 44, height: 28, wall: CURTAIN.z + 1.9 };   // the auditorium: half its width, its back wall (z), its ceiling, the proscenium wall (z)
 const WARM = 0xffcf8a, SPOT_WHITE = 0xfff0d8, RED = 0x8c0f1c, GOLD = 0xffc247;
-const MARK_X = 4.5, MARK_Z = -1;                    // the robots' marks: this far left and right of the middle, this far upstage
+// The stage floor is the lab's grid (Tæknistofan, src/scenes/lab.js): the same 9 × 9 squares of the same size, so a row of
+// blocks plays on the stage exactly as it drove in the lab. Its front edge lies just behind the curtain line (the curtains
+// close in front of the robots, never on them); a low rim runs round it, as in the lab (a strip of plain floor between it and the grid at the sides and back). The robots start on the lab's start
+// row (the second from the back) and face the audience, so the lab's picture turned half way round.
+const GRID = { edge: LAB.edge, front: CURTAIN.z - 0.8, rim: { h: 0.8, t: 0.5, side: 1, back: SQUARE } };   // the rim stands this far outside the grid's sides (room for a wide robot on a side square) and back (room to turn on the start row, as in the lab), and at its front edge
+GRID.mid = GRID.front - GRID.edge;                  // the middle of the grid (z)
+GRID.back = GRID.front - 2 * GRID.edge;             // its back edge (z)
+const MARK = { x: 3 * SQUARE, z: GRID.mid - (LAB.grid - 1) * SQUARE };   // the robots' start squares: three squares left and right of the middle, on the lab's start row
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z] }. */
 const solid = (size, pos) => ({ type: 'box', size, pos });
+
+/**
+ * The rim round the grid as boxes [size, centre]: the front one at the grid's front edge, the back and the two sides a
+ * little outside it. The physics has them as they are, the stage draws them (gridRim).
+ */
+function rimBoxes() {
+  const { edge, front, back, rim } = GRID, y = STAGE.h + rim.h / 2, side = edge + rim.side + rim.t / 2, across = 2 * side + rim.t;
+  return [
+    [[across, rim.h, rim.t], [0, y, front + rim.t / 2]],
+    [[across, rim.h, rim.t], [0, y, back - rim.back - rim.t / 2]],
+    ...[-1, 1].map(s => [[rim.t, rim.h, front - back + rim.back + rim.t], [s * side, y, (front + back - rim.back) / 2]]),
+  ];
+}
 
 /** The theatre's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
@@ -59,18 +81,22 @@ export const LAYOUT = {
     solid([2 * HOUSE.half, 1, 120], [0, -0.5, 0]),
     solid([2 * STAGE.half, STAGE.h, STAGE.front - STAGE.back], [0, STAGE.h / 2, (STAGE.front + STAGE.back) / 2]),
     solid([2 * OPENING.half, FOOT.lip, 0.7], [0, STAGE.h + FOOT.lip / 2, FOOT.z + 0.15]),
+    // the rim round the grid: a robot that drives off the grid stops at it
+    ...rimBoxes().map(([size, pos]) => solid(size, pos)),
     ...[-1, 1].map(s => solid([1, 8, STAGE.front - STAGE.back], [s * (STAGE.half - 0.5), STAGE.h + 4, (STAGE.front + STAGE.back) / 2])),
     solid([2 * STAGE.half, 8, 1], [0, STAGE.h + 4, STAGE.back + 0.5]),
     ...[-1, 1].map(s => solid([2.4, 14, 1.4], [s * (OPENING.half + 1.2), STAGE.h + 7, CURTAIN.z + 0.9])),
   ],
-  // where the two robots stand (as a place's spawn): left and right of the middle, facing the audience (+Z)
-  marks: [-1, 1].map(s => ({ pos: [s * MARK_X, STAGE.h + 0.05, MARK_Z], yaw: 0, area: 3 })),
+  // the lab's grid on the stage: its middle (z), its half width, and how far the rim's outer face lies outside it (at most)
+  grid: { mid: GRID.mid, edge: GRID.edge, out: GRID.rim.back + GRID.rim.t },
+  // where the two robots stand (as a place's spawn; area: a robot too wide for its square is moved to the nearest clear spot on the stage): on start squares left and right of the middle, facing the audience (+Z)
+  marks: [-1, 1].map(s => ({ pos: [s * MARK.x, STAGE.h + 0.05, MARK.z], yaw: 0, area: 18 })),
 };
 
 /**
  * The stage floor: warm oak boards running up and down the stage, each a slightly different tone, with grain, thin
- * dark seams and staggered ends, under a satin varnish (a little glossy: the spots shine in it). The two marks are
- * crosses of gold tape. Drawn by the shader from the world position.
+ * dark seams and staggered ends, under a satin varnish (a little glossy: the spots shine in it). The lab's
+ * 9 × 9 grid is laid on it in gold tape, with the two start squares framed. Drawn by the shader from the world position.
  */
 function boardsMaterial() {
   const p = positionWorld.xz, W = 0.9;                                        // a board's width
@@ -81,15 +107,21 @@ function boardsMaterial() {
   const grain = mx_fractal_noise_float(vec3(p.x.mul(9), p.y.mul(0.35), tone.mul(10)), 3).mul(0.5).add(0.5);
   const seams = ink(toLine(p.x, W, 0), 0.025), ends = ink(min(fract(run), float(1).sub(fract(run))).mul(7), 0.025);
   const wood = mix(color(0x6a3d1c), color(0xa8703a), tone.mul(0.55).add(grain.mul(0.45)));
-  // the gold tape crosses on the marks
-  const tape = LAYOUT.marks.map(mark => {
-    const d = p.sub(vec2(mark.pos[0], mark.pos[2]));
-    return max(ink(abs(d.x.sub(d.y)).mul(0.7071), 0.07), ink(abs(d.x.add(d.y)).mul(0.7071), 0.07)).mul(step(d.length(), 0.75));
+  // the lab's grid in gold tape (square lines at odd numbers from the grid's middle, a border all round), and a gold
+  // frame with an arrow – the way the robot faces, towards the audience – on each start square
+  const q = vec2(p.x, p.y.sub(GRID.mid)), d = toLine(q, SQUARE, SQUARE / 2);
+  const inside = step(abs(q.x), GRID.edge).mul(step(abs(q.y), GRID.edge));
+  const lines = max(ink(d.x, 0.07), ink(d.y, 0.07)).mul(inside).max(ink(max(abs(q.x), abs(q.y)).sub(GRID.edge), 0.12));
+  const frames = LAYOUT.marks.map(mark => {
+    const s = p.sub(vec2(mark.pos[0], mark.pos[2]));
+    return max(ink(max(abs(s.x), abs(s.y)).sub(0.8), 0.08), ink(abs(s.y.negate().add(0.3).sub(abs(s.x).mul(0.9))), 0.1).mul(step(abs(s.x), 0.5)));
   }).reduce((a, b) => max(a, b));
+  const tape = max(lines.mul(0.8), frames);
   const m = new MeshStandardNodeMaterial();
   m.colorNode = mix(wood.mul(float(1).sub(max(seams, ends).mul(0.75))), color(GOLD).mul(0.8), tape);
   m.roughnessNode = mix(float(0.42), float(0.26), grain).add(max(seams, ends).mul(0.3)).add(tape.mul(0.2));
   m.metalnessNode = tape.mul(0.6);
+  m.emissiveNode = /** @type {any} */ (color(GOLD)).mul(tape.mul(0.35));          // the tape glows a little, so the grid reads in the dim house
   return m;
 }
 
@@ -249,6 +281,16 @@ function stageFront(bulb) {
   return g;
 }
 
+/** The low rim round the grid (the one the robots' physics has, rimBoxes): bronze, with a gold line along its top. */
+function gridRim() {
+  const g = new Group(), bronze = metal('bronze'), gold = metal('gold');
+  for (const [[w, h, d], [x, y, z]] of rimBoxes()) {
+    g.add(at(roundBox(w, h, d, bronze, 0.12, 1), x, y, z));
+    g.add(at(roundBox(w > d ? w : 0.14, 0.08, w > d ? 0.14 : d, gold, 0.03, 1), x, y + h / 2, z));
+  }
+  return g;
+}
+
 /** Two rows of red velvet seats in the stalls, seen from behind (the audience's own seats). */
 function seats(plush) {
   const g = new Group(), frame = metal('bronze');
@@ -302,7 +344,7 @@ function beamMaterial(level, time) {
  * outside them): GPU sprites, each drifting slowly on its own loop. cones = [{ apex, axis, level }] as uniforms.
  */
 function beamDust(cones, time) {
-  const base = range(new Vector3(-12, STAGE.h, -6), new Vector3(12, STAGE.h + 16, 14));
+  const base = range(new Vector3(-12, STAGE.h, -15), new Vector3(12, STAGE.h + 16, 4));
   const phase = range(new Vector3(0, 0, 0), new Vector3(6.28, 6.28, 6.28)), speed = range(0.05, 0.16);
   const t = time.mul(speed);
   const pos = base.add(vec3(sin(t.add(phase.x)).mul(0.7), sin(t.mul(0.7).add(phase.y)).mul(0.5), sin(t.mul(1.1).add(phase.z)).mul(0.7)));
@@ -364,21 +406,21 @@ export async function createTheatre(renderer) {
   stageTop.receiveShadow = true;
   const bulb = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.3 });
   bulb.emissiveNode = color(WARM).mul(footlight.mul(6).add(0.2));
-  scene.add(stageTop, merged(stageFront(bulb)), merged(proscenium(wall)), crestStar());
+  scene.add(stageTop, merged(gridRim()), merged(stageFront(bulb)), merged(proscenium(wall)), crestStar());
 
   // behind the curtains: the painted sky, black drapes framing it (legs at the sides, borders across the top)
   const backdrop = new Mesh(new PlaneGeometry(2 * STAGE.half, 18), backdropMaterial(time));
   backdrop.position.set(0, STAGE.h + 9, STAGE.back + 1.2);
   const black = velvet(0x0c0a10, footlight), red = velvet(RED, footlight);
   const masking = new Group();
-  for (const zz of [-4, -9]) {
+  for (const zz of [-8, -15]) {
     for (const s of [-1, 1]) {
       const leg = drape(black, 24, 2);
       leg.set({ lead: s * (OPENING.half - 2.6), side: s * (STAGE.half - 0.4), bottom: STAGE.h, height: 15, deep: 0.35, folds: 4, z: zz });
       masking.add(leg.mesh);
     }
     const border = drape(black, 80, 3);
-    border.set({ lead: -STAGE.half, side: STAGE.half, bottom: OPENING.top - 3 - (zz === -9 ? 0.6 : 0), height: 5, deep: 0.3, folds: 14, z: zz });
+    border.set({ lead: -STAGE.half, side: STAGE.half, bottom: OPENING.top - 3 - (zz === -15 ? 0.6 : 0), height: 5, deep: 0.3, folds: 14, z: zz });
     masking.add(border.mesh);
   }
   scene.add(backdrop, masking);
@@ -486,11 +528,11 @@ export async function createTheatre(renderer) {
     // the camera: from the stalls, a little above the stage, looking at it; it may swing a little left and right, but
     // never onto the stage or out of the house. wide: where a show begins – far back, the whole proscenium in view.
     view: {
-      target: new Vector3(0, STAGE.h + 2.4, -0.5), eye: new Vector3(0, 10.5, 21), arc: 0.55, lowest: 1.42, far: 40,
+      target: new Vector3(0, STAGE.h + 1.2, GRID.mid + 1), eye: new Vector3(0, 17, 25), arc: 0.55, lowest: 1.42, far: 46,
       bounds: { min: new Vector3(-HOUSE.half + 2, 1, STAGE.back + 2), max: new Vector3(HOUSE.half - 2, HOUSE.height - 2, HOUSE.back - 2) },
       phone: { far: 46 },
     },
-    wide: { eye: new Vector3(0, 10.5, 38), target: new Vector3(0, STAGE.h + 7, 0) },
+    wide: { eye: new Vector3(0, 12, 40), target: new Vector3(0, STAGE.h + 6, -3) },
     /** Every frame: the stars twinkle and the haze drifts (both stand still with calm motion). */
     update(_t, dt, calm) { if (!calm) time.value += dt; },
   };

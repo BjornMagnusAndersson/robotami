@@ -15,6 +15,9 @@ import { DANCES } from '../../src/logic/dances.js';
 import { LAYOUT } from '../../src/scenes/theatre.js';
 import { NOTES } from '../../src/core/sound.js';
 import { GEMS } from '../../src/gfx/paint.js';
+import { LAYOUT as LAB } from '../../src/scenes/lab.js';
+import { SQUARE } from '../../src/logic/run.js';
+import { starterRig } from './rig.mjs';
 
 const spare = EXAMPLES.hannes();
 const row = [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'left', amount: 'quarter' }, { b: 'forward', squares: 1 }, { b: 'turn', dir: 'left', amount: 'quarter' }];
@@ -70,26 +73,28 @@ test('the show\'s clock: every part in order, playing until the programs are don
 /**
  * A whole show in headless physics with this cast: two robots on the stage's marks. Returns what happened: the parts'
  * first steps, the most each robot leaned (lowest "up"), how far each went from its mark, the nod (the most each
- * dipped its nose), where each ended, notes and lights, error codes.
+ * dipped its nose), where each ended and where each stood when the bow began (the curtains close soon after), notes and
+ * lights, error codes, and the guard's calls: [robot, reason, the part it was in].
  */
 async function playShow(cast, rounds = 1) {
   const w = await createWorld();
   w.addStatics(LAYOUT.statics);
-  const notes = [], lights = [], reports = [];
+  const notes = [], lights = [], reports = [], guards = [];
   const stage = createShowStage({
-    w, STEP, statics: LAYOUT.statics, marks: LAYOUT.marks,
+    w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
     players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks, beat: p.beat })),
     hooks: {
       lights: (i, c) => Object.hasOwn(GEMS, c) && lights.push([i, c]) > 0,
       beep: (i, n) => Object.hasOwn(NOTES, n) && notes.push([i, n, stage.clock.tick]) > 0,
       say: () => true,
+      guard: (i, reason) => guards.push([i, reason, stage.clock.part]),
     },
     report: (code, detail) => reports.push(`${code} ${detail}`),
   });
   const out = [];
   for (let round = 0; round < rounds; round++) {
     if (round) stage.restart();
-    const parts = {}, up = [1, 1], far = [0, 0], nose = [0, 0], start = [];
+    const parts = {}, up = [1, 1], far = [0, 0], nose = [0, 0], start = [], bow = [];
     let wild = false;
     for (let n = 0; n < 60 / STEP && stage.clock.part !== 'over'; n++) {
       if (stage.clock.began) parts[stage.clock.part] = stage.clock.tick;
@@ -98,6 +103,7 @@ async function playShow(cast, rounds = 1) {
         const r = p.bot.main.rotation(), at = { x: 0, z: 0 };
         p.bot.standing(at);
         if (stage.clock.part === 'opening' && !start[i]) start[i] = at;
+        if (stage.clock.part === 'bowing' && !bow[i]) bow[i] = at;
         up[i] = Math.min(up[i], 1 - 2 * (r.x * r.x + r.z * r.z));
         if (start[i]) far[i] = Math.max(far[i], Math.hypot(at.x - start[i].x, at.z - start[i].z));
         const pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (r.w * r.x - r.y * r.z)))) * 180 / Math.PI;   // nose down > 0
@@ -107,10 +113,10 @@ async function playShow(cast, rounds = 1) {
     }
     for (let n = 0; n < 1 / STEP; n++) stage.step();                 // (over: they come to rest)
     const end = stage.players.map(p => { const at = { x: 0, z: 0 }; p.bot.standing(at); return at; });
-    out.push({ parts, up, far, nose, start, end, wild, tick: stage.clock.tick });
+    out.push({ parts, up, far, nose, start, bow, end, wild, tick: stage.clock.tick });
   }
   w.dispose();
-  return { rounds: out, notes, lights, reports };
+  return { rounds: out, notes, lights, reports, guards };
 }
 
 test('a show: his starter and Hannes\'s robot dance as a mirrored pair, bow and end back on their marks – twice the same', async () => {
@@ -137,14 +143,65 @@ test('a show: his starter and Hannes\'s robot dance as a mirrored pair, bow and 
   assert.deepEqual(b.rounds[0], a.rounds[0], 'the same show plays out exactly the same');
 });
 
-test('a show with his own row: it drives off its mark and the dance goes on beside it; a long drive stops at the footlights', async () => {
-  const dash = [{ b: 'forward', squares: 8 }];
-  const cast = castOf({ pad: starterRobot(), robots: [{ ...starterRobot(), id: 'b' }], rows: { b: dash }, spare, canPlay: canBuild });
-  const { rounds: [r], reports } = await playShow(cast);
-  console.log(`  dash: ${(r.tick * STEP).toFixed(1)} s, it went ${r.far[1].toFixed(2)} units and stopped at z ${r.end[1].z.toFixed(2)}`);
+/** A cast whose second robot plays this row (the first dances). */
+const withRow = blocks => castOf({ pad: starterRobot(), robots: [{ ...starterRobot(), id: 'b' }], rows: { b: blocks }, spare, canPlay: canBuild });
+/** How far robot i is from its mark, in units. */
+const fromMark = (r, i, where) => Math.hypot(where[i].x - r.start[i].x, where[i].z - r.start[i].z);
+
+test('a row that drives off the front: it stops at the rim, is carried back to its mark before the bow, Hannes is told once', async () => {
+  const { rounds: [r], reports, guards } = await playShow(withRow([{ b: 'forward', squares: 5 }, { b: 'forward', squares: 5 }]));
+  console.log(`  dash: ${(r.tick * STEP).toFixed(1)} s, it went ${r.far[1].toFixed(2)} units, bow at ${fromMark(r, 1, r.bow).toFixed(2)} from its mark`);
   assert.ok(!r.wild);
-  assert.ok(r.far[1] > 5, 'it drove forward');
-  assert.ok(r.end[1].z < LAYOUT.stage.front, 'it is still on the stage: the footlights\' trough stopped it');
-  assert.ok(r.up[1] > 0.6, 'it stays on its wheels');
+  assert.ok(r.far[1] > 8, 'it drove forward across the grid first');
+  assert.deepEqual(guards, [[1, 'wall', 'playing']], 'the guard brought it back once, at the wall, and said so once');
+  assert.ok(fromMark(r, 1, r.bow) < 0.6, 'it stands on its mark when the bow begins (before the curtains close)');
+  assert.ok(fromMark(r, 1, r.end) < 0.6 && r.up[1] > -0.5, 'and ends there');
   assert.deepEqual(reports, []);
+});
+
+test('a row that drives into a corner: the guard says corner and the robot is back on its mark, upright, at the bow', async () => {
+  const row = [{ b: 'forward', squares: 5 }, { b: 'forward', squares: 1 }, { b: 'turn', dir: 'left', amount: 'quarter' }, { b: 'forward', squares: 5 }];
+  const { rounds: [r], guards } = await playShow(withRow(row));
+  assert.deepEqual(guards, [[1, 'corner', 'playing']]);
+  assert.ok(fromMark(r, 1, r.bow) < 0.6, `it is on its mark when the bow begins (${fromMark(r, 1, r.bow).toFixed(2)})`);
+  assert.ok(r.nose[1] > 4, 'and it still bows');
+});
+
+test('a row that stays on the grid is never guarded', async () => {
+  const { guards } = await playShow(withRow([{ b: 'forward', squares: 2 }, { b: 'turn', dir: 'right', amount: 'quarter' }, { b: 'forward', squares: 1 }]));
+  assert.deepEqual(guards, []);
+});
+
+test('a lab row plays the same on the stage: ⬆⬆↻⬆ ends on the same square (the lab, turned half way round)', async () => {
+  const row = [{ b: 'forward', squares: 2 }, { b: 'turn', dir: 'right', amount: 'quarter' }, { b: 'forward', squares: 1 }];
+  const lab = await starterRig({ statics: LAB.statics, pos: LAB.spawn.pos, yaw: LAB.spawn.yaw });
+  const from = lab.pose();
+  lab.run(row);
+  const to = lab.pose(), across = (to.x - from.x) / SQUARE, along = (to.z - from.z) / SQUARE;
+  const { rounds: [r], guards } = await playShow(withRow(row));
+  const x = (r.bow[1].x - r.start[1].x) / SQUARE, z = (r.bow[1].z - r.start[1].z) / SQUARE;
+  console.log(`  lab: ${across.toFixed(2)} across, ${along.toFixed(2)} along; stage: ${x.toFixed(2)}, ${z.toFixed(2)} (turned half way round)`);
+  assert.ok(Math.abs(across + x) < 0.25 && Math.abs(along + z) < 0.25, 'one ⬆ is one square on the stage as in the lab');
+  assert.deepEqual(guards, []);
+});
+
+test('a robot thrown off the stage is brought back to its mark and Hannes says why, once', async () => {
+  const w = await createWorld();
+  w.addStatics(LAYOUT.statics);
+  const guards = [];
+  const cast = withRow([{ b: 'wait', beats: 20 }]);
+  const stage = createShowStage({
+    w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
+    players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks, beat: p.beat })),
+    hooks: { lights: () => true, beep: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
+    report: () => {},
+  });
+  const [, b] = stage.players, at = { x: 0, z: 0 }, toss = { x: 30, y: 6, z: -4 };
+  while (stage.clock.part !== 'playing') stage.step();
+  for (let n = 0; n < 5; n++) { b.bot.carry(toss, b.bot.main.rotation(), STEP); stage.step(); }   // (somebody throws it off the stage)
+  while (stage.clock.part === 'playing') stage.step();
+  b.bot.standing(at);
+  assert.deepEqual(guards, [[1, 'off']]);
+  assert.ok(Math.hypot(at.x - b.mark.pos[0], at.z - b.mark.pos[2]) < 0.6, 'it is back on its mark when the bow begins');
+  w.dispose();
 });

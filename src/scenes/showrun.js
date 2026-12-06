@@ -41,16 +41,17 @@ const FADE = 1.2;                       // how quickly the house lights and foot
 const SWING = 1.1;                      // how far the curtains' lower part lags behind while they move (units)
 const WING = 17;                        // where a follow spot starts its swing: this far out at the side (units)
 const CLAPS = [0.8, 1, 0.6];             // the applause as the robots bow: one burst of claps a second, this loud
-const HALF = 8.5;                       // the camera shows at least this far either side of the stage's middle (both robots, some stage)
+const SAYS = { corner: 'theatreCorner', wall: 'theatreWall', off: 'theatreOff', tipped: 'theatreTipped', stuck: 'theatreStuck' };   // what Hannes says when the guard brings a robot back, by reason
+const HALF = 10.5;                      // the camera shows at least this far either side of the stage's middle (both robots, some stage)
 
 /**
  * Start a visit to the built theatre with this cast (castOf, src/logic/show.js). physics = the physics module
- * (src/sim/world.js), camera, orbit = the theatre's camera control, calm() = true for calm motion, onBack() = back to
+ * (src/sim/world.js), camera, orbit = the theatre's camera control, hannes (says why the guard brought a robot back), calm() = true for calm motion, onBack() = back to
  * the lab. Returns { enter(), leave(), frame(dt), still, busy, later(), dispose() }.
  * @param {{ theatre: any, physics: any, cast: { robot: SavedRobot, blocks: Block[], beat: number, dance: boolean }[], camera: any, orbit: Orbit,
- *   calm: () => boolean, onBack: () => void }} what
+ *   hannes: { say(level: string, key: string, options?: any): void }, calm: () => boolean, onBack: () => void }} what
  */
-export async function createShowRun({ theatre, physics, cast, camera, orbit, calm, onBack }) {
+export async function createShowRun({ theatre, physics, cast, camera, orbit, hannes, calm, onBack }) {
   const w = await physics.createWorld();
   w.addStatics(theatre.statics);
   const built = cast.map(p => buildRobot(p.robot, RA.report));
@@ -63,7 +64,7 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, cal
   /** @type {ReturnType<typeof danceMusic>} */
   let song = null;                                   // the dance's song while a dancer plays (null: music is off, or no dancer)
   const stage = createShowStage({
-    w, STEP: physics.STEP, statics: theatre.statics, marks: theatre.marks, report: RA.report,
+    w, STEP: physics.STEP, grid: theatre.grid, statics: theatre.statics, marks: theatre.marks, report: RA.report,
     players: cast.map((p, i) => ({ built: built[i], blocks: p.blocks, beat: p.beat })),
     hooks: {
       lights: (i, color) => lights[i].set(color),
@@ -77,6 +78,8 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, cal
       },
       /** A say block: a chirp (speech bubbles on the stage come later). */
       say() { play('chime', 0.6); return true; },
+      /** The guard brought a robot back to its mark: Hannes says why, so the moment is a lesson, not a failure. */
+      guard: (_i, reason) => hannes.say('info', SAYS[reason], { icon: 'robot' }),
     },
   });
   const loop = createLoop({ step, hz: 1 / physics.STEP });

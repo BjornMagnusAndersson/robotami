@@ -12,6 +12,10 @@
      bowing    whatever still runs stops; each robot tips its nose
                down (a nod: gravity and its wheels bring it back up)
                and plays the bow (lights amber, the arm down and up)
+   The guard: the stage is the lab's grid with a rim round it (src/scenes/theatre.js). A robot that has left the stage,
+   tipped over, or sits stuck (a drive block runs but it goes nowhere for 2 seconds: in a corner, against the rim or the
+   other robot) is lifted and carried gently back to its mark, its program ended, before the curtains close – and the
+   theatre is told why (hooks.guard), once a show: Hannes says it. The curtains never close on a robot.
    No pictures here: the theatre (src/scenes/showrun.js) draws the
    robots, and gets their notes, lights and speech through `hooks`.
    It also runs in Node (tools/test/show.test.mjs).
@@ -22,7 +26,14 @@ import { createLimbs } from './limbs.js';
 import { createPower } from './power.js';
 import { createRunner } from '../logic/run.js';
 import { createShowClock, BOW } from '../logic/show.js';
+import { smooth } from '../core/ease.js';
+import { Quaternion, Vector3 } from 'three/webgpu';
 
+// The guard: steps with no progress before a drive block counts as stuck, the distance (units) that counts as progress, steps
+// leaning over before it counts as tipped, how upright (1 = straight) is tipped, the carry's lift (units) and length (steps),
+// and how near a rim side (units from the grid's edge, measured to the robot's middle: it is wider than long on the
+// sides, and its nose reaches far ahead) counts as at the wall.
+const GUARD = { still: 120, away: 0.5, tipped: 60, up: 0.3, lift: 5, carry: 90, side: { x: 2.6, z: 3.4 } };
 const NOD = 5.5;                         // how fast a robot tips its nose down to bow (radians per second, for one step)
 
 /**
@@ -30,13 +41,15 @@ const NOD = 5.5;                         // how fast a robot tips its nose down 
  * step, players = [{ built (src/parts/build.js), blocks, beat }], marks = where each stands ({ pos, yaw, area }, as a
  * place's spawn), statics = the stage's fixed shapes (to find a clear spot), hooks = what the theatre does when a robot
  * acts (each gets the player's number i): lights(i, color) → true for a colour it knows, beep(i, note) → true for a note
- * it knows, say(i, line) → true for a line it knows, power(i, gains) its lights' power; report(code, detail) logs.
+ * it knows, say(i, line) → true for a line it knows, power(i, gains) its lights' power, guard(i, reason) = a robot was
+ * brought back to its mark ('corner', 'wall', 'stuck', 'off' or 'tipped'; once a show); report(code, detail) logs.
+ * grid = the lab's grid on the stage ({ mid: its middle's z, edge: half its size, out: how far the rim's outer face lies beyond it, at most }).
  * Returns { clock, players: [{ bot, built, runner }], step(), restart(), still }.
- * @param {{ w: any, STEP: number, players: { built: Built, blocks: Block[], beat: number }[], marks: { pos: number[], yaw: number, area: number }[],
- *   statics: any[], hooks: { lights(i: number, color: string): boolean, beep(i: number, note: string): boolean, say(i: number, line: string): boolean, power?(i: number, gains: any): void },
+ * @param {{ w: any, STEP: number, grid: { mid: number, edge: number, out: number }, players: { built: Built, blocks: Block[], beat: number }[], marks: { pos: number[], yaw: number, area: number }[],
+ *   statics: any[], hooks: { lights(i: number, color: string): boolean, beep(i: number, note: string): boolean, say(i: number, line: string): boolean, power?(i: number, gains: any): void, guard?(i: number, reason: string): void },
  *   report: (code: string, detail?: string) => void }} what
  */
-export function createShowStage({ w, STEP, players, marks, statics, hooks, report }) {
+export function createShowStage({ w, STEP, grid, players, marks, statics, hooks, report }) {
   const clock = createShowClock();
   const cast = players.map(({ built, blocks, beat }, i) => {
     const bot = addRobot(w, built, { ...marks[i], team: i });
@@ -63,8 +76,16 @@ export function createShowStage({ w, STEP, players, marks, statics, hooks, repor
       /** A pen block: there is no ink on the stage – the pen arm stays as it is and the program goes on. */
       pen: () => true,
     }, report);
-    return { bot, built, limbs, power, runner, regain, home, blocks, beat, mark: marks[i] };
+    return { bot, built, limbs, power, runner, regain, home, blocks, beat, mark: marks[i], rest: poseOf(bot), carry: null, leaning: 0, still: null };
   });
+  const at = { x: 0, z: 0 }, pos = new Vector3(), quat = new Quaternion();
+  let told = false;                                  // Hannes was told why a robot was brought back (once a show)
+
+  /** Where the robot's main body is, and how it is turned, now (a pose: pos and quat). */
+  function poseOf(bot) {
+    const t = bot.main.translation(), r = bot.main.rotation();
+    return { pos: new Vector3(t.x, t.y, t.z), quat: new Quaternion(r.x, r.y, r.z, r.w) };
+  }
 
   /** Every robot back on its mark, standing still, its arm up and its power full. */
   function homeAll() {
@@ -74,7 +95,47 @@ export function createShowStage({ w, STEP, players, marks, statics, hooks, repor
       p.limbs.reset();
       p.power.reset();
       p.regain();
+      p.rest = poseOf(p.bot);
+      p.carry = p.still = null;
+      p.leaning = 0;
     }
+    told = false;
+  }
+
+  /** What is wrong with robot p now: 'off' the stage, 'tipped' over, stuck ('corner', 'wall' or 'stuck'), or '' when all is well. */
+  function trouble(p) {
+    const m = p.bot.main.translation(), r = p.bot.main.rotation(), reach = grid.edge + grid.out + 1;
+    p.bot.standing(at);
+    if (m.y < p.rest.pos.y - 2 || Math.abs(at.x) > reach || Math.abs(at.z - grid.mid) > reach) return 'off';
+    p.leaning = 1 - 2 * (r.x * r.x + r.z * r.z) < GUARD.up ? p.leaning + 1 : 0;
+    if (p.leaning > GUARD.tipped) return 'tipped';
+    const block = p.runner.block, driving = block?.b === 'forward' || block?.b === 'back';
+    if (!driving) { p.still = null; return ''; }
+    if (p.still?.block !== block || Math.hypot(at.x - p.still.x, at.z - p.still.z) > GUARD.away) p.still = { block, x: at.x, z: at.z, steps: 0 };
+    else if (++p.still.steps > GUARD.still) {
+      const sides = (grid.edge - Math.abs(at.x) < GUARD.side.x ? 1 : 0) + (grid.edge - Math.abs(at.z - grid.mid) < GUARD.side.z ? 1 : 0);
+      return ['stuck', 'wall', 'corner'][sides];
+    }
+    return '';
+  }
+
+  /** Robot i is brought back to its mark: its program ends, it is lifted (carry() moves it on from here), and the theatre is told why. */
+  function bringBack(i, reason) {
+    const p = cast[i];
+    p.runner.stop();
+    p.carry = { n: 0, from: poseOf(p.bot) };
+    p.leaning = 0;
+    p.still = null;
+    if (!told) { told = true; hooks.guard?.(i, reason); }
+  }
+
+  /** One step of the carry: the robot lifts, glides over its mark and comes down on it, upright and facing the audience. */
+  function carried(p) {
+    const k = smooth(++p.carry.n / GUARD.carry);
+    pos.lerpVectors(p.carry.from.pos, p.rest.pos, k);
+    pos.y += GUARD.lift * Math.sin(Math.PI * k);
+    p.bot.carry(pos, quat.copy(p.carry.from.quat).slerp(p.rest.quat, k), STEP);
+    if (p.carry.n >= GUARD.carry) p.carry = null;
   }
 
   /** A part of the show begins: what the robots do at its start (see the top of this file). */
@@ -92,10 +153,15 @@ export function createShowStage({ w, STEP, players, marks, statics, hooks, repor
   /** One physics step: the part of the show that begins now, the programs → motors, the power, the world, the clock. */
   function step() {
     if (clock.began) begin(clock.part);
-    for (const p of cast) {
+    cast.forEach((p, i) => {
+      if (clock.part === 'playing' && !p.carry) {
+        const wrong = trouble(p);
+        if (wrong) bringBack(i, wrong);
+      }
+      if (p.carry) carried(p);
       p.runner.step();
       if (p.power.step(p.bot.work)) p.regain();
-    }
+    });
     w.step();
     for (const p of cast) {
       p.bot.remember();
@@ -105,7 +171,7 @@ export function createShowStage({ w, STEP, players, marks, statics, hooks, repor
         p.bot.reset(p.home, p.mark.yaw);
       }
     }
-    clock.step(cast.every(p => !p.runner.running));
+    clock.step(cast.every(p => !p.runner.running && !p.carry && !p.leaning));
   }
 
   return /** @satisfies {Sealed} */ ({

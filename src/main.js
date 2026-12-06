@@ -454,7 +454,7 @@ async function boot() {
         ...theatre, look: LOOK.theatre, orbit, physics, drive: null, fresh: true, later: () => theatre.hidden,
         /** A show with two of his robots (or his and Hannes's) and their programs as they are now (src/logic/show.js castOf). */
         start: () => createShowRun({
-          theatre, physics, camera, orbit, calm, onBack: () => go('lab'),
+          theatre, physics, camera, orbit, hannes, calm, onBack: () => go('lab'),
           cast: castOf({ pad: bench.robot, robots: game.state.robots, rows: game.state.lab.programs, spare: EXAMPLES.hannes(), canPlay: canBuild }),
         }),
       };
