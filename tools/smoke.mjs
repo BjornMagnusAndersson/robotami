@@ -363,6 +363,19 @@ async function hold(page, key, ms) {
   await page.waitForTimeout(1200);
 }
 
+/**
+ * Hold a drive button until the squares meter reads `n` – a child lets go at a mark he sees, whatever the speed of his
+ * iPad, not after so many seconds – then wait for the robot to stop (it gives up after 15 s and lets go anyway).
+ */
+async function holdTo(page, key, n) {
+  const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  for (let waited = 0; waited < 15000 && await squares(page) < n; waited += 50) await page.waitForTimeout(50);
+  await page.mouse.up();
+  await page.waitForTimeout(1200);
+}
+
 const chrome = await openChrome();
 try {
   const { browser, url } = chrome;
@@ -2331,7 +2344,7 @@ try {
   await leads(final.steps.top);
   await hold(page, 'tilt', 9000);
   ok(await page.locator('#measure .m-tilt.tipped').count() === 1 && await leads(final.steps.tipped), `as it is the tower car tips: "${final.steps.tipped}"`);
-  await page.locator('body[data-mode="build"]').waitFor({ timeout: 15000 }).catch(() => {});
+  await settled(page, 'shop').catch(() => {});                   // (the build screen opens behind the wipe, while the place is still the hall: wait until the workshop is really there)
   ok(await page.locator('body[data-place="shop"][data-mode="build"]').count() === 1 && await leads(final.steps.fix), 'then the workshop opens again by itself: fix it some more');
   /** Tap the 3D view over the robot, point by point (only where nothing covers it), until the round menu is open on part n. */
   const menuOn = async n => {
@@ -2398,19 +2411,33 @@ try {
   await page.click('#lessonGuess [data-choice="earth"]');
   ok(await leads(braking.steps.slide) && !await asleep('#drive [data-hold="up"]') && await asleep('#gravity'),
     `the robot at the start of the straight, the arrows awake (the planets asleep), and Hannes leads: "${braking.steps.slide}"`);
-  await hold(page, 'up', 700);
+  await holdTo(page, 'up', 2);                                 // (4 units on: far before the line, which is 14 units from the start)
   ok(await leads(braking.steps.line), `let go far before the line: Hannes says "${braking.steps.line}"`);
   await page.click('#reset');
-  await hold(page, 'up', 1300);
-  const earthTape = await page.locator('#measure .m-tape:not([hidden]) b').waitFor({ timeout: 8000 }).then(() => page.locator('#measure .m-tape b').textContent(), () => null);
+  await holdTo(page, 'up', 7);                                 // (the line is 14 units – 7 squares – from the start: full speed, let go there)
+  /**
+   * The tape's count once it has unrolled: the chip shows with 1 and counts up a square every third of a second, so it is
+   * read when it has held the same number for a second (null when no tape shows within 8 s).
+   */
+  const tapeCount = async () => {
+    if (!await page.locator('#measure .m-tape:not([hidden]) b').waitFor({ state: 'attached', timeout: 8000 }).then(() => true, () => false)) return null;
+    let count = '', since = Date.now();
+    for (let waited = 0; waited < 10000 && Date.now() - since < 1000; waited += 100) {
+      await page.waitForTimeout(100);
+      const now = await page.locator('#measure .m-tape b').textContent();
+      if (now !== count) { count = now; since = Date.now(); }
+    }
+    return count;
+  };
+  const earthTape = await tapeCount();
   ok(earthTape === '2' && await leads(T.lessons.steps.again), `start again, full speed and let go at the line: the tape from where he let go counts ${earthTape} squares on Earth`);
   await page.click('#reset');
   ok(await leads(T.lessons.steps.mars), 'start again: Hannes points at Mars');
   await page.click('#gravity [data-planet=mars]');
   ok(await leads(braking.steps.slide2), `on Mars: "${braking.steps.slide2}"`);
-  await hold(page, 'up', 1300);
+  await holdTo(page, 'up', 7);                                 // (the line is 14 units – 7 squares – from the start: full speed, let go there)
   const brakeDone = await doneCard();
-  const marsTape = Number(await page.locator('#measure .m-tape b').textContent());
+  const marsTape = Number(await tapeCount());
   const slid = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c7-brake')))?.pages?.find(p => p.l === 'c7-brake');
   ok(marsTape >= 4 && !!slid && slid.g === 'earth' && slid.r === 'mars' && brakeDone.every(Boolean) && await page.locator('#lessonWhy .w-brake').isVisible(),
     `on Mars it slides ${marsTape} squares: the notebook keeps his guess (Earth) beside what happened (Mars), and the card opens – the Moon's robot slides into the wall`);
@@ -2903,7 +2930,9 @@ try {
     const found = async () => { await page.waitForTimeout(500); return page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.egg.found ?? [], KEY); };
     /**
      * Turn the camera in small steps (a drag high on the screen, clear of the robot's plug rings) until the button over
-     * 3D letter `id` shows, still, and nothing lies over its middle; true when it did.
+     * 3D letter `id` shows, still, and nothing lies over its middle; true when it did. After each drag the camera glides
+     * on for a second or more, so the button is watched until it
+     * holds still – or stays away for good – before the next drag turns the view further.
      */
     const lookFor = async (id, step, steps) => {
       const { width, height } = page.viewportSize();
@@ -2913,19 +2942,26 @@ try {
         return !el.hidden && el.dataset.letter === want && document.elementFromPoint(x, y) === el ? [x, y] : null;
       }, id);
       for (let i = 0; i <= steps; i++) {
-        await page.waitForTimeout(700);                     // (the camera glides on a little after a drag)
-        const at = await where();
-        await page.waitForTimeout(300);
-        const still = await where();
-        if (at && still && Math.hypot(at[0] - still[0], at[1] - still[1]) < 6) return true;
+        let before = null, away = 0;
+        for (let look = 0; look < 16 && away < 6; look++) {      // (up to 4 s of the glide; 1½ s with nothing there: turn on)
+          await page.waitForTimeout(250);
+          const at = await where();
+          if (at && before && Math.hypot(at[0] - before[0], at[1] - before[1]) < 6) return true;
+          away = at ? 0 : away + 1;
+          before = at;
+        }
         await page.mouse.move(width * 0.62, height * 0.2); await page.mouse.down();
         await page.mouse.move(width * 0.62 + step, height * 0.2, { steps: 12 }); await page.mouse.up();
       }
       return false;
     };
-    /** Tap what `selector` finds (a letter) and wait until letter `id` is saved; true when it was. */
+    /**
+     * Tap what `selector` finds (a letter) and wait until letter `id` is saved; true when it was (false, not a crash, when the
+     * letter isn't there to tap). Forced: the camera may still glide a hair, and a finger doesn't wait for a button to hold
+     * still – the tap lands where the button is, and a letter something covers is not saved.
+     */
     const tapLetter = async (selector, id) => {
-      await page.click(selector);
+      if (!await page.click(selector, { force: true, timeout: 5000 }).then(() => true, () => false)) return false;
       return page.waitForFunction(([k, want]) => JSON.parse(localStorage.getItem(k) ?? 'null')?.egg.found.includes(want), [KEY, id], { timeout: 5000 }).then(() => true, () => false);
     };
     /** The letters the holder shows lit. */
@@ -2982,34 +3018,37 @@ try {
     const cardProblems = (await layoutProblems(page)).filter(p => !p.startsWith('#hannesOrb overlaps #hannesName'));
     ok(cardProblems.length === 0, `the card is whole on the iPad's screen, its buttons full size, the place's buttons stepped aside (${cardProblems.slice(0, 3)})`);
     await page.waitForTimeout(1500);                       // (its buttons fade in after the words)
-    await page.click('#eggCard [data-paint]');
-    await settled(page, 'shop');
-    await page.waitForTimeout(800);
-    const swatch = page.locator(`#paint [data-slot="main"][data-key="${EGG_PAINT}"]`);
-    ok(await page.locator('#paint').isVisible() && await swatch.count() === 1 && await swatch.evaluate(el => el.classList.contains('new') && !!el.querySelector('.p-mark')),
-      '"Mála" goes to the workshop and opens the paint screen on the new paint, with its star');
-    await swatch.click();
-    const golden = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0] ?? null, KEY), r => r.parts.every(p => p.paint.main === EGG_PAINT));
-    ok(golden?.parts.every(p => p.paint.main === EGG_PAINT), 'the new paint paints the robot');
-    await page.click('#paintOpen');
+    // (the rest needs the card to have opened: a letter that was not found fails its own check above and stops the run here, with a failed check, not a crash)
+    try {
+      await page.click('#eggCard [data-paint]');
+      await settled(page, 'shop');
+      await page.waitForTimeout(800);
+      const swatch = page.locator(`#paint [data-slot="main"][data-key="${EGG_PAINT}"]`);
+      ok(await page.locator('#paint').isVisible() && await swatch.count() === 1 && await swatch.evaluate(el => el.classList.contains('new') && !!el.querySelector('.p-mark')),
+        '"Mála" goes to the workshop and opens the paint screen on the new paint, with its star');
+      await swatch.click();
+      const golden = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0] ?? null, KEY), r => r.parts.every(p => p.paint.main === EGG_PAINT));
+      ok(golden?.parts.every(p => p.paint.main === EGG_PAINT), 'the new paint paints the robot');
+      await page.click('#paintOpen');
 
-    await page.reload();
-    await waitReady(page);
-    await start(page);
-    await page.waitForTimeout(1500);
-    ok(await lit() === LETTERS.map(l => l.id).join('') && await page.locator('#eggHolder.full').isVisible(), 'after a reload the full holder is still there');
-    await page.click('#eggHolder');
-    ok(await page.locator('#eggCard').isVisible(), 'a tap on the full holder plays the name again');
-    await page.waitForTimeout(2500);
-    await page.click('#eggCard [data-thanks]');
-    ok(await page.locator('#eggCard').isHidden(), '"Takk!" closes the card');
-    await page.click('#courseOpen');
-    await page.click('#course [data-lesson="s1-part"]');
-    await page.click('#lessonGo');
-    await page.waitForTimeout(1500);
-    ok(await page.locator('#eggHolder').evaluate(el => el.classList.contains('asleep')), 'in a lesson the holder sleeps');
-    await page.click('#lessonBar [data-act="stop"]').catch(() => {});
-    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the letter hunt: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+      await page.reload();
+      await waitReady(page);
+      await start(page);
+      await page.waitForTimeout(1500);
+      ok(await lit() === LETTERS.map(l => l.id).join('') && await page.locator('#eggHolder.full').isVisible(), 'after a reload the full holder is still there');
+      await page.click('#eggHolder');
+      ok(await page.locator('#eggCard').isVisible(), 'a tap on the full holder plays the name again');
+      await page.waitForTimeout(2500);
+      await page.click('#eggCard [data-thanks]');
+      ok(await page.locator('#eggCard').isHidden(), '"Takk!" closes the card');
+      await page.click('#courseOpen');
+      await page.click('#course [data-lesson="s1-part"]');
+      await page.click('#lessonGo');
+      await page.waitForTimeout(1500);
+      ok(await page.locator('#eggHolder').evaluate(el => el.classList.contains('asleep')), 'in a lesson the holder sleeps');
+      await page.click('#lessonBar [data-act="stop"]').catch(() => {});
+      ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the letter hunt: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    } catch (e) { ok(false, `the hunt after the last find: ${String(e).split('\n')[0]}`); }
     await page.context().close();
 
     // the holder and the card on phones, upright and sideways: whole on the screen, nothing over another, every button
