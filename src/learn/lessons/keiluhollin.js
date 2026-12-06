@@ -27,16 +27,24 @@
                           and stops before the pins – the ball passes the
                           push on. A try where the robot reaches the pins
                           doesn't count: Hannes says so, he starts again.
-     5 Hratt eða hægt?    Hannes's heavy bowling ball, the same short push
-                          twice: on the snail (the speed switch, Hægt),
-                          then on the hare (Hratt). Which knocked more?
-                          (about 3 pins slow, 7 fast; none counts too – a
-                          slow ball may stop short. The light beach ball
-                          knocks one or two either way: too light to show it)
-     6 Þungt eða létt?    the Lokaverk: the beach ball, then the heavy ball,
-                          pushed the same way. Which knocked more? (about
-                          2, then 7) The heavy ball is his prize: from then
-                          on it waits at the lane's mouth in free play.
+     6 Þungt eða létt?    the beach ball, then the heavy ball, pushed by
+                          Hannes's robot and its one-block program (Áfram
+                          4: the very same push for both – a fair test; he
+                          taps ▶). Which knocked more? (1 or 2, then 4 to
+                          6) The heavy ball
+                          is his prize: from then on it waits at the
+                          lane's mouth in free play.
+     5 Hratt eða hægt?    the chapter's last: Hannes's heavy bowling ball,
+                          a short push by hand twice: on the snail (the
+                          speed switch, Hægt), then on the hare (Hratt).
+                          Which knocked more? (about 2 pins slow, 5 fast;
+                          none counts too – a slow ball may stop short. A
+                          program can't push it: it drives the same speed
+                          on either. A hare push much shorter than the
+                          snail's may knock fewer – or as many: Hannes then
+                          says what happened, never "faster knocks more".
+                          The light beach ball knocks one or two either
+                          way: too light to show it)
    A lesson's visit to the hall starts on the hare (the speed switch:
    a ball pushed on the snail may not reach the pins).
    Left out for now: 7 Sanngjörn prófun (Hannes's unfair test needs a
@@ -62,6 +70,17 @@ const roll = say => ({ say, tally: true, place: 'hall', allow: DRIVE, point: '[d
  * @returns {LessonStep}
  */
 const push = (say, min = 0) => ({ say, tally: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'knocked', kind: 'pin', min, touch: 0, strict: true }, spoilt: 'near' });
+
+/**
+ * A push of the ball by Hannes's program row (Þungt eða létt?): the row opens by itself and he taps ▶ – the very same push
+ * every time. As `push` otherwise.
+ * @param {string} say
+ * @returns {LessonStep}
+ */
+const programmed = say => ({ ...push(say), allow: { buttons: ['programs', 'reset'] }, point: '#programGo', icon: 'play' });
+// the push Hannes's program gives the ball, from his own robot: Áfram 4 – the robot stops short of the pins (Áfram 5
+// reaches them; Áfram 1 or 2 is too gentle: the heavy ball stops short)
+const NUDGE = [{ b: 'forward', squares: 4 }];
 
 /** The speed switch to the snail (slow) or the hare: Hannes points at it. @param {boolean} slow @returns {LessonStep} */
 const pace = slow => ({ say: slow ? 'slow' : 'fast', place: 'hall', allow: { buttons: ['pace'] }, point: `[data-pace=${slow ? 'slow' : 'fast'}]`, icon: slow ? 'slow' : 'fast', done: { check: 'paced', slow } });
@@ -141,20 +160,21 @@ export const KEILUHOLLIN = [
     solve: pushed(0, 0.8),
   },
   {
+    id: 'c1-heavy', chapter: 'keiluhollin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: ['data'], minutes: 6, idea: 'momentum', icon: 'heavyBall',
+    // Hannes's robot runs his push: the same robot, the same program – the numbers above hold whatever robot he built
+    stage: { robot: 'example:hannes', start: 'lane', toys: [BALL] },
+    predict: { choose: ['beach', 'bowling'], result: 'most' },
+    steps: [{ ...programmed('light'), row: NUDGE, guess: true }, { ...AGAIN, say: 'swap' }, { ...programmed('heavy'), toys: [HEAVY] }],
+    prize: 'heavyBall',
+    why: { anim: 'heavy' },
+    solve: [['program'], ['drive', 0, 0, 6], ['reset'], ['program'], ['drive', 0, 0, 6]],   // (▶, then watching the ball roll on into the pins)
+  },
+  {
     id: 'c1-fast', chapter: 'keiluhollin', tracks: ['P', 'M'], kind: 'experiment', band: 1, areas: ['data'], minutes: 6, idea: 'momentum', icon: 'fast',
     stage: { robot: 'his', start: 'lane', toys: [HEAVY] },
     predict: { choose: ['slow', 'fast'], result: 'most' },
     steps: [{ ...pace(true), guess: true }, push('push1'), AGAIN, pace(false), push('push2')],
     why: { anim: 'speed' },
     solve: [['pace', 'slow'], ...pushed(0.05, 0.75), ['reset'], ['pace', 'fast'], ...pushed(0.05, 0.75)],
-  },
-  {
-    id: 'c1-heavy', chapter: 'keiluhollin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: ['data'], minutes: 6, idea: 'momentum', icon: 'heavyBall',
-    stage: { robot: 'his', start: 'lane', toys: [BALL] },
-    predict: { choose: ['beach', 'bowling'], result: 'most' },
-    steps: [{ ...push('light'), guess: true }, { ...AGAIN, say: 'swap' }, { ...push('heavy'), toys: [HEAVY] }],
-    prize: 'heavyBall',
-    why: { anim: 'heavy' },
-    solve: [...pushed(0.05, 0.75), ['reset'], ...pushed(0.05, 0.75)],
   },
 ];

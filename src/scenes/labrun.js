@@ -122,7 +122,9 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   const built = buildRobot(robotData, RA.report);
   lab.scene.add(built.group);
   const bot = addRobot(w, built, lab.spawn);
-  const startAt = standOn(bot, built, lab.spawn, lab.statics); // where it starts: the middle of its wheels on the start square
+  /** Where it starts facing `yaw` (it is put there): the middle of its wheels on the start square. @param {number} yaw */
+  const startFacing = yaw => { bot.reset(lab.spawn.pos, yaw); return { pos: standOn(bot, built, { ...lab.spawn, yaw }, lab.statics), yaw }; };
+  let startPose = startFacing(lab.spawn.yaw);                // (a lesson may turn it round: teach)
   const limbs = createLimbs(bot, built, physics.STEP);
   createWires(built);
   const lights = createRobotLights(built);
@@ -471,7 +473,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   function home() {
     stop();
     grab?.reset();
-    bot.reset(startAt, lab.spawn.yaw);
+    bot.reset(startPose.pos, startPose.yaw);
     limbs.reset();
     pens.reset();
     pens.down(true);
@@ -518,7 +520,8 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
 
   /**
    * A lesson sets out its things (its gold star, crates, number strip, coloured squares), lays its row and watches every step – or, null,
-   * the lab is his own again (the things gone). The robot starts on the start square.
+   * the lab is his own again (the things gone). The robot starts on the start square – turned round, facing the camera, when
+   * the lesson asks (`turned`).
    * @param {LabWatch | null} watch
    */
   function teach(watch) {
@@ -537,6 +540,8 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     delivered = [];
     ask();
     sight = watch ? createLabLook({ bot, crates: crates?.list ?? [], goal }) : null;
+    const yaw = lab.spawn.yaw + (watch?.turned ? Math.PI : 0);
+    if (yaw !== startPose.yaw) startPose = startFacing(yaw);
     goHome(!!watch || !!was);                          // (his own drawing stays from visit to visit; a lesson's floor starts clean)
     if (!watch) return;
     watch.onStep(row => {

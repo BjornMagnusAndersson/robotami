@@ -2363,6 +2363,11 @@ try {
   ok(await page.locator('#drive .pace.held').count() === 0 && await page.locator('#drive [data-pace=fast][aria-pressed=true]').count() === 1,
     "this try's line is the 1-second one: driven on the hare, the speed switch isn't held");
   await hold(page, 'up', 3000);
+  ok(await leads(T.lessons.steps.again) && !await asleep('#reset') && await asleep('#drive [data-hold="up"]'),
+    `timed – then "start again" wakes for a second try (the arrows sleep): "${T.lessons.steps.again}"`);
+  await page.click('#reset');
+  ok(await leads(T.lessons['c0-clock'].steps.drive2) && !await asleep('#drive [data-hold="up"]'), `the same line again: "${T.lessons['c0-clock'].steps.drive2}"`);
+  await hold(page, 'up', 3000);
   const timed = (await fromSave(page, learned, l => l?.pages?.length > 1))?.pages ?? [];
   ok(timed.length === 2 && timed[1].l === 'c0-clock' && timed[1].r >= 1 && timed[1].r <= 3 && await leads(T.lessons['c0-clock'].done),
     `it stopped by itself at the finish line: ${timed[1]?.r} s on the notebook page, and Hannes says so`);
@@ -2381,8 +2386,12 @@ try {
   const slowSaid = await leads(T.lessons['c0-clock'].steps.driveSlow);
   const snail = await page.locator('#drive [data-pace=slow]').evaluate(el => ({ chosen: el.getAttribute('aria-pressed') === 'true', held: el.classList.contains('held') }));
   const snailShown = await page.locator('#drive [data-pace=slow]').isVisible(), hareShown = await page.locator('#drive [data-pace=fast]').isVisible();
-  ok(!snailOnCard && slowSaid && snailShown && snail.chosen && snail.held && !hareShown,
+  ok(!snailOnCard && slowSaid && snailShown && snail.chosen && snail.held && !hareShown,   // (Hannes said it before the card too: the guess knows the snail)
     `a 3-second try: the snail shows on the switch once he may drive (over the guess card: ${snailOnCard}), the hare sleeps, Hannes says why (${slowSaid}, ${snailShown} ${JSON.stringify(snail)} ${hareShown})`);
+  await hold(page, 'up', 5000);
+  await leads(T.lessons.steps.again);
+  await page.click('#reset');
+  ok(await leads(T.lessons['c0-clock'].steps.driveSlow), 'the second try on the snail too: Hannes says so again');
   await hold(page, 'up', 5000);
   const slowTry = (await fromSave(page, learned, l => l?.pages?.length > 2))?.pages?.at(-1);
   ok(slowTry?.l === 'c0-clock' && slowTry.r === 3 && slowTry.g === 'n3' && await leads(T.lessons['c0-clock'].done),
@@ -2414,7 +2423,7 @@ try {
   ok(await page.locator('#course [data-lesson="c1-crash"].done').count() === 1, 'one Flott: back on the map, the first crash ticked');
   // fast or slow (chapter 1's new lesson): the guess, the snail, the first short push of the bowling ball
   const fast = T.lessons['c1-fast'];
-  ok(await page.locator('#course [data-lesson="c1-fast"] span').textContent() === station('c1-fast') && !!fast, `fast or slow is station ${station('c1-fast')}, after the bowler`);
+  ok(await page.locator('#course [data-lesson="c1-fast"] span').textContent() === station('c1-fast') && !!fast, `fast or slow is station ${station('c1-fast')}, the chapter's last, after heavy or light`);
   await page.click('#course [data-lesson="c1-fast"]');
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
@@ -2629,7 +2638,7 @@ try {
     'one Flott: back in the workshop on the map, Forritaðu Hannes ticked');
   const arms = T.lessons['c5-arm'];
   ok(await page.locator('#course [data-lesson="c5-arm"] span').textContent() === station('c5-arm') && !!arms,
-    `the crane is on the map after a strong base: its first station is number ${station('c5-arm')}`);
+    `the crane is on the map after a strong base: Stuttur eða langur? is station ${station('c5-arm')}, after the right tool`);
   await page.click('#course [data-lesson="c5-arm"]');
   await page.click('#lessonGo');
   await settled(page, 'hall');
@@ -2643,7 +2652,12 @@ try {
   await liftCrate();
   ok(await leads(arms.steps.held), `the short arm holds the crate up: "${arms.steps.held}"`);
   await settled(page, 'shop');
-  ok(await leads(arms.steps.long) && !await asleep('#test'), `Hannes puts the long arm on in the workshop, Prófa awake: "${arms.steps.long}"`);
+  ok(await leads(arms.steps.long) && await asleep('#test'), `the workshop opens on the tray, Prófa asleep: "${arms.steps.long}"`);
+  const armSpot = (await sweepSockets(page, 'arm-long')).get('4:horn');
+  if (armSpot) await page.mouse.move(...armSpot, { steps: 4 });
+  ok(!!armSpot && await page.locator('#build').getAttribute('data-swap') === '5', 'the long arm held over the short one snaps into its place (data-swap)');
+  await page.mouse.up();
+  ok(await leads(T.lessons.steps.test) && !await asleep('#test'), `let go there: the long arm takes its place, the Gripur on its end – Prófa wakes: "${T.lessons.steps.test}"`);
   await page.click('#test');
   await settled(page, 'hall');
   ok(await leads(arms.steps.again), `in the hall again: "${arms.steps.again}"`);

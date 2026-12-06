@@ -22,12 +22,12 @@
                          past its foot (1, 2 and 3 squares) – the higher,
                          the farther; the tape and the last three stops
                          stay on the sand (src/sim/roll.js)
-     64 Of mikið rafmagn the lightning pack (⚡3) on ⚡1 parts: turbo
-                         (17 units/s against 13.5), then after 1.5 s
+     64 Sterkasta        the lightning pack (⚡3) on ⚡1 parts: turbo
+        rafhlaðan        (17 units/s against 13.5), then after 1.5 s
                          the wheels run hot and stop 2 s; the battery
                          box dropped on it in its place: 3 s and more
                          without a stop
-     65 Of margir í einu Hannes's big car (4 bolts of its battery's 5)
+     65 Fleiri hjól?     Hannes's big car (4 bolts of its battery's 5)
                          with two more Hjól on top: 6 of 5 – it sags to
                          68 % (15.7 → 10.7 units/s); a second battery
                          box wired to the car base: 5 + 1, full speed
