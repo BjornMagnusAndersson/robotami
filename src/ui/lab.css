@@ -87,6 +87,7 @@ body[data-place=lab] #wish { display: none !important; }
   border: 1.5px solid rgba(63, 216, 255, .45); border-radius: 26px; box-shadow: 0 0 24px rgba(63, 216, 255, .18);
 }
 #labBox .lb-block { --lslot: var(--lbox); }
+#labBox .lb-block[hidden] { display: none; }   /* a block this robot has no part for (the arm, the claw) */
 /* an iPad held sideways but not tall (1180 × 820, 1024 × 768): the six blocks two by two, so the box ends under Hannes */
 @media (orientation: landscape) and (max-height: 900px) and (min-height: 501px) {
   :root { --lbox: 76px; --lab-left: .19; }
@@ -222,6 +223,7 @@ body[data-place=lab] #wish { display: none !important; }
 #labChooser .lb-dots i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
 #labChooser .lb-bin { color: #ffb3a3; border-color: #ff7a5c; background: rgba(255, 90, 60, .15); }
 #labChooser .lb-bin .icon { width: 50px; height: 50px; }
+#labChooser :is([data-to], [data-open]) .icon { width: 58px; height: 58px; }   /* the arm's places and the claw's ways: pictures */
 #labChooser[data-kind=wait] button:not(.lb-bin) { color: #b8ffd5; }
 #labChooser[data-kind=wait] button[aria-pressed=true] { color: #1b1203; }
 

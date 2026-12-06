@@ -128,6 +128,14 @@ export const EXAMPLES = {
     ],
     wires: [{ from: 3, to: 1 }],
   }),
+  /** Chapter 10: Hannes's forklift – his robot with the Lyftigaffall on its arm's end in the claw's place (it needs no wire). */
+  forklift: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-forklift';
+    d.parts[5] = { n: 6, part: 'lifter-fork', on: [5, 'end'], turn: 1 };
+    d.wires = d.wires.filter(w => w.to !== 6);
+    return d;
+  },
   /** S2: the starter without its claw, its arm on the servo's top ring – it pokes straight out and only twists round itself. */
   diskArm: () => fromStarter('disk-arm', d => {
     d.parts = d.parts.filter(p => p.n !== 6);

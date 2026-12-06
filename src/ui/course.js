@@ -171,6 +171,15 @@ const ANIMS = {
   // by hand, three bars of different heights
   same: `<path d="M8 108h184"/><path class="dash" d="M100 12v96"/><path class="gold f" d="M38 14l14 9-14 9Z"/>${[0, 1, 2].map(i => `<rect class="gold w-bar w-p${i}" x="${14 + i * 26}" y="48" width="18" height="60" rx="2"/>`).join('')}${[64, 30, 48].map((h, i) => `<rect class="w-bar w-p${i}" x="${114 + i * 26}" y="${108 - h}" width="18" height="${h}" rx="2"/>`).join('')}`,
   bug: '<path class="dash" d="M60 104V44H120"/><path class="gold f" d="M120 32l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/><path class="gold thick w-trail" d="M60 104V44H160"/><rect x="164" y="24" width="28" height="28" rx="3"/><rect x="164" y="56" width="28" height="28" rx="3"/><path class="gold w-bang" d="M150 30l8 8M158 30l-8 8"/>',
+  // the stacking program as a strip of its moves – arm down, forward, arm forward, forward, arm down – coming in one by
+  // one, the last one gold (LEARNING 67: the arm's moves as a strip of icons)
+  stacker: `${['armDown', 'up', 'armHalf', 'armDown'].map((k, i) => `<g class="w-in w-p${i}"><rect class="${i === 3 ? 'gold' : ''}" x="${12 + i * 46}" y="36" width="38" height="44" rx="6"/>
+    <g transform="translate(${15 + i * 46} 42) scale(.67)">${ICONS[k]}</g></g>`).join('')}`,
+  // a signal from the Earth to Mars: the dot of light crawls along the long way between them (LEARNING 69)
+  signal: `<g transform="translate(4 36)">${ICONS.earth}</g><g transform="translate(148 36)">${ICONS.mars}</g><path class="w-wire" d="M54 60C84 20 118 20 146 60"/><path class="w-run gold" d="M54 60C84 20 118 20 146 60"/>`,
+  // the big job breaks into its small steps: the crate, the arm down, the arm forward, driving – coming together round a
+  // gold star (LEARNING 73)
+  job: `${['crate', 'armDown', 'armHalf', 'up'].map((k, i) => `<g class="w-in w-${i + 1}"><g transform="translate(${[[16, 10], [136, 10], [16, 66], [136, 66]][i].join(' ')}) scale(.9)">${ICONS[k]}</g></g>`).join('')}<path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>`,
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 

@@ -266,6 +266,17 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-share .w-p4 { animation-delay: 2s; } .w-share .w-p5 { animation-delay: 2.5s; }
 .w-sun .w-ray { animation: w-glow 2.4s ease-in-out infinite; }
 
+/* chapter 10's drawings: the stacking program's moves coming in one by one, a signal crawling from the Earth to Mars,
+   the big job's small steps coming together round a star */
+.w-stacker .w-in { opacity: 0; animation: w-weigh 4s ease-out infinite; }
+.w-stacker .w-p1 { animation-delay: .4s; } .w-stacker .w-p2 { animation-delay: .8s; } .w-stacker .w-p3 { animation-delay: 1.2s; }
+.w-signal .w-wire { stroke-width: 5; opacity: .5; }
+.w-signal .w-run { stroke-width: 9; stroke-dasharray: 10 200; animation: w-run 4.8s linear infinite; }
+.w-job .w-in { animation: w-in 3.6s ease-in-out infinite; }
+.w-job .w-1 { --x: 40px; --y: 20px; } .w-job .w-2 { --x: -40px; --y: 20px; }
+.w-job .w-3 { --x: 40px; --y: -14px; } .w-job .w-4 { --x: -40px; --y: -20px; }
+.w-job .w-star { transform-origin: 100px 56px; animation: w-star 3.6s ease-in-out infinite; }
+
 /* the chapter's card after its Lokaverk: a gold medal with the chapter's icon, sparks around it */
 .w-medal .w-ring { stroke-width: 7; }
 .w-medal .w-spark { transform-box: fill-box; transform-origin: 50% 50%; animation: w-spark 2.4s ease-in-out infinite; }

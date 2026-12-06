@@ -35,7 +35,8 @@
    the grid – the square it stands on, which way it faces (whole
    quarter turns from the start square's way), the number strip's
    number there, whether it stands on the gold star – whether a crate
-   has been pushed off its square, and his row's runs: running now, a
+   has been pushed off its square, whether a crate stands on another
+   one (stacked by the fork) or is up off the floor, and his row's runs: running now, a
    run that has just ended by itself (not stopped with ■), the blocks
    it ran and the square they lead to from where the run began (the
    plan, src/logic/program.js – a robot stopped short by the rim or a
@@ -49,6 +50,11 @@ import { plan } from '../logic/program.js';
 import { LAYOUT as LAB, numberAt } from '../scenes/lab.js';
 
 const BUMP = 0.5;                        // a lab crate this far (units) from where it was set out has been pushed
+// a lab crate stands on another when its middle is this much higher than the other's (a crate is 2 high; the fork's tines
+// may still lie between them) and no further than `across` from it over the floor (its middle over the other's top); it is
+// up off the floor when its middle is `up` higher than when it stands
+const ON_TOP = { low: 1.6, high: 2.6, across: 1 };
+const UP = 1;
 
 /**
  * How high a toy's middle is when it stands on the floor (units): half a box's height, a ball's radius, half a pin's
@@ -169,14 +175,15 @@ const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 /**
  * Make the look for a robot in the lab. bot = the robot in physics (src/sim/robot.js), crates = the lesson's crates in
- * physics ([{ toy, body }], src/sim/toys.js list: toy.pos is where each was set out), goal = the gold star's square ({ c, r }), or null. Returns { look,
+ * physics ([{ toy, body }], src/sim/toys.js list: toy.pos is where each was set out; stack: the crate another stands on,
+ * by its place in this list), goal = the gold star's square ({ c, r }), or null. Returns { look,
  * read(tick, running, ended, ran) }: read() fills the look for this step – running: his row runs now, ended: a run ended
  * by itself on this step, ran: the blocks of the last run – and returns it.
  * @param {{ bot: any, crates: { toy: { pos: number[] }, body: any }[], goal: { c: number, r: number } | null }} options
  */
 export function createLabLook({ bot, crates, goal }) {
   /** @type {LabLook} */
-  const look = { tick: 0, square: { c: 0, r: 0 }, facing: 0, number: -1, onGoal: false, bumped: false, running: false, ended: false, ran: [], plan: { c: 0, r: 0 } };
+  const look = { tick: 0, square: { c: 0, r: 0 }, facing: 0, number: -1, onGoal: false, bumped: false, stack: -1, lifted: false, running: false, ended: false, ran: [], plan: { c: 0, r: 0 } };
   const at = { x: 0, z: 0 };
   return {
     look,
@@ -202,6 +209,16 @@ export function createLabLook({ bot, crates, goal }) {
       look.number = numberAt(look.square);
       look.onGoal = !!goal && look.square.c === goal.c && look.square.r === goal.r;
       look.bumped = crates.some(({ toy, body }) => { const t = body.translation(); return Math.hypot(t.x - toy.pos[0], t.z - toy.pos[2]) > BUMP; });
+      look.stack = -1;
+      look.lifted = false;
+      for (const { toy, body } of crates) {
+        const t = body.translation();
+        look.lifted ||= t.y > toy.pos[1] + UP;
+        crates.forEach(({ body: under }, i) => {
+          const u = under.translation(), up = t.y - u.y;
+          if (under !== body && up >= ON_TOP.low && up <= ON_TOP.high && Math.hypot(t.x - u.x, t.z - u.z) <= ON_TOP.across) look.stack = i;
+        });
+      }
       look.running = running;
       look.ended = ended;
       look.ran = ran;

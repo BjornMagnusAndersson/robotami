@@ -46,6 +46,8 @@ export const ICONS = {
   // the arm: a shoulder and an arm with a gripper, and which way it goes
   armUp: '<circle cx="14" cy="38" r="5.5"/><path class="thick" d="M14 32.5V18"/><path d="M8.5 6v6a5.5 5.5 0 0 0 11 0V6"/><path class="thick" d="M36 42V12M28.5 19.5L36 12l7.5 7.5"/>',
   armDown: '<circle cx="10" cy="13" r="5.5"/><path class="thick" d="M15.5 13H28"/><path d="M42 7.5h-6a5.5 5.5 0 0 0 0 11h6"/><path class="thick" d="M24 25v17M16.5 34.5L24 42l7.5-7.5"/>',
+  // half way: the arm straight forward (the program block's "Armur fram"), an arrow along it
+  armHalf: '<circle cx="9" cy="32" r="5.5"/><path class="thick" d="M14.5 32H28"/><path d="M42 26.5h-6a5.5 5.5 0 0 0 0 11h6"/><path class="thick" d="M8 12h28M28.5 4.5L36 12l-7.5 7.5"/>',
   // the claw: fingers spread out, or pressed together (arrows pushing in)
   clawOpen: `${palm}<path class="thick" d="M18.5 32.5L8 18V6M29.5 32.5L40 18V6"/>`,
   clawClose: `${palm}<path class="thick" d="M20.5 32.5V8M27.5 32.5V8"/><path d="M3.5 20h9M8.5 15.5l4.5 4.5-4.5 4.5M44.5 20h-9M39.5 15.5L35 20l4.5 4.5"/>`,

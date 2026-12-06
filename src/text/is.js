@@ -265,7 +265,9 @@ export const T = {
     box: 'Kubbar',                                  // CHECK  "blocks": the box of blocks on the left
     row: 'Forritið',                                // CHECK  "the program": his row of blocks
     map: 'Allt forritið',                           // CHECK  "the whole program": the slim bar over the row (a tap or a drag scrolls the row there)
-    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja', wait: 'Bíða', repeat: 'Aftur' }, // CHECK  the blocks ("Aftur": again – does the blocks inside it 2–9 times)
+    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja', wait: 'Bíða', repeat: 'Aftur', arm: 'Armur', claw: 'Kló' }, // CHECK  the blocks ("Aftur": again – does the blocks inside it 2–9 times)
+    arms: { up: 'Armur upp', middle: 'Armur fram', floor: 'Armur niður' }, // CHECK  the arm block's three places (its chooser): up, straight forward, down to the floor
+    claws: { open: 'Opna kló', close: 'Loka kló' },  // CHECK  the claw block's two ways (its chooser)
     run: 'Keyra',                                   // CHECK  "run" (▶)
     stop: 'Stoppa',                                 // CHECK  "stop" (■, while it runs)
     step: 'Eitt skref',                             // CHECK  "one step": the step button beside ▶ (one block per tap)
@@ -324,6 +326,7 @@ export const T = {
     aurora: 'Norðurljós',                           // CHECK  gift: drifting green and violet bands
     sunstone: 'Sólsteinn',                          // CHECK  gift: golden orange full of glitter
     'magnad-gold': 'Magnað gull',                   // CHECK  the letter hunt's paint: shimmering gold with stripes in the six letters' colours
+    'blueprint-gold': 'Teikningagull',              // CHECK  chapter 10's paint ("blueprint gold"): gold with a fine glowing grid like an engineer's drawing
   },
   metals: {
     steel: 'Stál',                                  // CHECK
@@ -516,6 +519,7 @@ export const T = {
       forritin: { name: 'Fyrstu forritin', intro: 'Vélmenni gera nákvæmlega það sem stendur!', card: 'Nýi takkinn er þinn – prófaðu hann í Forrita!' }, // CHECK  "first programs" · "robots do exactly what is written!" · the chapter's card after its Lokaverk (beside the step button's icon): "the new button is yours – try it in Forrita!"
       grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
       tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?', title: 'Geimfarar', card: 'Fallturninn, vogin og stökkmálið eru þín!' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?" · the chapter's card after its Lokaverk: "astronauts" · "the drop tower, the scale and the jump tape are yours!"
+      vinnur: { name: 'Vélmennið vinnur', intro: 'Forrit sem vinna alvöru verk!', title: 'Verkfræðingur', card: 'Teikningagull er þitt – prófaðu það í Mála!' }, // CHECK  "the robot works" · "programs that do real jobs!" · the chapter's card after its Lokaverk: "engineer" · "blueprint gold is yours – try it in Mála!"
       orka: { name: 'Orka', intro: 'Hvaðan kemur rafmagnið?', title: 'Rafvirki', card: 'Sólarsellan, eldingarpakkinn og skotkubburinn eru þín!' }, // CHECK  "power (energy)" · "where does the electricity come from?" · the chapter's card after its Lokaverk: "electrician" · "the solar cell, the lightning pack and the burst block are yours!" (they came into his tray with the chapter's first lesson)
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
@@ -534,6 +538,7 @@ export const T = {
       moon: 'Ýttu á tunglið!',                      // CHECK  "press the Moon!" (the gravity switch: Hannes points at the Moon)
       mars: 'Ýttu á Mars!',                         // CHECK  "press Mars!"
       again: 'Byrjaðu aftur!',                      // CHECK  "start again!" (Hannes points at the start-again button: the robot goes back for the next try)
+      signal: 'Merkið flýgur til Mars…',            // CHECK  "the signal is flying to Mars…" (a lesson far away: the robot starts a few seconds after ▶)
       missed: 'Ekki alveg! Prófaðu aftur.',          // CHECK  "not quite! try again." (a lab run that stopped off its mark: the same step opens again)
     },
     notebook: {                                     // the lab notebook (src/ui/notebook.js)
@@ -1109,6 +1114,89 @@ export const T = {
       done: 'Rafhlaðan hjálpaði í skugganum!',       // CHECK  "the battery helped in the shade!"
       why: ['Sólarsellan breytir ljósi í rafmagn.', 'Í skugga hvílist hún – rafhlaðan hjálpar.'], // CHECK  "the solar cell turns light into electricity" · "in the shade it rests – the battery helps"
       word: 'sólarorka',                            // CHECK  "solar energy"
+    },
+    'c10-stack': {
+      title: 'Kassastöflun',                         // CHECK  "crate stacking" (LEARNING's Sjálfvirki staflarinn: 'staflari' isn't in BÍN)
+      hook: 'Lyftarinn minn staflar kössum!',        // CHECK  "my forklift stacks crates!" (Hannes's robot with the Lyftigaffall)
+      ask: 'Hvar endar kassinn?',                    // CHECK  "where does the crate end up?"
+      choices: { stack: 'Ofan á hinum', up: 'Uppi í loftinu' }, // CHECK  "on top of the other one" · "up in the air"
+      steps: {
+        watch: 'Keyrðu forritið mitt!',              // CHECK  "run my program!"
+        forgot: 'Úps! Ég gleymdi síðasta kubbnum.',  // CHECK  "oops! I forgot the last block."
+        fix: 'Settu arm niður aftast!',              // CHECK  "put arm-down at the end!" (Hannes points at the arm block)
+        end: 'Settu hann hér á eftir!',              // CHECK  the hint: "put it after this one!" (he points at the last block)
+      },
+      done: 'Staflað! Röðin skiptir öllu.',          // CHECK  "stacked! the order is everything."
+      why: ['Grípa, lyfta, aka, leggja niður.', 'Röðin skiptir öllu.'], // CHECK  "grab, lift, drive, put down" · "the order is everything"
+      word: 'röð',                                  // CHECK  "order (sequence)"
+      b2: {
+        steps: {
+          fix: 'Það vantar tvo kubba!',              // CHECK  band 2: "two blocks are missing!"
+          end: 'Fyrst áfram, svo arm niður!',        // CHECK  band 2's hint: "first forward, then arm down!"
+        },
+      },
+    },
+    'c10-mars': {
+      title: 'Marsstilling',                         // CHECK  "Mars mode"
+      hook: 'Vélmennið okkar er á Mars!',            // CHECK  "our robot is on Mars!"
+      ask: 'Hvenær fer það af stað?',                // CHECK  "when does it start?" (after he presses ▶)
+      choices: { now: 'Strax', later: 'Aðeins seinna' }, // CHECK  "at once" · "a bit later"
+      steps: {
+        send: 'Sendu forritið til Mars!',            // CHECK  "send the program to Mars!" (Hannes points at ▶)
+        late: 'Merkið var lengi á leiðinni!',        // CHECK  "the signal took a long time to get there!"
+        plan: 'Komdu því á stjörnuna!',              // CHECK  "get it to the star!"
+        turn: 'Beygðu til vinstri, svo áfram!',      // CHECK  the hint: "turn left, then forward!"
+      },
+      done: 'Lent á stjörnunni á Mars!',             // CHECK  "landed on the star on Mars!"
+      why: ['Merkið er margar mínútur til Mars.', 'Þess vegna sendum við allt forritið í einu.'], // CHECK  "the signal takes many minutes to Mars" · "that's why we send the whole program at once"
+      word: 'Marsjeppi',                            // CHECK  "Mars rover"
+      b2: {
+        steps: {
+          plan: 'Farðu fram hjá steininum!',         // CHECK  band 2: "go past the rock!" (a crate straight ahead)
+          turn: 'Vinstri, áfram, hægri, áfram!',     // CHECK  band 2's hint: "left, forward, right, forward!"
+        },
+      },
+    },
+    'c10-dance': {
+      title: 'Danssmiðjan',                          // CHECK  "the dance workshop"
+      hook: 'Búum til dans sem endar heima!',        // CHECK  "let's make a dance that ends at home!"
+      ask: 'Hvert snýr vélmennið í lokin?',          // CHECK  "which way does the robot face at the end?"
+      choices: { front: 'Eins og í byrjun', back: 'Öfugt' }, // CHECK  "as at the start" · "the other way round"
+      steps: {
+        watch: 'Horfðu á dansinn minn!',             // CHECK  "watch my dance!"
+        whole: 'Tveir hálfhringir eru heill hringur!', // CHECK  "two half turns are a whole turn!"
+        make: 'Búðu til dans með Aftur!',            // CHECK  "make a dance with Aftur (the repeat block)!"
+        away: 'Stoppaðu á reitnum þínum, snúðu fram!', // CHECK  "stop on your square, face forward!" (a dance that ended elsewhere, or without Aftur)
+        back: 'Fjórar beygjur sömu leið – heill hringur!', // CHECK  the hint: "four turns the same way – a whole turn!"
+      },
+      done: 'Dansinn endar þar sem hann byrjaði!',   // CHECK  "the dance ends where it began!"
+      why: ['¼ + ¼ + ½ = heill hringur.', 'Þá snýr vélmennið eins og í byrjun.'], // CHECK  "a quarter + a quarter + a half = a whole turn" · "then the robot faces as at the start"
+      word: 'snúningur',                            // CHECK  "a turn (rotation)"
+      b2: {
+        steps: {
+          whole: 'Fjórir fjórðungar eru heill hringur!', // CHECK  band 2: "four quarters are a whole turn!"
+        },
+      },
+    },
+    'c10-final': {
+      title: 'Lokaverkið mikla',                     // CHECK  "the big final job" – the chapter's Lokaverk
+      hook: 'Stórt verk: settu kassann ofan á hinn!', // CHECK  "a big job: put the crate on top of the other one!"
+      steps: {
+        lift: 'Fyrst: lyftu kassanum!',              // CHECK  "first: lift the crate!" (an empty row: he writes it)
+        scoop: 'Arm niður, áfram, svo arm fram!',    // CHECK  the hint: "arm down, forward, then arm forward!"
+        carry: 'Nú: keyrðu og leggðu hann ofan á!',  // CHECK  "now: drive and put it on top!"
+        down: 'Síðast: arm niður!',                  // CHECK  the hint: "last: arm down!"
+      },
+      done: 'Þú kláraðir stóra verkið!',             // CHECK  "you finished the big job!"
+      why: ['Stórt verk er mörg lítil skref.', 'Þú kunnir þau öll!'], // CHECK  "a big job is many small steps" · "you knew them all!"
+      word: 'verkfræðingur',                        // CHECK  "engineer"
+      b2: {
+        hook: 'Veggur fyrir! Farðu fram hjá honum.', // CHECK  band 2: "a wall in the way! go round it."
+        steps: {
+          carry: 'Farðu fram hjá veggnum með kassann!', // CHECK  band 2: "go past the wall with the crate!"
+          round: 'Vinstri, áfram, hægri, áfram!',    // CHECK  band 2's hint: "left, forward, right, forward!"
+        },
+      },
     },
   },
 

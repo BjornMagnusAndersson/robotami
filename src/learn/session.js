@@ -22,7 +22,8 @@
      isn't always the same; the hall lays the line (src/sim/measure.js
      paceLine) and tells the lesson where (course).
    - In the lab (Tæknistofan) the lesson sets out its gold star, crates
-     and number strip, lays its own row of blocks (a step's `row`:
+     and number strip (and how many seconds a sent row takes to reach a
+     robot far away: `delay`, Mars), lays its own row of blocks (a step's `row`:
      Hannes's program, laid as the step opens) and sees every physics
      step there. The lab saves nothing of a lesson's rows.
    - In the test hall a step's `row` is the program the lesson gives
@@ -172,10 +173,10 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     lab() {
       if (!lesson) return null;
       lesson.visit();
-      const { goal = null, crates = [], strip = false } = lesson.record.stage.lab ?? {};
+      const { goal = null, crates = [], strip = false, delay = 0 } = lesson.record.stage.lab ?? {};
       const steps = lesson.record.steps.slice(0, lesson.index + 1);
       return {
-        goal, crates, strip,
+        goal, crates, strip, delay,
         row: steps.findLast(s => s.row)?.row ?? [],
         /** A physics step in the lab: the lesson sees it (a run that ended by itself is kept: `keep`). */
         see(look) {

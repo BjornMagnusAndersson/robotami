@@ -12,8 +12,9 @@
    hall's program row runs the lesson's program through the block runner from where the robot stands (as much as its
    brain remembers), as src/scenes/testdrive.js does – a held button would stop it.
    In the lab (as src/scenes/labrun.js runs a lesson there): the lab's grid in physics, the robot on the start square,
-   the lesson's crates, gold star and row, his row's edits as his fingers make them (src/logic/program.js) – only what
-   the gate has awake – and ▶ running the row through the block runner, every run from the start square.
+   the lesson's crates (with the grab help), gold star and row, his row's edits as his fingers make them
+   (src/logic/program.js) – only what the gate has awake – and ▶ running the row through the block runner, every run
+   from the start square (a lesson far away: once its signal has got there).
    Used by lessons.test.mjs. */
 import '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
@@ -217,7 +218,8 @@ export async function hallVisit(setup) {
 /**
  * A visit to the lab with the robot on the workbench, the lesson watching (as src/scenes/labrun.js): { w, bot, look,
  * row, ran, runs, step(), act(what, ...args), leave() }. act() does what his finger does – a block tapped in the box
- * ('tap', kind: at the end of his row) or dragged in ('put', kind, place), a block's number chosen ('number', i, n),
+ * ('tap', kind: at the end of his row) or dragged in ('put', kind, place), a block's number chosen ('number', i, n), an arm
+ * block's place ('arm', i, 'up' | 'middle' | 'floor'),
  * binned ('bin', i) or moved ('move', from, to), Hreinsa ('clear') and its ↶ ('unsweep'), ▶ ('run': to its end),
  * ▶ and ■ after a while ('stop', seconds), the robot home ('home') – and returns false when the gate didn't let it.
  * Every ▶ starts from the start square with the crates back on their squares, as in a lesson.
@@ -234,12 +236,13 @@ export async function labVisit(setup) {
   bot.power(power.gains);
   const watch = session.lab();
   const crates = addToys(w, labCrates(watch?.crates ?? []), null, () => {});
+  const grab = createGrab(w, bot, built, limbs, crates.list);
   const goal = watch?.goal ? { c: watch.goal[0], r: watch.goal[1] } : null;
   const sight = createLabLook({ bot, crates: crates.list, goal });
   const memory = memoryOf(bench.robot);
   const out = { w, bot, look: sight.look, row: watch?.row ?? [], ran: [], runs: 0, swept: null, moved: false };
   watch?.onRow(blocks => { out.row = blocks; out.swept = null; });
-  let tick = 0;
+  let tick = 0, signal = 0;
   const runner = createRunner({
     /** The robot's main body. */
     get main() { return bot.main; },
@@ -259,13 +262,18 @@ export async function labVisit(setup) {
     if (power.step(bot.work)) bot.power(power.gains);
     w.step();
     bot.remember();
+    grab.step();
     crates.step(++tick);
+    if (signal > 0 && --signal === 0) runner.start(out.ran);
     watch?.see(sight.read(tick, runner.running, was && !runner.running, out.ran));
   }
   /** The robot back on the start square, power full, the crates on their squares (🏠, and every lesson ▶). */
   function home() {
     runner.stop();
+    signal = 0;
+    grab.reset();
     bot.reset(start, LAB.spawn.yaw);
+    limbs.reset();
     power.reset();
     bot.power(power.gains);
     crates.tidy();
@@ -278,8 +286,14 @@ export async function labVisit(setup) {
     out.moved = true;
     out.ran = out.row.slice(0, memory);
     out.runs++;
-    runner.start(out.ran);
+    if (watch?.delay) {                                     // far away: Hannes says the signal is on its way, and it flies there first
+      signal = Math.round(watch.delay / STEP);
+      setup.said.push('lessons.steps.signal');
+    }
+    else runner.start(out.ran);
   }
+  /** True while the row runs or is on its way to the robot. */
+  const busy = () => runner.running || signal > 0;
   /** His row is now `next` (an edit; ↶ can't bring a swept row back after it). */
   const edit = next => { out.row = next; out.swept = null; return true; };
   /** A new block of palette key `kind`. */
@@ -288,6 +302,7 @@ export async function labVisit(setup) {
     tap: kind => allow.block(kind) && edit(insert(out.row, out.row.length, make(kind), memory)),
     put: (kind, at) => allow.block(kind) && edit(insert(out.row, at, make(kind), memory)),
     number: (i, n) => allow.edits && edit(change(out.row, i, { squares: n })),
+    arm: (i, to) => allow.edits && edit(change(out.row, i, { to })),
     bin: i => allow.edits && edit(remove(out.row, i)),
     move: (from, to) => allow.edits && edit(move(out.row, from, to)),
     clear: () => allow.button('clear') && !!out.row.length && (out.swept = out.row, out.row = [], true),
@@ -296,15 +311,16 @@ export async function labVisit(setup) {
     run: () => {
       if (!allow.button('run')) return false;
       run();
-      for (let i = 0; i < 60 / STEP && runner.running; i++) step();
+      for (let i = 0; i < 60 / STEP && busy(); i++) step();
       for (let i = 0; i < 0.5 / STEP; i++) step();
       return true;
     },
     stop: seconds => {
       if (!allow.button('run')) return false;
       run();
-      for (let i = 0; i < seconds / STEP && runner.running; i++) step();
+      for (let i = 0; i < seconds / STEP && busy(); i++) step();
       runner.stop();
+      signal = 0;
       for (let i = 0; i < 0.5 / STEP; i++) step();
       return true;
     },
@@ -319,7 +335,7 @@ export async function labVisit(setup) {
 }
 
 /** What a script does in the lab (labVisit act): outside the lab there is no such thing to touch. */
-export const LAB_ACTIONS = ['tap', 'put', 'number', 'bin', 'move', 'clear', 'unsweep', 'home', 'run', 'stop'];
+export const LAB_ACTIONS = ['tap', 'put', 'number', 'arm', 'bin', 'move', 'clear', 'unsweep', 'home', 'run', 'stop'];
 
 /** The held buttons for a script's [button, direction] ('arm', -1 → { armDown: 1 }). */
 const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });

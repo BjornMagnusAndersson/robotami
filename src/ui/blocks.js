@@ -18,6 +18,12 @@ import { iconSvg } from './icons.js';
 import { EMOJI, kindOf, secondsOf, placeKey } from '../logic/program.js';
 
 const ICON = { forward: 'up', left: 'turnLeft', right: 'turnRight', say: 'say', wait: 'hourglass', repeat: 'repeat' };
+/** The arm block's icon by its place, and the claw block's by open (true) or closed. */
+export const ARM_ICON = { up: 'armUp', middle: 'armHalf', floor: 'armDown' };
+export const CLAW_ICON = { true: 'clawOpen', false: 'clawClose' };
+
+/** The icon of a block: by its kind – an arm block's by where it goes, a claw block's by open or closed. */
+const iconOf = block => (block.b === 'arm' ? ARM_ICON[block.to] : block.b === 'claw' ? CLAW_ICON[String(block.open)] : ICON[kindOf(block)]);
 
 /** The number on a block: a forward block's squares, a wait block's seconds, a repeat's times; null for the others. */
 export const numberOf = block => (block.b === 'forward' ? block.squares : block.b === 'wait' ? secondsOf(block) : block.b === 'repeat' ? block.times : null);
@@ -33,7 +39,7 @@ export function blockFace(block, inBox = false) {
   const kind = kindOf(block), n = numberOf(block);
   if (kind === 'say' && !inBox) return `<span class="lb-emoji">${EMOJI[block.line]}</span>`;
   const rounds = kind === 'repeat' && !inBox ? `<span class="lb-rounds">${'<i></i>'.repeat(n)}</span>` : '';
-  return iconSvg(ICON[kind]) + (n === null ? '' : `<b class="lb-n">${n}</b>`) + rounds;
+  return iconSvg(iconOf(block)) + (n === null ? '' : `<b class="lb-n">${n}</b>`) + rounds;
 }
 
 /**

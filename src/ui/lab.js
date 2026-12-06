@@ -28,8 +28,9 @@
      it is tapped or dragged. While a program runs the row follows the
      running block (the middle of the row).
      A tap on a block opens its chooser above it: how many squares,
-     seconds or times (big numbers with dots), or what to say (ready
-     words and emoji – no typing) – and the bin. A block dragged along
+     seconds or times (big numbers with dots), what to say (ready
+     words and emoji – no typing), where the arm goes (up, forward,
+     down) or what the claw does (open, close) – and the bin. A block dragged along
      the row moves; dragged up out of the row it goes in the bin.
      ▶ with a row longer than the memory: the red line pulses (pulse).
    - Hreinsa (a broom, over the flag): the whole row is swept away at
@@ -51,6 +52,8 @@
      of programs, src/ui/shelf.js) and the robot home to the start
      square (a little robot on the start square: its own button).
    - a speech bubble over the robot while a say block runs.
+   The arm and claw blocks show in the box only while offered(kind)
+   says so (a robot with that part: src/scenes/labrun.js).
    During a lesson the gate (src/learn/allow.js) says what is awake: the
    box shows only the step's blocks, the row changes only while it shows
    any, and the buttons sleep unless the step names them (data-allow,
@@ -62,9 +65,9 @@ import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { allow } from '../learn/allow.js';
 import { lull } from './asleep.js';
-import { blockFace, numberOf, dots, cellHtml, showRounds, createBubble } from './blocks.js';
+import { blockFace, numberOf, dots, cellHtml, showRounds, createBubble, ARM_ICON, CLAW_ICON } from './blocks.js';
 import {
-  PALETTE, MOST_SQUARES, MOST_SECONDS, TIMES, SAY, EMOJI, kindOf, waitBlock, insert, move, remove, change, sizeOf, cellsOf, placeBefore, placeKey,
+  PALETTE, MOST_SQUARES, MOST_SECONDS, TIMES, SAY, EMOJI, ARMS, kindOf, waitBlock, insert, move, remove, change, sizeOf, cellsOf, placeBefore, placeKey,
   blockAt, sameProgram,
 } from '../logic/program.js';
 
@@ -84,11 +87,12 @@ const placeOf = key => (key.includes('.') ? /** @type {[number, number]} */ (key
  * called after every edit; onFull() when he tries to add a block to a full row; onClear(blocks) when Hreinsa sweeps his
  * row away (those blocks), onUndo(blocks) when ↶ brought it back; onRun(), onStop(), onHome(), onBack(), onShelf() by
  * their buttons; onGuess(on) by a tap on the flag (start or stop choosing a square); onHover(x, y) while he drags the
- * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go; onStep() by the step button.
+ * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go; onStep() by the step button;
+ * offered(kind) = true when the box may show block `kind` at all (the arm and claw blocks: only for a robot with that part).
  * Returns { show(on), stepper(on), running(mode), mark(square), guessing(on), load(blocks), block(at, next, round), pulse(), say(line),
  * placeBubble(point), remove() }.
  */
-export function createLabUI({ program, memory, calm, onChange, onFull, onClear, onUndo, onRun, onStep, onStop, onHome, onBack, onShelf, onGuess, onHover, onDrop }) {
+export function createLabUI({ program, memory, calm, offered, onChange, onFull, onClear, onUndo, onRun, onStep, onStop, onHome, onBack, onShelf, onGuess, onHover, onDrop }) {
   const root = document.createElement('div');
   root.id = 'lab';
   root.dataset.run = 'idle';
@@ -173,9 +177,15 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
   addEventListener('resize', view);
   draw();
 
-  /** The lesson gate changed (or the blocks were just made): the box shows the blocks it allows, the buttons it names. */
+  /**
+   * The lesson gate changed (or the blocks were just made): the box shows the blocks it allows (a block not offered for
+   * this robot is not there at all), the buttons it names.
+   */
   function gate() {
-    for (const tile of root.querySelectorAll('#labBox [data-kind]')) tile.classList.toggle('asleep', !allow.block(/** @type {HTMLElement} */ (tile).dataset.kind));
+    for (const tile of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('#labBox [data-kind]'))) {
+      tile.hidden = !offered(tile.dataset.kind);
+      tile.classList.toggle('asleep', !allow.block(tile.dataset.kind));
+    }
     if (!allow.edits) closeChooser();
     lull(root);
   }
@@ -301,7 +311,9 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
       : kind === 'wait' ? numbers('seconds', MOST_SECONDS)
         : kind === 'repeat' ? numbers('times', TIMES.most, TIMES.fewest)
           : kind === 'say' ? SAY.map(line => `<button data-line="${line}" aria-pressed="${b.line === line}"><span class="lb-emoji">${EMOJI[line]}</span><span>${T.lab.say[line]}</span></button>`)
-            : [];
+            : kind === 'arm' ? ARMS.map(to => `<button data-to="${to}" aria-pressed="${b.to === to}" aria-label="${T.lab.arms[to]}">${iconSvg(ARM_ICON[to])}</button>`)
+              : kind === 'claw' ? [true, false].map(o => `<button data-open="${o}" aria-pressed="${b.open === o}" aria-label="${T.lab.claws[o ? 'open' : 'close']}">${iconSvg(CLAW_ICON[String(o)])}</button>`)
+                : [];
     chooser.innerHTML = `${choices.join('')}<button class="lb-bin" data-bin aria-label="${T.lab.bin}">${iconSvg('trash')}</button>`;
     chooser.dataset.kind = kind;
     chooser.hidden = false;
@@ -318,6 +330,8 @@ export function createLabUI({ program, memory, calm, onChange, onFull, onClear, 
     else if (b.dataset.seconds) edit(change(blocks, open, waitBlock(Number(b.dataset.seconds))));
     else if (b.dataset.times) edit(change(blocks, open, { times: Number(b.dataset.times) }));
     else if (b.dataset.line) edit(change(blocks, open, { line: b.dataset.line }));
+    else if (b.dataset.to) edit(change(blocks, open, { to: b.dataset.to }));
+    else if (b.dataset.open) edit(change(blocks, open, { open: b.dataset.open === 'true' }));
     closeChooser();
   });
 

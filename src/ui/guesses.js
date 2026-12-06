@@ -64,9 +64,18 @@ const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" heigh
  * the ball, fast – the hare; beach – the big beach ball, bowling – the heavy bowling ball; allStop – the robot with a
  * Zzz, armGoes – the robot with its arm swinging up; better – a robot rushing with a star, hot – a robot with steam
  * rising off it; faster – a car racing (long lines), slower – a car creeping (one short line, a snail's shell); goes – a
- * car rushing under the shade's sail, crawls – the car asleep under it. None of them hints at the answer.
+ * car rushing under the shade's sail, crawls – the car asleep under it; chapter 10's: stack – a crate on top of
+ * another, up – a crate held up on a fork's tines over another; now – ▶ and the car right beside it, later – ▶, an
+ * hourglass and the car; front – the start square with an arrow pointing away (as the robot starts), back – the arrow
+ * pointing back. None of them hints at the answer.
  */
 const PICTURES = {
+  stack: '<path d="M4 71h92"/><rect x="35" y="41" width="30" height="30" rx="3"/><rect class="gold" x="35" y="10" width="30" height="30" rx="3"/>',
+  up: '<path d="M4 71h92"/><rect x="35" y="41" width="30" height="30" rx="3"/><rect class="gold" x="35" y="2" width="30" height="24" rx="3"/><path class="thick" d="M30 28h40"/><path class="dash" d="M50 30v8"/>',
+  now: `<g transform="translate(2 18) scale(.75)">${ICONS.play}</g><g transform="translate(40 0)">${CAR}</g><path d="M4 71h92"/>`,
+  later: `<g transform="translate(0 2) scale(.6)">${ICONS.play}</g><g transform="translate(0 38) scale(.6)">${ICONS.hourglass}</g><g transform="translate(40 0)">${CAR}</g><path d="M4 71h92"/>`,
+  front: '<rect class="dash" x="26" y="40" width="48" height="34" rx="2"/><path class="gold thick" d="M50 62V14"/><path class="gold f" d="M36 24l14-18 14 18Z"/>',
+  back: '<rect class="dash" x="26" y="6" width="48" height="34" rx="2"/><path class="gold thick" d="M50 18v48"/><path class="gold f" d="M36 56l14 18 14-18Z"/>',
   out: `${SERVO}<rect class="gold f" x="46" y="6" width="8" height="32" rx="3"/>`,
   side: `${SERVO}<rect class="gold f" x="72" y="20" width="8" height="34" rx="3" transform="rotate(30 76 53)"/>`,
   stays: `${CAR}<path class="gold" d="M44 37L80 18"/><rect class="gold" x="74" y="6" width="14" height="14" rx="2"/><path d="M4 71h92"/>`,
