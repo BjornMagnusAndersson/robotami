@@ -58,7 +58,8 @@ const KEYS = { forward: ['up', 'down'], turn: ['left', 'right'], arm: ['armUp', 
 
 /**
  * Set a lesson up as the game does and begin it: { game, bench, session, lesson, said (Hannes's lines, in order),
- * steps (the step lines said, in order), done, refused (script actions the gate didn't let happen) }. his = his robot
+ * pointed (what each of them pointed at: the same places as said, null where it points at nothing), steps (the step
+ * lines said, in order), done, refused (script actions the gate didn't let happen) }. his = his robot
  * (saved data; default the starter), state = a whole save to play in instead, band = the band it runs at, guess = the
  * choice he taps on the guess card (default the first) – or a function of the lesson that picks it (a flag's choices
  * are picked as it begins).
@@ -69,10 +70,10 @@ export function setUp(record, { his = starterRobot(), state = null, band = recor
   const shop = { showRobot: r => buildRobot(r, () => {}), assemble: () => null };
   const bench = createBench({ game, shop, calm: () => true });
   bench.show();
-  const out = { game, bench, said: [], steps: [], done: null, refused: [], record, hall: null, lab: null, slow };
+  const out = { game, bench, said: [], pointed: [], steps: [], done: null, refused: [], record, hall: null, lab: null, slow };
   out.session = createSession({
     game, bench, today: () => '2026-12-04',
-    say: (level, key) => out.said.push(key),
+    say: (level, key, options) => { out.said.push(key); out.pointed.push(options?.point ?? null); },
     onStep: lesson => {
       if (lesson.phase === 'guess') lesson.choose(typeof guess === 'function' ? guess(lesson) : guess ?? lesson.choices[0]);
       else { out.steps.push(lesson.step.say); lesson.tellStep(); }

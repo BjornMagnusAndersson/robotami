@@ -59,7 +59,7 @@ const DRIVE = { buttons: ['drive', 'reset'] };
  * @param {string} say
  * @returns {LessonStep}
  */
-const roll = say => ({ say, tally: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'pinsDown', min: 1 } });
+const roll = say => ({ say, tally: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'pinsDown', min: 1 }, spoilt: 'none' });
 
 /**
  * A push of the ball at the pins: he pushes it and stops before them (the ball knocks them, not the robot); once the
@@ -124,7 +124,7 @@ export const KEILUHOLLIN = [
     id: 'c1-crash', chapter: 'keiluhollin', tracks: ['P'], kind: 'play', band: 1, areas: ['count'], minutes: 5, idea: 'momentum', icon: 'pin',
     stage: { robot: 'his', start: 'lane' },
     predict: { choose: ['n1', 'n9'], ranges: { n1: [0, 1], n9: [2, 10] }, pictures: 'pin', result: 'check' },
-    steps: [{ say: 'drive', guess: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'pinsDown', min: 1 } }],
+    steps: [{ say: 'drive', guess: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'pinsDown', min: 1 }, spoilt: 'none' }],
     why: { anim: 'hop' },
     // band 2: how many fall (a count to 10)
     levels: { 2: { words: 'b2', predict: { choose: ['n3', 'n6', 'n10'], ranges: { n3: [0, 4], n6: [5, 8], n10: [9, 10] }, pictures: 'pin', result: 'check' } } },
