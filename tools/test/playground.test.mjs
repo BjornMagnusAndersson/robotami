@@ -4,7 +4,9 @@
    back down by itself, and the robot can get away from the corner; Hannes's watch sees the tip and the ice. A robot
    lets go at full speed and slides further on ice than on the floor, and less on rubber; it still drives and steers on
    the rubber mat and gets off the ice. Weird robots driven at the seesaw and over the strips never go wild and never
-   stay stuck. */
+   stay stuck – except one that lies still, leaning on a piece that is not a wheel (an arm under its back props it up on
+   the ice strip's start: a traction trap, B-075; or it lies on its side): he presses "start again". A robot standing
+   level on its wheels that does not move is still stuck. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LAYOUT } from '../../src/scenes/hall.js';
@@ -21,6 +23,25 @@ const TRIES = [[2, -1, 0], [1.5, 0, 1], [2, 1, 0], [1.5, 0, -1], [2, 1, 0]];
 
 /** How far the plank has turned from its resting pose (radians, positive: towards its other end). */
 const turned = plank => 2 * Math.asin(plank.body.rotation().z);
+
+/**
+ * True when the robot of `rig` lies still, leaning (its main body is more than ~18° off the ground's up), on something
+ * that is not a wheel – propped on an arm or a tool, or on its side or back – so its wheels cannot pull it along. It is
+ * not wild. A robot standing level on its wheels is never propped: if it does not move, it is stuck.
+ * @param {{ bot: any, built: Built, w: any, pose(): { wild: boolean } }} rig
+ */
+function propped({ bot, built, w, pose }) {
+  const v = bot.main.linvel(), lean = bot.tilt();
+  if (pose().wild || Math.hypot(v.x, v.y, v.z) > 0.3 || lean === null || lean > 0.95) return false;
+  return built.bodies.some(b => {
+    const link = b.joint?.link.joint;
+    if (link === 'motor' || link === 'free') return false;               // a wheel
+    const body = bot.body(b.key);
+    let touches = false;
+    for (let k = 0; k < body.numColliders(); k++) w.world.contactPairsWith(body.collider(k), other => { if (other.parent()?.isFixed()) touches = true; });
+    return touches;
+  });
+}
 
 /**
  * The hall with its toys and a robot (data, default the starter) standing at pos ([x, z], or [x, z, height] on the ramp
@@ -149,8 +170,22 @@ test('weird robots driven at the seesaw and over the strips never go wild and ne
         h.run(s, f, t);
         moved = Math.max(moved, Math.hypot(h.rig.pose().x - stop.x, h.rig.pose().z - stop.z));
       }
+      if (moved <= 1 && propped(h.rig)) continue;       // lying propped on its own piece (or on its side): not a trap of the props, and "start again" is the way out (B-075)
       assert.ok(moved > 1, `play:${seed} from (${x}, ${z}) gets away (moved ${moved.toFixed(1)})`);
     }
   }
   assert.ok(tried >= 8, `${tried} weird drives`);
+});
+
+test('a robot lying still on a piece that is no wheel counts as propped; one on its wheels, or still driving, does not', async () => {
+  const h = await hall([0, 8], 0);
+  h.run(1);
+  assert.equal(propped(h.rig), false, 'level on its wheels: not propped');
+  h.run(0.2, 1);
+  assert.equal(propped(h.rig), false, 'driving: not propped');
+  const { bot, w } = h.rig, at = bot.main.translation();
+  bot.reset([at.x, 3, at.z], 0, Math.PI);                                // dropped on its back
+  h.run(4);
+  assert.equal(propped(h.rig), true, `upside down on its roof: propped (leaning ${bot.tilt()?.toFixed(2)})`);
+  w.dispose();
 });

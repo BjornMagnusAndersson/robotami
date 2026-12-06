@@ -113,6 +113,11 @@
    squares driven, the robot up on the hill, pins down, a goal …) is
    handed to watch(feats) after every step: Hannes's wish of the day
    looks there (src/ui/wish.js).
+   "Start again" makes a brand-new physics world (src/sim/hallworld.js
+   buildHall, the same that opens the hall): the robot on its start,
+   every toy in its place, the balls in their cups – so the same
+   program plays out the same every time (B-070). The gravity and the
+   pens' up or down stay as he chose; the drawn robot is not rebuilt.
    A lesson (src/learn/, teach()): its toys are set out where it needs
    them (and set out again by "start again" – which also takes the
    lesson back to the visit's first step – and "Raða aftur"); a lesson
@@ -129,7 +134,9 @@
    the robot starts at the course's start (start again too). The
    stopwatch's lesson has its line laid where his robot needs 1, 2 or
    3 seconds (src/learn/stage.js pacedCourse: a trial run behind the
-   wipe as he comes in).
+   wipe as he comes in); the tape's lesson has Hannes's flag dropped
+   onto the floor the lesson's squares ahead of the robot as he comes
+   in (src/learn/stage.js flagSpot), and the lesson told where.
    The tilt table (Hallaborð, src/sim/tilt.js) is a measuring tool too:
    while it is out it is in the physics world, the robot starts on it
    (start again lays it flat and puts the robot back on it), the tilt
@@ -190,22 +197,20 @@ import { play, hum, NOTES } from '../core/sound.js';
 import { danceMusic } from '../core/music.js';
 import { feel } from '../core/feel.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
-import { addRobot, clearSpot } from '../sim/robot.js';
+import { clearSpot } from '../sim/robot.js';
+import { buildHall } from '../sim/hallworld.js';
 import { addTable, tableSpot } from '../sim/tilt.js';
 import { addDropTower } from '../sim/drop.js';
 import { addScale, scaleSpot } from '../sim/scale.js';
-import { addHill, markAt } from '../sim/roll.js';
-import { createLimbs, hanging, strain, tooWeak, armButton, STRAIN } from '../sim/limbs.js';
+import { markAt } from '../sim/roll.js';
+import { hanging, strain, tooWeak, armButton, STRAIN } from '../sim/limbs.js';
 import { lean, leanWhy, LEAN } from '../sim/lean.js';
-import { createBoosters } from '../sim/boost.js';
+import { jetsOf } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
-import { addToys, createGeysir, createPlayground } from '../sim/toys.js';
-import { createGrab, GRAB } from '../sim/grab.js';
-import { createThrowers, createRange } from '../sim/throw.js';
-import { createPens } from '../sim/pen.js';
+import { createGeysir } from '../sim/toys.js';
+import { GRAB } from '../sim/grab.js';
 import { inkOf } from '../gfx/paint.js';
 import { mowersOf, bladeOf, GARDEN } from '../sim/garden.js';
-import { createFeats } from '../sim/feats.js';
 import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
 import { createRunner } from '../logic/run.js';
 import { memoryOf, fit, sizeOf, SAY } from '../logic/program.js';
@@ -228,7 +233,7 @@ import { createRng } from '../core/rng.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 import { createLook, standingHeight } from '../learn/look.js';
-import { stageToys, pacedCourse } from '../learn/stage.js';
+import { stageToys, pacedCourse, flagSpot } from '../learn/stage.js';
 import { allow } from '../learn/allow.js';
 import { lightAt } from '../sim/shade.js';
 
@@ -340,29 +345,32 @@ const picked = new Map();                            // the servo the arm button
  * Returns { enter(), leave(), frame(dt), toGarden(lent), still, busy, robotData, dispose() }.
  */
 export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped, measuring, programs }) {
-  const { STEP, PLANETS } = physics, w = await physics.createWorld();
-  w.addStatics(hall.statics);
+  const { STEP, PLANETS } = physics;
+  await physics.startPhysics();
   const built = buildRobot(robotData, RA.report);
   hall.scene.add(built.group);
   // the start pad, or the nearest clear spot for a robot too big for it (B-018); "start again" puts it there too
   const spawn = { pos: clearSpot(built, { ...hall.spawn, pos: [hall.spawn.pos[0], 0.05, hall.spawn.pos[2]] }, hall.statics), yaw: hall.spawn.yaw };
-  const bot = addRobot(w, built, spawn);
-  const hill = addHill(bot, hall.roll);                // the hill's marks: set on one, let go, the sand (src/sim/roll.js)
+  // the physics side – the world, his robot in it, the toys, the claws, the pens, what the hall sees him do – is made by
+  // buildHall, now and again on every "start again" (remake): a brand-new world each time, so the same program plays out
+  // the same every time (B-070). The drawn robot (built) and everything drawn stays; only these are new.
+  const jets = jetsOf(built);                          // its air jets' nozzles: the picture of the air and every new world read this list
+  /** A new physics world for this robot at `at` (see buildHall: the gravity, the prizes in the hall, the lesson's toys, the pens' state, the bins a lesson has him fill). */
+  const hallOf = (at, planet, prizes, staged, drawing, share) => buildHall({ physics, hall, built, at, jets, report: RA.report, planet, prizes, staged, drawing, share });
+  let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, []);
   const main = built.bodies[0].node;
-  const limbs = createLimbs(bot, built, STEP);         // the arm and claw, and which joints belong to which part (for power)
-  const boosters = createBoosters(bot, built, STEP);  // its air jets (for the boost button)
-  const gadgets = createGadgets(built, boosters.jets);
+  const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
   const lights = createRobotLights(built);
-  const servos = limbs.joints.arm, picker = servos.length > 1;           // more than one servo: he picks the one to move
+  let servos = limbs.joints.arm;                       // (the arm's joints: new ones with every new world)
+  const picker = servos.length > 1;                    // more than one servo: he picks the one to move
   const glow = createServoGlow(built, picker ? servos : []);
   // the servo picked last time with this robot (if it still has it), else the first one that lifts something
   const before = servos.findIndex(j => j.key === picked.get(robotData.id));
   let servo = before >= 0 ? before : Math.max(0, servos.findIndex(j => j.lifts));
 
   // the toys: each is drawn where its physics body is (sleeping toys don't move, so they are noted and drawn only once)
-  const toys = addToys(w, hall.toys, hall.goal, RA.report), geysir = createGeysir(hall.geysir);
-  const playground = createPlayground(hall.playground, toys.list.find(e => e.toy.hinge));   // the seesaw and the ice
+  const geysir = createGeysir(hall.geysir);
   const toyPoses = createPoses(toys.list.length), resting = toys.list.map(() => false), placer = new Object3D();
   let jumps = 0;                                        // toys put somewhere at once so far (they jump: nothing to draw in between)
   /** Note the toys' poses after a step (only the awake ones in the hall move). */
@@ -372,36 +380,42 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const now = toys.jumps + range.homed + throwers.filled;  // (tidied, a ball home in the rack or put in a cup)
     if (jumps !== now) { jumps = now; toyPoses.settle(); resting.fill(false); }
   }
-  toys.list.forEach(({ body }, i) => toyPoses.note(i, body));
-  toyPoses.settle();
+  /** Every toy is drawn where it is now, with nothing to glide from (the toys were just made, or put back). */
+  function settleToys() {
+    toys.list.forEach(({ body }, i) => toyPoses.note(i, body));
+    toyPoses.settle();
+    resting.fill(false);
+    jumps = toys.jumps + range.homed + throwers.filled;
+  }
+  settleToys();
 
-  // picking things up: what each tool (a claw, a gripper) can reach and holds, and its ring and the toy's glow
-  const grab = createGrab(w, bot, built, limbs, toys.list), aim = createAim(grab.tools.length);
+  // picking things up: the tools' ring and the toy's glow
+  const aim = createAim(grab.tools.length);
   hall.scene.add(aim.group);
   const palms = grab.tools.map(t => built.bodies.find(b => b.key === t.palm).node);   // the drawn body each tool's fingers hang on
-  // throwing: the robot's throwing arms (it starts with a ball in every cup) and the throwing corner's targets
-  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(hall.throwing, toys.list, grab.holds, throwers.byCup);
-  throwers.fill();
-  // drawing: the pen arms go down at once, each drawing its own line in its paint's colour (a new one: not on from before)
-  const pens = createPens(w, bot, built, STEP), inks = pens.pens.map(p => inkOf(p.ink));
-  pens.down(true);
+  // drawing: each pen arm draws its own line in its paint's colour (a new one: not on from before)
+  const inks = pens.pens.map(p => inkOf(p.ink));
   hall.ink.lift();
-  const throws = { released: 0, landed: range.landed, hits: range.hits };   // what the throwing did on a step (a lesson's look reads it)
   let trailed = -1;                                    // the ball the trail follows (the last one thrown) while it flies, else −1
   const rackAt = new Vector3(hall.throwing.rack.home[0], hall.throwing.rack.home[1], hall.throwing.rack.z[0]);   // where Hannes points for a ball
-  const feats = createFeats({ bot, built, toys: toys.list, grab, layout: hall, step: STEP });   // what the hall sees him do (the odometer too)
   const gripAt = new Vector3(), shellPose = new Object3D();
   // the power model: what every part gets from its sources, step by step; the robot's motors read its gains
   const power = createPower(built.robot);
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
-  const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws });   // (the props and the state are made below; read only in steps)
+  /** What a lesson sees of the hall (src/learn/look.js), read from the robot and toys in the world now. */
+  const lookAtHall = () => createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
+    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm });   // (the props, the state and the buttons are made below; read only in steps)
+  let look = lookAtHall();
   /** @type {{ toys: LessonToy[], program: Block[] | null, see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
   let staged = [];
   /** @type {LessonToy[]} */
   let setOut = [];                                     // the lesson's toys that are staged (a step may bring others)
+  /** @type {string[]} */
+  let prizes = [];                                     // the kinds of prize toy he has won that are in the hall (a lesson: none)
+  /** @type {number[]} */
+  let sharing = [];                                    // the bins the lesson watching has him fill (their balls stay in them), else none
   /** @type {string[]} */
   let coming = [];                                     // prizes he won today still to drop in on this visit
   let dropWait = 0, falling = null;                    // steps until the next drops in; the one falling now ({ body, y: where it rests })
@@ -603,7 +617,22 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    */
   function perch(i) {
     if (!tools.isOut('hill') || !allow.button(`mark${i + 1}`)) return;
-    restore(markAt(hall.roll, i));
+    const at = markAt(hall.roll, i);
+    halt();
+    noteSquares();
+    grab.reset();
+    throwers.reset();
+    table?.reset();
+    tower?.reset();
+    bot.reset(at.pos, at.yaw, at.pitch ?? 0);          // (the same world: the toys and the lesson stay)
+    hill.clear();
+    limbs.reset();
+    pens.reset();
+    hall.ink.lift();
+    boosters.reset();
+    geysir.reset();
+    power.reset();
+    relight();
     hill.hold(i);
     throwers.fill();
     feats.reset();                                     // (the squares meter counts from the mark)
@@ -750,7 +779,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const runner = createRunner({
     /** The robot's main body (a new one after every reset). */
     get main() { return bot.main; },
-    standing: bot.standing, reach,
+    standing: p => bot.standing(p), reach,
     /** Programs hold their speeds exactly (their moves are measured). */
     drive: (forward, turn) => drive(forward, turn, true),
     lights: lights.set,
@@ -1303,41 +1332,44 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * The robot back on its wheels at `at` ({ pos, yaw, pitch }: tipped along a slope when it has a pitch), standing still,
-   * arm up and claw as built, every power source full, nothing held and its wheels' motors holding (the part of "start
-   * again" a hill mark's tap shares: the toys and the lesson stay).
+   * A brand-new physics world (see buildHall): the robot back on its wheels at `at` ({ pos, yaw }) – arm up, claw as built,
+   * nothing held, standing still, the pens as he left them (down or up) – and the toys in their places (a lesson's where it
+   * set them out, the prizes he has won), the balls in their cups, the gravity he chose, and the props that are out (the
+   * tilt table, the drop tower, the scale, the stopwatch's stand, the shade's posts) in it. The old world is freed.
    */
-  function restore(at) {
-    halt();
-    noteSquares();
-    grab.reset();
-    throwers.reset();
-    table?.reset();
-    tower?.reset();
-    bot.reset(at.pos, at.yaw, at.pitch ?? 0);
-    hill.clear();
-    limbs.reset();
-    pens.reset();
-    hall.ink.lift();
-    boosters.reset();
-    geysir.reset();
-    power.reset();
+  function remake(at) {
+    const old = w;
+    ({ w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(at, state.planet, prizes, staged, pens.drawing, sharing));
+    old.dispose();
+    servos = limbs.joints.arm;
+    look = lookAtHall();
+    stand = table = tower = scale = sail = null;       // (they stood in the old world)
+    standsAt = null;
+    landed = null;
+    falling = null;
+    trailed = -1;
+    standing();
+    power.reset();                                     // every power source full; the new robot is told what each part gets
+    regain();
     relight();
+    settleToys();
   }
 
   /**
    * Put the robot back on its wheels where it starts (the start pad, the tilt table – laid flat – or the stopwatch's
-   * course while they are out – or at another spot { pos, yaw }: the garden's), arm up and claw as built, every power
-   * source full, the squares counter back to 0, the pens' lines gone.
+   * course while they are out – or at another spot { pos, yaw }: the garden's) in a new physics world, with every power
+   * source full, the squares counter back to 0, the pens' lines gone, the toys in their places and the lesson back at
+   * this visit's first step.
    */
   function reset(at = home()) {
-    restore(at);
+    halt();
+    noteSquares();
+    remake(at);
     hall.ink.clear();
-    if (lesson) { toys.tidy(staged); range.reset(); lesson.again(); }  // in a lesson its toys are set out again too, and it goes back to this visit's first step
-    throwers.fill();                                   // a ball in every cup again
+    lesson?.again();                                   // in a lesson it goes back to this visit's first step
     tools.reset();
-    feats.reset();
     Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
+    geysir.reset();
     play('blip');
   }
 
@@ -1575,7 +1607,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       lessonStart = watch?.start ? clearAt(hall[watch.start].start) : null;
       if (watch) slow = false;                                         // a lesson's visit starts on the hare (its steps may switch)
       ui.pace(snail(), snailTry);
-      toys.prizes(watch ? [] : won);
+      prizes = watch ? [] : won;
+      sharing = watch?.share ?? [];
+      toys.prizes(prizes);
       stage();
       coming = watch ? [] : fresh.filter(kind => won.includes(kind) && !arrived.has(kind));
       dropWait = DROP.wait;
@@ -1583,6 +1617,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       tools.set(watch ? watch.tools : Object.fromEntries(KIT.map(k => [k, k === 'clock' ? (kept.clock ? kit.clock : null) : !!kit[k] && kept[k]])), !!watch, course);
       tools.ui.kit(kit);
       for (const key of KIT) tools.ui.on(key, tools.isOut(key));
+      const flag = watch?.flag ? flagSpot(built, home(), watch.flag) : null;   // (the tape's lesson: Hannes's flag drops as he comes in)
+      if (flag) tools.plant(flag.at);
+      watch?.planted(flag?.at ?? null);
       standing();
       ahead = rise = aside = 0;
       hillView = false;
@@ -1596,13 +1633,6 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       else if (lessonStart) reset(lessonStart);                        // the lesson's own start (the bowling lane)
     },
 
-    /**
-     * His guess was a flag `squares` ahead: it drops onto the floor there, ahead of the robot's start (src/scenes/measure.js
-     * plant) – landed() once it stands.
-     * @param {number} squares
-     * @param {() => void} landed
-     */
-    plantFlag: (squares, landed) => tools.plant(squares, home().yaw, landed),
     /** Where Hannes points in the hall (see onScreen). */
     onScreen,
     /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs, the claws' aim marks). */

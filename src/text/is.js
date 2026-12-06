@@ -406,6 +406,7 @@ export const T = {
   partDoes: {
     'chassis-car3': 'Keyrir um á þremur hjólum.',   // CHECK  "drives about on three wheels"
     'chassis-car4': 'Sterkur bíll á fjórum hjólum.', // CHECK  "a strong car on four wheels"
+    'chassis-draw': 'Penninn í miðjunni teiknar beint.', // CHECK  "the pen in the middle draws true" (the drawing cart: a Pennaarmur in its well draws right between its wheels; chapter 4's)
     'chassis-plate': 'Flöt plata sem ber marga hluti.', // CHECK  "a flat plate that carries many parts"
     'chassis-box': 'Hár kassi – byggðu upp á við.', // CHECK  "a tall box – build upwards"
     brain: 'Hugsar og stjórnar vélmenninu.',        // CHECK  "thinks and runs the robot"
@@ -460,6 +461,7 @@ export const T = {
     'arm-tentacle': 'Settu hann á servó – þá sveiflast hann!', // CHECK  "put it on a servo – then it swings!" (it has no motor of its own)
     'armour-wedge': 'Settu hana framan á bílinn!',     // CHECK  "put it on the car's front!" (made for the 3-wheeler's front: elsewhere it may hang or prop the nose up)
     'lifter-fork': 'Á armi? Snúðu honum, þá hangir hann!', // CHECK  "on an arm? turn it, then it hangs!" (on an arm's end it must be turned a quarter, as the claw is)
+    'chassis-draw': 'Settu Pennaarm í gatið í miðjunni!', // CHECK  "put a pen arm in the hole in the middle!" (its socket in the well: there the pen draws exactly where the cart turns)
     'pen-arm': 'Á hlið? Snúðu honum – þá teiknar hann!', // CHECK  "on a side? turn it – then it draws!" (on a side socket it must be turned a quarter so the pen hangs down)
   },
 
@@ -536,6 +538,7 @@ export const T = {
       stofan: { name: 'Rannsóknastofan', intro: 'Vísindafólk mælir allt!' }, // CHECK  "the lab" · "scientists measure everything!"
       keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
       forritin: { name: 'Fyrstu forritin', intro: 'Vélmenni gera nákvæmlega það sem stendur!', card: 'Nýi takkinn er þinn – prófaðu hann í Forrita!' }, // CHECK  "first programs" · "robots do exactly what is written!" · the chapter's card after its Lokaverk (beside the step button's icon): "the new button is yours – try it in Forrita!"
+      endurtekning: { name: 'Endurtekning', intro: 'Gerum það sama aftur og aftur!', card: 'Teiknivagninn og Pennaarmurinn eru þínir!' }, // CHECK  "repetition (loops)" · "let's do the same again and again!" · the chapter's card after its Lokaverk: "the drawing cart and the pen arm are yours!" (they came into his tray with the chapter's first lesson)
       grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
       kraninn: { name: 'Kraninn', intro: 'Lyftum og stöflum kössum!', card: 'Lyftigaffallinn er þinn – staflaðu kössum!' }, // CHECK  "the crane" · "let's lift and stack crates!" · the chapter's card after its Lokaverk: "the lifting fork is yours – stack crates!" (it came into his tray with the chapter's first lesson)
       kastvelin: { name: 'Kastvélin', intro: 'Hvernig hittir maður í mark?', card: 'Kastarinn er þinn – settu hann á vélmennið!' }, // CHECK  "the throwing machine" · "how do you hit the target?" · the chapter's card after its Lokaverk (beside the throw icon): "the Kastari is yours – put it on the robot!" (it came into his tray with the chapter's first lesson)
@@ -561,6 +564,7 @@ export const T = {
       again: 'Byrjaðu aftur!',                      // CHECK  "start again!" (Hannes points at the start-again button: the robot goes back for the next try)
       signal: 'Merkið flýgur til Mars…',            // CHECK  "the signal is flying to Mars…" (a lesson far away: the robot starts a few seconds after ▶)
       missed: 'Ekki alveg! Prófaðu aftur.',          // CHECK  "not quite! try again." (a lab run that stopped off its mark: the same step opens again)
+      nearly: 'Næstum! Prófaðu aftur.',              // CHECK  "nearly! try again." (chapter 4: a shape or a hop that missed; Sendillinn: a square from the asked one – the same step opens again)
     },
     notebook: {                                     // the lab notebook (src/ui/notebook.js)
       title: 'Rannsóknabók',                        // CHECK  "lab notebook"
@@ -586,12 +590,17 @@ export const T = {
     },
     's2-servo': {
       title: 'Hvert snýst servóið?',                // CHECK  "which way does the servo turn?"
-      hook: 'Armurinn snýst bara í hring. Lögum það!', // CHECK  "the arm only spins round. let's fix it!"
+      hook: 'Hvað gerir armurinn? Prófum hann!',     // CHECK  "what does the arm do? let's try it!" (its arm pokes straight out of the servo's top ring)
       ask: 'Hvar fer armurinn upp og niður?',       // CHECK  "where does the arm go up and down?"
-      choices: { out: 'Beint út', side: 'Á hliðinni' }, // CHECK  "straight out" · "on the side"
+      choices: { out: 'Ofan á', side: 'Á hliðinni' }, // CHECK  "on top" · "on the side"
       steps: {
-        side: 'Settu arm á hringinn á hliðinni!',   // CHECK  "put an arm on the ring on the side!"
+        try: 'Lækkaðu arminn!',                     // CHECK  "lower the arm!" (in the hall: on top it only turns round itself)
+        round: 'Hann snýst bara um sjálfan sig!',   // CHECK  "it only turns round itself!"
+        off: 'Taktu arminn af!',                    // CHECK  "take the arm off!" (Hannes points at it)
+        on: 'Settu arminn aftur á servóið!',        // CHECK  "put the arm back on the servo!" (both rings glow: his choice)
+        side: 'Settu arminn á hringinn á hliðinni!', // CHECK  the hint after two tries on top: "put the arm on the ring on the side!"
         lift: 'Lyftu arminum upp og niður!',        // CHECK  "move the arm up and down!"
+        still: 'Snýst bara! Prófaðu hinn hringinn.', // CHECK  "only turns! try the other ring." (on top it turned round itself again)
       },
       done: 'Servóið snýst eins og hurð!',          // CHECK  "the servo turns like a door!"
       why: ['Servóið snýst eins og hurð á lömum.', 'Á hliðinni fer armurinn upp og niður.'], // CHECK
@@ -619,8 +628,10 @@ export const T = {
     },
     's4-wire': {
       title: 'Fyrsta snúran',                       // CHECK  "the first wire"
-      hook: 'Armurinn minn hreyfist ekki. Hjálpaðu mér!', // CHECK  "my arm doesn't move. help me!"
+      hook: 'Prófum arminn á vélmenninu!',           // CHECK  "let's try the robot's arm!" (its servo has no wire)
       steps: {
+        try: 'Lækkaðu arminn!',                     // CHECK  "lower the arm!" (in the hall: nothing moves)
+        still: 'Hann hreyfist ekki neitt!',         // CHECK  "it doesn't move at all!"
         wire: 'Dragðu frá rafhlöðunni í servóið!',  // CHECK  "drag from the battery to the servo!"
         lift: 'Hreyfðu arminn!',                    // CHECK  "move the arm!"
       },
@@ -628,7 +639,7 @@ export const T = {
       why: ['Rafmagnið kemur úr rafhlöðunni.', 'Snúran ber það að hlutnum.'], // CHECK
       word: 'rafrás',                               // CHECK  "a circuit"
       b3: {                                         // band 3: the servo and the claw both without a wire
-        hook: 'Armurinn og klóin fá ekkert rafmagn!', // CHECK  "the arm and the claw get no power!"
+        hook: 'Prófum arminn og klóna!',            // CHECK  "let's try the arm and the claw!" (neither has a wire)
         steps: {
           wire2: 'Nú snúru í klóna líka!',          // CHECK  "now a wire to the claw too!"
           open: 'Opnaðu klóna!',                    // CHECK  "open the claw!"
@@ -672,10 +683,13 @@ export const T = {
     },
     'c0-tape': {
       title: 'Málbandið',                            // CHECK  "the tape"
-      hook: 'Hvað keyrir þú langt? Mælum það!',     // CHECK  "how far will you drive? let's measure it!"
-      ask: 'Hvar stoppar hann? Veldu flagg!',       // CHECK  "where will it stop? pick a flag!" (the flag he taps drops onto the floor there)
-      choices: { f3: 'Stutt', f6: 'Miðlungs', f12: 'Langt' }, // CHECK  "short" · "medium" · "far": a flag 3, 6 or 12 squares ahead
-      steps: { drive: 'Keyrðu að flagginu og stoppaðu!' }, // CHECK  "drive to the flag and stop!" (the tape unrolls when it stops)
+      hook: 'Hve langt er flaggið? Mælum það!',     // CHECK  "how far away is the flag? let's measure it!" (Hannes's flag drops onto the floor)
+      ask: 'Hve margir reitir eru að flagginu?',    // CHECK  "how many squares are there to the flag?"
+      squares: ['{n} reitur', '{n} reitir'],        // CHECK  a choice on the card: "{n} square(s)" (three numbers, the truth among them)
+      steps: {
+        drive: 'Keyrðu að flagginu og stoppaðu!',   // CHECK  "drive to the flag and stop!" (the tape unrolls when it stops)
+        flag: 'Næstum! Stoppaðu hjá flagginu.',     // CHECK  "almost! stop by the flag." (it stopped more than a square away: he drives on)
+      },
       done: 'Málbandið taldi reitina!',              // CHECK  "the tape counted the squares!"
       why: ['Einn reitur er alltaf jafn langur.', 'Við teljum reitina. Það er mæling!'], // CHECK
       word: 'mæling',                               // CHECK  "a measurement"
@@ -899,7 +913,7 @@ export const T = {
     },
     'c2-bugs': {
       title: 'Finndu villuna',                       // CHECK  "find the bug" – the chapter's Lokaverk (LEARNING's Villuveiðar)
-      hook: 'Forritið mitt keyrir á kassana!',       // CHECK  "my program drives into the crates!"
+      hook: 'Forritið mitt á að fara á stjörnuna!',  // CHECK  "my program should go to the star!" (where it really goes is the guess)
       ask: 'Hvert fer vélmennið?',                   // CHECK  "where does the robot go?"
       choices: { goal: 'Á stjörnuna', crate: 'Á kassana' }, // CHECK  "to the star" · "into the crates"
       steps: {
@@ -986,11 +1000,108 @@ export const T = {
         fix: 'Gerðu hann stöðugan – á þinn hátt!',  // CHECK  "make it steady – your own way!" (any part, any ring; then Prófa)
         top: 'Hallaðu borðinu alla leið upp!',       // CHECK  "tilt the table all the way up!"
         tipped: 'Hann valt! Lögum hann betur.',      // CHECK  "it tipped! let's fix it better." (back to the workshop by itself)
-        low: 'Settu lóðin niður á plötuna!',         // CHECK  the hint after two tips: "put the weights down on the plate!" (Hannes points at the Lóð)
+        both: 'Prófaðu bæði: breitt og þungt neðst!', // CHECK  the hint after one tip: "try both: wide and heavy at the bottom!"
+        side: 'Settu lóðin hlið við hlið!',          // CHECK  the hint after two tips: "put the weights side by side!" (Hannes points at the Lóð)
       },
-      done: 'Hann hélt! Þú lagaðir hann!',           // CHECK  "it held! you fixed it!"
+      done: 'Hann komst alla leið upp!',             // CHECK  "it made it all the way up!" (to the top notch, or held there)
       why: ['Þungt neðst og breitt – þá heldur hann.', 'Prófaðu, lagaðu og prófaðu aftur!'], // CHECK  "heavy low and wide – then it holds" · "test, fix and test again!"
       word: 'endurbót',                             // CHECK  "an improvement" (test, fix, test again)
+    },
+    'c4-square': {
+      title: 'Ferningurinn',                         // CHECK  "the square"
+      hook: 'Vélmennið mitt teiknar með penna!',     // CHECK  "my robot draws with a pen!" (Teiknarinn: the pen sits between its wheels)
+      ask: 'Hvað teiknar penninn?',                  // CHECK  "what does the pen draw?" (Hannes's 8 blocks: forward and a right turn, four times)
+      choices: { square: 'Ferning', stairs: 'Tröppur' }, // CHECK  "a square" · "stairs"
+      steps: {
+        watch: 'Keyrðu átta kubbana mína!',          // CHECK  "run my eight blocks!"
+        eight: 'Átta kubbar – einn ferningur!',      // CHECK  "eight blocks – one square!"
+        fold: 'Nú með Aftur! Hve oft?',              // CHECK  "now with Aftur (the repeat block)! how many times?" (his Aftur does it twice: half a square)
+        four: 'Ferningur hefur fjórar hliðar!',     // CHECK  the hint: "a square has four sides!" (he points at the Aftur's number)
+      },
+      done: 'Sami ferningur með færri kubbum!',      // CHECK  "the same square with fewer blocks!"
+      why: ['Aftur 4 = sama verkið 4 sinnum.', 'Forritið styttist en ferðin er sú sama.'], // CHECK  "Aftur 4 = the same job 4 times" · "the program gets shorter but the trip is the same"
+      word: 'endurtekning',                         // CHECK  "repetition (a loop)"
+      b2: {
+        steps: {
+          fold: 'Búðu til ferninginn með Aftur!',    // CHECK  band 2: "make the square with Aftur!" (from an empty row)
+          four: 'Notaðu Aftur með áfram og beygju!',  // CHECK  band 2's hint: "use Aftur with forward and a turn!"
+        },
+      },
+    },
+    'c4-ears': {
+      title: 'Hvar er penninn?',                     // CHECK  "where is the pen?"
+      hook: 'Teiknarinn er með tvo penna!',          // CHECK  "the drawing robot has two pens!" (one in its middle, a pink one on its front)
+      ask: 'Hvor penninn teiknar ferning?',          // CHECK  "which pen draws a square?"
+      choices: { frontPen: 'Fremri penninn', middlePen: 'Miðjupenninn' }, // CHECK  "the front pen" · "the middle pen"
+      steps: {
+        watch: 'Keyrðu og horfðu á pennana!',        // CHECK  "run it and watch the pens!"
+        ears: 'Fremri penninn teiknaði eyru!',       // CHECK  "the front pen drew ears!" (it swings round every turn)
+        spin: 'Nú snýst hann heilan hring!',         // CHECK  "now it turns a whole circle!" (on the spot)
+      },
+      done: 'Miðjupenninn stóð kyrr á punktinum!',   // CHECK  "the middle pen stayed still on its dot!"
+      why: ['Í beygju fer fremri penninn í hring.', 'Miðjupenninn snýst bara á staðnum.'], // CHECK  "in a turn the front pen goes round in a circle" · "the middle pen only turns on the spot"
+      word: 'snúningsmiðja',                        // CHECK  "the centre a thing turns round"
+    },
+    'c4-count': {
+      title: 'Teljum og endurtökum',                 // CHECK  "let's count and repeat"
+      hook: 'Hoppum eftir tölunum á gólfinu!',       // CHECK  "let's hop along the numbers on the floor!"
+      ask: 'Hvar lendir hann eftir þrjú hopp?',      // CHECK  "where does it land after three hops?" (Aftur 3 of forward 2)
+      choices: { n3: 'Á þremur', n5: 'Á fimm', n6: 'Á sex' }, // CHECK  "on three" · "on five" · "on six"
+      steps: {
+        hop: 'Keyrðu! Þrjú hopp, tveir í hverju.',   // CHECK  "run it! three hops, two in each."
+        six: 'Þrjú hopp af tveimur gera sex!',     // CHECK  "three hops of two make six!"
+        four: 'Láttu hann lenda á fjórum!',          // CHECK  "make it land on four!" (with the Aftur: it does two hops of one now)
+        twice: 'Tvö hopp – hve langt hvert?',        // CHECK  the hint: "two hops – how far each?" (he points at the forward block inside)
+      },
+      done: 'Beint á töluna!',                       // CHECK  "right on the number!"
+      why: ['2 + 2 + 2 = 6.', 'Það eru 3 sinnum 2!'], // CHECK  "2 + 2 + 2 = 6" · "that is 3 times 2!"
+      word: 'margföldun',                           // CHECK  "multiplication"
+      b2: {
+        steps: {
+          four: 'Lentu á sex með tveimur hoppum!',   // CHECK  band 2: "land on six with two hops!" (Aftur 2: how far each hop?)
+        },
+      },
+    },
+    'c4-rect': {
+      title: 'Rétthyrningurinn',                     // CHECK  "the rectangle"
+      hook: 'Teiknum langan kassa á gólfið!',        // CHECK  "let's draw a long box on the floor!"
+      ask: 'Hve marga reiti fer hann hringinn?',    // CHECK  "how many squares does it go round?"
+      choices: { n4: 'Fjórir', n6: 'Sex', n8: 'Átta' }, // CHECK  "four" · "six" · "eight"
+      steps: {
+        watch: 'Keyrðu og teldu reitina!',           // CHECK  "run it and count the squares!"
+        round: '2 + 1 + 2 + 1 = 6 reitir!',          // CHECK  "2 + 1 + 2 + 1 = 6 squares!"
+        longer: 'Gerðu löngu hliðina þrjá reiti!',   // CHECK  "make the long side three squares!"
+        which: 'Þessi tala er lengdin!',             // CHECK  the hint: "this number is the length!" (he points at the forward 2 inside the Aftur)
+      },
+      done: 'Lengri kassi – lengri leið hringinn!',  // CHECK  "a longer box – a longer way round!"
+      why: ['Leiðin í kringum formið heitir ummál.', 'Leggðu saman allar hliðarnar.'], // CHECK  "the way round a shape is called its perimeter" · "add up all the sides"
+      word: 'ummál',                                // CHECK  "perimeter"
+      b2: {
+        steps: {
+          longer: 'Þriggja reita langur og tveggja breiður!', // CHECK  band 2: "three squares long and two wide!"
+          which: 'Þessi tala er breiddin!',          // CHECK  band 2's hint: "this number is the width!" (he points at the forward 1)
+        },
+      },
+    },
+    'c4-final': {
+      title: 'Stór ferningur',                       // CHECK  "a big square" – the chapter's Lokaverk
+      hook: 'Teiknaðu stóran ferning – sjálfur!',    // CHECK  "draw a big square – yourself!"
+      ask: 'Hvað verða margir reitir hringinn?',     // CHECK  "how many squares round will it be?" (two squares a side)
+      choices: { n4: 'Fjórir', n6: 'Sex', n8: 'Átta' }, // CHECK  "four" · "six" · "eight"
+      steps: {
+        make: 'Hver hlið er tveir reitir. Notaðu Aftur!', // CHECK  "each side is two squares. use Aftur!" (from an empty row)
+        recipe: 'Keyrðu tvo reiti og beygðu – fjórum sinnum!', // CHECK  the hint: "drive two squares and turn – four times!"
+      },
+      done: 'Fjórar jafnlangar hliðar – ferningur!',  // CHECK  "four sides, all as long – a square!"
+      why: ['Fjórum sinnum tveir reitir eru átta.', 'Aftur sparar kubba og vinnu!'], // CHECK  "four times two squares is eight" · "Aftur saves blocks and work!"
+      word: 'ferningur',                            // CHECK  "a square"
+      b2: {
+        choices: { n8: 'Átta', n10: 'Tíu', n12: 'Tólf' }, // CHECK  band 2: "eight" · "ten" · "twelve"
+        steps: {
+          make: 'Hver hlið er þrír reitir. Notaðu Aftur!', // CHECK  band 2: "each side is three squares. use Aftur!"
+          recipe: 'Keyrðu þrjá reiti og beygðu – fjórum sinnum!', // CHECK  band 2's hint: "drive three squares and turn – four times!"
+        },
+      },
     },
     'c7-drop': {
       title: 'Hvor lendir fyrst?',                   // CHECK  "which lands first?"
@@ -1203,21 +1314,21 @@ export const T = {
       word: 'skriðþungi',                           // CHECK  "momentum"
     },
     'c6-wall': {
-      title: 'Yfir vegginn',                         // CHECK  "over the wall"
-      hook: 'Smíðum kastara sem kastar yfir vegg!',  // CHECK  "let's build a thrower that throws over a wall!"
+      title: 'Veggurinn',                            // CHECK  "the wall"
+      hook: 'Smíðum kastara og hittum hringinn!',    // CHECK  "let's build a thrower and hit the ring!" (a wall of crates stands before it)
       ask: 'Kemst boltinn yfir vegginn?',            // CHECK  "does the ball get over the wall?"
       choices: { over: 'Já, yfir hann', bump: 'Nei, í vegginn' }, // CHECK  "yes, over it" · "no, into the wall"
       steps: {
         add: 'Settu Kastara ofan á hausinn!',        // CHECK  "put a Kastari on top of the head!" (the part's name)
-        over: 'Keyrðu nær. Kastaðu yfir vegginn!',   // CHECK  "drive nearer. throw over the wall!"
+        throw: 'Kastaðu! Hvert fer boltinn?',        // CHECK  "throw! where does the ball go?" (from where he starts: the guess)
+        flew: 'Boltinn fór yfir en lenti of stutt.', // CHECK  "the ball went over but landed too short." (its arc clears the wall, short of the ring)
+        reload: 'Byrjaðu aftur – þá kemur nýr bolti!', // CHECK  "start again – then a new ball comes!"
+        over: 'Keyrðu nær. Kastaðu í hringinn!',     // CHECK  "drive nearer. throw into the ring!"
         missed: 'Næstum! Byrjaðu aftur.',            // CHECK  "almost! start again."
       },
       done: 'Boltinn fór yfir vegginn og í hringinn!', // CHECK  "the ball went over the wall and into the ring!"
       why: ['Boginn lyftir boltanum yfir vegginn.', 'Svo togar jörðin hann niður í hringinn.'], // CHECK  "the arc lifts the ball over the wall" · "then the Earth pulls it down into the ring"
       word: 'bogi',                                 // CHECK  "an arc"
-      b2: {                                         // band 2: from the stopwatch's start – the ring is off to one side
-        steps: { over: 'Snúðu og keyrðu nær. Kastaðu yfir!' }, // CHECK  "turn and drive nearer. throw over!"
-      },
     },
     'c9-path': {
       title: 'Rafmagnsleiðin',                       // CHECK  "the power path"
@@ -1321,6 +1432,34 @@ export const T = {
         },
       },
     },
+    'c10-courier': {
+      title: 'Sendillinn',                           // CHECK  "the courier"
+      hook: 'Þú ert sendill í dag!',                 // CHECK  "you are a courier today!" (three coloured squares glow on the grid)
+      ask: 'Á hvaða reit fer vélmennið?',            // CHECK  "which square does the robot go to?" (Hannes's program)
+      choices: { red: 'Rauða', green: 'Græna', blue: 'Bláa' }, // CHECK  "the red (one)" · "the green" · "the blue" (each card shows its colour)
+      steps: {
+        watch: 'Keyrðu forritið mitt!',              // CHECK  "run my program!"
+        first: 'Fyrsti pakkinn er kominn!',          // CHECK  "the first parcel has arrived!" (it popped up over the blue square)
+        one: 'Farðu með pakka á rauða reitinn!',     // CHECK  "take a parcel to the red square!" (an empty row: he writes it)
+        count: 'Teldu reitina upp að rauða!',        // CHECK  the hint: "count the squares up to the red one!"
+        got: 'Pakkinn er kominn!',                   // CHECK  "the parcel has arrived!"
+        two: 'Nú á græna reitinn!',                  // CHECK  "now to the green square!" (round a corner)
+        turn: 'Áfram, beygðu til vinstri, áfram!',   // CHECK  the hint: "forward, turn left, forward!"
+      },
+      done: 'Allir pakkarnir eru komnir!',           // CHECK  "all the parcels have arrived!"
+      why: ['Hver reitur á sitt nafn.', 'Fyrst stafurinn, svo talan.'], // CHECK  "every square has its name" · "first the letter, then the number" (the column and the row light and cross)
+      word: 'hnit',                                 // CHECK  "coordinates"
+      b2: {
+        hook: 'Hver reitur á sitt nafn!',            // CHECK  band 2: "every square has its name!" (letters and numbers round the grid)
+        choices: { G4: 'G4', C4: 'C4', E6: 'E6' },   //        band 2: the squares' names (a letter, then a number)
+        steps: {
+          first: 'C4 er hér! Pakkinn er kominn.',    // CHECK  band 2: "C4 is here! the parcel has arrived."
+          one: 'Farðu með pakka á G3!',              // CHECK  band 2: "take a parcel to G3!" (its column and row light up)
+          two: 'Nú á D7!',                           // CHECK  band 2: "now to D7!"
+          name: 'Fyrst stafurinn, svo talan.',       // CHECK  band 2's hint: "first the letter, then the number."
+        },
+      },
+    },
     'c10-mars': {
       title: 'Marsstilling',                         // CHECK  "Mars mode"
       hook: 'Vélmennið okkar er á Mars!',            // CHECK  "our robot is on Mars!"
@@ -1340,6 +1479,24 @@ export const T = {
           plan: 'Farðu fram hjá steininum!',         // CHECK  band 2: "go past the rock!" (a crate straight ahead)
           turn: 'Vinstri, áfram, hægri, áfram!',     // CHECK  band 2's hint: "left, forward, right, forward!"
         },
+      },
+    },
+    'c10-share': {
+      title: 'Deilum boltunum',                      // CHECK  "let's share the balls"
+      hook: 'Skiptum boltunum jafnt í körfurnar!',   // CHECK  "let's share the balls equally into the bins!"
+      ask: 'Hvað fær hver karfa marga bolta?',       // CHECK  "how many balls does each bin get?"
+      choices: { n2: 'Tvo', n3: 'Þrjá', n4: 'Fjóra' }, // CHECK  "two" · "three" · "four" (accusative: balls to each bin)
+      steps: {
+        share: 'Kastaðu jafn mörgum í hverja körfu!', // CHECK  "throw the same number into each bin!" (Hannes points at the throw button)
+        each: 'Settu þrjá bolta í hvora körfu!',        // CHECK  the hint: "put three balls in each bin!"
+      },
+      done: 'Jafnt í öllum körfum! Það er deiling!', // CHECK  "the same in every bin! that is sharing (division)!"
+      why: ['Skiptum 6 boltum í 2 körfur…', '…3 í hverja. Það er deiling!'], // CHECK  "let's share 6 balls into 2 bins…" · "…3 in each. that is division!"
+      word: 'deiling',                              // CHECK  "division (sharing equally)"
+      b2: {                                         // band 2: twelve balls, three bins
+        hook: 'Skiptum tólf boltum í þrjár körfur!', // CHECK  band 2: "let's share twelve balls into three bins!"
+        steps: { each: 'Settu fjóra bolta í hverja körfu!' }, // CHECK  band 2's hint: "four balls in each bin!"
+        why: ['Skiptum 12 boltum í 3 körfur…', '…4 í hverja. Það er deiling!'], // CHECK  "let's share 12 balls into 3 bins…" · "…4 in each. that is division!"
       },
     },
     'c10-dance': {
@@ -1645,6 +1802,11 @@ export const T = {
       chain: { name: 'Keðjuverkun', about: 'eðlisfræði', lesson: 'í keðju verður hver kubbur að ná þeim næsta', then: '', ask: ['„Af hverju hættu kubbarnir að detta?“', 'Ef hann bendir á of langt bil milli kubba hefur hann skilið það.'] }, // CHECK
       design: { name: 'Eigið vélmenni', about: 'smíði', lesson: 'hann getur sett það sem hann kann saman í eigið vélmenni', then: '', ask: ['„Hvað getur vélmennið þitt gert?“', 'Leyfðu honum að sýna þér það í prófunarsalnum.'] }, // CHECK
       powerLevel: { name: 'Styrkur ⚡', about: 'rafmagn', lesson: 'of sterkt rafmagn getur ofhitað hlut', then: 'og þá hætti hluturinn að hitna', ask: ['„Af hverju hitnaði hluturinn?“', 'Ef hann talar um of sterka rafhlöðu hefur hann skilið það.'] }, // CHECK
+      loop: { name: 'Endurtekning', about: 'forritun', lesson: 'Aftur-kubburinn gerir sama verkið mörgum sinnum', then: '', ask: ['„Af hverju er forritið með Aftur styttra?“', 'Ef hann segir að Aftur geri sömu kubbana aftur hefur hann skilið það.'] }, // CHECK
+      times: { name: 'Margföldun', about: 'stærðfræði', lesson: 'sama hoppið aftur og aftur er margföldun', then: '', ask: ['„Hvar lendir þú eftir þrjú hopp af tveimur?“', 'Ef hann telur 2, 4, 6 hefur hann skilið það.'] }, // CHECK
+      perimeter: { name: 'Ummál', about: 'stærðfræði', lesson: 'leiðin hringinn í kringum form er allar hliðarnar lagðar saman', then: '', ask: ['„Hvað eru margir reitir hringinn um rétthyrninginn?“', 'Ef hann leggur saman allar fjórar hliðarnar hefur hann skilið það.'] }, // CHECK
+      divide: { name: 'Deiling', about: 'stærðfræði', lesson: 'að skipta jafnt er deiling', then: '', ask: ['„Hvað fær hver karfa marga bolta?“', 'Ef hann segir hvað kemur í hverja körfu hefur hann skilið það.'] }, // CHECK
+      pivot: { name: 'Snúningsmiðja', about: 'eðlisfræði', lesson: 'vélmenni snýst um miðjuna milli hjólanna', then: '', ask: ['„Af hverju teiknaði fremri penninn eyru?“', 'Ef hann bendir á miðjuna milli hjólanna hefur hann skilið það.'] }, // CHECK
       height: { name: 'Hæð gefur hraða', about: 'eðlisfræði', lesson: 'því hærra sem hluturinn byrjar, því hraðar og lengra rúllar hann', then: '', ask: ['„Af hverju rúllaði hann lengra af efsta merkinu?“', 'Ef hann segir að hærra upp gefi meiri hraða niðri hefur hann skilið það.'] }, // CHECK
       solar: { name: 'Sólarorka', about: 'rafmagn', lesson: 'sólarsella gefur rafmagn bara þegar ljós fellur á hana', then: '', ask: ['„Af hverju hægði sólarbíllinn á sér í skugganum?“', 'Ef hann segir að sólarsellan þurfi ljós hefur hann skilið það.'] }, // CHECK
     },
@@ -1721,6 +1883,7 @@ export const T = {
   parts: {
     'chassis-car3': 'Þriggja hjóla bíll',           // CHECK
     'chassis-car4': 'Fjórhjóla bíll',               // CHECK
+    'chassis-draw': 'Teiknivagn',                   // CHECK  "drawing cart" (chapter 4's: a pen well between its wheels)
     'chassis-plate': 'Plata',                       // CHECK
     'chassis-box': 'Kassi',                         // CHECK
     brain: 'Heili',                                 // CHECK

@@ -204,6 +204,105 @@ PARTS.add({
 });
 
 /*
+ * The drawing cart (Teiknivagn, chapter 4's – Endurtekning): a ready 2-wheeler built round a pen well – a hole through
+ * its middle, right between its two driven wheels, where it turns on the spot. The socket on the well's back wall
+ * ('pen', facing forward, as high as the 3-wheeler's front) holds a Pennaarmur so that its nib comes down exactly
+ * between the wheels: whatever the cart drives and turns, the pen draws the path itself, so a square program draws a
+ * square (on a car's front the pen swings round every turn and draws round "ears": D-145). Its body is a U of metal
+ * frame under candy armour round the well – a block behind it, a bridge in front, a pod on each side – with a gold
+ * light round the well's mouth, armoured mudguards over the wheels, slit headlights and a glowing air intake in
+ * front, two thrusters at the back, a ball caster under the block and one under the bridge. The front one rides a
+ * little over the floor (a skid that catches the cart if it pitches forward): on four feet all on the floor the wheels
+ * carried too little of its weight to grip, and it hardly moved. Origin = the floor under the middle of its wheels.
+ * Paint: main = the armour, mudguards and wheel rims; metal = frame, bumper, hubs, struts, thrusters, casters and bolts;
+ * stripe = along both side pods, front to back.
+ */
+const WELL = { x: 0.65, back: -1.62, front: 0.75 };   // the pen well: its half width, its back wall (the pen socket) and front edge
+const BLOCK = [-2.3, WELL.back], BRIDGE = [WELL.front, 2.05];   // the block behind the well, the bridge in front of it (z from, to)
+const POD = { size: [1.05, 0.18, WELL.front - WELL.back], bevel: 0.08, run: 'z', face: 'y' };   // a side pod's armour plate (and its stripes' zone)
+const POD_X = WELL.x + POD.size[0] / 2, POD_Z = (WELL.back + WELL.front) / 2;
+const CART = {
+  wheelL: wheel([2.15, 1, 0]),
+  wheelR: wheel([-2.15, 1, 0]),
+};
+const CASTERS = [[0.52, 1.5], [0.42, -1.95]];        // the ball casters' middles [y, z]: the front one 0.1 over the floor
+const CASTER_R = 0.42;
+/** The length and the middle along z of a stretch [from, to] across the whole cart. */
+const across = ([from, to]) => ({ d: to - from, z: (from + to) / 2 });
+
+/** The drawing cart's fixed shapes (everything but the wheels). */
+function cartBody(paint) {
+  const g = new Group(), seam = glow(CYAN, 2), gold = glow(0xffc247, 3), dark = rubber();
+  for (const { d, z } of [across(BLOCK), across(BRIDGE)]) {    // the block and the bridge: frame, body, seam, armour
+    g.add(at(box(3.0, 0.42, d - 0.1, paint.metal), 0, 0.82, z));
+    g.add(at(box(3.4, 0.45, d, paint.metal), 0, 1.13, z));
+    g.add(at(box(3.2, 0.03, d - 0.1, seam), 0, 1.36, z));
+    g.add(at(roundBox(3.1, 0.18, d - 0.2, paint.main, 0.08, 1), 0, 1.41, z));
+  }
+  for (const s of [1, -1]) {
+    // a side pod between them: frame, body, seam and its armour plate, and the well's gold rim along its inside
+    g.add(at(box(0.85, 0.42, POD.size[2], paint.metal), s * POD_X, 0.82, POD_Z));
+    g.add(at(box(1.05, 0.45, POD.size[2] + 0.1, paint.metal), s * POD_X, 1.13, POD_Z));
+    g.add(at(box(0.03, 0.03, POD.size[2], seam), s * 1.69, 1.36, POD_Z));
+    g.add(at(roundBox(...POD.size, paint.main, POD.bevel, 1), s * POD_X, 1.41, POD_Z));
+    g.add(at(box(0.05, 0.06, POD.size[2], gold), s * (WELL.x + 0.02), 1.47, POD_Z));
+    fender(g, paint, s * 2.15, 1, 0, s);
+    g.add(piston([s * 1.6, 1.2, -0.68], [s * 1.95, 1.72, -1.18], 0.07, paint.metal, metal('chrome')));   // mudguard strut
+    // front: a slit headlight on each side of the bridge
+    g.add(at(box(0.5, 0.11, 0.05, glow(0xeaf8ff, 6)), s * 1.15, 1.2, 2.07));
+    // back: a thruster (a metal nozzle with a glowing core) and a vent
+    g.add(at(cylinder(0.24, 0.16, paint.metal, 10), s * 1.2, 1.15, -2.36, QUARTER, 0, 0));
+    g.add(at(cylinder(0.15, 0.02, seam, 10), s * 1.2, 1.15, -2.44, QUARTER, 0, 0));
+    g.add(at(box(0.5, 0.14, 0.12, dark), s * 0.6, 0.82, -2.26));
+  }
+  g.add(at(box(2 * WELL.x, 0.06, 0.05, gold), 0, 1.47, WELL.front + 0.02));              // the gold rim's front edge
+  g.add(at(roundBox(2.6, 0.38, 0.32, paint.metal, 0.1, 1), 0, 0.8, 1.94));               // bumper with a glowing intake behind slats
+  g.add(at(box(1.5, 0.16, 0.04, seam), 0, 0.8, 2.1));
+  for (const x of [-0.54, -0.18, 0.18, 0.54]) g.add(at(box(0.07, 0.22, 0.06, paint.metal), x, 0.8, 2.12));
+  for (const [y, z] of CASTERS) {                                                       // the casters: housing and ball
+    g.add(at(cylinder(0.36, 0.3, paint.metal, 10), 0, 0.72, z));
+    g.add(at(ball(CASTER_R, paint.metal, 8), 0, y, z));
+  }
+  g.add(bolts([[1.3, 1.5, -1.95], [-1.3, 1.5, -1.95], [1.3, 1.5, 1.85], [-1.3, 1.5, 1.85], [1.1, 0.8, 2.1, 'z'], [-1.1, 0.8, 2.1, 'z']], paint.metal, 0.12));
+  return g;
+}
+
+PARTS.add({
+  id: 'chassis-draw', family: 'chassis', mass: 3, power: 'motor', level: 1, draw: 2,
+  paint: { main: 'peridot', metal: 'gunmetal', stripe: null },
+  stripeZones: ['top'],
+  size: [5.2, 2.3, 4.9],
+  sockets: [
+    { id: 'top', pos: [0, 1.5, 1.4], normal: [0, 1, 0], size: 'l' },
+    { id: 'pen', pos: [0, 1.25, WELL.back], normal: [0, 0, 1], size: 'm' },
+    { id: 'front', pos: [0, 1.25, 2.05], normal: [0, 0, 1], size: 'm' },
+    { id: 'back', pos: [0, 1.25, -2.3], normal: [0, 0, -1], size: 'm' },
+    { id: 'left', pos: [1.7, 1.25, 1.75], normal: [1, 0, 0], size: 'm' },
+    { id: 'right', pos: [-1.7, 1.25, 1.75], normal: [-1, 0, 0], size: 'm' },
+  ],
+  collider: [
+    { type: 'box', size: [3.4, 0.9, across(BLOCK).d], pos: [0, 1.05, across(BLOCK).z] },
+    { type: 'box', size: [3.4, 0.9, across(BRIDGE).d], pos: [0, 1.05, across(BRIDGE).z] },
+    { type: 'box', size: [1.05, 0.9, POD.size[2]], pos: [POD_X, 1.05, POD_Z] },
+    { type: 'box', size: [1.05, 0.9, POD.size[2]], pos: [-POD_X, 1.05, POD_Z] },
+    ...CASTERS.map(([y, z]) => ({ type: 'ball', r: CASTER_R, pos: [0, y, z], friction: 0.05 })),   // the casters slide
+  ],
+  links: CART,
+  port: [-0.55, 1.5, -1.95], portDir: [0, 1, 0],
+  sparkPoint: [0, 1.6, 1.4], smokePoint: [0, 1.7, -1.95],
+  /** The cart's meshes; each wheel goes in a child named like its link. */
+  build(look) {
+    const g = bakePiece('chassis-draw', cartBody, look);
+    if (look.stripe) for (const s of [1, -1]) g.add(at(stripes(look.pattern, look.stripe, POD), s * POD_X, 1.41, POD_Z));
+    for (const [name, side] of [['wheelL', 1], ['wheelR', -1]]) {
+      // (its tread turned half a block round: no block stands right at the bottom, a hair from where a spacer would change)
+      g.add(linkGroup(name, CART[name]).add(bakePiece(`chassis-draw:${name}`, paint => at(new Group().add(sideWheel(paint, side, WHEEL4)), 0, 0, 0, Math.PI / 8), look)));
+    }
+    return g;
+  },
+});
+
+/*
  * Bodies to build on. Their side sockets sit at the same AXLE height above their bottom, so a loose Hjól on a side
  * reaches exactly as far below the body as a Kúluhjól under it (PARTS.md "Wheels"): two wheels and a caster stand
  * level. On each side: left / right (a bit behind the middle: the drive axle) and left-front / right-front (for

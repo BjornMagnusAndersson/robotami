@@ -159,6 +159,11 @@ export const IDEAS = {
   gravity: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   solar: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   height: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  loop: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  times: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  perimeter: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  pivot: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  divide: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
 };
 
 /** The date as 'YYYY-MM-DD' (the device's own day). @param {Date} at */

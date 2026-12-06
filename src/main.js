@@ -288,7 +288,6 @@ async function boot() {
   // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
   const course = createCourse({
     game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : here === places.lab ? 'lab' : 'hall'), go, cover,
-    plantFlag: (squares, landed) => (places.hall?.drive ? places.hall.drive.plantFlag(squares, landed) : landed()),
     hallSpot: (name, out) => places.hall?.drive?.onScreen(name, out) ?? null,
   });
 

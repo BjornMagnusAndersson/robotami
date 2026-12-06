@@ -15,6 +15,10 @@
      turn to the left or to the right; chapter 9's: a robot asleep or one
    still waving its arm; one zooming with a star or one steaming; a car
    racing or creeping; a car under the shade's sail rushing on or asleep).
+   - Sendillinn's choices are squares of the lab's grid: the whole grid,
+     small, as he sees it (the start square gold), with the square – a
+     coloured one ('red': predict.squares has where) in its colour, a
+     named one ('C4') gold, its column and row lit.
    - A numbered choice ('n3') shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
      pins, dominoes) – a guess drawn as outlines, what happened filled in, so
@@ -30,6 +34,8 @@
    --------------------------------------------------------------- */
 import { ICONS } from './icons.js';
 import { notchShown } from '../sim/tilt.js';
+import { named, LAYOUT as LAB } from '../scenes/lab.js';
+import { SQUARE } from '../logic/run.js';
 
 const SERVO = '<rect x="30" y="38" width="40" height="30" rx="6"/><ellipse cx="50" cy="38" rx="14" ry="4"/><circle class="gold" cx="70" cy="53" r="5"/>';
 const CAR = '<rect x="14" y="44" width="40" height="16" rx="5"/><circle class="f" cx="22" cy="64" r="6"/><circle class="f" cx="46" cy="64" r="6"/><rect x="24" y="30" width="20" height="14" rx="4"/>';
@@ -61,6 +67,8 @@ const RING = '<ellipse class="gold" cx="72" cy="70" rx="12" ry="3"/>';
 const WALL = '<rect x="38" y="51" width="10" height="20" rx="1"/>';
 const BOLT = '<path class="gold f" d="M34 50l-7 10h5l-2 9 8-11h-5l2-8Z"/>';
 const CRANE = `${CAR}<path class="thick" d="M44 34L84 14"/><rect x="80" y="0" width="16" height="16" rx="2"/><path d="M4 71h92"/>`;   // a car holding a crate far out on a long arm
+// chapter 4's drawing cart from above, its front up: the body, a wheel on each side of its middle
+const CART = '<rect x="32" y="20" width="36" height="46" rx="7"/><rect class="f" x="20" y="33" width="9" height="18" rx="2"/><rect class="f" x="71" y="33" width="9" height="18" rx="2"/>';
 const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" d="M34 59l-3 5h3l-1 4 3-5h-3Z"/>';
 
 /**
@@ -84,7 +92,9 @@ const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" 
  * throws further); short, in, long – an arc coming down before a floor ring, in it, past it; over – an arc over a wall
  * into the ring, bump – the ball hitting the wall; chapter 5's: shortArm, longArm – a car holding a crate up on a short
  * arm, on a long one; atFront, atBack – a car holding a crate far out, a weight on its front or its back; claw, gripper
- * – the claw's fingers or the Gripur's wide jaws over a crate. None of them hints at the answer.
+ * – the claw's fingers or the Gripur's wide jaws over a crate; chapter 4's: square – a pen's line round a square, stairs –
+ * a line going up in steps; frontPen, middlePen – the drawing cart from above, its pen (gold) on its front or in its
+ * middle between the wheels. None of them hints at the answer.
  */
 const PICTURES = {
   stack: '<path d="M4 71h92"/><rect x="35" y="41" width="30" height="30" rx="3"/><rect class="gold" x="35" y="10" width="30" height="30" rx="3"/>',
@@ -150,9 +160,13 @@ const PICTURES = {
   claw: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M42 12v22l6 6M58 12v22l-6 6"/><path d="M42 12h16M50 12V2"/>',
   gripper: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M24 16v38h6M76 16v38h-6"/><path d="M24 16h52M50 16V2"/>',
   bump: `${CATAPULT}${WALL}${RING}<path class="gold dash" d="M20 38Q32 26 40 42"/>${BALL(42, 46)}<path class="gold" d="M34 50l-5 4M36 56l-6 1M48 36l5-4"/>`,
+  square: '<path class="gold thick" d="M30 66V18h40v48Z"/><circle class="f" cx="30" cy="66" r="5"/>',
+  stairs: '<path class="gold thick" d="M12 68h19V52h19V36h19V20h19"/><circle class="f" cx="12" cy="68" r="5"/>',
+  frontPen: `${CART}<path class="gold" d="M50 15v5"/><circle class="gold f" cx="50" cy="9" r="6"/>`,
+  middlePen: `${CART}<circle class="dash" cx="50" cy="42" r="10"/><circle class="gold f" cx="50" cy="42" r="6"/>`,
 };
 
-/** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino, a tilt-meter notch. */
+/** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino, a tilt-meter notch, a ball. */
 const THINGS = {
   battery: '<rect x="1" y="3" width="12" height="15" rx="2"/><path d="M5 1h4"/><path class="f" d="M8 6l-3 5h3l-1 4 3-5H7Z"/>',
   square: '<rect x="1" y="3" width="12" height="12" rx="1"/>',
@@ -160,6 +174,7 @@ const THINGS = {
   pin: '<path d="M7 1.5a2 2 0 0 1 1.6 3.2c-.6.9-.2 2.3.6 4.3s1.3 6.5-2.2 7.5c-3.5-1-3-5.5-2.2-7.5s1.2-3.4.6-4.3A2 2 0 0 1 7 1.5Z"/>',
   domino: '<rect x="3.5" y="1.5" width="7" height="15" rx="1.5"/><circle class="f" cx="7" cy="6" r="1"/><circle class="f" cx="7" cy="12" r="1"/>',
   notch: '<path d="M1.5 16.5h11L1.5 6Z"/>',
+  ball: '<circle cx="7" cy="10" r="6"/><path d="M3.6 8q1-3.4 4.4-3.8"/>',
 };
 const ROW = 6, CAP = 18;                 // things in a row; at most this many drawn (the number stays beside them)
 
@@ -209,21 +224,68 @@ function lane(n, filled) {
 }
 
 /**
+ * Sendillinn's square for choice `key` of a lesson's guess (src/scenes/lab.js): a coloured one (predict.squares: its
+ * [column, row], drawn in colour `key`) or a named one ('C4': gold, its column and row lit) – else null.
+ * @param {NonNullable<LessonRecord['predict']>} predict
+ * @param {string} key
+ */
+function squareOf(predict, key) {
+  const at = predict.squares?.[key];
+  if (at) return { c: at[0], r: at[1], tint: key, cross: false };
+  const square = named(key);
+  return square && { ...square, tint: 'gold', cross: true };
+}
+
+/**
+ * The lab's grid, small, as he sees it from the camera's side: every square a faint outline, the start square gold with
+ * the robot's way as an arrow, and `square` (squareOf) filled in its colour, a ring round it – a named square's column and
+ * row lit, its name under the grid.
+ * @param {{ c: number, r: number, tint: string, cross: boolean }} square
+ * @param {string} key
+ */
+function gridPicture(square, key) {
+  const size = 2 * LAB.grid + 1, cell = 7, x0 = 50 - (size * cell) / 2;
+  /** The top left corner of square (c, r) in the picture. */
+  const corner = (c, r) => [x0 + (c + LAB.grid) * cell, 2 + (r + LAB.grid) * cell];
+  const cells = Array.from({ length: size * size }, (_, k) => {
+    const c = (k % size) - LAB.grid, r = Math.floor(k / size) - LAB.grid, [x, y] = corner(c, r);
+    const lit = square.cross && (c === square.c || r === square.r);
+    return `<rect class="${lit ? 'gold solid' : 'dim'}" x="${x + 0.6}" y="${y + 0.6}" width="${cell - 1.2}" height="${cell - 1.2}" stroke-width="0.8"/>`;
+  }).join('');
+  const [sx, sy] = corner(0, LAB.spawn.pos[2] / SQUARE), [tx, ty] = corner(square.c, square.r);
+  return `${cells}<rect class="gold" x="${sx + 0.6}" y="${sy + 0.6}" width="${cell - 1.2}" height="${cell - 1.2}" stroke-width="1.4"/>`
+    + `<path class="gold f" d="M${sx + 3.5} ${sy + 1.4}l2.6 4h-5.2Z"/>`
+    + `<rect class="${square.tint} f" x="${tx - 1}" y="${ty - 1}" width="${cell + 2}" height="${cell + 2}" rx="1.5" stroke-width="1"/>`
+    + `<rect class="${square.tint}" x="${tx - 4}" y="${ty - 4}" width="${cell + 8}" height="${cell + 8}" rx="3" stroke-width="1.6"/>`
+    + (square.cross ? `<text x="50" y="78" class="num">${key}</text>` : '');
+}
+
+/** The drawing of choice `key` of a lesson's guess: its own (PICTURES), or Sendillinn's square on the small grid – else undefined. */
+const drawing = (predict, key) => {
+  const square = squareOf(predict, key);
+  return square ? gridPicture(square, key) : PICTURES[key];
+};
+
+/**
  * The picture of choice `choice` of a lesson's guess (`predict` of its record): its own drawing, a flag that many
- * squares ahead ('f6'), or that many things ('n3').
+ * squares ahead ('f6'), a square's name ('C4'), or that many things ('n3').
  * @param {NonNullable<LessonRecord['predict']>} predict
  * @param {string} choice
  */
-export const choicePicture = (predict, choice) => PICTURES[choice] ?? (predict.flag ? lane(+choice.slice(1), false) : things(predict.pictures, +choice.slice(1), false));
+export const choicePicture = (predict, choice) => drawing(predict, choice) ?? (predict.flag ? lane(+choice.slice(1), false) : things(predict.pictures, +choice.slice(1), false));
 
 /**
  * The picture of what happened (a lesson's result, src/learn/engine.js RESULTS): the drawing of the choice that
- * happened, the squares the tape measured (a flag's guess), or that many things, filled in.
+ * happened (a square's name: the small grid), the squares the tape measured (a flag's guess), or that many things, filled in – also for a numbered
+ * choice that is the answer ('n8').
  * @param {NonNullable<LessonRecord['predict']>} predict
  * @param {string | number} result
  */
-export const resultPicture = (predict, result) => (typeof result !== 'number' ? PICTURES[result] ?? ''
-  : predict.flag ? lane(result, true) : things(predict.pictures, result, true));
+export function resultPicture(predict, result) {
+  const n = typeof result === 'number' ? result : /^n\d+$/.test(result) ? +result.slice(1) : null;   // (a numbered answer: 'n8')
+  if (n === null) return drawing(predict, result) ?? '';
+  return predict.flag ? lane(n, true) : things(predict.pictures, n, true);
+}
 
 /**
  * His tries as picture bars (a lesson's tally, src/learn/engine.js): a gold bar per try, as tall as what it measured

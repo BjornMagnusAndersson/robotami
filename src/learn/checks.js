@@ -15,7 +15,11 @@
      { check: 'clawOpen', open }                     a claw with power is open at least `open` (0–1) of its way
      { check: 'inReach', ticks }                     a toy is in a claw's mouth (closing now would catch it) for a moment
      { check: 'holding', kind }                      a claw holds a toy of `kind`
-     { check: 'armMoved', rise }                     a servo with power moved its load at least `rise` up or down
+     { check: 'armMoved', rise, give }               a servo with power moved its load at least `rise` up or down
+                                                     (give: or he held an arm button `give` seconds without that
+                                                     – it only turned round: a short try)
+     { check: 'armHeld', seconds }                   he held an arm button `seconds` in all, whatever the arm
+                                                     did (it only turned round, or had no power to move)
      { check: 'lifted', kind, rise }                 a claw holds a toy of `kind` at least `rise` above where it stands
      { check: 'holdUp', kind, rise, seconds, tips }  …and holds it so for `seconds` with the robot upright (tips: its
                                                      falling over ends the try too – result 'tipped', short)
@@ -27,8 +31,10 @@
      { check: 'piled', kind, high }                  a toy of `kind` he held stands on others: a stack `high` tall (one
                                                      he held set down on the floor, or the robot fallen over: short)
      { check: 'wave', swings, size }                 a servo swung its tip up and down: `swings` turns of at least `size`
-     { check: 'travelled', min, level }              the tape measured a drive of at least `min` squares from the start
-                                                     (level: the robot never leaned more than `level`° on the way)
+     { check: 'travelled', min, level, to }          the tape measured a drive of at least `min` squares from the start
+                                                     (level: the robot never leaned more than `level`° on the way;
+                                                     to 'flag': it stopped within a square of the flag the hall
+                                                     planted – a stop further off spoils it until he drives on)
      { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
                                                      (the visit's own line when the hall laid one: `here.finish`)
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
@@ -64,12 +70,17 @@
                                                      or a drive button pressed again while it slides, spoils the
                                                      try
    in the test hall, its throwing corner (src/sim/throw.js, as the look has it)
-     { check: 'thrown', ring }                       a ball he threw came down (result: the whole squares from
+     { check: 'thrown', ring, wall }                 a ball he threw came down (result: the whole squares from
                                                      the robot's front, as it let go, to where it came down – or,
-                                                     with `ring`: 'in' that floor ring, 'short' of it or 'long')
+                                                     with `ring`: 'in' that floor ring, 'short' of it or 'long';
+                                                     with `wall` (a toy kind): 'over' past those toys, or 'bump')
      { check: 'hit', kind, i }                       a ball he threw lit floor ring i (kind 'ring') or bin i
                                                      ('bin'); for a ring, one that came down anywhere else
                                                      spoils the try (its cup is empty: start again)
+     { check: 'shared', bins, each }                 the balls lie still in the bins `bins` (LAYOUT.throwing.bins, by
+                                                     number): `each` in every one – done; a bin with more than
+                                                     `each` is done and short (the sharing isn't equal: he tries
+                                                     again, the balls home)
    in the test hall, its power (src/sim/power.js, as the look has it)
      { check: 'live', part, on }                     part `part` has a plugged-in wire from a power
                                                      source (on: true) – or none (on: false: its plug
@@ -92,10 +103,11 @@
                                                      away), 'goal' (it stopped on the gold star) or
                                                      'off'; to 'goal': a try that doesn't stop on the star
                                                      – where its blocks lead – is short
-     { check: 'landed', on }                         result: the number of the strip it stopped on (the
+     { check: 'landed', on, loop }                   result: the number of the strip it stopped on (the
                                                      squares from the start square, straight ahead);
                                                      on: a try that stops on another number, or whose
-                                                     blocks lead elsewhere (the rim stopped it), is short
+                                                     blocks lead elsewhere (the rim stopped it), is
+                                                     short – and (loop) one without an Aftur
      { check: 'danced', moves }                      result: the blocks it ran; a try whose blocks aren't
                                                      the moves `moves` (palette keys, in order) is short
      { check: 'spun', quarters }                     result: its quarter turns (left minus right); a try
@@ -110,6 +122,16 @@
      { check: 'home', loop }                         result: its quarter turns (left minus right); a try
                                                      that doesn't end on its start square facing as it
                                                      began, or (loop) has no Aftur, is short
+     { check: 'drew', sides, loop }                  result: the squares a pen between the wheels drew
+                                                     along (outline, src/logic/program.js: a shape's way
+                                                     round); a try whose lines aren't a rectangle of
+                                                     `sides` ([long, short] squares: [2, 2] a square), or
+                                                     whose blocks lead elsewhere (it bumped into the
+                                                     rim), or (loop) without an Aftur, is short
+     { check: 'reached', at }                        result: the name of the square it stopped on ('C4');
+                                                     at ([column, row]): a try that doesn't stop there,
+                                                     where its blocks lead, is short – one that stops a
+                                                     square from it is `near` (Hannes: "Næstum!")
    A short try (`short`) can't be the step's: a step with a `back`
    sends him back for another (src/learn/engine.js).
    A check hears two things: edit({ why, before, after, facts }) – the
@@ -136,9 +158,10 @@ import { createJump } from '../sim/jump.js';
 import { createBrake } from '../sim/brake.js';
 import { createRoll } from '../sim/roll.js';
 import { createWeigher } from '../sim/scale.js';
-import { kindOf, unroll } from '../logic/program.js';
+import { kindOf, unroll, outline, rectangleOf } from '../logic/program.js';
 import { createCrossing } from '../sim/shade.js';
 import { ON_TOP } from './look.js';
+import { nameOf } from '../scenes/lab.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
@@ -154,6 +177,7 @@ const OFF = 0.5;                   // tried: a held toy this much higher than wh
 const RING_EDGE = 1;               // delivered in a ring: its middle in the ring or at most this far outside it (a crate half over its edge)
 const NEAR = 1.5;                  // knocked: the robot's front this near to where a toy stood (while it still stands straight) is a touch
 const STRAIGHT = 0.97;             // …standing straight: this upright (a toy already falling leans more)
+const WALL_DEPTH = 1;              // thrown over a wall: past a toy's middle by this much (half a crate) is past its far side
 
 /** How many parts of kind `part` a saved robot has. */
 const count = (robot, part) => robot.parts.filter(p => p?.part === part).length;
@@ -296,10 +320,38 @@ export const CHECKS = {
     };
   },
 
-  /** A servo with power moved what it carries at least `rise` units up or down (in one visit to the hall). */
-  armMoved: ({ rise = 2 }) => {
+  /**
+   * A servo with power moved what it carries at least `rise` units up or down (in one visit to the hall) – or, with
+   * `give`, he held an arm button that many seconds in all without that: the arm only turned round (a short try).
+   */
+  armMoved: ({ rise = 2, give = 0 }) => {
     const s = spans();
-    return { ...quiet(), get done() { return s.most() >= rise; }, visit: s.visit, see: s.see };
+    let held = 0;
+    return {
+      ...quiet(),
+      get done() { return s.most() >= rise || (give > 0 && held * STEP >= give); },
+      get short() { return s.most() < rise; },
+      /** A new visit: nothing seen, nothing held. */
+      visit() { s.visit(); held = 0; },
+      /** Note where each servo's tip is, and count the steps an arm button is held. */
+      see(look) { s.see(look); if (look.arm) held++; },
+    };
+  },
+
+  /** He held an arm button `seconds` in all (this visit), whatever the arm did: it turned round, or had no power to move. */
+  armHeld: ({ seconds = 1 }) => {
+    let held = 0, done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      /** A new visit: nothing held yet. */
+      visit() { held = 0; },
+      /** Count the steps an arm button is held. */
+      see(look) {
+        if (look.arm) held++;
+        done ||= held * STEP >= seconds;
+      },
+    };
   },
 
   /** A claw holds a toy of `kind` with its middle at least `rise` units above where it stands. */
@@ -481,23 +533,30 @@ Object.assign(CHECKS, {
    * The tape measured a drive of at least `min` squares, from where the robot stood at the start of the visit to where
    * it stopped (a shorter drive is measured too, and the next stop measures again from the start) – with `level`, a
    * drive on which the robot leaned more than that many degrees (on its nose) doesn't count: result = the whole squares
-   * on the tape.
+   * on the tape. With `to` 'flag', only a stop within a square of the flag the hall planted for this visit (here.flag)
+   * is the drive: one further off spoils the try while it stands there (Hannes: stop by the flag) – he drives on, and
+   * the tape measures again from the start.
    */
-  travelled: ({ min = 2, level = 180 }) => {
+  travelled: ({ min = 2, level = 180, to = '' }, here) => {
     const tape = createTape({ fromStart: true });
-    let done = false, leaned = false;
+    let done = false, leaned = false, off = false;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return tape.squares; },
+      /** True while the robot stands where the tape measured it, away from the flag. */
+      get spoilt() { return off; },
       /** A new visit: the tape starts where the robot stands. */
-      visit() { if (!done) { tape.reset(); leaned = false; } },
-      /** Done when the tape has measured a long enough drive, level all the way when it must be. */
+      visit() { if (!done) { tape.reset(); leaned = off = false; } },
+      /** Done when the tape has measured a long enough drive – level all the way, and by the flag, when it must be. */
       see(look) {
         const e = tape.see(look);
-        if (e === 'off') leaned = false;
+        if (e === 'off') leaned = off = false;
         leaned ||= tape.driving && look.lean > level;
-        done ||= e === 'measured' && tape.squares >= min && !leaned;
+        if (done || e !== 'measured' || tape.squares < min || leaned) return;
+        const flag = to === 'flag' ? here.flag : null;
+        off = !!flag && Math.hypot(tape.to.x - flag.x, tape.to.z - flag.z) > SQUARE;
+        done = !off;
       },
     };
   },
@@ -761,9 +820,11 @@ Object.assign(CHECKS, {
   /**
    * A ball he threw came down: result = the whole squares from where the robot's front was as it let go to where the
    * ball came down – or, with `ring` (a floor ring of LAYOUT.throwing), 'in' when it came down in that ring, else
-   * 'short' or 'long' (nearer or further from the front than the ring's middle).
+   * 'short' or 'long' (nearer or further from the front than the ring's middle) – or, with `wall` (a toy kind: the
+   * lesson's wall of crates), 'over' when it came down further from the front than the far side of the nearest of
+   * them, else 'bump'.
    */
-  thrown: ({ ring = -1 }) => {
+  thrown: ({ ring = -1, wall = '' }) => {
     const watch = releases();
     let done = false, result = /** @type {string | number} */ (0);
     return {
@@ -777,6 +838,11 @@ Object.assign(CHECKS, {
         if (done || !down || !from) return;
         done = true;
         const far = Math.hypot(down.x - from.x, down.z - from.z);
+        if (wall) {
+          const near = Math.min(...look.toys.filter(t => t.kind === wall).map(t => Math.hypot(t.x - from.x, t.z - from.z)));
+          result = far > near + WALL_DEPTH ? 'over' : 'bump';
+          return;
+        }
         if (ring < 0) { result = Math.floor(far / SQUARE); return; }
         const [x, z] = LAYOUT.throwing.rings[ring].at;
         result = down.ring === ring ? 'in' : far < Math.hypot(x - from.x, z - from.z) ? 'short' : 'long';
@@ -801,6 +867,37 @@ Object.assign(CHECKS, {
         if (done || !watch.from) return;
         done = look.throws.hits.some(h => h.kind === kind && h.i === i);
         missed ||= !done && look.throws.landed.length > 0 && kind === 'ring';
+      },
+    };
+  },
+});
+
+const SETTLE = 90;       // steps the bins' balls must lie as they are (a ball bouncing about in one doesn't count yet): 1½ s
+
+Object.assign(CHECKS, {
+  /**
+   * The balls in bins `bins` have settled (the same number in each for SETTLE steps): done when every one holds `each`,
+   * or when one holds more – then it is short (it can't be shared equally any more: the balls must go home and he tries
+   * again). Fewer in some: the sharing goes on.
+   */
+  shared: ({ bins, each }) => {
+    let steady = 0, held = '', over = false, done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get short() { return over; },
+      get result() { return each; },
+      /** A new visit: nothing has settled yet. */
+      visit() { steady = 0; held = ''; },
+      /** Count the steps the bins hold what they hold; decide once it has settled. */
+      see(look) {
+        if (done) return;
+        const now = bins.map(i => look.throws.bins[i]);
+        steady = now.join() === held ? steady + 1 : 0;
+        held = now.join();
+        if (steady < SETTLE) return;
+        over = now.some(n => n > each);
+        done = over || now.every(n => n === each);
       },
     };
   },
@@ -887,6 +984,9 @@ Object.assign(CHECKS, {
   },
 });
 
+/** True when the blocks of a lab run had an Aftur. @param {LabLook} look */
+const looped = look => look.ran.some(b => b.b === 'repeat');
+
 /** True when a lab run stopped on the square its blocks lead to (nothing stopped it short). @param {LabLook} look */
 const planned = look => look.square.c === look.plan.c && look.square.r === look.plan.r;
 
@@ -925,16 +1025,15 @@ Object.assign(CHECKS, {
    */
   ran: ({ to = '' }) => runEnds(look => (look.bumped ? 'crate' : look.onGoal ? 'goal' : 'off'), (look, went) => !!to && (went !== to || !planned(look))),
 
-  /** A run ended: the strip number it stopped on (−1 off the strip); on – short unless it is that number, where its blocks lead. */
-  landed: ({ on = -1 }) => runEnds(look => look.number, (look, n) => on >= 0 && (n !== on || !planned(look))),
+  /**
+   * A run ended: the strip number it stopped on (−1 off the strip); on – short unless it is that number, where its blocks
+   * lead; loop – short without an Aftur.
+   */
+  landed: ({ on = -1, loop = false }) => runEnds(look => look.number, (look, n) => (on >= 0 && (n !== on || !planned(look))) || (loop && !looped(look))),
 
   /** A run ended: how many blocks it ran; short unless its blocks were `moves` (palette keys, in order). */
   danced: ({ moves }) => runEnds(look => look.ran.length, look => look.ran.map(kindOf).join() !== moves.join()),
 
-  /**
-   * A run ended: its quarter turns, left minus right; short unless that is `quarters` one way round (either way) and
-   * the robot faces as it did when the run began.
-   */
   /** A run ended: where the crates are ('stack', 'up', 'floor'); short unless a crate stands on crate `on`, or unless it ended `want`. */
   stacked: ({ on, want }) => runEnds(
     look => (look.stack >= 0 ? 'stack' : look.lifted ? 'up' : 'floor'),
@@ -947,9 +1046,37 @@ Object.assign(CHECKS, {
    */
   home: ({ loop = false }) => runEnds(
     look => unroll(look.ran).filter(b => b.b === 'turn').reduce((n, b) => n + (b.dir === 'left' ? 1 : -1), 0),
-    (look, _, from, start) => look.facing !== from || look.square.c !== start.c || look.square.r !== start.r || (loop && !look.ran.some(b => b.b === 'repeat')),
+    (look, _, from, start) => look.facing !== from || look.square.c !== start.c || look.square.r !== start.r || (loop && !looped(look)),
   ),
 
+  /**
+   * A run ended: how many squares the pen between the wheels drew along; short unless its lines make a rectangle of
+   * `sides` ([long, short]) and the robot stopped where its blocks lead – and, `loop`, the run had an Aftur.
+   */
+  drew: ({ sides, loop = false }) => runEnds(
+    look => outline(look.ran).size,
+    look => rectangleOf(outline(look.ran))?.join() !== sides.join() || !planned(look) || (loop && !looped(look)),
+  ),
+
+  /**
+   * A run ended: the name of the square it stopped on; with `at` ([column, row]) short unless it stopped there, where its
+   * blocks lead – and `near` when it stopped a square from it (beside it, or corner to corner).
+   */
+  reached: ({ at = null }) => {
+    let near = false;
+    const check = runEnds(look => nameOf(look.square), look => {
+      if (!at) return false;
+      const off = Math.max(Math.abs(look.square.c - at[0]), Math.abs(look.square.r - at[1]));
+      near = off === 1;
+      return off > 0 || !planned(look);
+    });
+    return Object.defineProperty(check, 'near', { get: () => near });
+  },
+
+  /**
+   * A run ended: its quarter turns, left minus right; short unless that is `quarters` one way round (either way) and
+   * the robot faces as it did when the run began.
+   */
   spun: ({ quarters = 4 }) => runEnds(
     look => look.ran.filter(b => b.b === 'turn').reduce((n, b) => n + (b.dir === 'left' ? 1 : -1), 0),
     (look, n, from) => Math.abs(+n) !== quarters || look.facing !== from,

@@ -15,15 +15,18 @@ body[data-show] #courseOpen, body[data-mode]:not([data-mode=course]) #courseOpen
 body[data-mode=course] #courseOpen { background-color: rgba(60, 44, 8, .85); }
 body[data-mode=course][data-place] :is(#test, #robotName, button#undo) { display: none; }
 
-/* The map: a wide hologram panel under the top band */
+/* The map: a wide hologram panel under the top band – its head, the chapters (they scroll) and the chosen station's
+   card at its foot (always in sight) */
 #course {
   inset: calc(var(--course-top) + 112px) auto auto 50%; translate: -50% 0; width: min(1000px, calc(100vw - 2 * var(--edge) - 2 * 170px));   /* clear of Hannes's name tag */
-  max-height: calc(100vh - var(--course-top) - 112px - var(--low) - 20px); padding: 20px 28px 26px; overflow: auto;
+  max-height: calc(100vh - var(--course-top) - 112px - var(--low) - 20px); padding: 20px 28px 0; overflow: hidden;
+  display: flex; flex-direction: column;
   background-color: rgba(6, 24, 38, .9); box-shadow: 0 0 34px rgba(63, 216, 255, .14), inset 0 0 40px rgba(63, 216, 255, .06);
   animation: c-in .3s cubic-bezier(.3, 1.3, .5, 1);
 }
 @keyframes c-in { from { opacity: 0; transform: translateY(-24px) scale(.97); } }
-.c-head { display: flex; align-items: center; justify-content: space-between; }
+.c-head { flex: none; display: flex; align-items: center; justify-content: space-between; }
+.c-map { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 14px; }
 .c-head h2 { display: flex; align-items: center; gap: 12px; margin: 0; }
 .c-head h2 .icon { width: 44px; height: 44px; }
 .c-chapter { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 4px; }
@@ -57,16 +60,18 @@ body[data-mode=course][data-place] :is(#test, #robotName, button#undo) { display
 .c-station.next { border-color: var(--gold); box-shadow: 0 0 26px rgba(255, 194, 71, .55); animation: c-next 1.6s ease-in-out infinite alternate; }
 @keyframes c-next { to { box-shadow: 0 0 44px rgba(255, 194, 71, .95), inset 0 0 22px rgba(255, 194, 71, .35); } }
 .c-station.picked { outline: 4px solid var(--text); outline-offset: 6px; animation: none; transform: scale(1.08); }
-.c-pick { margin: 0; text-align: center; color: var(--gold); }
-.c-pick .icon { width: 44px; height: 44px; animation: c-bob 1s ease-in-out infinite alternate; }
-@keyframes c-bob { to { transform: translateY(-8px); } }
-/* the chosen station's card: its name, then Hvers vegna? (once finished) and Byrja */
-.c-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 14px 18px; border-top: 1.5px solid rgba(63, 216, 255, .35); }
+/* the chosen station's card at the foot of the panel: its name, then Hvers vegna? (once finished) and Byrja */
+.c-card {
+  flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; margin: 0 -28px; padding: 14px 28px 18px;
+  background: linear-gradient(180deg, rgba(18, 52, 74, .98), rgba(4, 16, 26, .99)); border-top: 2px solid var(--gold);
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, .45), inset 0 1px 18px rgba(255, 194, 71, .12); animation: c-up .25s ease-out;
+}
+@keyframes c-up { from { opacity: .4; transform: translateY(10px); } }
 .c-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .c-title .icon { width: 64px; height: 64px; color: var(--gold); flex: none; }
 .c-title small { display: block; font: 700 18px var(--title); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
 .c-title b { font: 800 34px/1.15 var(--read); color: var(--text); }
-.c-buttons { display: flex; gap: 14px; }
+.c-buttons { display: flex; gap: 14px; margin-left: auto; }
 .c-buttons button { display: flex; align-items: center; gap: 10px; min-height: 96px; padding: 0 26px 0 16px; font: 700 28px var(--title); }
 
 /* The lesson bar: a round button where Námskort was (top right, beside the magnifier) – Hætta; Hannes's message
@@ -100,10 +105,22 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 :is(.l-pic, .l-anim) .gold.f { fill: var(--gold); }
 :is(.l-pic, .l-anim) .thick { stroke-width: 6; }
 :is(.l-pic, .l-anim) .dash { stroke-dasharray: 6 6; }
+/* Sendillinn's coloured squares (the lab's spots: src/scenes/lab.js) */
+:is(.l-pic, .l-anim) .red { stroke: #ff6a82; } :is(.l-pic, .l-anim) .red.f { fill: #ff2448; }
+:is(.l-pic, .l-anim) .green { stroke: #6dffae; } :is(.l-pic, .l-anim) .green.f { fill: #1fe57a; }
+:is(.l-pic) .dim { opacity: .45; }
+:is(.l-pic, .l-anim) .blue { stroke: #8eaaff; } :is(.l-pic, .l-anim) .blue.f { fill: #4f88ff; }
 /* the card: drawing, words, Flott – when it is taller than the screen (a notebook page, a phone on its side) the
    drawing gives way first, then the words scroll: Flott, the one way on after a lesson, always stays in sight */
 #lessonWhy { display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; }
 #lessonWhy[hidden], #lessonGuess[hidden] { display: none; }
+/* a flag's guess (Málbandið): small and low on the screen, so the robot, the flag and the floor's squares between them
+   stay in sight above it to count */
+#lessonGuess.low { inset: auto auto calc(var(--low) + 8px) 50%; translate: -50% 0; width: min(680px, calc(100vw - 2 * var(--edge))); padding: 12px 18px 14px; }
+#lessonGuess.low h2 { display: none; }
+#lessonGuess.low p { margin: 0 0 10px; font-size: 28px; }
+#lessonGuess.low .l-choices button { width: 200px; padding: 8px 10px; gap: 2px; }
+#lessonGuess.low .l-pic { width: 100%; height: 72px; }
 #lessonWhy .l-anim { flex: 0 1000 auto; min-height: 64px; }
 #lessonWhy .big { flex: none; }
 .l-why { align-self: stretch; min-height: 0; overflow: auto; }
@@ -294,6 +311,42 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-tools .w-p1 { animation-delay: 2s; }
 .w-stack .w-set { animation: w-set 4s ease-in-out infinite; }
 @keyframes w-set { 0%, 10% { transform: translate(-64px, -30px); } 45% { transform: translate(0, -30px); } 70%, 90% { transform: translate(0, 0); } 100% { transform: translate(-64px, -30px); } }
+/* the squares' names: column C lights up from its letter, then row 4 from its number; where they cross, C4 lights gold */
+.w-cross .num { fill: var(--text); stroke: none; font: 700 15px var(--title); text-anchor: middle; }
+.w-cross :is(.w-col, .w-row) { stroke-width: 4; transform-box: fill-box; }
+.w-cross .w-col { transform-origin: 50% 100%; animation: w-down 4.5s ease-out infinite; }
+.w-cross .w-row { transform-origin: 0 50%; animation: w-across 4.5s ease-out infinite; }
+.w-cross .w-meet { opacity: 0; animation: w-meet 4.5s ease-out infinite; }
+.w-cross .w-l { animation: w-name 4.5s steps(1) infinite; }
+.w-cross .w-n { animation: w-name 4.5s steps(1) infinite; animation-delay: 1.1s; }
+@keyframes w-down { 0% { transform: scaleY(0); } 25%, 90% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
+@keyframes w-across { 0%, 25% { transform: scaleX(0); } 50%, 90% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes w-meet { 0%, 50% { opacity: 0; } 58% { opacity: 1; } 70% { opacity: .6; } 78%, 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes w-name { 0% { fill: var(--gold); } 66% { fill: var(--text); } }
+
+/* chapter 4's drawings: eight blocks fade as one Aftur takes their place and the square draws itself; two pens' lines
+   draw themselves, the front one's ears first; three hops of two along the number line; a rectangle's sides light one
+   after another with their lengths */
+.w-loop .w-many { animation: w-fade 5s ease-in-out infinite; }
+.w-loop .w-few { opacity: 0; animation: w-fade 5s ease-in-out infinite reverse; }
+@keyframes w-fade { 0%, 25% { opacity: 1; } 45%, 85% { opacity: .12; } 100% { opacity: 1; } }
+:is(.w-loop, .w-ears) .w-fly { stroke-dasharray: 260; stroke-dashoffset: 260; animation: w-draw 5s ease-in-out infinite; }
+.w-loop .w-fly { animation-delay: 1.5s; }
+.w-ears .w-p1 { animation-delay: 1s; }
+.w-times .w-hop { stroke-width: 5; stroke-dasharray: 130; stroke-dashoffset: 130; animation: w-hopline 5s ease-in-out infinite; }
+.w-times .w-p1 { animation-delay: .8s; } .w-times .w-p2 { animation-delay: 1.6s; }
+.w-times .num { fill: var(--text); stroke: none; font: 700 16px var(--title); text-anchor: middle; }
+.w-perimeter .w-side { stroke-dasharray: 100; stroke-dashoffset: 100; animation: w-side 5s ease-out infinite; }
+.w-perimeter .num { fill: var(--text); stroke: none; font: 700 18px var(--title); text-anchor: middle; }
+.w-perimeter text.num:is(.w-p0, .w-p1, .w-p2, .w-p3) { opacity: 0; animation: w-show 5s steps(1) infinite; }
+.w-perimeter .w-p1 { animation-delay: .7s; } .w-perimeter .w-p2 { animation-delay: 1.4s; } .w-perimeter .w-p3 { animation-delay: 2.1s; }
+@keyframes w-side { 0% { stroke-dashoffset: 100; } 14%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 100; } }
+@keyframes w-show { 0% { opacity: 0; } 14%, 90% { opacity: 1; } 100% { opacity: 0; } }
+
+/* the sharing drawing: the balls drop into the two bins one after another, a ball to each in turn */
+.w-deal .w-dealt { opacity: 0; animation: w-dealt 6s ease-out infinite; animation-delay: calc(var(--n, 0) * .5s); }
+.w-deal .w-p1 { --n: 1; } .w-deal .w-p2 { --n: 2; } .w-deal .w-p3 { --n: 3; } .w-deal .w-p4 { --n: 4; } .w-deal .w-p5 { --n: 5; }
+@keyframes w-dealt { 0%, 4% { opacity: 0; transform: translateY(-40px); } 14%, 80% { opacity: 1; transform: translateY(0); } 92%, 100% { opacity: 0; transform: translateY(0); } }
 
 /* the chapter's card after its Lokaverk: a gold medal with the chapter's icon, sparks around it */
 .w-medal .w-ring { stroke-width: 7; }

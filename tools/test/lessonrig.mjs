@@ -5,18 +5,21 @@
    game stages them (a step that brings its own toys sets them out as it opens). The hold buttons count only while the
    gate has them awake (steer, src/ui/drive.js), as on the page, and so does the speed switch (it stays as he set it
    from visit to visit, as while the game is open). Like the page (src/ui/course.js), the rig goes where each step happens: into the hall for a hall step, out of
-   it for a workshop step; the guess is made with the first choice unless told otherwise. Buttons are held like a
+   it for a workshop step; the guess is made with the first choice on the card unless told otherwise. Hannes's flag (the
+   tape's lesson) is planted where the game plants it, and the lesson told where. Buttons are held like a
    child holds them (seconds, a direction), never set to exact angles. A plug ring is tapped only while the gate has it
    awake (its wire allowed, src/scenes/testdrive.js plugAwake); with the shade out no light falls on the robot under
    it (src/sim/shade.js) and its posts stand in the world; "start again" fills the power, as in the game. ▶ in the
    hall's program row runs the lesson's program through the block runner from where the robot stands (as much as its
    brain remembers), as src/scenes/testdrive.js does – a held button would stop it. A robot with a Kastari starts with a
    ball in its cup and throws on a tap of the throw button (while it is awake), as in the game (src/sim/throw.js): the
-   lesson sees the balls let go, where they come down and the rings and bins they light.
+   lesson sees the balls let go, where they come down, the rings and bins they light and how many lie in each bin (a sharing
+   lesson: its bins keep their balls and the balls that miss come home to the heap by the robot).
    In the lab (as src/scenes/labrun.js runs a lesson there): the lab's grid in physics, the robot on the start square,
    the lesson's crates (with the grab help), gold star and row, his row's edits as his fingers make them
    (src/logic/program.js) – only what the gate has awake – and ▶ running the row through the block runner, every run
-   from the start square (a lesson far away: once its signal has got there).
+   from the start square (a lesson far away: once its signal has got there). Its pens go down as it opens and draw as
+   in the lab (src/sim/pen.js): what each nib drew on the last run is kept (lab.ink: a list of floor points per pen).
    Used by lessons.test.mjs. */
 import '../../src/parts/index.js';
 import { buildRobot } from '../../src/parts/build.js';
@@ -27,6 +30,7 @@ import { createLimbs, armButton } from '../../src/sim/limbs.js';
 import { createGrab, GRAB } from '../../src/sim/grab.js';
 import { addToys } from '../../src/sim/toys.js';
 import { createPower } from '../../src/sim/power.js';
+import { createPens } from '../../src/sim/pen.js';
 import { createThrowers, createRange } from '../../src/sim/throw.js';
 import { addTable, tableSpot } from '../../src/sim/tilt.js';
 import { addDropTower } from '../../src/sim/drop.js';
@@ -42,7 +46,7 @@ import { lightAt } from '../../src/sim/shade.js';
 import { freshState } from '../../src/core/save.js';
 import { createSession } from '../../src/learn/session.js';
 import { allow } from '../../src/learn/allow.js';
-import { stageToys, pacedCourse, labCrates } from '../../src/learn/stage.js';
+import { stageToys, pacedCourse, labCrates, flagSpot } from '../../src/learn/stage.js';
 import { createLook, createLabLook, standingHeight } from '../../src/learn/look.js';
 import { fromTape } from '../../src/learn/checks.js';
 import { steer, paceOf } from '../../src/ui/drive.js';
@@ -55,7 +59,8 @@ const KEYS = { forward: ['up', 'down'], turn: ['left', 'right'], arm: ['armUp', 
  * Set a lesson up as the game does and begin it: { game, bench, session, lesson, said (Hannes's lines, in order),
  * steps (the step lines said, in order), done, refused (script actions the gate didn't let happen) }. his = his robot
  * (saved data; default the starter), state = a whole save to play in instead, band = the band it runs at, guess = the
- * choice he taps on the guess card (default the first).
+ * choice he taps on the guess card (default the first) – or a function of the lesson that picks it (a flag's choices
+ * are picked as it begins).
  */
 export function setUp(record, { his = starterRobot(), state = null, band = record.band, guess = null, slow = false } = {}) {
   allow.set(null);
@@ -68,7 +73,7 @@ export function setUp(record, { his = starterRobot(), state = null, band = recor
     game, bench, today: () => '2026-12-04',
     say: (level, key) => out.said.push(key),
     onStep: lesson => {
-      if (lesson.phase === 'guess') lesson.choose(guess ?? lesson.record.predict.choose[0]);
+      if (lesson.phase === 'guess') lesson.choose(typeof guess === 'function' ? guess(lesson) : guess ?? lesson.choices[0]);
       else { out.steps.push(lesson.step.say); lesson.tellStep(); }
     },
     onDone: result => { out.done = result; },
@@ -80,7 +85,7 @@ export function setUp(record, { his = starterRobot(), state = null, band = recor
 
 /**
  * A visit to the test hall with the robot on the workbench, the lesson watching: { w, bot, limbs, grab, toys, staged, course,
- * snailTry (the try is driven on the snail), look, step(held), run(seconds, held), reset(), leave() }. held: the hold
+ * snailTry (the try is driven on the snail), flag (Hannes's flag: { from, at }, or null), look, step(held), run(seconds, held), reset(), leave() }. held: the hold
  * buttons a child has a finger on ({ armDown: 1 } …); only the awake ones count.
  */
 export async function hallVisit(setup) {
@@ -104,6 +109,8 @@ export async function hallVisit(setup) {
   // a paced finish line (the stopwatch's lesson): laid where this robot needs the try's seconds, as the game lays it
   const paced = await pacedCourse(watch, built, spawn), course = paced ?? LAYOUT.finish;
   watch?.course(paced);
+  const flag = watch?.flag ? flagSpot(built, spawn, watch.flag) : null;   // Hannes's flag (the tape's lesson), as the hall plants it
+  watch?.planted(flag?.at ?? null);
   const snailTry = !!paced?.slow;                          // a try laid for the snail is driven on it (src/scenes/testdrive.js teach)
   const snail = () => setup.slow || snailTry;
   const bot = addRobot(w, built, spawn);
@@ -117,7 +124,7 @@ export async function hallVisit(setup) {
   bot.power(power.gains);
   const on = n => (power.gains.get(n) ?? 0) > 0;
   // the throwing arms and the throwing corner, as the test hall has them
-  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(LAYOUT.throwing, toys.list, grab.holds, throwers.byCup);
+  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(LAYOUT.throwing, toys.list, grab.holds, throwers.byCup, watch?.share.length ? { keep: watch.share, home: LAYOUT.sharing.heap } : undefined);
   /** Set the lesson's toys out (its open step's), every other toy back in its place – and a ball in every cup. */
   const stage = () => {
     setOut = watch?.toys ?? [];
@@ -128,14 +135,14 @@ export async function hallVisit(setup) {
     throwers.fill();
   };
   stage();
-  const throws = { released: 0, landed: range.landed, hits: range.hits };
+  const throws = { released: 0, landed: range.landed, hits: range.hits, bins: range.inBins };
   const lit = [];                                         // every ring and bin the balls lit on this visit ([kind, i], in turn)
   let tapped = false;                                     // the throw button went down (taken by the next step)
   const servos = limbs.joints.arm, servo = servos[Math.max(0, servos.findIndex(j => j.lifts))];
   let planet = 'earth', landed = null;                    // the gravity switch (every visit begins on Earth); the drop tower's balls landed this step
   let light = 1;                                          // how much light falls on the robot (0 under the shade's sail)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light, hill: hill ?? undefined, throws });
+    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light, hill: hill ?? undefined, throws, arm: () => input.arm });
   const out = new Set();                                  // the wires whose plugs he has pulled out ('from:to')
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, throw: 0, tilt: 0, drop: 0 };
   let tick = 0;
@@ -199,7 +206,7 @@ export async function hallVisit(setup) {
     }
   }
   return {
-    w, bot, limbs, grab, toys, look, step, table, tower, scale, course, snailTry,
+    w, bot, limbs, grab, toys, look, step, table, tower, scale, course, snailTry, flag,
     /** Where the lesson's toys were set out last ([{ i, pos, yaw }]). */
     get staged() { return staged; },
     /** The world the gravity switch is on now. */
@@ -334,14 +341,16 @@ export async function labVisit(setup) {
   const limbs = createLimbs(bot, built, STEP);
   const power = createPower(built.robot);
   bot.power(power.gains);
+  const pens = createPens(w, bot, built, STEP);
+  pens.down(true);
   const watch = session.lab();
   const crates = addToys(w, labCrates(watch?.crates ?? []), null, () => {});
   const grab = createGrab(w, bot, built, limbs, crates.list);
   const goal = watch?.goal ? { c: watch.goal[0], r: watch.goal[1] } : null;
   const sight = createLabLook({ bot, crates: crates.list, goal });
   const memory = memoryOf(bench.robot);
-  const out = { w, bot, look: sight.look, row: watch?.row ?? [], ran: [], runs: 0, swept: null, moved: false };
-  watch?.onRow(blocks => { out.row = blocks; out.swept = null; });
+  const out = { w, bot, look: sight.look, row: watch?.row ?? [], ran: [], runs: 0, swept: null, moved: false, pens, ink: pens.pens.map(() => []) };
+  watch?.onStep(row => { if (row) { out.row = row; out.swept = null; } });
   let tick = 0, signal = 0;
   const runner = createRunner({
     /** The robot's main body. */
@@ -353,6 +362,8 @@ export async function labVisit(setup) {
       bot.drive(live ? f : 0, live ? t : 0, true);
     },
     lights: () => true, beep: () => false, say: line => SAY.includes(line),
+    /** The pens down or up; true when they are there (as the lab does). */
+    pen(down) { pens.down(down); return pens.there; },
   }, () => {});
 
   /** One physics step: the program, the power, the world; the lesson sees it (a run that ended by itself on this step). */
@@ -363,6 +374,8 @@ export async function labVisit(setup) {
     w.step();
     bot.remember();
     grab.step();
+    pens.step();
+    pens.pens.forEach((p, i) => { if (p.touching) out.ink[i].push({ x: p.point.x, z: p.point.z }); });
     crates.step(++tick);
     if (signal > 0 && --signal === 0) runner.start(out.ran);
     watch?.see(sight.read(tick, runner.running, was && !runner.running, out.ran));
@@ -374,6 +387,9 @@ export async function labVisit(setup) {
     grab.reset();
     bot.reset(start, LAB.spawn.yaw);
     limbs.reset();
+    pens.reset();
+    pens.down(true);
+    for (const line of out.ink) line.length = 0;
     power.reset();
     bot.power(power.gains);
     crates.tidy();
@@ -402,6 +418,7 @@ export async function labVisit(setup) {
     tap: kind => allow.block(kind) && edit(insert(out.row, out.row.length, make(kind), memory)),
     put: (kind, at) => allow.block(kind) && edit(insert(out.row, at, make(kind), memory)),
     number: (i, n) => allow.edits && edit(change(out.row, i, { squares: n })),
+    times: (i, n) => allow.edits && edit(change(out.row, i, { times: n })),
     arm: (i, to) => allow.edits && edit(change(out.row, i, { to })),
     bin: i => allow.edits && edit(remove(out.row, i)),
     move: (from, to) => allow.edits && edit(move(out.row, from, to)),
@@ -435,7 +452,7 @@ export async function labVisit(setup) {
 }
 
 /** What a script does in the lab (labVisit act): outside the lab there is no such thing to touch. */
-export const LAB_ACTIONS = ['tap', 'put', 'number', 'arm', 'bin', 'move', 'clear', 'unsweep', 'home', 'run', 'stop'];
+export const LAB_ACTIONS = ['tap', 'put', 'number', 'times', 'arm', 'bin', 'move', 'clear', 'unsweep', 'home', 'run', 'stop'];
 
 /** The held buttons for a script's [button, direction] ('arm', -1 → { armDown: 1 }). */
 const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });

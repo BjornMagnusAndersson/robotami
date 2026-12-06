@@ -106,11 +106,12 @@ export function isLocked(opened, slot, key) {
 /**
  * Parts that wait for a chapter of the course (its id in CHAPTERS, src/learn/course.js): out of his tray until he has
  * finished a lesson in it. Chapter 9, Orka, teaches what makes these packs hard (D-103, KID-REVIEW #3); the Pennaarmur
- * is chapter 4's – Endurtekning, 'endurtekning' – the Lyftigaffall chapter 5's – Kraninn, 'kraninn' – and the Kastari
- * chapter 6's – Kastvélin, 'kastvelin': each stays out of his tray until its chapter is there and begun.
+ * and the drawing cart are chapter 4's – Endurtekning, 'endurtekning' – the Lyftigaffall chapter 5's – Kraninn,
+ * 'kraninn' – and the Kastari chapter 6's – Kastvélin, 'kastvelin': each stays out of his tray until its chapter is
+ * there and begun.
  */
 export const WAITS = {
-  'power-lightning': 'orka', 'power-burst': 'orka', 'power-solar': 'orka', 'pen-arm': 'endurtekning', 'lifter-fork': 'kraninn', thrower: 'kastvelin',
+  'power-lightning': 'orka', 'power-burst': 'orka', 'power-solar': 'orka', 'pen-arm': 'endurtekning', 'chassis-draw': 'endurtekning', 'lifter-fork': 'kraninn', thrower: 'kastvelin',
 };
 
 /**

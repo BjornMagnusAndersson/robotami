@@ -14,7 +14,7 @@ import { starterRobot } from '../../src/parts/starter.js';
 import { PARTS } from '../../src/parts/registry.js';
 import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station, won, begun } from '../../src/learn/course.js';
 import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src/learn/progress.js';
-import { EXAMPLES, lessonRobot, toolSpot, canLift } from '../../src/learn/stage.js';
+import { EXAMPLES, lessonRobot, toolSpot, canLift, flagSpot } from '../../src/learn/stage.js';
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
 import { allow, createAllow, fits, ALL, BUTTONS } from '../../src/learn/allow.js';
 import { guessedRight, canGuess } from '../../src/learn/engine.js';
@@ -45,9 +45,10 @@ import { WAITS, keptBack } from '../../src/rewards/gifts.js';
 import { lightAt, createCrossing } from '../../src/sim/shade.js';
 import { createPower } from '../../src/sim/power.js';
 import { addRobot } from '../../src/sim/robot.js';
-import { PALETTE, MAX_PROGRAMS, cleanProgram, plan } from '../../src/logic/program.js';
+import { PALETTE, MAX_PROGRAMS, cleanProgram, plan, outline, rectangleOf } from '../../src/logic/program.js';
 import { choicePicture, resultPicture, tallyPicture } from '../../src/ui/guesses.js';
 import { pageHtml } from '../../src/ui/notebook.js';
+import { nameOf, named, LAYOUT as LAB } from '../../src/scenes/lab.js';
 
 const L = id => LESSONS.get(id);
 const words = line => line.split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
@@ -73,7 +74,7 @@ test('every lesson record is sound: its steps (place, gate, check, line), guess,
 test('every line Hannes says in a lesson is at most 7 words, and the why card is 2 short lines', () => {
   for (const [l, band] of BANDS) {
     const s = setUp(l, { band });
-    const keys = [s.lesson.key('hook'), s.lesson.key('done'), ...s.lesson.record.steps.flatMap(st => [st.say, st.after, st.spoilt].filter(Boolean).map(n => s.lesson.key(`steps.${n}`)))];
+    const keys = [s.lesson.key('hook'), s.lesson.key('done'), ...s.lesson.record.steps.flatMap(st => [st.say, st.after, st.spoilt?.say ?? st.spoilt, ...[st.hint ?? []].flat().map(h => h.say)].filter(Boolean).map(n => s.lesson.key(`steps.${n}`)))];
     for (const key of keys) {
       assert.notEqual(lineOf(key), key, `${l.id} band ${band}: ${key} exists`);
       assert.ok(words(lineOf(key)) <= 7, `${l.id}: "${lineOf(key)}" is ${words(lineOf(key))} words`);
@@ -301,7 +302,7 @@ test('random play inside a lesson never leaves the path: only the step\'s own ch
         const before = s.bench.robot, step = s.lesson.step, a = allow.now;
         await play(s, [rng.pick(ACTIONS)]);
         const after = s.bench.robot;
-        const lent = !!s.lesson.step?.robot && after.id !== before.id;   // (a step that opened brought Hannes's own robot)
+        const lent = !!s.lesson.step?.robot && s.lesson.step !== step;   // (a step that opened brought Hannes's own robot)
         assert.ok(after === before || fits(a, before, after) || lent || (a.buttons.includes('undo')), `${l.id} seed ${seed}: a change outside step ${step.say}`);
         assert.ok(s.lesson.index <= index + 1 || s.done, `${l.id}: steps open one by one`);
         index = s.lesson.index;
@@ -322,6 +323,54 @@ test('the same lesson played twice goes the same way (no clock, no chance)', asy
     h.leave();
   }
   assert.deepEqual(runs[0], runs[1]);
+});
+
+/** Where servo i's tip is in a lesson's hall visit: its height in the robot's own frame, and how far the servo has turned (radians). */
+const tipOf = (s, i = 0) => ({ height: s.hall.look.look.servos[i].height, turn: s.hall.bot.angle(s.hall.limbs.joints.arm[i].key) });
+
+test('S2: shown first – the arm on the servo\'s top ring only turns round; he takes it off, guesses, puts it back on the ring he chooses (both glow): on top it turns round again (back to take it off), on the side it lifts; one arm at the end', async () => {
+  const s = setUp(L('s2-servo'), { guess: 'out' });
+  assert.deepEqual([s.lesson.step.say, s.lesson.step.place, s.said[0]], ['try', 'hall', 'lessons.s2-servo.hook'], 'it opens in the hall: try the arm first');
+  await play(s, [['drive', 0, 0, 0.3]]);
+  const before = tipOf(s);
+  await play(s, [['hold', 'arm', -1, 0.6]]);
+  const turned = tipOf(s);
+  assert.ok(Math.abs(turned.height - before.height) < 0.3 && Math.abs(turned.turn - before.turn) > 0.4,
+    `on top it only turns round itself: its tip at the same height (${before.height.toFixed(2)} → ${turned.height.toFixed(2)}), turned ${(turned.turn - before.turn).toFixed(2)} rad`);
+  await play(s, [['hold', 'arm', -1, 0.6]]);
+  assert.ok(s.said.includes('lessons.s2-servo.steps.round') && s.lesson.step.say === 'off', 'held a second: Hannes – it only turns round! – then the workshop: take it off');
+  await play(s, [['add', 'arm-short', 4, 'horn'], ['remove', 5]]);
+  assert.deepEqual(s.refused, ['add'], 'first the arm comes off');
+  assert.deepEqual([s.lesson.step.say, s.lesson.guess, allow.now.sockets], ['on', 'out', ['4:disk', '4:horn']], 'his guess, then both rings glow: his choice');
+  // his guess: on top – back it goes on the top ring, and in the hall it turns round again
+  await play(s, [['add', 'arm-short', 4, 'disk'], ['hall'], ['hold', 'arm', -1, 2.5]]);
+  assert.ok(s.said.includes('lessons.s2-servo.steps.still') && s.lesson.step.say === 'off' && !s.done, 'round again: Hannes – try the other side – and back to take it off');
+  assert.deepEqual(s.bench.robot.parts.filter(p => p.part === 'arm-short').map(p => p.on), [[4, 'disk']], 'the arm on top, as he left it');
+  // on top once more: after two tries Hannes says which ring
+  await play(s, [['remove', 5], ['add', 'arm-short', 4, 'disk'], ['hall'], ['hold', 'arm', -1, 2.5], ['remove', 5]]);
+  assert.deepEqual([s.lesson.step.say, s.lesson.line.say, s.refused], ['on', 'side', ['add']], 'two tries on top: "put the arm on the ring on the side!"');
+  await play(s, [['add', 'arm-short', 4, 'horn'], ['hall'], ['hold', 'arm', -1, 2], ['hold', 'arm', 1, 2]]);
+  s.hall?.leave();
+  assert.ok(s.done && s.done.result === 'side' && !s.lesson.guessed, 'on the side it lifts: done – his guess (on top) a surprise');
+  assert.deepEqual(s.bench.robot.parts.filter(p => p.part === 'arm-short').map(p => p.on), [[4, 'horn']], 'one arm at the end, on the side');
+  const right = await played('s2-servo', L('s2-servo').solve, { guess: 'side' });
+  assert.ok(right.done && right.lesson.guessed && right.steps.join() === 'try,off,on,test,lift', 'guessed the side and put it there: right first time');
+});
+
+test('S4: shown first – in the hall the arm doesn\'t move (no wire), Hannes says so, then Víra: the wire, and it lifts', async () => {
+  for (const band of [1, 3]) {
+    const s = setUp(L('s4-wire'), { band });
+    assert.deepEqual([s.lesson.step.say, s.lesson.step.place], ['try', 'hall'], `band ${band}: it opens in the hall`);
+    await play(s, [['drive', 0, 0, 0.3]]);
+    const before = tipOf(s);
+    await play(s, [['hold', 'arm', -1, 0.8]]);
+    assert.ok(Math.abs(tipOf(s).height - before.height) < 0.05 && Math.abs(tipOf(s).turn - before.turn) < 0.05 && s.lesson.step.say === 'try', 'no wire: nothing moves');
+    await play(s, [['hold', 'arm', -1, 0.4]]);
+    assert.ok(s.said.includes('lessons.s4-wire.steps.still') && s.lesson.step.place === 'wires', 'held a second: Hannes – it doesn\'t move! – then Víra');
+    await play(s, atBand(L('s4-wire'), band).solve.slice(1));
+    s.hall?.leave();
+    assert.ok(s.done, `band ${band}: wired, it lifts`);
+  }
 });
 
 test('S5: the long arm tips the robot over (the surprise), and only then does the workshop open – one battery is not enough (band 2)', async () => {
@@ -397,70 +446,83 @@ const frontNow = s => ({ x: s.hall.look.look.fx, z: s.hall.look.look.fz });
 /** The whole squares between two floor spots (2 units each), as the tape counts them. */
 const squaresBetween = (a, b) => Math.floor(Math.hypot(a.x - b.x, a.z - b.z) / 2);
 
-test('chapter 0, the tape: a drive is measured from where the front stood to where it stopped; the flag guess goes with it', async () => {
-  // a drive measured: on the stopwatch's course (a clear run), he picked the middle flag, drives at it and lets go
-  const tape = setUp(L('c0-tape'), { guess: 'f6' });
+/** How far the robot's front stands from Hannes's flag in a tape lesson's visit, in squares. */
+const fromFlag = s => Math.hypot(s.hall.look.look.fx - s.hall.flag.at.x, s.hall.look.look.fz - s.hall.flag.at.z) / 2;
+/**
+ * A child driving at the flag by eye: hold the arrow while it is far, then short taps, a look after each – until the front
+ * is within `short` squares of it (taps can overshoot a little); then let go and wait for the tape.
+ */
+async function toFlag(s, short = 0.3) {
+  for (let i = 0; i < 40 && fromFlag(s) > short + 2; i++) await play(s, [['drive', 1, 0, 0.5], ['drive', 0, 0, 0.4]]);
+  for (let i = 0; i < 40 && fromFlag(s) > short; i++) await play(s, [['drive', 1, 0, 0.2], ['drive', 0, 0, 0.4]]);
+  await play(s, [['drive', 0, 0, 3]]);
+}
+
+test('chapter 0, the tape: Hannes plants the flag (3–9 squares, a new spot each play); he guesses how far, drives to it and stops; the tape counts', async () => {
+  // he guesses right and drives to the flag: the tape counts the squares from where the front stood to where it stopped
+  const tape = setUp(L('c0-tape'), { guess: lesson => `f${lesson.flag}` });
+  const { flag, choices } = tape.lesson;
+  assert.ok(flag >= 3 && flag <= 9 && choices.includes(`f${flag}`), `the flag stands ${flag} squares ahead, the truth among the card's choices (${choices})`);
   await play(tape, [['drive', 0, 0, 0.2]]);
   const start = frontNow(tape);
   assert.ok(Math.abs(start.x - LAYOUT.finish.start.pos[0]) < 0.5, 'it starts on the course, not the pad (the pins aren\'t in the way)');
-  await play(tape, [['drive', 1, 0, 0.8], ['drive', 0, 0, 3]]);
-  assert.ok(tape.done, 'measured once it stood still');
+  assert.ok(Math.abs(fromFlag(tape) - flag) < 0.2, `the flag stands ${flag} squares from the robot's front (${fromFlag(tape).toFixed(2)})`);
+  await toFlag(tape);
+  assert.ok(tape.done, `measured once it stood still by the flag (${fromFlag(tape).toFixed(2)} squares off)`);
   assert.equal(tape.done.result, squaresBetween(start, frontNow(tape)), 'the tape counts the whole squares from the start to where it stopped');
-  assert.ok(tape.done.result >= 4 && tape.done.result <= 8, `about the middle flag: ${tape.done.result} squares`);
-  assert.equal(tape.lesson.guessed, Math.abs(6 - tape.done.result) <= 1, 'a flag a square off still counts as a good guess');
-  assert.deepEqual(tape.game.state.learning.pages.at(-1), { l: 'c0-tape', d: '2026-12-04', g: 'f6', r: tape.done.result }, 'the notebook keeps the flag beside the tape');
+  assert.ok(Math.abs(tape.done.result - flag) <= 1 && tape.lesson.guessed, `the tape says ${tape.done.result}: his guess of ${flag} was right`);
+  assert.deepEqual(tape.game.state.learning.pages.at(-1), { l: 'c0-tape', d: '2026-12-04', g: `f${flag}`, r: tape.done.result }, 'the notebook keeps his guess beside the tape');
   tape.hall.leave();
 
-  // the far flag (12 squares): a child holding the arrow, letting go, then a nudge more – no wall, pin or crate on the way
-  const far = setUp(L('c0-tape'), { guess: 'f12' });
-  await play(far, [['drive', 0, 0, 0.2]]);
-  const farFrom = frontNow(far);
-  await play(far, [['drive', 1, 0, 1.6], ['drive', 0, 0, 0.4], ['drive', 1, 0, 0.3], ['drive', 0, 0, 3]]);
-  assert.ok(far.done && far.done.result >= 10 && far.done.result <= 14, `near the far flag: ${far.done?.result} squares`);
-  assert.equal(far.done.result, squaresBetween(farFrom, frontNow(far)));
-  far.hall.leave();
+  // his imperfect case: a wrong guess, and he lets go two squares short – Hannes: stop by the flag (pointing at it);
+  // he drives on, and the tape measures again from the start
+  const short = setUp(L('c0-tape'), { guess: lesson => lesson.choices.find(c => c !== `f${lesson.flag}`) });
+  const truth = short.lesson.flag, guess = short.lesson.guess;
+  await play(short, [['drive', 0, 0, 0.2]]);
+  const from = frontNow(short);
+  await toFlag(short, 2);
+  assert.ok(!short.done && fromFlag(short) > 1.5, `two squares short (${fromFlag(short).toFixed(2)}): not done`);
+  assert.equal(short.said.at(-1), 'lessons.c0-tape.steps.flag', 'Hannes: almost! stop by the flag');
+  assert.equal(short.lesson.step.spoilt.point, 'hall:flag', '…pointing at the flag');
+  await toFlag(short);
+  assert.ok(short.done && short.done.result === squaresBetween(from, frontNow(short)), `on by the flag: measured from the start again (${short.done?.result})`);
+  assert.ok(Math.abs(short.done.result - truth) <= 1 && !short.lesson.guessed, `his guess ${guess} was not the ${truth} squares – a surprise`);
+  short.hall.leave();
 
-  // a nudge (less than 2 squares) is measured but doesn't end it: the next stop measures again from the start
-  const nudge = setUp(L('c0-tape'));
-  await play(nudge, [['drive', 0, 0, 0.2]]);
-  const pad = frontNow(nudge);
-  await play(nudge, [['drive', 1, 0, 0.12], ['drive', 0, 0, 2]]);
-  assert.equal(nudge.done, null, 'a nudge is not the drive');
-  await play(nudge, [['drive', 1, 0, 0.6], ['drive', 0, 0, 3]]);
-  assert.equal(nudge.done.result, squaresBetween(pad, frontNow(nudge)), 'measured from the start pad, not from the nudge');
-  nudge.hall.leave();
+  // he drives past it, then backs up to it: past by more than a square doesn't count either
+  const past = setUp(L('c0-tape'));
+  await play(past, [['drive', 0, 0, 0.2]]);
+  await play(past, [['drive', 1, 0, 1.6], ['drive', 0, 0, 3]]);
+  assert.ok(!past.done && past.said.at(-1) === 'lessons.c0-tape.steps.flag', `far past the flag (${fromFlag(past).toFixed(1)} squares): stop by the flag`);
+  past.hall.leave();
 
-  // a wobbly stop: he taps forward again and again (never still for a second) – measured only where it really stops
-  const wobbly = setUp(L('c0-tape'));
-  await play(wobbly, [['drive', 0, 0, 0.2]]);
-  const from = frontNow(wobbly);
-  await play(wobbly, [['drive', 1, 0, 0.5], ...Array.from({ length: 4 }, () => [['drive', 0, 0, 0.5], ['drive', 1, 0, 0.08]]).flat()]);
-  assert.equal(wobbly.done, null, 'still creeping: no measurement yet');
-  await play(wobbly, [['drive', 0, 0, 3]]);
-  assert.equal(wobbly.done.result, squaresBetween(from, frontNow(wobbly)), 'measured where it finally stood still');
-  wobbly.hall.leave();
-
-  // a restart: half way he presses "start again" – the tape starts over at the start
+  // a nudge (less than 2 squares) is measured but says nothing; a restart half way: the tape starts over at the start
   const again = setUp(L('c0-tape'));
   await play(again, [['drive', 0, 0, 0.2]]);
   const home = frontNow(again);
-  await play(again, [['drive', 1, 0, 1.2], ['reset'], ['drive', 0, 0, 0.5]]);
-  assert.ok(Math.hypot(frontNow(again).x - home.x, frontNow(again).z - home.z) < 0.5, 'back at the start');
-  assert.equal(again.done, null);
-  await play(again, [['drive', 1, 0, 0.6], ['drive', 0, 0, 3]]);
-  assert.equal(again.done.result, squaresBetween(home, frontNow(again)), 'measured from the start after the restart');
-  assert.ok(again.done.result < tape.done.result, 'the short drive after the restart, not the long one before it');
+  await play(again, [['drive', 1, 0, 0.1], ['drive', 0, 0, 2]]);
+  assert.ok(again.done === null && !again.said.includes('lessons.c0-tape.steps.flag'), 'a nudge is not the drive');
+  await play(again, [['drive', 1, 0, 0.6], ['reset'], ['drive', 0, 0, 0.5]]);
+  assert.ok(Math.hypot(frontNow(again).x - home.x, frontNow(again).z - home.z) < 0.5 && again.done === null, 'back at the start');
+  await toFlag(again);
+  assert.ok(again.done && again.done.result === squaresBetween(home, frontNow(again)), 'measured from the start after the restart');
   again.hall.leave();
 
-  // the same drive twice measures the same (the physics and the tape count steps, never a clock)
-  const twice = [];
-  for (let i = 0; i < 2; i++) {
-    const s = setUp(L('c0-tape'));
-    await play(s, [['drive', 1, 0, 0.7], ['drive', 0, 0, 0.3], ['drive', 0, -1, 0.3], ['drive', 1, 0, 0.4], ['drive', 0, 0, 3]]);
-    twice.push(s.done);
-    s.hall.leave();
+  // the flag: a new spot each play – never the same twice running, the truth among three choices 3 apart, 1 … 12
+  const one = setUp(L('c0-tape')), seen = [], where = new Set();
+  for (let play = 0; play < 12; play++) {
+    one.session.begin('c0-tape');
+    const { flag: n, choices: c } = one.session.lesson;
+    const numbers = c.map(k => +k.slice(1));
+    assert.ok(n >= 3 && n <= 9 && c.includes(`f${n}`) && numbers.every((k, i) => k >= 1 && k <= 12 && (i === 0 || k - numbers[i - 1] === 3)), `play ${play}: ${n} among ${c}`);
+    assert.notEqual(n, seen.at(-1), 'never the same spot twice running');
+    seen.push(n);
+    where.add(c.indexOf(`f${n}`));
   }
-  assert.deepEqual(twice[0], twice[1]);
+  one.session.stop();
+  assert.ok(new Set(seen).size >= 4 && where.size >= 2, `different spots (${seen}), the truth not always in the same place on the card`);
+  const first = () => setUp(L('c0-tape')).lesson;
+  assert.deepEqual([first().flag, first().choices], [first().flag, first().choices], 'seeded, never the clock: the same play, the same flag');
 });
 
 /**
@@ -619,9 +681,9 @@ test('the measuring tools on their own: the tape, the stopwatch, the flag guess'
   assert.equal(shownSeconds(0), 0);
   assert.deepEqual([0.4, 0.85, 1.4, 1.6, 2.49].map(shownSeconds), [1, 1, 1, 2, 2], 'whole seconds, the nearest (a begun one is at least 1)');
 
-  // the flag: a guess of squares (near, middle, far on the card), good when it is at most one square off
+  // the flag: a guess of squares (three on the card, picked each play), good when it is at most one square off
   const record = L('c0-tape');
-  assert.ok(canGuess(record.predict, 'f6') && canGuess(record.predict, 'f12') && !canGuess(record.predict, 'f7') && !canGuess(record.predict, 'n6'));
+  assert.ok(canGuess(record.predict, 'f6') && canGuess(record.predict, 'f12') && canGuess(record.predict, 'f7') && !canGuess(record.predict, 'n6'), 'any distance (an old page\'s flag too)');
   assert.deepEqual([4, 5, 6, 7, 8].map(r => guessedRight(record, 'f6', r)), [false, true, true, true, false]);
 
   // the paced line: 1 and 2 s from the hare's trial run, 3 s from the snail's; of the lines that do (near enough to
@@ -640,22 +702,22 @@ test('the measuring tools on their own: the tape, the stopwatch, the flag guess'
   assert.ok(!canGuess(L('c0-clock').predict, 'f3'), 'a card guess takes only its choices');
 });
 
-test("the flag drops at the distance on his card, ahead of the robot's front; the stopwatch's line and Hannes's pointer move with the course", () => {
+test("Hannes's flag drops that many squares ahead of the robot's front; the stopwatch's line and Hannes's pointer move with the course", () => {
   const ui = /** @type {any} */ (new Proxy({}, { get: () => () => {} }));
   const camera = new PerspectiveCamera(40, 1.4, 0.3, 200);
   camera.position.set(-6, 25, 40);
-  const tools = createMeasure({ hall: { ...LAYOUT, scene: new Scene() }, built: buildRobot(starterRobot(), () => {}), camera, ui, toScreen: () => null, calm: () => true,
+  const built = buildRobot(starterRobot(), () => {});
+  const tools = createMeasure({ hall: { ...LAYOUT, scene: new Scene() }, built, camera, ui, toScreen: () => null, calm: () => true,
     tower: () => null, onHeld: () => {} });
   const at = new Vector3();
-  for (const squares of [3, 6, 12]) {
+  for (const squares of [3, 6, 9]) {
     tools.set({ tape: true }, true);
-    tools.see(/** @type {any} */ ({ tick: 1, fx: -6, fz: 10 }));      // the robot's front at the course's start
-    let landed = 0;
-    tools.plant(squares, Math.PI, () => landed++);
-    assert.equal(landed, 0, 'it falls first');
+    const spot = flagSpot(built, LAYOUT.finish.start, squares);       // the robot at the course's start, facing −z
+    tools.plant(spot.at);
     tools.frame(1 / 60, 2);
     const flag = tools.spot('flag', at);
-    assert.ok(landed === 1 && Math.abs(flag.x + 6) < 1e-9 && Math.abs(flag.z - (10 - squares * 2)) < 1e-9, `${squares} squares ahead: down at z ${flag.z}, then the lesson goes on`);
+    assert.ok(Math.abs(spot.from.x - LAYOUT.finish.start.pos[0]) < 1e-9 && Math.abs(spot.from.z - spot.at.z - squares * 2) < 1e-9, `${squares} squares ahead of its front`);
+    assert.ok(Math.abs(flag.x - spot.at.x) < 1e-9 && Math.abs(flag.z - spot.at.z) < 1e-9, `down at z ${flag.z}`);
   }
   tools.set({ clock: 'ring' }, true, courseAt(-5));
   assert.equal(tools.spot('finish', at).z, -5, 'Hannes points at the line where the course has it');
@@ -1091,7 +1153,7 @@ test('chapter 3, the Lokaverk: every honest fix of the tower car holds at the to
   }
 });
 
-test('chapter 3, the Lokaverk fails honestly: his tower car as it is tips at 11, wheels wide alone at 13, the Lóð stacked at its nose at 14 – back to the workshop each time, and after two tips Hannes points at the Lóð', async () => {
+test('chapter 3, the Lokaverk fails honestly – and what the chapter taught works: his tower car as it is tips at 11 (Hannes: try both, wide and heavy low), wheels wide alone at 13 (then: the Lóð side by side, pointing at them); Þungt neðst\'s fix, the Lóð stacked at its nose, gets to the top – done', async () => {
   const s = setUp(L('c3-final'), { guess: 'holds' });
   assert.deepEqual([s.lesson.step.say, s.lesson.step.place, s.steps], ['fix', 'build', ['fix']], 'it begins at the workbench with his own way to fix it');
   assert.deepEqual(s.said.slice(0, 2), ['lessons.c3-final.hook', 'lessons.c3-final.steps.fix']);
@@ -1100,25 +1162,27 @@ test('chapter 3, the Lokaverk fails honestly: his tower car as it is tips at 11,
   assert.equal(s.done, null);
   assert.deepEqual([s.lesson.tally, s.lesson.step.say, s.hall], [[11], 'fix', null], 'tipped at 11: back in the workshop');
   assert.ok(s.said.includes('lessons.c3-final.steps.tipped'), 'Hannes: it tipped! let\'s fix it better');
-  assert.equal(s.said.at(-1), 'lessons.c3-final.steps.fix', 'one miss: his own way again, no hint yet');
+  assert.equal(s.said.at(-1), 'lessons.c3-final.steps.both', 'one miss: a nudge – try both, wide and heavy low');
   // the wheels wide on short arms – one idea of the chapter alone: it hangs on longer, but goes over before the top
   await play(s, [...WIDE, ['hall'], ...tilting([16])]);
   assert.deepEqual([s.lesson.tally, s.lesson.step.say, s.refused], [[11, 13], 'fix', []], 'wide alone: 13, back again');
-  assert.equal(s.said.at(-1), 'lessons.c3-final.steps.low', 'two misses: the hint');
-  assert.deepEqual(s.lesson.line, { say: 'low', point: 'part:8', icon: 'weight' }, '…pointing at the Lóð on its head');
-  // the Lóð stacked low at its nose (as in Þungt neðst): right at the top it creeps over the lip – 14, but no star
+  assert.equal(s.said.at(-1), 'lessons.c3-final.steps.side', 'two misses: the plain way');
+  assert.deepEqual(s.lesson.line, { say: 'side', point: 'part:8', icon: 'weight' }, '…pointing at the Lóð on its head');
+  // the Lóð stacked low at its nose (as in Þungt neðst): it gets right to the top (it creeps over the lip up there) – done
   await play(s, [...LOD_OFF, ['add', 'ballast', 1, 'front'], ['add', 'ballast', 18, 'top'], ['hall'], ...tilting([16])]);
-  assert.deepEqual([s.lesson.tally.at(-1), s.lesson.step.say, s.done], [TOP, 'fix', null], 'tipped at the very top: not held');
-  // then side by side on the plate: it holds – done; the notebook keeps his first try beside his guess
-  await play(s, [['remove', 18], ['add', 'ballast', 1, 'top-left'], ['add', 'ballast', 1, 'top-right'], ['hall'], ...tilting([16])]);
   s.hall?.leave();
-  assert.deepEqual(s.lesson.tally, [11, 13, TOP, HELD], 'his tries as bars: 11, 13, 14, 14 ★');
-  assert.deepEqual([s.done.result, s.lesson.guessed], [11, false], 'he guessed it would hold: the first try tipped – a surprise');
-  assert.equal(s.steps.filter(say => say === 'fix').length, 4, 'four times at the workbench');
-  assert.deepEqual(s.refused, []);
+  assert.deepEqual(s.lesson.tally, [11, 13, TOP], 'his tries as bars: 11, 13, 14');
+  assert.deepEqual([s.done?.result, s.lesson.guessed], [11, false], 'done; he guessed it would hold: the first try tipped – a surprise');
+  assert.equal(s.said.at(-1), 'lessons.c3-final.done', 'Hannes: it made it all the way up!');
+  assert.equal(s.steps.filter(say => say === 'fix').length, 3, 'three times at the workbench');
   const page = pageHtml({ l: 'c3-final', d: '2026-12-05', g: 'holds', r: 11 }, s.lesson.tally);
-  assert.match(page, />14 ★</, 'the Hvers vegna card\'s page: the bars end with "14 ★"');
+  assert.match(page, />14</, 'the Hvers vegna card\'s page: the bars end with 14');
   assert.match(pageHtml({ l: 'c3-final', d: '2026-12-05', g: 'holds', r: HELD }), /class="nb-page right"[\s\S]*>14 ★</, 'a first try that held: a tick, "14 ★"');
+  // his imperfect case straight away: only Þungt neðst's fix – with any child's hand it gets to the top on the first try
+  for (const hand of HANDS) {
+    const low = await played('c3-final', [...LOD_OFF, ['add', 'ballast', 1, 'front'], ['add', 'ballast', 10, 'top'], ['hall'], ...tilting(hand)], { guess: 'holds' });
+    assert.ok(low.done && low.done.result >= TOP && low.lesson.guessed, `the Lóð stacked at its nose, held ${hand.length} times: ${low.done?.result} – what Þungt neðst taught works`);
+  }
 });
 
 test('chapter 3, the Lokaverk with imperfect play: taps, a pause, start again half way, the tilt button pressed again after a tip – and the workshop only offers the chapter\'s parts', async () => {
@@ -1924,15 +1988,15 @@ test('chapter 9, the numbers behind the lessons (open floor, full ahead): too st
   assert.ok(shade.speed < solar.speed * 0.6 && empty[0] * STEP < 0.5 && helped.speed > solar.speed, 'in the shade the solar cell gives out at once; a battery carries it – faster than the sun alone');
 });
 
-test('chapter 10, Vélmennið vinnur, comes after Orka on the course map: its stations go on, every lesson in the lab, its Lokaverk last, then its card – the arm and claw blocks wait for it', () => {
+test('chapter 10, Vélmennið vinnur, comes after Orka on the course map: its stations go on, every lesson in the lab but the one in the throwing corner, its Lokaverk last, then its card – the arm and claw blocks wait for it', () => {
   const work = CHAPTERS.find(c => c.id === 'vinnur'), power = CHAPTERS.find(c => c.id === 'orka');
   assert.equal(CHAPTERS.indexOf(work), CHAPTERS.indexOf(power) + 1, 'the last station of the course');
-  assert.deepEqual(work.lessons.map(l => l.id), ['c10-stack', 'c10-mars', 'c10-dance', 'c10-final'], 'the big job is the Lokaverk');
+  assert.deepEqual(work.lessons.map(l => l.id), ['c10-stack', 'c10-courier', 'c10-mars', 'c10-share', 'c10-dance', 'c10-final'], 'the courier after the stacker, sharing after Mars; the big job is the Lokaverk');
   assert.equal(station('c10-stack'), String(power.first + power.lessons.length));
   assert.equal(rewardAfter('c10-final'), work, 'its card follows its Lokaverk');
   assert.ok(T.lessons.chapters.vinnur.title === 'Verkfræðingur' && typeof T.lessons.chapters.vinnur.card === 'string');
   for (const [l, band] of BANDS.filter(([l]) => l.chapter === 'vinnur')) {
-    assert.ok(atBand(l, band).steps.every(st => st.place === 'lab'), `${l.id} band ${band}: in the lab`);
+    assert.ok(atBand(l, band).steps.every(st => st.place === (l.id === 'c10-share' ? 'hall' : 'lab')), `${l.id} band ${band}: in the lab – Deilum boltunum in the hall, with the Kastari`);
   }
   const learning = freshLearning();
   assert.ok(!begun(learning).has('vinnur') && !won(learning, 'brush'), 'before it: no arm blocks in free play, no paint');
@@ -1995,6 +2059,67 @@ test('chapter 10, Sjálfvirki staflarinn: Hannes\'s program leaves the crate up 
   two.lab.leave();
 });
 
+test('chapter 10, the squares\' names: the column\'s letter, then the row\'s number – E2 is the start square; reached: on its square, a square off is near, further is not', () => {
+  assert.equal(nameOf({ c: 0, r: LAB.grid - 1 }), 'E2', 'the start square');
+  assert.deepEqual([nameOf({ c: -4, r: 4 }), nameOf({ c: 4, r: -4 }), nameOf({ c: 5, r: 0 })], ['A1', 'I9', ''], 'A1 by his left hand, I9 far right, off the grid: none');
+  assert.deepEqual(named('C4'), { c: -2, r: 1 });
+  for (const n of ['J1', 'A0', 'A10', 'n3', 'f6', 'red']) assert.equal(named(n), null, `${n} names no square`);
+  for (let c = -4; c <= 4; c++) for (let r = -4; r <= 4; r++) assert.deepEqual(named(nameOf({ c, r })), { c, r });
+  const look = { running: false, ended: false, square: { c: 0, r: 3 }, plan: { c: 0, r: 3 }, ran: [] };
+  /** A run of a check that ends on `square` (its blocks leading to `plan`, there unless told). */
+  const run = (spec, square, plan = square) => {
+    const check = makeCheck(spec);
+    check.see({ ...look, running: true });
+    check.see({ ...look, square, plan, ended: true });
+    return check;
+  };
+  const on = run({ check: 'reached', at: [-2, 1] }, { c: -2, r: 1 });
+  assert.ok(on.done && !on.short && on.result === 'C4', 'on C4: delivered');
+  const off = run({ check: 'reached', at: [-2, 1] }, { c: -1, r: 0 });
+  assert.ok(off.short && off.near && off.result === 'D5', 'a square off, corner to corner: near ("Næstum!")');
+  const far = run({ check: 'reached', at: [-2, 1] }, { c: 0, r: 1 });
+  assert.ok(far.short && !far.near, 'two squares off: not near');
+  assert.ok(run({ check: 'reached', at: [-2, 1] }, { c: -2, r: 1 }, { c: -2, r: -1 }).short, 'stopped there by the rim, its blocks leading on: not delivered');
+  assert.ok(!run({ check: 'reached' }, { c: 3, r: -3 }).short, 'nothing asked: any end will do');
+});
+
+test('chapter 10, Sendillinn: he guesses red, Hannes\'s program reaches blue; Áfram 3 stops a square short of red ("Næstum!"), Áfram 4 delivers; a right turn misses green, left delivers – three parcels', async () => {
+  const s = setUp(L('c10-courier'), { guess: 'red' });
+  const [red, green, blue] = s.record.stage.lab.spots.map(([c, r]) => nameOf({ c, r }));
+  assert.ok(s.record.stage.lab.coloured && !s.record.levels[2].stage.lab.coloured, 'band 1 in colours, band 2 by name');
+  await play(s, [['run']]);
+  assert.equal(nameOf(s.lab.look.square), blue, 'Hannes\'s program stops on the blue square');
+  assert.ok(s.lesson.step.say === 'one' && s.said.includes('lessons.c10-courier.steps.first') && s.lab.row.length === 0, 'the first parcel – then his own row, empty');
+  await play(s, [['tap', 'forward'], ['number', 0, 3], ['run']]);
+  assert.ok(s.lesson.step.say === 'one' && s.said.includes('lessons.steps.nearly') && !s.said.includes('lessons.steps.missed'), 'Áfram 3: a square short – "Næstum!", try again');
+  await play(s, [['number', 0, 4], ['run']]);
+  assert.equal(nameOf(s.lab.look.square), red, 'Áfram 4: on the red square');
+  assert.ok(s.lesson.step.say === 'two' && s.said.includes('lessons.c10-courier.steps.got') && s.lab.row.length === 0, 'the second parcel – the green one next, from an empty row');
+  await play(s, [['tap', 'forward'], ['number', 0, 2], ['tap', 'right'], ['tap', 'forward'], ['number', 2, 3], ['run']]);
+  assert.ok(!s.done && s.said.at(-2) === 'lessons.steps.missed', 'right instead of left: far off – "Ekki alveg!"');
+  await play(s, [['bin', 1], ['put', 'left', 1], ['run']]);
+  assert.equal(nameOf(s.lab.look.square), green, 'left: on the green square');
+  assert.ok(s.done && s.said.at(-1) === 'lessons.c10-courier.done', 'three parcels delivered');
+  assert.ok(s.done.guess === 'red' && s.done.result === 'blue' && !s.lesson.guessed, 'the notebook: he guessed red, it went to blue');
+  assert.ok(choicePicture(s.record.predict, 'red').includes('class="red f"') && resultPicture(s.record.predict, 'blue').includes('class="blue f"'), 'each card shows its colour');
+  s.lab.leave();
+});
+
+test('chapter 10, Sendillinn band 2: the squares by name – Hannes\'s program reaches C4 (he guessed it); G3 one square off is "Næstum!", then G3 and D7 delivered', async () => {
+  const s = setUp(L('c10-courier'), { band: 2, guess: 'C4' });
+  assert.deepEqual(s.lesson.record.stage.lab.spots.map(([c, r]) => nameOf({ c, r })), ['C4', 'G3', 'D7']);
+  await play(s, [['run']]);
+  assert.ok(nameOf(s.lab.look.square) === 'C4' && s.said.includes('lessons.c10-courier.b2.steps.first'), 'C4 is here!');
+  assert.deepEqual(s.lesson.step.done.at, [2, 2], 'Hannes names G3: the square it asks for');
+  await play(s, [['tap', 'forward'], ['tap', 'right'], ['tap', 'forward'], ['run']]);
+  assert.ok(s.lesson.step.say === 'one' && s.said.includes('lessons.steps.nearly'), 'Áfram 1, right, Áfram 1: F3 – a square from G3');
+  assert.equal(s.lesson.line.say, 'one');
+  await play(s, [['number', 2, 2], ['run'], ['tap', 'forward'], ['number', 0, 5], ['tap', 'left'], ['tap', 'forward'], ['run']]);
+  assert.ok(s.done && s.lesson.guessed && s.done.result === 'C4', 'G3 and D7 delivered; his guess was right');
+  assert.ok(choicePicture(s.lesson.record.predict, 'C4').includes('class="gold f"') && resultPicture(s.lesson.record.predict, 'C4').includes('>C4<'), 'the card: the grid with C4 lit');
+  s.lab.leave();
+});
+
 test('chapter 10, Marsstilling: the robot starts 3 seconds after ▶ (the signal flies there first) – ■ before then sends nothing; a run without the turn stops short of the star; round the corner it reaches it', async () => {
   const s = setUp(L('c10-mars'), { guess: 'now' });
   await play(s, []);
@@ -2025,6 +2150,82 @@ test('chapter 10, Danssmiðjan: Hannes\'s two half turns end facing the front; h
   assert.deepEqual(s.game.state.lab.shelf.map(c => c.blocks.map(b => b.b)), [['repeat', 'say']], 'his dance is on his shelf');
   assert.equal(s.lesson.result, 'front');
   s.lab.leave();
+});
+
+test('chapter 10, the sharing check: done when every bin holds the same and has settled; a bin with more is short; fewer in some goes on', () => {
+  /** A look at the bins: `held` balls in each, for `steps` steps in a row. */
+  const watch = (check, held, steps = 100) => { for (let i = 0; i < steps; i++) check.see({ throws: { bins: held } }); return check; };
+  const two = () => makeCheck({ check: 'shared', bins: [0, 1], each: 3 });
+  assert.ok(watch(two(), [3, 3, 0]).done && !watch(two(), [3, 3, 0]).short, 'three and three: shared');
+  assert.ok(!watch(two(), [3, 3, 0], 40).done, 'a ball may still bounce in the bin: it must lie still for a moment first');
+  assert.ok(!watch(two(), [3, 2, 0]).done && !watch(two(), [0, 0, 0]).done, 'fewer in one: the sharing goes on');
+  const over = watch(two(), [4, 2, 0]);
+  assert.ok(over.done && over.short, 'four in one bin: it can\'t be shared equally any more – done and short');
+  assert.ok(watch(two(), [3, 3, 5]).done, 'a ball in a bin the lesson doesn\'t use is not counted');
+  const bouncing = two();
+  for (let i = 0; i < 100; i++) bouncing.see({ throws: { bins: [3, i % 20 === 0 ? 2 : 3, 0] } });
+  assert.ok(!bouncing.done, 'a bin that keeps changing is not settled');
+  const three = makeCheck({ check: 'shared', bins: [0, 1, 2], each: 4 });
+  assert.ok(watch(three, [4, 4, 4]).done && three.result === 4);
+});
+
+test('chapter 10, Deilum boltunum: six balls into two bins by eye – the first throw lands in the middle bin; a fourth in one bin is "Næstum!", the balls go home at once and the robot stays aimed; after two misses Hannes says the hint; then three and three is done', async () => {
+  const s = setUp(L('c10-share'), { guess: 'n2' });
+  await play(s, [['drive', 0, 0, 1]]);
+  const start = { x: s.hall.look.look.x, z: s.hall.look.look.z };
+  assert.ok(Math.hypot(start.x - LAYOUT.sharing.start.pos[0], start.z - LAYOUT.sharing.start.pos[2]) < 0.6, 'the robot starts at the sharing start');
+  assert.equal(s.hall.toys.list.filter(t => t.toy.kind === 'throwBall' && !t.away).length, 11, 'five on the floor behind him, one in the cup – and the rack\'s other five far away');
+  await play(s, [['throw', 5]]);
+  assert.deepEqual(s.hall.range.inBins, [0, 1, 0], 'his first throw, as it stands, drops into the middle bin and stays there');
+  const robot = { ...s.hall.bot.main.translation() }, before = s.lesson.toys;
+  await play(s, [['throw', 5], ['throw', 5], ['throw', 5]]);
+  assert.ok(!s.done && s.said.filter(k => k === 'lessons.steps.nearly').length === 1, 'four in one bin: not equal – Hannes says Næstum');
+  assert.notEqual(s.lesson.toys, before, 'the lesson hands the hall a fresh list: the toys are set out again');
+  assert.deepEqual(s.hall.range.inBins, [0, 0, 0], 'the balls are home again');
+  assert.ok(Math.hypot(s.hall.bot.main.translation().x - robot.x, s.hall.bot.main.translation().z - robot.z) < 0.3, 'the robot stays where it stood, aimed as it was');
+  assert.ok(s.hall.throwers.arms[0].held, 'a ball is in the cup again');
+  await play(s, [['throw', 5], ['throw', 5], ['throw', 5], ['throw', 5]]);
+  assert.equal(s.said.filter(k => k === 'lessons.steps.nearly').length, 2, 'a second miss');
+  await play(s, [['reset']]);
+  assert.equal(s.said.at(-1), 'lessons.c10-share.steps.each', 'after two misses the step says the hint instead of its own line');
+  await play(s, atBand(L('c10-share'), 1).solve);
+  assert.ok(s.done && s.lesson.result === 'n3' && !s.lesson.guessed, 'three and three: done – the answer was three each; his guess two was a surprise, not wrong');
+  assert.deepEqual(s.refused, [], 'every press was one the lesson allowed');
+  s.hall.leave();
+});
+
+test('chapter 10, Deilum boltunum: a throw clearly off lands on the floor and comes home to the heap by the robot (and hops into the cup again); a ball in the bin the lesson doesn\'t use goes home too, one in a used bin stays', async () => {
+  const s = setUp(L('c10-share'), { guess: 'n3' });
+  await play(s, [['drive', 0, -1, 0.3], ['drive', 0, 0, 1.5], ['throw', 5]]);
+  assert.deepEqual(s.hall.lit.map(l => l.join()), ['bin,2'], 'turned right, it drops into the third bin – the lesson\'s are the left two');
+  assert.deepEqual(s.hall.range.inBins, [0, 0, 1], 'it lies there for now');
+  await play(s, [['throw', 9]]);
+  assert.deepEqual(s.hall.range.inBins, [0, 0, 0], 'not one of the lesson\'s bins: the ball came home after a moment');
+  assert.ok(s.hall.throwers.arms[0].ball >= 0, 'and a ball waits in the cup (nothing was lost)');
+  await play(s, [['drive', 0, 1, 3]]);
+  await play(s, [['throw', 9], ['throw', 9]]);
+  assert.ok(s.hall.range.inBins.every(n => n <= 1), 'balls thrown away from every bin lie on the floor');
+  assert.ok(s.hall.toys.list.filter(t => t.toy.kind === 'throwBall' && !t.away && !t.riding).every(t => t.body.translation().y < 2.2), 'none of them stuck');
+  s.hall.leave();
+});
+
+test('chapter 10, Deilum boltunum, band 2: twelve balls into three bins, four in each – the guess card shows balls, the hints and the why card say four', async () => {
+  const two = atBand(L('c10-share'), 2);
+  assert.deepEqual(two.stage.share, [0, 1, 2]);
+  assert.equal(two.stage.toys.length, 11, 'eleven on the floor, one in the cup');
+  assert.equal(choicePicture(two.predict, 'n4').includes('<g'), true, 'the guess card draws balls');
+  assert.equal(two.predict.answer, 'n4');
+  const s = setUp(L('c10-share'), { band: 2, guess: 'n4' });
+  assert.equal(s.lesson.key('steps.each'), 'lessons.c10-share.b2.steps.each');
+  assert.equal(s.lesson.key('why.0'), 'lessons.c10-share.b2.why.0');
+  assert.equal(lineOf(s.lesson.key('why.1')), '…4 í hverja. Það er deiling!');
+  for (const action of two.solve) await play(s, [action]);
+  assert.ok(s.done && s.lesson.guessed && s.lesson.result === 'n4', 'four in each: done, and his guess was right');
+  assert.deepEqual(s.hall.range.inBins, [4, 4, 4]);
+  assert.deepEqual(s.refused, []);
+  s.hall.leave();
+  const one = setUp(L('c10-share'), { band: 1 });
+  assert.equal(lineOf(one.lesson.key('why.0')), 'Skiptum 6 boltum í 2 körfur…');
 });
 
 test('chapter 10, Lokaverkið mikla: from an empty row – arm down and forward lifts nothing, down again neither (then the hint), arm forward lifts it; on two squares it lands short, on three it stacks – then the chapter card; band 2 round the wall, not onto it', async () => {
@@ -2168,25 +2369,40 @@ test('chapter 6, Keilukast: from the head of the lane one throw knocks pins down
   assert.equal(s.lesson.guessed, s.done.result >= 5);
 });
 
-test('chapter 6, Yfir vegginn (Lokaverk): he puts the Kastari on the starter\'s head; driving into the wall and throwing misses (Hannes points at start again); driving nearer and throwing sends the ball over the wall into the ring – the wall stands – then the card. Band 2 from the stopwatch\'s start, with a turn', async () => {
+test('chapter 6, Veggurinn (Lokaverk): he puts the Kastari on the starter\'s head; a throw from where he starts answers the guess – its arc clears the wall and comes down short; a new ball, driving into the wall throws past the ring (Hannes points at start again), driving nearer lands in it – the wall stands – then the card', async () => {
   const s = setUp(L('c6-wall'), { guess: 'bump' });
   await play(s, [['add', 'thrower', 1, 'front'], ['add', 'thrower', 2, 'top'], ['hall']]);
   assert.deepEqual(s.refused, ['add'], 'only on the head');
   assert.ok(s.bench.robot.wires.some(w => w.from === 3 && w.to === 7), 'it plugged itself into the battery box');
+  assert.equal(s.lesson.phase, 'step', 'the guess is made before the first throw');
+  await play(s, [['drive', 1, 0, 1]]);
+  const at = { x: s.hall.look.look.x, z: s.hall.look.look.z };
+  assert.ok(Math.hypot(at.x - LAYOUT.throwing.start.pos[0], at.z - LAYOUT.throwing.start.pos[2]) < 0.3, 'the guess\'s throw is from where he starts: the arrows sleep');
+  await play(s, [['throw']]);
+  assert.ok(s.lesson.step.say === 'reload' && s.said.includes('lessons.c6-wall.steps.flew') && s.hall.lit.length === 0, 'over the wall, short of the ring: Hannes says so');
+  await play(s, [['throw'], ['reset']]);
+  assert.deepEqual(s.refused, ['add', 'throw'], 'no throw with an empty cup before starting again');
   await play(s, [['drive', 1, 0, 1.6], ['drive', 0, 0, 1], ['throw']]);
   assert.ok(!s.done && s.said.at(-1) === 'lessons.c6-wall.steps.missed', 'up against the wall: the ball flies past the ring');
   await play(s, [['reset'], ['drive', 1, 0, 0.45], ['drive', 0, 0, 1], ['throw']]);
-  assert.ok(s.done && s.done.result === 'over' && !s.lesson.guessed, 'over the wall into the ring');
+  assert.ok(s.done && s.done.result === 'over' && !s.lesson.guessed, 'into the ring; the notebook: his guess (into the wall) was a surprise – it flew over');
   const crates = s.hall?.look.look.toys.filter(t => t.kind === 'crate') ?? [];
   assert.ok(crates.every(t => t.up > 0.9), 'the wall still stands');
+  s.hall?.leave();
   assert.equal(rewardAfter('c6-wall')?.id, 'kastvelin');
-  const two = await played('c6-wall', atBand(L('c6-wall'), 2).solve, { band: 2 });
-  assert.ok(two.done, 'band 2: turned to the ring, nearer, over the wall');
+  const right = await played('c6-wall', L('c6-wall').solve, { guess: 'over' });
+  assert.ok(right.done && right.done.result === 'over' && right.lesson.guessed, 'he guessed over: right');
+  const throwOnly = makeCheck({ check: 'thrown', wall: 'crate' });
+  const crate = { kind: 'crate', x: 0, y: 1, z: -6, up: 1, held: false, base: 1 };
+  const seen = (released, landed) => ({ fx: 0, fz: 0, toys: [crate], throws: { released, landed, hits: [] } });
+  throwOnly.see(seen(1, []));
+  throwOnly.see(seen(0, [{ ball: 1, x: 0, z: -6.5, ring: -1 }]));
+  assert.equal(throwOnly.result, 'bump', 'down on the wall (or before it): bump');
 });
 
-test('chapter 5, Kraninn, comes after Sterkur grunnur on the course map: five lessons at band 1, its Lokaverk last, then its card; the Lyftigaffall is his once it begins', () => {
-  const crane = CHAPTERS.find(c => c.id === 'kraninn'), base = CHAPTERS.find(c => c.id === 'grunnur');
-  assert.equal(CHAPTERS.indexOf(crane), CHAPTERS.indexOf(base) + 1, 'after chapter 3 (chapter 4 waits for M3)');
+test('chapter 5, Kraninn, comes after Endurtekning on the course map: five lessons at band 1, its Lokaverk last, then its card; the Lyftigaffall is his once it begins', () => {
+  const crane = CHAPTERS.find(c => c.id === 'kraninn'), base = CHAPTERS.find(c => c.id === 'endurtekning');
+  assert.equal(CHAPTERS.indexOf(crane), CHAPTERS.indexOf(base) + 1, 'after chapter 4');
   assert.deepEqual(crane.lessons.map(l => l.id), ['c5-arm', 'c5-weight', 'c5-tools', 'c5-stack', 'c5-final'], 'Kranaverkið is the Lokaverk');
   assert.equal(station('c5-arm'), String(base.first + base.lessons.length));
   assert.equal(rewardAfter('c5-final'), crane, 'its card follows its Lokaverk');
@@ -2315,4 +2531,197 @@ test('chapter 5, Kranaverkið (Lokaverk): Kraninn forks both crates into the rin
     assert.ok(t.done, `${JSON.stringify(script[0])}: both crates in the ring`);
   }
   assert.equal(rewardAfter('c5-final')?.id, 'kraninn');
+});
+
+test('chapter 4, Endurtekning, comes between the strong base and the crane: its stations go on, every lesson in the lab, its Lokaverk last, then its card – the drawing cart and the Pennaarmur wait for it', () => {
+  const loops = CHAPTERS.find(c => c.id === 'endurtekning'), base = CHAPTERS.find(c => c.id === 'grunnur');
+  assert.equal(CHAPTERS.indexOf(loops), CHAPTERS.indexOf(base) + 1, 'LEARNING\'s chapter 4, after chapter 3');
+  assert.deepEqual(loops.lessons.map(l => l.id), ['c4-square', 'c4-ears', 'c4-count', 'c4-rect', 'c4-final'], 'the big square is the Lokaverk');
+  assert.equal(station('c4-square'), String(base.first + base.lessons.length));
+  assert.equal(rewardAfter('c4-final'), loops, 'its card follows its Lokaverk');
+  assert.ok(T.lessons.chapters.endurtekning.name === 'Endurtekning' && typeof T.lessons.chapters.endurtekning.card === 'string');
+  for (const [l, band] of BANDS.filter(([l]) => l.chapter === 'endurtekning')) {
+    const r = atBand(l, band);
+    assert.ok(r.steps.every(st => st.place === 'lab') && l.band === 1 && r.predict, `${l.id} band ${band}: in the lab, band 1, a guess first`);
+    for (const st of r.steps.filter(st => st.back)) assert.equal(st.missed, 'nearly', `${l.id}: a miss says "Næstum!" and the step opens again`);
+  }
+  assert.equal(lineOf('lessons.steps.nearly'), 'Næstum! Prófaðu aftur.');
+  for (const id of ['pen-arm', 'chassis-draw']) {
+    assert.equal(WAITS[id], 'endurtekning');
+    const learning = freshLearning();
+    assert.ok(keptBack([], begun(learning), id), `${id}: kept back before the chapter`);
+    finished(learning, 'c4-square', '2026-12-06');
+    assert.ok(!keptBack([], begun(learning), id), `${id}: his once its first lesson is done`);
+  }
+  for (const make of [EXAMPLES.drawer, EXAMPLES.twoPens]) buildRobot(make(), () => assert.fail(`${make().id} builds cleanly`));
+});
+
+test('chapter 4, what the pen draws (outline) and the drew check: a square once or twice round is a square; half of one, three sides, a line or a figure of eight are not; no Aftur where one is asked: short; stopped short of its plan: short', () => {
+  const F = n => ({ b: 'forward', squares: n }), R = { b: 'turn', dir: 'right', amount: 'quarter' }, Lt = { b: 'turn', dir: 'left', amount: 'quarter' };
+  const loop = (times, body) => ({ b: 'repeat', times, body });
+  /** The rectangle a row draws, as "long×short" (or null). */
+  const drawn = blocks => rectangleOf(outline(blocks))?.join('×') ?? null;
+  assert.equal(drawn([loop(4, [F(1), R])]), '1×1');
+  assert.equal(drawn([loop(4, [F(2), Lt])]), '2×2', 'turning the other way: the same square, on the other side');
+  assert.equal(drawn([loop(8, [F(1), R])]), '1×1', 'twice round: still the square');
+  assert.equal(drawn([loop(2, [F(3), R, F(1), R])]), '3×1');
+  assert.equal(drawn([loop(2, [F(1), R])]), null, 'half a square: an L');
+  assert.equal(drawn([loop(3, [F(2), R])]), null, 'three sides');
+  assert.equal(drawn([loop(4, [F(2)])]), null, 'no turn: a line');
+  assert.equal(drawn([F(1), R, F(1), R, F(1), Lt, F(1), Lt, F(1), Lt, F(1), Lt, F(1), R, F(1)]), null, 'a figure of eight: two squares');
+  assert.equal(drawn([loop(4, [F(1), R]), F(1)]), '1×1', 'round, then one more side: the same lines');
+  assert.equal(drawn([loop(4, [{ b: 'pen', down: false }, F(1), { b: 'pen', down: true }, R])]), null, 'the pen up all the way: nothing drawn');
+  assert.equal(outline([loop(2, [F(2), R, F(1), R])]).size, 6, 'the squares round: 2 + 1 + 2 + 1');
+  const look = { running: false, ended: false, square: { c: 0, r: 3 }, facing: 0, plan: { c: 0, r: 3 }, number: 0, ran: [] };
+  /** A run of `ran` that ends with the look as `end` says. */
+  const run = (check, ran, end = {}) => {
+    check.see({ ...look, running: true, ran });
+    check.see({ ...look, ...end, ended: true, ran });
+    return check;
+  };
+  const square = [loop(4, [F(2), R])], written = Array(4).fill([F(2), R]).flat();
+  assert.ok(!run(makeCheck({ check: 'drew', sides: [2, 2], loop: true }), square).short && run(makeCheck({ check: 'drew', sides: [2, 2] }), square).result === 8);
+  assert.ok(run(makeCheck({ check: 'drew', sides: [2, 2], loop: true }), written).short, 'eight blocks without an Aftur: the square, but short of the loop');
+  assert.ok(!run(makeCheck({ check: 'drew', sides: [2, 2] }), written).short);
+  assert.ok(run(makeCheck({ check: 'drew', sides: [1, 1] }), square).short, 'a square of the wrong size');
+  assert.ok(run(makeCheck({ check: 'drew', sides: [2, 2] }), square, { square: { c: 2, r: 3 } }).short, 'stopped short of where its blocks lead (it bumped into something)');
+  assert.ok(!run(makeCheck({ check: 'landed', on: 4, loop: true }), [loop(2, [F(2)])], { number: 4 }).short);
+  assert.ok(run(makeCheck({ check: 'landed', on: 4, loop: true }), [F(4)], { number: 4 }).short, 'on 4 without an Aftur: short');
+});
+
+/** The farthest any of `points` lies from the path through `poses` (floor units), and the biggest gap along the path no point covers. */
+function againstPath(points, poses) {
+  /** How far point p is from the segment a–b. */
+  const toSegment = (p, a, b) => {
+    const dx = b.x - a.x, dz = b.z - a.z, len = dx * dx + dz * dz;
+    const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / len)) : 0;
+    return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
+  };
+  const off = Math.max(...points.map(p => Math.min(...poses.slice(1).map((b, i) => toSegment(p, poses[i], b)))));
+  let gap = 0;
+  for (let i = 1; i < poses.length; i++) {
+    for (let t = 0; t <= 1; t += 0.05) {
+      const q = { x: poses[i - 1].x + t * (poses[i].x - poses[i - 1].x), z: poses[i - 1].z + t * (poses[i].z - poses[i - 1].z) };
+      gap = Math.max(gap, Math.min(...points.map(p => Math.hypot(p.x - q.x, p.z - q.z))));
+    }
+  }
+  return { off, gap };
+}
+// where a lab run starts: the start square, facing up the grid (src/scenes/lab.js LAYOUT.spawn)
+const LAB_START = { x: 0, z: 6, heading: Math.PI };
+
+test('chapter 4, the square draws as a square: Teiknarinn\'s pen sits between its wheels, so Aftur 4 × [⬆2, ↻] draws the square itself (no ink off it, none of it missing); a pen on the front swings round every corner (the ears) and round a whole turn on the spot, where the middle pen stays on its dot', async () => {
+  const s = setUp(L('c4-ears'));
+  await play(s, [['run']]);
+  const [middle, front] = s.lab.ink, square = plan(s.lab.ran, LAB_START);
+  const mid = againstPath(middle, square), ears = againstPath(front, square);
+  assert.ok(mid.off < 0.25 && mid.gap < 0.2, `the middle pen drew the square: every point within ${mid.off.toFixed(2)} of it, no gap over ${mid.gap.toFixed(2)}`);
+  assert.ok(ears.off > 3, `the front pen's ears reach ${ears.off.toFixed(2)} off the square`);
+  assert.ok(Math.max(...front.map(p => Math.hypot(p.x - 2, p.z - 4))) > 4, 'the front pen\'s line swings out round the corners, past the square\'s own corners');
+  assert.equal(s.lesson.step.say, 'spin');
+  await play(s, [['run']]);
+  const dot = Math.max(...s.lab.ink[0].map(p => Math.hypot(p.x - LAB_START.x, p.z - LAB_START.z)));
+  const ring = s.lab.ink[1].map(p => Math.hypot(p.x - LAB_START.x, p.z - LAB_START.z));
+  assert.ok(dot < 0.3, `a whole turn on the spot: the middle pen stays on its dot (within ${dot.toFixed(2)})`);
+  assert.ok(Math.min(...ring.slice(20)) > 3, `the front pen draws a ring round it (${Math.min(...ring.slice(20)).toFixed(2)} … ${Math.max(...ring).toFixed(2)} out)`);
+  for (const id of ['c4-square', 'c4-rect', 'c4-final']) {
+    const t = setUp(L(id));
+    await play(t);
+    const drew = againstPath(t.lab.ink[0], plan(t.lab.ran, LAB_START));
+    assert.ok(t.done && drew.off < 0.25 && drew.gap < 0.2, `${id}: its shape drawn true (off ${drew.off.toFixed(2)}, gap ${drew.gap.toFixed(2)})`);
+    t.lab.leave();
+  }
+  s.lab.leave();
+});
+
+test('chapter 4, Ferningurinn: Hannes\'s eight blocks draw a square whatever he guessed; his Aftur 2 draws half of it – "Næstum!" – 3 is three sides and the hint, 4 is the square in three blocks; only the Aftur changes; band 2 from an empty row, a missing turn is told', async () => {
+  const s = setUp(L('c4-square'), { guess: 'stairs' });
+  await play(s, [['tap', 'forward'], ['run']]);
+  assert.deepEqual(s.refused, ['tap'], 'watching Hannes\'s row: only ▶ is awake');
+  assert.ok(s.said.includes('lessons.c4-square.steps.eight') && s.lesson.step.say === 'fold', 'eight blocks, one square');
+  assert.deepEqual(s.lab.row, [{ b: 'repeat', times: 2, body: [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'right', amount: 'quarter' }] }], 'Hannes lays the Aftur, doing it twice');
+  await play(s, [['tap', 'forward'], ['run']]);
+  assert.deepEqual(s.refused, ['tap', 'tap'], 'only the Aftur is in the box: no ⬆ to add');
+  assert.ok(!s.done && s.said.at(-1) === 'lessons.c4-square.steps.fold' && s.said.includes('lessons.steps.nearly'), 'twice: half a square – "Næstum!", the same step again');
+  await play(s, [['times', 0, 3], ['run']]);
+  assert.ok(!s.done && s.lesson.line.say === 'four', 'three times: three sides – after two misses Hannes says four sides, four times');
+  await play(s, [['times', 0, 4], ['run']]);
+  assert.ok(s.done && s.done.result === 'square' && !s.lesson.guessed, 'four times: the square (he guessed stairs: a surprise, never wrong)');
+  s.lab.leave();
+  const two = setUp(L('c4-square'), { band: 2 });
+  await play(two, [['run'], ['tap', 'repeat'], ['put', 'forward', [0, 0]], ['times', 0, 4], ['run']]);
+  assert.ok(!two.done && two.said.includes('lessons.steps.nearly'), 'band 2: Aftur 4 of ⬆ without a turn draws a line – nearly');
+  await play(two, [['put', 'right', [0, 1]], ['run']]);
+  assert.ok(two.done, 'the turn in: the square');
+  two.lab.leave();
+});
+
+test('chapter 4, Hvar er penninn?: two pens, one program – he guesses the front one; the front pen draws ears, the middle one the square; a whole turn on the spot, and the card', async () => {
+  const s = setUp(L('c4-ears'), { guess: 'frontPen' });
+  await play(s, [['run']]);
+  assert.ok(s.said.includes('lessons.c4-ears.steps.ears') && s.lesson.step.say === 'spin', 'the front pen drew ears');
+  await play(s, [['tap', 'right'], ['run']]);
+  assert.deepEqual(s.refused, ['tap'], 'watching: only ▶');
+  assert.ok(s.done && s.done.result === 'middlePen' && !s.lesson.guessed, 'done: the middle pen drew the square');
+  s.lab.leave();
+});
+
+test('chapter 4, Teljum og endurtökum: Aftur 3 of ⬆2 lands on 6 whatever he guessed; his Aftur 2 of ⬆1 lands on 2, three times on 3 (the hint), and on 4 with no Aftur is short – Aftur 2 of ⬆2 lands on 4; band 2: on 6 with two hops of 3', async () => {
+  const s = setUp(L('c4-count'), { guess: 'n5' });
+  await play(s, [['run']]);
+  assert.ok(s.lab.look.number === 6 && s.said.includes('lessons.c4-count.steps.six') && s.lesson.step.say === 'four', 'three hops of two: on 6');
+  await play(s, [['run']]);
+  assert.ok(!s.done && s.lab.look.number === 2 && s.said.includes('lessons.steps.nearly'), 'Aftur 2 of ⬆1: on 2 – nearly');
+  await play(s, [['times', 0, 3], ['run']]);
+  assert.ok(!s.done && s.lab.look.number === 3 && s.lesson.line.say === 'twice', 'three times one: on 3 – Hannes points at the hop\'s length');
+  await play(s, [['bin', 0], ['tap', 'forward'], ['number', 0, 4], ['run']]);
+  assert.ok(!s.done && s.lab.look.number === 4, 'one ⬆4: on 4, but no Aftur – not yet');
+  await play(s, [['bin', 0], ['tap', 'repeat'], ['put', 'forward', [0, 0]], ['number', [0, 0], 2], ['run']]);
+  assert.ok(s.done && s.lab.look.number === 4, 'Aftur 2 of ⬆2: on 4');
+  assert.ok(s.done.result === 6 && !s.lesson.guessed, 'the notebook: he guessed 5, it landed on 6');
+  s.lab.leave();
+  const two = setUp(L('c4-count'), { band: 2, guess: 'n6' });
+  await play(two, [['run'], ['number', [0, 0], 2], ['run']]);
+  assert.ok(!two.done && two.lab.look.number === 4, 'band 2: two hops of 2 – on 4, not 6');
+  await play(two, [['number', [0, 0], 3], ['run']]);
+  assert.ok(two.done && two.lab.look.number === 6 && two.lesson.guessed, 'two hops of 3: on 6');
+  two.lab.leave();
+});
+
+test('chapter 4, Rétthyrningurinn: Hannes\'s rectangle is 6 squares round; the wrong number made 3 makes it wide, not long – "Næstum!", the hint – the length 3 is the one (8 round); band 2: 3 long and 2 wide', async () => {
+  const s = setUp(L('c4-rect'), { guess: 'n8' });
+  await play(s, [['run']]);
+  assert.ok(s.said.includes('lessons.c4-rect.steps.round') && s.lesson.step.say === 'longer', 'six squares round');
+  await play(s, [['number', [0, 2], 3], ['run']]);
+  assert.ok(!s.done && s.said.includes('lessons.steps.nearly'), 'the width made 3: 3 × 2 – not 3 long, 1 wide');
+  await play(s, [['times', 0, 3], ['run']]);
+  assert.ok(!s.done && s.lesson.line.say === 'which', 'Aftur 3: a side too many – after two misses Hannes points at the length');
+  await play(s, [['times', 0, 2], ['number', [0, 2], 1], ['number', [0, 0], 3], ['run']]);
+  assert.ok(s.done && outline(s.lab.ran).size === 8, '3 long and 1 wide: 8 squares round');
+  assert.ok(s.done.result === 6 && !s.lesson.guessed, 'the notebook: he guessed 8, Hannes\'s went 6 round');
+  s.lab.leave();
+  const two = setUp(L('c4-rect'), { band: 2 });
+  await play(two, [['run'], ['number', [0, 0], 3], ['run']]);
+  assert.ok(!two.done, 'band 2: 3 long but still 1 wide');
+  await play(two, [['number', [0, 2], 2], ['run']]);
+  assert.ok(two.done && outline(two.lab.ran).size === 10, '3 long and 2 wide: 10 round');
+  two.lab.leave();
+});
+
+test('chapter 4, Stóri ferningurinn (the Lokaverk): from an empty row – no turn draws a line, three times three sides (then the hint), eight blocks without an Aftur don\'t count; Aftur 4 of ⬆2 and a turn – either way round – is the big square; then the chapter card; band 2: 3 a side', async () => {
+  const s = setUp(L('c4-final'), { guess: 'n6' });
+  await play(s, [['tap', 'repeat'], ['put', 'forward', [0, 0]], ['number', [0, 0], 2], ['times', 0, 4], ['run']]);
+  assert.ok(!s.done && s.said.includes('lessons.steps.nearly'), 'Aftur 4 of ⬆2, no turn: a line to the rim – nearly');
+  await play(s, [['put', 'left', [0, 1]], ['times', 0, 3], ['run']]);
+  assert.ok(!s.done && s.lesson.line.say === 'recipe', 'three times: three sides – Hannes tells the recipe');
+  await play(s, [['clear'], ...Array(4).fill([['tap', 'forward'], ['tap', 'left']]).flat(), ['number', 0, 2], ['number', 2, 2], ['number', 4, 2], ['number', 6, 2], ['run']]);
+  assert.ok(!s.done && rectangleOf(outline(s.lab.ran))?.join() === '2,2', 'eight blocks draw the big square – but without an Aftur');
+  await play(s, [['clear'], ['tap', 'repeat'], ['put', 'forward', [0, 0]], ['put', 'left', [0, 1]], ['number', [0, 0], 2], ['times', 0, 4], ['run']]);
+  assert.ok(s.done && s.done.result === 'n8' && !s.lesson.guessed, 'left turns: the big square on the other side – 8 round');
+  assert.equal(rewardAfter('c4-final')?.id, 'endurtekning', 'the chapter card follows');
+  s.lab.leave();
+  const two = setUp(L('c4-final'), { band: 2, guess: 'n12' });
+  await play(two, [['tap', 'repeat'], ['put', 'forward', [0, 0]], ['put', 'right', [0, 1]], ['number', [0, 0], 3], ['times', 0, 4], ['run']]);
+  assert.ok(two.done && two.lesson.guessed, 'band 2: 3 a side, 12 round');
+  two.lab.leave();
 });

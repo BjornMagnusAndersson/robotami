@@ -156,6 +156,35 @@ export const EXAMPLES = {
     d.wires.push({ from: 3, to: 7 });
     return d;
   },
+  /**
+   * Chapter 4: Teiknarinn, Hannes's drawing robot – the drawing cart (its wheels in its middle) with Heili on its front,
+   * the battery box on its back and a Pennaarmur in its pen well, both wired: the pen draws right between the wheels, so
+   * a square program draws a square.
+   */
+  drawer: () => {
+    const paint = { main: 'aquamarine', metal: 'steel', stripe: { pattern: 'racing', color: 'citrine' } };
+    return {
+      id: 'lesson-drawer', v: 1, name: '',
+      parts: [
+        { n: 1, part: 'chassis-draw', paint },
+        { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint },
+        { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0, paint: { main: 'citrine', metal: 'steel', stripe: null } },
+        { n: 4, part: 'pen-arm', on: [1, 'pen'], turn: 0, paint: { main: 'peridot', metal: 'steel', stripe: null } },
+      ],
+      wires: [{ from: 3, to: 1 }, { from: 3, to: 4 }],
+    };
+  },
+  /**
+   * Chapter 4: Teiknarinn with a second, pink Pennaarmur on its front: one program, two lines – the middle pen draws the
+   * path, the front one swings round every turn.
+   */
+  twoPens: () => {
+    const d = EXAMPLES.drawer();
+    d.id = 'lesson-two-pens';
+    d.parts.push({ n: 5, part: 'pen-arm', on: [1, 'front'], turn: 0, paint: { main: 'rose-quartz', metal: 'steel', stripe: null } });
+    d.wires.push({ from: 3, to: 5 });
+    return d;
+  },
   /** Chapter 10: Hannes's forklift – his robot with the Lyftigaffall on its arm's end in the claw's place (it needs no wire). */
   forklift: () => {
     const d = EXAMPLES.hannes();
@@ -286,6 +315,40 @@ export function toolSpot(built, height) {
 function noseOf(built) {
   const main = built.bodies[0].frame.elements;
   return { x: main[12], z: main[14] + frontOf(built).ahead };
+}
+
+const SPREAD = 3;                        // a flag's guess: its three choices this many squares apart (a square off still counts: engine.js NEAR)
+const MOST_SQUARES = 12;                 // …and none further than the card's floor picture shows (src/ui/guesses.js lane)
+
+/**
+ * The flag Hannes plants for one play of a lesson whose guess is its distance (predict.flag: [fewest, most] squares
+ * ahead): its squares – seeded by `rng` (src/core/rng.js), never `last` (the play before) when there is another – and
+ * the three choices on the card: the truth among two others SPREAD apart, in order ('f3', 'f6', 'f9'), the truth in a
+ * seeded place among them (all between 1 and MOST_SQUARES), so the floor's squares must be counted.
+ * @param {number[]} range
+ * @param {ReturnType<typeof import('../core/rng.js').createRng>} rng
+ * @param {number} [last]
+ * @returns {{ squares: number, choose: string[] }}
+ */
+export function flagOut([fewest, most], rng, last = 0) {
+  const spots = Array.from({ length: most - fewest + 1 }, (_, i) => fewest + i), fresh = spots.filter(n => n !== last);
+  const squares = rng.pick(fresh.length ? fresh : spots);
+  const lows = [squares - 2 * SPREAD, squares - SPREAD, squares].filter(low => low >= 1 && low + 2 * SPREAD <= MOST_SQUARES);
+  const low = rng.pick(lows);
+  return { squares, choose: [0, 1, 2].map(i => `f${low + i * SPREAD}`) };
+}
+
+/**
+ * Where a flag `squares` ahead of a robot stands on the floor: from the middle of its nose at its start (`start`:
+ * { pos, yaw }, as addRobot puts it), along the way it faces – { from, at } ({ x, z } each, in the hall).
+ * @param {Built} built
+ * @param {{ pos: number[], yaw: number }} start
+ * @param {number} squares
+ */
+export function flagSpot(built, start, squares) {
+  const nose = noseOf(built), sin = Math.sin(start.yaw), cos = Math.cos(start.yaw);
+  const from = { x: start.pos[0] + nose.x * cos + nose.z * sin, z: start.pos[2] - nose.x * sin + nose.z * cos };
+  return { from, at: { x: from.x + sin * squares * SQUARE, z: from.z + cos * squares * SQUARE } };
 }
 
 /**
