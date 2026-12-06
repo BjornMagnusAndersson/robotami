@@ -57,8 +57,11 @@ type SavedPart = { n: number; part: string; on?: [number, string]; turn?: number
 /** A power wire: from a power source's number to the number of a part that uses power. */
 type Wire = { from: number; to: number };
 
-/** A robot as saved (in the save's `robots` list, the garage's bin and share codes). Only ids, never objects. */
-type SavedRobot = { id?: string; v?: number; name?: string; parts: SavedPart[]; wires?: Wire[]; lastN?: number };
+/**
+ * A robot as saved (in the save's `robots` list, the garage's bin and share codes). Only ids, never objects.
+ * personality: the key he picked (src/parts/personality.js); missing → the one its id gives.
+ */
+type SavedRobot = { id?: string; v?: number; name?: string; personality?: string; parts: SavedPart[]; wires?: Wire[]; lastN?: number };
 
 /* ---- a part definition (src/parts/registry.js; the standard is in PARTS.md) ---- */
 
@@ -424,7 +427,7 @@ type Place = {
   scene: import('three/webgpu').Scene;
   sun: import('three/webgpu').DirectionalLight;
   view: Shop['view'];
-  update(time: number, dt: number, reducedMotion: boolean): void;
+  update(time: number, dt: number, reducedMotion: boolean, eye: import('three/webgpu').Vector3): void;
   stirs?(): boolean;
   later?(): import('three/webgpu').Object3D[];
   relight(renderer: any, onStep?: (k: number) => void): Promise<void>;

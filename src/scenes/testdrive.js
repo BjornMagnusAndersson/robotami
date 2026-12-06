@@ -223,6 +223,8 @@ import { createWires } from '../gfx/cable.js';
 import { createRobotLights, DIM } from '../gfx/eyeglow.js';
 import { createServoGlow } from '../gfx/servoglow.js';
 import { createGadgets } from '../gfx/gadgets.js';
+import { createCharacter } from '../gfx/character.js';
+import { characterOf } from '../parts/personality.js';
 import { createAim } from '../gfx/aim.js';
 import { createDriveUI, paceOf } from '../ui/drive.js';
 import { cssNumber } from '../ui/layout.js';
@@ -362,6 +364,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
   const lights = createRobotLights(built);
+  const character = createCharacter(built, characterOf(built.robot), { free: true });   // its face, and its idle moves while parked
   let servos = limbs.joints.arm;                       // (the arm's joints: new ones with every new world)
   const picker = servos.length > 1;                    // more than one servo: he picks the one to move
   const glow = createServoGlow(built, picker ? servos : []);
@@ -1510,6 +1513,18 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.glows = shown;
   }
 
+  /**
+   * True while the robot is parked and may show its character by itself (src/gfx/character.js): it stands at rest,
+   * upright, nothing drives it (no button, dance or program) and no lesson watches (a lesson's eyes belong elsewhere).
+   */
+  const parked = () => !lesson && !busy() && state.tipped === 0 && bot.main.isSleeping();
+
+  /** True while he drives (a button held), the robot dances or runs his program. */
+  function busy() {
+    const { input } = ui;
+    return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop);
+  }
+
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings. */
   function frame(dt) {
     const alpha = loop.advance(pace(dt));
@@ -1521,6 +1536,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       for (const node of shaking(servos[servo])) node.position.x += off;
     }
     gadgets.update(dt * state.pace, power.gains);
+    character.update(dt, parked(), calm(), camera.position);
     drawToys(alpha);
     drawAim(alpha, dt);
     if (state.cutAt > loop.tick - 2) lawnLooks.show();   // tufts cut since the last frame
@@ -1577,9 +1593,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      */
     get still() { return !state.dancing && !state.program && state.pace === 1 && bot.main.isSleeping() && toys.still && (!tower || tower.phase === 'ready'); },
     /** True while he drives (a button held), the robot dances or runs his program: Hannes keeps his unasked tips back. */
-    get busy() { const { input } = ui; return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop); },
+    get busy() { return busy(); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
+    /** The move its character plays by itself now ('' none: src/gfx/character.js). */
+    get moving() { return character.moving; },
     /**
      * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
      * out where it needs them – every other toy back in its place – its measuring tools set out (the tilt table too), the squares meter

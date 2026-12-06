@@ -201,6 +201,12 @@
   .gr-row { gap: 8px; margin-top: 8px; }
   .gr-row button { min-height: 72px; gap: 8px; font-size: 20px; }
   .gr-row .gr-ico { width: 36px; height: 36px; }
+  #garage .gr-head > #garageMood .gr-ico { width: 50px; height: 50px; }
+  .gr-tag .gr-ico { width: 26px; height: 26px; }
+  #robotName .gr-ico { width: 26px; height: 26px; margin-right: 8px; }
+  .gr-faces { gap: 8px; }
+  .gr-face { min-height: 96px; padding: 6px 2px; font-size: 17px; }
+  .gr-face .gr-ico { width: 60px; height: 60px; }
 
   /* the grown-up menu: the whole screen inside the safe area, one column */
   .panel { font-size: 18px; }

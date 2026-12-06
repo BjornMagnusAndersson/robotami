@@ -41,6 +41,9 @@ import { createDust } from '../gfx/dust.js';
 import { createSmoke } from '../gfx/smoke.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
+import { createCharacter } from '../gfx/character.js';
+import { characterOf } from '../parts/personality.js';
+import { allow } from '../learn/allow.js';
 import { hasBattery } from '../sim/power.js';
 import { reachBelow } from '../sim/robot.js';
 import '../parts/index.js';
@@ -224,14 +227,17 @@ export async function createShop(renderer, onStep = undefined) {
   const turntable = new Group();
   turntable.rotation.y = FACE;
   turntable.add(at(cylinder(PAD.turntable, 0.3, deck(), 96), 0, 0.15, 0));
-  let eyes = null, tips = [];                        // the robot's eyes, if it has a brain, and its antenna tips (Ofurheili has two)
+  let tips = [];                                     // the robot's antenna tips (Ofurheili has two)
   let lights = null;                                 // its own lights (src/gfx/eyeglow.js)
+  /** @type {ReturnType<typeof createCharacter> | null} */
+  let character = null;                              // its personality as a picture: its face and small moves (src/gfx/character.js)
 
   /**
    * Put a robot (saved robot data) on the turntable, replacing the one there (an assembly show still playing is
    * ended first); problems go to the error log. A robot that reaches below its base (an arm pointing down past the
    * wheels) is lifted by that much, so it stands on the turntable instead of sinking into it. A robot with no battery
-   * at all shows it with its lights almost dark (D-104).
+   * at all shows it with its lights almost dark (D-104). Its personality shows in its face and, while nobody touches
+   * anything, in small moves (src/gfx/character.js).
    * Returns what buildRobot() made: { robot (the cleaned data), group, parts, bodies }.
    */
   function showRobot(data) {
@@ -243,7 +249,7 @@ export async function createShop(renderer, onStep = undefined) {
     if (!hasBattery(built.robot)) lights.out();
     built.group.position.y = 0.3 + reachBelow(built);  // the turntable's top
     turntable.add(built.group);
-    eyes = built.group.getObjectByName('eyes') ?? null;
+    character = createCharacter(built, characterOf(built.robot));
     tips = [];
     built.group.traverse(o => { if (o.name === 'antennaTip') tips.push(o); });
     return built;
@@ -260,7 +266,6 @@ export async function createShop(renderer, onStep = undefined) {
     win: WIN, sunDir: SUN_DIR,
   }), createSmoke({ at: ironTip, calm }));
 
-  let blinkAt = 3;
   let turning = true;                                // false while he builds or wires: the turntable stops, turned to face him
   let stirring = true;                               // the turntable turned or the arms swayed in the last update
   return /** @satisfies {Sealed} */ ({
@@ -270,6 +275,8 @@ export async function createShop(renderer, onStep = undefined) {
     stirs: () => stirring,
     /** True while an assembly show plays (the picture is then drawn at full speed). */
     get assembling() { return stage.busy; },
+    /** The robot on the pad's character (src/gfx/character.js: set(key) when he picks one, play(move) for its bow). */
+    get character() { return character; },
     /** Let the turntable turn slowly (true), or stop it with the robot's front towards the camera (false: while he builds or
      *  wires – the parts and ports stay where his finger expects them). */
     turn(on) { turning = on; },
@@ -285,12 +292,17 @@ export async function createShop(renderer, onStep = undefined) {
     },
     /**
      * Small life: bay time runs on (screens, pad, holograms; slower when calm), the turntable turns slowly (or holds
-     * still facing the camera while he builds), the eyes
-     * blink now and then, the helper arms breathe (or work, while an assembly show plays), the scan ring sweeps, the
-     * soldering smoke curls – all calmer when reduced motion is on.
-     * t = seconds.
+     * still facing the camera while he builds), the robot shows its character – its face, its eyes blinking now and
+     * then, and its small idle moves while the turntable turns, no assembly show plays and no lesson needs his eyes
+     * elsewhere – the helper arms breathe (or work, while an assembly show plays), the scan ring sweeps, the soldering
+     * smoke curls – all calmer when reduced motion is on.
+     * t = seconds; eye = the camera's place (the shy robot turns away from it).
+     * @param {number} t
+     * @param {number} dt
+     * @param {boolean} reduced
+     * @param {Vector3} eye
      */
-    update(t, dt, reduced) {
+    update(t, dt, reduced, eye) {
       calm.value += ((reduced ? 1 : 0) - calm.value) * Math.min(1, dt * 2);
       advance(dt * (1 - calm.value * 0.8));
       helpers.update(t, reduced);
@@ -302,9 +314,7 @@ export async function createShop(renderer, onStep = undefined) {
         turntable.rotation.y += (face - turntable.rotation.y) * Math.min(1, dt * 3);
       } else if (!reduced) turntable.rotation.y += dt * 0.12;
       stirring = !reduced || Math.abs(turntable.rotation.y - was) > 1e-6;   // the arms sway unless motion is reduced
-      const blink = t > blinkAt && t < blinkAt + 0.14;
-      if (eyes) eyes.scale.y = blink ? 0.15 : 1;
-      if (t > blinkAt + 0.14) blinkAt = t + 2.5 + (Math.sin(t * 12.9898) * 0.5 + 0.5) * 3;
+      character?.update(dt, turning && !stage.busy && !allow.held, reduced, eye);
       for (const tip of tips) tip.scale.setScalar(1 + Math.sin(t * 2.4) * 0.08);
     },
   });
