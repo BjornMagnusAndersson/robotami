@@ -1,11 +1,15 @@
 /* Unit tests for how the starter robot's wheel motors feel (src/sim/robot.js): the gearboxes take the wheels to a new
    speed smoothly, so a full-throttle start or stop with the drive buttons keeps the robot flat and straight (B-010),
-   and a stopped wheel holds, so a robot parked on a slope stays where it is (B-009). */
+   and a stopped wheel holds, so a robot parked on a slope stays where it is (B-009) and a heavy one stops and stays put (B-066). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starterRig, turnBetween, apart } from './rig.mjs';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { STEP } from '../../src/sim/world.js';
+import { starterRobot } from '../../src/parts/starter.js';
+import { buildRobot } from '../../src/parts/build.js';
+import { heavyRounds } from '../../src/sim/robot.js';
+import { BUILDS } from '../builds.mjs';
 
 /** Run the rig's physics for `seconds` with the drive buttons held at (forward, turn); each(pose) after every step. */
 function hold(s, seconds, forward, turn, each) {
@@ -51,4 +55,33 @@ test('parked on the hall ramp the robot stays put: after a program, after the bu
     assert.ok(s.bot.main.isSleeping(), `${park.name}: and falls asleep (the picture may rest)`);
     s.w.dispose();
   }
+});
+
+test('a heavy robot stops and stays put on a flat floor: the starter with four Lóð, and with six, after the buttons forward and back (B-066)', async () => {
+  const lod = (n, on) => ({ n, part: 'ballast', on, turn: 0 });
+  const four = ['top-front-left', 'top-front-right', 'top-back-left', 'top-back-right'].map((k, i) => lod(20 + i, [1, k]));
+  const loaded = extra => () => { const d = starterRobot(); d.parts.push(...extra); return d; };
+  const robots = { 'plain starter': loaded([]), 'starter + 4 Lóð': loaded(four), 'starter + 6 Lóð': loaded([...four, lod(24, [20, 'top']), lod(25, [21, 'top'])]) };
+  for (const [name, make] of Object.entries(robots)) for (const way of [1, -1]) {
+    const s = await starterRig({ data: make() });
+    hold(s, 1, way, 0, () => {});
+    hold(s, 3, 0, 0, () => {});
+    const stopped = s.pose();
+    s.still(8);
+    const crept = apart(stopped, s.pose());
+    console.log(`  ${name}, ${way > 0 ? 'forward' : 'back'}: crept ${crept.toFixed(4)} units in 8 s`);
+    assert.ok(crept < 0.05, `${name}: it stays where it stopped (crept ${crept.toFixed(4)} units in 8 s)`);
+    assert.ok(s.bot.main.isSleeping(), `${name}: and falls asleep`);
+    s.w.dispose();
+  }
+});
+
+test('only a robot much heavier than its wheels gets extra solver rounds (the ready robots are solved as before)', () => {
+  const rounds = data => heavyRounds(buildRobot(data, () => {}));
+  assert.equal(rounds(starterRobot()), 0, 'the starter: none');
+  assert.equal(rounds(BUILDS.car4()), 0, 'a ready 4-wheeler: none');
+  const four = ['top-front-left', 'top-front-right', 'top-back-left', 'top-back-right'].map((k, i) => ({ n: 20 + i, part: 'ballast', on: [1, k], turn: 0 }));
+  const d = starterRobot(); d.parts.push(...four);
+  assert.ok(rounds(d) >= 4, `the starter with four Lóð: ${rounds(d)} more rounds`);
+  assert.equal(heavyRounds(buildRobot(BUILDS.freeCart(), () => {})), 0, 'a cart with no motor wheel: none');
 });

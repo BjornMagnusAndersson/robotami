@@ -97,6 +97,12 @@ const SPIN = { speed: 15, grip: 1000, force: 60, coast: 2 };
 // with a heavy tool on its end is hard for the solver: with the world's 4 rounds its springs gave way far past their
 // limits, so the bodies on bends get `rounds` more
 const BEND = { stiff: 1000, damp: 12, force: 800, rounds: 4 };
+// A heavy body on light wheels: the solver passes the body's weight through each wheel's axle and the tyre's grip one
+// round at a time, so with the world's 4 rounds a robot that weighs a lot for each wheel (its weight ÷ its motor wheels ÷
+// its lightest wheel) never quite settles: its brake holds, yet it creeps on at ≈ 0.1 units/s for ever (B-066; the
+// starter with four Lóð is 15). A robot past `load` gets `rounds` more for each 1 over it, at most `most` (the ready
+// robots are 4–7, and are solved just as before)
+const HEAVY = { load: 11, rounds: 3, most: 24 };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const TOUCH = 0.2;                      // tilt(): a piece whose lowest point is this near the ground under it touches it
 const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
@@ -126,6 +132,20 @@ function reachAlong(c, m, k) {
 /** The height of the lowest point of a collider shape placed by matrix m. */
 export function lowPoint(c, m) {
   return m.elements[13] - reachAlong(c, m, 1);
+}
+
+/**
+ * How many extra solver rounds a built robot's bodies get (see HEAVY): 0 for one with no motor wheel, else HEAVY.rounds
+ * for each 1 its load (its whole weight ÷ its motor wheels ÷ its lightest motor wheel) is over HEAVY.load, at most HEAVY.most.
+ * @param {Built} built
+ */
+export function heavyRounds(built) {
+  /** What a body weighs: its colliders' masses added up. */
+  const weight = b => b.colliders.reduce((sum, c) => sum + c.mass, 0);
+  const wheels = built.bodies.filter(b => b.joint?.link.joint === 'motor').map(weight);
+  if (!wheels.length) return 0;
+  const load = built.bodies.reduce((sum, b) => sum + weight(b), 0) / wheels.length / Math.min(...wheels);
+  return Math.min(HEAVY.most, Math.max(0, Math.ceil((load - HEAVY.load) * HEAVY.rounds)));
 }
 
 /**
@@ -229,7 +249,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
   const bit = 1 << (team + 1);
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
   const list = built.bodies.map(b => ({ b, body: null }));
-  const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built);   // how far it reaches under its base
+  const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built), heavy = heavyRounds(built);   // how far it reaches under its base
   /** How well part n works on the power it gets (0 = it has none, 1 = fully). */
   const gain = n => (powered ? powered.get(n) ?? 0 : 1);
   let wheels = [], servos = new Map(), spinners = [], place = { pos, yaw }, powered = null;   // powered: part number → gain (null = all work fully)
@@ -253,7 +273,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       at.clone().multiply(e.b.frame).decompose(t, q, s);
       const bend = !!e.b.joint && isBend(e.b.joint.link);
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q)
-        .setAdditionalSolverIterations(bend ? BEND.rounds : 0));
+        .setAdditionalSolverIterations(Math.max(heavy, bend ? BEND.rounds : 0)));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
     wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false;
