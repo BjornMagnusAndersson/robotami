@@ -26,7 +26,7 @@ import { createPower } from '../../src/sim/power.js';
 import { createBoosters } from '../../src/sim/boost.js';
 import { createFeats } from '../../src/sim/feats.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
-import { AIR } from '../../src/scenes/testdrive.js';
+import { createAir } from '../../src/sim/bigair.js';
 import { WISHES, wishById, lineOf, wishOfDay, wishDone, freshWishes, cleanWishes, bandFor, canDo, RECENT, TRIED } from '../../src/rewards/wishes.js';
 import { keptBack } from '../../src/rewards/gifts.js';
 import { freshState, upgrade } from '../../src/core/save.js';
@@ -46,7 +46,7 @@ const EAST = Math.PI / 2;
 /**
  * The hall as the test drive has it (src/scenes/testdrive.js), without the page: the robot `data` at pos turned by
  * yaw, every toy, the claws, the Geysir, the power model, the boosters and the feats, with today's wishes checked after
- * every step (fired: id → the step it first fired); big air is noticed by the hall's rule (AIR). run(seconds, act) runs physics; act(i, h) moves the robot before
+ * every step (fired: id → the step it first fired); big air is noticed by the hall's rule (src/sim/bigair.js). run(seconds, act) runs physics; act(i, h) moves the robot before
  * step i through h.bot / h.limbs / h.boost(true) – as the buttons do. world(key) switches the gravity (`world`: the
  * world it starts on).
  */
@@ -60,7 +60,8 @@ async function hall(data = starterRobot(), { pos = PAD, yaw = Math.PI, world = '
   const grab = createGrab(w, bot, built, limbs, toys.list), power = createPower(built.robot);
   const feats = createFeats({ bot, built, toys: toys.list, grab, layout: LAYOUT, step: STEP });
   const fired = new Map(), checks = WISHES.filter(x => x.hall);
-  let tick = 0, planet = 'earth', blow = false, air = 0;
+  let tick = 0, planet = 'earth', blow = false;
+  const air = createAir();
   bot.power(power.gains);
   const h = {
     w, bot, built, limbs, grab, toys, feats, fired,
@@ -80,8 +81,8 @@ async function hall(data = starterRobot(), { pos = PAD, yaw = Math.PI, world = '
         grab.step();
         if (toys.step(tick)) feats.note('goal');
         if (geysir.step(bot, w.gravity)) feats.note('geysir');
-        air = bot.clearance() > AIR.height ? air + 1 : 0;
-        if (air === AIR.ticks) feats.note('air');
+        const at = bot.main.translation();
+        if (air.see(bot.clearance(), at.x, at.z)) feats.note('air');
         feats.step({ planet, gains: power.gains, boosting });
         for (const x of checks) if (!fired.has(x.id) && x.hall(feats)) fired.set(x.id, tick);
         each?.(h);
@@ -178,12 +179,15 @@ test('scripted successes in the hall fire their wish; near misses don\'t', async
   h.run(1.5);
   assert.ok(h.fired.has('moonJump'), 'thrown up on the Moon');
 
-  // off the jump ramp at full speed on Earth: big air (D-104's steeper lip)
+  // off the jump ramp at full speed: on Earth the starter only drops past the lip (no flight, no wish); on the Moon it flies (B-081)
   h = await hall(starterRobot(), { pos: [21, 0.05, 20] });
   h.run(1.5, drive(1));
   assert.ok(!h.fired.has('rampJump'), 'on the run-up: not yet');
   h.run(1.5, drive(1));
-  assert.ok(h.fired.has('rampJump') && !h.fired.has('moonJump'), 'off the lip on Earth: the ramp jump, not a Moon jump');
+  assert.ok(!h.fired.has('rampJump'), 'a drop off the lip on Earth is no jump');
+  h = await hall(starterRobot(), { pos: [21, 0.05, 20], world: 'moon' });
+  h.run(3, drive(1));
+  assert.ok(h.fired.has('rampJump') && h.fired.has('moonJump'), 'off the lip on the Moon: a flight – the ramp jump, and a Moon jump too');
 
   // round on the spot; far, and on the Moon (a wide circle in the open middle of the hall)
   h = await hall();

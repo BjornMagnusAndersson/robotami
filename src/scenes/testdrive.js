@@ -236,6 +236,7 @@ import { createLook, standingHeight } from '../learn/look.js';
 import { stageToys, pacedCourse, flagSpot } from '../learn/stage.js';
 import { allow } from '../learn/allow.js';
 import { lightAt } from '../sim/shade.js';
+import { AIR, createAir } from '../sim/bigair.js';
 
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);    // how a prize that is away is drawn: at no size
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
@@ -248,7 +249,6 @@ const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw
 const DANCE = DANCES[0];                             // the dance the button plays
 const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
 const HEAD = 2.4;                                    // a speech bubble's spot over the robot's main body (units)
-export const AIR = { height: 0.5, ticks: 8 };             // big air: every piece this high over the ground, this many steps
 const SLOW = { pace: 0.25, calm: 0.5, seconds: 1.2, ease: 10 };   // slow motion: speed (calm = with reduced motion), at most this long (real s)
 // a consequence Hannes explains (too heavy, the power lines): the why comes this many steps after it (2 s), and he
 // says the same one again only after this many (30 s)
@@ -689,10 +689,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const lift = hall.view.target.y - hall.spawn.pos[1];  // the camera looks this far above the robot's feet
   const follow = new Vector3(), above = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), servoAt = new Vector3(), spot = { x: 0, y: 0 };
   const partAt = new Vector3(), toBody = new Matrix4(), pointing = new Vector3();
+  const air = createAir();                              // his flights: which one is big air (src/sim/bigair.js)
   const state = {
     tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, dancing: false, planet: 'earth',
     song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
-    air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,
+    thrown: false, slow: 0, pace: 1, steamTold: false,
     playTold: new Set(),                                // what the playground did that Hannes has said why this visit ('seesaw', 'ice')
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
@@ -1305,15 +1306,16 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * After every step: is the robot in the air, with real air under every piece (a slow fall onto its side keeps
-   * something on the ground, B-056)? Long enough → slow motion ("Vá!"). The Geysir's throw doesn't count (it has its
-   * own show); it ends when the robot is back on the ground.
+   * After every step: is the robot flying – real air under every piece (a slow fall onto its side keeps something on
+   * the ground, B-056) and a good way across (a drop off the ramp's lip is not a flight, B-081; src/sim/bigair.js)?
+   * Then slow motion ("Vá!"). The Geysir's throw doesn't count (it has its own show); it ends when the robot is back
+   * on the ground.
    */
   function flying() {
-    const up = bot.clearance() > AIR.height;
-    state.air = up ? state.air + 1 : 0;
-    if (!up && state.thrown && Math.abs(bot.main.linvel().y) < 1) state.thrown = false;
-    if (state.air !== AIR.ticks || state.thrown) return;
+    const clearance = bot.clearance(), at = bot.main.translation();
+    const big = air.see(clearance, at.x, at.z);
+    if (clearance <= AIR.height && state.thrown && Math.abs(bot.main.linvel().y) < 1) state.thrown = false;
+    if (!big || state.thrown) return;
     state.slow = SLOW.seconds;
     feats.note('air');
     hannes.say('success', 'wow', { icon: 'star' });
@@ -1368,7 +1370,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     hall.ink.clear();
     lesson?.again();                                   // in a lesson it goes back to this visit's first step
     tools.reset();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
+    air.reset();
+    Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     geysir.reset();
     play('blip');
   }
@@ -1441,7 +1444,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    * dt = real seconds since the last frame. It stops early when the robot is back on the ground.
    */
   function pace(dt) {
-    if (state.slow > 0) state.slow = state.air ? state.slow - dt : 0;
+    if (state.slow > 0) state.slow = air.high ? state.slow - dt : 0;
     const want = state.slow > 0 ? (calm() ? SLOW.calm : SLOW.pace) : 1;
     state.pace += (want - state.pace) * (1 - Math.exp(-SLOW.ease * dt));
     if (Math.abs(want - state.pace) < 0.01) state.pace = want;

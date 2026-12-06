@@ -219,20 +219,6 @@ const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from
 const box = (size, pos, rot = [0, 0, 0]) => ({ type: 'box', size, pos, rot });
 
 /**
- * One slope of a ramp ({ x, width }) as a physics box: its top face runs from `low` (on the floor) to `high` ([z, y]
- * points), the whole ramp width, `thick` deep. It reaches 1 unit further down under the floor, so a wheel rolls onto
- * it without a lip.
- */
-function slope(ramp, low, high, thick = 1, under = 1) {
-  const len = Math.hypot(high[0] - low[0], high[1] - low[1]);
-  const uz = (high[0] - low[0]) / len, uy = (high[1] - low[1]) / len;     // along the slope, upwards
-  const nz = -uy * Math.sign(uz), ny = Math.abs(uz);                      // the slope's face direction (up and out)
-  const cz = (low[0] - uz * under + high[0]) / 2 - nz * thick / 2;
-  const cy = (low[1] - uy * under + high[1]) / 2 - ny * thick / 2;
-  return box([ramp.width, thick, len + under], [ramp.x, cy, cz], [Math.atan2(nz, ny), 0, 0]);
-}
-
-/**
  * The goal's fixed shapes: two posts and the crossbar at its mouth, and the net behind (back, sides and roof), so a
  * ball inside stays inside.
  */
@@ -248,15 +234,52 @@ function goalShapes() {
 }
 
 /**
- * A ramp's physics shapes, piece by piece along its side profile ([z, y] points from one foot to the other): a
- * slope where it rises or falls, a block where it is flat.
+ * A static convex lump for the physics world: the smallest shape round the points ([x, y, z]), with the box round them
+ * (size, pos) for the places that only ask where it stands in the way (clearSpot).
+ */
+function hull(points) {
+  const lo = [0, 1, 2].map(k => Math.min(...points.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...points.map(p => p[k])));
+  return { type: 'hull', points, size: hi.map((h, k) => h - lo[k]), pos: hi.map((h, k) => (h + lo[k]) / 2), rot: [0, 0, 0] };
+}
+
+/**
+ * Cut a ramp's side profile ([z, y] points from the high-z foot to the low-z foot) into its convex runs: a run goes on
+ * while the top only ever bends down (a hill, a lip), and a new one starts where the ground bends up again (a tail
+ * below a steep drop). Neighbouring runs share the vertex where they meet.
+ */
+function convexRuns(profile) {
+  const runs = [[profile[0], profile[1]]];
+  for (let i = 2; i < profile.length; i++) {
+    const [a, b, c] = profile.slice(i - 2, i + 1);
+    const bendsDown = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) >= 0;
+    if (bendsDown) runs[runs.length - 1].push(c); else runs.push([b, c]);
+  }
+  return runs;
+}
+
+/**
+ * A ramp's physics shapes: each convex run of its profile as ONE solid lump across the ramp's width, from its top
+ * face down to 1 unit under the floor. One piece, so a wheel crossing the crest never meets a seam where the next
+ * piece's edge could catch it (B-083). A run that ends on the floor carries its top face on 1 unit further, under the
+ * floor, so a wheel rolls onto it without a lip; a run that starts where another ends reaches back under that one, so
+ * the two overlap and the join has no edge on top.
  */
 function rampShapes(ramp) {
-  return ramp.profile.slice(1).map((b, i) => {
-    const a = ramp.profile[i];
-    if (a[1] === b[1]) return box([ramp.width, a[1], Math.abs(a[0] - b[0])], [ramp.x, a[1] / 2, (a[0] + b[0]) / 2]);
-    return a[1] < b[1] ? slope(ramp, a, b) : slope(ramp, b, a);
+  const half = ramp.width / 2, under = 1;
+  return convexRuns(ramp.profile).map((run, k, runs) => {
+    const line = [...run], first = run[0], last = run.at(-1);
+    if (first[1] === 0) line.unshift(carriedOn(run[1], first, under));
+    else if (k > 0) line.unshift([(first[0] + runs[k - 1].at(-2)[0]) / 2, -under]);
+    if (last[1] === 0) line.push(carriedOn(run.at(-2), last, under));
+    const bottom = [line[0], line.at(-1)].map(([z]) => [z, -under]);
+    return hull([...line, ...bottom].flatMap(([z, y]) => [[ramp.x - half, y, z], [ramp.x + half, y, z]]));
   });
+}
+
+/** The point `far` units further on than `to`, in the direction from `from` to `to` ([z, y] points). */
+function carriedOn(from, to, far) {
+  const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  return [to[0] + (to[0] - from[0]) / len * far, to[1] + (to[1] - from[1]) / len * far];
 }
 
 /** How high the ball rack's trough floor is at z (it rises from its front end to the back). */
@@ -359,8 +382,7 @@ function staticShapes() {
     box([1, ROOM.height, 2 * R], [-R - 0.5, ROOM.height / 2, 0]), box([1, ROOM.height, 2 * R], [R + 0.5, ROOM.height / 2, 0]),
     box([L, WALL.h, WALL.t], [0, WALL.h / 2, -H]), box([L, WALL.h, WALL.t], [0, WALL.h / 2, H]),
     box([WALL.t, WALL.h, L], [-H, WALL.h / 2, 0]), box([WALL.t, WALL.h, L], [H, WALL.h / 2, 0]),
-    ...rampShapes(RAMP), ...rampShapes(KICKER),
-    ...goalShapes(), ...rackShapes(), ...BINS.flatMap(binShapes), seesawStand(), ...stripShapes(),
+    ...goalShapes(), ...rackShapes(), ...BINS.flatMap(binShapes), seesawStand(), ...stripShapes(), ...rampShapes(RAMP), ...rampShapes(KICKER),
   ];
 }
 
