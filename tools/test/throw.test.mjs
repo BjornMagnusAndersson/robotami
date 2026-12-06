@@ -21,6 +21,7 @@ import { createPower } from '../../src/sim/power.js';
 import { createThrowers, createRange, THROW } from '../../src/sim/throw.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
+import { EXAMPLES } from '../../src/learn/stage.js';
 
 const SECOND = Math.round(1 / STEP);
 const BALLS = LAYOUT.toys.filter(t => t.kind === 'throwBall');
@@ -220,5 +221,18 @@ test('where a thrown ball comes down is told once, with the ring it came down in
   h.run(THROW.home * STEP + 2);
   const p = b.body.translation();
   assert.ok(Math.hypot(p.x - seat.x, p.z - seat.z) < THROW.reach, 'the other still lies by the robot, waiting');
+  h.w.dispose();
+});
+
+test('after a throw empties its cup the robot stays where it is: no creeping, and it falls asleep (B-066 left)', async () => {
+  const h = await hall(EXAMPLES.thrower(), [LAYOUT.spawn.pos[0], LAYOUT.spawn.pos[2]]);
+  throwOnce(h);
+  h.run(6);                                    // (it settles: asleep about 3 seconds after the arm rests)
+  const at = { ...h.bot.main.translation() };
+  h.run(5);
+  const p = h.bot.main.translation(), crept = Math.hypot(p.x - at.x, p.z - at.z);
+  console.log(`  after the throw it crept ${crept.toFixed(4)} units in 5 s`);
+  assert.ok(crept < 0.05, `it stays put (crept ${crept.toFixed(4)} units)`);
+  assert.ok(h.bot.main.isSleeping(), 'and falls asleep');
   h.w.dispose();
 });

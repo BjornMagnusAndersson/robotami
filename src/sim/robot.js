@@ -121,8 +121,18 @@ const FLING = { hold: { stiff: 10000, damp: 200, force: 1000 }, spin: 60 };
 // round at a time, so with the world's 4 rounds a robot that weighs a lot for each wheel (its weight ÷ its motor wheels ÷
 // its lightest wheel) never quite settles: its brake holds, yet it creeps on at ≈ 0.1 units/s for ever (B-066; the
 // starter with four Lóð is 15). A robot past `load` gets `rounds` more for each 1 over it, at most `most` (the ready
-// robots are 4–7, and are solved just as before)
+// robots are 4–7, and are solved just as before); the lighter ones that chatter are put to sleep (PARKED)
 const HEAVY = { load: 11, rounds: 3, most: 24 };
+// A robot standing on braked wheels is put to sleep, the world's own way of lying still, when no piece of it has moved more
+// than `move` units or turned more than `turn` radians between two looks (every `every` steps) for `after` steps (3
+// seconds: a robot that is just standing about). A body that weighs a few times a wheel – a Lóð on the head, a Kastari, a second arm
+// – never settles to sleep by itself in the world's 4 rounds: its contacts keep chattering (shaking on the spot) and push
+// it on at 0.1–0.2 units/s, awake for ever (B-066, B-009), while a robot that something is really carrying (the tilt
+// table) or an arm still settling moves about ten times more. Asleep it stays exactly where it is until something wakes it,
+// and nothing else about it changes (more solver rounds would have changed how its arms swing and how it tips). An order
+// to an arm joint starts the wait again. Only a robot that stands fairly level (its up at least `level` straight up: the
+// cosine of 37°) is put to sleep: one leaning against the tilt table's lip or tipping over is left to the physics
+const PARKED = { after: 180, every: 6, move: 0.08, turn: 0.03, level: 0.8 };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const TOUCH = 0.2;                      // tilt(): a piece whose lowest point is this near the ground under it touches it
 const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), ONE = new Vector3(1, 1, 1);
@@ -279,6 +289,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
   let moving = [];                       // the servos and fingers as a list (work() and gears() go through them every step)
   // how hard the parts without a motor of their own work now, 0–1 (see busy): a bubble blower blows whenever it has power
   const busy = new Map(built.parts.filter(p => p.def.blower).map(p => [p.n, 1]));
+  let stood = 0, calm = 0;               // steps in a row every wheel has been braked; steps in a row it barely moved as well
   let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
   let coasting = false;                  // true while the wheel motors have let go (coast)
   let frozen = false;                    // true while every piece is held where it is (hold)
@@ -297,7 +308,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
         .setAdditionalSolverIterations(Math.max(heavy, bend ? BEND.rounds : 0)));
       for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
     }
-    wheels = []; servos = new Map(); spinners = []; lastDrive = null; shifting = false; coasting = false; frozen = false;
+    wheels = []; servos = new Map(); spinners = []; lastDrive = null; stood = calm = 0; shifting = false; coasting = false; frozen = false;
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
@@ -371,6 +382,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
    */
   function gears() {
     for (const s of moving) s.moved = false;
+    park();
     if (!shifting) return;
     shifting = false;
     for (const wh of wheels) {
@@ -381,6 +393,37 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
       wh.joint.configureMotorVelocity((wh.sign * wh.speed) / wh.r, braked ? MOTOR_BRAKE : wh.grip);
       limit(wh, braked);
     }
+  }
+
+  // every piece's pose at the last look and now (see stirred)
+  const looks = list.map(() => ({ at: new Vector3(), turn: new Quaternion(), nowAt: new Vector3(), nowTurn: new Quaternion() }));
+  /** True when a piece has moved or turned more than PARKED allows since the last look; remembers where they all are now. */
+  function stirred() {
+    let away = false;
+    list.forEach((e, i) => {
+      const look = looks[i], t = e.body.translation(), r = e.body.rotation();
+      look.nowAt.set(t.x, t.y, t.z); look.nowTurn.set(r.x, r.y, r.z, r.w);
+      away ||= look.at.distanceTo(look.nowAt) > PARKED.move || look.turn.angleTo(look.nowTurn) > PARKED.turn;
+      look.at.copy(look.nowAt); look.turn.copy(look.nowTurn);
+    });
+    return away;
+  }
+
+  /** An order to an arm joint: wake the robot, and it must lie quiet a while again before it sleeps (see park). */
+  function stir() {
+    list[0].body.wakeUp();
+    calm = 0;
+  }
+
+  /** Put the robot to sleep once it has stood on braked wheels and barely moved for PARKED.after steps. */
+  function park() {
+    if (!wheels.length || coasting || !wheels.every(wh => !wh.speed && !wh.want)) { stood = calm = 0; return; }
+    if (++stood % PARKED.every || list[0].body.isSleeping()) return;
+    const r = list[0].body.rotation(), moved = stirred();
+    calm = moved || 1 - 2 * (r.x * r.x + r.z * r.z) < PARKED.level ? 0 : calm + PARKED.every;
+    if (calm < PARKED.after) return;
+    for (const e of list) e.body.sleep();
+    calm = 0;                                                  // woken again (a knock), it must lie quiet a while before it sleeps
   }
 
   /** How hard wheel wh's motor may push now: nothing while coasting, the gearbox's hold while braked, else its torque. */
@@ -475,7 +518,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
       servo.target = to;
       servo.moved = true;
       servo.joint.configureMotorPosition(to, servo.hold.stiff, servo.hold.damp);
-      list[0].body.wakeUp();
+      stir();
     },
 
     /**
@@ -496,7 +539,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
         servo.joint.configureMotorPosition(servo.target, servo.hold.stiff, servo.hold.damp);
       }
       servo.moved = true;
-      list[0].body.wakeUp();
+      stir();
     },
 
     /**

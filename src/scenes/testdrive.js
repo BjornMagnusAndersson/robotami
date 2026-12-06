@@ -805,7 +805,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const at = bot.main.translation();                 // the hall is lit everywhere but in the shade (its lesson): a solar cell fills only in the light
     state.light = tools.isOut('shade') ? lightAt(hall.shade, at.x, at.z) : 1;
     if (power.step(bot.work, state.light)) regain();
-    table?.step(input.tilt);
+    if (table?.step(input.tilt)) bot.main.wakeUp();   // a robot asleep on the table wakes as it tilts
     if (tools.isOut('hill')) hill.step();                                 // the sand slows what rolls on it
     w.step();
     landed = tower?.step(!!input.drop) ?? null;

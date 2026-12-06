@@ -163,7 +163,7 @@ export async function hallVisit(setup) {
     const at = bot.main.translation();
     light = tools.shade ? lightAt(LAYOUT.shade, at.x, at.z) : 1;
     if (power.step(bot.work, light)) bot.power(power.gains);
-    table?.step(tilt);
+    if (table?.step(tilt)) bot.main.wakeUp();
     hill?.step();
     w.step();
     landed = tower?.step(!!drop) ?? null;

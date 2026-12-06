@@ -465,8 +465,7 @@ Object.assign(CHECKS, {
    * start, while they still stood straight – one already falling may be pushed on (the chain of dominoes running ahead
    * of it) – or, `strict`, at all (the pins the ball he pushed knocked: the robot stops before them). The others fell
    * by themselves. A try where it came near more can't be done: he starts again. result = the toys of `kind` knocked
-   * over. drive: false – they may fall without his driving at all (the balls he throws knock them), and the robot's
-   * stillness doesn't count (it stood where it was).
+   * over. drive: false – they may fall without his driving at all (the balls he throws knock them).
    */
   knocked: ({ kind, min = 1, touch = 0, near = NEAR, strict = false, drive = true }) => {
     const still = stillness(), touched = new Set();
@@ -504,7 +503,7 @@ Object.assign(CHECKS, {
         same = down === count ? same + 1 : 0;
         calm = stirred ? 0 : calm + 1;
         count = down;
-        done = (drove || !drive) && count >= min && (min > 0 || rolled) && touched.size <= touch && same >= SETTLED && calm >= SETTLED && (resting >= SETTLED || !drive);
+        done = (drove || !drive) && count >= min && (min > 0 || rolled) && touched.size <= touch && same >= SETTLED && calm >= SETTLED && resting >= SETTLED;
       },
     };
   },
