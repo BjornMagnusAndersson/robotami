@@ -192,7 +192,7 @@ type LabLook = {
  * Where a lesson puts a toy (src/learn/stage.js): under the robot's tool (`height` over the floor, `ahead` further on),
  * `ahead` in front of its nose, or a spot in the hall.
  */
-type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: number; ahead?: number };
+type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: number; ahead?: number; side?: number; up?: number };
 
 /** One step of a lesson's guided path (src/learn/engine.js): see the top of src/learn/lessons/smidjan.js. */
 type LessonStep = {

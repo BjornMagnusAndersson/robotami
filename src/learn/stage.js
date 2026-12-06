@@ -164,6 +164,32 @@ export const EXAMPLES = {
     d.wires = d.wires.filter(w => w.to !== 6);
     return d;
   },
+  /** Chapter 5: Hannes's crane – his robot with a Gripur in the claw's place, turned to close across a crate. */
+  crane: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-crane';
+    Object.assign(d.parts[5], { part: 'gripper', turn: 1 });
+    return d;
+  },
+  /** Chapter 5: the same crane on a long arm – a crate held far out tips it over onto its nose. */
+  craneLong: () => {
+    const d = EXAMPLES.crane();
+    d.id = 'lesson-crane-long';
+    d.parts[4].part = 'arm-long';
+    return d;
+  },
+  /**
+   * Chapter 5: Kraninn, Hannes's crane robot – the forklift in topaz and onyx, with a Lóð on Heili's back to weigh
+   * against the load (it scoops a crate, carries it and stacks it on another: tools/test/lessons.test.mjs).
+   */
+  kraninn: () => {
+    const d = EXAMPLES.forklift();
+    d.id = 'lesson-kraninn';
+    const topaz = { main: 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } };
+    for (const p of d.parts) if ([1, 2, 5].includes(p.n)) p.paint = topaz;
+    d.parts.push({ n: 7, part: 'ballast', on: [2, 'back'], turn: 0 });
+    return d;
+  },
   /** S2: the starter without its claw, its arm on the servo's top ring – it pokes straight out and only twists round itself. */
   diskArm: () => fromStarter('disk-arm', d => {
     d.parts = d.parts.filter(p => p.n !== 6);
@@ -264,9 +290,11 @@ function noseOf(built) {
 
 /**
  * Where a lesson's toys go in the hall: for each entry of the stage's `toys` – { kind, at: 'tool', height, ahead }
- * (where the robot's tool comes down to `height`, `ahead` units further forward), { kind, at: 'front', ahead } (`ahead`
- * units in front of the middle of the robot's nose, on the floor) or { kind, at: [x, z] } (a spot in the hall) – the
- * hall toy it moves (the last of that kind in `layout`, then the one before …) and its place.
+ * (where the robot's tool comes down to `height`, `ahead` units further forward), { kind, at: 'front', ahead, side }
+ * (`ahead` units in front of the middle of the robot's nose, on the floor – and `side` units to its left: in line with
+ * a fork on its arm) or { kind, at: [x, z] } (a spot in the hall); `up`: that many units over the floor (a crate on
+ * other crates: the game stacks them for him) – the hall toy it moves (the last of that kind in `layout`, then the one
+ * before …) and its place.
  * spawn = where the robot starts ({ pos, yaw }). An entry that can't be placed (no tool) is left out.
  * Returns [{ i, pos: [x, y, z], yaw }].
  * @param {LessonToy[]} toys
@@ -284,11 +312,11 @@ export function stageToys(toys, built, spawn, layout, standing) {
     if (want.at === 'tool' || want.at === 'front') {
       const spot = want.at === 'tool' ? toolSpot(built, want.height ?? 2) : noseOf(built);
       if (!spot) continue;
-      const p = new Vector3(spot.x, 0, spot.z + (want.ahead ?? 0)).applyMatrix4(turn);
+      const p = new Vector3(spot.x + (want.side ?? 0), 0, spot.z + (want.ahead ?? 0)).applyMatrix4(turn);
       x = spawn.pos[0] + p.x; z = spawn.pos[2] + p.z;
     } else [x, z] = want.at;
     used.add(i);
-    out.push({ i, pos: [x, standing(layout[i]), z], yaw: spawn.yaw });
+    out.push({ i, pos: [x, standing(layout[i]) + (want.up ?? 0), z], yaw: spawn.yaw });
   }
   return out;
 }

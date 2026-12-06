@@ -661,8 +661,11 @@ PARTS.add({
  * as physics lets it (on a low front its tines meet the floor and it pushes). The hinge is right over a carried crate's middle,
  * so the fork hangs level empty and loaded, and the top beam clears a crate. The tines end in thin sloped chisel tips.
  * A crate at the tips of the lowered fork is scooped onto the tines when the arm lifts, and one set down stays put
- * while the tines slide out (src/sim/grab.js: the `fork` field). No power. Drawn upright (frontUp turns it). Paint:
- * main = jib, neck, beam, mast and carriage; metal = flange, clevis, knuckle, tines, chisel tips and bolts; stripe =
+ * while the tines slide out (src/sim/grab.js: the `fork` field). No power. Drawn upright (frontUp turns it).
+ * Chunky toy blocks, not pipes: a square jib, a metal elbow block, a square neck with a light strip, a square beam and
+ * mast meeting at a metal corner block. Paint:
+ * main = jib, neck, beam, mast and carriage; metal = flange, elbow, clevis, knuckle, corner block, tines, chisel tips and
+ * bolts; stripe =
  * across the carriage's front.
  */
 const FORK = {
@@ -705,11 +708,13 @@ function chiselMid() {
  * down to the hinge, the metal clevis round the hinge pin.
  */
 function forkMountShapes(paint) {
-  const g = new Group(), jib = FORK.pivot - 0.15, neckTop = 0.25;
+  const g = new Group(), jib = FORK.pivot - 0.15;
   g.add(at(roundCylinder(0.42, 0.18, paint.metal, 0.06, 12), 0, 0, 0.09, QUARTER, 0, 0));   // flange
-  g.add(at(roundBox(0.62, 0.5, jib, paint.main, 0.16, 1), 0, 0, 0.15 + jib / 2));            // jib
+  g.add(at(roundBox(0.8, 0.66, jib, paint.main, 0.09, 1), 0, 0, 0.15 + jib / 2));             // jib: a chunky beam
   g.add(at(cylinder(0.33, 0.04, glow(CYAN, 2), 12), 0, 0, 0.24, QUARTER, 0, 0));             // its light ring
-  g.add(at(roundBox(0.5, neckTop + FORK.knee - 0.2, 0.46, paint.main, 0.15, 1), 0, (neckTop - FORK.knee + 0.2) / 2, FORK.pivot));   // neck down to the hinge
+  g.add(at(box(0.86, 0.86, 0.86, paint.metal), 0, 0, FORK.pivot));                  // the elbow block where the jib turns down
+  g.add(at(roundBox(0.66, FORK.knee - 0.3, 0.62, paint.main, 0.09, 1), 0, -FORK.knee / 2 - 0.05, FORK.pivot));   // neck down to the hinge
+  g.add(at(box(0.04, FORK.knee - 0.8, 0.07, glow(CYAN, 2)), 0.335, -FORK.knee / 2 - 0.05, FORK.pivot));   // a light strip down its side
   for (const s of [1, -1]) g.add(at(box(0.14, 0.62, 0.56, paint.metal), s * 0.29, -FORK.knee, FORK.pivot));   // clevis cheek
   g.add(at(cylinder(0.08, 0.78, paint.metal, 8), 0, -FORK.knee, FORK.pivot, 0, 0, QUARTER));          // hinge pin
   return frontUp(g);
@@ -722,11 +727,13 @@ function forkMountShapes(paint) {
  */
 function forkHangerShapes(paint) {
   const g = new Group(), chrome = metal('chrome');
-  g.add(at(cylinder(0.22, 0.42, paint.metal, 12), 0, 0, 0, 0, 0, QUARTER));                  // knuckle
-  for (const s of [1, -1]) g.add(at(cylinder(0.12, 0.02, glow(CYAN, 3), 8), s * 0.215, 0, 0, 0, 0, QUARTER));   // its glowing ends
-  g.add(at(roundBox(0.5, BEAM.h, BEAM.z1 - BEAM.z0, paint.main, 0.14, 1), 0, BEAM.y, (BEAM.z0 + BEAM.z1) / 2));   // top beam
+  g.add(at(cylinder(0.27, 0.46, paint.metal, 10), 0, 0, 0, 0, 0, QUARTER));                  // knuckle
+  for (const s of [1, -1]) g.add(at(cylinder(0.15, 0.02, glow(CYAN, 3), 6), s * 0.235, 0, 0, 0, 0, QUARTER));   // its glowing ends
+  g.add(at(roundBox(0.66, BEAM.h, BEAM.z1 - BEAM.z0, paint.main, 0.08, 1), 0, BEAM.y, (BEAM.z0 + BEAM.z1) / 2));   // top beam
   const [, ch] = CARRIAGE.size, [cy, cz] = CARRIAGE_MID, mastTop = BEAM.y - BEAM.h / 2 + 0.05, mastLow = FORK_LOW + ch;
-  g.add(at(roundBox(0.5, mastTop - mastLow + 0.1, 0.36, paint.main, 0.14, 1), 0, (mastTop + mastLow) / 2, FORK.back - 0.18));   // mast
+  g.add(at(roundBox(0.66, mastTop - mastLow + 0.1, 0.44, paint.main, 0.08, 1), 0, (mastTop + mastLow) / 2, FORK.back - 0.2));   // mast
+  g.add(at(box(0.8, 0.6, 0.6, paint.metal), 0, BEAM.y, BEAM.z0 + 0.3));                 // the corner block where the beam meets it
+  g.add(at(box(0.04, mastTop - mastLow - 0.5, 0.07, glow(CYAN, 2)), 0.335, (mastTop + mastLow) / 2, FORK.back - 0.2));   // a light strip down its side
   g.add(piston([0, BEAM.y - 0.1, BEAM.z0 + 0.5], [0, mastLow + 0.2, FORK.back - 0.32], 0.07, paint.metal, chrome));   // brace, behind the mast
   g.add(at(roundBox(...CARRIAGE.size, paint.main, CARRIAGE.bevel, 1), 0, cy, cz));                                // carriage
   g.add(at(roundBox(1.9, 0.14, 0.3, paint.metal, 0.06, 1), 0, FORK_LOW + ch - 0.02, cz));                         // its top rail

@@ -530,6 +530,7 @@ export const T = {
       keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
       forritin: { name: 'Fyrstu forritin', intro: 'Vélmenni gera nákvæmlega það sem stendur!', card: 'Nýi takkinn er þinn – prófaðu hann í Forrita!' }, // CHECK  "first programs" · "robots do exactly what is written!" · the chapter's card after its Lokaverk (beside the step button's icon): "the new button is yours – try it in Forrita!"
       grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
+      kraninn: { name: 'Kraninn', intro: 'Lyftum og stöflum kössum!', card: 'Lyftigaffallinn er þinn – staflaðu kössum!' }, // CHECK  "the crane" · "let's lift and stack crates!" · the chapter's card after its Lokaverk: "the lifting fork is yours – stack crates!" (it came into his tray with the chapter's first lesson)
       kastvelin: { name: 'Kastvélin', intro: 'Hvernig hittir maður í mark?', card: 'Kastarinn er þinn – settu hann á vélmennið!' }, // CHECK  "the throwing machine" · "how do you hit the target?" · the chapter's card after its Lokaverk (beside the throw icon): "the Kastari is yours – put it on the robot!" (it came into his tray with the chapter's first lesson)
       tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?', title: 'Geimfarar', card: 'Fallturninn, vogin og stökkmálið eru þín!' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?" · the chapter's card after its Lokaverk: "astronauts" · "the drop tower, the scale and the jump tape are yours!"
       vinnur: { name: 'Vélmennið vinnur', intro: 'Forrit sem vinna alvöru verk!', title: 'Verkfræðingur', card: 'Teikningagull er þitt – prófaðu það í Mála!' }, // CHECK  "the robot works" · "programs that do real jobs!" · the chapter's card after its Lokaverk: "engineer" · "blueprint gold is yours – try it in Mála!"
@@ -1063,6 +1064,78 @@ export const T = {
       done: 'Með lóðum lenti það á hjólunum!',       // CHECK  "with weights it landed on its wheels!"
       why: ['Lóð neðst gera lendinguna stöðuga.', 'En þungt vélmenni er hægara.'], // CHECK  "weights low make the landing steady" · "but a heavy robot is slower"
       word: 'stöðugleiki',                          // CHECK  "steadiness"
+    },
+    'c5-arm': {
+      title: 'Stuttur eða langur?',                  // CHECK  "short or long?" (the arm)
+      hook: 'Kraninn minn lyftir kassa!',            // CHECK  "my crane lifts a crate!" (Hannes's robot with a Gripur)
+      ask: 'Hvor armurinn veltir vélmenninu?',       // CHECK  "which arm tips the robot over?"
+      choices: { shortArm: 'Stuttur armur', longArm: 'Langur armur' }, // CHECK  "short arm" · "long arm" (the parts' names)
+      steps: {
+        lift: 'Gríptu kassann og lyftu!',            // CHECK  "grab the crate and lift!"
+        held: 'Stutti armurinn ræður við hann!',     // CHECK  "the short arm can handle it!"
+        long: 'Ég setti langan arm á. Prófaðu!',     // CHECK  "I put a long arm on. test it!" (the same crane, one change)
+        again: 'Lyftu sama kassanum!',               // CHECK  "lift the same crate!"
+        tipped: 'Úps! Langi armurinn velti honum.',  // CHECK  "oops! the long arm tipped it over."
+      },
+      done: 'Langt úti er þyngra að halda!',         // CHECK  "far out is heavier to hold!"
+      why: ['Langt út er þyngra að halda.', 'Armurinn er vogarstöng.'], // CHECK  "far out is heavier to hold" · "the arm is a lever"
+      word: 'vogarstöng',                           // CHECK  "a lever"
+    },
+    'c5-weight': {
+      title: 'Mótvægið',                             // CHECK  "the counterweight"
+      hook: 'Langi kraninn minn veltur alltaf!',     // CHECK  "my long crane always tips over!"
+      ask: 'Hvar á lóðið að vera?',                  // CHECK  "where should the weight go?"
+      choices: { atFront: 'Að framan', atBack: 'Að aftan' }, // CHECK  "at the front" · "at the back"
+      steps: {
+        lift: 'Lyftu kassanum – hvað gerist?',       // CHECK  "lift the crate – what happens?"
+        tipped: 'Æ! Hann valt fram fyrir sig.',      // CHECK  "oh! it tipped forward onto its nose."
+        weight: 'Settu lóð á. Svo Prófa!',           // CHECK  "put a weight on. then Prófa!" (two glowing rings: front and back)
+        back: 'Prófaðu lóðið að aftan!',             // CHECK  the hint after two tips: "try the weight at the back!"
+        again: 'Lyftu kassanum aftur!',              // CHECK  "lift the crate again!"
+        again2: 'Hann valt aftur! Færðu lóðið.',     // CHECK  "it tipped again! move the weight." (back to the workshop by itself)
+      },
+      done: 'Lóðið að aftan heldur á móti!',         // CHECK  "the weight at the back holds against it!"
+      why: ['Þyngd hinum megin vegur á móti.', 'Þannig velta kranar ekki.'], // CHECK  "weight on the other side weighs against it" · "that is how cranes don't tip over"
+      word: 'mótvægi',                              // CHECK  "a counterweight"
+    },
+    'c5-tools': {
+      title: 'Rétta verkfærið',                      // CHECK  "the right tool"
+      hook: 'Hvaða verkfæri lyftir kassanum?',       // CHECK  "which tool lifts the crate?"
+      ask: 'Hvort lyftir kassanum?',                 // CHECK  "which one lifts the crate?"
+      choices: { claw: 'Klóin', gripper: 'Gripurinn' }, // CHECK  "the claw" · "the gripper"
+      steps: {
+        claw: 'Prófaðu klóna á kassann!',            // CHECK  "try the claw on the crate!"
+        small: 'Klóin er of lítil fyrir kassann!',   // CHECK  "the claw is too small for the crate!"
+        gripper: 'Ég setti Gripinn á. Prófaðu!',     // CHECK  "I put the Gripur on. test it!"
+        lift: 'Gríptu kassann með Gripnum!',         // CHECK  "grab the crate with the Gripur!"
+        empty: 'Kassinn kom ekki með. Aftur!',       // CHECK  "the crate didn't come along. again!"
+      },
+      done: 'Gripurinn lyfti kassanum!',             // CHECK  "the Gripur lifted the crate!"
+      why: ['Hvert verkfæri hefur sitt verk.', 'Kló fyrir keilu, gripur fyrir kassa.'], // CHECK  "each tool has its job" · "a claw for a pin, a gripper for a crate"
+      word: 'verkfæri',                             // CHECK  "a tool"
+    },
+    'c5-stack': {
+      title: 'Stöflum kössum',                       // CHECK  "let's stack crates" (L37 Staflarinn: the checker doesn't know that word)
+      hook: 'Kraninn minn er með lyftigaffal!',      // CHECK  "my crane has a lifting fork!" (Kraninn: the Lyftigaffall on its arm)
+      steps: {
+        stack: 'Lyftu kassanum upp á hinn!',         // CHECK  "lift the crate onto the other one!"
+        fell: 'Ekki ofan á. Reyndu aftur!',          // CHECK  "not on top. try again!" (the crate lies on the floor: he picks it up again)
+        slow: 'Prófaðu snigilinn – hægt er nákvæmt!', // CHECK  the hint after two misses: "try the snail – slow is precise!" (Hannes points at the speed switch's snail)
+      },
+      done: 'Kassi ofan á kassa!',                   // CHECK  "a crate on top of a crate!"
+      why: ['Hægar hreyfingar eru nákvæmar.', 'Hver kassi á miðjuna á þeim næsta.'], // CHECK  "slow moves are precise" · "each crate on the middle of the next"
+      word: 'nákvæmni',                             // CHECK  "precision"
+    },
+    'c5-final': {
+      title: 'Kassarnir í hringinn',                  // CHECK  "the crates into the ring" – the chapter's Lokaverk (L40 Kranaverkið: the checker doesn't know that word)
+      hook: 'Komdu tveimur kössum í hringinn!',      // CHECK  "get two crates into the ring!" (the ring in the taped loop)
+      steps: {
+        build: 'Breyttu krananum ef þú vilt. Prófa!', // CHECK  "change the crane if you like. Prófa!" (any part of the chapter, any ring)
+        move: 'Lyftu eða ýttu kössunum í hringinn!', // CHECK  "lift or push the crates into the ring!"
+      },
+      done: 'Báðir kassarnir í hringnum!',           // CHECK  "both crates in the ring!"
+      why: ['Armur, mótvægi og grip gera krana.', 'Þú smíðaðir alvöru krana!'], // CHECK  "arm, counterweight and grip make a crane" · "you built a real crane!"
+      word: 'krani',                                // CHECK  "a crane"
     },
     'c6-first': {
       title: 'Fyrsta kastið',                        // CHECK  "the first throw"

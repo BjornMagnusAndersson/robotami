@@ -2049,9 +2049,9 @@ test('chapter 10, Lokaverkið mikla: from an empty row – arm down and forward 
   two.lab.leave();
 });
 
-test('chapter 6, Kastvélin, comes after Sterkur grunnur on the course map: five lessons at band 1, its Lokaverk last, then its card; the Kastari is his only through it (a lesson lends it before)', () => {
-  const throwing = CHAPTERS.find(c => c.id === 'kastvelin'), base = CHAPTERS.find(c => c.id === 'grunnur');
-  assert.equal(CHAPTERS.indexOf(throwing), CHAPTERS.indexOf(base) + 1, 'after chapter 3 (LEARNING orders it after 4 and 5, not built yet)');
+test('chapter 6, Kastvélin, comes after Kraninn on the course map: five lessons at band 1, its Lokaverk last, then its card; the Kastari is his only through it (a lesson lends it before)', () => {
+  const throwing = CHAPTERS.find(c => c.id === 'kastvelin'), base = CHAPTERS.find(c => c.id === 'kraninn');
+  assert.equal(CHAPTERS.indexOf(throwing), CHAPTERS.indexOf(base) + 1, 'after chapter 5 (LEARNING orders it after 4 too, not built yet)');
   assert.deepEqual(throwing.lessons.map(l => l.id), ['c6-first', 'c6-power', 'c6-aim', 'c6-pins', 'c6-wall'], 'the wall is the Lokaverk');
   assert.equal(throwing.first, base.first + base.lessons.length);
   assert.equal(station('c6-first'), String(base.first + base.lessons.length));
@@ -2182,4 +2182,137 @@ test('chapter 6, Yfir vegginn (Lokaverk): he puts the Kastari on the starter\'s 
   assert.equal(rewardAfter('c6-wall')?.id, 'kastvelin');
   const two = await played('c6-wall', atBand(L('c6-wall'), 2).solve, { band: 2 });
   assert.ok(two.done, 'band 2: turned to the ring, nearer, over the wall');
+});
+
+test('chapter 5, Kraninn, comes after Sterkur grunnur on the course map: five lessons at band 1, its Lokaverk last, then its card; the Lyftigaffall is his once it begins', () => {
+  const crane = CHAPTERS.find(c => c.id === 'kraninn'), base = CHAPTERS.find(c => c.id === 'grunnur');
+  assert.equal(CHAPTERS.indexOf(crane), CHAPTERS.indexOf(base) + 1, 'after chapter 3 (chapter 4 waits for M3)');
+  assert.deepEqual(crane.lessons.map(l => l.id), ['c5-arm', 'c5-weight', 'c5-tools', 'c5-stack', 'c5-final'], 'Kranaverkið is the Lokaverk');
+  assert.equal(station('c5-arm'), String(base.first + base.lessons.length));
+  assert.equal(rewardAfter('c5-final'), crane, 'its card follows its Lokaverk');
+  assert.ok(crane.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'kraninn' && l.band === 1));
+  assert.ok(T.lessons.chapters.kraninn.name === 'Kraninn' && typeof T.lessons.chapters.kraninn.card === 'string');
+  assert.equal(WAITS['lifter-fork'], 'kraninn');
+  const learning = freshLearning();
+  assert.ok(keptBack([], begun(learning), 'lifter-fork'), 'not begun: the fork is kept back');
+  finished(learning, 'c5-arm', '2026-12-06');
+  assert.ok(!keptBack([], begun(learning), 'lifter-fork'), 'its first lesson finished: the Lyftigaffall is in his tray');
+  // Hannes's crane robots build cleanly; the crane's Gripur lifts, Kraninn's fork has no fingers (its crates are set out in line with the fork)
+  const build = r => buildRobot(r, () => {});
+  assert.ok(canLift(build(EXAMPLES.crane())) && canLift(build(EXAMPLES.craneLong())) && !canLift(build(EXAMPLES.kraninn())));
+});
+
+test('chapter 5, the crane checks on their own: a held load up or a fall; a try that comes up empty; a stack he built (not one that stood there); crates in a ring', () => {
+  /** A look: the robot standing `up`, one servo tip at `tip`, these toys. */
+  const look = (up, tip, toys) => ({ up, servos: [{ powered: true, height: tip }], toys });
+  const crate = (x, y, z, held = false) => ({ kind: 'crate', x, y, z, up: 1, held, base: 1 });
+  const hold = makeCheck({ check: 'holdUp', kind: 'crate', rise: 2, seconds: 1, tips: true });
+  for (let i = 0; i < 59; i++) hold.see(look(0.1, 5, [crate(0, 4, 0, true)]));
+  assert.ok(!hold.done, 'lying a moment is not yet a fall');
+  hold.see(look(0.1, 5, [crate(0, 4, 0, true)]));
+  assert.ok(hold.done && hold.result === 'tipped' && hold.short, 'it fell over: a short try');
+  const up = makeCheck({ check: 'holdUp', kind: 'crate', rise: 2, seconds: 1, tips: true });
+  for (let i = 0; i < 60; i++) up.see(look(0.9, 5, [crate(0, 4, 0, true)]));
+  assert.ok(up.done && up.result === 'held' && !up.short, 'held up a second, standing');
+  const tried = (tips, held) => { const c = makeCheck({ check: 'tried', kind: 'crate' }); for (const [t, h] of tips.map((t, i) => [t, held[i]])) c.see(look(1, t, [crate(0, h ? 4 : 1, 0, h)])); return c; };
+  assert.ok(!tried([7, 6, 5, 4.5, 6], [0, 0, 0, 0, 0]).done, 'down less than 3: no try yet');
+  const empty = tried([7, 5, 3, 2, 4, 6], [0, 0, 0, 0, 0, 0]);
+  assert.ok(empty.done && empty.result === 'empty' && empty.short, 'down and up again with nothing: empty');
+  const full = tried([7, 4, 1, 1, 3, 4.5], [0, 0, 0, 1, 1, 1]);
+  assert.ok(full.done && full.result === 'up' && !full.short, 'down and up with the crate held: up');
+  // a stack: the hall's own tower doesn't count; a crate he held, set on another, does – one set on the floor is short
+  const piled = makeCheck({ check: 'piled', kind: 'crate', high: 2 });
+  const tower = [crate(9, 1, 9), crate(9, 3, 9)];
+  for (let i = 0; i < 40; i++) piled.see(look(1, 5, [...tower, crate(0, 4, 0, true), crate(0, 1, 3)]));
+  for (let i = 0; i < 40; i++) piled.see(look(1, 5, [...tower, crate(0.3, 3.2, 3.2), crate(0, 1, 3)]));
+  assert.ok(piled.done && piled.result === 2 && !piled.short, 'his crate on the other: a stack of two');
+  const floor = makeCheck({ check: 'piled', kind: 'crate', high: 2 });
+  for (let i = 0; i < 5; i++) floor.see(look(1, 5, [...tower, crate(0, 4, 0, true), crate(0, 1, 3)]));
+  for (let i = 0; i < 40; i++) floor.see(look(1, 5, [...tower, crate(0, 1, 6), crate(0, 1, 3)]));
+  assert.ok(floor.done && floor.short && floor.result === 1, 'set down on the floor: short');
+  // the ring in the taped loop: two crates lying in it (or half over its edge) – pushed or set down, held ones don't count
+  const [rx, rz] = LAYOUT.throwing.rings[2].at, r = LAYOUT.throwing.rings[2].r;
+  const ring = makeCheck({ check: 'delivered', kind: 'crate', ring: 2, count: 2 });
+  for (let i = 0; i < 40; i++) ring.see(look(1, 5, [crate(rx - 1, 1, rz), crate(rx + 1, 4, rz, true)]));
+  assert.ok(!ring.done && ring.result === 1, 'one in, one still held');
+  for (let i = 0; i < 40; i++) ring.see(look(1, 5, [crate(rx - 1, 1, rz), crate(rx, 1, rz + r + 0.8)]));
+  assert.ok(ring.done && ring.result === 2, 'both in: one half over the edge');
+  const out = makeCheck({ check: 'delivered', kind: 'crate', ring: 2, count: 1 });
+  for (let i = 0; i < 40; i++) out.see(look(1, 5, [crate(rx, 1, rz + r + 1.5)]));
+  assert.ok(!out.done, 'beside the ring is not in it');
+});
+
+test('chapter 5, Stuttur eða langur?: the crane lifts the crate high on its short arm, leaning a little; Hannes puts the long arm on – the same lift tips it over. Uneven hands too, and the arrows sleep', async () => {
+  const s = setUp(L('c5-arm'), { guess: 'shortArm' });
+  await play(s, [['drive', 1, 0, 1], ['hold', 'claw', 1, 0.7], ['hold', 'arm', -1, 2.2], ['drive', 0, 0, 0.5], ['hold', 'arm', -1, 1], ['hold', 'claw', -1, 0.6], ['hold', 'arm', 1, 1], ['drive', 0, 0, 0.4], ['hold', 'arm', 1, 2.5]]);
+  assert.ok(s.said.includes('lessons.c5-arm.steps.held') && s.lesson.step.say === 'long', 'the short arm held it up');
+  assert.equal(s.bench.robot.parts.find(p => p.n === 5).part, 'arm-long', 'Hannes put the long arm on (one change)');
+  await play(s, [['add', 'ballast', 2, 'back'], ['hall'], ['hold', 'claw', 1, 1], ['hold', 'arm', -1, 3], ['hold', 'claw', -1, 1], ['hold', 'arm', 1, 0.6], ['drive', 0, 0, 1]]);
+  assert.deepEqual(s.refused, ['add'], 'the workshop only takes him to the hall');
+  assert.ok(!s.done && s.hall.look.look.up > 0.35, 'a little up: it leans out on its nose, not yet over');
+  await play(s, [['hold', 'arm', 1, 3]]);
+  assert.ok(s.done && s.said.includes('lessons.c5-arm.steps.tipped'), 'more up: over it goes');
+  assert.deepEqual([s.done.result, s.lesson.guessed], ['longArm', false], 'the notebook: the long arm tipped it (his guess was the other)');
+});
+
+test('chapter 5, Mótvægið: the long crane tips with the crate; a Lóð at the front tips it again (back to the workshop, then the hint), at the back it holds the crate up – only the two glowing rings take it', async () => {
+  const s = setUp(L('c5-weight'));
+  await play(s, [['lift']]);
+  assert.ok(s.said.includes('lessons.c5-weight.steps.tipped') && s.lesson.step.say === 'weight', 'it tipped: the workshop opens');
+  await play(s, [['add', 'ballast', 1, 'right'], ['add', 'power-aa', 2, 'back'], ['add', 'ballast', 1, 'top-front-left'], ['hall'], ['lift']]);
+  assert.deepEqual(s.refused, ['add', 'add'], 'only a Lóð, only on the two rings');
+  assert.ok(s.said.at(-1) === 'lessons.c5-weight.steps.weight' && s.said.includes('lessons.c5-weight.steps.again2'), 'at the front it tipped again: back to the workshop');
+  await play(s, [['hall'], ['lift']]);
+  assert.equal(s.said.at(-1), 'lessons.c5-weight.steps.back', 'two tips: Hannes says to try the back');
+  await play(s, [['remove', 7], ['add', 'ballast', 2, 'back'], ['hall'], ['hold', 'claw', 1, 1], ['hold', 'arm', -1, 2.6], ['hold', 'claw', -1, 1.2], ['hold', 'arm', 1, 1.2], ['drive', 0, 0, 0.6], ['hold', 'arm', 1, 4]]);
+  assert.ok(s.done, 'at the back: it holds the crate up – done');
+  assert.deepEqual([s.done.guess, s.done.result, s.lesson.guessed], ['atFront', 'atBack', false]);
+  const right = await played('c5-weight', [['lift'], ['add', 'ballast', 2, 'back'], ['hall'], ['lift']], { guess: 'atBack' });
+  assert.ok(right.done && right.lesson.guessed && right.done.visits === 2, 'the Lóð at the back first time: done on the next visit');
+});
+
+test('chapter 5, Rétta verkfærið: the claw comes down on the crate and up empty (too small); Hannes puts the Gripur on – up empty without closing, then it lifts the crate', async () => {
+  const s = setUp(L('c5-tools'), { guess: 'claw' });
+  await play(s, [['hold', 'claw', 1, 1.5], ['hold', 'arm', -1, 3], ['hold', 'claw', -1, 1.5]]);
+  assert.ok(s.hall.look.look.toys.every(t => !t.held), 'the claw closes on top of the crate: it holds nothing');
+  await play(s, [['hold', 'arm', 1, 3]]);
+  assert.ok(s.said.includes('lessons.c5-tools.steps.small') && s.lesson.step.say === 'gripper', 'up empty: too small');
+  await play(s, [['hall'], ['hold', 'claw', 1, 1], ['hold', 'arm', -1, 3], ['hold', 'arm', 1, 3]]);
+  assert.ok(!s.done && s.said.includes('lessons.c5-tools.steps.empty'), 'the Gripur, not closed: empty – try again');
+  await play(s, [['hold', 'arm', -1, 3], ['hold', 'claw', -1, 1], ['hold', 'arm', 1, 3]]);
+  assert.ok(s.done && s.done.result === 'gripper' && !s.lesson.guessed, 'closed: the Gripur lifts it');
+});
+
+test('chapter 5, Staflarinn: a child forks the crate by eye and sets it on the other – turned at the start, lined up roughly, lifted low or high; a crate set down beside it is a miss (picked up again; two: the snail hint); on a long arm it swings out past the other', async () => {
+  for (const [turn, up, near] of [[0, 0.6, 0.35], [0.35, 0.6, 0.6], [-0.35, 0.45, 0.5], [0.3, 1, 0.6]]) {
+    const s = await played('c5-stack', [...(turn ? [['drive', 0, Math.sign(turn), Math.abs(turn)]] : []), ['fork', 0, up], ['onto', 1, near]]);
+    assert.ok(s.done, `turned ${turn} s, lifted ${up} s, lined up within ${near}: stacked`);
+  }
+  const miss = await played('c5-stack', [['fork', 0], ['to', -6, -4], ['fork', 0], ['to', -7, -8], ['pace', 'slow'], ['fork', 0], ['onto', 1]]);
+  assert.deepEqual(miss.said.filter(k => /fell|slow/.test(k)), ['lessons.c5-stack.steps.fell', 'lessons.c5-stack.steps.fell', 'lessons.c5-stack.steps.slow'], 'two misses, then the snail hint');
+  assert.ok(miss.done && miss.done.visits === 1, 'picked up from the floor and stacked, without starting again');
+  const long = setUp(L('c5-stack'));
+  const r = EXAMPLES.kraninn();
+  r.parts[4].part = 'arm-long';
+  long.bench.lend(r);
+  await play(long, [['fork', 0], ['onto', 1]]);
+  long.hall.leave();
+  assert.ok(!long.done && long.said.at(-2) === 'lessons.c5-stack.steps.fell', 'the long arm lowers it past the other crate');
+});
+
+test('chapter 5, Kranaverkið (Lokaverk): Kraninn forks both crates into the ring in the taped loop – turned, rough line-ups; one crate is not enough; the workshop takes the chapter\'s parts – then the card', async () => {
+  const s = setUp(L('c5-final'));
+  await play(s, [['add', 'power-aa', 1, 'front'], ['add', 'ballast', 1, 'front']]);
+  assert.deepEqual(s.refused, ['add'], 'the chapter\'s parts only (a Lóð on the nose is fine)');
+  await play(s, [['undo'], ['hall'], ['fork', 0], ['to', -11, -10]]);
+  assert.ok(!s.done, 'one crate in the ring: not yet');
+  s.hall?.leave();
+  for (const script of [
+    [['drive', 0, -1, 0.35], ['fork', 0, 0.5], ['to', -12.4, -9.6, 0.6], ['fork', 1], ['to', -9.6, -10.4, 0.6]],
+    [['drive', 0, 1, 0.4], ['fork', 0], ['to', -11.5, -9, 0.6], ['fork', 1], ['to', -10.5, -11, 0.6]],
+  ]) {
+    const t = await played('c5-final', [['hall'], ...script]);
+    assert.ok(t.done, `${JSON.stringify(script[0])}: both crates in the ring`);
+  }
+  assert.equal(rewardAfter('c5-final')?.id, 'kraninn');
 });

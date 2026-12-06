@@ -138,7 +138,8 @@ export function forksOf(built, limbs) {
  * Grabbing for robot `bot` (src/sim/robot.js) in physics world `w`: built = what buildRobot made, limbs = its arms and
  * claws (src/sim/limbs.js), toys = [{ toy, body }] (src/sim/toys.js list; toy.grab = where a tool may hold it: { line:
  * two points in its own frame (none: its middle), round: how far off that line (none: 0) }). Call step() after every
- * physics step. Returns { tools, step(), letGo(), reset(), target, ready, creep }: tools[i] adds { at (Vector3: its
+ * physics step. Returns { tools, forks, step(), letGo(), reset(), target, ready, creep }: forks[i] adds { carrying (the
+ * toy it scoops or carries, −1: none), joint (set once it carries it on its tines) }; tools[i] adds { at (Vector3: its
  * middle now), ground (the height of the fixed ground under it, −Infinity: none) and normal (the way that faces), held
  * (the toy it has caught or holds, −1: none), joint (set once it holds it), target (the nearest toy it could hold, in
  * reach, −1: none), ready (that toy is in its mouth: closing now catches it) }; target = the toy that glows (the
@@ -413,6 +414,7 @@ export function createGrab(w, bot, built, limbs, toys) {
 
   return {
     tools,
+    forks,
 
     /**
      * After every physics step: where each tool is and what is under it; fingers told to open let go; fingers that
