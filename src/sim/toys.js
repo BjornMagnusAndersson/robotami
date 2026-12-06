@@ -37,11 +37,29 @@ const GEYSIR = {
 // wakes it again, as ever
 const REST = { move: 0.25, tilt: 0.04, quiet: 60, lying: 0.3, roll: 3 };
 
+// No toy flies faster than this (units per second: 5 m/s) – except a thrown ball (`fast`), which is meant to fly. A
+// weird robot can squeeze a light pin between two of its parts and fire it off at 100 to 200 units/s: over the low
+// walls and out of the hall, where it falls for ever until it is put back (RA-F02, B-074). Real play is far slower (a
+// heavy ball pushed at full speed sends a pin off at about 20), so the limit is felt only when a robot would have made
+// a pin fly like a cannonball: it falls and rolls like a real pin instead
+export const TOP_SPEED = 50;
+
 /** How much a body's top points up (1 = upright, 0 = on its side). */
 const upness = body => { const r = body.rotation(); return 1 - 2 * (r.x * r.x + r.z * r.z); };
 
 /** A rotation round the up axis by yaw (radians), as a quaternion for Rapier. */
 const turned = yaw => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
+
+/**
+ * Slow a body that moves faster than TOP_SPEED down to it (it keeps flying the same way).
+ * @param {any} body
+ */
+function slowDown(body) {
+  const v = body.linvel(), speed = Math.hypot(v.x, v.y, v.z);
+  if (speed <= TOP_SPEED) return;
+  const k = TOP_SPEED / speed;
+  body.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, false);
+}
 
 /**
  * Put a body back at pos, turned by yaw, standing still (and awake, so it settles and then sleeps by itself).
@@ -100,6 +118,22 @@ export function addToys(w, toys, goal, report) {
     c.lies = lies;
   }
 
+  /**
+   * True when something awake that isn't one of the settling toys touches one of them – a robot resting against a lying
+   * pin. A toy put to sleep then is left out of its island: with no contacts to hold it up it falls through the floor,
+   * asleep, and goes wild (B-074). They are put to rest once nothing awake touches them.
+   */
+  function pushedOn() {
+    const mine = new Set(list.filter(e => e.toy.settles).map(e => e.body));
+    let found = false;
+    for (const body of mine) {
+      for (let k = 0; k < body.numColliders(); k++) {
+        w.world.contactPairsWith(body.collider(k), other => { const o = other.parent(); if (o && !o.isFixed() && !mine.has(o) && !o.isSleeping()) found = true; });
+      }
+    }
+    return found;
+  }
+
   /** True when the ball's middle is inside the goal. */
   function inGoal() {
     const p = ball.body.translation();
@@ -110,8 +144,9 @@ export function addToys(w, toys, goal, report) {
     list,
 
     /**
-     * After every physics step: a toy whose physics went wild goes back to its place (RA-F02); the ball in the goal
-     * counts once and comes back to its spot after a while. Returns true on the step a goal is scored.
+     * After every physics step: a toy whose physics went wild goes back to its place (RA-F02); one that flies faster
+     * than TOP_SPEED is slowed down to it; the pins come to rest when they all lie still; the ball in the goal counts
+     * once and comes back to its spot after a while. Returns true on the step a goal is scored.
      */
     step(tick) {
       let awake = 0, quiet = true;
@@ -120,13 +155,13 @@ export function addToys(w, toys, goal, report) {
         if (w.isWild(e.body)) {
           report('RA-F02', e.toy.kind);
           jump(e.body, e.toy.pos, e.toy.yaw);
-        }
+        } else if (!e.toy.fast) slowDown(e.body);
         if (!e.toy.settles) return;
         awake++;
         keep(e, calm[i]);
         quiet &&= calm[i].steps >= REST.quiet;
       });
-      if (awake && quiet) list.forEach((e, i) => { if (e.toy.settles) e.body.sleep(); calm[i].steps = 0; });
+      if (awake && quiet && !pushedOn()) list.forEach((e, i) => { if (e.toy.settles) e.body.sleep(); calm[i].steps = 0; });
       if (!ball) return false;
       if (scoredAt === null) {
         if (!inGoal()) return false;
