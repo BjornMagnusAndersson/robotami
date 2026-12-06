@@ -1263,7 +1263,7 @@ test('chapter 7, the scale on its own: the starter reads about 67 on Earth, a si
   w.dispose();
 });
 
-test('chapter 7, the jump watch on its own: off the jump ramp the starter lands about 1 square past the lip on Earth and 3 on the Moon; a hop off the hill isn\'t measured', async () => {
+test('chapter 7, the jump watch on its own: off the jump ramp the starter lands about 1 square past the lip on Earth and 4 on the Moon; a hop off the hill isn\'t measured', async () => {
   const flown = {};
   for (const planet of ['earth', 'moon']) {
     const { h } = await freeVisit('c7-jump');
@@ -1277,7 +1277,7 @@ test('chapter 7, the jump watch on its own: off the jump ramp the starter lands 
   }
   console.log(`  past the lip: ${Object.entries(flown).map(([k, f]) => `${k} ${f.units.toFixed(1)} units (${f.squares} squares) after ${f.air} steps in the air`).join(', ')}`);
   assert.equal(flown.earth.squares, 1);
-  assert.equal(flown.moon.squares, 3);
+  assert.equal(flown.moon.squares, 4);
   assert.ok(flown.moon.air > 3 * flown.earth.air, 'on the Moon it is in the air more than three times as long');
   // a jump that didn't leave from the ramp's lip is not counted
   const jump = createJump(LAYOUT.kicker.lip), look = /** @type {any} */ ({ air: 0, x: 0, z: 10, fx: 0, fz: 8, up: 1 });
@@ -1325,14 +1325,14 @@ test('chapter 7, the scale: his robot weighs less on the Moon and Mars – a wei
   }
 });
 
-test('chapter 7, Moon jump: the starter lands about 1 square past the lip on Earth and 3 on the Moon; a stop before the lip doesn\'t count – start again does', async () => {
+test('chapter 7, Moon jump: the starter lands about 1 square past the lip on Earth and 4 on the Moon; a stop before the lip doesn\'t count – start again does', async () => {
   const s = setUp(L('c7-jump'), { guess: 'moon' });
   await play(s, [['drive', 1, 0, 0.8], ['drive', 0, 0, 3]]);
   assert.equal(s.lesson.index, 0, 'let go before the ramp: no jump yet');
   await play(s, [['reset'], ['drive', 0, 0, 0.6], ['drive', 1, 0, 7], ['reset'], ['planet', 'moon'], ['drive', 1, 0, 0.8], ['drive', 0, 0, 0.4], ['drive', 1, 0, 7]]);
   s.hall?.leave();
   assert.ok(s.done, 'done');
-  assert.deepEqual(s.lesson.tally, [1, 3], 'squares past the lip: Earth 1, the Moon 3');
+  assert.deepEqual(s.lesson.tally, [1, 4], 'squares past the lip: Earth 1, the Moon 4');
   assert.ok(s.done.result === 'moon' && s.lesson.guessed);
 });
 
