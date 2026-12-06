@@ -33,6 +33,7 @@ export const FEEL = {
   win: { sound: 'success', vibrate: [20, 80, 20, 80, 50], bump: 0.6 },     // a challenge is done, a goal
   launch: { sound: 'whoosh', vibrate: [60, 40, 30], bump: 0.8 },           // the Geysir throws the robot up
   boost: { sound: 'whoosh', vibrate: [40, 20, 40], bump: 0.5 },            // a booster blows: a burst of speed
+  fling: { sound: 'whoosh', vibrate: [25, 15, 45], bump: 0.5 },            // a throwing arm swings (the Kastari)
   honk: { sound: 'honk', vibrate: [25, 30, 60], bump: 0.3 },               // the horn honks
   rattle: { sound: 'rattle', vibrate: [15, 85, 15, 85, 15, 85, 15], bump: 0.3 }, // the delivery crate shakes before it opens
   pop: { sound: 'pop', vibrate: [45], bump: 0.6 },                          // its lid pops open

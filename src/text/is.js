@@ -25,6 +25,7 @@ export const T = {
     noPowerArm: 'Servóið fær ekki rafmagn!',       // CHECK  he moves the arm with the servo's wire unplugged
     noPowerClaw: 'Klóin fær ekki rafmagn!',        // CHECK  he moves the claw with its wire unplugged
     noPowerBoost: 'Loftþotan fær ekki rafmagn!',   // CHECK  "the air jet gets no power": he holds the boost button, no booster has a wire
+    noPowerThrow: 'Kastarinn fær ekki rafmagn!',   // CHECK  "the thrower gets no power": he presses the throw button, no Kastari has a wire
     boostTip: 'Haltu þotunni inni – vúúss!',        // CHECK  "hold the jet button – whoosh!" (the first times in the hall with a booster)
     powerBack: 'Rafmagnið er komið! Vel gert.',     // CHECK  a wire plugged back in
     powerSag: 'Úff! Allt verður hægt.',             // CHECK  "oof! everything gets slow" (the parts ask a source for more than it can give at once)
@@ -52,6 +53,9 @@ export const T = {
     dance: 'Diskó! Vélmennið þitt kann að dansa!', // CHECK  he tapped the dance button
     hallClosed: 'Prófunarsalurinn opnast ekki núna.', // CHECK  the physics engine could not start (RA-F01)
     goal: 'Mark! Boltinn fór inn!',                 // CHECK  the ball went into the goal in the test hall
+    throwRing: 'Beint í hringinn!',                 // CHECK  "right in the ring!" – a thrown ball came down in a target ring on the floor (now and then)
+    throwBin: 'Ofan í körfuna!',                    // CHECK  "down into the bin!" – a ball dropped into a bin (now and then)
+    throwEmpty: 'Sæktu bolta í rekkann!',           // CHECK  "fetch a ball from the rack!" – he threw with an empty cup (the callout points at the rack)
     geysir: 'Gufan úr Geysi skaut vélmenninu upp!', // CHECK  the Geysir pad threw the robot up (said the first time)
     wow: 'Vá! Vélmennið flýgur!',                   // CHECK  big air off a ramp (slow motion)
     held: 'Hann hélt! Alla leið upp!',              // CHECK  "it held! all the way up!" – a robot stood at the top of the tilt table (the meter shows 14 ★)
@@ -228,6 +232,7 @@ export const T = {
     power: 'Rafmagn',                               // CHECK  the power meters in the hall (screen readers)
     boost: 'Loftþota',                              // CHECK  the boost button (for screen readers): the boosters blow while it is held
     horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
+    throw: 'Kasta',                                 // CHECK  "throw": the throw button (for screen readers): a press throws with the Kastari
     tape: 'Málband',                                // CHECK  the tape's button (once its lesson is done): every drive is measured
     clock: 'Skeiðklukka',                           // CHECK  the stopwatch's button (once its lesson is done): drives to the finish line are timed
     seconds: ['sekúnda', 'sekúndur'],               // CHECK  the stopwatch's whole seconds: 1, 21 … sekúnda / 0, 2, 3 … sekúndur
@@ -407,6 +412,7 @@ export const T = {
     flipper: 'Slær hlutum upp í loftið.',           // CHECK  "flips things up into the air"
     spinner: 'Snýst hratt og slær frá sér.',        // CHECK  "spins fast and hits out"
     mower: 'Slær gras – passaðu blómin!',           // CHECK  "mows grass – mind the flowers!"
+    thrower: 'Kastar bolta langt – í mark!',        // CHECK  "throws a ball far – at the target!" (chapter 6's reward)
     ballast: 'Þungt lóð – breytir jafnvægi vélmennisins.', // CHECK  "a heavy weight – changes the robot's balance"
     'armour-wedge': 'Hallandi brynja – hlutir renna upp eftir henni.', // CHECK  "sloping armour – things slide up along it"
     'lifter-fork': 'Lyftir kössum og staflar þeim.', // CHECK  "lifts crates and stacks them" (chapter 5's reward)
@@ -1467,6 +1473,7 @@ export const T = {
     flipper: 'Flipi',                               // CHECK
     spinner: 'Snúður',                              // CHECK
     mower: 'Sláttuvél',                             // CHECK  "mower"
+    thrower: 'Kastari',                             // CHECK  "thrower": the throwing arm (chapter 6's reward)
     ballast: 'Lóð',                                 // CHECK  "a weight": heavy ballast
     'armour-wedge': 'Brynja',                       // CHECK  "armour": a wedge plate for the front
     'lifter-fork': 'Lyftigaffall',                  // CHECK  "lifting fork": a crane fork (chapter 5's reward)

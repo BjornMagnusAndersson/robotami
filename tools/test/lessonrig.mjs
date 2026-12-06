@@ -119,7 +119,7 @@ export async function hallVisit(setup) {
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
     planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light });
   const out = new Set();                                  // the wires whose plugs he has pulled out ('from:to')
-  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, tilt: 0, drop: 0 };
+  const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0 };
   let tick = 0;
   // his programs run as in the hall: firmly, if the wheels have power
   const runner = createRunner({

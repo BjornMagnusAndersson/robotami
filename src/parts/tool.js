@@ -879,3 +879,91 @@ PARTS.add({
     return g;
   },
 });
+
+/*
+ * Kastari (a throwing arm), a lab catapult – a toy, never a cannon: a candy housing with a glowing seam carries two
+ * metal cheeks; between them a fat coiled spring drum turns a candy arm with a round metal cup on its end. At rest the
+ * arm lies back with the cup low behind the housing on a rubber cradle; the throw button lets the spring go – the arm
+ * whips up and over, lets the ball go as it points half way up (an eighth of a turn: the throw that flies furthest) and
+ * swings on to a soft stop, then winds back to rest (src/sim/throw.js). It throws along its own front (+Z): on a robot's
+ * top that is ahead; turned, on a side, on the head – wherever it points (weird is allowed). Its arm is a joint of its
+ * own kind ('fling'): the arm buttons never move it. Cable glands on both sides. Paint: main = housing, arm and the
+ * cup's rim; metal = cheeks, axle, spring drum, cup, cradle posts and bolts; stripe = along the housing's top.
+ */
+const FLING = { pivot: /** @type {Vec3} */ ([0, 1.0, 0.6]), rest: -0.25, length: 1.9 };   // the arm's pivot; its angle at rest (below level, back); pivot to cup
+const HOUSING = { size: /** @type {Vec3} */ ([1.3, 0.5, 1.9]), bevel: 0.18, run: 'z', face: 'y', loop: false };   // (and its stripes' zone)
+const HOUSING_AT = [0, 0.25, -0.05];
+// the cup's bowl, a side profile ([radius, height] round its axis, the axis = the way the cup faces): from the middle of
+// its underside out and up its outside, over the rounded rim and down the inside to the middle of its floor (that way
+// round, both its sides face out of the cup's metal)
+const BOWL = [[0, -0.06], [0.16, -0.05], [0.36, 0], [0.53, 0.16], [0.56, 0.33], [0.5, 0.38], [0.44, 0.34], [0.36, 0.2], [0.22, 0.09], [0, 0.06]];
+const RIM = [[0.52, 0.27], [0.6, 0.31], [0.6, 0.39], [0.52, 0.42], [0.46, 0.38]];   // a fat candy roll round the cup's rim, the same way round
+// where a ball sits in the cup: its middle, in the arm's own frame (the arm along −Z, the cup facing +Y)
+const CUP_SEAT = /** @type {Vec3} */ ([0, 0.36, -FLING.length]);
+
+/** The Kastari's fixed shapes: housing, glowing seam, cheeks with bosses, axle, the cradle, glands, bolts. */
+function throwerBaseShapes(paint) {
+  const g = new Group(), [px, py, pz] = FLING.pivot, ringGlow = glow(CYAN, 2);
+  g.add(at(roundBox(...HOUSING.size, paint.main, HOUSING.bevel, 2), ...HOUSING_AT));                // housing
+  g.add(at(box(0.9, 0.04, 0.06, ringGlow), 0, 0.51, -0.62));                                        // glowing seam over the cradle
+  for (const s of [1, -1]) {
+    g.add(at(roundBox(0.2, 0.9, 0.62, paint.metal, 0.08, 1), s * 0.56, 0.72, pz));                  // cheek
+    g.add(at(cylinder(0.22, 0.1, paint.metal, 10), s * 0.69, py, pz, 0, 0, QUARTER));               // boss on its outside
+    g.add(at(cylinder(0.17, 0.03, ringGlow, 10), s * 0.745, py, pz, 0, 0, QUARTER));                  // its glowing ring
+    g.add(at(cylinder(0.1, 0.16, paint.metal, 8), s * 0.68, 0.25, 0.3, 0, 0, QUARTER));              // cable gland (power in)
+    g.add(at(box(0.14, 0.42, 0.14, paint.metal), s * 0.3, 0.62, -1.05));                            // cradle post
+  }
+  g.add(at(cylinder(0.08, 1.3, metal('chrome'), 12), px, py, pz, 0, 0, QUARTER));                    // axle
+  g.add(at(box(0.78, 0.14, 0.24, rubber()), 0, 0.86, -1.05));                                       // the cradle's rubber pad
+  g.add(bolts([[0.42, 0.5, -0.4], [-0.42, 0.5, -0.4], [0.42, 0.5, 0.62], [-0.42, 0.5, 0.62]], paint.metal, 0.07));
+  return g;
+}
+
+/**
+ * The arm's shapes round its pivot, drawn along −Z with the cup facing +Y and then tipped back to its rest angle: the
+ * spring drum with its coils and glowing ring, the candy arm with a metal spine, the cup (a metal bowl with a candy rim).
+ */
+function throwerArmShapes(paint) {
+  const arm = new Group(), coil = metal('chrome');
+  arm.add(at(cylinder(0.3, 0.82, paint.metal, 12), 0, 0, 0, 0, 0, QUARTER));                       // spring drum
+  for (const x of [-0.22, 0, 0.22]) arm.add(at(cylinder(0.33, 0.07, coil, 10), x, 0, 0, 0, 0, QUARTER));   // its coils
+  arm.add(at(cylinder(0.312, 0.05, glow(CYAN, 2.5), 16), 0.36, 0, 0, 0, 0, QUARTER));              // glowing ring
+  arm.add(at(roundBox(0.34, 0.28, 1.5, paint.main, 0.1, 1), 0, 0, -0.95));                          // the arm
+  arm.add(at(box(0.12, 0.06, 1.2, paint.metal), 0, 0.16, -0.95));                                    // its spine
+  arm.add(at(cylinder(0.2, 0.3, paint.metal, 12), 0, -0.02, -FLING.length + 0.42, QUARTER, 0, 0));   // the cup's neck
+  arm.add(at(lathe(BOWL, paint.metal, 16), 0, -0.02, -FLING.length));                               // the cup
+  arm.add(at(lathe(RIM, paint.main, 12), 0, -0.02, -FLING.length));                                 // its candy rim
+  return at(new Group().add(arm), 0, 0, 0, FLING.rest, 0, 0);
+}
+
+/** A point of the arm's own frame (see throwerArmShapes) round the pivot as the arm lies at rest. @param {number[]} p */
+const atRest = ([x, y, z]) => [x, y * Math.cos(FLING.rest) - z * Math.sin(FLING.rest), y * Math.sin(FLING.rest) + z * Math.cos(FLING.rest)];
+
+const THROWER = {
+  arm: {
+    pos: FLING.pivot, axis: [1, 0, 0], joint: 'fling', mass: 0.25, limits: [0, 2.0],
+    collider: [
+      { type: 'box', size: [0.34, 0.3, 1.7], pos: atRest([0, 0, -0.85]), rot: [FLING.rest, 0, 0] },              // the arm
+      { type: 'cylinder', r: 0.55, h: 0.45, pos: atRest([0, 0.15, -FLING.length]), rot: [FLING.rest, 0, 0] },   // the cup
+    ],
+  },
+};
+PARTS.add({
+  id: 'thrower', family: 'tool', mass: 0.6, power: 'servo', level: 1, draw: 1,
+  paint: { main: 'aquamarine', metal: 'brass', stripe: null },
+  stripeZones: ['top'],
+  size: [1.6, 1.35, 3.9],
+  sockets: [],
+  collider: [{ type: 'box', size: [1.3, 0.5, 1.9], pos: HOUSING_AT }, { type: 'box', size: [1.3, 0.9, 0.62], pos: [0, 0.72, FLING.pivot[2]] }],
+  links: THROWER,
+  throws: { link: 'arm', seat: atRest(CUP_SEAT).map((v, k) => v + FLING.pivot[k]) },
+  port: [0.76, 0.25, 0.3], portDir: [1, 0, 0], twinPorts: [{ pos: [-0.76, 0.25, 0.3], dir: [-1, 0, 0] }],
+  sparkPoint: [0, FLING.pivot[1], FLING.pivot[2]], smokePoint: [0, 0.55, -0.4],
+  /** The Kastari's meshes; the arm goes in the child named 'arm'. */
+  build(look) {
+    const g = bakePiece('thrower', throwerBaseShapes, look);
+    const arm = linkGroup('arm', THROWER.arm).add(bakePiece('thrower:arm', throwerArmShapes, look));
+    if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, HOUSING), ...HOUSING_AT));
+    return g.add(arm);
+  },
+});

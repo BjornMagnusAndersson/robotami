@@ -20,11 +20,14 @@ function groundAt(w, x, z) {
   return 20 - hit.timeOfImpact;
 }
 
-test('the floor is at height 0 where the robot starts, under every toy and on the Geysir pad', async () => {
+test('the floor is at height 0 where the robot starts, under every toy (the throwing balls: on the rack) and on the Geysir pad', async () => {
   const w = await hallWorld();
   const [x, , z] = LAYOUT.spawn.pos;
   assert.ok(Math.abs(groundAt(w, x, z)) < 1e-4, 'start spot');
-  for (const t of LAYOUT.toys) assert.ok(Math.abs(groundAt(w, t.pos[0], t.pos[2])) < 1e-4, `${t.kind} at ${t.pos}`);
+  for (const t of LAYOUT.toys.filter(t => t.kind !== 'throwBall')) assert.ok(Math.abs(groundAt(w, t.pos[0], t.pos[2])) < 1e-4, `${t.kind} at ${t.pos}`);
+  for (const t of LAYOUT.toys.filter(t => t.kind === 'throwBall')) {   // the throwing balls lie in the rack's trough
+    assert.ok(Math.abs(groundAt(w, t.pos[0], t.pos[2]) - (t.pos[1] - t.shape.r)) < 0.02, `a throwing ball on the rack's floor at ${t.pos}`);
+  }
   assert.ok(Math.abs(groundAt(w, ...LAYOUT.geysir.centre)) < 1e-4, 'Geysir pad');
   w.dispose();
 });

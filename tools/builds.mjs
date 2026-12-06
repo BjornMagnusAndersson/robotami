@@ -306,6 +306,12 @@ export const BUILDS = {
     const robot = starterRobot();
     return { ...robot, id: 'armour-car', parts: [...robot.parts, { n: 7, part: 'armour-wedge', on: [1, 'front'], turn: 0 }] };
   },
+  /** The starter robot with a Kastari on its head (chapter 6's throwing arm): it throws over its own nose. */
+  throwerCar: () => withThrowers('thrower-car', [[2, 'top', 0]]),
+  /** Two Kastarar, one on each side of the car (on spacers, clear of its wheels): one press, two balls. */
+  twinThrower: () => withThrowers('twin-thrower', [[1, 'left', 0], [1, 'right', 0]]),
+  /** A Kastari turned round on the head: it throws backwards, over the battery box (weird is allowed). */
+  backThrower: () => withThrowers('back-thrower', [[2, 'top', 2]]),
   /** The special robot of 24 December (src/parts/ready.js): tentacles, shoulder spikes, square feet, riveted plates. */
   octopus: () => READY.octopus(),
   /** The ready 3-wheeler with a scoop on its front for pushing the ball about. */
@@ -351,6 +357,21 @@ const sixBolts = (id, sources, wires) => ({
   ],
   wires: wires.map(([source, to]) => ({ from: 5 + source, to })),
 });
+
+/**
+ * The starter robot with Kastarar (throwing arms) on it: spots = [[part n it goes on, socket, turn]], each wired to the
+ * battery box.
+ * @param {string} id
+ * @param {[number, string, number][]} spots
+ */
+function withThrowers(id, spots) {
+  const robot = starterRobot(), n = robot.parts.length;
+  return {
+    ...robot, id,
+    parts: [...robot.parts, ...spots.map(([on, socket, turn], i) => ({ n: n + 1 + i, part: 'thrower', on: [on, socket], turn }))],
+    wires: [...robot.wires, ...spots.map((_, i) => ({ from: 3, to: n + 1 + i }))],
+  };
+}
 
 /** The starter robot's shape with another power source in the battery box's place. */
 const starterOn = (id, source) => ({

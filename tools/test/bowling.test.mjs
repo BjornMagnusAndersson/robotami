@@ -185,7 +185,7 @@ test('the heavy ball is a prize: away until he has won it, then at the mouth of 
   const h = await lane();
   h.bot.reset([LAYOUT.lane.start.pos[0], 0.05, 15], Math.PI);           // the robot further back, behind the lane's mouth
   const i = h.toys.list.findIndex(e => e.toy.kind === 'heavyBall'), heavy = h.toys.list[i];
-  assert.equal(i, LAYOUT.toys.length - 1, 'it is the last toy: the toys before it keep their places');
+  assert.equal(i, 31, 'it comes after the 31 toys that were there before it: they keep their places (the throwing balls come after it)');
   assert.ok(heavy.away && !heavy.body.isEnabled(), 'not won yet: away, out of the physics');
   const limbs = createLimbs(h.bot, h.built, STEP), grab = createGrab(h.w, h.bot, h.built, limbs, h.toys.list);
   const feats = createFeats({ bot: h.bot, built: h.built, toys: h.toys.list, grab, layout: LAYOUT, step: STEP });

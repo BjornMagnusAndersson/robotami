@@ -95,6 +95,8 @@ type PartSpec = {
   port?: Vec3; portDir?: Vec3; twinPorts?: { pos: Vec3; dir: Vec3 }[]; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
   mows?: { link: string; r: number };
+  /** a throwing arm (the Kastari): its fling link and where a ball sits in its cup with the arm at rest (part units) */
+  throws?: { link: string; seat: number[] };
   fork?: { link: string; seat: Vec3; ahead: Vec3 };
   keepClear?: Collider[];
   jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean;

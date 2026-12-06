@@ -20,7 +20,9 @@
                          joint that nothing drives: it gives under a load and springs back
                          to how it was built (a tentacle's segments), 'hang' is a free
                          hinge nothing drives: what is on it swings down by its own
-                         weight and hangs straight below the hinge (a crane's fork);
+                         weight and hangs straight below the hinge (a crane's fork),
+                         'fling' is a throwing arm (the Kastari: src/sim/throw.js swings
+                         it; the arm buttons never move it);
                          gearing: speed = how fast it turns and strength = how hard it
                          pushes (a bend: how stiff its spring is; a hang: how hard its
                          damper is), both times the normal one of its kind (1; see
@@ -38,6 +40,8 @@
                          (on a moving piece when it names its `link`), for the arena later
      mows                a mower's blade: { link, r } – the moving piece that spins it (a 'spin' link) and the radius
                          of the circle it cuts, round that link's pivot, across its axis (src/sim/garden.js)
+     throws              a throwing arm (the Kastari): { link: its 'fling' link, seat: where a ball's middle sits in its
+                         cup with the arm at rest } – its arm turns about its X axis, swinging from back over the top to the front (src/sim/throw.js)
      fork                a fork: { link, seat: [x, y, z], ahead: [x, y, z] } – the moving piece its tines are on, where a
                          crate's middle sits on them and the way they point (a unit), in part units at rest; a crate
                          at its lowered tips is scooped onto them when the arm lifts (src/sim/grab.js)
@@ -60,7 +64,7 @@ export const FAMILIES = ['brain', 'power', 'chassis', 'mover', 'tool', 'sensor',
 // Only the tray uses them; a part's family stays what it is (saved robots never see a tab).
 export const TABS = ['brain', 'power', 'chassis', 'mover', 'arm', 'tool', 'sensor', 'look'];
 export const POWER = ['none', 'motor', 'servo', 'claw', 'tool', 'light', 'sensor', 'source'];
-export const JOINTS = ['motor', 'free', 'servo', 'finger', 'spin', 'bend', 'hang'];
+export const JOINTS = ['motor', 'free', 'servo', 'finger', 'spin', 'bend', 'hang', 'fling'];
 
 /** True for a wheel's moving piece: a round tyre on an axle, driven by a motor or turning freely. @param {Link} link */
 export const isWheel = link => link.joint === 'motor' || link.joint === 'free';
@@ -141,6 +145,7 @@ export function partProblems(def) {
     ...shapeProblems('part', def.collider),
     def.hitZone && !(isVec(def.hitZone.pos) && def.hitZone.r > 0 && (!def.hitZone.link || links[def.hitZone.link])) && 'hitZone needs { pos: [x, y, z], r } and, if it names one, a link that exists',
     def.mows && !(def.mows.r > 0 && links[def.mows.link]?.joint === 'spin') && 'mows needs { link: a spin link of this part, r }',
+    def.throws && !(links[def.throws.link]?.joint === 'fling' && isVec(def.throws.seat)) && 'throws needs { link: a fling link of this part, seat: [x, y, z] }',
     def.fork && !(links[def.fork.link] && isVec(def.fork.seat) && isWay(def.fork.ahead)) && 'fork needs { link: a link of this part, seat: [x, y, z], ahead: a unit [x, y, z] }',
     ...(def.keepClear ? shapeProblems('keepClear', def.keepClear) : []),
     ...['jet', 'blower'].map(k => def[k] && !(isVec(def[k].pos) && isWay(def[k].dir)) && `${k} needs { pos: [x, y, z], dir: a unit [x, y, z] }`),
