@@ -133,7 +133,9 @@
                                                      where its blocks lead, is short – one that stops a
                                                      square from it is `near` (Hannes: "Næstum!")
    A short try (`short`) can't be the step's: a step with a `back`
-   sends him back for another (src/learn/engine.js).
+   sends him back for another (src/learn/engine.js). A lab check with
+   `loop` tells a try that was right but for its missing Aftur
+   (`loopless`): Hannes says "Flott! Nú með Aftur!", not "Næstum!".
    A check hears two things: edit({ why, before, after, facts }) – the
    robot on the workbench was changed ('change'), undone ('undo') or
    put there ('show'); facts = its facts (src/workshop/facts.js) – and
@@ -987,24 +989,37 @@ Object.assign(CHECKS, {
 /** True when the blocks of a lab run had an Aftur. @param {LabLook} look */
 const looped = look => look.ran.some(b => b.b === 'repeat');
 
+const LOOP = 'loop';                     // a lab try's miss (runEnds): it hit the mark, but without the Aftur asked for
+
+/**
+ * A lab try's miss when the step asks for an Aftur (`loop`): `off` (it missed the mark itself) – else, without an
+ * Aftur, LOOP; else none.
+ * @param {boolean} off
+ * @param {boolean} loop
+ * @param {LabLook} look
+ */
+const missOr = (off, loop, look) => (off ? true : loop && !looped(look) ? LOOP : false);
+
 /** True when a lab run stopped on the square its blocks lead to (nothing stopped it short). @param {LabLook} look */
 const planned = look => look.square.c === look.plan.c && look.square.r === look.plan.r;
 
 /**
  * A lab check: done on the step a run of his row ends by itself (look.ended); result = what judge(look) measured;
  * miss(look, result, from, start) – the try missed the step's mark (from: the way the robot faced as the run began, in
- * quarter turns: look.facing; start: the square it stood on then).
+ * quarter turns: look.facing; start: the square it stood on then): true, or LOOP when it hit the mark but without the
+ * Aftur the step asks for (short, and `loopless`).
  * @param {(look: LabLook) => string | number} judge
- * @param {(look: LabLook, result: string | number, from: number, start: { c: number, r: number }) => boolean} [miss]
+ * @param {(look: LabLook, result: string | number, from: number, start: { c: number, r: number }) => boolean | typeof LOOP} [miss]
  */
 function runEnds(judge, miss = () => false) {
-  let done = false, short = false, from = -1, result = /** @type {string | number} */ (0);
+  let done = false, short = false, loopless = false, from = -1, result = /** @type {string | number} */ (0);
   const start = { c: 0, r: 0 };
   return {
     ...quiet(),
     get done() { return done; },
     get result() { return result; },
     get short() { return short; },
+    get loopless() { return loopless; },
     /** Note the way it faces as a run begins; done when a run ends: measure it, and whether it missed. @param {LabLook} look */
     see(look) {
       if (done) return;
@@ -1012,7 +1027,9 @@ function runEnds(judge, miss = () => false) {
       if (from < 0) { from = look.facing; start.c = look.square.c; start.r = look.square.r; }
       if (!look.ended) return;
       result = judge(look);
-      short = miss(look, result, from, start);
+      const missed = miss(look, result, from, start);
+      short = !!missed;
+      loopless = missed === LOOP;
       done = true;
     },
   };
@@ -1029,7 +1046,7 @@ Object.assign(CHECKS, {
    * A run ended: the strip number it stopped on (−1 off the strip); on – short unless it is that number, where its blocks
    * lead; loop – short without an Aftur.
    */
-  landed: ({ on = -1, loop = false }) => runEnds(look => look.number, (look, n) => (on >= 0 && (n !== on || !planned(look))) || (loop && !looped(look))),
+  landed: ({ on = -1, loop = false }) => runEnds(look => look.number, (look, n) => missOr(on >= 0 && (n !== on || !planned(look)), loop, look)),
 
   /** A run ended: how many blocks it ran; short unless its blocks were `moves` (palette keys, in order). */
   danced: ({ moves }) => runEnds(look => look.ran.length, look => look.ran.map(kindOf).join() !== moves.join()),
@@ -1046,7 +1063,7 @@ Object.assign(CHECKS, {
    */
   home: ({ loop = false }) => runEnds(
     look => unroll(look.ran).filter(b => b.b === 'turn').reduce((n, b) => n + (b.dir === 'left' ? 1 : -1), 0),
-    (look, _, from, start) => look.facing !== from || look.square.c !== start.c || look.square.r !== start.r || (loop && !looped(look)),
+    (look, _, from, start) => missOr(look.facing !== from || look.square.c !== start.c || look.square.r !== start.r, loop, look),
   ),
 
   /**
@@ -1055,7 +1072,7 @@ Object.assign(CHECKS, {
    */
   drew: ({ sides, loop = false }) => runEnds(
     look => outline(look.ran).size,
-    look => rectangleOf(outline(look.ran))?.join() !== sides.join() || !planned(look) || (loop && !looped(look)),
+    look => missOr(rectangleOf(outline(look.ran))?.join() !== sides.join() || !planned(look), loop, look),
   ),
 
   /**

@@ -19,7 +19,7 @@
      19 Tveir, þrír, fjórir a car on two wheels falls on its nose and
                             scrapes along; a Kúluhjól under its nose
                             makes three feet: it drives level
-     20 Þungt neðst         the tower car tips; he takes the Lóð off its
+     20 Uppi eða niðri?     the tower car tips; he takes the Lóð off its
                             head and puts them low on its front: on the
                             table again it hangs on much longer (two
                             tries; which stands longer?)

@@ -33,11 +33,14 @@
      29 Rétthyrningurinn  Hannes's rectangle, Aftur 2 of [⬆2 ↻ ⬆1 ↻]
                        – how many squares round? (6); then he makes it
                        3 long (band 2: 3 long and 2 wide)
-     –  Stóri ferning- (Lokaverk) from an empty row, a square 2 squares
-        urinn          a side with an Aftur: 4 × 2 = 8 squares round
-                       (band 2: 3 a side, 12). Then the chapter card
+     –  Stóri ferning- (Lokaverk) a square 2 squares a side (the guess
+        urinn          says so: how many squares round?) from Hannes's
+                       Aftur 4 of ⬆1 – he adds the turn and makes the
+                       side 2: 4 × 2 = 8 squares round (band 2: from an
+                       empty row, 3 a side, 12). Then the chapter card
    A try that misses says "Næstum!" and the same step opens again
-   (after two, its hint) – never a fail.
+   (after two, its hint) – never a fail; a right shape without an Aftur
+   says "Flott! Nú með Aftur!" instead.
    Left out: 27 Hoppdansinn (the lab has no beep block, and the strip's
    numbers don't light up yet), 28 Talnareiturinn (needs the 1–100
    numbers on the lab's floor), 30 Keilnaröðin (the arm block's "down"
@@ -73,15 +76,15 @@ const ranges = choose => Object.fromEntries(choose.map(c => [c, SQUARES[c]]));
 
 /**
  * A step where he draws a rectangle of `sides` ([long, short]) with an Aftur, his row changed with blocks `blocks`:
- * tried as often as it takes (a try that draws something else says "Næstum!" and the step opens again; after two, its
- * hint).
+ * tried as often as it takes (a try that draws something else says "Næstum!" – the right shape without an Aftur "Flott!
+ * Nú með Aftur!" – and the step opens again; after two, its hint).
  * @param {string} say
  * @param {number[]} sides
  * @param {string[]} blocks
  * @param {Partial<LessonStep>} more
  * @returns {LessonStep}
  */
-const shape = (say, sides, blocks, more) => ({ say, place: 'lab', icon: 'repeat', allow: make(blocks), done: { check: 'drew', sides, loop: true }, back: say, missed: 'nearly', ...more });
+const shape = (say, sides, blocks, more) => ({ say, place: 'lab', icon: 'repeat', allow: make(blocks), done: { check: 'drew', sides, loop: true }, back: say, missed: 'nearly', loopless: 'loop', ...more });
 
 /** The tests' child: ▶ and watch. */
 const PLAY = [['run']];
@@ -125,14 +128,14 @@ export const ENDURTEKNING = [
     steps: [
       { say: 'hop', guess: true, place: 'lab', row: [loop(3, [F(2)])], allow: WATCH, point: RUN, icon: 'play', done: { check: 'landed' }, after: 'six' },
       { say: 'four', place: 'lab', row: [loop(2, [F(1)])], allow: make(['forward', 'repeat']), point: block(0), icon: 'repeat',
-        done: { check: 'landed', on: 4, loop: true }, back: 'four', missed: 'nearly', hint: { say: 'twice', point: block('0.0'), icon: 'up' } },
+        done: { check: 'landed', on: 4, loop: true }, back: 'four', missed: 'nearly', loopless: 'loop', hint: { say: 'twice', point: block('0.0'), icon: 'up' } },
     ],
     why: { anim: 'times' },
     // band 2: on 6 with Aftur 2 – how far each hop? (2 × 3)
     levels: { 2: { words: 'b2', steps: [
       { say: 'hop', guess: true, place: 'lab', row: [loop(3, [F(2)])], allow: WATCH, point: RUN, icon: 'play', done: { check: 'landed' }, after: 'six' },
       { say: 'four', place: 'lab', row: [loop(2, [F(1)])], allow: make(['forward', 'repeat']), point: block('0.0'), icon: 'up',
-        done: { check: 'landed', on: 6, loop: true }, back: 'four', missed: 'nearly', hint: { say: 'twice', point: block('0.0'), icon: 'up' } },
+        done: { check: 'landed', on: 6, loop: true }, back: 'four', missed: 'nearly', loopless: 'loop', hint: { say: 'twice', point: block('0.0'), icon: 'up' } },
     ], solve: [...PLAY, ['number', [0, 0], 3], ['run']] } },
     solve: [...PLAY, ['number', [0, 0], 2], ['run']],
   },
@@ -156,14 +159,15 @@ export const ENDURTEKNING = [
   {
     id: 'c4-final', chapter: 'endurtekning', tracks: ['C', 'M'], kind: 'program', band: 1, areas: ['count'], minutes: 8, idea: 'loop', icon: 'repeat',
     stage: { robot: 'example:drawer', lab: {} },
-    // a square 2 squares a side: how many squares round?
+    // a square 2 squares a side: how many squares round? (the question says the side)
     predict: { choose: ['n4', 'n6', 'n8'], answer: 'n8', pictures: 'square', result: 'answer' },
-    steps: [shape('make', [2, 2], ['forward', 'left', 'right', 'repeat'], { guess: true, row: [], point: box('repeat'), hint: { say: 'recipe', point: box('repeat'), icon: 'repeat' } })],
+    // Hannes lays the Aftur 4 of ⬆1 (a line 4 long): he adds the turn and makes each side 2
+    steps: [shape('make', [2, 2], ['forward', 'left', 'right', 'repeat'], { guess: true, row: [loop(4, [F(1)])], point: block(0), hint: { say: 'recipe', point: block('0.0'), icon: 'up' } })],
     why: { anim: 'loop' },
     // band 2: 3 squares a side (12 round)
     levels: { 2: { words: 'b2', predict: { choose: ['n8', 'n10', 'n12'], answer: 'n12', pictures: 'square', result: 'answer' },
       steps: [shape('make', [3, 3], ['forward', 'left', 'right', 'repeat'], { guess: true, row: [], point: box('repeat'), hint: { say: 'recipe', point: box('repeat'), icon: 'repeat' } })],
       solve: [['tap', 'repeat'], ['put', 'forward', [0, 0]], ['put', 'right', [0, 1]], ['number', [0, 0], 3], ['times', 0, 4], ['run']] } },
-    solve: [['tap', 'repeat'], ['put', 'forward', [0, 0]], ['put', 'right', [0, 1]], ['number', [0, 0], 2], ['times', 0, 4], ['run']],
+    solve: [['put', 'right', [0, 1]], ['number', [0, 0], 2], ['run']],
   },
 ];

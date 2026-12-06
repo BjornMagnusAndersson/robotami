@@ -17,7 +17,7 @@ import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src
 import { EXAMPLES, lessonRobot, toolSpot, canLift, flagSpot } from '../../src/learn/stage.js';
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
 import { allow, createAllow, fits, ALL, BUTTONS } from '../../src/learn/allow.js';
-import { guessedRight, canGuess } from '../../src/learn/engine.js';
+import { guessedRight, canGuess, createLesson } from '../../src/learn/engine.js';
 import { createTape, createStopwatch, shownSeconds, paceLine, frontOf } from '../../src/sim/measure.js';
 import { createTiltMeter, notchOf, tableSpot, addTable, notchShown, TILT, TOP, HELD } from '../../src/sim/tilt.js';
 import { addDropTower, dropShapes, DROP } from '../../src/sim/drop.js';
@@ -74,7 +74,9 @@ test('every lesson record is sound: its steps (place, gate, check, line), guess,
 test('every line Hannes says in a lesson is at most 7 words, and the why card is 2 short lines', () => {
   for (const [l, band] of BANDS) {
     const s = setUp(l, { band });
-    const keys = [s.lesson.key('hook'), s.lesson.key('done'), ...s.lesson.record.steps.flatMap(st => [st.say, st.after, st.spoilt?.say ?? st.spoilt, ...[st.hint ?? []].flat().map(h => h.say)].filter(Boolean).map(n => s.lesson.key(`steps.${n}`)))];
+    const results = Object.keys(T.lessons[l.id].results ?? {}).map(r => s.lesson.key(`results.${r}`));   // (what he hears instead of 'done')
+    const keys = [s.lesson.key('hook'), s.lesson.key('done'), ...results,
+      ...s.lesson.record.steps.flatMap(st => [st.say, st.after, st.spoilt?.say ?? st.spoilt, st.missed, st.close, st.loopless, st.slow?.say, ...[st.hint ?? []].flat().map(h => h.say)].filter(Boolean).map(n => s.lesson.key(`steps.${n}`)))];
     for (const key of keys) {
       assert.notEqual(lineOf(key), key, `${l.id} band ${band}: ${key} exists`);
       assert.ok(words(lineOf(key)) <= 7, `${l.id}: "${lineOf(key)}" is ${words(lineOf(key))} words`);
@@ -388,6 +390,19 @@ test('S5: the long arm tips the robot over (the surprise), and only then does th
   assert.deepEqual([b2.done.guess, b2.done.result, b2.lesson.guessed], ['n1', 3, false], 'his count is kept with what happened: three batteries');
 });
 
+test('S6: his robot – first his own build (the chapter\'s parts anywhere, nothing taken off), then wave and push the crate; Prófa at once works too', async () => {
+  const s = setUp(L('s6-mine'));
+  assert.ok(s.lesson.step.place === 'build' && s.lesson.step.say === 'build', 'it opens in the workshop: his robot to make ready');
+  await play(s, [['add', 'light', 2, 'top'], ['remove', 5], ['add', 'claw', 2, 'top'], ['mirror', 4]]);
+  assert.deepEqual(s.refused, ['add', 'remove'], 'the chapter\'s parts go on anywhere and mirror; nothing comes off (the arm he waves with stays)');
+  assert.ok(s.bench.robot.parts.some(p => p.part === 'claw' && p.on?.[0] === 2), 'a claw on its head: weird is allowed');
+  await play(s, [['hall'], ...L('s6-mine').solve.slice(2)]);
+  s.hall?.leave();
+  assert.ok(s.done, 'his own robot waves and pushes the crate onto the line');
+  const quick = await played('s6-mine', [['hall'], ...L('s6-mine').solve.slice(2)]);
+  assert.ok(quick.done, 'no change at all: Prófa straight away, and the robot he built does it');
+});
+
 test('Námsferill: a finished lesson makes its idea met and solved, with a sentence that claims no more', async () => {
   const store = new Map(), at = new Date('2027-02-03T15:00:00');
   const diary = createDiary({ storage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }, key: 'd', now: () => at, later: fn => fn() });
@@ -540,6 +555,9 @@ function clockTry(make, { t = 0, seconds = null, guess = 'n2', band = 1 } = {}) 
   return s;
 }
 
+/** The stopwatch's second try: start again, then drive over the same line (the lesson is done; its result is the first try's). */
+const ONE_MORE = [['reset'], ['drive', 1, 0, 6]];
+
 test('chapter 0, the stopwatch: the line lies where his robot needs 1, 2 or 3 seconds, picked anew each try; it times the drive to it', async () => {
   // try after try: a line his starter reaches at full speed in the line's own whole seconds – not always the same
   const answers = new Set();
@@ -549,6 +567,9 @@ test('chapter 0, the stopwatch: the line lies where his robot needs 1, 2 or 3 se
     const start = frontNow(clock), line = clock.hall.course;
     assert.ok(line.seconds && Math.abs(start.x - LAYOUT.finish.start.pos[0]) < 0.5, `try ${t}: a paced line, the robot on the course`);
     await play(clock, [['drive', 1, 0, 4]]);
+    assert.ok(!clock.done && clock.lesson.step.say === 'again', `try ${t}: timed – then start again, for a second try`);
+    await play(clock, ONE_MORE);
+    assert.deepEqual(clock.steps, ['drive', 'again', 'drive2'], 'the guess, a timed drive, start again, the same line again');
     assert.equal(clock.done?.result, line.seconds, `try ${t}: a line laid for ${line.seconds} s takes ${line.seconds} s`);
     assert.ok(clock.hall.look.look.fz <= line.z + 0.3, 'stopped as its front reached the line');
     assert.equal(clock.lesson.guessed, line.seconds === 2, 'his guess (2 seconds) matched only a 2-second line');
@@ -563,13 +584,13 @@ test('chapter 0, the stopwatch: the line lies where his robot needs 1, 2 or 3 se
 
   // the 2-second line: he stops short of it for 2 seconds, then drives on – the clock kept running
   const pause = clockTry(starterRobot, { seconds: 2 });
-  await play(pause, [['drive', 1, 0, 0.5], ['drive', 0, 0, 2], ['drive', 1, 0, 3]]);
+  await play(pause, [['drive', 1, 0, 0.5], ['drive', 0, 0, 2], ['drive', 1, 0, 3], ...ONE_MORE]);
   assert.ok(pause.done.result >= 4, `the pause is counted (${pause.done.result} s)`);
   pause.hall.leave();
 
   // he stands short of it longer (3 s and more): the clock waits again and times the next go from where it stood
   const wait = clockTry(starterRobot, { seconds: 2 });
-  await play(wait, [['drive', 1, 0, 0.5], ['drive', 0, 0, 4], ['drive', 1, 0, 3]]);
+  await play(wait, [['drive', 1, 0, 0.5], ['drive', 0, 0, 4], ['drive', 1, 0, 3], ...ONE_MORE]);
   assert.ok(wait.done.result <= 2, `timed from the second go, not from the first (${wait.done.result} s)`);
   wait.hall.leave();
 
@@ -579,9 +600,32 @@ test('chapter 0, the stopwatch: the line lies where his robot needs 1, 2 or 3 se
   const home = frontNow(again);
   await play(again, [['drive', 1, 0, 0.8], ['reset'], ['drive', 0, 0, 1]]);
   assert.ok(Math.hypot(frontNow(again).x - home.x, frontNow(again).z - home.z) < 0.5, 'back at the course start');
-  await play(again, [['drive', 1, 0, 3]]);
+  await play(again, [['drive', 1, 0, 3], ...ONE_MORE]);
   assert.equal(again.done.result, 2, 'the line stays where it was for the try');
   again.hall.leave();
+
+  // the second try: start again in the middle of it goes back to its own start, not to the first try
+  const second = clockTry(starterRobot, { seconds: 2 });
+  await play(second, [['drive', 1, 0, 3], ['reset'], ['drive', 1, 0, 0.5], ['reset'], ['drive', 0, 0, 0.5]]);
+  assert.ok(!second.done && second.lesson.step.say === 'drive2', 'a restart during the second try: the second try again');
+  await play(second, [['drive', 1, 0, 3]]);
+  assert.ok(second.done?.result === 2 && second.lesson.guessed, 'the same line, the same 2 seconds – his guess, kept from the first try');
+  second.hall.leave();
+
+  // a 3-second line is driven on the snail: Hannes says so before the guess card, so the guess is made knowing it
+  const told = [];
+  const snailTry = createLesson({ lesson: L('c0-clock'), band: 1, say: (_, key) => told.push(key) });
+  snailTry.begin();
+  snailTry.course({ slow: true });
+  assert.ok(snailTry.phase === 'guess' && told.at(-1) === 'lessons.c0-clock.steps.driveSlow', `the snail is told while the guess waits (${told})`);
+  snailTry.choose('n3');
+  snailTry.tellStep();
+  assert.equal(told.at(-1), 'lessons.c0-clock.steps.driveSlow', 'and its step line says it again');
+  const hareTold = [];
+  const hareTry = createLesson({ lesson: L('c0-clock'), band: 1, say: (_, key) => hareTold.push(key) });
+  hareTry.begin();
+  hareTry.course({ slow: false });
+  assert.deepEqual(hareTold, ['lessons.c0-clock.hook'], 'a line on the hare: nothing to tell before the guess');
 
   assert.deepEqual(atBand(L('c0-clock'), 1).stage.tools, { clock: 'ring' }, 'band 1: a circle that fills');
   assert.deepEqual(atBand(L('c0-clock'), 2).stage.tools, { clock: 'seconds' }, 'band 2: whole seconds');
@@ -602,7 +646,9 @@ test('the paced line fits every build: 1 and 2 s on the hare (the snail when it 
     for (const seconds of [1, 2, 3]) {
       const s = clockTry(make, { seconds });
       await play(s, [['drive', 0, 0, 1], ['drive', 1, 0, 6]]);         // (the robot has stood a while: his guess comes first)
-      const line = s.hall.course, snail = s.hall.snailTry, said = s.lesson.line.say;
+      const line = s.hall.course, snail = s.hall.snailTry;
+      if (line.seconds) await play(s, ONE_MORE);
+      const said = s.lesson.line.say;                                  // (the second try's line, on the same course)
       s.hall.leave();
       if (!line.seconds) { row.push(`${seconds} s: -`.padEnd(24)); continue; }   // (no line his robot needs that long for)
       got.push(seconds);
@@ -611,7 +657,7 @@ test('the paced line fits every build: 1 and 2 s on the hare (the snail when it 
       assert.equal(s.done?.result, seconds, `${name}: a ${seconds}-second line (${ahead.toFixed(1)} units)`);
       assert.ok(line.z >= LAYOUT.finish.far, `${name}: the ${seconds}-second line is in the hall`);
       assert.equal(snail, line.slow, `${name}: the try is driven on the snail exactly when its line was laid for it`);
-      assert.equal(said, snail ? 'driveSlow' : 'drive', `${name}: Hannes's line says why on the snail`);
+      assert.equal(said, snail ? 'driveSlow' : 'drive2', `${name}: Hannes's line says why on the snail`);
       if (seconds === 3) assert.ok(snail, `${name}: a 3-second try is driven on the snail`);
     }
     table.push(row.join(' '));
@@ -739,10 +785,11 @@ const aimed = (turn, hold, rest = 4) => [...(turn ? [['drive', 0, Math.sign(turn
 test('chapter 1, Keiluhöllin, comes after chapter 0 on the course map: its stations go on from 4, every lesson in it', () => {
   assert.deepEqual(CHAPTERS.map(c => c.id).slice(0, 3), ['smidjan', 'stofan', 'keiluhollin'], 'the bowling alley is the station after the lab');
   const bowling = CHAPTERS[2];
-  assert.deepEqual(bowling.lessons.map(l => l.id), ['c1-crash', 'c1-rolls', 'c1-domino', 'c1-bowler', 'c1-fast', 'c1-heavy']);
+  assert.deepEqual(bowling.lessons.map(l => l.id), ['c1-crash', 'c1-rolls', 'c1-domino', 'c1-bowler', 'c1-heavy', 'c1-fast'], 'heavy or light before fast or slow: fast or slow pushes the heavy ball, so heavy or light comes first');
   assert.ok(bowling.first === CHAPTERS[1].first + CHAPTERS[1].lessons.length, 'its first station is number 4, after the lab\'s 1–3');
   assert.ok(bowling.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'keiluhollin'));
-  assert.equal(nextLesson('c0-book'), null, 'a chapter\'s last lesson leads to no other chapter\'s');
+  assert.equal(nextLesson('c0-clock'), null, 'a chapter\'s last lesson leads to no other chapter\'s');
+  assert.deepEqual(CHAPTERS[1].lessons.map(l => l.id), ['c0-book', 'c0-tape', 'c0-clock'], 'the notebook first: every guess after it goes into the book – and the pins are not driven into twice in a row (c1-crash)');
   assert.equal(nextLesson('c1-crash').id, 'c1-rolls');
   assert.ok(T.lessons.chapters.keiluhollin.name === 'Keiluhöllin');
   // its lessons say where the robot starts, and lessonProblems knows the hall's starts
@@ -848,6 +895,12 @@ test('chapter 1, fast or slow: the same short push of the bowling ball on the sn
     results.push(run.done.result);
   }
   assert.ok(results.filter(r => r === 'fast').length >= 4, `the hare knocked more nearly every time (${results}); guessing "slow" is a surprise, never wrong`);
+  // a hand isn't a fair pusher: a hare push much shorter than the snail's – Hannes says what happened, never "faster knocks more"
+  for (const [hold, result] of [[0.2, 'slow'], [0.4, 'same']]) {
+    const run = await played('c1-fast', [['pace', 'slow'], ...aimed(0, 0.75, 10), ['reset'], ['pace', 'fast'], ...aimed(0, hold, 10)], { guess: 'fast' });
+    assert.ok(run.done?.result === result && run.said.at(-1) === `lessons.c1-fast.results.${result}` && !run.said.includes('lessons.c1-fast.done'),
+      `a hare push of ${hold} s after a snail push of 0.75 s (${run.lesson.tally}): "${lineOf(`lessons.c1-fast.results.${result}`)}"`);
+  }
   // he taps the hare first (not what Hannes asked): the step waits; the snail then goes on. While he pushes, the switch sleeps
   const wrong = setUp(L('c1-fast'), { guess: 'fast' });
   await play(wrong, [['pace', 'fast'], ['drive', 0, 0, 0.5]]);
@@ -865,9 +918,11 @@ test('chapter 1, fast or slow: the same short push of the bowling ball on the sn
   assert.ok(wrong.done && wrong.lesson.tally.length === 2, `after the extra try it is done (${wrong.lesson.tally})`);
 });
 
-test('chapter 1, heavy or light (the Lokaverk): the beach ball, then Hannes\'s heavy ball – the heavy one mostly knocks more, and it is his prize', async () => {
+test('chapter 1, heavy or light: Hannes\'s one-block program pushes the beach ball, then his heavy ball, exactly the same – the heavy one knocks more, and it is his prize', async () => {
   const s = setUp(L('c1-heavy'), { guess: 'bowling' });
-  await play(s, aimed(0.05, 0.75, 10));
+  await play(s, [['drive', 1, 0, 1], ['program']]);
+  assert.deepEqual(s.refused, [], 'he may hold the drive buttons, but they sleep: the program pushes');
+  assert.equal(s.lesson.step.say, 'swap', 'the first push is done');
   const ballAt = s.hall.staged.map(t => LAYOUT.toys[t.i].kind);
   assert.deepEqual(ballAt, ['ball'], 'first the beach ball in front of the robot');
   await play(s, [['reset'], ['drive', 0, 0, 0.1]]);
@@ -875,20 +930,17 @@ test('chapter 1, heavy or light (the Lokaverk): the beach ball, then Hannes\'s h
   const beach = s.hall.toys.list[i].body.translation();
   assert.deepEqual(heavy, ['heavyBall'], 'after "start again" Hannes\'s heavy ball is set out in its place');
   assert.ok(Math.hypot(beach.x - LAYOUT.toys[i].pos[0], beach.z - LAYOUT.toys[i].pos[2]) < 0.1, 'and the beach ball is back on its spot by the goal');
-  await play(s, aimed(0.05, 0.75, 10));
+  await play(s, [['program'], ['drive', 0, 0, 6]]);
   s.hall?.leave();
   assert.deepEqual(s.steps, ['light', 'swap', 'heavy']);
-  assert.ok(s.done && s.done.result === 'bowling' && s.lesson.guessed, `the heavy ball knocked more (${s.lesson.tally})`);
+  assert.ok(s.done && s.done.result === 'bowling' && s.lesson.guessed && s.lesson.tally[1] >= s.lesson.tally[0] + 2, `the heavy ball knocked clearly more (${s.lesson.tally})`);
+  assert.equal(s.said.at(-1), 'lessons.c1-heavy.done', 'the ball is his');
   assert.equal(L('c1-heavy').prize, 'heavyBall', 'the heavy ball is his once it is done (the hall sets it out: course.won)');
-  assert.equal(CHAPTERS[2].lessons.at(-1).id, 'c1-heavy', 'it is the chapter\'s last lesson, the Lokaverk');
-  // a child's uneven pushes, the same for both balls
-  const results = [];
-  for (const [turn, hold] of [[0, 0.6], [0.05, 0.75], [-0.08, 0.7], [0.1, 0.85], [-0.05, 0.9]]) {
-    const run = await played('c1-heavy', [...aimed(turn, hold, 10), ['reset'], ...aimed(turn, hold, 10)], { guess: 'beach' });
-    assert.ok(run.done && run.lesson.tally.length === 2, `turned ${turn} s, pushed ${hold} s: done (${run.lesson.tally})`);
-    results.push(run.done.result);
+  // a child taps ▶ at once, or waits a while first: the same push, the same answer
+  for (const wait of [0.5, 3]) {
+    const run = await played('c1-heavy', [['drive', 0, 0, wait], ['program'], ['drive', 0, 0, 6], ['reset'], ['drive', 0, 0, wait], ['program'], ['drive', 0, 0, 6]], { guess: 'beach' });
+    assert.ok(run.done?.result === 'bowling' && !run.lesson.guessed, `▶ after ${wait} s: the heavy ball knocked more (${run.lesson.tally}) – he guessed the beach ball: a surprise`);
   }
-  assert.ok(results.filter(r => r === 'bowling').length >= 4, `the heavy ball knocked more nearly every time (${results})`);
   assert.ok(lessonProblems({ ...L('c1-heavy'), prize: 'crate' }, T.lessons).some(p => p.includes('no prize toy')), 'a prize must be a prize toy of the hall');
 });
 
@@ -1549,22 +1601,29 @@ test('chapter 2, Talnalínan: 3 and 2 land on 5 whatever he guessed; 3 and 4 dri
   assert.ok(three.done && three.lab.look.number === 6, '3, 2 and 1 more: 6 too');
 });
 
-test('chapter 2, Beygjan: no turn pushes the crate, a left turn goes away from the star, the right one reaches it; a whole turn: three isn\'t, there and back isn\'t, four lefts are', async () => {
-  const s = setUp(L('c2-turn'), { guess: 'left' });
-  await play(s, [['tap', 'forward'], ['number', 1, 2], ['run']]);
-  assert.ok(s.lab.look.bumped && s.lesson.step.say === 'turn', 'no turn: straight on into the crate');
-  await play(s, [['put', 'left', 1], ['run']]);
-  assert.ok(s.lab.look.square.c === -2 && s.lesson.line.say === 'then', 'a left turn: away from the star, and after two misses the hint');
-  await play(s, [['bin', 1], ['put', 'right', 1], ['run']]);
-  assert.ok(s.lesson.step.say === 'spin' && s.lab.row.length === 0, 'to the right: on the star – the whole turn begins with an empty row');
+test('chapter 2, Beygjan: the robot faces him – a turn to the screen\'s right goes away from the star, its own left reaches it; a whole turn: three isn\'t, there and back isn\'t, four lefts are', async () => {
+  const s = setUp(L('c2-turn'), { guess: 'right' });
+  await play(s, [['run']]);
+  assert.ok(s.lab.look.square.c === 0 && s.lab.look.square.r === 4 && s.lesson.step.say === 'turn', 'Hannes\'s row: facing down the screen, it drives to the corner, short of the star');
+  await play(s, [['tap', 'forward'], ['number', 1, 3], ['run']]);
+  assert.ok(s.lab.look.square.r === 4 && s.lesson.line.say === 'then', 'no turn: the rim behind the grid stops it – two misses: the hint');
+  await play(s, [['bin', 1], ['tap', 'right'], ['tap', 'forward'], ['number', 2, 2], ['run']]);
+  assert.ok(s.lab.look.square.c === -2 && s.lesson.step.say === 'turn', 'a turn to its right – the screen\'s left: away from the star');
+  await play(s, [['bin', 1], ['put', 'left', 1], ['run']]);
+  assert.ok(s.lesson.step.say === 'spin' && s.lab.row.length === 0, 'its left – the screen\'s right: on the star; the whole turn begins with an empty row');
   await play(s, [['tap', 'forward'], ['tap', 'left'], ['tap', 'left'], ['tap', 'left'], ['run']]);
   assert.deepEqual(s.refused, ['tap'], 'only the turns in the box');
-  assert.ok(s.lesson.step.say === 'spin' && s.said.includes('lessons.c2-turn.steps.round') && s.lab.look.facing === 3, 'three quarters: not round');
+  assert.ok(s.lesson.step.say === 'spin' && s.said.includes('lessons.c2-turn.steps.round') && s.lab.look.facing === 1, 'three quarters: not round');
   await play(s, [['tap', 'right'], ['run']]);
   assert.ok(!s.done, 'three lefts and a right: half a turn');
   await play(s, [['bin', 3], ['tap', 'left'], ['run']]);
-  assert.ok(s.done && s.lab.look.facing === 0, 'four lefts: a whole turn, facing as it began');
-  assert.deepEqual(s.done, { visits: 1, guess: 'left', result: 'right' });
+  assert.ok(s.done && s.lab.look.facing === 2, 'four lefts: a whole turn, facing as it began (towards him)');
+  assert.deepEqual(s.done, { visits: 1, guess: 'right', result: 'left' });
+  assert.ok(!s.lesson.guessed, 'the screen\'s right: a surprise, never wrong');
+  for (const band of [1, 2]) {
+    const right = await played('c2-turn', atBand(L('c2-turn'), band).solve, { band, guess: 'left' });
+    assert.ok(right.done && right.lesson.guessed, `band ${band}: his left turns reach the star round its corners`);
+  }
 });
 
 test('chapter 2, Danspartý: a wrong next move is told and tried again; the dance goes onto his shelf – a full shelf: its bin – and only when done', async () => {
@@ -2143,12 +2202,15 @@ test('chapter 10, Danssmiðjan: Hannes\'s two half turns end facing the front; h
   assert.ok(s.lesson.step.say === 'make' && s.lab.look.facing === 0, 'two half turns: facing as at the start');
   await play(s, [['tap', 'repeat'], ['put', 'left', [0, 0]], ['run']]);
   assert.ok(!s.done && s.lab.look.facing === 2 && s.said.includes('lessons.c10-dance.steps.away'), 'Aftur 2 with one left: half way round – try again');
-  await play(s, [['clear'], ['tap', 'right'], ['tap', 'right'], ['tap', 'right'], ['tap', 'right'], ['run']]);
-  assert.ok(!s.done, 'four rights in a row: home, but no Aftur');
+  await play(s, [['clear'], ['tap', 'forward'], ['tap', 'right'], ['tap', 'right'], ['tap', 'right'], ['tap', 'right'], ['run']]);
+  assert.deepEqual(s.refused, ['tap'], 'no ⬆ in the box: a dance never wanders off its square');
+  assert.ok(!s.done && s.said.at(-2) === 'lessons.steps.loop', 'four rights in a row: home, but no Aftur – "Flott! Nú með Aftur!"');
   await play(s, [['clear'], ['tap', 'repeat'], ['put', 'left', [0, 0]], ['put', 'left', [0, 1]], ['tap', 'say'], ['run']]);
   assert.ok(s.done, 'Aftur 2 with two lefts, and a cheer: home');
   assert.deepEqual(s.game.state.lab.shelf.map(c => c.blocks.map(b => b.b)), [['repeat', 'say']], 'his dance is on his shelf');
   assert.equal(s.lesson.result, 'front');
+  assert.deepEqual([1, 2].map(band => lineOf(createLesson({ lesson: L('c10-dance'), band, say: () => {} }).key('why.0'))), ['Tveir hálfhringir eru heill hringur.', 'Fjórir fjórðungar eru heill hringur.'],
+    'the why card explains the dance he watched: two halves (band 1), four quarters (band 2)');
   s.lab.leave();
 });
 
@@ -2403,8 +2465,10 @@ test('chapter 6, Veggurinn (Lokaverk): he puts the Kastari on the starter\'s hea
 test('chapter 5, Kraninn, comes after Endurtekning on the course map: five lessons at band 1, its Lokaverk last, then its card; the Lyftigaffall is his once it begins', () => {
   const crane = CHAPTERS.find(c => c.id === 'kraninn'), base = CHAPTERS.find(c => c.id === 'endurtekning');
   assert.equal(CHAPTERS.indexOf(crane), CHAPTERS.indexOf(base) + 1, 'after chapter 4');
-  assert.deepEqual(crane.lessons.map(l => l.id), ['c5-arm', 'c5-weight', 'c5-tools', 'c5-stack', 'c5-final'], 'Kranaverkið is the Lokaverk');
-  assert.equal(station('c5-arm'), String(base.first + base.lessons.length));
+  assert.deepEqual(crane.lessons.map(l => l.id), ['c5-tools', 'c5-arm', 'c5-weight', 'c5-stack', 'c5-final'], 'the right tool first (the Gripur is new when it is asked about), Kranaverkið is the Lokaverk');
+  assert.equal(station('c5-tools'), String(base.first + base.lessons.length));
+  assert.ok(!T.lessons['c5-weight'].why.some(line => T.lessons['s5-tip'].why.includes(line)), 'the counterweight card says its own thing, not the one in S5');
+  assert.ok(L('c5-weight').why.anim === 'counter' && L('s5-tip').why.anim === 'seesaw', 'and draws its own picture: a crane with its back weight');
   assert.equal(rewardAfter('c5-final'), crane, 'its card follows its Lokaverk');
   assert.ok(crane.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'kraninn' && l.band === 1));
   assert.ok(T.lessons.chapters.kraninn.name === 'Kraninn' && typeof T.lessons.chapters.kraninn.card === 'string');
@@ -2458,13 +2522,18 @@ test('chapter 5, the crane checks on their own: a held load up or a fall; a try 
   assert.ok(!out.done, 'beside the ring is not in it');
 });
 
-test('chapter 5, Stuttur eða langur?: the crane lifts the crate high on its short arm, leaning a little; Hannes puts the long arm on – the same lift tips it over. Uneven hands too, and the arrows sleep', async () => {
+test('chapter 5, Stuttur eða langur?: the crane lifts the crate high on its short arm, leaning a little; he drags the long arm onto the short one himself – the same lift tips it over. Uneven hands too, and the arrows sleep', async () => {
   const s = setUp(L('c5-arm'), { guess: 'shortArm' });
   await play(s, [['drive', 1, 0, 1], ['hold', 'claw', 1, 0.7], ['hold', 'arm', -1, 2.2], ['drive', 0, 0, 0.5], ['hold', 'arm', -1, 1], ['hold', 'claw', -1, 0.6], ['hold', 'arm', 1, 1], ['drive', 0, 0, 0.4], ['hold', 'arm', 1, 2.5]]);
   assert.ok(s.said.includes('lessons.c5-arm.steps.held') && s.lesson.step.say === 'long', 'the short arm held it up');
-  assert.equal(s.bench.robot.parts.find(p => p.n === 5).part, 'arm-long', 'Hannes put the long arm on (one change)');
+  assert.equal(s.bench.robot.parts.find(p => p.n === 5).part, 'arm-short', 'the short arm is still on: the change is his');
+  await play(s, [['add', 'arm-long', 2, 'right'], ['swap', 6, 'arm-long'], ['hall'], ['swap', 5, 'arm-long']]);
+  assert.deepEqual(s.refused, ['add', 'swap', 'hall'], 'only onto the short arm – and not to the hall before');
+  const crane = s.bench.robot;
+  assert.ok(crane.parts.find(p => p.n === 5).part === 'arm-long' && crane.parts.find(p => p.n === 6)?.on[0] === 5 && s.lesson.step.say === 'test',
+    'the long arm took the short one\'s place, the Gripur still on its end – then Prófa');
   await play(s, [['add', 'ballast', 2, 'back'], ['hall'], ['hold', 'claw', 1, 1], ['hold', 'arm', -1, 3], ['hold', 'claw', -1, 1], ['hold', 'arm', 1, 0.6], ['drive', 0, 0, 1]]);
-  assert.deepEqual(s.refused, ['add'], 'the workshop only takes him to the hall');
+  assert.deepEqual(s.refused, ['add', 'swap', 'hall', 'add'], 'the workshop only takes him to the hall');
   assert.ok(!s.done && s.hall.look.look.up > 0.35, 'a little up: it leans out on its nose, not yet over');
   await play(s, [['hold', 'arm', 1, 3]]);
   assert.ok(s.done && s.said.includes('lessons.c5-arm.steps.tipped'), 'more up: over it goes');
@@ -2502,11 +2571,11 @@ test('chapter 5, Rétta verkfærið: the claw comes down on the crate and up emp
 test('chapter 5, Staflarinn: a child forks the crate by eye and sets it on the other – turned at the start, lined up roughly, lifted low or high; a crate set down beside it is a miss (picked up again; two: the snail hint); on a long arm it swings out past the other', async () => {
   for (const [turn, up, near] of [[0, 0.6, 0.35], [0.35, 0.6, 0.6], [-0.35, 0.45, 0.5], [0.3, 1, 0.6]]) {
     const s = await played('c5-stack', [...(turn ? [['drive', 0, Math.sign(turn), Math.abs(turn)]] : []), ['fork', 0, up], ['onto', 1, near]]);
-    assert.ok(s.done, `turned ${turn} s, lifted ${up} s, lined up within ${near}: stacked`);
+    assert.ok(s.done && s.steps.join() === 'down,scoop,stack', `turned ${turn} s, lifted ${up} s, lined up within ${near}: one move at a time – fork down, scoop, stack (${s.steps})`);
   }
   const miss = await played('c5-stack', [['fork', 0], ['to', -6, -4], ['fork', 0], ['to', -7, -8], ['pace', 'slow'], ['fork', 0], ['onto', 1]]);
   assert.deepEqual(miss.said.filter(k => /fell|slow/.test(k)), ['lessons.c5-stack.steps.fell', 'lessons.c5-stack.steps.fell', 'lessons.c5-stack.steps.slow'], 'two misses, then the snail hint');
-  assert.ok(miss.done && miss.done.visits === 1, 'picked up from the floor and stacked, without starting again');
+  assert.ok(miss.done && miss.done.visits === 1 && miss.steps.join() === 'down,scoop,stack,scoop,stack,scoop,stack', `a miss: under it and up again – picked up from the floor and stacked, without starting again (${miss.steps})`);
   const long = setUp(L('c5-stack'));
   const r = EXAMPLES.kraninn();
   r.parts[4].part = 'arm-long';
@@ -2708,15 +2777,18 @@ test('chapter 4, Rétthyrningurinn: Hannes\'s rectangle is 6 squares round; the 
   two.lab.leave();
 });
 
-test('chapter 4, Stóri ferningurinn (the Lokaverk): from an empty row – no turn draws a line, three times three sides (then the hint), eight blocks without an Aftur don\'t count; Aftur 4 of ⬆2 and a turn – either way round – is the big square; then the chapter card; band 2: 3 a side', async () => {
+test('chapter 4, Stóri ferningurinn (the Lokaverk): the guess says the side; Hannes\'s Aftur 4 of ⬆1 draws a line, a turn in it the small square ("Næstum!"), three times three sides (then the hint); eight blocks without an Aftur: "Flott! Nú með Aftur!"; Aftur 4 of ⬆2 and a turn – either way round – is the big square; then the chapter card; band 2: 3 a side, from an empty row', async () => {
+  assert.equal(lineOf('lessons.c4-final.ask'), 'Hliðin er tveir reitir. Hve margir hringinn?', 'the question says how long a side is');
   const s = setUp(L('c4-final'), { guess: 'n6' });
-  await play(s, [['tap', 'repeat'], ['put', 'forward', [0, 0]], ['number', [0, 0], 2], ['times', 0, 4], ['run']]);
-  assert.ok(!s.done && s.said.includes('lessons.steps.nearly'), 'Aftur 4 of ⬆2, no turn: a line to the rim – nearly');
-  await play(s, [['put', 'left', [0, 1]], ['times', 0, 3], ['run']]);
-  assert.ok(!s.done && s.lesson.line.say === 'recipe', 'three times: three sides – Hannes tells the recipe');
+  await play(s, [['run']]);
+  assert.ok(!s.done && s.said.at(-2) === 'lessons.steps.nearly' && outline(s.lab.ran).size === 4, 'Hannes\'s Aftur 4 of ⬆1: a line – nearly');
+  await play(s, [['put', 'right', [0, 1]], ['run']]);
+  assert.ok(!s.done && rectangleOf(outline(s.lab.ran))?.join() === '1,1' && s.lesson.line.say === 'recipe', 'a turn in it: the small square – after two misses Hannes tells the recipe');
   await play(s, [['clear'], ...Array(4).fill([['tap', 'forward'], ['tap', 'left']]).flat(), ['number', 0, 2], ['number', 2, 2], ['number', 4, 2], ['number', 6, 2], ['run']]);
-  assert.ok(!s.done && rectangleOf(outline(s.lab.ran))?.join() === '2,2', 'eight blocks draw the big square – but without an Aftur');
-  await play(s, [['clear'], ['tap', 'repeat'], ['put', 'forward', [0, 0]], ['put', 'left', [0, 1]], ['number', [0, 0], 2], ['times', 0, 4], ['run']]);
+  assert.ok(!s.done && rectangleOf(outline(s.lab.ran))?.join() === '2,2' && s.said.at(-2) === 'lessons.steps.loop', 'eight blocks draw the big square – "Flott! Nú með Aftur!", not "Næstum!"');
+  await play(s, [['clear'], ['tap', 'repeat'], ['put', 'forward', [0, 0]], ['put', 'left', [0, 1]], ['number', [0, 0], 2], ['times', 0, 4], ['times', 0, 3], ['run']]);
+  assert.ok(!s.done && s.said.at(-2) === 'lessons.steps.nearly', 'three times: three sides – nearly');
+  await play(s, [['times', 0, 4], ['run']]);
   assert.ok(s.done && s.done.result === 'n8' && !s.lesson.guessed, 'left turns: the big square on the other side – 8 round');
   assert.equal(rewardAfter('c4-final')?.id, 'endurtekning', 'the chapter card follows');
   s.lab.leave();

@@ -12,24 +12,32 @@
    where the tool comes down (the grab help does the fiddly part,
    D-077/D-083). Every number was played in Node physics with a
    child's uneven presses (tools/test/lessons.test.mjs, D-064):
+     36 Rétta verkfærið      (first: before he has lifted with the Gripur,
+                             so the guess is a guess) the claw comes down
+                             on a crate and comes up empty (the crate is
+                             wider than it opens); Hannes puts the Gripur
+                             on – it lifts it
      33 Stuttur eða langur?  the crane lifts a crate high on its short
-                             arm and leans a little; Hannes puts the
-                             long arm on – the same crate tips the robot
-                             over onto its nose
+                             arm and leans a little; he drags the long arm
+                             onto the short one himself (it takes its
+                             place, the Gripur stays on) – the same crate
+                             tips the robot over onto its nose
      34 Mótvægið             the long-armed crane tips with the crate;
                              he puts a Lóð on – at the front, under the
                              arm, it tips again (back to the workshop),
-                             on Heili's back it holds the crate up
-     36 Rétta verkfærið      the claw comes down on a crate and comes up
-                             empty (the crate is wider than it opens);
-                             Hannes puts the Gripur on – it lifts it
+                             on Heili's back it holds the crate up (its
+                             own card: a crane with its back weight, not
+                             S5's seesaw)
      37 Staflarinn           Kraninn scoops a crate with the
                              Lyftigaffall and stacks it on another three
-                             squares on; a crate set down on the floor is a
-                             miss – he picks it up again (after two misses
-                             Hannes points at the snail: slow is precise).
-                             On a long arm (free play: arms aren't swapped
-                             in a lesson) the crate swings out past the other
+                             squares on, one move at a time: the fork
+                             down; under the crate and up; over the other
+                             crate and down. A crate set down on the floor
+                             is a miss – under it with the fork and up
+                             again (after two misses Hannes points at the
+                             snail: slow is precise).
+                             On a long arm (free play: Kraninn keeps its short
+                             one here) the crate swings out past the other
      40 Kranaverkið          (Lokaverk) Kraninn – his to change in the
                              workshop – moves two crates into the floor
                              ring in the taped loop: lifted, or pushed
@@ -67,35 +75,11 @@ const BUILD = {
   sockets: null, remove: null, turn: null, mirror: null, wires: null, buttons: ['test', 'undo', 'weight'],
 };
 
+/** He presses Prófa in the build screen and goes into the test hall. */
+const test = /** @type {LessonStep} */ ({ say: 'test', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } });
+
 /** @type {LessonRecord[]} */
 export const KRANINN = [
-  {
-    id: 'c5-arm', chapter: 'kraninn', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'armLoad', icon: 'arm',
-    stage: { robot: 'example:crane', toys: [CRATE_DOWN] },
-    predict: { choose: ['shortArm', 'longArm'], answer: 'longArm', result: 'answer' },
-    steps: [
-      { ...lift('lift', { check: 'holdUp', kind: 'crate', rise: 2, seconds: 2 }), guess: true, after: 'held' },
-      { say: 'long', robot: 'example:craneLong', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'arm', done: { check: 'visited' } },
-      { ...lift('again', { check: 'tipped' }), after: 'tipped' },
-    ],
-    why: { anim: 'lever' },
-    solve: [['lift'], ['hall'], ['lift']],
-  },
-  {
-    id: 'c5-weight', chapter: 'kraninn', tracks: ['E', 'P'], kind: 'teach', band: 1, areas: [], minutes: 7, idea: 'balance', icon: 'weight',
-    stage: { robot: 'example:craneLong', toys: [CRATE_DOWN] },
-    predict: { choose: ['atFront', 'atBack'], answer: 'atBack', result: 'answer' },
-    steps: [
-      { ...lift('lift', { check: 'tipped' }), after: 'tipped' },
-      {
-        say: 'weight', guess: true, place: 'build', allow: { parts: ['ballast'], sockets: ['1:top-front-left', '2:back'], remove: [7], buttons: ['test', 'undo', 'weight'] },
-        point: 'tile:ballast', icon: 'weight', done: { check: 'visited' }, hint: { say: 'back', point: 'tile:ballast', icon: 'weight' },
-      },
-      { ...lift('again', { check: 'holdUp', kind: 'crate', rise: 2, seconds: 3, tips: true }), back: 'weight', missed: 'again2' },
-    ],
-    why: { anim: 'seesaw' },
-    solve: [['lift'], ['add', 'ballast', 2, 'back'], ['hall'], ['lift']],
-  },
   {
     id: 'c5-tools', chapter: 'kraninn', tracks: ['E'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'lifter', icon: 'clawClose',
     stage: { robot: 'example:hannes', toys: [CRATE_DOWN] },
@@ -109,12 +93,44 @@ export const KRANINN = [
     solve: [['lift'], ['hall'], ['lift']],
   },
   {
+    id: 'c5-arm', chapter: 'kraninn', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'armLoad', icon: 'arm',
+    stage: { robot: 'example:crane', toys: [CRATE_DOWN] },
+    predict: { choose: ['shortArm', 'longArm'], answer: 'longArm', result: 'answer' },
+    steps: [
+      { ...lift('lift', { check: 'holdUp', kind: 'crate', rise: 2, seconds: 2 }), guess: true, after: 'held' },
+      // he drags the long arm onto the short one (part 5): it takes its place, the Gripur stays on its end
+      { say: 'long', place: 'build', allow: { parts: ['arm-long'], swap: [5] }, point: 'tile:arm-long', icon: 'arm', done: { check: 'added', part: 'arm-long' } },
+      test,
+      { ...lift('again', { check: 'tipped' }), after: 'tipped' },
+    ],
+    why: { anim: 'lever' },
+    solve: [['lift'], ['swap', 5, 'arm-long'], ['hall'], ['lift']],
+  },
+  {
+    id: 'c5-weight', chapter: 'kraninn', tracks: ['E', 'P'], kind: 'teach', band: 1, areas: [], minutes: 7, idea: 'balance', icon: 'weight',
+    stage: { robot: 'example:craneLong', toys: [CRATE_DOWN] },
+    predict: { choose: ['atFront', 'atBack'], answer: 'atBack', result: 'answer' },
+    steps: [
+      { ...lift('lift', { check: 'tipped' }), after: 'tipped' },
+      {
+        say: 'weight', guess: true, place: 'build', allow: { parts: ['ballast'], sockets: ['1:top-front-left', '2:back'], remove: [7], buttons: ['test', 'undo', 'weight'] },
+        point: 'tile:ballast', icon: 'weight', done: { check: 'visited' }, hint: { say: 'back', point: 'tile:ballast', icon: 'weight' },
+      },
+      { ...lift('again', { check: 'holdUp', kind: 'crate', rise: 2, seconds: 3, tips: true }), back: 'weight', missed: 'again2' },
+    ],
+    why: { anim: 'counter' },
+    solve: [['lift'], ['add', 'ballast', 2, 'back'], ['hall'], ['lift']],
+  },
+  {
     id: 'c5-stack', chapter: 'kraninn', tracks: ['E', 'P', 'M'], kind: 'play', band: 1, areas: [], minutes: 8, idea: 'lifter', icon: 'crate',
     stage: { robot: 'example:kraninn', toys: FORK_CRATES },
-    steps: [{
-      say: 'stack', place: 'hall', allow: CARRY, point: '[data-hold=armDown]', icon: 'crate', done: { check: 'piled', kind: 'crate', high: 2 },
-      back: 'stack', missed: 'fell', hint: { say: 'slow', point: '[data-pace=slow]', icon: 'slow' },
-    }],
+    // one move at a time: the fork down; under the crate and up (it scoops it); over the other crate and down – a crate set
+    // down on the floor (the fork is down there too): under it and up again (after two misses, the snail)
+    steps: [
+      { say: 'down', place: 'hall', allow: CARRY, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armMoved', rise: 2 } },
+      { say: 'scoop', place: 'hall', allow: CARRY, point: '[data-hold=up]', icon: 'crate', done: { check: 'lifted', kind: 'crate', rise: 0.5 }, hint: { say: 'slow', point: '[data-pace=slow]', icon: 'slow' } },
+      { say: 'stack', place: 'hall', allow: CARRY, point: '[data-hold=up]', icon: 'crate', done: { check: 'piled', kind: 'crate', high: 2 }, back: 'scoop', missed: 'fell' },
+    ],
     why: { anim: 'stack' },
     solve: [['fork', 0], ['onto', 1]],
   },

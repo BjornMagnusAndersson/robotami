@@ -296,7 +296,7 @@ const layoutProblems = page => page.evaluate(() => {
   const seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0 && !el.closest('#title.gone');
   const name = el => el.id ? `#${el.id}` : `${el.className.baseVal ?? el.className}${el.dataset.hold ?? el.dataset.planet ?? el.dataset.tab ?? ''}`;
   const scrolled = el => el.closest('.p-pages, .b-tiles, #menu, #labRow > *, #shelf .gr-cards, #programPanel .pg-cards, .pg-row > *');      // inside a scrolling list: may run past its edge
-  const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu, #labChooser, #eggSpot, .egg-letter');
+  const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu, #labChooser, .egg-spot, .egg-letter');
   const boxes = [], gate = document.querySelector('#gate:not([hidden])');
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer, #labRow, #labBox')) {
     if (!seen(el) || (gate && !gate.contains(el))) continue;
@@ -2363,6 +2363,11 @@ try {
   ok(await page.locator('#drive .pace.held').count() === 0 && await page.locator('#drive [data-pace=fast][aria-pressed=true]').count() === 1,
     "this try's line is the 1-second one: driven on the hare, the speed switch isn't held");
   await hold(page, 'up', 3000);
+  ok(await leads(T.lessons.steps.again) && !await asleep('#reset') && await asleep('#drive [data-hold="up"]'),
+    `timed – then "start again" wakes for a second try (the arrows sleep): "${T.lessons.steps.again}"`);
+  await page.click('#reset');
+  ok(await leads(T.lessons['c0-clock'].steps.drive2) && !await asleep('#drive [data-hold="up"]'), `the same line again: "${T.lessons['c0-clock'].steps.drive2}"`);
+  await hold(page, 'up', 3000);
   const timed = (await fromSave(page, learned, l => l?.pages?.length > 1))?.pages ?? [];
   ok(timed.length === 2 && timed[1].l === 'c0-clock' && timed[1].r >= 1 && timed[1].r <= 3 && await leads(T.lessons['c0-clock'].done),
     `it stopped by itself at the finish line: ${timed[1]?.r} s on the notebook page, and Hannes says so`);
@@ -2381,8 +2386,12 @@ try {
   const slowSaid = await leads(T.lessons['c0-clock'].steps.driveSlow);
   const snail = await page.locator('#drive [data-pace=slow]').evaluate(el => ({ chosen: el.getAttribute('aria-pressed') === 'true', held: el.classList.contains('held') }));
   const snailShown = await page.locator('#drive [data-pace=slow]').isVisible(), hareShown = await page.locator('#drive [data-pace=fast]').isVisible();
-  ok(!snailOnCard && slowSaid && snailShown && snail.chosen && snail.held && !hareShown,
+  ok(!snailOnCard && slowSaid && snailShown && snail.chosen && snail.held && !hareShown,   // (Hannes said it before the card too: the guess knows the snail)
     `a 3-second try: the snail shows on the switch once he may drive (over the guess card: ${snailOnCard}), the hare sleeps, Hannes says why (${slowSaid}, ${snailShown} ${JSON.stringify(snail)} ${hareShown})`);
+  await hold(page, 'up', 5000);
+  await leads(T.lessons.steps.again);
+  await page.click('#reset');
+  ok(await leads(T.lessons['c0-clock'].steps.driveSlow), 'the second try on the snail too: Hannes says so again');
   await hold(page, 'up', 5000);
   const slowTry = (await fromSave(page, learned, l => l?.pages?.length > 2))?.pages?.at(-1);
   ok(slowTry?.l === 'c0-clock' && slowTry.r === 3 && slowTry.g === 'n3' && await leads(T.lessons['c0-clock'].done),
@@ -2414,7 +2423,7 @@ try {
   ok(await page.locator('#course [data-lesson="c1-crash"].done').count() === 1, 'one Flott: back on the map, the first crash ticked');
   // fast or slow (chapter 1's new lesson): the guess, the snail, the first short push of the bowling ball
   const fast = T.lessons['c1-fast'];
-  ok(await page.locator('#course [data-lesson="c1-fast"] span').textContent() === station('c1-fast') && !!fast, `fast or slow is station ${station('c1-fast')}, after the bowler`);
+  ok(await page.locator('#course [data-lesson="c1-fast"] span').textContent() === station('c1-fast') && !!fast, `fast or slow is station ${station('c1-fast')}, the chapter's last, after heavy or light`);
   await page.click('#course [data-lesson="c1-fast"]');
   await page.click('#lessonGo');
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
@@ -2629,7 +2638,7 @@ try {
     'one Flott: back in the workshop on the map, Forritaðu Hannes ticked');
   const arms = T.lessons['c5-arm'];
   ok(await page.locator('#course [data-lesson="c5-arm"] span').textContent() === station('c5-arm') && !!arms,
-    `the crane is on the map after a strong base: its first station is number ${station('c5-arm')}`);
+    `the crane is on the map after a strong base: Stuttur eða langur? is station ${station('c5-arm')}, after the right tool`);
   await page.click('#course [data-lesson="c5-arm"]');
   await page.click('#lessonGo');
   await settled(page, 'hall');
@@ -2643,7 +2652,12 @@ try {
   await liftCrate();
   ok(await leads(arms.steps.held), `the short arm holds the crate up: "${arms.steps.held}"`);
   await settled(page, 'shop');
-  ok(await leads(arms.steps.long) && !await asleep('#test'), `Hannes puts the long arm on in the workshop, Prófa awake: "${arms.steps.long}"`);
+  ok(await leads(arms.steps.long) && await asleep('#test'), `the workshop opens on the tray, Prófa asleep: "${arms.steps.long}"`);
+  const armSpot = (await sweepSockets(page, 'arm-long')).get('4:horn');
+  if (armSpot) await page.mouse.move(...armSpot, { steps: 4 });
+  ok(!!armSpot && await page.locator('#build').getAttribute('data-swap') === '5', 'the long arm held over the short one snaps into its place (data-swap)');
+  await page.mouse.up();
+  ok(await leads(T.lessons.steps.test) && !await asleep('#test'), `let go there: the long arm takes its place, the Gripur on its end – Prófa wakes: "${T.lessons.steps.test}"`);
   await page.click('#test');
   await settled(page, 'hall');
   ok(await leads(arms.steps.again), `in the hall again: "${arms.steps.again}"`);
@@ -3500,8 +3514,8 @@ try {
       const { width, height } = page.viewportSize();
       /** Where the button over the letter is now ([x, y]), or null while it isn't there or something lies over its middle. */
       const where = () => page.evaluate(want => {
-        const el = document.getElementById('eggSpot'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-        return !el.hidden && el.dataset.letter === want && document.elementFromPoint(x, y) === el ? [x, y] : null;
+        const el = document.querySelector('.egg-spot[data-letter=' + want + ']'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return !el.hidden && document.elementFromPoint(x, y) === el ? [x, y] : null;
       }, id);
       for (let i = 0; i <= steps; i++) {
         let before = null, away = 0;
@@ -3531,14 +3545,14 @@ try {
     ok(await page.locator('#eggHolder').isHidden() && (await found()).length === 0, 'before the first find nothing of the hunt shows');
 
     ok(await lookFor('m', 60, 8), 'M: a short turn of the camera in the workshop shows the letter on the parts rack, a button over it');
-    ok(await tapLetter('#eggSpot', 'm'), 'a tap on it saves the find at once');
+    ok(await tapLetter('.egg-spot[data-letter=m]', 'm'), 'a tap on it saves the find at once');
     const glad = await page.locator('#hannesText').textContent();
     await page.waitForTimeout(1300);                       // (the letter flies into the holder)
     ok(await page.locator('#eggHolder').isVisible() && await lit() === 'm' && glad === T.hannesSays.eggFirst, `the holder appears with M lit (${await lit()}), Hannes: "${glad}"`);
     const holderBox = await page.locator('#eggHolder').boundingBox();
     ok(holderBox.height >= 72 && holderBox.width >= 72, `the holder is a full-size touch target (${Math.round(holderBox.width)}×${Math.round(holderBox.height)})`);
     await page.waitForTimeout(600);
-    ok(!(await page.locator('#eggSpot[data-letter=m]').isVisible()), 'a found letter is gone from its place');
+    ok(!(await page.locator('.egg-spot[data-letter=m]').isVisible()), 'a found letter is gone from its place');
 
     await page.click('#paintOpen');
     await page.waitForTimeout(600);
@@ -3557,10 +3571,10 @@ try {
     await page.click('#test');
     await settled(page, 'hall');
     ok(await lookFor('a', -60, 12), 'A: in the test hall a turn of the camera shows it beside the crate tower');
-    ok(await tapLetter('#eggSpot', 'a'), 'a tap finds A');
+    ok(await tapLetter('.egg-spot[data-letter=a]', 'a'), 'a tap finds A');
     ok(await page.locator('#eggHolder').isVisible(), 'in the hall the holder shows while the letter flies in');
     ok(await lookFor('g', -60, 16), 'G: turned further, behind the garden\'s flowers');
-    ok(await tapLetter('#eggSpot', 'g'), 'a tap finds G');
+    ok(await tapLetter('.egg-spot[data-letter=g]', 'g'), 'a tap finds G');
     await page.waitForTimeout(1300);
     ok(await page.locator('#hannesText').textContent() === T.hannesSays.eggLast, 'five found: Hannes says one is left');
     await page.click('#back');
@@ -3569,7 +3583,7 @@ try {
     await page.click('#labOpen');
     await settled(page, 'lab');
     ok(await lookFor('n', -50, 8), 'N: in the lab it glints behind a desk screen');
-    ok(await tapLetter('#eggSpot', 'n'), 'a tap finds N: the sixth');
+    ok(await tapLetter('.egg-spot[data-letter=n]', 'n'), 'a tap finds N: the sixth');
     await page.waitForFunction(() => document.getElementById('eggCard').classList.contains('open'), null, { timeout: 8000 }).catch(() => {});
     const words = await page.locator('#eggCard .h-word').evaluateAll(els => els.map(e => e.firstChild.textContent + e.lastChild.textContent));
     ok(await page.locator('#eggCard').isVisible() && words.join(' ') === T.egg.words.join(' ') && await page.locator('#eggCard .e-made').textContent() === T.egg.made,
@@ -3627,6 +3641,40 @@ try {
       const card = await layoutProblems(page);
       ok(holder.length === 0 && card.length === 0 && await page.locator('#eggHolder').isHidden(),
         `${width}×${height}: the holder and the card fit (${[...holder, ...card].slice(0, 3)})`);
+      await page.context().close();
+    }
+
+    // B-082: two letters on the screen at once (A beside the crate tower and G in the garden, the hall's camera turned till
+    // both show): each has its own button, and a finger on either finds it – G first, then A, on a phone and on the iPad
+    for (const [width, height] of [[390, 844], [1180, 820]]) {
+      page = await newPage(browser, { date: QUIET_DAY, width, height });
+      await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), egg: { found: ['m', 'u', 's'], since: 0, hinted: '' } }) });
+      await start(page);
+      await page.waitForTimeout(1500);
+      await page.click('#test');
+      await settled(page, 'hall');
+      /** Where the buttons over the letters are now ({ id: [x, y] }): only those showing with nothing over their middle. */
+      const open = () => page.evaluate(() => Object.fromEntries(['a', 'g'].flatMap(id => {
+        const el = document.querySelector('.egg-spot[data-letter=' + id + ']'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return !el.hidden && document.elementFromPoint(x, y) === el ? [[id, [x, y]]] : [];
+      })));
+      let both = null;
+      for (let turn = 0; turn < 16 && !both; turn++) {         // (turn the camera a little, let it glide, look)
+        await page.waitForTimeout(1800);
+        const now = await open();
+        if (now.a && now.g) both = now;
+        else { await page.mouse.move(width * 0.62, height * 0.2); await page.mouse.down(); await page.mouse.move(width * 0.62 - 60, height * 0.2, { steps: 12 }); await page.mouse.up(); }
+      }
+      ok(!!both, `${width}×${height}: A and G both show a button at once in the test hall`);
+      if (both) {
+        const where = await open();                          // (the camera has glided on: tap where they are now)
+        const savedAfter = id => page.waitForFunction(([k, want]) => JSON.parse(localStorage.getItem(k) ?? 'null')?.egg.found.includes(want), [KEY, id], { timeout: 5000 }).then(() => true, () => false);
+        ok(!!where.g && (await page.mouse.click(...where.g), await savedAfter('g')) && !(await found()).includes('a'), `${width}×${height}: a tap on G finds G, and only G`);
+        await page.waitForTimeout(1300);
+        ok((await lit()).includes('g'), `${width}×${height}: G flew into the holder (${await lit()})`);
+        const then = await open();
+        ok(!!then.a && (await page.mouse.click(...then.a), await savedAfter('a')), `${width}×${height}: a tap on A finds A as well`);
+      }
       await page.context().close();
     }
   }

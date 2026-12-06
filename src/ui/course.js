@@ -219,6 +219,9 @@ const ANIMS = {
   // chapter 5's: a crate slides out along the arm, and the gold arrow at its joint grows – further out is harder to
   // hold: the arm is a lever (LEARNING 33)
   lever: '<path d="M8 108h184"/><rect x="18" y="74" width="54" height="24" rx="5"/><circle class="f" cx="30" cy="102" r="6"/><circle class="f" cx="60" cy="102" r="6"/><rect x="58" y="56" width="128" height="8" rx="4"/><circle class="gold f" cx="58" cy="60" r="7"/><g class="w-load"><rect class="gold" x="68" y="36" width="20" height="20" rx="3"/></g><g class="w-pull"><path class="gold thick" d="M40 50V22"/><path class="gold" d="M33 28l7-9 7 9"/></g>',
+  // a crane with a crate far out on its arm tips forward onto its front wheel; a weight drops onto its back and it stands
+  // level again – the counterweight (LEARNING 34)
+  counter: '<path d="M8 108h184"/><g class="w-bot"><rect x="26" y="74" width="54" height="24" rx="5"/><circle class="f" cx="38" cy="102" r="6"/><circle class="f" cx="68" cy="102" r="6"/><rect x="74" y="56" width="96" height="8" rx="4"/><circle class="gold f" cx="76" cy="60" r="7"/><rect class="gold" x="150" y="66" width="22" height="22" rx="3"/><rect class="w-weight" x="30" y="52" width="22" height="20" rx="3"/></g>',
   // each tool lifts what it fits: the claw's fingers round a pin, the Gripur's wide jaws round a crate (LEARNING 36)
   tools: '<path d="M8 108h184"/><g class="w-lift"><rect x="45" y="50" width="12" height="56" rx="6"/><path class="gold thick" d="M34 28v32l11 8M68 28v32l-11 8"/><path d="M34 28h34M51 28V8"/></g><g class="w-lift w-p1"><rect x="124" y="64" width="40" height="42" rx="3"/><path d="M124 85h40"/><path class="gold thick" d="M114 40v52h10M174 40v52h-10"/><path d="M114 40h60M144 40V8"/></g>',
   // a crate on the fork comes along high and is set down on the middle of the one below – the gold line through
