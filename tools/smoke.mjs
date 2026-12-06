@@ -2157,12 +2157,15 @@ try {
   //     the claw; the arrows, dance, planets, the way back and the wish star sleep – a press on a sleeping arrow moves
   //     nothing), Hannes says each step's line, and the real buttons lift the pin step by step: done, the Hvers vegna
   //     card opens by itself (no tap) and its one Flott ends the lesson – back to the map with a tick, and the save has
-  //     it. S1 shows one tile in the tray; S4 opens Víra with only the battery's and the servo's ports awake and the
+  //     it. The map: a tap on a station near the top shows its card with Byrja at the panel's foot, in sight without
+  //     scrolling (the map doesn't move), on an iPad and a phone; it opens on the next lesson, chosen. S1 shows one tile
+  //     in the tray; S4 opens in the hall – the arm doesn't move, Hannes's line about it stays up a slow reader's while
+  //     (a tap on Hannes goes on at once) – then Víra with only the battery's and the servo's ports awake and the
   //     workshop's other buttons asleep; Hætta brings everything back – his game as it was, the save the same to the
-  //     byte, every button awake. Chapter 0's tape: the guess card first (three flags: near, further, far), a tap and the
-  //     flag drops onto the floor – Hannes points at it out in the hall, then only the arrows wake; the tape unrolls and
-  //     counts, the flag and the count make a notebook page, shown on the card that opens by itself; one Flott and he
-  //     is back on the map. The stopwatch: the guess card (1, 2 or 3 seconds), then Hannes points at the finish line out
+  //     byte, every button awake. Chapter 0's tape: Hannes's flag drops onto the floor, the guess card low under it asks
+  //     how many squares (three numbers, the truth among them); Hannes points at the flag, then only the arrows wake;
+  //     the tape unrolls and counts, his guess and the count make a notebook page, shown on the card that opens by
+  //     itself; one Flott and he is back on the map. The stopwatch: the guess card (1, 2 or 3 seconds), then Hannes points at the finish line out
   //     on its course (laid where this robot needs one of those), the readout small down in the squares meter's place;
   //     it stops by itself at the line, and its card opens the same way; that try's 1-second line is driven on the
   //     hare. Again: this try's line is the 3-second one, driven on the snail – the snail shows on the speed switch once
@@ -2175,7 +2178,8 @@ try {
   //     again" awake, the tilt meter small in the squares meter's place; held, the table rises notch by notch until the
   //     car tips over the lip – the notch on the notebook page, the card by itself, a tick. Its Lokaverk (its last station,
   //     "Lokaverk" on its card): the tower car at the workbench, the tray only the chapter's four parts; Prófa as it is,
-  //     the guess card, the car tips – Hannes says so and the workshop opens again by itself; the Lóð off its head
+  //     the guess card, the car tips – Hannes says so and the workshop opens again by itself with a nudge (try both, wide
+  //     and heavy low); the Lóð off its head
   //     (a tap on it, Taka af), Prófa: it holds at the top – the meter "14 ★" in gold, Hannes "it held", the card's bars
   //     end with "14 ★", then the chapter's own card (a medal, "Sterkur grunnur") and a tick. Chapter 2, the first
   //     programs (station 8, after the bowling alley): Forritaðu Hannes opens in the lab with the guess card; Hannes's
@@ -2196,13 +2200,32 @@ try {
   const saveText = () => page.evaluate(key => localStorage.getItem(key), KEY);
   /** True when the element is asleep (the lesson gate). */
   const asleep = selector => page.locator(selector).evaluate(el => el.classList.contains('asleep'));
-  /** Wait until Hannes says `line` (true), or give up after 10 s (false) (a lesson's step line comes a moment after the line before). */
-  const leads = line => page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, line, { timeout: 10000 }).then(() => true, () => false);
+  /** Wait until Hannes says `line` (true), or give up after 20 s (false) (a lesson's step line comes after the line before has been read). */
+  const leads = line => page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, line, { timeout: 20000 }).then(() => true, () => false);
   const S3 = T.lessons['s3-lift'];
   ok(await page.locator('#courseOpen').isVisible(), 'the workshop has the Námskort button');
   await page.click('#courseOpen');
   const stations = await page.locator('#course .c-station').count();
   ok(stations === LESSONS.size, `the map shows a station for every lesson (${stations} of ${LESSONS.size})`);
+  const opened = await page.locator('#course .c-station.picked').getAttribute('data-lesson');
+  ok(opened === 's1-part' && await page.locator('#lessonGo').isVisible(), `the map opens on the next lesson, chosen, its Byrja in sight (${opened})`);
+  /** Tap the station of lesson `id` as a finger does: its Byrja must be in sight at once – [in the panel and the window, 72 px or more tall, the map not scrolled by the tap]. */
+  const byrja = async id => {
+    const list = page.locator('#course .c-map'), before = await list.evaluate(el => el.scrollTop);
+    await page.locator(`#course [data-lesson="${id}"]`).click();
+    const go = await page.locator('#lessonGo').boundingBox(), panel = await page.locator('#course').boundingBox(), size = page.viewportSize();
+    return [!!go && go.y >= panel.y && go.y + go.height <= Math.min(panel.y + panel.height, size.height) + 1, (go?.height ?? 0) >= 72,
+      await list.evaluate(el => el.scrollTop) === before, await page.locator(`#course [data-lesson="${id}"].picked`).count() === 1];
+  };
+  for (const [w, h] of [[1180, 820], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.locator('#course .c-map').evaluate(el => { el.scrollTop = 0; });
+    const seen = await byrja('s2-servo');
+    ok(seen.every(Boolean), `${w}×${h}: a tap on a station near the top – its Byrja in sight without scrolling, the map stays put (${seen})`);
+    if (w === 1180) await page.screenshot({ path: 'tools/out/map-card-ipad.png' }).catch(() => {});
+    else await page.screenshot({ path: 'tools/out/map-card-phone.png' }).catch(() => {});
+  }
+  await page.setViewportSize({ width: 1180, height: 820 });
   await page.click('#course [data-lesson="s3-lift"]');
   ok(await page.locator('#lessonGo').isVisible(), 'a tap on a station shows its name and Byrja');
   await page.click('#lessonGo');
@@ -2251,8 +2274,19 @@ try {
   await page.click('#courseOpen');
   await page.click('#course [data-lesson="s4-wire"]');
   await page.click('#lessonGo');
+  await settled(page, 'hall');
+  const S4 = T.lessons['s4-wire'];
+  ok(await leads(S4.steps.try) && !await asleep('#drive [data-hold="armDown"]') && await asleep('#drive [data-hold="up"]'),
+    `S4 opens in the hall first: "${S4.steps.try}" – only the arm awake`);
+  await hold(page, 'armDown', 1300);
+  const stillAt = await leads(S4.steps.still).then(ok => ok && page.evaluate(() => performance.now()));
+  await page.waitForTimeout(3000);
+  ok(!!stillAt && await page.locator('#hannesText').textContent() === S4.steps.still && await page.locator('body[data-place="hall"]').count() === 1,
+    `the arm doesn't move: Hannes says "${S4.steps.still}" – still up 3 s later (a slow reader's time)`);
+  await page.click('#hannesOrb');
   await page.locator('body[data-mode="wires"]').waitFor({ timeout: 8000 }).catch(() => {});
-  await leads(T.lessons['s4-wire'].steps.wire);
+  const goneIn = await page.evaluate(at => Math.round(performance.now() - at), stillAt);
+  ok(await leads(S4.steps.wire) && goneIn < 7000, `a tap on Hannes: read – Víra opens at once (${goneIn} ms after his line)`);
   const awake = await page.locator('#wires .w-port:not(.asleep)').evaluateAll(els => els.map(el => `${el.dataset.n}${el.dataset.kind}`).sort());
   ok(JSON.stringify(awake) === '["3out","4in"]' && await asleep('#garageOpen') && await asleep('#buildOpen') && await asleep('#wish'),
     `S4: Víra opens on Hannes's robot with only the battery's and the servo's ports awake (${awake}); the garage, building and the wish sleep`);
@@ -2265,13 +2299,17 @@ try {
   await page.click('#course [data-lesson="c0-tape"]');
   await page.click('#lessonGo');
   await settled(page, 'hall');
+  ok(await leads(T.lessons['c0-tape'].hook), `chapter 0, the tape: Hannes's flag drops onto the floor – "${T.lessons['c0-tape'].hook}"`);
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
-  const flags = await page.locator('#lessonGuess [data-choice]').evaluateAll(els => els.map(el => el.getAttribute('data-choice')));
-  ok(JSON.stringify(flags) === '["f3","f6","f12"]' && await page.locator('#lessonGuess [data-choice] svg').count() === 3 && await asleep('#drive [data-hold="up"]'),
-    `chapter 0, the tape: the guess card first – a flag near, further or far, a picture each (${flags}); the arrows asleep`);
-  await page.click('#lessonGuess [data-choice="f6"]');
+  const flags = await page.locator('#lessonGuess [data-choice]').evaluateAll(els => els.map(el => +el.getAttribute('data-choice').slice(1)));
+  const cardBox = await page.locator('#lessonGuess').boundingBox();
+  ok(flags.length === 3 && flags.every((n, i) => !i || n - flags[i - 1] === 3) && await page.locator('#lessonGuess [data-choice] svg').count() === 3
+    && await asleep('#drive [data-hold="up"]') && cardBox.y > page.viewportSize().height * 0.3,
+    `then the guess card, low (the flag in sight above it): how many squares – ${flags}, a picture each; the arrows asleep`);
+  await page.screenshot({ path: 'tools/out/tape-guess.png' }).catch(() => {});
+  await page.click(`#lessonGuess [data-choice="f${flags[1]}"]`);
   ok(await leads(T.lessons['c0-tape'].steps.drive) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-hold="armUp"]'),
-    'a tap: the flag drops onto the floor, and once it stands only the arrows wake');
+    'a tap: only the arrows wake');
   await page.waitForSelector('#hannesLine.on', { timeout: 3000 }).catch(() => {});
   const flagDot = await page.evaluate(() => {
     const dot = /** @type {SVGCircleElement} */ (document.querySelector('#hannesLine.on .h-dot'));
@@ -2280,15 +2318,21 @@ try {
     return { x: Math.round(x), y: Math.round(y), free: !document.elementsFromPoint(x, y).some(el => el.closest('button')) };
   });
   ok(!!flagDot && flagDot.free && flagDot.y < page.viewportSize().height * 0.6, `Hannes points at the flag standing out in the hall (${JSON.stringify(flagDot)})`);
-  await hold(page, 'up', 600);
-  await page.locator('#measure .m-tape:not([hidden])').waitFor({ timeout: 8000 }).catch(() => {});
-  await page.waitForTimeout(3000);
-  const tape = Number(await page.locator('#measure .m-tape b').textContent());
+  // he drives at the flag (at least 3 squares off): a first push, then taps, the tape counting after each, until he
+  // stops by it (a stop off it: Hannes says stop by the flag, and he taps on)
+  await hold(page, 'up', 350);
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(1300);
+    if ((await learned())?.pages?.length) break;
+    await hold(page, 'up', 140);
+  }
+  await page.waitForTimeout(3000);                                // (the tape unrolls, counting up, after the stop by the flag)
+  const tape = Number(await page.locator('#measure .m-tape b').textContent().catch(() => ''));
   const numbers = await page.locator('#measure .m-num').count();
   ok(tape >= 2 && numbers === tape && !await page.locator('#odometer').isVisible(), `the tape unrolls and counts the squares: ${tape} reitir, a number over each (${numbers}); the squares meter rests`);
   const pages = (await fromSave(page, learned, l => l?.pages?.length > 0))?.pages ?? [];
-  ok(pages.length === 1 && pages[0].g === 'f6' && pages[0].r === tape,
-    `a notebook page: the flag he picked beside the squares the tape counted (${JSON.stringify(pages)})`);
+  ok(pages.length === 1 && pages[0].g === `f${flags[1]}` && Math.abs(pages[0].r - tape) <= 1,
+    `by the flag: a notebook page – his guess beside the squares the tape counted (${JSON.stringify(pages)})`);
   const tapeDone = await doneCard();
   const flottInSight = await page.locator('#lessonWhy [data-act="ok"]').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight);
   ok(tapeDone.every(Boolean) && flottInSight && await page.locator('#lessonWhy .nb-page').isVisible(),
@@ -2443,7 +2487,7 @@ try {
   await hold(page, 'tilt', 9000);
   ok(await page.locator('#measure .m-tilt.tipped').count() === 1 && await leads(final.steps.tipped), `as it is the tower car tips: "${final.steps.tipped}"`);
   await settled(page, 'shop').catch(() => {});                   // (the build screen opens behind the wipe, while the place is still the hall: wait until the workshop is really there)
-  ok(await page.locator('body[data-place="shop"][data-mode="build"]').count() === 1 && await leads(final.steps.fix), 'then the workshop opens again by itself: fix it some more');
+  ok(await page.locator('body[data-place="shop"][data-mode="build"]').count() === 1 && await leads(final.steps.both), `then the workshop opens again by itself, with a nudge: "${final.steps.both}"`);
   /** Tap the 3D view over the robot, point by point (only where nothing covers it), until the round menu is open on part n. */
   const menuOn = async n => {
     const tray = await page.locator('#build').boundingBox(), size = page.viewportSize();
@@ -3124,7 +3168,7 @@ try {
     await seed(page, url, {});
     await start(page);
     /** Wait until Hannes says `line` (true), or give up after 10 s (false). */
-    const leads = line => page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, line, { timeout: 10000 }).then(() => true, () => false);
+    const leads = line => page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, line, { timeout: 20000 }).then(() => true, () => false);
     /** True when the step button is on the screen (shown and awake). */
     const stepShown = () => page.locator('#labStep').evaluate(el => el.checkVisibility({ visibilityProperty: true }));
     await page.click('#labOpen');

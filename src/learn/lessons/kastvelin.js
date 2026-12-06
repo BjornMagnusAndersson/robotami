@@ -35,9 +35,12 @@
                          down among them; a second throw from the same
                          robot knocks 0–3 more, so no harder band: it
                          would be luck, not aim)
-     46 Yfir vegginn     (Lokaverk) he puts a Kastari on the starter
-                         himself and, from the throwing start, throws
-                         over a wall of crates into the ring behind it
+     46 Veggurinn        (Lokaverk) he puts a Kastari on the starter
+                         himself; from the throwing start, a wall of
+                         crates before the ring: does the ball get over
+                         it? His first throw shows (its arc clears the
+                         wall – and comes down short); then he drives
+                         nearer and throws over it into the ring
    Left out: 42 Hornið (the angle) – the Kastari lets its ball go at
    the point of its swing that sets the angle, and a later point also
    means a longer push: a flat throw flies fast and far (about 11
@@ -119,14 +122,17 @@ export const KASTVELIN = [
   {
     id: 'c6-wall', chapter: 'kastvelin', tracks: ['E', 'P'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'design', icon: 'throw',
     stage: { robot: 'starter', start: 'throwing', toys: WALL },
-    predict: { choose: ['over', 'bump'], answer: 'over', result: 'answer' },
+    // his first throw, from where he starts, answers the guess (physics: over the wall, short of the ring); no harder
+    // band – from the stopwatch's start (band 2's way to aim with a turn) the ball flies beside the wall, not at it
+    predict: { choose: ['over', 'bump'], result: 'check' },
     steps: [
       { say: 'add', place: 'build', allow: { parts: ['thrower'], sockets: ['2:top'], wires: ['3:7'] }, point: 'tile:thrower', icon: 'throw', done: { check: 'added', part: 'thrower' } },
       test,
-      { say: 'over', guess: true, place: 'hall', allow: AIM, point: '[data-hold=up]', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
+      { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: { check: 'thrown', wall: 'crate' }, after: 'flew' },
+      reload,
+      { say: 'over', place: 'hall', allow: AIM, point: '[data-hold=up]', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
     ],
     why: { anim: 'over' },
-    levels: { 2: { words: 'b2', stage: { robot: 'starter', start: 'finish', toys: WALL }, solve: [['add', 'thrower', 2, 'top'], ['hall'], ...AIM_LEFT] } },
-    solve: [['add', 'thrower', 2, 'top'], ['hall'], ['drive', 1, 0, 0.45], ['drive', 0, 0, 1], ['throw']],
+    solve: [['add', 'thrower', 2, 'top'], ['hall'], ['throw'], ['reset'], ['drive', 1, 0, 0.45], ['drive', 0, 0, 1], ['throw']],
   },
 ];

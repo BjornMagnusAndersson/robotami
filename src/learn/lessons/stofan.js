@@ -12,12 +12,15 @@
                     lesson after it adds a page (first in the chapter,
                     so it isn't the bowling alley's first lesson again
                     right before it)
-     2 Málbandið    on the stopwatch's course (a clear run): the guess
-                    card – a flag near, further or far (3, 6 or 12
-                    squares: 'f6') – and the flag he taps drops onto the
-                    floor there; he drives to it and stops – the tape
-                    unrolls from where the robot's front stood to where
-                    it stopped, counting the squares
+     2 Málbandið    on the stopwatch's course (a clear run): Hannes's
+                    flag drops onto the floor 3–9 squares ahead (a new
+                    spot each play: src/learn/stage.js flagOut); the
+                    guess card asks how far it is (three numbers, the
+                    truth among them: 'f6'); he drives to it and stops –
+                    the tape unrolls from where the robot's front stood
+                    to where it stopped, counting the squares. A stop
+                    more than a square from the flag: "stop by the
+                    flag!" – he drives on, and the tape measures again
      3 Skeiðklukkan on its own course (the robot starts left of the pad,
                     glowing arrows show the way, Hannes points at the
                     line): 1, 2 or 3 seconds? The line lies where his
@@ -36,7 +39,7 @@
 
 /**
  * The one step of a measuring lesson: his guess first, then he drives (and may start again) until `done` – a check
- * that measures (src/learn/checks.js). Hannes points at `point`: where to drive to (the flag he put down, the finish
+ * that measures (src/learn/checks.js). Hannes points at `point`: where to drive to (the finish
  * line), or the arrow forward. `slow`: the line he says instead, with the snail, on a try driven on the snail (the
  * stopwatch's 3 seconds: src/sim/measure.js paceLine).
  * @param {any} done
@@ -63,8 +66,11 @@ export const STOFAN = [
   {
     id: 'c0-tape', chapter: 'stofan', tracks: ['M'], kind: 'measure', band: 1, areas: ['measure'], minutes: 5, idea: 'measure', icon: 'tape',
     stage: { robot: 'his', start: 'finish', tools: { tape: true } },
-    predict: { choose: ['f3', 'f6', 'f12'], flag: true, pictures: 'square', result: 'check' },
-    steps: drive({ check: 'travelled', min: 2 }, 'hall:flag'),
+    predict: { flag: [3, 9], pictures: 'square', result: 'check' },
+    steps: [{
+      say: 'drive', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: 'hall:flag', icon: 'up',
+      done: { check: 'travelled', min: 2, to: 'flag' }, spoilt: { say: 'flag', point: 'hall:flag', icon: 'flag' },
+    }],
     why: { anim: 'tape' },
     solve: [['drive', 1, 0, 1.2], ['drive', 0, 0, 3]],
   },

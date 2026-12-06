@@ -584,12 +584,17 @@ export const T = {
     },
     's2-servo': {
       title: 'Hvert snýst servóið?',                // CHECK  "which way does the servo turn?"
-      hook: 'Armurinn snýst bara í hring. Lögum það!', // CHECK  "the arm only spins round. let's fix it!"
+      hook: 'Hvað gerir armurinn? Prófum hann!',     // CHECK  "what does the arm do? let's try it!" (its arm pokes straight out of the servo's top ring)
       ask: 'Hvar fer armurinn upp og niður?',       // CHECK  "where does the arm go up and down?"
-      choices: { out: 'Beint út', side: 'Á hliðinni' }, // CHECK  "straight out" · "on the side"
+      choices: { out: 'Ofan á', side: 'Á hliðinni' }, // CHECK  "on top" · "on the side"
       steps: {
-        side: 'Settu arm á hringinn á hliðinni!',   // CHECK  "put an arm on the ring on the side!"
+        try: 'Lækkaðu arminn!',                     // CHECK  "lower the arm!" (in the hall: on top it only turns round itself)
+        round: 'Hann snýst bara um sjálfan sig!',   // CHECK  "it only turns round itself!"
+        off: 'Taktu arminn af!',                    // CHECK  "take the arm off!" (Hannes points at it)
+        on: 'Settu arminn aftur á servóið!',        // CHECK  "put the arm back on the servo!" (both rings glow: his choice)
+        side: 'Settu arminn á hringinn á hliðinni!', // CHECK  the hint after two tries on top: "put the arm on the ring on the side!"
         lift: 'Lyftu arminum upp og niður!',        // CHECK  "move the arm up and down!"
+        still: 'Snýst bara! Prófaðu hinn hringinn.', // CHECK  "only turns! try the other ring." (on top it turned round itself again)
       },
       done: 'Servóið snýst eins og hurð!',          // CHECK  "the servo turns like a door!"
       why: ['Servóið snýst eins og hurð á lömum.', 'Á hliðinni fer armurinn upp og niður.'], // CHECK
@@ -617,8 +622,10 @@ export const T = {
     },
     's4-wire': {
       title: 'Fyrsta snúran',                       // CHECK  "the first wire"
-      hook: 'Armurinn minn hreyfist ekki. Hjálpaðu mér!', // CHECK  "my arm doesn't move. help me!"
+      hook: 'Prófum arminn á vélmenninu!',           // CHECK  "let's try the robot's arm!" (its servo has no wire)
       steps: {
+        try: 'Lækkaðu arminn!',                     // CHECK  "lower the arm!" (in the hall: nothing moves)
+        still: 'Hann hreyfist ekki neitt!',         // CHECK  "it doesn't move at all!"
         wire: 'Dragðu frá rafhlöðunni í servóið!',  // CHECK  "drag from the battery to the servo!"
         lift: 'Hreyfðu arminn!',                    // CHECK  "move the arm!"
       },
@@ -626,7 +633,7 @@ export const T = {
       why: ['Rafmagnið kemur úr rafhlöðunni.', 'Snúran ber það að hlutnum.'], // CHECK
       word: 'rafrás',                               // CHECK  "a circuit"
       b3: {                                         // band 3: the servo and the claw both without a wire
-        hook: 'Armurinn og klóin fá ekkert rafmagn!', // CHECK  "the arm and the claw get no power!"
+        hook: 'Prófum arminn og klóna!',            // CHECK  "let's try the arm and the claw!" (neither has a wire)
         steps: {
           wire2: 'Nú snúru í klóna líka!',          // CHECK  "now a wire to the claw too!"
           open: 'Opnaðu klóna!',                    // CHECK  "open the claw!"
@@ -671,10 +678,13 @@ export const T = {
     },
     'c0-tape': {
       title: 'Málbandið',                            // CHECK  "the tape"
-      hook: 'Hvað keyrir þú langt? Mælum það!',     // CHECK  "how far will you drive? let's measure it!"
-      ask: 'Hvar stoppar hann? Veldu flagg!',       // CHECK  "where will it stop? pick a flag!" (the flag he taps drops onto the floor there)
-      choices: { f3: 'Stutt', f6: 'Miðlungs', f12: 'Langt' }, // CHECK  "short" · "medium" · "far": a flag 3, 6 or 12 squares ahead
-      steps: { drive: 'Keyrðu að flagginu og stoppaðu!' }, // CHECK  "drive to the flag and stop!" (the tape unrolls when it stops)
+      hook: 'Hve langt er flaggið? Mælum það!',     // CHECK  "how far away is the flag? let's measure it!" (Hannes's flag drops onto the floor)
+      ask: 'Hve margir reitir eru að flagginu?',    // CHECK  "how many squares are there to the flag?"
+      squares: ['{n} reitur', '{n} reitir'],        // CHECK  a choice on the card: "{n} square(s)" (three numbers, the truth among them)
+      steps: {
+        drive: 'Keyrðu að flagginu og stoppaðu!',   // CHECK  "drive to the flag and stop!" (the tape unrolls when it stops)
+        flag: 'Næstum! Stoppaðu hjá flagginu.',     // CHECK  "almost! stop by the flag." (it stopped more than a square away: he drives on)
+      },
       done: 'Málbandið taldi reitina!',              // CHECK  "the tape counted the squares!"
       why: ['Einn reitur er alltaf jafn langur.', 'Við teljum reitina. Það er mæling!'], // CHECK
       word: 'mæling',                               // CHECK  "a measurement"
@@ -907,7 +917,7 @@ export const T = {
     },
     'c2-bugs': {
       title: 'Finndu villuna',                       // CHECK  "find the bug" – the chapter's Lokaverk (LEARNING's Villuveiðar)
-      hook: 'Forritið mitt keyrir á kassana!',       // CHECK  "my program drives into the crates!"
+      hook: 'Forritið mitt á að fara á stjörnuna!',  // CHECK  "my program should go to the star!" (where it really goes is the guess)
       ask: 'Hvert fer vélmennið?',                   // CHECK  "where does the robot go?"
       choices: { goal: 'Á stjörnuna', crate: 'Á kassana' }, // CHECK  "to the star" · "into the crates"
       steps: {
@@ -994,9 +1004,10 @@ export const T = {
         fix: 'Gerðu hann stöðugan – á þinn hátt!',  // CHECK  "make it steady – your own way!" (any part, any ring; then Prófa)
         top: 'Hallaðu borðinu alla leið upp!',       // CHECK  "tilt the table all the way up!"
         tipped: 'Hann valt! Lögum hann betur.',      // CHECK  "it tipped! let's fix it better." (back to the workshop by itself)
-        low: 'Settu lóðin niður á plötuna!',         // CHECK  the hint after two tips: "put the weights down on the plate!" (Hannes points at the Lóð)
+        both: 'Prófaðu bæði: breitt og þungt neðst!', // CHECK  the hint after one tip: "try both: wide and heavy at the bottom!"
+        side: 'Settu lóðin hlið við hlið!',          // CHECK  the hint after two tips: "put the weights side by side!" (Hannes points at the Lóð)
       },
-      done: 'Hann hélt! Þú lagaðir hann!',           // CHECK  "it held! you fixed it!"
+      done: 'Hann komst alla leið upp!',             // CHECK  "it made it all the way up!" (to the top notch, or held there)
       why: ['Þungt neðst og breitt – þá heldur hann.', 'Prófaðu, lagaðu og prófaðu aftur!'], // CHECK  "heavy low and wide – then it holds" · "test, fix and test again!"
       word: 'endurbót',                             // CHECK  "an improvement" (test, fix, test again)
     },
@@ -1310,21 +1321,21 @@ export const T = {
       word: 'skriðþungi',                           // CHECK  "momentum"
     },
     'c6-wall': {
-      title: 'Yfir vegginn',                         // CHECK  "over the wall"
-      hook: 'Smíðum kastara sem kastar yfir vegg!',  // CHECK  "let's build a thrower that throws over a wall!"
+      title: 'Veggurinn',                            // CHECK  "the wall"
+      hook: 'Smíðum kastara og hittum hringinn!',    // CHECK  "let's build a thrower and hit the ring!" (a wall of crates stands before it)
       ask: 'Kemst boltinn yfir vegginn?',            // CHECK  "does the ball get over the wall?"
       choices: { over: 'Já, yfir hann', bump: 'Nei, í vegginn' }, // CHECK  "yes, over it" · "no, into the wall"
       steps: {
         add: 'Settu Kastara ofan á hausinn!',        // CHECK  "put a Kastari on top of the head!" (the part's name)
-        over: 'Keyrðu nær. Kastaðu yfir vegginn!',   // CHECK  "drive nearer. throw over the wall!"
+        throw: 'Kastaðu! Hvert fer boltinn?',        // CHECK  "throw! where does the ball go?" (from where he starts: the guess)
+        flew: 'Boltinn fór yfir en lenti of stutt.', // CHECK  "the ball went over but landed too short." (its arc clears the wall, short of the ring)
+        reload: 'Byrjaðu aftur – þá kemur nýr bolti!', // CHECK  "start again – then a new ball comes!"
+        over: 'Keyrðu nær. Kastaðu í hringinn!',     // CHECK  "drive nearer. throw into the ring!"
         missed: 'Næstum! Byrjaðu aftur.',            // CHECK  "almost! start again."
       },
       done: 'Boltinn fór yfir vegginn og í hringinn!', // CHECK  "the ball went over the wall and into the ring!"
       why: ['Boginn lyftir boltanum yfir vegginn.', 'Svo togar jörðin hann niður í hringinn.'], // CHECK  "the arc lifts the ball over the wall" · "then the Earth pulls it down into the ring"
       word: 'bogi',                                 // CHECK  "an arc"
-      b2: {                                         // band 2: from the stopwatch's start – the ring is off to one side
-        steps: { over: 'Snúðu og keyrðu nær. Kastaðu yfir!' }, // CHECK  "turn and drive nearer. throw over!"
-      },
     },
     'c9-path': {
       title: 'Rafmagnsleiðin',                       // CHECK  "the power path"
