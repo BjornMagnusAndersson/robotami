@@ -15,7 +15,8 @@
    ball in its cup and throws on a tap of the throw button (while it is awake), as in the game (src/sim/throw.js): the
    lesson sees the balls let go, where they come down, the rings and bins they light and how many lie in each bin (a sharing
    lesson: its bins keep their balls and the balls that miss come home to the heap by the robot).
-   In the lab (as src/scenes/labrun.js runs a lesson there): the lab's grid in physics, the robot on the start square,
+   In the lab (as src/scenes/labrun.js runs a lesson there): the lab's grid in physics, the robot on the start square
+   (turned round, facing the camera, when the lesson asks),
    the lesson's crates (with the grab help), gold star and row, his row's edits as his fingers make them
    (src/logic/program.js) – only what the gate has awake – and ▶ running the row through the block runner, every run
    from the start square (a lesson far away: once its signal has got there). Its pens go down as it opens and draw as
@@ -336,14 +337,15 @@ export async function labVisit(setup) {
   const w = await createWorld();
   w.addStatics(LAB.statics);
   const built = buildRobot(bench.robot, () => {});
-  const bot = addRobot(w, built, LAB.spawn);
-  const start = standOn(bot, built, LAB.spawn, LAB.statics);
+  const watch = session.lab();
+  const spawn = { ...LAB.spawn, yaw: LAB.spawn.yaw + (watch?.turned ? Math.PI : 0) };   // (a lesson may turn it round)
+  const bot = addRobot(w, built, spawn);
+  const start = standOn(bot, built, spawn, LAB.statics);
   const limbs = createLimbs(bot, built, STEP);
   const power = createPower(built.robot);
   bot.power(power.gains);
   const pens = createPens(w, bot, built, STEP);
   pens.down(true);
-  const watch = session.lab();
   const crates = addToys(w, labCrates(watch?.crates ?? []), null, () => {});
   const grab = createGrab(w, bot, built, limbs, crates.list);
   const goal = watch?.goal ? { c: watch.goal[0], r: watch.goal[1] } : null;
@@ -385,7 +387,7 @@ export async function labVisit(setup) {
     runner.stop();
     signal = 0;
     grab.reset();
-    bot.reset(start, LAB.spawn.yaw);
+    bot.reset(start, spawn.yaw);
     limbs.reset();
     pens.reset();
     pens.down(true);

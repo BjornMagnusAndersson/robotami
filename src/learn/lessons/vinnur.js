@@ -43,7 +43,8 @@
      72 Danssmiðjan     Hannes's dance [Aftur 2: ↻ ↻] – which way does
                         it face at the end? (the front: two halves make
                         a whole turn); then his own dance with an Aftur
-                        that ends on the start square facing the front.
+                        – turns and speech, no driving, so it always
+                        ends on its square – that ends facing the front.
                         His dance goes onto his shelf (band 2: quarters,
                         Aftur 4: ↻)
      73 Lokaverkið      (Lokaverk) the whole job from an empty row, in
@@ -72,8 +73,8 @@ import { LAYOUT } from '../../scenes/hall.js';
 const [HEAP_X, , HEAP_Z] = LAYOUT.sharing.heap;
 /** The sharing lesson's `n` heap balls, as toys the stage sets out. */
 const heap = n => Array.from({ length: n }, (_, i) => ({ kind: 'throwBall', at: [HEAP_X + ((i % 6) - 2.5) * 0.9, HEAP_Z + Math.floor(i / 6)] }));
-/** The tests' child: `n` throws, each waiting for its ball to settle (a ball that bounces out comes home before the next). */
-const THROWS = n => Array.from({ length: n }, () => ['throw', 5]);
+/** The tests' child: `n` throws, each waiting for its ball to settle (a ball that bounces out lies still 6 s, then comes home before the next). */
+const THROWS = n => Array.from({ length: n }, () => ['throw', 9]);
 /** A turn of `s` seconds (+ left, − right) to aim at the next bin, and a moment's rest. */
 const TURN = s => [['drive', 0, Math.sign(s), Math.abs(s)], ['drive', 0, 0, 0.5]];
 const THROW_BUTTON = '[data-hold=throw]';
@@ -120,6 +121,11 @@ const toSpot = (say, at, point, hint) => /** @type {LessonStep} */ ({
 
 /** The tests' child: ▶ and watch. */
 const PLAY = [['run']];
+
+// Danssmiðjan: his own dance with an Aftur – turns and speech only (no ⬆: it can't wander off its square), ending facing
+// as it began; right but without an Aftur: "Flott! Nú með Aftur!"
+const DANCE = /** @type {LessonStep} */ ({ say: 'make', place: 'lab', row: [], allow: make(['left', 'right', 'repeat', 'say']), point: box('repeat'), icon: 'repeat',
+  done: { check: 'home', loop: true }, back: 'make', missed: 'away', loopless: 'loop', hint: { say: 'back', point: box('repeat'), icon: 'repeat' } });
 
 /** @type {LessonRecord[]} */
 export const VINNUR = [
@@ -198,15 +204,13 @@ export const VINNUR = [
     predict: { choose: ['front', 'back'], answer: 'front', result: 'answer' },
     steps: [
       { say: 'watch', guess: true, place: 'lab', row: [loop(2, [R, R])], allow: WATCH, point: RUN, icon: 'dance', done: { check: 'ran' }, after: 'whole' },
-      { say: 'make', place: 'lab', row: [], allow: make(['forward', 'left', 'right', 'repeat', 'say']), point: box('repeat'), icon: 'repeat',
-        done: { check: 'home', loop: true }, back: 'make', missed: 'away', hint: { say: 'back', point: box('repeat'), icon: 'repeat' } },
+      DANCE,
     ],
     why: { anim: 'quarters' },
     // band 2: quarter turns – four of them make the whole turn
     levels: { 2: { words: 'b2', steps: [
       { say: 'watch', guess: true, place: 'lab', row: [loop(4, [R])], allow: WATCH, point: RUN, icon: 'dance', done: { check: 'ran' }, after: 'whole' },
-      { say: 'make', place: 'lab', row: [], allow: make(['forward', 'left', 'right', 'repeat', 'say']), point: box('repeat'), icon: 'repeat',
-        done: { check: 'home', loop: true }, back: 'make', missed: 'away', hint: { say: 'back', point: box('repeat'), icon: 'repeat' } },
+      DANCE,
     ] } },
     solve: [...PLAY, ['tap', 'repeat'], ['put', 'left', [0, 0]], ['put', 'left', [0, 1]], ['tap', 'say'], ['run']],
   },

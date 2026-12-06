@@ -30,8 +30,8 @@ const { rings, bins, rack } = LAYOUT.throwing;
 /**
  * The hall's fixed shapes with only its throwing balls (in the rack), and `robot` standing at [x, z] facing yaw (0 = +Z,
  * π = −Z, the way the start pad faces), loaded (as the hall starts it; loaded: false – its cups empty). unplug = the
- * Kastari's wire pulled, share = a sharing lesson's bins ({ keep, home }: createRange). Returns { w, bot, toys, arms, range,
- * hits, events, landed (where thrown balls came down), step(press), run(seconds) }.
+ * Kastari's wire pulled, share = a sharing lesson's bins ({ keep, home }: createRange). Returns { w, bot, built, toys, arms, range,
+ * built, hits, events, landed (where thrown balls came down), step(press), run(seconds) }.
  */
 async function hall(robot, [x, z], yaw = Math.PI, { unplug = false, loaded = true, share = undefined } = {}) {
   const w = await createWorld();
@@ -59,7 +59,7 @@ async function hall(robot, [x, z], yaw = Math.PI, { unplug = false, loaded = tru
   run(0.5);
   if (loaded) throwers.fill();
   run(0.5);
-  return { w, bot, toys, arms: throwers.arms, throwers, range, hits, events, landed, step, run };
+  return { w, bot, built, toys, arms: throwers.arms, throwers, range, hits, events, landed, step, run };
 }
 
 /**
@@ -253,5 +253,26 @@ test('after a throw empties its cup the robot stays where it is: no creeping, an
   console.log(`  after the throw it crept ${crept.toFixed(4)} units in 5 s`);
   assert.ok(crept < 0.05, `it stays put (crept ${crept.toFixed(4)} units)`);
   assert.ok(h.bot.main.isSleeping(), 'and falls asleep');
+  h.w.dispose();
+});
+
+test('a robot put to sleep while the ball in its cup is still awake stays on the floor, and wakes for a throw (the sharing lesson, 12 throws in)', async () => {
+  // the robot sleeps after it has stood still a while (src/sim/robot.js park), whatever its ball is doing – a ball fastened
+  // a moment ago is still awake. Awake on a joint to a sleeping arm, it pulled the robot through the floor and flung it
+  const h = await hall(EXAMPLES.thrower(), [LAYOUT.spawn.pos[0], LAYOUT.spawn.pos[2]], Math.PI, { loaded: false });
+  h.throwers.fill();
+  for (let i = 0; i < 20; i++) h.step();                    // (the ball was put in a third of a second ago)
+  const floor = h.bot.main.translation().y, ball = h.toys.list[h.arms[0].ball].body;
+  for (const b of h.built.bodies) h.bot.body(b.key).sleep();
+  assert.equal(ball.isSleeping(), false, 'the ball is still awake');
+  let lowest = Infinity, highest = -Infinity;
+  for (let i = 0; i < 2 * SECOND; i++) {
+    h.step();
+    const y = h.bot.main.translation().y;
+    lowest = Math.min(lowest, y); highest = Math.max(highest, y);
+  }
+  assert.ok(lowest > floor - 0.05 && highest < floor + 0.05, `the robot stays on the floor (from ${(lowest - floor).toFixed(2)} to ${(highest - floor).toFixed(2)})`);
+  throwOnce(h);
+  assert.ok(h.events.some(e => e.kind === 'release'), 'and a press still throws the ball');
   h.w.dispose();
 });

@@ -52,7 +52,9 @@
        try with one thing changed), pass (the least its check must
        measure: a try short of it goes back to the step named `back`,
        Hannes saying `missed` – the Lokaverk's "fix it until it holds";
-       `close` instead when the try came a square near: "Næstum!"),
+       `close` instead when the try came a square near: "Næstum!";
+       `loopless` instead when it was right but had no Aftur: "Flott! Nú
+       með Aftur!"),
        hint ({ say, point, icon }: said instead of the step's own line
        once he has missed twice – or two: the first after one miss) },
        In the hall "start again" stays awake and takes him back to the
@@ -72,6 +74,13 @@ const PRESS_TEST = { say: 'test', allow: { buttons: ['test'] }, point: '#test', 
 
 /** S4's first step: in the hall he tries the arm – it doesn't move (no wire) – before Hannes says why. @type {LessonStep} */
 const TRY_ARM = { say: 'try', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armHeld', seconds: 1 }, after: 'still' };
+
+/**
+ * Vélmennið mitt's workshop: the chapter's parts on any free socket, turned or mirrored, wired by themselves, undo and
+ * Prófa – nothing taken off (the arm he waves with stays on; his own robot already works, so Prófa at once is fine too).
+ * @type {LessonStep['allow']}
+ */
+const MINE = { parts: ['mover-wheel', 'servo-disk', 'arm-short', 'claw', 'power-aa'], sockets: null, turn: null, mirror: null, wires: null, buttons: ['test', 'undo'] };
 
 /** @type {LessonRecord[]} */
 export const SMIDJAN = [
@@ -208,10 +217,11 @@ export const SMIDJAN = [
     id: 's6-mine', chapter: 'smidjan', tracks: ['E'], kind: 'build', band: 1, areas: [], minutes: 6, idea: 'design', icon: 'star',
     stage: { robot: 'his', needs: 'lift', toys: [{ kind: 'crate', at: [-2, 4] }] },
     steps: [
+      { say: 'build', place: 'build', allow: MINE, point: '#test', icon: 'build', done: { check: 'visited' } },
       { say: 'wave', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'arm', done: { check: 'wave', swings: 2, size: 1 } },
       { say: 'push', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'crate', done: { check: 'delivered', kind: 'crate', near: 1.5 } },
     ],
     why: { anim: 'combine' },
-    solve: [['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['push']],
+    solve: [['add', 'mover-wheel', 2, 'top'], ['hall'], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['push']],
   },
 ];

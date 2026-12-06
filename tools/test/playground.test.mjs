@@ -184,7 +184,7 @@ test('a robot lying still on a piece that is no wheel counts as propped; one on 
   h.run(0.2, 1);
   assert.equal(propped(h.rig), false, 'driving: not propped');
   const { bot, w } = h.rig, at = bot.main.translation();
-  bot.reset([at.x, 3, at.z], 0, Math.PI);                                // dropped on its back
+  bot.reset([at.x, 1.5, at.z], 0, Math.PI);                              // laid on its back from low: this tests propped(), not a hard landing (B-084)
   h.run(4);
   assert.equal(propped(h.rig), true, `upside down on its roof: propped (leaning ${bot.tilt()?.toFixed(2)})`);
   w.dispose();

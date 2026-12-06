@@ -35,12 +35,12 @@ import { Quaternion, Vector3 } from 'three/webgpu';
 export const GARDEN = {
   cell: 0.25,             // a grass tuft every 0.25 units (2.5 cm) each way
   grass: 0.6,             // the grass's height: a blade lower than this cuts it
-  flower: { h: 1.5, r: 0.35, soil: 0.8 },   // a flower's height, how far its leaves reach round its stem, the bare soil round it
+  flower: { h: 1.5, r: 0.28, soil: 1.0 },   // a flower's height, how far its leaves reach round its stem, the bare soil round it
   regrow: 1200,           // steps (20 s) until a hit flower stands up again
   spin: 5,                // the blade cuts while it turns faster than this against its robot (radians per second)
   level: 0.5,             // …and lies at least this flat (the up part of its axis): a blade on its side cuts nothing
 };
-export const STARS = { some: 0.3, all: 0.95 };   // the share of the grass mowed for ★ and for ★★
+export const STARS = { some: 0.3, all: 0.9 };   // the share of the grass mowed for ★ and for ★★
 
 /**
  * The garden of a bed: bed = { centre: [x, z], half: [hx, hz], flowers: [[x, z], …] } (the test hall's LAYOUT.garden).

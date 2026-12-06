@@ -21,8 +21,13 @@
         and the choices are its distance: 'f6' = 6 squares from the
         robot's front) – nothing else is awake until he has made it;
         the notebook keeps it beside what happened.
-     4. Done: after the last step Hannes says the idea in words; the
-        game offers the Hvers vegna card.
+     4. Done: after the last step Hannes says the idea in words – or,
+        when the lesson has a line for what happened (`results`: the
+        two tries knocked as many), that line instead, so he never says
+        what didn't happen; the game offers the Hvers vegna card.
+   A step's `slow` line (the stopwatch's 3-second try, driven on the
+   snail) is also said once before its guess, as the hall lays the
+   line: the guess is made knowing the robot is on the snail.
    "Start again" in the hall goes back to the first step of the visit –
    or, after a step that asked for it (src/learn/checks.js
    startsAfresh: the toys set out again for the next try), to the step
@@ -39,7 +44,9 @@
    Lokaverk's "held at the top"), or short by its check's own measure
    (a lab run that stopped off the star: src/learn/checks.js `short`):
    Hannes says its `missed` line – or, for a try that came close (its
-   check's `near`: a square off), its `close` line ("Næstum!") – and
+   check's `near`: a square off), its `close` line ("Næstum!") – or, for
+   a try that was right but for a missing Aftur (its check's `loopless`),
+   its `loopless` line ("Flott! Nú með Aftur!") – and
    that step opens again (fix it, try again – as often as it takes). After HINT_AFTER such misses a
    step with a `hint` says it instead of its own line; a step with two hints says the first after one
    miss less (a nudge first, then the plain way). A
@@ -135,6 +142,9 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     return keys.find(k => k && lineOf(k) !== k) ?? keys[1];
   }
 
+  /** True when this lesson has line `name` (its band's own, or its own). @param {string} name */
+  const has = name => lineOf(key(name)) !== key(name);
+
   /** Say a line of this lesson. */
   const tell = (level, name, options = {}) => say(level, key(name), { icon: lesson.icon, ...options });
 
@@ -171,15 +181,16 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     if (step.back && (check.short || (step.pass !== undefined && +check.result < step.pass))) {
       misses++;
       if (step.sweep) sweeps++;
-      tell('warning', `steps.${check.near && step.close ? step.close : step.missed}`, { icon: step.icon ?? lesson.icon });
+      const missed = check.loopless && step.loopless ? step.loopless : check.near && step.close ? step.close : step.missed;
+      tell('warning', `steps.${missed}`, { icon: step.icon ?? lesson.icon });
       enter(steps.findIndex(s => s.say === step.back), true);
       return;
     }
     if (step.after) tell('warning', `steps.${step.after}`, { icon: step.icon ?? lesson.icon });
     if (index < steps.length - 1) { enter(index + 1, !!step.after); return; }
     phase = 'done';
-    tell('success', 'done', { icon: 'star' });
     result = record.predict ? RESULTS[record.predict.result](record, seen) : '';
+    tell('success', has(`results.${result}`) ? `results.${result}` : 'done', { icon: 'star' });
     onDone({ visits, guess, result });
   }
 
@@ -260,10 +271,15 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
 
     /**
      * The hall laid this visit's finish line (a paced one: src/sim/measure.js paceLine), or null (its own): the
-     * stopwatch's checks time to it.
+     * stopwatch's checks time to it. A line laid for the snail while the step's guess waits: Hannes says the step's slow
+     * line first (the guess is made knowing it).
      * @param {any} finish
      */
-    course(finish) { here.finish = finish; },
+    course(finish) {
+      here.finish = finish;
+      const slow = steps[index]?.slow;
+      if (finish?.slow && phase === 'guess' && slow) tell('info', `steps.${slow.say}`, { icon: slow.icon ?? lesson.icon, point: slow.point ?? null });
+    },
 
     /** The hall planted this play's flag for this visit at floor spot `at` ({ x, z }; null: none): the tape's checks measure to it. */
     planted(at) { here.flag = at; },
