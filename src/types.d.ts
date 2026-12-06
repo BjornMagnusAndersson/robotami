@@ -150,13 +150,14 @@ type Learning = {
  * The measuring tools in the test hall (src/scenes/measure.js): the tape (Málband), the stopwatch (Skeiðklukka) – how
  * it shows its time: 'ring' (a circle that fills) or 'seconds' (whole seconds) – and the tilt table with its tilt meter
  * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
- * jump tape (it measures every jump off a ramp, src/sim/jump.js) – false / null when not there; and, only in its
+ * jump tape (it measures every jump off a ramp, src/sim/jump.js) and the rolling marks (three marks up the ramp hill's back
+ * slope with the tape for how far a robot rolls, src/sim/roll.js) – false / null when not there; and, only in its
  * lesson (no kit button), the braking line with its tape (src/sim/brake.js) and the shade (Skugginn, src/sim/shade.js).
  */
-type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; brake?: boolean; shade?: boolean };
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; hill?: boolean; brake?: boolean; shade?: boolean };
 
 /** A measuring tool's name (its kit button and its key in Tools). */
-type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
+type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
 
 /**
  * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
@@ -222,11 +223,17 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
   tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number; slow: boolean;
-  air: number; going: boolean; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
+  air: number; going: boolean; mark: number; rolling: number; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
   toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
   light: number;
   power: { users: PowerUser[]; sources: PowerSource[]; events: { kind: string; n: number }[] };
+};
+
+/** The rolling marks' layout (LAYOUT.roll in src/scenes/hall.js): see src/sim/roll.js. */
+type RollLayout = {
+  x: number; yaw: number; pitch: number; lift: number; foot: number; slow: number;
+  marks: { z: number; y: number }[]; sand: { x: number[]; z: number[] };
 };
 
 /** A part that uses power, as the power model has it now (src/sim/power.js createPower users). */

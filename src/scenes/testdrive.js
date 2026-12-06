@@ -147,6 +147,12 @@
    physics world while it is out. Only the plug rings the lesson gate
    lets him touch show (src/learn/allow.js wires: a lesson pulls one
    plug at a time).
+   The hill's marks (Hæðarmerki, src/sim/roll.js – a lesson's tool, then a kit button): three glowing tiles up the ramp hill's
+   back slope. A tap on one (perch) sets the robot on it – tipped along the slope, every piece held still – and the let-go
+   button shows; a press lets it go (an arrow does too: it drives off instead, and that roll isn't measured). Its wheel
+   motors let go as well, so any robot rolls, down onto the sand, which slows it steadily until it stops; the tape lies
+   from the slope's foot to its front and the last three stops stay as coloured bars. The camera looks at the slope and
+   the sand, not at the robot.
    The play diary (src/core/diary.js) is told of the squares driven, of
    an arm button held on with the arm as far as it goes, of every grab,
    drop and missed grab, of experiments (the Moon or Mars, the Geysir,
@@ -177,6 +183,7 @@ import { addRobot, clearSpot } from '../sim/robot.js';
 import { addTable, tableSpot } from '../sim/tilt.js';
 import { addDropTower } from '../sim/drop.js';
 import { addScale, scaleSpot } from '../sim/scale.js';
+import { addHill, markAt } from '../sim/roll.js';
 import { createLimbs, hanging, strain, tooWeak, armButton, STRAIN } from '../sim/limbs.js';
 import { lean, leanWhy, LEAN } from '../sim/lean.js';
 import { createBoosters } from '../sim/boost.js';
@@ -261,16 +268,21 @@ const TABLE_VIEW = { out: 20, up: 9, right: 3 };
 const TOWER_VIEW = { out: 30, up: 10, side: 12, look: 9 };
 // with the scale out: the camera behind the robot on it and to its right, this high – the dial at its front left in view
 const SCALE_VIEW = { back: 15, up: 10, right: 6 };
+// with the hill's marks out: the camera looks at a point over the back slope's foot (up at the robot's usual height: the
+// camera never looks from under it) from the right of the hill (+X, as far out as the hall lets it), a little along the hall
+// (z) and high up – the three marks up the slope at the left of the picture, the sand run-out at its right, a roll going
+// from left to right (tried at 1180 × 820 and on a phone)
+const HILL_VIEW = { look: new Vector3(13, 3, -16.5), off: new Vector3(13, 26, 3) };
 const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravityMars' };   // Hannes's fact per world
 // a servo too weak for its load → the stronger one, and Hannes's third step: while its gift is ahead, once it is his
 const STRONGER = { 'servo-disk': { part: 'servo-strong', soon: 'strongServoSoon', now: 'strongServoTry' } };
-const kept = { tape: false, clock: false, table: false, drop: false, scale: false, jump: false };   // the measuring tools he put out in free play (kit buttons), while the game is open
+const kept = { tape: false, clock: false, table: false, drop: false, scale: false, jump: false, hill: false };   // the measuring tools he put out in free play (kit buttons), while the game is open
 let slow = false;                                    // the speed switch is on the snail (while the game is open)
 const arrived = new Set();                           // the prizes he won today that have dropped into the hall (while the game is open)
 // a prize he has just won drops into the hall: this many steps (1 s) after the hall shows, from this high (units) onto
 // its spot – a thump, sparkles and a chime as it lands (within `land` units of its spot); with calm motion it is just there
 const DROP = { wait: 60, height: 10, land: 0.15 };
-const KIT = /** @type {const} */ (['tape', 'clock', 'table', 'drop', 'scale', 'jump']);
+const KIT = /** @type {const} */ (['tape', 'clock', 'table', 'drop', 'scale', 'jump', 'hill']);
 const picked = new Map();                            // the servo the arm buttons move, per robot id, while the game is open
 
 /**
@@ -295,6 +307,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // the start pad, or the nearest clear spot for a robot too big for it (B-018); "start again" puts it there too
   const spawn = { pos: clearSpot(built, { ...hall.spawn, pos: [hall.spawn.pos[0], 0.05, hall.spawn.pos[2]] }, hall.statics), yaw: hall.spawn.yaw };
   const bot = addRobot(w, built, spawn);
+  const hill = addHill(bot, hall.roll);                // the hill's marks: set on one, let go, the sand (src/sim/roll.js)
   const main = built.bodies[0].node;
   const limbs = createLimbs(bot, built, STEP);         // the arm and claw, and which joints belong to which part (for power)
   const boosters = createBoosters(bot, built, STEP);  // its air jets (for the boost button)
@@ -335,7 +348,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const power = createPower(built.robot);
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light });   // (the props and the state are made below; read only in steps)
+    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill });   // (the props and the state are made below; read only in steps)
   /** @type {{ toys: LessonToy[], program: Block[] | null, see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
@@ -375,6 +388,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const scaleStart = scaleSpot(built, hall.scale);     // on the scale, in its middle
   const jumpStart = clearAt(hall.kicker.start);        // at the jump ramp's run-up
   let lessonStart = null;                              // a lesson's own start (the bowling lane), while it watches
+  let hillView = false;                                // the hill's marks are out: the camera looks at the slope's foot, not at the robot
 
   const ui = createDriveUI({ onReset: () => reset(), onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick,
     onGarden: () => card.open(garden.best, lawn.share > 0), onPace: setPace });
@@ -395,7 +409,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // the measuring tools (src/scenes/measure.js): set out by a lesson, or – once he has them – by their kit buttons
   const tools = createMeasure({
     hall, built, camera, toScreen, calm,
-    ui: createMeasureUI(ui.root, { onTool: key => toggleTool(/** @type {ToolKey} */ (key)) }),
+    ui: createMeasureUI(ui.root, { onTool: key => toggleTool(/** @type {ToolKey} */ (key)), onMark: perch }),
     tower: () => tower,
     onHeld: () => hannes.say('success', 'held', { icon: 'star' }),   // (in a lesson its own lines lead: src/ui/hannes.js)
   });
@@ -512,6 +526,32 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
+   * The hill's marks are out: the camera high over the hall's right side, looking at the slope's foot (the robot stays where
+   * it is until he taps a mark).
+   */
+  function toHill() {
+    ahead = rise = 0;
+    hillView = true;
+    orbit.place(HILL_VIEW.off.clone().add(orbit.controls.target));   // (from the point it looks at now: the camera glides along with that point to the hill's)
+  }
+
+  /**
+   * A tap on mark i of the hill (0 = the lowest): the robot is set on it – tipped along the slope, facing down it, held still
+   * – and the let-go button shows. A mark that is not out, or whose button sleeps, does nothing.
+   * @param {number} i
+   */
+  function perch(i) {
+    if (!tools.isOut('hill') || !allow.button(`mark${i + 1}`)) return;
+    restore(markAt(hall.roll, i));
+    hill.hold(i);
+    throwers.fill();
+    feats.reset();                                     // (the squares meter counts from the mark)
+    state.speed = 0;
+    play('pop');
+    feel('snap');
+  }
+
+  /**
    * A kit button: put a measuring tool out or away (remembered while the game is open; of the tools that give the robot
    * its own start, one out puts the others away – src/scenes/measure.js toggle). The stopwatch out: the robot goes to
    * its course's start, looking down the course, and Hannes points at the finish line (his line from the stopwatch's
@@ -525,8 +565,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     tools.toggle(key, kit.clock ?? 'ring');
     for (const k of KIT) { kept[k] = tools.isOut(k); tools.ui.on(k, kept[k]); }
     standing();
+    hillView = tools.isOut('hill');
     if (!kept[key]) {                                                     // put away: back to where the robot starts now
-      if (home() !== was) { ahead = rise = 0; reset(); }
+      if (home() !== was || key === 'hill') { ahead = rise = 0; reset(); }
       return;
     }
     if (key === 'table') {
@@ -540,6 +581,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       hannes.say('tip', 'lessons.c7-drop.steps.drop', { icon: 'drop', target: pointAt(document.querySelector('[data-hold=drop]')) });
     } else if (key === 'scale') toScale();
     else if (key === 'jump') measureFromStart();
+    else if (key === 'hill') {
+      toHill();
+      hannes.say('tip', 'lessons.c9-hill.steps.low', { icon: 'hill', target: pointAt(document.querySelector('#measure .m-mark[data-mark="0"]')) });
+    }
   }
 
   /** Servo i (0, 1 …) is the one the arm buttons move now: its button and its ring light up. himself = he tapped it. */
@@ -622,6 +667,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /** Set the wheels (forward and turn from −1 to 1; firm = hold the speed exactly: see drive() in src/sim/robot.js) – if they get power. */
   function drive(forward, turn, firm) {
+    if (forward || turn) hill.drive();                                    // driving lets a robot held on a mark go, and its motors take hold
     if ((forward || turn) && hasPower('wheel')) {
       bot.drive(forward, turn, firm);
       state.movedAt = state.tick;
@@ -716,6 +762,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const { input } = ui, pressing = input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop;
     let jets = false;                                                     // the boost button counts (a program has no boost block)
     const tapped = ui.tapped('throw');                                    // the throw button went down since the last step (taken every step)
+    if (ui.tapped('letgo') && hill.mark >= 0) { hill.letGo(); play('blip'); }   // the let-go button: the robot held on a mark rolls
     let fling = false;                                                    // …and throws now (not while a program runs: it has no throw block yet)
     state.tick = tick;
     if (pressing || state.dancing) state.used++;
@@ -747,6 +794,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.light = tools.isOut('shade') ? lightAt(hall.shade, at.x, at.z) : 1;
     if (power.step(bot.work, state.light)) regain();
     table?.step(input.tilt);
+    if (tools.isOut('hill')) hill.step();                                 // the sand slows what rolls on it
     w.step();
     landed = tower?.step(!!input.drop) ?? null;
     bot.remember();
@@ -1132,23 +1180,33 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * Put the robot back on its wheels where it starts (the start pad, the tilt table – laid flat – or the stopwatch's
-   * course while they are out – or at another spot { pos, yaw }: the garden's), arm up and claw as built, every power
-   * source full, the squares counter back to 0.
+   * The robot back on its wheels at `at` ({ pos, yaw, pitch }: tipped along a slope when it has a pitch), standing still,
+   * arm up and claw as built, every power source full, nothing held and its wheels' motors holding (the part of "start
+   * again" a hill mark's tap shares: the toys and the lesson stay).
    */
-  function reset(at = home()) {
+  function restore(at) {
     halt();
     noteSquares();
     grab.reset();
     throwers.reset();
     table?.reset();
     tower?.reset();
-    bot.reset(at.pos, at.yaw);
+    bot.reset(at.pos, at.yaw, at.pitch ?? 0);
+    hill.clear();
     limbs.reset();
     boosters.reset();
     geysir.reset();
     power.reset();
     relight();
+  }
+
+  /**
+   * Put the robot back on its wheels where it starts (the start pad, the tilt table – laid flat – or the stopwatch's
+   * course while they are out – or at another spot { pos, yaw }: the garden's), arm up and claw as built, every power
+   * source full, the squares counter back to 0.
+   */
+  function reset(at = home()) {
+    restore(at);
     if (lesson) { toys.tidy(staged); range.reset(); lesson.again(); }  // in a lesson its toys are set out again too, and it goes back to this visit's first step
     throwers.fill();                                   // a ball in every cup again
     tools.reset();
@@ -1310,7 +1368,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (state.cutAt > loop.tick - 2) lawnLooks.show();   // tufts cut since the last frame
     clippings();
     follow.set(main.position.x, main.position.y + lift, main.position.z);
-    if (ahead) {                                        // looking ahead (and up): until the robot has gone that far along the way from its start
+    if (hillView) follow.copy(HILL_VIEW.look);        // the hill's marks out: the camera looks at the slope's foot, not at the robot
+    else if (ahead) {                                   // looking ahead (and up): until the robot has gone that far along the way from its start
       const { pos: [hx, , hz] } = home(), gone = (follow.x - hx) * way.x + (follow.z - hz) * way.z;
       const k = Math.min(Math.max(ahead - gone, 0), ahead) / ahead;
       follow.addScaledVector(way, k * ahead);
@@ -1319,6 +1378,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
     orbit.follow(follow);
     ui.squares(feats.squares);
+    ui.holding(hill.mark >= 0);                         // the let-go button shows while the robot is held on a mark
     tools.frame(dt, loop.tick + alpha);
     meters();
     heat();
@@ -1397,10 +1457,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       for (const key of KIT) tools.ui.on(key, tools.isOut(key));
       standing();
       ahead = rise = 0;
+      hillView = false;
       ui.root.classList.toggle('measuring', !!watch && tools.shown);   // (a lesson's tools count; the squares meter rests)
       if (table) toTable();                                            // on the tilt table, looking along its hinge
       else if (scale) toScale();                                       // on the scale
       else if (tower) toTower();                                       // in front of the drop tower, looking up it
+      else if (tools.isOut('hill')) toHill();                          // the hill's marks: the slope's foot in the picture
       else if ((watch && tools.shown) || tools.isOut('clock') || tools.isOut('jump')) measureFromStart();   // the floor ahead, the flag, the course or the ramp in the picture
       else if (lessonStart) reset(lessonStart);                        // the lesson's own start (the bowling lane)
     },

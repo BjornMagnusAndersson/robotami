@@ -162,8 +162,8 @@ test('the gate with no lesson allows everything: free play is unchanged (300 ran
   }
   for (const name of BUTTONS) assert.ok(gate.button(name), name);
   assert.ok(gate.part('claw') && gate.socket(1, 'left') && gate.tap(3) && gate.wire(3, 4) && gate.port(4, 'in') && gate.unplug);
-  const held = { up: 1, down: 0, left: 1, right: 0, armUp: 0, armDown: 1, open: 1, close: 0, boost: 1, horn: 1, throw: 1, tilt: 1, drop: 1 };
-  assert.deepEqual(steer(held, gate.button, {}), { forward: 1, turn: 1, arm: -1, claw: 1, boost: 1, horn: 1, throw: 1, tilt: 1, drop: 1 }, 'every button counts');
+  const held = { up: 1, down: 0, left: 1, right: 0, armUp: 0, armDown: 1, open: 1, close: 0, boost: 1, horn: 1, throw: 1, tilt: 1, drop: 1, letgo: 1 };
+  assert.deepEqual(steer(held, gate.button, {}), { forward: 1, turn: 1, arm: -1, claw: 1, boost: 1, horn: 1, throw: 1, tilt: 1, drop: 1, letgo: 1 }, 'every button counts');
 });
 
 /**
@@ -1751,7 +1751,7 @@ const powerOf = (s, n) => s.hall.look.look.power.users.find(u => u.n === n)?.sta
 test('chapter 9, Orka, comes after the Moon and Mars on the course map: its stations go on, every lesson at band 1, its Lokaverk last, then its card; the strong packs wait for it', () => {
   const power = CHAPTERS.find(c => c.id === 'orka'), moon = CHAPTERS.find(c => c.id === 'tunglid');
   assert.equal(CHAPTERS.indexOf(power), CHAPTERS.indexOf(moon) + 1, 'the station after the Moon and Mars (LEARNING orders it after chapter 7 and 8)');
-  assert.deepEqual(power.lessons.map(l => l.id), ['c9-path', 'c9-hot', 'c9-many', 'c9-sun'], 'the solar cell is the Lokaverk');
+  assert.deepEqual(power.lessons.map(l => l.id), ['c9-path', 'c9-hill', 'c9-hot', 'c9-many', 'c9-sun'], 'the solar cell is the Lokaverk');
   assert.equal(power.first, moon.first + moon.lessons.length);
   assert.equal(station('c9-path'), String(moon.first + moon.lessons.length));
   assert.equal(rewardAfter('c9-sun'), power, 'its card follows its Lokaverk');

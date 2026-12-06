@@ -22,7 +22,8 @@
    watch, src/sim/jump.js), what the scale holds up and when the drop
    tower's balls land (chapter 7), whether its wheels are told to
    turn (a drive button held: the braking watch sees him let go,
-   src/sim/brake.js), whether the speed switch is on the snail
+   src/sim/brake.js), which of the hill's rolling marks the robot is set
+   on and the one it was let go from (src/sim/roll.js), whether the speed switch is on the snail
    (src/ui/drive.js) – and, for the power lessons (chapter 9), what
    the power model has now (src/sim/power.js: every part that uses
    power and its state – no wire, sagging, tired, too hot … – every
@@ -75,14 +76,14 @@ export function standingHeight({ shape }) {
  * tower's balls landed this step: the steps each fell (src/sim/drop.js), else null; slow() = true while the speed
  * switch is on the snail; power = the robot's power model (src/sim/power.js createPower: its users, sources and events
  * – lists it fills again every step, read as they are); light() = how much light falls on the robot this step
- * (src/sim/shade.js lightAt; 1 without the shade). Returns { look, read(tick) }: read() fills the look for this step and
+ * (src/sim/shade.js lightAt; 1 without the shade); hill = the hill's physics (src/sim/roll.js addHill: the mark the robot is held on, the one it rolls from – or −1). Returns { look, read(tick) }: read() fills the look for this step and
  * returns it.
  * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number,
  *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null), planet?: () => string,
  *   weight?: () => number | null, dropped?: () => ({ heavy: number, light: number } | null), slow?: () => boolean,
- *   power: { users: PowerUser[], sources: PowerSource[], events: { kind: string, n: number }[] }, light?: () => number }} options
+ *   power: { users: PowerUser[], sources: PowerSource[], events: { kind: string, n: number }[] }, light?: () => number, hill?: { mark: number, from: number } }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1 }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1, hill = { mark: -1, from: -1 } }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
@@ -106,6 +107,8 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
     table: 0,                                     // how far the tilt table is tilted (degrees; 0 without it)
     lean: 0,                                      // how far the robot leans from the table's up – or, without it, from straight up (degrees)
     going: false,                                 // its wheels are told to turn (a drive button held): false from the step he lets go
+    mark: -1,                                     // the hill's mark it is held on (src/sim/roll.js): −1 when it is on none
+    rolling: -1,                                  // …and the mark it was let go from, rolling on (−1: none)
     air: 0,                                       // how high its lowest piece is over the ground under it (src/sim/robot.js clearance: about 0 unless it flies)
     planet: 'earth',                              // the world the hall pulls like now (the gravity switch: 'earth', 'moon', 'mars')
     weight: /** @type {number | null} */ (0),     // what the scale holds up (src/sim/scale.js; 0 without it, null while all on it sleeps)
@@ -146,6 +149,8 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       look.fx = front.x; look.fz = front.z;
       look.air = Math.min(bot.clearance(), 99);
       look.going = bot.going;
+      look.mark = hill.mark;
+      look.rolling = hill.from;
       look.planet = planet();
       look.weight = weight();
       look.drop = dropped();

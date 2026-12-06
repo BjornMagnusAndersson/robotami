@@ -28,6 +28,7 @@ import { createPower } from '../../src/sim/power.js';
 import { addTable, tableSpot } from '../../src/sim/tilt.js';
 import { addDropTower } from '../../src/sim/drop.js';
 import { addScale, scaleSpot } from '../../src/sim/scale.js';
+import { addHill, markAt } from '../../src/sim/roll.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { LAYOUT as LAB } from '../../src/scenes/lab.js';
 import { createRunner } from '../../src/logic/run.js';
@@ -103,6 +104,7 @@ export async function hallVisit(setup) {
   const snailTry = !!paced?.slow;                          // a try laid for the snail is driven on it (src/scenes/testdrive.js teach)
   const snail = () => setup.slow || snailTry;
   const bot = addRobot(w, built, spawn);
+  const hill = tools.hill ? addHill(bot, LAYOUT.roll) : null;   // the hill's marks (src/sim/roll.js), while they are out
   const limbs = createLimbs(bot, built, STEP);
   const toys = addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
   if (watch?.tools.clock) w.addStatics(course.statics);
@@ -118,7 +120,7 @@ export async function hallVisit(setup) {
   let planet = 'earth', landed = null;                    // the gravity switch (every visit begins on Earth); the drop tower's balls landed this step
   let light = 1;                                          // how much light falls on the robot (0 under the shade's sail)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light });
+    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light, hill: hill ?? undefined });
   const out = new Set();                                  // the wires whose plugs he has pulled out ('from:to')
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0 };
   let tick = 0;
@@ -136,6 +138,7 @@ export async function hallVisit(setup) {
   function step(held = {}) {
     const { forward, turn, arm, claw, tilt, drop } = steer(held, allow.button, input);
     if (runner.running && (forward || turn || arm || claw || tilt || drop)) runner.stop();
+    if (hill && (forward || turn)) hill.drive();                 // driving lets a robot held on a mark go
     const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);
     const wheels = limbs.joints.wheel.some(j => on(j.n));
     if (runner.running) runner.step();
@@ -146,6 +149,7 @@ export async function hallVisit(setup) {
     light = tools.shade ? lightAt(LAYOUT.shade, at.x, at.z) : 1;
     if (power.step(bot.work, light)) bot.power(power.gains);
     table?.step(tilt);
+    hill?.step();
     w.step();
     landed = tower?.step(!!drop) ?? null;
     bot.remember();
@@ -189,6 +193,29 @@ export async function hallVisit(setup) {
       for (let i = 0; i < 6 / STEP && !setup.done; i++) step();
       return true;
     },
+    /** A tap on the hill's mark i (0 = the lowest; only while its tile is awake): the robot is set on it, held. */
+    mark(i) {
+      if (!hill || !allow.button(`mark${i + 1}`)) return false;
+      const at = markAt(LAYOUT.roll, i);
+      grab.reset();
+      bot.reset(at.pos, at.yaw, at.pitch);
+      hill.clear();
+      limbs.reset();
+      power.reset();
+      bot.power(power.gains);
+      hill.hold(i);
+      step();                                              // (the lesson sees it held, as on the next frame)
+      return true;
+    },
+    /** A press on the let-go button (only while it is awake and the robot is held on a mark). */
+    letGo() {
+      if (!hill || !allow.button('letgo') || hill.mark < 0) return false;
+      hill.letGo();
+      step();
+      return true;
+    },
+    /** The hill's marks' physics (null while they are not out). */
+    hill,
     /** The block runner his programs run with here. */
     runner,
     /** Hold the buttons in `held` for `seconds` (stops once the lesson is done). */
@@ -346,7 +373,7 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
  * Steps: ['add', part, n, socket] · ['remove', n] · ['mirror', n] · ['swap', n, part] (the part dropped on part n) ·
  * ['undo'] · ['wire', from, to] · ['hall'] (he
  * presses Prófa: a new visit, when Prófa is awake) · ['hold', 'arm' | 'claw' | 'forward' | 'turn' | 'tilt' | 'drop', dir, s] ·
- * ['planet', key] (a tap on the gravity switch) · ['program'] (▶ in the hall's program row: the lesson's program runs) ·
+ * ['planet', key] (a tap on the gravity switch) · ['mark', i] (a tap on the hill's mark i, 0 = the lowest) · ['letgo'] (the let-go button) · ['program'] (▶ in the hall's program row: the lesson's program runs) ·
  * in the lab LAB_ACTIONS (labVisit act) ·
  * ['lift'] (claw open, arm down, close, arm up) · ['push'] (S6: steer the crate onto the taped line) · ['drive',
  * forward, turn, s] · ['reset'] (start again) · ['pace', 'slow' | 'fast'] (a tap on the speed switch, while it is
@@ -388,6 +415,8 @@ export async function play(setup, script = setup.lesson.record.solve) {
     else if (what === 'program') { if (!hall.program()) setup.refused.push(what); }
     else if (what === 'pace') { if (allow.button('pace')) setup.slow = args[0] === 'slow'; else setup.refused.push(what); }
     else if (what === 'planet') { if (!hall.gravity(args[0])) setup.refused.push(what); }
+    else if (what === 'mark') { if (!hall.mark(args[0])) setup.refused.push(what); }
+    else if (what === 'letgo') { if (!hall.letGo()) setup.refused.push(what); }
     else if (what === 'plug') { if (!hall.plug(args[0], args[1])) setup.refused.push(what); }
     else if (what === 'hold') hall.run(args[2], held(args[0], args[1]));
     else if (what === 'drive') hall.run(args[2], { ...(args[0] && held('forward', args[0])), ...(args[1] && held('turn', args[1])) });

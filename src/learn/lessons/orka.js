@@ -15,6 +15,13 @@
                          the arm still lifts, the robot can't drive; the
                          plug back in and it drives (the missing-wire
                          half is S4's: not again here)
+     63 Hærra upp, lengra Hannes's cart (four Frjáls hjól, no motor) set on
+                         the hill's three marks and let go: from the
+                         low, middle and top mark it rolls down the back
+                         slope onto the sand and stops 3, 5 and 6 units
+                         past its foot (1, 2 and 3 squares) – the higher,
+                         the farther; the tape and the last three stops
+                         stay on the sand (src/sim/roll.js)
      64 Of mikið rafmagn the lightning pack (⚡3) on ⚡1 parts: turbo
                          (17 units/s against 13.5), then after 1.5 s
                          the wheels run hot and stop 2 s; the battery
@@ -33,9 +40,7 @@
    the robot stands still – one second of rest gives eight more
    seconds of driving – so how far a battery gets depends on his
    pauses, not on the battery: the lesson would teach something false
-   until a cell that doesn't refill exists) and 63 Hærra upp, lengra
-   (the free cart needs a start on the ramp's slope, a let-go button
-   and marks on the ramp: a browser job). The chapter's card follows
+   until a cell that doesn't refill exists). The chapter's card follows
    its Lokaverk (src/learn/course.js CHAPTERS); the lightning pack,
    the burst block and the solar cell come into his tray with the
    chapter's first lesson (src/rewards/gifts.js WAITS). Lesson ids are
@@ -46,6 +51,24 @@ const DRIVE = { buttons: ['drive', 'reset'] };
 
 /** He presses Prófa (in the build screen or in Víra) and goes into the test hall. */
 const test = (/** @type {'build' | 'wires'} */ place) => /** @type {LessonStep} */ ({ say: 'test', place, allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } });
+
+/**
+ * A step: set the cart on the hill's mark `mark` (0 = the lowest; one tap on its tile – only that tile is awake, Hannes points
+ * at it); done when the robot is held there.
+ * @param {string} say
+ * @param {number} mark
+ * @returns {LessonStep}
+ */
+const put = (say, mark) => ({ say, place: 'hall', allow: { buttons: [`mark${mark + 1}`] }, point: `#measure .m-mark[data-mark="${mark}"]`, icon: 'hill', done: { check: 'perched', mark } });
+
+/**
+ * A step: let the cart go from mark `mark` (the let-go button is the only thing awake, Hannes points at it); done when it has
+ * rolled onto the sand and stopped – the tape lies from the slope's foot to its front. `after`: Hannes's line then.
+ * @param {number} mark
+ * @param {string} [after]
+ * @returns {LessonStep}
+ */
+const letGo = (mark, after) => ({ say: 'let', place: 'hall', allow: { buttons: ['letgo'] }, point: '#drive [data-hold=letgo]', icon: 'letgo', done: { check: 'rolled', mark }, after });
 
 /** The tests' child driving on: full ahead with a little wobble of the steering, a moment's let-go, on again. */
 const DRIVING = [['drive', 1, 0, 1.2], ['drive', 1, 0.2, 0.6], ['drive', 0, 0, 0.3], ['drive', 1, 0, 2]];
@@ -64,6 +87,21 @@ export const ORKA = [
     ],
     why: { anim: 'path' },
     solve: [['plug', 3, 1], ['hold', 'arm', -1, 1.5], ['plug', 3, 1], ['drive', 1, 0, 1.5], ['drive', 0, 0, 1]],
+  },
+  {
+    id: 'c9-hill', chapter: 'orka', tracks: ['P', 'M'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'height', icon: 'hill',
+    stage: { robot: 'example:cart', tools: { hill: true } },
+    predict: { choose: ['further', 'equal'], answer: 'further', result: 'answer' },
+    steps: [
+      { ...put('low', 0), guess: true },
+      letGo(0, 'lowDone'),
+      put('high', 2),
+      letGo(2, 'highDone'),
+      put('mid', 1),
+      letGo(1),
+    ],
+    why: { anim: 'hill' },
+    solve: [['mark', 0], ['letgo'], ['drive', 0, 0, 8], ['mark', 2], ['letgo'], ['drive', 0, 0, 8], ['mark', 1], ['letgo'], ['drive', 0, 0, 8]],
   },
   {
     id: 'c9-hot', chapter: 'orka', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'powerLevel', icon: 'steam',

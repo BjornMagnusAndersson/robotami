@@ -110,6 +110,9 @@ export const ICONS = {
   drop: '<path class="thick" d="M4 44h40"/><path d="M8 44V4M40 44V4M8 4h32"/><circle class="f" cx="17" cy="33" r="5.5"/><circle cx="31" cy="33" r="5.5"/><path d="M17 12v10M31 12v10"/>',
   // the scale: a platform on a foot with a round dial on a post, its needle
   scale: '<path class="thick" d="M3 44h42"/><rect x="5" y="34" width="38" height="6" rx="2"/><path d="M24 34v-6"/><circle cx="24" cy="17" r="11"/><path class="thick" d="M24 17l6-6"/>',
+  // the hill's marks: a slope with a ball at its top, a dotted roll down it and out along the floor; let go: a ball with an arrow down the slope
+  hill: '<path class="thick" d="M3 44h42"/><path class="f" d="M5 14l30 30H5Z"/><circle cx="11" cy="9" r="5"/><path d="M18 12l24 26" stroke-dasharray="3 4"/>',
+  letgo: '<circle class="f" cx="15" cy="15" r="9"/><path class="thick" d="M25 25l15 15M42 28v14H28"/>',
   // a jump off a ramp: the ramp, a dotted arc through the air, a landing mark
   jump: '<path class="thick" d="M3 44h42"/><path class="f" d="M3 44l15-10v10Z"/><path d="M18 33q12-26 26 7" stroke-dasharray="3 4"/><path class="thick" d="M38 44l6-4"/>',
   // wiring: a plug pulled out (a plug with a stroke through it)

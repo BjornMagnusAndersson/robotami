@@ -50,6 +50,11 @@
                                     wall, and target rings on the floor –
                                     behind the lane's end, straight ahead of
                                     the pad and in the taped loop
+     the ramp hill's back slope     the rolling marks (Hæðarmerki, only while
+                                    they are out: src/sim/roll.js, their
+                                    picture src/scenes/hill.js): three glowing
+                                    marks up the slope and the sand run-out
+                                    behind its foot, to the back wall
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -170,6 +175,12 @@ const RACK = { x: 7.9, z: [-12.6, -18.2], width: 1.4, floor: 1.2, slope: 0.08, r
 const BINS = [[-0.5, -22.6], [6.8, -22.6]];
 const BIN = { r: 1.5, h: 1.4, wall: 0.2 };
 const RINGS = [[3.5, -16, 2.6], [-1, -4.4, 2.2], [-11, -10, 2.6]];
+// the rolling marks (src/sim/roll.js): three marks up the ramp hill's back slope (z, low to high), a robot set on one
+// lies along the slope facing down it, `lift` over it; the sand behind the slope's foot (to the back wall, the hill's
+// width) slows what rolls on it by `slow` units/s each second – a free cart from the three marks comes to a stop 3, 5
+// and 6 units past the foot (1, 2 and 3 squares), and a long robot still stops before the wall. The back slope is
+// the roll's way: the front one runs into the domino hook; nothing of the throwing corner stands on it
+const ROLL = { marks: [-15, -12, -9], lift: 0.1, slow: 25, end: -24.5 };
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -311,6 +322,16 @@ export function courseAt(z) {
 const shadePosts = () => SHADE.x.flatMap(x => SHADE.z.map(z => /** @type {[number, number]} */ ([
   x + Math.sign(x - (SHADE.x[0] + SHADE.x[1]) / 2) * SHADE.post, z + Math.sign(z - (SHADE.z[0] + SHADE.z[1]) / 2) * SHADE.post])));
 
+/** The rolling marks' layout (see ROLL): where the marks stand on the hill's back slope, the foot and the sand behind it. */
+function rollLayout() {
+  const [[top, high], [foot, low]] = [RAMP.profile[2], RAMP.profile[3]], rise = (high - low) / (top - foot);   // (the back slope: z and height at its top and its foot)
+  return {
+    x: RAMP.x, yaw: Math.PI, pitch: Math.atan(rise), lift: ROLL.lift, foot, slow: ROLL.slow,
+    marks: ROLL.marks.map(z => ({ z, y: low + (z - foot) * rise })),
+    sand: { x: [RAMP.x - RAMP.width / 2, RAMP.x + RAMP.width / 2], z: [foot, ROLL.end] },
+  };
+}
+
 /** The hall's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
   statics: staticShapes(),
@@ -364,6 +385,10 @@ export const LAYOUT = {
   // where the hall sees a robot up on the hill, or a crate pushed onto the pad (src/sim/feats.js)
   hill: { min: [RAMP.x - RAMP.width / 2, RAMP.profile[2][0]], max: [RAMP.x + RAMP.width / 2, RAMP.profile[1][0]], height: RAMP.profile[1][1] },
   pad: PAD,
+  // the rolling marks (src/sim/roll.js): the hill's middle line x, the way a robot set on a mark faces (down the back
+  // slope) and how far it is tipped (the slope's angle), the marks (z, and the slope's height there), how far over the
+  // slope a robot is set, the slope's foot (where the tape starts), the sand (x and z from … to) and how fast it slows
+  roll: rollLayout(),
   // the throwing corner (src/sim/throw.js; its picture src/scenes/range.js): the ball rack – where a ball comes home (over
   // its high end, it rolls down behind the others), its floor space (x and z from … to), its shape (RACK) – the floor
   // rings and the bins

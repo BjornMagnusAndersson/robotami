@@ -47,6 +47,10 @@
                                                      whole squares it flew – or, measure 'landing', 'wheels' or
                                                      'flip'); upright: only a landing on its wheels counts (one
                                                      on its side spoils the try)
+     { check: 'perched', mark }                      the robot is set on the hill's mark `mark` (0 = the lowest) and held
+     { check: 'rolled', mark }                       it was let go off mark `mark` and rolled down the hill's back slope
+                                                     onto the sand to a stop (result: the whole squares from the slope's
+                                                     foot to its front; src/sim/roll.js); driving instead spoils the try
      { check: 'braked' }                             on the braking straight he let go at the line and the robot
                                                      slid to a stop (result: the whole squares from where he let
                                                      go to where its front stopped); a let-go away from the line,
@@ -116,6 +120,7 @@ import { createTape, createStopwatch, stillness, shownSeconds } from '../sim/mea
 import { createTiltMeter } from '../sim/tilt.js';
 import { createJump } from '../sim/jump.js';
 import { createBrake } from '../sim/brake.js';
+import { createRoll } from '../sim/roll.js';
 import { createWeigher } from '../sim/scale.js';
 import { kindOf, unroll } from '../logic/program.js';
 import { createCrossing } from '../sim/shade.js';
@@ -602,6 +607,32 @@ Object.assign(CHECKS, {
       visit() { if (!done) brake.reset(); },
       /** Done once a slide is measured. */
       see(look) { done ||= brake.see(look) === 'measured'; },
+    };
+  },
+
+  /** The robot was set on the hill's mark `mark` (a tap on it: held there – look.mark). */
+  perched: ({ mark }) => {
+    let done = false;
+    return { ...quiet(), get done() { return done; }, /** Done on the step it is held on that mark. */ see(look) { done ||= look.mark === mark; } };
+  },
+
+  /**
+   * The robot, set on the hill's mark `mark`, was let go and rolled to a stop on the sand: result = the whole squares from
+   * the slope's foot to its front (src/sim/roll.js). Driving instead of letting go spoils the try (tapping the mark again
+   * begins it afresh).
+   */
+  rolled: ({ mark }) => {
+    const roll = createRoll(LAYOUT.roll);
+    let done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get spoilt() { return roll.state === 'spoilt'; },
+      get result() { return roll.squares; },
+      /** A new visit: no roll yet. */
+      visit() { if (!done) roll.reset(); },
+      /** Done once a roll from that mark is measured. */
+      see(look) { done ||= roll.see(look) === 'measured' && roll.mark === mark; },
     };
   },
 
