@@ -1,10 +1,14 @@
 /* Unit tests for the lab (D-106): his program as data (src/logic/program.js) – the edits his fingers make, how long a
    row its brain runs, what a save may hold, the plan of where a program goes and the verdict after a run, his shelf of
-   programs (Forritin mín: save, load, copy, bin, restore, 12 at most, nothing lost) and the move of old saves' rows onto
+   programs (Forritin mín: save, load, bin, restore, 12 at most, nothing lost) and the move of old saves' rows onto
    it – and real runs in headless physics on the lab's grid (src/scenes/lab.js LAYOUT): a row of blocks takes the robot
    to the squares the plan says, also a robot that drifts, and a robot whose wheels skid in a turn is caught sliding
    off its square; a program from the shelf runs on other robots too; the wait block (Bíða) stands still its seconds,
-   counted in physics steps; the step button's run (one block per tap) ends on the same square as ▶. */
+   counted in physics steps; the step button's run (one block per tap) ends on the same square as ▶. The repeat block
+   (Aftur, D-131): its edits (in and out, no repeat in a repeat), how it counts against the brain's memory, the part of a
+   long row a brain runs (fit), a square of four sides run with it on the same square as the eight blocks written out,
+   and the step button through it, one block inside it per tap. The same program from where the robot stands ends on the
+   same square in the lab and in the test hall (its 2-unit squares, a flat floor). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starterRig, apart } from './rig.mjs';
@@ -16,9 +20,11 @@ import { LAYOUT, onGrid } from '../../src/scenes/lab.js';
 import { standOn } from '../../src/sim/robot.js';
 import { SQUARE } from '../../src/logic/run.js';
 import {
-  PALETTE, SAY, MEMORY, MOST_SQUARES, MOST_SECONDS, MAX_PROGRAMS, memoryOf, EMOJI, kindOf, secondsOf, waitBlock, cleanProgram, insert, move,
-  remove, change, plan, squareOf, verdict, freshLab, cardOf, saveCard, copyCard, throwCard, restoreCard, setAside, takeBack,
+  PALETTE, SAY, MEMORY, MOST_SQUARES, MOST_SECONDS, MAX_PROGRAMS, TIMES, memoryOf, EMOJI, kindOf, secondsOf, waitBlock, cleanProgram, insert, move,
+  remove, change, plan, squareOf, verdict, freshLab, cardOf, saveCard, throwCard, restoreCard, setAside, takeBack, sizeOf, fit, unroll, cellsOf,
+  placeBefore, placeKey, blockAt,
 } from '../../src/logic/program.js';
+import { LAYOUT as HALL } from '../../src/scenes/hall.js';
 import { BIN_SIZE } from '../../src/core/save.js';
 import { sampleShelf, SAMPLE_PROGRAMS } from '../builds.mjs';
 import { freshState, upgrade } from '../../src/core/save.js';
@@ -44,8 +50,8 @@ function runOnGrid(s, blocks) {
   return { end, path, want, square: squareOf(end.x, end.z), off: Math.hypot(end.x - want.x, end.z - want.z) };
 }
 
-test('the box of blocks: five blocks, each makes a block the runner knows, with words and pictures', () => {
-  assert.deepEqual(PALETTE.map(k => k.key), ['forward', 'left', 'right', 'say', 'wait']);
+test('the box of blocks: six blocks, each makes a block the runner knows, with words and pictures', () => {
+  assert.deepEqual(PALETTE.map(k => k.key), ['forward', 'left', 'right', 'say', 'wait', 'repeat']);
   for (const { key, make } of PALETTE) {
     assert.equal(kindOf(make()), key);
     assert.ok(T.lab.blocks[key], `words for ${key}`);
@@ -238,10 +244,7 @@ test('his shelf: Vista puts the row on a new card (once – a card holding it al
   assert.equal(MAX_PROGRAMS, 12);
   assert.deepEqual(saveCard(full, [left, left, left]), { why: 'full' });
   assert.deepEqual(saveCard(full, full[3].blocks), { shelf: full, at: 3 }, 'a full shelf still finds a card it has');
-  assert.deepEqual(copyCard(full, 0), { why: 'full' });
-  const copied = copyCard(shelf, 0);
-  assert.deepEqual(copied.shelf.map(c => c.blocks), [a, a, b], 'a copy goes right after its card');
-  assert.equal(copied.at, 1);
+  assert.deepEqual(saveCard(shelf, [left]).shelf.map(c => c.blocks), [a, b, [left]], 'a new card goes at the end');
   assert.deepEqual(shelf.map(c => c.blocks), [a, b], 'the old shelf is untouched');
 });
 
@@ -330,24 +333,25 @@ async function withCrates(crates) {
 
 /**
  * Run `blocks` one block at a time, as the step button does: whenever the robot waits it stands a while (it doesn't
- * drive on: at most it settles after a turn, the arm swinging round with it), then a tap. Returns, for every tap, the places of the blocks that began after it.
+ * drive on: at most it settles after a turn, the arm swinging round with it), then a tap. Returns, for every tap, the place that glowed as next (placeKey text) and the places of the blocks that began after it.
  */
 function stepThrough(s, blocks) {
   const taps = [];
+  let began = '';                                      // the last block that began
   s.runner.start(blocks);
   s.runner.pace(true);
   for (let n = 0; s.runner.running && n < 30000; n++) {
     if (s.runner.waiting) {
-      const before = s.pose(), next = s.runner.coming;
+      const before = s.pose(), next = placeKey(s.runner.coming);
       for (let i = 0; i < 45; i++) s.tick();
-      assert.ok(s.runner.waiting && s.runner.coming === next && apart(before, s.pose()) < 0.1, 'it waits, standing, for the next tap');
-      assert.equal(next, taps.length, "the next block is the one after the last tap's");
+      assert.ok(s.runner.waiting && placeKey(s.runner.coming) === next && apart(before, s.pose()) < 0.1, 'it waits, standing, for the next tap');
+      taps.push([next]);
+      began = '';
       s.runner.more();
-      taps.push([]);
     }
     s.tick();
-    const at = s.runner.at;
-    if (at >= 0 && taps.at(-1).at(-1) !== at) taps.at(-1).push(at);
+    const at = s.runner.at === -1 ? '' : placeKey(s.runner.at);
+    if (at && at !== began) { taps.at(-1).push(at); began = at; }
   }
   s.still(0.5);
   return taps;
@@ -370,7 +374,7 @@ test('the step button: one block per tap – and the run ends on the same square
     const crateB = stepped.toys.list.map(t => ({ ...t.body.translation() }));
     const moved = crateA.map((p, i) => Math.hypot(p.x - crateB[i].x, p.z - crateB[i].z));
     console.log(`  ${name}: ▶ ends on (${squareOf(a.x, a.z).c}, ${squareOf(a.x, a.z).r}), stepped on (${squareOf(b.x, b.z).c}, ${squareOf(b.x, b.z).r}), ${apart(a, b).toFixed(3)} apart, ${taps.length} taps`);
-    assert.deepEqual(taps, blocks.map((_, i) => [i]), `${name}: every tap ran exactly one block, in order`);
+    assert.deepEqual(taps, blocks.map((_, i) => [String(i), String(i)]), `${name}: every tap ran exactly one block, in order – the one that glowed next`);
     assert.deepEqual(squareOf(b.x, b.z), squareOf(a.x, a.z), `${name}: the same end square as ▶`);
     assert.ok(apart(a, b) < 0.3, `${name}: near the same spot`);
     if (crates.length) assert.ok(Math.max(...moved) < 0.6, `${name}: the crates end up about where ▶ pushed them`);
@@ -411,4 +415,100 @@ test('the step button while ▶ runs waits after the block running now; ▶ whil
   console.log(`  ▶ ends on (${squareOf(a.x, a.z).c}, ${squareOf(a.x, a.z).r}); paused, stepped and run on: (${squareOf(b.x, b.z).c}, ${squareOf(b.x, b.z).r}), ${apart(a, b).toFixed(3)} apart`);
   assert.deepEqual(squareOf(b.x, b.z), squareOf(a.x, a.z), 'the same end square');
   s.w.dispose();
+});
+
+const loop = (times, body) => ({ b: 'repeat', times, body });
+
+test('Aftur: blocks go in and out of it by their place, no Aftur inside an Aftur, its times 2 … 9; a save keeps it clean', () => {
+  let row = insert([forward(1)], 1, PALETTE.find(k => k.key === 'repeat').make(), 12);
+  assert.deepEqual(row[1], loop(TIMES.fewest, []), 'a new Aftur does its blocks twice, and holds none yet');
+  let cells = cellsOf(row);
+  assert.deepEqual(cells.map(c => `${c.kind}:${placeKey(c.at)}`), ['block:0', 'head:1', 'hole:1.0', 'end:1.0'], 'an empty one has a hole to drop a block in');
+  row = insert(row, placeBefore(cells, 2, row), forward(2), 12);                 // let go before the hole: inside
+  row = insert(row, placeBefore(cellsOf(row), 3, row), right, 12);              // let go before its end: inside, at its end
+  assert.deepEqual(row, [forward(1), loop(2, [forward(2), right])]);
+  assert.deepEqual(insert(row, [1, 1], loop(3, []), 12).map(kindOf), ['forward', 'repeat', 'repeat'], 'an Aftur let go inside one goes right after it');
+  assert.equal(placeBefore(cellsOf(row), cellsOf(row).length, row), 2, 'let go past the last cell: the end of the row');
+  const out = move(row, [1, 0], 0);                                             // dragged out to the front of the row
+  assert.deepEqual(out, [forward(2), forward(1), loop(2, [right])]);
+  assert.deepEqual(move(out, 0, [1, 1]), [forward(1), loop(2, [right, forward(2)])], 'and back in, after the turn (its place counted without it)');
+  assert.deepEqual(move(row, 1, 0), [loop(2, [forward(2), right]), forward(1)], 'the head carries the blocks inside it');
+  assert.deepEqual(remove(row, [1, 1]), [forward(1), loop(2, [forward(2)])], 'a block binned from inside');
+  assert.deepEqual(remove(row, 1), [forward(1)], 'the Aftur binned: with the blocks inside it');
+  assert.equal(change(row, 1, { times: 99 })[1].times, TIMES.most, 'its times are kept to 2 … 9');
+  assert.equal(change(row, 1, { times: 0 })[1].times, TIMES.fewest);
+  assert.equal(change(row, [1, 0], { squares: 4 })[1].body[0].squares, 4, "a block inside gets its number");
+  assert.equal(blockAt(row, [1, 1]), row[1].body[1]);
+  assert.deepEqual(cleanProgram([loop(12.4, [forward(9), loop(3, [left]), { b: 'zap' }, right]), loop('x', 'y')]),
+    [loop(9, [forward(MOST_SQUARES), right]), loop(2, [])], 'mended: no Aftur inside it, unknown blocks gone, its times 2 … 9');
+  const saved = upgrade({ ...freshState(), lab: { programs: { r001: row }, shelf: [{ blocks: row }], bin: [] } });
+  assert.deepEqual([saved.lab.programs.r001, saved.lab.shelf[0].blocks], [row, row], 'an Aftur is saved and loads unchanged');
+});
+
+test("Aftur counts against the brain's memory once – the blocks inside it once each – and a long row runs as far as it fits", () => {
+  const square = [loop(4, [forward(1), right])], long = Array.from({ length: 4 }, () => [forward(1), right]).flat();
+  assert.deepEqual([sizeOf(square), sizeOf(long)], [3, 8], 'the square with Aftur takes 3 places, written out 8');
+  assert.deepEqual(unroll(square), long, 'it does the same blocks');
+  let full = [loop(2, [])];
+  for (let i = 0; i < 15; i++) full = insert(full, [0, i], forward(1), 12);
+  assert.equal(sizeOf(full), 12, 'a full brain takes no more, inside an Aftur either');
+  const row = [forward(1), loop(3, [left, right, left]), forward(2)];
+  assert.deepEqual(fit(row, 12), row);
+  assert.deepEqual(fit(row, 3), [forward(1), loop(3, [left])], 'an Aftur that only partly fits runs the blocks that do');
+  assert.deepEqual(fit(row, 1), [forward(1)]);
+  assert.deepEqual(cellsOf(row).map(c => c.n), [0, 1, 2, 3, 4, -1, 5], "each block's place in the memory; its end takes none");
+});
+
+test('Aftur 4 × [⬆ 1, ↻] drives a closed square – the same end as the 8 blocks written out; the plan closes too', async () => {
+  const square = [forward(2), loop(4, [forward(1), right])], long = [forward(2), ...unroll([loop(4, [forward(1), right])])];
+  const p = plan(square, START);
+  assert.deepEqual(squareOf(p.at(-1).x, p.at(-1).z), squareOf(p[1].x, p[1].z), 'the plan ends where the square began');
+  const ends = [];
+  for (const blocks of [square, long]) {
+    const s = await onStart();
+    const r = runOnGrid(s, blocks);
+    ends.push(r);
+    assert.deepEqual(s.reports, []);
+    s.w.dispose();
+  }
+  console.log(`  Aftur: (${ends[0].square.c}, ${ends[0].square.r}) ${ends[0].off.toFixed(3)} off its plan; written out: (${ends[1].square.c}, ${ends[1].square.r}); ${apart(ends[0].end, ends[1].end).toFixed(3)} apart`);
+  assert.deepEqual(ends[0].square, squareOf(ends[0].want.x, ends[0].want.z), 'Aftur: on its planned square');
+  assert.deepEqual(ends[0].square, ends[1].square, 'the same end square as the blocks written out');
+  assert.ok(apart(ends[0].end, ends[1].end) < 0.3, 'near the same spot');
+});
+
+test('the step button through an Aftur: one block inside it per tap, round after round, the next one glowing', async () => {
+  const blocks = [loop(3, [forward(1), right]), forward(1)];
+  const s = await onStart();
+  const taps = stepThrough(s, blocks);
+  const want = [...Array(3).fill([['0.0', '0.0'], ['0.1', '0.1']]).flat(), ['1', '1']];
+  assert.deepEqual(taps, want, `every tap ran one block, inside the Aftur round by round (${JSON.stringify(taps)})`);
+  assert.deepEqual(s.reports, []);
+  s.w.dispose();
+  const r = await onStart();
+  r.runner.start(blocks);
+  r.runner.pace(true);
+  r.runner.more();
+  const rounds = [];
+  for (let n = 0; r.runner.running && n < 20000; n++) {
+    r.tick();
+    if (r.runner.waiting) { rounds.push(r.runner.round); r.runner.more(); }
+  }
+  assert.deepEqual(rounds, [1, 2, 2, 3, 3, 0], `while it waits, the round the next block is in (${rounds})`);
+  r.w.dispose();
+});
+
+test('the same program from where the robot stands ends on the same square in the lab and in the test hall (flat floor)', async () => {
+  const blocks = [forward(2), right, forward(1), wait(1), left, loop(2, [forward(1)]), say('hi')];
+  const lab = await onStart();
+  const a = runOnGrid(lab, blocks), fromLab = { c: a.square.c - squareOf(a.path[0].x, a.path[0].z).c, r: a.square.r - squareOf(a.path[0].x, a.path[0].z).r };
+  lab.w.dispose();
+  const hall = await starterRig({ statics: HALL.statics, pos: HALL.spawn.pos, yaw: HALL.spawn.yaw, lines: SAY });
+  hall.still(0.5);
+  const b = runOnGrid(hall, blocks), fromHall = { c: b.square.c - squareOf(b.path[0].x, b.path[0].z).c, r: b.square.r - squareOf(b.path[0].x, b.path[0].z).r };
+  console.log(`  lab: ${JSON.stringify(fromLab)} squares from its start; hall: ${JSON.stringify(fromHall)}`);
+  assert.deepEqual(fromHall, fromLab, 'the same squares from where it started');
+  assert.ok(b.off < 0.3 && a.off < 0.3, `both on their planned spot (${a.off.toFixed(3)}, ${b.off.toFixed(3)})`);
+  assert.deepEqual([...lab.reports, ...hall.reports], []);
+  hall.w.dispose();
 });

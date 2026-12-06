@@ -6,7 +6,8 @@
    (src/learn/lessons/smidjan.js has the record's fields). Every lesson
    happens in the lab (Tæknistofan, D-106) with Hannes's own little
    robot (src/learn/stage.js EXAMPLES.hannes, the starter in his
-   colours). The stage's `lab` sets out the lesson's things on the grid:
+   colours) – Keiluforritið in the test hall, all the others in the lab.
+   The stage's `lab` sets out the lesson's things on the grid:
    the gold star it drives to (`goal`: [column, row]), crates
    (`crates`: [column, row] each – a robot that drives into one pushes
    it away, funny and seen), and the number strip (`strip`: the squares
@@ -42,12 +43,17 @@
      15 Danspartý         Hannes's dance ↺ ↻ ↺ – what comes next? He
                           adds it: the dance repeats (AB-AB; band 2
                           ABB-ABB). His dance goes onto his shelf
+     16 Keiluforritið     in the test hall, at the head of the bowling
+                          lane: Hannes's program at the pins, run three
+                          times with "start again" between – do the
+                          same pins fall every time? (They do: the
+                          program does exactly the same each time; his
+                          hand rolls in Mörg köst never did.) The
+                          program row opens by itself, he taps ▶
      17 Villuveiðar       the Lokaverk: Hannes's program drives into
                           the crates instead of to the star – one number
                           is wrong (band 2: one turn); he finds it by
                           the trail and fixes it. Then the chapter card
-   Left out: 16 Keiluforritið (a program run at the pins three times)
-   needs programs that run in the test hall (not yet).
    Lesson ids are saved: never rename.
    --------------------------------------------------------------- */
 
@@ -77,6 +83,15 @@ const toStar = (say, more) => ({ say, place: 'lab', allow: MAKE, icon: 'star', d
 
 /** The tests' child: ▶ and watch. */
 const PLAY = [['run']];
+
+// Keiluforritið: Hannes's program from the head of the lane – 5, 2 and 1 squares straight through the pins, and a cheer.
+// Its last short block pushes on through the back row: all ten fall on every run (tried in Node with a child's
+// different waits before ▶; a run that ends at the back row instead – 5 and 3, 4 and 4 – leaves a pin standing now and then)
+const BOWL = [F(5), F(2), F(1), { b: 'say', line: 'yay' }];
+/** A run of Hannes's program at the pins: its row opens by itself, he taps ▶; once the pins lie still, what fell is kept (tally). */
+const shot = say => /** @type {LessonStep} */ ({ say, tally: true, place: 'hall', allow: { buttons: ['programs'] }, point: '#programGo', icon: 'play', done: { check: 'pinsDown', min: 1 } });
+/** Between two runs: "start again" (the robot back at the lane's head, the pins up again). @type {LessonStep} */
+const AGAIN = { say: 'again', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } };
 
 /** @type {LessonRecord[]} */
 export const FORRITIN = [
@@ -153,6 +168,15 @@ export const FORRITIN = [
         done: { check: 'danced', moves: ['left', 'right', 'right', 'left', 'right', 'right'] }, back: 'next', missed: 'missed', hint: { say: 'pattern', point: box('right'), icon: 'dance' } },
     ] } },
     solve: [...PLAY, ['tap', 'right'], ['run']],
+  },
+  {
+    id: 'c2-pins', chapter: 'forritin', tracks: ['C', 'P', 'M'], kind: 'program', band: 1, areas: ['data'], minutes: 7, idea: 'program', icon: 'pin',
+    stage: { robot: 'example:hannes', start: 'lane' },
+    // do the same pins fall every time the program runs?
+    predict: { choose: ['same', 'differ'], result: 'spread' },
+    steps: [{ ...shot('run1'), row: BOWL, guess: true }, AGAIN, shot('run2'), AGAIN, shot('run3')],
+    why: { anim: 'same' },
+    solve: [['program'], ['reset'], ['program'], ['reset'], ['program']],
   },
   {
     id: 'c2-bugs', chapter: 'forritin', tracks: ['C'], kind: 'teach', band: 1, areas: ['count'], minutes: 8, idea: 'program', icon: 'eye',

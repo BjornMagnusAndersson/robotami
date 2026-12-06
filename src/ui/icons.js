@@ -172,6 +172,8 @@ export const ICONS = {
   sweep: '<g transform="rotate(32 24 24)"><path class="thick" d="M24 1v20"/><rect class="f" x="17" y="20" width="14" height="6" rx="2"/><path d="M18 27l-5 16q11 3 22 0l-5-16"/><path d="M22 28l-2.5 14M26 28l2.5 14"/></g><circle class="f" cx="7" cy="40" r="2.4"/><circle class="f" cx="4" cy="33" r="1.8"/><circle class="f" cx="12" cy="45" r="1.6"/>',
   // his programs (Forritin mín): two cards, the front one with a path drawn on it from a start square to a dot
   programs: '<rect x="13" y="4" width="28" height="31" rx="5"/><rect class="f" x="6" y="12" width="29" height="32" rx="5" fill-opacity=".2"/><path class="thick" d="M14 38V28h13v-9"/><circle class="f" cx="27" cy="18" r="3.6"/><path d="M10.5 35h7v6h-7Z"/>',
+  // the repeat block (Aftur): two arrows chasing each other round a loop
+  repeat: '<path class="thick" d="M8 29v-6a9 9 0 0 1 9-9h15"/><path class="f" d="M30 5l11 9-11 9Z"/><path class="thick" d="M40 19v6a9 9 0 0 1-9 9H16"/><path class="f" d="M18 25L7 34l11 9Z"/>',
 };
 
 /** A whole <svg> element (as text) drawing icon `name`, for a button. Hidden from screen readers (the button has a label). */

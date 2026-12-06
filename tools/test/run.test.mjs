@@ -188,7 +188,7 @@ test('one block at a time (the step button): every block that takes time waits f
     s.tick();
   }
   assert.deepEqual(s.beeps.map(b => b.note), ['C5', 'E5', 'E5', 'G5']);
-  assert.deepEqual(taps, [0, 1, 2, 2, 2, 3], 'six taps for the six blocks that take time; the next one shown by its place (inside the repeat: the repeat\'s)');
+  assert.deepEqual(taps, [0, 1, [2, 1], [2, 0], [2, 1], 3], 'six taps for the six blocks that take time; the next one shown by its place (inside the repeat: [the repeat\'s, its place inside])');
   assert.deepEqual(s.reports, ['RA-L01 moonwalk'], 'the block it can\'t run is skipped on the way');
   assert.ok(!s.runner.waiting && s.runner.coming === -1, 'over: nothing waits');
   s.w.dispose();

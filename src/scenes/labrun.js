@@ -5,9 +5,12 @@
    src/logic/program.js) – "predict, then test" (D-106).
    He lays blocks in a row; ▶ runs them through the block runner
    (src/logic/run.js) on the physics steps, from where the robot
-   stands now – as many as its brain remembers (memoryOf: a longer
-   row, kept from a bigger brain, runs its first ones and Hannes says
-   the brain remembers no more; so does a block added to a full row). While it runs, the block that runs is lit, ■ stops it,
+   stands now – as many as its brain remembers (memoryOf; an Aftur
+   counts once, and the blocks inside it once each: fit). A longer row,
+   kept from a bigger brain, runs its first ones: on every ▶ the red
+   line after them pulses and Hannes says the brain's number ("Ég man
+   bara 12!", D-119). A block added to a full row: Hannes says the
+   brain remembers no more. While it runs, the block that runs is lit, ■ stops it,
    and a gold trail of light grows on the floor behind the robot (the
    last run's trail stays, faint, to compare). A say block shows a
    speech bubble over the robot.
@@ -62,7 +65,9 @@ import { addToys } from '../sim/toys.js';
 import { labCrates, MOST_CRATES } from '../learn/stage.js';
 import { createLabLook } from '../learn/look.js';
 import { createRunner, SQUARE } from '../logic/run.js';
-import { plan, squareOf, verdict, memoryOf, setAside, takeBack, SAY } from '../logic/program.js';
+import { plan, squareOf, verdict, memoryOf, setAside, takeBack, sizeOf, fit, SAY } from '../logic/program.js';
+import { fill } from '../core/report.js';
+import { T } from '../text/is.js';
 import { createWires } from '../gfx/cable.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
 import { createLabUI } from '../ui/lab.js';
@@ -283,13 +288,19 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     state.from = { x: at.x, z: at.z, heading: heading() };
     state.warned = false;
     lab.trail.add(at.x, at.z);
-    state.ran = state.blocks.slice(0, memory);
+    state.ran = fit(state.blocks, memory);
     runner.start(state.ran);
     if (paced) { runner.pace(true); runner.more(); }
-    diary.note('programRun', String(state.ran.length));
+    diary.note('programRun', String(sizeOf(state.ran)));
     if (!lesson) hannes.did('labTip');
-    if (state.blocks.length > memory) tooLong();
+    if (sizeOf(state.blocks) > memory) forgets();
     play('blip');
+  }
+
+  /** ▶ with a row longer than the brain's memory: the red line pulses and Hannes says the brain's number (every time, D-119). */
+  function forgets() {
+    ui.pulse();
+    hannes.say('warning', fill(T.hannesSays.labMemory, { n: memory }), { icon: 'brain', target: pointAt(document.querySelector('#labRow .lb-end') ?? document.getElementById('labRow')) });
   }
 
   /** ■: stop the program where it is (no result: it didn't finish). */
@@ -442,7 +453,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     bot.sync(alpha);
     if (crates) drawCrates();
     ui.running(!runner.running ? 'idle' : !runner.paced ? 'run' : runner.waiting ? 'wait' : 'step');
-    ui.block(runner.at, runner.waiting ? runner.coming : -1);
+    ui.block(runner.at, runner.waiting ? runner.coming : -1, runner.round);
     ui.placeBubble(toScreen(head.copy(bot.main.translation()).setY(HEAD), spot));
     hum.set(bot.wheelSpeed());
   }

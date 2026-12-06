@@ -875,15 +875,15 @@ const tilting = (holds, gap = 0.6) => holds.flatMap((h, i) => [...(i ? [['drive'
 // the top (the meter must answer by itself)
 const HANDS = [[16], Array(40).fill(0.4), [3, 2, 1, 12], [7, 10]];
 
-test('chapter 3, Sterkur grunnur, comes after the first programs on the course map: its stations go on from 16, every lesson in it – its Lokaverk last, then its card', () => {
+test('chapter 3, Sterkur grunnur, comes after the first programs on the course map: its stations go on from 17, every lesson in it – its Lokaverk last, then its card', () => {
   assert.deepEqual(CHAPTERS.slice(0, 5).map(c => c.id), ['smidjan', 'stofan', 'keiluhollin', 'forritin', 'grunnur']);
   const base = CHAPTERS[4];
   assert.deepEqual(base.lessons.map(l => l.id), ['c3-tip', 'c3-legs', 'c3-low', 'c3-wide', 'c3-weird', 'c3-final']);
   assert.equal(rewardAfter('c3-final'), base, 'the chapter\'s card follows its Lokaverk');
   assert.ok(['c3-weird', 'c3-tip', 'c7-brake', 'c1-bowler', 'nope'].every(id => rewardAfter(id) === null), 'and no other lesson (only a chapter\'s Lokaverk; the first chapters have no card)');
   assert.ok(typeof T.lessons.chapters.grunnur.card === 'string' && typeof T.lessons.chapterDone === 'string', 'the card\'s words');
-  assert.equal(base.first, CHAPTERS[3].first + CHAPTERS[3].lessons.length, 'its first station is number 16, after the first programs\' 10–15');
-  assert.equal(station('c3-final'), '21');
+  assert.equal(base.first, CHAPTERS[3].first + CHAPTERS[3].lessons.length, 'its first station is number 17, after the first programs\' 10–16');
+  assert.equal(station('c3-final'), '22');
   assert.ok(base.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'grunnur' && l.band === 1), 'every lesson works at band 1');
   assert.equal(T.lessons.chapters.grunnur.name, 'Sterkur grunnur');
   assert.ok(lessonProblems({ ...L('c3-wide'), steps: [{ ...L('c3-wide').steps[1], robot: 'example:nope' }] }, T.lessons).some(p => p.includes('no ready robot')), 'a step\'s robot must be one of Hannes\'s');
@@ -1174,7 +1174,7 @@ test('chapter 7, Tunglið og Mars, comes after the strong base on the course map
   assert.deepEqual(moon.lessons.map(l => l.id), ['c7-drop', 'c7-worlds', 'c7-scale', 'c7-jump', 'c7-brake', 'c7-steady'], 'the braking before the Lokaverk, the Lokaverk last');
   assert.equal(rewardAfter('c7-steady'), moon, 'the chapter\'s card follows its Lokaverk');
   assert.ok(T.lessons.chapters.tunglid.title === 'Geimfarar' && typeof T.lessons.chapters.tunglid.card === 'string', 'the card: "Geimfarar" and what stays his');
-  assert.equal(moon.first, base.first + base.lessons.length, 'its first station is number 20');
+  assert.equal(moon.first, base.first + base.lessons.length, 'its first station follows the strong base');
   assert.ok(moon.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'tunglid' && l.band === 1));
   assert.equal(T.lessons.chapters.tunglid.name, 'Tunglið og Mars');
   const s = setUp(L('c7-drop'));
@@ -1380,17 +1380,18 @@ test('chapter 7, a steady landing: the weird robot mostly goes over landing a Mo
 /** The block kinds of a row (src/logic/program.js kindOf, as the palette names them). */
 const kinds = row => row.map(b => (b.b === 'turn' ? b.dir : b.b));
 
-test('chapter 2, Fyrstu forritin, comes after the bowling alley on the course map: stations 10–15, every lesson in the lab with Hannes\'s robot – its Lokaverk last, then its card', () => {
+test('chapter 2, Fyrstu forritin, comes after the bowling alley on the course map: stations 10–16, every lesson with Hannes\'s robot, in the lab but Keiluforritið in the hall – its Lokaverk last, then its card', () => {
   const programs = CHAPTERS.find(c => c.id === 'forritin'), bowling = CHAPTERS.find(c => c.id === 'keiluhollin');
   assert.equal(CHAPTERS.indexOf(programs), CHAPTERS.indexOf(bowling) + 1, 'between the bowling alley and the strong base (LEARNING\'s chapter 2)');
-  assert.deepEqual(programs.lessons.map(l => l.id), ['c2-hannes', 'c2-steps', 'c2-line', 'c2-turn', 'c2-dance', 'c2-bugs']);
-  assert.deepEqual(programs.lessons.map(l => station(l.id)), ['10', '11', '12', '13', '14', '15'], 'numbered on from the bowling alley\'s 4–9');
+  assert.deepEqual(programs.lessons.map(l => l.id), ['c2-hannes', 'c2-steps', 'c2-line', 'c2-turn', 'c2-dance', 'c2-pins', 'c2-bugs']);
+  assert.deepEqual(programs.lessons.map(l => station(l.id)), ['10', '11', '12', '13', '14', '15', '16'], 'numbered on from the bowling alley\'s 4–9');
   assert.equal(station('s2-servo'), 'S2');
   assert.equal(rewardAfter('c2-bugs'), programs, 'the chapter\'s card follows its Lokaverk');
   assert.ok(T.lessons.chapters.forritin.name === 'Fyrstu forritin' && typeof T.lessons.chapters.forritin.card === 'string');
   for (const [l, band] of BANDS.filter(([l]) => l.chapter === 'forritin')) {
     const r = atBand(l, band);
-    assert.ok(r.steps.every(st => st.place === 'lab') && r.stage.robot === 'example:hannes' && l.band === 1, `${l.id} band ${band}: in the lab, Hannes's robot, band 1`);
+    const place = l.id === 'c2-pins' ? 'hall' : 'lab';
+    assert.ok(r.steps.every(st => st.place === place) && r.stage.robot === 'example:hannes' && l.band === 1, `${l.id} band ${band}: in the ${place}, Hannes's robot, band 1`);
   }
   const hannes = EXAMPLES.hannes(), starter = starterRobot();
   assert.deepEqual(hannes.parts.map(p => [p.part, p.on]), starter.parts.map(p => [p.part, p.on]), 'Hannes\'s robot is the starter in his colours: it drives the same');
@@ -1514,6 +1515,33 @@ test('chapter 2, Danspartý: a wrong next move is told and tried again; the danc
   const f = setUp(L('c2-dance'), { state: full });
   await play(f);
   assert.ok(f.done && f.game.state.lab.shelf.length === MAX_PROGRAMS && kinds(f.game.state.lab.bin[0].blocks).join() === 'left,right,left,right', 'a full shelf: the dance waits in its bin');
+});
+
+test('chapter 2, Keiluforritið: Hannes\'s program at the pins three times from the head of the lane – all ten fall every time (a child waiting before ▶ as he likes); a press on an arrow stops a program at once', async () => {
+  const s = setUp(L('c2-pins'), { guess: 'differ' });
+  await play(s, [['drive', 0, 0, 2.5]]);
+  assert.ok(s.hall && s.lesson.step.place === 'hall' && allow.button('programs') && !allow.button('drive'), 'only the program row is awake: the arrows sleep');
+  await play(s, [['program']]);
+  assert.ok(s.lesson.step.say === 'again' && s.said.includes('lessons.c2-pins.steps.again'), 'the pins fell: start again next');
+  await play(s, [['program']]);
+  assert.deepEqual(s.refused, ['program'], 'before start again the program row sleeps');
+  await play(s, [['reset'], ['drive', 0, 0, 0.4], ['program'], ['reset'], ['drive', 0, 0, 3.6], ['program']]);
+  console.log(`  the program's runs: ${s.lesson.tally.join(', ')} pins`);
+  assert.deepEqual(s.lesson.tally, [10, 10, 10], 'all ten every time');
+  assert.deepEqual(s.done, { visits: 1, guess: 'differ', result: 'same' }, 'the same every time – not his guess');
+  // in free play a press on an arrow stops a program at once (the arrows take over)
+  const free = setUp(L('c2-pins'));
+  free.session.stop();
+  const visit = await hallVisit(free);
+  const start = { ...visit.bot.main.translation() };
+  visit.runner.start([{ b: 'forward', squares: 5 }]);
+  visit.run(0.6);
+  assert.ok(visit.runner.running, 'the program drives');
+  visit.run(0.1, { left: 1 });
+  assert.ok(!visit.runner.running, 'an arrow stops it');
+  const p = visit.bot.main.translation();
+  assert.ok(Math.hypot(p.x - start.x, p.z - start.z) < 6, `well short of the program's 10 units (${Math.hypot(p.x - start.x, p.z - start.z).toFixed(2)})`);
+  visit.leave();
 });
 
 test('chapter 2, Villuveiðar (the Lokaverk): Hannes\'s program pushes the crates; 2 is still too far, 🏠 and ■ change nothing, 1 reaches the star – then the chapter card; band 2: the wrong turn', async () => {

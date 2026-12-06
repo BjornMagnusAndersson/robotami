@@ -2,7 +2,9 @@
    the whole program over it) and the guess flag, Hreinsa over the flag, the way back, Forritin mín and the robot home
    to the start square top right, the chooser over a block, the speech bubble; and his shelf of programs (ui/shelf.js).
    The phone's layout: src/ui/phone.css.
-   Blocks are chunky hologram tiles in their family's colour (--c): go = cyan, turn = violet, say = pink, wait = green.
+   Blocks are chunky hologram tiles in their family's colour (--c): go = cyan, turn = violet, say = pink, wait = green,
+   repeat (Aftur) = orange – and an Aftur's orange frame runs round the blocks it holds, to its end that bends back.
+   The same blocks show a program running in the test hall (ui/programs.js, under #drive).
    --lslot is a block's size in his row (the row scrolls sideways: as long as the brain's memory): 96 px on an iPad
    held sideways, never under 72 px; --lbox the box's five blocks (smaller on a short screen, never under 72 px). */
 :root { --lslot: clamp(80px, 100vh / 8.5, 100px); --lbox: clamp(72px, (100vh - 460px) / 5.4, 100px); }
@@ -17,36 +19,66 @@ body[data-place=lab] #wish { display: none !important; }
 #lab button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
 
 /* a block: a rounded tile with a tab on its right that snaps into the next one */
-#lab .lb-block {
+:is(#lab, #drive) .lb-block {
   --c: #3fd8ff; position: relative; width: var(--lslot); height: var(--lslot); min-width: 0; min-height: 0; padding: 0;
   display: grid; place-items: center; color: #f2fdff; border: 3px solid var(--c); border-radius: 20px;
   background: linear-gradient(160deg, color-mix(in srgb, var(--c) 42%, #06182a), color-mix(in srgb, var(--c) 16%, #040c16) 70%);
   box-shadow: 0 0 18px color-mix(in srgb, var(--c) 45%, transparent), inset 0 2px 0 rgba(255, 255, 255, .25), inset 0 -10px 18px rgba(0, 0, 0, .35), 0 8px 16px rgba(0, 0, 0, .45);
   transition: transform .12s ease, box-shadow .2s ease, opacity .2s ease;
 }
-#lab .lb-block::after {
+:is(#lab, #drive) .lb-block::after {
   content: ''; position: absolute; right: -11px; top: 50%; width: 12px; height: 28px; translate: 0 -50%;
   border-radius: 0 9px 9px 0; background: color-mix(in srgb, var(--c) 55%, #06182a); border: 3px solid var(--c); border-left: 0;
 }
-#lab .lb-block[data-kind=left], #lab .lb-block[data-kind=right] { --c: #a06bff; }
-#lab .lb-block[data-kind=say] { --c: #ff5fc8; }
-#lab .lb-block[data-kind=wait] { --c: #4fe08c; }
-#lab .lb-block .icon { width: 60%; height: 60%; stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 80%, transparent)); }
-#lab .lb-block:is([data-kind=forward], [data-kind=wait]) .icon { width: 52%; height: 52%; translate: -10% -6%; }
-#lab .lb-n {   /* the number of a forward or a wait block, in its corner: as big as the block lets it be */
+:is(#lab, #drive) .lb-block:is([data-kind=left], [data-kind=right]) { --c: #a06bff; }
+:is(#lab, #drive) .lb-block[data-kind=say] { --c: #ff5fc8; }
+:is(#lab, #drive) .lb-block[data-kind=wait] { --c: #4fe08c; }
+:is(#lab, #drive) .lb-block[data-kind=repeat] { --c: var(--loop); }
+:is(#lab, #drive) .lb-block .icon { width: 60%; height: 60%; stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 80%, transparent)); }
+:is(#lab, #drive) .lb-block:is([data-kind=forward], [data-kind=wait], [data-kind=repeat]) .icon { width: 52%; height: 52%; translate: -10% -6%; }
+:is(#lab, #drive) .lb-n {   /* the number of a forward, a wait or a repeat block, in its corner: as big as the block lets it be */
   position: absolute; right: 5%; bottom: 5%; min-width: 38%; height: 38%; display: grid; place-items: center; border-radius: 50%;
   font: 700 calc(var(--lslot) * .28)/1 var(--title); color: #1b1203; background: var(--gold); box-shadow: 0 0 12px rgba(255, 194, 71, .8);
 }
-#lab .lb-emoji { font-size: calc(var(--lslot) * .5); line-height: 1; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+:is(#lab, #drive) .lb-emoji { font-size: calc(var(--lslot) * .5); line-height: 1; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
 #lab .lb-block:active { transform: scale(.94); }
 /* blocks past the brain's memory wait, dimmed, behind a red line after the last block that runs (it has no tab: the
    chain ends there) */
-#labRow .lb-over { opacity: .35; filter: grayscale(.7); }
-#labRow .lb-end::after { display: none; }
-#labRow .lb-end::before {
+:is(#labRow, .pg-row) .lb-over { opacity: .35; filter: grayscale(.7); }
+:is(#labRow, .pg-row) .lb-end::after { display: none; }
+:is(#labRow, .pg-row) .lb-end::before {
   content: ''; position: absolute; right: -7px; top: -8px; bottom: -8px; width: 4px; border-radius: 2px;
   background: #ff7a5c; box-shadow: 0 0 10px #ff7a5c;
 }
+/* ▶ with a row longer than the memory: the red line pulses once (its mini tile on the map too) */
+#labRow .lb-end.lb-pulse::before { animation: lb-pulse .9s ease-out; }
+#labMap i[data-end] { box-shadow: 3px 0 0 #ff7a5c; }
+#labMap i[data-end].lb-pulse { animation: lb-pulseMini .9s ease-out; }
+@keyframes lb-pulse { 30% { width: 12px; right: -11px; box-shadow: 0 0 34px 10px #ff7a5c; } }
+@keyframes lb-pulseMini { 30% { box-shadow: 6px 0 0 #ff7a5c, 0 0 18px 4px #ff7a5c; } }
+
+/* Aftur (a repeat) round the blocks it holds: its head, an orange frame along the top and the bottom of the blocks inside
+   (an empty one: a dashed hole to drop a block in), and its end bending back up; the head's dots count the rounds */
+:root { --loop: #ffa53a; }
+:is(#labRow, .pg-row) .lb-head::before, :is(#labRow, .pg-row) .lb-in:not(.lb-end)::before, :is(#labRow, .pg-row) .lb-gap.lb-in::before {
+  content: ''; position: absolute; inset: -9px -13px; border-block: 5px solid var(--loop); pointer-events: none;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--loop) 70%, transparent));
+}
+:is(#labRow, .pg-row) .lb-head::before { inset: -9px -13px -9px -9px; border-left: 5px solid var(--loop); border-radius: 26px 0 0 26px; }
+:is(#labRow, .pg-row) :is(.lb-in, .lb-gap.lb-in) { position: relative; }
+:is(#labRow, .pg-row) .lb-head::after { display: none; }
+#labRow .lb-hole {
+  position: relative; flex: none; width: var(--lslot); height: var(--lslot); border-radius: 20px;
+  border: 3px dashed color-mix(in srgb, var(--loop) 70%, transparent); background: color-mix(in srgb, var(--loop) 10%, transparent);
+}
+:is(#labRow, .pg-row) .lb-loopEnd {
+  flex: none; width: 26px; height: calc(var(--lslot) + 18px); margin: -9px 0 -9px -8px; border: 5px solid var(--loop); border-left: 0;
+  border-radius: 0 22px 22px 0; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--loop) 70%, transparent));
+}
+:is(#lab, #drive) .lb-rounds { position: absolute; left: 7%; top: 7%; display: flex; flex-wrap: wrap; gap: 3px; max-width: 50%; }
+:is(#lab, #drive) .lb-rounds i { width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--loop) 35%, #06182a); border: 1.5px solid var(--loop); }
+:is(#lab, #drive) .lb-rounds i.on { background: var(--gold); border-color: #fff1c4; box-shadow: 0 0 6px var(--gold); }
+#lab .lb-ghost.lb-carry { box-shadow: 10px 8px 0 -2px color-mix(in srgb, var(--loop) 70%, #06182a), 20px 16px 0 -4px color-mix(in srgb, var(--loop) 45%, #06182a), 0 18px 30px rgba(0, 0, 0, .55); }
 
 /* the box of blocks: a column on the left, between Hannes and his row (its blocks smaller on a short screen: --lbox) */
 #labBox {
@@ -55,8 +87,8 @@ body[data-place=lab] #wish { display: none !important; }
   border: 1.5px solid rgba(63, 216, 255, .45); border-radius: 26px; box-shadow: 0 0 24px rgba(63, 216, 255, .18);
 }
 #labBox .lb-block { --lslot: var(--lbox); }
-/* an iPad held sideways but short (1024 × 768): the five blocks two by two, so the box ends under Hannes */
-@media (orientation: landscape) and (max-height: 790px) and (min-height: 501px) {
+/* an iPad held sideways but not tall (1180 × 820, 1024 × 768): the six blocks two by two, so the box ends under Hannes */
+@media (orientation: landscape) and (max-height: 900px) and (min-height: 501px) {
   :root { --lbox: 76px; --lab-left: .19; }
   #labBox { grid-template-columns: repeat(2, var(--lbox)); }
 }
@@ -106,6 +138,7 @@ body[data-place=lab] #wish { display: none !important; }
 #labMap i[data-kind=left], #labMap i[data-kind=right] { --c: #a06bff; }
 #labMap i[data-kind=say] { --c: #ff5fc8; }
 #labMap i[data-kind=wait] { --c: #4fe08c; }
+#labMap i[data-kind=repeat] { --c: var(--loop); }
 #labMap i[data-kind=slot] { background: rgba(63, 216, 255, .16); }
 #labMap i[data-over] { opacity: .25; }
 #labMap i.lb-lit { --c: var(--gold); opacity: 1; box-shadow: 0 0 8px var(--gold); }
@@ -192,16 +225,16 @@ body[data-place=lab] #wish { display: none !important; }
 #labChooser[data-kind=wait] button:not(.lb-bin) { color: #b8ffd5; }
 #labChooser[data-kind=wait] button[aria-pressed=true] { color: #1b1203; }
 
-/* the speech bubble over the robot (ui/lab.js moves its tip to the robot) */
-#labBubble {
+/* the speech bubble over the robot (ui/blocks.js; the lab and the hall move its tip to the robot) */
+.lb-bubble {
   position: fixed; left: 0; top: 0; z-index: 4; translate: -50% calc(-100% - 18px); display: flex; align-items: center; gap: 10px;
   padding: 12px 22px; border-radius: 26px; background: #fff; color: #10203a; font: 800 32px/1.1 var(--read); white-space: nowrap;
   box-shadow: 0 0 0 4px #ff5fc8, 0 0 30px rgba(255, 95, 200, .7), 0 10px 20px rgba(0, 0, 0, .4); pointer-events: none;
   animation: lb-pop .25s cubic-bezier(.3, 1.6, .5, 1);
 }
-#labBubble[hidden] { display: none; }
-#labBubble::after { content: ''; position: absolute; left: 50%; bottom: -14px; width: 26px; height: 26px; translate: -50% 0; rotate: 45deg; background: #fff; border-radius: 0 0 6px 0; box-shadow: 4px 4px 0 0 #ff5fc8; }
-#labBubble .lb-emoji { font-size: 40px; }
+.lb-bubble[hidden] { display: none; }
+.lb-bubble::after { content: ''; position: absolute; left: 50%; bottom: -14px; width: 26px; height: 26px; translate: -50% 0; rotate: 45deg; background: #fff; border-radius: 0 0 6px 0; box-shadow: 4px 4px 0 0 #ff5fc8; }
+.lb-bubble .lb-emoji { font-size: 40px; }
 
 /* the workshop's button into the lab: on the right above the garage's */
 #labOpen {
@@ -237,7 +270,7 @@ body[data-shelf] #lab :is(#labBox, .lb-corner, #labClear, #labFlag) { visibility
 #shelf[data-view=bin] :is(.gr-count, .ps-binOpen) { visibility: hidden; }
 #shelf:not(.ps-hasGold) .ps-acts { display: none; }
 #shelf:not(.ps-hasGold) { grid-template-rows: auto minmax(0, 1fr); }
-.ps-acts { grid-template-columns: repeat(2, 1fr); }
+.ps-acts { grid-template-columns: 1fr; justify-items: center; }
 /* a card: the path picture fills it, the dots under it */
 #shelf .ps-card { height: auto; grid-template-rows: auto auto; align-items: center; gap: 6px; padding: 7px 7px 10px; background: linear-gradient(0deg, rgba(63, 216, 255, .16), rgba(63, 216, 255, .03) 60%, transparent); }
 #shelf .ps-pic { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; }
@@ -263,6 +296,7 @@ body[data-shelf] #lab :is(#labBox, .lb-corner, #labClear, #labFlag) { visibility
 .ps-dots i:is([data-kind=left], [data-kind=right]) { --c: #a06bff; }
 .ps-dots i[data-kind=say] { --c: #ff5fc8; }
 .ps-dots i[data-kind=wait] { --c: #4fe08c; }
+.ps-dots i[data-kind=repeat] { --c: var(--loop); }
 /* the card that holds his row now: gold (the garage's mark for the robot on the pad) */
 #shelf .ps-card[aria-pressed=true] { background: linear-gradient(0deg, rgba(255, 194, 71, .24), rgba(255, 194, 71, .04) 60%, transparent); }
 #shelf .ps-card[aria-pressed=true] .ps-path { box-shadow: 0 0 0 2.5px var(--gold), 0 0 16px rgba(255, 194, 71, .55); }

@@ -159,13 +159,13 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-page .w-bar { transform-origin: 129px 102px; animation: w-grow 3s ease-out infinite; }
 @keyframes w-grow { 0%, 15% { transform: scaleY(0); } 60%, 100% { transform: scaleY(1); } }
 /* the bowling alley's drawings: one after another (w-p0, w-p1, w-p2) */
-:is(.w-hop, .w-tries, .w-domino) .w-p1 { animation-delay: .5s; }
-:is(.w-hop, .w-tries, .w-domino) .w-p2 { animation-delay: 1s; }
+:is(.w-hop, .w-tries, .w-domino, .w-same) .w-p1 { animation-delay: .5s; }
+:is(.w-hop, .w-tries, .w-domino, .w-same) .w-p2 { animation-delay: 1s; }
 .w-hop .w-pin { transform-box: fill-box; transform-origin: 100% 100%; animation: w-topple 3.6s ease-in infinite; }
 .w-hop .w-arc { opacity: 0; animation: w-hopping 3.6s linear infinite; }
 @keyframes w-hopping { 0%, 6% { opacity: 0; } 12%, 20% { opacity: 1; } 28%, 100% { opacity: 0; } }
 @keyframes w-topple { 0%, 18% { transform: rotate(0); } 28%, 85% { transform: rotate(62deg); } 100% { transform: rotate(0); } }
-.w-tries .w-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: w-grow 3.6s ease-out infinite; }
+:is(.w-tries, .w-same) .w-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: w-grow 3.6s ease-out infinite; }
 .w-domino .w-fall { transform-box: fill-box; transform-origin: 100% 100%; animation: w-topple 4s ease-in infinite; }
 .w-domino .w-gap { opacity: 0; animation: w-broke 4s ease-in-out infinite; }
 @keyframes w-broke { 0%, 40% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }

@@ -34,7 +34,7 @@ import { createHall } from './scenes/hall.js';
 import { createTestDrive } from './scenes/testdrive.js';
 import { createLab } from './scenes/lab.js';
 import { createLabRun } from './scenes/labrun.js';
-import { cleanProgram } from './logic/program.js';
+import { cleanProgram, cardOf } from './logic/program.js';
 import { iconSvg } from './ui/icons.js';
 import { createBench } from './workshop/bench.js';
 import { setupMenu } from './ui/menu.js';
@@ -377,6 +377,11 @@ async function boot() {
           return createTestDrive({
             hall, physics, robotData, hannes, camera, orbit, onBack: () => go('shop'), calm, locked,
             garden, onLend: () => lendMower(place), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring,
+            /** His programs to run in the hall: the row he is building for this robot in the lab (unless a card holds it), then his shelf's cards. */
+            programs() {
+              const { programs, shelf } = game.state.lab, row = cleanProgram(programs[robotData.id]), cards = shelf.map(c => c.blocks);
+              return row.length && cardOf(shelf, row) < 0 ? [row, ...cards] : cards;
+            },
           });
         },
       };

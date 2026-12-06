@@ -162,7 +162,7 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump';
  * course(line): where the hall laid the finish line (null: its own).
  */
 type LessonWatch = {
-  toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null;
+  toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null; program: Block[] | null;
   see: (look: HallLook) => void; again: () => void; course: (line: any) => void;
 };
 

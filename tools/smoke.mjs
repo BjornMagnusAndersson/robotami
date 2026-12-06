@@ -53,6 +53,7 @@ import { backupText, freshState, KEY } from '../src/core/save.js';
 import { T } from '../src/text/is.js';
 import { station } from '../src/learn/course.js';
 import { byCount } from '../src/text/count.js';
+import { fill } from '../src/core/report.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
 import { GIFTS, keptBack } from '../src/rewards/gifts.js';
@@ -294,7 +295,7 @@ const layoutProblems = page => page.evaluate(() => {
   const problems = [], W = innerWidth, H = innerHeight;
   const seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0 && !el.closest('#title.gone');
   const name = el => el.id ? `#${el.id}` : `${el.className.baseVal ?? el.className}${el.dataset.hold ?? el.dataset.planet ?? el.dataset.tab ?? ''}`;
-  const scrolled = el => el.closest('.p-pages, .b-tiles, #menu, #labRow > *, #shelf .gr-cards');      // inside a scrolling list: may run past its edge
+  const scrolled = el => el.closest('.p-pages, .b-tiles, #menu, #labRow > *, #shelf .gr-cards, #programPanel .pg-cards, .pg-row > *');      // inside a scrolling list: may run past its edge
   const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu, #labChooser, #eggSpot, .egg-letter');
   const boxes = [], gate = document.querySelector('#gate:not([hidden])');
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer, #labRow, #labBox')) {
@@ -2677,8 +2678,9 @@ try {
   }
 
   // 28c. a row longer than the brain's memory is kept whole (nothing he made is lost): 80 blocks saved for the starter
-  //      robot (Heili: 12) – all 80 are in the row, the 68 past its memory dimmed; ▶ runs only the first 12 and Hannes
-  //      says why; a change to a block keeps all 80 in the save
+  //      robot (Heili: 12) – all 80 are in the row, the 68 past its memory dimmed; ▶ runs only the first 12, the red line
+  //      after them pulses and Hannes says the brain's number ("Ég man bara 12!", D-119) – again on the next ▶; a change
+  //      to a block keeps all 80 in the save
   {
     page = await newPage(browser, { date: QUIET_DAY });
     const longer = freshState();
@@ -2692,7 +2694,16 @@ try {
     ok(c.all === 80 && c.over === 68 && c.minis === 80, `80 saved blocks with Heili: all in the row, 68 waiting dimmed, 80 on the map (${JSON.stringify(c)})`);
     await page.click('#labRun');
     await page.waitForTimeout(300);
-    ok(await page.locator('#hannesText').textContent() === T.hannesSays.labFull, `▶ with a row too long: Hannes says "${T.hannesSays.labFull}"`);
+    const forgets = fill(T.hannesSays.labMemory, { n: 12 });
+    /** The red line's pulse (on the row and on the map): how many are pulsing. */
+    const pulsing = () => page.locator('#labRow .lb-end.lb-pulse, #labMap i[data-end].lb-pulse').count();
+    ok(await page.locator('#hannesText').textContent() === forgets && await pulsing() === 2, `▶ with a row too long: the red line pulses, Hannes says "${forgets}"`);
+    await page.click('#labRun');                                        // ■
+    await page.evaluate(() => { for (const el of document.querySelectorAll('.lb-pulse')) el.classList.remove('lb-pulse'); });
+    await page.click('#hannesChip');                                    // (he folds the line away)
+    await page.click('#labRun');
+    await page.waitForTimeout(300);
+    ok(await page.locator('#hannesChip.show').count() === 1 && await page.locator('#hannesText').textContent() === forgets && await pulsing() === 2, 'and again on the next ▶ (the line folded away before): every time');
     let most = -1;
     for (let t = 0; t < 160 && await page.locator('#lab.busy').count(); t++) {
       most = Math.max(most, await page.evaluate(() => Number(document.querySelector('#labRow .lb-lit')?.dataset.at ?? -1)));
@@ -2883,6 +2894,116 @@ try {
         `${size}: the step button is whole on the screen, ${Math.round(box?.width)} px, overlapping nothing${clash.length ? ` (${clash})` : ''}${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
       await page.context().close();
     }
+  }
+
+  // 28f. his programs in the test hall (hall-program): with programs on his shelf the hall has a program button; a tap
+  //      opens his cards (path pictures) with ▶, the first one gold; a tap chooses another, ▶ runs it from where the robot
+  //      stands – the strip shows its blocks, the running one lit, the robot drives (the squares meter counts), ■ stops
+  //      it and the cards come back; run again, an arrow pressed stops it at once and drives instead. A robot he has a
+  //      row for in the lab gets that row as its first card. On the iPad and on phones (sideways and upright) the button
+  //      and the open panel are whole, ≥ 72 px, overlapping nothing. No error codes
+  for (const [width, height] of [[1180, 820], [844, 390], [390, 844]]) {
+    const size = `${width}×${height}`, phone = width < 1000;
+    page = await newPage(browser, { width, height, touch: phone, date: QUIET_DAY });
+    const saved = freshState();
+    saved.lab.shelf = sampleShelf(3);
+    saved.lab.programs.starter = [{ b: 'forward', squares: 2 }, { b: 'repeat', times: 2, body: [{ b: 'turn', dir: 'left', amount: 'quarter' }] }];
+    await seed(page, url, { [KEY]: JSON.stringify(saved) });
+    await start(page);
+    await page.click('#test');
+    await settled(page, 'hall');
+    /** What the program panel shows: hidden, its state, how many cards, the chosen one. */
+    const panel = () => page.evaluate(() => { const p = document.getElementById('programPanel'); return { open: !p.hidden, state: p.dataset.state, cards: Number(p.dataset.cards), chosen: Number(p.dataset.chosen) }; });
+    ok(await page.locator('#programs').isVisible() && !(await panel()).open, `${size}: the hall has the program button, its cards closed`);
+    await page.click('#programs');
+    let p = await panel();
+    ok(p.open && p.cards === 4 && p.chosen === 0 && await page.locator('#programPanel .pg-card[aria-pressed=true] polyline.ps-trail').count() === 1,
+      `${size}: a tap opens his cards – his row for this robot first, then the shelf's 3 – the first gold, each its path picture (${JSON.stringify(p)})`);
+    if (phone) {
+      const problems = await layoutProblems(page);
+      ok(problems.length === 0, `${size}: the open program row: buttons whole, ≥ 72 px, not overlapping; text ≥ 16 px${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+    }
+    await page.click('#programPanel .pg-card >> nth=1');
+    ok((await panel()).chosen === 1, `${size}: a tap chooses another card`);
+    const before = await squares(page);
+    await page.click('#programGo');
+    await page.waitForFunction(was => Number(document.getElementById('odometer').dataset.squares) > was, before, { timeout: 15000 }).catch(() => {});
+    p = await panel();
+    ok(p.state === 'run' && await page.locator('#programPanel .pg-row .lb-lit').count() === 1, `${size}: ▶ runs it: the strip shows its blocks, the running one lit (${JSON.stringify(p)})`);
+    await page.click('#programGo');
+    await page.waitForTimeout(300);
+    const driven = await squares(page);
+    ok((await panel()).state === 'pick' && driven > before, `${size}: ■ stops it, the cards come back – it drove ${driven - before} squares`);
+    await page.click('#programPanel .pg-card >> nth=0');
+    await page.click('#programGo');
+    await page.waitForTimeout(800);
+    ok((await panel()).state === 'run', `${size}: his row from the lab runs too`);
+    await holdDrive(page, 'left', 400);
+    await page.waitForTimeout(300);
+    ok((await panel()).state === 'pick', `${size}: an arrow pressed stops the program at once (the arrows take over)`);
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: programs in the hall: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 28g. Aftur in the lab (D-131): a tap on Aftur, then on ⬆ and ↻ – they go inside it (the row ends with it); a tap on
+  //      its head opens its chooser 2 … 9 with dots, "4" makes it four; a ↺ dragged from the box onto its end goes in
+  //      too, and dragged out again past its end it leaves it; ▶ runs it – a block inside lights, the head's dots count
+  //      the rounds – and four rounds of ⬆ ↻ drive a closed square: the robot stops on the start square again. The row
+  //      in the save holds the Aftur with its blocks. On an iPad and an upright phone
+  for (const [width, height] of [[1180, 820], [390, 844]]) {
+    const size = `${width}×${height}`, phone = width < 1000;
+    page = await newPage(browser, { width, height, touch: phone, date: QUIET_DAY });
+    await seed(page, url, {});
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    /** His row as the page shows it: each cell's kind and place ('repeat@0', 'forward@0.0', 'end@0.2' …). */
+    const row = () => page.locator('#labRow > :not(.lb-slot)').evaluateAll(els => els.map(el => `${el.dataset.kind ?? (el.classList.contains('lb-loopEnd') ? 'end' : 'hole')}@${el.dataset.at}`).join());
+    await page.click('#labBox [data-kind=repeat]');
+    ok(await row() === 'repeat@0,hole@0.0,end@0.0', `${size}: a tap puts an empty Aftur in his row, a hole inside it (${await row()})`);
+    await page.click('#labBox [data-kind=forward]');
+    await page.click('#labBox [data-kind=right]');
+    ok(await row() === 'repeat@0,forward@0.0,right@0.1,end@0.2', `${size}: ⬆ and ↻ tapped go inside it (${await row()})`);
+    await page.click('#labRow [data-at="0"]');
+    ok(await page.locator('#labChooser [data-times]').count() === 8, `${size}: a tap on its head opens its chooser: 2 … 9`);
+    await page.click('#labChooser [data-times="4"]');
+    /** Drag from the middle of element `from` to the point (x, y) of the screen, the finger pulling it up first (a row block moved sideways slides the row). */
+    const drag = async (from, x, y) => {
+      const b = await page.locator(from).boundingBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx, cy - 50, { steps: 5 });
+      await page.mouse.move(x, y, { steps: 12 });
+      await page.mouse.up();
+    };
+    const end = await page.locator('#labRow .lb-loopEnd').boundingBox();
+    await drag('#labBox [data-kind=left]', end.x + 2, end.y + end.height / 2);
+    ok(await row() === 'repeat@0,forward@0.0,right@0.1,left@0.2,end@0.3', `${size}: a ↺ dragged onto its end goes in, at its end (${await row()})`);
+    const after = await page.locator('#labRow .lb-loopEnd').boundingBox();
+    await drag('#labRow [data-at="0.2"]', after.x + after.width + 70, after.y + after.height / 2);
+    ok(await row() === 'repeat@0,forward@0.0,right@0.1,end@0.2,left@1', `${size}: dragged out past its end it leaves it (${await row()})`);
+    await page.locator('#labRow [data-at="1"]').evaluate(el => el.scrollIntoView({ inline: 'center', block: 'nearest' }));
+    const out = await page.locator('#labRow [data-at="1"]').boundingBox();
+    await drag('#labRow [data-at="1"]', out.x + out.width / 2, out.y - 220);
+    ok(await row() === 'repeat@0,forward@0.0,right@0.1,end@0.2', `${size}: and up out of the row into the bin (${await row()})`);
+    await page.click('#labRun');
+    let inside = 0, rounds = 0;
+    for (let t = 0; t < 120 && (t < 4 || await page.locator('#lab.busy').count()); t++) {
+      const now = await page.evaluate(() => ({ lit: document.querySelector('#labRow .lb-lit')?.dataset.at ?? '', dots: document.querySelectorAll('#labRow .lb-head .lb-rounds i.on').length }));
+      if (now.lit.startsWith('0.')) inside++;
+      rounds = Math.max(rounds, now.dots);
+      await page.waitForTimeout(150);
+    }
+    const stop = await page.locator('#lab').getAttribute('data-square');
+    ok(inside > 5 && rounds === 4 && stop === '0,3', `${size}: ▶ runs it – the blocks inside light (${inside} looks), its dots count to ${rounds}, the closed square ends on the start square (${stop})`);
+    const kept = await fromSave(page, () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).lab.programs.starter, KEY), r => r?.[0]?.b === 'repeat');
+    ok(JSON.stringify(kept) === JSON.stringify([{ b: 'repeat', times: 4, body: [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'right', amount: 'quarter' }] }]), `${size}: the save holds the Aftur with its blocks (${JSON.stringify(kept)})`);
+    if (phone) {
+      const problems = await layoutProblems(page);
+      ok(problems.length === 0, `${size}: the lab with an Aftur: buttons whole, ≥ 72 px, not overlapping${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+    }
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: Aftur: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
   }
 
   // 29. the letter hunt (src/ui/egg.js): six glowing letters hide around the game, each tapped in its place as a child
