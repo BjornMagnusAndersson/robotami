@@ -209,6 +209,20 @@ export function createThrowers(w, bot, built, toys, grabbed) {
     }
   }
 
+  /**
+   * A ball fastened in a cup sleeps and wakes with its robot. The robot is put to sleep when it has stood still a while
+   * (src/sim/robot.js park, which runs before this): an awake ball on a joint to a sleeping arm is a tug of war the
+   * sleeping side loses – the robot sank through the floor and was flung across the hall (the sharing lesson, 12 throws in).
+   */
+  w.beforeStep(() => {
+    for (const arm of arms) {
+      if (!arm.held) continue;
+      const ball = toys[arm.ball].body, asleep = bot.body(arm.key).isSleeping();
+      if (asleep && !ball.isSleeping()) ball.sleep();
+      else if (!asleep && ball.isSleeping()) ball.wakeUp();
+    }
+  });
+
   return {
     arms,
 

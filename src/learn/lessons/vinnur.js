@@ -72,8 +72,8 @@ import { LAYOUT } from '../../scenes/hall.js';
 const [HEAP_X, , HEAP_Z] = LAYOUT.sharing.heap;
 /** The sharing lesson's `n` heap balls, as toys the stage sets out. */
 const heap = n => Array.from({ length: n }, (_, i) => ({ kind: 'throwBall', at: [HEAP_X + ((i % 6) - 2.5) * 0.9, HEAP_Z + Math.floor(i / 6)] }));
-/** The tests' child: `n` throws, each waiting for its ball to settle (a ball that bounces out comes home before the next). */
-const THROWS = n => Array.from({ length: n }, () => ['throw', 5]);
+/** The tests' child: `n` throws, each waiting for its ball to settle (a ball that bounces out lies still 6 s, then comes home before the next). */
+const THROWS = n => Array.from({ length: n }, () => ['throw', 9]);
 /** A turn of `s` seconds (+ left, − right) to aim at the next bin, and a moment's rest. */
 const TURN = s => [['drive', 0, Math.sign(s), Math.abs(s)], ['drive', 0, 0, 0.5]];
 const THROW_BUTTON = '[data-hold=throw]';
