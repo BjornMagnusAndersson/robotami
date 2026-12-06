@@ -6,7 +6,8 @@
    nose, down on the floor: what the measuring tools follow,
    src/sim/measure.js), its claws (how far open, and whether a
    toy is in a claw's mouth – closing now would catch it), every toy
-   (where it is, how upright it stands, whether a claw holds it, how
+   (where it is, how upright it stands, whether a claw holds it or a
+   fork carries it on its tines, how
    high its middle is when it stands on the floor) and every servo (whether
    it has power, and how high its tip is: the piece it carries farthest
    from its axis – the end of the arm, the claw – measured in the
@@ -57,7 +58,7 @@ const BUMP = 0.5;                        // a lab crate this far (units) from wh
 // a lab crate stands on another when its middle is this much higher than the other's (a crate is 2 high; the fork's tines
 // may still lie between them) and no further than `across` from it over the floor (its middle over the other's top); it is
 // up off the floor when its middle is `up` higher than when it stands
-const ON_TOP = { low: 1.6, high: 2.6, across: 1 };
+export const ON_TOP = { low: 1.6, high: 2.6, across: 1 };
 const UP = 1;
 
 /**
@@ -168,6 +169,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       look.ready = !!grab?.ready;
       held.clear();
       for (const tool of grab?.tools ?? []) if (tool.joint) held.add(tool.held);
+      for (const fork of grab?.forks ?? []) if (fork.joint) held.add(fork.carrying);
       toys.forEach(({ body }, i) => {
         const t = body.translation(), q = body.rotation(), seen = look.toys[i];
         seen.x = t.x; seen.y = t.y; seen.z = t.z; seen.held = held.has(i);

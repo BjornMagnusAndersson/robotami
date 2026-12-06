@@ -2,7 +2,7 @@
    Draws every part of the catalogue (or one family) and the starter robot in rows: front, side and 3/4 views in
    each part's own paint, then the same three in ruby + dark steel with an amber racing stripe. Lit like the game:
    the shop's environment map (its window, lamp and tube lights in every reflection), a key light with shadows,
-   and bloom on the glowing bits. Address: ?only=<family>, ?only=robot (the starter robot alone, bigger), ?only=stripes (the starter robot in
+   and bloom on the glowing bits. Address: ?only=<family> (or one part's id), ?only=robot (the starter robot alone, bigger), ?only=stripes (the starter robot in
    every stripe pattern, in two colour combinations), ?only=builds (the example robots of tools/builds.mjs) or ?only=cables (robots
    with their cables, from the front, the side and the back: the starter, the example builds and a few weird fuzz robots that
    tools/parts.mjs writes into robots.json), ?only=spacers (parts that would sink into their parent, on the spacers they
@@ -71,7 +71,7 @@ async function rows() {
       ...robot(COMBOS.map(({ main, metal, color }) => ({ main, metal, stripe: { pattern, color } }))), label: pattern,
     }));
   }
-  const parts = PARTS.all().filter(p => !ONLY || p.family === ONLY).map(def => ({
+  const parts = PARTS.all().filter(p => !ONLY || p.family === ONLY || p.id === ONLY).map(def => ({
     label: `${T.parts[def.id]} · ${def.id} · ${def.size.join(' × ')}`,
     make: paint => def.build(lookOf({ ...def.paint, ...paint })),
     paints: [null, STRIPED],

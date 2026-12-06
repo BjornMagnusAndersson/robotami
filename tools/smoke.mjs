@@ -2570,9 +2570,37 @@ try {
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c2-hannes"].done').count() === 1 && await page.locator('body[data-place="shop"]:not([data-lesson])').count() === 1,
     'one Flott: back in the workshop on the map, Forritaðu Hannes ticked');
+  const arms = T.lessons['c5-arm'];
+  ok(await page.locator('#course [data-lesson="c5-arm"] span').textContent() === station('c5-arm') && !!arms,
+    `the crane is on the map after a strong base: its first station is number ${station('c5-arm')}`);
+  await page.click('#course [data-lesson="c5-arm"]');
+  await page.click('#lessonGo');
+  await settled(page, 'hall');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Stuttur eða langur? opens in the hall: the guess card first – which arm tips the robot over?');
+  await page.click('#lessonGuess [data-choice="shortArm"]');
+  ok(await leads(arms.steps.lift) && !await asleep('#drive [data-hold="open"]') && !await asleep('#drive [data-hold="armDown"]') && await asleep('#drive [data-hold="up"]'),
+    `the claw and arm buttons are awake, the arrows sleep – Hannes: "${arms.steps.lift}"`);
+  /** Open, arm down, close, arm up: a lift with the buttons. */
+  const liftCrate = async () => { await hold(page, 'open', 1500); await hold(page, 'armDown', 3000); await hold(page, 'close', 1500); await hold(page, 'armUp', 4000); };
+  await liftCrate();
+  ok(await leads(arms.steps.held), `the short arm holds the crate up: "${arms.steps.held}"`);
+  await settled(page, 'shop');
+  ok(await leads(arms.steps.long) && !await asleep('#test'), `Hannes puts the long arm on in the workshop, Prófa awake: "${arms.steps.long}"`);
+  await page.click('#test');
+  await settled(page, 'hall');
+  ok(await leads(arms.steps.again), `in the hall again: "${arms.steps.again}"`);
+  await liftCrate();
+  const armDone = await doneCard();
+  const tipped = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c5-arm')))?.pages?.find(p => p.l === 'c5-arm');
+  ok(armDone.every(Boolean) && await page.locator('#lessonWhy .w-lever').isVisible() && !!tipped && tipped.g === 'shortArm' && tipped.r === 'longArm',
+    `the long arm tips it over: the card opens by itself – the crate sliding out along the lever – and his page: he guessed short, the long one tipped (${JSON.stringify(tipped)})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c5-arm"].done').count() === 1, 'one Flott: back on the map, Stuttur eða langur? ticked');
   const flung1 = T.lessons['c6-first'];
   ok(await page.locator('#course [data-lesson="c6-first"] span').textContent() === station('c6-first') && !!flung1,
-    `the thrower is on the map after a strong base: its first station is number ${station('c6-first')}`);
+    `the thrower is on the map after the crane: its first station is number ${station('c6-first')}`);
   await page.click('#course [data-lesson="c6-first"]');
   await page.click('#lessonGo');
   await settled(page, 'hall');

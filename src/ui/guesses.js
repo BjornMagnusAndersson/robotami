@@ -60,6 +60,7 @@ const BALL = (cx, cy) => `<circle class="gold f" cx="${cx}" cy="${cy}" r="4"/>`;
 const RING = '<ellipse class="gold" cx="72" cy="70" rx="12" ry="3"/>';
 const WALL = '<rect x="38" y="51" width="10" height="20" rx="1"/>';
 const BOLT = '<path class="gold f" d="M34 50l-7 10h5l-2 9 8-11h-5l2-8Z"/>';
+const CRANE = `${CAR}<path class="thick" d="M44 34L84 14"/><rect x="80" y="0" width="16" height="16" rx="2"/><path d="M4 71h92"/>`;   // a car holding a crate far out on a long arm
 const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" d="M34 59l-3 5h3l-1 4 3-5h-3Z"/>';
 
 /**
@@ -81,7 +82,9 @@ const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" 
  * pointing back; chapter 6's: straight – the Kastari's ball flying on in a straight line, arc – in an arc down to the
  * floor; strong – a lightning bolt by the Kastari and a long arc, plain – a battery box and the same arc (the one that
  * throws further); short, in, long – an arc coming down before a floor ring, in it, past it; over – an arc over a wall
- * into the ring, bump – the ball hitting the wall. None of them hints at the answer.
+ * into the ring, bump – the ball hitting the wall; chapter 5's: shortArm, longArm – a car holding a crate up on a short
+ * arm, on a long one; atFront, atBack – a car holding a crate far out, a weight on its front or its back; claw, gripper
+ * – the claw's fingers or the Gripur's wide jaws over a crate. None of them hints at the answer.
  */
 const PICTURES = {
   stack: '<path d="M4 71h92"/><rect x="35" y="41" width="30" height="30" rx="3"/><rect class="gold" x="35" y="10" width="30" height="30" rx="3"/>',
@@ -140,6 +143,12 @@ const PICTURES = {
   in: `${CATAPULT}${RING}<path class="gold dash" d="M20 38Q50 0 72 64"/>${BALL(74, 66)}`,
   long: `${CATAPULT}${RING}<path class="gold dash" d="M20 38Q62 -14 90 64"/>${BALL(92, 66)}`,
   over: `${CATAPULT}${WALL}${RING}<path class="gold dash" d="M20 38Q50 -6 72 64"/>${BALL(74, 66)}`,
+  shortArm: `${CAR}<path class="gold thick" d="M44 34L58 22"/><rect class="gold" x="54" y="6" width="16" height="16" rx="2"/><path d="M4 71h92"/>`,
+  longArm: `${CAR}<path class="gold thick" d="M44 34L84 14"/><rect class="gold" x="80" y="0" width="16" height="16" rx="2"/><path d="M4 71h92"/>`,
+  atFront: `${CRANE}<rect class="gold f" x="52" y="36" width="12" height="10" rx="2"/>`,
+  atBack: `${CRANE}<rect class="gold f" x="4" y="36" width="12" height="10" rx="2"/>`,
+  claw: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M42 12v22l6 6M58 12v22l-6 6"/><path d="M42 12h16M50 12V2"/>',
+  gripper: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M24 16v38h6M76 16v38h-6"/><path d="M24 16h52M50 16V2"/>',
   bump: `${CATAPULT}${WALL}${RING}<path class="gold dash" d="M20 38Q32 26 40 42"/>${BALL(42, 46)}<path class="gold" d="M34 50l-5 4M36 56l-6 1M48 36l5-4"/>`,
 };
 

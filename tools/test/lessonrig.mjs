@@ -178,6 +178,26 @@ export async function hallVisit(setup) {
     watch?.see(look.read(tick));
     if (watch && watch.toys !== setOut) stage();
   }
+  /** Where the robot's first fork hangs now (its body's middle) – its main body's middle without one. */
+  const hanger = () => (grab.forks[0] ? bot.body(grab.forks[0].key) : bot.main).translation();
+  /** The way the robot faces (radians about up; 0 = +z). */
+  const heading = () => { const r = bot.main.rotation(); return Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.x * r.x + r.y * r.y)); };
+  /** Hold the buttons in `held` for `seconds` (stops once the lesson is done). */
+  const hold = (seconds, held = {}) => { for (let i = 0; i < seconds / STEP && !setup.done; i++) step(held); };
+  /**
+   * A child steering by eye: point ref() (what he lines up – the fork, a held crate) towards floor point (x, z) with
+   * short taps – a turn while it points well off, a drive when in line (longer while far), a look after each – until
+   * it is within `near` (at most 160 taps).
+   */
+  function byEye(x, z, ref, near) {
+    for (let k = 0; k < 160 && !setup.done; k++) {
+      const r = ref(), gap = Math.atan2(x - r.x, z - r.z) - heading(), off = Math.atan2(Math.sin(gap), Math.cos(gap)), far = Math.hypot(x - r.x, z - r.z);
+      if (far < near) return;
+      if (Math.abs(off) > 0.12 && far > 1) hold(0.12, { [off > 0 ? 'left' : 'right']: 1 });
+      else hold(far > 4 ? 0.3 : 0.12, { up: 1 });
+      hold(0.3);
+    }
+  }
   return {
     w, bot, limbs, grab, toys, look, step, table, tower, scale, course, snailTry,
     /** Where the lesson's toys were set out last ([{ i, pos, yaw }]). */
@@ -239,9 +259,7 @@ export async function hallVisit(setup) {
     /** The block runner his programs run with here. */
     runner,
     /** Hold the buttons in `held` for `seconds` (stops once the lesson is done). */
-    run(seconds, held = {}) {
-      for (let i = 0; i < seconds / STEP && !setup.done; i++) step(held);
-    },
+    run: hold,
     /** "Start again" (only while it is awake): the robot back on the pad, the lesson's toys set out, the lesson back to the visit's first step. */
     reset() {
       if (!allow.button('reset')) return false;
@@ -268,6 +286,30 @@ export async function hallVisit(setup) {
     },
     /** The throwing arms (src/sim/throw.js) and the throwing corner; every ring and bin lit on this visit ([kind, i]). */
     throwers, range, lit,
+    /**
+     * A child forks crate `i` (a toy of the hall, by its index) by eye: arm down, then taps of the drive buttons – a turn
+     * while the fork points off it, a short drive when in line – until the fork's tips reach it, then arm up for `up`
+     * seconds (the crate is scooped and lifted). Stops once the lesson is done.
+     */
+    scoop(i, up = 0.6) {
+      const c = look.look.toys[i];
+      hold(1.5, { armDown: 1 });
+      byEye(c.x, c.z, () => hanger(), 2.2);
+      hold(up, { armUp: 1 });
+      hold(0.5);
+    },
+    /**
+     * A child carries what the fork holds over floor point (x, z) by eye – lining the held crate up with it, until it is
+     * within `near` – sets it down (arm down until the fork rests) and backs away.
+     */
+    carry(x, z, near = 0.35) {
+      const held = grab.forks[0]?.carrying ?? -1;
+      if (held >= 0) byEye(x, z, () => look.look.toys[held], near);
+      hold(1.2, { armDown: 1 });
+      hold(0.5);
+      hold(1, { down: 1 });
+      hold(1.5);
+    },
     /** Leave the hall: the world goes. */
     leave() { w.dispose(); },
   };
@@ -404,6 +446,8 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
  * Steps: ['add', part, n, socket] · ['remove', n] · ['mirror', n] · ['swap', n, part] (the part dropped on part n) ·
  * ['undo'] · ['wire', from, to] · ['hall'] (he
  * presses Prófa: a new visit, when Prófa is awake) · ['hold', 'arm' | 'claw' | 'forward' | 'turn' | 'tilt' | 'drop', dir, s] ·
+ * ['fork', k, up] (a child forks the lesson's k-th toy by eye and lifts it: hallVisit scoop) · ['onto', k, near] (carries it over
+ * the lesson's k-th toy by eye and sets it down there: hallVisit carry) · ['to', x, z, near] (…over floor point x, z) ·
  * ['throw', s] (a tap on the throw button, then s seconds – 3 unless told – for the ball to fly and come down) ·
  * ['planet', key] (a tap on the gravity switch) · ['mark', i] (a tap on the hill's mark i, 0 = the lowest) · ['letgo'] (the let-go button) · ['program'] (▶ in the hall's program row: the lesson's program runs) ·
  * in the lab LAB_ACTIONS (labVisit act) ·
@@ -451,6 +495,9 @@ export async function play(setup, script = setup.lesson.record.solve) {
     else if (what === 'letgo') { if (!hall.letGo()) setup.refused.push(what); }
     else if (what === 'plug') { if (!hall.plug(args[0], args[1])) setup.refused.push(what); }
     else if (what === 'hold') hall.run(args[2], held(args[0], args[1]));
+    else if (what === 'fork') hall.scoop(hall.staged[args[0]].i, args[1]);
+    else if (what === 'onto') { const t = hall.look.look.toys[hall.staged[args[0]].i]; hall.carry(t.x, t.z, args[1]); }
+    else if (what === 'to') hall.carry(args[0], args[1], args[2]);
     else if (what === 'throw') { if (hall.tap()) hall.run(args[0] ?? 3); else setup.refused.push(what); }
     else if (what === 'drive') hall.run(args[2], { ...(args[0] && held('forward', args[0])), ...(args[1] && held('turn', args[1])) });
     else if (what === 'lift') {

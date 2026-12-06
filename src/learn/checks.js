@@ -17,9 +17,15 @@
      { check: 'holding', kind }                      a claw holds a toy of `kind`
      { check: 'armMoved', rise }                     a servo with power moved its load at least `rise` up or down
      { check: 'lifted', kind, rise }                 a claw holds a toy of `kind` at least `rise` above where it stands
-     { check: 'holdUp', kind, rise, seconds }        …and holds it so for `seconds` with the robot upright
+     { check: 'holdUp', kind, rise, seconds, tips }  …and holds it so for `seconds` with the robot upright (tips: its
+                                                     falling over ends the try too – result 'tipped', short)
+     { check: 'tried', kind, rise }                  an arm went down `rise` and up again: result 'up' (a claw or fork
+                                                     brought a toy of `kind` up with it) or 'empty' (short)
      { check: 'tipped' }                             the robot lies on its side (fell over) for a moment
-     { check: 'delivered', kind, near }              a toy of `kind` rests on the taped line (within `near` of it)
+     { check: 'delivered', kind, near, ring, count } a toy of `kind` rests on the taped line (within `near` of it) – or
+                                                     inside floor ring `ring`; `count` of them at once (result: how many)
+     { check: 'piled', kind, high }                  a toy of `kind` he held stands on others: a stack `high` tall (one
+                                                     he held set down on the floor, or the robot fallen over: short)
      { check: 'wave', swings, size }                 a servo swung its tip up and down: `swings` turns of at least `size`
      { check: 'travelled', min, level }              the tape measured a drive of at least `min` squares from the start
                                                      (level: the robot never leaned more than `level`° on the way)
@@ -132,6 +138,7 @@ import { createRoll } from '../sim/roll.js';
 import { createWeigher } from '../sim/scale.js';
 import { kindOf, unroll } from '../logic/program.js';
 import { createCrossing } from '../sim/shade.js';
+import { ON_TOP } from './look.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
@@ -143,6 +150,8 @@ const KNOCK = { stir: 0.01, jump: 1, drove: 0.5 };
 const DOWN = 0.5;                  // a pin whose middle is this much lower than when it stands has fallen
 const READY = 20;                  // in reach: a toy in a claw's mouth this many steps in a row (⅓ s)
 const TIPPED = { up: 0.35, ticks: 60 };   // fell over: this little upright (on its side) for this many steps in a row (1 s)
+const OFF = 0.5;                   // tried: a held toy this much higher than when it stands is up off the floor
+const RING_EDGE = 1;               // delivered in a ring: its middle in the ring or at most this far outside it (a crate half over its edge)
 const NEAR = 1.5;                  // knocked: the robot's front this near to where a toy stood (while it still stands straight) is a touch
 const STRAIGHT = 0.97;             // …standing straight: this upright (a toy already falling leans more)
 
@@ -304,40 +313,124 @@ export const CHECKS = {
     };
   },
 
-  /** A claw holds a toy of `kind` at least `rise` up, with the robot upright, for `seconds` in a row. */
-  holdUp: ({ kind, rise = 2, seconds = 5 }) => {
-    let steps = 0, done = false;
+  /**
+   * A claw holds a toy of `kind` at least `rise` up, with the robot upright, for `seconds` in a row – result 'held'. With
+   * `tips`, the robot falling over (as `tipped` sees it) ends the try too: result 'tipped', a short try.
+   */
+  holdUp: ({ kind, rise = 2, seconds = 5, tips = false }) => {
+    let steps = 0, lying = 0, done = false, result = '';
     return {
       ...quiet(),
       get done() { return done; },
+      get result() { return result; },
+      get short() { return result === 'tipped'; },
       /** A new visit: the count starts again. */
-      visit() { steps = 0; },
-      /** Count the steps in a row it holds the toy up and stands. */
+      visit() { steps = 0; lying = 0; },
+      /** Count the steps in a row it holds the toy up and stands – and, with tips, the steps in a row it lies. */
       see(look) {
+        if (done) return;
         const up = look.up >= UPRIGHT && look.toys.some(t => t.kind === kind && t.held && t.y >= t.base + rise);
         steps = up ? steps + 1 : 0;
-        done ||= steps * STEP >= seconds;
+        lying = look.up < TIPPED.up ? lying + 1 : 0;
+        if (steps * STEP >= seconds) result = 'held';
+        else if (tips && lying >= TIPPED.ticks) result = 'tipped';
+        done = !!result;
       },
     };
   },
 
-  /** A toy of `kind`, not held, lies on the floor on the taped line (its middle within `near` of it) for half a second. */
-  delivered: ({ kind, near = 1.5 }) => {
-    const still = new Map();
-    let done = false;
+  /**
+   * He lowered a servo's tip at least `rise` and brought it up `rise` again (one try at picking something up): result
+   * 'up' when a claw or a fork then holds a toy of `kind` up off the floor, else 'empty' – a short try.
+   */
+  tried: ({ kind, rise = 3 }) => {
+    let high = [], low = [], went = [], done = false, result = '';
     return {
       ...quiet(),
       get done() { return done; },
-      /** A new visit: no toy has lain still on the line yet. */
-      visit() { still.clear(); },
-      /** Count the steps each toy of its kind lies still on the line. */
+      get result() { return result; },
+      get short() { return result === 'empty'; },
+      /** A new visit: no try seen yet. */
+      visit() { high = []; low = []; went = []; },
+      /** Follow each servo's tip: down by `rise` from the highest it was, then up by `rise` from the lowest. */
       see(look) {
+        if (done) return;
+        look.servos.forEach((s, i) => {
+          if (!s.powered) return;
+          if (!went[i]) high[i] = Math.max(high[i] ?? -Infinity, s.height);
+          went[i] ||= s.height <= high[i] - rise;
+          low[i] = Math.min(low[i] ?? Infinity, s.height);
+          if (!went[i] || s.height < low[i] + rise) return;
+          result = look.toys.some(t => t.kind === kind && t.held && t.y >= t.base + OFF) ? 'up' : 'empty';
+          done = true;
+        });
+      },
+    };
+  },
+
+  /**
+   * A toy of `kind`, not held, lies on the floor on the taped line (its middle within `near` of it) for half a second –
+   * or, with `ring`, in that floor ring of the throwing corner (LAYOUT.throwing.rings: its middle within RING_EDGE of it);
+   * `count`: that many of them lie there at once. result = how many lie there.
+   */
+  delivered: ({ kind, near = 1.5, ring = -1, count = 1 }) => {
+    const still = new Map(), target = LAYOUT.throwing.rings[ring];
+    let done = false, result = 0;
+    /** True when floor point (x, z) is where the toys must go. */
+    const there = (x, z) => (target ? Math.hypot(x - target.at[0], z - target.at[1]) <= target.r + RING_EDGE : fromTape(x, z) <= near);
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return result; },
+      /** A new visit: no toy has lain still there yet. */
+      visit() { still.clear(); },
+      /** Count the steps each toy of its kind lies still there; done once `count` of them have lain there long enough. */
+      see(look) {
+        if (done) return;
         look.toys.forEach((t, i) => {
           if (t.kind !== kind) return;
-          const on = !t.held && t.y <= t.base + RESTING.low && fromTape(t.x, t.z) <= near;
+          const on = !t.held && t.y <= t.base + RESTING.low && there(t.x, t.z);
           still.set(i, on ? (still.get(i) ?? 0) + 1 : 0);
-          done ||= still.get(i) >= RESTING.ticks;
         });
+        result = [...still.values()].filter(n => n >= RESTING.ticks).length;
+        done = result >= count;
+      },
+    };
+  },
+
+  /**
+   * A crate stack he built: a toy of `kind` that a claw or fork held this visit now stands, let go, on others of its kind
+   * – `high` of them, one on another (each middle a crate's height over the one below and over its top) – for half a
+   * second. result = how many are in that stack. A try where one he held is set down on the floor instead, or the
+   * robot falls over, is short (src/learn/engine.js sends him back).
+   */
+  piled: ({ kind, high = 2 }) => {
+    const moved = new Set();
+    let steady = 0, lying = 0, floor = 0, done = false, short = false, result = 0;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return result; },
+      get short() { return short; },
+      /** A new visit: nothing held yet. */
+      visit() { moved.clear(); steady = lying = floor = 0; },
+      /** Measure the stack under each toy he has held; done when one is high enough and still – short when one lies on the floor. */
+      see(look) {
+        if (done) return;
+        const toys = look.toys.filter(t => t.kind === kind);
+        toys.forEach((t, i) => { if (t.held) moved.add(i); });
+        /** How many toys stand in the stack topped by toy t (itself included). */
+        const tall = (t, n = 1) => {
+          const under = toys.find(u => u !== t && t.y - u.y >= ON_TOP.low && t.y - u.y <= ON_TOP.high && Math.hypot(t.x - u.x, t.z - u.z) <= ON_TOP.across);
+          return under && n < toys.length ? tall(under, n + 1) : n;
+        };
+        const stacks = [...moved].map(i => toys[i]).filter(t => !t.held).map(t => tall(t));
+        result = Math.max(0, ...stacks);
+        steady = result >= high ? steady + 1 : 0;
+        floor = [...moved].some(i => !toys[i].held && toys[i].y <= toys[i].base + RESTING.low && tall(toys[i]) === 1) ? floor + 1 : 0;
+        lying = look.up < TIPPED.up ? lying + 1 : 0;
+        short = floor >= RESTING.ticks || lying >= TIPPED.ticks;
+        done = steady >= RESTING.ticks || short;
       },
     };
   },
