@@ -164,6 +164,16 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive [data-hold=boost][data-air="0"] { opacity: .45; }
 #drive.dancing [data-hold=boost] { opacity: 0; }
 
+/* the pen button (a robot with a pen arm): left of the dance button, round; it glows orange while the pen draws. The
+   boost and horn buttons move over for it */
+#drive #pen { position: absolute; right: calc(100% + 16px); top: 0; width: 96px; height: 96px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+#drive #pen .icon { width: 60px; height: 60px; }
+#drive #pen[hidden] { display: none; }
+#drive #pen[aria-pressed=true] { color: #ffb27a; border-color: #ff8a3d; box-shadow: 0 0 24px rgba(255, 138, 61, .55), inset 0 0 18px rgba(255, 138, 61, .25); }
+#drive.dancing #pen { opacity: 0; }
+#drive #pen:not([hidden]) ~ :is([data-hold=boost], [data-hold=horn]) { right: calc(100% + 124px); }
+#drive #pen:not([hidden]) ~ [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 232px); }
+
 /* the horn button (a robot with a horn): where the boost button is – or left of it, for a robot with both */
 #drive [data-hold=horn] { position: absolute; right: calc(100% + 16px); top: 0; width: 96px; height: 96px; border-radius: 50%; }
 #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 124px); }

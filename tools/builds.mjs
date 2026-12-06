@@ -320,7 +320,22 @@ export const BUILDS = {
    * the claw is, so its hinge lies across the robot and it hangs level. It takes no power: the claw's wire goes.
    */
   forkArm: () => forkOn(starterRobot(), 'fork-arm', [5, 'end'], 1),
+  /** The starter robot with a Pennaarmur (chapter 4's pen arm) on the car's front, wired to the battery box: it draws where it drives. */
+  penCar: () => withPen('pen-car', [1, 'front'], 0),
+  /** The starter robot with a Pennaarmur on the car's left side, turned a quarter so its pen hangs down. */
+  sidePen: () => withPen('side-pen', [1, 'left'], 1),
 };
+
+/**
+ * The starter robot with a Pennaarmur on socket `on` ([part n, socket id]) turned `turn`, wired to the battery box, as robot `id`.
+ * @param {string} id
+ * @param {[number, string]} on
+ * @param {number} turn
+ */
+export function withPen(id, on, turn) {
+  const robot = starterRobot(), n = robot.parts.length + 1;
+  return { ...robot, id, parts: [...robot.parts, { n, part: 'pen-arm', on, turn }], wires: [...robot.wires, { from: 3, to: n }] };
+}
 
 /**
  * Robot `robot` (saved data) with a Lyftigaffall on socket `on` ([part n, socket id]) turned `turn`, as robot `id`: one on
@@ -409,6 +424,9 @@ const LOOP = [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'right', amount: '
  * A lab row of n blocks as a child might lay it out (src/logic/program.js): forward, a right turn, forward, a right turn,
  * a cheer, again and again – the robot goes round a square near its start and stays on the grid however long it is.
  */
+/** The square with a loop (chapter 4's first program): Aftur 4 × [⬆ 2, ↻] – 2 squares a side. */
+export const squareRow = () => [{ b: 'repeat', times: 4, body: [{ b: 'forward', squares: 2 }, { b: 'turn', dir: 'right', amount: 'quarter' }] }];
+
 export const sampleRow = n => Array.from({ length: n }, (_, i) => ({ ...LOOP[i % LOOP.length] }));
 
 const F = squares => ({ b: 'forward', squares }), L = { b: 'turn', dir: 'left', amount: 'quarter' };

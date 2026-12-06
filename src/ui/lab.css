@@ -34,6 +34,7 @@ body[data-place=lab] #wish { display: none !important; }
 :is(#lab, #drive) .lb-block[data-kind=say] { --c: #ff5fc8; }
 :is(#lab, #drive) .lb-block[data-kind=wait] { --c: #4fe08c; }
 :is(#lab, #drive) .lb-block[data-kind=repeat] { --c: var(--loop); }
+:is(#lab, #drive) .lb-block[data-kind=pen] { --c: #ff8a3d; }
 :is(#lab, #drive) .lb-block .icon { width: 60%; height: 60%; stroke-width: 3; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 80%, transparent)); }
 :is(#lab, #drive) .lb-block:is([data-kind=forward], [data-kind=wait], [data-kind=repeat]) .icon { width: 52%; height: 52%; translate: -10% -6%; }
 :is(#lab, #drive) .lb-n {   /* the number of a forward, a wait or a repeat block, in its corner: as big as the block lets it be */
@@ -140,6 +141,7 @@ body[data-place=lab] #wish { display: none !important; }
 #labMap i[data-kind=say] { --c: #ff5fc8; }
 #labMap i[data-kind=wait] { --c: #4fe08c; }
 #labMap i[data-kind=repeat] { --c: var(--loop); }
+#labMap i[data-kind=pen] { --c: #ff8a3d; }
 #labMap i[data-kind=slot] { background: rgba(63, 216, 255, .16); }
 #labMap i[data-over] { opacity: .25; }
 #labMap i.lb-lit { --c: var(--gold); opacity: 1; box-shadow: 0 0 8px var(--gold); }
@@ -223,7 +225,7 @@ body[data-place=lab] #wish { display: none !important; }
 #labChooser .lb-dots i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
 #labChooser .lb-bin { color: #ffb3a3; border-color: #ff7a5c; background: rgba(255, 90, 60, .15); }
 #labChooser .lb-bin .icon { width: 50px; height: 50px; }
-#labChooser :is([data-to], [data-open]) .icon { width: 58px; height: 58px; }   /* the arm's places and the claw's ways: pictures */
+#labChooser :is([data-to], [data-open], [data-down]) .icon { width: 58px; height: 58px; }   /* the arm's places, the claw's and the pen's ways: pictures */
 #labChooser[data-kind=wait] button:not(.lb-bin) { color: #b8ffd5; }
 #labChooser[data-kind=wait] button[aria-pressed=true] { color: #1b1203; }
 

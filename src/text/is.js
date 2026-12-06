@@ -26,6 +26,9 @@ export const T = {
     noPowerClaw: 'Klóin fær ekki rafmagn!',        // CHECK  he moves the claw with its wire unplugged
     noPowerBoost: 'Loftþotan fær ekki rafmagn!',   // CHECK  "the air jet gets no power": he holds the boost button, no booster has a wire
     noPowerThrow: 'Kastarinn fær ekki rafmagn!',   // CHECK  "the thrower gets no power": he presses the throw button, no Kastari has a wire
+    noPowerPen: 'Penninn fær ekki rafmagn!',       // CHECK  "the pen gets no power": the pen arm has no wire, so it can't go down
+    penHigh: 'Penninn nær ekki niður á gólfið.',   // CHECK  "the pen doesn't reach down to the floor": the pen is down, the robot drives, no line (too high, turned, upside down)
+    penHighWhy: 'Settu hann neðar – eða snúðu honum!', // CHECK  the why, a moment later: "put it lower – or turn it!"
     boostTip: 'Haltu þotunni inni – vúúss!',        // CHECK  "hold the jet button – whoosh!" (the first times in the hall with a booster)
     powerBack: 'Rafmagnið er komið! Vel gert.',     // CHECK  a wire plugged back in
     powerSag: 'Úff! Allt verður hægt.',             // CHECK  "oof! everything gets slow" (the parts ask a source for more than it can give at once)
@@ -235,6 +238,7 @@ export const T = {
     boost: 'Loftþota',                              // CHECK  the boost button (for screen readers): the boosters blow while it is held
     horn: 'Flauta',                                 // CHECK  the horn button (for screen readers): a tap honks the robot's horn
     throw: 'Kasta',                                 // CHECK  "throw": the throw button (for screen readers): a press throws with the Kastari
+    pen: 'Penni',                                   // CHECK  "pen": the pen button (for screen readers): a tap puts the pen down or lifts it
     tape: 'Málband',                                // CHECK  the tape's button (once its lesson is done): every drive is measured
     clock: 'Skeiðklukka',                           // CHECK  the stopwatch's button (once its lesson is done): drives to the finish line are timed
     seconds: ['sekúnda', 'sekúndur'],               // CHECK  the stopwatch's whole seconds: 1, 21 … sekúnda / 0, 2, 3 … sekúndur
@@ -270,9 +274,10 @@ export const T = {
     box: 'Kubbar',                                  // CHECK  "blocks": the box of blocks on the left
     row: 'Forritið',                                // CHECK  "the program": his row of blocks
     map: 'Allt forritið',                           // CHECK  "the whole program": the slim bar over the row (a tap or a drag scrolls the row there)
-    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja', wait: 'Bíða', repeat: 'Aftur', arm: 'Armur', claw: 'Kló' }, // CHECK  the blocks ("Aftur": again – does the blocks inside it 2–9 times)
+    blocks: { forward: 'Áfram', left: 'Snúa til vinstri', right: 'Snúa til hægri', say: 'Segja', wait: 'Bíða', repeat: 'Aftur', arm: 'Armur', claw: 'Kló', pen: 'Penni' }, // CHECK  the blocks ("Aftur": again – does the blocks inside it 2–9 times)
     arms: { up: 'Armur upp', middle: 'Armur fram', floor: 'Armur niður' }, // CHECK  the arm block's three places (its chooser): up, straight forward, down to the floor
     claws: { open: 'Opna kló', close: 'Loka kló' },  // CHECK  the claw block's two ways (its chooser)
+    pens: { down: 'Penni niður', up: 'Penni upp' },  // CHECK  the pen block's two ways (its chooser): the pen draws, or it is lifted
     run: 'Keyra',                                   // CHECK  "run" (▶)
     stop: 'Stoppa',                                 // CHECK  "stop" (■, while it runs)
     step: 'Eitt skref',                             // CHECK  "one step": the step button beside ▶ (one block per tap)
@@ -421,6 +426,7 @@ export const T = {
     spinner: 'Snýst hratt og slær frá sér.',        // CHECK  "spins fast and hits out"
     mower: 'Slær gras – passaðu blómin!',           // CHECK  "mows grass – mind the flowers!"
     thrower: 'Kastar bolta langt – í mark!',        // CHECK  "throws a ball far – at the target!" (chapter 6's reward)
+    'pen-arm': 'Teiknar línu þar sem vélmennið keyrir.', // CHECK  "draws a line where the robot drives" (chapter 4's reward)
     ballast: 'Þungt lóð – breytir jafnvægi vélmennisins.', // CHECK  "a heavy weight – changes the robot's balance"
     'armour-wedge': 'Hallandi brynja – hlutir renna upp eftir henni.', // CHECK  "sloping armour – things slide up along it"
     'lifter-fork': 'Lyftir kössum og staflar þeim.', // CHECK  "lifts crates and stacks them" (chapter 5's reward)
@@ -447,6 +453,7 @@ export const T = {
     'arm-tentacle': 'Settu hann á servó – þá sveiflast hann!', // CHECK  "put it on a servo – then it swings!" (it has no motor of its own)
     'armour-wedge': 'Settu hana framan á bílinn!',     // CHECK  "put it on the car's front!" (made for the 3-wheeler's front: elsewhere it may hang or prop the nose up)
     'lifter-fork': 'Á armi? Snúðu honum, þá hangir hann!', // CHECK  "on an arm? turn it, then it hangs!" (on an arm's end it must be turned a quarter, as the claw is)
+    'pen-arm': 'Á hlið? Snúðu honum – þá teiknar hann!', // CHECK  "on a side? turn it – then it draws!" (on a side socket it must be turned a quarter so the pen hangs down)
   },
 
   // the garage (Bílskúr): a hologram shelf with his robots (src/ui/garage.js)
@@ -1661,6 +1668,7 @@ export const T = {
     spinner: 'Snúður',                              // CHECK
     mower: 'Sláttuvél',                             // CHECK  "mower"
     thrower: 'Kastari',                             // CHECK  "thrower": the throwing arm (chapter 6's reward)
+    'pen-arm': 'Penna­armur',                       // CHECK  "pen arm": draws on the floor (chapter 4's reward; ­: an invisible hyphen, so the long word can break on a tile)
     ballast: 'Lóð',                                 // CHECK  "a weight": heavy ballast
     'armour-wedge': 'Brynja',                       // CHECK  "armour": a wedge plate for the front
     'lifter-fork': 'Lyftigaffall',                  // CHECK  "lifting fork": a crane fork (chapter 5's reward)

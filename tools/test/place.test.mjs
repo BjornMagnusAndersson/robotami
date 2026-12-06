@@ -30,7 +30,7 @@ test("the tray goes by job: the bases with the weight and the armour, wheels alo
   assert.deepEqual(ids('chassis'), ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box', 'ballast', 'armour-wedge'], 'the Lóð and the armour go on the body: with the bases');
   assert.deepEqual(ids('mover'), ['mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-wheel-free', 'mover-caster', 'mover-feet', 'booster']);
   assert.deepEqual(ids('arm'), ['servo-disk', 'servo-strong', 'turntable', 'arm-short', 'arm-long', 'arm-tentacle'], 'a tentacle goes with the arms: its springy segments don\'t turn by themselves');
-  assert.deepEqual(ids('tool').sort(), ['claw', 'flipper', 'gripper', 'lifter-fork', 'mower', 'scoop', 'spinner', 'thrower']);
+  assert.deepEqual(ids('tool').sort(), ['claw', 'flipper', 'gripper', 'lifter-fork', 'mower', 'pen-arm', 'scoop', 'spinner', 'thrower']);
   assert.deepEqual(ids('look'), ['light-bar', 'bubbles', 'light', 'horn', 'antenna', 'flag', 'eye-screen', 'shoulder-spikes', 'plate-riveted'], 'the parts for show have their own tab');
   assert.equal(PARTS.get('servo-disk').family, 'mover', 'only the tray changes: the family stays');
 });

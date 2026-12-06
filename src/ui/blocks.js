@@ -21,9 +21,12 @@ const ICON = { forward: 'up', left: 'turnLeft', right: 'turnRight', say: 'say', 
 /** The arm block's icon by its place, and the claw block's by open (true) or closed. */
 export const ARM_ICON = { up: 'armUp', middle: 'armHalf', floor: 'armDown' };
 export const CLAW_ICON = { true: 'clawOpen', false: 'clawClose' };
+/** The pen block's icon by down (true: it draws) or up. */
+export const PEN_ICON = { true: 'penDown', false: 'penUp' };
 
-/** The icon of a block: by its kind – an arm block's by where it goes, a claw block's by open or closed. */
-const iconOf = block => (block.b === 'arm' ? ARM_ICON[block.to] : block.b === 'claw' ? CLAW_ICON[String(block.open)] : ICON[kindOf(block)]);
+/** The icon of a block: by its kind – an arm block's by where it goes, a claw block's by open or closed, a pen block's by down or up. */
+const iconOf = block => (block.b === 'arm' ? ARM_ICON[block.to] : block.b === 'claw' ? CLAW_ICON[String(block.open)]
+  : block.b === 'pen' ? PEN_ICON[String(block.down)] : ICON[kindOf(block)]);
 
 /** The number on a block: a forward block's squares, a wait block's seconds, a repeat's times; null for the others. */
 export const numberOf = block => (block.b === 'forward' ? block.squares : block.b === 'wait' ? secondsOf(block) : block.b === 'repeat' ? block.times : null);

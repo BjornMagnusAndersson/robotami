@@ -7,7 +7,7 @@ import { Group } from 'three/webgpu';
 import { at, box, roundBox, cylinder, roundCylinder, piston, bolts, rod, tyre, lathe, ball, ring } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
-import { glow, metal, rubber, gem } from '../gfx/paint.js';
+import { glow, metal, rubber, gem, inkOf } from '../gfx/paint.js';
 import { PARTS, linkGroup } from './registry.js';
 
 const QUARTER = Math.PI / 2;
@@ -965,5 +965,124 @@ PARTS.add({
     const arm = linkGroup('arm', THROWER.arm).add(bakePiece('thrower:arm', throwerArmShapes, look));
     if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, HOUSING), ...HOUSING_AT));
     return g.add(arm);
+  },
+});
+
+/*
+ * Pennaarmur (a pen arm, chapter 4's reward): a fat toy marker on a little lifting arm, so a robot draws where it drives.
+ * A candy shoulder on the socket holds a metal drum between two cheeks (the lift's servo, glowing rings on its ends);
+ * from the drum a candy boom reaches forward to a metal clamp, and the marker stands in the clamp, nib down: a candy cap
+ * with a glowing button, the barrel with a glowing ink window and a rubber grip, a metal cone and a glowing nib. The
+ * button, the window and the nib glow in the ink's colour – the pen's own main paint (inkOf): a pink pen draws pink.
+ * As built the boom is raised (PEN.rest): the pen is up. Its joint is a 'pen' (src/sim/pen.js lowers it until the nib
+ * touches the floor, and lifts it again; the arm buttons never move it): lowered on a socket 1.25 high (the ready
+ * 3-wheeler's front) the boom lies level and the pen stands straight; lower down it stops sooner, higher up it reaches
+ * further – and from too high, turned the wrong way or upside down the nib never gets there (physics decides). Its
+ * shapes are smooth (no friction): a pen on the floor glides. Drawn upright (frontUp turns it): on a front or back socket
+ * it works as it is; on a side, turn it a quarter so the pen hangs down. Cable glands on top and out of both sides.
+ * Paint: main = shoulder, boom, cap and barrel (and the ink); metal = flange, cheeks, drum, clamp, cone and glands;
+ * stripe = along the boom.
+ */
+const PEN = {
+  pivot: 0.62,        // the drum's middle, this far out from the socket (upright z)
+  boom: 1.0,          // the clamp's middle, this far ahead of the drum
+  tip: 1.25,          // the nib's tip, this far below the boom (with the boom level)
+  rest: 0.44,         // as built the boom is raised this much (radians): the pen is up
+  down: 1.05,         // it goes at most this far down from there (radians): the nib reaches 1.54 below the drum
+};
+const PEN_BOOM = { size: /** @type {Vec3} */ ([0.36, 0.3, 0.86]), bevel: 0.12, run: 'z', face: 'y', loop: false };   // (and its stripes' zone)
+const PEN_BOOM_Z = 0.5;                 // the boom's middle, ahead of the drum
+const SLIDE = 0;                        // the pen's shapes have no friction: it glides over the floor
+
+/**
+ * An upright point of the pen's moving piece (drawn with the boom level, round the drum) as the piece is built: tipped
+ * up by PEN.rest. @param {number[]} p @returns {Vec3}
+ */
+const penRest = ([x, y, z]) => [x, y * Math.cos(PEN.rest) + z * Math.sin(PEN.rest), -y * Math.sin(PEN.rest) + z * Math.cos(PEN.rest)];
+
+/**
+ * A collider shape drawn upright – [x, y, z] in the upright drawing, tilted `tilt` radians about x – in the part's own
+ * space: the quarter turn about x that frontUp gives the drawing (shapes stand along their own y).
+ * @param {Collider} shape
+ * @param {Vec3} pos
+ * @param {number} [tilt]
+ * @returns {Collider}
+ */
+const upright = (shape, [x, y, z], tilt = 0) => ({ ...shape, pos: [x, z, -y], rot: [tilt - QUARTER, 0, 0] });
+
+/** The pen arm's fixed shapes, upright: flange, shoulder, the cheeks round the drum with their bosses, glands. */
+function penBaseShapes(paint) {
+  const g = new Group(), ringGlow = glow(CYAN, 2.5);
+  g.add(at(roundCylinder(0.4, 0.16, paint.metal, 0.05, 12), 0, 0, 0.08, QUARTER, 0, 0));      // flange
+  g.add(at(roundBox(0.78, 0.66, 0.42, paint.main, 0.16, 1), 0, 0, 0.36));                      // shoulder
+  for (const s of [1, -1]) {
+    g.add(at(roundBox(0.14, 0.56, 0.5, paint.metal, 0.06, 1), s * 0.33, 0, PEN.pivot));        // cheek
+    g.add(at(cylinder(0.17, 0.08, paint.metal, 8), s * 0.44, 0, PEN.pivot, 0, 0, QUARTER));     // boss on its outside
+    g.add(at(cylinder(0.13, 0.02, ringGlow, 8), s * 0.485, 0, PEN.pivot, 0, 0, QUARTER));       // its glowing ring
+    g.add(at(cylinder(0.09, 0.1, paint.metal, 8), s * 0.43, 0.12, 0.3, 0, 0, QUARTER));          // cable gland out of the side
+  }
+  g.add(at(cylinder(0.09, 0.1, paint.metal, 8), 0, 0.37, 0.3));                                // cable gland on top (power in)
+  return frontUp(g);
+}
+
+/**
+ * The pen's own shapes round the drum, drawn with the boom level and then tipped up to its rest: the drum, the boom, the
+ * clamp, the cap, the barrel and its grip, and the metal cone (what glows is penGlow's).
+ */
+function penArmShapes(paint) {
+  const arm = new Group(), z = PEN.boom;
+  arm.add(at(cylinder(0.2, 0.52, paint.metal, 12), 0, 0, 0, 0, 0, QUARTER));                     // drum
+  arm.add(at(roundBox(...PEN_BOOM.size, paint.main, PEN_BOOM.bevel, 1), 0, 0, PEN_BOOM_Z));      // boom
+  arm.add(at(roundCylinder(0.33, 0.34, paint.metal, 0.06, 12), 0, 0, z));                        // clamp
+  arm.add(at(box(0.08, 0.2, 0.14, paint.metal), 0, 0, z + 0.36));                                // its screw block
+  arm.add(at(roundCylinder(0.27, 0.28, paint.main, 0.08, 12), 0, 0.32, z));                       // cap
+  arm.add(at(cylinder(0.24, 0.9, paint.main, 16), 0, -0.3, z));                                   // barrel
+  arm.add(at(cylinder(0.255, 0.24, rubber(), 16), 0, -0.6, z));                                   // grip
+  arm.add(at(lathe([[0.24, 0], [0.24, -0.06], [0.12, -0.26], [0.085, -0.32]], paint.metal, 14), 0, -0.75, z));   // cone
+  return frontUp(at(new Group().add(arm), 0, 0, 0, -PEN.rest, 0, 0));
+}
+
+/** The pen's glowing bits in ink colour `hex`, placed like penArmShapes: the cap's button, the ink window, the nib. */
+function penGlow(hex) {
+  const g = new Group(), ink = glow(hex, 3), z = PEN.boom;
+  g.add(at(cylinder(0.12, 0.05, ink, 12), 0, 0.48, z));                                         // button on the cap
+  g.add(at(cylinder(0.245, 0.12, ink, 16), 0, -0.3, z));                                       // ink window round the barrel
+  g.add(at(lathe([[0.086, 0], [0.075, -0.07], [0.04, -0.15], [0.014, -0.18], [0, -0.18]], ink, 12), 0, -1.07, z));   // nib
+  return frontUp(at(new Group().add(g), 0, 0, 0, -PEN.rest, 0, 0));
+}
+
+const PEN_ARM = {
+  pen: {
+    pos: [0, PEN.pivot, 0], axis: [1, 0, 0], joint: 'pen', mass: 0.15, limits: [0, PEN.down],
+    collider: [
+      upright({ type: 'box', size: [0.52, 0.42, 0.42], friction: SLIDE }, [0, 0, 0], -PEN.rest),                                  // drum
+      upright({ type: 'box', size: PEN_BOOM.size, friction: SLIDE }, penRest([0, 0, PEN_BOOM_Z]), -PEN.rest),                      // boom
+      upright({ type: 'capsule', r: 0.26, h: 1.2, friction: SLIDE }, penRest([0, -0.39, PEN.boom]), -PEN.rest),                    // the pen
+    ],
+  },
+};
+const PEN_TIP = penRest([0, -PEN.tip, PEN.boom]);   // the nib's tip, round the drum, as built
+PARTS.add({
+  id: 'pen-arm', family: 'tool', mass: 0.3, power: 'servo', level: 1, draw: 0.5,
+  paint: { main: 'rose-quartz', metal: 'steel', stripe: null },
+  stripeZones: ['top'],
+  size: [1.0, 2.15, 1.9],
+  sockets: [],
+  collider: [
+    upright({ type: 'box', size: [0.8, 0.68, 0.46] }, [0, 0, 0.23]),                     // flange and shoulder
+    upright({ type: 'box', size: [0.8, 0.56, 0.5] }, [0, 0, PEN.pivot]),                 // cheeks
+  ],
+  links: PEN_ARM,
+  pen: { link: 'pen', tip: [PEN_TIP[0], PEN.pivot + PEN_TIP[2], -PEN_TIP[1]] },
+  // the boom and the pen, all the way it swings
+  keepClear: [upright({ type: 'box', size: [0.6, 1.9, 1.4] }, [0, -0.6, PEN.pivot + 0.75])],
+  port: [0, 0.3, -0.42], portDir: [0, 0, -1], twinPorts: [{ pos: [0.48, 0.3, -0.12], dir: [1, 0, 0] }, { pos: [-0.48, 0.3, -0.12], dir: [-1, 0, 0] }],
+  sparkPoint: [0, PEN.pivot, 0], smokePoint: [0, 0.36, -0.3],
+  /** The pen arm's meshes; the pen goes in the child named 'pen', its glowing bits in the colour of its ink. */
+  build(look) {
+    const g = bakePiece('pen-arm', penBaseShapes, look);
+    const pen = linkGroup('pen', PEN_ARM.pen).add(bakePiece('pen-arm:pen', penArmShapes, look), penGlow(inkOf(look.keys.main)));
+    if (look.stripe) pen.add(frontUp(at(new Group().add(at(stripes(look.pattern, look.stripe, PEN_BOOM), 0, 0, PEN_BOOM_Z)), 0, 0, 0, -PEN.rest, 0, 0)));
+    return g.add(pen);
   },
 });

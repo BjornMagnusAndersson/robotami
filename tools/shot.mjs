@@ -41,7 +41,7 @@
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
    --lab presses "Byrja" and then "Forrita" (the lab); --program=N saves a row of N blocks for the robot first (forward,
-  turns and say in turn; with --robot for that robot, else the starter robot), e.g. --robot=superBrain --program=15 --lab;
+  turns and say in turn; with --robot for that robot, else the starter robot), e.g. --robot=superBrain --program=15 --lab; --program=square: Aftur 4 × [⬆ 2, ↻];
   --shelf=N puts N programs on his shelf (tools/builds.mjs sampleShelf; --do=#labShelf opens it).
   --egg=m,a,… saves those letters of the letter hunt as found (src/rewards/egg.js; --egg=all: every one – the paint is his,
   and --do=#eggHolder plays the name's unfold again).
@@ -56,7 +56,7 @@ import { freshState, KEY } from '../src/core/save.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { bases, newRobot } from '../src/workshop/garage.js';
 import { withPaint } from '../src/workshop/repaint.js';
-import { BUILDS, POWER_BUILDS, sampleRow, sampleShelf } from './builds.mjs';
+import { BUILDS, POWER_BUILDS, sampleRow, sampleShelf, squareRow } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
 import { sampleBook } from './diary-sample.mjs';
 import { GIFTS, dayOf } from '../src/rewards/gifts.js';
@@ -92,7 +92,7 @@ try {
     const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
     const waiting = arg('waiting', '').split(',');
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
-    if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = sampleRow(Number(arg('program')));
+    if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : sampleRow(Number(arg('program')));
     if (arg('shelf')) state.lab.shelf = sampleShelf(Number(arg('shelf')));
     if (arg('egg')) state.egg.found = arg('egg') === 'all' ? LETTERS.map(l => l.id) : arg('egg').split(',');
     for (const id of arg('learned', '').split(',').filter(Boolean)) {

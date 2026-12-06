@@ -51,6 +51,9 @@ export const ICONS = {
   // the claw: fingers spread out, or pressed together (arrows pushing in)
   clawOpen: `${palm}<path class="thick" d="M18.5 32.5L8 18V6M29.5 32.5L40 18V6"/>`,
   clawClose: `${palm}<path class="thick" d="M20.5 32.5V8M27.5 32.5V8"/><path d="M3.5 20h9M8.5 15.5l4.5 4.5-4.5 4.5M44.5 20h-9M39.5 15.5L35 20l4.5 4.5"/>`,
+  // the pen arm: a fat marker drawing a wavy line (down), or lifted off a dotted floor with an arrow up (up)
+  penDown: '<path d="M19 4h10v19l-5 9-5-9Z"/><path d="M19 11h10"/><path class="thick" d="M5 41c5-5 9-5 13-2s9 4 13 0 7-3 12 0"/>',
+  penUp: '<path d="M13 3h10v17l-5 9-5-9Z"/><path d="M13 10h10"/><path d="M5 42h38" stroke-dasharray="3 5"/><path class="thick" d="M37 33V9M30.5 15.5L37 9l6.5 6.5"/>',
   // programs: dance (two notes), stop, turn on the spot, wait
   dance: '<path class="thick" d="M17 35V11.5l20-4.5v23.5"/><path class="thick" d="M17 19.5L37 15"/><ellipse class="f" cx="12" cy="35.5" rx="6" ry="4.8"/><ellipse class="f" cx="32" cy="31" rx="6" ry="4.8"/>',
   stop: '<rect class="f" x="10" y="10" width="28" height="28" rx="6"/>',

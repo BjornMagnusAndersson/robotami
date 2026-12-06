@@ -16,6 +16,7 @@
      { b: 'arm', to: 'up' | 'middle' | 'down' | 'floor' }   the arm: up, half way down, down a quarter turn (forward),
                                        or down to where the tool meets the floor (each robot its own: src/sim/limbs.js)
      { b: 'claw', open: true | false }
+     { b: 'pen', down: true | false }  the pen arm's pen down onto the floor (it draws) or up (src/sim/pen.js)
      { b: 'wait', beats: 1 }           stand still (a beat is half a second unless the program has its own)
      { b: 'lights', color: 'ruby' }    the colour of the robot's lights (a gem colour key from src/gfx/paint.js)
      { b: 'beep', note: 'C5' }         play a note (the names in NOTES, src/core/sound.js)
@@ -89,6 +90,8 @@ const amount = (v, max) => Number.isFinite(v) && v > 0 && v <= max;
  *   drive(f, t)     set the wheels, as drive() of src/sim/robot.js with firm = true (moves are measured)
  *   reach(limb, p)  move 'arm' or 'claw' one step towards place p (0 = up or closed, 'floor' = down to the floor); true
  *                   when it is there (src/sim/limbs.js)
+ *   pen(down)       tell the pens to go down (true: they draw) or up; true when they are there (src/sim/pen.js; optional:
+ *                   without it every pen block is skipped)
  *   lights(color)   set the lights to a gem colour; false if it doesn't know the colour
  *   beep(note)      play a note; false if it doesn't know the note
  *   say(line)       show a speech bubble with ready line `line`; false if it doesn't know the line (optional: a dance
@@ -191,6 +194,8 @@ export function createRunner(rig, report) {
         if (typeof b.open !== 'boolean') return skip(b);
         place = b.open ? Infinity : 0;           // as open as it goes, or closed
         return true;
+      case 'pen':
+        return typeof b.down === 'boolean' && !!rig.pen ? true : skip(b);
       case 'wait':
         if (!amount(b.beats, MAX.beats)) return skip(b);
         goal = Math.round(b.beats * (beat || BEAT));
@@ -246,6 +251,7 @@ export function createRunner(rig, report) {
       return false;
     }
     if (b.b === 'arm' || b.b === 'claw') return rig.reach(b.b, place) || age > PATIENCE.limb;
+    if (b.b === 'pen') return rig.pen(b.down) || age > PATIENCE.limb;
     return age >= goal;                  // wait, say, and a light or a beep without a beat
   }
 

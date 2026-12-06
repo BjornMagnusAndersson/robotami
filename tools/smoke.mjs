@@ -320,6 +320,28 @@ const layoutProblems = page => page.evaluate(() => {
 });
 
 /**
+ * How many pixels of the 3D view are pen-arm pink (the Pennaarmur's ink and its own glow: src/gfx/ink.js) – everything
+ * over the 3D view hidden for the picture, which is read on a blank page of the same browser (as blinkOffsets does).
+ */
+async function inkPixels(page) {
+  await page.evaluate(() => { for (const el of document.body.children) if (el.id !== 'stage') /** @type {HTMLElement} */ (el).style.visibility = 'hidden'; });
+  const picture = (await page.screenshot()).toString('base64');
+  await page.evaluate(() => { for (const el of document.body.children) /** @type {HTMLElement} */ (el).style.visibility = ''; });
+  const blank = await page.context().newPage();
+  const count = await blank.evaluate(async png => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), c => c.charCodeAt(0))]));
+    const g = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    g.drawImage(image, 0, 0);
+    const { data } = g.getImageData(0, 0, image.width, image.height);
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 170 && data[i + 2] > 90 && data[i + 1] < 0.6 * data[i]) n++;
+    return n;
+  }, picture);
+  await blank.close();
+  return count;
+}
+
+/**
  * How far (px) the middle of what blinks in the picture is from each screen point [x, y] in points (a list, in the
  * same order): everything over the 3D view is hidden for nine pictures a quarter of a second apart (the blink's whole
  * round, ~3 s), and where red swings (a port without a wire blinks from cyan to amber, src/gfx/ports.js; moving cyan
@@ -2522,8 +2544,8 @@ try {
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c2-hannes"].done').count() === 1 && await page.locator('body[data-place="shop"]:not([data-lesson])').count() === 1,
     'one Flott: back in the workshop on the map, Forritaðu Hannes ticked');
-  const first = T.lessons['c6-first'];
-  ok(await page.locator('#course [data-lesson="c6-first"] span').textContent() === station('c6-first') && !!first,
+  const throwFirst = T.lessons['c6-first'];
+  ok(await page.locator('#course [data-lesson="c6-first"] span').textContent() === station('c6-first') && !!throwFirst,
     `the thrower is on the map after a strong base: its first station is number ${station('c6-first')}`);
   await page.click('#course [data-lesson="c6-first"]');
   await page.click('#lessonGo');
@@ -2531,11 +2553,11 @@ try {
   await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Fyrsta kastið opens in the hall: the guess card first – straight ahead, or in an arc?');
   await page.click('#lessonGuess [data-choice="straight"]');
-  ok(await leads(first.steps.throw) && await page.locator('#drive [data-hold="throw"]').isVisible() && !await asleep('#drive [data-hold="throw"]')
-    && await asleep('#drive [data-hold="up"]'), `Hannes's robot has the big throw button, awake; the arrows sleep – Hannes: "${first.steps.throw}"`);
+  ok(await leads(throwFirst.steps.throw) && await page.locator('#drive [data-hold="throw"]').isVisible() && !await asleep('#drive [data-hold="throw"]')
+    && await asleep('#drive [data-hold="up"]'), `Hannes's robot has the big throw button, awake; the arrows sleep – Hannes: "${throwFirst.steps.throw}"`);
   await hold(page, 'throw', 200);
-  ok(await leads(first.steps.arc), `it flies in an arc into the ring ahead: "${first.steps.arc}"`);
-  ok(await leads(first.steps.again), `the ball beside the robot hops into the cup: "${first.steps.again}"`);
+  ok(await leads(throwFirst.steps.arc), `it flies in an arc into the ring ahead: "${throwFirst.steps.arc}"`);
+  ok(await leads(throwFirst.steps.again), `the ball beside the robot hops into the cup: "${throwFirst.steps.again}"`);
   await hold(page, 'throw', 200);
   const firstDone = await doneCard();
   const flung = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c6-first')))?.pages?.find(p => p.l === 'c6-first');
@@ -3156,6 +3178,39 @@ try {
       ok(problems.length === 0, `${size}: the lab with an Aftur: buttons whole, ≥ 72 px, not overlapping${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
     }
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: Aftur: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  //     The Pennaarmur (src/sim/pen.js, src/gfx/ink.js): a robot with a pen arm has the pen block in its box; its row
+  //     "pen down, ↻, ⬆ 2" draws a pink line on the grid, the start-square button takes it away again; in the hall the pen
+  //     button shows (the pen down), and a tap lifts it
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    const pens = { ...freshState(), robots: [{ ...BUILDS.penCar(), id: 'r000', name: 'Prufa' }] };
+    pens.lab.programs.r000 = [{ b: 'pen', down: true }, { b: 'turn', dir: 'right', amount: 'quarter' }, { b: 'forward', squares: 2 }];   // (across the picture: the camera looks from behind)
+    await seed(page, url, { [KEY]: JSON.stringify(pens) });
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    ok(await page.locator('#labBox [data-kind=pen]').isVisible() && await page.locator('#labRow [data-kind=pen]').count() === 1, 'a robot with a pen arm: the pen block is in the box and in his row');
+    const before = await inkPixels(page);
+    await page.click('#labRun');
+    await page.waitForTimeout(800);
+    await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const drawn = await inkPixels(page);
+    await page.click('#labHome');
+    await page.waitForTimeout(600);
+    const cleared = await inkPixels(page);
+    ok(drawn > before + 150 && cleared < before + 60, `pen down, ↻, ⬆ 2: a pink line on the grid; the start square takes it away (${before} → ${drawn} → ${cleared} pink pixels)`);
+    await page.click('#labBack');
+    await settled(page, 'shop');
+    await page.click('#test');
+    await settled(page, 'hall');
+    ok(await page.locator('#pen').isVisible() && await page.locator('#pen').getAttribute('aria-pressed') === 'true', 'in the hall the pen button shows, the pen down');
+    await page.click('#pen');
+    ok(await page.locator('#pen').getAttribute('aria-pressed') === 'false', 'a tap lifts it');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the pen: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
 

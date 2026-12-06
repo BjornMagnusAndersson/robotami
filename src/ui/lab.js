@@ -30,7 +30,7 @@
      A tap on a block opens its chooser above it: how many squares,
      seconds or times (big numbers with dots), what to say (ready
      words and emoji – no typing), where the arm goes (up, forward,
-     down) or what the claw does (open, close) – and the bin. A block dragged along
+     down), what the claw does (open, close) or the pen (down, up) – and the bin. A block dragged along
      the row moves; dragged up out of the row it goes in the bin.
      ▶ with a row longer than the memory: the red line pulses (pulse).
    - Hreinsa (a broom, over the flag): the whole row is swept away at
@@ -52,7 +52,7 @@
      of programs, src/ui/shelf.js) and the robot home to the start
      square (a little robot on the start square: its own button).
    - a speech bubble over the robot while a say block runs.
-   The arm and claw blocks show in the box only while offered(kind)
+   The arm, claw and pen blocks show in the box only while offered(kind)
    says so (a robot with that part: src/scenes/labrun.js).
    During a lesson the gate (src/learn/allow.js) says what is awake: the
    box shows only the step's blocks, the row changes only while it shows
@@ -65,7 +65,7 @@ import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { allow } from '../learn/allow.js';
 import { lull } from './asleep.js';
-import { blockFace, numberOf, dots, cellHtml, showRounds, createBubble, ARM_ICON, CLAW_ICON } from './blocks.js';
+import { blockFace, numberOf, dots, cellHtml, showRounds, createBubble, ARM_ICON, CLAW_ICON, PEN_ICON } from './blocks.js';
 import {
   PALETTE, MOST_SQUARES, MOST_SECONDS, TIMES, SAY, EMOJI, ARMS, kindOf, waitBlock, insert, move, remove, change, sizeOf, cellsOf, placeBefore, placeKey,
   blockAt, sameProgram,
@@ -88,7 +88,7 @@ const placeOf = key => (key.includes('.') ? /** @type {[number, number]} */ (key
  * row away (those blocks), onUndo(blocks) when ↶ brought it back; onRun(), onStop(), onHome(), onBack(), onShelf() by
  * their buttons; onGuess(on) by a tap on the flag (start or stop choosing a square); onHover(x, y) while he drags the
  * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go; onStep() by the step button;
- * offered(kind) = true when the box may show block `kind` at all (the arm and claw blocks: only for a robot with that part).
+ * offered(kind) = true when the box may show block `kind` at all (the arm, claw and pen blocks: only for a robot with that part).
  * Returns { show(on), stepper(on), running(mode), mark(square), guessing(on), load(blocks), block(at, next, round), pulse(), say(line),
  * placeBubble(point), remove() }.
  */
@@ -313,7 +313,8 @@ export function createLabUI({ program, memory, calm, offered, onChange, onFull, 
           : kind === 'say' ? SAY.map(line => `<button data-line="${line}" aria-pressed="${b.line === line}"><span class="lb-emoji">${EMOJI[line]}</span><span>${T.lab.say[line]}</span></button>`)
             : kind === 'arm' ? ARMS.map(to => `<button data-to="${to}" aria-pressed="${b.to === to}" aria-label="${T.lab.arms[to]}">${iconSvg(ARM_ICON[to])}</button>`)
               : kind === 'claw' ? [true, false].map(o => `<button data-open="${o}" aria-pressed="${b.open === o}" aria-label="${T.lab.claws[o ? 'open' : 'close']}">${iconSvg(CLAW_ICON[String(o)])}</button>`)
-                : [];
+                : kind === 'pen' ? [true, false].map(d => `<button data-down="${d}" aria-pressed="${b.down === d}" aria-label="${T.lab.pens[d ? 'down' : 'up']}">${iconSvg(PEN_ICON[String(d)])}</button>`)
+                  : [];
     chooser.innerHTML = `${choices.join('')}<button class="lb-bin" data-bin aria-label="${T.lab.bin}">${iconSvg('trash')}</button>`;
     chooser.dataset.kind = kind;
     chooser.hidden = false;
@@ -332,6 +333,7 @@ export function createLabUI({ program, memory, calm, offered, onChange, onFull, 
     else if (b.dataset.line) edit(change(blocks, open, { line: b.dataset.line }));
     else if (b.dataset.to) edit(change(blocks, open, { to: b.dataset.to }));
     else if (b.dataset.open) edit(change(blocks, open, { open: b.dataset.open === 'true' }));
+    else if (b.dataset.down) edit(change(blocks, open, { down: b.dataset.down === 'true' }));
     closeChooser();
   });
 

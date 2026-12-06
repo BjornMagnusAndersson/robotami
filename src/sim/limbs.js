@@ -128,14 +128,16 @@ export function tooWeak({ behind, up }) {
  * The floor place of servo-type body `b` of a built robot whose way goes from angle `from` to angle `to` (up to down):
  * how far along that way the lowest point of what it turns first comes down to the floor the rest of the robot stands
  * on (the lowest point of the rest of it, as built) – all the way down if it never gets there. Looked for in small
- * steps (`FLOOR.step` radians), stopping `FLOOR.gap` above the floor so the tool doesn't drag. What hangs on a free
- * hinge on the way (a fork, joint 'hang') is looked at hanging straight down from it, as far as its hinge lets it.
+ * steps (`FLOOR.step` radians), stopping `gap` above the floor – FLOOR.gap: the tool doesn't drag (a pen: 0, its nib
+ * touches). What hangs on a free hinge on the way (a fork, joint 'hang') is looked at hanging straight down from it, as
+ * far as its hinge lets it.
  * @param {Built} built
  * @param {Built['bodies'][number]} b
  * @param {number} from
  * @param {number} to
+ * @param {number} [gap]
  */
-export function floorPlace(built, b, from, to) {
+export function floorPlace(built, b, from, to, gap = FLOOR.gap) {
   const dir = to < from ? -1 : 1, span = Math.abs(to - from);
   const turning = hanging(built, b.key), keys = new Set(turning.map(t => t.key)), m = new Matrix4();
   let floor = Infinity;
@@ -179,7 +181,7 @@ export function floorPlace(built, b, from, to) {
     const angle = Math.min(hi, Math.max(lo, Math.atan2(way.dot(out.clone().cross(down)), out.dot(down))));
     return swing.makeTranslation(hinge.x, hinge.y, hinge.z).multiply(new Matrix4().makeRotationAxis(way, angle)).multiply(new Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z));
   }
-  for (let p = 0; p < span; p += FLOOR.step) if (lowest(p) <= floor + FLOOR.gap) return p;
+  for (let p = 0; p < span; p += FLOOR.step) if (lowest(p) <= floor + gap) return p;
   return span;
 }
 

@@ -50,14 +50,14 @@ function runOnGrid(s, blocks) {
   return { end, path, want, square: squareOf(end.x, end.z), off: Math.hypot(end.x - want.x, end.z - want.z) };
 }
 
-test('the box of blocks: eight blocks (the arm and the claw last: only for a robot with them), each makes a block the runner knows, with words and pictures', () => {
-  assert.deepEqual(PALETTE.map(k => k.key), ['forward', 'left', 'right', 'say', 'wait', 'repeat', 'arm', 'claw']);
+test('the box of blocks: nine blocks (the arm, the claw and the pen last: only for a robot with them), each makes a block the runner knows, with words and pictures', () => {
+  assert.deepEqual(PALETTE.map(k => k.key), ['forward', 'left', 'right', 'say', 'wait', 'repeat', 'arm', 'claw', 'pen']);
   for (const { key, make } of PALETTE) {
     assert.equal(kindOf(make()), key);
     assert.ok(T.lab.blocks[key], `words for ${key}`);
   }
   for (const line of SAY) assert.ok(T.lab.say[line] && EMOJI[line], `words and a picture for ${line}`);
-  assert.ok(ARMS.every(to => T.lab.arms[to]) && T.lab.claws.open && T.lab.claws.close, 'words for the places of the arm and the ways of the claw');
+  assert.ok(ARMS.every(to => T.lab.arms[to]) && T.lab.claws.open && T.lab.claws.close && T.lab.pens.down && T.lab.pens.up, 'words for the places of the arm and the ways of the claw and the pen');
 });
 
 test("his fingers' edits: add at a place, move, bin, change – a new list each time, never past the brain's memory", () => {

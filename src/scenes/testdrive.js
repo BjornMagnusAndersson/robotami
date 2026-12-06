@@ -156,6 +156,14 @@
    motors let go as well, so any robot rolls, down onto the sand, which slows it steadily until it stops; the tape lies
    from the slope's foot to its front and the last three stops stay as coloured bars. The camera looks at the slope and
    the sand, not at the robot.
+   Drawing (src/sim/pen.js, a robot with a Pennaarmur): its pen goes
+   down as it arrives, and wherever the robot drives the nib draws a
+   glowing line on the floor (src/gfx/ink.js hall.ink) – the lines stay,
+   from visit to visit, until "start again" clears them. The pen button
+   lifts the pen (and puts it down again); a program's pen block does
+   the same. A pen that draws nothing while the robot drives: Hannes
+   says why – no power, or it doesn't reach the floor (and a moment
+   later: lower, or turn it).
    The play diary (src/core/diary.js) is told of the squares driven, of
    an arm button held on with the arm as far as it goes, of every grab,
    drop and missed grab, of experiments (the Moon or Mars, the Geysir,
@@ -194,6 +202,8 @@ import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir, createPlayground } from '../sim/toys.js';
 import { createGrab, GRAB } from '../sim/grab.js';
 import { createThrowers, createRange } from '../sim/throw.js';
+import { createPens } from '../sim/pen.js';
+import { inkOf } from '../gfx/paint.js';
 import { mowersOf, bladeOf, GARDEN } from '../sim/garden.js';
 import { createFeats } from '../sim/feats.js';
 import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
@@ -349,6 +359,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // throwing: the robot's throwing arms (it starts with a ball in every cup) and the throwing corner's targets
   const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(hall.throwing, toys.list, grab.holds, throwers.byCup);
   throwers.fill();
+  // drawing: the pen arms go down at once, each drawing its own line in its paint's colour (a new one: not on from before)
+  const pens = createPens(w, bot, built, STEP), inks = pens.pens.map(p => inkOf(p.ink));
+  pens.down(true);
+  hall.ink.lift();
   const throws = { released: 0, landed: range.landed, hits: range.hits };   // what the throwing did on a step (a lesson's look reads it)
   let trailed = -1;                                    // the ball the trail follows (the last one thrown) while it flies, else −1
   const rackAt = new Vector3(hall.throwing.rack.home[0], hall.throwing.rack.home[1], hall.throwing.rack.z[0]);   // where Hannes points for a ball
@@ -401,7 +415,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let hillView = false;                                // the hill's marks are out: the camera looks at the slope's foot, not at the robot
 
   const ui = createDriveUI({ onReset: () => reset(), onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick,
-    onGarden: () => card.open(garden.best, lawn.share > 0), onPace: setPace });
+    onGarden: () => card.open(garden.best, lawn.share > 0), onPace: setPace, onPen: () => penDown(!pens.drawing) });
   ui.pace(slow);
   ui.plugs(plugs.map(plug => plug.members));
   ui.servos(picker ? servos.length : 0);
@@ -409,6 +423,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   ui.limbs(limbs.joints.arm.length, limbs.joints.claw.length);
   ui.boosters(boosters.jets.length);
   ui.horns(gadgets.horns);
+  ui.pens(pens.pens.length);
+  ui.pen(pens.drawing);
   ui.throwers(throwers.arms.length);
   ui.garden(lawn.stars);
   pick(servo, false);
@@ -705,6 +721,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     /** Programs hold their speeds exactly (their moves are measured). */
     drive: (forward, turn) => drive(forward, turn, true),
     lights: lights.set,
+    /** The pens down (they draw) or up; true when they are there. */
+    pen(down) { penDown(down, false); return pens.there; },
     /** Play a note by name – the dance's song plays it on its lead when there is one; false for a name that is no note. */
     beep(note) {
       if (!Object.hasOwn(NOTES, note)) return false;
@@ -821,6 +839,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     grabbed(grab.step());
     throws.released = 0;
     flung(tick, throwers.step(fling));
+    draw(tick);
     for (const hit of range.step()) struck(tick, hit);
     trail(tick);
     if (toys.step(tick)) scored();
@@ -858,6 +877,37 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     watch(feats);
   }
   const loop = createLoop({ step, hz: 1 / STEP });
+
+  /**
+   * The pens down (they draw) or up – the pen button (tapped: with a click, and only while it is awake; a pen without
+   * power, Hannes says why) or a program's pen block.
+   * @param {boolean} down
+   * @param {boolean} [tapped]
+   */
+  function penDown(down, tapped = true) {
+    if (tapped && !allow.button('pen')) return;
+    pens.down(down);
+    ui.pen(down);
+    if (!tapped) return;
+    feel('snap');
+    const unpowered = pens.pens.find(p => !on(p.n));
+    if (down && unpowered && !warned.has('pen')) {
+      warned.add('pen');
+      hannes.say('warning', 'noPowerPen', { icon: 'plug', target: plugTarget(unpowered.n) });
+    }
+  }
+
+  /**
+   * After every step: each pen's nib that touches the floor draws on (a lifted one ends its line); pens that drew nothing
+   * while the robot drove a while: Hannes says why (no power – or it doesn't reach the floor, and a moment later what to
+   * try).
+   */
+  function draw(tick) {
+    pens.step();
+    pens.pens.forEach((p, i) => (p.touching ? hall.ink.add(i, p.point.x, p.point.y, p.point.z, inks[i]) : hall.ink.lift(i)));
+    if (pens.dry === 'power') explain(tick, 'noPowerPen', null, 'warning', { icon: 'plug', target: plugTarget(pens.pens[0].n) });
+    else if (pens.dry === 'high') explain(tick, 'penHigh', 'penHighWhy', 'warning', { icon: 'penUp' });
+  }
 
   /**
    * Hannes says a consequence (`key`, at `level`) and, a moment later, its why (see WHY) – unless he said the same one
@@ -1234,6 +1284,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     bot.reset(at.pos, at.yaw, at.pitch ?? 0);
     hill.clear();
     limbs.reset();
+    pens.reset();
+    hall.ink.lift();
     boosters.reset();
     geysir.reset();
     power.reset();
@@ -1243,10 +1295,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /**
    * Put the robot back on its wheels where it starts (the start pad, the tilt table – laid flat – or the stopwatch's
    * course while they are out – or at another spot { pos, yaw }: the garden's), arm up and claw as built, every power
-   * source full, the squares counter back to 0.
+   * source full, the squares counter back to 0, the pens' lines gone.
    */
   function reset(at = home()) {
     restore(at);
+    hall.ink.clear();
     if (lesson) { toys.tidy(staged); range.reset(); lesson.again(); }  // in a lesson its toys are set out again too, and it goes back to this visit's first step
     throwers.fill();                                   // a ball in every cup again
     tools.reset();

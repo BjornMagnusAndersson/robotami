@@ -19,6 +19,8 @@
      before     the last run's trail, faint cyan, to compare with
      flag       his guess: a gold flag that drops onto a square
      miss       a dashed line from his flag to where the robot stopped
+     ink        what a pen arm draws on the grid (src/gfx/ink.js): it
+                stays until the robot goes back to the start square
      sparks     a burst of gold sparks when the robot stops on his flag
      star       a lesson's goal: a gold star spinning over a square, a
                 ring of light under it
@@ -38,6 +40,7 @@ import { ink, toLine } from '../gfx/lines.js';
 import { metal, glow } from '../gfx/paint.js';
 import { screens, holo, beacon, clock, advance, CYAN, AMBER } from '../gfx/holo.js';
 import { createTrail } from '../gfx/trail.js';
+import { createInk } from '../gfx/ink.js';
 import { createBurst } from '../gfx/burst.js';
 import { captureRoom } from '../gfx/line.js';
 import { sheet } from './bay-props.js';
@@ -309,9 +312,9 @@ function numbersProp() {
 
 /**
  * Build the lab (in turn, see gfx/line.js). Needs the started renderer (to capture the room into the environment map).
- * Returns { scene, sun, view, update, statics, spawn, grid, edge, trail, before, miss, flag, sparks, star(square), starred(),
+ * Returns { scene, sun, view, update, statics, spawn, grid, edge, trail, before, miss, ink, flag, sparks, star(square), starred(),
  * numbers(on), crate(i, matrix), flush(), choosing(on), hover(square), squareAt(x, y, camera), relight }:
- * trail/before/miss are trails (src/gfx/trail.js); flag.at(square) plants the guess flag on a square (it drops in),
+ * trail/before/miss are trails (src/gfx/trail.js), ink the pens' lines (src/gfx/ink.js); flag.at(square) plants the guess flag on a square (it drops in),
  * flag.hide(); sparks.fire() at the flag; star, starred, numbers and crate show a lesson's things; squareAt(x, y,
  * camera) = the square under screen point (x, y) – { c, r } – or null off the grid; relight(renderer) captures the room
  * again.
@@ -352,10 +355,11 @@ export async function createLab(renderer) {
   const blocks = codeRow();
   const trail = createTrail(GOLD, 0.55), before = createTrail(CYAN, 0.4), miss = createTrail(0xffffff, 0.22, true);
   before.strength.value = 0.35;
+  const ink = createInk();
   const flag = flagProp(), sparks = createBurst({
     at: new Vector3(0, 1, 0), count: 140, life: 2, stagger: 0.3, speed: 16, spread: 0.55, drag: 0.6, gravity: 14, size: [1.1, 0.3], colours: [GOLD, 0xffffff], glow: true,
   });
-  scene.add(blocks, trail.mesh, before.mesh, miss.mesh, flag, sparks.sprite);
+  scene.add(blocks, trail.mesh, before.mesh, miss.mesh, ink.mesh, flag, sparks.sprite);
   let drop = 1;                                     // how far the flag has dropped in (0 → 1)
 
   // a lesson's things: its gold star, its crates (all hidden until a lesson sets them out: a crate drawn at no size), its numbers
@@ -367,9 +371,9 @@ export async function createLab(renderer) {
   const ray = new Raycaster(), plane = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3(), ndc = new Vector2();
   const target = new Vector3(0, 2, 0.5);                // (well inside the room: the camera is kept inside it, looking at this)
   return {
-    ...LAYOUT, scene, sun, relight, trail, before, miss, sparks,
+    ...LAYOUT, scene, sun, relight, trail, before, miss, ink, sparks,
     /** The things shown later (made ready with the lab's picture pipeline: src/main.js). */
-    hidden: [flag, sparks.sprite, trail.mesh, before.mesh, miss.mesh, star.group, crateLooks.group, numbers],
+    hidden: [flag, sparks.sprite, trail.mesh, before.mesh, miss.mesh, ink.mesh, star.group, crateLooks.group, numbers],
     flag: {
       /** Plant the flag on square { c, r }: it drops in from above. */
       at({ c, r }) {

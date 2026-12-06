@@ -18,6 +18,10 @@
      a booster, the part "Loftþota"): hold it and the boosters blow;
      the button shows how much air is left in the tank, and fills up
      again when it is let go (src/sim/boost.js).
+   - the pen button left of the dance button (only for a robot with a
+     pen arm, the part "Pennaarmur"): a tap lifts the pen, another puts
+     it down again (it glows while the pen draws); the boost and horn
+     buttons move over for it.
    - the horn button beside it (only for a robot with a horn, the part
      "Flauta"): a press honks.
    - the throw button, big and gold over the dance button (only for a
@@ -118,6 +122,7 @@ function blockIcon(block) {
     case 'turn': return block.dir === 'left' ? 'turnLeft' : 'turnRight';
     case 'arm': return block.to === 'up' ? 'armUp' : 'armDown';
     case 'claw': return block.open ? 'clawOpen' : 'clawClose';
+    case 'pen': return block.down ? 'penDown' : 'penUp';
     default: return 'wait';
   }
 }
@@ -126,14 +131,15 @@ function blockIcon(block) {
  * Build the drive buttons (hidden until the hall shows). onReset() is called by the start-again button, onBack()
  * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button, onTidy() by the tidy-up
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
- * in the picker (0, 1 …), onGarden() by the garden button, onPace(slow) by the speed switch (true: the snail).
+ * in the picker (0, 1 …), onGarden() by the garden button, onPace(slow) by the speed switch (true: the snail), onPen() by
+ * the pen button.
  * Returns { input, root, show(on), pace(slow), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
- * boosters(count), horns(count), throwers(count), tapped(key), tilting(on), dropping(on), holding(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
+ * boosters(count), horns(count), pens(count), pen(down), throwers(count), tapped(key), tilting(on), dropping(on), holding(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
  * cell(i, orka, load, state), garden(stars) }:
  * input = { forward, turn, arm, claw } from -1 to 1 and boost, horn, throw, tilt, drop and letgo (0 or 1), kept up to date while buttons
  * are held (the game reads it every physics step).
  */
-export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden, onPace }) {
+export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden, onPace, onPen }) {
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
@@ -141,6 +147,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 <div class="acts">
   <button id="dance" class="word" aria-pressed="false" data-allow="dance">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
   <svg id="nowBlock" class="icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
+  <button id="pen" data-allow="pen" aria-pressed="true" aria-label="${T.drive.pen}" hidden>${iconSvg('penDown')}</button>
   ${holdButton('boost', 'jet')}${holdButton('horn', 'horn')}${holdButton('tilt', 'tilt')}${holdButton('drop', 'drop')}${holdButton('letgo', 'letgo')}${holdButton('throw', 'throw')}
   <span class="cap" data-limb="arm" data-allow="arm">${T.drive.arm}</span><span class="cap" data-limb="claw" data-allow="claw">${T.drive.claw}</span>
   ${holdButton('armUp', 'armUp')}${holdButton('open', 'clawOpen')}
@@ -234,6 +241,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   const picker = root.querySelector('#servos'), boost = root.querySelector('[data-hold=boost]'), horn = root.querySelector('[data-hold=horn]');
   const tilter = root.querySelector('[data-hold=tilt]'), dropper = root.querySelector('[data-hold=drop]'), thrower = root.querySelector('[data-hold=throw]'), letter = root.querySelector('[data-hold=letgo]');
   boost.hidden = horn.hidden = tilter.hidden = dropper.hidden = thrower.hidden = letter.hidden = true;
+  const penButton = /** @type {HTMLButtonElement} */ (root.querySelector('#pen'));
+  penButton.addEventListener('click', onPen);
   const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells');
   let cells = [];                                        // per power meter: its element and its two bars' (orka, load), and what they show now (o, l, state)
   let rings = [];                                        // per plug: { el, x, y, plugged } as last shown
@@ -365,6 +374,14 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     boosters(count) { boost.hidden = count < 1; },
     /** Show the horn button for a robot with horns (count > 0), or take it away. */
     horns(count) { horn.hidden = count < 1; },
+    /** Show the pen button for a robot with pen arms (count > 0), or take it away. */
+    pens(count) { penButton.hidden = count < 1; },
+    /** The pen button shows the pen down (it draws: lit) or up. @param {boolean} down */
+    pen(down) {
+      if (penButton.getAttribute('aria-pressed') === String(down)) return;
+      penButton.setAttribute('aria-pressed', String(down));
+      penButton.innerHTML = iconSvg(down ? 'penDown' : 'penUp');
+    },
     /**
      * True when button `key` (one whose presses are counted: throw, letgo) went down since this was last asked – the press
      * is taken, so each one counts once.

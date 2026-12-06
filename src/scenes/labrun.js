@@ -42,6 +42,13 @@
    with that part – in a lesson when its step allows them, in free play
    once chapter 10 has begun (canArm) – and the arm and claw move as the
    hall's buttons move them.
+   A pen arm (src/sim/pen.js) goes down as the lab opens: wherever the
+   robot drives, its nib draws a glowing line on the grid (src/gfx/ink.js
+   lab.ink). The lines stay – run after run, even after a trip to the
+   workshop – until the start-square button takes the robot home. A
+   pen block in his row lifts it or puts it down (in the box for a
+   robot with a pen). A pen that draws nothing while the robot drives:
+   Hannes says why (no power, or it doesn't reach the floor).
    A lesson in the lab (teach, src/learn/session.js lab): its gold star,
    crates and number strip on the grid, the grab help (src/sim/grab.js:
    a fork scoops a crate as the arm lifts, a claw holds what it closes
@@ -70,6 +77,8 @@ import { buildRobot, disposeRobot } from '../parts/build.js';
 import { addRobot, standOn } from '../sim/robot.js';
 import { createLimbs } from '../sim/limbs.js';
 import { createGrab } from '../sim/grab.js';
+import { createPens } from '../sim/pen.js';
+import { inkOf } from '../gfx/paint.js';
 import { createPower } from '../sim/power.js';
 import { addToys } from '../sim/toys.js';
 import { labCrates, MOST_CRATES } from '../learn/stage.js';
@@ -115,8 +124,12 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   function regain() { bot.power(power.gains); lights.power(power.gains); }
   regain();
   const wheels = limbs.joints.wheel;
-  // the parts the arm and claw blocks move: a servo that lifts, a claw's fingers
-  const parts = { arm: limbs.joints.arm.some(j => j.lifts), claw: limbs.joints.claw.length > 0 };
+  // the pen arms: down from the start, drawing in their paint's colour, each its own line (a new one: not on from before)
+  const pens = createPens(w, bot, built, physics.STEP), inks = pens.pens.map(p => inkOf(p.ink));
+  pens.down(true);
+  lab.ink.lift();
+  // the parts the arm, claw and pen blocks move: a servo that lifts, a claw's fingers, a pen arm's pen
+  const parts = { arm: limbs.joints.arm.some(j => j.lifts), claw: limbs.joints.claw.length > 0, pen: pens.pens.length > 0 };
 
   const memory = memoryOf(robotData);                 // how many blocks its brain runs (the row's places)
   const state = {
@@ -182,6 +195,8 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
       bot.drive(live ? forward : 0, live ? turn : 0, true);
     },
     lights: lights.set,
+    /** The pens down (they draw) or up; true when they are there. */
+    pen(down) { pens.down(down); return pens.there; },
     /** A note (no block of the lab plays one yet). */
     beep: () => false,
     /** A speech bubble with ready line `line` over the robot, with a chirp; false for a line the lab doesn't know. */
@@ -204,12 +219,13 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     w.step();
     bot.remember();
     grab?.step();
+    draw();
     state.tick++;
     crates?.step(state.tick);
     if (state.signal > 0 && --state.signal === 0) start();
     if (bot.isWild()) {
       RA.report('RA-F02', 'lab');
-      goHome();
+      goHome(false);
       return;
     }
     if (was) {
@@ -221,12 +237,28 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   }
   const loop = createLoop({ step, hz: 1 / physics.STEP });
 
+  /**
+   * After a physics step: each pen's nib that touches the floor draws on (a lifted one ends its line); pens that drew
+   * nothing while the robot drove: Hannes says why (not in a lesson: it has its own lines).
+   */
+  function draw() {
+    pens.step();
+    pens.pens.forEach((p, i) => (p.touching ? lab.ink.add(i, p.point.x, p.point.y, p.point.z, inks[i]) : lab.ink.lift(i)));
+    if (!pens.dry || lesson) return;
+    if (pens.dry === 'power') hannes.say('warning', 'noPowerPen', { icon: 'plug' });
+    else hannes.say('warning', 'penHigh', { icon: 'penUp' });
+  }
+
   const ui = createLabUI({
     program,
     memory,
     calm,
-    /** True when the box may show block `kind`: the arm and claw blocks only for a robot with that part – in a lesson when its step allows them, in free play once they are his. */
-    offered: kind => !Object.hasOwn(parts, kind) || (parts[kind] && (allow.held ? allow.block(kind) : canArm())),
+    /**
+     * True when the box may show block `kind`: the arm, claw and pen blocks only for a robot with that part – in a lesson
+     * when its step allows them, in free play the pen block always (the part is his) and the arm and claw blocks once
+     * they are his.
+     */
+    offered: kind => !Object.hasOwn(parts, kind) || (parts[kind] && (allow.held ? allow.block(kind) : kind === 'pen' || canArm())),
     /** He changed his program: keep it, and save it (not a lesson's row). A stepped run waiting for its next block is over. */
     onChange(blocks) {
       state.blocks = blocks;
@@ -255,7 +287,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
       guess(false);
       shelf.open();
     },
-    onRun: runAll, onStep: stepOne, onStop: stop, onHome: goHome, onBack, onGuess: guess,
+    onRun: runAll, onStep: stepOne, onStop: stop, onHome: () => goHome(true), onBack, onGuess: guess,
     /** He let the flag go over screen point (x, y): plant it on the square there (off the grid: nothing). */
     onDrop(x, y) { plant(lab.squareAt(x, y, camera)); },
     /** He drags the flag over screen point (x, y) (or let go off the screen: null): light the square under it. */
@@ -303,7 +335,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     }
     guess(false);
     if (state.flag === 'told') clearFlag();
-    if (lesson && state.moved) home();                // a lesson's try: from the start square, the crates back
+    if (lesson && state.moved) { home(); lab.ink.clear(); }   // a lesson's try: from the start square, the crates back, a clean floor
     state.moved = true;
     lab.before.copy(lab.trail);
     lab.trail.clear();
@@ -409,22 +441,30 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     state.flag = 'none';
   }
 
-  /** The robot back on the start square, power full – and a lesson's crates back on their squares. */
+  /** The robot back on the start square, power full, its pens down to draw – and a lesson's crates back on their squares. */
   function home() {
     stop();
     grab?.reset();
     bot.reset(startAt, lab.spawn.yaw);
     limbs.reset();
+    pens.reset();
+    pens.down(true);
+    lab.ink.lift();
     power.reset();
     regain();
     crates?.tidy();
     state.moved = false;
   }
 
-  /** 🏠: the robot back on the start square (home), the trails and the flag gone. */
-  function goHome() {
+  /**
+   * The robot back on the start square (home), the trails and the flag gone – and, with `clean` (🏠, a lesson coming or
+   * going), the pens' lines too.
+   * @param {boolean} clean
+   */
+  function goHome(clean) {
     guess(false);
     home();
+    if (clean) lab.ink.clear();
     lab.trail.clear();
     lab.before.clear();
     clearFlag();
@@ -456,6 +496,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
    * @param {LabWatch | null} watch
    */
   function teach(watch) {
+    const was = lesson;
     lesson = watch;
     grab?.letGo();
     if (crates) for (const { body } of crates.list) w.remove(body);
@@ -466,7 +507,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     lab.star(goal);
     lab.numbers(!!watch?.strip);
     sight = watch ? createLabLook({ bot, crates: crates?.list ?? [], goal }) : null;
-    goHome();
+    goHome(!!watch || !!was);                          // (his own drawing stays from visit to visit; a lesson's floor starts clean)
     if (!watch) return;
     watch.onRow(blocks => ui.load(blocks));
     ui.load(watch.row);
