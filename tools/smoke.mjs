@@ -2549,6 +2549,36 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c9-path"].done').count() === 1, 'one Flott: back on the map, Rafmagnsleiðin ticked');
+  const stack = T.lessons['c10-stack'];
+  ok(await page.locator('#course [data-lesson="c10-stack"] span').textContent() === station('c10-stack') && !!stack,
+    `the robot at work is on the map after power: its first station is number ${station('c10-stack')}`);
+  await page.click('#course [data-lesson="c10-stack"]');
+  await page.click('#lessonGo');
+  await settled(page, 'lab');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Sjálfvirki staflarinn opens in the lab: the guess card first – on top of the other crate, or up in the air?');
+  await page.click('#lessonGuess [data-choice="stack"]');
+  ok(await leads(stack.steps.watch) && JSON.stringify(await labRow()) === '["arm","forward1","arm","forward2"]' && !await asleep('#labRun')
+    && await asleep('#labBox [data-kind="arm"]') && await page.locator('#labBox [data-kind="claw"]').isHidden(),
+    `Hannes's stacking row is laid (arm down, Áfram 1, arm forward, Áfram 2), only ▶ is awake, the forklift has no claw block – Hannes: "${stack.steps.watch}"`);
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.locator('#lab:not(.busy)').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await leads(stack.steps.forgot), `the crate stays up in the air: Hannes "${stack.steps.forgot}"`);
+  ok(await leads(stack.steps.fix) && !await asleep('#labBox [data-kind="arm"]') && await asleep('#labBox [data-kind="forward"]'),
+    `then: "${stack.steps.fix}" – the arm block wakes in the box, Áfram sleeps`);
+  await page.click('#labBox [data-kind="arm"]');
+  ok(JSON.stringify(await labRow()) === '["arm","forward1","arm","forward2","arm"]', `a tap puts arm down at the end (${await labRow()})`);
+  await page.click('#labRun');
+  await page.locator('#lab.busy').waitFor({ timeout: 8000 }).catch(() => {});
+  ok(await leads(stack.done), `▶ from the start square: the crate lands on the other one – Hannes: "${stack.done}"`);
+  const stackDone = await doneCard();
+  const stacked = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c10-stack')))?.pages?.find(p => p.l === 'c10-stack');
+  ok(stackDone.every(Boolean) && await page.locator('#lessonWhy .w-stacker').isVisible() && !!stacked && stacked.g === 'stack' && stacked.r === 'up',
+    `its card opens by itself – the moves as a strip – and his page: he guessed on top, Hannes's program left it up (${JSON.stringify(stacked)})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c10-stack"].done').count() === 1, 'one Flott: back on the map, Sjálfvirki staflarinn ticked');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');

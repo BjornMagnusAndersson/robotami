@@ -23,11 +23,12 @@
 import { Box3, Vector3 } from 'three/webgpu';
 import { T } from '../text/is.js';
 import { ICONS as SHARED } from './icons.js';
-import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
+import { GEMS, METALS, GLOWS, CHAPTER_PAINT } from '../gfx/paint.js';
 import { STRIPES } from '../parts/robot.js';
 import { play } from '../core/sound.js';
 import { isLocked } from '../rewards/gifts.js';
 import { eggLocks, EGG_PAINT } from '../rewards/egg.js';
+import { won } from '../learn/course.js';
 import { paintTargets, withPaint } from '../workshop/repaint.js';
 import { partAt, partBox, createMarker } from '../workshop/select.js';
 
@@ -137,10 +138,12 @@ export function createPaint({ game, bench, camera, orbit, hannes, modes, calm })
   let dragged = false;              // the last finger on the panel dragged a colour (so its tap doesn't count)
 
   /**
-   * True while a gift he hasn't opened yet keeps this paint locked, or the letter hunt keeps its own (slot as in gifts:
+   * True while a gift he hasn't opened yet keeps this paint locked, the letter hunt keeps its own, or chapter 10 its own
+   * (until its Lokaverk is done: won 'brush') (slot as in gifts:
    * 'gem', 'metal', 'stripe', 'glow').
    */
-  const locked = (slot, key) => isLocked(game.state.gifts.opened, slot, key) || eggLocks(game.state.egg, slot, key);
+  const locked = (slot, key) => isLocked(game.state.gifts.opened, slot, key) || eggLocks(game.state.egg, slot, key)
+    || (slot === 'gem' && key === CHAPTER_PAINT && !won(game.state.learning, 'brush'));
 
   /**
    * Fill the panel's tabs and pages with the paints he has now (again when a gift has brought a new one).

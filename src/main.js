@@ -418,6 +418,8 @@ async function boot() {
           lab, physics, robotData, program: cleanProgram(game.state.lab.programs[robotData.id]), store, hannes, camera, orbit, calm, onBack: () => go('shop'),
           /** The step button is his once he has finished chapter 2 (Fyrstu forritin). */
           canStep: () => won(game.state.learning, 'step'),
+          /** The arm and claw blocks are his once chapter 10 (Vélmennið vinnur) has begun. */
+          canArm: () => begun(game.state.learning).has('vinnur'),
           /** He changed his row: keep it with his robot's id, and save. */
           onProgram(blocks) { game.state.lab.programs[robotData.id] = blocks; game.persist(); },
         }),

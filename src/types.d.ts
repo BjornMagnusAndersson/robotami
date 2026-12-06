@@ -175,14 +175,14 @@ type LessonWatch = {
  * a later step lays its row (onRow).
  */
 type LabWatch = {
-  goal: number[] | null; crates: number[][]; strip: boolean; row: Block[];
+  goal: number[] | null; crates: number[][]; strip: boolean; delay: number; row: Block[];
   see: (look: LabLook) => void; onRow: (fn: (blocks: Block[]) => void) => void;
 };
 
 /** What a lesson sees in the lab after a physics step (src/learn/look.js createLabLook). */
 type LabLook = {
   tick: number; square: { c: number; r: number }; facing: number; number: number; onGoal: boolean; bumped: boolean;
-  running: boolean; ended: boolean; ran: Block[]; plan: { c: number; r: number };
+  stack: number; lifted: boolean; running: boolean; ended: boolean; ran: Block[]; plan: { c: number; r: number };
 };
 
 /**
@@ -204,7 +204,7 @@ type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
   stage: {
     robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[];
-    lab?: { goal?: number[]; crates?: number[][]; strip?: boolean };
+    lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number };
   };
   predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
   steps: LessonStep[]; words?: string; keep?: boolean; prize?: string;

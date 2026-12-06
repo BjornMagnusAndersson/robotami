@@ -18,6 +18,7 @@ import { FORRITIN } from './lessons/forritin.js';
 import { GRUNNUR } from './lessons/grunnur.js';
 import { TUNGLID } from './lessons/tunglid.js';
 import { ORKA } from './lessons/orka.js';
+import { VINNUR } from './lessons/vinnur.js';
 import { CHECKS } from './checks.js';
 import { EXAMPLES } from './stage.js';
 import { RESULTS, FLAG } from './engine.js';
@@ -31,7 +32,8 @@ import { PALETTE, cleanProgram } from '../logic/program.js';
 /**
  * The chapters on the course map, in order: id (saved), icon, tracks, the letter before its stations' numbers, the
  * lessons – and `card`: its last lesson (the Lokaverk) ends with the chapter's own card (rewardAfter); `prize`: what
- * finishing it gives him (won – the icon of the same name shows on the card: 'step' = the lab's step button). Each gets the
+ * finishing it gives him (won – the icon of the same name shows on the card: 'step' = the lab's step button, 'brush' = a
+ * paint of its own in Mála: CHAPTER_PAINT). Each gets the
  * number of its first station (`first`): the stations of the chapters with the same letter are counted on one after
  * another (the lab's are 1–3, the bowling alley's go on from 4 …), so a chapter put in between moves the numbers after
  * it – never an id.
@@ -44,6 +46,7 @@ export const CHAPTERS = [
   { id: 'grunnur', icon: 'tilt', tracks: ['E', 'P', 'M'], letter: '', lessons: GRUNNUR, card: true },
   { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', lessons: TUNGLID, card: true },
   { id: 'orka', icon: 'bolt', tracks: ['E', 'P', 'M'], letter: '', lessons: ORKA, card: true },
+  { id: 'vinnur', icon: 'crate', tracks: ['C', 'E', 'M'], letter: '', lessons: VINNUR, card: true, prize: 'brush' },
 ].map((c, i, list) => ({
   ...c, first: 1 + list.slice(0, i).filter(b => b.letter === c.letter).reduce((n, b) => n + b.lessons.length, 0),
 }));
@@ -52,7 +55,7 @@ export const CAP = 4;                    // the highest band a lesson climbs to 
 const PLACES = ['build', 'wires', 'hall', 'lab'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
-  'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'same', 'path', 'hot', 'share', 'sun'];   // the Hvers vegna card's drawings (src/ui/course.js)
+  'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'same', 'path', 'hot', 'share', 'sun', 'stacker', 'signal', 'job'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** The number on lesson `id`'s station on the course map: its chapter's letter and its number ('S2', '9'). @param {string} id */
 export function station(id) {

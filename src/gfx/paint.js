@@ -13,9 +13,12 @@ import {
 import { lively, motionTime as time } from './motion.js';   // every paint that moves by itself stands still with calm motion
 import { LETTERS, EGG_PAINT } from '../rewards/egg.js';
 
+/** Chapter 10's own paint (Vélmennið vinnur): his once its Lokaverk is done (src/ui/paint.js) – never rename. */
+export const CHAPTER_PAINT = 'blueprint-gold';
+
 /**
  * Gem colours: candy paint over metal. The last row are special finishes that arrive as gifts
- * (src/rewards/gifts.js) – and one that all six letters of the letter hunt unlock: each has its own recipe in FINISHES
+ * (src/rewards/gifts.js) – one that all six letters of the letter hunt unlock, and chapter 10's (CHAPTER_PAINT): each has its own recipe in FINISHES
  * below; its colour here is what a light shows.
  */
 export const GEMS = {
@@ -24,6 +27,7 @@ export const GEMS = {
   aquamarine: 0x3fc6e0, turquoise: 0x1fb5a8, onyx: 0x17171c, pearl: 0xf2eee6,
   stardust: 0x1b2a8c, opal: 0xdff1f4, lava: 0xff5a1c, plasma: 0xff3df0, ice: 0xbfe9ff, aurora: 0x22d6a0, sunstone: 0xffa928,
   [EGG_PAINT]: 0xffc247,   // the letter hunt's own paint (src/rewards/egg.js): found, not given
+  [CHAPTER_PAINT]: 0xf2b640,   // the engineer's gold (chapter 10's card): earned, not given
 };
 
 /**
@@ -94,6 +98,9 @@ const facing = normalView.dot(positionViewDirection).clamp();
  * The special finishes (gifts): what each changes on the ordinary gem coat. Keys as in GEMS.
  * They only add maths to the material: no pictures, nothing extra to draw.
  */
+/** A thin line along every whole number of v (1 on the line, 0 off it): the grid of the blueprint gold. */
+const gridLine = v => float(1).sub(smoothstep(0.03, 0.07, fract(v)));
+
 const FINISHES = {
   /** Night blue with twinkling stars. */
   stardust(m) { m.metalness = 0.6; m.normalNode = flakeNormal(90, 0.3); m.emissiveNode = glitter(24, 0xcfe0ff, 0.06); },
@@ -146,6 +153,19 @@ const FINISHES = {
     m.normalNode = flakeNormal(80, 0.28);
     m.colorNode = mix(color(GEMS[EGG_PAINT]), tint, line.mul(0.8));
     m.emissiveNode = tint.mul(line).mul(gleam.mul(2.4).add(0.3)).add(color(0xffd27a).mul(gleam.mul(0.2))).add(glitter(26, 0xfff2c0, 0.05));
+  },
+  /**
+   * Teikningagull (chapter 10's paint, CHAPTER_PAINT): deep polished gold with an engineer's fine grid of thin glowing
+   * cyan lines on it, like a blueprint – a gleam sweeps along the lines now and then.
+   */
+  [CHAPTER_PAINT](m) {
+    const p = positionGeometry.mul(2.6);
+    const grid = gridLine(p.x).max(gridLine(p.y)).max(gridLine(p.z));
+    const gleam = p.x.add(p.y).mul(0.6).sub(time.mul(1.4)).sin().mul(0.5).add(0.5).pow(8);
+    m.metalness = 0.9; m.roughness = 0.18;
+    m.normalNode = flakeNormal(90, 0.18);
+    m.colorNode = mix(color(GEMS[CHAPTER_PAINT]), color(0x3fd8ff), grid.mul(0.55));
+    m.emissiveNode = color(0x3fd8ff).mul(grid).mul(gleam.mul(2.2).add(0.3));
   },
 };
 

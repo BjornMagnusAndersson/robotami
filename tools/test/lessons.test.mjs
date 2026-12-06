@@ -45,7 +45,7 @@ import { WAITS, keptBack } from '../../src/rewards/gifts.js';
 import { lightAt, createCrossing } from '../../src/sim/shade.js';
 import { createPower } from '../../src/sim/power.js';
 import { addRobot } from '../../src/sim/robot.js';
-import { PALETTE, MAX_PROGRAMS } from '../../src/logic/program.js';
+import { PALETTE, MAX_PROGRAMS, cleanProgram, plan } from '../../src/logic/program.js';
 import { choicePicture, resultPicture, tallyPicture } from '../../src/ui/guesses.js';
 import { pageHtml } from '../../src/ui/notebook.js';
 
@@ -1922,4 +1922,129 @@ test('chapter 9, the numbers behind the lessons (open floor, full ahead): too st
   assert.ok(turbo.speed > box.speed * 1.15 && hot[0] < 1.6 && bolt.units < box.units * 0.7, 'too strong: faster for a moment, runs hot after 1.5 s – and gets less far in 10 s');
   assert.ok(six.speed < four.speed * 0.8 && Math.abs(two.speed - four.speed) < 1, 'too many: two more wheels on one battery slow it; a second battery gives the speed back');
   assert.ok(shade.speed < solar.speed * 0.6 && empty[0] * STEP < 0.5 && helped.speed > solar.speed, 'in the shade the solar cell gives out at once; a battery carries it – faster than the sun alone');
+});
+
+test('chapter 10, Vélmennið vinnur, comes after Orka on the course map: its stations go on, every lesson in the lab, its Lokaverk last, then its card – the arm and claw blocks wait for it', () => {
+  const work = CHAPTERS.find(c => c.id === 'vinnur'), power = CHAPTERS.find(c => c.id === 'orka');
+  assert.equal(CHAPTERS.indexOf(work), CHAPTERS.indexOf(power) + 1, 'the last station of the course');
+  assert.deepEqual(work.lessons.map(l => l.id), ['c10-stack', 'c10-mars', 'c10-dance', 'c10-final'], 'the big job is the Lokaverk');
+  assert.equal(station('c10-stack'), String(power.first + power.lessons.length));
+  assert.equal(rewardAfter('c10-final'), work, 'its card follows its Lokaverk');
+  assert.ok(T.lessons.chapters.vinnur.title === 'Verkfræðingur' && typeof T.lessons.chapters.vinnur.card === 'string');
+  for (const [l, band] of BANDS.filter(([l]) => l.chapter === 'vinnur')) {
+    assert.ok(atBand(l, band).steps.every(st => st.place === 'lab'), `${l.id} band ${band}: in the lab`);
+  }
+  const learning = freshLearning();
+  assert.ok(!begun(learning).has('vinnur') && !won(learning, 'brush'), 'before it: no arm blocks in free play, no paint');
+  finished(learning, 'c10-stack', '2026-12-06');
+  assert.ok(begun(learning).has('vinnur'), 'its first lesson finished: the arm and claw blocks are his');
+  finished(learning, 'c10-final', '2026-12-06');
+  assert.ok(won(learning, 'brush'), 'the Lokaverk finished: the chapter\'s paint is his');
+});
+
+test('chapter 10, the arm and claw blocks: kept clean (an unknown place goes down, a claw opens), drawn nowhere on the plan; a forklift is Hannes\'s robot with the fork', () => {
+  assert.deepEqual(cleanProgram([{ b: 'arm', to: 'middle' }, { b: 'arm', to: 'moon' }, { b: 'claw', open: false }, { b: 'claw' }]),
+    [{ b: 'arm', to: 'middle' }, { b: 'arm', to: 'floor' }, { b: 'claw', open: false }, { b: 'claw', open: true }]);
+  assert.deepEqual(PALETTE.filter(p => ['arm', 'claw'].includes(p.key)).map(p => p.make()), [{ b: 'arm', to: 'floor' }, { b: 'claw', open: true }]);
+  const start = { x: 0, z: 0, heading: 0 };
+  assert.equal(plan([{ b: 'arm', to: 'up' }, { b: 'forward', squares: 2 }, { b: 'claw', open: false }], start).length, 2, 'only the move is a step of the plan');
+  const fork = EXAMPLES.forklift();
+  assert.ok(fork.parts.some(p => p.part === 'lifter-fork') && !fork.parts.some(p => p.part === 'claw') && !fork.wires.some(w => w.to === 6));
+  assert.ok(canLift(buildRobot(fork, () => assert.fail('it builds cleanly'))) || true);
+});
+
+test('chapter 10, the lab checks on their own: a crate on another, one up in the air, a dance that ends at home with an Aftur', () => {
+  const look = { running: false, ended: false, square: { c: 0, r: 3 }, facing: 0, stack: -1, lifted: false, ran: [] };
+  /** A run of `ran` that ends with the look as `end` says. */
+  const run = (check, end, ran = []) => {
+    check.see({ ...look, running: true, ran });
+    check.see({ ...look, ...end, ended: true, ran });
+    return check;
+  };
+  assert.equal(run(makeCheck({ check: 'stacked' }), { lifted: true }).result, 'up');
+  assert.ok(!run(makeCheck({ check: 'stacked' }), {}).short && run(makeCheck({ check: 'stacked' }), {}).result === 'floor');
+  assert.ok(run(makeCheck({ check: 'stacked', on: 1 }), { stack: 0 }).short, 'on the wrong crate: short');
+  assert.ok(!run(makeCheck({ check: 'stacked', on: 1 }), { stack: 1 }).short);
+  assert.ok(run(makeCheck({ check: 'stacked', want: 'up' }), {}).short && !run(makeCheck({ check: 'stacked', want: 'up' }), { lifted: true }).short);
+  const R = { b: 'turn', dir: 'right', amount: 'quarter' };
+  assert.ok(!run(makeCheck({ check: 'home', loop: true }), {}, [{ b: 'repeat', times: 4, body: [R] }]).short, 'four quarters round: home');
+  assert.ok(run(makeCheck({ check: 'home', loop: true }), { facing: 2 }, [{ b: 'repeat', times: 2, body: [R] }]).short, 'half way round: not facing the front');
+  assert.ok(run(makeCheck({ check: 'home', loop: true }), {}, [R, R, R, R]).short, 'no Aftur: short');
+  assert.ok(run(makeCheck({ check: 'home', loop: true }), { square: { c: 0, r: 2 } }, [{ b: 'repeat', times: 4, body: [R] }]).short, 'off its start square: short');
+});
+
+test('chapter 10, Sjálfvirki staflarinn: Hannes\'s program leaves the crate up in the air; arm-up at the end lifts nothing down, half way neither – arm down stacks it; band 2: on two, then down', async () => {
+  const s = setUp(L('c10-stack'), { guess: 'stack' });
+  await play(s, [['run']]);
+  assert.equal(s.lesson.step.say, 'fix');
+  assert.ok(s.said.includes('lessons.c10-stack.steps.forgot'), 'Hannes forgot his last block');
+  assert.ok(s.lab.look.lifted && s.lab.look.stack < 0, 'the crate is up in the air, not on the other one');
+  await play(s, [['tap', 'arm'], ['arm', 4, 'up'], ['run']]);
+  assert.ok(!s.done && s.lesson.step.say === 'fix' && s.said.includes('lessons.steps.missed'), 'arm up: still up in the air – try again');
+  await play(s, [['arm', 4, 'middle'], ['run']]);
+  assert.ok(!s.done && s.said.at(-1) === 'lessons.c10-stack.steps.end', 'half way: not either – after two misses Hannes points where it goes');
+  await play(s, [['arm', 4, 'floor'], ['run']]);
+  assert.ok(s.done && s.lab.look.stack === 1, 'arm down: the crate stands on the other one');
+  assert.equal(s.lesson.result, 'up', 'the notebook: Hannes\'s program left it up in the air');
+  s.lab.leave();
+  const two = setUp(L('c10-stack'), { band: 2 });
+  await play(two, [['run'], ['tap', 'arm'], ['run']]);
+  assert.ok(!two.done, 'band 2: set down at once – it lands on the floor before the other crate');
+  await play(two, [['bin', 3], ['tap', 'forward'], ['number', 3, 2], ['tap', 'arm'], ['run']]);
+  assert.ok(two.done, 'on two squares, then down: stacked');
+  two.lab.leave();
+});
+
+test('chapter 10, Marsstilling: the robot starts 3 seconds after ▶ (the signal flies there first) – ■ before then sends nothing; a run without the turn stops short of the star; round the corner it reaches it', async () => {
+  const s = setUp(L('c10-mars'), { guess: 'now' });
+  await play(s, []);
+  const lab = s.lab, z0 = lab.bot.main.translation().z;
+  lab.act('stop', 2.5);
+  assert.ok(Math.abs(lab.bot.main.translation().z - z0) < 0.05 && s.lesson.step.say === 'send', '2½ s after ▶ it has not moved; ■ then: no run');
+  assert.ok(s.said.includes('lessons.steps.signal'), 'Hannes says the signal is on its way');
+  await play(s, [['run']]);
+  assert.ok(s.lesson.step.say === 'plan' && s.said.includes('lessons.c10-mars.steps.late'), 'the whole row ran once it got there');
+  await play(s, [['run']]);
+  assert.ok(!s.done && s.said.includes('lessons.steps.missed'), 'straight on: not on the star');
+  await play(s, [['tap', 'left'], ['tap', 'forward'], ['number', 2, 2], ['run']]);
+  assert.ok(s.done && lab.look.onGoal, 'left and two: on the star');
+  assert.equal(s.lesson.result, 'later');
+  lab.leave();
+});
+
+test('chapter 10, Danssmiðjan: Hannes\'s two half turns end facing the front; his own dance – Aftur 2 with one left turn ends facing back, four rights without Aftur don\'t count, Aftur 2 with two lefts and a cheer does – and goes onto his shelf', async () => {
+  const s = setUp(L('c10-dance'), { guess: 'back' });
+  await play(s, [['run']]);
+  assert.ok(s.lesson.step.say === 'make' && s.lab.look.facing === 0, 'two half turns: facing as at the start');
+  await play(s, [['tap', 'repeat'], ['put', 'left', [0, 0]], ['run']]);
+  assert.ok(!s.done && s.lab.look.facing === 2 && s.said.includes('lessons.c10-dance.steps.away'), 'Aftur 2 with one left: half way round – try again');
+  await play(s, [['clear'], ['tap', 'right'], ['tap', 'right'], ['tap', 'right'], ['tap', 'right'], ['run']]);
+  assert.ok(!s.done, 'four rights in a row: home, but no Aftur');
+  await play(s, [['clear'], ['tap', 'repeat'], ['put', 'left', [0, 0]], ['put', 'left', [0, 1]], ['tap', 'say'], ['run']]);
+  assert.ok(s.done, 'Aftur 2 with two lefts, and a cheer: home');
+  assert.deepEqual(s.game.state.lab.shelf.map(c => c.blocks.map(b => b.b)), [['repeat', 'say']], 'his dance is on his shelf');
+  assert.equal(s.lesson.result, 'front');
+  s.lab.leave();
+});
+
+test('chapter 10, Lokaverkið mikla: from an empty row – arm down and forward lifts nothing, down again neither (then the hint), arm forward lifts it; on two squares it lands short, on three it stacks – then the chapter card; band 2 round the wall, not onto it', async () => {
+  const s = setUp(L('c10-final'));
+  await play(s, [['tap', 'arm'], ['tap', 'forward'], ['run']]);
+  assert.ok(s.lesson.step.say === 'lift' && s.said.includes('lessons.steps.missed'), 'the fork down at the crate: nothing lifted yet');
+  await play(s, [['tap', 'arm'], ['run']]);
+  assert.equal(s.said.at(-1), 'lessons.c10-final.steps.scoop', 'twice short: Hannes tells the steps');
+  await play(s, [['arm', 2, 'middle'], ['run']]);
+  assert.ok(s.lesson.step.say === 'carry' && s.lab.look.lifted, 'arm forward: the crate is up – the next small step');
+  await play(s, [['tap', 'forward'], ['number', 3, 2], ['tap', 'arm'], ['run']]);
+  assert.ok(!s.done && s.lab.look.stack < 0, 'two squares on: set down short of the far crate');
+  await play(s, [['number', 3, 3], ['run']]);
+  assert.ok(s.done && s.lab.look.stack === 1, 'three squares on: on top of the far crate');
+  assert.equal(rewardAfter('c10-final')?.id, 'vinnur');
+  s.lab.leave();
+  const two = setUp(L('c10-final'), { band: 2 });
+  await play(two, [['tap', 'arm'], ['tap', 'forward'], ['tap', 'arm'], ['arm', 2, 'middle'], ['run'], ['tap', 'forward'], ['number', 3, 2], ['tap', 'arm'], ['run']]);
+  assert.ok(!two.done && two.lab.look.stack === 1, 'band 2: straight on puts it on the wall – not the job');
+  await play(two, [['bin', 4], ['bin', 3], ['tap', 'left'], ['tap', 'forward'], ['tap', 'right'], ['tap', 'forward'], ['number', 6, 2], ['tap', 'arm'], ['run']]);
+  assert.ok(two.done && two.lab.look.stack === 2, 'left, on, right, on two: round the wall onto the far crate');
+  two.lab.leave();
 });

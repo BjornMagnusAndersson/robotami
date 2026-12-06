@@ -83,6 +83,15 @@
      { check: 'spun', quarters }                     result: its quarter turns (left minus right); a try
                                                      that doesn't turn that many one way round and face
                                                      as it began is short
+     { check: 'stacked', on, want }                  result: where the crates are – 'stack' (one stands
+                                                     on another), 'up' (one is up off the floor, not on
+                                                     a crate) or 'floor'; on (a crate's place in the
+                                                     lesson's list): a try that doesn't stand a crate
+                                                     on that one is short; want: a try that ends any
+                                                     other way than `want` is short
+     { check: 'home', loop }                         result: its quarter turns (left minus right); a try
+                                                     that doesn't end on its start square facing as it
+                                                     began, or (loop) has no Aftur, is short
    A short try (`short`) can't be the step's: a step with a `back`
    sends him back for another (src/learn/engine.js).
    A check hears two things: edit({ why, before, after, facts }) – the
@@ -108,7 +117,7 @@ import { createTiltMeter } from '../sim/tilt.js';
 import { createJump } from '../sim/jump.js';
 import { createBrake } from '../sim/brake.js';
 import { createWeigher } from '../sim/scale.js';
-import { kindOf } from '../logic/program.js';
+import { kindOf, unroll } from '../logic/program.js';
 import { createCrossing } from '../sim/shade.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
@@ -689,13 +698,14 @@ const planned = look => look.square.c === look.plan.c && look.square.r === look.
 
 /**
  * A lab check: done on the step a run of his row ends by itself (look.ended); result = what judge(look) measured;
- * miss(look, result, from) – the try missed the step's mark (from: the way the robot faced as the run began, in quarter
- * turns: look.facing).
+ * miss(look, result, from, start) – the try missed the step's mark (from: the way the robot faced as the run began, in
+ * quarter turns: look.facing; start: the square it stood on then).
  * @param {(look: LabLook) => string | number} judge
- * @param {(look: LabLook, result: string | number, from: number) => boolean} [miss]
+ * @param {(look: LabLook, result: string | number, from: number, start: { c: number, r: number }) => boolean} [miss]
  */
 function runEnds(judge, miss = () => false) {
   let done = false, short = false, from = -1, result = /** @type {string | number} */ (0);
+  const start = { c: 0, r: 0 };
   return {
     ...quiet(),
     get done() { return done; },
@@ -705,10 +715,10 @@ function runEnds(judge, miss = () => false) {
     see(look) {
       if (done) return;
       if (!look.running && !look.ended) { from = -1; return; }
-      if (from < 0) from = look.facing;
+      if (from < 0) { from = look.facing; start.c = look.square.c; start.r = look.square.r; }
       if (!look.ended) return;
       result = judge(look);
-      short = miss(look, result, from);
+      short = miss(look, result, from, start);
       done = true;
     },
   };
@@ -731,6 +741,21 @@ Object.assign(CHECKS, {
    * A run ended: its quarter turns, left minus right; short unless that is `quarters` one way round (either way) and
    * the robot faces as it did when the run began.
    */
+  /** A run ended: where the crates are ('stack', 'up', 'floor'); short unless a crate stands on crate `on`, or unless it ended `want`. */
+  stacked: ({ on, want }) => runEnds(
+    look => (look.stack >= 0 ? 'stack' : look.lifted ? 'up' : 'floor'),
+    (look, where) => (on !== undefined && look.stack !== on) || (want !== undefined && where !== want),
+  ),
+
+  /**
+   * A run ended: its quarter turns, left minus right; short unless the robot stands on the square it began on facing the
+   * way it began – and, `loop`, the run had an Aftur.
+   */
+  home: ({ loop = false }) => runEnds(
+    look => unroll(look.ran).filter(b => b.b === 'turn').reduce((n, b) => n + (b.dir === 'left' ? 1 : -1), 0),
+    (look, _, from, start) => look.facing !== from || look.square.c !== start.c || look.square.r !== start.r || (loop && !look.ran.some(b => b.b === 'repeat')),
+  ),
+
   spun: ({ quarters = 4 }) => runEnds(
     look => look.ran.filter(b => b.b === 'turn').reduce((n, b) => n + (b.dir === 'left' ? 1 : -1), 0),
     (look, n, from) => Math.abs(+n) !== quarters || look.facing !== from,
