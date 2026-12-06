@@ -453,9 +453,10 @@
   #programPanel { left: calc(var(--edge) + 3 * var(--key) + 24px); right: calc(var(--edge) + 2 * var(--key) + 22px); }   /* his program row between the arrows and the arm buttons' column */
   #drive .acts #programs { grid-column: 1; flex-direction: column; gap: 0; padding: 2px 0; font-size: 16px; }
   #drive:has(#programs:not([hidden])) #dance { grid-column: 2; flex-direction: column; gap: 0; padding: 2px 0; font-size: 16px; }
-  /* the throw button – and the let-go button: left of the arm buttons, at their foot (over them it would reach the magnifier and the gear) */
-  #drive [data-hold=throw], #drive :is([data-hold=tilt], [data-hold=drop]):not([hidden]) ~ [data-hold=throw], #drive [data-hold=letgo] { right: calc(100% + 8px); bottom: 0; }
-  #drive [data-hold=letgo]:not([hidden]) ~ [data-hold=throw] { right: calc(100% + 112px); }   /* (the let-go button, held on a hill mark, takes the throw button's place: it moves over) */
+  /* the big hold buttons – tilt, drop, throw, let go: left of the arm buttons, at their foot (over them they reached the
+     gear and the magnifier: holding the tilt button opened the grown-up gate); beside another one the throw button moves over */
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=throw], [data-hold=letgo]) { right: calc(100% + 8px); bottom: 0; }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: calc(100% + 112px); }
 }
 
 /* The course on a phone (ui/course.css): the map button and the lesson bar are 72 px round icons – upright in a

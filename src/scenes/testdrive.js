@@ -266,31 +266,52 @@ const STAR_SAYS = ['mowStar1', 'mowStar2', 'mowStar3'];
 const IDLE_MOWER = 120;
 const CLIPPING = { ticks: 4, snip: 7 };
 const BEHIND = { back: 12, up: 15 };
-// with a measuring tool setting the way (a measuring lesson, the stopwatch's course): the camera high behind the point
-// it looks at, a little to its right (the crate tower stands on the course's left); that point is `ahead` units further
-// on than the robot until the robot has gone that far, and `left` of the way – so the way runs up the picture's right
-// half, past Hannes's message (top left) to the far flag or a 2-second line up to 30 units ahead – the floor ahead,
-// the flag, the whole course with the stopwatch in the picture with the robot, clear of the buttons (tried at
-// 1180 × 820 and on phones)
-const MEASURING = { back: 29, up: 21, right: 1, ahead: 12, left: 5 };
-const JUMPING = { back: 26, up: 25, right: 1, ahead: 10, left: 0 };   // the same for the jump tape: the ramp is near (chapter 7's view)
+// with a measuring tool setting the way (a measuring lesson, the stopwatch's course, the braking straight): the camera
+// high behind the point it looks at and off to its right (the crate tower stands on the course's left; the camera must
+// stay inside the hall – the course starts near its wall); that point is `ahead` units further on than the robot until
+// the robot has gone that far, and `left` of the way – so the way runs from the robot, whole at the bottom of the
+// picture, up to its right past Hannes's message (top left): the floor ahead, the flag, the line, the stopwatch and the
+// braking tape in the picture with the robot, clear of the buttons. A phone looks from more behind, the course up the
+// middle of its narrow upright picture (the stopwatch clear of the buttons on its right). Tried at three iPad sizes
+// and on phones held both ways.
+const MEASURING = { back: 22, up: 24, right: 10, ahead: 9, left: 4, phone: { back: 30, up: 24, right: 2, ahead: 9, left: -1 } };
+// the same for the jump tape (chapter 7): the ramp stands by the hall's right wall, so the camera looks from the left of
+// the run-up (right < 0) – the ramp from its side, the robot flying off it and landing
+const JUMPING = { back: 17, up: 28, right: -18, ahead: 11, left: 0, phone: { back: 27, up: 25, right: -9, ahead: 8 } };
 // …and for a throwing lesson (chapter 6): from behind and off to the robot's right, looking half a throw ahead – the
 // ball's whole arc and its trail of dots, up to where it comes down, in the picture from the side. On a phone Hannes's
 // message box covers the top of the picture, so the camera backs away and rises (`phone`) to bring the top of the arc under it
 const THROWING = { back: 26, up: 22, right: 12, ahead: 8, left: 0, phone: { back: 31, up: 26, right: 14, ahead: 10 } };
-// with the tilt table out: the camera in front of it, looking along the hinge from this far out (+Z), this high, this
-// far towards the open floor (+X) – the table rising on the left, the robot tipping off it to the right
-const TABLE_VIEW = { out: 20, up: 9, right: 3 };
-// with the drop tower out: the camera out on the hall floor in front of it (+X), this high, this far towards the pad
-// (+Z), looking at a point this high up it – the whole tower and the robot in front of it in the picture
-const TOWER_VIEW = { out: 30, up: 10, side: 12, look: 9 };
-// with the scale out: the camera behind the robot on it and to its right, this high – the dial at its front left in view
-const SCALE_VIEW = { back: 15, up: 10, right: 6 };
+// The props' views: where the camera stands from the point it looks at (x, y, z along the hall's own directions; a
+// phone's own numbers in `phone`) – see lookFrom.
+// With the tilt table out: the camera in front of it (+Z), looking along the hinge (clear of the crate tower) at a
+// point `look` over the robot (it follows the robot as it tips) – the whole table up to its top tilt rising on the left,
+// the robot tipping off it to the right, the gauge in front; a phone backs further away (tried at three iPad sizes and
+// on phones held both ways)
+const TABLE_VIEW = { x: 1, y: 7, z: 22, look: 4, phone: { x: 2, y: 11, z: 28 } };
+// with the drop tower out: the camera out on the hall floor in front of it (+X) and towards the pad (+Z), as low as the
+// camera may look from, at a point `look` up the tower and `aside` along it towards the camera – so the tower stands
+// right of the middle, its top clear of Hannes's message (the tower only just fits an iPad's picture at the furthest
+// the camera may back away: the balls' whole fall and landing in sight). A phone, backing further, has it in the middle
+const TOWER_VIEW = { x: 35, y: 10, z: 10, look: 12.5, aside: 5, phone: { x: 42, y: 12, z: 14, aside: 0 } };
+// with the scale out: the camera behind the robot on it (+Z) and to its right (+X) – the dial at its front right in
+// view; a phone looks from more behind, at a point `aside` to the robot's right (< 0: towards the dial), so the dial
+// stands clear of the narrow picture's edge and its buttons
+const SCALE_VIEW = { x: 7, y: 9, z: 13, aside: 0, phone: { x: 1, y: 11, z: 19, aside: -2 } };
 // with the hill's marks out: the camera looks at a point over the back slope's foot (up at the robot's usual height: the
 // camera never looks from under it) from the right of the hill (+X, as far out as the hall lets it), a little along the hall
 // (z) and high up – the three marks up the slope at the left of the picture, the sand run-out at its right, a roll going
 // from left to right (tried at 1180 × 820 and on a phone)
 const HILL_VIEW = { look: new Vector3(13, 3, -16.5), off: new Vector3(13, 26, 3) };
+
+/**
+ * A camera view's numbers for this screen: on a phone (src/ui/phone.css sets --phone) its own `phone` numbers over the
+ * iPad's, else the iPad's.
+ * @template {object} V
+ * @param {V & { phone?: Partial<V> }} view
+ * @returns {V}
+ */
+const phoneView = view => (cssNumber('--phone') > 0 && view.phone ? { ...view, ...view.phone } : view);
 const PLANET_SAYS = { earth: 'gravityEarth', moon: 'gravityMoon', mars: 'gravityMars' };   // Hannes's fact per world
 // a servo too weak for its load → the stronger one, and Hannes's third step: while its gift is ahead, once it is his
 const STRONGER = { 'servo-disk': { part: 'servo-strong', soon: 'strongServoSoon', now: 'strongServoTry' } };
@@ -511,26 +532,36 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    * over where it will go.
    */
   function measureFromStart(wanted = tools.isOut('jump') ? JUMPING : MEASURING) {
-    const view = cssNumber('--phone') > 0 && wanted.phone ? { ...wanted, ...wanted.phone } : wanted;
+    const view = phoneView(wanted);
     const at = home(), fx = Math.sin(at.yaw), fz = Math.cos(at.yaw);
     if (at !== spawn) reset(at);
     way.set(fx, 0, fz);
     ahead = view.ahead;
     rise = 0;
     aside = view.left;
-    // (from the point it looks at now: the camera glides along with that point to the one ahead of the robot)
-    orbit.place(new Vector3(-fx * view.back - fz * view.right, view.up, -fz * view.back + fx * view.right).add(orbit.controls.target));
+    lookFrom({ x: -fx * view.back - fz * view.right, y: view.up, z: -fz * view.back + fx * view.right });
+  }
+
+  /**
+   * Put the camera at `view` (x, y, z: units from the point it will look at – a phone's own numbers in view.phone). It is
+   * placed from the point it looks at now and glides along with that point to the new one (the robot moved to a prop's
+   * start, or the point ahead of it), so it ends up this far from where it then looks.
+   * @param {{ x: number, y: number, z: number, phone?: object }} view
+   */
+  function lookFrom(view) {
+    const { x, y, z } = phoneView(view);
+    orbit.place(new Vector3(x, y, z).add(orbit.controls.target));
   }
 
   /**
    * The tilt table is out: the robot to its start on the table (the table flat), the camera in front of it looking
-   * along the hinge.
+   * along the hinge, over the robot.
    */
   function toTable() {
     reset(tableStart);
-    ahead = rise = 0;
-    const [hx, hz] = hall.table.hinge;
-    orbit.place(new Vector3(hx + TABLE_VIEW.right, TABLE_VIEW.up, hz + TABLE_VIEW.out));
+    ahead = aside = 0;
+    rise = TABLE_VIEW.look;
+    lookFrom(TABLE_VIEW);
   }
 
   /**
@@ -542,17 +573,17 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     reset(at);
     way.set(Math.sin(at.yaw), 0, Math.cos(at.yaw));
     ahead = Math.hypot(tx - at.pos[0], tz - at.pos[2]);
-    rise = TOWER_VIEW.look;
-    aside = 0;
-    orbit.place(new Vector3(tx + TOWER_VIEW.out, TOWER_VIEW.up, tz + TOWER_VIEW.side));
+    ({ look: rise, aside } = phoneView(TOWER_VIEW));
+    lookFrom(TOWER_VIEW);
   }
 
   /** The scale is out: the robot to its middle, the camera behind it and to its right (the dial in view). */
   function toScale() {
-    const { pos: [x, , z] } = scaleStart;
     reset(scaleStart);
+    way.set(Math.sin(scaleStart.yaw), 0, Math.cos(scaleStart.yaw));
     ahead = rise = 0;
-    orbit.place(new Vector3(x + SCALE_VIEW.right, SCALE_VIEW.up, z + SCALE_VIEW.back));
+    ({ aside } = phoneView(SCALE_VIEW));
+    lookFrom(SCALE_VIEW);
   }
 
   /**
@@ -560,7 +591,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    * it is until he taps a mark).
    */
   function toHill() {
-    ahead = rise = 0;
+    ahead = rise = aside = 0;
     hillView = true;
     orbit.place(HILL_VIEW.off.clone().add(orbit.controls.target));   // (from the point it looks at now: the camera glides along with that point to the hill's)
   }
@@ -597,7 +628,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     standing();
     hillView = tools.isOut('hill');
     if (!kept[key]) {                                                     // put away: back to where the robot starts now
-      if (home() !== was || key === 'hill') { ahead = rise = 0; reset(); }
+      if (home() !== was || key === 'hill') { ahead = rise = aside = 0; reset(); }
       return;
     }
     if (key === 'table') {
@@ -1169,9 +1200,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     lawnLooks.show();
     ui.garden(0);
     reset(startSpot);
-    ahead = rise = 0;                                  // (the camera looks at the robot, not down the stopwatch's course)
-    const [x, , z] = startSpot.pos, yaw = startSpot.yaw;
-    orbit.place(new Vector3(x - Math.sin(yaw) * BEHIND.back, lift + BEHIND.up, z - Math.cos(yaw) * BEHIND.back));
+    ahead = rise = aside = 0;                                 // (the camera looks at the robot, not down the stopwatch's course)
+    const yaw = startSpot.yaw;
+    lookFrom({ x: -Math.sin(yaw) * BEHIND.back, y: BEHIND.up, z: -Math.cos(yaw) * BEHIND.back });
     if (lent) {
       hannes.say('success', 'mowLent', { icon: 'mower' });
       whyNext(state.tick, [{ key: 'mowStart', icon: 'flower' }]);
@@ -1464,9 +1495,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     clippings();
     follow.set(main.position.x, main.position.y + lift, main.position.z);
     if (hillView) follow.copy(HILL_VIEW.look);        // the hill's marks out: the camera looks at the slope's foot, not at the robot
-    else if (ahead) {                                   // looking ahead (and up): until the robot has gone that far along the way from its start
+    else if (ahead || rise || aside) {                  // looking ahead (up, aside): until the robot has gone that far along the way from its start – or only up or aside, all the time (the tilt table, the scale)
       const { pos: [hx, , hz] } = home(), gone = (follow.x - hx) * way.x + (follow.z - hz) * way.z;
-      const k = Math.min(Math.max(ahead - gone, 0), ahead) / ahead;
+      const k = ahead ? Math.min(Math.max(ahead - gone, 0), ahead) / ahead : 1;
       follow.addScaledVector(way, k * ahead);
       follow.y += k * rise;
       follow.x += k * aside * way.z; follow.z -= k * aside * way.x;   // (to the way's left)
@@ -1553,7 +1584,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       tools.ui.kit(kit);
       for (const key of KIT) tools.ui.on(key, tools.isOut(key));
       standing();
-      ahead = rise = 0;
+      ahead = rise = aside = 0;
       hillView = false;
       ui.root.classList.toggle('measuring', !!watch && tools.shown);   // (a lesson's tools count; the squares meter rests)
       if (table) toTable();                                            // on the tilt table, looking along its hinge
