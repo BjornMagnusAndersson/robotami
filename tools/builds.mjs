@@ -316,7 +316,26 @@ export const BUILDS = {
       { n: 2, part: 'scoop', on: [1, 'front'], turn: 0 },
     ], { brain: 'top', power: 'back', wired: [1] }),
   }),
+  /**
+   * The crane fork on the starter's arm (chapter 5's reward): the claw swapped for the Lyftigaffall, turned a quarter as
+   * the claw is, so its hinge lies across the robot and it hangs level. It takes no power: the claw's wire goes.
+   */
+  forkArm: () => forkOn(starterRobot(), 'fork-arm', [5, 'end'], 1),
 };
+
+/**
+ * Robot `robot` (saved data) with a Lyftigaffall on socket `on` ([part n, socket id]) turned `turn`, as robot `id`: one on
+ * the arm's end takes the claw's place (and the claw's wire goes with it); anywhere else it is one part more.
+ */
+export function forkOn(robot, id, on, turn) {
+  const claw = robot.parts.find(p => p.part === 'claw' && p.on[0] === on[0] && p.on[1] === on[1]);
+  const n = claw?.n ?? Math.max(...robot.parts.map(p => p.n)) + 1, fork = { n, part: 'lifter-fork', on, turn };
+  return {
+    ...robot, id,
+    parts: claw ? robot.parts.map(p => (p === claw ? fork : p)) : [...robot.parts, fork],
+    wires: robot.wires.filter(w => w.to !== claw?.n),
+  };
+}
 
 /**
  * The ready 3-wheeler with a brain, two Stórhjól on its sides and two Hjól on its top front corners too (2 + 1 + 1 +

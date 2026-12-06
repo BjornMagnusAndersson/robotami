@@ -29,7 +29,7 @@ import { uniform } from 'three/tsl';
 import { motionLine, motionFan } from '../gfx/holo.js';
 import { partOf } from './select.js';
 import { MAIN } from '../parts/robot.js';
-import { isBend } from '../parts/registry.js';
+import { undriven } from '../parts/registry.js';
 import { branchOf } from './edit.js';
 
 const ROUND = Math.PI * 0.92;            // a wheel's or spinner's arrow: this far each way (nearly all the way round)
@@ -47,7 +47,7 @@ const MARK = { tube: 0.055, head: 0.15, headLength: 0.26, length: 0.7, gap: 0.08
 
 /**
  * How part n of a built robot moves: one joint for each of its own moving pieces (a servo's disk, a claw's fingers, a
- * base's wheels), or – for a part without any (a tentacle's springy segments don't count: nothing drives them) – the
+ * base's wheels), or – for a part without any (a tentacle's springy segments and a fork's free hinge don't count: nothing drives them) – the
  * joint of the piece it rides on (an arm on a servo). For each, in
  * the robot group's own space: key (the body that turns), kind (motor, free, servo, finger, spin), pivot, axis (unit),
  * lo / hi (radians it can turn either way from where it is now), out (unit, from the axis towards the farthest point
@@ -60,7 +60,7 @@ const MARK = { tube: 0.055, head: 0.15, headLength: 0.26, length: 0.7, gap: 0.08
 export function motionOf(built, n) {
   const part = built.parts.find(p => p.n === n);
   if (!part) return [];
-  const keys = Object.entries(part.def.links).filter(([, link]) => !isBend(link)).map(([name]) => `${n}:${name}`), riding = !keys.length;
+  const keys = Object.entries(part.def.links).filter(([, link]) => !undriven(link)).map(([name]) => `${n}:${name}`), riding = !keys.length;
   if (riding && part.group !== MAIN) keys.push(part.group);
   const carried = riding ? branchOf(built.robot, n) : null;
   return keys.slice(0, MAX_JOINTS).map(key => jointOf(built, key, cornersOf(built, key, carried)))

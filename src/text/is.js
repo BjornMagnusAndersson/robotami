@@ -409,6 +409,7 @@ export const T = {
     mower: 'Slær gras – passaðu blómin!',           // CHECK  "mows grass – mind the flowers!"
     ballast: 'Þungt lóð – breytir jafnvægi vélmennisins.', // CHECK  "a heavy weight – changes the robot's balance"
     'armour-wedge': 'Hallandi brynja – hlutir renna upp eftir henni.', // CHECK  "sloping armour – things slide up along it"
+    'lifter-fork': 'Lyftir kössum og staflar þeim.', // CHECK  "lifts crates and stacks them" (chapter 5's reward)
     'mover-wheel-monster': 'Risahjól – klifrar yfir hindranir.', // CHECK  "a giant wheel – climbs over obstacles" (gift part)
     booster: 'Blæs lofti og ýtir vélmenninu áfram.', // CHECK  "blows air and pushes the robot forward" (gift part)
     'light-bar': 'Ljós sem hlaupa eftir borðanum.',     // CHECK  "lights that run along the bar"
@@ -431,6 +432,7 @@ export const T = {
     booster: 'Settu hana aftan á – stúturinn aftur!', // CHECK  "put it on the back – the nozzle backwards!" (it pushes away from where its nozzle points)
     'arm-tentacle': 'Settu hann á servó – þá sveiflast hann!', // CHECK  "put it on a servo – then it swings!" (it has no motor of its own)
     'armour-wedge': 'Settu hana framan á bílinn!',     // CHECK  "put it on the car's front!" (made for the 3-wheeler's front: elsewhere it may hang or prop the nose up)
+    'lifter-fork': 'Á armi? Snúðu honum, þá hangir hann!', // CHECK  "on an arm? turn it, then it hangs!" (on an arm's end it must be turned a quarter, as the claw is)
   },
 
   // the garage (Bílskúr): a hologram shelf with his robots (src/ui/garage.js)
@@ -1467,6 +1469,7 @@ export const T = {
     mower: 'Sláttuvél',                             // CHECK  "mower"
     ballast: 'Lóð',                                 // CHECK  "a weight": heavy ballast
     'armour-wedge': 'Brynja',                       // CHECK  "armour": a wedge plate for the front
+    'lifter-fork': 'Lyftigaffall',                  // CHECK  "lifting fork": a crane fork (chapter 5's reward)
     'mover-wheel-monster': 'Tröllahjól',            // CHECK  "troll wheel": the monster wheel (gift part)
     booster: 'Loftþota',                            // CHECK  "air jet": the booster (gift part)
     'light-bar': 'Ljósaborði',                      // CHECK  "light ribbon": the light bar (gift part)

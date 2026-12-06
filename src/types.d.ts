@@ -95,6 +95,7 @@ type PartSpec = {
   port?: Vec3; portDir?: Vec3; twinPorts?: { pos: Vec3; dir: Vec3 }[]; sparkPoint?: Vec3; smokePoint?: Vec3;
   hitZone?: { pos: Vec3; r: number; link?: string };
   mows?: { link: string; r: number };
+  fork?: { link: string; seat: Vec3; ahead: Vec3 };
   keepClear?: Collider[];
   jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean;
   /** ports = how many brain ports the robot uses (a brain lights that many port lights; 0 for a part on its own). */

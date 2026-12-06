@@ -115,7 +115,8 @@ function turned(bot, key, axis) {
 /**
  * Motion, in headless physics with the part held still (its fixed piece pinned in the air): wheels spin when driven,
  * a free wheel given a spin by hand turns on (a little slower), spinners spin with power, servos reach an angle, claw
- * fingers reach both limits, a springy bend flicked by hand springs back and settles, and nothing goes wild.
+ * fingers reach both limits, a springy bend flicked by hand springs back and settles, a free hang let go swings down
+ * and settles lower than it started, and nothing goes wild.
  */
 export async function motionFindings(def) {
   const links = Object.entries(def.links);
@@ -152,6 +153,14 @@ export async function motionFindings(def) {
       w.setGravity(g);
       const got = turned(bot, key, axis) - turned(bot, link.on ? `1:${link.on}` : null, axis);
       if (Math.abs(got) > 0.1 || spin() > 0.5) out.push(`${def.id} ${name}: flicked, it doesn't spring back and settle (${got.toFixed(2)} rad, ${spin().toFixed(2)} rad/s after 2 s)`);
+      continue;
+    }
+    if (link.joint === 'hang') {
+      // a free hinge: let go as built (with the part upright), what hangs on it swings down by its own weight – to
+      // straight below the hinge or to a limit – and its damper calms it
+      const body = bot.body(key), was = body.worldCom().y;
+      run(3);
+      if (!(body.worldCom().y < was - 0.05) || spin() > 0.2) out.push(`${def.id} ${name}: let go, it doesn't swing down and settle (${(body.worldCom().y - was).toFixed(2)} lower, ${spin().toFixed(2)} rad/s after 3 s)`);
       continue;
     }
     const [lo, hi] = link.limits || [-1, 1];

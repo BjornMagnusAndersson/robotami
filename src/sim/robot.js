@@ -30,9 +30,14 @@
               built, the harder it pushes back – so a tentacle sags
               under its own weight and more under a load, and wobbles
               when the servo it hangs on swings it
+     'hang'   a free hinge nothing drives (a crane fork's): what hangs
+              on it swings down by its own weight until it hangs straight
+              below the hinge, whichever way the arm above it points – so
+              a fork's tines stay level while the arm lifts – and a damper
+              calms its swinging
    Servos, fingers and spinners can be geared too (their link's
    strength: a flipper pushes harder than a servo; a bend's spring is
-   that much stiffer).
+   that much stiffer; a hang's damper that much harder).
    The robot's own pieces never bump into each other (collision
    groups), so a weird build can't shake itself apart; they do hit the
    floor, walls and other robots.
@@ -97,6 +102,10 @@ const SPIN = { speed: 15, grip: 1000, force: 60, coast: 2 };
 // with a heavy tool on its end is hard for the solver: with the world's 4 rounds its springs gave way far past their
 // limits, so the bodies on bends get `rounds` more
 const BEND = { stiff: 1000, damp: 12, force: 800, rounds: 4 };
+// A hang (for a link of strength 1): its damper – the torque against each radian per second it swings, and the most it
+// pushes. Soft, so what hangs on it swings back below the hinge quickly when the arm above moves, and calms down in a
+// few swings
+const HANG = { damp: 30, force: 400 };
 // A heavy body on light wheels: the solver passes the body's weight through each wheel's axle and the tyre's grip one
 // round at a time, so with the world's 4 rounds a robot that weighs a lot for each wheel (its weight ÷ its motor wheels ÷
 // its lightest wheel) never quite settles: its brake holds, yet it creeps on at ≈ 0.1 units/s for ever (B-066; the
@@ -309,6 +318,12 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
         joint.setMotorMaxForce(BEND.force * k);
         joint.configureMotorPosition(0, BEND.stiff * k, BEND.damp * k);
+      } else if (link.joint === 'hang') {
+        const k = link.strength ?? 1;
+        joint.configureMotorModel(RAPIER.MotorModel.ForceBased);   // a torque against its swinging, whatever hangs on it
+        if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
+        joint.setMotorMaxForce(HANG.force * k);
+        joint.configureMotorVelocity(0, HANG.damp * k);
       } else if (link.joint === 'spin') {
         joint.setMotorMaxForce(SPIN.force * (link.strength ?? 1));
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on
