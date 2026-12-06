@@ -55,6 +55,13 @@
                                     picture src/scenes/hill.js): three glowing
                                     marks up the slope and the sand run-out
                                     behind its foot, to the back wall
+     behind the pad, left of the garden  the seesaw (Vegasalt): a wide plank on a
+                                    stand, its low end towards the garden, the
+                                    high end towards the corner (physics: a toy
+                                    on a hinge; picture hall-toys.js; its stand
+                                    src/scenes/playground.js), a rubber mat
+                                    where its high end comes down
+     back left corner               an ice strip: slide and spin
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
@@ -76,6 +83,7 @@ import { createBurst } from '../gfx/burst.js';
 import { createOverload } from '../gfx/overload.js';
 import { createGardenLooks } from './garden.js';
 import { createRangeLooks } from './range.js';
+import { createPlaygroundLooks } from './playground.js';
 import { createGarden } from '../sim/garden.js';
 import { gem, metal, glow, glass } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
@@ -103,7 +111,7 @@ const GEYSIR = { centre: [-22, -6], r: 2.2 };        // the Geysir pad by the le
 const DOMINOES = { centre: [12.5, 19.5], r: 4.5, from: -Math.PI / 2, to: Math.PI, count: 14 };   // a hook: ¾ of a circle
 const CRATES = [                                   // crates: [x, y, z, gem colour], 2 units each way; the first four are a tower
   [-12, 1, 12, 'ruby'], [-12, 3, 12, 'sapphire'], [-12, 5, 12, 'citrine'], [-12, 7, 12, 'emerald'],
-  [-21, 1, 18, 'turquoise'], [2, 1, -20, 'amethyst'],
+  [-23.6, 1, 23.6, 'turquoise'], [2, 1, -20, 'amethyst'],
 ];
 const RAINBOW = ['ruby', 'topaz', 'citrine', 'peridot', 'emerald', 'turquoise', 'aquamarine', 'sapphire', 'amethyst', 'rose-quartz'];
 // how each kind of toy behaves (see addLoose in src/sim/world.js): light, so even a small robot knocks them about
@@ -184,6 +192,22 @@ const AIMING = [-11, 8];
 // and 6 units past the foot (1, 2 and 3 squares), and a long robot still stops before the wall. The back slope is
 // the roll's way: the front one runs into the domino hook; nothing of the throwing corner stands on it
 const ROLL = { marks: [-15, -12, -9], lift: 0.1, slow: 25, end: -24.5 };
+// the seesaw (Vegasalt): a wide plank (the starter is 6 across: room to drive on a little crooked) on a stand behind the pad, left of the garden, along the
+// front wall – its middle [x, z], how long, wide and thick, how high its middle turns on the stand, how far its ends
+// taper to a thin edge (toe: a robot's caster slides up onto the low end instead of bumping into it), how heavy, the
+// seats along each half (one a unit; seat 1 nearest the middle) – and a weight under its low end (towards the garden,
+// +X): with nobody on it that end always comes back down, so he can always drive on from the garden side; past the
+// middle the robot outweighs it and the plank tips. The high end looks at the corner, with room to roll off
+const SEESAW = { at: [-14, 20], length: 8, width: 9, thick: 0.3, high: 0.65, toe: 2, mass: 2, seats: 4, weight: 1.5 };
+// the floor strips, 0.06 high (a wheel rolls straight on): ice in the back left corner (a robot driving in slides and
+// spins), and a rubber mat where the seesaw's high end comes down (a robot rolling off it grips) – x and z from … to, and
+// its grip, what it multiplies a tyre's grip by: ice slippery but still drivable (a robot let go slides about three
+// times as far), rubber grippier than the floor. Clear of the goal's side, the scale's place and the corner's crate
+const STRIPS = [
+  { kind: 'ice', x: [-24.6, -15.4], z: [-24.6, -18.6], grip: 0.15 },
+  { kind: 'rubber', x: [-24.6, -18.6], z: [16.2, 22.2], grip: 1.5 },
+];
+const STRIP_HIGH = 0.06;
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -268,7 +292,51 @@ function rackBalls() {
   });
 }
 
-/** Every fixed physics shape of the hall: floor, hall walls, low walls, the ramp hill, the jump ramp, the goal, the ball rack and the bins. */
+/**
+ * How far the seesaw's plank is tipped when it rests on its low end (radians round the z axis; negative: the +X end
+ * down): the low end's bottom corner (half a length out, half a thickness under its middle) touches the floor.
+ */
+function seesawTilt() {
+  const { length: l, thick: t, high } = SEESAW;
+  return Math.atan2(t, l) - Math.asin(high / Math.hypot(l / 2, t / 2));
+}
+
+/** A point [x, y, z] of the level plank (from its middle), turned by the plank's resting tilt. */
+function tipped([x, y, z]) {
+  const a = seesawTilt();
+  return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
+}
+
+/**
+ * The seesaw's plank as a toy on a hinge (src/sim/world.js addLoose): its shape is a slab whose top is shorter than its
+ * bottom (the ends taper to a thin edge), drawn in the pose it rests in – tipped onto its low end – so putting it back
+ * in its place (yaw 0) puts it back resting; it turns round the z axis through its middle, and the weight hangs under
+ * its low end. `plank` tells the picture its size (src/scenes/hall-toys.js).
+ */
+function seesaw() {
+  const { at: [x, z], length: l, width: w, thick: t, toe, high, mass, weight } = SEESAW;
+  const corners = [[l / 2, -t / 2], [l / 2 - toe, t / 2]];
+  const points = corners.flatMap(([cx, cy]) => [-1, 1].flatMap(sx => [-1, 1].map(sz => tipped([sx * cx, cy, sz * w / 2]))));
+  return {
+    kind: 'seesaw', shape: { type: 'hull', points }, pos: [x, high, z], yaw: 0, paint: 'sapphire', mass, friction: 0.9, damping: 0.4,
+    hinge: { axis: [0, 0, 1], weight, at: tipped([l / 2 - 1, -t / 2, 0]) },
+    plank: { length: l, width: w, thick: t, toe, tilt: seesawTilt(), seats: SEESAW.seats },
+  };
+}
+
+/**
+ * The seesaw's stand, as a fixed shape (its picture: src/scenes/playground.js): a block under the plank's middle, a
+ * little lower than the plank's underside even when it is fully tipped (a robot under the plank bumps it).
+ */
+function seesawStand() {
+  const { at: [x, z], width, thick, high } = SEESAW, h = high - thick / 2 - 0.1;
+  return box([0.7, h, width - 0.8], [x, h / 2, z]);
+}
+
+/** The floor strips as fixed shapes, each with its own grip: a slab STRIP_HIGH over the floor (and as deep under it). */
+const stripShapes = () => STRIPS.map(({ x, z, grip }) => ({ ...box([x[1] - x[0], 2 * STRIP_HIGH, z[1] - z[0]], [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2]), grip }));
+
+/** Every fixed physics shape of the hall: floor, hall walls, low walls, the ramp hill, the jump ramp, the goal, the ball rack and the bins, the seesaw's stand and the floor strips. */
 function staticShapes() {
   const R = ROOM.half, H = HALF + WALL.t / 2, L = 2 * HALF + 2 * WALL.t;
   return [
@@ -278,7 +346,7 @@ function staticShapes() {
     box([L, WALL.h, WALL.t], [0, WALL.h / 2, -H]), box([L, WALL.h, WALL.t], [0, WALL.h / 2, H]),
     box([WALL.t, WALL.h, L], [-H, WALL.h / 2, 0]), box([WALL.t, WALL.h, L], [H, WALL.h / 2, 0]),
     ...rampShapes(RAMP), ...rampShapes(KICKER),
-    ...goalShapes(), ...rackShapes(), ...BINS.flatMap(binShapes),
+    ...goalShapes(), ...rackShapes(), ...BINS.flatMap(binShapes), seesawStand(), ...stripShapes(),
   ];
 }
 
@@ -346,6 +414,7 @@ export const LAYOUT = {
     toy('ball', [BALL[0], TOY.ball.shape.r, BALL[1]]),
     toy('heavyBall', [BOWL[0], TOY.heavyBall.shape.r, BOWL[1]]),   // (new toys go after the ones before, so those keep their places)
     ...rackBalls(),
+    seesaw(),
   ],
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
@@ -403,6 +472,12 @@ export const LAYOUT = {
     rings: RINGS.map(([x, z, r]) => ({ at: [x, z], r })),
     bins: BINS.map(at => ({ at, ...BIN })),
     start: { pos: [AIMING[0], 0, AIMING[1]], yaw: Math.PI },
+  },
+  // the playground: the seesaw (its stand's middle [x, z], its size and how high it turns; where a robot drives on from
+  // the garden side, facing the plank's low end) and the floor strips ({ kind, x, z, grip } each, how high they are)
+  playground: {
+    seesaw: { ...SEESAW, start: { pos: [SEESAW.at[0] + SEESAW.length / 2 + 5, 0, SEESAW.at[1]], yaw: -Math.PI / 2 } },
+    strips: STRIPS, high: STRIP_HIGH,
   },
 };
 
@@ -702,7 +777,7 @@ export async function createHall(renderer) {
     size: [0.7, 0.15], colours: [0xffc247, 0xf4fbff], glow: true,
   });
   const range = createRangeLooks(LAYOUT.throwing);   // the ball rack, the bins and the floor rings
-  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group, prize.sprite, range.group);
+  scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group, prize.sprite, range.group, createPlaygroundLooks(LAYOUT.playground));
 
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;

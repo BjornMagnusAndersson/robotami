@@ -58,6 +58,8 @@ export const T = {
     throwEmpty: 'Sæktu bolta í rekkann!',           // CHECK  "fetch a ball from the rack!" – he threw with an empty cup (the callout points at the rack)
     geysir: 'Gufan úr Geysi skaut vélmenninu upp!', // CHECK  the Geysir pad threw the robot up (said the first time)
     wow: 'Vá! Vélmennið flýgur!',                   // CHECK  big air off a ramp (slow motion)
+    seesaw: 'Vegasalt! Þyngdin veltir því.',        // CHECK  the robot tipped the seesaw over (said the first time in a visit): "seesaw! the weight tips it"
+    ice: 'Hált! Hjólin renna á svellinu.',          // CHECK  the robot slides on the ice strip (said the first time in a visit): "slippery! the wheels slide on the ice"
     held: 'Hann hélt! Alla leið upp!',              // CHECK  "it held! all the way up!" – a robot stood at the top of the tilt table (the meter shows 14 ★)
     gravityEarth: 'Jörðin togar fast. Allt dettur hratt!', // CHECK  the gravity switch: Earth
     gravityMoon: 'Tunglið togar sex sinnum minna!', // CHECK  the gravity switch: the Moon (1/6 of Earth's pull)

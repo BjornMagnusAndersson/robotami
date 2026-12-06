@@ -203,7 +203,7 @@ export function createGrab(w, bot, built, limbs, toys) {
   function aimOf(tool) {
     tool.target = -1; tool.gap = Infinity; tool.ready = false;
     for (let i = 0; i < toys.length; i++) {
-      if (held.has(i) || toys[i].away || toys[i].riding) continue;
+      if (held.has(i) || toys[i].away || toys[i].riding || toys[i].toy.hinge) continue;   // (a toy on a hinge – the seesaw – is never carried off)
       const c = toys[i].body.translation();
       if (Math.abs(c.x - tool.at.x) > GRAB.reach + 2 || Math.abs(c.z - tool.at.z) > GRAB.reach + 2) continue;   // far off: skip the sums
       if (narrowest(toys[i].toy.shape) > tool.widest) continue;                // too wide for its fingers every way
@@ -217,7 +217,7 @@ export function createGrab(w, bot, built, limbs, toys) {
   /** True when a toy that `tool` could hold (in the hall, not held, not too wide for it) is within GRAB.lead of it across the floor. */
   function comingUp(tool) {
     for (let i = 0; i < toys.length; i++) {
-      if (held.has(i) || toys[i].away || toys[i].riding || narrowest(toys[i].toy.shape) > tool.widest) continue;
+      if (held.has(i) || toys[i].away || toys[i].riding || toys[i].toy.hinge || narrowest(toys[i].toy.shape) > tool.widest) continue;
       const c = toys[i].body.translation();
       if (Math.hypot(c.x - tool.at.x, c.z - tool.at.z) < GRAB.lead) return true;
     }

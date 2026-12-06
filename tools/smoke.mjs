@@ -3075,6 +3075,29 @@ try {
     await page.context().close();
   }
 
+  // 28f2. the seesaw (playground): his row – two left turns, forward 5 past the garden, a right turn, forward 5 and 5 –
+  //       runs in the hall from the start pad: the robot drives up the seesaw's low end and tips it over; Hannes says
+  //       what happened (his line for the seesaw). No error codes
+  {
+    page = await newPage(browser, { width: 1180, height: 820, date: QUIET_DAY });
+    const saved = freshState();
+    saved.lab.shelf = sampleShelf(1);
+    saved.lab.programs.starter = [
+      { b: 'turn', dir: 'left', amount: 'quarter' }, { b: 'turn', dir: 'left', amount: 'quarter' }, { b: 'forward', squares: 5 },
+      { b: 'turn', dir: 'right', amount: 'quarter' }, { b: 'forward', squares: 5 }, { b: 'forward', squares: 5 },
+    ];
+    await seed(page, url, { [KEY]: JSON.stringify(saved) });
+    await start(page);
+    await page.click('#test');
+    await settled(page, 'hall');
+    await page.click('#programs');
+    await page.click('#programGo');
+    const tipped = await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.seesaw, { timeout: 20000 }).then(() => true, () => false);
+    ok(tipped, `the seesaw: his row drives the robot up its low end and tips it – Hannes: "${await page.locator('#hannesText').textContent()}"`);
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the seesaw: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
   // 28g. Aftur in the lab (D-131): a tap on Aftur, then on ⬆ and ↻ – they go inside it (the row ends with it); a tap on
   //      its head opens its chooser 2 … 9 with dots, "4" makes it four; a ↺ dragged from the box onto its end goes in
   //      too, and dragged out again past its end it leaves it; ▶ runs it – a block inside lights, the head's dots count

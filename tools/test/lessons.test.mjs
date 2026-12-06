@@ -715,7 +715,7 @@ test('chapter 1, many rolls: start again stands the pins up for the next roll; u
   assert.ok(s.lesson.step.say === 'roll2' && pinsUp() === 10, 'start again: the second roll, every pin standing');
   await play(s, [['drive', 1, 0, 0.5], ['reset']]);
   assert.equal(s.lesson.step.say, 'roll2', 'start again in the middle of a roll goes back to that roll, not the first');
-  await play(s, [...aimed(-0.2, 2, 3), ['reset'], ...aimed(-0.05, 2, 3)]);
+  await play(s, [...aimed(-0.2, 2, 5), ['reset'], ...aimed(-0.05, 2, 3)]);   // (he waits until the pins lie still, then starts again)
   s.hall?.leave();
   assert.deepEqual([s.done?.guess, s.done?.result, s.lesson.guessed], ['differ', 'differ', true], 'three rolls, not all the same');
   const tally = s.lesson.tally, card = pageHtml({ l: 'c1-rolls', d: '', g: 'differ', r: 'differ' }, tally);
