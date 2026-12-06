@@ -98,6 +98,14 @@
    in the claw's mouth catch it, draw it to the middle and hold it
    (with a clunk and a flash of the ring) until they open again; its
    weight still pulls on the arm.
+   Throwing (src/sim/throw.js, a robot with a Kastari): the robot
+   starts with a ball in every cup; the throw button flings it (a
+   whoosh), and an empty cup takes a ball lying still near it – the
+   rack's, or one on the floor – with a pop as it hops in. A thrown
+   ball that comes down in a floor ring, or any ball that drops into a
+   bin, lights it with sparkles and a chime (D-131: no numbers or
+   score); Hannes cheers now and then (once in half a minute for
+   each). A throw with an empty cup: Hannes points at the ball rack.
    What the hall sees for sure that he did (src/sim/feats.js: the
    squares driven, the robot up on the hill, pins down, a goal …) is
    handed to watch(feats) after every step: Hannes's wish of the day
@@ -175,6 +183,7 @@ import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
 import { addToys, createGeysir } from '../sim/toys.js';
 import { createGrab, GRAB } from '../sim/grab.js';
+import { createThrowers, createRange } from '../sim/throw.js';
 import { mowersOf, bladeOf, GARDEN } from '../sim/garden.js';
 import { createFeats } from '../sim/feats.js';
 import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
@@ -209,7 +218,7 @@ const WHIRR_TICKS = 22;                              // the servo sound again af
 const BUMP = { drop: 5, ticks: 24 };                 // a felt bump: losing 5 units/s of speed in one step; at most every 0.4 s
 const HELD_TICKS = 120;                              // an arm button held this long (2 s) with the arm as far as it goes: a note in the play diary
 const TIPPED_TICKS = 90;                             // lying on its side this long (1.5 s): Hannes says how to get up
-const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw', boost: 'noPowerBoost' };   // what Hannes says, per kind of joint
+const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw', boost: 'noPowerBoost', throw: 'noPowerThrow' };   // what Hannes says, per kind of joint
 const DANCE = DANCES[0];                             // the dance the button plays
 const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
 const HEAD = 2.4;                                    // a speech bubble's spot over the robot's main body (units)
@@ -301,12 +310,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // the toys: each is drawn where its physics body is (sleeping toys don't move, so they are noted and drawn only once)
   const toys = addToys(w, hall.toys, hall.goal, RA.report), geysir = createGeysir(hall.geysir);
   const toyPoses = createPoses(toys.list.length), resting = toys.list.map(() => false), placer = new Object3D();
-  let jumps = toys.jumps;                               // toys put back so far (they jump: nothing to draw in between)
+  let jumps = 0;                                        // toys put somewhere at once so far (they jump: nothing to draw in between)
   /** Note the toys' poses after a step (only the awake ones in the hall move). */
   function noteToys() {
     toyPoses.next();
     toys.list.forEach(({ body, away }, i) => { if (!away && !body.isSleeping()) toyPoses.note(i, body); });
-    if (jumps !== toys.jumps) { jumps = toys.jumps; toyPoses.settle(); resting.fill(false); }
+    const now = toys.jumps + range.homed + throwers.filled;  // (tidied, a ball home in the rack or put in a cup)
+    if (jumps !== now) { jumps = now; toyPoses.settle(); resting.fill(false); }
   }
   toys.list.forEach(({ body }, i) => toyPoses.note(i, body));
   toyPoses.settle();
@@ -315,6 +325,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const grab = createGrab(w, bot, built, limbs, toys.list), aim = createAim(grab.tools.length);
   hall.scene.add(aim.group);
   const palms = grab.tools.map(t => built.bodies.find(b => b.key === t.palm).node);   // the drawn body each tool's fingers hang on
+  // throwing: the robot's throwing arms (it starts with a ball in every cup) and the throwing corner's targets
+  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(hall.throwing, toys.list, grab.holds);
+  throwers.fill();
+  const rackAt = new Vector3(hall.throwing.rack.home[0], hall.throwing.rack.home[1], hall.throwing.rack.z[0]);   // where Hannes points for a ball
   const feats = createFeats({ bot, built, toys: toys.list, grab, layout: hall, step: STEP });   // what the hall sees him do (the odometer too)
   const gripAt = new Vector3(), shellPose = new Object3D();
   // the power model: what every part gets from its sources, step by step; the robot's motors read its gains
@@ -371,6 +385,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   ui.limbs(limbs.joints.arm.length, limbs.joints.claw.length);
   ui.boosters(boosters.jets.length);
   ui.horns(gadgets.horns);
+  ui.throwers(throwers.arms.length);
   ui.garden(lawn.stars);
   pick(servo, false);
   const memory = memoryOf(robotData);                  // how many blocks its brain runs
@@ -579,14 +594,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * True when at least one joint of this kind ('wheel', 'arm', 'claw' – or 'boost': the boosters) gets power – or just
+   * True when at least one joint of this kind ('wheel', 'arm', 'claw' – or 'boost': the boosters, 'throw': the throwing arms) gets power – or just
    * joint `only` (a key). The ones without power simply stay still (the robot ignores them: src/sim/robot.js), so an
    * extra wheel without a wire doesn't stop the wired ones; Hannes says why for a joint without a wire (once, until it
    * is fixed). A joint whose source only rests has its own lines (see told).
    */
   function hasPower(kind, only = null) {
     let dead = null, live = false;
-    for (const j of kind === 'boost' ? boosters.jets : limbs.joints[kind]) {
+    for (const j of kind === 'boost' ? boosters.jets : kind === 'throw' ? throwers.arms : limbs.joints[kind]) {
       if (only !== null && j.key !== only) continue;
       if (on(j.n)) live = true; else if (userOf.get(j.n)?.state === 'off') dead = j;
     }
@@ -698,8 +713,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /** One physics step: the program or the buttons → motors, step the world, then the checks (wild, bump, driven squares, tipped over). */
   function step(tick) {
-    const { input } = ui, pressing = input.forward || input.turn || input.arm || input.claw || input.boost || input.tilt || input.drop;
+    const { input } = ui, pressing = input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop;
     let jets = false;                                                     // the boost button counts (a program has no boost block)
+    const tapped = ui.tapped('throw');                                    // the throw button went down since the last step (taken every step)
+    let fling = false;                                                    // …and throws now (not while a program runs: it has no throw block yet)
     state.tick = tick;
     if (pressing || state.dancing) state.used++;
     if (runner.running && !state.dancing && pressing) runner.stop();      // he takes over: his program, or the tidying up after a dance, stops
@@ -719,6 +736,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       if (picker && state.arming && !input.arm) hannes.tip('tip', 'servoTip', { icon: 'armUp', target: pointAt(document.getElementById('servos')) });
       state.arming = !!input.arm;
       jets = !!input.boost;
+      fling = tapped && throwers.arms.length > 0 && hasPower('throw');
       if (!pressing) warned.clear();                                     // a new press may warn again
     }
 
@@ -741,6 +759,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       return;
     }
     grabbed(grab.step());
+    flung(tick, throwers.step(fling));
+    for (const hit of range.step()) struck(tick, hit);
     if (toys.step(tick)) scored();
     prizeIn();
     mow(tick);
@@ -925,6 +945,28 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     }
   }
 
+  /**
+   * What the throwing arms did in this step (src/sim/throw.js events): a throw whooshes – with an empty cup Hannes says
+   * where the balls are (his line runs to the rack); a ball let go is watched for where it comes down; a ball hopping
+   * into a cup pops.
+   */
+  function flung(tick, events) {
+    for (const e of events) {
+      if (e.kind === 'throw') {
+        feel('fling');
+        if (e.ball < 0) explain(tick, 'throwEmpty', null, 'tip', { icon: 'throw', target: out => toScreen(rackAt, out) });
+      } else if (e.kind === 'release') range.thrown(e.ball);
+      else play('pop', 0.5);
+    }
+  }
+
+  /** A ball hit a target (src/sim/throw.js): it lights up with sparkles and a chime; Hannes cheers now and then. */
+  function struck(tick, { kind, i }) {
+    hall.fx.hit(kind, i);
+    play('chime');
+    explain(tick, kind === 'bin' ? 'throwBin' : 'throwRing', null, 'success', { icon: 'star' });
+  }
+
   /** The screen point over flower i (written into out), or null when it is behind the camera. */
   function flowerPoint(i, out) {
     const f = lawn.flowers[i];
@@ -1098,6 +1140,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     halt();
     noteSquares();
     grab.reset();
+    throwers.reset();
     table?.reset();
     tower?.reset();
     bot.reset(at.pos, at.yaw);
@@ -1106,7 +1149,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     geysir.reset();
     power.reset();
     relight();
-    if (lesson) { toys.tidy(staged); lesson.again(); }  // in a lesson its toys are set out again too, and it goes back to this visit's first step
+    if (lesson) { toys.tidy(staged); range.reset(); lesson.again(); }  // in a lesson its toys are set out again too, and it goes back to this visit's first step
+    throwers.fill();                                   // a ball in every cup again
     tools.reset();
     feats.reset();
     Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
@@ -1117,13 +1161,19 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   function stage() {
     setOut = lesson?.toys ?? [];
     staged = lesson ? stageToys(setOut, built, lessonStart ?? spawn, hall.toys, standingHeight) : [];
+    throwers.letGo();
     toys.tidy(staged);
+    range.reset();
+    throwers.fill();
   }
 
   /** "Raða aftur": every toy back in its place – a lesson's toys in the lesson's places (the robot stays where it is). */
   function tidyToys() {
     grab.letGo();
+    throwers.letGo();
     toys.tidy(staged);
+    range.reset();
+    throwers.fill();
     play('success');
   }
 
@@ -1309,7 +1359,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      */
     get still() { return !state.dancing && !state.program && state.pace === 1 && bot.main.isSleeping() && toys.still && (!tower || tower.phase === 'ready'); },
     /** True while he drives (a button held), the robot dances or runs his program: Hannes keeps his unasked tips back. */
-    get busy() { const { input } = ui; return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.tilt || input.drop); },
+    get busy() { const { input } = ui; return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
     /**

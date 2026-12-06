@@ -258,8 +258,9 @@
   #programGo .icon { width: 42px; height: 42px; }
   #nowBlock, #drive [data-hold=boost], #drive [data-hold=horn] { width: 72px; height: 72px; }
   #drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 100px); }
-  #drive :is([data-hold=tilt], [data-hold=drop]) { width: 96px; height: 96px; bottom: calc(100% + 8px); }
-  #drive :is([data-hold=tilt], [data-hold=drop]) .icon { width: 60px; height: 60px; }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=throw]) { width: 96px; height: 96px; bottom: calc(100% + 8px); }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=throw]) .icon { width: 60px; height: 60px; }
+  #drive :is([data-hold=tilt], [data-hold=drop]):not([hidden]) ~ [data-hold=throw] { right: 104px; }
   #nowBlock { padding: 14px; }
   #tidy, #reset, #garden { width: 72px; height: 72px; }
   #tidy .icon, #reset .icon, #back .icon, #garden .icon:not(.gd-round .icon) { width: 44px; height: 44px; }
@@ -440,6 +441,8 @@
   #programPanel { left: calc(var(--edge) + 3 * var(--key) + 24px); right: calc(var(--edge) + 2 * var(--key) + 22px); }   /* his program row between the arrows and the arm buttons' column */
   #drive .acts #programs { grid-column: 1; flex-direction: column; gap: 0; padding: 2px 0; font-size: 16px; }
   #drive:has(#programs:not([hidden])) #dance { grid-column: 2; flex-direction: column; gap: 0; padding: 2px 0; font-size: 16px; }
+  /* the throw button: left of the arm buttons, at their foot (over them it would reach the magnifier and the gear) */
+  #drive [data-hold=throw], #drive :is([data-hold=tilt], [data-hold=drop]):not([hidden]) ~ [data-hold=throw] { right: calc(100% + 8px); bottom: 0; }
 }
 
 /* The course on a phone (ui/course.css): the map button and the lesson bar are 72 px round icons – upright in a

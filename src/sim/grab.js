@@ -147,7 +147,7 @@ export function forksOf(built, limbs) {
  * @param {any} bot
  * @param {Built} built
  * @param {any} limbs
- * @param {{ toy: any, body: any, away?: boolean }[]} toys   (away: a prize not in the hall now – never grabbed)
+ * @param {{ toy: any, body: any, away?: boolean, riding?: boolean }[]} toys   (away: a prize not in the hall now; riding: a ball in a throwing arm's cup – never grabbed)
  */
 export function createGrab(w, bot, built, limbs, toys) {
   const { RAPIER, world } = w;
@@ -203,7 +203,7 @@ export function createGrab(w, bot, built, limbs, toys) {
   function aimOf(tool) {
     tool.target = -1; tool.gap = Infinity; tool.ready = false;
     for (let i = 0; i < toys.length; i++) {
-      if (held.has(i) || toys[i].away) continue;
+      if (held.has(i) || toys[i].away || toys[i].riding) continue;
       const c = toys[i].body.translation();
       if (Math.abs(c.x - tool.at.x) > GRAB.reach + 2 || Math.abs(c.z - tool.at.z) > GRAB.reach + 2) continue;   // far off: skip the sums
       if (narrowest(toys[i].toy.shape) > tool.widest) continue;                // too wide for its fingers every way
@@ -217,7 +217,7 @@ export function createGrab(w, bot, built, limbs, toys) {
   /** True when a toy that `tool` could hold (in the hall, not held, not too wide for it) is within GRAB.lead of it across the floor. */
   function comingUp(tool) {
     for (let i = 0; i < toys.length; i++) {
-      if (held.has(i) || toys[i].away || narrowest(toys[i].toy.shape) > tool.widest) continue;
+      if (held.has(i) || toys[i].away || toys[i].riding || narrowest(toys[i].toy.shape) > tool.widest) continue;
       const c = toys[i].body.translation();
       if (Math.hypot(c.x - tool.at.x, c.z - tool.at.z) < GRAB.lead) return true;
     }
@@ -472,6 +472,9 @@ export function createGrab(w, bot, built, limbs, toys) {
       fresh = false;
       return events;
     },
+
+    /** True while a tool holds toy i (or has caught it). @param {number} i */
+    holds: i => held.has(i),
 
     /** Every tool lets go (the toys are about to be put back, or the robot is). */
     letGo() { for (const tool of tools) release(tool); for (const fork of forks) drop(fork); },

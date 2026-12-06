@@ -1882,6 +1882,29 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `honking causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
+  // 23e. the throw button (the Kastari, chapter 6's part – here on a robot from the save, as a share code brings it):
+  //      the robot starts with a ball in its cup; on the iPad and on phones the gold throw button shows and fits; a
+  //      quick tap throws, and the first throw from the start pad lands in the ring ahead – it lights, and Hannes cheers
+  for (const [width, height] of [[1180, 820], [390, 844], [844, 390]]) {
+    const size = `${width}×${height}`;
+    page = await newPage(browser, { width, height, touch: width < 1000, date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...BUILDS.throwerCar(), id: 'r000', name: 'Prufa' }] }) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#test');
+    await settled(page, 'hall');
+    ok(await page.locator('#drive [data-hold=throw]').isVisible(), `${size}: a robot with a Kastari has a throw button`);
+    if (width < 1000) {
+      const p = await layoutProblems(page);
+      ok(p.length === 0, `${size} the hall with the throw button: buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    }
+    await holdDrive(page, 'throw', 60);
+    const cheered = await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.throwRing, { timeout: 8000 }).then(() => true, () => false);
+    ok(cheered, `${size}: a quick tap throws, and the ball lands in the ring ahead of the pad: Hannes cheers (${await page.locator('#hannesText').textContent()})`);
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: throwing causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
   // 24. WebGPU failing while the game starts (as on an iPad 9: a GPU buffer came back smaller than asked for, so three.js
   //     threw and the start never finished): the game logs RA-G05 and tries WebGPU again one quality tier lower (for
   //     good); if that fails too, it starts on WebGL 2 and stays on it; ?webgpu forgets that and tries WebGPU again.

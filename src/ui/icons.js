@@ -63,6 +63,7 @@ export const ICONS = {
   flower: `${Array.from({ length: 6 }, (_, i) => `<circle class="f" transform="rotate(${i * 60} 24 17)" cx="24" cy="7.5" r="5"/>`).join('')}<circle cx="24" cy="17" r="5"/><path class="thick" d="M24 26v18"/><path class="f" d="M24 38c-2-6-8-8-13-7 1 5 7 8 13 7Z"/>`,
   mower: '<path class="thick" d="M3 17h10l8 7"/><path class="f" d="M8 35a16 11 0 0 1 32 0Z"/><circle class="f" cx="24" cy="21" r="3.2"/><path class="thick" d="M6 38h36"/><path d="M11 46l2-5M19 46l2-5M27 46l2-5M35 46l2-5"/>',
   horn: '<circle cx="10" cy="26" r="6"/><path d="M16 23l15-9v24l-15-9Z"/><path class="thick" d="M37 19l6-4M38 26h7M37 33l6 4"/>',
+  throw: '<path d="M5 41h24v-5H5Z"/><path d="M13 36l4-6 4 6"/><path class="thick" d="M17 30L31 14"/><circle cx="35" cy="10" r="5"/><path d="M41 18c3 5 3 11 1 17M35 24c1 3 1 7 0 10"/>',
   jet: '<path d="M4 15h13l9 6v6l-9 6H4Z"/><path d="M10 15v18"/><path class="thick" d="M32 24h12M31 14.5l9-4.5M31 33.5l9 4.5"/>',
   sun: `<circle class="f" cx="24" cy="24" r="8.5"/>${around('<path class="thick" d="M24 3.5v6"/>', 8)}`,
   steam: '<path d="M7 43h34"/><path class="thick" d="M15 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M24 36c-4-4.5 4-8 0-12.5s4-8 0-12.5M33 36c-4-4.5 4-8 0-12.5s4-8 0-12.5"/>',

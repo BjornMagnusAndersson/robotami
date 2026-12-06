@@ -212,6 +212,13 @@ test('the three strong power packs wait for the power chapter: kept out of the t
   assert.equal(keptBack(['gift-plasma'], new Set(), 'booster'), false);
 });
 
+test('the Kastari waits for chapter 6 (Kastvélin): out of the tray with every gift opened and the power chapter begun, in it once Kastvélin has begun', () => {
+  assert.equal(WAITS.thrower, 'kastvelin');
+  const all = GIFTS.map(g => g.id);
+  assert.equal(keptBack(all, new Set(['orka', ...CHAPTERS.map(c => c.id).filter(id => id !== 'kastvelin')]), 'thrower'), true, 'kept back');
+  assert.equal(keptBack([], new Set(['kastvelin']), 'thrower'), false, 'his once the chapter has begun');
+});
+
 test('the Lyftigaffall waits for chapter 5 (Kraninn): out of the tray with every gift opened and every other chapter begun, in it once Kraninn has begun', () => {
   assert.equal(WAITS['lifter-fork'], 'kraninn');
   const all = GIFTS.map(g => g.id), others = new Set(CHAPTERS.map(c => c.id).filter(id => id !== 'kraninn'));

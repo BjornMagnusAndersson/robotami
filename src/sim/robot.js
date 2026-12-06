@@ -35,6 +35,10 @@
               below the hinge, whichever way the arm above it points – so
               a fork's tines stay level while the arm lifts – and a damper
               calms its swinging
+     'fling'  a throwing arm (the Kastari): held like a servo until
+              fling() lets its spring go – the arm swings round with a
+              steady push (src/sim/throw.js lets the ball go and winds
+              it back)
    Servos, fingers and spinners can be geared too (their link's
    strength: a flipper pushes harder than a servo; a bend's spring is
    that much stiffer; a hang's damper that much harder).
@@ -106,6 +110,9 @@ const BEND = { stiff: 1000, damp: 12, force: 800, rounds: 4 };
 // pushes. Soft, so what hangs on it swings back below the hinge quickly when the arm above moves, and calms down in a
 // few swings
 const HANG = { damp: 30, force: 400 };
+// A throwing arm (a 'fling' joint): held at rest like a servo (hold); let go, its spring swings it round at most `spin`
+// radians per second, pushing as hard as fling() is told
+const FLING = { hold: { stiff: 10000, damp: 200, force: 1000 }, spin: 60 };
 // A heavy body on light wheels: the solver passes the body's weight through each wheel's axle and the tyre's grip one
 // round at a time, so with the world's 4 rounds a robot that weighs a lot for each wheel (its weight ÷ its motor wheels ÷
 // its lightest wheel) never quite settles: its brake holds, yet it creeps on at ≈ 0.1 units/s for ever (B-066; the
@@ -329,7 +336,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
-        const hold = HOLD[link.joint];
+        const hold = link.joint === 'fling' ? FLING.hold : HOLD[link.joint];
         joint.setMotorMaxForce(hold.force * (link.strength ?? 1));
         joint.configureMotorPosition(0, hold.stiff, hold.damp);
         servos.set(b.key, { joint, hold, n: b.joint.n, target: 0, moved: false, limits: link.limits ?? [-Infinity, Infinity] });
@@ -419,6 +426,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
     return spin.dot(axis.copy(wh.axis).applyQuaternion(facing.set(r.x, r.y, r.z, r.w))) * wh.r * wh.sign;
   }
   return {
+    /** The collision groups of the robot's pieces: a thing given them rides along with it (it no longer bumps into the robot). */
+    groups,
+
     /** The main body (the root part's group). It changes when the robot is reset. */
     get main() { return list[0].body; },
 
@@ -460,6 +470,27 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, team = 0 } = {}) 
       servo.target = to;
       servo.moved = true;
       servo.joint.configureMotorPosition(to, servo.hold.stiff, servo.hold.damp);
+      list[0].body.wakeUp();
+    },
+
+    /**
+     * A throwing arm's spring (the 'fling' joint of body `key`): push > 0 lets it go – the arm swings round towards its
+     * far limit with that steady push (the caller scales it by the power the part gets); push 0 takes hold of it again,
+     * at the angle it was last told (aim).
+     * @param {string} key
+     * @param {number} push
+     */
+    fling(key, push) {
+      const servo = servos.get(key);
+      if (!servo) return;
+      if (push > 0) {
+        servo.joint.setMotorMaxForce(push);
+        servo.joint.configureMotorVelocity(FLING.spin, servo.hold.stiff);
+      } else {
+        servo.joint.setMotorMaxForce(servo.hold.force);
+        servo.joint.configureMotorPosition(servo.target, servo.hold.stiff, servo.hold.damp);
+      }
+      servo.moved = true;
       list[0].body.wakeUp();
     },
 

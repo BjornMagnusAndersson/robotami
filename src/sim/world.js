@@ -84,11 +84,12 @@ export async function createWorld() {
      * Its middle at pos [x, y, z], turned by yaw (radians, round the up axis). mass (shared by the shapes); friction
      * (grip); slick = its own low grip wins against anything it touches (a polished ball slides off a pin instead of
      * pressing it into the floor); bounce (0 = none, 1 = all); damping = how quickly its rolling and spinning die down
-     * (so a rolling ball or pin comes to rest and can sleep). Returns its body.
+     * (so a rolling ball or pin comes to rest and can sleep); fast = it may fly fast (a thrown ball): the physics looks
+     * between its steps too, so it never passes through a thin thing. Returns its body.
      */
-    addLoose({ shape, pos, yaw = 0, mass, friction = 0.6, slick = false, bounce = 0, damping = 0 }) {
+    addLoose({ shape, pos, yaw = 0, mass, friction = 0.6, slick = false, bounce = 0, damping = 0, fast = false }) {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...pos).setRotation(quaternion([0, yaw, 0]))
-        .setAngularDamping(damping).setLinearDamping(damping * 0.3).setAdditionalSolverIterations(TOY_ROUNDS));
+        .setAngularDamping(damping).setLinearDamping(damping * 0.3).setAdditionalSolverIterations(TOY_ROUNDS).setCcdEnabled(fast));
       const shapes = [shape].flat(), rule = RAPIER.CoefficientCombineRule;
       for (const { type, size, r, h, round = 0, at = [0, 0, 0], grip = friction } of shapes) {
         const desc = type === 'box' ? RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2)

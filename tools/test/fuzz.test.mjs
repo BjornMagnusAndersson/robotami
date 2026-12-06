@@ -54,9 +54,9 @@ const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner', 'mower', 'lifter-fork'];
 const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
 const BRAINS = ['brain', 'brain-super'];      // Ofurheili sits wherever Heili does, a size bigger
-const SIDE = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', 'claw', ...TOOLS, 'ballast', 'armour-wedge', 'light-bar', 'horn'];
-const CORNER3 = [...BODIES, ...BRAINS, ...BIG, 'mower', 'armour-wedge'], BACK3 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', ...TOOLS, 'armour-wedge', 'light-bar', 'horn'];
-const CORNER4 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'armour-wedge', 'light-bar', 'horn'];
+const SIDE = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', 'claw', ...TOOLS, 'ballast', 'armour-wedge', 'thrower', 'light-bar', 'horn'];
+const CORNER3 = [...BODIES, ...BRAINS, ...BIG, 'mower', 'armour-wedge'], BACK3 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', ...TOOLS, 'armour-wedge', 'thrower', 'light-bar', 'horn'];
+const CORNER4 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'armour-wedge', 'thrower', 'light-bar', 'horn'];
 const SPACED = {
   'chassis-car3.top': [...BODIES, 'lifter-fork'],
   'chassis-car3.left': SIDE,
@@ -65,13 +65,13 @@ const SPACED = {
   'chassis-car3.top-front-right': CORNER3,
   'chassis-car3.top-back-left': BACK3,
   'chassis-car3.top-back-right': BACK3,
-  'chassis-car4.top': [...BODIES, 'flipper', 'lifter-fork'],
+  'chassis-car4.top': [...BODIES, 'flipper', 'lifter-fork', 'thrower'],
   'chassis-car4.back': ['chassis-car4', 'chassis-plate', 'chassis-box'],
   'chassis-car4.top-front-left': CORNER4,
   'chassis-car4.top-front-right': CORNER4,
   'chassis-car4.top-back-left': CORNER4,
   'chassis-car4.top-back-right': CORNER4,
-  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', ...BRAINS, 'power-pack', 'power-solar', ...BIG, 'mower', 'armour-wedge'],
+  'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-box', ...BRAINS, 'power-pack', 'power-solar', ...BIG, 'mower', 'armour-wedge', 'thrower'],
 };
 
 test(`${COUNT} random weird robots (seed ${SEED}) build, drive and reset sanely`, async () => {
@@ -127,8 +127,8 @@ test('a robot saved before loads the same: its saved data never changes, only a 
     return at;
   };
   // the starter and every example build from before spacers (the player's own robots among them): nothing sank in, so
-  // nothing moved at all (the monster car is newer: its wheels sit on spacers on the car's sides)
-  for (const [name, make] of [['starter', starterRobot], ...Object.entries(BUILDS).filter(([key]) => key !== 'monsterCar')]) {
+  // nothing moved at all (the monster car and the twin Kastarar are newer: they sit on spacers on the car's sides)
+  for (const [name, make] of [['starter', starterRobot], ...Object.entries(BUILDS).filter(([key]) => !['monsterCar', 'twinThrower'].includes(key))]) {
     const data = make(), saved = JSON.stringify(data), built = buildRobot(data, () => {}), before = plain(data);
     assert.equal(JSON.stringify(data), saved, `${name}: building leaves its saved data alone`);
     assert.ok(built.parts.every(p => p.spacer === null && p.matrix.equals(before.get(p.n))), `${name}: every part where it always was`);

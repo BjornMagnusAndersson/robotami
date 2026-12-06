@@ -30,7 +30,7 @@ test("the tray goes by job: the bases with the weight and the armour, wheels alo
   assert.deepEqual(ids('chassis'), ['chassis-car3', 'chassis-car4', 'chassis-plate', 'chassis-box', 'ballast', 'armour-wedge'], 'the Lóð and the armour go on the body: with the bases');
   assert.deepEqual(ids('mover'), ['mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-wheel-free', 'mover-caster', 'mover-feet', 'booster']);
   assert.deepEqual(ids('arm'), ['servo-disk', 'servo-strong', 'turntable', 'arm-short', 'arm-long', 'arm-tentacle'], 'a tentacle goes with the arms: its springy segments don\'t turn by themselves');
-  assert.deepEqual(ids('tool').sort(), ['claw', 'flipper', 'gripper', 'lifter-fork', 'mower', 'scoop', 'spinner']);
+  assert.deepEqual(ids('tool').sort(), ['claw', 'flipper', 'gripper', 'lifter-fork', 'mower', 'scoop', 'spinner', 'thrower']);
   assert.deepEqual(ids('look'), ['light-bar', 'bubbles', 'light', 'horn', 'antenna', 'flag', 'eye-screen', 'shoulder-spikes', 'plate-riveted'], 'the parts for show have their own tab');
   assert.equal(PARTS.get('servo-disk').family, 'mover', 'only the tray changes: the family stays');
 });
@@ -97,13 +97,17 @@ test('nearest ring: within reach, the closest wins, rings turned away never, edg
   assert.equal(nearest([], 0, 0), -1);
 });
 
-test('paint of a new part: the colours of the part it goes on; a power source keeps its own and passes none on', () => {
+test('paint of a new part: the colours of the part it goes on; a power source and the Lóð keep their own and pass none on', () => {
   const robot = starterRobot();
   const onBrain = paintFor(robot, 2, PARTS.get('servo-disk'));
   assert.deepEqual(onBrain, { main: 'emerald', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' } });
   assert.notEqual(onBrain.stripe, robot.parts[1].paint.stripe, 'its own stripe object, not shared with the parent');
   assert.deepEqual(paintFor(robot, 1, PARTS.get('power-aa')), PARTS.get('power-aa').paint, 'a battery stays blue');
   assert.deepEqual(paintFor(robot, 3, PARTS.get('arm-short')).main, 'emerald', 'on the battery box: the colours under the box');
+  assert.deepEqual(paintFor(robot, 1, PARTS.get('ballast')), PARTS.get('ballast').paint, 'a Lóð stays an onyx and brass weight');
+  const weighed = addPart(robot, { part: 'ballast', on: [1, 'left'], paint: PARTS.get('ballast').paint });
+  assert.equal(paintFor(weighed.robot, weighed.n, PARTS.get('ballast')).main, 'onyx', 'a Lóð on a Lóð: still a weight');
+  assert.equal(paintFor(weighed.robot, weighed.n, PARTS.get('light')).main, 'emerald', 'on a Lóð: the colours under it');
   const glowing = { ...robot, parts: robot.parts.map(p => (p.n === 2 ? { ...p, paint: { ...p.paint, main: 'gold', glow: 'pink' } } : p)) };
   assert.deepEqual(paintFor(glowing, 2, PARTS.get('claw')), { main: 'gold', metal: 'steel', stripe: { pattern: 'racing', color: 'amber' }, glow: 'pink' });
   const plain = { ...robot, parts: robot.parts.map(p => (p.n === 5 ? { n: 5, part: 'arm-short', on: [4, 'horn'] } : p)) };

@@ -2,7 +2,8 @@
    The test hall's toys, as pictures (their places and physics are in
    LAYOUT in hall.js and src/sim/toys.js):
    - loose toys – bowling pins, dominoes, crates, the big ball, the heavy
-     bowling ball (a prize: drawn at no size until it is in the hall) – are
+     bowling ball (a prize: drawn at no size until it is in the hall), the
+     throwing balls (candy colours with a white seam that shows them spin) – are
      drawn as instanced meshes: one draw call per kind of piece however
      many toys there are. Colours come per toy (instance colours over
      a pearl gem coat), so a rainbow of dominoes is still one draw.
@@ -14,7 +15,7 @@
    --------------------------------------------------------------- */
 import { Group, InstancedMesh, Color, Mesh, PlaneGeometry, CircleGeometry, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, DoubleSide, Vector3 } from 'three/webgpu';
 import { positionGeometry, positionWorld, normalWorld, uniform, float, vec2, vec3, abs, mix, smoothstep, fract, fwidth, color, time, sin, atan, length, max, dot, normalize } from 'three/tsl';
-import { roundBox, lathe, ball, at, merged } from '../gfx/shapes.js';
+import { roundBox, lathe, ball, ring, at, merged } from '../gfx/shapes.js';
 import { gem, metal, GEMS, METALS } from '../gfx/paint.js';
 import { createBurst } from '../gfx/burst.js';
 
@@ -86,6 +87,7 @@ const PIECES = {
   crate: () => [[roundBox(2, 2, 2, gem('pearl'), 0.3, 3).geometry, gem('pearl'), true], [roundBox(2.08, 0.5, 2.08, metal('gunmetal'), 0.12, 2).geometry, metal('gunmetal')]],
   ball: () => [[ball(1.4, null, 40).geometry, beachBall()]],
   heavyBall: () => [[ball(1.1, null, 48).geometry, bowlingBall()]],
+  throwBall: () => [[ball(0.4, null, 24).geometry, gem('pearl'), true], [ring(0.39, 0.045, null, 32).geometry, gem('pearl')]],
 };
 
 /**
@@ -143,7 +145,7 @@ export function createToyLooks(toys) {
 }
 
 /** A glowing strip whose light jumps up by `flash` (a 0–1 uniform) – for the goal's lights. */
-function flashGlow(hex, strength, flash) {
+export function flashGlow(hex, strength, flash) {
   const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.4 });
   m.emissiveNode = color(hex).mul(flash.mul(strength * 4).add(strength));
   return m;
