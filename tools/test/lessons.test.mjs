@@ -48,6 +48,7 @@ import { addRobot } from '../../src/sim/robot.js';
 import { PALETTE, MAX_PROGRAMS, cleanProgram, plan, outline, rectangleOf } from '../../src/logic/program.js';
 import { choicePicture, resultPicture, tallyPicture } from '../../src/ui/guesses.js';
 import { pageHtml } from '../../src/ui/notebook.js';
+import { nameOf, named, LAYOUT as LAB } from '../../src/scenes/lab.js';
 
 const L = id => LESSONS.get(id);
 const words = line => line.split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
@@ -1927,7 +1928,7 @@ test('chapter 9, the numbers behind the lessons (open floor, full ahead): too st
 test('chapter 10, Vélmennið vinnur, comes after Orka on the course map: its stations go on, every lesson in the lab, its Lokaverk last, then its card – the arm and claw blocks wait for it', () => {
   const work = CHAPTERS.find(c => c.id === 'vinnur'), power = CHAPTERS.find(c => c.id === 'orka');
   assert.equal(CHAPTERS.indexOf(work), CHAPTERS.indexOf(power) + 1, 'the last station of the course');
-  assert.deepEqual(work.lessons.map(l => l.id), ['c10-stack', 'c10-mars', 'c10-dance', 'c10-final'], 'the big job is the Lokaverk');
+  assert.deepEqual(work.lessons.map(l => l.id), ['c10-stack', 'c10-courier', 'c10-mars', 'c10-dance', 'c10-final'], 'the courier after the stacker; the big job is the Lokaverk');
   assert.equal(station('c10-stack'), String(power.first + power.lessons.length));
   assert.equal(rewardAfter('c10-final'), work, 'its card follows its Lokaverk');
   assert.ok(T.lessons.chapters.vinnur.title === 'Verkfræðingur' && typeof T.lessons.chapters.vinnur.card === 'string');
@@ -1993,6 +1994,67 @@ test('chapter 10, Sjálfvirki staflarinn: Hannes\'s program leaves the crate up 
   await play(two, [['bin', 3], ['tap', 'forward'], ['number', 3, 2], ['tap', 'arm'], ['run']]);
   assert.ok(two.done, 'on two squares, then down: stacked');
   two.lab.leave();
+});
+
+test('chapter 10, the squares\' names: the column\'s letter, then the row\'s number – E2 is the start square; reached: on its square, a square off is near, further is not', () => {
+  assert.equal(nameOf({ c: 0, r: LAB.grid - 1 }), 'E2', 'the start square');
+  assert.deepEqual([nameOf({ c: -4, r: 4 }), nameOf({ c: 4, r: -4 }), nameOf({ c: 5, r: 0 })], ['A1', 'I9', ''], 'A1 by his left hand, I9 far right, off the grid: none');
+  assert.deepEqual(named('C4'), { c: -2, r: 1 });
+  for (const n of ['J1', 'A0', 'A10', 'n3', 'f6', 'red']) assert.equal(named(n), null, `${n} names no square`);
+  for (let c = -4; c <= 4; c++) for (let r = -4; r <= 4; r++) assert.deepEqual(named(nameOf({ c, r })), { c, r });
+  const look = { running: false, ended: false, square: { c: 0, r: 3 }, plan: { c: 0, r: 3 }, ran: [] };
+  /** A run of a check that ends on `square` (its blocks leading to `plan`, there unless told). */
+  const run = (spec, square, plan = square) => {
+    const check = makeCheck(spec);
+    check.see({ ...look, running: true });
+    check.see({ ...look, square, plan, ended: true });
+    return check;
+  };
+  const on = run({ check: 'reached', at: [-2, 1] }, { c: -2, r: 1 });
+  assert.ok(on.done && !on.short && on.result === 'C4', 'on C4: delivered');
+  const off = run({ check: 'reached', at: [-2, 1] }, { c: -1, r: 0 });
+  assert.ok(off.short && off.near && off.result === 'D5', 'a square off, corner to corner: near ("Næstum!")');
+  const far = run({ check: 'reached', at: [-2, 1] }, { c: 0, r: 1 });
+  assert.ok(far.short && !far.near, 'two squares off: not near');
+  assert.ok(run({ check: 'reached', at: [-2, 1] }, { c: -2, r: 1 }, { c: -2, r: -1 }).short, 'stopped there by the rim, its blocks leading on: not delivered');
+  assert.ok(!run({ check: 'reached' }, { c: 3, r: -3 }).short, 'nothing asked: any end will do');
+});
+
+test('chapter 10, Sendillinn: he guesses red, Hannes\'s program reaches blue; Áfram 3 stops a square short of red ("Næstum!"), Áfram 4 delivers; a right turn misses green, left delivers – three parcels', async () => {
+  const s = setUp(L('c10-courier'), { guess: 'red' });
+  const [red, green, blue] = s.record.stage.lab.spots.map(([c, r]) => nameOf({ c, r }));
+  assert.ok(s.record.stage.lab.coloured && !s.record.levels[2].stage.lab.coloured, 'band 1 in colours, band 2 by name');
+  await play(s, [['run']]);
+  assert.equal(nameOf(s.lab.look.square), blue, 'Hannes\'s program stops on the blue square');
+  assert.ok(s.lesson.step.say === 'one' && s.said.includes('lessons.c10-courier.steps.first') && s.lab.row.length === 0, 'the first parcel – then his own row, empty');
+  await play(s, [['tap', 'forward'], ['number', 0, 3], ['run']]);
+  assert.ok(s.lesson.step.say === 'one' && s.said.includes('lessons.steps.nearly') && !s.said.includes('lessons.steps.missed'), 'Áfram 3: a square short – "Næstum!", try again');
+  await play(s, [['number', 0, 4], ['run']]);
+  assert.equal(nameOf(s.lab.look.square), red, 'Áfram 4: on the red square');
+  assert.ok(s.lesson.step.say === 'two' && s.said.includes('lessons.c10-courier.steps.got') && s.lab.row.length === 0, 'the second parcel – the green one next, from an empty row');
+  await play(s, [['tap', 'forward'], ['number', 0, 2], ['tap', 'right'], ['tap', 'forward'], ['number', 2, 3], ['run']]);
+  assert.ok(!s.done && s.said.at(-2) === 'lessons.steps.missed', 'right instead of left: far off – "Ekki alveg!"');
+  await play(s, [['bin', 1], ['put', 'left', 1], ['run']]);
+  assert.equal(nameOf(s.lab.look.square), green, 'left: on the green square');
+  assert.ok(s.done && s.said.at(-1) === 'lessons.c10-courier.done', 'three parcels delivered');
+  assert.ok(s.done.guess === 'red' && s.done.result === 'blue' && !s.lesson.guessed, 'the notebook: he guessed red, it went to blue');
+  assert.ok(choicePicture(s.record.predict, 'red').includes('class="red f"') && resultPicture(s.record.predict, 'blue').includes('class="blue f"'), 'each card shows its colour');
+  s.lab.leave();
+});
+
+test('chapter 10, Sendillinn band 2: the squares by name – Hannes\'s program reaches C4 (he guessed it); G3 one square off is "Næstum!", then G3 and D7 delivered', async () => {
+  const s = setUp(L('c10-courier'), { band: 2, guess: 'C4' });
+  assert.deepEqual(s.lesson.record.stage.lab.spots.map(([c, r]) => nameOf({ c, r })), ['C4', 'G3', 'D7']);
+  await play(s, [['run']]);
+  assert.ok(nameOf(s.lab.look.square) === 'C4' && s.said.includes('lessons.c10-courier.b2.steps.first'), 'C4 is here!');
+  assert.deepEqual(s.lesson.step.done.at, [2, 2], 'Hannes names G3: the square it asks for');
+  await play(s, [['tap', 'forward'], ['tap', 'right'], ['tap', 'forward'], ['run']]);
+  assert.ok(s.lesson.step.say === 'one' && s.said.includes('lessons.steps.nearly'), 'Áfram 1, right, Áfram 1: F3 – a square from G3');
+  assert.equal(s.lesson.line.say, 'one');
+  await play(s, [['number', 2, 2], ['run'], ['tap', 'forward'], ['number', 0, 5], ['tap', 'left'], ['tap', 'forward'], ['run']]);
+  assert.ok(s.done && s.lesson.guessed && s.done.result === 'C4', 'G3 and D7 delivered; his guess was right');
+  assert.ok(choicePicture(s.lesson.record.predict, 'C4').includes('class="gold f"') && resultPicture(s.lesson.record.predict, 'C4').includes('>C4<'), 'the card: the grid with C4 lit');
+  s.lab.leave();
 });
 
 test('chapter 10, Marsstilling: the robot starts 3 seconds after ▶ (the signal flies there first) – ■ before then sends nothing; a run without the turn stops short of the star; round the corner it reaches it', async () => {

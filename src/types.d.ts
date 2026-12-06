@@ -174,12 +174,13 @@ type LessonWatch = {
 
 /**
  * What watches the lab during a lesson (src/learn/session.js lab): the gold star's square ([column, row], or null), the
- * crates' squares, whether the number strip shows, the row it lays now, its look after every physics step, and where
- * a later step lays its row (onRow).
+ * crates' squares, whether the number strip shows, the courier's squares (spots; drawn in colour: coloured), the row it
+ * lays now, the square the open step asks for (asked), its look after every physics step, and who hears that a later
+ * step opened (onStep: with the row it lays, the first time).
  */
 type LabWatch = {
-  goal: number[] | null; crates: number[][]; strip: boolean; delay: number; row: Block[];
-  see: (look: LabLook) => void; onRow: (fn: (blocks: Block[]) => void) => void;
+  goal: number[] | null; crates: number[][]; strip: boolean; delay: number; spots: number[][]; coloured: boolean; row: Block[];
+  readonly asked: number[] | null; see: (look: LabLook) => void; onStep: (fn: (row: Block[] | null) => void) => void;
 };
 
 /** What a lesson sees in the lab after a physics step (src/learn/look.js createLabLook). */
@@ -198,7 +199,7 @@ type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: numbe
 type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string; row?: Block[];
-  pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
+  pass?: number; back?: string; missed?: string; close?: string; hint?: { say: string; point?: string; icon?: string };
   slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[];
 };
 
@@ -207,9 +208,9 @@ type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
   stage: {
     robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[];
-    lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number };
+    lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number; spots?: number[][]; coloured?: boolean };
   };
-  predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
+  predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string };
   steps: LessonStep[]; words?: string; keep?: boolean; prize?: string;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;
@@ -257,7 +258,7 @@ type PowerSource = { n: number; level: number; capacity: number; full: number; l
 /** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
 type Check = {
   readonly done: boolean; readonly result: number | string; edit(e: any): void; visit(): void; see(look: any): void; again?(): void;
-  readonly spoilt?: boolean; readonly short?: boolean;
+  readonly spoilt?: boolean; readonly short?: boolean; readonly near?: boolean;
 };
 
 /**

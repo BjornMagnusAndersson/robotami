@@ -126,6 +126,8 @@ export const ICONS = {
   unplug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/><path class="thick" d="M7 7l34 34"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner
   crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
+  // a parcel (Sendillinn): a box with a lid, a ribbon down its middle and a bow on top
+  parcel: '<rect x="9" y="21" width="30" height="21" rx="2.5"/><rect x="6" y="15" width="36" height="7" rx="2"/><path class="thick" d="M24 15v27"/><path d="M24 15c-3-6-11-9-11-4s7 4 11 4c4 0 11 0 11-4s-8-2-11 4Z"/>',
   // the garage: the building with its roll-up door; a new robot (+), copy (two cards), share (out of a box), the
   // recycle bin (Ruslið), throw away (Henda: an arrow down into an open bin), back, a code (</>), paste (a clipboard),
   // the name machine (two wheels and a lever), a pencil (the name) and a robot this game doesn't know (?)

@@ -22,14 +22,18 @@
        it), start (where the robot starts instead of the pad: a place
        of the hall with its own start – 'lane', 'finish'), finish (the
        stopwatch's line laid where his robot needs one of these many
-       seconds, picked each try: [1, 2, 3]) },
-     predict: { choose: [ids], flag?, answer?, ranges?, pictures?, result } – a
+       seconds, picked each try: [1, 2, 3]), lab (in Tæknistofan: the gold
+       star's square, crates, the number strip, a far robot's signal
+       delay, the courier's coloured squares – src/learn/session.js lab) },
+     predict: { choose: [ids], flag?, answer?, ranges?, squares?, pictures?, result } – a
        one-tap guess (never wrong), asked at the start of the step
        marked `guess`; result: how what happened is told for the
        notebook (src/learn/engine.js RESULTS); ranges: which measured
        results each choice stands for; pictures: what a numbered choice
        ('n3') shows three of; flag: the choices are flags on the floor
-       ('f6': 6 squares ahead), the one he taps planted there,
+       ('f6': 6 squares ahead), the one he taps planted there; squares:
+       where on the lab's grid each choice is (its picture: the grid
+       with that square in the choice's colour – Sendillinn),
      steps: the guided path (D-101), in order – each { say (its line:
        T.lessons[id].steps[say], else the shared T.lessons.steps[say]),
        place ('build' | 'wires' | 'hall': the game goes there by
@@ -45,7 +49,8 @@
        ready robots, 'example:<key>', lent as the step opens: the next
        try with one thing changed), pass (the least its check must
        measure: a try short of it goes back to the step named `back`,
-       Hannes saying `missed` – the Lokaverk's "fix it until it holds"),
+       Hannes saying `missed` – the Lokaverk's "fix it until it holds";
+       `close` instead when the try came a square near: "Næstum!"),
        hint ({ say, point, icon }: said instead of the step's own line
        once he has missed twice) },
        In the hall "start again" stays awake and takes him back to the

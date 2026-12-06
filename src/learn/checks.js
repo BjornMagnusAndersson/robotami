@@ -117,6 +117,10 @@
                                                      `sides` ([long, short] squares: [2, 2] a square), or
                                                      whose blocks lead elsewhere (it bumped into the
                                                      rim), or (loop) without an Aftur, is short
+     { check: 'reached', at }                        result: the name of the square it stopped on ('C4');
+                                                     at ([column, row]): a try that doesn't stop there,
+                                                     where its blocks lead, is short – one that stops a
+                                                     square from it is `near` (Hannes: "Næstum!")
    A short try (`short`) can't be the step's: a step with a `back`
    sends him back for another (src/learn/engine.js).
    A check hears two things: edit({ why, before, after, facts }) – the
@@ -146,6 +150,7 @@ import { createWeigher } from '../sim/scale.js';
 import { kindOf, unroll, outline, rectangleOf } from '../logic/program.js';
 import { createCrossing } from '../sim/shade.js';
 import { ON_TOP } from './look.js';
+import { nameOf } from '../scenes/lab.js';
 
 const UPRIGHT = 0.82;              // how upright counts as standing (the cosine of 35°: the "too heavy" lean, src/sim/limbs.js)
 const RESTING = { ticks: 30, low: 0.3 };   // a delivered toy lies within `low` of its standing height for this many steps (½ s)
@@ -944,10 +949,6 @@ Object.assign(CHECKS, {
   /** A run ended: how many blocks it ran; short unless its blocks were `moves` (palette keys, in order). */
   danced: ({ moves }) => runEnds(look => look.ran.length, look => look.ran.map(kindOf).join() !== moves.join()),
 
-  /**
-   * A run ended: its quarter turns, left minus right; short unless that is `quarters` one way round (either way) and
-   * the robot faces as it did when the run began.
-   */
   /** A run ended: where the crates are ('stack', 'up', 'floor'); short unless a crate stands on crate `on`, or unless it ended `want`. */
   stacked: ({ on, want }) => runEnds(
     look => (look.stack >= 0 ? 'stack' : look.lifted ? 'up' : 'floor'),
@@ -972,6 +973,25 @@ Object.assign(CHECKS, {
     look => rectangleOf(outline(look.ran))?.join() !== sides.join() || !planned(look) || (loop && !looped(look)),
   ),
 
+  /**
+   * A run ended: the name of the square it stopped on; with `at` ([column, row]) short unless it stopped there, where its
+   * blocks lead – and `near` when it stopped a square from it (beside it, or corner to corner).
+   */
+  reached: ({ at = null }) => {
+    let near = false;
+    const check = runEnds(look => nameOf(look.square), look => {
+      if (!at) return false;
+      const off = Math.max(Math.abs(look.square.c - at[0]), Math.abs(look.square.r - at[1]));
+      near = off === 1;
+      return off > 0 || !planned(look);
+    });
+    return Object.defineProperty(check, 'near', { get: () => near });
+  },
+
+  /**
+   * A run ended: its quarter turns, left minus right; short unless that is `quarters` one way round (either way) and
+   * the robot faces as it did when the run began.
+   */
   spun: ({ quarters = 4 }) => runEnds(
     look => look.ran.filter(b => b.b === 'turn').reduce((n, b) => n + (b.dir === 'left' ? 1 : -1), 0),
     (look, n, from) => Math.abs(+n) !== quarters || look.facing !== from,

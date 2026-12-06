@@ -557,7 +557,7 @@ export const T = {
       again: 'Byrjaðu aftur!',                      // CHECK  "start again!" (Hannes points at the start-again button: the robot goes back for the next try)
       signal: 'Merkið flýgur til Mars…',            // CHECK  "the signal is flying to Mars…" (a lesson far away: the robot starts a few seconds after ▶)
       missed: 'Ekki alveg! Prófaðu aftur.',          // CHECK  "not quite! try again." (a lab run that stopped off its mark: the same step opens again)
-      nearly: 'Næstum! Prófaðu aftur.',              // CHECK  "nearly! try again." (chapter 4: a shape or a hop that missed – the same step opens again)
+      nearly: 'Næstum! Prófaðu aftur.',              // CHECK  "nearly! try again." (chapter 4: a shape or a hop that missed; Sendillinn: a square from the asked one – the same step opens again)
     },
     notebook: {                                     // the lab notebook (src/ui/notebook.js)
       title: 'Rannsóknabók',                        // CHECK  "lab notebook"
@@ -1411,6 +1411,34 @@ export const T = {
         steps: {
           fix: 'Það vantar tvo kubba!',              // CHECK  band 2: "two blocks are missing!"
           end: 'Fyrst áfram, svo arm niður!',        // CHECK  band 2's hint: "first forward, then arm down!"
+        },
+      },
+    },
+    'c10-courier': {
+      title: 'Sendillinn',                           // CHECK  "the courier"
+      hook: 'Þú ert sendill í dag!',                 // CHECK  "you are a courier today!" (three coloured squares glow on the grid)
+      ask: 'Á hvaða reit fer vélmennið?',            // CHECK  "which square does the robot go to?" (Hannes's program)
+      choices: { red: 'Rauða', green: 'Græna', blue: 'Bláa' }, // CHECK  "the red (one)" · "the green" · "the blue" (each card shows its colour)
+      steps: {
+        watch: 'Keyrðu forritið mitt!',              // CHECK  "run my program!"
+        first: 'Fyrsti pakkinn er kominn!',          // CHECK  "the first parcel has arrived!" (it popped up over the blue square)
+        one: 'Farðu með pakka á rauða reitinn!',     // CHECK  "take a parcel to the red square!" (an empty row: he writes it)
+        count: 'Teldu reitina upp að rauða!',        // CHECK  the hint: "count the squares up to the red one!"
+        got: 'Pakkinn er kominn!',                   // CHECK  "the parcel has arrived!"
+        two: 'Nú á græna reitinn!',                  // CHECK  "now to the green square!" (round a corner)
+        turn: 'Áfram, beygðu til vinstri, áfram!',   // CHECK  the hint: "forward, turn left, forward!"
+      },
+      done: 'Allir pakkarnir eru komnir!',           // CHECK  "all the parcels have arrived!"
+      why: ['Hver reitur á sitt nafn.', 'Fyrst stafurinn, svo talan.'], // CHECK  "every square has its name" · "first the letter, then the number" (the column and the row light and cross)
+      word: 'hnit',                                 // CHECK  "coordinates"
+      b2: {
+        hook: 'Hver reitur á sitt nafn!',            // CHECK  band 2: "every square has its name!" (letters and numbers round the grid)
+        choices: { G4: 'G4', C4: 'C4', E6: 'E6' },   //        band 2: the squares' names (a letter, then a number)
+        steps: {
+          first: 'C4 er hér! Pakkinn er kominn.',    // CHECK  band 2: "C4 is here! the parcel has arrived."
+          one: 'Farðu með pakka á G3!',              // CHECK  band 2: "take a parcel to G3!" (its column and row light up)
+          two: 'Nú á D7!',                           // CHECK  band 2: "now to D7!"
+          name: 'Fyrst stafurinn, svo talan.',       // CHECK  band 2's hint: "first the letter, then the number."
         },
       },
     },

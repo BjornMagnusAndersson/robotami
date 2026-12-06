@@ -34,8 +34,9 @@
    short – short of its `pass` (the least its check may measure: the
    Lokaverk's "held at the top"), or short by its check's own measure
    (a lab run that stopped off the star: src/learn/checks.js `short`):
-   Hannes says its `missed` line and that step opens again (fix it,
-   try again – as often as it takes). After HINT_AFTER such misses the
+   Hannes says its `missed` line – or, for a try that came close (its
+   check's `near`: a square off), its `close` line ("Næstum!") – and
+   that step opens again (fix it, try again – as often as it takes). After HINT_AFTER such misses the
    step he is sent back to says its `hint` instead of its own line.
    What Hannes says goes through say(level, key, options) – the keys
    are T.lessons[id] lines (src/text/is.js), resolved by Hannes; a step
@@ -155,7 +156,7 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
     if (step.tally) seen.tally.push(+check.result);
     if (step.back && (check.short || (step.pass !== undefined && +check.result < step.pass))) {
       misses++;
-      tell('warning', `steps.${step.missed}`, { icon: step.icon ?? lesson.icon });
+      tell('warning', `steps.${check.near && step.close ? step.close : step.missed}`, { icon: step.icon ?? lesson.icon });
       enter(steps.findIndex(s => s.say === step.back), true);
       return;
     }

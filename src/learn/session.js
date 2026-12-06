@@ -23,9 +23,12 @@
      paceLine) and tells the lesson where (course).
    - In the lab (Tæknistofan) the lesson sets out its gold star, crates
      and number strip (and how many seconds a sent row takes to reach a
-     robot far away: `delay`, Mars), lays its own row of blocks (a step's `row`:
-     Hannes's program, laid as the step opens) and sees every physics
-     step there. The lab saves nothing of a lesson's rows.
+     robot far away: `delay`, Mars), its coloured squares (`spots`,
+     drawn in their colours when `coloured`: Sendillinn), lays its own
+     row of blocks (a step's `row`: Hannes's program, laid as the step
+     opens), names the square the open step asks for (its check's `at`)
+     and sees every physics step there. The lab saves nothing of a
+     lesson's rows.
    - In the test hall a step's `row` is the program the lesson gives
      him there: the only card his program button shows (Keiluforritið).
    - Done: the only time a lesson writes the save – the lesson ticked
@@ -66,8 +69,8 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
   let brought = -1;                        // the step whose own robot was lent last (a step's `robot` comes once as it opens)
   let visits = 0;                          // his visits to the test hall in this lesson (each its own pick of a paced line)
   let laid = -1;                           // the step whose own row was laid last in the lab (a step's `row` comes once as it opens)
-  /** @type {((blocks: Block[]) => void) | null} */
-  let toLab = null;                        // lays a row in the lab (while the lab watches the lesson)
+  /** @type {((row: Block[] | null) => void) | null} */
+  let toLab = null;                        // tells the lab a step opened, with the row to lay (while the lab watches the lesson)
   /** @type {Block[]} */
   let ran = [];                            // the blocks of the last run in the lab that ended by itself
 
@@ -79,8 +82,8 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     const robot = lesson.step?.robot;
     if (robot && brought !== lesson.index) bench.lend(EXAMPLES[robot.slice(8)]());
     brought = robot ? lesson.index : -1;
-    const row = lesson.step?.place === 'lab' ? lesson.step.row : null;
-    if (row && laid !== lesson.index) toLab?.(row);
+    const row = lesson.step?.place === 'lab' ? lesson.step.row ?? null : null;
+    if (lesson.step?.place === 'lab') toLab?.(row && laid !== lesson.index ? row : null);
     laid = row ? lesson.index : laid;
     allow.set(lesson.allow);
     onStep(lesson, read);
@@ -166,25 +169,28 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     },
     /**
      * He goes into the lab: what the lesson sets out there (src/scenes/labrun.js teach) – its gold star, crates and
-     * number strip, the row it lays now (the open step's, or the last one laid), its look after every physics step, and
-     * where later steps lay their rows (onRow) – as a new visit; or null without a lesson.
+     * number strip, its coloured squares, the row it lays now (the open step's, or the last one laid), the square the open
+     * step asks for (asked: [column, row], or null), its look after every physics step, and who hears that a later step
+     * opened (onStep: with the row it lays, the first time) – as a new visit; or null without a lesson.
      * @returns {LabWatch | null}
      */
     lab() {
       if (!lesson) return null;
       lesson.visit();
-      const { goal = null, crates = [], strip = false, delay = 0 } = lesson.record.stage.lab ?? {};
+      const { goal = null, crates = [], strip = false, delay = 0, spots = [], coloured = false } = lesson.record.stage.lab ?? {}, played = lesson;
       const steps = lesson.record.steps.slice(0, lesson.index + 1);
       return {
-        goal, crates, strip, delay,
+        goal, crates, strip, delay, spots, coloured,
         row: steps.findLast(s => s.row)?.row ?? [],
+        /** The square the open step asks for (its check's `at`), or null. */
+        get asked() { return played.step?.done.at ?? null; },
         /** A physics step in the lab: the lesson sees it (a run that ended by itself is kept: `keep`). */
         see(look) {
           if (look.ended) ran = look.ran;
           lesson?.see(look);
         },
-        /** Where a later step's row is laid. */
-        onRow(fn) { toLab = fn; },
+        /** Who hears that a later step opened (with its row to lay, the first time). */
+        onStep(fn) { toLab = fn; },
       };
     },
     /** End the lesson (stopped, or done and closed): free play again, his own robot back on the pad. */
