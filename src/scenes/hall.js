@@ -175,6 +175,9 @@ const RACK = { x: 7.9, z: [-12.6, -18.2], width: 1.4, floor: 1.2, slope: 0.08, r
 const BINS = [[-0.5, -22.6], [6.8, -22.6]];
 const BIN = { r: 1.5, h: 1.4, wall: 0.2 };
 const RINGS = [[3.5, -16, 2.6], [-1, -4.4, 2.2], [-11, -10, 2.6]];
+// where the throwing lessons start (chapter 6, src/learn/lessons/kastvelin.js): in line with the ring in the taped loop,
+// facing it, a little more than one throw away – the first throw comes down short of it; clear of the crate tower
+const AIMING = [-11, 8];
 // the rolling marks (src/sim/roll.js): three marks up the ramp hill's back slope (z, low to high), a robot set on one
 // lies along the slope facing down it, `lift` over it; the sand behind the slope's foot (to the back wall, the hill's
 // width) slows what rolls on it by `slow` units/s each second – a free cart from the three marks comes to a stop 3, 5
@@ -391,7 +394,7 @@ export const LAYOUT = {
   roll: rollLayout(),
   // the throwing corner (src/sim/throw.js; its picture src/scenes/range.js): the ball rack – where a ball comes home (over
   // its high end, it rolls down behind the others), its floor space (x and z from … to), its shape (RACK) – the floor
-  // rings and the bins
+  // rings and the bins, and where a throwing lesson's robot starts (AIMING)
   throwing: {
     rack: {
       ...RACK, home: [RACK.x, rackFloor(RACK.z[1]) + 1.4, RACK.z[1] + 0.6],
@@ -399,6 +402,7 @@ export const LAYOUT = {
     },
     rings: RINGS.map(([x, z, r]) => ({ at: [x, z], r })),
     bins: BINS.map(at => ({ at, ...BIN })),
+    start: { pos: [AIMING[0], 0, AIMING[1]], yaw: Math.PI },
   },
 };
 
@@ -655,7 +659,8 @@ function hallRoom() {
  * bodies are (put(i, matrix), flush()); fx.goal() and fx.geysir() play the goal's light burst and the eruption,
  * fx.sparks(point) and fx.puff(point) the sparks and smoke of a tripped fuse, fx.fizz(point) and fx.glow(i, point, level)
  * a part running hot (src/gfx/overload.js), fx.prize() the sparkles where a prize he has won lands, fx.hit(kind, i) a
- * thrown ball's hit on a floor ring or a bin (it flashes and sparkles: src/scenes/range.js); hidden = things hidden now that show later (made ready ahead: main.js);
+ * thrown ball's hit on a floor ring or a bin (it flashes and sparkles: src/scenes/range.js), fx.trail the last throws'
+ * trail of dots (src/scenes/range.js); hidden = things hidden now that show later (made ready ahead: main.js);
  * relight(renderer) captures the hall again (after the graphics were lost).
  */
 export async function createHall(renderer) {
@@ -704,9 +709,9 @@ export async function createHall(renderer) {
   return {
     ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, fx: {
       goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow, prize: prize.fire,
-      hit: range.hit,
+      hit: range.hit, trail: range.trail,
     },
-    hidden: [overload.group],
+    hidden: [overload.group, ...range.trail.meshes],
     // the camera may go all the way round. It stays above where it looks – high enough to look down over the pins
     // and crates (lowest) – and at most just over the low walls (bounds, minus the camera's margin), so the walls
     // never come between it and the robot. On a phone (a small picture) he may back away further, out over the walkway

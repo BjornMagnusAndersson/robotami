@@ -13,11 +13,19 @@
      inside it and a gold spot in the middle.
    A hit (hit(kind, i)) makes that ring or bin flash and throws up a
    fountain of gold and cyan sparkles (and the test drive chimes).
+   - the trail (chapter 6, LEARNING's "trail behind a thrown ball"):
+     where the last ball he threw flew, as a row of glowing gold dots
+     – one every other physics step, like a strobe photo: far apart
+     where it flies fast, close where it slows at the top – and a
+     gold ring where it came down. The throw before stays beside it,
+     faint and cyan, so two throws can be compared (further, shorter,
+     nearer the ring); the one before that goes.
    Everything is made once when the hall is built; the cabinet, rails
    and bins are glued into a few meshes by material (merged).
    --------------------------------------------------------------- */
-import { Group, Vector3 } from 'three/webgpu';
+import { Color, Group, InstancedMesh, Matrix4, SphereGeometry, Vector3 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
+import { overlay } from '../gfx/holo.js';
 import { roundBox, roundCylinder, cylinder, lathe, ball, flatRing, ring, at, merged } from '../gfx/shapes.js';
 import { gem, metal, rubber, glow } from '../gfx/paint.js';
 import { createBurst } from '../gfx/burst.js';
@@ -27,6 +35,9 @@ const GOLD = 0xffc247, CYAN = 0x3fd8ff;
 const BIN_COATS = ['emerald', 'amethyst'];          // the bins' candy coats, in order
 const FADE = 1.2;                                   // a flash fades in this many seconds
 const POLE = 3.2;                                   // the rack's beacon pole: how tall
+// the trail: at most this many dots a throw, each this big; how strongly the last throw's and the one before glow; the
+// landing mark's inner and outer radius
+const TRAIL = { dots: 120, r: 0.26, bright: 1, faint: 0.4, mark: [0.45, 0.75] };
 
 /**
  * A bin's tub, a side profile ([radius, height]) from the middle of its underside out and up the outside, over the
@@ -69,8 +80,62 @@ function binPieces({ at: [bx, bz], r, h }, coat) {
 }
 
 /**
- * The throwing corner's pictures. layout = LAYOUT.throwing. Returns { group, hit(kind, i), update(dt) }: hit makes
- * floor ring i ('ring') or bin i ('bin') flash with a fountain of sparkles; update(dt) every frame (dt in seconds).
+ * The trail of the last two throws (see the top): two sets of dots and landing marks that take turns – the newest gold
+ * and bright, the one before cyan and faint. Returns { group, meshes, start(), add(x, y, z), land(x, z), clear() }: start() =
+ * a new throw (the last becomes the one before, the one before that goes); add() a dot where its ball is now; land()
+ * its mark where it came down; clear() = no trail at all. Its meshes are hidden until the first throw (made ready
+ * ahead: hall.hidden).
+ */
+function createTrail() {
+  const group = new Group(), dot = new SphereGeometry(TRAIL.r, 12, 8), m = new Matrix4();
+  const slots = [0, 1].map(() => {
+    const tint = uniform(new Color(GOLD)), power = uniform(0), look = overlay(tint, power);
+    const dots = new InstancedMesh(dot, look, TRAIL.dots), mark = flatRing(TRAIL.mark[0], TRAIL.mark[1], look, 40);
+    dots.count = 1;                                  // (one dot, hidden: made ready ahead with the hall, as it is drawn)
+    dots.frustumCulled = false;                      // (its dots are spread over the hall: the box of none is no guide)
+    dots.visible = mark.visible = false;
+    for (const mesh of [dots, mark]) { mesh.castShadow = mesh.receiveShadow = false; mesh.raycast = () => {}; }
+    group.add(dots, mark);
+    return { tint, power, dots, mark };
+  });
+  let newest = 0;
+  return {
+    group,
+    meshes: slots.flatMap(s => [s.dots, s.mark]),
+    /** A new throw: its dots start afresh, gold; the last throw's turn faint and cyan; the one before that goes. */
+    start() {
+      newest = 1 - newest;
+      const now = slots[newest], before = slots[1 - newest];
+      before.tint.value.set(CYAN);
+      before.power.value = TRAIL.faint;
+      now.tint.value.set(GOLD);
+      now.power.value = TRAIL.bright;
+      now.dots.count = 0;
+      now.dots.visible = true;
+      now.mark.visible = false;
+    },
+    /** A dot of the newest throw where its ball is now. @param {number} x @param {number} y @param {number} z */
+    add(x, y, z) {
+      const { dots } = slots[newest];
+      if (dots.count >= TRAIL.dots) return;
+      dots.setMatrixAt(dots.count++, m.makeTranslation(x, y, z));
+      dots.instanceMatrix.needsUpdate = true;
+    },
+    /** The newest throw's ball came down at (x, z): its mark there. @param {number} x @param {number} z */
+    land(x, z) {
+      const { mark } = slots[newest];
+      mark.position.set(x, 0.02, z);
+      mark.visible = true;
+    },
+    /** No trail at all. */
+    clear() { for (const s of slots) s.dots.visible = s.mark.visible = false; },
+  };
+}
+
+/**
+ * The throwing corner's pictures. layout = LAYOUT.throwing. Returns { group, hit(kind, i), trail, update(dt) }: hit makes
+ * floor ring i ('ring') or bin i ('bin') flash with a fountain of sparkles; trail = the last throws' trail (createTrail);
+ * update(dt) every frame (dt in seconds).
  * @param {{ rack: any, rings: { at: number[], r: number }[], bins: { at: number[], r: number, h: number }[] }} layout
  */
 export function createRangeLooks({ rack, rings, bins }) {
@@ -102,9 +167,12 @@ export function createRangeLooks({ rack, rings, bins }) {
     return t;
   });
   const all = { ring: ringTargets, bin: binTargets }, targets = [...ringTargets, ...binTargets];
+  const trail = createTrail();
+  group.add(trail.group);
 
   return {
     group,
+    trail,
     /** A hit on floor ring i ('ring') or bin i ('bin'): it flashes and sparkles fly out of it. @param {'ring' | 'bin'} kind @param {number} i */
     hit(kind, i) {
       const t = all[kind][i];

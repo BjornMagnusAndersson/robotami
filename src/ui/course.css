@@ -288,6 +288,10 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-medal .w-spark { transform-box: fill-box; transform-origin: 50% 50%; animation: w-spark 2.4s ease-in-out infinite; }
 .w-medal .w-p1 { animation-delay: .4s; } .w-medal .w-p2 { animation-delay: .8s; }
 @keyframes w-spark { 0%, 100% { transform: scale(.6); opacity: .4; } 50% { transform: scale(1.15); opacity: 1; } }
+/* the thrower's drawings (chapter 6): arcs that draw themselves, one after another; the pull's arrow grows as the ball flies */
+:is(.w-fling, .w-farther, .w-aim, .w-over) .w-fly { stroke-dasharray: 260; stroke-dashoffset: 260; animation: w-draw 4s ease-in infinite; }
+:is(.w-farther, .w-aim) .w-p1 { animation-delay: 1s; }
+.w-fling .w-pull { transform-box: fill-box; transform-origin: 50% 0; animation: w-grow 4s ease-in infinite; }
 .l-why .l-chapter { font: 700 44px var(--title); color: var(--gold); }
 /* a prize (the lab's step button): its button beside the words, as he will find it (lab.css #labStep) */
 .l-why .l-prize { display: flex; align-items: center; gap: 16px; text-align: left; }

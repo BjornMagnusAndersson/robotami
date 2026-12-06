@@ -26,12 +26,13 @@
      { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
                                                      (the visit's own line when the hall laid one: `here.finish`)
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
-     { check: 'knocked', kind, min, touch, near, strict }
+     { check: 'knocked', kind, min, touch, near, strict, drive }
                                                      he drove, toys of `kind` were knocked over (at least `min`:
                                                      0 counts too) and everything lay still again, the robot and
                                                      every toy – the robot's front came `near` no more than
                                                      `touch` of their places while they stood straight (strict: at
                                                      all); the rest fell by the chain, or by the ball he pushed
+                                                     – or threw (drive: false – he needn't drive at all)
      { check: 'restarted' }                          he pressed "start again" (the toys set out for the next try)
      { check: 'paced', slow }                        the speed switch is on the snail (slow: true) or the hare
      { check: 'tilted' }                             on the tilt table the robot tipped over and lies still – or
@@ -56,6 +57,13 @@
                                                      go to where its front stopped); a let-go away from the line,
                                                      or a drive button pressed again while it slides, spoils the
                                                      try
+   in the test hall, its throwing corner (src/sim/throw.js, as the look has it)
+     { check: 'thrown', ring }                       a ball he threw came down (result: the whole squares from
+                                                     the robot's front, as it let go, to where it came down – or,
+                                                     with `ring`: 'in' that floor ring, 'short' of it or 'long')
+     { check: 'hit', kind, i }                       a ball he threw lit floor ring i (kind 'ring') or bin i
+                                                     ('bin'); for a ring, one that came down anywhere else
+                                                     spoils the try (its cup is empty: start again)
    in the test hall, its power (src/sim/power.js, as the look has it)
      { check: 'live', part, on }                     part `part` has a plugged-in wire from a power
                                                      source (on: true) – or none (on: false: its plug
@@ -116,7 +124,7 @@
 import { LAYOUT } from '../scenes/hall.js';
 import { STEP } from '../sim/world.js';
 import { otherSide } from '../workshop/edit.js';
-import { createTape, createStopwatch, stillness, shownSeconds } from '../sim/measure.js';
+import { createTape, createStopwatch, stillness, shownSeconds, SQUARE } from '../sim/measure.js';
 import { createTiltMeter } from '../sim/tilt.js';
 import { createJump } from '../sim/jump.js';
 import { createBrake } from '../sim/brake.js';
@@ -457,9 +465,10 @@ Object.assign(CHECKS, {
    * start, while they still stood straight – one already falling may be pushed on (the chain of dominoes running ahead
    * of it) – or, `strict`, at all (the pins the ball he pushed knocked: the robot stops before them). The others fell
    * by themselves. A try where it came near more can't be done: he starts again. result = the toys of `kind` knocked
-   * over.
+   * over. drive: false – they may fall without his driving at all (the balls he throws knock them), and the robot's
+   * stillness doesn't count (it stood where it was).
    */
-  knocked: ({ kind, min = 1, touch = 0, near = NEAR, strict = false }) => {
+  knocked: ({ kind, min = 1, touch = 0, near = NEAR, strict = false, drive = true }) => {
     const still = stillness(), touched = new Set();
     /** @type {{ x: number, z: number }[] | null} */
     let home = null, last = null, mid = null, from = null;
@@ -495,7 +504,7 @@ Object.assign(CHECKS, {
         same = down === count ? same + 1 : 0;
         calm = stirred ? 0 : calm + 1;
         count = down;
-        done = drove && count >= min && (min > 0 || rolled) && touched.size <= touch && same >= SETTLED && calm >= SETTLED && resting >= SETTLED;
+        done = (drove || !drive) && count >= min && (min > 0 || rolled) && touched.size <= touch && same >= SETTLED && calm >= SETTLED && (resting >= SETTLED || !drive);
       },
     };
   },
@@ -640,6 +649,68 @@ Object.assign(CHECKS, {
   restarted: () => {
     let done = false;
     return { ...quiet(), get done() { return done; }, /** "Start again": done. */ again() { done = true; } };
+  },
+});
+
+/**
+ * Where the robot's front was as it last let a ball go (look.fx, fz), or null before it has: what the throwing checks
+ * measure from. Returns { from, see(look) }: see() notes it after every step.
+ */
+function releases() {
+  let from = null;
+  return {
+    get from() { return from; },
+    /** A ball let go on this step: the front is noted. @param {HallLook} look */
+    see(look) { if (look.throws.released) from = { x: look.fx, z: look.fz }; },
+  };
+}
+
+Object.assign(CHECKS, {
+  /**
+   * A ball he threw came down: result = the whole squares from where the robot's front was as it let go to where the
+   * ball came down – or, with `ring` (a floor ring of LAYOUT.throwing), 'in' when it came down in that ring, else
+   * 'short' or 'long' (nearer or further from the front than the ring's middle).
+   */
+  thrown: ({ ring = -1 }) => {
+    const watch = releases();
+    let done = false, result = /** @type {string | number} */ (0);
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return result; },
+      /** Done on the step a ball he threw comes down. */
+      see(look) {
+        watch.see(look);
+        const down = look.throws.landed[0], from = watch.from;
+        if (done || !down || !from) return;
+        done = true;
+        const far = Math.hypot(down.x - from.x, down.z - from.z);
+        if (ring < 0) { result = Math.floor(far / SQUARE); return; }
+        const [x, z] = LAYOUT.throwing.rings[ring].at;
+        result = down.ring === ring ? 'in' : far < Math.hypot(x - from.x, z - from.z) ? 'short' : 'long';
+      },
+    };
+  },
+
+  /**
+   * A ball he threw lit floor ring i (kind 'ring') or bin i ('bin'). For a ring, one that came down anywhere else spoils
+   * the try: his cup is empty – start again (a ball lying by the cup may hop in first, and its throw counts too).
+   */
+  hit: ({ kind = 'ring', i }) => {
+    const watch = releases();
+    let done = false, missed = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get spoilt() { return missed && !done; },
+      /** Done on the step the ball lights it; noted as missed when one he threw comes down elsewhere. */
+      see(look) {
+        watch.see(look);
+        if (done || !watch.from) return;
+        done = look.throws.hits.some(h => h.kind === kind && h.i === i);
+        missed ||= !done && look.throws.landed.length > 0 && kind === 'ring';
+      },
+    };
   },
 });
 

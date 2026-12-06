@@ -521,6 +521,7 @@ export const T = {
       keiluhollin: { name: 'Keiluhöllin', intro: 'Fellum keilur og kubba!' }, // CHECK  "the bowling alley" · "let's knock down pins and blocks!"
       forritin: { name: 'Fyrstu forritin', intro: 'Vélmenni gera nákvæmlega það sem stendur!', card: 'Nýi takkinn er þinn – prófaðu hann í Forrita!' }, // CHECK  "first programs" · "robots do exactly what is written!" · the chapter's card after its Lokaverk (beside the step button's icon): "the new button is yours – try it in Forrita!"
       grunnur: { name: 'Sterkur grunnur', intro: 'Af hverju velta vélmenni?', card: 'Hallandi borðið er þitt – prófaðu öll vélmennin!' }, // CHECK  "a strong base" · "why do robots tip over?" · the chapter's card after its Lokaverk: "the tilting table is yours – try every robot!"
+      kastvelin: { name: 'Kastvélin', intro: 'Hvernig hittir maður í mark?', card: 'Kastarinn er þinn – settu hann á vélmennið!' }, // CHECK  "the throwing machine" · "how do you hit the target?" · the chapter's card after its Lokaverk (beside the throw icon): "the Kastari is yours – put it on the robot!" (it came into his tray with the chapter's first lesson)
       tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?', title: 'Geimfarar', card: 'Fallturninn, vogin og stökkmálið eru þín!' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?" · the chapter's card after its Lokaverk: "astronauts" · "the drop tower, the scale and the jump tape are yours!"
       vinnur: { name: 'Vélmennið vinnur', intro: 'Forrit sem vinna alvöru verk!', title: 'Verkfræðingur', card: 'Teikningagull er þitt – prófaðu það í Mála!' }, // CHECK  "the robot works" · "programs that do real jobs!" · the chapter's card after its Lokaverk: "engineer" · "blueprint gold is yours – try it in Mála!"
       orka: { name: 'Orka', intro: 'Hvaðan kemur rafmagnið?', title: 'Rafvirki', card: 'Sólarsellan, eldingarpakkinn og skotkubburinn eru þín!' }, // CHECK  "power (energy)" · "where does the electricity come from?" · the chapter's card after its Lokaverk: "electrician" · "the solar cell, the lightning pack and the burst block are yours!" (they came into his tray with the chapter's first lesson)
@@ -1053,6 +1054,81 @@ export const T = {
       done: 'Með lóðum lenti það á hjólunum!',       // CHECK  "with weights it landed on its wheels!"
       why: ['Lóð neðst gera lendinguna stöðuga.', 'En þungt vélmenni er hægara.'], // CHECK  "weights low make the landing steady" · "but a heavy robot is slower"
       word: 'stöðugleiki',                          // CHECK  "steadiness"
+    },
+    'c6-first': {
+      title: 'Fyrsta kastið',                        // CHECK  "the first throw"
+      hook: 'Vélmennið mitt kastar bolta!',          // CHECK  "my robot throws a ball!" (Hannes's robot with a Kastari, on the start pad)
+      ask: 'Hvernig flýgur boltinn?',                // CHECK  "how does the ball fly?"
+      choices: { straight: 'Beint áfram', arc: 'Í boga' }, // CHECK  "straight ahead" · "in an arc"
+      steps: {
+        throw: 'Ýttu á kasttakkann!',                // CHECK  "press the throw button!"
+        arc: 'Sjáðu punktana! Hann flaug í boga.',   // CHECK  "look at the dots! it flew in an arc." (the trail of glowing dots)
+        again: 'Nýr bolti! Kastaðu aftur.',          // CHECK  "a new ball! throw again." (the ball beside the robot hopped into the cup)
+      },
+      done: 'Boltinn flýgur alltaf í boga!',         // CHECK  "the ball always flies in an arc!"
+      why: ['Boltinn flýgur áfram …', '… og jörðin togar hann niður.'], // CHECK  "the ball flies forward …" · "… and the Earth pulls it down."
+      word: 'þyngdarafl',                           // CHECK  "gravity"
+    },
+    'c6-power': {
+      title: 'Meiri kraftur',                        // CHECK  "more power"
+      hook: 'Eldingarpakkinn gefur kastaranum kraft!', // CHECK  "the lightning pack gives the thrower power!"
+      ask: 'Hvor kastar lengra?',                    // CHECK  "which one throws further?"
+      choices: { strong: 'Eldingarpakkinn', plain: 'Rafhlöðuboxið' }, // CHECK  "the lightning pack" · "the battery box"
+      steps: {
+        throw: 'Kastaðu með eldingarpakkanum!',      // CHECK  "throw with the lightning pack!"
+        far: 'Vá, langt! Munum hvar hann lenti.',    // CHECK  "wow, far! let's remember where it landed." (its dots stay, faintly)
+        swap: 'Dragðu rafhlöðuboxið á eldingarpakkann!', // CHECK  "drag the battery box onto the lightning pack!" (it takes its place, its wires stay)
+        again: 'Kastaðu aftur og berðu saman!',      // CHECK  "throw again and compare!"
+      },
+      done: 'Meiri kraftur – lengra kast!',          // CHECK  "more power – a longer throw!"
+      why: ['Meiri orka gerir boltann hraðari.', 'Hraðari bolti fer miklu lengra.'], // CHECK  "more energy makes the ball faster" · "a faster ball goes much further"
+      word: 'hraði',                                // CHECK  "speed"
+    },
+    'c6-aim': {
+      title: 'Hittu hringinn',                       // CHECK  "hit the ring"
+      hook: 'Hittu hringinn með boltanum!',          // CHECK  "hit the ring with the ball!" (the ring in the taped loop)
+      ask: 'Hvar lendir boltinn?',                   // CHECK  "where does the ball land?"
+      choices: { short: 'Á undan hringnum', in: 'Í hringnum', long: 'Fyrir aftan hringinn' }, // CHECK  "before the ring" · "in the ring" · "behind the ring"
+      steps: {
+        throw: 'Kastaðu héðan!',                     // CHECK  "throw from here!"
+        short: 'Of stutt! Sjáðu hvar hann lenti.',   // CHECK  "too short! see where it landed." (its dots stay)
+        reload: 'Byrjaðu aftur – þá kemur nýr bolti!', // CHECK  "start again – then a new ball comes!"
+        nearer: 'Keyrðu nær hringnum. Kastaðu svo!', // CHECK  "drive nearer the ring. then throw!"
+        missed: 'Næstum! Byrjaðu aftur.',            // CHECK  "almost! start again." (a ball he threw came down outside the ring)
+      },
+      done: 'Beint í hringinn! Þú mældir fyrst.',    // CHECK  "right into the ring! you measured first."
+      why: ['Fyrsta kastið sýndi hve langt boltinn fer.', 'Svona skipuleggja verkfræðingar.'], // CHECK  "the first throw showed how far the ball goes" · "that's how engineers plan"
+      word: 'mæling',                               // CHECK  "a measurement"
+      b2: {                                         // band 2: the ring is off to one side
+        steps: { nearer: 'Snúðu að hringnum, keyrðu nær. Kastaðu!' }, // CHECK  "turn to the ring, drive nearer. throw!"
+      },
+    },
+    'c6-pins': {
+      title: 'Keilukast',                            // CHECK  "pin throw"
+      hook: 'Hendum bolta í keilurnar!',             // CHECK  "let's throw a ball at the pins!" (from the head of the lane)
+      ask: 'Hvað falla margar keilur?',              // CHECK  "how many pins fall?"
+      choices: { n1: 'Ein', n3: 'Nokkrar', n6: 'Margar' }, // CHECK  "one" · "a few" · "many"
+      steps: { throw: 'Kastaðu í keilurnar!' },      // CHECK  "throw at the pins!"
+      done: 'Hraður bolti fellir keilur!',           // CHECK  "a fast ball knocks pins down!"
+      why: ['Þungur og hraður bolti fellir mest.', 'Manstu keilurnar í keiluhöllinni?'], // CHECK  "a heavy and fast ball knocks the most" · "remember the pins in the bowling alley?"
+      word: 'skriðþungi',                           // CHECK  "momentum"
+    },
+    'c6-wall': {
+      title: 'Yfir vegginn',                         // CHECK  "over the wall"
+      hook: 'Smíðum kastara sem kastar yfir vegg!',  // CHECK  "let's build a thrower that throws over a wall!"
+      ask: 'Kemst boltinn yfir vegginn?',            // CHECK  "does the ball get over the wall?"
+      choices: { over: 'Já, yfir hann', bump: 'Nei, í vegginn' }, // CHECK  "yes, over it" · "no, into the wall"
+      steps: {
+        add: 'Settu Kastara ofan á hausinn!',        // CHECK  "put a Kastari on top of the head!" (the part's name)
+        over: 'Keyrðu nær. Kastaðu yfir vegginn!',   // CHECK  "drive nearer. throw over the wall!"
+        missed: 'Næstum! Byrjaðu aftur.',            // CHECK  "almost! start again."
+      },
+      done: 'Boltinn fór yfir vegginn og í hringinn!', // CHECK  "the ball went over the wall and into the ring!"
+      why: ['Boginn lyftir boltanum yfir vegginn.', 'Svo togar jörðin hann niður í hringinn.'], // CHECK  "the arc lifts the ball over the wall" · "then the Earth pulls it down into the ring"
+      word: 'bogi',                                 // CHECK  "an arc"
+      b2: {                                         // band 2: from the stopwatch's start – the ring is off to one side
+        steps: { over: 'Snúðu og keyrðu nær. Kastaðu yfir!' }, // CHECK  "turn and drive nearer. throw over!"
+      },
     },
     'c9-path': {
       title: 'Rafmagnsleiðin',                       // CHECK  "the power path"

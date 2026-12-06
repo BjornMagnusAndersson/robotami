@@ -68,6 +68,9 @@ const DONE_MS = 1400;                    // the done moment (the sound, Hannes's
 /** A button's inside: an icon and a word. */
 const label = (icon, word) => `${iconSvg(icon)}<span>${word}</span>`;
 
+/** The Kastari in a drawing, seen from the side on the floor (y 108) with its left side at x: housing, arm up and back, cup. */
+const KASTARI = (x, tint = '') => `<path d="M4 108h192"/><g class="${tint}"><rect x="${x}" y="92" width="34" height="16" rx="4"/><path class="thick" d="M${x + 17} 94L${x + 6} 72"/><circle cx="${x + 5}" cy="67" r="6"/></g>`;
+
 /*
  * The Hvers vegna card's drawings (200 × 120, looping by themselves in course.css; still with calm motion): each shows
  * its lesson's one idea without words.
@@ -183,6 +186,16 @@ const ANIMS = {
   // the big job breaks into its small steps: the crate, the arm down, the arm forward, driving – coming together round a
   // gold star (LEARNING 73)
   job: `${['crate', 'armDown', 'armHalf', 'up'].map((k, i) => `<g class="w-in w-${i + 1}"><g transform="translate(${[[16, 10], [136, 10], [16, 66], [136, 66]][i].join(' ')}) scale(.9)">${ICONS[k]}</g></g>`).join('')}<path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>`,
+  // chapter 6's (the Kastari, seen from the side at the left): a ball's arc draws itself – over it a steady arrow
+  // forward, and beside it an arrow down that grows as the ball flies: forward, while the Earth pulls it down
+  fling: `${KASTARI(10)}<path class="gold w-fly" pathLength="260" d="M20 62Q96 -14 172 104"/><path class="gold thick" d="M70 18h52M114 11l9 7-9 7"/><g class="w-pull"><path class="gold thick" d="M156 34v34"/><path class="gold" d="M149 62l7 9 7-9"/></g>`,
+  // the same throw twice: on a battery box a short arc; on a lightning pack a long one, landing far further
+  farther: `${KASTARI(10)}<path class="w-fly w-p0" pathLength="260" d="M20 62Q56 12 92 104"/><path class="gold w-fly w-p1" pathLength="260" d="M20 62Q104 -28 184 104"/><rect x="70" y="20" width="14" height="20" rx="3"/><path class="gold f" d="M150 6l-11 15h7l-4 12 12-16h-7l3-11Z"/>`,
+  // the first throw comes down short of the ring; the Kastari drives nearer (the arrow along the floor) and the next
+  // throw lands in it
+  aim: `<ellipse class="gold" cx="150" cy="106" rx="22" ry="5"/>${KASTARI(10)}<path class="w-fly w-p0" pathLength="260" d="M20 62Q58 10 96 104"/><path class="gold thick" d="M36 116h34M64 110l7 6-7 6"/>${KASTARI(56, 'gold')}<path class="gold w-fly w-p1" pathLength="260" d="M66 62Q108 4 150 104"/>`,
+  // a ball's arc goes up over a wall and comes down into the ring behind it
+  over: `<ellipse class="gold" cx="160" cy="106" rx="22" ry="5"/><rect x="86" y="70" width="20" height="38" rx="2"/><path d="M86 89h20"/>${KASTARI(10)}<path class="gold w-fly" pathLength="260" d="M20 62Q92 -26 160 104"/>`,
   combine: '<g class="w-in w-1"><circle cx="40" cy="40" r="14"/></g><g class="w-in w-2"><rect x="146" y="26" width="10" height="34" rx="4"/></g><g class="w-in w-3"><path d="M30 88q20-16 40 0"/></g><g class="w-in w-4"><path d="M140 96l14-20 14 20Z"/></g><path class="gold f w-star" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z"/>',
 };
 
