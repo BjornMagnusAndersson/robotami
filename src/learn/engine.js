@@ -15,10 +15,12 @@
         (after its `after` line, when it has one).
      3. Spá: the step marked `guess` first asks the lesson's guess
         (one tap on a card, never wrong – for a lesson with
-        `predict.flag` the choices are flags on the floor: 'f6' = a
-        flag 6 squares from the robot's front, planted there once he
-        taps it) – nothing else is awake until he has made it; the
-        notebook keeps it beside what happened.
+        `predict.flag` Hannes has planted a flag on the floor, a
+        number of squares ahead picked for this play (`flag`: its
+        squares and the three choices, src/learn/stage.js flagOut),
+        and the choices are its distance: 'f6' = 6 squares from the
+        robot's front) – nothing else is awake until he has made it;
+        the notebook keeps it beside what happened.
      4. Done: after the last step Hannes says the idea in words; the
         game offers the Hvers vegna card.
    "Start again" in the hall goes back to the first step of the visit –
@@ -28,7 +30,9 @@
    `tally` keeps what its check measured (one try of several: the
    notebook compares them, RESULTS spread). A try that can't count any
    more (its check is `spoilt`: the robot pushed the pins itself) makes
-   Hannes say the step's `spoilt` line once, pointing at "start again".
+   Hannes say the step's `spoilt` line once, pointing at "start again"
+   (or at what the line's own `point` names: the flag he stopped short
+   of) – once each time it happens.
    A step with a mark to reach sends the lesson back to the step named
    `back` (an earlier one, or itself: try again) when a try falls
    short – short of its `pass` (the least its check may measure: the
@@ -36,8 +40,9 @@
    (a lab run that stopped off the star: src/learn/checks.js `short`):
    Hannes says its `missed` line – or, for a try that came close (its
    check's `near`: a square off), its `close` line ("Næstum!") – and
-   that step opens again (fix it, try again – as often as it takes). After HINT_AFTER such misses the
-   step he is sent back to says its `hint` instead of its own line. A
+   that step opens again (fix it, try again – as often as it takes). After HINT_AFTER such misses a
+   step with a `hint` says it instead of its own line; a step with two hints says the first after one
+   miss less (a nudge first, then the plain way). A
    step marked `sweep` also has the toys put back as the new try opens
    (the balls go home: `toys` then hands the hall a fresh list, which
    sets them all out again – the robot stays where it stands).
@@ -70,15 +75,16 @@ export const RESULTS = {
 /** @type {LessonToy[]} */
 const NO_TOYS = [];                      // a lesson that sets out no toys (always this one list: the hall sees nothing change)
 export const FLAG = /^f\d{1,2}$/;        // a flag's guess: 'f' and the squares from the robot's front to the flag
-const HINT_AFTER = 2;                    // misses (tries short of a step's pass) before the step he goes back to gives its hint
+const HINT_AFTER = 2;                    // misses (tries short of a step's pass) before a step gives its (last) hint
 const NEAR = 1;                          // a flag this many squares from where the robot stopped (or nearer) was a good guess
 
 /**
- * True when `guess` is one he can make in a lesson's guess (`predict` of its record): one of its choices.
+ * True when `guess` is one he can make in a lesson's guess (`predict` of its record): one of its choices – for a flag's
+ * guess, any distance in squares ('f6': its choices are picked for each play).
  * @param {NonNullable<LessonRecord['predict']>} predict
  * @param {string} guess
  */
-export const canGuess = (predict, guess) => predict.choose.includes(guess);
+export const canGuess = (predict, guess) => (predict.flag ? FLAG.test(guess) : predict.choose.includes(guess));
 
 /**
  * True when guess `guess` of lesson record `record` matched what happened (`result`): the same choice, a measured
@@ -96,19 +102,22 @@ export function guessedRight(record, guess, result) {
 }
 
 /**
- * Start playing `lesson` at `band`. say(level, key, options): Hannes says a line (options.point: what he points at);
+ * Start playing `lesson` at `band`. flag: for a lesson whose guess is a flag's distance, the flag set out for this play
+ * (src/learn/stage.js flagOut: its squares and the three choices on the card), else null.
+ * say(level, key, options): Hannes says a line (options.point: what he points at);
  * onStep(read): a step has opened (or its guess was made) – the game sets the gate and the place and asks tellStep();
  * read = Hannes has just said a line to read first (the hook, or the step before's `after`); onDone({ visits, guess,
  * result }): the last step is done. Returns the lesson being played (see the top of this file).
- * @param {{ lesson: LessonRecord, band: number, say: (level: string, key: string, options?: object) => void,
- *   onStep?: (read: boolean) => void, onDone?: (result: LessonResult) => void }} options
+ * @param {{ lesson: LessonRecord, band: number, flag?: { squares: number, choose: string[] } | null,
+ *   say: (level: string, key: string, options?: object) => void, onStep?: (read: boolean) => void, onDone?: (result: LessonResult) => void }} options
  */
-export function createLesson({ lesson, band, say, onStep = () => {}, onDone = () => {} }) {
+export function createLesson({ lesson, band, flag = null, say, onStep = () => {}, onDone = () => {} }) {
   const record = atBand(lesson, band), steps = record.steps;
+  const choices = flag?.choose ?? record.predict?.choose ?? [];   // what his guess card offers (a flag's: picked for this play)
   let phase = /** @type {'hook' | 'guess' | 'step' | 'done'} */ ('hook');
   let index = -1, guess = '', visits = 0, spoiltTold = false, misses = 0, sweeps = 0;
   const handed = { list: /** @type {LessonToy[]} */ (NO_TOYS), sweeps: 0, out: /** @type {LessonToy[]} */ (NO_TOYS) };   // the toys last handed to the hall (a sweep hands it a copy)
-  const here = { finish: null };                         // what the hall laid out for this visit (a paced finish line), read by the checks
+  const here = { finish: null, flag: null };             // what the hall laid out for this visit (a paced finish line, the flag's spot), read by the checks
   /** @type {Check} */
   let check = null;
   /** @type {string | number} */
@@ -139,14 +148,15 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
   }
 
   /**
-   * The open step's line as said now: its own – or, once he has missed HINT_AFTER times, its hint when it has one; on a
-   * visit whose paced finish line is driven on the snail (src/sim/measure.js paceLine), its snail line when it has one.
+   * The open step's line as said now: its own – or, once he has missed HINT_AFTER times, its hint when it has one (with
+   * two hints, the first a miss sooner); on a visit whose paced finish line is driven on the snail (src/sim/measure.js
+   * paceLine), its snail line when it has one.
    * @returns {{ say: string, point?: string, icon?: string }}
    */
   function lineNow() {
-    const step = steps[index];
-    if (step.hint && misses >= HINT_AFTER) return step.hint;
-    return here.finish?.slow && step.slow ? step.slow : step;
+    const step = steps[index], hints = step.hint ? [step.hint].flat() : [];
+    const hint = hints[Math.min(misses - HINT_AFTER - 1 + hints.length, hints.length - 1)];   // (a negative place: none yet)
+    return hint ?? (here.finish?.slow && step.slow ? step.slow : step);
   }
 
   /**
@@ -196,6 +206,10 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
     get allow() { return phase === 'step' ? steps[index].allow : {}; },
     /** His guess ('' = none yet). */
     get guess() { return guess; },
+    /** The choices his guess card offers (a flag's: picked for this play). */
+    get choices() { return choices; },
+    /** The squares from the robot's front to the flag Hannes plants for this play (0: no flag). */
+    get flag() { return flag?.squares ?? 0; },
     /** What happened, once done (for the notebook: RESULTS). */
     get result() { return result; },
     /** What each try measured (the steps marked `tally`, in order). @returns {number[]} */
@@ -224,9 +238,9 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
       tell('tip', `steps.${line.say}`, { icon: line.icon ?? steps[index].icon ?? lesson.icon, point: line.point ?? null });
     },
 
-    /** He made his guess (one of record.predict.choose – a flag's: 'f6'): the step it waited for opens. @param {string} choice */
+    /** He made his guess (one of the card's choices – a flag's: 'f6'): the step it waited for opens. @param {string} choice */
     choose(choice) {
-      if (phase !== 'guess' || !canGuess(record.predict, choice)) return;
+      if (phase !== 'guess' || !choices.includes(choice)) return;
       guess = choice;
       phase = 'step';
       onStep(false);
@@ -250,6 +264,9 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
      * @param {any} finish
      */
     course(finish) { here.finish = finish; },
+
+    /** The hall planted this play's flag for this visit at floor spot `at` ({ x, z }; null: none): the tape's checks measure to it. */
+    planted(at) { here.flag = at; },
 
     /** He went into the test hall: a new visit (the open step's check forgets what the last visit's arm did). */
     visit() {
@@ -278,11 +295,12 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
     see(look) {
       if (phase !== 'step') return;
       check.see(look);
-      const step = steps[index];
-      if (check.spoilt && step.spoilt && !spoiltTold) {
+      const step = steps[index], spoilt = typeof step.spoilt === 'string' ? { say: step.spoilt } : step.spoilt;
+      if (check.spoilt && spoilt && !spoiltTold) {
         spoiltTold = true;
-        tell('warning', `steps.${step.spoilt}`, { icon: 'reset', point: '#reset' });
+        tell('warning', `steps.${spoilt.say}`, { icon: spoilt.icon ?? 'reset', point: spoilt.point ?? '#reset' });
       }
+      spoiltTold &&= !!check.spoilt;                     // (it can be spoilt again later: told again then)
       after();
     },
   });

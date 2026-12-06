@@ -21,6 +21,11 @@
      has finished it and the visit – never the clock), so the answer
      isn't always the same; the hall lays the line (src/sim/measure.js
      paceLine) and tells the lesson where (course).
+   - A lesson whose guess is a flag's distance (Málbandið: predict.flag)
+     gets its flag as it begins: how many squares ahead, seeded the
+     same way and never the same as the play before (src/learn/stage.js
+     flagOut), with the card's three choices; the hall plants it there
+     on every visit and tells the lesson where (planted).
    - In the lab (Tæknistofan) the lesson sets out its gold star, crates
      and number strip (and how many seconds a sent row takes to reach a
      robot far away: `delay`, Mars), its coloured squares (`spots`,
@@ -45,7 +50,7 @@
    --------------------------------------------------------------- */
 import { LESSONS, bandFor, atBand } from './course.js';
 import { createLesson } from './engine.js';
-import { lessonRobot, EXAMPLES } from './stage.js';
+import { lessonRobot, flagOut, EXAMPLES } from './stage.js';
 import { allow } from './allow.js';
 import { finished, noted } from './progress.js';
 import { diary } from '../core/diary.js';
@@ -68,6 +73,8 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
   let before = bench.robot;                // the robot on the workbench before its last build (for the checks)
   let brought = -1;                        // the step whose own robot was lent last (a step's `robot` comes once as it opens)
   let visits = 0;                          // his visits to the test hall in this lesson (each its own pick of a paced line)
+  let plays = 0;                           // the lessons begun since the game opened (each flag its own pick)
+  let lastFlag = 0;                        // the squares of the flag planted last (the next play's is another)
   let laid = -1;                           // the step whose own row was laid last in the lab (a step's `row` comes once as it opens)
   /** @type {((row: Block[] | null) => void) | null} */
   let toLab = null;                        // tells the lab a step opened, with the row to lay (while the lab watches the lesson)
@@ -143,8 +150,11 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       diary.opened('lesson');
       laid = -1;
       ran = [];
-      bench.lend(lessonRobot(atBand(record, band).stage, bench.robot, r => buildRobot(r, () => {})));
-      lesson = createLesson({ lesson: record, band, say, onStep: stepped, onDone: done });
+      const { stage, predict } = atBand(record, band);
+      bench.lend(lessonRobot(stage, bench.robot, r => buildRobot(r, () => {})));
+      const flag = predict?.flag ? flagOut(predict.flag, createRng(`${id}:flag:${game.state.learning.lessons[id]?.t ?? 0}:${++plays}`), lastFlag) : null;
+      lastFlag = flag?.squares ?? lastFlag;
+      lesson = createLesson({ lesson: record, band, flag, say, onStep: stepped, onDone: done });
       visits = 0;
       lesson.begin();
     },
@@ -152,8 +162,9 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
      * He goes into the test hall: what watches it there (src/scenes/testdrive.js teach) – the lesson (its id), its toys (the open
      * step's: they may change as the steps go on), its measuring tools, where the robot starts, the bins it has him fill (share), the paced finish line it
      * asks for (the seconds it may take and this visit's pick; null: none), its look after every physics step, "start
-     * again", where the hall laid the line (course) and the program the lesson gives him there (program: the open step's
-     * row, or the last one laid before it; null: none) – as a new visit; or null without a lesson.
+     * again", where the hall laid the line (course), the flag it plants (flag: its squares ahead; 0: none) and where
+     * (planted), and the program the lesson gives him there (program: the open step's row, or the last one laid before
+     * it; null: none) – as a new visit; or null without a lesson.
      * @returns {LessonWatch | null}
      */
     hall() {
@@ -162,9 +173,9 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       const { id } = lesson.record, { tools = {}, start = '', finish = null, share = [] } = lesson.record.stage, played = lesson;
       const pick = createRng(`${id}:${game.state.learning.lessons[id]?.t ?? 0}:${++visits}`).next();
       return {
-        id, get toys() { return played.toys; }, tools, start, share, finish: finish && { seconds: finish, pick },
+        id, get toys() { return played.toys; }, tools, start, share, finish: finish && { seconds: finish, pick }, flag: played.flag,
         get program() { return played.record.steps.slice(0, played.index + 1).findLast(s => s.row)?.row ?? null; },
-        see: look => lesson?.see(look), again: () => lesson?.again(), course: line => lesson?.course(line),
+        see: look => lesson?.see(look), again: () => lesson?.again(), course: line => lesson?.course(line), planted: at => lesson?.planted(at),
       };
     },
     /**

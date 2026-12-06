@@ -317,6 +317,40 @@ function noseOf(built) {
   return { x: main[12], z: main[14] + frontOf(built).ahead };
 }
 
+const SPREAD = 3;                        // a flag's guess: its three choices this many squares apart (a square off still counts: engine.js NEAR)
+const MOST_SQUARES = 12;                 // …and none further than the card's floor picture shows (src/ui/guesses.js lane)
+
+/**
+ * The flag Hannes plants for one play of a lesson whose guess is its distance (predict.flag: [fewest, most] squares
+ * ahead): its squares – seeded by `rng` (src/core/rng.js), never `last` (the play before) when there is another – and
+ * the three choices on the card: the truth among two others SPREAD apart, in order ('f3', 'f6', 'f9'), the truth in a
+ * seeded place among them (all between 1 and MOST_SQUARES), so the floor's squares must be counted.
+ * @param {number[]} range
+ * @param {ReturnType<typeof import('../core/rng.js').createRng>} rng
+ * @param {number} [last]
+ * @returns {{ squares: number, choose: string[] }}
+ */
+export function flagOut([fewest, most], rng, last = 0) {
+  const spots = Array.from({ length: most - fewest + 1 }, (_, i) => fewest + i), fresh = spots.filter(n => n !== last);
+  const squares = rng.pick(fresh.length ? fresh : spots);
+  const lows = [squares - 2 * SPREAD, squares - SPREAD, squares].filter(low => low >= 1 && low + 2 * SPREAD <= MOST_SQUARES);
+  const low = rng.pick(lows);
+  return { squares, choose: [0, 1, 2].map(i => `f${low + i * SPREAD}`) };
+}
+
+/**
+ * Where a flag `squares` ahead of a robot stands on the floor: from the middle of its nose at its start (`start`:
+ * { pos, yaw }, as addRobot puts it), along the way it faces – { from, at } ({ x, z } each, in the hall).
+ * @param {Built} built
+ * @param {{ pos: number[], yaw: number }} start
+ * @param {number} squares
+ */
+export function flagSpot(built, start, squares) {
+  const nose = noseOf(built), sin = Math.sin(start.yaw), cos = Math.cos(start.yaw);
+  const from = { x: start.pos[0] + nose.x * cos + nose.z * sin, z: start.pos[2] - nose.x * sin + nose.z * cos };
+  return { from, at: { x: from.x + sin * squares * SQUARE, z: from.z + cos * squares * SQUARE } };
+}
+
 /**
  * Where a lesson's toys go in the hall: for each entry of the stage's `toys` – { kind, at: 'tool', height, ahead }
  * (where the robot's tool comes down to `height`, `ahead` units further forward), { kind, at: 'front', ahead, side }
