@@ -3,7 +3,9 @@
    LAYOUT in hall.js and src/sim/toys.js):
    - loose toys – bowling pins, dominoes, crates, the big ball, the heavy
      bowling ball (a prize: drawn at no size until it is in the hall), the
-     throwing balls (candy colours with a white seam that shows them spin) – are
+     throwing balls (candy colours with a white seam that shows them spin), the
+     seesaw's plank (a steel deck on blue sides, its seats as rows of glowing
+     dots, striped ends, steel weights on its heavy end) – are
      drawn as instanced meshes: one draw call per kind of piece however
      many toys there are. Colours come per toy (instance colours over
      a pearl gem coat), so a rainbow of dominoes is still one draw.
@@ -13,10 +15,11 @@
      a little all the time and erupts in a tall column of steam.
    Everything is made once when the hall is built.
    --------------------------------------------------------------- */
-import { Group, InstancedMesh, Color, Mesh, PlaneGeometry, CircleGeometry, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, DoubleSide, Vector3 } from 'three/webgpu';
-import { positionGeometry, positionWorld, normalWorld, uniform, float, vec2, vec3, abs, mix, smoothstep, fract, fwidth, color, time, sin, atan, length, max, dot, normalize } from 'three/tsl';
+import { Group, InstancedMesh, Color, Mesh, PlaneGeometry, CircleGeometry, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, DoubleSide, Vector3, Vector2, Shape, ExtrudeGeometry } from 'three/webgpu';
+import { positionGeometry, positionWorld, normalWorld, uniform, float, vec2, vec3, abs, mix, smoothstep, step, fract, fwidth, color, time, sin, atan, length, max, dot, normalize } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundBox, lathe, ball, ring, at, merged } from '../gfx/shapes.js';
-import { gem, metal, GEMS, METALS } from '../gfx/paint.js';
+import { gem, metal, GEMS, METALS, GLOWS } from '../gfx/paint.js';
 import { createBurst } from '../gfx/burst.js';
 
 // a bowling pin's side profile ([radius, height] from its base to its top; its middle is at height 0, 3 units tall)
@@ -80,8 +83,66 @@ function bowlingBall() {
   return m;
 }
 
-// the pieces each kind of toy is drawn with: [geometry, material, coloured per toy?]
+// the seesaw's seats: how far apart a seat's dots are across the deck, and their radius
+const SEAT = { gap: 0.6, dot: 0.17 };
+
+/** 1 on the yellow stripes of yellow-black hazard stripes, one pair every `period` units of `along`. */
+const hazardStripes = (along, period) => smoothstep(0.23, 0.27, abs(fract(along.div(period)).sub(0.5)));
+
+/**
+ * The seesaw plank's paint (plank = { length, width, thick, toe, tilt, seats } – the toy's `plank`, src/scenes/hall.js):
+ * candy blue sides, a light steel deck with grooves across it and a ruby band along each edge, a glowing cyan line over
+ * the middle, and on each half the seats – seat k (counted from the middle) a row of k glowing gold dots in dark sockets
+ * across the deck, so he can count them; yellow-black stripes on the tapered ends, where a robot drives on. The geometry
+ * is drawn tipped (as it rests), so the paint first turns each point back to the level plank (u along it from the
+ * middle, v up from its middle).
+ */
+function plankPaint({ length: l, width: w, thick, toe, tilt, seats }) {
+  const p = positionGeometry, c = Math.cos(tilt), s = Math.sin(tilt);
+  const u = p.x.mul(c).add(p.y.mul(s)), v = p.y.mul(c).sub(p.x.mul(s)), au = abs(u);
+  const deck = smoothstep(thick / 2 - 0.04, thick / 2 - 0.01, v);                       // 1 on the top face
+  const ends = smoothstep(l / 2 - toe - 0.03, l / 2 - toe + 0.03, au);                 // the tapered ends
+  const grooves = smoothstep(0.06, 0.02, abs(fract(u.div(0.5)).sub(0.5)).mul(0.5));
+  // the seats: dot j (0 … k − 1) of seat k sits at u = ±k, the row across the deck (z) every SEAT.gap, centred
+  const k = au.add(0.5).floor(), half = k.sub(1).mul(0.5), j = p.z.div(SEAT.gap).add(half).add(0.5).floor();
+  const dz = p.z.sub(j.sub(half).mul(SEAT.gap)), du = au.sub(k);
+  const seat = step(1, k).mul(step(k, seats)).mul(step(0, j)).mul(step(j, k.sub(1))).mul(deck), r = length(vec2(du, dz));
+  const dots = smoothstep(SEAT.dot, SEAT.dot - 0.04, r).mul(seat), sockets = smoothstep(SEAT.dot + 0.1, SEAT.dot + 0.06, r).mul(seat);
+  const middle = smoothstep(0.09, 0.05, au).mul(deck);
+  const band = smoothstep(w / 2 - 0.5, w / 2 - 0.46, abs(p.z)).mul(deck);
+  const stripes = hazardStripes(u.add(p.z), 0.9);
+  let col = mix(color(GEMS.sapphire), mix(color(0x7d8897), color(0x4c5663), grooves), deck);
+  col = mix(mix(col, color(GEMS.ruby), band), mix(color(0x15171a), color(0xf2b020), stripes), ends.mul(deck));
+  col = mix(mix(col, color(0x14181f), sockets), color(0xffd27a), dots);
+  const m = new MeshPhysicalNodeMaterial({ clearcoatRoughness: 0.06 });
+  m.colorNode = mix(col, color(0x9ff0ff), middle);
+  m.roughnessNode = mix(float(0.3), float(0.42).add(grooves.mul(0.2)), deck.mul(float(1).sub(band)));
+  m.metalnessNode = mix(float(0.15), float(0.6), deck.mul(float(1).sub(band)));
+  m.clearcoatNode = mix(float(1), float(0.2), deck.mul(float(1).sub(band)));
+  m.emissiveNode = color(GLOWS.gold).mul(dots.mul(2.4)).add(color(GLOWS.cyan).mul(middle.mul(1.6)));
+  return m;
+}
+
+/** The seesaw's plank, level, along x: its side profile (the top shorter than the bottom by the toes) pushed across its width, its edges rounded a little. */
+function plankShape({ length: l, width: w, thick: t, toe }) {
+  const b = 0.05, top = l / 2 - toe;
+  const shape = new Shape([[-l / 2, -t / 2], [l / 2, -t / 2], [top, t / 2], [-top, t / 2]].map(([x, y]) => new Vector2(x, y)));
+  const g = new ExtrudeGeometry(shape, { depth: w - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 2 });
+  return g.translate(0, 0, -w / 2 + b);
+}
+
+/** The steel weights bolted to both sides of the plank's heavy end (+x), as one shape, level. */
+function plankWeights({ length: l, width: w, thick: t }) {
+  const plate = roundBox(1.4, t + 0.1, 0.24, null, 0.06, 2).geometry;
+  return mergeGeometries([-1, 1].map(s => plate.clone().translate(l / 2 - 1.1, 0, s * (w / 2 + 0.12))));
+}
+
+// the pieces each kind of toy is drawn with: [geometry, material, coloured per toy?]; toy = the first toy of the kind
 const PIECES = {
+  seesaw: ({ plank }) => [
+    [plankShape(plank).rotateZ(plank.tilt), plankPaint(plank)],
+    [plankWeights(plank).rotateZ(plank.tilt), metal('gunmetal')],
+  ],
   pin: () => [[lathe(PIN, gem('pearl'), 24).geometry, gem('pearl')], ...[0, 2].map(k => [pinBand(PIN_BANDS[k], PIN_BANDS[k + 1]), gem('ruby')])],
   domino: () => [[roundBox(1.6, 2.8, 0.45, gem('pearl'), 0.14, 3).geometry, gem('pearl'), true]],
   crate: () => [[roundBox(2, 2, 2, gem('pearl'), 0.3, 3).geometry, gem('pearl'), true], [roundBox(2.08, 0.5, 2.08, metal('gunmetal'), 0.12, 2).geometry, metal('gunmetal')]],
@@ -113,7 +174,7 @@ export function createToyLooks(toys) {
     kind.toys.push(t);
   }
   for (const [name, kind] of kinds) {
-    for (const [geometry, material, coloured] of PIECES[name]()) {
+    for (const [geometry, material, coloured] of PIECES[name](kind.toys[0])) {
       const mesh = new InstancedMesh(geometry, material, kind.toys.length);
       if (kind.meshes.length) mesh.instanceMatrix = kind.meshes[0].instanceMatrix;   // all pieces of a toy share its place
       if (coloured) kind.toys.forEach((t, k) => mesh.setColorAt(k, tint(t.paint)));

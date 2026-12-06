@@ -191,7 +191,7 @@ import { createLimbs, hanging, strain, tooWeak, armButton, STRAIN } from '../sim
 import { lean, leanWhy, LEAN } from '../sim/lean.js';
 import { createBoosters } from '../sim/boost.js';
 import { createPoses } from '../sim/poses.js';
-import { addToys, createGeysir } from '../sim/toys.js';
+import { addToys, createGeysir, createPlayground } from '../sim/toys.js';
 import { createGrab, GRAB } from '../sim/grab.js';
 import { createThrowers, createRange } from '../sim/throw.js';
 import { mowersOf, bladeOf, GARDEN } from '../sim/garden.js';
@@ -329,6 +329,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   // the toys: each is drawn where its physics body is (sleeping toys don't move, so they are noted and drawn only once)
   const toys = addToys(w, hall.toys, hall.goal, RA.report), geysir = createGeysir(hall.geysir);
+  const playground = createPlayground(hall.playground, toys.list.find(e => e.toy.hinge));   // the seesaw and the ice
   const toyPoses = createPoses(toys.list.length), resting = toys.list.map(() => false), placer = new Object3D();
   let jumps = 0;                                        // toys put somewhere at once so far (they jump: nothing to draw in between)
   /** Note the toys' poses after a step (only the awake ones in the hall move). */
@@ -613,6 +614,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, dancing: false, planet: 'earth',
     song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
     air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,
+    playTold: new Set(),                                // what the playground did that Hannes has said why this visit ('seesaw', 'ice')
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
     held: 0,                                          // steps an arm button has been held with the arm already as far as it goes
@@ -825,6 +827,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     prizeIn();
     mow(tick);
     if (geysir.step(bot, w.gravity)) thrown();
+    played(playground.step(bot));
     flying();
     if (lesson || tools.shown) {                       // a lesson, or a measuring tool, watches the robot
       const seen = look.read(tick);
@@ -1180,6 +1183,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     feel('launch');
     if (!state.steamTold) { hannes.say('info', 'geysir', { icon: 'steam' }); diary.tried('geysir'); }
     state.steamTold = true;
+  }
+
+  /** The robot tipped the seesaw over or slid on the ice (src/sim/toys.js createPlayground): the first time in a visit Hannes says why. */
+  function played(seen) {
+    if (!seen || state.playTold.has(seen)) return;
+    state.playTold.add(seen);
+    hannes.say('info', seen, { icon: seen });
   }
 
   /**

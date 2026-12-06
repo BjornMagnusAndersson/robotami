@@ -7,7 +7,10 @@
    No program needed: he drives into things and physics does the rest.
    A prize (the heavy bowling ball) is a toy he wins: until then it is
    away – out of the physics and not drawn – except while a lesson
-   sets it out.
+   sets it out. The seesaw's plank is a toy too, on a hinge: it only
+   turns on its stand, is put back like the others, and is never
+   carried off; the playground watch sees it tip over and the robot
+   slide on the ice (for Hannes).
 
    Everything here counts physics steps, never the clock, so the same
    drive always gives the same result (and the tests can check it).
@@ -217,5 +220,35 @@ export function createGeysir({ centre: [cx, cz], r }) {
 
     /** Ready again, as at the start (the robot was put back on the start pad). */
     reset() { onFor = 0; armed = true; },
+  };
+}
+
+const PLAY = { over: 1.5, slide: 4 };   // the seesaw is tipped over once it has turned this many times its resting tilt; the robot slides on ice faster than this (units/s)
+
+/**
+ * What the playground sees (LAYOUT.playground in src/scenes/hall.js): playground = { strips }, plank = the seesaw's plank
+ * (its toy and body, from addToys' list; its resting pose is its place). Returns { step(bot) }: after every physics
+ * step, 'seesaw' on the step the plank tips over onto its other end, 'ice' on the step the robot starts going fast on
+ * the ice strip, else ''.
+ * @param {{ strips: { kind: string, x: number[], z: number[] }[] }} playground
+ * @param {{ toy: any, body: any } | undefined} plank
+ */
+export function createPlayground({ strips }, plank) {
+  const ice = strips.filter(s => s.kind === 'ice'), feet = { x: 0, z: 0 }, rest = Math.abs(plank?.toy.plank.tilt ?? 0);
+  let over = false, sliding = false;
+  return {
+    /** After every physics step: bot = the robot (src/sim/robot.js). */
+    step(bot) {
+      let seen = '';
+      if (plank) {
+        const turned = Math.abs(2 * Math.asin(Math.max(-1, Math.min(1, plank.body.rotation().z))));
+        if (turned > PLAY.over * rest !== over) { over = !over; if (over) seen = 'seesaw'; }
+      }
+      bot.standing(feet);
+      const v = bot.main.linvel(), fast = Math.hypot(v.x, v.z) > PLAY.slide;
+      const onIce = fast && ice.some(({ x, z }) => feet.x > x[0] && feet.x < x[1] && feet.z > z[0] && feet.z < z[1]);
+      if (onIce !== sliding) { sliding = onIce; if (onIce) seen ||= 'ice'; }
+      return seen;
+    },
   };
 }

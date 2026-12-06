@@ -113,6 +113,10 @@ export const ICONS = {
   // the hill's marks: a slope with a ball at its top, a dotted roll down it and out along the floor; let go: a ball with an arrow down the slope
   hill: '<path class="thick" d="M3 44h42"/><path class="f" d="M5 14l30 30H5Z"/><circle cx="11" cy="9" r="5"/><path d="M18 12l24 26" stroke-dasharray="3 4"/>',
   letgo: '<circle class="f" cx="15" cy="15" r="9"/><path class="thick" d="M25 25l15 15M42 28v14H28"/>',
+  // the seesaw: a plank tipped on a little stand, a crate riding its high end
+  seesaw: '<path class="thick" d="M3 44h42"/><path class="f" d="M24 31l-6.5 13h13Z"/><path class="thick" d="M4 37L44 23"/><rect class="f" x="31" y="12" width="10" height="10" rx="2" transform="rotate(-19 36 17)"/>',
+  // ice: a six-armed snowflake
+  ice: around('<path class="thick" d="M24 24V5"/><path d="M19.5 9.5L24 13l4.5-3.5"/>', 6),
   // a jump off a ramp: the ramp, a dotted arc through the air, a landing mark
   jump: '<path class="thick" d="M3 44h42"/><path class="f" d="M3 44l15-10v10Z"/><path d="M18 33q12-26 26 7" stroke-dasharray="3 4"/><path class="thick" d="M38 44l6-4"/>',
   // wiring: a plug pulled out (a plug with a stroke through it)
