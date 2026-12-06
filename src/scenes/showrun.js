@@ -1,0 +1,209 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   A visit to the robot theatre (D-053): the show in the built theatre
+   (src/scenes/theatre.js). He taps the theatre button in the lab and
+   the show begins by itself – no setup, nothing to read:
+     dark      the house lights go down, the footlights come up; the
+               camera stands far back, the whole gilded frame in view
+     opening   the red curtains slide apart (a swish), the camera
+               glides in towards the stage
+     finding   two follow spots swing in from the wings and land on
+               the robots (a clunk as each lamp comes on)
+     playing   both robots play their programs (src/logic/show.js
+               castOf: his rows, or the dance – a pair of dancers
+               mirrored, with the dance's own song); the spots follow
+               them, lagging a little like a real spot operator
+     bowing    each robot tips its nose in a bow, the audience claps,
+               a fanfare
+     closing   the curtains slide shut, the spots go out
+     over      the house lights come back up; a big gold ▶ plays the
+               show again
+   The back button (by the gear) goes back to the lab at any time.
+   The physics of the show is src/sim/show.js; this file draws it,
+   plays its sounds and runs its buttons. Time comes in only through
+   frame(dt); the show itself counts physics steps.
+   --------------------------------------------------------------- */
+import { Vector3 } from 'three/webgpu';
+import '../parts/index.js';
+import { createLoop } from '../core/loop.js';
+import { play, hum, NOTES } from '../core/sound.js';
+import { danceMusic, playFanfare } from '../core/music.js';
+import { smooth } from '../core/ease.js';
+import { buildRobot, disposeRobot } from '../parts/build.js';
+import { createWires } from '../gfx/cable.js';
+import { createRobotLights } from '../gfx/eyeglow.js';
+import { createShowStage } from '../sim/show.js';
+import { DANCES } from '../logic/dances.js';
+import { createTheatreUI } from '../ui/theatre.js';
+
+const SPOT_LAG = 3;                     // how quickly a follow spot catches up with its robot (per second)
+const FADE = 1.2;                       // how quickly the house lights and footlights change (per second)
+const SWING = 1.1;                      // how far the curtains' lower part lags behind while they move (units)
+const WING = 17;                        // where a follow spot starts its swing: this far out at the side (units)
+const CLAPS = [0.8, 1, 0.6];             // the applause as the robots bow: one burst of claps a second, this loud
+const HALF = 8.5;                       // the camera shows at least this far either side of the stage's middle (both robots, some stage)
+
+/**
+ * Start a visit to the built theatre with this cast (castOf, src/logic/show.js). physics = the physics module
+ * (src/sim/world.js), camera, orbit = the theatre's camera control, calm() = true for calm motion, onBack() = back to
+ * the lab. Returns { enter(), leave(), frame(dt), still, busy, later(), dispose() }.
+ * @param {{ theatre: any, physics: any, cast: { robot: SavedRobot, blocks: Block[], beat: number, dance: boolean }[], camera: any, orbit: Orbit,
+ *   calm: () => boolean, onBack: () => void }} what
+ */
+export async function createShowRun({ theatre, physics, cast, camera, orbit, calm, onBack }) {
+  const w = await physics.createWorld();
+  w.addStatics(theatre.statics);
+  const built = cast.map(p => buildRobot(p.robot, RA.report));
+  for (const b of built) {
+    theatre.scene.add(b.group);
+    createWires(b);
+  }
+  const lights = built.map(b => createRobotLights(b));
+  const pair = cast.every(p => p.dance);             // two dancers: only the first one's notes sound (they play the same tune)
+  /** @type {ReturnType<typeof danceMusic>} */
+  let song = null;                                   // the dance's song while a dancer plays (null: music is off, or no dancer)
+  const stage = createShowStage({
+    w, STEP: physics.STEP, statics: theatre.statics, marks: theatre.marks, report: RA.report,
+    players: cast.map((p, i) => ({ built: built[i], blocks: p.blocks, beat: p.beat })),
+    hooks: {
+      lights: (i, color) => lights[i].set(color),
+      power: (i, gains) => lights[i].power(gains),
+      /** A robot's note: the dance's song plays it on its lead (the second dancer of a pair is silent: the same note). */
+      beep(i, note) {
+        if (!Object.hasOwn(NOTES, note)) return false;
+        if (pair && i > 0) return true;
+        if (!(song && cast[i].dance && song.lead(NOTES[note], stage.clock.steps))) play('note', 0.8, NOTES[note]);
+        return true;
+      },
+      /** A say block: a chirp (speech bubbles on the stage come later). */
+      say() { play('chime', 0.6); return true; },
+    },
+  });
+  const loop = createLoop({ step, hz: 1 / physics.STEP });
+  const ui = createTheatreUI({ onAgain: again, onBack });
+
+  // what the frame shows: the house lights and footlights (eased), each spot's aim, the camera's glide
+  const look = { house: 1, foot: 0.4 };
+  const aims = theatre.marks.map(m => new Vector3(m.pos[0], 0, m.pos[2]));
+  const at = { x: 0, z: 0 }, eye = new Vector3(), seat = new Vector3(), target = new Vector3();
+  let glide = 1;                                     // how far the camera has glided from the wide look to the stage (1 = done, or he took over)
+
+  /** One physics step: what a part of the show starting now sounds like (and the applause through the bow), then the show's step. */
+  function step() {
+    if (stage.clock.began) cue(stage.clock.part);
+    const { part, steps } = stage.clock, second = Math.round(1 / physics.STEP);
+    if (part === 'bowing' && steps % second === 0 && steps / second < CLAPS.length) play('applause', CLAPS[steps / second]);
+    stage.step();
+  }
+
+  /** A part of the show begins: its sounds and music (and the buttons know: the play-again button once it is over). */
+  function cue(part) {
+    ui.part(part);
+    if (part === 'opening') play('whoosh', 0.45);
+    else if (part === 'finding') play('clunk', 0.6);
+    else if (part === 'playing' && cast.some(p => p.dance)) song = danceMusic(DANCES[0].id, DANCES[0].beat, physics.STEP);
+    else if (part === 'bowing') {
+      song?.end();
+      song = null;
+      playFanfare('built');
+    } else if (part === 'closing') play('whoosh', 0.35);
+  }
+
+  /** ▶ after the show: the same show again, from the start (the robots back on their marks behind the curtains). */
+  function again() {
+    stage.restart();
+    play('blip');
+    startGlide();
+  }
+
+  /**
+   * Where the camera watches the show from (written into out): the theatre's view, backed away along its line far enough
+   * that HALF units either side of the stage's middle fit across the screen (a phone held upright needs it).
+   */
+  function stageEye(out) {
+    const { eye: from, target: at } = theatre.view, across = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+    return out.subVectors(from, at).setLength(Math.min(orbit.controls.maxDistance, Math.max(from.distanceTo(at), HALF / across))).add(at);
+  }
+
+  /** The camera starts far back (the whole frame in view) and glides in as the curtains open – with calm motion it is just there. */
+  function startGlide() {
+    glide = calm() ? 1 : 0;
+    orbit.place(calm() ? stageEye(eye) : theatre.wide.eye);
+    orbit.follow(calm() ? theatre.view.target : theatre.wide.target);
+  }
+
+  /** The curtains, the spots, the house lights and the camera, as the show's part and its progress say. */
+  function show(dt) {
+    const { part, k } = stage.clock;
+    const open = part === 'opening' ? smooth(k) : part === 'closing' ? 1 - smooth(k) : part === 'dark' || part === 'over' ? 0 : 1;
+    const swing = part === 'opening' ? Math.sin(Math.PI * k) * SWING : part === 'closing' ? -Math.sin(Math.PI * k) * SWING : 0;
+    theatre.curtains(open, calm() ? 0 : swing);
+    const ease = 1 - Math.exp(-FADE * dt * 3);
+    look.house += ((part === 'over' ? 1 : 0) - look.house) * ease;
+    look.foot += ((part === 'over' ? 0.4 : 1) - look.foot) * ease;
+    theatre.house(look.house);
+    theatre.footlights(look.foot);
+    const lit = part === 'finding' ? smooth(Math.min(1, k * 1.6)) : part === 'playing' || part === 'bowing' ? 1 : part === 'closing' ? 1 - smooth(k) : 0;
+    const follow = 1 - Math.exp(-SPOT_LAG * dt);
+    stage.players.forEach((p, i) => {
+      p.bot.standing(at);
+      if (part === 'finding') {                     // swing in from the wing onto the robot
+        const s = smooth(k), side = Math.sign(theatre.marks[i].pos[0]) * WING;
+        aims[i].set(side + (at.x - side) * s, 0, at.z);
+      } else aims[i].set(aims[i].x + (at.x - aims[i].x) * follow, 0, aims[i].z + (at.z - aims[i].z) * follow);
+      theatre.spot(i, aims[i].x, aims[i].z, lit);
+    });
+    if (glide < 1) {
+      glide = Math.min(1, glide + dt / 4.2);
+      const g = smooth(glide);
+      orbit.place(eye.lerpVectors(theatre.wide.eye, stageEye(seat), g));
+      orbit.follow(target.lerpVectors(theatre.wide.target, theatre.view.target, g));
+    }
+  }
+
+  /** He touched the screen: the camera is his from now on (the glide stops where it is). */
+  const takeOver = () => { glide = 1; };
+
+  /** Every drawn frame: the physics steps that are due, the robots drawn between them, the show's lights and curtains. */
+  function frame(dt) {
+    const alpha = loop.advance(dt);
+    for (const p of stage.players) p.bot.sync(alpha);
+    if (song && stage.clock.part === 'playing') song.follow(stage.clock.steps + alpha);
+    show(dt);
+  }
+  frame(0);
+
+  return /** @satisfies {Sealed} */ ({
+    /** The theatre is on screen: its buttons show, and the show begins. */
+    enter() {
+      ui.show(true);
+      addEventListener('pointerdown', takeOver);
+      stage.restart();
+      startGlide();
+      hum.set(0);
+    },
+    /** Back to the lab: the music stops, the buttons go. */
+    leave() {
+      song?.end();
+      song = null;
+      removeEventListener('pointerdown', takeOver);
+      ui.show(false);
+    },
+    /** True while nothing moves: the show is over, the robots asleep and the lights settled (the picture may be drawn calmly). */
+    get still() { return stage.still && look.house > 0.99; },
+    /** True while the show is on (Hannes keeps his unasked tips back). */
+    get busy() { return stage.clock.part !== 'over'; },
+    /** What shows later in the theatre and is made ready with it (nothing of the visit's own). */
+    later: () => [],
+    /** End this visit for good: its robots, their lights and the physics world go (the theatre itself stays, its spots off). */
+    dispose() {
+      ui.remove();
+      for (const l of lights) l.dispose();
+      for (const b of built) disposeRobot(b.group);
+      w.dispose();
+      theatre.spot(0, 0, 0, 0);
+      theatre.spot(1, 0, 0, 0);
+    },
+    frame,
+  });
+}

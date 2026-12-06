@@ -53,7 +53,7 @@ import { mirrorSpot } from '../workshop/edit.js';
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
   'drive', 'pace', 'arm', 'claw', 'dance', 'programs', 'boost', 'horn', 'throw', 'pen', 'tilt', 'drop', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab',
-  'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo'];
+  'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo', 'theatre'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,

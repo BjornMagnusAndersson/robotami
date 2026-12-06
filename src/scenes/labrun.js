@@ -104,10 +104,10 @@ const SAYS = { slid: 'labSlid', near: 'labNear', miss: 'labMiss', wall: 'labWall
  * program = his saved row for this robot (a list of blocks), onProgram(blocks) = he changed it (save it), store = his
  * shelf of programs in the save ({ shelf, bin, keep(shelf, bin) }), hannes = the helper, camera, orbit = the lab's
  * camera control, calm() = true for calm motion, canStep() = true once he has the step button (chapter 2 won), canArm() =
- * true once the arm and claw blocks are his (chapter 10 begun), onBack() = back to the workshop.
+ * true once the arm and claw blocks are his (chapter 10 begun), onBack() = back to the workshop, onTheatre() = onto the theatre's stage.
  * Returns { enter(), leave(), frame(dt), still, busy, robotData, later(), dispose() }.
  */
-export async function createLabRun({ lab, physics, robotData, program, onProgram, store, hannes, camera, orbit, calm, canStep, canArm, onBack }) {
+export async function createLabRun({ lab, physics, robotData, program, onProgram, store, hannes, camera, orbit, calm, canStep, canArm, onBack, onTheatre }) {
   const w = await physics.createWorld();
   w.addStatics(lab.statics);
   for (const trail of [lab.trail, lab.before, lab.miss]) trail.clear();   // (a new robot: the old one's trails and flag go)
@@ -287,7 +287,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
       guess(false);
       shelf.open();
     },
-    onRun: runAll, onStep: stepOne, onStop: stop, onHome: () => goHome(true), onBack, onGuess: guess,
+    onRun: runAll, onStep: stepOne, onStop: stop, onHome: () => goHome(true), onBack, onTheatre, onGuess: guess,
     /** He let the flag go over screen point (x, y): plant it on the square there (off the grid: nothing). */
     onDrop(x, y) { plant(lab.squareAt(x, y, camera)); },
     /** He drags the flag over screen point (x, y) (or let go off the screen: null): light the square under it. */

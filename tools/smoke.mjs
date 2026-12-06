@@ -3268,6 +3268,37 @@ try {
     await page.context().close();
   }
 
+  // 28h. the theatre (Leikhúsið, D-053): the red curtain button in the lab's corner opens it and the show begins by
+  //      itself – the curtains open, the spots find the robots (his robot and Hannes's) and they play; at the end the
+  //      curtains close and the gold ▶ plays it again; the back button goes to the lab
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, {});
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    ok(await page.locator('#labTheatre').isVisible(), 'the lab has the theatre button');
+    await page.click('#labTheatre');
+    await settled(page, 'theatre');
+    /** The show's part (the theatre's buttons say it: data-part). */
+    const part = () => page.locator('#theatre').getAttribute('data-part');
+    /** Wait until the show is in part `name` (at most `ms`). */
+    const reach = (name, ms) => page.waitForFunction(p => document.getElementById('theatre')?.dataset.part === p, name, { timeout: ms }).then(() => true, () => false);
+    ok(await page.locator('#theatre.on').count() === 1 && ['dark', 'opening'].includes(await part()), `the show begins by itself, the curtains still shut (${await part()})`);
+    ok(await reach('opening', 5000), 'the curtains open');
+    ok(await reach('playing', 10000), `the spots find the robots and they play (${await part()})`);
+    const stage = await page.screenshot();
+    ok(stage.length > 100000, `the stage is drawn (screenshot ${Math.round(stage.length / 1024)} KB)`);
+    ok(await reach('bowing', 50000) && await reach('over', 10000) && await page.locator('#theatreAgain').isVisible(), `they bow, the curtains close and the gold ▶ comes up (${await part()})`);
+    await page.click('#theatreAgain');
+    ok(await page.locator('#theatreAgain').isHidden() && ['dark', 'opening'].includes(await part()), `▶ plays the show again (${await part()})`);
+    await page.click('#theatreBack');
+    await settled(page, 'lab');
+    ok(await page.locator('#theatre').count() === 0 && await page.locator('#lab.on').count() === 1, 'the back button goes to the lab (the theatre\'s buttons are gone)');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the theatre: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
   // 29. the letter hunt (src/ui/egg.js): six glowing letters hide around the game, each tapped in its place as a child
   //     would find it – a short turn of the camera in the workshop (the parts rack), the paint panel's corner, the top of
   //     the garage shelf, in the test hall beside the crate tower and behind the garden's flowers (the camera turned),

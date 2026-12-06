@@ -326,6 +326,20 @@ export const SOUNDS = {
       noise(ac, out, t, { type: 'lowpass', freq: 400, q: 0.7, peak: 0.2, decay: 0.03 });
     },
   },
+  // the theatre's audience claps as the robots bow (src/scenes/showrun.js plays it a few times in a row, louder then softer):
+  // many hands at once
+  applause: {
+    len: 0.95,
+    /** About forty short claps, each its own pitch and length (a fixed sequence: it sounds the same every time). */
+    play(ac, out, t) {
+      let x = 0x51f2a7;
+      for (let i = 0; i < 40; i++) {
+        x = (x * 1103515245 + 12345) >>> 0;
+        const at = (i / 40) * 0.8 + (x % 1000) / 1000 * 0.05, swell = 0.6 + 0.4 * Math.sin(Math.PI * at / 0.85);
+        noise(ac, out, t + at, { freq: 900 + (x % 1900), q: 1.4, peak: 0.06 + 0.3 * swell, decay: 0.03 + (x % 37) / 1000 });
+      }
+    },
+  },
 };
 
 /**

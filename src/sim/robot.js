@@ -583,6 +583,23 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     },
 
     /**
+     * Tip the whole robot nose down (speed > 0, radians per second; nose up below 0) round its main body's middle, as one
+     * piece: every piece turns with the same speed and moves as a turning robot would move it. Gravity and its wheels
+     * bring it back – a bow (the theatre: src/sim/show.js).
+     */
+    nod(speed) {
+      const main = list[0].body, r = main.rotation(), m = main.translation();
+      // the main body's sideways axis (its own +X) in the world: turning round it tips its nose (+Z) down
+      const ax = (1 - 2 * (r.y * r.y + r.z * r.z)) * speed, ay = 2 * (r.x * r.y + r.w * r.z) * speed, az = 2 * (r.x * r.z - r.w * r.y) * speed;
+      for (const { body } of list) {
+        const p = body.translation(), v = body.linvel(), w = body.angvel();
+        const dx = p.x - m.x, dy = p.y - m.y, dz = p.z - m.z;
+        body.setLinvel({ x: v.x + ay * dz - az * dy, y: v.y + az * dx - ax * dz, z: v.z + ax * dy - ay * dx }, true);
+        body.setAngvel({ x: w.x + ax, y: w.y + ay, z: w.z + az }, true);
+      }
+    },
+
+    /**
      * How high the robot is over whatever is under it (the floor, a ramp, a crate): the smallest gap between a piece's
      * lowest point and the ground straight under it (units). About 0 whenever something of it lies on the ground – on
      * its wheels, or tipped onto its side – and more only when every piece is up: a jump, not a wheelie or a fall.

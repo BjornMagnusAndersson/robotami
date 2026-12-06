@@ -85,14 +85,14 @@ const placeOf = key => (key.includes('.') ? /** @type {[number, number]} */ (key
  * Build the lab's blocks (hidden until the lab shows). program = his saved program; memory = how many blocks his robot's
  * brain runs (the row's places); calm() = true for calm motion (Hreinsa's sweep is then just gone); onChange(blocks) is
  * called after every edit; onFull() when he tries to add a block to a full row; onClear(blocks) when Hreinsa sweeps his
- * row away (those blocks), onUndo(blocks) when ↶ brought it back; onRun(), onStop(), onHome(), onBack(), onShelf() by
+ * row away (those blocks), onUndo(blocks) when ↶ brought it back; onRun(), onStop(), onHome(), onBack(), onTheatre(), onShelf() by
  * their buttons; onGuess(on) by a tap on the flag (start or stop choosing a square); onHover(x, y) while he drags the
  * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go; onStep() by the step button;
  * offered(kind) = true when the box may show block `kind` at all (the arm, claw and pen blocks: only for a robot with that part).
  * Returns { show(on), stepper(on), running(mode), mark(square), guessing(on), load(blocks), block(at, next, round), pulse(), say(line),
  * placeBubble(point), remove() }.
  */
-export function createLabUI({ program, memory, calm, offered, onChange, onFull, onClear, onUndo, onRun, onStep, onStop, onHome, onBack, onShelf, onGuess, onHover, onDrop }) {
+export function createLabUI({ program, memory, calm, offered, onChange, onFull, onClear, onUndo, onRun, onStep, onStop, onHome, onBack, onTheatre, onShelf, onGuess, onHover, onDrop }) {
   const root = document.createElement('div');
   root.id = 'lab';
   root.dataset.run = 'idle';
@@ -113,6 +113,7 @@ export function createLabUI({ program, memory, calm, offered, onChange, onFull, 
   <button id="labBack" class="word" data-allow="back">${iconSvg('shop')}<span>${T.drive.back}</span></button>
   <button id="labShelf" class="word" data-allow="shelf">${iconSvg('programs')}<span>${T.lab.programs}</span></button>
   <button id="labHome" data-allow="home" aria-label="${T.lab.home}">${iconSvg('startSquare')}</button>
+  <button id="labTheatre" data-allow="theatre" aria-label="${T.theatre.open}">${iconSvg('theatre')}</button>
 </div>
 <div id="labChooser" hidden></div>`;
   document.getElementById('stage').after(root);
@@ -479,6 +480,7 @@ export function createLabUI({ program, memory, calm, offered, onChange, onFull, 
   stepButton.addEventListener('click', onStep);
   root.querySelector('#labHome').addEventListener('click', onHome);
   root.querySelector('#labBack').addEventListener('click', onBack);
+  root.querySelector('#labTheatre').addEventListener('click', onTheatre);
   root.querySelector('#labShelf').addEventListener('click', () => { closeChooser(); onShelf(); });
   clear.addEventListener('click', () => { if (!busy) sweep(); });
   /** A finger anywhere else closes the chooser. */
