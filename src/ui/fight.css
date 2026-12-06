@@ -2,9 +2,9 @@
    the workshop's "Bardagi" button that leads there. Blue-and-gold hologram look; his corner is blue, the other red. */
 :root { --blue-corner: #2f8cff; --red-corner: #ff3b3b; }
 
-/* Bardagi: on the right above Bílskúr, only in the shop, and not while a mode or a lesson is open */
+/* Bardagi: on the right above Forrita (which stands above Bílskúr), only in the shop, and not while a mode or a lesson is open */
 #ringOpen {
-  display: none; position: fixed; right: var(--edge); bottom: calc(var(--low) + 220px); align-items: center; gap: 10px;
+  display: none; position: fixed; right: var(--edge); bottom: calc(var(--low) + 330px); align-items: center; gap: 10px;
   min-height: 96px; padding: 0 26px 0 16px; background-color: var(--panel); font: 700 30px var(--title); color: var(--gold);
   border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .22);
 }

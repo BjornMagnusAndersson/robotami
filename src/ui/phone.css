@@ -509,11 +509,16 @@
   .nb-pages { grid-template-columns: 1fr; }
 }
 
-/* The ring on a phone (ui/fight.css): "Bardagi" stands over Bílskúr; in the ring the name plates lie along the bottom
+/* The ring on a phone (ui/fight.css): "Bardagi" and "Forrita" stand side by side over Bílskúr as two tiles (Forrita
+   at the edge); in the ring the name plates lie along the bottom
    (over "Aftur!" when upright), smaller; the way back is a 72 px icon where the wish's star stands in the workshop (the
    star waits in the ring, as in the test hall); the big words and the banner are smaller */
 @media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
-  #ringOpen { bottom: calc(var(--low) + 2 * (var(--row) + 8px)); min-height: var(--row); gap: 8px; padding: 0 18px 0 10px; font-size: 22px; }
+  #ringOpen, #labOpen {
+    bottom: calc(var(--low) + 2 * (var(--row) + 8px)); width: 84px; min-height: var(--row); flex-direction: column; justify-content: center;
+    gap: 0; padding: 2px 4px; font-size: 17px; line-height: 1.1;
+  }
+  #ringOpen { right: calc(var(--edge) + 92px); }
   #ringOpen .icon { width: 40px; height: 40px; }
   body[data-place=ring] #wish:not([hidden]) { display: none; }
   .f-plates { inset: auto auto var(--low) var(--edge); margin: 0; gap: 8px; }
@@ -539,7 +544,6 @@
   .f-pick { width: 72px; height: 72px; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  #ringOpen { flex-direction: column; justify-content: center; gap: 0; min-width: 76px; padding: 2px 8px; font-size: 17px; line-height: 1.1; }
   .f-plates { bottom: calc(var(--low) + var(--row) + 12px); }
   .f-title { left: 0; right: 0; bottom: calc(var(--low) + var(--row) + 76px); margin: 0 auto; }
   #ringBack { top: calc(var(--top) + 156px); }
