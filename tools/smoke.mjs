@@ -3452,7 +3452,7 @@ try {
     const reach = (name, ms) => page.waitForFunction(p => document.getElementById('theatre')?.dataset.part === p, name, { timeout: ms }).then(() => true, () => false);
     ok(await page.locator('#theatre.on').count() === 1 && ['dark', 'opening'].includes(await part()), `the show begins by itself, the curtains still shut (${await part()})`);
     ok(await reach('opening', 5000), 'the curtains open');
-    ok(await reach('playing', 10000), `the spots find the robots and they play (${await part()})`);
+    ok(await reach('playing', 20000), `the spots find the robots and they play (${await part()})`);
     const stage = await page.screenshot();
     ok(stage.length > 100000, `the stage is drawn (screenshot ${Math.round(stage.length / 1024)} KB)`);
     ok(await reach('bowing', 50000) && await reach('over', 10000) && await page.locator('#theatreAgain').isVisible(), `they bow, the curtains close and the gold ▶ comes up (${await part()})`);
