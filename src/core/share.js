@@ -24,7 +24,7 @@
      wires: 'from>to' split by ','
      name:  the rest (any letters: it is last, so it needs no escaping)
    Ids never hold , ; | or >, so the text needs no quotes – it packs much
-   smaller than JSON (the starter robot: 192 characters instead of 266).
+   smaller than JSON (the starter robot's code: 193 characters, with its personality).
    Pure: nothing here draws or saves, so it is unit-tested in Node.
    --------------------------------------------------------------- */
 import { ROBOT_VERSION } from '../parts/robot.js';

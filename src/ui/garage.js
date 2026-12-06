@@ -75,14 +75,13 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     <div class="gr-head">
       <button class="gr-back" aria-label="${T.garage.back}">${icon('back')}</button>
       <div class="gr-who">
-        <small>${T.garage.onPad}</small>
+        <small>${T.garage.onPad}<span class="gr-count"></span></small>
         <label class="gr-name">${icon('pencil')}<input id="garageName" type="text" maxlength="20" autocomplete="off" autocapitalize="words"
           spellcheck="false" enterkeyhint="done" aria-label="${T.garage.rename}"></label>
         <div class="gr-reels" hidden><span><i></i></span><b>-</b><span><i></i></span></div>
       </div>
       <button id="garageMood" aria-label="${T.garage.mood}"></button>
       <h2 class="gr-title"></h2>
-      <span class="gr-count"></span>
       <button id="garageBin" aria-label="${T.garage.bin}">${icon('trash')}<b></b></button>
     </div>
     <div class="gr-body"></div>

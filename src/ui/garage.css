@@ -52,11 +52,11 @@ body[data-show] #robotName, body:has(.panel:not([hidden])) #robotName, body[data
   #garage .gr-cards { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: var(--gcard); justify-content: start; }
 }
 
-/* The head: "Á pallinum" over the name of the robot on the pad (tap it to type), the count and the bin; in the other
-   views a back arrow and the view's title */
+/* The head: "Á pallinum" and the count over the name of the robot on the pad (tap it to type), its face and the bin;
+   in the other views a back arrow and the view's title */
 .gr-head { display: flex; align-items: center; gap: 12px; min-height: 76px; }
 .gr-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.gr-who small { font: 700 15px var(--title); letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
+.gr-who small { display: flex; justify-content: space-between; align-items: baseline; font: 700 15px var(--title); letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
 .gr-name {
   display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 4px;
   border-bottom: 2px solid rgba(255, 194, 71, .55); background: linear-gradient(0deg, rgba(255, 194, 71, .1), transparent 70%);
@@ -69,6 +69,7 @@ body[data-show] #robotName, body:has(.panel:not([hidden])) #robotName, body[data
 }
 #garageName::placeholder { color: rgba(255, 194, 71, .45); }
 .gr-count { font: 700 20px var(--title); color: var(--cyan-hi); white-space: nowrap; }
+.gr-who .gr-count { font-size: 18px; letter-spacing: .04em; }
 .gr-head > button { position: relative; display: grid; place-items: center; flex: none; width: 84px; min-width: 0; min-height: 76px; padding: 0; color: var(--cyan-hi); }
 .gr-head > button .gr-ico { width: 44px; height: 44px; }
 #garageBin b {
