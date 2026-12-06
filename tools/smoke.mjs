@@ -296,7 +296,7 @@ const layoutProblems = page => page.evaluate(() => {
   const seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0 && !el.closest('#title.gone');
   const name = el => el.id ? `#${el.id}` : `${el.className.baseVal ?? el.className}${el.dataset.hold ?? el.dataset.planet ?? el.dataset.tab ?? ''}`;
   const scrolled = el => el.closest('.p-pages, .b-tiles, #menu, #labRow > *, #shelf .gr-cards, #programPanel .pg-cards, .pg-row > *');      // inside a scrolling list: may run past its edge
-  const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu, #labChooser, #eggSpot, .egg-letter');
+  const floating = el => el.closest('.w-port, .plug, #hannesChip, #buildMenu, #labChooser, .egg-spot, .egg-letter');
   const boxes = [], gate = document.querySelector('#gate:not([hidden])');
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer, #labRow, #labBox')) {
     if (!seen(el) || (gate && !gate.contains(el))) continue;
@@ -3446,8 +3446,8 @@ try {
       const { width, height } = page.viewportSize();
       /** Where the button over the letter is now ([x, y]), or null while it isn't there or something lies over its middle. */
       const where = () => page.evaluate(want => {
-        const el = document.getElementById('eggSpot'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-        return !el.hidden && el.dataset.letter === want && document.elementFromPoint(x, y) === el ? [x, y] : null;
+        const el = document.querySelector('.egg-spot[data-letter=' + want + ']'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return !el.hidden && document.elementFromPoint(x, y) === el ? [x, y] : null;
       }, id);
       for (let i = 0; i <= steps; i++) {
         let before = null, away = 0;
@@ -3477,14 +3477,14 @@ try {
     ok(await page.locator('#eggHolder').isHidden() && (await found()).length === 0, 'before the first find nothing of the hunt shows');
 
     ok(await lookFor('m', 60, 8), 'M: a short turn of the camera in the workshop shows the letter on the parts rack, a button over it');
-    ok(await tapLetter('#eggSpot', 'm'), 'a tap on it saves the find at once');
+    ok(await tapLetter('.egg-spot[data-letter=m]', 'm'), 'a tap on it saves the find at once');
     const glad = await page.locator('#hannesText').textContent();
     await page.waitForTimeout(1300);                       // (the letter flies into the holder)
     ok(await page.locator('#eggHolder').isVisible() && await lit() === 'm' && glad === T.hannesSays.eggFirst, `the holder appears with M lit (${await lit()}), Hannes: "${glad}"`);
     const holderBox = await page.locator('#eggHolder').boundingBox();
     ok(holderBox.height >= 72 && holderBox.width >= 72, `the holder is a full-size touch target (${Math.round(holderBox.width)}×${Math.round(holderBox.height)})`);
     await page.waitForTimeout(600);
-    ok(!(await page.locator('#eggSpot[data-letter=m]').isVisible()), 'a found letter is gone from its place');
+    ok(!(await page.locator('.egg-spot[data-letter=m]').isVisible()), 'a found letter is gone from its place');
 
     await page.click('#paintOpen');
     await page.waitForTimeout(600);
@@ -3503,10 +3503,10 @@ try {
     await page.click('#test');
     await settled(page, 'hall');
     ok(await lookFor('a', -60, 12), 'A: in the test hall a turn of the camera shows it beside the crate tower');
-    ok(await tapLetter('#eggSpot', 'a'), 'a tap finds A');
+    ok(await tapLetter('.egg-spot[data-letter=a]', 'a'), 'a tap finds A');
     ok(await page.locator('#eggHolder').isVisible(), 'in the hall the holder shows while the letter flies in');
     ok(await lookFor('g', -60, 16), 'G: turned further, behind the garden\'s flowers');
-    ok(await tapLetter('#eggSpot', 'g'), 'a tap finds G');
+    ok(await tapLetter('.egg-spot[data-letter=g]', 'g'), 'a tap finds G');
     await page.waitForTimeout(1300);
     ok(await page.locator('#hannesText').textContent() === T.hannesSays.eggLast, 'five found: Hannes says one is left');
     await page.click('#back');
@@ -3515,7 +3515,7 @@ try {
     await page.click('#labOpen');
     await settled(page, 'lab');
     ok(await lookFor('n', -50, 8), 'N: in the lab it glints behind a desk screen');
-    ok(await tapLetter('#eggSpot', 'n'), 'a tap finds N: the sixth');
+    ok(await tapLetter('.egg-spot[data-letter=n]', 'n'), 'a tap finds N: the sixth');
     await page.waitForFunction(() => document.getElementById('eggCard').classList.contains('open'), null, { timeout: 8000 }).catch(() => {});
     const words = await page.locator('#eggCard .h-word').evaluateAll(els => els.map(e => e.firstChild.textContent + e.lastChild.textContent));
     ok(await page.locator('#eggCard').isVisible() && words.join(' ') === T.egg.words.join(' ') && await page.locator('#eggCard .e-made').textContent() === T.egg.made,
@@ -3573,6 +3573,40 @@ try {
       const card = await layoutProblems(page);
       ok(holder.length === 0 && card.length === 0 && await page.locator('#eggHolder').isHidden(),
         `${width}×${height}: the holder and the card fit (${[...holder, ...card].slice(0, 3)})`);
+      await page.context().close();
+    }
+
+    // B-082: two letters on the screen at once (A beside the crate tower and G in the garden, the hall's camera turned till
+    // both show): each has its own button, and a finger on either finds it – G first, then A, on a phone and on the iPad
+    for (const [width, height] of [[390, 844], [1180, 820]]) {
+      page = await newPage(browser, { date: QUIET_DAY, width, height });
+      await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), egg: { found: ['m', 'u', 's'], since: 0, hinted: '' } }) });
+      await start(page);
+      await page.waitForTimeout(1500);
+      await page.click('#test');
+      await settled(page, 'hall');
+      /** Where the buttons over the letters are now ({ id: [x, y] }): only those showing with nothing over their middle. */
+      const open = () => page.evaluate(() => Object.fromEntries(['a', 'g'].flatMap(id => {
+        const el = document.querySelector('.egg-spot[data-letter=' + id + ']'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return !el.hidden && document.elementFromPoint(x, y) === el ? [[id, [x, y]]] : [];
+      })));
+      let both = null;
+      for (let turn = 0; turn < 16 && !both; turn++) {         // (turn the camera a little, let it glide, look)
+        await page.waitForTimeout(1800);
+        const now = await open();
+        if (now.a && now.g) both = now;
+        else { await page.mouse.move(width * 0.62, height * 0.2); await page.mouse.down(); await page.mouse.move(width * 0.62 - 60, height * 0.2, { steps: 12 }); await page.mouse.up(); }
+      }
+      ok(!!both, `${width}×${height}: A and G both show a button at once in the test hall`);
+      if (both) {
+        const where = await open();                          // (the camera has glided on: tap where they are now)
+        const savedAfter = id => page.waitForFunction(([k, want]) => JSON.parse(localStorage.getItem(k) ?? 'null')?.egg.found.includes(want), [KEY, id], { timeout: 5000 }).then(() => true, () => false);
+        ok(!!where.g && (await page.mouse.click(...where.g), await savedAfter('g')) && !(await found()).includes('a'), `${width}×${height}: a tap on G finds G, and only G`);
+        await page.waitForTimeout(1300);
+        ok((await lit()).includes('g'), `${width}×${height}: G flew into the holder (${await lit()})`);
+        const then = await open();
+        ok(!!then.a && (await page.mouse.click(...then.a), await savedAfter('a')), `${width}×${height}: a tap on A finds A as well`);
+      }
       await page.context().close();
     }
   }
