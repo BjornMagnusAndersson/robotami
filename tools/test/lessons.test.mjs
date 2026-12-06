@@ -1924,15 +1924,15 @@ test('chapter 9, the numbers behind the lessons (open floor, full ahead): too st
   assert.ok(shade.speed < solar.speed * 0.6 && empty[0] * STEP < 0.5 && helped.speed > solar.speed, 'in the shade the solar cell gives out at once; a battery carries it – faster than the sun alone');
 });
 
-test('chapter 10, Vélmennið vinnur, comes after Orka on the course map: its stations go on, every lesson in the lab, its Lokaverk last, then its card – the arm and claw blocks wait for it', () => {
+test('chapter 10, Vélmennið vinnur, comes after Orka on the course map: its stations go on, every lesson in the lab but the one in the throwing corner, its Lokaverk last, then its card – the arm and claw blocks wait for it', () => {
   const work = CHAPTERS.find(c => c.id === 'vinnur'), power = CHAPTERS.find(c => c.id === 'orka');
   assert.equal(CHAPTERS.indexOf(work), CHAPTERS.indexOf(power) + 1, 'the last station of the course');
-  assert.deepEqual(work.lessons.map(l => l.id), ['c10-stack', 'c10-mars', 'c10-dance', 'c10-final'], 'the big job is the Lokaverk');
+  assert.deepEqual(work.lessons.map(l => l.id), ['c10-stack', 'c10-mars', 'c10-share', 'c10-dance', 'c10-final'], 'the big job is the Lokaverk');
   assert.equal(station('c10-stack'), String(power.first + power.lessons.length));
   assert.equal(rewardAfter('c10-final'), work, 'its card follows its Lokaverk');
   assert.ok(T.lessons.chapters.vinnur.title === 'Verkfræðingur' && typeof T.lessons.chapters.vinnur.card === 'string');
   for (const [l, band] of BANDS.filter(([l]) => l.chapter === 'vinnur')) {
-    assert.ok(atBand(l, band).steps.every(st => st.place === 'lab'), `${l.id} band ${band}: in the lab`);
+    assert.ok(atBand(l, band).steps.every(st => st.place === (l.id === 'c10-share' ? 'hall' : 'lab')), `${l.id} band ${band}: in the lab – Deilum boltunum in the hall, with the Kastari`);
   }
   const learning = freshLearning();
   assert.ok(!begun(learning).has('vinnur') && !won(learning, 'brush'), 'before it: no arm blocks in free play, no paint');
@@ -2025,6 +2025,82 @@ test('chapter 10, Danssmiðjan: Hannes\'s two half turns end facing the front; h
   assert.deepEqual(s.game.state.lab.shelf.map(c => c.blocks.map(b => b.b)), [['repeat', 'say']], 'his dance is on his shelf');
   assert.equal(s.lesson.result, 'front');
   s.lab.leave();
+});
+
+test('chapter 10, the sharing check: done when every bin holds the same and has settled; a bin with more is short; fewer in some goes on', () => {
+  /** A look at the bins: `held` balls in each, for `steps` steps in a row. */
+  const watch = (check, held, steps = 100) => { for (let i = 0; i < steps; i++) check.see({ throws: { bins: held } }); return check; };
+  const two = () => makeCheck({ check: 'shared', bins: [0, 1], each: 3 });
+  assert.ok(watch(two(), [3, 3, 0]).done && !watch(two(), [3, 3, 0]).short, 'three and three: shared');
+  assert.ok(!watch(two(), [3, 3, 0], 40).done, 'a ball may still bounce in the bin: it must lie still for a moment first');
+  assert.ok(!watch(two(), [3, 2, 0]).done && !watch(two(), [0, 0, 0]).done, 'fewer in one: the sharing goes on');
+  const over = watch(two(), [4, 2, 0]);
+  assert.ok(over.done && over.short, 'four in one bin: it can\'t be shared equally any more – done and short');
+  assert.ok(watch(two(), [3, 3, 5]).done, 'a ball in a bin the lesson doesn\'t use is not counted');
+  const bouncing = two();
+  for (let i = 0; i < 100; i++) bouncing.see({ throws: { bins: [3, i % 20 === 0 ? 2 : 3, 0] } });
+  assert.ok(!bouncing.done, 'a bin that keeps changing is not settled');
+  const three = makeCheck({ check: 'shared', bins: [0, 1, 2], each: 4 });
+  assert.ok(watch(three, [4, 4, 4]).done && three.result === 4);
+});
+
+test('chapter 10, Deilum boltunum: six balls into two bins by eye – the first throw lands in the middle bin; a fourth in one bin is "Næstum!", the balls go home at once and the robot stays aimed; after two misses Hannes says the hint; then three and three is done', async () => {
+  const s = setUp(L('c10-share'), { guess: 'n2' });
+  await play(s, [['drive', 0, 0, 1]]);
+  const start = { x: s.hall.look.look.x, z: s.hall.look.look.z };
+  assert.ok(Math.hypot(start.x - LAYOUT.sharing.start.pos[0], start.z - LAYOUT.sharing.start.pos[2]) < 0.6, 'the robot starts at the sharing start');
+  assert.equal(s.hall.toys.list.filter(t => t.toy.kind === 'throwBall' && !t.away).length, 11, 'five on the floor behind him, one in the cup – and the rack\'s other five far away');
+  await play(s, [['throw', 5]]);
+  assert.deepEqual(s.hall.range.inBins, [0, 1, 0], 'his first throw, as it stands, drops into the middle bin and stays there');
+  const robot = { ...s.hall.bot.main.translation() }, before = s.lesson.toys;
+  await play(s, [['throw', 5], ['throw', 5], ['throw', 5]]);
+  assert.ok(!s.done && s.said.filter(k => k === 'lessons.steps.nearly').length === 1, 'four in one bin: not equal – Hannes says Næstum');
+  assert.notEqual(s.lesson.toys, before, 'the lesson hands the hall a fresh list: the toys are set out again');
+  assert.deepEqual(s.hall.range.inBins, [0, 0, 0], 'the balls are home again');
+  assert.ok(Math.hypot(s.hall.bot.main.translation().x - robot.x, s.hall.bot.main.translation().z - robot.z) < 0.3, 'the robot stays where it stood, aimed as it was');
+  assert.ok(s.hall.throwers.arms[0].held, 'a ball is in the cup again');
+  await play(s, [['throw', 5], ['throw', 5], ['throw', 5], ['throw', 5]]);
+  assert.equal(s.said.filter(k => k === 'lessons.steps.nearly').length, 2, 'a second miss');
+  await play(s, [['reset']]);
+  assert.equal(s.said.at(-1), 'lessons.c10-share.steps.each', 'after two misses the step says the hint instead of its own line');
+  await play(s, atBand(L('c10-share'), 1).solve);
+  assert.ok(s.done && s.lesson.result === 'n3' && !s.lesson.guessed, 'three and three: done – the answer was three each; his guess two was a surprise, not wrong');
+  assert.deepEqual(s.refused, [], 'every press was one the lesson allowed');
+  s.hall.leave();
+});
+
+test('chapter 10, Deilum boltunum: a throw clearly off lands on the floor and comes home to the heap by the robot (and hops into the cup again); a ball in the bin the lesson doesn\'t use goes home too, one in a used bin stays', async () => {
+  const s = setUp(L('c10-share'), { guess: 'n3' });
+  await play(s, [['drive', 0, -1, 0.3], ['drive', 0, 0, 1.5], ['throw', 5]]);
+  assert.deepEqual(s.hall.lit.map(l => l.join()), ['bin,2'], 'turned right, it drops into the third bin – the lesson\'s are the left two');
+  assert.deepEqual(s.hall.range.inBins, [0, 0, 1], 'it lies there for now');
+  await play(s, [['throw', 9]]);
+  assert.deepEqual(s.hall.range.inBins, [0, 0, 0], 'not one of the lesson\'s bins: the ball came home after a moment');
+  assert.ok(s.hall.throwers.arms[0].ball >= 0, 'and a ball waits in the cup (nothing was lost)');
+  await play(s, [['drive', 0, 1, 3]]);
+  await play(s, [['throw', 9], ['throw', 9]]);
+  assert.ok(s.hall.range.inBins.every(n => n <= 1), 'balls thrown away from every bin lie on the floor');
+  assert.ok(s.hall.toys.list.filter(t => t.toy.kind === 'throwBall' && !t.away && !t.riding).every(t => t.body.translation().y < 2.2), 'none of them stuck');
+  s.hall.leave();
+});
+
+test('chapter 10, Deilum boltunum, band 2: twelve balls into three bins, four in each – the guess card shows balls, the hints and the why card say four', async () => {
+  const two = atBand(L('c10-share'), 2);
+  assert.deepEqual(two.stage.share, [0, 1, 2]);
+  assert.equal(two.stage.toys.length, 11, 'eleven on the floor, one in the cup');
+  assert.equal(choicePicture(two.predict, 'n4').includes('<g'), true, 'the guess card draws balls');
+  assert.equal(two.predict.answer, 'n4');
+  const s = setUp(L('c10-share'), { band: 2, guess: 'n4' });
+  assert.equal(s.lesson.key('steps.each'), 'lessons.c10-share.b2.steps.each');
+  assert.equal(s.lesson.key('why.0'), 'lessons.c10-share.b2.why.0');
+  assert.equal(lineOf(s.lesson.key('why.1')), '…4 í hverja. Það er deiling!');
+  for (const action of two.solve) await play(s, [action]);
+  assert.ok(s.done && s.lesson.guessed && s.lesson.result === 'n4', 'four in each: done, and his guess was right');
+  assert.deepEqual(s.hall.range.inBins, [4, 4, 4]);
+  assert.deepEqual(s.refused, []);
+  s.hall.leave();
+  const one = setUp(L('c10-share'), { band: 1 });
+  assert.equal(lineOf(one.lesson.key('why.0')), 'Skiptum 6 boltum í 2 körfur…');
 });
 
 test('chapter 10, Lokaverkið mikla: from an empty row – arm down and forward lifts nothing, down again neither (then the hint), arm forward lifts it; on two squares it lands short, on three it stacks – then the chapter card; band 2 round the wall, not onto it', async () => {

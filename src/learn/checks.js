@@ -70,6 +70,10 @@
      { check: 'hit', kind, i }                       a ball he threw lit floor ring i (kind 'ring') or bin i
                                                      ('bin'); for a ring, one that came down anywhere else
                                                      spoils the try (its cup is empty: start again)
+     { check: 'shared', bins, each }                 the balls lie still in the bins `bins` (LAYOUT.throwing.bins, by
+                                                     number): `each` in every one – done; a bin with more than
+                                                     `each` is done and short (the sharing isn't equal: he tries
+                                                     again, the balls home)
    in the test hall, its power (src/sim/power.js, as the look has it)
      { check: 'live', part, on }                     part `part` has a plugged-in wire from a power
                                                      source (on: true) – or none (on: false: its plug
@@ -808,6 +812,37 @@ Object.assign(CHECKS, {
         if (done || !watch.from) return;
         done = look.throws.hits.some(h => h.kind === kind && h.i === i);
         missed ||= !done && look.throws.landed.length > 0 && kind === 'ring';
+      },
+    };
+  },
+});
+
+const SETTLE = 90;       // steps the bins' balls must lie as they are (a ball bouncing about in one doesn't count yet): 1½ s
+
+Object.assign(CHECKS, {
+  /**
+   * The balls in bins `bins` have settled (the same number in each for SETTLE steps): done when every one holds `each`,
+   * or when one holds more – then it is short (it can't be shared equally any more: the balls must go home and he tries
+   * again). Fewer in some: the sharing goes on.
+   */
+  shared: ({ bins, each }) => {
+    let steady = 0, held = '', over = false, done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get short() { return over; },
+      get result() { return each; },
+      /** A new visit: nothing has settled yet. */
+      visit() { steady = 0; held = ''; },
+      /** Count the steps the bins hold what they hold; decide once it has settled. */
+      see(look) {
+        if (done) return;
+        const now = bins.map(i => look.throws.bins[i]);
+        steady = now.join() === held ? steady + 1 : 0;
+        held = now.join();
+        if (steady < SETTLE) return;
+        over = now.some(n => n > each);
+        done = over || now.every(n => n === each);
       },
     };
   },

@@ -2705,6 +2705,33 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c10-stack"].done').count() === 1, 'one Flott: back on the map, Sjálfvirki staflarinn ticked');
+  // chapter 10's sharing lesson, in the hall with the Kastari: six balls into the two left bins, three in each – he guesses
+  // with pictures of balls, throws three into the middle bin (the first throw goes there by itself), turns left a little and
+  // throws three into the left one
+  const shareT = T.lessons['c10-share'];
+  ok(await page.locator('#course [data-lesson="c10-share"] span').textContent() === station('c10-share') && !!shareT,
+    `sharing the balls is on the map between Mars and the dance: its station is number ${station('c10-share')}`);
+  await page.click('#course [data-lesson="c10-share"]');
+  await page.click('#lessonGo');
+  await settled(page, 'hall');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3 && await page.locator('#lessonGuess [data-choice="n3"] svg circle').count() === 3,
+    'Deilum boltunum opens in the hall: the guess card first – two, three or four balls in each bin, drawn as balls');
+  await page.click('#lessonGuess [data-choice="n3"]');
+  ok(await leads(shareT.steps.share) && await page.locator('#drive [data-hold="throw"]').isVisible() && !await asleep('#drive [data-hold="throw"]') && !await asleep('#drive [data-hold="left"]'),
+    `the throw button and the arrows are awake – Hannes: "${shareT.steps.share}"`);
+  for (let i = 0; i < 3; i++) { await hold(page, 'throw', 200); await page.waitForTimeout(5000); }
+  await hold(page, 'left', 300);
+  await page.waitForTimeout(800);
+  for (let i = 0; i < 3; i++) { await hold(page, 'throw', 200); await page.waitForTimeout(5000); }
+  ok(await leads(shareT.done), `three in each of the two bins: Hannes "${shareT.done}"`);
+  const shareDone = await doneCard();
+  const shared = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c10-share')))?.pages?.find(p => p.l === 'c10-share');
+  ok(shareDone.every(Boolean) && await page.locator('#lessonWhy .w-deal').isVisible() && !!shared && shared.g === 'n3' && shared.r === 'n3',
+    `its card opens by itself – balls dealt into two bins – and his page: he guessed three, three each (${JSON.stringify(shared)})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c10-share"].done').count() === 1, 'one Flott: back on the map, Deilum boltunum ticked');
   // chapter 4's first station: Teiknarinn's pen sits between its wheels – Hannes's eight blocks draw a square on the
   // grid; his Aftur does it twice (half a square: "Næstum!"); its chooser set to 4 draws the whole square
   const squareT = T.lessons['c4-square'];

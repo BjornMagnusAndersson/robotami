@@ -160,7 +160,7 @@ const PICTURES = {
   middlePen: `${CART}<circle class="dash" cx="50" cy="42" r="10"/><circle class="gold f" cx="50" cy="42" r="6"/>`,
 };
 
-/** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino, a tilt-meter notch. */
+/** One thing of each kind, drawn in a 14 × 18 box at (0, 0): a battery, a floor square, a clock tick, a pin, a domino, a tilt-meter notch, a ball. */
 const THINGS = {
   battery: '<rect x="1" y="3" width="12" height="15" rx="2"/><path d="M5 1h4"/><path class="f" d="M8 6l-3 5h3l-1 4 3-5H7Z"/>',
   square: '<rect x="1" y="3" width="12" height="12" rx="1"/>',
@@ -168,6 +168,7 @@ const THINGS = {
   pin: '<path d="M7 1.5a2 2 0 0 1 1.6 3.2c-.6.9-.2 2.3.6 4.3s1.3 6.5-2.2 7.5c-3.5-1-3-5.5-2.2-7.5s1.2-3.4.6-4.3A2 2 0 0 1 7 1.5Z"/>',
   domino: '<rect x="3.5" y="1.5" width="7" height="15" rx="1.5"/><circle class="f" cx="7" cy="6" r="1"/><circle class="f" cx="7" cy="12" r="1"/>',
   notch: '<path d="M1.5 16.5h11L1.5 6Z"/>',
+  ball: '<circle cx="7" cy="10" r="6"/><path d="M3.6 8q1-3.4 4.4-3.8"/>',
 };
 const ROW = 6, CAP = 18;                 // things in a row; at most this many drawn (the number stays beside them)
 

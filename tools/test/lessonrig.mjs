@@ -12,7 +12,8 @@
    hall's program row runs the lesson's program through the block runner from where the robot stands (as much as its
    brain remembers), as src/scenes/testdrive.js does – a held button would stop it. A robot with a Kastari starts with a
    ball in its cup and throws on a tap of the throw button (while it is awake), as in the game (src/sim/throw.js): the
-   lesson sees the balls let go, where they come down and the rings and bins they light.
+   lesson sees the balls let go, where they come down, the rings and bins they light and how many lie in each bin (a sharing
+   lesson: its bins keep their balls and the balls that miss come home to the heap by the robot).
    In the lab (as src/scenes/labrun.js runs a lesson there): the lab's grid in physics, the robot on the start square,
    the lesson's crates (with the grab help), gold star and row, his row's edits as his fingers make them
    (src/logic/program.js) – only what the gate has awake – and ▶ running the row through the block runner, every run
@@ -119,7 +120,7 @@ export async function hallVisit(setup) {
   bot.power(power.gains);
   const on = n => (power.gains.get(n) ?? 0) > 0;
   // the throwing arms and the throwing corner, as the test hall has them
-  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(LAYOUT.throwing, toys.list, grab.holds, throwers.byCup);
+  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(LAYOUT.throwing, toys.list, grab.holds, throwers.byCup, watch?.share.length ? { keep: watch.share, home: LAYOUT.sharing.heap } : undefined);
   /** Set the lesson's toys out (its open step's), every other toy back in its place – and a ball in every cup. */
   const stage = () => {
     setOut = watch?.toys ?? [];
@@ -130,7 +131,7 @@ export async function hallVisit(setup) {
     throwers.fill();
   };
   stage();
-  const throws = { released: 0, landed: range.landed, hits: range.hits };
+  const throws = { released: 0, landed: range.landed, hits: range.hits, bins: range.inBins };
   const lit = [];                                         // every ring and bin the balls lit on this visit ([kind, i], in turn)
   let tapped = false;                                     // the throw button went down (taken by the next step)
   const servos = limbs.joints.arm, servo = servos[Math.max(0, servos.findIndex(j => j.lifts))];

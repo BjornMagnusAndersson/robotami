@@ -353,9 +353,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // buildHall, now and again on every "start again" (remake): a brand-new world each time, so the same program plays out
   // the same every time (B-070). The drawn robot (built) and everything drawn stays; only these are new.
   const jets = jetsOf(built);                          // its air jets' nozzles: the picture of the air and every new world read this list
-  /** A new physics world for this robot at `at` (see buildHall: the gravity, the prizes in the hall, the lesson's toys, the pens' state). */
-  const hallOf = (at, planet, prizes, staged, drawing) => buildHall({ physics, hall, built, at, jets, report: RA.report, planet, prizes, staged, drawing });
-  let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true);
+  /** A new physics world for this robot at `at` (see buildHall: the gravity, the prizes in the hall, the lesson's toys, the pens' state, the bins a lesson has him fill). */
+  const hallOf = (at, planet, prizes, staged, drawing, share) => buildHall({ physics, hall, built, at, jets, report: RA.report, planet, prizes, staged, drawing, share });
+  let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, []);
   const main = built.bodies[0].node;
   const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
@@ -412,6 +412,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let setOut = [];                                     // the lesson's toys that are staged (a step may bring others)
   /** @type {string[]} */
   let prizes = [];                                     // the kinds of prize toy he has won that are in the hall (a lesson: none)
+  /** @type {number[]} */
+  let sharing = [];                                    // the bins the lesson watching has him fill (their balls stay in them), else none
   /** @type {string[]} */
   let coming = [];                                     // prizes he won today still to drop in on this visit
   let dropWait = 0, falling = null;                    // steps until the next drops in; the one falling now ({ body, y: where it rests })
@@ -1335,7 +1337,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    */
   function remake(at) {
     const old = w;
-    ({ w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(at, state.planet, prizes, staged, pens.drawing));
+    ({ w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(at, state.planet, prizes, staged, pens.drawing, sharing));
     old.dispose();
     servos = limbs.joints.arm;
     look = lookAtHall();
@@ -1604,6 +1606,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       if (watch) slow = false;                                         // a lesson's visit starts on the hare (its steps may switch)
       ui.pace(snail(), snailTry);
       prizes = watch ? [] : won;
+      sharing = watch?.share ?? [];
       toys.prizes(prizes);
       stage();
       coming = watch ? [] : fresh.filter(kind => won.includes(kind) && !arrived.has(kind));

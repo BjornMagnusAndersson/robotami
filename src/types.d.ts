@@ -163,12 +163,13 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
 
 /**
  * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
- * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), the paced finish line it asks for
+ * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), the bins it has him fill (share: their
+ * balls stay in them; [] = none: a sharing lesson), the paced finish line it asks for
  * (the seconds it may take, this visit's pick 0 … 1; null: none), its look after every step, "start again", and
  * course(line): where the hall laid the finish line (null: its own).
  */
 type LessonWatch = {
-  id: string; toys: LessonToy[]; tools: Tools; start: string; finish: { seconds: number[]; pick: number } | null; program: Block[] | null;
+  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; finish: { seconds: number[]; pick: number } | null; program: Block[] | null;
   see: (look: HallLook) => void; again: () => void; course: (line: any) => void;
 };
 
@@ -198,7 +199,7 @@ type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: numbe
 type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string; row?: Block[];
-  pass?: number; back?: string; missed?: string; hint?: { say: string; point?: string; icon?: string };
+  pass?: number; back?: string; missed?: string; sweep?: boolean; hint?: { say: string; point?: string; icon?: string };
   slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[];
 };
 
@@ -206,7 +207,7 @@ type LessonStep = {
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
   stage: {
-    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[];
+    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[]; share?: number[];
     lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number };
   };
   predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; pictures?: string; result: string };
@@ -236,10 +237,10 @@ type HallLook = {
 /**
  * What the throwing arms and the throwing corner did on a physics step (src/scenes/testdrive.js, src/sim/throw.js): how
  * many balls were let go, where thrown balls touched down (the floor ring each came down in, −1: none) and the rings
- * and bins they lit.
+ * and bins they lit, and how many balls lie in each bin now.
  */
 type HallThrows = {
-  released: number; landed: { ball: number; x: number; z: number; ring: number }[]; hits: { kind: 'ring' | 'bin'; i: number; ball: number }[];
+  released: number; landed: { ball: number; x: number; z: number; ring: number }[]; hits: { kind: 'ring' | 'bin'; i: number; ball: number }[]; bins: number[];
 };
 
 /** The rolling marks' layout (LAYOUT.roll in src/scenes/hall.js): see src/sim/roll.js. */
