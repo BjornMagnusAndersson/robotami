@@ -30,8 +30,9 @@
        marked `guess`; result: how what happened is told for the
        notebook (src/learn/engine.js RESULTS); ranges: which measured
        results each choice stands for; pictures: what a numbered choice
-       ('n3') shows three of; flag: the choices are flags on the floor
-       ('f6': 6 squares ahead), the one he taps planted there; squares:
+       ('n3') shows three of; flag: [fewest, most] – Hannes plants a flag
+       that many squares ahead (picked each play) and the choices are
+       its distance ('f6': 6 squares, three picked with it); squares:
        where on the lab's grid each choice is (its picture: the grid
        with that square in the choice's colour – Sendillinn),
      steps: the guided path (D-101), in order – each { say (its line:
@@ -45,14 +46,15 @@
        src/learn/checks.js), guess (the guess comes first), after (a
        line said as it ends, before the next step), tally (what its
        check measured is kept: one try of several), spoilt (a line said
-       once when the try can't count any more), robot (one of Hannes's
+       once when the try can't count any more – or { say, point, icon }:
+       Hannes points there, not at "start again"), robot (one of Hannes's
        ready robots, 'example:<key>', lent as the step opens: the next
        try with one thing changed), pass (the least its check must
        measure: a try short of it goes back to the step named `back`,
        Hannes saying `missed` – the Lokaverk's "fix it until it holds";
        `close` instead when the try came a square near: "Næstum!"),
        hint ({ say, point, icon }: said instead of the step's own line
-       once he has missed twice) },
+       once he has missed twice – or two: the first after one miss) },
        In the hall "start again" stays awake and takes him back to the
        first step of that visit (the toys set out again),
      words: the band's own lines (T.lessons[id][words]), each falling back
@@ -67,6 +69,9 @@
    --------------------------------------------------------------- */
 
 const PRESS_TEST = { say: 'test', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } };
+
+/** S4's first step: in the hall he tries the arm – it doesn't move (no wire) – before Hannes says why. @type {LessonStep} */
+const TRY_ARM = { say: 'try', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armHeld', seconds: 1 }, after: 'still' };
 
 /** @type {LessonRecord[]} */
 export const SMIDJAN = [
@@ -97,14 +102,23 @@ export const SMIDJAN = [
   {
     id: 's2-servo', chapter: 'smidjan', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'axis', icon: 'arm',
     stage: { robot: 'example:diskArm' },
+    // the problem first: the arm on the servo's top ring pokes straight out and only turns round itself. He takes it
+    // off, guesses, puts it back on the ring he chooses (both glow) and physics decides: on top it turns round again (back to take it off – step 'off'
+    // lends Hannes's robot again, the arm on top as he left it), on the side it lifts. Always 'side' in the end, by
+    // physics, whichever ring he tried first – so the answer is the result
     predict: { choose: ['out', 'side'], answer: 'side', result: 'answer' },
     steps: [
-      { say: 'side', guess: true, place: 'build', allow: { parts: ['arm-short'], sockets: ['4:horn'] }, point: 'tile:arm-short', icon: 'arm', done: { check: 'added', part: 'arm-short' } },
+      { say: 'try', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armHeld', seconds: 1 }, after: 'round' },
+      { say: 'off', robot: 'example:diskArm', place: 'build', allow: { remove: [5] }, point: 'part:5', icon: 'remove', done: { check: 'removed', part: 'arm-short' } },
+      {
+        say: 'on', guess: true, place: 'build', allow: { parts: ['arm-short'], sockets: ['4:disk', '4:horn'] }, point: 'tile:arm-short', icon: 'arm',
+        done: { check: 'added', part: 'arm-short' }, hint: { say: 'side', point: 'tile:arm-short', icon: 'arm' },
+      },
       { ...PRESS_TEST, place: 'build' },
-      { say: 'lift', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'armMoved', rise: 2 } },
+      { say: 'lift', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armMoved', rise: 2, give: 2 }, back: 'off', missed: 'still' },
     ],
     why: { anim: 'hinge' },
-    solve: [['add', 'arm-short', 4, 'horn'], ['hall'], ['hold', 'arm', -1, 2], ['hold', 'arm', 1, 2]],
+    solve: [['hold', 'arm', -1, 1.2], ['remove', 5], ['add', 'arm-short', 4, 'horn'], ['hall'], ['hold', 'arm', -1, 2], ['hold', 'arm', 1, 2]],
   },
   {
     id: 's3-lift', chapter: 'smidjan', tracks: ['E'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'lifter', icon: 'clawClose',
@@ -136,6 +150,7 @@ export const SMIDJAN = [
     id: 's4-wire', chapter: 'smidjan', tracks: ['E'], kind: 'teach', band: 1, areas: [], minutes: 5, idea: 'wire', icon: 'plug',
     stage: { robot: 'example:noWire' },
     steps: [
+      TRY_ARM,
       { say: 'wire', place: 'wires', allow: { wires: ['3:4'] }, point: 'port:3:out', icon: 'plug', done: { check: 'wire', from: 3, to: 4 } },
       { ...PRESS_TEST, place: 'wires' },
       { say: 'lift', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'armMoved', rise: 1 } },
@@ -146,16 +161,17 @@ export const SMIDJAN = [
       3: {
         words: 'b3', stage: { robot: 'example:noWires' },
         steps: [
+          TRY_ARM,
           { say: 'wire', place: 'wires', allow: { wires: ['3:4'] }, point: 'port:3:out', icon: 'plug', done: { check: 'wire', from: 3, to: 4 } },
           { say: 'wire2', place: 'wires', allow: { wires: ['3:6'] }, point: 'port:6:in', icon: 'plug', done: { check: 'wire', from: 3, to: 6 } },
           { ...PRESS_TEST, place: 'wires' },
           { say: 'lift', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'armMoved', rise: 1 } },
           { say: 'open', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=open]', icon: 'clawOpen', done: { check: 'clawOpen' } },
         ],
-        solve: [['wire', 3, 4], ['wire', 3, 6], ['hall'], ['hold', 'arm', -1, 1.5], ['hold', 'claw', 1, 2]],
+        solve: [['hold', 'arm', -1, 1.2], ['wire', 3, 4], ['wire', 3, 6], ['hall'], ['hold', 'arm', -1, 1.5], ['hold', 'claw', 1, 2]],
       },
     },
-    solve: [['wire', 3, 4], ['hall'], ['hold', 'arm', -1, 1.5]],
+    solve: [['hold', 'arm', -1, 1.2], ['wire', 3, 4], ['hall'], ['hold', 'arm', -1, 1.5]],
   },
   {
     id: 's5-tip', chapter: 'smidjan', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'balance', icon: 'lean',

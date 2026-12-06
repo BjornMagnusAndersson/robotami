@@ -134,7 +134,9 @@
    the robot starts at the course's start (start again too). The
    stopwatch's lesson has its line laid where his robot needs 1, 2 or
    3 seconds (src/learn/stage.js pacedCourse: a trial run behind the
-   wipe as he comes in).
+   wipe as he comes in); the tape's lesson has Hannes's flag dropped
+   onto the floor the lesson's squares ahead of the robot as he comes
+   in (src/learn/stage.js flagSpot), and the lesson told where.
    The tilt table (Hallaborð, src/sim/tilt.js) is a measuring tool too:
    while it is out it is in the physics world, the robot starts on it
    (start again lays it flat and puts the robot back on it), the tilt
@@ -231,7 +233,7 @@ import { createRng } from '../core/rng.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 import { createLook, standingHeight } from '../learn/look.js';
-import { stageToys, pacedCourse } from '../learn/stage.js';
+import { stageToys, pacedCourse, flagSpot } from '../learn/stage.js';
 import { allow } from '../learn/allow.js';
 import { lightAt } from '../sim/shade.js';
 
@@ -402,7 +404,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   /** What a lesson sees of the hall (src/learn/look.js), read from the robot and toys in the world now. */
   const lookAtHall = () => createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws });   // (the props and the state are made below; read only in steps)
+    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm });   // (the props, the state and the buttons are made below; read only in steps)
   let look = lookAtHall();
   /** @type {{ toys: LessonToy[], program: Block[] | null, see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
@@ -1615,6 +1617,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       tools.set(watch ? watch.tools : Object.fromEntries(KIT.map(k => [k, k === 'clock' ? (kept.clock ? kit.clock : null) : !!kit[k] && kept[k]])), !!watch, course);
       tools.ui.kit(kit);
       for (const key of KIT) tools.ui.on(key, tools.isOut(key));
+      const flag = watch?.flag ? flagSpot(built, home(), watch.flag) : null;   // (the tape's lesson: Hannes's flag drops as he comes in)
+      if (flag) tools.plant(flag.at);
+      watch?.planted(flag?.at ?? null);
       standing();
       ahead = rise = aside = 0;
       hillView = false;
@@ -1628,13 +1633,6 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       else if (lessonStart) reset(lessonStart);                        // the lesson's own start (the bowling lane)
     },
 
-    /**
-     * His guess was a flag `squares` ahead: it drops onto the floor there, ahead of the robot's start (src/scenes/measure.js
-     * plant) – landed() once it stands.
-     * @param {number} squares
-     * @param {() => void} landed
-     */
-    plantFlag: (squares, landed) => tools.plant(squares, home().yaw, landed),
     /** Where Hannes points in the hall (see onScreen). */
     onScreen,
     /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs, the claws' aim marks). */

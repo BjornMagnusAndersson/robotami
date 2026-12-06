@@ -165,12 +165,13 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
  * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
  * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), the bins it has him fill (share: their
  * balls stay in them; [] = none: a sharing lesson), the paced finish line it asks for
- * (the seconds it may take, this visit's pick 0 … 1; null: none), its look after every step, "start again", and
- * course(line): where the hall laid the finish line (null: its own).
+ * (the seconds it may take, this visit's pick 0 … 1; null: none), the flag Hannes plants (its squares ahead of the
+ * robot's front; 0: none), its look after every step, "start again", course(line): where the hall laid the finish line
+ * (null: its own) and planted(at): where the hall planted the flag ({ x, z }).
  */
 type LessonWatch = {
-  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; finish: { seconds: number[]; pick: number } | null; program: Block[] | null;
-  see: (look: HallLook) => void; again: () => void; course: (line: any) => void;
+  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; finish: { seconds: number[]; pick: number } | null; flag: number; program: Block[] | null;
+  see: (look: HallLook) => void; again: () => void; course: (line: any) => void; planted: (at: { x: number; z: number } | null) => void;
 };
 
 /**
@@ -196,11 +197,14 @@ type LabLook = {
  */
 type LessonToy = { kind: string; at: 'tool' | 'front' | number[]; height?: number; ahead?: number; side?: number; up?: number };
 
+/** A line Hannes says in a lesson step instead of its own (a hint, a spoilt try's): its key in the step lines, what he points at, its icon. */
+type LessonLine = { say: string; point?: string; icon?: string };
+
 /** One step of a lesson's guided path (src/learn/engine.js): see the top of src/learn/lessons/smidjan.js. */
 type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
-  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string; robot?: string; row?: Block[];
-  pass?: number; back?: string; missed?: string; close?: string; sweep?: boolean; hint?: { say: string; point?: string; icon?: string };
+  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string | LessonLine; robot?: string; row?: Block[];
+  pass?: number; back?: string; missed?: string; close?: string; sweep?: boolean; hint?: LessonLine | LessonLine[];
   slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[];
 };
 
@@ -211,7 +215,7 @@ type LessonRecord = {
     robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[]; share?: number[];
     lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number; spots?: number[][]; coloured?: boolean };
   };
-  predict?: { choose?: string[]; flag?: boolean; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string };
+  predict?: { choose?: string[]; flag?: number[]; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string };
   steps: LessonStep[]; words?: string; keep?: boolean; prize?: string;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;
@@ -226,7 +230,7 @@ type LessonResult = { visits: number; guess: string; result: string | number };
 
 /** What a lesson sees in the test hall after a physics step (src/learn/look.js). */
 type HallLook = {
-  tick: number; up: number; x: number; z: number; fx: number; fz: number; claw: number; ready: boolean; table: number; lean: number; slow: boolean;
+  tick: number; up: number; x: number; z: number; fx: number; fz: number; arm: number; claw: number; ready: boolean; table: number; lean: number; slow: boolean;
   air: number; going: boolean; mark: number; rolling: number; planet: string; weight: number | null; drop: { heavy: number; light: number } | null;
   toys: { kind: string; x: number; y: number; z: number; up: number; held: boolean; base: number }[];
   servos: { n: number; powered: boolean; height: number }[];
