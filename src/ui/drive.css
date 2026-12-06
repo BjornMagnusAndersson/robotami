@@ -76,6 +76,9 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
   opacity: 1; color: var(--gold); border-color: var(--gold); background-color: rgba(60, 44, 8, .85);
   box-shadow: 0 0 24px rgba(255, 194, 71, .55), inset 0 0 18px rgba(255, 194, 71, .28);
 }
+/* held by a lesson's try (the stopwatch's 3 seconds on the snail): it shows with the arrows even while the lesson's
+   gate puts the switch to sleep (page.css .asleep) – still deaf to fingers; not before he may drive (his guess first) */
+#drive .pad:has([data-hold=up]:not(.asleep)) .pace.held { visibility: visible !important; }
 
 /* the dance button: over the arm and claw buttons, as wide as both; gold and beating while the robot dances */
 #dance {

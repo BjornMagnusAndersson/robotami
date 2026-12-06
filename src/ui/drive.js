@@ -6,7 +6,9 @@
      can be held together (two thumbs) – but one finger does it all.
    - the speed switch in the cross's top corners: a snail (Hægt: the
      arrows drive at half speed – for careful jobs) and a hare (Hratt:
-     full speed); the chosen one glows.
+     full speed); the chosen one glows. A stopwatch try that is driven
+     on the snail holds it there: the snail shows with the arrows, the
+     hare sleeps.
    - arm up / down and claw open / close for the right thumb: hold to
      move, let go and it stays where it is.
    - the servo picker beside the arm buttons (only for a robot with
@@ -262,9 +264,18 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       nowBlock.dataset.block = b.b;
     },
 
-    /** Mark the chosen speed on the speed switch (slow: the snail, else the hare). @param {boolean} slow */
-    pace(slow) {
-      for (const b of paces) b.setAttribute('aria-pressed', String((/** @type {HTMLElement} */ (b).dataset.pace === 'slow') === slow));
+    /**
+     * Mark the chosen speed on the speed switch (slow: the snail, else the hare); held: a lesson's try holds it there,
+     * so the chosen one shows with the arrows even while the lesson's gate puts the switch to sleep (still deaf to fingers).
+     * @param {boolean} slow
+     * @param {boolean} [held]
+     */
+    pace(slow, held = false) {
+      for (const b of paces) {
+        const chosen = (/** @type {HTMLElement} */ (b).dataset.pace === 'slow') === slow;
+        b.setAttribute('aria-pressed', String(chosen));
+        b.classList.toggle('held', held && chosen);
+      }
     },
 
     /** Mark the chosen world on the gravity switch ('earth', 'moon' or 'mars'). */

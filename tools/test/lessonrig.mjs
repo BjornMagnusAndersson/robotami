@@ -73,8 +73,8 @@ export function setUp(record, { his = starterRobot(), state = null, band = recor
 
 /**
  * A visit to the test hall with the robot on the workbench, the lesson watching: { w, bot, limbs, grab, toys, staged, course,
- * look, step(held), run(seconds, held), reset(), leave() }. held: the hold buttons a child has a finger on ({ armDown:
- * 1 } …); only the awake ones count.
+ * snailTry (the try is driven on the snail), look, step(held), run(seconds, held), reset(), leave() }. held: the hold
+ * buttons a child has a finger on ({ armDown: 1 } …); only the awake ones count.
  */
 export async function hallVisit(setup) {
   const { bench, session } = setup;
@@ -95,8 +95,10 @@ export async function hallVisit(setup) {
   const spawn = table ? tableSpot(built, LAYOUT.table) : scale ? scaleSpot(built, LAYOUT.scale)
     : { pos: clearSpot(built, { ...start, pos: [start.pos[0], 0.05, start.pos[2]], area: LAYOUT.spawn.area }, LAYOUT.statics), yaw: start.yaw };
   // a paced finish line (the stopwatch's lesson): laid where this robot needs the try's seconds, as the game lays it
-  const course = await pacedCourse(watch, built, spawn) ?? LAYOUT.finish;
-  watch?.course(course === LAYOUT.finish ? null : course);
+  const paced = await pacedCourse(watch, built, spawn), course = paced ?? LAYOUT.finish;
+  watch?.course(paced);
+  const snailTry = !!paced?.slow;                          // a try laid for the snail is driven on it (src/scenes/testdrive.js teach)
+  const snail = () => setup.slow || snailTry;
   const bot = addRobot(w, built, spawn);
   const limbs = createLimbs(bot, built, STEP);
   const toys = addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
@@ -113,7 +115,7 @@ export async function hallVisit(setup) {
   let planet = 'earth', landed = null;                    // the gravity switch (every visit begins on Earth); the drop tower's balls landed this step
   let light = 1;                                          // how much light falls on the robot (0 under the shade's sail)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: () => setup.slow, power, light: () => light });
+    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light });
   const out = new Set();                                  // the wires whose plugs he has pulled out ('from:to')
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, horn: 0, tilt: 0, drop: 0 };
   let tick = 0;
@@ -121,7 +123,7 @@ export async function hallVisit(setup) {
   /** One physics step with the buttons held as given (the test hall's step, src/scenes/testdrive.js). */
   function step(held = {}) {
     const { forward, turn, arm, claw, tilt, drop } = steer(held, allow.button, input);
-    const pace = paceOf(setup.slow, grab.creep ? GRAB.creep : 1);
+    const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);
     const wheels = limbs.joints.wheel.some(j => on(j.n));
     if ((forward || turn) && wheels) bot.drive(forward * pace, turn * HAND_SPIN * pace, false); else bot.drive(0, 0, false);
     if (arm && servo && on(servo.n)) limbs.reach('arm', armButton(arm), servo.key);
@@ -139,7 +141,7 @@ export async function hallVisit(setup) {
     if (watch && watch.toys !== setOut) stage();
   }
   return {
-    w, bot, limbs, grab, toys, look, step, table, tower, scale, course,
+    w, bot, limbs, grab, toys, look, step, table, tower, scale, course, snailTry,
     /** Where the lesson's toys were set out last ([{ i, pos, yaw }]). */
     get staged() { return staged; },
     /** The world the gravity switch is on now. */

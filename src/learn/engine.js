@@ -134,10 +134,15 @@ export function createLesson({ lesson, band, say, onStep = () => {}, onDone = ()
   }
 
   /**
-   * The open step's line as said now: its own – or, once he has missed HINT_AFTER times, its hint when it has one.
+   * The open step's line as said now: its own – or, once he has missed HINT_AFTER times, its hint when it has one; on a
+   * visit whose paced finish line is driven on the snail (src/sim/measure.js paceLine), its snail line when it has one.
    * @returns {{ say: string, point?: string, icon?: string }}
    */
-  const lineNow = () => (steps[index].hint && misses >= HINT_AFTER ? steps[index].hint : steps[index]);
+  function lineNow() {
+    const step = steps[index];
+    if (step.hint && misses >= HINT_AFTER) return step.hint;
+    return here.finish?.slow && step.slow ? step.slow : step;
+  }
 
   /**
    * After each thing heard: once the step's check is done – a short try (under the step's `pass`, or short by the

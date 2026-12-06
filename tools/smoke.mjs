@@ -2065,7 +2065,10 @@ try {
   //     counts, the flag and the count make a notebook page, shown on the card that opens by itself; one Flott and he
   //     is back on the map. The stopwatch: the guess card (1, 2 or 3 seconds), then Hannes points at the finish line out
   //     on its course (laid where this robot needs one of those), the readout small down in the squares meter's place;
-  //     it stops by itself at the line, and its card opens the same way. Afterwards both stay in the hall as kit buttons. Chapter 1, the bowling alley: its first
+  //     it stops by itself at the line, and its card opens the same way; that try's 1-second line is driven on the
+  //     hare. Again: this try's line is the 3-second one, driven on the snail – the snail shows on the speed switch once
+  //     the arrows wake, the hare sleeps, Hannes says why, the line is reached in 3 s; the next visit is on the hare
+  //     again. Afterwards both stay in the hall as kit buttons. Chapter 1, the bowling alley: its first
   //     station is number 4 (after the lab's 1–3); the first crash asks one pin or many on its card, the robot stands at
   //     the head of the lane and drives straight on; the pins knock each other over – counted on the notebook page,
   //     the card by itself, a tick on the map. Chapter 3, the strong base: its first station follows chapter 2's; the tower
@@ -2211,12 +2214,34 @@ try {
   const watchBox = await page.locator('#measure .m-clock').boundingBox();
   ok(!!watchBox && watchBox.height <= 80 && watchBox.y > page.viewportSize().height / 2,
     `the stopwatch's readout is small and down out of the way, in the squares meter's place (${JSON.stringify(watchBox)}) – the big one stands at the line`);
+  ok(await page.locator('#drive .pace.held').count() === 0 && await page.locator('#drive [data-pace=fast][aria-pressed=true]').count() === 1,
+    "this try's line is the 1-second one: driven on the hare, the speed switch isn't held");
   await hold(page, 'up', 3000);
   const timed = (await fromSave(page, learned, l => l?.pages?.length > 1))?.pages ?? [];
   ok(timed.length === 2 && timed[1].l === 'c0-clock' && timed[1].r >= 1 && timed[1].r <= 3 && await leads(T.lessons['c0-clock'].done),
     `it stopped by itself at the finish line: ${timed[1]?.r} s on the notebook page, and Hannes says so`);
   const clockDone = await doneCard();
   ok(clockDone.every(Boolean) && await page.locator('#lessonWhy .nb-page').isVisible(), `the stopwatch's card opens by itself with its page (${clockDone})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  // the stopwatch again (his second try): its line is the 3-second one (the seeded pick), driven on the snail – the snail
+  // shows on the speed switch once the arrows wake (not over the guess card), the hare sleeps, Hannes says why, and the
+  // line is in the hall: reached in 3 seconds
+  await page.click('#course [data-lesson="c0-clock"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  const snailOnCard = await page.locator('#drive [data-pace=slow]').isVisible();
+  await page.click('#lessonGuess [data-choice="n3"]');
+  const slowSaid = await leads(T.lessons['c0-clock'].steps.driveSlow);
+  const snail = await page.locator('#drive [data-pace=slow]').evaluate(el => ({ chosen: el.getAttribute('aria-pressed') === 'true', held: el.classList.contains('held') }));
+  const snailShown = await page.locator('#drive [data-pace=slow]').isVisible(), hareShown = await page.locator('#drive [data-pace=fast]').isVisible();
+  ok(!snailOnCard && slowSaid && snailShown && snail.chosen && snail.held && !hareShown,
+    `a 3-second try: the snail shows on the switch once he may drive (over the guess card: ${snailOnCard}), the hare sleeps, Hannes says why (${slowSaid}, ${snailShown} ${JSON.stringify(snail)} ${hareShown})`);
+  await hold(page, 'up', 5000);
+  const slowTry = (await fromSave(page, learned, l => l?.pages?.length > 2))?.pages?.at(-1);
+  ok(slowTry?.l === 'c0-clock' && slowTry.r === 3 && slowTry.g === 'n3' && await leads(T.lessons['c0-clock'].done),
+    `on the snail the line took ${slowTry?.r} s: it lies in the hall, and his guess of 3 was right`);
+  await doneCard();
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   const crash = T.lessons['c1-crash'];
@@ -2229,6 +2254,8 @@ try {
   await page.click('#lessonGuess [data-choice="n9"]');
   ok(await leads(crash.steps.drive) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-hold="armUp"]'),
     `then only the arrows are awake, and Hannes leads: "${crash.steps.drive}"`);
+  ok(await page.locator('#drive .pace.held').count() === 0 && await page.locator('#drive [data-pace=fast][aria-pressed=true]').count() === 1,
+    "after the stopwatch's snail try the switch is free again: the next visit drives on the hare");
   await hold(page, 'up', 2500);
   const crashed = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c1-crash')))?.pages?.find(p => p.l === 'c1-crash');
   ok(!!crashed && crashed.g === 'n9' && crashed.r >= 2 && await leads(crash.done),
