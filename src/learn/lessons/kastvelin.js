@@ -16,11 +16,13 @@
                          in an arc into the ring ahead – and again with
                          a second ball, which hops into the empty cup
                          from beside the robot
-     43 Meiri kraftur    the same robot on the lightning pack (⚡3): a
+     43 Eldingarpakkinn  the same robot on the lightning pack (⚡3): a
                          turbo throw (6–7 squares from its front); the
                          battery box dropped on it in its place: the
                          same throw, 5 squares – which threw further?
                          (only the power changed: a fair test)
+                         (A short throw takes the strong power: a turbo
+                         moment, never hot – Orka's long drive runs hot)
      44 Hittu hringinn   from the throwing start, a little more than a
                          throw from the ring in the taped loop: the
                          first throw comes down short – he starts again

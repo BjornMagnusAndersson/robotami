@@ -558,6 +558,7 @@ export const T = {
       signal: 'Merkið flýgur til Mars…',            // CHECK  "the signal is flying to Mars…" (a lesson far away: the robot starts a few seconds after ▶)
       missed: 'Ekki alveg! Prófaðu aftur.',          // CHECK  "not quite! try again." (a lab run that stopped off its mark: the same step opens again)
       nearly: 'Næstum! Prófaðu aftur.',              // CHECK  "nearly! try again." (chapter 4: a shape or a hop that missed; Sendillinn: a square from the asked one – the same step opens again)
+      loop: 'Flott! Nú með Aftur!',                 // CHECK  "great! now with Aftur!" (a lab try that was right but had no Aftur: the same step opens again)
     },
     notebook: {                                     // the lab notebook (src/ui/notebook.js)
       title: 'Rannsóknabók',                        // CHECK  "lab notebook"
@@ -660,11 +661,12 @@ export const T = {
       title: 'Vélmennið mitt',                      // CHECK  "my robot"
       hook: 'Veifaðu – og ýttu kassa á línuna!',    // CHECK  "wave – and push a crate onto the line!"
       steps: {
+        build: 'Bættu á vélmennið þitt – svo Prófa!', // CHECK  "add to your robot – then Prófa!" (the chapter's parts, anywhere; Hannes points at Prófa)
         wave: 'Veifaðu með arminum!',               // CHECK  "wave with the arm!" (arm up and down)
         push: 'Ýttu kassanum á svörtu línuna!',     // CHECK  "push the crate onto the black line!"
       },
       done: 'Vélmennið þitt kann þetta!',           // CHECK  "your robot can do this!"
-      why: ['Vélmennið þitt kann margt!', 'Servó, armur, snúra og jafnvægi.'], // CHECK
+      why: ['Vélmennið þitt kann margt!', 'Þú smíðaðir það og prófaðir sjálfur!'], // CHECK  "your robot can do a lot!" · "you built it and tested it yourself!"
       word: 'verkfræðingur',                        // CHECK  "engineer"
     },
     'c0-tape': {
@@ -684,7 +686,8 @@ export const T = {
       choices: { n1: '1 sekúnda', n2: '2 sekúndur', n3: '3 sekúndur' }, // CHECK  (the line lies where his robot needs one of them)
       steps: {
         drive: 'Sjáðu marklínuna! Keyrðu yfir hana!', // CHECK  "look at the finish line! drive over it!" (Hannes points at it; the stopwatch starts as he moves off)
-        driveSlow: 'Hægt tekur lengri tíma. Keyrðu í mark!', // CHECK  "slow takes longer. drive to the finish!" (a 3-second try: the robot on the snail)
+        driveSlow: 'Á sniglinum núna! Keyrðu í mark!', // CHECK  "on the snail now! drive to the finish!" (a 3-second try: also said before the guess, so he knows)
+        drive2: 'Aftur í mark! Sami tími?',          // CHECK  "to the finish again! the same time?" (the second try, at the same line)
       },
       done: 'Klukkan stoppaði sjálf í markinu!',     // CHECK  "the clock stopped by itself at the finish!"
       why: ['Sekúnda er alltaf jafn löng.', 'Klukkan telur sekúndur eins og reiti.'], // CHECK
@@ -775,21 +778,29 @@ export const T = {
         near: 'Of langt! Stoppaðu fyrr – byrjum aftur.', // CHECK  "too far! stop sooner – let's start again." (the robot reached the pins: that try doesn't count)
       },
       done: 'Hraðari kúla fellir fleiri!',           // CHECK  "a faster ball knocks more!"
+      results: {                                    // what Hannes says instead when the tries showed something else
+        same: 'Jafn margar í þetta sinn!',           // CHECK  "as many this time!"
+        slow: 'Hæga kúlan felldi fleiri núna!',      // CHECK  "the slow ball knocked more this time!" (a hare push much shorter than the snail's)
+      },
       why: ['Hröð kúla ber meiri hreyfingu.', 'Hún ýtir keilunum fastar.'], // CHECK  "a fast ball carries more motion" · "it pushes the pins harder"
       word: 'hraði',                                // CHECK  "speed"
     },
     'c1-heavy': {
       title: 'Þungt eða létt?',                      // CHECK  "heavy or light?"
-      hook: 'Léttur bolti eða þung kúla?',           // CHECK  "a light ball or a heavy ball?"
+      hook: 'Léttur bolti eða þung kúla?',           // CHECK  "a light ball or a heavy ball?" (Hannes's program pushes both the same: a fair test)
       ask: 'Hvor fellir fleiri keilur?',             // CHECK  "which one knocks more pins?"
       choices: { beach: 'Létti boltinn', bowling: 'Þunga kúlan' }, // CHECK  "the light ball" · "the heavy ball"
       steps: {
-        light: 'Fyrst létti boltinn. Ýttu og stoppaðu!', // CHECK  "first the light ball. push and stop!"
+        light: 'Fyrst létti boltinn. Ýttu á ▶!',     // CHECK  "first the light ball. press ▶!" (Hannes's one-block program pushes it)
         swap: 'Aftur á byrjunarreit – nú þunga kúlan!', // CHECK  "back to the start – now the heavy ball!"
-        heavy: 'Ýttu þungu kúlunni og stoppaðu!',   // CHECK  "push the heavy ball and stop!"
+        heavy: 'Nú þunga kúlan – alveg eins!',         // CHECK  "now the heavy ball – just the same!" (Hannes points at ▶: the same program)
         near: 'Of langt! Stoppaðu fyrr – byrjum aftur.', // CHECK  "too far! stop sooner – let's start again."
       },
       done: 'Kúlan er þín! Hún bíður við brautina.', // CHECK  "the ball is yours! it waits by the lane." (the chapter's prize: the heavy ball)
+      results: {                                    // what Hannes says instead when the tries showed something else
+        same: 'Jafn margar! Kúlan er samt þín.',     // CHECK  "as many! the ball is yours anyway."
+        beach: 'Óvænt! Kúlan er samt þín.',          // CHECK  "a surprise! the ball is yours anyway."
+      },
       why: ['Þungan bolta er erfitt að stöðva.', 'Þess vegna fellir hann fleiri keilur.'], // CHECK  "a heavy ball is hard to stop" · "that's why it knocks more pins"
       word: 'þyngd',                                // CHECK  "weight"
     },
@@ -849,17 +860,17 @@ export const T = {
       choices: { left: 'Til vinstri', right: 'Til hægri' }, // CHECK  "to the left" · "to the right"
       steps: {
         turn: 'Beygðu og keyrðu að stjörnunni!',     // CHECK  "turn and drive to the star!"
-        then: 'Fyrst beygja, svo áfram!',            // CHECK  the hint: "first a turn, then forward!"
+        then: 'Áfram, beygja, áfram!',               // CHECK  the hint: "forward, turn, forward!" (Hannes points at the end of his row)
         spin: 'Snúðu honum heilan hring!',           // CHECK  "turn it a whole way round!"
         round: 'Ekki heill hringur! Prófaðu aftur.', // CHECK  "not a whole way round! try again."
         four: 'Fjórar beygjur, allar eins!',         // CHECK  the hint: "four turns, all the same!"
       },
       done: 'Fjórir fjórðungar – heill hringur!',    // CHECK  "four quarters – a whole turn!"
-      why: ['Fjórir fjórðungar eru heill hringur.', 'Vinstri er vinstri vélmennisins.'], // CHECK  "four quarters make a whole turn" · "left is the robot's left"
+      why: ['Fjórir fjórðungar eru heill hringur.', 'Vinstri er vinstri vélmennisins.'], // CHECK  "four quarters make a whole turn" · "left is the robot's left" (it faced him: its left was the screen's right)
       word: 'fjórðungur',                           // CHECK  "a quarter"
       b2: {                                         // band 2: the star round two corners
         hook: 'Stjarnan er handan við tvö horn!',    // CHECK  "the star is round two corners!"
-        then: 'Beygðu til hægri og svo til vinstri!', // CHECK  the hint: "turn right and then left!"
+        then: 'Tvær beygjur, báðar eins!',           // CHECK  the hint: "two turns, both the same!" (both to the robot's left)
       },
     },
     'c2-dance': {
@@ -939,7 +950,7 @@ export const T = {
       word: 'þrífótur',                             // CHECK  "a tripod"
     },
     'c3-low': {
-      title: 'Þungt neðst',                          // CHECK  "heavy at the bottom"
+      title: 'Uppi eða niðri?',                      // CHECK  "up or down?" (the weights: a question, so the title doesn't give the answer away)
       hook: 'Lóðin eru uppi á hausnum á honum.',     // CHECK  "the weights are up on its head."
       ask: 'Hvort stendur lengur á borðinu?',        // CHECK  "which stands longer on the table?"
       choices: { high: 'Lóð uppi', low: 'Lóð niðri' }, // CHECK  "weights up" · "weights down"
@@ -1068,16 +1079,17 @@ export const T = {
     'c4-final': {
       title: 'Stór ferningur',                       // CHECK  "a big square" – the chapter's Lokaverk
       hook: 'Teiknaðu stóran ferning – sjálfur!',    // CHECK  "draw a big square – yourself!"
-      ask: 'Hvað verða margir reitir hringinn?',     // CHECK  "how many squares round will it be?" (two squares a side)
+      ask: 'Hliðin er tveir reitir. Hve margir hringinn?', // CHECK  "the side is two squares. how many round?"
       choices: { n4: 'Fjórir', n6: 'Sex', n8: 'Átta' }, // CHECK  "four" · "six" · "eight"
       steps: {
-        make: 'Hver hlið er tveir reitir. Notaðu Aftur!', // CHECK  "each side is two squares. use Aftur!" (from an empty row)
+        make: 'Bættu við beygju. Hver hlið er tveir!', // CHECK  "add a turn. each side is two!" (Hannes's Aftur 4 of forward 1 is laid)
         recipe: 'Keyrðu tvo reiti og beygðu – fjórum sinnum!', // CHECK  the hint: "drive two squares and turn – four times!"
       },
       done: 'Fjórar jafnlangar hliðar – ferningur!',  // CHECK  "four sides, all as long – a square!"
       why: ['Fjórum sinnum tveir reitir eru átta.', 'Aftur sparar kubba og vinnu!'], // CHECK  "four times two squares is eight" · "Aftur saves blocks and work!"
       word: 'ferningur',                            // CHECK  "a square"
       b2: {
+        ask: 'Hliðin er þrír reitir. Hve margir hringinn?', // CHECK  band 2: "the side is three squares. how many round?"
         choices: { n8: 'Átta', n10: 'Tíu', n12: 'Tólf' }, // CHECK  band 2: "eight" · "ten" · "twelve"
         steps: {
           make: 'Hver hlið er þrír reitir. Notaðu Aftur!', // CHECK  band 2: "each side is three squares. use Aftur!"
@@ -1165,6 +1177,22 @@ export const T = {
       why: ['Lóð neðst gera lendinguna stöðuga.', 'En þungt vélmenni er hægara.'], // CHECK  "weights low make the landing steady" · "but a heavy robot is slower"
       word: 'stöðugleiki',                          // CHECK  "steadiness"
     },
+    'c5-tools': {
+      title: 'Rétta verkfærið',                      // CHECK  "the right tool"
+      hook: 'Hvaða verkfæri lyftir kassanum?',       // CHECK  "which tool lifts the crate?"
+      ask: 'Hvort lyftir kassanum?',                 // CHECK  "which one lifts the crate?"
+      choices: { claw: 'Klóin', gripper: 'Gripurinn' }, // CHECK  "the claw" · "the gripper"
+      steps: {
+        claw: 'Prófaðu klóna á kassann!',            // CHECK  "try the claw on the crate!"
+        small: 'Klóin er of lítil fyrir kassann!',   // CHECK  "the claw is too small for the crate!"
+        gripper: 'Ég setti Gripinn á. Prófaðu!',     // CHECK  "I put the Gripur on. test it!"
+        lift: 'Gríptu kassann með Gripnum!',         // CHECK  "grab the crate with the Gripur!"
+        empty: 'Kassinn kom ekki með. Aftur!',       // CHECK  "the crate didn't come along. again!"
+      },
+      done: 'Gripurinn lyfti kassanum!',             // CHECK  "the Gripur lifted the crate!"
+      why: ['Hvert verkfæri hefur sitt verk.', 'Kló fyrir keilu, gripur fyrir kassa.'], // CHECK  "each tool has its job" · "a claw for a pin, a gripper for a crate"
+      word: 'verkfæri',                             // CHECK  "a tool"
+    },
     'c5-arm': {
       title: 'Stuttur eða langur?',                  // CHECK  "short or long?" (the arm)
       hook: 'Kraninn minn lyftir kassa!',            // CHECK  "my crane lifts a crate!" (Hannes's robot with a Gripur)
@@ -1173,7 +1201,7 @@ export const T = {
       steps: {
         lift: 'Gríptu kassann og lyftu!',            // CHECK  "grab the crate and lift!"
         held: 'Stutti armurinn ræður við hann!',     // CHECK  "the short arm can handle it!"
-        long: 'Ég setti langan arm á. Prófaðu!',     // CHECK  "I put a long arm on. test it!" (the same crane, one change)
+        long: 'Dragðu langa arminn á stutta arminn!', // CHECK  "drag the long arm onto the short arm!" (it takes its place, the Gripur stays on)
         again: 'Lyftu sama kassanum!',               // CHECK  "lift the same crate!"
         tipped: 'Úps! Langi armurinn velti honum.',  // CHECK  "oops! the long arm tipped it over."
       },
@@ -1195,31 +1223,17 @@ export const T = {
         again2: 'Hann valt aftur! Færðu lóðið.',     // CHECK  "it tipped again! move the weight." (back to the workshop by itself)
       },
       done: 'Lóðið að aftan heldur á móti!',         // CHECK  "the weight at the back holds against it!"
-      why: ['Þyngd hinum megin vegur á móti.', 'Þannig velta kranar ekki.'], // CHECK  "weight on the other side weighs against it" · "that is how cranes don't tip over"
+      why: ['Lóðið að aftan togar á móti kassanum.', 'Alvöru kranar eru með mótvægi.'], // CHECK  "the weight at the back pulls against the crate" · "real cranes have a counterweight"
       word: 'mótvægi',                              // CHECK  "a counterweight"
-    },
-    'c5-tools': {
-      title: 'Rétta verkfærið',                      // CHECK  "the right tool"
-      hook: 'Hvaða verkfæri lyftir kassanum?',       // CHECK  "which tool lifts the crate?"
-      ask: 'Hvort lyftir kassanum?',                 // CHECK  "which one lifts the crate?"
-      choices: { claw: 'Klóin', gripper: 'Gripurinn' }, // CHECK  "the claw" · "the gripper"
-      steps: {
-        claw: 'Prófaðu klóna á kassann!',            // CHECK  "try the claw on the crate!"
-        small: 'Klóin er of lítil fyrir kassann!',   // CHECK  "the claw is too small for the crate!"
-        gripper: 'Ég setti Gripinn á. Prófaðu!',     // CHECK  "I put the Gripur on. test it!"
-        lift: 'Gríptu kassann með Gripnum!',         // CHECK  "grab the crate with the Gripur!"
-        empty: 'Kassinn kom ekki með. Aftur!',       // CHECK  "the crate didn't come along. again!"
-      },
-      done: 'Gripurinn lyfti kassanum!',             // CHECK  "the Gripur lifted the crate!"
-      why: ['Hvert verkfæri hefur sitt verk.', 'Kló fyrir keilu, gripur fyrir kassa.'], // CHECK  "each tool has its job" · "a claw for a pin, a gripper for a crate"
-      word: 'verkfæri',                             // CHECK  "a tool"
     },
     'c5-stack': {
       title: 'Stöflum kössum',                       // CHECK  "let's stack crates" (L37 Staflarinn: the checker doesn't know that word)
       hook: 'Kraninn minn er með lyftigaffal!',      // CHECK  "my crane has a lifting fork!" (Kraninn: the Lyftigaffall on its arm)
       steps: {
-        stack: 'Lyftu kassanum upp á hinn!',         // CHECK  "lift the crate onto the other one!"
-        fell: 'Ekki ofan á. Reyndu aftur!',          // CHECK  "not on top. try again!" (the crate lies on the floor: he picks it up again)
+        down: 'Lækkaðu gaffalinn!',                  // CHECK  "lower the fork!"
+        scoop: 'Keyrðu undir kassann og lyftu!',     // CHECK  "drive under the crate and lift!" (the fork scoops it as it lifts)
+        stack: 'Settu hann ofan á hinn kassann!',    // CHECK  "set it on top of the other crate!"
+        fell: 'Ekki ofan á. Reyndu aftur!',          // CHECK  "not on top. try again!" (the crate lies on the floor: the fork down again)
         slow: 'Prófaðu snigilinn – hægt er nákvæmt!', // CHECK  the hint after two misses: "try the snail – slow is precise!" (Hannes points at the speed switch's snail)
       },
       done: 'Kassi ofan á kassa!',                   // CHECK  "a crate on top of a crate!"
@@ -1252,8 +1266,8 @@ export const T = {
       word: 'þyngdarafl',                           // CHECK  "gravity"
     },
     'c6-power': {
-      title: 'Meiri kraftur',                        // CHECK  "more power"
-      hook: 'Eldingarpakkinn gefur kastaranum kraft!', // CHECK  "the lightning pack gives the thrower power!"
+      title: 'Eldingarpakkinn',                      // CHECK  "the lightning pack" (neutral: the title doesn't give the answer away)
+      hook: 'Tvær rafhlöður – hvor kastar lengra?',  // CHECK  "two batteries – which throws further?"
       ask: 'Hvor kastar lengra?',                    // CHECK  "which one throws further?"
       choices: { strong: 'Eldingarpakkinn', plain: 'Rafhlöðuboxið' }, // CHECK  "the lightning pack" · "the battery box"
       steps: {
@@ -1263,7 +1277,7 @@ export const T = {
         again: 'Kastaðu aftur og berðu saman!',      // CHECK  "throw again and compare!"
       },
       done: 'Meiri kraftur – lengra kast!',          // CHECK  "more power – a longer throw!"
-      why: ['Meiri orka gerir boltann hraðari.', 'Hraðari bolti fer miklu lengra.'], // CHECK  "more energy makes the ball faster" · "a faster ball goes much further"
+      why: ['Meiri orka gerir boltann hraðari.', 'Stutt skot þolir sterkt rafmagn.'], // CHECK  "more energy makes the ball faster" · "a short shot can take strong power" (the Kastari is a ⚡1 part: a long drive on the pack runs hot – Orka's lesson)
       word: 'hraði',                                // CHECK  "speed"
     },
     'c6-aim': {
@@ -1329,7 +1343,7 @@ export const T = {
       word: 'rafrás',                               // CHECK  "a circuit"
     },
     'c9-hot': {
-      title: 'Of mikið rafmagn!',                    // CHECK  "too much power!"
+      title: 'Sterkasta rafhlaðan',                  // CHECK  "the strongest battery" (neutral: the title doesn't give the answer away)
       hook: 'Eldingarpakkinn er sá sterkasti!',      // CHECK  "the lightning pack is the strongest!"
       ask: 'Hvað gerist með svona sterkt rafmagn?',  // CHECK  "what happens with such strong power?"
       choices: { better: 'Hann verður betri', hot: 'Hann ofhitnar' }, // CHECK  "it gets better" · "it overheats"
@@ -1340,11 +1354,11 @@ export const T = {
         again: 'Keyrðu nú lengi!',                   // CHECK  "now drive for a long time!"
       },
       done: 'Jafn sterkt rafmagn – ekkert hitnar!',  // CHECK  "power just as strong – nothing gets hot!"
-      why: ['Of sterkt rafmagn hitar hlutinn.', 'Veldu jafn sterkt rafmagn og hluturinn.'], // CHECK  "too strong power heats the part" · "choose power as strong as the part"
+      why: ['Of sterkt rafmagn hitar hlutinn.', 'Stutt kast þolir það – langur akstur ekki.'], // CHECK  "too strong power heats the part" · "a short throw can take it – a long drive can't" (back to the Kastari on the pack: a short burst is turbo, a long drive runs hot)
       word: 'spenna',                               // CHECK  "voltage"
     },
     'c9-many': {
-      title: 'Of margir í einu',                     // CHECK  "too many at once"
+      title: 'Fleiri hjól?',                         // CHECK  "more wheels?" (a question: the title doesn't give the answer away)
       hook: 'Fleiri hjól – hraðari bíll?',           // CHECK  "more wheels – a faster car?"
       ask: 'Hvernig keyrir hann með fleiri hjól?',   // CHECK  "how does it drive with more wheels?"
       choices: { faster: 'Hraðar', slower: 'Hægar' }, // CHECK  "faster" · "slower"
@@ -1490,16 +1504,17 @@ export const T = {
         watch: 'Horfðu á dansinn minn!',             // CHECK  "watch my dance!"
         whole: 'Tveir hálfhringir eru heill hringur!', // CHECK  "two half turns are a whole turn!"
         make: 'Búðu til dans með Aftur!',            // CHECK  "make a dance with Aftur (the repeat block)!"
-        away: 'Stoppaðu á reitnum þínum, snúðu fram!', // CHECK  "stop on your square, face forward!" (a dance that ended elsewhere, or without Aftur)
+        away: 'Hann snýr ekki fram. Prófaðu aftur!', // CHECK  "it isn't facing the front. try again!" (a dance that ended facing another way)
         back: 'Fjórar beygjur sömu leið – heill hringur!', // CHECK  the hint: "four turns the same way – a whole turn!"
       },
       done: 'Dansinn endar þar sem hann byrjaði!',   // CHECK  "the dance ends where it began!"
-      why: ['¼ + ¼ + ½ = heill hringur.', 'Þá snýr vélmennið eins og í byrjun.'], // CHECK  "a quarter + a quarter + a half = a whole turn" · "then the robot faces as at the start"
+      why: ['Tveir hálfhringir eru heill hringur.', 'Þá snýr vélmennið eins og í byrjun.'], // CHECK  "two half turns are a whole turn" · "then the robot faces as at the start" (Hannes's dance he watched)
       word: 'snúningur',                            // CHECK  "a turn (rotation)"
       b2: {
         steps: {
           whole: 'Fjórir fjórðungar eru heill hringur!', // CHECK  band 2: "four quarters are a whole turn!"
         },
+        why: ['Fjórir fjórðungar eru heill hringur.', 'Þá snýr vélmennið eins og í byrjun.'], // CHECK  band 2: "four quarters are a whole turn" · "then the robot faces as at the start"
       },
     },
     'c10-final': {

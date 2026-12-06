@@ -288,13 +288,16 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 :is(.w-job, .w-crane) .w-3 { --x: 40px; --y: -14px; } :is(.w-job, .w-crane) .w-4 { --x: -40px; --y: -20px; }
 :is(.w-job, .w-crane) .w-star { transform-origin: 100px 56px; animation: w-star 3.6s ease-in-out infinite; }
 
-/* chapter 5's drawings: the crate sliding out along the arm as the effort arrow at its joint grows; the claw and the
+/* chapter 5's drawings: the crate sliding out along the arm as the effort arrow at its joint grows; the crane tipping
+   onto its nose until a weight drops onto its back (the seesaw's tip and weight, round its front wheel); the claw and the
    Gripur each lifting what they fit, one after the other; a crate set down on the middle of another (the crane's
    parts coming together round a star move as the big job's, above) */
 .w-lever .w-load { animation: w-out 4s ease-in-out infinite; }
 @keyframes w-out { 0%, 15% { transform: translateX(0); } 55%, 85% { transform: translateX(88px); } 100% { transform: translateX(0); } }
 .w-lever .w-pull { transform-box: fill-box; transform-origin: 50% 100%; animation: w-effort 4s ease-in-out infinite; }
 @keyframes w-effort { 0%, 15% { transform: scaleY(.35); } 55%, 85% { transform: scaleY(1.15); } 100% { transform: scaleY(.35); } }
+.w-counter .w-bot { transform-origin: 68px 108px; animation: w-tip 4s ease-in-out infinite; }
+.w-counter .w-weight { opacity: 0; animation: w-weigh 4s ease-in-out infinite; }
 .w-tools .w-lift { animation: w-lift 4s ease-in-out infinite; }
 .w-tools .w-p1 { animation-delay: 2s; }
 .w-stack .w-set { animation: w-set 4s ease-in-out infinite; }

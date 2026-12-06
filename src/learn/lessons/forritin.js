@@ -35,11 +35,14 @@
                           two blocks: 5 and 1)
      13 Talnalínan        the number strip: Áfram 3 and Áfram 2 – where
                           does it land? (5); then make it land on 6
-     14 Beygjan           the star round a corner: which way does it
-                          turn? (right); a crate waits straight ahead
-                          for a program without the turn; then a whole
+     14 Beygjan           the robot starts turned round, facing him
+                          (down the screen), and the star waits round a
+                          corner on the screen's right: which way must it
+                          turn? (left – the robot's left is the screen's
+                          right); Hannes's row drives to the corner, he
+                          adds the turn and the drive; then a whole
                           turn: four quarter turns round (band 2: two
-                          corners)
+                          corners, both left)
      15 Danspartý         Hannes's dance ↺ ↻ ↺ – what comes next? He
                           adds it: the dance repeats (AB-AB; band 2
                           ABB-ABB). His dance goes onto his shelf
@@ -93,6 +96,12 @@ const shot = say => /** @type {LessonStep} */ ({ say, tally: true, place: 'hall'
 /** Between two runs: "start again" (the robot back at the lane's head, the pins up again). @type {LessonStep} */
 const AGAIN = { say: 'again', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } };
 
+// Beygjan: Hannes's row drives to the corner; he adds the turn and the drive to the star (Hannes points at the end of his
+// row, never at a turn: which way is the guess), then a whole turn round from quarters
+const CORNER = toStar('turn', { guess: true, row: [F(1)], point: '#labRow', icon: 'star', hint: { say: 'then', point: '#labRow', icon: 'up' } });
+const SPIN = /** @type {LessonStep} */ ({ say: 'spin', place: 'lab', row: [], allow: { blocks: ['left', 'right'], buttons: ['run', 'home', 'clear'] }, point: box('right'), icon: 'spin',
+  done: { check: 'spun', quarters: 4 }, back: 'spin', missed: 'round', hint: { say: 'four', point: box('right'), icon: 'spin' } });
+
 /** @type {LessonRecord[]} */
 export const FORRITIN = [
   {
@@ -135,20 +144,16 @@ export const FORRITIN = [
   },
   {
     id: 'c2-turn', chapter: 'forritin', tracks: ['C', 'M'], kind: 'program', band: 1, areas: [], minutes: 6, idea: 'turns', icon: 'turnRight',
-    stage: { robot: 'example:hannes', lab: { goal: [2, 0], crates: [[0, -2]] } },
+    // the robot faces him: the star on the screen's right is round the corner on the robot's left
+    stage: { robot: 'example:hannes', lab: { goal: [2, 4], turned: true } },
     // which way must it turn to the star?
-    predict: { choose: ['left', 'right'], answer: 'right', result: 'answer' },
-    steps: [
-      toStar('turn', { guess: true, row: [F(3)], point: box('right'), icon: 'turnRight', hint: { say: 'then', point: box('forward'), icon: 'up' } }),
-      { say: 'spin', place: 'lab', row: [], allow: { blocks: ['left', 'right'], buttons: ['run', 'home', 'clear'] }, point: box('right'), icon: 'spin', done: { check: 'spun', quarters: 4 }, back: 'spin', missed: 'round', hint: { say: 'four', point: box('right'), icon: 'spin' } },
-    ],
+    predict: { choose: ['left', 'right'], answer: 'left', result: 'answer' },
+    steps: [CORNER, SPIN],
     why: { anim: 'quarters' },
-    // band 2: the star round two corners (a right turn, then a left one)
-    levels: { 2: { words: 'b2', stage: { robot: 'example:hannes', lab: { goal: [2, -2], crates: [[0, -1]] } }, steps: [
-      toStar('turn', { guess: true, row: [F(2)], point: box('right'), icon: 'turnRight', hint: { say: 'then', point: box('left'), icon: 'turnLeft' } }),
-      { say: 'spin', place: 'lab', row: [], allow: { blocks: ['left', 'right'], buttons: ['run', 'home', 'clear'] }, point: box('right'), icon: 'spin', done: { check: 'spun', quarters: 4 }, back: 'spin', missed: 'round', hint: { say: 'four', point: box('right'), icon: 'spin' } },
-    ], solve: [['tap', 'right'], ['tap', 'forward'], ['number', 2, 2], ['tap', 'left'], ['tap', 'forward'], ['number', 4, 3], ['run'], ...Array(4).fill(['tap', 'left']), ['run']] } },
-    solve: [['tap', 'right'], ['tap', 'forward'], ['number', 2, 2], ['run'], ...Array(4).fill(['tap', 'right']), ['run']],
+    // band 2: the star round two corners – both turns to the robot's left (the screen's right, then up)
+    levels: { 2: { words: 'b2', stage: { robot: 'example:hannes', lab: { goal: [2, 1], turned: true } },
+      solve: [['tap', 'left'], ['tap', 'forward'], ['number', 2, 2], ['tap', 'left'], ['tap', 'forward'], ['number', 4, 3], ['run'], ...Array(4).fill(['tap', 'left']), ['run']] } },
+    solve: [['tap', 'left'], ['tap', 'forward'], ['number', 2, 2], ['run'], ...Array(4).fill(['tap', 'right']), ['run']],
   },
   {
     id: 'c2-dance', chapter: 'forritin', tracks: ['C', 'M'], kind: 'program', band: 1, areas: [], minutes: 6, idea: 'pattern', icon: 'dance', keep: true,

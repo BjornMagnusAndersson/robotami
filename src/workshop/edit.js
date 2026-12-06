@@ -324,16 +324,18 @@ export function plugIn(robot, ns, may = () => true) {
 }
 
 /**
- * What kind of thing a part is to a child, for swapping: 'brain', 'power' (a battery), 'servo' (what swings an arm) or
- * 'wheel' – a part dropped on another of the same kind takes its place (swapPart). Null for a part that is one of a
- * kind (a base, an arm, a claw, a lamp, a caster …): it is only put on and taken off.
+ * What kind of thing a part is to a child, for swapping: 'brain', 'power' (a battery), 'servo' (what swings an arm),
+ * 'wheel' or 'arm' (a short, long or bendy arm: the long one dropped on the short one takes its place, what it holds
+ * staying on its end – Kraninn's lesson) – a part dropped on another of the same kind takes its place (swapPart). Null
+ * for a part that is one of a kind (a base, a claw, a lamp, a caster …): it is only put on and taken off.
  * @param {PartDef | undefined} def
- * @returns {'brain' | 'power' | 'servo' | 'wheel' | null}
+ * @returns {'brain' | 'power' | 'servo' | 'wheel' | 'arm' | null}
  */
 export function kindOf(def) {
   if (!def) return null;
   if (def.family === 'brain') return 'brain';
   if (def.power === 'source') return 'power';
+  if (def.family === 'tool' && def.tab === 'arm' && def.power === 'none') return 'arm';
   if (def.family !== 'mover') return null;
   if (def.power === 'servo') return 'servo';
   return Object.values(def.links).some(isWheel) ? 'wheel' : null;

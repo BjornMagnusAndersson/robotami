@@ -24,7 +24,9 @@
    - In the lab (Tæknistofan) the lesson sets out its gold star, crates
      and number strip (and how many seconds a sent row takes to reach a
      robot far away: `delay`, Mars), its coloured squares (`spots`,
-     drawn in their colours when `coloured`: Sendillinn), lays its own
+     drawn in their colours when `coloured`: Sendillinn), turns the
+     robot round on the start square (`turned`: facing down the screen,
+     so the screen's right is the robot's left – Beygjan), lays its own
      row of blocks (a step's `row`: Hannes's program, laid as the step
      opens), names the square the open step asks for (its check's `at`)
      and sees every physics step there. The lab saves nothing of a
@@ -169,7 +171,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     },
     /**
      * He goes into the lab: what the lesson sets out there (src/scenes/labrun.js teach) – its gold star, crates and
-     * number strip, its coloured squares, the row it lays now (the open step's, or the last one laid), the square the open
+     * number strip, its coloured squares, whether the robot starts turned round (facing the camera), the row it lays now (the open step's, or the last one laid), the square the open
      * step asks for (asked: [column, row], or null), its look after every physics step, and who hears that a later step
      * opened (onStep: with the row it lays, the first time) – as a new visit; or null without a lesson.
      * @returns {LabWatch | null}
@@ -177,10 +179,10 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     lab() {
       if (!lesson) return null;
       lesson.visit();
-      const { goal = null, crates = [], strip = false, delay = 0, spots = [], coloured = false } = lesson.record.stage.lab ?? {}, played = lesson;
+      const { goal = null, crates = [], strip = false, delay = 0, spots = [], coloured = false, turned = false } = lesson.record.stage.lab ?? {}, played = lesson;
       const steps = lesson.record.steps.slice(0, lesson.index + 1);
       return {
-        goal, crates, strip, delay, spots, coloured,
+        goal, crates, strip, delay, spots, coloured, turned,
         row: steps.findLast(s => s.row)?.row ?? [],
         /** The square the open step asks for (its check's `at`), or null. */
         get asked() { return played.step?.done.at ?? null; },
