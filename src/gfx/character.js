@@ -14,8 +14,9 @@
        short shape of time that lifts, turns, tips and squashes the
        whole drawn robot about its foot. The idle ones play by
        themselves while nobody touches anything (the owner says when:
-       update's `idle`); a touch stops them at once (they ease back in
-       a blink) – and a dozing Syfjaður wakes with a start
+       update's `idle`); a touch anywhere on the page stops them at once
+       (they ease back in a blink) – and a dozing Syfjaður wakes with a
+       start
    Purely a picture: it moves only the drawn robot (the group's own
    place, turn and size), never the physics, and the physics never
    waits for it. With calm motion only the face shows (no moves).
@@ -183,6 +184,7 @@ export const MOVES = {
 };
 
 const REST = Object.freeze(still());                     // the pose at rest
+const FIELDS = Object.keys(REST);
 const UP = new Vector3(0, 1, 0);
 
 let touches = 0;                                         // touches on the page so far: a new one stops every robot's idle move
@@ -255,7 +257,7 @@ export function createCharacter(built, key, { free = false } = {}) {
       if (moveT >= move.len) name = ''; else move.pose(moveT, pose, away);
     } else if (back > 0) {
       back = Math.max(0, back - dt);
-      for (const f of Object.keys(pose)) pose[f] = REST[f] + (held[f] - REST[f]) * (back / EASE_BACK);
+      for (const f of FIELDS) pose[f] = REST[f] + (held[f] - REST[f]) * (back / EASE_BACK);
     }
   }
 
