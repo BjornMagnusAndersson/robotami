@@ -1,8 +1,8 @@
 // @ts-check
 /* ---------------------------------------------------------------
    Picking things up with a claw or a gripper (a "tool": a part with
-   fingers). Real physics does the lifting; the game does the fiddly
-   part (D-077):
+   fingers) or a fork. Real physics does the lifting; the game does the
+   fiddly part (D-077):
    - it watches where each tool's middle is (between its fingers) and
      what lies on the floor under it (src/gfx/aim.js draws a ring there);
    - the nearest toy within reach of a tool is its target (it glows),
@@ -20,6 +20,20 @@
      thing far out still strains the servo and can tip the robot over.
      Fingers that close without squeezing it (too big, too thin, or
      resting on top of it) don't hold it: that is real too.
+   - a fork (a part with a `fork`, the Lyftigaffall) has no fingers.
+     A real fork's tines slide under a pallet; a crate flat on the
+     floor would only be pushed along. So when the arm a lowered fork
+     hangs on starts to lift with a crate at its tips or over its tines
+     (about level with them, across them, its middle up to GRAB.scoop
+     ahead of where it sits on them), the crate is scooped: it floats
+     onto the tines, against the carriage, in a few steps (passing
+     through the robot, so nothing of the fork knocks it), and is held
+     there by a ball joint, as a claw holds what it grips – its weight
+     still hangs on the arm. Set down – the fork comes to rest on the
+     ground or on another crate – it is let go. While the fork rests on
+     something, whatever it touches stays put across the floor (held
+     back about as hard as twice its weight), so the polished tines
+     slide out from under a crate set down instead of dragging it off.
    It only reads the arm and claw (src/sim/limbs.js), so the drive
    buttons and the program blocks grab the same way.
    Everything counts physics steps, never the clock: the same moves
@@ -53,7 +67,20 @@ export const GRAB = {
   low: 3.6,                    // units: a tool on an arm this near the ground under it is lowered
   lead: 4.5,                   // units: (see creep)
   look: 40,                    // units: how far down the ground under a tool is looked for
+  // a fork scoops a crate whose middle is this near where it sits on the tines (units): up to `ahead` in front of it
+  // (its near face up to 0.6 past the tips), `behind` behind it, `side` to either side (one tine under it) and `level`
+  // above or below it (it lies on the ground the lowered tines are on); it reaches that spot within `window` steps
+  // it slides there 1/`pull` of the rest of the way each step, at most `most` units/s faster than the fork moves, until it is
+  // `there` (units) – within `steps`
+  scoop: { ahead: 2.8, behind: 0.3, side: 1, level: 0.6, pull: 8, most: 10, there: 0.2, steps: 60 },
+  // a toy a resting fork touches is held still across the floor at most this hard (× its weight): far more than the
+  // polished tines drag it, less than a robot pushes
+  stay: 2,
 };
+// a toy's collision groups (Rapier: what it is, << 16, and what it bumps into): normally everything; while a fork scoops
+// it, only bit 0 – what isn't a robot's piece (a robot's pieces are in their team's group alone, src/sim/robot.js)
+const ALL = 0xffffffff;
+const PASS = 0xffff0001;
 const MIDDLE = { line: [[0, 0, 0], [0, 0, 0]], round: 0 };   // where a toy without its own `grab` is held: by its middle
 
 /**
@@ -90,6 +117,24 @@ export function toolsOf(built, limbs) {
 }
 
 /**
+ * The forks of a built robot: one per part with a `fork` (PARTS.md) – n (the part), key (the body its tines are on),
+ * seat (where a crate's middle sits on its tines) and ahead (the way they point), both in that body's own frame, and
+ * lifter (the arm joint that lifts it, from limbs.joints.arm: the servo it hangs on – null on a body: it can't lift).
+ * @param {Built} built
+ * @param {{ joints: { arm: { key: string, lifts: boolean, at: number }[] } }} limbs
+ */
+export function forksOf(built, limbs) {
+  return built.parts.filter(p => p.def.fork).map(p => {
+    const { link, seat, ahead } = p.def.fork, key = `${p.n}:${link}`;
+    const into = built.bodies.find(b => b.key === key).frame.clone().invert().multiply(p.matrix);   // part units → the body's frame
+    return {
+      n: p.n, key, seat: new Vector3(...seat).applyMatrix4(into), ahead: new Vector3(...ahead).transformDirection(into),
+      lifter: limbs.joints.arm.find(j => j.lifts && hanging(built, j.key).some(b => b.key === key)) ?? null,
+    };
+  });
+}
+
+/**
  * Grabbing for robot `bot` (src/sim/robot.js) in physics world `w`: built = what buildRobot made, limbs = its arms and
  * claws (src/sim/limbs.js), toys = [{ toy, body }] (src/sim/toys.js list; toy.grab = where a tool may hold it: { line:
  * two points in its own frame (none: its middle), round: how far off that line (none: 0) }). Call step() after every
@@ -116,6 +161,11 @@ export function createGrab(w, bot, built, limbs, toys) {
     target: -1, gap: Infinity, ready: false,   // the nearest toy it could hold, in reach (−1: none), how far from its middle, in its mouth
   }));
   const held = new Set();      // the toys held now
+  // per fork, what changes as it plays: where its lifting arm was told to be last step, the toy it scoops or carries
+  // (−1: none), its joint once carried, and the step the scoop began
+  const forks = forksOf(built, limbs).map(f => ({ ...f, was: f.lifter?.at ?? 0, carrying: -1, joint: null, since: 0 }));
+  const staying = new Set();   // the toys a resting fork touches this step (their indices)
+  const seat = new Vector3(), ahead = new Vector3(), side = new Vector3(), UP = new Vector3(0, 1, 0);
   const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   const p = new Vector3(), a = new Vector3(), b = new Vector3(), d = new Vector3(), q = new Quaternion(), r = new Quaternion();
   let tick = 0, fresh = true;
@@ -258,6 +308,109 @@ export function createGrab(w, bot, built, limbs, toys) {
     } else nudge(tool);
   }
 
+  /**
+   * True when fork `fork` rests on something (it lies on the ground or on a toy); the toys it touches go into staying.
+   * @param {any} body   the fork's body
+   */
+  function touching(body) {
+    let resting = false;
+    staying.clear();
+    for (let c = 0; c < body.numColliders(); c++) {
+      const own = body.collider(c);
+      world.contactPairsWith(own, other => world.contactPair(own, other, (contact, flipped) => {
+        if (!contact.numSolverContacts()) return;
+        const n = contact.normal();                                 // world space, from the pair's first shape to its second
+        if ((flipped ? n.y : -n.y) > 0.5) resting = true;          // the other is under the fork: it lies on it
+        const i = toys.findIndex(t => t.body === other.parent());
+        if (i >= 0 && !held.has(i)) staying.add(i);
+      }));
+    }
+    return resting;
+  }
+
+  /**
+   * Toy i starts or stops passing through robots (while a fork scoops it): every shape of it then bumps only into what
+   * isn't a robot's – the ground, the walls, other toys (a robot's pieces belong to its team's group alone, PASS).
+   * @param {number} i
+   * @param {boolean} on
+   */
+  function pass(i, on) {
+    const toy = toys[i].body;
+    for (let c = 0; c < toy.numColliders(); c++) toy.collider(c).setCollisionGroups(on ? PASS : ALL);
+  }
+
+  /** Fork `fork` lets go of the crate it scoops or carries (it bumps into robots again and lies loose). */
+  function drop(fork) {
+    if (fork.carrying < 0) return;
+    if (fork.joint) world.removeImpulseJoint(fork.joint, true);
+    else pass(fork.carrying, false);
+    toys[fork.carrying].body.wakeUp();
+    held.delete(fork.carrying);
+    fork.carrying = -1; fork.joint = null;
+  }
+
+  /**
+   * The crate fork `fork` scoops has reached its seat (`seat`: where that is now): it bumps into robots again, and a
+   * ball joint ties the spot of it at the seat to the fork (as a claw holds what it grips) until the fork is set down.
+   */
+  function carry(fork, body) {
+    const toy = toys[fork.carrying].body, t = toy.translation(), o = toy.rotation();
+    pass(fork.carrying, false);
+    const spot = p.set(seat.x - t.x, seat.y - t.y, seat.z - t.z).applyQuaternion(r.set(o.x, o.y, o.z, o.w).invert());   // the seat in the crate's own frame
+    const data = RAPIER.JointData.spherical({ x: fork.seat.x, y: fork.seat.y, z: fork.seat.z }, { x: spot.x, y: spot.y, z: spot.z });
+    fork.joint = world.createImpulseJoint(data, body, toy, true);
+  }
+
+  /**
+   * One step of each fork (see the top of this file): a crate it is scooping slides nearer its seat on the tines – passing
+   * through the robot on the way, so nothing of the fork knocks it – and is carried there once it arrives (let go if it
+   * doesn't within GRAB.scoop.steps); a carried crate is let go when the fork is set down on something; an arm starting
+   * to lift a lowered fork scoops the crate at its tips; a fork resting on something holds what it touches still across
+   * the floor (at most GRAB.stay times its weight).
+   */
+  function forkStep() {
+    for (const fork of forks) {
+      const body = bot.body(fork.key), lifting = !!fork.lifter && fork.lifter.at < fork.was;
+      fork.was = fork.lifter?.at ?? 0;
+      toWorld(body, fork.seat, seat);
+      const o = body.rotation();
+      ahead.copy(fork.ahead).applyQuaternion(q.set(o.x, o.y, o.z, o.w)).setY(0).normalize();
+      side.crossVectors(UP, ahead);
+      if (fork.carrying >= 0 && (toys[fork.carrying].away || w.isWild(toys[fork.carrying].body))) drop(fork);
+      if (fork.carrying >= 0 && !fork.joint) {
+        const toy = toys[fork.carrying].body, c = toy.translation();
+        if (seat.distanceTo(p.set(c.x, c.y, c.z)) < GRAB.scoop.there) carry(fork, body);
+        else if (tick - fork.since > GRAB.scoop.steps) drop(fork);
+        else {
+          a.subVectors(seat, p).divideScalar(GRAB.scoop.pull * world.timestep).clampLength(0, GRAB.scoop.most);
+          speedAt(body, p, d).add(a);                                // it moves with the fork, and on towards its seat …
+          d.y += w.gravity * world.timestep;                         // … floating (this step's fall is made up for)
+          toy.setLinvel({ x: d.x, y: d.y, z: d.z }, true);
+          const v = body.angvel();
+          toy.setAngvel({ x: v.x, y: v.y, z: v.z }, true);
+        }
+      } else if (fork.carrying < 0 && lifting) {
+        for (let i = 0; i < toys.length; i++) {
+          if (held.has(i) || toys[i].away) continue;
+          const c = toys[i].body.translation(), gap = a.set(c.x - seat.x, c.y - seat.y, c.z - seat.z), along = gap.dot(ahead);
+          if (along > -GRAB.scoop.behind && along < GRAB.scoop.ahead && Math.abs(gap.dot(side)) < GRAB.scoop.side && Math.abs(gap.y) < GRAB.scoop.level) {
+            fork.carrying = i; fork.since = tick;
+            held.add(i);
+            pass(i, true);
+            break;
+          }
+        }
+      }
+      if (!touching(body)) continue;
+      if (fork.joint) drop(fork);                                    // set down: the crate rests where it is
+      for (const i of staying) {
+        const toy = toys[i].body, v = toy.linvel(), m = toy.mass(), most = GRAB.stay * m * w.gravity * world.timestep;
+        const push = Math.hypot(v.x, v.z) * m, k = push > most ? most / push : 1;
+        toy.applyImpulse({ x: -v.x * m * k, y: 0, z: -v.z * m * k }, true);
+      }
+    }
+  }
+
   return {
     tools,
 
@@ -315,16 +468,18 @@ export function createGrab(w, bot, built, limbs, toys) {
         if (gap < near) { near = gap; state.target = i; state.ready = tool.ready; }
       }
       if (state.target >= 0) state.creep = true;
+      forkStep();
       fresh = false;
       return events;
     },
 
     /** Every tool lets go (the toys are about to be put back, or the robot is). */
-    letGo() { for (const tool of tools) release(tool); },
+    letGo() { for (const tool of tools) release(tool); for (const fork of forks) drop(fork); },
 
     /** The robot was put back as built: nothing is held, and the fingers' places are read afresh (no grip from the jump). */
     reset() {
       for (const tool of tools) { release(tool); tool.closedAt = -Infinity; tool.trying = -1; }
+      for (const fork of forks) { drop(fork); fork.was = fork.lifter?.at ?? 0; }
       fresh = true;
     },
 

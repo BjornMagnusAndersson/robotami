@@ -29,7 +29,8 @@
 
    A few parts wait for a chapter of the course instead (WAITS, D-103):
    the three strong power packs, whose rules (too strong, soon empty,
-   only in the light) only make sense once the power chapter has begun.
+   only in the light) only make sense once the power chapter has begun,
+   and the Lyftigaffall (the lifting fork), chapter 5's own (Kraninn).
    keptBack() is the one rule for both: what it keeps back is only kept
    out of the tray, the same way.
 
@@ -102,9 +103,10 @@ export function isLocked(opened, slot, key) {
 
 /**
  * Parts that wait for a chapter of the course (its id in CHAPTERS, src/learn/course.js): out of his tray until he has
- * finished a lesson in it. Chapter 9, Orka, teaches what makes these packs hard (D-103, KID-REVIEW #3).
+ * finished a lesson in it. Chapter 9, Orka, teaches what makes these packs hard (D-103, KID-REVIEW #3); the Lyftigaffall is
+ * chapter 5's – Kraninn, 'kraninn' – and stays out of his tray until that chapter is there and begun.
  */
-export const WAITS = { 'power-lightning': 'orka', 'power-burst': 'orka', 'power-solar': 'orka' };
+export const WAITS = { 'power-lightning': 'orka', 'power-burst': 'orka', 'power-solar': 'orka', 'lifter-fork': 'kraninn' };
 
 /**
  * True while part `id` is kept out of his build tray: a gift he hasn't opened gives it, or it waits for a chapter he

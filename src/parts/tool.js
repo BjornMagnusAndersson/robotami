@@ -653,6 +653,136 @@ PARTS.add({
 });
 
 /*
+ * Lyftigaffall (a lifting fork, chapter 5's reward): a crane fork – a candy carriage with two thick polished metal
+ * tines, hung from a tall C-shaped hanger on a free hinge (joint 'hang', no limits). On an arm (turned a quarter, as the
+ * claw is) the hinge lies across the robot, so the fork hangs straight below it whichever way the arm points: the tines
+ * stay level while the arm lifts, as a forklift's do. The hinge sits at the end of a jib that bends down from the socket
+ * (a swan neck), so lifted, the crate hangs clear ahead of the arm instead of bumping into it. Anywhere else it hangs
+ * as physics lets it (on a low front its tines meet the floor and it pushes). The hinge is right over a carried crate's middle,
+ * so the fork hangs level empty and loaded, and the top beam clears a crate. The tines end in thin sloped chisel tips.
+ * A crate at the tips of the lowered fork is scooped onto the tines when the arm lifts, and one set down stays put
+ * while the tines slide out (src/sim/grab.js: the `fork` field). No power. Drawn upright (frontUp turns it). Paint:
+ * main = jib, neck, beam, mast and carriage; metal = flange, clevis, knuckle, tines, chisel tips and bolts; stripe =
+ * across the carriage's front.
+ */
+const FORK = {
+  pivot: 1.42,        // the hinge, this far out from the socket …
+  knee: 1.1,          // … and this far below it (the swan neck)
+  drop: 3.0,          // the tines' tops, this far below the hinge (a crate, 2 tall, fits well under the beam)
+  back: -1.0,         // the carriage's front, this far behind the hinge (forward is +z, drawn upright)
+  reach: 1.2,         // the tine tips, this far ahead of the hinge
+  tineX: 0.5,         // the tines' middles, this far to each side
+  tineW: 0.36, tineT: 0.2,   // a tine's width and thickness
+  tip: 0.7,           // its chisel tip's length
+  chisel: 0.02,       // the chisel plate's thickness
+};
+const FORK_SLOPE = Math.atan2(FORK.tineT - FORK.chisel, FORK.tip);   // the chisel's slope: its top meets the tine's top
+const FORK_LOW = -FORK.drop - FORK.tineT;                              // the tines' undersides, below the hinge
+const CARRIAGE = { size: /** @type {Vec3} */ ([1.8, 0.95, 0.22]), bevel: 0.08, run: 'x', face: 'z', loop: false };   // (and its stripes' zone)
+const CARRIAGE_MID = [FORK_LOW + CARRIAGE.size[1] / 2, FORK.back - 0.11];   // its middle [y, z] from the hinge: its front is the tines' back end
+const BEAM = { y: -0.25, h: 0.36, z0: FORK.back - 0.36, z1: 0.25 };   // the hanger's top beam, over the crate
+const SEAT = [-FORK.drop + 1.02, FORK.back + 1.05];                   // a crate's middle on the tines, against the carriage [y, z]
+const SLICK = 0.02;                // the tines are polished: they slide out from under a crate set down without dragging it along
+
+/**
+ * A box shape drawn upright ([w, h, d] at [x, y, z], tilted `tilt` radians about x) as a collider in the part's own
+ * space – the same quarter turn about x that frontUp gives the drawing.
+ * @param {Vec3} size
+ * @param {Vec3} pos
+ * @param {number} [tilt]
+ * @returns {Collider}
+ */
+const uprightBox = (size, [x, y, z], tilt = 0) => ({ type: 'box', size, pos: [x, z, -y], rot: [tilt - QUARTER, 0, 0] });
+
+/** Where a chisel tip's plate lies, drawn upright round the hinge: its middle [y, z]. Its front bottom edge is at the tines' undersides. */
+function chiselMid() {
+  const half = FORK.tip / Math.cos(FORK_SLOPE) / 2, s = Math.sin(FORK_SLOPE), c = Math.cos(FORK_SLOPE);
+  return [FORK_LOW + half * s + (FORK.chisel / 2) * c, FORK.reach - half * c + (FORK.chisel / 2) * s];
+}
+
+/**
+ * The fork's fixed shapes, upright: the flange on the socket, the candy jib with its light ring, the candy neck bending
+ * down to the hinge, the metal clevis round the hinge pin.
+ */
+function forkMountShapes(paint) {
+  const g = new Group(), jib = FORK.pivot - 0.15, neckTop = 0.25;
+  g.add(at(roundCylinder(0.42, 0.18, paint.metal, 0.06, 12), 0, 0, 0.09, QUARTER, 0, 0));   // flange
+  g.add(at(roundBox(0.62, 0.5, jib, paint.main, 0.16, 1), 0, 0, 0.15 + jib / 2));            // jib
+  g.add(at(cylinder(0.33, 0.04, glow(CYAN, 2), 12), 0, 0, 0.24, QUARTER, 0, 0));             // its light ring
+  g.add(at(roundBox(0.5, neckTop + FORK.knee - 0.2, 0.46, paint.main, 0.15, 1), 0, (neckTop - FORK.knee + 0.2) / 2, FORK.pivot));   // neck down to the hinge
+  for (const s of [1, -1]) g.add(at(box(0.14, 0.62, 0.56, paint.metal), s * 0.29, -FORK.knee, FORK.pivot));   // clevis cheek
+  g.add(at(cylinder(0.08, 0.78, paint.metal, 8), 0, -FORK.knee, FORK.pivot, 0, 0, QUARTER));          // hinge pin
+  return frontUp(g);
+}
+
+/**
+ * The hanging fork's shapes round its hinge, upright: the knuckle with glowing ends, the top beam, the mast down to the
+ * carriage, the carriage with its top rail, glowing seam and gold hexagon, and two L-shaped metal tines (a shank up
+ * the carriage, the tine and its chisel tip), bolts.
+ */
+function forkHangerShapes(paint) {
+  const g = new Group(), chrome = metal('chrome');
+  g.add(at(cylinder(0.22, 0.42, paint.metal, 12), 0, 0, 0, 0, 0, QUARTER));                  // knuckle
+  for (const s of [1, -1]) g.add(at(cylinder(0.12, 0.02, glow(CYAN, 3), 8), s * 0.215, 0, 0, 0, 0, QUARTER));   // its glowing ends
+  g.add(at(roundBox(0.5, BEAM.h, BEAM.z1 - BEAM.z0, paint.main, 0.14, 1), 0, BEAM.y, (BEAM.z0 + BEAM.z1) / 2));   // top beam
+  const [, ch] = CARRIAGE.size, [cy, cz] = CARRIAGE_MID, mastTop = BEAM.y - BEAM.h / 2 + 0.05, mastLow = FORK_LOW + ch;
+  g.add(at(roundBox(0.5, mastTop - mastLow + 0.1, 0.36, paint.main, 0.14, 1), 0, (mastTop + mastLow) / 2, FORK.back - 0.18));   // mast
+  g.add(piston([0, BEAM.y - 0.1, BEAM.z0 + 0.5], [0, mastLow + 0.2, FORK.back - 0.32], 0.07, paint.metal, chrome));   // brace, behind the mast
+  g.add(at(roundBox(...CARRIAGE.size, paint.main, CARRIAGE.bevel, 1), 0, cy, cz));                                // carriage
+  g.add(at(roundBox(1.9, 0.14, 0.3, paint.metal, 0.06, 1), 0, FORK_LOW + ch - 0.02, cz));                         // its top rail
+  g.add(at(box(1.3, 0.04, 0.05, glow(CYAN, 3)), 0, FORK_LOW + ch - 0.2, FORK.back + 0.01));             // glowing seam under it
+  g.add(at(cylinder(0.17, 0.05, metal('gold'), 6), 0, FORK_LOW + ch - 0.48, FORK.back + 0.02, QUARTER, 0, 0));   // gold hexagon
+  g.add(at(cylinder(0.1, 0.05, glow(CYAN, 3), 6), 0, FORK_LOW + ch - 0.48, FORK.back + 0.04, QUARTER, 0, 0));    // its glowing core
+  const [my, mz] = chiselMid(), flat = FORK.reach - FORK.tip - FORK.back;
+  for (const s of [1, -1]) {
+    const x = s * FORK.tineX;
+    g.add(at(roundBox(FORK.tineW, ch - 0.1, 0.16, paint.metal, 0.06, 1), x, FORK_LOW + (ch - 0.1) / 2, FORK.back + 0.08));   // shank up the carriage
+    g.add(at(roundBox(FORK.tineW, FORK.tineT, flat, paint.metal, 0.07, 1), x, FORK_LOW + FORK.tineT / 2, FORK.back + flat / 2));   // tine
+    g.add(at(box(FORK.tineW, FORK.chisel, FORK.tip / Math.cos(FORK_SLOPE), paint.metal), x, my, mz, FORK_SLOPE, 0, 0));   // chisel tip
+  }
+  g.add(bolts([[0.62, cy + 0.2, FORK.back + 0.01, 'z'], [-0.62, cy + 0.2, FORK.back + 0.01, 'z'], [0.17, BEAM.y + BEAM.h / 2, -0.5, 'y'], [-0.17, BEAM.y + BEAM.h / 2, -0.5, 'y']], paint.metal, 0.08));
+  return frontUp(g);
+}
+
+const LIFTER = {
+  hanger: {
+    // drawn upright the hinge is at y = -knee, z = pivot: in the part's own space [0, pivot, knee]
+    pos: [0, FORK.pivot, FORK.knee], axis: [1, 0, 0], joint: 'hang', mass: 0.4,
+    collider: [
+      uprightBox([0.5, 0.7, BEAM.z1 - BEAM.z0], [0, -0.13, (BEAM.z0 + BEAM.z1) / 2]),                                // knuckle and beam
+      uprightBox([CARRIAGE.size[0], CARRIAGE.size[1], 0.38], [0, CARRIAGE_MID[0], FORK.back - 0.03]),                // carriage and the tines' shanks
+      ...[1, -1].flatMap(s => [
+        { ...uprightBox([FORK.tineW, FORK.tineT, FORK.reach - FORK.tip - FORK.back], [s * FORK.tineX, FORK_LOW + FORK.tineT / 2, (FORK.reach - FORK.tip + FORK.back) / 2]), friction: SLICK },   // tine
+        { ...uprightBox([FORK.tineW, FORK.chisel, FORK.tip / Math.cos(FORK_SLOPE)], [s * FORK.tineX, ...chiselMid()], FORK_SLOPE), friction: SLICK },   // chisel tip
+      ]),
+    ],
+  },
+};
+PARTS.add({
+  id: 'lifter-fork', family: 'tool', mass: 0.25, power: 'none',
+  paint: { main: 'amber', metal: 'steel', stripe: null },
+  stripeZones: ['face'],
+  size: [1.95, FORK.pivot + FORK.reach + 0.05, Math.round(200 * (FORK.knee - FORK_LOW + 0.05)) / 100],
+  sockets: [],
+  collider: [
+    uprightBox([0.84, 0.84, FORK.pivot + 0.2], [0, 0, (FORK.pivot + 0.2) / 2]),                                     // flange and jib
+    uprightBox([0.62, FORK.knee + 0.35, 0.62], [0, (0.35 - FORK.knee) / 2, FORK.pivot]),                            // neck and clevis
+  ],
+  links: LIFTER,
+  // where a crate's middle sits on the tines and the way they point (src/sim/grab.js scoops a crate onto them)
+  fork: { link: 'hanger', seat: [0, FORK.pivot + SEAT[1], FORK.knee - SEAT[0]], ahead: [0, 1, 0] },
+  // where the crate rides, between the tines and the beam
+  keepClear: [uprightBox([1.9, FORK.drop - 0.5, FORK.reach - FORK.back], [0, -FORK.knee - FORK.drop / 2 - 0.25, FORK.pivot + (FORK.reach + FORK.back) / 2])],
+  /** The fork's meshes; the hanging fork goes in the child named 'hanger'. */
+  build(look) {
+    const g = bakePiece('lifter-fork', forkMountShapes, look);
+    const hanger = linkGroup('hanger', LIFTER.hanger).add(bakePiece('lifter-fork:hanger', forkHangerShapes, look));
+    if (look.stripe) hanger.add(frontUp(at(stripes(look.pattern, look.stripe, CARRIAGE), 0, ...CARRIAGE_MID)));
+    return g.add(hanger);
+  },
+});
+
+/*
  * Lóð (a weight): a heavy candy ingot to make a robot steady – put it low and the robot is hard to tip, put it high
  * and it wobbles (physics decides; the weight view shows its centre of weight move). A stepped block on a metal foot
  * with a metal band round its waist, a round metal weight boss on its front and back, a fat carry handle out of each

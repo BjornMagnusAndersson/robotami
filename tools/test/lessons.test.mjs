@@ -1757,11 +1757,12 @@ test('chapter 9, Orka, comes after the Moon and Mars on the course map: its stat
   assert.equal(rewardAfter('c9-sun'), power, 'its card follows its Lokaverk');
   assert.ok(power.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'orka' && l.band === 1));
   assert.ok(T.lessons.chapters.orka.name === 'Orka' && typeof T.lessons.chapters.orka.card === 'string' && typeof T.lessons.chapters.orka.title === 'string');
-  assert.deepEqual([...new Set(Object.values(WAITS))], ['orka'], 'the lightning pack, the burst block and the solar cell wait for this chapter');
+  const packs = Object.keys(WAITS).filter(id => WAITS[id] === 'orka');
+  assert.deepEqual(packs.sort(), ['power-burst', 'power-lightning', 'power-solar'], 'the lightning pack, the burst block and the solar cell wait for this chapter');
   const learning = freshLearning();
-  assert.ok(Object.keys(WAITS).every(id => keptBack([], begun(learning), id)), 'before it: out of his tray');
+  assert.ok(packs.every(id => keptBack([], begun(learning), id)), 'before it: out of his tray');
   finished(learning, 'c9-path', '2026-12-06');
-  assert.ok(Object.keys(WAITS).every(id => !keptBack([], begun(learning), id)), 'its first lesson finished: all three are in his tray (the card says so honestly)');
+  assert.ok(packs.every(id => !keptBack([], begun(learning), id)), 'its first lesson finished: all three are in his tray (the card says so honestly)');
 });
 
 test('chapter 9, the shade on its own: no light under the sail; a drive through from either side counts, out the way it came in does not; a crawl is kept', () => {
