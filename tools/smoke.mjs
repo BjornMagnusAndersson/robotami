@@ -3868,8 +3868,9 @@ try {
   }
 
   // 28h. the theatre (Leikhúsið, D-053): the red curtain button in the lab's corner opens it and the show begins by
-  //      itself – the curtains open, the spots find the robots (his robot and Hannes's) and they play; at the end the
-  //      curtains close and the gold ▶ plays it again; the back button goes to the lab
+  //      itself – the curtains open, the spots find the robots (his robot and Hannes's) and they play Hannes's duet (the
+  //      first show he ever sees, D-175); at the end the curtains close, Hannes says the stage is his now (the first show is
+  //      remembered in the save) and the gold ▶ plays it again; the back button goes to the lab
   {
     page = await newPage(browser, { date: QUIET_DAY });
     await seed(page, url, {});
@@ -3889,6 +3890,9 @@ try {
     const stage = await page.screenshot();
     ok(stage.length > 100000, `the stage is drawn (screenshot ${Math.round(stage.length / 1024)} KB)`);
     ok(await reach('bowing', 50000) && await reach('over', 10000) && await page.locator('#theatreAgain').isVisible(), `they bow, the curtains close and the gold ▶ comes up (${await part()})`);
+    await page.waitForFunction(line => document.getElementById('hannesText')?.textContent === line, T.hannesSays.theatreHandOver, { timeout: 5000 }).catch(() => {});
+    ok(await page.locator('#hannesText').textContent() === T.hannesSays.theatreHandOver, `after the duet Hannes says the stage is his now (${await page.locator('#hannesText').textContent()})`);
+    ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).theatre?.seen, KEY) === true, 'the first show is remembered in the save');
     await page.click('#theatreAgain');
     ok(await page.locator('#theatreAgain').isHidden() && ['dark', 'opening'].includes(await part()), `▶ plays the show again (${await part()})`);
     await page.click('#theatreBack');
@@ -3904,6 +3908,7 @@ try {
     page = await newPage(browser, { date: QUIET_DAY });
     const dash = { ...freshState() };
     dash.lab.programs.starter = dashRow();
+    dash.theatre.seen = true;                        // (he has seen Hannes's duet: his own row plays now)
     await seed(page, url, { [KEY]: JSON.stringify(dash) });
     await start(page);
     await page.click('#labOpen');

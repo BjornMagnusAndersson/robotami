@@ -47,6 +47,7 @@ const notes = (...names) => names.map(note);                    // a little tune
  * @param {SavedRobot} robot
  */
 export function hasReadyArm(robot) {
+  /** The part of the robot with number n. */
   const part = n => robot.parts.find(p => p.n === n);
   /** True when part p is part `host` 's, on its socket, turned `turn` times. */
   const sits = (p, host, socket, turn) => part(p?.on?.[0])?.part === host && p.on[1] === socket && p.turn === turn;
