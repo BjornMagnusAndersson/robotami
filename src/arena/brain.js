@@ -158,7 +158,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     mine, theirs, opening: false, running: 'centre', plan: {}, side: 1, aimX: 0, aimZ: 0, sideUntil: -1, order, note, done: '',
     tool: kind => m.me.tools.find(t => t.kind === kind),
   };
-  let tactic = m.running, since = -Infinity, reflex = '';
+  let tactic = m.running, since = -Infinity, reflex = '', before = '';   // (before: the reflex at the end of the step before)
   let slowFor = 0, backUntil = -1, stall = 0, stallEdge = 0;
   let sawDown = false, showUntil = -1, cheered = false, bowed = false;
   // how it shows off: honking with a horn, else waving a lifting arm, else spinning on the spot
@@ -205,9 +205,9 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     m.aimX = rng.range(-style.aim, style.aim); m.aimZ = rng.range(-style.aim, style.aim);
   }
 
-  /** A reflex `id` takes over this step (the log hears when one starts). Returns the order. */
+  /** A reflex `id` takes over this step (the log hears when one starts: it wasn't the reflex of the step before). Returns the order. */
   function reflexed(id) {
-    if (reflex !== id) note({ kind: 'reflex', id });
+    if (before !== id) note({ kind: 'reflex', id });
     reflex = id;
     return order;
   }
@@ -263,7 +263,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       remember(foe, pictures[seen % pictures.length]);
       seen++;
       m.foe = pictures[seen >= pictures.length ? seen % pictures.length : 0];
-      m.me = me; m.tick = tick;
+      m.me = me; m.tick = tick; before = reflex;
       if (me.fx.dizzy) return reflexed('dizzy');                       // it can't think: it keeps doing what it did
       const drove = order.forward;                                     // (what it told its wheels last step)
       order.forward = 0; order.turn = 0; order.arm = 0; order.claw = 0; order.boost = 0; order.horn = 0;

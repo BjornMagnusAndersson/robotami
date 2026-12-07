@@ -99,7 +99,7 @@ test('fair, with his robot the favourite against Kubbur: mostly ring-outs, short
 
 // per tactic: robots whose bout shows it (the first one uses it), and the move it makes in the log (null: steering only)
 const CASES = [
-  ['centre', 'kubbur', 'flippi', null], ['push', 'kubbur', 'starter', null], ['flank', 'kubbur', 'starter', null],
+  ['centre', 'flippi', 'kubbur', null], ['push', 'kubbur', 'starter', null], ['flank', 'kubbur', 'starter', null],
   ['bait', 'spinnerBot', 'starter', 'sidestep'], ['guard', 'flippi', 'krabbi', null], ['grab', 'starter', 'kubbur', 'close'],
   ['flip', 'flippi', 'kubbur', 'flip'], ['spin', 'spinnerBot', 'kubbur', 'pass'], ['dash', 'boosterCar', 'kubbur', 'dash'],
 ];
@@ -174,8 +174,14 @@ test('every effect fires and is undone: by itself, or when the robot is put back
   const s = fx.state[1], events = bout.log.filter(e => e.kind === 'fx');
   assert.ok(!s.lost.length && !s.unplugged.length && !s.dizzy && !kubbur.debris.length && kubbur.gain(1) > 0, 'whole again in its corner');
   bout.dispose();
-  // the rest pass by themselves in real bouts (the bouts of the tactics test)
-  const all = [...natural, ...events];
+  // the rest pass by themselves in real bouts (the bouts of the tactics test, and some of his claw against Kubbur: it lifts)
+  const claw = pair('starter', 'kubbur'), more = [];
+  for (let seed = 0; seed < 12; seed++) {
+    const r = await runBout(claw.builts, claw.styles, seed);
+    more.push(...r.bout.log.filter(e => e.kind === 'fx'));
+    r.bout.dispose();
+  }
+  const all = [...natural, ...more, ...events];
   for (const id of Object.keys(EFFECTS)) {
     assert.ok(all.some(e => e.fx === id && e.on), `${id} happens`);
     if (EFFECTS[id].undo === 'self') assert.ok(all.some(e => e.fx === id && !e.on), `${id} passes by itself`);
