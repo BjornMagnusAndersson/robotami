@@ -46,6 +46,9 @@ export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 /** A soft step from 0 (at a) to 1 (at b), in either direction. */
 export const ramp = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
 
+// braking for the edge: a robot going out faster than `min` units/s slows by about `decel` units/s² when its wheels push
+// against its speed (measured: ≈ 10 → 2 units/s in half a second)
+const BRAKE = { min: 1.5, decel: 15 };
 const TURN_GAIN = 1.8;           // how hard it turns for each radian it faces away from where it wants to go
 // the matador: it comes on at least `closing` units/s from within `far` units; at `near` units (and a bit more the faster
 // it comes: `lead` s of its speed) it steps `side` units aside for `ticks` steps
@@ -53,7 +56,7 @@ const BAIT = { closing: 3, far: 16, near: 5.5, lead: 0.25, side: 6, ticks: 40 };
 // a grab: further than `open` units it comes on slowly while its claw is higher than `low` over the canvas (the arm
 // comes down first), closes within `close` of it, squeezes for `squeeze` steps, lifts by `lift` (radians) once it holds,
 // swings it round until it is within `swing` radians of straight on to the edge, and gives up after `give` steps
-const GRAB = { open: 7, low: 1.5, close: 0.35, squeeze: 45, lift: 0.45, swing: 0.5, give: 420 };
+const GRAB = { drag: 0.6, open: 7, low: 1.5, close: 0.35, squeeze: 45, lift: 0.45, swing: 0.5, give: 420 };
 // a flip: the plate goes down within `lower` units (a ramp to the floor in front of it), fires once the other robot has
 // driven up onto it (within `on` units of the plate's middle), re-arms for `rearm` steps, at most `shots` times, and it
 // gives up after `give` steps; it counts as done well when a snap tipped the other robot at least to `tipped` (its up);
@@ -81,6 +84,27 @@ export function toward(m, x, z, throttle) {
 }
 
 /**
+ * How far past the edge nearest it the robot would slide before it stopped if it braked now: 0 when it isn't going
+ * towards that edge. A robot going out at v units/s needs v² / (2 · decel) units of floor.
+ * @param {import('./brain.js').Sight} me
+ */
+export function skid(me) {
+  const out = Math.abs(me.x) > Math.abs(me.z) ? me.vx * Math.sign(me.x) : me.vz * Math.sign(me.z);
+  return out > BRAKE.min ? (out * out) / (2 * BRAKE.decel) : 0;
+}
+
+/**
+ * The edge reflex's brake: the wheels against the robot's own speed (so a robot backing or charging towards an edge
+ * stops, whichever way it faces) while it turns to face the middle.
+ * @param {Mind} m
+ */
+export function brake(m) {
+  const { me } = m, along = me.vx * Math.sin(me.heading) + me.vz * Math.cos(me.heading);
+  toward(m, 0, 0, 0);
+  m.order.forward = -Math.sign(along);
+}
+
+/**
  * Hold the arm buttons so servo `servo` (its index) walks to `place` (radians from up, kept above its floor place):
  * arm down while it is above it, up while below, nothing once there.
  * @param {Mind} m
@@ -93,6 +117,18 @@ export function armTo(m, servo, place) {
   const want = Math.min(place, j.floor, j.span), gap = want - j.at;
   m.order.servo = servo;
   m.order.arm = Math.abs(gap) < 0.02 ? 0 : gap > 0 ? -1 : 1;
+}
+
+/**
+ * Get a claw ready on the way in (the opening): its arm down at the height of its body, its claw open – so the first
+ * clash in the middle finds it ready to grab.
+ * @param {Mind} m
+ */
+function ready(m) {
+  const claw = m.mine.claws[0], j = claw?.servo >= 0 ? m.me.arms[claw.servo] : null;
+  if (!claw) return;
+  if (j) armTo(m, claw.servo, j.floor);
+  m.order.claw = 1;
 }
 
 /** Where the other robot will be soon (it aims a little ahead of it, and a little off: the brain's aim): { x, z }. @param {Mind} m */
@@ -130,7 +166,7 @@ export function bring(m, tool, x, z, throttle) {
 function drag(m) {
   const { me, foe } = m, e = edgeWay(m);
   const err = wrap(Math.atan2(e.x, e.z) - Math.atan2(foe.x - me.x, foe.z - me.z));
-  if (Math.abs(err) > GRAB.swing) { m.order.turn = Math.sign(err); m.order.forward = 0.3; } else toward(m, foe.x + e.x * 4, foe.z + e.z * 4, 1);
+  if (Math.abs(err) > GRAB.swing) { m.order.turn = Math.sign(err); m.order.forward = 0.3; } else toward(m, foe.x + e.x * 4, foe.z + e.z * 4, GRAB.drag);
 }
 
 /** Robot sheet `s` can drive: it has driven wheels. @param {import('./read.js').Sheet} s */
@@ -156,6 +192,7 @@ export const TACTICS = [
     /** Back to the middle, slower as it nears it; in the middle just face the other robot. */
     act(m) {
       const far = Math.hypot(m.me.x, m.me.z), at = ahead(m);
+      if (m.opening) ready(m);
       if (far > 1.5) toward(m, 0, 0, clamp(far / 4, 0.3, 0.8)); else toward(m, at.x, at.z, 0);
     },
   },
@@ -334,7 +371,7 @@ export const TACTICS = [
  * @typedef {{
  *   me: import('./brain.js').Sight, foe: import('./brain.js').Picture,
  *   c: { dist: number, closing: number, faces: number, myFace: number, myEdge: number, foeEdge: number },
- *   tick: number, mine: import('./read.js').Sheet, theirs: import('./read.js').Sheet, running: string, plan: Record<string, any>,
+ *   tick: number, opening: boolean, mine: import('./read.js').Sheet, theirs: import('./read.js').Sheet, running: string, plan: Record<string, any>,
  *   side: number, aimX: number, aimZ: number, sideUntil: number, order: import('./brain.js').Order,
  *   tool: (kind: string) => (import('./brain.js').Sight['tools'][number] | undefined),
  *   note: (event: Record<string, any>) => void, done: '' | 'ok' | 'miss'

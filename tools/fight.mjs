@@ -9,6 +9,9 @@
      node tools/fight.mjs --counters=12 [--a=kubbur,starter] [--b=flippi] [--as=his]   each robot plain, with Brynja, with Lóð,
                                           with both (COUNTERS) against a flipper robot, corners swapped
      node tools/fight.mjs --tips=12       Hannes's tip after each lost bout, by match-up (TIP_PAIRS)
+     node tools/fight.mjs --table=16 [--a=starter,starter+lod] [--b=kubbur,flippi]   wins and how long a bout lasts, each of
+                                          the first robots against each of the others (TABLE_BUILDS, TABLE_FOES by default)
+     node tools/fight.mjs --tourney=4     everyone in TOURNEY against everyone: each one's win rate, how long bouts last
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
    the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
    (src/arena/brain.js STYLES; the first robot is 'his' unless told). 'name~part' is that robot without that part
@@ -44,21 +47,23 @@ export function without(data, part) {
 }
 
 /**
- * What he can build against a flipper (D-115, D-117): counter name → the parts it adds on the robot's root part
+ * What he can build against a flipper (D-115, D-117, D-128): counter name → the parts it adds on the robot's root part
  * ({ part, on: its socket }) – Brynja on the front (a flipper's plate rides up it), a Lóð low on each side (heavy and
- * low: hard to tip).
+ * low: hard to tip) – or, for more driven wheels (the "Fleiri hjól" tip), `{ chassis }`: the same robot on that body.
  */
 export const COUNTERS = {
   brynja: [{ part: 'armour-wedge', on: 'front' }],
   lod: [{ part: 'ballast', on: 'left' }, { part: 'ballast', on: 'right' }],
+  wheels: { chassis: 'chassis-car4' },
 };
 
-/** The same robot (saved data) with counter `name`'s parts (COUNTERS) added on its root part, numbered after its last. */
+/** The same robot (saved data) with counter `name` (COUNTERS) built on its root part, the new parts numbered after its last. */
 export function withCounter(data, name) {
-  const root = data.parts.find(p => !p.on), adds = COUNTERS[name];
-  if (!adds) throw new Error(`no counter called ${name}`);
+  const root = data.parts.find(p => !p.on), counter = COUNTERS[name];
+  if (!counter) throw new Error(`no counter called ${name}`);
+  if (!Array.isArray(counter)) return { ...data, parts: data.parts.map(p => (p === root ? { ...p, part: counter.chassis } : p)) };
   let n = Math.max(...data.parts.map(p => p.n));
-  const parts = [...data.parts, ...adds.map(a => ({ n: ++n, part: a.part, on: [root.n, a.on], turn: 0 }))];
+  const parts = [...data.parts, ...counter.map(a => ({ n: ++n, part: a.part, on: [root.n, a.on], turn: 0 }))];
   return { ...data, parts, lastN: n };
 }
 
@@ -311,6 +316,76 @@ export async function counterTable(foe, bases, n, style) {
   return rows;
 }
 
+/** The robots a table's rows are by default: his starter plain and with each counter, and Kubbur the same. */
+export const TABLE_BUILDS = ['starter', 'starter+wheels', 'starter+lod', 'starter+brynja', 'kubbur', 'kubbur+wheels', 'kubbur+lod', 'kubbur+brynja'];
+/** … and the robots it fights. */
+export const TABLE_FOES = ['kubbur', 'krabbi', 'flippi', 'flippi@power-pack'];
+/** Everyone in the tourney: the roster (Flippi on a pack too), his starter plain and with counters, and tool robots he might build. */
+export const TOURNEY = ['kubbur', 'krabbi', 'flippi', 'flippi@power-pack', 'starter', 'starter+lod', 'starter+brynja', 'starter+wheels',
+  'flipperCar', 'spinnerBot', 'boosterCar', 'strongArm', 'tentacleClaw', 'octopus'];
+
+const fighters = new Map();
+/** Robot `name` built, with its brain style (kept: the same robot is used for bout after bout). */
+function fighter(name) {
+  if (!fighters.has(name)) { const r = robotByName(name); fighters.set(name, { ...r, built: buildRobot(r.data, () => {}) }); }
+  return fighters.get(name);
+}
+
+/**
+ * One bout between robots `a` and `b` (names), from `seed`: `a` stands in the first corner for an even seed, the second for
+ * an odd one. Returns { won (`a` won), seconds (the fight's length), how ('out', 'ko', 'points') }.
+ */
+export async function meet(a, b, seed) {
+  const A = fighter(a), B = fighter(b), swap = seed % 2;
+  const { result, bout } = await runBout(swap ? [B.built, A.built] : [A.built, B.built], swap ? [B.style, A.style] : [A.style, B.style], seed);
+  bout.dispose();
+  return { won: result.winner === swap, seconds: (result.tick - BOUT.count) / 60, how: result.how };
+}
+
+/** The middle one of a list of numbers (the upper one of two). */
+export const median = list => [...list].sort((x, y) => x - y)[Math.floor(list.length / 2)];
+
+/**
+ * Wins and the length of bouts: each robot of `names` against each of `foes`, seeds 0 … n − 1. Returns rows
+ * { name, cells: [{ foe, wins, seconds: [the bouts' lengths] }] }.
+ */
+export async function table(names, foes, n) {
+  const rows = [];
+  for (const name of names) {
+    const cells = [];
+    for (const foe of foes) {
+      const cell = { foe, wins: 0, seconds: [] };
+      for (let seed = 0; seed < n; seed++) {
+        const r = await meet(name, foe, seed);
+        if (r.won) cell.wins++;
+        cell.seconds.push(r.seconds);
+      }
+      cells.push(cell);
+    }
+    rows.push({ name, cells });
+  }
+  return rows;
+}
+
+/**
+ * Everyone of `names` against everyone else, seeds 0 … n − 1 (FIGHTS.md §6: no build may win more than 60 %). Returns
+ * { rows: [{ name, wins, bouts, seconds: [its bouts' lengths] }], seconds: [every bout's length] }.
+ */
+export async function tourney(names, n) {
+  const rows = names.map(name => ({ name, wins: 0, bouts: 0, seconds: [] })), seconds = [];
+  for (let i = 0; i < names.length; i++) {
+    for (let j = i + 1; j < names.length; j++) {
+      for (let seed = 0; seed < n; seed++) {
+        const r = await meet(names[i], names[j], seed);
+        rows[r.won ? i : j].wins++;
+        for (const row of [rows[i], rows[j]]) { row.bouts++; row.seconds.push(r.seconds); }
+        seconds.push(r.seconds);
+      }
+    }
+  }
+  return { rows, seconds };
+}
+
 /** The match-ups of the tips table: his robot (with his brain) against another, each losing in its own way. */
 export const TIP_PAIRS = [
   ['starter', 'flippi'], ['starter', 'flippi@power-pack'], ['starter+brynja', 'flippi@power-pack'], ['starter+lod', 'flippi@power-pack'],
@@ -381,6 +456,21 @@ async function main() {
     for (const r of await counterTable(foe, bases, Number(arg.counters), arg.as)) {
       console.log(`${r.name.padEnd(20)} vs ${foe.padEnd(8)} ${String(r.wins).padStart(2)} – ${String(arg.counters - r.wins).padEnd(2)} | flipped ${String(r.flipped).padStart(2)}, snaps at it ${String(r.snaps).padStart(2)} | ${JSON.stringify(r.how)}`);
     }
+    return;
+  }
+  if (arg.table) {
+    const foes = (arg.b ?? TABLE_FOES.join(',')).split(','), n = Number(arg.table), all = [];
+    for (const r of await table((arg.a ?? TABLE_BUILDS.join(',')).split(','), foes, n)) {
+      all.push(...r.cells.flatMap(c => c.seconds));
+      console.log(r.name.padEnd(18), r.cells.map(c => `${String(c.wins).padStart(2)}-${String(n - c.wins).padEnd(2)} ${median(c.seconds).toFixed(0).padStart(2)} s`).join(' | '));
+    }
+    console.log(`foes: ${foes.join(' | ')}; a bout lasts ${median(all).toFixed(1)} s (middle one), ${(all.filter(x => x < 5).length / all.length * 100).toFixed(0)} % under 5 s`);
+    return;
+  }
+  if (arg.tourney) {
+    const { rows, seconds } = await tourney(TOURNEY, Number(arg.tourney));
+    for (const r of rows.sort((x, y) => y.wins - x.wins)) console.log(`${r.name.padEnd(18)} wins ${String(r.wins).padStart(3)} of ${r.bouts} = ${(r.wins / r.bouts * 100).toFixed(0)} %, its bouts last ${median(r.seconds).toFixed(1)} s`);
+    console.log(`a bout lasts ${median(seconds).toFixed(1)} s (middle one), ${(seconds.filter(x => x < 5).length / seconds.length * 100).toFixed(0)} % under 5 s, ${(seconds.filter(x => x >= 29.9).length / seconds.length * 100).toFixed(0)} % to the end of the time`);
     return;
   }
   if (arg.ladder) {
