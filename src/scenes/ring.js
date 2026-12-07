@@ -51,7 +51,7 @@ const ENTRANCE_FX = { fog: [14, 28, 48], sparks: [60, 110, 160] };
 // the spark fountains: on the crash mats beside the corner, this far out from the middle across and along the side
 const FOUNTAIN = { out: HALF + 1.4, along: HALF - 2.6 };
 const SIGNS_UP = 2.6;                                       // seconds the fans hold their signs up on a big moment
-const REFEREE = { hover: 4.5, lamp: 0xff4a2e };            // the referee's crane over a robot being counted: this high over it; its lamp
+const REFEREE = { hover: 2.8, lamp: 0xff4a2e };            // the referee's crane over a robot being counted: this high over it; its lamp
 
 /**
  * The canvas on the platform: deep navy with a faint weave, a white line round the edge, the corners' colours (his

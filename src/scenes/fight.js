@@ -89,7 +89,7 @@ const TUNES = ['entrance', 'rival'];                // each corner's jingle (src
 // how long a face shows a moment (seconds): determined at the bell, happy after a shove or a taunt, happy through the
 // victory dance, proud or shy through the bow, pleased with its entrance
 const MOOD_S = { bell: 2.5, shove: 1.5, taunt: 2, dance: 4, bow: 2.5, entrance: 2 };
-const HEAD = 1.9;                                   // dizzy stars circle this high over a robot's main body
+const HEAD = 2.2;                                   // dizzy stars circle this high over a robot's main body
 const SLOW = { speed: 0.3, time: 1.2 };             // a robot going over: the bout plays at this speed for this long (seconds)
 // the icon of each of Hannes the announcer's calls (src/arena/show.js)
 const CALLS = { fightHello: 'ring', annHello: 'ring', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'ring' };

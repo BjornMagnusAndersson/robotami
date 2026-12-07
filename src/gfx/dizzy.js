@@ -13,8 +13,8 @@ import { color } from 'three/tsl';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const STARS = 5;                                  // stars in one ring
-const STAR = { outer: 0.34, inner: 0.15, depth: 0.12 };   // one star's size (units): its points, the dips between them, how thick
-const RING = { r: 0.95, speed: 2.6, bob: 0.12, spin: 3.5 };  // the ring: its radius, how fast it goes round (rad/s), the bob, each star's own turn
+const STAR = { outer: 0.5, inner: 0.22, depth: 0.16 };   // one star's size (units): its points, the dips between them, how thick
+const RING = { r: 1.25, speed: 2.6, bob: 0.15, spin: 3.5 };  // the ring: its radius, how fast it goes round (rad/s), the bob, each star's own turn
 const GROW = 5;                                   // a ring swells in or shrinks away in about 1/5 s
 
 /** One chunky five-pointed star with rounded (bevelled) edges, its middle at 0, 0, facing +Z. */

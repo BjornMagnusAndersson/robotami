@@ -13,6 +13,11 @@
    2. Locking and waking the iPad (iPadOS 16 loses the graphics then): the page goes out of view, its WebGL context is
       lost, the page comes back and the context with it. The game builds its graphics again in place within REGAIN_S –
       no reload, still in the hall, the same tier, RA-G02 the only code – and the robot still drives.
+   2b. The ring's show on the old iPad (D-149: show pieces go before frames do): "Bardagi" builds the ring within RING_S;
+      its show runs at level 0 – a sparse crowd whose signs only glow, thin fog and fountains; the whole entrance (the
+      lights down, the fog, the drops, the fountains, the signs) plays through to the countdown and the bell, at no
+      fewer than ENTRANCE_FPS frames a second on the slowed page, the tier staying 'floor' and no draw calls added by
+      the show; then back to the hall.
    3. The grown-up menu's info line says what the family's photo needs (old Safari, half floats, CPU ms, draws, losses).
    4. A quality tier change while he drives (B-054: the new pipeline's warm-up stopped the game, so a held button did
       nothing): on a quick PC page the processor is slowed so much that the tier drops (medium → low, a new pipeline);
@@ -30,6 +35,8 @@ const BAR_S = 35;
 const TOY_MS = 1000;      // most touches on the loading toy show their answer within this (≈ 0.3 s measured; up to
                           // ≈ 2.5 s while the workshop is built, when the page has the least time for anything)
 const REGAIN_S = 60;      // building the graphics again after the lock (≈ 20 s measured)
+const RING_S = 120;       // building the ring the first time (its programs, the three opponents)
+const ENTRANCE_FPS = 15;  // the slowest second of the ring's entrance on the slowed page
 
 let fails = 0;
 /** Print one check's result. */
@@ -179,6 +186,30 @@ try {
   await holdDrive(page, 'up', 1500);
   await page.waitForTimeout(1000);
   ok(await squares(page) > before, `and the robot still drives (${before} → ${await squares(page)} squares)`);
+
+  // 2b. the ring's entrance on the old iPad
+  await page.click('#back');
+  await settled(page, 'shop');
+  await page.click('#ringOpen');
+  const opened = await page.waitForFunction(() => document.body.dataset.place === 'ring' && document.getElementById('veil').hidden, null, { timeout: RING_S * 1000, polling: 250 })
+    .then(() => true, () => false);
+  /** The ?fps line's frames a second, draw calls and tier now. */
+  const ringNow = async () => { const line = await speed(page), m = line.match(/ · (d+) fps .* (d+) draws/); return { fps: Number(m?.[1] ?? 0), draws: Number(m?.[2] ?? 0), tier: line.split(' · ')[1] }; };
+  const during = [];
+  while (opened && await page.locator('#fight').getAttribute('data-phase') === 'entrance' && during.length < 20) {
+    await page.waitForTimeout(1000);
+    during.push(await ringNow());
+  }
+  const bell = await page.waitForFunction(() => document.getElementById('fight').dataset.bells === '1', null, { timeout: 30000, polling: 100 }).then(() => true, () => false);
+  await page.waitForTimeout(1500);
+  const fighting = await ringNow(), slowest = Math.min(...during.slice(1).map(d => d.fps));   // (its first second: the drop's first frames)
+  ok(opened && await page.locator('#fight').getAttribute('data-show') === '0', `"Bardagi" opens the ring (in ${RING_S} s at most) with its show at level 0 – a sparse crowd, thin fog and fountains`);
+  ok(during.length >= 4 && bell && slowest >= ENTRANCE_FPS && during.every(d => d.tier.startsWith('floor')),
+    `the whole entrance plays to the bell at ${during.map(d => d.fps).join('/')} fps (the slowest ${slowest}, at least ${ENTRANCE_FPS}), staying at 'floor'`);
+  ok(during.every(d => d.draws <= fighting.draws + 6), `the entrance's show adds hardly any draw calls: ${during.map(d => d.draws).join('/')} during it, ${fighting.draws} in the bout`);
+  ok((await codes(page)).join() === 'RA-G02' && page.errors.length === 0, `the ring causes no new error codes or console errors (${await codes(page)} ${page.errors.slice(0, 2)})`);
+  await page.click('#ringBack');
+  await settled(page, 'shop');
 
   // 3. the info line
   await holdGear(page);

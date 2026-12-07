@@ -13,7 +13,7 @@
    sent in share codes: NEVER rename one.
 
    PERSONALITIES is data, read by the game's pictures and sounds and
-   later by the fights (FIGHTS.md §3.6):
+   by the fights (FIGHTS.md §3.6; src/arena/bout.js, src/scenes/fight.js):
      voice     its beep: a SOUNDS recipe (src/core/sound.js) and the
                pitch it says things at
      eyes      its resting face (src/gfx/character.js): lid = how open
@@ -32,8 +32,8 @@
      entrance  its pose as it comes into the ring, taunt its show-off
                and victory its little dance (a block program,
                src/logic/run.js) – for the fights' show
-     title     the flavour of its ring title (a key of
-               T.personalities.titles)
+     title     the flavour of its name in the ring (a key of
+               T.personalities.titles: "Kubbur hinn Stórkostlegi")
      lean      the fight brain's small lean: tactic id → a factor near
                1 (never a stat to optimise: flavour – FIGHTS §3.6), and
                how often it shows off (showy, 0–1)

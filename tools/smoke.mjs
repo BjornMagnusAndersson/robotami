@@ -8,7 +8,9 @@
    the dance button: the dance plays to its end, a second tap stops it, the gravity switch (Moon, Mars, Earth: the
    planet glows and Hannes says a fact; the hall opens on Earth again), "tidy the toys",
    back to the workshop – the robot's movement is read from the squares-driven meter the hall shows him), the ring
-   ("Bardagi": the entrance with the title cards, the countdown, a bout to a winner all by itself, the banner, "Aftur!" and the opponents, the save counts it, back), the gear's
+   ("Bardagi": the entrance with the title cards, his robot's name on its plate, the countdown, the bell, a bout to a
+   winner all by itself, the banner, "Aftur!" and the opponents, the save counts it, back; a robot that went down
+   counted 1 … 5 to a knock-out), the gear's
    short tap vs. hold, the sound, vibration and
    font settings (kept across a reload), the switch of the daily report home (off at first; nothing sent without an address), the music (the workshop radio after the opening show, the dance's song, the
    music settings; every song rendered offline and measured: peak, loudness, band balance, the kick on the grid, no
@@ -61,6 +63,7 @@ import { GIFTS, keptBack } from '../src/rewards/gifts.js';
 import { BUILDS, sampleRow, sampleShelf } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
+import { characterOf } from '../src/parts/personality.js';
 import { POWER_BUILDS } from './builds.mjs';
 import { LESSONS } from '../src/learn/course.js';
 import { LETTERS, EGG_PAINT } from '../src/rewards/egg.js';
@@ -656,10 +659,12 @@ try {
     `driving, the arm, the claw, the plugs and going back cause no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
   // 5b. the ring, through the real buttons: "Bardagi" opens it; the entrance: his robot drops into the blue corner with
-  //     its title card (its name and ring title) and Hannes's "Í bláa horninu…", then Kubbur into the red one; they
-  //     count down (Hannes says the robot fights by itself), fight a bout by themselves to a winner (a ring-out, a
-  //     knock-out or points – at most 30 s), the banner, "Aftur!" and the opponents' pictures follow and the save counts
-  //     the bout (and a win); "Aftur!" starts another countdown at once (no entrance), "Verkstæði" goes back
+  //     its title card (its name with its personality's flavour, its ring title) and Hannes's "Í bláa horninu…", then
+  //     Kubbur into the red one; his name plate shows its name (a robot he never named: its personality's, "Kátur");
+  //     they count down (Hannes says the robot fights by itself), the bell rings, they fight a bout by themselves to a
+  //     winner (a ring-out, a knock-out or points – at most 30 s), the bell again, the banner, "Aftur!" and the
+  //     opponents' pictures follow and the save counts the bout (and a win); "Aftur!" starts another countdown at once
+  //     (no entrance), "Verkstæði" goes back
   await page.click('#ringOpen');
   await settled(page, 'ring');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0 && await page.locator('#fight.on').count() === 1,
@@ -668,8 +673,12 @@ try {
   const phase = () => page.locator('#fight').getAttribute('data-phase');
   await page.locator('#fight .f-title').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
   const card = await page.locator('#fight .f-title strong').textContent();
-  ok(await phase() === 'entrance' && T.fight.titles.includes(card) && await page.locator('#hannesText').textContent() === T.hannesSays.annBlue,
-    `the entrance: his robot's title card ("${card}") and Hannes's call`);
+  const ringRobot = await page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? '{}').robots?.[0], KEY) ?? starterRobotData();
+  const ringName = ringRobot.name || T.personalities.names[characterOf(ringRobot)], cardName = await page.locator('#fight .f-title .f-name').textContent();
+  ok(await phase() === 'entrance' && T.fight.titles.includes(card) && cardName === `${ringName} ${T.personalities.titles[characterOf(ringRobot)]}`
+    && await page.locator('#hannesText').textContent() === T.hannesSays.annBlue, `the entrance: his robot's title card ("${cardName}", "${card}") and Hannes's call`);
+  ok(await page.locator('#fight .f-mine').textContent() === ringName && await page.locator('#fight .f-blue .f-face .icon').count() === 1,
+    `his name plate shows his robot's name and face ("${ringName}")`);
   await page.locator('#fight .f-title strong', { hasText: T.fight.foeTitles.kubbur }).waitFor({ timeout: 8000 }).catch(() => {});
   ok(await page.locator('#fight .f-title strong').textContent() === T.fight.foeTitles.kubbur, `then Kubbur's ("${T.fight.foeTitles.kubbur}")`);
   await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'count', null, { timeout: 15000 }).catch(() => {});
@@ -678,13 +687,15 @@ try {
   await page.waitForTimeout(200);
   ok(await page.locator('#hannesText').textContent() === T.hannesSays.fightHello, 'Hannes says the robot fights by itself');
   await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'fight', null, { timeout: 15000 });
+  ok(await page.locator('#fight').getAttribute('data-bells') === '1', 'the bell rings as the bout starts');
   await page.waitForTimeout(2500);
   const ringShot = await page.screenshot();
   ok(ringShot.length > 100000, `mid-bout the ring is drawn (screenshot ${Math.round(ringShot.length / 1024)} KB)`);
   const boutStart = Date.now();
   await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'over', null, { timeout: 90000 }).catch(() => {});
   const winner = Number(await page.locator('#fight').getAttribute('data-winner'));
-  ok(await phase() === 'over' && [0, 1].includes(winner), `the bout ends with a winner by itself (${winner === 0 ? 'his robot' : 'Kubbur'}, after ${((Date.now() - boutStart) / 1000 + 2.5).toFixed(0)} s)`);
+  ok(await phase() === 'over' && [0, 1].includes(winner) && await page.locator('#fight').getAttribute('data-bells') === '2',
+    `the bout ends with a winner by itself (${winner === 0 ? 'his robot' : 'Kubbur'}, after ${((Date.now() - boutStart) / 1000 + 2.5).toFixed(0)} s), and the bell again`);
   await page.locator('#again').waitFor({ state: 'visible', timeout: 15000 });
   ok(await page.locator('#fight .f-pick').count() === 3 && await page.locator('#fight .f-pick.on[data-foe=kubbur]').count() === 1, 'the three opponents show beside it, Kubbur ringed');
   ok(await page.locator('.f-result b').textContent() === (winner === 0 ? T.fight.won : T.fight.lost), `then the banner says "${winner === 0 ? T.fight.won : T.fight.lost}" and "Aftur!" shows`);
@@ -824,6 +835,26 @@ try {
   const upgraded = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
   ok(upgraded.robots[0]?.name === 'Gamli' && JSON.stringify(upgraded.help) === JSON.stringify(freshState().help) && await page.locator('#hannes.resting').count() === 0
     && (await codes(page)).length === 0 && consoleErrors(page).length === 0, `an older save without help: the robot is kept, help gets its defaults, no errors (${JSON.stringify(upgraded.help)})`);
+  await page.context().close();
+
+  // 11c. the referee's count: bout 4 of his starter robot (named Bolti) against Kubbur – Kubbur turns it over and it
+  //      can't get up: the big red numbers count 1 … 5 and Hannes says them, then it is a knock-out (the crane and the
+  //      bow follow); the plate shows his robot's name
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...starterRobotData(), id: 'r-ring', name: 'Bolti' }], fights: { bouts: 4, won: 0, foe: 'kubbur' } }) });
+  await start(page);
+  await page.click('#ringOpen');
+  await settled(page, 'ring');
+  ok(await page.locator('#fight .f-mine').textContent() === 'Bolti', 'the plate shows his robot's name (Bolti)');
+  /** Wait for the referee's big red number n and what Hannes says then; null if it never comes. */
+  const counted = n => page.waitForFunction(k => { const big = document.querySelector('#fight .f-big'); return big.dataset.kind === 'ko' && big.textContent === k; }, String(n), { timeout: 60000, polling: 50 })
+    .then(() => page.locator('#hannesText').textContent(), () => null);
+  const one = await counted(1), three = await counted(3);
+  ok(one === T.hannesSays.annCount1 && three === T.hannesSays.annCount3, `a robot that went down is counted in big red numbers, Hannes saying them ("${one}" … "${three}")`);
+  await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'over', null, { timeout: 20000 }).catch(() => {});
+  ok(await page.locator('#fight').getAttribute('data-winner') === '1' && await page.locator('#fight').getAttribute('data-bells') === '2',
+    'at five it is a knock-out: the bell rings the bout out');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the count causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
   // 12. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)
