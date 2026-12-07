@@ -81,13 +81,13 @@ const FAR = { say: 'far', point: '[data-hold=up]', icon: 'up' };
 
 /**
  * A slide on the braking straight: he holds the arrow and Hannes lets the robot go himself – the same every time – across
- * the straight at x `at` (done.auto: the hall stops the arrow there); done once the robot has stopped – how far it slid is
+ * the straight at x (done.auto: the hall stops the arrow there); done once the robot has stopped – how far it slid is
  * kept (tally). A hand that lets go well before it spoils the try: Hannes says to hold on and start again.
  * @param {string} say
- * @param {number} at
+ * @param {number} x
  * @returns {LessonStep}
  */
-const slide = (say, at) => ({ say, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'braked', at, auto: true }, tally: true, spoilt: 'wait' });
+const slide = (say, x) => ({ say, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'braked', x, auto: true }, tally: true, spoilt: 'wait' });
 
 /** The race's toys: the six crates of the hall (the tower by the course's left lane) and the beach ball (before the goal) stand out of the way in the back right corner. */
 const AWAY = [...[[19.5, -17], [22.5, -17], [19.5, -20], [22.5, -20], [19.5, -23], [22.5, -23]].map(at => ({ kind: 'crate', at })), { kind: 'ball', at: [21, -12] }];

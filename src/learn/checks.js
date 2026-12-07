@@ -85,7 +85,7 @@
      { check: 'rolled', mark }                       it was let go off mark `mark` and rolled down the hill's back slope
                                                      onto the sand to a stop (result: the whole squares from the slope's
                                                      foot to its front; src/sim/roll.js); driving instead spoils the try
-     { check: 'braked', at }                         on the braking straight he let go at the line (at: another line across
+     { check: 'braked', x }                          on the braking straight he let go at the line (x: another line across
                                                      it, x – the edge of the ice) and the robot
                                                      slid to a stop (result: the whole squares from where he let
                                                      go to where its front stopped); a let-go away from the line,
@@ -813,8 +813,8 @@ Object.assign(CHECKS, {
    * he let go to where its front stopped (src/sim/brake.js). A let-go away from the line, or pressing again while it
    * slides, spoils the try (start again: the step begins afresh).
    */
-  braked: ({ at = LAYOUT.brake.line.x }) => {
-    const brake = createBrake({ ...LAYOUT.brake.line, x: at });
+  braked: ({ x = LAYOUT.brake.line.x }) => {
+    const brake = createBrake({ ...LAYOUT.brake.line, x });
     let done = false;
     return {
       ...quiet(),
