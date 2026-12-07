@@ -26,8 +26,6 @@
    the camera sees the hall from the start pad (the beam lies along X,
    right = +X). Pure physics, no drawing (src/scenes/seesaw.js).
    --------------------------------------------------------------- */
-import { STEP } from './world.js';
-
 export const SEESAW = {
   step: 1.5,                             // from one seat to the next (units)
   crate: [1.2, 1.1],                     // a crate: its width and its height
@@ -84,6 +82,7 @@ export function addSeesaw(w, layout, spec) {
   // the supports: two blocks on the floor just under the plank's ends
   const legs = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   const under = layout.pivot - SEESAW.thick / 2 - 0.01;
+  /** The shape of the support under one end (side: -1 left, 1 right): a block on the floor just under the plank. @param {number} side */
   const supportAt = side => RAPIER.ColliderDesc.cuboid(0.6, under / 2, SEESAW.depth / 2).setTranslation(cx + side * (half - 1), under / 2, cz).setFriction(0.8);
   let supports = [-1, 1].map(side => world.createCollider(supportAt(side), legs));
 

@@ -20,9 +20,9 @@ import {
   Group, Mesh, InstancedMesh, Matrix4, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, CanvasTexture, PlaneGeometry, ExtrudeGeometry, Shape,
   Vector2, Vector3, Color, SRGBColorSpace,
 } from 'three/webgpu';
-import { positionGeometry, float, abs, mix, smoothstep, color, step, fract } from 'three/tsl';
-import { roundBox, roundCylinder, cylinder, at } from '../gfx/shapes.js';
-import { gem, metal, glow, GEMS, GLOWS } from '../gfx/paint.js';
+import { positionGeometry, float, abs, mix, smoothstep, color, fract } from 'three/tsl';
+import { roundBox, roundCylinder, cylinder, at, release } from '../gfx/shapes.js';
+import { gem, metal, glow, rubber, GEMS, GLOWS } from '../gfx/paint.js';
 import { createBurst } from '../gfx/burst.js';
 import { SEESAW, halfLength, seatX } from '../sim/seesaw.js';
 
@@ -33,6 +33,7 @@ const CELL = 128;                                    // the seat numbers' textur
 const SEATS = 6;                                     // the most seats a side has
 
 let numbers = null;                                  // the seat numbers: one texture and one material, made once for the whole game
+const planks = new Map();                            // the plank's paint, one for each length (made once for the whole game)
 
 /** The seat numbers 1 … 6, each in a cell of one texture, glowing gold (it blooms): { material, plane(n) – a flat plane showing number n }. */
 function numbersOnce() {
@@ -70,6 +71,7 @@ function numbersOnce() {
  * @param {number} half
  */
 function plankPaint(half) {
+  if (planks.has(half)) return planks.get(half);
   const p = positionGeometry, deck = smoothstep(SEESAW.thick / 2 - 0.04, SEESAW.thick / 2 - 0.01, p.y), ax = abs(p.x);
   const grooves = smoothstep(0.06, 0.02, abs(fract(p.x.div(0.5)).sub(0.5)).mul(0.5));
   const band = smoothstep(SEESAW.depth / 2 - 0.35, SEESAW.depth / 2 - 0.31, abs(p.z)).mul(deck);
@@ -84,6 +86,7 @@ function plankPaint(half) {
   m.metalnessNode = mix(float(0.15), float(0.6), deck.mul(float(1).sub(band)));
   m.clearcoatNode = mix(float(1), float(0.2), deck.mul(float(1).sub(band)));
   m.emissiveNode = color(GLOWS.cyan).mul(middle.mul(1.6));
+  planks.set(half, m);
   return m;
 }
 
@@ -100,7 +103,7 @@ function upright(foot, high) {
  * The lesson seesaw's looks for the hall (layout = LAYOUT.balance: at, pivot; spec = the lesson's seesaw: its seats), hidden until
  * shown. Returns { group, meshes, show(on), set(state, dt) – every frame: the beam's tilt, its crates, the supports –,
  * seat(side, seat, out) and stack(side, seat, out) – the world point of a seat's tile / of the top of its crates,
- * celebrate() – the sparkles, update(dt), spot(out) – the beam's middle, dispose() }.
+ * celebrate() – the sparkles, update(dt), dispose() }.
  * @param {{ at: number[], pivot: number }} layout
  * @param {{ seats: number }} spec
  */
@@ -111,9 +114,9 @@ export function createSeesawLooks(layout, spec) {
   plank.position.y = layout.pivot;
 
   // the stand: a foot on the floor, an upright either side of the plank round the axle (chrome, gold hubs)
-  const foot = 4.2;
+  const foot = 4.2, frame = upright(foot, layout.pivot);
   for (const s of [-1, 1]) {
-    const post = new Mesh(upright(foot, layout.pivot), gem('sapphire'));
+    const post = new Mesh(frame, gem('sapphire'));
     post.position.z = s * (depth / 2 + FOOT);
     post.castShadow = post.receiveShadow = true;
     group.add(post);
@@ -136,8 +139,8 @@ export function createSeesawLooks(layout, spec) {
   }
   const stopAt = layout.pivot - half * Math.sin(SEESAW.slant * RAD) - (thick / 2) * Math.cos(SEESAW.slant * RAD) - 0.02;
   for (const side of [-1, 1]) {
-    group.add(at(roundBox(1.4, stopAt, depth, metal('gunmetal'), 0.1, 2), side * (half - 0.2), stopAt / 2, 0));
-    group.add(at(roundBox(1.5, 0.2, depth + 0.1, glow(GLOWS.gold, 2), 0.05, 2), side * (half - 0.2), stopAt, 0));
+    group.add(at(roundBox(1.4, stopAt, depth, rubber(0x1b1e24), 0.1, 2), side * (half - 0.2), stopAt / 2, 0));
+    group.add(at(roundBox(1.5, 0.2, depth + 0.1, gem('citrine'), 0.05, 2), side * (half - 0.2), stopAt, 0));
   }
 
   // the supports: under the plank's ends, a gold cap on each (they drop through the floor when the supports go out)
@@ -160,8 +163,8 @@ export function createSeesawLooks(layout, spec) {
 
   group.add(plank);
   const burst = createBurst({
-    at: new Vector3(cx, layout.pivot + 2, cz), count: 70, life: 1.6, stagger: 0.15, speed: 15, spread: 0.9, drag: 1.2, gravity: 25,
-    size: [0.5, 0.1], colours: [GLOWS.gold, 0xffffff], glow: true,
+    at: new Vector3(cx, layout.pivot + 2, cz), count: 110, life: 1.8, stagger: 0.2, speed: 18, spread: 0.9, drag: 1.2, gravity: 25,
+    size: [0.8, 0.15], colours: [GLOWS.gold, 0xffffff], glow: true,
   });
   group.add(burst.sprite);
   group.visible = false;
@@ -171,6 +174,7 @@ export function createSeesawLooks(layout, spec) {
   /** Lay every crate in its place: the stacks as they are (counts: per side, the crates on each seat), a crate just added dropping in. @param {{ left: number[], right: number[] }} counts @param {number} dt */
   function lay(counts, dt) {
     const key = `${counts.left.join('')}|${counts.right.join('')}`;
+    if (key === shown.key && !shown.pop.size) return;                  // (nothing changed, no crate is dropping in: the places are as they were)
     if (key !== shown.key) {
       const was = shown.key ? shown.key.split('|').map(counts => counts.split('').map(Number)) : [[], []];
       ['left', 'right'].forEach((side, i) => counts[side].forEach((n, seat) => {
@@ -226,7 +230,10 @@ export function createSeesawLooks(layout, spec) {
     celebrate() { burst.fire(); },
     /** Move the sparkles on by dt seconds. @param {number} dt */
     update(dt) { burst.update(dt); },
-    /** The beam's middle in the world (where Hannes points), written into `out`. @param {Vector3} out */
-    spot(out) { return out.set(cx, layout.pivot + 1, cz); },
+    /** Take the picture away for good: its meshes and the frame's own shape are freed. */
+    dispose() {
+      release(group);
+      frame.dispose();
+    },
   };
 }

@@ -23,7 +23,6 @@ import { createSeesawUI } from '../ui/seesaw.js';
 import { allow } from '../learn/allow.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
-import { release } from '../gfx/shapes.js';
 
 /**
  * Make the seesaw's glue for the hall. hall = the hall (its scene, LAYOUT.balance), root = the hall's button layer,
@@ -43,10 +42,12 @@ export function createSeesawRun({ hall, root, toScreen }) {
   const p = new Vector3(), q = new Vector3(), a = { x: 0, y: 0 }, b = { x: 0, y: 0 };
 
   const ui = createSeesawUI(root, {
+    /** A tap on a seat's tile (a crate goes on) or its crates (one comes off), if the gate has the seats awake. */
     onSeat(side, seat, put) {
       if (!sim || !allow.button('seats')) return;
       if (put ? sim.add(side, seat) : sim.take(side, seat)) { play(put ? 'pop' : 'blip'); feel('snap'); }
     },
+    /** A tap on "Stoðir burt!", if the gate has it awake. */
     onOut() {
       if (!sim || !allow.button('supports')) return;
       if (sim.out()) { play('clunk'); feel('snap'); }
@@ -55,7 +56,7 @@ export function createSeesawRun({ hall, root, toScreen }) {
 
   /** Take the picture away (the visit changed or ended). */
   function clear() {
-    if (looks) { hall.scene.remove(looks.group); release(looks.group); }
+    if (looks) { hall.scene.remove(looks.group); looks.dispose(); }
     looks = null;
     ui.hide();
   }
@@ -65,8 +66,6 @@ export function createSeesawRun({ hall, root, toScreen }) {
     get sim() { return sim; },
     /** The picture's meshes (made ready with the hall). */
     get meshes() { return looks?.meshes ?? []; },
-    /** Where Hannes points at the beam's middle (written into `out`; null when none is out). @param {Vector3} out */
-    spot(out) { return looks ? looks.spot(out) : null; },
 
     /** This visit's lesson seesaw (`null`: none): its picture and buttons are made. @param {LessonSeesaw | null} next */
     teach(next) {

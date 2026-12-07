@@ -258,8 +258,8 @@ export const T = {
     mark: 'Merki',                                  // CHECK  "mark": a tap on a mark sets the robot on it (for screen readers)
     letgo: 'Sleppa',                                // CHECK  "let go": the button that lets the robot go from the mark (for screen readers)
     supports: 'Stoðir burt!',                       // CHECK  "supports away!": the seesaw lesson's big button (src/ui/seesaw.js) – the blocks under the beam go and it is free to turn
-    seatAdd: 'Setja kassa á sæti',                  // CHECK  "put a crate on a seat" (a seat's tile, for screen readers)
-    seatTake: 'Taka kassa af sæti',                 // CHECK  "take a crate off a seat" (a seat's crates, for screen readers)
+    seatAdd: 'Settu kassa á sætið',                 // CHECK  "put a crate on the seat" (a seat's tile, for screen readers)
+    seatTake: 'Taktu kassa af sætinu',              // CHECK  "take a crate off the seat" (a seat's crates, for screen readers)
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {
@@ -1253,7 +1253,7 @@ export const T = {
         heavier: 'Þyngri hliðin fer niður!',         // CHECK  "the heavier side goes down!" (it tipped left: the side with more crates)
         level: 'Settu kassa hægra megin. Svo stoðir burt!', // CHECK  "put crates on the right side. then supports away!"
         near: 'Næstum! Prófaðu aftur.',              // CHECK  "almost! try again." (a try that tipped: the supports come back by themselves)
-        same: 'Jafn margir á sama sæti!',            // CHECK  the hint after two tips: "as many on the same seat!"
+        same: 'Settu jafn marga kassa á sama sæti!', // CHECK  the hint after two tips: "put as many crates on the same seat!"
         place: 'Settu kassa á sæti 2. Svo stoðir burt!', // CHECK  band 2: "put crates on seat 2. then supports away!"
         try: 'Prófaðu tvo kassa á sæti 2!',          // CHECK  band 2's hint: "try two crates on seat 2!"
       },

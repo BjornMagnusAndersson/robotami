@@ -29,6 +29,7 @@ import { BUTTONS, NONE } from './allow.js';
 import { isDone } from './progress.js';
 import { PARTS } from '../parts/registry.js';
 import { LAYOUT } from '../scenes/hall.js';
+import { SEESAW } from '../sim/seesaw.js';
 import { onGrid, MOST_SPOTS } from '../scenes/lab.js';
 import { PALETTE, cleanProgram } from '../logic/program.js';
 
@@ -145,6 +146,9 @@ export function lessonProblems(l, text) {
     if (r.stage.finish && (!r.stage.tools?.clock || !r.stage.finish.every(n => n > 0))) out.push(`band ${band}: a paced line needs the stopwatch and seconds`);
     const { goal, crates = [], spots = [] } = r.stage.lab ?? {};
     if ([goal, ...crates, ...spots].some(sq => sq && !onGrid({ c: sq[0], r: sq[1] }))) out.push(`band ${band}: the lab's star, crates and coloured squares are on the grid`);
+    const beam = r.stage.seesaw;
+    if (beam && !(beam.seats >= 1 && beam.seats <= 6 && [...beam.left, ...beam.right].every(([seat, n]) => seat >= 1 && seat <= beam.seats && n >= 1 && n <= SEESAW.most)
+      && beam.free.every(k => /^[lr][1-6]$/.test(k) && +k[1] >= 1 && +k[1] <= beam.seats))) out.push(`band ${band}: the seesaw has 1 … 6 seats a side, crates on its seats (at most ${SEESAW.most} each) and open seats it has`);
     if (spots.length > MOST_SPOTS) out.push(`band ${band}: at most ${MOST_SPOTS} coloured squares`);
     if (r.stage.lab && !r.steps?.every(s => s.place === 'lab')) out.push(`band ${band}: a lab lesson happens in the lab`);
     if (!r.steps?.length) out.push(`band ${band}: no steps`);

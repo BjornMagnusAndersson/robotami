@@ -88,8 +88,8 @@ const KASTARI = (x, tint = '') => `<path d="M4 108h192"/><g class="${tint}"><rec
  * A level beam with a block of dots on each side: left and right are [rows, columns] – a seat's crates, a row of dots for
  * each crate – so a beam in balance shows the same number of dots both sides, as 2 rows of 3 and 3 rows of 2. The sum
  * stands over each block.
- * @param {number[]} left
- * @param {number[]} right
+ * @param {[number, number]} left
+ * @param {[number, number]} right
  */
 const equalOf = (left, right) => {
   /** One side's block of dots, centred on x, standing on the beam; k = its place in the show (the left first). */
@@ -544,7 +544,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     const words = c => (predict.flag ? byCount(W[lesson.record.id].squares, +c.slice(1)).replace('{n}', c.slice(1)) : text(`choices.${c}`));
     guessCard.innerHTML = `<h2>${W.guess}</h2><p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${words(c)}</span></button>`).join('')}</div>`;
-    guessCard.classList.toggle('low', !!predict.flag);   // (the flag and the floor's squares stay in sight above it)
+    guessCard.classList.toggle('low', !!predict.flag || !!lesson.record.stage.seesaw);   // (the flag and the floor's squares – the seesaw and its crates – stay in sight above it)
     guessCard.hidden = false;
   }
 

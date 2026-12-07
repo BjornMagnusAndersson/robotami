@@ -198,8 +198,8 @@ const AIMING = [-11, 8];
 // the roll's way: the front one runs into the domino hook; nothing of the throwing corner stands on it
 const ROLL = { marks: [-15, -12, -9], lift: 0.1, slow: 25, end: -24.5 };
 // the lesson seesaw (Vegasaltið, src/sim/seesaw.js, only in its lesson): its pivot stands in the taped loop's open floor, the plank lying
-// across the hall (X); the robot waits out of the way at the front left
-const BALANCE = { at: [-11, -1], pivot: 2.6, start: { pos: [-22.5, 0, 6], yaw: Math.PI } };
+// across the hall (X); the robot waits out of the way, behind the camera
+const BALANCE = { at: [-8, 0], pivot: 2.6, start: { pos: [-3, 0, 17], yaw: Math.PI } };
 // the seesaw (Vegasalt): a wide plank (the starter is 6 across: room to drive on a little crooked) on a stand behind the pad, left of the garden, along the
 // front wall – its middle [x, z], how long, wide and thick, how high its middle turns on the stand, how far its ends
 // taper to a thin edge (toe: a robot's caster slides up onto the low end instead of bumping into it), how heavy, the
