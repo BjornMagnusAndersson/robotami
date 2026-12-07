@@ -132,7 +132,7 @@ type GameState = {
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
   egg: EggHunt;
   reportHome: ReportHome;
-  hall: { props: HallProp[] | null };
+  hall: { props: HallProp[] | null; course: number; courses: (HallProp[] | null)[] };
 };
 
 /** A prop of his own test hall (Brautasmiðja, src/sim/arrange.js): which one, the square its middle stands on ([i, j]), its quarter turns (0–3). */

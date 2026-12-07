@@ -363,7 +363,7 @@ const picked = new Map();                            // the servo the arm button
  * true when a measuring tool may come out in the hall now (a lesson's, or one he has: their looks are made ready with
  * the hall only then – on the old iPad every new look costs seconds), programs() = his programs to run in the hall (each
  * a list of blocks: src/ui/programs.js), arranged = his own hall (Brautasmiðja, src/ui/arrange.js): { props – as saved
- * (null: the hall as built), keep(props) – save a change }.
+ * (null: the hall as built), keep(props) – save a change, courses / course / choose(i) – his three saved courses, tier() – the quality tier's name }.
  * Returns { enter(), leave(), frame(dt), toGarden(lent), still, busy, robotData, dispose() }.
  */
 export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped, measuring, programs, arranged }) {
@@ -402,7 +402,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   // the toys: each is drawn where its physics body is (sleeping toys don't move, so they are noted and drawn only once)
   const geysir = createGeysir(hall.geysir);
-  const toyPoses = createPoses(toys.list.length), resting = toys.list.map(() => false), placer = new Object3D();
+  // (room for every toy picture: a world made from his hall has the toys he added after the hall's own)
+  const toyPoses = createPoses(hall.toyLooks.size), resting = Array.from({ length: hall.toyLooks.size }, () => false), placer = new Object3D();
   let jumps = 0;                                        // toys put somewhere at once so far (they jump: nothing to draw in between)
   /** Note the toys' poses after a step (only the awake ones in the hall move). */
   function noteToys() {
@@ -413,6 +414,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
   /** Every toy is drawn where it is now, with nothing to glide from (the toys were just made, or put back). */
   function settleToys() {
+    hall.toyLooks.hideFrom(toys.list.length);            // (the toys he may add that this world doesn't have)
     toys.list.forEach(({ body }, i) => toyPoses.note(i, body));
     toyPoses.settle();
     resting.fill(false);

@@ -96,7 +96,7 @@ import { createRangeLooks } from './range.js';
 import { createPlaygroundLooks } from './playground.js';
 import { createInk } from '../gfx/ink.js';
 import { createGarden } from '../sim/garden.js';
-import { gem, metal, glow, glass } from '../gfx/paint.js';
+import { gem, metal, glow, glass, GEMS } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
 import { propTable, placeOf } from '../sim/arrange.js';
 
@@ -125,6 +125,10 @@ const CRATES = [                                   // crates: [x, y, z, gem colo
   [-12, 1, 12, 'ruby'], [-12, 3, 12, 'sapphire'], [-12, 5, 12, 'citrine'], [-12, 7, 12, 'emerald'],
   [-23.6, 1, 23.6, 'turquoise'], [2, 1, -20, 'amethyst'],
 ];
+/** A cone's corner points for its physics lump: a ring at its base and a small one at its tip (its middle at height 0, 1.6 tall). */
+function coneCorners() {
+  return [[0.74, -0.8], [0.1, 0.8]].flatMap(([r, y]) => Array.from({ length: 10 }, (_, k) => [Math.cos(k * Math.PI / 5) * r, y, Math.sin(k * Math.PI / 5) * r]));
+}
 const RAINBOW = ['ruby', 'topaz', 'citrine', 'peridot', 'emerald', 'turquoise', 'aquamarine', 'sapphire', 'amethyst', 'rose-quartz'];
 // how each kind of toy behaves (see addLoose in src/sim/world.js): light, so even a small robot knocks them about
 const TOY = {
@@ -147,6 +151,9 @@ const TOY = {
   // a throwing ball (the Kastari's, src/sim/throw.js): small, a little heavier than a pin is for its size, bouncy; fast =
   // it is never lost through a thin thing when it flies (the physics looks between its steps)
   throwBall: { shape: { type: 'ball', r: 0.4 }, mass: 0.25, friction: 0.6, bounce: 0.45, damping: 0.3, fast: true },
+  // a traffic cone (one he adds in Brautasmiðja): a lump from a wide base to a narrow tip, light, it tips over and rolls a
+  // little on its side, then settles like a pin
+  cone: { shape: { type: 'hull', points: coneCorners() }, mass: 0.3, friction: 0.7, bounce: 0.25, damping: 1, settles: true },
 };
 // the garden behind the pad: a bed of grass (centre, half its size) with flowers in it ([x, z] from the bed's middle);
 // the robot starts in front of it on the pad's left, looking in (+z), the camera behind it; driving straight in mows a
@@ -472,6 +479,24 @@ const TOYS = [
 ];
 const STATICS = staticShapes();
 
+// what he can add to the hall in Brautasmiðja (src/sim/arrange.js): crates, pins, beach balls and cones are spare loose toys
+// that wait out of the physics (how many of each: the most he can have – the hall's load decides how many it holds at
+// his quality tier), and a small ramp and a low wall are fixed shapes made when he adds one. A spare lies in the table of
+// props after the hall's own, each one a prop of its own (new-crate-1 …)
+const SPARE_TOYS_OF = { crate: 20, pin: 20, ball: 8, cone: 20 };
+const SPARE_FIXED_OF = { ramp: 6, wall: 8 };
+const WEDGE = { x: 0, width: 4, profile: [[3, 0], [-1.2, 1.2], [-1.8, 0]], side: 0x2a8cff, arrows: 0xffb020 };   // the small ramp he adds: a gentle way up, a short drop
+const LOW_WALL = [6, 1.2, 0.8];                    // the low wall he adds: long, low enough to drive over with big wheels, never over a robot's head
+const SPARE_HEIGHT = { crate: 1, pin: PINS.height / 2, ball: TOY.ball.shape.r, cone: 0.8 };   // how high each kind's middle stands on the floor
+const SPARE_TOYS = Object.entries(SPARE_TOYS_OF).flatMap(([kind, count]) => Array.from({ length: count }, (_, k) => toy(kind, [0, SPARE_HEIGHT[kind], 0], 0, kind === 'crate' ? RAINBOW[k % RAINBOW.length] : 'pearl')));
+/** The spare props he can add: each a spare loose toy (its place in SPARE_TOYS, after the hall's own toys) or fixed shapes. */
+function spareProps() {
+  let next = TOYS.length;
+  const toys = Object.entries(SPARE_TOYS_OF).flatMap(([kind, count]) => Array.from({ length: count }, (_, k) => ({ id: `new-${kind}-${k + 1}`, kind, toys: [next++] })));
+  const shapes = { ramp: rampShapes(WEDGE), wall: [box(LOW_WALL, [0, LOW_WALL[1] / 2, 0])] };
+  return [...toys, ...Object.entries(SPARE_FIXED_OF).flatMap(([kind, count]) => Array.from({ length: count }, (_, k) => ({ id: `new-${kind}-${k + 1}`, kind, shapes: shapes[kind] })))];
+}
+
 /** The places in TOYS of the toys of a kind. */
 const toysOf = kind => TOYS.flatMap((t, i) => (t.kind === kind ? [i] : []));
 
@@ -514,6 +539,7 @@ function arrangeLayout() {
       around(TOWER.at, [TOWER.base[0] / 2, TOWER.base[2] / 2]),
       around([FINISH.clock, FINISH.z], [1.2, 0.7]),
     ],
+    spares: spareProps(),
   };
 }
 
@@ -523,6 +549,7 @@ export const LAYOUT = {
   // on the start pad, facing into the hall (−Z); a robot too big for it starts on the nearest clear spot within the area
   spawn: { pos: [PAD.centre[0], 0, PAD.centre[1]], yaw: Math.PI, area: HALF },
   toys: TOYS,                // the loose toys, in a fixed order (their pictures follow the same order)
+  spares: SPARE_TOYS,        // the toys he can add in Brautasmiðja: their pictures follow the toys' (src/sim/arrange.js)
   arrange: arrangeLayout(),  // what he may move in Brautasmiðja, and the floor it keeps clear of (src/sim/arrange.js)
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
@@ -817,6 +844,17 @@ function lowWalls() {
   return g;
 }
 
+/** The low wall he adds, standing on its middle: candy-blue sides, yellow-black hazard stripes along its top (so a robot sees how low it is). */
+function lowWallLook() {
+  const top = smoothstep(0.6, 0.8, normalLocal.y);
+  const m = new MeshPhysicalNodeMaterial({ clearcoatRoughness: 0.05, clearcoat: 1, metalness: 0.3, roughness: 0.3 });
+  m.colorNode = mix(color(GEMS.sapphire), hazard(positionLocal.x, 1.2), top);
+  const wall = at(roundBox(...LOW_WALL, m, 0.25, 3), 0, LOW_WALL[1] / 2, 0), look = new Group();
+  wall.castShadow = wall.receiveShadow = true;
+  look.add(wall);
+  return look;
+}
+
 /** A material with yellow-black hazard stripes (door frames). */
 function hazardPaint() {
   const m = new MeshStandardNodeMaterial({ roughness: 0.4 });
@@ -912,21 +950,35 @@ export async function createHall(renderer) {
   jump.add(jumpRamp);
   jump.position.set(jumpEntry.pivot[0], 0, jumpEntry.pivot[1]);
   scene.add(floor, hallRoom(), merged(lowWalls()), ramp(RAMP), jump);
+  // the ramps and low walls he can add (Brautasmiðja, part 2): a made-ready look for each one the table has, hidden until
+  // he adds it (they share one shape and one material each, so a hidden one costs nothing to draw)
+  const solid = new Map([['jump', jump]]);
+  const kindLook = { ramp: ramp(WEDGE), wall: lowWallLook() };
+  for (const entry of table.filter(e => e.spare && e.shapes.length)) {
+    const group = new Group(), look = kindLook[entry.kind].clone();
+    look.position.set(-entry.pivot[0], 0, -entry.pivot[1]);
+    group.add(look);
+    group.visible = false;
+    solid.set(entry.id, group);
+    scene.add(group);
+  }
 
   /**
-   * Draw the pins' floor spots or the jump ramp (`id`; the other props are toys, drawn where the game puts them) with
-   * the prop's middle at centre ([x, z]), turned `turn` quarter turns, lifted `lift` units (dragged) – or gone (shown false).
+   * Draw the pins' floor spots, the jump ramp or a ramp or wall he added (`id`; the other props are toys, drawn where the
+   * game puts them) with the prop's middle at centre ([x, z]), turned `turn` quarter turns, lifted `lift` units
+   * (dragged) – or gone (shown false).
    */
   function poseProp(id, centre, turn, shown = true, lift = 0) {
-    const u = onFloor[id];
-    if (!u) return;
-    u.at.value.set(centre[0], centre[1]);
-    u.turn.value.set(Math.round(Math.cos(turn * Math.PI / 2)), Math.round(Math.sin(turn * Math.PI / 2)));
-    u.shown.value = shown ? 1 : 0;
-    if (id !== 'jump') return;
-    jump.visible = shown;
-    jump.position.set(centre[0], lift, centre[1]);
-    jump.rotation.y = turn * Math.PI / 2;
+    const u = onFloor[id], group = solid.get(id);
+    if (u) {
+      u.at.value.set(centre[0], centre[1]);
+      u.turn.value.set(Math.round(Math.cos(turn * Math.PI / 2)), Math.round(Math.sin(turn * Math.PI / 2)));
+      u.shown.value = shown ? 1 : 0;
+    }
+    if (!group) return;
+    group.visible = shown;
+    group.position.set(centre[0], lift, centre[1]);
+    group.rotation.y = turn * Math.PI / 2;
   }
 
   // light: one main light from high up (the only shadow), a soft fill from the bright ceiling and the floor
@@ -951,7 +1003,8 @@ export async function createHall(renderer) {
   await relight(renderer);
   scene.environmentIntensity = 0.8;
 
-  const toyLooks = createToyLooks(LAYOUT.toys), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR), overload = createOverload();
+  const toyLooks = createToyLooks([...LAYOUT.toys, ...LAYOUT.spares]), goal = createGoal(GOAL), geysir = createGeysirPad(GEYSIR), overload = createOverload();
+  toyLooks.hideFrom(LAYOUT.toys.length);            // (the toys he may add wait out of the hall until he adds them)
   // the garden: what it does (the test drive steps it) and its picture; it stays as he left it while he is away
   const lawn = createGarden(LAYOUT.garden), lawnLooks = createGardenLooks(lawn, LAYOUT.garden);
   // gold and white sparkles where a prize he has won lands (the heavy bowling ball at the lane's mouth)

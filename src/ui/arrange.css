@@ -45,3 +45,30 @@
 
 /* each prop's spot on the screen: nothing to see (src/ui/arrange.js keeps them on the props' middles) */
 .ar-spot { position: absolute; left: var(--x, 0); top: var(--y, 0); width: 1px; height: 1px; pointer-events: none; }
+
+/* the tray of things he can add (a picture of each): bottom left; dimmed when the hall is full, one tile alone when there is
+   no room for that thing; a tile he tapped glows gold (the next squares he taps get one); one that can't be added shakes */
+#arTray { position: absolute; left: var(--edge); bottom: var(--low); display: flex; gap: 10px; padding: 10px; border-radius: 30px; background: var(--panel); border: 2px solid rgba(63, 216, 255, .35); transition: opacity .3s ease; }
+.ar-tile { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 22px; color: var(--cyan-hi); touch-action: none; transition: opacity .3s ease; }
+.ar-tile .icon { width: 64px; height: 64px; }
+.ar-tile[aria-pressed=true] { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .55); }
+#arTray.full { opacity: .4; }
+.ar-tile.no { opacity: .4; }
+.ar-tile.shake { animation: ar-tile-shake .4s ease; }
+@keyframes ar-tile-shake { 20% { translate: -9px 0; } 40% { translate: 9px 0; } 60% { translate: -6px 0; } 80% { translate: 5px 0; } }
+@media (max-width: 1160px) { #arTray { bottom: calc(var(--low) + 96px + 14px); } }
+
+/* his three courses: the hall from above, one over the other down the right side – the one he is on has a gold frame */
+#arCourses { position: absolute; right: var(--edge); top: calc(var(--top) + 90px); display: flex; flex-direction: column; gap: 12px; }
+.ar-course { width: 96px; height: 96px; min-width: 0; padding: 5px; border-radius: 22px; background: var(--panel); border-color: rgba(63, 216, 255, .4); }
+.ar-course svg { display: block; width: 100%; height: 100%; border-radius: 14px; }
+.ar-course[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .55); }
+.m-floor { fill: #1d2f42; }
+.m-fixed { fill: rgba(150, 175, 200, .22); }
+:is(.m-tower, .m-crate) { fill: #f2c200; }
+:is(.m-pins, .m-pin) { fill: #f2eee6; }
+.m-dominoes { fill: #a06bff; }
+.m-ball { fill: #ff5fc8; }
+:is(.m-jump, .m-ramp) { fill: #3fa0ff; }
+.m-cone { fill: #ff5a1c; }
+.m-wall { fill: #1f4fd1; stroke: #9bbcff; stroke-width: .8; }
