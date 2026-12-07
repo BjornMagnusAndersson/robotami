@@ -214,7 +214,7 @@ const ANIMS = {
   // a lopsided car (one big wheel, one small) and a mirror line: the big wheel's twin appears on the other side, the two match
   mirror: '<path class="gold dash" d="M100 8v104"/><rect x="62" y="40" width="76" height="40" rx="8"/><circle class="gold f" cx="62" cy="60" r="16"/><circle class="f" cx="138" cy="60" r="8"/><g class="w-twin"><circle class="gold f" cx="138" cy="60" r="16"/></g>',
   // Gírval (LEARNING 57): a small cyan cog turns the big gold one – three quick turns of the small cog for one slow turn of the big
-  cogs: `<g transform="translate(-1 9.2) scale(2.2)"><g class="w-fast">${ICONS.cogSmall}</g></g><g transform="translate(65.2 9.2) scale(2.2)"><g class="w-slow">${ICONS.cogBig.replaceAll('class="f"', 'class="gold f"')}</g></g>`,
+  cogs: `<g transform="translate(17.64 27.84) scale(1.424)"><g class="w-fast">${ICONS.cogSmall}</g></g><g transform="translate(65.2 9.2) scale(2.2)"><g class="w-slow">${ICONS.cogBig.replaceAll('class="f"', 'class="gold f"')}</g></g>`,
   // a signal from the Earth to Mars: the dot of light crawls along the long way between them (LEARNING 69)
   signal: `<g transform="translate(4 36)">${ICONS.earth}</g><g transform="translate(148 36)">${ICONS.mars}</g><path class="w-wire" d="M54 60C84 20 118 20 146 60"/><path class="w-run gold" d="M54 60C84 20 118 20 146 60"/>`,
   // the big job breaks into its small steps: the crate, the arm down, the arm forward, driving – coming together round a

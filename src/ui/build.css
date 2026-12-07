@@ -117,8 +117,13 @@ body[data-rest] #buildMenu::before { animation-play-state: paused; }    /* resti
 #buildMenu [data-do="mirror"] { translate: var(--r) calc(-1 * var(--r)); animation-delay: .04s; }
 #buildMenu [data-do="info"] { translate: var(--r) var(--r); animation-delay: .08s; }
 #buildMenu [data-do="gear"] { translate: 0 calc(-1.75 * var(--r)); animation-delay: .16s; }
-#buildMenu [data-do="gear"][data-gear="fast"] { color: var(--cyan-hi); border-color: var(--cyan-hi); box-shadow: 0 0 22px rgba(63, 216, 255, .6); }
-#buildMenu [data-do="gear"][data-gear="strong"] { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .6); }
+/* the gear button's face is the wheel's gear now: an outline cog (none), Hratt's small cyan cog, Sterkt's big gold one –
+   each as big as the other buttons' icons, the cog glowing in its colour like the one on the hub */
+#buildMenu [data-do="gear"] .b-ico { width: 60px; height: 60px; }
+#buildMenu [data-do="gear"][data-gear="fast"] { color: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 26px rgba(63, 216, 255, .75); }
+#buildMenu [data-do="gear"][data-gear="strong"] { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 26px rgba(255, 194, 71, .7); }
+#buildMenu [data-do="gear"][data-gear="fast"] .b-ico { filter: drop-shadow(0 0 6px rgba(63, 216, 255, .8)); }
+#buildMenu [data-do="gear"][data-gear="strong"] .b-ico { filter: drop-shadow(0 0 6px rgba(255, 194, 71, .8)); }
 #buildMenu [data-do="remove"] { translate: calc(-1 * var(--r)) var(--r); animation-delay: .12s; color: var(--gold); border-color: var(--gold); box-shadow: 0 0 20px rgba(255, 194, 71, .35); }
 #buildMenu button.off { opacity: .4; filter: grayscale(.8); box-shadow: none; }
 @keyframes b-pop { from { opacity: 0; scale: .3; translate: 0 0; } }

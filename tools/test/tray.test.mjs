@@ -7,7 +7,7 @@
      kindly ('full') and nothing changes, taking one away makes room, the lightest thing still fits when a heavier one
      doesn't; a hall that is over (the tier went down) keeps everything and only refuses to add;
    - the worst case at each tier – the room full of crates, a robot driving through them – runs without anything going
-     wild, and the physics step stays inside what the tier's iPad can do (measured: see CAP below);
+     wild, and the work of a physics step (bodies awake) stays inside what the tier is for (counted, not timed: B-088);
    - his three courses: the save has three (the one he is on is his hall), an old save becomes course 1, a damaged
      course is cleaned, a course draws as a picture seen from above. */
 import { test } from 'node:test';
@@ -159,22 +159,34 @@ test('the hall\'s room: each tier has its own, the first thing past it is refuse
   assert.equal(over.move('new-crate-1', [10, 10]) === 'full', false, 'moving what he has is always allowed');
 });
 
-test('the worst case at every tier – the room full of crates, a robot driving through them – runs without anything going wild', async () => {
-  const CAP = { floor: 4, low: 6, medium: 9, high: 12, ultra: 14 };   // ms a physics step may take here, with the room full (the old iPad is about five times slower than this PC: the floor's 4 ms is 20 on it, a third of the 60 ms two steps and a drawn frame get at 30 fps)
+/** How many bodies the physics has awake right now: the work a step has to do (a sleeping body costs next to nothing). */
+function awakeBodies(h) {
+  let n = 0;
+  h.w.world.forEachActiveRigidBody(() => n++);
+  return n;
+}
+
+test('the worst case at every tier – the room full of crates, a robot driving through them – runs without anything going wild, and the work a step does stays inside what the tier is for', async () => {
+  // What a tier lets in is counted, not timed: the physics is deterministic, so the bodies awake in a step are the same on
+  // every PC however busy it is (a wall-clock limit measured the PC, not the hall: B-088). The old iPad is about five times
+  // slower than this PC; the floor tier's room (24 = 12 more moving things) is what keeps a step cheap enough there.
+  // PEAK = most bodies awake in one step (everything stirs at the start: the hall's own 44 + what he added + the robot);
+  // MEAN = awake bodies per step over the whole drive (the toys fall asleep by themselves, the robot only wakes what it meets).
+  const PEAK = { floor: 60, low: 68, medium: 80, high: 92, ultra: 104 }, MEAN = 20, STEPS = 400;
   for (const tier of TIERS) {
     const a = on(tier);
-    fill(a);
-    // (the crates all in a field the robot drives through, none out of reach: they are set where the robot goes)
-    const h = await world(a.props), times = [];
-    for (let s = 0; s < 400; s++) {
+    const { count } = fill(a);
+    assert.equal(count, EXTRA[tier] / 2, `${tier}: the room is full of moving things (each weighs 2 in it)`);
+    const h = await world(a.props), awake = [];
+    for (let s = 0; s < STEPS; s++) {
       h.bot.drive(s < 30 ? 0 : 1, 0, true);
-      const t0 = performance.now();
       h.w.step();
       h.toys.step(s);
-      times.push(performance.now() - t0);
+      awake.push(awakeBodies(h));
     }
-    times.sort((x, y) => x - y);
-    assert.ok(times[Math.floor(times.length * 0.95)] < CAP[tier], `${tier}: a step takes ${times[Math.floor(times.length * 0.95)].toFixed(2)} ms (95 %), under ${CAP[tier]}`);
+    const peak = Math.max(...awake), mean = awake.reduce((x, y) => x + y) / STEPS;
+    assert.ok(peak <= PEAK[tier], `${tier}: at most ${PEAK[tier]} bodies awake in a step, got ${peak}`);
+    assert.ok(mean <= MEAN, `${tier}: ${MEAN} awake on average at most, got ${mean.toFixed(1)}`);
     for (const e of h.toys.list) if (!e.away) assert.ok(!h.w.isWild(e.body), 'nothing went wild');
     h.w.dispose();
   }
