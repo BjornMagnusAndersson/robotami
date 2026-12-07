@@ -124,11 +124,11 @@ export function guessedRight(record, guess, result) {
  * Start playing `lesson` at `band`. flag: for a lesson whose guess is a flag's distance, the flag set out for this play
  * (src/learn/stage.js flagOut: its squares and the three choices on the card), else null.
  * say(level, key, options): Hannes says a line (options.point: what he points at);
- * onStep(read): a step has opened (or its guess was made) – the game sets the gate and the place and asks tellStep();
+ * onStep(read, back): a step has opened (or its guess was made) – the game sets the gate and the place and asks tellStep();
  * read = Hannes has just said a line to read first (the hook, or the step before's `after`); onDone({ visits, guess,
  * result }): the last step is done. Returns the lesson being played (see the top of this file).
  * @param {{ lesson: LessonRecord, band: number, flag?: { squares: number, choose: string[] } | null,
- *   say: (level: string, key: string, options?: object) => void, onStep?: (read: boolean) => void, onDone?: (result: LessonResult) => void }} options
+ *   say: (level: string, key: string, options?: object) => void, onStep?: (read: boolean, back: boolean) => void, onDone?: (result: LessonResult) => void }} options
  */
 export function createLesson({ lesson, band, flag = null, say, onStep = () => {}, onDone = () => {} }) {
   const record = atBand(lesson, band), steps = record.steps;
@@ -160,13 +160,13 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   /** Say a line of this lesson. */
   const tell = (level, name, options = {}) => say(level, key(name), { icon: lesson.icon, ...options });
 
-  /** Open step i: its check starts fresh; a step with the guess waits for it first. read: a line was just said. */
-  function enter(i, read = false) {
+  /** Open step i: its check starts fresh; a step with the guess waits for it first. read: a line was just said; back: a try fell short and sent him here. */
+  function enter(i, read = false, back = false) {
     index = i;
     check = makeCheck(steps[i].done, here);
     spoiltTold = false;
     phase = steps[i].guess && !guess ? 'guess' : 'step';
-    onStep(read);
+    onStep(read, back);
   }
 
   /**
@@ -197,7 +197,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
       if (step.sweep) sweeps++;
       const missed = check.loopless && step.loopless ? step.loopless : check.near && step.close ? step.close : typeof step.missed === 'object' ? step.missed[check.result] : step.missed;
       tell('warning', `steps.${missed}`, { icon: step.icon ?? lesson.icon });
-      enter(steps.findIndex(s => s.say === step.back), true);
+      enter(steps.findIndex(s => s.say === step.back), true, true);
       return;
     }
     const told = typeof step.after === 'object' ? step.after[check.result] : step.after;   // (one line for every try, or one by what it measured)
@@ -269,7 +269,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
       if (phase !== 'guess' || !choices.includes(choice)) return;
       guess = choice;
       phase = 'step';
-      onStep(false);
+      onStep(false, false);
     },
 
     /**

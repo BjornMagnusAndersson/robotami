@@ -806,6 +806,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     thrown: false, slow: 0, pace: 1, steamTold: false,
     playTold: new Set(),                                // what the playground did that Hannes has said why this visit ('seesaw', 'ice')
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
+    autoRun: false,                                   // Hannes's run is on: the arrow was tapped and the robot drives itself to his let-go line (the grip lesson)
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
     held: 0,                                          // steps an arm button has been held with the arm already as far as it goes
     noted: 0,                                         // the squares of this drive the play diary has been told of
@@ -969,8 +970,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     } else {
       if (state.program) programOver(false);                                             // stopped (■, or a button)
       const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);        // the speed switch; creeping while he aims at a toy
-      const letGo = lesson?.letGo != null && look.look.fx <= lesson.letGo;      // Hannes lets the robot go at his line (Grip): the arrow counts no more
-      drive(letGo ? 0 : input.forward * pace, input.turn * HAND_SPIN * pace, false);
+      // Hannes's run (Grip): one tap on the arrow and the robot drives itself to his line and lets go there – the same every
+      // time, whatever his finger does after the tap (and no steering while it runs)
+      const auto = lesson?.letGo != null;
+      state.autoRun &&= auto;
+      if (auto && input.forward > 0) state.autoRun = true;
+      const forward = auto ? +(state.autoRun && look.look.fx > lesson.letGo) : input.forward;
+      drive(forward * pace, auto ? 0 : input.turn * HAND_SPIN * pace, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       const there = !!input.arm && reach('arm', armButton(input.arm), servos[servo]?.key ?? null);   // up, or down to the floor
       state.held = there && on(servos[servo]?.n) ? state.held + 1 : 0;
@@ -1478,7 +1484,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     lesson?.again();                                   // in a lesson it goes back to this visit's first step
     tools.reset();
     air.reset();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
+    Object.assign(state, { autoRun: false, speed: 0, tipped: 0, told: false, noted: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     geysir.reset();
     play('blip');
   }

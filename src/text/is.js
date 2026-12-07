@@ -1754,9 +1754,10 @@ export const T = {
       ask: 'Hvar rennur hann lengra?',               // CHECK  "where does it slide further?"
       choices: { onFloor: 'Á gólfinu', onIce: 'Á svelli' }, // CHECK  "on the floor" · "on the ice"
       steps: {
-        floor: 'Haltu inni – Hannes sleppir við línuna!', // CHECK  "hold it down – Hannes lets go at the line!" (the hall stops the arrow there by itself: the same every time)
-        ice: 'Haltu inni – Hannes sleppir á svellinu!', // CHECK  "hold it down – Hannes lets go on the ice!"
-        wait: 'Haltu inni þar til hann sleppir! Aftur.', // CHECK  "hold it down until it lets go! again." (he let go of the arrow far before Hannes's line: start again)
+        floor: 'Ýttu á örina – Hannes sleppir við línuna!', // CHECK  "tap the arrow – Hannes lets go at the line!" (the car drives itself and lets go: the same every time)
+        ice: 'Nú á svelli! Ýttu aftur á örina.',     // CHECK  "now on ice! tap the arrow again."
+        iceFar: 'Sjáðu! Miklu lengra!',               // CHECK  "look! much further!" (after the ice slide: two flags side by side)
+        skate: 'Prófaðu að beygja á svellinu!',       // CHECK  "try turning on the ice!" (a quarter of a minute of driving about on it)
       },
       done: 'Á svelli rennur það miklu lengra!',     // CHECK  "on ice it slides much further!"
       why: ['Á svelli renna hjólin.', 'Núningur heldur hjólunum föstum.'], // CHECK  "on ice the wheels slide" · "friction holds the wheels"

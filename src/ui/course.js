@@ -72,7 +72,7 @@ import { lull } from './asleep.js';
 import { byCount } from '../text/count.js';
 
 const W = T.lessons;
-const READ = { least: 4000, word: 1500 };   // a line Hannes has just said (the hook, what happened) stays this long a word, at least, before the step's line
+const READ = { least: 4000, word: 1500, miss: 2500 };   // a line Hannes has just said (the hook, what happened) stays this long a word, at least, before the step's line – after a miss, which he saw happen, this long (he is already on his way)
 const DONE_MS = 1400;                    // the done moment (the sound, Hannes's happy line) plays this long before the Hvers vegna card opens
 
 /** A button's inside: an icon and a word. */
@@ -335,15 +335,15 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     hannes.say(level, key, { ...options, loud: true, ...(level !== 'success' && { seconds: 0 }), ...(point !== undefined && { target: where(point) }) });
   }
 
-  /** How long line `key` stays up for a slow reader: READ.word a word, at least READ.least (ms). @param {string} key */
-  const readMs = key => Math.max(READ.least, lineOf(key).split(/\s+/).filter(w => /\p{L}/u.test(w)).length * READ.word);
+  /** How long line `key` stays up for a slow reader: READ.word a word, at least READ.least (ms) – after a miss just READ.miss. @param {string} key @param {boolean} missed */
+  const readMs = (key, missed) => (missed ? READ.miss : Math.max(READ.least, lineOf(key).split(/\s+/).filter(w => /\p{L}/u.test(w)).length * READ.word));
 
-  /** Wait while he reads line `key` (readMs) – or until he taps Hannes (skip). @param {string} key @returns {Promise<void>} */
-  function reading(key) {
+  /** Wait while he reads line `key` (readMs) – or until he taps Hannes (skip). @param {string} key @param {boolean} [missed] @returns {Promise<void>} */
+  function reading(key, missed = false) {
     return new Promise(done => {
       /** The wait is over: on. */
       const end = () => { clearTimeout(timer); if (skip === end) skip = null; done(); };
-      const timer = window.setTimeout(end, readMs(key));
+      const timer = window.setTimeout(end, readMs(key, missed));
       skip = end;
     });
   }
@@ -478,19 +478,24 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   /**
    * A step opened (or its guess was made): when the page has done the steps before, it waits while he reads what
    * Hannes has just said (`read`: the hook, what happened – reading), goes to the step's place, then shows the guess
-   * card or says the step's line.
+   * card or says the step's line. A try that fell short (`back`) sends him to another place at once and he reads
+   * there: he saw it happen, so the wait in the hall would be dead time with his buttons asleep.
    * @param {Lesson} lesson
    * @param {boolean} read
+   * @param {boolean} back
    */
-  function stepped(lesson, read) {
+  function stepped(lesson, read, back) {
     const step = lesson.step, phase = lesson.phase, toRead = read ? told : null;
     if (!read) told = null;                // (a step that opened without one: nothing to say again before its line)
     /** Still the same lesson, step and phase (he may have stopped, or the step be done already). */
     const still = () => !ending && session.lesson === lesson && lesson.step === step && lesson.phase === phase;
     line = line.then(async () => {
-      if (toRead) await reading(toRead.key);
+      const leaving = back && (away(step.place) ? here() !== step.place : modes.now !== step.place);   // sent to another place
+      if (toRead && !leaving) await reading(toRead.key);
       if (!still()) return;
       await reach(step.place);
+      if (!still()) return;
+      if (toRead && leaving) await reading(toRead.key, true);
       if (!still()) return;
       if (phase === 'guess') showGuess(lesson); else lesson.tellStep();
     });

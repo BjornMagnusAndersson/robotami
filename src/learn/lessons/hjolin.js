@@ -34,10 +34,14 @@
                         and then the snail over 12 squares (2 s, 4 s); band 2
                         and 3 the snail over 3 squares in 1 s, over 12 in
                         4 s – 3 squares a second
-     59 Grip            the braking straight, let go at full speed: on the
-                        floor the starter slides 2 squares, on the ice
-                        strip 5 (the wall stops it). Rubber slides as the
-                        floor does, so there is no rubber run
+     59 Grip            the braking straight: one tap on the arrow and
+                        Hannes's car drives itself to the let-go line and
+                        lets go (no timing, no steering): on the floor it
+                        slides 1 square with a rubbery squeak, on the ice
+                        strip 3 with a whoosh (a flag drops where each one
+                        stopped), then a quarter of a minute of driving
+                        about on the ice. Rubber slides as the floor does,
+                        so there is no rubber run
      57 Gírarnir       he gives the wheels a gear (Gírval, src/parts/gear.js) –
                         from band 2 first a race over 13 squares against the
                         same plain car (Hratt wins by a fifth of a second,
@@ -94,14 +98,14 @@ const WAYS = ['lineAhead', 'curveLeft', 'curveRight'];
 const FAR = { say: 'far', point: '[data-hold=up]', icon: 'up' };
 
 /**
- * A slide on the braking straight: he holds the arrow and Hannes lets the robot go himself – the same every time – across
- * the straight at x (done.auto: the hall stops the arrow there); done once the robot has stopped – how far it slid is
- * kept (tally). A hand that lets go well before it spoils the try: Hannes says to hold on and start again.
+ * A slide on the braking straight: he taps the arrow once and Hannes's car drives itself to the line at x at full speed and
+ * lets go there – the same every time, no timing and no steering for him (done.auto: the hall does it); done once the robot
+ * has stopped – how far it slid is kept (tally), and a flag drops where it stopped.
  * @param {string} say
  * @param {number} x
  * @returns {LessonStep}
  */
-const slide = (say, x) => ({ say, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'braked', x, auto: true }, tally: true, spoilt: 'wait' });
+const slide = (say, x) => ({ say, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'braked', x, auto: true }, tally: true });
 
 /** The race's toys: the six crates of the hall (the tower by the course's left lane) and the beach ball (before the goal) stand out of the way in the back right corner. */
 const AWAY = [...[[19.5, -17], [22.5, -17], [19.5, -20], [22.5, -20], [19.5, -23], [22.5, -23]].map(at => ({ kind: 'crate', at })), { kind: 'ball', at: [21, -12] }];
@@ -268,9 +272,15 @@ export const HJOLIN = [
     id: 'c8-grip', chapter: 'hjolin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: ['count'], minutes: 7, idea: 'friction', icon: 'ice',
     stage: { robot: 'example:racer', start: 'brake', tools: { brake: true, grip: true } },
     predict: { choose: ['onFloor', 'onIce'], result: 'most' },            // where does it slide further? (the tries in this order)
-    steps: [{ ...slide('floor', LAYOUT.brake.line.x), guess: true }, AGAIN, slide('ice', LAYOUT.gripLane.letGo)],
+    steps: [
+      { ...slide('floor', LAYOUT.brake.line.x), guess: true },
+      AGAIN,
+      { ...slide('ice', LAYOUT.gripLane.letGo), after: 'iceFar' },
+      // the fun part is his: a quarter of a minute of driving about on the ice, sliding turns
+      { say: 'skate', place: 'hall', allow: DRIVE, point: '[data-hold=left]', icon: 'ice', done: { check: 'skated', seconds: 15 } },
+    ],
     why: { anim: 'brake' },
-    solve: [['drive', 1, 0, 1.3], ['drive', 0, 0, 4], ['reset'], ['drive', 1, 0, 1.9], ['drive', 0, 0, 5]],
+    solve: [['drive', 1, 0, 0.3], ['drive', 0, 0, 5], ['reset'], ['drive', 1, 0, 0.3], ['drive', 0, 0, 6], ['drive', 0, 1, 16]],
   },
   {
     id: 'c8-gears', chapter: 'hjolin', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: ['count'], minutes: 8, idea: 'gears', icon: 'cogBig',
