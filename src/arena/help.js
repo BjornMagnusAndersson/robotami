@@ -19,6 +19,12 @@
             A snap on a battery that is too weak for the plate (⚡1 for
             a ⚡2 flipper) that tips nothing over says so in the log
             ('weak', D-119): Hannes can say why it failed.
+     grip   the canvas grips what slides on it: for a moment after a
+            snap the robot under it loses a little of its sideways
+            speed every step, so a flip tosses it a few units (D-156:
+            it used to fly across the ring and the bout was over in
+            3 s). The same for every robot; physics still decides the
+            flip itself.
      right  a robot on its side or back pushes itself up with what it
             has (its brain swings its arms: src/arena/brain.js). When
             an arm that moves has just pressed on the canvas – a servo
@@ -49,11 +55,13 @@ import { FX } from './effects.js';
  *   a snap; for `window` steps after it, a robot whose up has come under `up` (tipped over more than ≈ 55°), leaning
  *   at least `past` degrees beyond its own tipping point that way, while still tipping on gets a nudge towards `spin`
  *   radians per second (at most `most` more) – when it weighs at most `heavier` times the flipper's robot.
+ * grip: a snapped robot slides over the canvas for `grip` steps, its pieces losing 1 − `keep` of their sideways speed each step
+ *   (the canvas grips what slides on it): a flip tosses it a few units, not across the ring (D-156: bouts lasted 3 s).
  * right: a robot down whose arm moved and pressed on the canvas within the last `recent` steps, risen to `up` or more
  *   (past its side, towards its wheels) and still rising, gets a nudge towards `spin` (at most `most` more).
  */
 export const HELP = {
-  flip: { snap: 4, window: 40, up: 0.6, past: 25, spin: 5, most: 3, heavier: 1.3 },
+  flip: { snap: 4, window: 40, up: 0.6, past: 25, spin: 5, most: 3, heavier: 1.3, grip: 90, keep: 0.97 },
   right: { recent: 20, up: 0.3, spin: 3.5, most: 2.5 },
 };
 
@@ -113,7 +121,7 @@ export function createHelp({ w, bots, builts, limbs, sheets, owner, note }) {
    * −1 none), how upright it has been at least since, and whether it was helped over after it; the step an arm of it
    * last pressed on the canvas while down, and whether it was helped up this time down.
    */
-  const fresh = () => ({ snapAt: -1, snapBy: -1, plate: 0, weak: false, least: 1, flipped: false, pushAt: -Infinity, righted: false });
+  const fresh = () => ({ gripUntil: -1, snapAt: -1, snapBy: -1, plate: 0, weak: false, least: 1, flipped: false, pushAt: -Infinity, righted: false });
   const state = [fresh(), fresh()];
   /** Where plate p of robot i is now, along its way from up (radians: 0 = up, as src/sim/limbs.js counts). */
   const placeOf = (i, p) => (bots[i].angle(p.j.key) - p.j.from) * p.j.dir;
@@ -160,6 +168,7 @@ export function createHelp({ w, bots, builts, limbs, sheets, owner, note }) {
       const foe = state[1 - i];
       if (foe.snapBy !== i || tick - foe.snapAt > HELP.flip.window) Object.assign(foe, { flipped: false, least: 1 });
       if (foe.snapBy !== i || tick - foe.snapAt > 1) note(i, { kind: 'snap', side: sideHit(1 - i, i) });   // a new snap
+      foe.gripUntil = tick + HELP.flip.grip;
       foe.snapAt = tick; foe.snapBy = i; foe.plate = p.n; foe.weak = bots[i].gain(p.n) < 1;
     }
   }
@@ -179,6 +188,14 @@ export function createHelp({ w, bots, builts, limbs, sheets, owner, note }) {
     const r = bots[i].main.rotation();
     way.set(now.x, 0, now.z).applyQuaternion(turn.set(r.x, r.y, r.z, r.w).invert());   // the way it leans, in its own space
     return (Math.acos(Math.min(1, Math.max(-1, now.up))) * 180) / Math.PI - tipAngle(sheets[i], way.x, way.z);
+  }
+
+  /** Robot i, snapped: the canvas grips it – its pieces lose a little of their sideways speed (HELP.flip.keep). */
+  function grip(i) {
+    for (const b of builts[i].bodies) {
+      const body = bots[i].body(b.key), v = body.linvel();
+      body.setLinvel({ x: v.x * HELP.flip.keep, y: v.y, z: v.z * HELP.flip.keep }, false);
+    }
   }
 
   /**
@@ -258,7 +275,7 @@ export function createHelp({ w, bots, builts, limbs, sheets, owner, note }) {
      */
     step(tick, flipped) {
       for (let i = 0; i < 2; i++) snaps(i, tick);
-      for (let i = 0; i < 2; i++) { flip(i, tick); right(i, tick, flipped[i]); }
+      for (let i = 0; i < 2; i++) { flip(i, tick); right(i, tick, flipped[i]); if (tick < state[i].gripUntil) grip(i); }
     },
 
     /** Robot i is put back whole: nothing of the helps is left on it. */

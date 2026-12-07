@@ -26,12 +26,21 @@
      break    touching it, and it gets no nearer an edge: after a
               while (its patience) back off and come again from the
               side – no stalemate lasts long
+     resist   held in a claw by a lighter robot: dig in, the wheels
+              pulling against it, the arm pumping – a heavy robot is
+              hard to drag (a lighter one wriggles, below)
      wriggle  lifted, grabbed or tipping back nose to nose: back off
               hard, turning, swinging its arm, before it goes over
    And one has the last word over whatever it was going to do:
      edge     going out near the edge, forwards or backwards: steer
-              for the middle (not while it shoves the other robot
-              right in front of it)
+              for the middle, and brake when it is going out too fast
+              to stop in the floor that is left (not while it shoves
+              the other robot right in front of it)
+   The opening (a style's `open`): at the start a careful or grabby
+   robot goes for the middle first (a claw ready, open) until the other
+   robot is near, so the first clash is in the middle of the ring and
+   not in a corner – a flip or a drag there leaves room to fight on
+   (bouts last 10–30 s, not 3).
    The show (FIGHTS.md §10 "Tone": a bout is a comical show, like
    masked show-wrestling): when the other robot goes down on its side
    or back, a showy brain taunts it for a moment – a honk, an arm
@@ -48,27 +57,28 @@
    Pure: no clock, no Math.random – only tick counts and the seeded
    random numbers it is given (src/core/rng.js).
    --------------------------------------------------------------- */
-import { TACTICS, toward, wrap } from './tactics.js';
+import { TACTICS, toward, wrap, skid, brake } from './tactics.js';
 
 /**
  * A style (a personality): how much it likes each tactic (like: tactic id → weight; 0 = never), how many steps old its
  * picture of the other robot is (react), how often it thinks (every, in steps), how far from the edge it starts to
  * worry (edge, units), how far its aim wanders (aim, units), its chance of a sensible mistake (slip), how many steps
  * it pushes against the other robot without getting it nearer an edge before it tries something else (patience) and
- * its chance of showing off when the other robot goes down (showy).
- * @typedef {{ like: Record<string, number>, react: number, every: number, edge: number, aim: number, slip: number, patience: number, showy: number }} Style
+ * its chance of showing off when the other robot goes down (showy) and for how many steps at the start it goes for the middle
+ * first, so that the first clash is there and not in a corner (open).
+ * @typedef {{ like: Record<string, number>, react: number, every: number, edge: number, aim: number, slip: number, patience: number, showy: number, open: number }} Style
  */
 
 /** @type {Record<string, Style>} */
 export const STYLES = {
   // his robot: as clever as Hannes can make it, the same in every fight (FIGHTS.md §3.5) – it uses what he built
-  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6 },
+  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6, open: 0 },
   // pushy (Frekja): loves to shove, charges straight, rides close to the edge, reacts a little slower
-  pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110, showy: 0.9 },
+  pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110, showy: 0.9, open: 0 },
   // grabby (Krabbi): grabs whenever it can and drags; slow to react, a little careless at the edge
-  grabby: { like: { centre: 0.5, push: 0.8, flank: 0.3, bait: 0.3, guard: 0.4, grab: 1.7, flip: 1, spin: 1, dash: 1 }, react: 12, every: 8, edge: 2.6, aim: 0.6, slip: 0.12, patience: 140, showy: 0.5 },
+  grabby: { like: { centre: 0.5, push: 0.8, flank: 0.3, bait: 0.3, guard: 0.4, grab: 1.7, flip: 1, spin: 1, dash: 1 }, react: 12, every: 8, edge: 2.6, aim: 0.6, slip: 0.12, patience: 140, showy: 0.5, open: 120 },
   // careful (Varkárni): keeps to the middle and guards the edge; waits for the moment to flip
-  careful: { like: { centre: 0.8, push: 0.8, flank: 0.4, bait: 0.9, guard: 1.3, grab: 1, flip: 1.6, spin: 1, dash: 1 }, react: 12, every: 6, edge: 3.6, aim: 0.5, slip: 0.1, patience: 90, showy: 0.3 },
+  careful: { like: { centre: 0.8, push: 1.2, flank: 0.4, bait: 0.9, guard: 1.3, grab: 1, flip: 2.2, spin: 1, dash: 1 }, react: 12, every: 6, edge: 3.6, aim: 0.5, slip: 0.1, patience: 90, showy: 0.3, open: 120 },
 };
 
 /**
@@ -93,6 +103,11 @@ const STUCK = { ticks: 50, speed: 0.8, back: 36 };   // wheels driven, slower th
 // pushed it this much nearer an edge in a while, or else back off this many steps – and then rather come from the side
 // for this many more
 const BREAK = { gain: 1.2, back: 30, side: 75 };
+// the opening (a style's `open` steps): the robot goes for the middle until it is within `near` units of it or the other
+// robot is within `apart` units
+const OPEN = { near: 2.5, apart: 7 };
+const RESIST = { heavier: 1.3, pull: 0.2 };                   // held in a claw by a robot lighter than this share of its own weight, a robot digs in
+const EDGE = { room: 1 };                           // the edge reflex brakes when the floor left is less than this plus the way it would slide
 const WRIGGLE = { up: 0.88, ticks: 28, pump: 8 };   // tipped this far (its up) against it, or lifted or grabbed: back off, turning, this many steps, the arm pumping
 // getting up: every arm swings all the way down, waits `hold` steps there, all the way up, waits, and so on – but goes
 // on pushing at an end as long as it still lifts the robot (its up grows by `rising` within `hold` steps), for at most
@@ -162,14 +177,15 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   /** @type {import('./tactics.js').Mind} */
   const m = {
     me: null, foe: pictures[0], c: { dist: 0, closing: 0, faces: 0, myFace: 0, myEdge: 0, foeEdge: 0 }, tick: 0,
-    mine, theirs, running: 'centre', plan: {}, side: 1, aimX: 0, aimZ: 0, sideUntil: -1, order, note, done: '',
+    mine, theirs, opening: false, running: 'centre', plan: {}, side: 1, aimX: 0, aimZ: 0, sideUntil: -1, order, note, done: '',
     tool: kind => m.me.tools.find(t => t.kind === kind),
   };
-  let tactic = m.running, since = -Infinity, reflex = '';
+  let tactic = m.running, since = -Infinity, reflex = '', before = '';   // (before: the reflex at the end of the step before)
   let slowFor = 0, backUntil = -1, stall = 0, stallEdge = 0;
   let sawDown = false, showUntil = -1, bowed = false;
   // how it shows off: honking with a horn, else waving a lifting arm, else spinning on the spot
   const lifter = mine.arms.find(a => a.lifts), move = mine.horns ? 'honk' : lifter ? 'wave' : 'spin';
+  const digs = mine.mass > theirs.mass * RESIST.heavier;   // heavy enough to hold its ground when it is held
   const tired = new Map();                           // tactic id → the step until which it is liked less
 
   /** The tactic becomes `id` (at step tick): a fresh plan and side, and the log hears of it. */
@@ -204,14 +220,16 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     let pick = good[Math.floor(rng.next() * good.length)][0];
     // a slip happens when it changes its mind: now and then it takes the second best instead (or keeps on as it was)
     if (pick !== tactic && ranked.length > 1 && rng.chance(style.slip)) pick = ranked[1][0];
+    // the opening: first everyone takes the middle – so the first clash is in the middle of the ring, not in a corner
+    if (m.opening) pick = 'centre';
     if (pick !== tactic) start(pick, tick);
     // where it aims on the other robot wanders a little each think (a sloppier style wanders further)
     m.aimX = rng.range(-style.aim, style.aim); m.aimZ = rng.range(-style.aim, style.aim);
   }
 
-  /** A reflex `id` takes over this step (the log hears when one starts). Returns the order. */
+  /** A reflex `id` takes over this step (the log hears when one starts: it wasn't the reflex of the step before). Returns the order. */
   function reflexed(id) {
-    if (reflex !== id) note({ kind: 'reflex', id });
+    if (before !== id) note({ kind: 'reflex', id });
     reflex = id;
     return order;
   }
@@ -267,11 +285,12 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       remember(foe, pictures[seen % pictures.length]);
       seen++;
       m.foe = pictures[seen >= pictures.length ? seen % pictures.length : 0];
-      m.me = me; m.tick = tick;
+      m.me = me; m.tick = tick; before = reflex;
       if (me.fx.dizzy) return reflexed('dizzy');                       // it can't think: it keeps doing what it did
       const drove = order.forward;                                     // (what it told its wheels last step)
       order.forward = 0; order.turn = 0; order.arm = 0; order.claw = 0; order.boost = 0; order.horn = 0;
       measure();
+      m.opening = tick < style.open && byId.has('centre') && Math.hypot(me.x, me.z) > OPEN.near && m.c.dist > OPEN.apart;
       if (tick % style.every === 0) choose(tick);
       const old = m.foe;
 
@@ -303,12 +322,16 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         reflexed('break');
       }
       // being lifted, held or tipped back against it: wriggle free (it notices at its own reaction speed)
-      const caught = me.fx.grabbed || me.fx.lifted || (me.up < WRIGGLE.up && me.touch && !m.plan.busy);
+      const caught = me.fx.grabbed && !digs || me.fx.lifted || (me.up < WRIGGLE.up && me.touch && !m.plan.busy);
       if (caught && tick >= backUntil && tick % style.every === 0) {
         backUntil = tick + WRIGGLE.ticks; m.side = rng.chance(0.5) ? 1 : -1;
         reflexed('wriggle');
       }
-      if (tick < backUntil) {                                          // backwards in a tight arc, out of its way
+      if (me.fx.grabbed && digs) {                                     // held in a claw by a lighter robot: dig in – the wheels pull against it
+        reflexed('resist');
+        toward(m, old.x, old.z, RESIST.pull);
+        pump(tick, WRIGGLE.pump);
+      } else if (tick < backUntil) {                                   // backwards in a tight arc, out of its way
         order.forward = -1; order.turn = m.side;
         if (reflex === 'wriggle') pump(tick, WRIGGLE.pump);
       } else {
@@ -328,6 +351,11 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       // shoving the other robot right in front of it
       const out = Math.cos(wrap(Math.atan2(me.x, me.z) - me.heading - (order.forward < 0 ? Math.PI : 0)));   // > 0: it goes away from the middle
       const shoving = order.forward > 0 && me.touch && Math.cos(wrap(Math.atan2(old.x - me.x, old.z - me.z) - me.heading)) > 0.7;
+      if (!shoving && me.edge < EDGE.room + skid(me)) {                // (too fast to stop before the edge: brake)
+        slowFor = 0;
+        brake(m);
+        return reflexed('edge');
+      }
       if (me.edge < style.edge && order.forward && out > 0.2 && !shoving) {
         slowFor = 0;
         toward(m, 0, 0, 0.8);
