@@ -797,6 +797,7 @@ try {
   ok(JSON.stringify({ bouts: fights.bouts, won: fights.won, foe: fights.foe, belts: fights.belts }) === JSON.stringify({ bouts: 1, won: winner === 0 ? 1 : 0, foe: 'kubbur', belts }),
     `the save counts the fight once (and the win, and its belt – not once a round): ${JSON.stringify(fights)}`);
   await page.click('#again');
+  await page.waitForFunction(() => document.getElementById('fight').dataset.phase !== 'over', null, { timeout: 15000 }).catch(() => {});   // (an opponent that comes back with something is built and made ready first)
   await page.waitForTimeout(300);
   // (after his win Kubbur comes back with a Lóð against his claw, D-173: that is a new entrance first)
   ok(await phase() === (winner === 0 ? 'entrance' : 'count') && await page.locator('.f-result').isHidden() && await page.locator('#again').isHidden(), `"Aftur!" starts another fight (${winner === 0 ? 'Kubbur comes back with something: its entrance first' : 'its countdown at once'})`);
@@ -1191,6 +1192,7 @@ try {
   await page.locator('#again').waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   ok(await page.locator('#fight .f-photo').isHidden() && await page.locator('.f-result').isHidden() && await page.locator('#again').isVisible(), 'another tap: "Aftur!" (the photo said it all: no banner), his robot still on the podium');
   await page.click('#again');
+  await page.waitForFunction(() => document.getElementById('fight').dataset.phase !== 'over', null, { timeout: 15000 }).catch(() => {});   // (an opponent that comes back with something is built and made ready first)
   await page.waitForTimeout(300);
   ok(['entrance', 'count'].includes(await fightData('phase')) && await fightData('photo') === '', '"Aftur!": the next fight (no photo left; Kubbur may come back with something: its entrance first)');
   await page.click('#ringBack');
