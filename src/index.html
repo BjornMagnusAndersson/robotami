@@ -44,105 +44,122 @@
 </button>
 
 <section id="menu" class="panel" hidden>
-  <button id="menuX" class="panel-x"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true" data-icon="close"></svg></button>
-  <h2 data-t="menuTitle"></h2>
-  <p id="menuInfo" class="small"></p>
-  <h3 data-t="soundTitle"></h3>
-  <div class="setting">
-    <span data-t="sound"></span>
-    <div class="seg" data-setting="sound">
-      <button data-v="1" data-t="on"></button>
-      <button data-v="0" data-t="off"></button>
+  <header class="mn-head">
+    <h2 data-t="menuTitle"></h2>
+    <button id="menuX" class="mn-x"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true" data-icon="close"></svg></button>
+  </header>
+  <nav class="mn-tabs" role="tablist">
+    <button role="tab" data-tab="report"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true" data-icon="bulb"></svg><span data-t="tabReport"></span></button>
+    <button role="tab" data-tab="settings"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true" data-icon="gear"></svg><span data-t="tabSettings"></span></button>
+    <button role="tab" data-tab="backup"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true" data-icon="share"></svg><span data-t="tabBackup"></span></button>
+    <button role="tab" data-tab="device"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true" data-icon="info"></svg><span data-t="tabDevice"></span></button>
+    <button role="tab" data-tab="about"><svg class="icon" viewBox="0 0 48 48" aria-hidden="true" data-icon="smile"></svg><span data-t="tabAbout"></span></button>
+  </nav>
+  <div class="mn-body">
+    <div class="mn-pane" data-pane="report" role="tabpanel"><div id="report"></div></div>
+
+    <div class="mn-pane" data-pane="settings" role="tabpanel" hidden>
+      <h3 data-t="soundTitle"></h3>
+      <div class="mn-row">
+        <span id="lblSound" class="mn-label" data-t="sound"></span>
+        <button class="mn-switch" role="switch" aria-checked="false" aria-labelledby="lblSound" data-setting="sound"><i></i></button>
+      </div>
+      <div class="mn-row">
+        <span id="lblVolume" class="mn-label" data-t="volume"></span>
+        <div class="mn-ctl"><input type="range" min="0.1" max="1" step="0.1" aria-labelledby="lblVolume" data-setting="volume"><output></output></div>
+      </div>
+      <div class="mn-row">
+        <span id="lblMusic" class="mn-label" data-t="music"></span>
+        <button class="mn-switch" role="switch" aria-checked="false" aria-labelledby="lblMusic" data-setting="music"><i></i></button>
+      </div>
+      <div class="mn-row">
+        <span id="lblMusicVolume" class="mn-label" data-t="musicVolume"></span>
+        <div class="mn-ctl"><input type="range" min="0.1" max="1" step="0.1" aria-labelledby="lblMusicVolume" data-setting="musicVolume"><output></output></div>
+      </div>
+      <div class="mn-row">
+        <span id="lblVibration" class="mn-label" data-t="vibration"></span>
+        <div class="mn-seg" role="group" aria-labelledby="lblVibration" data-setting="vibration">
+          <button data-v="0" data-t="off"></button>
+          <button data-v="1">1</button>
+          <button data-v="2">2</button>
+          <button data-v="3">3</button>
+        </div>
+      </div>
+      <p id="vibrationNote" class="mn-note" data-t="vibrationNone" hidden></p>
+      <h3 data-t="fontTitle"></h3>
+      <div class="mn-row">
+        <span id="lblFont" class="mn-label" data-t="font"></span>
+        <div class="mn-seg fonts" role="group" aria-labelledby="lblFont" data-setting="font">
+          <button data-v="nunito">Nunito</button>
+          <button data-v="andika">Andika</button>
+          <button data-v="atkinson">Atkinson</button>
+          <button data-v="lexend">Lexend</button>
+        </div>
+      </div>
+      <p id="fontSample" class="font-sample" data-t="fontSample"></p>
+      <h3 data-t="helpTitle"></h3>
+      <div class="mn-row">
+        <span id="lblHelp" class="mn-label" data-t="help"></span>
+        <div class="mn-seg" role="group" aria-labelledby="lblHelp" data-setting="help">
+          <button data-v="much" data-t="helpMuch"></button>
+          <button data-v="normal" data-t="helpNormal"></button>
+          <button data-v="little" data-t="helpLittle"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mn-pane" data-pane="backup" role="tabpanel" hidden>
+      <h3 data-t="backup"></h3>
+      <p class="mn-note" data-t="backupAbout"></p>
+      <div class="mn-buttons">
+        <button id="backupExport" data-t="backupExport"></button>
+        <button id="backupImport" data-t="backupImport"></button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <h3 data-t="homeTitle"></h3>
+      <div class="mn-row">
+        <span id="lblHome" class="mn-label" data-t="homeSend"></span>
+        <button class="mn-switch" role="switch" aria-checked="false" aria-labelledby="lblHome" data-setting="reportHome" disabled><i></i></button>
+      </div>
+      <p class="mn-note" data-t="homeWhat"></p>
+      <p class="mn-note" data-t="homeWhy"></p>
+      <p id="homeSent" class="mn-note" hidden></p>
+      <div id="homeNew" class="mn-field">
+        <label for="homeAddress" data-t="homeAddress"></label>
+        <div class="mn-input">
+          <input id="homeAddress" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button id="homeSave" data-t="homeSave"></button>
+        </div>
+      </div>
+      <div id="homeSet" class="mn-field" hidden>
+        <span class="mn-label" data-t="homeAddress"></span>
+        <div class="mn-input">
+          <code id="homeShown"></code>
+          <button id="homeTest" data-t="homeTest"></button>
+          <button id="homeRemove" data-t="homeRemove"></button>
+        </div>
+      </div>
+      <p id="homeStatus" class="mn-note" role="status" hidden></p>
+    </div>
+
+    <div class="mn-pane" data-pane="device" role="tabpanel" hidden>
+      <h3 data-t="deviceTitle"></h3>
+      <dl id="menuInfo" class="mn-info"></dl>
+      <h3 data-t="errors"></h3>
+      <pre id="errorList"></pre>
+      <div class="mn-buttons">
+        <button id="errorsCopy" data-t="errorsCopy"></button>
+        <button id="errorsClear" data-t="errorsClear"></button>
+      </div>
+    </div>
+
+    <div class="mn-pane" data-pane="about" role="tabpanel" hidden>
+      <h3 data-t="aboutTitle"></h3>
+      <p class="mn-note" data-t="installHelp"></p>
+      <div class="mn-buttons"><a id="aboutLink" class="mn-link" href="about/" target="_blank" rel="noopener" data-t="aboutOpen"></a></div>
+      <div id="licences"></div>
     </div>
   </div>
-  <div class="setting">
-    <span data-t="volume"></span>
-    <div class="seg meter" data-setting="volume">
-      <button data-v="0.2" aria-label="20%"><i></i></button>
-      <button data-v="0.4" aria-label="40%"><i></i></button>
-      <button data-v="0.6" aria-label="60%"><i></i></button>
-      <button data-v="0.8" aria-label="80%"><i></i></button>
-      <button data-v="1" aria-label="100%"><i></i></button>
-    </div>
-  </div>
-  <div class="setting">
-    <span data-t="music"></span>
-    <div class="seg" data-setting="music">
-      <button data-v="1" data-t="on"></button>
-      <button data-v="0" data-t="off"></button>
-    </div>
-  </div>
-  <div class="setting">
-    <span data-t="musicVolume"></span>
-    <div class="seg meter" data-setting="musicVolume">
-      <button data-v="0.2" aria-label="20%"><i></i></button>
-      <button data-v="0.4" aria-label="40%"><i></i></button>
-      <button data-v="0.6" aria-label="60%"><i></i></button>
-      <button data-v="0.8" aria-label="80%"><i></i></button>
-      <button data-v="1" aria-label="100%"><i></i></button>
-    </div>
-  </div>
-  <div class="setting">
-    <span data-t="vibration"></span>
-    <div class="seg" data-setting="vibration">
-      <button data-v="0" data-t="off"></button>
-      <button data-v="1">1</button>
-      <button data-v="2">2</button>
-      <button data-v="3">3</button>
-    </div>
-  </div>
-  <p id="vibrationNote" class="small" data-t="vibrationNone" hidden></p>
-  <h3 data-t="fontTitle"></h3>
-  <div class="setting">
-    <span data-t="font"></span>
-    <div class="seg fonts" data-setting="font">
-      <button data-v="nunito">Nunito</button>
-      <button data-v="andika">Andika</button>
-      <button data-v="atkinson">Atkinson</button>
-      <button data-v="lexend">Lexend</button>
-    </div>
-  </div>
-  <p id="fontSample" class="font-sample" data-t="fontSample"></p>
-  <h3 data-t="helpTitle"></h3>
-  <div class="setting">
-    <span data-t="help"></span>
-    <div class="seg" data-setting="help">
-      <button data-v="much" data-t="helpMuch"></button>
-      <button data-v="normal" data-t="helpNormal"></button>
-      <button data-v="little" data-t="helpLittle"></button>
-    </div>
-  </div>
-  <h3 data-t="homeTitle"></h3>
-  <div class="setting">
-    <span data-t="homeSend"></span>
-    <div class="seg" data-setting="reportHome">
-      <button data-v="1" data-t="on"></button>
-      <button data-v="0" data-t="off"></button>
-    </div>
-  </div>
-  <p class="small" data-t="homeWhat"></p>
-  <p class="small" data-t="homeWhy"></p>
-  <p id="homeSent" class="small" hidden></p>
-  <h3 data-t="backup"></h3>
-  <div class="row">
-    <button id="backupExport" data-t="backupExport"></button>
-    <button id="backupImport" data-t="backupImport"></button>
-    <input id="importFile" type="file" accept=".json,application/json" hidden>
-  </div>
-  <h3 data-t="errors"></h3>
-  <pre id="errorList"></pre>
-  <div class="row">
-    <button id="errorsCopy" data-t="errorsCopy"></button>
-    <button id="errorsClear" data-t="errorsClear"></button>
-  </div>
-  <h3 data-t="diaryTitle"></h3>
-  <p class="small" data-t="diaryAbout"></p>
-  <div class="row"><button id="reportOpen" data-t="diaryOpen"></button></div>
-  <h3 data-t="licencesTitle"></h3>
-  <p class="small" data-t="licencesAbout"></p>
-  <div class="row"><button id="licencesOpen" data-t="licencesOpen"></button></div>
-  <p class="small" data-t="installHelp"></p>
-  <button id="menuClose" class="big" data-t="menuClose"></button>
 </section>
 
 <div id="toast" role="status"></div>

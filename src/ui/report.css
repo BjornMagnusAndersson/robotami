@@ -1,31 +1,27 @@
-/* Námsferill – the parents' learning report (src/ui/report.js), over the grown-up menu. Read, not glanced at: a
-   solid dark page, one calm column, plain text in the device's own font at a reading weight; titles in the game's.
+/* Námsferill – the parents' learning report (src/ui/report.js), the first tab of the grown-up menu (menu.css gives it its
+   page: dark, the device's own font at a reading weight; titles in the game's). One calm column.
    Cards: cyan = the story and the question for home, gold = the best of the day, amber = what he was working on
-   (never red). Every button is 72 px or more; nothing needs hover. Phone sizes: src/ui/phone.css. */
+   (never red). Buttons are at least 44 px; nothing needs hover. Phone sizes: src/ui/phone.css. */
 #report {
   --r-build: #3987e5; --r-hall: #d95926; --r-wires: #199e70; --r-paint: #c98500; --r-garage: #d55181; --r-shop: #5d7385; --r-lab: #7a5fd6; --r-garden: #5a9a2a;
   --soft: #a9c4d4; --line: #1e3a52; --card: #0c1d2e; --card-hi: #12283d;
-  background-color: rgba(4, 16, 26, .985); padding: 0; font: 400 18px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  -webkit-user-select: text; user-select: text; touch-action: pan-y;
+  font-size: 18px;
 }
-.rp-wrap { max-width: 720px; margin: 0 auto; padding: 22px 26px 40px; }
-#report h2 { margin: 0; }
+.rp-wrap { max-width: 720px; margin: 0 auto; padding: 8px 0 24px; }
 #report h3 { margin: 0 0 8px; font: 700 18px var(--title); letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
 #report p { margin: 6px 0; }
 #report strong { color: var(--cyan-hi); }
 .rp-soft { color: var(--soft); font-size: 16px; }
-.rp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.rp-head p { margin: 2px 0 0; }
-.rp-close { flex: none; font: 700 22px var(--title); }
+.rp-sub { margin: 6px 0 0; }
 
 /* the tabs (stay at the top while the page scrolls) and ‹ date › */
-.rp-tabs { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 14px 0 4px; padding: 6px;
-  background: #0a1826; border: 1px solid var(--line); border-radius: 16px; }
-.rp-tabs button { min-width: 0; padding: 0 8px; border: 0; background: transparent; font: 700 22px var(--title); color: var(--soft); }
+.rp-tabs { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 4px; padding: 5px;
+  background: #0a1826; border: 1px solid var(--line); border-radius: 14px; }
+.rp-tabs button { min-width: 0; min-height: 44px; padding: 0 8px; border: 0; background: transparent; font: 700 19px var(--title); color: var(--soft); }
 .rp-tabs button[aria-selected="true"] { background: var(--cyan); color: #04202c; }
 .rp-nav { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
 .rp-nav b { flex: 1; text-align: center; font: 700 22px var(--title); color: var(--text); }
-.rp-nav button { width: 72px; min-width: 72px; padding: 0; font: 700 34px var(--title); color: var(--cyan); background: var(--card); border-color: var(--line); }
+.rp-nav button { width: 56px; min-width: 56px; min-height: 44px; padding: 0; font: 700 28px var(--title); color: var(--cyan); background: var(--card); border-color: var(--line); }
 .rp-nav button:disabled { opacity: .3; }
 
 /* cards */
@@ -74,7 +70,7 @@ text.rp-soft { font-size: 13px; }
 
 /* Sýna allt: the raw notes, plain on purpose */
 .rp-all { margin: 12px 0; background: #081521; border: 1px dashed var(--line); border-radius: 14px; }
-.rp-all summary { min-height: 72px; display: flex; align-items: center; padding: 0 18px; font: 700 20px var(--title); color: var(--cyan); cursor: pointer; list-style: none; }
+.rp-all summary { min-height: 52px; display: flex; align-items: center; padding: 0 18px; font: 700 20px var(--title); color: var(--cyan); cursor: pointer; list-style: none; }
 .rp-all summary::-webkit-details-marker { display: none; }
 .rp-all summary::before { content: '▸'; margin-right: 12px; }
 .rp-all[open] summary::before { content: '▾'; }

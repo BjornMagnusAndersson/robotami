@@ -10,7 +10,7 @@
   color: var(--gold); background: var(--panel); border: 2px solid rgba(255, 194, 71, .7); box-shadow: 0 0 18px rgba(255, 194, 71, .25);
 }
 body[data-place] #wish:not([hidden]) { display: grid; }
-body[data-show] #wish, body:has(:is(#gate, #menu, #report, #licences, #giftCard):not([hidden])) #wish { display: none !important; }
+body[data-show] #wish, body:has(:is(#gate, #menu, #giftCard):not([hidden])) #wish { display: none !important; }
 #wish .icon { width: 54px; height: 54px; margin-top: -4px; pointer-events: none; }
 #wish span { font: 700 18px/1 var(--title); letter-spacing: .04em; pointer-events: none; }
 #wish .w-star { transition: fill .4s ease; }

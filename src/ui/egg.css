@@ -38,7 +38,7 @@
 body[data-place=shop] #eggHolder:not([hidden]), body[data-place] #eggHolder.flash:not([hidden]) { display: grid; }
 body:not([data-place=shop]) #eggHolder { left: calc(var(--edge) + 196px); top: calc(max(20px, env(safe-area-inset-top)) + 138px); }
 body[data-show] #eggHolder, body:is([data-mode=build], [data-mode=wires]) #eggHolder:not(.flash),
-body:has(:is(#gate, #menu, #report, #licences, #giftCard, #eggCard):not([hidden])) #eggHolder { display: none !important; }
+body:has(:is(#gate, #menu, #giftCard, #eggCard):not([hidden])) #eggHolder { display: none !important; }
 #eggHolder:active { background: none; }
 .e-row {
   display: flex; gap: 4px; padding: 6px 9px; background: var(--panel); border: 1.5px solid rgba(255, 194, 71, .5); border-radius: 8px;
@@ -63,7 +63,7 @@ body:has(:is(#gate, #menu, #report, #licences, #giftCard, #eggCard):not([hidden]
 /* the card: in the middle of the screen, the name in big glowing letters; unfolded (.open) one word a line with its
    letter in its colour, then who made the game, the paint and the two buttons. While it is open the place's own
    buttons step aside (their places kept): only the fireworks, Hannes and the card */
-body:has(#eggCard:not([hidden])) > :not(#stage, #hannes, #hannesLine, #eggCard, .egg-fly, #veil, #gate, #menu, #report, #licences, #toast, #fps) {
+body:has(#eggCard:not([hidden])) > :not(#stage, #hannes, #hannesLine, #eggCard, .egg-fly, #veil, #gate, #menu, #toast, #fps) {
   visibility: hidden !important;
 }
 #eggCard {

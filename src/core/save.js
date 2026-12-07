@@ -22,6 +22,7 @@ import { freshWishes, cleanWishes } from '../rewards/wishes.js';
 import { freshLab, cleanLab } from '../logic/program.js';
 import { freshEgg, cleanEgg } from '../rewards/egg.js';
 import { cleanProps, cleanCourses } from '../sim/arrange.js';
+import { parseAddress } from './report-address.js';
 
 export const KEY = 'robotami.v1';             // the live game's save (the preview's is 'robotami-preview.v1')
 export const SAVE_VERSION = 1;
@@ -43,7 +44,7 @@ export function freshState() {
     wishes: freshWishes(),     // Hannes's wish of the day: today's, done or not, told or not; the ones done lately (src/rewards/wishes.js)
     lab: freshLab(),           // the lab: the row he builds for each robot (by its id), his shelf of programs and its bin (src/logic/program.js)
     egg: freshEgg(),           // the letter hunt: the letters he has found, sessions since the last find or hint, the last hint (src/rewards/egg.js)
-    reportHome: { on: false, sent: '', at: '' },   // the daily report to the owner: the grown-up's switch (off), the day and time it last went (src/core/report-home.js)
+    reportHome: { on: false, sent: '', at: '', address: '' },   // the daily report to the owner: the grown-up's switch (off), the day and time it last went, the pasted address#secret (this iPad only; src/core/report-home.js)
     hall: { props: null, course: 0, courses: [null, null, null] },   // his own test hall (Brautasmiðja, src/sim/arrange.js): the props as he placed them, null = the hall as built; he keeps three courses (the one he is on, 0–2, is `props` too and saves itself)
   };
 }
@@ -92,6 +93,7 @@ export function upgrade(d) {
   s.reportHome.on = d.reportHome?.on === true;
   if (typeof d.reportHome?.sent === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.reportHome.sent)) s.reportHome.sent = d.reportHome.sent;
   if (typeof d.reportHome?.at === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(d.reportHome.at)) s.reportHome.at = d.reportHome.at;
+  if (parseAddress(d.reportHome?.address)) s.reportHome.address = d.reportHome.address.trim();   // only a line that reads as address#secret
   s.hall.props = cleanProps(d.hall?.props);   // a save from before Brautasmiðja has none: the hall as built
   s.hall.course = [0, 1, 2].includes(d.hall?.course) ? d.hall.course : 0;
   s.hall.courses = cleanCourses(d.hall?.courses);   // (a save from before the courses has none: three halls as built)
@@ -139,11 +141,14 @@ export function createStore(storage, report, saveKey = KEY) {
 /**
  * What a backup file holds: the save (`state`) and Námsferill's part beside it (`diary`: what a diary file holds,
  * diaryPart in src/core/diary.js, with its own version; left out when null). The daily report home sends one too.
+ * The report's address and secret never go in it (D-171): they stay on the iPad they were pasted on.
  * @param {GameState} state
  * @param {object | null} [diary]
  * @param {Date} [now]
  */
-export const backupOf = (state, diary = null, now = new Date()) => ({ game: BACKUP_MARK, savedAt: now.toISOString(), state, ...(diary && { diary }) });
+export const backupOf = (state, diary = null, now = new Date()) => ({
+  game: BACKUP_MARK, savedAt: now.toISOString(), state: { ...state, reportHome: { ...state.reportHome, address: '' } }, ...(diary && { diary }),
+});
 
 /** The text of a backup file (see backupOf). @param {Parameters<typeof backupOf>} args */
 export const backupText = (...args) => JSON.stringify(backupOf(...args), null, 1);

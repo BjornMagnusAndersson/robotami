@@ -1770,6 +1770,12 @@ export const T = {
   // grown-up menu
   menuTitle: 'Fyrir fullorðna',                     // CHECK
   menuClose: 'Loka',
+  // the grown-up menu's tabs (src/ui/menu.js): what he has learnt · settings · backup and the report home · this device · about the game
+  tabReport: 'Námsferill',                          // CHECK  "learning path"
+  tabSettings: 'Stillingar',                        // CHECK  "settings"
+  tabBackup: 'Afrit',                               // CHECK  "backup"
+  tabDevice: 'Tæki',                                // CHECK  "device"
+  tabAbout: 'Um',                                   // CHECK  "about"
   gateAsk: 'Reiknaðu dæmið til að opna stillingarnar.', // CHECK  the grown-up gate: a sum only a grown-up does at a glance
   gateErase: 'Stroka út',                           // CHECK  the gate's number pad: take the last digit away
   gateOk: 'Staðfesta',                              // CHECK  the gate's number pad: check the answer
@@ -1778,6 +1784,7 @@ export const T = {
   backupImport: 'Sækja afrit',                      // CHECK
   backupDone: 'Afrit vistað',                       // CHECK
   backupLoaded: 'Afrit sótt',                       // CHECK
+  backupAbout: 'Afrit er skrá sem þú geymir: vélmennin hans, stillingarnar og Námsferill. Heimilisfang skýrslunnar fer aldrei í hana.', // CHECK  "a backup is a file you keep yourself: his robots, the settings and the learning path. The report's address never goes in it."
   soundTitle: 'Hljóð, tónlist og titringur',       // CHECK
   sound: 'Hljóð',                                   // CHECK
   volume: 'Hljóðstyrkur',                           // CHECK
@@ -1801,14 +1808,26 @@ export const T = {
   homeWhat: 'Leikurinn sendir einu sinni á dag hvað hann gerir og hve lengi, ásamt vélmennunum hans og villukóðum. Aldrei neitt sem hann skrifar.', // CHECK  "once a day the game sends what he does and for how long, with his robots and error codes. Never anything he types."
   homeWhy: 'Svo Magnús sjái hvað honum finnst skemmtilegt, búi til meira af því og lagi það sem er erfitt.', // CHECK  "so Magnús sees what he enjoys, makes more of it and fixes what is hard"
   homeSent: 'Síðasta sending var {day}.',           // CHECK  "the last sending was <5. desember>"
+  // the report's address (D-171): one pasted line, kept on this iPad only
+  homeAddress: 'Heimilisfang skýrslu',              // CHECK  "the report's address" (the field's label)
+  homeSave: 'Vista',                                // CHECK  "save"
+  homeTest: 'Prófa',                                // CHECK  "try it" (sends a test post)
+  homeRemove: 'Fjarlægja',                          // CHECK  "remove"
+  homeBad: 'Þetta er ekki rétt lína. Hún á að enda á /exec#… (límdu alla línuna).', // CHECK  "this isn't the right line. It should end in /exec#… (paste the whole line)"
+  homeSaved: 'Heimilisfangið er vistað á þessu tæki. Nú má kveikja á rofanum.', // CHECK  "the address is saved on this device. Now the switch can be turned on."
+  homeTesting: 'Prófa …',                           // CHECK  "trying …"
+  homeResult: {
+    ok: 'Tókst! Skýrslan kemst heim.',              // CHECK  "it worked! the report gets home"
+    no: 'Svarað var „nei“: leyndarmálið passar ekki. Límdu línuna aftur.', // CHECK  "answered 'no': the secret doesn't match. Paste the line again."
+    other: 'Eitthvað annað svaraði. Er þetta heimilisfang skriftunnar?', // CHECK  "something else answered. Is this the script's address?"
+    offline: 'Ekkert samband. Prófaðu aftur með netinu.', // CHECK  "no connection. Try again online."
+    none: 'Ekkert heimilisfang vistað.',            // CHECK  "no address saved"
+  },
   errors: 'Villukóðar',
   errorsCopy: 'Afrita',
   errorsClear: 'Hreinsa',
   errorsNone: 'Engar villur.',                      // CHECK
   // the learning report in the grown-up menu (src/ui/report.js, from the play diary src/core/diary.js)
-  diaryTitle: 'Námsferill',                         // CHECK  "learning path" (the menu entry; was "Dagbók")
-  diaryAbout: 'Það sem hann fann út – og það sem hann glímdi við. Allt geymt á þessu tæki.', // CHECK  "what he figured out – and what he struggled with. All kept on this device."
-  diaryOpen: 'Opna Námsferil',                      // CHECK  "open the learning path" (the menu's button)
   diarySave: 'Vista sem skrá',                      // CHECK  "save as a file"
   diaryClear: 'Hreinsa',                            // CHECK  "clear"
   diary: {
@@ -1878,7 +1897,6 @@ export const T = {
   report: {
     title: 'Námsferill',                            // CHECK  "learning path"
     sub: 'Það sem hann fann út – og það sem hann glímdi við.', // CHECK  "what he figured out – and what he struggled with"
-    close: 'Til baka',                              // CHECK  "back" (to the grown-up menu)
     tabs: ['Dagur', 'Vika', 'Mánuður'],             // CHECK  "day, week, month"
     earlier: 'Fyrr',                                // CHECK  "earlier" (the ‹ button, for screen readers)
     later: 'Síðar',                                 // CHECK  "later" (the › button)
@@ -2092,7 +2110,6 @@ export const T = {
   licencesTitle: 'Leyfi',                           // CHECK  "licences" (the menu's heading and the page's title)
   licencesAbout: 'Leikurinn notar opinn hugbúnað og letur sem aðrir gerðu. Hér eru leyfin þeirra í heild.', // CHECK  "the game uses open software and fonts that others made. here are their licences in full."
   licencesOwner: '© 2026 Björn Magnus Andersson. Allur réttur áskilinn.', // CHECK  "© 2026 … All rights reserved." (the game's own copyright, as in LICENSE)
-  licencesOpen: 'Opna leyfi',                       // CHECK  "open the licences" (the menu's button)
   licences: {
     uses: { graphics: 'þrívíddin', physics: 'eðlisfræðin', font: 'letur' }, // CHECK  what each does in the game: "the 3D", "the physics", "a font" (after its name: "three.js – þrívíddin")
     missing: 'Leyfin náðust ekki. Opnaðu aftur með netsambandi.', // CHECK  "the licences couldn't be fetched. open again with an internet connection."
@@ -2108,6 +2125,11 @@ export const T = {
   startTime: 'Ræsing',                              // CHECK  "start-up" (how long the last start took, in seconds)
   version: 'Útgáfa',
   preview: 'prufa',                                 // CHECK  marks the preview copy ("test") in the info line
+  deviceTitle: 'Þetta tæki',                        // CHECK  "this device" (the heading over the info rows)
+  graphics: 'Myndvinnsla',                          // CHECK  "graphics" (which drawing engine runs)
+  speed: 'Hraði',                                   // CHECK  "speed" (frames a second, CPU time, draw calls)
+  aboutTitle: 'Um leikinn',                         // CHECK  "about the game"
+  aboutOpen: 'Opna kynningarsíðuna',                // CHECK  "open the about page"
   installHelp: 'Á iPad: Deila → Setja á heimaskjá. Þá geymast vélmennin örugglega.', // CHECK
 
   // part names, by part id (short words a child reads)
