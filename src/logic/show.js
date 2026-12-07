@@ -26,7 +26,8 @@
    called, once per physics step.
    --------------------------------------------------------------- */
 import { cleanProgram, fit, memoryOf } from './program.js';
-import { duetRows, hasReadyArm } from './duet.js';
+import { duetActs } from './duet.js';
+import { plan } from './highfive.js';
 
 /** How long each part of a show lasts, in physics steps (60 a second); playing ends when the programs do. */
 export const PARTS = { dark: 36, opening: 150, finding: 96, bowing: 150, closing: 150 };
@@ -42,10 +43,12 @@ export const BOW = [{ b: 'lights', color: 'amber' }, { b: 'arm', to: 'down' }, {
  * Who plays in the show, and what. pad = his robot on the pad (it plays first), robots = his garage (the pad's robot may
  * be among them; a fresh game has none), rows = his rows by robot id (state.lab.programs), spare = Hannes's robot (saved-robot data) for when he has only one, canPlay(robot) = true for a
  * robot the game can build, first = the first show he ever sees: Hannes's duet (src/logic/duet.js), whatever his rows are.
- * Returns two players: { robot, blocks } – blocks his row as far as the robot's brain remembers it, or – a robot with no row
- * of its own, or the first show – its part of the duet (the left mark's, then the right mark's).
+ * Returns two players: { robot, blocks, then } – blocks his row as far as the robot's brain remembers it, or – a robot with no row
+ * of its own, or the first show – its part of the duet (the left mark's, then the right mark's), whose first act is `blocks` and the
+ * acts after it `then` (src/sim/show.js). When both play the duet, a pair whose hands meet (src/logic/highfive.js) gives each
+ * other a high five and any other pair greets.
  * @param {{ pad: SavedRobot, robots: SavedRobot[], rows: Record<string, any>, spare: SavedRobot, canPlay: (robot: SavedRobot) => boolean, first: boolean }} what
- * @returns {{ robot: SavedRobot, blocks: Block[] }[]}
+ * @returns {{ robot: SavedRobot, blocks: Block[], then: Block[][] }[]}
  */
 export function castOf({ pad, robots, rows, spare, canPlay, first }) {
   const playable = [pad, ...robots.filter(r => r.id !== pad.id)].filter(canPlay);
@@ -54,8 +57,12 @@ export function castOf({ pad, robots, rows, spare, canPlay, first }) {
   const lead = playable[0] ?? spare;
   const others = playable.filter(r => r !== lead);
   const second = others.find(r => rowOf(r).length) ?? others[0] ?? spare;
-  const duet = duetRows(hasReadyArm(lead) && hasReadyArm(second));
-  return [lead, second].map((robot, i) => ({ robot, blocks: (!first && rowOf(robot).length ? rowOf(robot) : duet[i]) }));
+  const both = first || !(rowOf(lead).length || rowOf(second).length);     // both play the duet: a high five is on if their hands meet
+  const duet = duetActs(both ? plan(lead, second) : null);
+  return [lead, second].map((robot, i) => {
+    const own = !first && rowOf(robot).length ? rowOf(robot) : null;
+    return { robot, blocks: own ?? duet[i][0], then: own ? [] : duet[i].slice(1) };
+  });
 }
 
 /**
