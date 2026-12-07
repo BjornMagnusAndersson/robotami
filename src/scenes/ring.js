@@ -395,7 +395,7 @@ function podium() {
   g.add(at(torus(r - 0.05, 0.09, metal('gold'), 40), 0, 0.6, 0));
   g.add(at(roundCylinder(r * 0.76, h - 0.6, metal('gold'), 0.08, 40), 0, 0.6 + (h - 0.6) / 2, 0));
   g.add(at(torus(r * 0.6, 0.05, glow(GOLD, 3), 40), 0, h + 0.01, 0));
-  const baked = merged(g);
+  const baked = merged(g, false);                     // (no shadow: it stands in the spotlight, and the old iPad draws less)
   baked.visible = false;
   return baked;
 }

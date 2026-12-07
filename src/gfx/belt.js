@@ -105,7 +105,7 @@ export function wearBelt(built, key) {
     g.add(at(roundCylinder(rs, 0.1, plate, 0.04, 20), s * (side + 0.03), 0, 0, 0, 0, Math.PI / 2));
     g.add(at(ball(rs * 0.4, jewel, 14), s * (side + 0.1), 0, 0));
   }
-  const belt = merged(g);
+  const belt = merged(g, false);                         // (no shadow of its own: cheaper on the old iPad, and too thin to show)
   belt.traverse(o => { if (/** @type {Mesh} */ (o).isMesh) o.userData.own = true; });   // (made for this robot alone: freed with it, src/parts/build.js disposeRobot)
   belt.position.copy(spot.middle);
   if (spot.sash) belt.rotation.z = SASH;
