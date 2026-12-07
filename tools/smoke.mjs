@@ -715,11 +715,13 @@ try {
   // 5b. the ring, through the real buttons: "Bardagi" opens it; the entrance: his robot drops into the blue corner with
   //     its title card (its name with its personality's flavour, its ring title) and Hannes's "Í bláa horninu…", then
   //     Kubbur into the red one; his name plate shows its name (a robot he never named: its personality's, "Kátur");
+  //     the spot comes back to his corner for its swig of oil (the crane's can, src/scenes/swig.js);
   //     they count down (Hannes says the robot fights by itself), the bell rings, they fight by themselves – a fight is the
   //     best of three rounds (each a ring-out, a knock-out or points – at most 30 s): the round lights fill in, after a
-  //     round the corner break (an hourglass ring; a tap goes on to "Lota 2!") – to a winner, the bell again, the banner,
-  //     "Aftur!" and the opponents' pictures follow and the save counts the fight (and a win); "Aftur!" starts another
-  //     countdown at once (no entrance; after his win the opponent's new entrance), "Verkstæði" goes back
+  //     round the corner break (an hourglass ring, his robot's swig of oil; a tap stops it and goes on to "Lota 2!") – to a
+  //     winner, the bell again, the banner, "Aftur!" and the opponents' pictures follow and the save counts the fight (and a
+  //     win); "Aftur!" starts another fight with a corner break first (his swig, no entrance; after his win the opponent's
+  //     new entrance), "Verkstæði" goes back
   await page.click('#ringOpen');
   await settled(page, 'ring');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0 && await page.locator('#fight.on').count() === 1,
@@ -753,6 +755,8 @@ try {
     `his name plate shows his robot's name and face ("${ringName}")`);
   await page.locator('#fight .f-title strong', { hasText: T.fight.foeTitles.kubbur }).waitFor({ timeout: 8000 }).catch(() => {});
   ok(await page.locator('#fight .f-title strong').textContent() === T.fight.foeTitles.kubbur, `then Kubbur's ("${T.fight.foeTitles.kubbur}")`);
+  await page.waitForFunction(() => document.getElementById('fight').dataset.swig === '1', null, { timeout: 10000 }).catch(() => {});
+  ok(await phase() === 'entrance' && await page.locator('#fight').getAttribute('data-swig') === '1', 'then, still in the entrance, his robot takes its swig of oil');
   await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'count', null, { timeout: 15000 }).catch(() => {});
   ok(await phase() === 'count' && ['3', '2', '1'].includes(await page.locator('#fight .f-big').textContent()) && await page.locator('#fight .f-title').isHidden(),
     'the countdown shows 3, 2, 1 (the title card has gone)');
@@ -769,7 +773,11 @@ try {
   const lights = await page.locator('#fight').getAttribute('data-rounds');
   ok(await page.locator('#fight').getAttribute('data-rest') === '1' && /^[01]--$/.test(lights) && await page.locator('#fight .f-rest').isVisible() && await page.locator('#fight .f-skip').isVisible()
     && await page.locator('#fight .f-rounds i[data-w]:not([data-w="-1"])').count() === 1, `one round does not end the fight: its light is on (${lights}), the corner break shows its ring of light`);
+  await page.waitForFunction(() => document.getElementById('fight').dataset.swig === '1', null, { timeout: 3000 }).catch(() => {});
+  ok(await page.locator('#fight').getAttribute('data-swig') === '1', 'in the corner break his robot takes its swig of oil');
   await page.click('#fight .f-skip');
+  await page.waitForTimeout(100);
+  ok(await page.locator('#fight').getAttribute('data-swig') === '', 'a tap stops the swig');
   await page.waitForFunction(t => document.querySelector('#fight .f-big').textContent === t, T.fight.round[2], { timeout: 5000 }).catch(() => {});
   ok(await page.locator('#fight .f-big').textContent() === T.fight.round[2], 'a tap on the break goes on to "Lota 2!"');
   await page.waitForFunction(() => document.getElementById('fight').dataset.rest === '', null, { timeout: 5000 }).catch(() => {});
@@ -800,7 +808,7 @@ try {
   await page.waitForFunction(() => document.getElementById('fight').dataset.phase !== 'over', null, { timeout: 15000 }).catch(() => {});   // (an opponent that comes back with something is built and made ready first)
   await page.waitForTimeout(300);
   // (after his win Kubbur comes back with a Lóð against his claw, D-173: that is a new entrance first)
-  ok(await phase() === (winner === 0 ? 'entrance' : 'count') && await page.locator('.f-result').isHidden() && await page.locator('#again').isHidden(), `"Aftur!" starts another fight (${winner === 0 ? 'Kubbur comes back with something: its entrance first' : 'its countdown at once'})`);
+  ok(await phase() === (winner === 0 ? 'entrance' : 'rest') && await page.locator('.f-result').isHidden() && await page.locator('#again').isHidden(), `"Aftur!" starts another fight (${winner === 0 ? 'Kubbur comes back with something: its entrance first' : 'a corner break first, with his swig of oil'})`);
   await page.click('#ringBack');
   await settled(page, 'shop');
   ok(await page.locator('#fight.on').count() === 0 && await page.locator('#ringOpen').isVisible(), '"Verkstæði" goes back to the workshop');
@@ -1194,7 +1202,7 @@ try {
   await page.click('#again');
   await page.waitForFunction(() => document.getElementById('fight').dataset.phase !== 'over', null, { timeout: 15000 }).catch(() => {});   // (an opponent that comes back with something is built and made ready first)
   await page.waitForTimeout(300);
-  ok(['entrance', 'count'].includes(await fightData('phase')) && await fightData('photo') === '', '"Aftur!": the next fight (no photo left; Kubbur may come back with something: its entrance first)');
+  ok(['entrance', 'rest'].includes(await fightData('phase')) && await fightData('photo') === '', '"Aftur!": the next fight (no photo left; a corner break first – or, when Kubbur comes back with something, its entrance)');
   await page.click('#ringBack');
   await settled(page, 'shop');
   await page.click('#garageOpen');
