@@ -7,7 +7,7 @@
 #drive.measuring #odometer, #drive:has(#measureReads > :not([hidden])) #odometer { display: none; }
 
 /* the kit: a round button per tool he has, above the arrows (gold while the tool is out) */
-#measure .m-kit { position: absolute; left: var(--edge); bottom: calc(var(--low) + 3 * var(--key) + 16px + 22px); display: flex; gap: 14px; }
+#measure .m-kit { position: absolute; left: var(--edge); bottom: calc(var(--low) + 3 * var(--key) + 16px + 22px); display: flex; gap: 10px; }
 #measure :is(.m-kit-first, .m-kit-more) { display: contents; }   /* (one row; a phone places the two groups apart: phone.css) */
 #measure .m-kit button {
   width: 96px; height: 96px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
@@ -21,6 +21,8 @@
   box-shadow: 0 0 24px rgba(255, 194, 71, .6), inset 0 0 18px rgba(255, 194, 71, .3);
 }
 #measure .m-kit button[hidden] { display: none; }
+/* the toolbox button holds the kit on an upright phone and shows nowhere else (phone.css) */
+#measure .m-kit .m-box { display: none; }
 
 
 /* the hill's marks: a round tap button over each tile (its colour in --tint), round, 96 px (ui/measure.js hill: no smaller than 72 px, nearer each other on a small screen); a sleeping one

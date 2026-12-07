@@ -387,12 +387,17 @@
   #drive #pen:not([hidden]) ~ :is([data-hold=boost], [data-hold=horn]) { left: calc(var(--edge) + var(--key) + 88px); right: auto; }
   #drive #pen:not([hidden]) ~ [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { left: calc(var(--edge) + var(--key) + 168px); right: auto; }
   :is(#odometer, #measureReads) { left: var(--edge); right: auto; top: calc(var(--top) + 160px); bottom: auto; transform: none; }
-  /* the measuring tools' kit buttons (seven when he has them all): columns of two on the right, the first at the edge under the
-     garden and the next ones to its left, over the ground in front of the robot – above the arm buttons and the arrows */
+  /* the measuring tools' kit: folded into the toolbox button at the right edge under the garden (seven tool buttons would cover
+     the robot); a tap on it opens them – columns of two, the toolbox first, the next ones to its left – and picking one folds
+     them away again (src/ui/measure.js). The tilt, drop and throw buttons give way to them while they stand open */
   #measure .m-kit {
-    left: auto; right: var(--edge); bottom: auto; top: calc(var(--top) + 314px); width: calc(4 * var(--key) + 3 * 8px); height: calc(2 * var(--key) + 8px);
+    left: auto; right: var(--edge); bottom: auto; top: calc(var(--top) + 314px); width: var(--key); height: var(--key);
     flex-flow: column wrap-reverse; align-content: flex-start; gap: 8px;
   }
+  #measure .m-kit.open { width: calc(4 * var(--key) + 3 * 8px); height: calc(2 * var(--key) + 8px); }
+  #measure .m-kit .m-box:not([hidden]) { display: grid; }
+  #measure .m-kit:not(.open) :is(.m-kit-first, .m-kit-more) button { display: none; }
+  #drive:has(.m-kit.open) :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) { visibility: hidden; }
   #cells { top: calc(var(--top) + 212px); }          /* the power meters: a column under the squares meter */
   #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back and the garden: a column under the magnifier */
   #drive .corner { display: flex; top: calc(var(--top) + 156px); }
