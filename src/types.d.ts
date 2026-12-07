@@ -51,8 +51,11 @@ type Stripe = { pattern: string; color: string };
 /** A part's paint: colour keys (src/gfx/paint.js). A slot left out wears the part's own colour. */
 type Paint = { main?: string; metal?: string; stripe?: Stripe | null; glow?: string };
 
-/** One part of a saved robot: its number n, which part it is, where it sits (on = [parent's n, socket id]). */
-type SavedPart = { n: number; part: string; on?: [number, string]; turn?: number; paint?: Paint };
+/**
+ * One part of a saved robot: its number n, which part it is, where it sits (on = [parent's n, socket id]), and – on a part
+ * with a wheel motor – its gear ('fast' or 'strong', src/parts/gear.js; missing = the wheel as it always was).
+ */
+type SavedPart = { n: number; part: string; on?: [number, string]; turn?: number; paint?: Paint; gear?: string };
 
 /** A power wire: from a power source's number to the number of a part that uses power. */
 type Wire = { from: number; to: number };
