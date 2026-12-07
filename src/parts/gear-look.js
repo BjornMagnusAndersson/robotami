@@ -49,7 +49,7 @@ function cogShapes(gear, r, w, paint) {
   g.add(at(lathe([[boss, -lift], [boss, lift * 0.45], [round(boss * 0.8), lift], [0, lift]], steel, 12), 0, face, 0));   // the hub boss, its top edge chamfered
   g.add(at(cylinder(round(boss * 0.42), 0.02, rubber(), 6), 0, face + lift, 0));                 // the hex axle hole
   if (gear === 'fast') {
-    g.add(at(flatRing(round(boss * 1.06), round(boss * 1.32), glow(CYAN, 3), 24), 0, face + 0.004, 0));   // the glowing ring round the boss
+    g.add(at(flatRing(round(boss * 1.06), round(boss * 1.55), glow(CYAN, 3), 24), 0, face + 0.004, 0));   // the glowing ring round the boss
   } else {
     const spots = [0, 1, 2, 3].map(i => [Math.cos((i + 0.5) * Math.PI / 2) * R * 0.52, face, Math.sin((i + 0.5) * Math.PI / 2) * R * 0.52]);
     g.add(bolts(spots, steel, round(R * 0.07)));                                            // four bolts holding it on

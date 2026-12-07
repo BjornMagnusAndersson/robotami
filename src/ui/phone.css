@@ -128,6 +128,7 @@
   #buildMenu button { width: 72px; height: 72px; margin: -36px; }
   #buildMenu button span { font-size: 16px; padding: 0 8px; }
   #buildMenu .b-ico { width: 42px; height: 42px; }
+  #buildMenu [data-do="gear"] .b-ico { width: 48px; height: 48px; }
   #buildInfo { gap: 10px; padding: 12px 14px; border-left-width: 6px; max-height: calc(100% - var(--top) - var(--low)); overflow: auto; }
   .b-card { gap: 12px; }
   .b-card .b-pic { width: 80px; height: 80px; }

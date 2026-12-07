@@ -12,15 +12,16 @@ const around = (shape, count) => Array.from({ length: count }, (_, i) => `<g tra
 
 /**
  * A cog with its middle at (24, 24): `teeth` chunky teeth reaching out to radius `outer` from a body of radius `inner`, and a
- * round hole of radius `hole` (drawn filled: the body and teeth are one shape with the hole cut out, class "f").
+ * round hole of radius `hole` (drawn filled: the body and teeth are one shape with the hole cut out, class "f" – or, filled =
+ * false, only its outline in the line colour).
  */
-function cog(outer, inner, teeth, hole) {
+function cog(outer, inner, teeth, hole, filled = true) {
   const step = (Math.PI * 2) / teeth, point = (r, a) => `${(24 + r * Math.sin(a)).toFixed(2)} ${(24 - r * Math.cos(a)).toFixed(2)}`;
   const rim = Array.from({ length: teeth }, (_, i) => {
     const a = i * step;
     return `${i ? 'L' : 'M'}${point(inner, a - step * 0.3)}L${point(outer, a - step * 0.18)}L${point(outer, a + step * 0.18)}L${point(inner, a + step * 0.3)}`;
   }).join('');
-  return `<path class="f" fill-rule="evenodd" d="${rim}ZM${24 + hole} 24a${hole} ${hole} 0 1 0 ${-2 * hole} 0a${hole} ${hole} 0 1 0 ${2 * hole} 0Z"/>`;
+  return `<path${filled ? ' class="f"' : ''} fill-rule="evenodd" d="${rim}ZM${24 + hole} 24a${hole} ${hole} 0 1 0 ${-2 * hole} 0a${hole} ${hole} 0 1 0 ${2 * hole} 0Z"/>`;
 }
 
 /** The big cog (Sterkt's), also the gear icon: Gírval's card and every button that has no picture of its own. */
@@ -56,10 +57,10 @@ export const ICONS = {
   plug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/>',
   wheel: `<circle class="thick" cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="5"/>${around('<path d="M24 19v-8.5"/>', 5)}`,
   gear: BIG_COG,
-  // Gírval (a gear for a wheel): no cog yet (a dotted outline of one), Hratt's small cog (a few teeth, quick) and Sterkt's big
-  // cog (many teeth, strong) – the gear button's three faces, and the guess pictures
-  cogNone: `<circle cx="24" cy="24" r="13" stroke-dasharray="3.2 4.4"/><circle cx="24" cy="24" r="4" stroke-dasharray="2 3"/>${around('<path d="M24 11V6.5" stroke-dasharray="1.6 2.6"/>', 10)}`,
-  cogSmall: cog(11, 8, 8, 3),
+  // Gírval (a gear for a wheel): no cog yet (the outline of one), Hratt's small cog (a few teeth, quick) and Sterkt's big
+  // cog (many teeth, strong) – the gear button's three faces (as big as the round menu's other icons), and the guess pictures
+  cogNone: cog(19.5, 14.5, 10, 5, false),
+  cogSmall: cog(17, 12.5, 8, 4.5),
   cogBig: BIG_COG,
   brush: '<path d="M41 7a4.2 4.2 0 0 1 0 6L26 28l-6-6L35 7a4.2 4.2 0 0 1 6 0Z"/><path class="f" d="M17.5 24.5l6 6C23 37 17.5 41.5 7 41.5c4.5-4 3.5-10 10.5-17Z"/>',
   star: '<path class="f" d="M24 6l4.4 12.6 13.3.4-10.6 8.1 3.8 12.8L24 32.3l-10.9 7.6 3.8-12.8L6.3 19l13.3-.4Z"/>',
