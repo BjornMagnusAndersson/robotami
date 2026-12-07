@@ -2933,7 +2933,8 @@ try {
   await page.click('#lessonGuess [data-choice="wBig"]');
   ok(await leads(turnT.steps.roll) && !await asleep('#programs') && await asleep('#drive [data-hold="up"]'),
     `then only the program button is awake (the arrows sleep) – Hannes: "${turnT.steps.roll}"`);
-  await page.click('#programs');
+  ok(await page.locator('#programPanel').isVisible() && await page.locator('#programPanel .pg-card').count() === 1,
+    'the lesson opens his program row by itself (he only taps ▶)');
   await page.click('#programGo');
   ok(await leads(turnT.steps.sq2), `▶ rolls the small wheels one turn: the tape reads two squares – Hannes "${turnT.steps.sq2}"`);
   ok(await leads(turnT.steps.swap), `then the workshop: "${turnT.steps.swap}"`);
