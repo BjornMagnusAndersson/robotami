@@ -62,6 +62,10 @@
                                     src/scenes/playground.js), a rubber mat
                                     where its high end comes down
      back left corner               an ice strip: slide and spin
+     the taped loop's open floor    the lesson seesaw (Vegasaltið, only in its
+                                    lesson: src/sim/seesaw.js, its picture
+                                    src/scenes/seesaw.js): a plank across the
+                                    hall on a pivot, numbered seats, crates
    The pad and the way ahead of it stay free.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the

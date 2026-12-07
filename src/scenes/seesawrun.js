@@ -40,6 +40,7 @@ export function createSeesawRun({ hall, root, toScreen }) {
   let spots = {};
   const sides = /** @type {const} */ (['left', 'right']);
   const p = new Vector3(), q = new Vector3(), a = { x: 0, y: 0 }, b = { x: 0, y: 0 };
+  const SIDEWAYS = 0.75;                 // a crate's height on the screen, as much of its height over the floor as the camera looks down on it
 
   const ui = createSeesawUI(root, {
     /** A tap on a seat's tile (a crate goes on) or its crates (one comes off), if the gate has the seats awake. */
@@ -78,7 +79,7 @@ export function createSeesawRun({ hall, root, toScreen }) {
       ui.show(spec.seats);
       ui.seats(spec.free);
       spots = {};
-      for (const side of sides) for (let seat = 1; seat <= spec.seats; seat++) spots[ui.key(side, seat)] = { on: false, x: 0, y: 0, w: 0, crates: { on: false, x: 0, y: 0, h: 0 } };
+      for (const side of sides) for (let seat = 1; seat <= spec.seats; seat++) spots[ui.key(side, seat)] = { on: false, x: 0, y: 0, w: 0, crates: { on: false, h: 0 } };
     },
 
     /** The beam is in physics world `w` while a lesson wants it, and only then. @param {{ RAPIER: any, world: any }} w */
@@ -95,7 +96,7 @@ export function createSeesawRun({ hall, root, toScreen }) {
       if (!sim || !looks) return;
       sim.step();
       if (sim.rest === 1) { play('clunk', 1); feel('bump'); }
-      if (sim.level === SEESAW.seconds) { looks.celebrate(); play('success'); }
+      if (sim.level === SEESAW.seconds) looks.celebrate();                 // (the lesson's own done sound plays too)
     },
 
     /** Every frame: the picture follows the physics, the buttons follow the picture. @param {number} dt */
@@ -109,11 +110,10 @@ export function createSeesawRun({ hall, root, toScreen }) {
       const step = one && two ? Math.hypot(one.x - two.x, one.y - two.y) : 60, px = step / SEESAW.step;
       for (const side of sides) for (let seat = 1; seat <= spec.seats; seat++) {
         const k = ui.key(side, seat), spot = spots[k], n = sim.crates[side][seat];
-        const tile = toScreen(looks.seat(side, seat, p), a), top = n && tile ? toScreen(looks.stack(side, seat, n, q), b) : null;
+        const tile = toScreen(looks.seat(side, seat, p), a);
         spot.on = !!tile;
         if (tile) Object.assign(spot, { x: tile.x, y: tile.y, w: step });
-        spot.crates.on = !!top;
-        if (top) Object.assign(spot.crates, { x: top.x, y: top.y, h: n * SEESAW.crate[1] * px * 0.85 + 20 });
+        Object.assign(spot.crates, { on: n > 0, h: n * SEESAW.crate[1] * px * SIDEWAYS + 16 });
       }
       ui.place(spots);
     },

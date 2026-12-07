@@ -22,15 +22,15 @@
 }
 #seesaw :is(.ss-put, .ss-take)[hidden], #seesaw :is(.ss-put, .ss-take).closed { display: none; }
 #seesaw.busy :is(.ss-put, .ss-take) { pointer-events: none; }
-/* the tile's tap area: wide as a seat, 96 tall, a gold ring with a plus (it asks for a crate) */
-#seesaw .ss-put { width: var(--w, 72px); height: 96px; margin: -48px 0 0 calc(var(--w, 72px) / -2); border-radius: 22px; }
+/* the tile's tap area: wide as a seat, 80 tall (a little above the tile's middle, more below), a gold ring with a plus (it asks for a crate) */
+#seesaw .ss-put { width: var(--w, 72px); height: 80px; margin: -24px 0 0 calc(var(--w, 72px) / -2); border-radius: 22px; }
 #seesaw .ss-put::after {
-  content: '+'; position: absolute; inset: 14px 4px; display: grid; place-items: center; border-radius: 18px; border: 3px dashed rgba(255, 194, 71, .75);
+  content: '+'; position: absolute; inset: 4px 4px; display: grid; place-items: center; border-radius: 18px; border: 3px dashed rgba(255, 194, 71, .75);
   font: 700 34px var(--title); color: var(--gold); text-shadow: 0 0 12px rgba(255, 194, 71, .8); animation: ss-ask 1.6s ease-in-out infinite;
 }
 @keyframes ss-ask { 50% { opacity: .45; } }
 #seesaw.busy .ss-put::after { animation: none; opacity: 0; }
 #seesaw .ss-put:active::after { background: rgba(255, 194, 71, .25); }
-/* the crates' tap area: wide as a seat, as tall as the stack (at least 72) */
-#seesaw .ss-take { width: var(--w, 72px); height: var(--h, 72px); margin: calc(var(--h, 72px) / -2) 0 0 calc(var(--w, 72px) / -2); border-radius: 14px; }
+/* the crates' tap area: wide as a seat, as tall as the stack (at least 72), standing right over the tile's area */
+#seesaw .ss-take { width: var(--w, 72px); height: var(--h, 72px); margin: calc(-26px - var(--h, 72px)) 0 0 calc(var(--w, 72px) / -2); border-radius: 14px; }
 #seesaw .ss-take:active { background: rgba(255, 255, 255, .18); }

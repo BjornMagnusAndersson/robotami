@@ -180,8 +180,8 @@ type LessonWatch = {
  */
 type LessonSeesaw = { seats: number; left: number[][]; right: number[][]; free: string[] };
 
-/** Where a seesaw seat's tap areas go on the screen (src/ui/seesaw.js place): on – the seat is in view, its tile's middle and width, and its crates'. */
-type SeatSpot = { on: boolean; x: number; y: number; w: number; crates: { on: boolean; x: number; y: number; h: number } };
+/** Where a seesaw seat's tap areas go on the screen (src/ui/seesaw.js place): on – the seat is in view, its tile's middle and width, and how tall its crates look (on: it has some, standing over the tile). */
+type SeatSpot = { on: boolean; x: number; y: number; w: number; crates: { on: boolean; h: number } };
 
 /**
  * What watches the lab during a lesson (src/learn/session.js lab): the gold star's square ([column, row], or null), the

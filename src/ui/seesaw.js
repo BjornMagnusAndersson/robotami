@@ -80,7 +80,8 @@ export function createSeesawUI(root, { onSeat, onOut }) {
 
     /**
      * Put every tap area where its seat is on the screen: spots[k] = { on – the seat is in view, x, y – the tile's middle,
-     * w – how wide a seat is on screen, crates: { on – it has crates, x, y, h – over them } }.
+     * w – how wide a seat is on screen, crates: { on – it has crates, h – how tall they look } }. The tile's area lies a little
+     * above and below the tile's middle, the crates' area stands right over it (they never overlap).
      * @param {Record<string, SeatSpot>} spots
      */
     place(spots) {
@@ -95,7 +96,7 @@ export function createSeesawUI(root, { onSeat, onOut }) {
         if (!s.crates.on) continue;
         b.take.style.setProperty('--w', `${w}px`);
         b.take.style.setProperty('--h', `${Math.round(Math.max(72, s.crates.h))}px`);
-        b.take.style.transform = `translate(${s.crates.x.toFixed(1)}px, ${s.crates.y.toFixed(1)}px)`;
+        b.take.style.transform = b.put.style.transform;
       }
     },
 

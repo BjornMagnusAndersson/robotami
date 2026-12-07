@@ -102,7 +102,7 @@ function upright(foot, high) {
 /**
  * The lesson seesaw's looks for the hall (layout = LAYOUT.balance: at, pivot; spec = the lesson's seesaw: its seats), hidden until
  * shown. Returns { group, meshes, show(on), set(state, dt) – every frame: the beam's tilt, its crates, the supports –,
- * seat(side, seat, out) and stack(side, seat, out) – the world point of a seat's tile / of the top of its crates,
+ * seat(side, seat, out) – the world point of a seat's tile,
  * celebrate() – the sparkles, update(dt), dispose() }.
  * @param {{ at: number[], pivot: number }} layout
  * @param {{ seats: number }} spec
@@ -163,7 +163,7 @@ export function createSeesawLooks(layout, spec) {
 
   group.add(plank);
   const burst = createBurst({
-    at: new Vector3(cx, layout.pivot + 2, cz), count: 110, life: 1.8, stagger: 0.2, speed: 18, spread: 0.9, drag: 1.2, gravity: 25,
+    at: new Vector3(0, layout.pivot + 2, 0), count: 120, life: 1.8, stagger: 0.2, speed: 16, spread: 0.55, drag: 1.1, gravity: 20,
     size: [0.8, 0.15], colours: [GLOWS.gold, 0xffffff], glow: true,
   });
   group.add(burst.sprite);
@@ -220,11 +220,6 @@ export function createSeesawLooks(layout, spec) {
     seat(side, seat, out) {
       plank.updateWorldMatrix(true, false);
       return out.set((side === 'left' ? -1 : 1) * seatX(seat), thick / 2, TILE.z).applyMatrix4(plank.matrixWorld);
-    },
-    /** The world point of the middle of seat `seat`'s crates (n of them), written into `out`. @param {'left' | 'right'} side @param {number} seat @param {number} n @param {Vector3} out */
-    stack(side, seat, n, out) {
-      plank.updateWorldMatrix(true, false);
-      return out.set((side === 'left' ? -1 : 1) * seatX(seat), thick / 2 + (n * ch) / 2, SEESAW.crateZ).applyMatrix4(plank.matrixWorld);
     },
     /** Sparkles over the beam (it holds level). */
     celebrate() { burst.fire(); },
