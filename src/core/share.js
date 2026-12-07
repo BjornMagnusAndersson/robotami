@@ -20,7 +20,9 @@
             one more field: the robot's personality (src/parts/personality.js – the one it shows, so it
             stays the same robot in another game). A game from before personalities reads nine fields
             and passes over it; a code from before them has none, and the robot gets the one its new id
-            gives.
+            gives. After it, a part with a gear (src/parts/gear.js) has one more: its gear, on any part's
+            line – so a wheel's line, which has no personality, keeps that field empty (…,,fast). A game
+            from before gears reads the fields it knows and passes over this one: the wheel stays as it was.
      wires: 'from>to' split by ','
      name:  the rest (any letters: it is last, so it needs no escaping)
    Ids never hold , ; | or >, so the text needs no quotes – it packs much
@@ -59,7 +61,7 @@ export function pack(robot) {
   const lines = parts.map(p => {
     const paint = isObj(p.paint) ? p.paint : {}, stripe = isObj(paint.stripe) ? paint.stripe : {};
     const on = Array.isArray(p.on) && number.has(p.on[0]) ? [number.get(p.on[0]), p.on[1], p.turn || ''] : ['', '', ''];
-    return [p.part, ...on, paint.main, paint.metal, stripe.pattern, stripe.color, paint.glow, p === root ? characterOf(robot) : '']
+    return [p.part, ...on, paint.main, paint.metal, stripe.pattern, stripe.color, paint.glow, p === root ? characterOf(robot) : '', p.gear]
       .map(v => (v === undefined || v === null || (typeof v === 'string' && !isId(v)) ? '' : v)).join(',').replace(/,+$/, '');
   });
   const wires = (Array.isArray(robot?.wires) ? robot.wires : []).filter(w => number.has(w?.from) && number.has(w?.to)).map(w => `${number.get(w.from)}>${number.get(w.to)}`);
@@ -77,7 +79,7 @@ export function unpack(text) {
   const parts = [];
   let personality = '';
   for (const [i, line] of lines.split(';').slice(0, MAX_PARTS).entries()) {
-    const [part, parent, socket, turn, main, metal, pattern, color, glow, mood] = line.split(',');
+    const [part, parent, socket, turn, main, metal, pattern, color, glow, mood, gear] = line.split(',');
     if (!isId(part)) continue;
     const p = { n: i + 1, part };
     if (parent || socket) {
@@ -89,6 +91,7 @@ export function unpack(text) {
     if (isId(metal)) p.paint.metal = metal;
     p.paint.stripe = isId(pattern) && isId(color) ? { pattern, color } : null;
     if (isId(glow)) p.paint.glow = glow;
+    if (isId(gear)) p.gear = gear;                                 // (a gear this game doesn't know is dropped when the robot is built)
     parts.push(p);
   }
   if (!parts.length) throw new Error('no parts');

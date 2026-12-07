@@ -13,6 +13,13 @@
      square it fits on);
    - take away: drag it onto the bin that shows while he drags, or
      the bin button by the prop he picked;
+   - add: the tray at the bottom has a picture of each thing he can add (a
+     crate, a pin, a ball, a cone, a ramp, a low wall) – drag one onto a
+     square, or tap it and then tap squares. When the hall is full (what the
+     quality tier has room for: src/sim/arrange.js) the tray dims and Hannes
+     says so once; taking something away makes room again;
+   - three courses: three little pictures of the hall from above – tap one
+     and that is his hall now (the one he is on saves itself);
    - undo (↶) takes back the last change, "Raða aftur" puts the hall
      back the way it was (undo takes that back too), and the gold
      ✓ ends it: he drives his own course.
@@ -28,7 +35,7 @@ import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
-import { createArrangement, placeOf, rectAt, whyNot, toysAt, SQUARE } from '../sim/arrange.js';
+import { createArrangement, placeOf, rectAt, whyNot, toysAt, hasRoom, freeSpare, courseMap, SQUARE } from '../sim/arrange.js';
 
 const FLOAT = 60;                 // a dragged prop floats this far above the finger (pixels; as the build screen's parts)
 const LIFT = 1.5;                 // …and this high over the floor (units)
@@ -45,16 +52,19 @@ const VIEW = { target: new Vector3(3, 3, 4), eye: new Vector3(0, 23, 13), lens: 
 const RIM = 0.5;                  // the glowing box on the floor reaches this far round the prop (units)
 const TINT = { picked: 0x3fd8ff, fits: 0x5dff8a, no: 0xff8a2a };   // the box on the floor: picked, a drop that fits, one that doesn't
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);
+const TILES = ['crate', 'pin', 'ball', 'cone', 'ramp', 'wall'];   // the tray: what he can add, in this order
+const MAP = 26;                   // a course's picture shows the hall from −MAP to MAP units each way
 
 /**
  * The Brautasmiðja mode for one test drive. hall = the built hall (src/scenes/hall.js: its layout, arrange and toyLooks),
  * camera and orbit = the hall's camera and its control, element = the picture (where fingers touch the hall), layer =
  * where its buttons go (the drive buttons' layer, so they show and hide with it), away(i) = true while toy i is away for
- * another reason (a prize he hasn't won), store = his hall in the save ({ props, keep(props) }), hannes = the helper,
- * onDone() = he finished (the game makes a new world from his hall).
+ * another reason (a prize he hasn't won), store = his hall in the save ({ props, keep(props), courses, course, choose(i),
+ * tier() }), hannes = the helper, onDone() = he finished (the game makes a new world from his hall).
  * Returns { open(), close(), frame(dt), isOpen }.
  * @param {{ hall: any, camera: any, orbit: any, element: HTMLElement, layer: HTMLElement, away: (i: number) => boolean,
- *   store: { props: HallProp[] | null, keep: (props: HallProp[] | null) => void }, hannes: any, onDone: () => void }} options
+ *   store: { props: HallProp[] | null, keep: (props: HallProp[] | null) => void, courses: (HallProp[] | null)[], course: number,
+ *   choose: (i: number) => void, tier: () => string }, hannes: any, onDone: () => void }} options
  */
 export function createArranging({ hall, camera, orbit, element, layer, away, store, hannes, onDone }) {
   const { table } = hall.propLooks, { blocked } = hall.arrange;
@@ -71,17 +81,23 @@ export function createArranging({ hall, camera, orbit, element, layer, away, sto
   <button id="arBinIt" aria-label="${T.arrange.bin}">${iconSvg('trash')}</button>
 </div>
 <div id="arBin" aria-label="${T.arrange.bin}" hidden>${iconSvg('trash')}</div>
+<div id="arTray">${TILES.map(kind => `<button class="ar-tile" data-kind="${kind}" aria-label="${T.arrange.add[kind]}">${iconSvg(kind)}</button>`).join('')}</div>
+<div id="arCourses">${T.arrange.courses.map((name, i) => `<button class="ar-course" data-course="${i}" aria-label="${name}"></button>`).join('')}</div>
 ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>`).join('')}`;
   layer.append(root);
   const pick = /** @type {HTMLElement} */ (root.querySelector('#arPick')), bin = /** @type {HTMLElement} */ (root.querySelector('#arBin'));
   const spots = /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.ar-spot')]);
+  const tray = /** @type {HTMLElement} */ (root.querySelector('#arTray')), tiles = /** @type {HTMLElement[]} */ ([...tray.querySelectorAll('.ar-tile')]);
+  const courseButtons = /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.ar-course')]);
   const undoButton = /** @type {HTMLButtonElement} */ (root.querySelector('#arUndo')), homeButton = /** @type {HTMLButtonElement} */ (root.querySelector('#arHome'));
 
   /** @type {ReturnType<typeof createArrangement> | null} */
   let editing = null;
   let picked = '';                                     // the prop he picked (its id), '' none
-  /** @type {{ id: string, x: number, y: number, prop: boolean, dragging: boolean, pointer: number, grab: number[] | null } | null} */
-  let press = null;                                    // a finger down in the hall: on a prop (prop) or the floor (grab: the floor point it holds)
+  /** @type {{ id: string, x: number, y: number, prop: boolean, dragging: boolean, pointer: number, grab: number[] | null, kind?: string } | null} */
+  let press = null;                                    // a finger down in the hall: on a prop (prop) or the floor (grab: the floor point it holds); or on a tray tile (kind: what it adds, id: the spare prop it would add)
+  let armed = '';                                      // the tray tile he tapped (its kind): the next squares he taps get one
+  let wasFull = false;                                 // the hall was full at the last change (Hannes says so once, when it becomes so)
   /** @type {{ centre: number[], turn: number, square: number[] } | null} */
   let held = null;                                     // the prop he drags: where it floats and the square under it
   /** @type {{ id: string, t: number } | null} */
@@ -105,6 +121,9 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
   const propOf = id => editing.props.find(p => p.id === id);
   /** The floor a placed prop takes. */
   const rectOf = prop => { const e = entryOf(prop.id), { centre, turn } = placeOf(e, prop); return rectAt(e, centre, turn); };
+
+  /** Is there room for one more thing of this kind (`kind` '': of the lightest kind)? */
+  const roomFor = (kind = '') => hasRoom(table, editing.props, store.tier(), kind) && (!kind || !!freeSpare(table, editing.props, kind));
 
   /** The prop under floor point [x, z] (a little round each counts too), or ''. The smallest wins (a crate by the pins). */
   function propAt(at) {
@@ -137,11 +156,34 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     refresh();
   }
 
-  /** The undo and Raða aftur buttons sleep while there is nothing for them to do; a picked prop that is gone is let go. */
+  /**
+   * The undo and Raða aftur buttons sleep while there is nothing for them to do; a picked prop that is gone is let go; the
+   * tray dims when the hall is full (and Hannes says so, once, as it becomes so) – a tile alone when there is no room for
+   * that thing though there is for a lighter one; the course on show is drawn again.
+   */
   function refresh() {
     undoButton.disabled = !editing.canUndo;
     homeButton.disabled = editing.isHome;
     if (picked && !propOf(picked)) picked = '';
+    const full = !roomFor();
+    tray.classList.toggle('full', full);
+    for (const tile of tiles) tile.classList.toggle('no', !roomFor(tile.dataset.kind));
+    if (armed && !roomFor(armed)) armed = '';
+    for (const tile of tiles) tile.setAttribute('aria-pressed', String(tile.dataset.kind === armed));
+    if (full && !wasFull) hannes.say('info', 'hallFull', { icon: 'crate' });
+    wasFull = full;
+    courseButtons.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i === store.course));
+      button.innerHTML = mapSvg(i === store.course ? (editing.isHome ? null : editing.props) : store.courses[i]);
+    });
+  }
+
+  /** A course seen from above as a small picture: the hall's floor, what stands fixed there (faint) and his props (by kind). */
+  function mapSvg(props) {
+    /** One floor box as a rectangle (the hall's z runs down the picture). */
+    const rect = (b, klass) => `<rect class="${klass}" x="${b.x[0]}" y="${b.z[0]}" width="${b.x[1] - b.x[0]}" height="${b.z[1] - b.z[0]}"/>`;
+    return `<svg viewBox="${-MAP} ${-MAP} ${2 * MAP} ${2 * MAP}" aria-hidden="true"><rect class="m-floor" x="-25" y="-25" width="50" height="50"/>${
+      blocked.map(b => rect(b, 'm-fixed')).join('')}${courseMap(table, props).map(b => rect(b, 'm-' + b.kind)).join('')}</svg>`;
   }
 
   /** A change was done (why = '': it was): a click and a buzz – or it couldn't be: prop `id` shakes, a low thump. */
@@ -151,6 +193,18 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     play('thump');
     feel('bump');
     return false;
+  }
+
+  /** Add a thing of kind `kind` with its middle on square [i, j]: a click and a buzz – or no room (or no place for it): its tile shakes and a low thump. */
+  function addAt(kind, square) {
+    const why = editing.add(kind, square);
+    if (!why) { play('pop'); feel('snap'); changed(); return; }
+    const tile = tiles.find(t => t.dataset.kind === kind);
+    tile?.classList.remove('shake');
+    void tile?.offsetWidth;
+    tile?.classList.add('shake');
+    play('thump');
+    feel('bump');
   }
 
   /** Move the prop he drags or picked (id) to the square [i, j]. */
@@ -166,6 +220,16 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     element.setPointerCapture(e.pointerId);
   }
 
+  /** Finger down on a tray tile: it starts a drag that brings a new thing into the hall (or a tap that arms the tile) – if there is room. */
+  function downOnTile(e) {
+    const tile = e.target.closest?.('.ar-tile');
+    if (!editing || !tile || press) return;
+    const kind = tile.dataset.kind, id = freeSpare(table, editing.props, kind);
+    e.preventDefault();
+    if (!id || !roomFor(kind)) { addAt(kind, [0, 0]); return; }       // (no room: it only shakes, the same way)
+    press = { id, kind, x: e.clientX, y: e.clientY, prop: true, dragging: false, pointer: e.pointerId, grab: null };
+  }
+
   /**
    * The finger moves (once it has moved far enough): a prop under it floats above it and follows it; on the floor the
    * hall slides along under it (the floor point it took stays under the finger).
@@ -174,11 +238,17 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     if (!press || e.pointerId !== press.pointer) return;
     if (!press.dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG) return;
     if (!press.prop) { press.dragging = true; slide(e); return; }
-    if (!press.dragging) { press.dragging = true; picked = press.id; bin.hidden = false; play('blip'); }
-    const at = floorAt(e.clientX, e.clientY - FLOAT), prop = propOf(press.id);
+    if (!press.dragging) { press.dragging = true; picked = press.kind ? '' : press.id; bin.hidden = !!press.kind; armed = ''; play('blip'); }
+    const at = floorAt(e.clientX, e.clientY - FLOAT), prop = press.kind ? { id: press.id, turn: 0 } : propOf(press.id);
     if (!at || !prop) return;
     held = { centre: at, turn: prop.turn, square: squareAt(at) };
     bin.classList.toggle('hot', overBin(e));
+  }
+
+  /** True when the finger is over the tray (a thing dragged back onto it is not added). */
+  function overTray(e) {
+    const r = tray.getBoundingClientRect();
+    return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
   }
 
   /** Slide the view so that the floor point the finger took (press.grab) is under it again, within VIEW.reach of the middle. */
@@ -205,15 +275,21 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     press = held = null;
     bin.hidden = true;
     bin.classList.remove('hot');
+    if (was.kind) {                                    // (from the tray: dropped on a square it is added, a tap arms the tile)
+      if (was.dragging) { if (drop && !overTray(e)) addAt(was.kind, drop.square); }
+      else { armed = armed === was.kind ? '' : was.kind; picked = ''; play('blip'); refresh(); }
+      return;
+    }
     if (was.dragging && was.prop) {
       if (binned) answer(editing.remove(was.id), was.id);
       else if (drop) moveTo(was.id, drop.square);
       return;
     }
     if (was.dragging) return;                          // (the view slid)
-    if (was.prop) { picked = picked === was.id ? '' : was.id; play('blip'); return; }
+    if (was.prop) { picked = picked === was.id ? '' : was.id; armed = ''; play('blip'); refresh(); return; }
     const at = floorAt(e.clientX, e.clientY);
-    if (picked && at) moveTo(picked, squareAt(at));
+    if (armed && at) addAt(armed, squareAt(at));
+    else if (picked && at) moveTo(picked, squareAt(at));
   }
 
   /** A drag that the system took away (a call, the home gesture): the prop stays where it was. */
@@ -225,19 +301,28 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
   }
 
   addEventListener('pointerdown', down, { capture: true });
+  tray.addEventListener('pointerdown', downOnTile);
   addEventListener('pointermove', moved);
   addEventListener('pointerup', up);
   addEventListener('pointercancel', cancel);
   root.querySelector('#arTurn').addEventListener('click', () => { if (picked) answer(editing.turn(picked), picked); });
   root.querySelector('#arBinIt').addEventListener('click', () => { if (picked) answer(editing.remove(picked), picked); });
+  courseButtons.forEach((button, i) => button.addEventListener('click', () => {
+    if (i === store.course) return;
+    store.choose(i);
+    editing = createArrangement(table, blocked, store.props, store.tier);
+    picked = armed = '';
+    play('chime');
+    refresh();
+  }));
   undoButton.addEventListener('click', () => { if (editing.undo()) { play('blip'); changed(); } });
   homeButton.addEventListener('click', () => { if (!editing.home()) { play('success'); changed(); } });
   root.querySelector('#arDone').addEventListener('click', () => close());
 
   /** Draw every toy where his hall puts it now (the dragged prop's floating under the finger, a shaking one shaking). */
   function drawToys() {
-    const drawn = new Set();
-    for (const prop of editing.props) {
+    const drawn = new Set(), shown = held && press?.kind ? [...editing.props, { id: press.id, square: held.square, turn: 0 }] : editing.props;   // (a thing from the tray floats too)
+    for (const prop of shown) {
       const entry = entryOf(prop.id);
       if (!entry) continue;
       let { centre, turn } = placeOf(entry, prop), lift = 0;
@@ -253,7 +338,7 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
       }
     }
     for (const entry of table) {
-      if (propOf(entry.id)) continue;
+      if (shown.some(p => p.id === entry.id)) continue;
       hall.propLooks.pose(entry.id, entry.pivot, 0, false);
       for (const i of entry.toys) { hall.toyLooks.put(i, NOWHERE); drawn.add(i); }
     }
@@ -316,7 +401,7 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
   function close() {
     if (!editing) return;
     editing = null;
-    picked = '';
+    picked = armed = '';
     press = held = shaking = null;
     root.classList.remove('on');
     layer.classList.remove('arranging');
@@ -334,8 +419,9 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     get isOpen() { return !!editing; },
     /** Open the mode on his hall as saved: the camera rises over the hall, the squares glow, Hannes says what to do. */
     open() {
-      editing = createArrangement(table, blocked, store.props);
-      picked = '';
+      editing = createArrangement(table, blocked, store.props, store.tier);
+      picked = armed = '';
+      wasFull = !roomFor();                            // (a hall that is full as he comes in is not news)
       eyeBefore = camera.position.clone().sub(orbit.controls.target);
       lensBefore = camera.fov;
       camera.fov = Math.max(VIEW.lens, 2 * Math.atan(Math.tan(VIEW.across * Math.PI / 360) / camera.aspect) * 180 / Math.PI);
@@ -364,6 +450,7 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     /** Take its buttons off the page and stop listening (the test drive is ending). */
     remove() {
       removeEventListener('pointerdown', down, { capture: true });
+      tray.removeEventListener('pointerdown', downOnTile);
       removeEventListener('pointermove', moved);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', cancel);

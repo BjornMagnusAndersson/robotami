@@ -15,7 +15,7 @@
      a little all the time and erupts in a tall column of steam.
    Everything is made once when the hall is built.
    --------------------------------------------------------------- */
-import { Group, InstancedMesh, Color, Mesh, PlaneGeometry, CircleGeometry, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, DoubleSide, Vector3, Vector2, Shape, ExtrudeGeometry } from 'three/webgpu';
+import { Group, InstancedMesh, Matrix4, Color, Mesh, PlaneGeometry, CircleGeometry, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, DoubleSide, Vector3, Vector2, Shape, ExtrudeGeometry } from 'three/webgpu';
 import { positionGeometry, positionWorld, normalWorld, uniform, float, vec2, vec3, abs, mix, smoothstep, step, fract, fwidth, color, time, sin, atan, length, max, dot, normalize } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundBox, lathe, ball, ring, at, merged } from '../gfx/shapes.js';
@@ -26,6 +26,24 @@ import { createBurst } from '../gfx/burst.js';
 const PIN = [[0, -1.5], [0.3, -1.5], [0.4, -1.3], [0.52, -0.85], [0.56, -0.45], [0.5, -0.02], [0.36, 0.45], [0.25, 0.78],
   [0.23, 0.95], [0.28, 1.15], [0.3, 1.3], [0.25, 1.45], [0.13, 1.52], [0, 1.54]];
 const PIN_BANDS = [0.5, 0.62, 0.74, 0.86];        // two red bands round the neck: [from, to, from, to] heights
+
+// a traffic cone's side profile ([radius, height] from its base to its tip; its middle is at height 0, 1.6 tall): a flat
+// foot, a steep cone, a small round tip – and the white reflective band round it
+const CONE = [[0, -0.8], [0.78, -0.8], [0.78, -0.68], [0.64, -0.6], [0.2, 0.7], [0.12, 0.8], [0, 0.82]];
+const CONE_BAND = [-0.02, 0.34];
+
+/** A cone's radius at height y (read off the slanting side), for its band to hug it. */
+const coneRadius = y => 0.64 + (0.2 - 0.64) * (y + 0.6) / 1.3;
+
+/** The band round a cone from CONE_BAND's low to its high, a hair outside the cone. */
+function coneBand() {
+  const [y0, y1] = CONE_BAND, steps = 4, profile = [];
+  for (let i = 0; i <= steps; i++) {
+    const y = y0 + (y1 - y0) * i / steps;
+    profile.push([coneRadius(y) + 0.025, y]);
+  }
+  return lathe(profile, gem('pearl'), 32).geometry;
+}
 
 /** A pin's radius at height y (read off the profile), for the red bands that hug its neck. */
 function pinRadius(y) {
@@ -148,8 +166,11 @@ const PIECES = {
   crate: () => [[roundBox(2, 2, 2, gem('pearl'), 0.3, 3).geometry, gem('pearl'), true], [roundBox(2.08, 0.5, 2.08, metal('gunmetal'), 0.12, 2).geometry, metal('gunmetal')]],
   ball: () => [[ball(1.4, null, 40).geometry, beachBall()]],
   heavyBall: () => [[ball(1.1, null, 48).geometry, bowlingBall()]],
+  cone: () => [[lathe(CONE, gem('topaz'), 32).geometry, gem('topaz')], [coneBand(), gem('pearl')]],
   throwBall: () => [[ball(0.4, null, 24).geometry, gem('pearl'), true], [ring(0.39, 0.045, null, 32).geometry, gem('pearl')]],
 };
+
+const HIDDEN = new Matrix4().makeScale(0, 0, 0);   // how a toy that is away is drawn: at no size
 
 /**
  * A gem colour as an instance colour over the pearl coat: the colour divided by pearl's, so pearl × it gives the
@@ -163,7 +184,8 @@ export function tint(key) {
 /**
  * The loose toys' pictures. toys = LAYOUT.toys (kind, paint …), in order. Returns { group, put(i, matrix), flush(),
  * shape(i) }: put(i, matrix) places toy i (a Matrix4: its pose); flush() sends the changed places to the GPU (once a
- * frame); shape(i) is the shape of toy i's main piece (its body, without bands or rims).
+ * frame); shape(i) is the shape of toy i's main piece (its body, without bands or rims),
+ * size is how many toys there are, hideFrom(i) draws every toy from i on at no size (the toys he may add in Brautasmiðja, until he adds them).
  */
 export function createToyLooks(toys) {
   const group = new Group(), slots = [], kinds = new Map();
@@ -191,6 +213,13 @@ export function createToyLooks(toys) {
       const { kind, k } = slots[i];
       kind.meshes[0].setMatrixAt(k, matrix);
       kind.dirty = true;
+    },
+    /** How many toys there are. */
+    size: slots.length,
+    /** Draw every toy from i on at no size. @param {number} from */
+    hideFrom(from) {
+      for (let i = from; i < slots.length; i++) this.put(i, HIDDEN);
+      this.flush();
     },
     /** The shape of toy i's main piece. */
     shape: i => slots[i].kind.meshes[0].geometry,

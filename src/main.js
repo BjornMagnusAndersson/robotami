@@ -467,8 +467,15 @@ async function boot() {
   const arranged = {
     /** His props (null: the hall as built). */
     get props() { return game.state.hall.props; },
-    /** Keep his props (null: the hall as built), and save. @param {HallProp[] | null} props */
-    keep(props) { game.state.hall.props = props; game.persist(); },
+    /** Keep his props (null: the hall as built) – on the course he is on too – and save. @param {HallProp[] | null} props */
+    keep(props) { game.state.hall.props = game.state.hall.courses[game.state.hall.course] = props; game.persist(); },
+    /** His three courses (null: the hall as built) and the one he is on (0–2). */
+    get courses() { return game.state.hall.courses; },
+    get course() { return game.state.hall.course; },
+    /** Go to course i: its hall is his hall now, and saved so. @param {number} i */
+    choose(i) { game.state.hall.course = i; game.state.hall.props = game.state.hall.courses[i]; game.persist(); },
+    /** The name of the quality tier now (how much hall there is room for). */
+    tier: () => quality.tier.name,
   };
 
   // the garden's stars in the save: the most he has earned (src/sim/garden.js)
@@ -822,8 +829,5 @@ function reload(why = '') {
   RA.leave();
   location.reload();
 }
-
-// Safari: stop pinch-zooming the page itself (the 3D view handles pinch on its own)
-document.addEventListener('gesturestart', e => e.preventDefault());
 
 boot();

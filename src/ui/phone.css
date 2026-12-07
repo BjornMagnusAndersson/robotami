@@ -281,6 +281,12 @@
   #arDone { min-height: 72px; padding: 0 18px 0 12px; font-size: 24px; }
   #arBin { width: 104px; height: 104px; }
   #arBin .icon { width: 56px; height: 56px; }
+  /* the tray (six tiles) in two rows of three, bottom left; his courses a column of 72 px pictures on the right */
+  #arTray { display: grid; grid-template-columns: repeat(3, 72px); gap: 6px; padding: 8px; border-radius: 24px; bottom: var(--low); }
+  .ar-tile { width: 72px; height: 72px; border-radius: 18px; }
+  .ar-tile .icon { width: 46px; height: 46px; }
+  .ar-course { width: 72px; height: 72px; padding: 4px; border-radius: 18px; }
+  #arCourses { gap: 8px; }
   /* the seesaw lesson's "Stoðir burt!" (ui/seesaw.js): a size smaller, so the beam's stand stays in sight */
   #seesawOut { min-height: 72px; padding: 0 18px 0 10px; font-size: 26px; bottom: calc(var(--low) + 6px); }
   #seesawOut .icon { width: 48px; height: 48px; }
@@ -402,6 +408,8 @@
   #cells { top: calc(var(--top) + 212px); }          /* the power meters: a column under the squares meter */
   #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back and the garden: a column under the magnifier */
   #drive .corner { display: flex; top: calc(var(--top) + 156px); }
+  #arCourses { top: calc(var(--top) + 240px); }                          /* Brautasmiðja's courses under the magnifier and the wish's star */
+  #arTray { bottom: calc(var(--low) + 72px + 12px); }                     /* … its tray above its buttons (the row is full) */
   #arrangeOpen { position: absolute; top: 78px; right: 78px; }            /* Brautasmiðja: left of the garden (the measuring kit's column stays below it) */
   /* tidy and start again: a column over the folded planets, bottom right (the robot keeps the right side) */
   #tidy, #reset { position: fixed; right: var(--edge); }
@@ -426,6 +434,7 @@
   :root { --hall-room: .2; --card-room: .5; }
   /* the magnifier beside the gear; Hannes's message and panel end before it */
   #zoom { top: var(--top); right: calc(var(--edge) + 80px); }
+  #arCourses { flex-direction: row; top: var(--top); right: calc(var(--edge) + 240px); }   /* Brautasmiðja's courses in a row beside the wish's star */
   #wish { top: var(--top); right: calc(var(--edge) + 160px); }
   #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 320px); }
   #test { flex-direction: row; gap: 10px; padding: 0 20px 0 12px; font-size: 24px; }

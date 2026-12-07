@@ -134,6 +134,9 @@ export const ICONS = {
   // the delivery crate: a chunky box with a lid, seen from a corner
   crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
   // Brautasmiðja: a crate lifted over the hall's squares, with a short drop line under it (he moves the hall's things)
+  cone: '<path d="M24 5l9.5 32h-19Z"/><rect class="f" x="8" y="37" width="32" height="6" rx="2"/><path class="thick" d="M19.5 21h9M17.5 29h13"/>',
+  ramp: '<path d="M4 42h40"/><path class="f" d="M6 42l31-19.5V42Z"/><path class="thick" d="M37 22.5l5 3.5V42"/>',
+  wall: '<rect x="4" y="19" width="40" height="22" rx="3.5"/><path d="M4 30h40M17 19v11M31 19v11M10.5 30v11M24 30v11M37.5 30v11"/>',
   arrange: '<path d="M3 36l21-9 21 9-21 9Z"/><path d="M13.5 31.5l21 9M34.5 31.5l-21 9"/><path class="f" d="M15 10.5l9-4.5 9 4.5v9.5l-9 4.5-9-4.5Z"/><path d="M24 27v3" stroke-dasharray="1.5 2.5"/>',
   // the hall back the way it was built: its squares with a round arrow over them
   hallBack: '<path d="M3 36l21-9 21 9-21 9Z"/><path d="M13.5 31.5l21 9M34.5 31.5l-21 9"/><path class="thick" d="M33.5 17A10 10 0 1 1 28 7.6"/><path class="f" d="M31.5 1.5l1.5 11.5-11.5-1.5Z"/>',

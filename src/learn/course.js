@@ -38,7 +38,7 @@ import { PALETTE, cleanProgram } from '../logic/program.js';
  * The chapters on the course map, in order: id (saved), icon, tracks, the letter before its stations' numbers, the
  * lessons – and `card`: its last lesson (the Lokaverk) ends with the chapter's own card (rewardAfter); `prize`: what
  * finishing it gives him (won – the icon of the same name shows on the card: 'step' = the lab's step button, 'brush' = a
- * paint of its own in Mála: CHAPTER_PAINT). Each gets the
+ * paint of its own in Mála: CHAPTER_PAINT, 'gear' = Gírval, a gear for any wheel: canGear). Each gets the
  * number of its first station (`first`): the stations of the chapters with the same letter are counted on one after
  * another (the lab's are 1–3, the bowling alley's go on from 4 …), so a chapter put in between moves the numbers after
  * it – never an id.
@@ -53,7 +53,7 @@ export const CHAPTERS = [
   { id: 'kraninn', icon: 'arm', tracks: ['E', 'P', 'M'], letter: '', lessons: KRANINN, card: true },
   { id: 'kastvelin', icon: 'throw', tracks: ['P', 'M', 'E'], letter: '', lessons: KASTVELIN, card: true, prize: 'throw' },
   { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', lessons: TUNGLID, card: true },
-  { id: 'hjolin', icon: 'wheel', tracks: ['E', 'P', 'M'], letter: '', lessons: HJOLIN, card: true },
+  { id: 'hjolin', icon: 'wheel', tracks: ['E', 'P', 'M'], letter: '', lessons: HJOLIN, card: true, prize: 'gear' },
   { id: 'orka', icon: 'bolt', tracks: ['E', 'P', 'M'], letter: '', lessons: ORKA, card: true },
   { id: 'vinnur', icon: 'crate', tracks: ['C', 'E', 'M'], letter: '', lessons: VINNUR, card: true, prize: 'brush' },
 ].map((c, i, list) => ({
@@ -211,3 +211,11 @@ export const begun = learning => new Set(Object.keys(learning.lessons).map(id =>
  * @param {string} prize
  */
 export const won = (learning, prize) => CHAPTERS.some(c => c.prize === prize && isDone(learning, c.lessons.at(-1).id));
+
+/**
+ * True once he may pick a gear for a wheel (Gírval, src/parts/gear.js): chapter 8's prize, won by finishing the hill
+ * (c8-hill, its Lokaverk). The build screen asks it before it offers the choice; a robot that already carries a gear
+ * (a friend's share code) still drives with it – nothing is taken away.
+ * @param {{ learning: Learning }} state  the save
+ */
+export const canGear = state => won(state.learning, 'gear');
