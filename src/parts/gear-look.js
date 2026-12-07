@@ -5,13 +5,15 @@
    glance without a word – a small cyan cog for Hratt (the hare), a big
    gold cog for Sterkt (the snail with muscles). No gear, no cog: the
    wheel is as it always was. Each cog is a thick toothed plate with
-   bevelled teeth (shapes.js cog), a raised hub boss in the part's own
-   metal and a dark hex axle hole – Hratt's candy cyan with a glowing
-   ring round its boss, Sterkt's polished gold with four bolts. It is
-   one glued piece per gear and wheel size (bakePiece), in materials
-   robots already draw with (and one more: the gold or the cyan), so
-   geared wheels add no draw calls of their own; it sits on the wheel's
-   outer face, on the wheel's own pivot, and turns with the wheel.
+   bevelled teeth (shapes.js cog), a raised steel hub boss and a dark
+   hex axle hole – Hratt's candy cyan with a glowing ring round its
+   boss, Sterkt's candy gold with four steel bolts. It looks the same
+   whatever the wheel's paint (the colour is the gear's), and it is one
+   glued piece per gear and wheel size (bakePiece) in shared materials,
+   so a robot's geared wheels together add at most a draw call or two
+   (the cyan or the gold, and steel if nothing else on it is steel); it
+   sits on the wheel's outer face, on the wheel's own pivot, and turns
+   with the wheel.
    --------------------------------------------------------------- */
 import { Group, Vector3, Quaternion } from 'three/webgpu';
 import { at, bolts, cog, cylinder, flatRing, lathe } from '../gfx/shapes.js';
@@ -34,14 +36,13 @@ const COGS = {
 
 /**
  * The cog's shapes round the Y axis, its face (at the top) on the wheel's outer side: the toothed plate, the raised
- * boss in the part's metal with a dark hex axle hole, and Hratt's glowing ring or Sterkt's four bolts round the boss.
+ * steel boss with a dark hex axle hole, and Hratt's glowing ring or Sterkt's four bolts round the boss.
  * r = the tyre's radius, w = its width; the cog starts just past the wheel's cap and spokes (0.54 of the width out).
  * @param {string} gear
  * @param {number} r
  * @param {number} w
- * @param {{ metal: any }} paint  the part's paint slots (bakePiece's stand-ins)
  */
-function cogShapes(gear, r, w, paint) {
+function cogShapes(gear, r, w) {
   const { body, size, teeth, thick } = COGS[gear], g = new Group(), steel = metal('steel'), round = v => +v.toFixed(3);
   const R = round(r * size), t = round(R * thick), base = w * 0.54, face = base + t;
   const boss = round(R * (gear === 'fast' ? 0.4 : 0.32)), lift = round(R * 0.14);
@@ -62,11 +63,10 @@ function cogShapes(gear, r, w, paint) {
  * pivot lies out from the part's middle (a ready car's left wheel: out to the left; a loose wheel: up its own Y).
  * @param {string} gear
  * @param {Link} link
- * @param {{ [key: string]: any }} look  the part's look (the boss and bolts are in its metal)
  */
-export function gearCog(gear, link, look) {
+export function gearCog(gear, link) {
   const { r, h } = link.collider[0], axis = new Vector3(...link.axis), out = Math.sign(axis.dot(new Vector3(...link.pos))) || 1;
-  const piece = bakePiece(`gear:${gear}:${r}:${h}`, paint => cogShapes(gear, r, h, paint), look), turned = new Group();
+  const piece = bakePiece(`gear:${gear}:${r}:${h}`, () => cogShapes(gear, r, h), {}), turned = new Group();
   turned.quaternion.copy(new Quaternion().setFromUnitVectors(UP, axis.multiplyScalar(out).normalize()));
   return turned.add(piece);
 }
