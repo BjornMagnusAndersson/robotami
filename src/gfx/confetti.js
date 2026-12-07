@@ -17,7 +17,7 @@
    Purely a picture: nothing here touches the physics.
    --------------------------------------------------------------- */
 import { Sprite, SpriteNodeMaterial, Vector3, Color } from 'three/webgpu';
-import { instanceIndex, hash, uniform, uniformArray, float, vec2, vec3, sin, cos, exp, abs, max, min, smoothstep, mix, int } from 'three/tsl';
+import { instanceIndex, hash, uniform, uniformArray, float, vec2, vec3, sin, cos, exp, abs, max, min, smoothstep, mix, int, cameraPosition } from 'three/tsl';
 import { GEMS, METALS } from './paint.js';
 
 // the slips' colours: the brightest gems and gold
@@ -60,7 +60,8 @@ export function createConfetti({ count, life, stagger = 0.3, drag = 1.3, fall = 
   const flip = abs(cos(t.mul(h5.mul(7).add(4)).add(h1.mul(9))));
   const wide = landed.select(float(1), max(flip, 0.12));
   const gone = smoothstep(0.82, 1, f).oneMinus().mul(t.greaterThan(0).select(1, 0)).mul(f.lessThan(1).select(1, 0));
-  m.scaleNode = vec2(wide.mul(size), float(size * 0.62)).mul(gone).mul(h2.mul(0.5).add(0.75));
+  const near = smoothstep(1.5, 4, p.distance(cameraPosition));             // (a slip flying right past the camera melts away: no big blots)
+  m.scaleNode = vec2(wide.mul(size), float(size * 0.62)).mul(gone).mul(near).mul(h2.mul(0.5).add(0.75));
   m.rotationNode = t.mul(h3.mul(4).sub(2)).add(h4.mul(6.3));
   // its colour from the palette; brighter as it faces the light (a glint that blooms), a little darker edge-on
   const tint = vec3(palette.element(int(h1.mul(COLOURS.length).floor())));

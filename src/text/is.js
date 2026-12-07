@@ -165,7 +165,7 @@ export const T = {
     fightWin: 'Vá! Þú vannst!',                     // CHECK  his robot won the bout: "wow! you won!"
     fightLose: 'Flott tilraun! Prófum aftur!',      // CHECK  the other robot won: "nice try! let's try again!"
     beltWon: 'Vá! Beltið er þitt!',                 // CHECK  the winner photo: his robot won a new belt – "wow! the belt is yours!"
-    almost: 'Sjáðu! Flott ýting!',                  // CHECK  after a lost bout, the photo of his robot's best push: "look! a great push!"
+    almost: 'Sjáðu! Vel ýtt!',                      // CHECK  after a lost bout, the photo of his robot's best push: "look! well pushed!"
     fightWhy: 'Breyttu vélmenninu og reyndu aftur!', // CHECK  a moment after a loss: "change the robot and try again!"
     fightStuck: 'Vélmennið þitt kemst ekki úr stað.', // CHECK  his robot has no wheel with power: "your robot can't move"
     fightTip: 'Ýttu hinu vélmenninu út úr hringnum!', // CHECK  asked in the ring: "push the other robot out of the ring!"

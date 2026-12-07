@@ -735,7 +735,9 @@ try {
   }
   await page.locator('#again').waitFor({ state: 'visible', timeout: 15000 });
   ok(await page.locator('#fight .f-pick').count() === 3 && await page.locator('#fight .f-pick.on[data-foe=kubbur]').count() === 1, 'the three opponents show beside it, Kubbur ringed');
-  ok(await page.locator('.f-result b').textContent() === (winner === 0 ? T.fight.won : T.fight.lost), `then the banner says "${winner === 0 ? T.fight.won : T.fight.lost}" and "Aftur!" shows`);
+  // (a first win against Kubbur ends with the winner photo instead of the banner)
+  const banner = await page.locator('.f-result').isVisible() ? await page.locator('.f-result b').textContent() : 'photo';
+  ok(banner === (winner === 0 ? T.fight.won : T.fight.lost) || (winner === 0 && banner === 'photo'), `then the banner says "${banner}" (or the winner photo said it) and "Aftur!" shows`);
   await page.waitForTimeout(500);
   const fights = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).fights, KEY), f => f.bouts === 1);
   const belts = winner === 0 ? { [ringRobot.id]: ['kubbur'] } : {};
@@ -1001,7 +1003,7 @@ try {
     && await page.locator('#hannesText').textContent() === T.hannesSays.beltWon, 'then the podium and the winner photo: the belt of Kubbur, and Hannes says it is his');
   await page.click('#fight .f-skip');
   await page.locator('#again').waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
-  ok(await page.locator('#fight .f-photo').isHidden() && await page.locator('.f-result b').textContent() === T.fight.won && await page.locator('#again').isVisible(), 'another tap: the banner and "Aftur!"');
+  ok(await page.locator('#fight .f-photo').isHidden() && await page.locator('.f-result').isHidden() && await page.locator('#again').isVisible(), 'another tap: "Aftur!" (the photo said it all: no banner), his robot still on the podium');
   await page.click('#again');
   await page.waitForTimeout(300);
   ok(await fightData('phase') === 'count' && await fightData('photo') === '', '"Aftur!": the next bout (no photo left)');

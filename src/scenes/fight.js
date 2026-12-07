@@ -456,9 +456,9 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     } else hannes.say('info', 'fightLose', { icon: 'smile' });
   }
 
-  /** The banner after the bout, with "Aftur!" and the opponents' pictures beside it. */
-  function banner() {
-    ui.result(bout.result.winner === 0, bout.result.how);
+  /** The banner after the bout (not after the winner photo: that said it), with "Aftur!" and the opponents' pictures beside it. */
+  function banner(said = false) {
+    if (!said) ui.result(bout.result.winner === 0, bout.result.how);
     ui.foes(pictured, foe);
     ui.again(true);
   }
@@ -509,9 +509,9 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     orbit.place(show.eye);
     show.eye = null;
     if (m.kind !== 'podium') return;
-    orbit.follow(look.set(0, TOP + 4.5, 0));             // (looking a little over the podium: the banner leaves his robot in sight)
+    orbit.follow(look.set(0, TOP + 1.5, 0));
     ring.stage.dim(false);
-    banner();
+    banner(true);
   }
 
   /** Everything a moment changed goes back (a new bout, leaving the ring): no replay, no photo, no podium, the camera back. */
