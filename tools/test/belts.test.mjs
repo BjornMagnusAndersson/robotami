@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
 import { BELTS, beltsOf, wornBelt, winBelt, cleanBelts } from '../../src/arena/belts.js';
 import { ROSTER } from '../../src/arena/roster.js';
+import { freshAdapt } from '../../src/arena/answers.js';
 import { freshState, upgrade } from '../../src/core/save.js';
 import { buildRobot, disposeRobot } from '../../src/parts/build.js';
 import { beltSpot, wearBelt } from '../../src/gfx/belt.js';
@@ -43,7 +44,7 @@ test('beat Kubbur once: his belt is saved; again or a loss changes nothing; each
 
 test('an old save without belts upgrades to none; a broken one is cleaned, a newer game\'s opponent kept', () => {
   const old = { ...freshState(), fights: { bouts: 3, won: 1, foe: 'krabbi' } };
-  assert.deepEqual(upgrade(old).fights, { bouts: 3, won: 1, foe: 'krabbi', belts: {} });
+  assert.deepEqual(upgrade(old).fights, { bouts: 3, won: 1, foe: 'krabbi', belts: {}, adapt: freshAdapt() });
   assert.deepEqual(cleanBelts({ r1: ['kubbur', 'kubbur', 7, '<b>', 'robo-x'], '<x>': ['kubbur'], r2: 'kubbur', r3: [], __proto__: { r9: ['kubbur'] } }),
     { r1: ['kubbur', 'robo-x'] });
   assert.deepEqual(cleanBelts(null), {});
