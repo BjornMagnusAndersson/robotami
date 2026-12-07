@@ -108,7 +108,7 @@ export const KASTVELIN = [
     steps: [
       { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: { check: 'thrown', ring: 2 }, after: 'short' },
       reload,
-      { say: 'nearer', place: 'hall', allow: AIM, point: '[data-hold=up]', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
+      { say: 'nearer', place: 'hall', allow: AIM, point: 'hall:ring', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
     ],
     why: { anim: 'aim' },
     levels: { 2: { words: 'b2', stage: { robot: 'example:thrower', start: 'finish' }, solve: [['throw'], ['reset'], ...AIM_LEFT] } },
@@ -138,7 +138,7 @@ export const KASTVELIN = [
       test,
       { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: { check: 'thrown', wall: 'crate' }, after: 'flew' },
       reload,
-      { say: 'over', place: 'hall', allow: AIM, point: '[data-hold=up]', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
+      { say: 'over', place: 'hall', allow: AIM, point: 'hall:ring', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
     ],
     why: { anim: 'over' },
     solve: [['add', 'thrower', 2, 'top'], ['hall'], ['throw'], ['reset'], ['drive', 1, 0, 0.45], ['drive', 0, 0, 1], ['throw']],

@@ -183,8 +183,8 @@ export const KRANINN = [
     // down on the floor (the fork is down there too): under it and up again (after two misses, the snail)
     steps: [
       { say: 'down', place: 'hall', allow: CARRY, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armMoved', rise: 2 } },
-      { say: 'scoop', place: 'hall', allow: CARRY, point: '[data-hold=up]', icon: 'crate', done: { check: 'lifted', kind: 'crate', rise: 0.5 }, hint: { say: 'slow', point: '[data-pace=slow]', icon: 'slow' } },
-      { say: 'stack', place: 'hall', allow: CARRY, point: '[data-hold=up]', icon: 'crate', done: { check: 'piled', kind: 'crate', high: 2 }, back: 'scoop', missed: 'fell' },
+      { say: 'scoop', place: 'hall', allow: CARRY, point: 'hall:crate', icon: 'crate', done: { check: 'lifted', kind: 'crate', rise: 0.5 }, hint: { say: 'slow', point: '[data-pace=slow]', icon: 'slow' } },
+      { say: 'stack', place: 'hall', allow: CARRY, point: 'hall:crate', icon: 'crate', done: { check: 'piled', kind: 'crate', high: 2 }, back: 'scoop', missed: 'fell' },
     ],
     why: { anim: 'stack' },
     solve: [['fork', 0], ['onto', 1]],
@@ -194,7 +194,7 @@ export const KRANINN = [
     stage: { robot: 'example:kraninn', start: 'throwing', toys: JOB_CRATES },
     steps: [
       { say: 'build', place: 'build', allow: BUILD, point: '#test', icon: 'build', done: { check: 'visited' } },
-      { say: 'move', place: 'hall', allow: CARRY, point: '[data-hold=up]', icon: 'crate', done: { check: 'delivered', kind: 'crate', ring: RING, count: 2 } },
+      { say: 'move', place: 'hall', allow: CARRY, point: 'hall:ring', icon: 'crate', done: { check: 'delivered', kind: 'crate', ring: RING, count: 2 } },
     ],
     why: { anim: 'crane' },
     // the ring's middle is at (-11, -10): one crate set down left of it, one right

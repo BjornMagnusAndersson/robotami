@@ -27,8 +27,10 @@
      it above the arrows (Málband, Skeiðklukka, Hallaborð, Fallturn,
      Vog, Stökkmál, Hæðarmerki): a tap puts the tool out or away. The
      buttons are in two groups (the first three, the later ones) so a
-     phone can put them in two places. Not in a lesson
-     (the lesson sets its tools out).
+     phone can put them in two places. On an upright phone the kit is
+     folded into one toolbox button (it would cover the robot): a tap
+     opens the tools, picking one folds them away again (phone.css).
+     Not in a lesson (the lesson sets its tools out).
    Everything is DOM + SVG + CSS, inside the drive buttons' layer (so
    it shows and hides with them).
    --------------------------------------------------------------- */
@@ -76,6 +78,7 @@ export function createMeasureUI(root, { onTool, onMark }) {
   box.id = 'measure';
   box.innerHTML = `
 <div class="m-kit">
+  <button class="m-box" aria-pressed="false" aria-expanded="false" aria-label="${T.drive.tools}" hidden>${iconSvg('toolbox')}</button>
   <div class="m-kit-first">
   <button data-tool="tape" aria-pressed="false" aria-label="${T.drive.tape}" hidden>${iconSvg('tape')}</button>
   <button data-tool="clock" aria-pressed="false" aria-label="${T.drive.clock}" hidden>${iconSvg('clock')}</button>
@@ -96,6 +99,7 @@ export function createMeasureUI(root, { onTool, onMark }) {
   lull(box);
 
   const kitButtons = /** @type {HTMLElement[]} */ ([...box.querySelectorAll('[data-tool]')]);
+  const kitBox = /** @type {HTMLElement} */ (box.querySelector('.m-kit')), toolbox = /** @type {HTMLElement} */ (box.querySelector('.m-box'));
   const tapeChip = /** @type {HTMLElement} */ (box.querySelector('.m-tape')), count = tapeChip.querySelector('b'), word = tapeChip.querySelector('span');
   const clockChip = /** @type {HTMLElement} */ (box.querySelector('.m-clock'));
   const fill = clockChip.querySelector('.m-fill'), hand = clockChip.querySelector('.m-hand'), last = clockChip.querySelector('.m-last');
@@ -110,18 +114,24 @@ export function createMeasureUI(root, { onTool, onMark }) {
   let ran = false;                      // the stopwatch was running when last shown (it pops as it stops)
 
   const markButtons = /** @type {HTMLElement[]} */ ([...box.querySelectorAll('.m-mark')]), hillBox = /** @type {HTMLElement} */ (box.querySelector('.m-hill'));
-  for (const b of kitButtons) b.addEventListener('click', () => onTool(b.dataset.tool));
+  /** Fold the tools into the toolbox again (an upright phone shows only the toolbox button until it is tapped: phone.css). @param {boolean} [open] */
+  const unfold = (open = false) => { kitBox.classList.toggle('open', open); toolbox.setAttribute('aria-expanded', String(open)); };
+  toolbox.addEventListener('click', () => unfold(!kitBox.classList.contains('open')));
+  for (const b of kitButtons) b.addEventListener('click', () => { unfold(); onTool(b.dataset.tool); });
   for (const b of markButtons) b.addEventListener('click', () => onMark(Number(b.dataset.mark)));
 
   return /** @satisfies {Sealed} */ ({
     /** The tools he has for free play (a button each), or none in a lesson ({}). @param {Tools} tools */
     kit(tools) {
       for (const b of kitButtons) b.hidden = !tools[b.dataset.tool];
+      toolbox.hidden = kitButtons.every(b => b.hidden);
+      unfold();
     },
 
     /** Mark a kit button as out (pressed) or away. @param {string} key @param {boolean} shown */
     on(key, shown) {
       box.querySelector(`[data-tool="${key}"]`)?.setAttribute('aria-pressed', String(shown));
+      toolbox.setAttribute('aria-pressed', String(kitButtons.some(b => b.getAttribute('aria-pressed') === 'true')));   // (gold while a tool is out)
     },
 
     /** The tape's count: n squares so far (null: no tape shown). @param {number | null} n */

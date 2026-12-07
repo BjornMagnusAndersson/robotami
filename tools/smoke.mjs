@@ -2062,10 +2062,12 @@ try {
     await page.context().close();
   }
 
-  // 23f. the measuring kit with all seven tools (every lesson done) on a phone, upright and sideways: every kit button
-  //      shows whole, 72 px or more, and none overlaps the arrows, the arm buttons or the other buttons
+  // 23f. the measuring kit with all seven tools (every lesson done) on a phone: sideways, the seven kit buttons show whole,
+  //      72 px or more, overlapping nothing; upright they are folded into one toolbox button (they would cover the robot):
+  //      a tap opens the seven – whole, overlapping nothing – picking the stopwatch folds them away again and the
+  //      stopwatch is out (the toolbox glows gold)
   for (const [width, height] of [[390, 844], [844, 390]]) {
-    const size = `${width}×${height}`, kitState = freshState();
+    const size = `${width}×${height}`, upright = width < height, kitState = freshState();
     for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
     page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
     await seed(page, url, { [KEY]: JSON.stringify(kitState) });
@@ -2073,9 +2075,85 @@ try {
     await page.waitForTimeout(800);
     await page.click('#test');
     await settled(page, 'hall');
-    const tools = await page.locator('#measure [data-tool]:visible').count();
-    const p = await layoutProblems(page);
-    ok(tools === 7 && p.length === 0, `${size} the hall with all seven measuring tools: ${tools} kit buttons, buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    const shown = () => page.locator('#measure [data-tool]:visible').count();
+    if (upright) {
+      const p = await layoutProblems(page);
+      ok(await shown() === 0 && await page.locator('#measure .m-box').isVisible() && p.length === 0,
+        `${size} the hall with the measuring kit: one toolbox button, no tool buttons over the robot, buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+      await page.click('#measure .m-box');
+      const open = await layoutProblems(page);
+      ok(await shown() === 7 && open.length === 0, `${size} a tap on the toolbox opens all seven tools, whole, ≥ 72 px, not overlapping${open.length ? ` (${open.slice(0, 4).join('; ')})` : ''}`);
+      await page.screenshot({ path: 'tools/out/hud-polish/toolbox-open.png' });
+      await page.click('#measure [data-tool=clock]');
+      await page.waitForTimeout(600);
+      ok(await shown() === 0 && await page.locator('#measure [data-tool=clock]').getAttribute('aria-pressed') === 'true' && await page.locator('#measure .m-box').getAttribute('aria-pressed') === 'true',
+        `${size} picking the stopwatch folds the tools away and puts it out (the toolbox glows)`);
+      await page.click('#measure .m-box');
+      await page.click('#measure [data-tool=clock]');
+      await page.waitForTimeout(400);
+      ok(await page.locator('#measure [data-tool=clock]').getAttribute('aria-pressed') === 'false' && await shown() === 0, `${size} the same way it is put away again`);
+    } else {
+      const p = await layoutProblems(page);
+      ok(await shown() === 7 && await page.locator('#measure .m-box').isHidden() && p.length === 0, `${size} the hall with all seven measuring tools: ${await shown()} kit buttons, no toolbox, buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    }
+    await page.context().close();
+  }
+
+  // 23g. the hall's buttons on every screen size (B-076): a robot with a throwing arm (the starter robot on a sideways
+  //      phone, where the tilt and throw buttons side by side don't fit beside the planets: B-078), every lesson done (all
+  //      seven kit buttons, the Brautasmiðja and garden buttons) and the tilt table put out (its big tilt button beside
+  //      the throw button): every button whole, 72 px or more and not on top of another – on the short iPads (1024 × 768,
+  //      1180 × 820) the start-again button used to cover the tilt button's top
+  for (const [width, height] of [[1024, 768], [1180, 820], [1366, 1024], [390, 844], [844, 390]]) {
+    const size = `${width}×${height}`, kitState = freshState(), throwing = !(width > height && height < 500);
+    for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+    page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify({ ...kitState, ...(throwing && { robots: [{ ...BUILDS.throwerCar(), id: 'r000', name: 'Prufa' }] }) }) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#test');
+    await settled(page, 'hall');
+    /** What is wrong with the layout now (Hannes's orb and his name touch on an iPad: that is how he is drawn). */
+    const wrong = async () => (await layoutProblems(page)).filter(p => !p.startsWith('#hannesOrb overlaps #hannesName'));
+    let p = await wrong();
+    ok(p.length === 0, `${size} the hall with the kit, Brautasmiðja, the garden and the throw button: whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    if (await page.locator('#measure .m-box').isVisible()) await page.click('#measure .m-box');
+    await page.click('#measure [data-tool=table]');
+    await page.waitForTimeout(1200);
+    p = await wrong();
+    ok(await page.locator('#drive [data-hold=tilt]').isVisible() && await page.locator('#drive [data-hold=throw]').isVisible() === throwing && p.length === 0,
+      `${size} the tilt table out: the tilt${throwing ? ' and throw buttons show' : ' button shows'}, and nothing overlaps – not start again either${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    await page.screenshot({ path: `tools/out/hud-polish/hall-${size}.png` });
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 23h. Hannes points at the thing a lesson sends him to, not at the drive button: the Crane job (c5-final) says "into the
+  //      ring" – his callout line ends out in the hall, on no button and not at the up arrow, and the ring's glow is there
+  {
+    const jobState = freshState();
+    for (const id of LESSONS.keys()) if (id !== 'c5-final') jobState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+    page = await newPage(browser, { touch: true, date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify(jobState) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#courseOpen');
+    await page.click('#course [data-lesson="c5-final"]');
+    await page.click('#lessonGo');
+    await page.click('#test');
+    await settled(page, 'hall');
+    await page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, T.lessons['c5-final'].steps.move, { timeout: 30000 }).catch(() => {});
+    await page.waitForSelector('#hannesLine.on', { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(3000);                                // (the camera settles over the way ahead)
+    const dot = await page.evaluate(() => {
+      const d = /** @type {SVGCircleElement} */ (document.querySelector('#hannesLine.on .h-dot'));
+      if (!d) return null;
+      const x = d.cx.baseVal.value, y = d.cy.baseVal.value, up = document.querySelector('[data-hold=up]').getBoundingClientRect();
+      return { x: Math.round(x), y: Math.round(y), free: !document.elementsFromPoint(x, y).some(el => el.closest('button')), fromUp: Math.round(Math.hypot(x - (up.left + up.width / 2), y - (up.top + up.height / 2))) };
+    });
+    await page.screenshot({ path: 'tools/out/hud-polish/lesson-ring.png' });
+    ok(!!dot && dot.free && dot.y > 0 && dot.y < page.viewportSize().height * 0.7 && dot.fromUp > 200, `the crane job: Hannes's line ends on the ring out in the hall, not on the up arrow (${JSON.stringify(dot)})`);
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `pointing at the ring: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
 
@@ -2523,6 +2601,15 @@ try {
     `then only the arrows are awake, and Hannes leads: "${crash.steps.drive}"`);
   ok(await page.locator('#drive .pace.held').count() === 0 && await page.locator('#drive [data-pace=fast][aria-pressed=true]').count() === 1,
     "after the stopwatch's snail try the switch is free again: the next visit drives on the hare");
+  await page.waitForSelector('#hannesLine.on', { timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(3000);                                // (the camera settles down the lane)
+  const pinsDot = await page.evaluate(() => {
+    const d = /** @type {SVGCircleElement} */ (document.querySelector('#hannesLine.on .h-dot'));
+    if (!d) return null;
+    const x = d.cx.baseVal.value, y = d.cy.baseVal.value, up = document.querySelector('[data-hold=up]').getBoundingClientRect();
+    return { x: Math.round(x), y: Math.round(y), free: !document.elementsFromPoint(x, y).some(el => el.closest('button')), fromUp: Math.round(Math.hypot(x - (up.left + up.width / 2), y - (up.top + up.height / 2))) };
+  });
+  ok(!!pinsDot && pinsDot.free && pinsDot.y > 0 && pinsDot.y < page.viewportSize().height * 0.5 && pinsDot.fromUp > 200, `the first crash: Hannes's line ends on the pins out in the lane, not on the up arrow (${JSON.stringify(pinsDot)})`);
   await hold(page, 'up', 2500);
   const crashed = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c1-crash')))?.pages?.find(p => p.l === 'c1-crash');
   ok(!!crashed && crashed.g === 'n9' && crashed.r >= 2 && await leads(crash.done),
