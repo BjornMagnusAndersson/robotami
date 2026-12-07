@@ -34,7 +34,7 @@
   body[data-place=hall] #zoom .icon { width: 44px; height: 44px; }
   body[data-place=hall] #wish { right: calc(var(--edge) + 2 * var(--step)); }
   body[data-place=hall] #wish .icon { width: 40px; height: 40px; margin-top: -2px; }
-  body[data-place=hall] #wish span { font-size: 15px; }
+  body[data-place=hall] #wish span { font-size: 16px; }
 
   /* Hannes: a smaller orb and plate, his message close to it; the power meters in two columns under him */
   body[data-place=hall] #hannes .h-who { grid-template-columns: 128px; width: 128px; }
@@ -76,6 +76,8 @@
   }
   #drive :is([data-hold=throw], [data-hold=tilt], [data-hold=drop], [data-hold=letgo]) .icon { width: 56px; height: 56px; }
   #drive #pen .icon { width: 52px; height: 52px; }
+  /* a second row of them (four or more) would lie under the open toolbox's measuring tools: it waits while the toolbox is open */
+  #drive.tools :is([data-hold], #pen):not([data-row="0"])[data-row] { visibility: hidden; }
   #drive #nowBlock { position: fixed; top: var(--sy); right: calc(var(--edge) + var(--step)); width: var(--btn); height: var(--btn); padding: 14px; }
 
   /* the top right, second row: "Verkstæði" and "start again" (the buttons of the toolbox are taken out of this row) */
@@ -100,7 +102,7 @@
   }
   #drive.dancing #toolbox { display: none; }
   #drive :is(#arrangeOpen, #garden, #tidy, #dance, #programs) {
-    position: fixed; display: none; width: var(--btn); height: var(--btn); min-height: 0; padding: 0; border-radius: 18px;
+    position: fixed; display: none; width: var(--btn); height: var(--btn); min-width: 0; min-height: 0; padding: 0; border-radius: 18px;
     right: calc(var(--edge) + var(--c, 0) * var(--step)); top: calc(var(--sy) + var(--r, 0) * var(--step));
   }
   #drive.tools :is(#arrangeOpen, #garden, #tidy, #dance, #programs):not([hidden]), #drive.dancing #dance { display: grid; place-items: center; animation: tool-in .22s cubic-bezier(.3, 1.4, .5, 1) both; }
@@ -111,7 +113,7 @@
   #dance { --c: 1; --r: 1; }
   #programs { --c: 2; --r: 1; }
   #drive.dancing #dance { --c: 0; --r: 0; }
-  #drive :is(#dance, #programs) { gap: 0; font: 700 15px/1.1 var(--title); letter-spacing: 0; }
+  #drive :is(#dance, #programs) { gap: 0; font: 700 16px/1.1 var(--title); letter-spacing: 0; }
   #drive :is(#dance, #programs) .icon { width: 38px; height: 38px; }
   #drive :is(#dance, #programs) span { margin-top: -2px; }
   #drive :is(#arrangeOpen, #tidy) .icon { width: 46px; height: 46px; }
@@ -134,9 +136,11 @@
   #odometer b { font-size: 34px; }
   #odometer span { font-size: 22px; }
 
-  /* an upright iPad: the middle is narrow, so the squares meter stands over the planets, both on the middle line */
+  /* an upright iPad: the middle is narrow, so the squares meter stands over the planets, both just right of the arrows;
+     the measuring tools three across (four would reach into the middle) */
   @media (max-aspect-ratio: 1/1) {
-    #gravity { left: 50%; right: auto; transform: translateX(-50%); }
-    :is(#odometer, #measureReads) { left: 50%; transform: translateX(-50%); bottom: calc(var(--low) + var(--btn) + 18px); }
+    #gravity { left: calc(var(--edge) + 3 * var(--key) + 28px); right: auto; }
+    :is(#odometer, #measureReads) { left: calc(var(--edge) + 3 * var(--key) + 28px); bottom: calc(var(--low) + var(--btn) + 18px); }
+    #measure .m-kit { grid-template-columns: repeat(3, var(--btn)); }
   }
 }

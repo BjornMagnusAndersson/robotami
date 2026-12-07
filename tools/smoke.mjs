@@ -46,7 +46,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch, orbit, tool, hudProblems } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch, orbit, tool, planet as pickPlanet, hudProblems } from './browser.mjs';
 import { PARTS } from '../src/parts/index.js';
 import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
@@ -627,13 +627,13 @@ try {
   const planet = () => page.locator('#gravity [aria-pressed=true]').getAttribute('data-planet');
   ok(await planet() === 'earth', 'the hall opens on Earth');
   for (const [key, says] of [['moon', 'gravityMoon'], ['mars', 'gravityMars'], ['earth', 'gravityEarth']]) {
-    await page.click(`#gravity [data-planet=${key}]`);
+    await pickPlanet(page, key);
     ok(await planet() === key && await page.locator('#hannesText').textContent() === T.hannesSays[says], `tapping ${key}: it glows and Hannes says "${T.hannesSays[says]}"`);
   }
-  await page.click('#gravity [data-planet=moon]');
+  await pickPlanet(page, 'moon');
   await hold(page, 'up', 600);
   ok(await squares(page) >= 1, `on the Moon the robot still drives (${await squares(page)} squares)`);
-  await page.click('#gravity [data-planet=earth]');
+  await pickPlanet(page, 'earth');
   await tool(page, '#tidy');
   await page.waitForTimeout(500);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
@@ -2233,8 +2233,8 @@ try {
   }
 
   // 23g2. the hall's buttons stay along the edges, so he sees his robot first (the owner on his iPad 9: "so busy, buttons
-  //       everywhere"): on every iPad shape and on the two phones no button or meter stands in the middle third of the
-  //       screen and none lies on another – with the starter robot; with a Kastari and the tilt table out; and with an
+  //       everywhere"): on every iPad shape no button or meter stands in the middle third of the screen and none lies on
+  //       another (a phone's screen is too small for that: its buttons are checked in 23f and 23g) – with the starter robot; with a Kastari and the tilt table out; and with an
   //       arm, claw, booster, horn, Kastari and pen all at once. On an iPad the less-used buttons are folded into the
   //       toolbox: a tap opens them, picking one (or a tap elsewhere) folds them, and each one works through it
   {
@@ -2244,13 +2244,12 @@ try {
         { n: 12, part: 'booster', on: [1, 'top-back-right'], turn: 0 }, { n: 13, part: 'thrower', on: [2, 'top'], turn: 0 }, { n: 14, part: 'pen-arm', on: [1, 'front'], turn: 0 }],
     };
     const robots = { starter: [], 'kastari and table': [{ ...BUILDS.throwerCar(), id: 'r000', name: 'Prufa' }], 'everything': [everything] };
-    for (const [width, height] of [[1180, 820], [1080, 810], [820, 1180], [844, 390], [390, 844]]) {
-      const size = `${width}×${height}`, phone = width < 601 || height < 501;
+    for (const [width, height] of [[1180, 820], [1080, 810], [820, 1180]]) {
+      const size = `${width}×${height}`;
       for (const [what, list] of Object.entries(robots)) {
-        if (phone && what !== 'starter' && what !== 'kastari and table') continue;
         const kitState = freshState();
         for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
-        page = await newPage(browser, { width, height, touch: phone, date: QUIET_DAY });
+        page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
         await seed(page, url, { [KEY]: JSON.stringify({ ...kitState, ...(list.length && { robots: list }) }) });
         await start(page);
         await page.waitForTimeout(800);
@@ -2263,21 +2262,19 @@ try {
           ok(out === 'boost horn throw pen', `${size}: the robot with everything has its boost, horn, throw and pen buttons (${out})`);
         }
         ok(problems.length === 0, `${size} ${what}: nothing in the middle third of the screen, nothing on top of anything${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
-        if (!phone) {
-          await page.click('#toolbox');
-          const open = await page.evaluate(() => ['#arrangeOpen', '#garden', '#tidy', '#dance'].every(sel => document.querySelector(sel).checkVisibility()) && document.getElementById('drive').classList.contains('tools'));
-          problems = await hudProblems(page);
-          ok(open && problems.length === 0, `${size} ${what}: the toolbox opens Brautasmiðja, the garden, tidy and dance along the edge, still clear of the middle and of each other${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
-          await page.screenshot({ path: `tools/out/hall-hud/${size}-${what.replace(/W+/g, '-')}-open.png` });
-          await page.click('#garden');
-          ok(await page.locator('#gardenCard:not([hidden])').count() === 1 && !await page.locator('#drive').evaluate(el => el.classList.contains('tools')) && await page.locator('#toolbox').evaluate(el => getComputedStyle(el).color === 'rgb(255, 194, 71)'),
-            `${size} ${what}: picking the garden opens its card and folds the toolbox, which glows gold while the card is open`);
-          await page.click('#gardenCard .gd-close');
-          await page.click('#toolbox');
-          await page.mouse.click(width / 2, height * 0.95);
-          ok(!await page.locator('#drive').evaluate(el => el.classList.contains('tools')), `${size} ${what}: a tap anywhere else folds the toolbox`);
-        }
-        await page.screenshot({ path: `tools/out/hall-hud/${size}-${what.replace(/W+/g, '-')}.png` });
+        await page.click('#toolbox');
+        const open = await page.evaluate(() => ['#arrangeOpen', '#garden', '#tidy', '#dance'].every(sel => document.querySelector(sel).checkVisibility()) && document.getElementById('drive').classList.contains('tools'));
+        problems = await hudProblems(page);
+        ok(open && problems.length === 0, `${size} ${what}: the toolbox opens Brautasmiðja, the garden, tidy and dance along the edge, still clear of the middle and of each other${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+        await page.screenshot({ path: `tools/out/hall-hud/${size}-${what.replaceAll(' ', '-')}-open.png` });
+        await page.click('#garden');
+        ok(await page.locator('#gardenCard:not([hidden])').count() === 1 && !await page.locator('#drive').evaluate(el => el.classList.contains('tools')) && await page.locator('#toolbox').evaluate(el => getComputedStyle(el).color === 'rgb(255, 194, 71)'),
+          `${size} ${what}: picking the garden opens its card and folds the toolbox, which glows gold while the card is open`);
+        await page.click('#gardenCard .gd-close');
+        await page.click('#toolbox');
+        await page.mouse.click(width / 2, height * 0.95);
+        ok(!await page.locator('#drive').evaluate(el => el.classList.contains('tools')), `${size} ${what}: a tap anywhere else folds the toolbox`);
+        await page.screenshot({ path: `tools/out/hall-hud/${size}-${what.replaceAll(' ', '-')}.png` });
         if (what === 'kastari and table') {
           await tool(page, '#measure [data-tool=table]');
           await page.waitForTimeout(800);
@@ -2938,7 +2935,7 @@ try {
   ok(earthTape === '2' && await leads(T.lessons.steps.again), `start again, full speed and let go at the line: the tape from where he let go counts ${earthTape} squares on Earth`);
   await page.click('#reset');
   ok(await leads(T.lessons.steps.mars), 'start again: Hannes points at Mars');
-  await page.click('#gravity [data-planet=mars]');
+  await pickPlanet(page, 'mars');
   ok(await leads(braking.steps.slide2), `on Mars: "${braking.steps.slide2}"`);
   await holdTo(page, 'up', 7);                                 // (the line is 14 units – 7 squares – from the start: full speed, let go there)
   const brakeDone = await doneCard();

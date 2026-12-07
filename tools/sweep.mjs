@@ -19,7 +19,7 @@
    places and the test hall's buttons. */
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild, sweepSockets } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild, sweepSockets, planet } from './browser.mjs';
 
 const OUT = fileURLToPath(new URL('./out/sweep/', import.meta.url));
 const LANDSCAPE = [1180, 820], PORTRAIT = [820, 1180];
@@ -71,7 +71,7 @@ const PHONE_TOUR = [
   ['veil', async page => { await page.click('#menuClose'); await page.click('#test'); await page.waitForTimeout(150); }, 0],
   ['hall', page => settled(page, 'hall')],
   ['hall-driving', async page => { await holdDrive(page, 'up', 1200); await holdDrive(page, 'right', 500); await holdDrive(page, 'armDown', 600); }],
-  ['hall-dance', async page => { await page.click('#drive .planet[data-planet="moon"]'); await page.click('#toolbox'); await page.click('#dance'); }],
+  ['hall-dance', async page => { await planet(page, 'moon'); await page.click('#toolbox'); await page.click('#dance'); }],
   ['hall-magnifier', page => page.click('#zoom')],
 ];
 

@@ -117,6 +117,13 @@ export function hudProblems(page) {
   });
 }
 
+/** Choose a world on the hall's gravity switch (earth, moon, mars): the switch shows only the chosen planet until it is tapped, so it is unfolded first when the planet is not in sight. */
+export async function planet(page, key) {
+  const target = page.locator(`#gravity [data-planet=${key}]`);
+  if (!await target.isVisible()) await page.click('#gravity [aria-pressed=true]');
+  await target.click();
+}
+
 /** Hold a drive button of the test hall (up down left right armUp armDown open close) for ms milliseconds. */
 export async function holdDrive(page, key, ms) {
   const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();

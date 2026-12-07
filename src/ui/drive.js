@@ -280,7 +280,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     const now = out.map(el => el.id || el.dataset.hold).join();
     if (now === placed) return;
     placed = now;
-    out.forEach((el, i) => { el.style.setProperty('--slot', String(i % 3)); el.style.setProperty('--xrow', String(Math.floor(i / 3))); });
+    out.forEach((el, i) => { el.style.setProperty('--slot', String(i % 3)); el.style.setProperty('--xrow', String(Math.floor(i / 3))); el.dataset.row = String(Math.floor(i / 3)); });
   }
   const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells');
   let cells = [];                                        // per power meter: its element and its two bars' (orka, load), and what they show now (o, l, state)
