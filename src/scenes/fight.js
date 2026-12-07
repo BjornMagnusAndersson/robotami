@@ -153,7 +153,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
 
   /**
    * The opponent comes to the next bout with what it has learnt from him (src/arena/answers.js answerFor): when that is
-   * not what it wears now, its robot is built again with a Lóð, a Brynja or more wheels on it. Returns what it brings
+   * not what it wears now, its robot is built again with a Lóð, a Brynja or a stronger battery on it. Returns what it brings
    * (the names of ADDS; none: its plain self) and whether that changed since the last bout.
    */
   function bring() {
