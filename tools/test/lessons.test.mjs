@@ -225,7 +225,7 @@ test('every lesson, at every band, played step by step to done: its steps in ord
     assert.ok(s.done, `${l.id} band ${band} is done (steps: ${s.steps.join(' > ')})`);
     assert.deepEqual(s.steps, record.steps.map(st => st.say), `${l.id} band ${band}: every step in order`);
     assert.deepEqual(s.refused, [], `${l.id} band ${band}: its own solution is never refused`);
-    assert.equal(s.said.at(-1), s.lesson.key('done'), 'the last line is the idea in words (the band's own, when it has them)');
+    assert.equal(s.said.at(-1), s.lesson.key('done'), 'the last line is the idea in words (in a band with words of its own: those)');
     assert.ok(s.said.every(key => lineOf(key) !== key), 'every line he said exists');
     assert.equal(s.game.saves, 1, 'the save is written once: when it is done');
     assert.ok(isDone(s.game.state.learning, l.id));
