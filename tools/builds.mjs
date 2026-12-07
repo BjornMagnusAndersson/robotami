@@ -289,6 +289,11 @@ export const BUILDS = {
     return { ...robot, id: 'super-brain', parts: robot.parts.map(p => (p.part === 'brain' ? { ...p, part: 'brain-super', paint: { main: 'amethyst', metal: 'rose-gold', stripe: null } } : p)) };
   },
   mowerCar: () => ({ ...lend(starterRobot(), 'mower'), id: 'mower-car' }),
+  /** The starter robot with a wheel on its head (weird is allowed): in the ring its swig of oil is poured onto the wheel. */
+  wheelHead: () => {
+    const robot = starterRobot();
+    return { ...robot, id: 'wheel-head', parts: [...robot.parts, { n: 7, part: 'mover-wheel', on: [2, 'top'], turn: 0 }] };
+  },
   /** The starter robot made steady: a Lóð low on each side of the car, below its centre of weight. */
   steadyCar: () => {
     const robot = starterRobot();

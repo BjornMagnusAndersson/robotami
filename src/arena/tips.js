@@ -20,6 +20,13 @@
      ran hot shoving              → more wheels push harder
    and otherwise the old "change the robot and try again".
    TIPS is data: the first rule that fits the bout's facts wins.
+   In the corner break after a lost round there is no building – only
+   the next round – so Hannes shouts to the robot from its corner, the
+   way a boxer's corner does (CORNER, cornerTipFor): flipped by a
+   flipper → watch out for it; tipped over → stay on its wheels;
+   pushed out → push from the side; on points → back off and charge;
+   otherwise → go on, you can do it. The build tips stay for the end
+   of the fight.
    Words (and their icons' names) in src/text/is.js, T.hannes.tip….
    Pure: reads the bout's log, result and fight sheets only.
    --------------------------------------------------------------- */
@@ -95,4 +102,29 @@ export const TIPS = [
 export function tipFor(log, result, sheets, me) {
   const facts = boutFacts(log, result, sheets, me);
   return facts.lost ? TIPS.find(t => t.when(facts)) : null;
+}
+
+/**
+ * Hannes's shouts from the corner in the break after a lost round (the robot fights the next one; nothing can be built
+ * now), in the order they are tried: key (T.hannesSays), icon and when(facts) – as TIPS.
+ * @type {{ key: string, icon: string, when: (f: ReturnType<typeof boutFacts>) => boolean }[]}
+ */
+export const CORNER = [
+  { key: 'cornerFlipper', icon: 'warning', when: f => f.byFlipper },
+  { key: 'cornerUp', icon: 'wheel', when: f => f.flipped },
+  { key: 'cornerSide', icon: 'turnLeft', when: f => f.how === 'out' },
+  { key: 'cornerCharge', icon: 'jump', when: f => f.how === 'points' },
+  { key: 'cornerGo', icon: 'star', when: () => true },
+];
+
+/**
+ * Hannes's shout from the corner after a round robot `me` lost (null after a won round): the first of CORNER that fits.
+ * @param {Record<string, any>[]} log
+ * @param {{ winner: number, how: string }} result
+ * @param {import('./read.js').Sheet[]} sheets
+ * @param {number} me
+ */
+export function cornerTipFor(log, result, sheets, me) {
+  const facts = boutFacts(log, result, sheets, me);
+  return facts.lost ? CORNER.find(t => t.when(facts)) : null;
 }

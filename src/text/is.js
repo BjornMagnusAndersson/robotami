@@ -180,6 +180,12 @@ export const T = {
     tipHeavy: 'Þungt vélmenni er erfitt að ýta!',     // CHECK  pushed out, the lighter robot: "a heavy robot is hard to push!"
     tipWheels: 'Fleiri hjól ýta fastar!',             // CHECK  its motors ran hot shoving: "more wheels push harder!"
     tipTry: 'Hvað með þetta?',                        // CHECK  three lost bouts in a row against a robot that came with something: "what about this?" (the icon is a part that does well against it)
+    // Hannes's shout from the corner in the break after a lost round (src/arena/tips.js CORNER): to the robot, about the next round
+    cornerFlipper: 'Passaðu þig á flipanum!',          // CHECK  flipped by the other's flipper: "watch out for the flipper!"
+    cornerUp: 'Vertu á hjólunum!',                    // CHECK  tipped over: "stay on your wheels!"
+    cornerSide: 'Ýttu frá hliðinni!',                 // CHECK  pushed out: "push from the side!"
+    cornerCharge: 'Bakkaðu og taktu sprett!',         // CHECK  lost on points: "back off and charge!"
+    cornerGo: 'Áfram! Þú getur þetta!',               // CHECK  anything else: "go on! you can do it!"
     // Hannes the ring announcer's calls (src/arena/show.js)
     annHello: 'Velkomin í hringinn!',                 // CHECK  the countdown starts: "welcome to the ring!"
     annBang: 'Búmm! Þvílíkt högg!',                   // CHECK  a big crash: "boom! what a hit!"

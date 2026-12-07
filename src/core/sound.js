@@ -283,6 +283,27 @@ export const SOUNDS = {
       noise(ac, out, t, { type: 'lowpass', freq: 900, q: 0.7, peak: 0.05, attack: 0.15, decay: 0.6 });
     },
   },
+  // a robot swallows a gulp of oil in the ring's corner (src/scenes/swig.js): a bubbly "gl-uk", two quick bubbles going up
+  // over a soft low thump
+  glug: {
+    len: 0.24,
+    /** Two rising sine bubbles, the second a little higher, and a low thump of noise. */
+    play(ac, out, t) {
+      tone(ac, out, t, { f0: 160, f1: 420, glide: 0.07, peak: 0.3, attack: 0.008, decay: 0.1 });
+      tone(ac, out, t + 0.09, { f0: 220, f1: 520, glide: 0.06, peak: 0.26, attack: 0.008, decay: 0.12 });
+      noise(ac, out, t, { type: 'lowpass', freq: 500, q: 0.8, peak: 0.12, attack: 0.005, decay: 0.06 });
+    },
+  },
+  // Kátur after its oil: a little cartoon burp – a low, buzzy croak sagging down, with a rumble of air
+  burp: {
+    len: 0.48,
+    /** A low sawtooth and a square sagging down (softened), over a short rumble of noise. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'sawtooth', f0: 125, f1: 85, glide: 0.35, peak: 0.24, attack: 0.02, decay: 0.42, lowpass: 650 });
+      tone(ac, out, t, { type: 'square', f0: 127, f1: 84, glide: 0.35, peak: 0.08, attack: 0.02, decay: 0.38, lowpass: 500 });
+      noise(ac, out, t, { type: 'lowpass', freq: 320, q: 1, peak: 0.1, attack: 0.01, decay: 0.3 });
+    },
+  },
   // the Geysir erupts: a rushing whoosh that rises, a deep rumble under it and a hiss of steam
   whoosh: {
     len: 0.95,

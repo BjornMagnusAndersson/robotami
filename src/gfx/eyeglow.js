@@ -16,6 +16,7 @@
    their colour or brightness afterwards is only a number for the GPU
    (nothing is compiled or made while playing).
    --------------------------------------------------------------- */
+import { Color } from 'three/webgpu';
 import { GEMS } from './paint.js';
 import { needsPower } from '../sim/power.js';
 
@@ -25,13 +26,14 @@ const DARK = 0.03;                                         // how much of its gl
 export const DIM = { sag: 0.45, out: 0.12 };               // the brain's lights: this bright while the power sags or is tired / while no source gives any
 
 /**
- * Give a built robot (from buildRobot) its own lights. Returns { set(color), power(gains), dim(share), out(), dispose() }:
+ * Give a built robot (from buildRobot) its own lights. Returns { set(color), power(gains), dim(share), warm(color, k), out(), dispose() }:
  * color = a gem colour key (GEMS in src/gfx/paint.js) or null for the colour it was built with; set() returns false for
  * an unknown colour. A robot without lights still answers, nothing shows.
  * @param {Built} built
  */
 export function createRobotLights(built) {
   const lamps = [];                                        // per glow material and part: { shared, material, home, strength, n, wired }
+  const towards = new Color();                             // (the colour warm() blends towards)
   for (const mesh of built.lights) {
     let part = mesh;
     while (!part.userData.n) part = part.parent;           // the part (or moving piece of one) the light belongs to
@@ -63,6 +65,18 @@ export function createRobotLights(built) {
     },
     /** The lights of the parts that need no wire (the brain's) shine with this share (0–1) of their own brightness. */
     dim(share) { for (const lamp of lamps) if (!lamp.wired) lamp.material.emissiveIntensity = lamp.strength * share; },
+    /**
+     * Its lights glow towards gem colour `color` and brighter by `k` (0: its own lights … 1: all that colour and twice as
+     * bright) – the gold glow of a swig of oil in the ring's corner (src/scenes/swig.js).
+     * @param {string} color
+     * @param {number} k
+     */
+    warm(color, k) {
+      for (const lamp of lamps) {
+        lamp.material.emissive.setHex(lamp.home).lerp(towards.setHex(GEMS[color]), k);
+        lamp.material.emissiveIntensity = lamp.strength * (1 + k);
+      }
+    },
     /** No power source on the robot (the workshop's pad, where no power model runs): every light almost dark. */
     out() { for (const lamp of lamps) lamp.material.emissiveIntensity = lamp.strength * (lamp.wired ? DARK : DIM.out); },
     /** The robot is gone: free its own copies of the glow materials. */

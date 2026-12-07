@@ -97,7 +97,7 @@ test('every personality is whole: a name and title, a voice, a face, moves that 
   for (const [key, p] of Object.entries(PERSONALITIES)) {
     assert.ok(T.personalities.names[key] && T.personalities.titles[p.title], `${key}: its text`);
     assert.ok(SOUNDS[p.voice.sound] && p.voice.pitch > 100, `${key}: its voice`);
-    for (const move of [p.idle.move, p.answer, p.bow.move, p.entrance, p.taunt]) assert.ok(MOVES[move], `${key}: move ${move}`);
+    for (const move of [p.idle.move, p.answer, p.bow.move, p.entrance, p.taunt, p.swig]) assert.ok(MOVES[move], `${key}: move ${move}`);
     assert.ok(p.eyes.lid > 0 && p.eyes.lid <= 1 && p.eyes.smile >= 0 && p.eyes.smile <= 1, `${key}: its face`);
     assert.ok(p.idle.wait > 0 && (p.idle.every > 0 || MOVES[p.idle.move].len === Infinity), `${key}: when it idles`);
     for (const [tactic, w] of Object.entries(p.lean.like)) assert.ok(w >= 0.85 && w <= 1.2, `${key}: ${tactic} ${w} is flavour, never a stat`);

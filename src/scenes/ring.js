@@ -41,6 +41,8 @@ import { createBurst } from '../gfx/burst.js';
 import { createConfetti } from '../gfx/confetti.js';
 import { createDizzy } from '../gfx/dizzy.js';
 import { createCrowd } from './crowd.js';
+import { oilCan, SPOUT } from './oilcan.js';
+import { smooth } from '../core/ease.js';
 import { HALF, TOP, ROPES, POST, MAT, RING } from '../arena/ring.js';
 
 const ROOM = { half: 46, height: 34 };                 // the arena hall round the ring
@@ -60,6 +62,9 @@ const END_FX = { rain: [90, 240, 520], gold: [40, 60, 90], pop: [24, 40, 64] };
 const FOUNTAIN = { out: HALF + 1.4, along: HALF - 2.6 };
 const SIGNS_UP = 2.6;                                       // seconds the fans hold their signs up on a big moment
 const REFEREE = { hover: 2.8, lamp: 0xff4a2e };            // the referee's crane over a robot being counted: this high over it; its lamp
+// the crane with the oil can (src/scenes/swig.js): it swings in over the ropes from this far out in `come` seconds and
+// back up in `go`; the can tips this far (radians) to pour, and swings this much (radians) as it comes in
+const OIL = { reach: 6, come: 0.6, go: 0.5, tip: 1.05, sway: 0.35 };
 export const PODIUM = { h: 1.05, r: 2.3 };                  // the winner's podium in the middle of the ring: its height and radius
 
 /**
@@ -304,7 +309,7 @@ function hall() {
  * from the four corner posts' cannons over the winner, a little pop where a robot goes out), the beam where a robot
  * comes back, and an entrance's fog and spark fountains (made for the high level; a lower one draws fewer of their
  * sprites). Returns { group, hit(point, hard), confetti(point, level), pop(point, level), beam(point), fog(corner,
- * level), fountains(corner, level), update(dt) }.
+ * level), fountains(corner, level), drip(point), steam(point), update(dt) }.
  */
 function effects() {
   const ORIGIN = new Vector3();
@@ -341,8 +346,18 @@ function effects() {
     at: ORIGIN, count: ENTRANCE_FX.sparks[2], life: 1.4, stagger: 0.8, speed: 24, spread: 0.1, drag: 0.25, gravity: 24, size: [0.75, 0.15],
     colours: [0xffc247, 0xfff6e0], glow: true,
   }));
-  const all = [...big, ...flashes, ...small, confetti, pop, gold, beam, pillar, ...fogs, ...jets];
-  let nextBig = 0, nextSmall = 0, nextJets = 0;
+  // a swig of oil (src/scenes/swig.js): a short stream of glowing gold drops falling from the can's spout at each glug
+  // (two, used in turn: quick glugs overlap), and Kátur's burp – a little puff of steam rising from its head
+  const drips = [0, 1].map(() => createBurst({
+    at: ORIGIN, count: 10, life: 0.4, stagger: 0.22, speed: 0.6, spread: 0.25, gravity: 14, size: [0.17, 0.08],
+    colours: [0xffc247, 0xffe9a8], glow: true,
+  }));
+  const steam = createBurst({
+    at: ORIGIN, count: 14, life: 1.1, stagger: 0.12, speed: 2.6, spread: 0.45, drag: 1.2, gravity: -1.5, size: [0.35, 1.3],
+    colours: [0xffffff, 0xdfe8f2], opacity: 0.8,
+  });
+  const all = [...big, ...flashes, ...small, confetti, pop, gold, beam, pillar, ...fogs, ...jets, ...drips, steam];
+  let nextBig = 0, nextSmall = 0, nextJets = 0, nextDrip = 0;
   /** Fire burst b at point p (a Vector3 or { x, y, z }). */
   const fire = (b, p) => { b.sprite.position.set(p.x, p.y, p.z); b.fire(); };
   /** Fire burst b at p with only `count` of its sprites (a lower quality level draws fewer). */
@@ -377,6 +392,10 @@ function effects() {
       fireSome(jets[nextJets + 1], { x: sx * FOUNTAIN.along, y: MAT.h, z: sz * FOUNTAIN.out }, ENTRANCE_FX.sparks[level]);
       nextJets = (nextJets + 2) % jets.length;
     },
+    /** A short stream of gold oil drops falling from point p (the can's spout). */
+    drip(p) { fire(drips[nextDrip], p); nextDrip = (nextDrip + 1) % drips.length; },
+    /** A little puff of steam rising from point p (a robot's head: Kátur's burp). */
+    steam(p) { fire(steam, p); },
     /** Move every burst's clock on. */
     update(dt) { for (const b of all) b.update(dt); },
   };
@@ -406,9 +425,11 @@ function podium() {
  * lamp, the corner's colour lower down) and a pool of light on the canvas with a bright rim. On the better quality
  * tiers two coloured beams also sweep over the fans. And the referee's crane (D-119): a striped hook on a cable from the
  * rig with a red lamp at each end. While a robot that went down is counted it hovers over it and its lamps flash with
- * every number; for a robot left on its back after the bout it comes down and takes it up onto its wheels. Nothing here
- * is physics. Returns { group, light, sweep, dim(on), spot(corner), crane(point), referee(point, count),
- * update(dt, rich) }; the dimming itself is done by the ring (update gives the level).
+ * every number; for a robot left on its back after the bout it comes down and takes it up onto its wheels. Before a
+ * round it brings his robot its swig of oil (src/scenes/swig.js): the oil can hangs on its hook and swings in from over
+ * the ropes, swaying, and tips to pour where it is asked. Nothing here is physics. Returns { group, light, sweep, can, dim(on),
+ * spot(corner), crane(point), referee(point, count), oil(point, pour, yaw), update(dt, rich) }; the dimming itself is
+ * done by the ring (update gives the level).
  */
 function stage() {
   const group = new Group();
@@ -452,6 +473,11 @@ function stage() {
     at(torus(0.38, 0.1, steel, 24, Math.PI * 1.5), 0, 0.05, 0, Math.PI / 2, 0, 0),
     at(ball(0.26, lamp, 16), -0.78, 0.75, 0), at(ball(0.26, lamp, 16), 0.78, 0.75, 0),
   );
+  // the oil can, hung on the bottom of the hook's ring (tipped about there to pour); only there while it brings a swig
+  const can = new Group().add(oilCan());
+  can.position.set(0, -0.33, 0);
+  can.visible = false;
+  hook.add(can);
   crane.add(cable, hook);
   for (const m of [cone, ...sweeps]) m.castShadow = m.receiveShadow = false;
   group.add(cone, pool, sweep, crane, aim);
@@ -460,6 +486,11 @@ function stage() {
 
   const foot = new Vector3(), top = new Vector3(), want = new Vector3(), down = new Vector3(0, -1, 0), dir = new Vector3();
   const at3 = new Vector3();                         // where the crane's hook is (the robot's top), or where it rises from
+  // the oil can: where its spout's tip should be, the tip as the can hangs now (from the hook), and the way out over the ropes
+  const pourAt = new Vector3(), tip = new Vector3(), out = new Vector3(), UP = new Vector3(0, 1, 0);
+  // … and how far it has come in (0 up in the rig … 1 there), whether it is wanted, how far it is tipped (0 … 1), which way
+  // its spout faces (radians about up) and the seconds since it got there (it settles, swaying)
+  const oil = { k: 0, on: 0, pour: 0, yaw: 0, since: 0 };
   const now = { dim: 0, k: 0, wantDim: 0, corner: -1, hook: 0, lift: 0, time: 0, count: 0 };
   /** Where spot c falls on the canvas (into out): a start corner (0, 1), or the podium's top in the middle (2). */
   const spotAt = (c, out) => (c === 2 ? out.set(0, TOP + PODIUM.h, 0) : out.set(RING.corners[c].pos[0], TOP, RING.corners[c].pos[2]));
@@ -474,7 +505,7 @@ function stage() {
   }
 
   return {
-    group, light, sweep,
+    group, light, sweep, can,
     get level() { return now.dim; },
     /** The hall's lights down (on) or back up. */
     dim(on) { now.wantDim = on ? 1 : 0; },
@@ -501,7 +532,21 @@ function stage() {
       if (count !== now.count) flash.value = 1;
       now.count = count;
     },
-    /** Every frame: the lights fade, the pool slides after its corner, the beams sweep, the hook comes and goes. */
+    /**
+     * The oil can (a swig, src/scenes/swig.js): its spout's tip at point p (over a robot's head), tipped by `pour` (0
+     * upright … 1 pouring), its spout facing `yaw` (radians about up from +X); or p null: it swings back up into the rig.
+     * @param {Vector3 | null} p
+     * @param {number} [pour]
+     * @param {number} [yaw]
+     */
+    oil(p, pour = 0, yaw = 0) {
+      oil.on = p ? 1 : 0;
+      if (!p) return;
+      pourAt.copy(p);
+      oil.pour = pour;
+      oil.yaw = yaw;
+    },
+    /** Every frame: the lights fade, the pool slides after its corner, the beams sweep, the hook and the oil can come and go. */
     update(dt, rich) {
       now.time += dt;
       now.dim += Math.sign(now.wantDim - now.dim) * Math.min(Math.abs(now.wantDim - now.dim), dt * 2.2);
@@ -525,11 +570,27 @@ function stage() {
       if (!now.hook) now.count = 0;
       // the crane: down quickly onto the robot's top, then (let go) back up into the rig
       now.lift += Math.sign(now.hook - now.lift) * Math.min(Math.abs(now.hook - now.lift), dt * (now.hook ? 6 : 1.5));
-      crane.visible = now.lift > 0.001;
+      // the oil can: in from high over the ropes, swaying, then tipping to pour – the hook placed so the spout's tip is
+      // where it is wanted; let go, it swings back up and out
+      oil.k += Math.sign(oil.on - oil.k) * Math.min(Math.abs(oil.on - oil.k), dt / (oil.on ? OIL.come : OIL.go));
+      oil.since = oil.k < 1 ? 0 : oil.since + dt;
+      can.visible = oil.k > 0.001;
+      crane.visible = now.lift > 0.001 || can.visible;
+      if (can.visible) {
+        const k = smooth(oil.k);
+        can.rotation.z = -OIL.tip * oil.pour - OIL.sway * ((1 - k) * Math.sin(now.time * 7) + 0.3 * Math.exp(-3 * oil.since) * Math.sin(oil.since * 8) * k);
+        hook.rotation.y = oil.yaw;
+        tip.set(...SPOUT).applyEuler(can.rotation).add(can.position).applyAxisAngle(UP, oil.yaw);
+        out.set(pourAt.x, 0, pourAt.z).normalize().multiplyScalar(OIL.reach * (1 - k));
+        hook.position.copy(pourAt).sub(tip).add(out);
+        hook.position.y += (1 - k) * (RIG.y - 2 - hook.position.y);
+      } else if (crane.visible) {
+        hook.rotation.y = 0;
+        hook.position.set(at3.x, at3.y + (1 - now.lift) * (RIG.y - 2 - at3.y), at3.z);
+      }
       if (crane.visible) {
-        const y = at3.y + (1 - now.lift) * (RIG.y - 2 - at3.y);
-        hook.position.set(at3.x, y, at3.z);
-        cable.position.set(at3.x, y + 1.05, at3.z);
+        const y = hook.position.y;
+        cable.position.set(hook.position.x, y + 1.05, hook.position.z);
         cable.scale.set(1, Math.max(0.01, RIG.y - 1 - (y + 1.05)), 1);
       }
       group.visible = now.k > 0.001 || sweep.visible || crane.visible;
@@ -540,10 +601,10 @@ function stage() {
 /**
  * Build the ring (in turn, see gfx/line.js). Needs the started renderer (to capture the arena into the environment
  * map). Returns { scene, sun, view, statics, corners, update, fx, hidden, relight }: statics and corners are RING's
- * (src/arena/ring.js); fx = { hit(point, hard), confetti(point), pop(point), beam(point), fog(corner), fountains(corner),
+ * (src/arena/ring.js); fx = { hit(point, hard), confetti(point), pop(point), beam(point), fog(corner), fountains(corner), drip(point), steam(point),
  * dizzy(i, point), rope(side), cheer(level, signs) } – rope(side) flashes one side's ropes (0 −z, 1 +z, 2 −x, 3 +x),
  * cheer(level, signs) makes the fans bob (0 calm … 1 jumping) and, on a big moment, raise their signs; stage = the
- * entrance's lights, the referee's crane and level(n): how much of the show the quality tier has room for (0 low,
+ * entrance's lights, the referee's crane (with the oil can) and level(n): how much of the show the quality tier has room for (0 low,
  * 1 middle, 2 high); hidden = things that show later (made ready ahead: main.js); relight(renderer) captures the arena
  * again.
  */
@@ -586,9 +647,9 @@ export async function createRing(renderer) {
   let cheer = 0, signs = 0, level = 2;            // how much the fans cheer (fading), seconds their signs stay up; the show's level
   const target = new Vector3(0, TOP + 1.5, 0);
   return {
-    ...RING, scene, sun, relight, hidden: [fx.group, show.group, dizzy.mesh, step],
+    ...RING, scene, sun, relight, hidden: [fx.group, show.group, show.can, dizzy.mesh, step],
     fx: {
-      hit: fx.hit, beam: fx.beam, dizzy: dizzy.set,
+      hit: fx.hit, beam: fx.beam, drip: fx.drip, steam: fx.steam, dizzy: dizzy.set,
       /** Confetti rains over the ring from the corner posts towards the winner at p (as much as the show's level has room for). */
       confetti(p) { fx.confetti(p, level); },
       /** A little pop of confetti where a robot went out through the ropes. */
@@ -605,9 +666,9 @@ export async function createRing(renderer) {
         if (up) signs = SIGNS_UP;
       },
     },
-    /** The entrance's lights, the referee's crane (see stage) and the podium: dim(on), spot(corner), crane(point), referee(point, count), podium(k). */
+    /** The entrance's lights, the referee's crane and its oil can (see stage) and the podium: dim(on), spot(corner), crane(point), referee(point, count), oil(point, pour, yaw), podium(k). */
     stage: {
-      dim: show.dim, spot: show.spot, crane: show.crane, referee: show.referee,
+      dim: show.dim, spot: show.spot, crane: show.crane, referee: show.referee, oil: show.oil,
       /** The winner's podium: k = how far it has risen out of the canvas (0 hidden inside the platform … 1 up). @param {number} k */
       podium(k) {
         step.visible = k > 0;
