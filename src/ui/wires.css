@@ -44,5 +44,5 @@ body[data-rest] .w-port::before { animation-play-state: paused; }       /* resti
   position: fixed; z-index: 3; left: 0; top: 0; display: flex; align-items: center; gap: 10px; min-height: 96px; padding: 0 26px 0 14px;
   background: var(--panel); border-color: var(--warning); color: var(--text); font: 700 28px var(--title); box-shadow: 0 0 22px rgba(255, 176, 32, .3);
 }
-#unplug[hidden], body:has(:is(#gate, #menu, #report, #licences):not([hidden])) #unplug { display: none; }
+#unplug[hidden], body:has(:is(#gate, #menu):not([hidden])) #unplug { display: none; }
 #unplug .icon { width: 52px; height: 52px; color: var(--warning); }

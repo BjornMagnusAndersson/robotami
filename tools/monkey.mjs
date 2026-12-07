@@ -195,8 +195,8 @@ const ACTIONS = {
     },
   },
   closeMenu: {
-    weight: 60, when: s => s.menu && named(s, s.gate ? '#gateClose' : '#menuClose').length,
-    make: (s, rng) => [['touch', [inside(named(s, s.gate ? '#gateClose' : '#menuClose')[0], rng)], 60]],
+    weight: 60, when: s => s.menu && named(s, s.gate ? '#gateClose' : '#menuX').length,
+    make: (s, rng) => [['touch', [inside(named(s, s.gate ? '#gateClose' : '#menuX')[0], rng)], 60]],
   },
   turnRound: { weight: 2, when: () => true, make: (s, rng) => [['size', ...rng.pick(Math.min(s.w, s.h) < 600 ? PHONES : SIZES)]] },
   offline: { weight: 1.5, when: s => !s.offline, make: () => [['offline', true]] },

@@ -208,30 +208,29 @@
   .gr-face { min-height: 96px; padding: 6px 2px; font-size: 17px; }
   .gr-face .gr-ico { width: 60px; height: 60px; }
 
-  /* the grown-up menu: the whole screen inside the safe area, one column */
+  /* panels (the lesson map and the like): smaller type, a smaller X */
   .panel { font-size: 18px; }
-  #menu, #licences { inset: var(--top) var(--edge) var(--low); padding: 16px 18px; }
-  /* the licence texts in the reading font, their hand-wrapped lines running on as words (src/ui/licences.js, B-058) */
-  #licences pre { font: 16px/1.45 var(--read); overflow-wrap: anywhere; }
-  #licences .lc-soft { white-space: normal; }
-  #licences .lc-list { margin-right: 80px; }          /* a column of its own for the X, which stays while the page scrolls */
   .panel-x { width: 72px; height: 72px; margin: -6px -8px 6px 12px; }
   .panel-x .icon { width: 40px; height: 40px; }
   .panel h2 { font-size: 24px; }
   .panel h3 { margin: 16px 0 6px; font-size: 20px; }
-  .setting { grid-template-columns: 1fr; margin: 10px 0; gap: 6px; }
-  @media (orientation: landscape) { .setting { grid-template-columns: 170px 1fr; } }
-  .seg { gap: 8px; }
-  .seg.meter { flex-wrap: nowrap; }
-  .seg.meter button { flex: 1 1 0; min-width: 0; max-width: 96px; }     /* five bars in a row: on the narrowest phones under 72 px wide (grown-ups only) */
-  .seg.fonts button { font-size: 19px; }
-  .font-sample { font-size: 20px; }
   .row { gap: 10px; }
-  /* Námsferill (report.css): the whole screen inside the safe area; tiles two by two, a smaller ring */
-  #report { inset: var(--top) var(--edge) var(--low); font-size: 17px; }
+  /* the grown-up menu: the whole screen inside the safe area; its tabs slide sideways; a slider shares the row with its name
+     above it; Námsferill (report.css) inside it: tiles two by two, a smaller ring. Its buttons keep the menu's own 44 px. */
+  #menu { inset: var(--top) var(--edge) var(--low); width: auto; }
+  #menu button { min-width: 0; min-height: 44px; border-radius: 10px; }          /* the page's 72 px phone buttons are for him */
+  #menu .mn-x { min-height: 48px; width: 48px; }
+  .mn-body { padding: 2px 14px 24px; }
+  .mn-row { flex-wrap: wrap; }
+  .mn-ctl { width: 100%; }
+  .mn-label { min-width: 45%; }                       /* a wide choice then drops under its name, to the right */
+  .mn-seg { flex-wrap: nowrap; max-width: 100%; margin-left: auto; }
+  #menu .mn-seg button { min-width: 44px; flex: 1 1 0; padding: 0 10px; }
+  .mn-seg.fonts { flex-wrap: wrap; }
+  .font-sample { font-size: 19px; }
+  #licences pre { font: 16px/1.45 var(--read); overflow-wrap: anywhere; }
+  #licences .lc-soft { white-space: normal; }
   .rp-wrap { padding: 14px 14px 32px; }
-  .rp-head h2 { font-size: 24px; }
-  .rp-close { min-width: 0; padding: 0 16px; font-size: 18px; }
   .rp-tabs button { font-size: 19px; }
   .rp-nav b { font-size: 18px; }
   .rp-tiles { grid-template-columns: repeat(2, 1fr); }
