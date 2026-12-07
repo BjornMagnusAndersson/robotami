@@ -683,8 +683,8 @@ try {
     'Brautasmiðja opens: the drive buttons step aside, Hannes says what to do, undo and Raða aftur sleep (nothing to take back)');
   const towerAt = await spotOf('tower');
   await dragProp(towerAt, [towerAt[0] + 160, towerAt[1] - 20]);
-  const tower = await fromSave(page, () => savedProp('tower'), p => !!p && (p.square[0] !== -6 || p.square[1] !== 6));
-  ok(tower && tower.square[0] > -6, `the crate tower dragged to the right lands on a new square, saved at once (${JSON.stringify(tower)})`);
+  const towerSaved = await fromSave(page, () => savedProp('tower'), p => !!p && (p.square[0] !== -6 || p.square[1] !== 6));
+  ok(towerSaved && towerSaved.square[0] > -6, `the crate tower dragged to the right lands on a new square, saved at once (${JSON.stringify(towerSaved)})`);
   const pinsAt = await spotOf('pins');
   await page.mouse.move(pinsAt[0], pinsAt[1]);
   await page.mouse.down();
@@ -716,11 +716,11 @@ try {
   await hold(page, 'up', 1200);
   ok(await squares(page) >= 1, `he drives in his own hall (${await squares(page)} squares)`);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `Brautasmiðja causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
-  const mine = await hallSaved();
+  const hallBefore = await hallSaved();
   await page.reload();
   await waitReady(page);
   await start(page);
-  ok(JSON.stringify(await hallSaved()) === JSON.stringify(mine), 'after a reload his hall is still in the save');
+  ok(JSON.stringify(await hallSaved()) === JSON.stringify(hallBefore), 'after a reload his hall is still in the save');
   await page.click('#test');
   await settled(page, 'hall');
   await page.click('#arrangeOpen');
