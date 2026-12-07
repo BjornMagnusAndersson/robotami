@@ -277,7 +277,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   /**
    * Light up where part `id` can go on the robot as it is now: a ring on every free socket (none when it can't be added:
    * whyNot) and brackets round every part it could take the place of (swapSpots) – in a lesson only what its step
-   * allows (the sockets, the parts it lets him take off).
+   * allows (the sockets, the parts it lets him take off); the ones it calls best for this part glow green.
    */
   function showRings(id) {
     const free = whyNot(bench.robot, [id]) ? [] : socketSpots(bench.robot, bench.built).filter(s => allow.socket(s.n, s.socket));
@@ -286,7 +286,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     rings = free.length;
     centres.clear();
     for (const s of swaps) centres.set(s.swap, partBox(bench.built.group, s.swap, new Box3()).getCenter(new Vector3()));
-    holograms.rings.show(free);
+    holograms.rings.show(free, free.flatMap((s, i) => (allow.best(id, s.n, s.socket) ? [i] : [])));
     swapMarks.mark(bench.built.group, swaps.map(s => s.swap));
     hot(-1, id);
   }
@@ -776,6 +776,16 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
      * @param {number} n
      */
     pointAtPart: n => out => (bench.built.parts.some(p => p.n === n) ? screenPoint(camera, partBox(bench.built.group, n, box).getCenter(point).applyMatrix4(bench.built.group.matrixWorld), out) : null),
+    /**
+     * A callout target for Hannes: the free socket `socket` of part n (where a ring would glow), or nowhere while it is
+     * taken or not there.
+     * @param {number} n
+     * @param {string} socket
+     */
+    pointAtSocket: (n, socket) => out => {
+      const spot = socketSpots(bench.robot, bench.built).find(s => s.n === n && s.socket === socket);
+      return spot ? screenPoint(camera, point.copy(spot.pos).applyMatrix4(bench.built.group.matrixWorld), out) : null;
+    },
     /**
      * Fit a gift's part `id` on his robot for him ("Prófa núna" on the gift's card, KID-REVIEW #4: fitGift in edit.js) –
      * in place of the part of its kind he has, wearing `paint` (as in the crate), with the part the gift `brings` – with

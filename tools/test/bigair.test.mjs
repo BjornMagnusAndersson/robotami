@@ -6,6 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starterRig } from './rig.mjs';
+import { starterRobot } from '../../src/parts/starter.js';
+import { BUILDS } from '../builds.mjs';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { STEP, PLANETS } from '../../src/sim/world.js';
 import { AIR, createAir } from '../../src/sim/bigair.js';
@@ -63,4 +65,29 @@ test('the rule itself: a flight counts once, after enough steps and enough dista
   for (let i = 0; i < 40; i++) steps[i] = air.see(1, 0, 0);          // up but going nowhere
   assert.equal(steps.some(Boolean), false, 'standing in the air is not a flight');
   air.reset();
+});
+
+/** How far past the jump ramp's lip (units) and for how long (seconds) a robot flies when it drives up the ramp at full speed from `startZ` on a planet (0, 0 for no flight). */
+async function flight(data, planet, startZ) {
+  const lip = LAYOUT.kicker.lip;
+  const s = await starterRig({ data, statics: LAYOUT.statics, pos: [LAYOUT.kicker.start.pos[0], 0.05, startZ], yaw: LAYOUT.kicker.start.yaw });
+  s.w.setGravity(PLANETS[planet]);
+  s.still(0.5);
+  let steps = 0, flying = false, landed = 0;
+  for (let i = 0; i < 12 / STEP && !landed; i++) {
+    s.bot.drive(1, 0, true);
+    s.w.step();
+    if (s.bot.clearance() > 0.1) { steps++; flying = steps >= 10; } else if (flying) landed = s.bot.main.translation().z; else steps = 0;
+  }
+  s.w.dispose();
+  return { air: flying ? steps * STEP : 0, far: landed ? lip.z - landed : 0 };
+}
+
+test('on the long run-up the weaker the pull the longer and further the jump: Mars about twice Earth, the Moon more (the starter; the four-wheeler never leaves the ground on Earth)', async () => {
+  const starter = {}, car = {};
+  for (const planet of ['earth', 'mars', 'moon']) { starter[planet] = await flight(starterRobot(), planet, 17); car[planet] = await flight(BUILDS.car4(), planet, 17); }
+  assert.ok(starter.mars.air > 1.8 * starter.earth.air && starter.mars.far > 1.8 * starter.earth.far, `starter: Mars ${JSON.stringify(starter.mars)} against Earth ${JSON.stringify(starter.earth)}`);
+  assert.ok(starter.moon.air > starter.mars.air && starter.moon.far > 2 * starter.mars.far, `starter: the Moon ${JSON.stringify(starter.moon)}`);
+  assert.equal(car.earth.air, 0, 'the strong four-wheeler drives over the lip on Earth');
+  assert.ok(car.mars.air > 0.25 && car.mars.far > 4 && car.moon.air > car.mars.air && car.moon.far > car.mars.far, `car4: Mars ${JSON.stringify(car.mars)}, the Moon ${JSON.stringify(car.moon)}`);
 });

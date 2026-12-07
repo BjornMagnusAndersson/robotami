@@ -52,7 +52,8 @@
    its `loopless` line ("Flott! Nú með Aftur!") – and
    that step opens again (fix it, try again – as often as it takes). After HINT_AFTER such misses a
    step with a `hint` says it instead of its own line; a step with two hints says the first after one
-   miss less (a nudge first, then the plain way). A
+   miss less (a nudge first, then the plain way). A step with a `poor` place ({ part, best, line }) says its
+   line first after any miss while that part sits anywhere but its best sockets (the workbench's last robot). A
    step marked `sweep` also has the toys put back as the new try opens
    (the balls go home: `toys` then hands the hall a fresh list, which
    sets them all out again – the robot stays where it stands).
@@ -89,6 +90,14 @@ const HINT_AFTER = 2;                    // misses (tries short of a step's pass
 const NEAR = 1;                          // a flag this many squares from where the robot stopped (or nearer) was a good guess
 
 /**
+ * True when robot `robot` carries a `poor.part` on a socket that is not one of `poor.best` ('n:socket'): the weight he
+ * put on the hill's car sits in a poor place (a step's `poor`).
+ * @param {LessonStep['poor']} poor
+ * @param {SavedRobot | null} robot
+ */
+const placedPoorly = (poor, robot) => !!poor && !!robot && robot.parts.some(p => p?.part === poor.part && Array.isArray(p.on) && !poor.best.includes(`${p.on[0]}:${p.on[1]}`));
+
+/**
  * True when `guess` is one he can make in a lesson's guess (`predict` of its record): one of its choices – for a flag's
  * guess, any distance in squares ('f6': its choices are picked for each play).
  * @param {NonNullable<LessonRecord['predict']>} predict
@@ -115,11 +124,11 @@ export function guessedRight(record, guess, result) {
  * Start playing `lesson` at `band`. flag: for a lesson whose guess is a flag's distance, the flag set out for this play
  * (src/learn/stage.js flagOut: its squares and the three choices on the card), else null.
  * say(level, key, options): Hannes says a line (options.point: what he points at);
- * onStep(read): a step has opened (or its guess was made) – the game sets the gate and the place and asks tellStep();
+ * onStep(read, back): a step has opened (or its guess was made) – the game sets the gate and the place and asks tellStep();
  * read = Hannes has just said a line to read first (the hook, or the step before's `after`); onDone({ visits, guess,
  * result }): the last step is done. Returns the lesson being played (see the top of this file).
  * @param {{ lesson: LessonRecord, band: number, flag?: { squares: number, choose: string[] } | null,
- *   say: (level: string, key: string, options?: object) => void, onStep?: (read: boolean) => void, onDone?: (result: LessonResult) => void }} options
+ *   say: (level: string, key: string, options?: object) => void, onStep?: (read: boolean, back: boolean) => void, onDone?: (result: LessonResult) => void }} options
  */
 export function createLesson({ lesson, band, flag = null, say, onStep = () => {}, onDone = () => {} }) {
   const record = atBand(lesson, band), steps = record.steps;
@@ -133,7 +142,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   /** @type {string | number} */
   let result = '';                                       // what happened, once done (RESULTS)
   // what the notebook's result is made from (RESULTS): the facts, what the guess's step measured (its first try) and every try
-  const seen = { facts: null, measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]) };
+  const seen = { facts: null, robot: /** @type {SavedRobot | null} */ (null), measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]) };
 
   /**
    * The text key of one of this lesson's lines: the band's own words when the record has some (`words`, e.g. 'b2':
@@ -151,23 +160,25 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   /** Say a line of this lesson. */
   const tell = (level, name, options = {}) => say(level, key(name), { icon: lesson.icon, ...options });
 
-  /** Open step i: its check starts fresh; a step with the guess waits for it first. read: a line was just said. */
-  function enter(i, read = false) {
+  /** Open step i: its check starts fresh; a step with the guess waits for it first. read: a line was just said; back: a try fell short and sent him here. */
+  function enter(i, read = false, back = false) {
     index = i;
     check = makeCheck(steps[i].done, here);
     spoiltTold = false;
     phase = steps[i].guess && !guess ? 'guess' : 'step';
-    onStep(read);
+    onStep(read, back);
   }
 
   /**
    * The open step's line as said now: its own – or, once he has missed HINT_AFTER times, its hint when it has one (with
    * two hints, the first a miss sooner); on a visit whose paced finish line is driven on the snail (src/sim/measure.js
-   * paceLine), its snail line when it has one.
+   * paceLine), its snail line when it has one. After a miss, a step with a `poor` place says its line first while the
+   * part it names sits somewhere else than its best places ("weight over the wheels", pointing at a glowing socket).
    * @returns {{ say: string, point?: string, icon?: string }}
    */
   function lineNow() {
     const step = steps[index], hints = step.hint ? [step.hint].flat() : [];
+    if (misses && placedPoorly(step.poor, seen.robot)) return step.poor.line;
     const hint = hints[Math.min(misses - HINT_AFTER - 1 + hints.length, hints.length - 1)];   // (a negative place: none yet)
     return hint ?? (here.finish?.slow && step.slow ? step.slow : step);
   }
@@ -186,7 +197,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
       if (step.sweep) sweeps++;
       const missed = check.loopless && step.loopless ? step.loopless : check.near && step.close ? step.close : typeof step.missed === 'object' ? step.missed[check.result] : step.missed;
       tell('warning', `steps.${missed}`, { icon: step.icon ?? lesson.icon });
-      enter(steps.findIndex(s => s.say === step.back), true);
+      enter(steps.findIndex(s => s.say === step.back), true, true);
       return;
     }
     const told = typeof step.after === 'object' ? step.after[check.result] : step.after;   // (one line for every try, or one by what it measured)
@@ -258,7 +269,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
       if (phase !== 'guess' || !choices.includes(choice)) return;
       guess = choice;
       phase = 'step';
-      onStep(false);
+      onStep(false, false);
     },
 
     /**
@@ -268,6 +279,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
      */
     edit(e) {
       seen.facts = e.facts;
+      seen.robot = e.after;
       if (phase !== 'step') return;
       check.edit(e);
       after();

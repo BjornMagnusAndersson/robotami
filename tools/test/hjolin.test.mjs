@@ -13,6 +13,7 @@ import { LAYOUT } from '../../src/scenes/hall.js';
 import { createStopwatch, shownSeconds } from '../../src/sim/measure.js';
 import { rivalSpot } from '../../src/sim/rival.js';
 import { STEP } from '../../src/sim/world.js';
+import { allow } from '../../src/learn/allow.js';
 import { setUp, hallVisit, play } from './lessonrig.mjs';
 import { starterRig, apart } from './rig.mjs';
 
@@ -245,25 +246,36 @@ test("c8-speed: the hare takes 2 seconds over 12 squares, the snail 4 (band 1: t
   s.hall?.leave();
 });
 
-test('c8-grip: with the arrow held all the way Hannes lets go at his line – 1 square on the floor, 2 or more on the ice, the same every time; a hand that lets go early spoils it ("hold it down") and start again tries again', async () => {
+test('c8-grip: one tap on the arrow and Hannes lets go at his line – 1 square on the floor, 3 on the ice (at least twice as far), the same every time whether he taps or holds, and nothing he presses while it slides changes it; then a quarter of a minute of driving about on the ice', async () => {
+  // the arrow held down all the way first (the gate is the game's one: a second lesson set up later would take it over)
+  const held = setUp(L('c8-grip'));
+  await play(held, [['drive', 1, 0, 4]]);
+  const heldStop = held.hall.look.look.fx;
+  held.hall.leave();
   const s = setUp(L('c8-grip'));
-  // an early let-go: not at the line – nothing is measured, Hannes says to hold on
-  await play(s, [['drive', 1, 0, 0.7], ['drive', 0, 0, 4]]);
-  assert.ok(s.lesson.step.say === 'floor' && !s.lesson.tally.length);
-  assert.equal(words(s).filter(l => l === line('c8-grip', 'wait')).length, 1, 'said once');
-  assert.equal(s.pointed.at(-1), '#reset');
-  await play(s, [['reset']]);
-  // holding the arrow all the way: the hall lets go at the line (x −8) and the front stops a little way past it
-  await play(s, [['drive', 1, 0, 3]]);
-  const front = s.hall.look.look.fx;
-  assert.ok(front < LAYOUT.brake.line.x && front > LAYOUT.brake.line.x - 4, `stopped ${(LAYOUT.brake.line.x - front).toFixed(1)} past the line`);
+  // a tap: the robot drives itself to the line (x −8), lets go there, and the front stops a little way past it
+  await play(s, [['drive', 1, 0, 0.3], ['drive', 0, 0, 5]]);
+  const floorStop = s.hall.look.look.fx;
+  assert.ok(floorStop < LAYOUT.brake.line.x && floorStop > LAYOUT.brake.line.x - 4, `stopped ${(LAYOUT.brake.line.x - floorStop).toFixed(1)} past the line`);
+  assert.ok(Math.abs(heldStop - floorStop) < 0.3, `a held arrow stops where a tap does (${heldStop.toFixed(2)} and ${floorStop.toFixed(2)}): no timing in it`);
   assert.deepEqual(s.lesson.tally, [1]);
   assert.equal(s.lesson.step.say, 'again');
+  assert.equal(words(s).filter(l => l === line('c8-grip', 'wait')).length, 0, 'there is no "hold it down" any more');
   await play(s, [['reset']]);
   assert.equal(s.lesson.step.say, 'ice');
-  await play(s, [['drive', 1, 0, 4]]);                                      // the arrow held while it slides on the ice – it only slides
+  // a hand that holds the arrow and the turn button all the while it slides changes nothing: Hannes's car does it alone
+  await play(s, [['drive', 1, 1, 2.8], ['drive', 0, 0, 4]]);
+  assert.deepEqual([s.lesson.tally.length, s.lesson.step.say], [2, 'skate']);
+  assert.ok(s.lesson.tally[1] >= 2 * s.lesson.tally[0], `${s.lesson.tally}: at least twice as far on the ice`);
+  assert.ok(words(s).includes(line('c8-grip', 'iceFar')), 'Hannes says look');
+  const iceStop = s.hall.look.look.fx;
+  assert.ok(iceStop > -23, `the ice slide ends well before the wall (front at ${iceStop.toFixed(1)})`);
+  // the fun part: driving about on the ice, turning in place counts, a quarter of a minute of it
+  assert.equal(lineOf(s.said.at(-1)), line('c8-grip', 'skate'));
+  await play(s, [['drive', 0, 1, 8]]);
+  assert.ok(!s.done, 'eight seconds is not enough');
+  await play(s, [['drive', 0, -1, 8]]);
   assert.ok(s.done);
-  assert.ok(s.lesson.tally[1] >= 2 && s.lesson.tally[1] > s.lesson.tally[0], `${s.lesson.tally}: further on the ice`);
   assert.deepEqual([s.done.result, s.done.guess], ['onIce', 'onFloor']);
   assert.equal(lineOf(s.said.at(-1)), T.lessons['c8-grip'].done);
   assert.deepEqual(s.refused, []);
@@ -323,6 +335,63 @@ test("c8-hill: Hannes's big car (a car with two Stórhjól on its sides) pushes 
     const over = rig.toys.filter(t => t.body.translation().z < -8).length;
     assert.equal(over, want, name);
   }
+});
+
+test("c8-hill: a try that gets nowhere is called a miss about a second after the robot stops (not three) – Hannes's line comes as it spins on the spot", async () => {
+  const s = setUp(L('c8-hill'));
+  await play(s, [['drive', 0, 0, 0.3]]);
+  const said = s.said.length;
+  let moved = 0, told = null;
+  for (let i = 0; i < 8 / STEP && told === null; i++) {
+    const was = s.hall.look.look, there = { fx: was.fx, fz: was.fz };
+    s.hall.step({ up: 1 });
+    const now = s.hall.look.look;
+    if (Math.hypot(now.fx - there.fx, now.fz - there.fz) > 0.01) moved = i;            // the front still creeping on
+    if (s.said.length > said) told = i;
+  }
+  assert.ok(told !== null && words(s).includes(line('c8-hill', 'stuck')), 'Hannes says it got stuck');
+  const wait = (told - moved) * STEP;
+  assert.ok(wait > 0.8 && wait < 1.4, `from standing still to the line: ${wait.toFixed(2)} s`);
+  s.hall.leave();
+});
+
+/** The crates (of the Lokaverk's first `n`) Hannes's little car with four wheels pushes over the hill with a Lóð on socket `socket` (none: no Lóð). */
+async function crossedWith(socket, n) {
+  const data = EXAMPLES.littleCar();
+  data.parts.push({ n: 7, part: 'mover-wheel', on: [1, 'left-front'], turn: 0 }, { n: 8, part: 'mover-wheel', on: [1, 'right-front'], turn: 0 });
+  data.wires.push({ from: 6, to: 7 }, { from: 6, to: 8 });
+  if (socket) data.parts.push({ n: 9, part: 'ballast', on: [1, socket], turn: 0 });
+  const spots = [[[13, 8.6]], [[13, 8.6], [13, 6.2]], [[11.9, 8.6], [14.1, 8.6], [13, 6.2]]][n - 1];
+  const rig = await starterRig({ data, statics: LAYOUT.statics, pos: [LAYOUT.climb.start.pos[0], 0.05, LAYOUT.climb.start.pos[2]], yaw: Math.PI, toys: spots.map(pos => ({ kind: 'crate', pos: [pos[0], 1, pos[1]] })) });
+  for (let i = 0; i < 16 / STEP; i++) { rig.bot.drive(1, 0, false); rig.w.step(); rig.grab?.step(); }
+  const over = rig.toys.filter(t => t.body.translation().z < -8).length;
+  rig.w.dispose();
+  return over;
+}
+
+test('c8-hill: where the Lóð sits matters – over the front wheels it gets three crates over, behind the wheels none (not even one: it lifts the nose)', async () => {
+  for (const socket of ['top-front-left', 'top-front-right']) assert.equal(await crossedWith(socket, 3), 3, socket);
+  for (const socket of ['top-back-left', 'top-back-right', 'back']) assert.equal(await crossedWith(socket, 1), 0, `${socket}: one crate, still none`);
+  assert.equal(await crossedWith(null, 1), 1, 'four wheels and no Lóð carry one crate – a Lóð behind them is worse than none');
+});
+
+test('c8-hill: while he holds the Lóð the rings over the front wheels glow green (and no other part, no other ring does); a miss with the Lóð behind the wheels says "over the wheels" and points at a glowing ring', async () => {
+  const fix = L('c8-hill').steps[1];
+  allow.set(fix.allow);
+  assert.deepEqual(['top-front-left', 'top-front-right', 'top-left', 'top-back-left'].map(socket => allow.best('ballast', 1, socket)), [true, true, false, false]);
+  assert.ok(!allow.best('mover-wheel', 1, 'top-front-left'), 'only for the Lóð');
+  allow.set(null);
+  assert.ok(!allow.best('ballast', 1, 'top-front-left'), 'free play: nothing glows green');
+  // the little car, then four wheels and the Lóð at the back: it does not get over; the workshop says where it belongs
+  const s = setUp(L('c8-hill'));
+  await play(s, [['drive', 0, 0, 0.3], ['drive', 1, 0, 16], ['add', 'mover-wheel', 1, 'left-front'], ['add', 'mover-wheel', 1, 'right-front'], ['add', 'ballast', 1, 'top-back-left'], ['hall'], ['drive', 0, 0, 0.3], ['drive', 1, 0, 16]]);
+  assert.equal(s.lesson.step.say, 'fix');
+  assert.equal(lineOf(s.said.at(-1)), line('c8-hill', 'overWheels'));
+  assert.equal(s.pointed.at(-1), 'socket:1:top-front-left');
+  // with the Lóð over the wheels it does
+  await play(s, [['remove', 9], ['add', 'ballast', 1, 'top-front-right'], ['hall'], ['drive', 0, 0, 0.3], ['drive', 1, 0, 16]]);
+  assert.ok(s.done);
+  s.hall?.leave();
 });
 
 test('every lesson of the chapter has its why card (two lines), its word, and a drawing for every guess – the Lokaverk has no guess', () => {

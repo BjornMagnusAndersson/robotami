@@ -7,6 +7,8 @@
    to show:
      parts    the part ids the tray shows (src/ui/build.js)
      sockets  'n:socket' – the free sockets that glow and take a part
+     glow     { part id: ['n:socket', …] } – the free sockets whose ring glows green when that part is held: the
+              best places for it (a hint, never a rule: every socket in `sockets` still takes it)
      remove   part numbers whose round menu offers "Taka af" (and that
               a part of their kind may be dropped on: it takes their place)
      swap     part numbers a part of their kind may be dropped on – it
@@ -58,16 +60,16 @@ export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', '
   'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo', 'supports', 'seats', 'theatre'];
 
 /**
- * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,
+ * @typedef {{ parts: string[] | null, sockets: string[] | null, glow: Record<string, string[]>, remove: number[] | null, mirror: number[] | null,
  *   turn: number[] | null, info: number[] | null, gear: number[] | null, swap: number[] | null, wires: string[] | null, unplug: boolean, blocks: string[] | null,
  *   buttons: string[] | null }} Allowed
  */
 
 /** Free play: everything is allowed. @type {Allowed} */
-export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, gear: null, swap: null, wires: null, unplug: true, blocks: null, buttons: null });
+export const ALL = Object.freeze({ parts: null, sockets: null, glow: {}, remove: null, mirror: null, turn: null, info: null, gear: null, swap: null, wires: null, unplug: true, blocks: null, buttons: null });
 
 /** Nothing is allowed (what a lesson step starts from). @type {Allowed} */
-export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], gear: [], swap: [], wires: [], unplug: false, blocks: [], buttons: [] });
+export const NONE = Object.freeze({ parts: [], sockets: [], glow: {}, remove: [], mirror: [], turn: [], info: [], gear: [], swap: [], wires: [], unplug: false, blocks: [], buttons: [] });
 
 /** A step's description – only what it names, the rest asleep. @param {Partial<Allowed>} step @returns {Allowed} */
 export const only = step => ({ ...NONE, ...step });
@@ -156,6 +158,8 @@ export function createAllow() {
     lends: id => now.parts !== null && now.parts.includes(id),
     /** True when the free socket `socket` of part n may take a part. @param {number} n @param {string} socket */
     socket: (n, socket) => has(now.sockets, `${n}:${socket}`),
+    /** True when the free socket `socket` of part n is a best place for part `id` (its ring glows green). @param {string} id @param {number} n @param {string} socket */
+    best: (id, n, socket) => !!now.glow[id]?.includes(`${n}:${socket}`),
     /** True when the round menu on part n may offer `what` ('turn' | 'mirror' | 'remove' | 'info' | 'gear'). @param {'turn' | 'mirror' | 'remove' | 'info' | 'gear'} what @param {number} n */
     act: (what, n) => has(now[what], n),
     /** True when a part of its kind may be dropped on part n, taking its place (swap – or it may come off). @param {number} n */

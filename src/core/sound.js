@@ -293,6 +293,16 @@ export const SOUNDS = {
       noise(ac, out, t + 0.1, { type: 'highpass', freq: 5200, q: 0.7, peak: 0.07, attack: 0.15, decay: 0.65 });
     },
   },
+  // rubber tyres gripping the floor as a robot slows (the grip lesson, the floor's slide): a short rubbery squeak, up then down
+  squeak: {
+    len: 0.4,
+    /** Two quick squeaks (a triangle wave sliding up, then down) over a little scuff of noise. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'triangle', f0: 820, f1: 1500, glide: 0.1, peak: 0.2, attack: 0.01, decay: 0.14 });
+      tone(ac, out, t + 0.15, { type: 'triangle', f0: 1450, f1: 960, glide: 0.12, peak: 0.16, attack: 0.01, decay: 0.16 });
+      noise(ac, out, t, { type: 'highpass', freq: 3800, q: 0.7, peak: 0.05, decay: 0.3 });
+    },
+  },
   // the delivery crate (src/scenes/crate.js) rattles before it opens: four knocks, each a little higher
   rattle: {
     len: 0.42,

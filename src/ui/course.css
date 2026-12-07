@@ -2,10 +2,10 @@
    and the Hvers vegna card with its looping drawings. Blue-and-gold hologram look, like the rest of the page. */
 :root { --station: 112px; --course-top: calc(max(24px, env(safe-area-inset-top)) + 36px - 48px); }
 
-/* The button: top right beside the magnifier, only in the shop; away during the opening show, while another mode is
-   open and while a lesson runs (its bar has the way out) */
+/* The button: top right in a line with the gear, the magnifier and the wish star (the same 14 px between them), only in the
+   shop; away during the opening show, while another mode is open and while a lesson runs (its bar has the way out) */
 #courseOpen {
-  display: none; position: fixed; top: var(--course-top); right: calc(var(--edge) + 72px + 14px + var(--zoom) + 14px);
+  display: none; position: fixed; top: var(--course-top); right: calc(var(--edge) + 72px + 14px + var(--zoom) + 14px + var(--wish) + 14px);
   align-items: center; gap: 10px; min-height: 96px; padding: 0 24px 0 14px; background-color: var(--panel);
   font: 700 28px var(--title); color: var(--gold); border-color: var(--gold); box-shadow: 0 0 20px rgba(255, 194, 71, .25);
 }
@@ -13,6 +13,18 @@
 body[data-place=shop] #courseOpen { display: flex; animation: rise-in .5s ease both; }
 body[data-show] #courseOpen, body[data-mode]:not([data-mode=course]) #courseOpen { display: none; }
 body[data-mode=course] #courseOpen { background-color: rgba(60, 44, 8, .85); }
+/* What the button takes of the top band: Hannes's message stops before it (--course-room, read by hannes.css). Under 1100 px
+   it is a round icon button, like the star beside it */
+:root { --course-room: 0px; }
+@media (min-width: 601px) and (min-height: 501px) {
+  body[data-place=shop]:not([data-show], [data-mode]), body[data-place=shop][data-mode=course] { --course-room: calc(var(--course-width) + 14px); }
+  :root { --course-width: 246px; }
+}
+@media (min-width: 601px) and (min-height: 501px) and (max-width: 1099px) {
+  :root { --course-width: var(--zoom); }
+  #courseOpen { width: var(--zoom); padding: 0; justify-content: center; border-radius: 50%; }
+  #courseOpen span { display: none; }
+}
 body[data-mode=course][data-place] :is(#test, #robotName, button#undo) { display: none; }
 
 /* The map: a wide hologram panel under the top band – its head, the chapters (they scroll) and the chosen station's
