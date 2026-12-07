@@ -250,6 +250,7 @@ export const T = {
     throw: 'Kasta',                                 // CHECK  "throw": the throw button (for screen readers): a press throws with the Kastari
     pen: 'Penni',                                   // CHECK  "pen": the pen button (for screen readers): a tap puts the pen down or lifts it
     tools: 'Mælitæki',                              // CHECK  "measuring tools": the one button that holds the kit on an upright phone (a tap opens the tools, picking one closes them)
+    toolbox: 'Verkfærakassinn',                     // CHECK  "the toolbox": the one button in the test hall that holds the ones he uses now and then (a tap opens them along the edge)
     tape: 'Málband',                                // CHECK  the tape's button (once its lesson is done): every drive is measured
     clock: 'Skeiðklukka',                           // CHECK  the stopwatch's button (once its lesson is done): drives to the finish line are timed
     seconds: ['sekúnda', 'sekúndur'],               // CHECK  the stopwatch's whole seconds: 1, 21 … sekúnda / 0, 2, 3 … sekúndur
