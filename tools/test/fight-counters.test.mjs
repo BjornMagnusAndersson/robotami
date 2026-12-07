@@ -62,13 +62,13 @@ test('counters work: Brynja, Lóð or both keep his robot on its wheels against 
   for (const name of ['starter', 'starter+lod']) {
     const mine = built(name);
     flips[name] = 0;
-    for (let seed = 0; seed < 4; seed++) {
+    for (let seed = 0; seed < 8; seed++) {
       const { bout } = await runBout([mine.built, strong.built], [mine.style, 'careful'], seed);
       flips[name] += bout.log.filter(e => e.robot === 0 && e.kind === 'fx' && e.fx === 'flipped' && e.on).length;
       bout.dispose();
     }
   }
-  console.log(`  against Flippi on a Hleðslupakki, flipped in 4 bouts: ${JSON.stringify(flips)}`);
+  console.log(`  against Flippi on a Hleðslupakki, flipped in 8 bouts: ${JSON.stringify(flips)}`);
   assert.ok(flips.starter >= 1, 'the plain starter gets flipped');
   assert.ok(flips['starter+lod'] < flips.starter, 'heavy and low: flipped less');
 });

@@ -283,14 +283,14 @@ test('in bouts: the flip help finishes some flips of a lighter robot, never of a
   const light = pair('flippi@power-pack', 'kubbur'), heavy = pair('flipperCar@power-pack', 'flippi');
   light.styles[0] = heavy.styles[0] = 'careful';
   let helped = 0, flips = 0, heavyHelped = 0;
-  for (let seed = 0; seed < 6; seed++) {
+  for (let seed = 0; seed < 12; seed++) {
     const a = await runBout(light.builts, light.styles, seed), b = await runBout(heavy.builts, heavy.styles, seed);
     helped += a.bout.log.filter(e => e.kind === 'help' && e.what === 'flip').length;
     flips += a.bout.log.filter(e => e.robot === 1 && e.kind === 'fx' && e.fx === 'flipped' && e.on).length;
     heavyHelped += b.bout.log.filter(e => e.robot === 1 && e.kind === 'help' && e.what === 'flip').length;
     a.bout.dispose(); b.bout.dispose();
   }
-  console.log(`  Flippi on a pack vs Kubbur: ${flips} flips, ${helped} helps in 6 bouts; the light flipper car vs Flippi (1.8 × its weight): ${heavyHelped} helps`);
+  console.log(`  Flippi on a pack vs Kubbur: ${flips} flips, ${helped} helps in 12 bouts; the light flipper car vs Flippi (1.8 × its weight): ${heavyHelped} helps`);
   assert.ok(flips >= 3 && helped >= 1, 'Kubbur gets flipped, now and then with the help');
   assert.equal(heavyHelped, 0, 'never a help against a much heavier robot');
   // the same seed: the same bout, flips and helps and all
