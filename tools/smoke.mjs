@@ -400,6 +400,24 @@ async function hold(page, key, ms) {
 }
 
 /**
+ * Turn the camera by a finger drag of `dx` pixels, the way a child does: it starts on bare scene (the first spot of a
+ * short list, high on the screen, where the page's own element is the canvas – not on a button of the place's tool row,
+ * which moves with every new button), then glides across in small steps.
+ */
+async function turnCamera(page, dx) {
+  const { width, height } = page.viewportSize();
+  const bare = await page.evaluate(([w, h]) => {
+    for (const fy of [0.2, 0.3, 0.12, 0.4, 0.5]) for (const fx of [0.62, 0.8, 0.9, 0.5, 0.35, 0.95]) {
+      const x = w * fx, y = h * fy, el = document.elementFromPoint(x, y);
+      if (el && el.tagName === 'CANVAS') return [x, y];
+    }
+    return [w * 0.62, h * 0.2];
+  }, [width, height]);
+  await page.mouse.move(...bare); await page.mouse.down();
+  await page.mouse.move(bare[0] + dx, bare[1], { steps: 12 }); await page.mouse.up();
+}
+
+/**
  * Hold a drive button until the squares meter reads `n` – a child lets go at a mark he sees, whatever the speed of his
  * iPad, not after so many seconds – then wait for the robot to stop (it gives up after 15 s and lets go anyway).
  */
@@ -3707,7 +3725,6 @@ try {
      * holds still – or stays away for good – before the next drag turns the view further.
      */
     const lookFor = async (id, step, steps) => {
-      const { width, height } = page.viewportSize();
       /** Where the button over the letter is now ([x, y]), or null while it isn't there or something lies over its middle. */
       const where = () => page.evaluate(want => {
         const el = document.querySelector('.egg-spot[data-letter=' + want + ']'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -3722,8 +3739,7 @@ try {
           away = at ? 0 : away + 1;
           before = at;
         }
-        await page.mouse.move(width * 0.62, height * 0.2); await page.mouse.down();
-        await page.mouse.move(width * 0.62 + step, height * 0.2, { steps: 12 }); await page.mouse.up();
+        await turnCamera(page, step);
       }
       return false;
     };
@@ -3859,7 +3875,7 @@ try {
         await page.waitForTimeout(1800);
         const now = await open();
         if (now.a && now.g) both = now;
-        else { await page.mouse.move(width * 0.62, height * 0.2); await page.mouse.down(); await page.mouse.move(width * 0.62 - 60, height * 0.2, { steps: 12 }); await page.mouse.up(); }
+        else await turnCamera(page, -60);
       }
       ok(!!both, `${width}×${height}: A and G both show a button at once in the test hall`);
       if (both) {
