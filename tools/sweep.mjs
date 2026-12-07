@@ -71,7 +71,7 @@ const PHONE_TOUR = [
   ['veil', async page => { await page.click('#menuClose'); await page.click('#test'); await page.waitForTimeout(150); }, 0],
   ['hall', page => settled(page, 'hall')],
   ['hall-driving', async page => { await holdDrive(page, 'up', 1200); await holdDrive(page, 'right', 500); await holdDrive(page, 'armDown', 600); }],
-  ['hall-dance', async page => { await page.click('#drive .planet[data-planet="moon"]'); await page.click('#dance'); }],
+  ['hall-dance', async page => { await page.click('#drive .planet[data-planet="moon"]'); await page.click('#toolbox'); await page.click('#dance'); }],
   ['hall-magnifier', page => page.click('#zoom')],
 ];
 

@@ -1,10 +1,11 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   The drive buttons in the test hall (styles in drive.css):
+   The drive buttons in the test hall (styles in drive.css; an iPad's layout – everything along the edges, the middle free,
+   the rarely used buttons in a toolbox – in hall-hud.css):
    - a cross of big arrows for the left thumb: hold to drive, let go
      to stop. Each button follows its own finger, so forward and left
      can be held together (two thumbs) – but one finger does it all.
-   - the speed switch in the cross's top corners: a snail (Hægt: the
+   - the speed switch over the cross (a phone: in its top corners): a snail (Hægt: the
      arrows drive at half speed – for careful jobs) and a hare (Hratt:
      full speed); the chosen one glows. A stopwatch try that is driven
      on the snail holds it there: the snail shows with the arrows, the
@@ -14,41 +15,44 @@
    - the servo picker beside the arm buttons (only for a robot with
      more than one servo): a big number button per servo in its own
      colour (servoColor); the arm buttons move the chosen one (D-062).
-   - the boost button left of the dance button (only for a robot with
-     a booster, the part "Loftþota"): hold it and the boosters blow;
-     the button shows how much air is left in the tank, and fills up
-     again when it is let go (src/sim/boost.js).
-   - the pen button left of the dance button (only for a robot with a
-     pen arm, the part "Pennaarmur"): a tap lifts the pen, another puts
-     it down again (it glows while the pen draws); the boost and horn
-     buttons move over for it.
-   - the horn button beside it (only for a robot with a horn, the part
-     "Flauta"): a press honks once, however short (counted when the
-     finger goes down).
-   - the throw button, big and gold over the dance button (only for a
-     robot with a throwing arm, the part "Kastari"): a press throws
-     (src/sim/throw.js). Beside the tilt or drop button when one shows.
-   - the tilt button over the dance button (only while the tilt table
-     is out, src/sim/tilt.js): hold it and the table's far edge rises;
-     let go and it stays. "Start again" lays it flat.
-   - the drop button in the same place (only while the drop tower is
-     out, src/sim/drop.js): a press lifts the two balls and lets go.
-   - his program button over the dance button (only once he has a
-     program; it and its row of cards: src/ui/programs.js).
-   - the dance button over them: tap it and the robot does a ready-made
-     dance (a program); tap again to stop. While it dances the hold
-     buttons rest, and a round chip shows the block that is running.
+   - the buttons the robot's parts add: boost (a booster, the part
+     "Loftþota": hold it and the boosters blow; it shows how much air is
+     left in the tank and fills up again when let go, src/sim/boost.js),
+     pen (a pen arm, "Pennaarmur": a tap lifts the pen, another puts it
+     down again; it glows while the pen draws), horn (a horn, "Flauta":
+     a press honks once, however short – counted when the finger goes
+     down), throw (a throwing arm, "Kastari": a press throws, src/sim/
+     throw.js), tilt (only while the tilt table is out, src/sim/tilt.js:
+     hold it and the table's far edge rises; "start again" lays it
+     flat), drop (only while the drop tower is out, src/sim/drop.js: a
+     press lifts the two balls and lets go) and let go (while the robot is
+     held on a hill mark). Each one that is out gets its place in a row
+     over the arm buttons from here (--slot, --xrow: placeExtras), nearest
+     the thumb first; a phone places them its own way (phone.css).
+   - his program button (only once he has a program; it and its row of
+     cards: src/ui/programs.js) and the dance button: tap it and the robot
+     does a ready-made dance (a program); tap again to stop. While it
+     dances the hold buttons rest, and a round chip shows the block that
+     is running.
    - a "start again" button (the robot back on its wheels on the start
      pad), a "tidy up" button (every toy back in its place), the
      Brautasmiðja button (he arranges the hall himself: src/ui/arrange.js;
      while he does, the drive buttons step aside), the garden
      button (opens the garden's card, src/ui/garden.js; three small
      pips under it light up with this round's stars) and the way back
-     to the workshop, top right under the gear.
-   - the gravity switch: three big planets – Earth, the Moon, Mars –
-     the chosen one glows (bottom middle; on the right when upright).
-     On a phone it is folded to the chosen planet: a tap on it unfolds
-     the other two, a tap on one of them picks it and folds them away.
+     to the workshop, top right.
+   - the toolbox (an iPad, src/ui/hall-hud.css): the buttons he uses now
+     and then – Brautasmiðja, the garden, tidy, dance, his programs and the
+     measuring tools – are folded into it along the right edge: a tap
+     opens them, picking one or a tap anywhere else folds them. It glows
+     gold while something from it is out, and sleeps in a lesson that wakes
+     none of them. While the robot dances, the dance button (now "stop")
+     stands in its place. A phone shows every button in its own place.
+   - the gravity switch: three planets – Earth, the Moon, Mars – the
+     chosen one glows (bottom middle). It is folded to the chosen planet:
+     a tap on it unfolds the other two, a tap on one of them picks it and
+     folds them away (a lesson step that lets him choose a world keeps it
+     unfolded, so each planet can be pointed at).
    - a meter: how many squares (reitir) the robot has driven.
    - the power meters, top left under Hannes: one small card per power
      source (src/sim/power.js) with its strength (⚡), its energy (Orka:
@@ -88,6 +92,10 @@ export const SLOW = 0.5;
 export const paceOf = (slow, creep) => Math.min(slow ? SLOW : 1, creep);
 
 // each hold button's name in the lesson gate (src/learn/allow.js BUTTONS)
+// the buttons folded into the toolbox on an iPad (src/ui/hall-hud.css): a tap on one of them folds it again
+const FOLDED = '#arrangeOpen, #garden, #tidy, #dance, #programs, #measure [data-tool]';
+const FOLDED_NAMES = ['arrange', 'garden', 'tidy', 'dance', 'programs'];   // their names in the lesson gate (the measuring tools have none: a lesson sets its tools out itself)
+
 const GATE = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn', throw: 'throw', tilt: 'tilt', drop: 'drop', letgo: 'letgo' };
 
 /** A hold button: icon `name`, data-hold key, label for screen readers, its name in the lesson gate. */
@@ -145,7 +153,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
-<div class="pad" role="group">${['slow', 'fast'].map(key => `<button class="pace" data-pace="${key}" data-allow="pace" aria-pressed="false" aria-label="${T.drive.pace}: ${T.drive[key]}">${iconSvg(key)}</button>`).join('')}${holdButton('up', 'up')}${holdButton('left', 'left')}<span class="hub" data-allow="drive">${iconSvg('wheel')}</span>${holdButton('right', 'right')}${holdButton('down', 'down')}</div>
+<div class="pad" role="group"><div class="paces">${['slow', 'fast'].map(key => `<button class="pace" data-pace="${key}" data-allow="pace" aria-pressed="false" aria-label="${T.drive.pace}: ${T.drive[key]}">${iconSvg(key)}</button>`).join('')}</div>${holdButton('up', 'up')}${holdButton('left', 'left')}<span class="hub" data-allow="drive">${iconSvg('wheel')}</span>${holdButton('right', 'right')}${holdButton('down', 'down')}</div>
 <div class="acts">
   <button id="dance" class="word" aria-pressed="false" data-allow="dance">${iconSvg('dance')}<span>${T.drive.dance}</span></button>
   <svg id="nowBlock" class="icon" viewBox="0 0 48 48" aria-hidden="true"></svg>
@@ -160,6 +168,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   <button id="back" class="word" data-allow="back">${iconSvg('shop')}<span>${T.drive.back}</span></button>
   <div class="pair"><button id="arrangeOpen" data-allow="arrange" aria-label="${T.arrange.open}">${iconSvg('arrange')}</button><button id="garden" data-allow="garden" aria-label="${T.garden.open}">${iconSvg('flower')}<span class="gd-round">${iconSvg('star').repeat(3)}</span></button><button id="tidy" data-allow="tidy" aria-label="${T.drive.tidy}">${iconSvg('tidy')}</button><button id="reset" data-allow="reset" aria-label="${T.drive.reset}">${iconSvg('reset')}</button></div>
 </div>
+<button id="toolbox" aria-expanded="false" aria-label="${T.drive.toolbox}">${iconSvg('toolbox')}</button>
 <div id="gravity" role="group" data-allow="planets" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
   `<button class="planet" data-planet="${key}" aria-pressed="false">${iconSvg(key)}<span>${T.planets[key]}</span></button>`).join('')}</div>
 <div id="cells" role="group" aria-label="${T.drive.power}"></div>
@@ -211,6 +220,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       held[b.dataset.hold] = 0;
       b.classList.remove('on');
     }
+    planetSwitch.classList.toggle('open', lessonPlanets());
+    toolbox.classList.toggle('asleep', !FOLDED_NAMES.some(allow.button));   // (nothing in it is awake: it sleeps too)
     update();
   }
   const quiet = allow.onChange(gateChanged);
@@ -227,15 +238,28 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   const pips = [...root.querySelectorAll('#garden .gd-round .icon')];
   const planets = [...root.querySelectorAll('.planet')];
   const planetSwitch = root.querySelector('#gravity');
-  // a tap on the chosen planet unfolds the switch (.open), a tap on any planet folds it again – on a phone the folded
-  // switch shows only the chosen planet (phone.css); an iPad always shows all three
+  /** True while a lesson step lets him choose a world: the switch stays unfolded then, so each planet can be pointed at. */
+  const lessonPlanets = () => allow.held && allow.button('planets');
+  // a tap on the chosen planet unfolds the switch (.open), a tap on any planet folds it again – folded it shows only the
+  // chosen planet (drive.css)
   for (const b of planets) {
     b.addEventListener('click', () => {
       const unfold = b.getAttribute('aria-pressed') === 'true' && !planetSwitch.classList.contains('open');
       onGravity(b.dataset.planet);
-      planetSwitch.classList.toggle('open', unfold);
+      planetSwitch.classList.toggle('open', unfold || lessonPlanets());
     });
   }
+  // the toolbox (an iPad, src/ui/hall-hud.css): the buttons he uses now and then are folded into it – a tap opens them
+  // along the edge, picking one (or a tap anywhere else) folds them again. A phone shows them all in their own places.
+  const toolbox = root.querySelector('#toolbox');
+  /** Open the toolbox (on) or fold it. @param {boolean} on */
+  const unfoldTools = on => { root.classList.toggle('tools', on); toolbox.setAttribute('aria-expanded', String(on)); };
+  toolbox.addEventListener('click', () => unfoldTools(!root.classList.contains('tools')));
+  root.addEventListener('click', e => { if ((/** @type {Element} */ (e.target)).closest(FOLDED)) unfoldTools(false); });
+  /** A finger down anywhere but on the toolbox or what is in it folds the toolbox. @param {Event} e */
+  const foldAway = e => { if (!(/** @type {Element} */ (e.target)).closest(`#toolbox, ${FOLDED}`)) unfoldTools(false); };
+  document.addEventListener('pointerdown', foldAway, true);
+  toolbox.classList.toggle('asleep', !FOLDED_NAMES.some(allow.button));
   root.querySelector('#back').addEventListener('click', onBack);
   const paces = [...root.querySelectorAll('.pace')];
   for (const b of paces) b.addEventListener('click', () => onPace(/** @type {HTMLElement} */ (b).dataset.pace === 'slow'));
@@ -246,6 +270,18 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   boost.hidden = horn.hidden = tilter.hidden = dropper.hidden = thrower.hidden = letter.hidden = true;
   const penButton = /** @type {HTMLButtonElement} */ (root.querySelector('#pen'));
   penButton.addEventListener('click', onPen);
+  // the buttons that come and go with the robot's parts, nearest the right thumb first (an iPad puts the ones that are out
+  // in a row over the arm buttons: each gets --slot and --xrow here, hall-hud.css places it)
+  const extras = [thrower, tilter, dropper, letter, penButton, boost, horn];
+  let placed = '';                                       // which extras were out when they were last placed
+  /** Give the extras that are out their places in the row (three to a row): called whenever one comes or goes. */
+  function placeExtras() {
+    const out = extras.filter(el => !el.hidden);
+    const now = out.map(el => el.id || el.dataset.hold).join();
+    if (now === placed) return;
+    placed = now;
+    out.forEach((el, i) => { el.style.setProperty('--slot', String(i % 3)); el.style.setProperty('--xrow', String(Math.floor(i / 3))); });
+  }
   const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells');
   let cells = [];                                        // per power meter: its element and its two bars' (orka, load), and what they show now (o, l, state)
   let rings = [];                                        // per plug: { el, x, y, plugged } as last shown
@@ -257,12 +293,12 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     root,
 
     /** Take the buttons off the page (the test drive is ending); they no longer hear the lesson gate. */
-    remove() { quiet(); root.remove(); },
+    remove() { quiet(); document.removeEventListener('pointerdown', foldAway, true); root.remove(); },
 
     /** Show or hide the buttons. Hiding lets go of everything (nothing keeps driving in the workshop). */
     show(on) {
       root.classList.toggle('on', on);
-      if (!on) letGo();
+      if (!on) { letGo(); unfoldTools(false); }
     },
 
     /**
@@ -374,11 +410,11 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       for (const el of root.querySelectorAll('[data-limb=claw], [data-hold=open], [data-hold=close]')) el.classList.toggle('gone', claws < 1);
     },
     /** Show the boost button for a robot with boosters (count > 0), or take it away. */
-    boosters(count) { boost.hidden = count < 1; },
+    boosters(count) { boost.hidden = count < 1; placeExtras(); },
     /** Show the horn button for a robot with horns (count > 0), or take it away. */
-    horns(count) { horn.hidden = count < 1; },
+    horns(count) { horn.hidden = count < 1; placeExtras(); },
     /** Show the pen button for a robot with pen arms (count > 0), or take it away. */
-    pens(count) { penButton.hidden = count < 1; },
+    pens(count) { penButton.hidden = count < 1; placeExtras(); },
     /** The pen button shows the pen down (it draws: lit) or up. @param {boolean} down */
     pen(down) {
       if (penButton.getAttribute('aria-pressed') === String(down)) return;
@@ -396,17 +432,19 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       return any;
     },
     /** Show the throw button for a robot with throwing arms (count > 0), or take it away. */
-    throwers(count) { thrower.hidden = count < 1; },
+    throwers(count) { thrower.hidden = count < 1; placeExtras(); },
     /** Show the tilt button while the tilt table is out (on), or take it away (let go). @param {boolean} on */
     tilting(on) {
       tilter.hidden = !on;
+      placeExtras();
       if (!on) { held.tilt = 0; tilter.classList.remove('on'); update(); }
     },
     /** Show the let-go button while the robot is held on a hill mark (on), or take it away. @param {boolean} on */
-    holding(on) { if (letter.hidden === on) letter.hidden = !on; },
+    holding(on) { if (letter.hidden === on) { letter.hidden = !on; placeExtras(); } },
     /** Show the drop button while the drop tower is out (on), or take it away (let go). @param {boolean} on */
     dropping(on) {
       dropper.hidden = !on;
+      placeExtras();
       if (!on) { held.drop = 0; dropper.classList.remove('on'); update(); }
     },
 

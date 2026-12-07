@@ -83,6 +83,40 @@ export async function start(page, watch = false) {
   await page.waitForFunction(() => !document.body.dataset.show);
 }
 
+/**
+ * Tap a button of the test hall that an iPad folds into its toolbox (Brautasmiðja, the garden, tidy, dance, his programs,
+ * the measuring tools): the toolbox is opened first when the button is not in sight (a phone shows it already).
+ */
+export async function tool(page, selector) {
+  if (!await page.locator(selector).isVisible()) await page.click('#toolbox');
+  await page.click(selector);
+}
+
+/**
+ * What is wrong with the test hall's buttons on the screen now, as a list of messages: a button (or the squares meter)
+ * in the middle third of the screen (across and down – the robot's place), or two of them on top of each other. Rings on
+ * the robot, the hill's marks, the seesaw's tap areas and Hannes's message are not buttons of the panel and don't count.
+ */
+export function hudProblems(page) {
+  return page.evaluate(() => {
+    const W = innerWidth, H = innerHeight, problems = [];
+    const name = el => (el.id ? `#${el.id}` : `${el.className.baseVal ?? el.className}${el.dataset.hold ?? el.dataset.planet ?? el.dataset.tool ?? el.dataset.pace ?? ''}`);
+    const boxes = [...document.querySelectorAll('#drive button, #drive #odometer, #drive .m-read, #zoom, #wish, #gear')]
+      .filter(el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('.plug, .m-hill, #seesaw, #programPanel, #arrange'))
+      .map(el => [el, el.getBoundingClientRect()]).filter(([, r]) => r.width > 0);
+    for (const [el, r] of boxes) {
+      if (r.right > W / 3 + 1 && r.left < 2 * W / 3 - 1 && r.bottom > H / 3 + 1 && r.top < 2 * H / 3 - 1) problems.push(`${name(el)} is in the middle of the screen`);
+    }
+    for (const [i, [a, ra]] of boxes.entries()) {
+      for (const [b, rb] of boxes.slice(i + 1)) {
+        if (a.contains(b) || b.contains(a)) continue;
+        if (Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left) > 1 && Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) > 1) problems.push(`${name(a)} overlaps ${name(b)}`);
+      }
+    }
+    return problems;
+  });
+}
+
 /** Hold a drive button of the test hall (up down left right armUp armDown open close) for ms milliseconds. */
 export async function holdDrive(page, key, ms) {
   const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();
