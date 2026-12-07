@@ -50,7 +50,7 @@ const CLAPS = [0.8, 1, 0.6];             // the applause as the robots bow: one 
 const SAYS = { corner: 'theatreCorner', wall: 'theatreWall', off: 'theatreOff', tipped: 'theatreTipped', stuck: 'theatreStuck' };   // what Hannes says when the guard brings a robot back, by reason
 const HEAD = 3.4;                       // a speech bubble's spot over a robot's middle (units over the stage's floor)
 const HALF = 10.5;                      // the camera shows at least this far either side of the stage's middle (both robots, some stage)
-const CLOSE = { half: 9.5, up: 5, rate: 1.4 };   // the lean-in for the high five: the camera shows this far either side of the hands (units), looks at them this high over the stage, and gets there in 1 / rate seconds
+const CLOSE = { half: 11.5, up: 4.5, rate: 1.4 };   // the lean-in for the high five: the camera shows this far either side of the hands (units), looks at them this high over the stage, and gets there in 1 / rate seconds
 
 /**
  * Start a visit to the built theatre with this cast (castOf, src/logic/show.js). physics = the physics module
