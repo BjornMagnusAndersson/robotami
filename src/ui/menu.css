@@ -13,7 +13,7 @@
 :where(#menu) button:disabled { opacity: .4; cursor: default; }
 
 .mn-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: 10px 12px 2px 22px; }
-.mn-head h2 { margin: 0; font-size: 24px; }
+#menu .mn-head h2 { margin: 0; font-size: 24px; }
 #menu .mn-x { display: grid; place-items: center; width: 48px; height: 48px; min-height: 48px; padding: 0; color: var(--gold); border-color: var(--gold); background: transparent; }
 .mn-x .icon { width: 26px; height: 26px; }
 
@@ -28,8 +28,8 @@
 #menu .mn-tabs button[aria-selected="true"] { color: var(--cyan-hi); border-bottom-color: var(--gold); background: rgba(63, 216, 255, .08); }
 
 .mn-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 28px; }
-.mn-pane > h3 { margin: 22px 0 4px; font: 700 15px var(--title); letter-spacing: .08em; text-transform: uppercase; color: var(--cyan-hi); }
-.mn-pane > h3:first-child { margin-top: 14px; }
+#menu .mn-pane > h3 { margin: 22px 0 4px; font: 700 15px var(--title); letter-spacing: .08em; text-transform: uppercase; color: var(--cyan-hi); }
+#menu .mn-pane > h3:first-child { margin-top: 14px; }
 
 /* one setting: its name on the left, its control on the right, a thin line under it */
 .mn-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--line); transition: opacity .3s ease; }

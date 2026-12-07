@@ -218,6 +218,8 @@
   /* the grown-up menu: the whole screen inside the safe area; its tabs slide sideways; a slider shares the row with its name
      above it; Námsferill (report.css) inside it: tiles two by two, a smaller ring. Its buttons keep the menu's own 44 px. */
   #menu { inset: var(--top) var(--edge) var(--low); width: auto; }
+  #menu button { min-width: 0; min-height: 44px; border-radius: 10px; }          /* the page's 72 px phone buttons are for him */
+  #menu .mn-x { min-height: 48px; width: 48px; }
   .mn-body { padding: 2px 14px 24px; }
   .mn-row { flex-wrap: wrap; }
   .mn-ctl { width: 100%; }

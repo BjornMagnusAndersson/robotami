@@ -1784,7 +1784,7 @@ export const T = {
   backupImport: 'Sækja afrit',                      // CHECK
   backupDone: 'Afrit vistað',                       // CHECK
   backupLoaded: 'Afrit sótt',                       // CHECK
-  backupAbout: 'Afrit er skrá sem þú geymir: vélmennin hans, stillingarnar og Námsferill. Heimilisfang skýrslunnar fer aldrei í hana.', // CHECK  "a backup is a file you keep yourself: his robots, the settings and the learning path. The report's address never goes in it."
+  backupAbout: 'Afrit er skrá sem þú geymir. Í henni eru vélmennin hans, stillingarnar og Námsferillinn. Heimilisfang skýrslunnar fer aldrei í hana.', // CHECK  "a backup is a file you keep yourself: his robots, the settings and the learning path. The report's address never goes in it."
   soundTitle: 'Hljóð, tónlist og titringur',       // CHECK
   sound: 'Hljóð',                                   // CHECK
   volume: 'Hljóðstyrkur',                           // CHECK
@@ -1813,7 +1813,7 @@ export const T = {
   homeSave: 'Vista',                                // CHECK  "save"
   homeTest: 'Prófa',                                // CHECK  "try it" (sends a test post)
   homeRemove: 'Fjarlægja',                          // CHECK  "remove"
-  homeBad: 'Þetta er ekki rétt lína. Hún á að enda á /exec#… (límdu alla línuna).', // CHECK  "this isn't the right line. It should end in /exec#… (paste the whole line)"
+  homeBad: 'Þetta er ekki rétt lína. Límdu alla línuna sem þú fékkst.', // CHECK  "this isn't the right line. Paste the whole line you were given"
   homeSaved: 'Heimilisfangið er vistað á þessu tæki. Nú má kveikja á rofanum.', // CHECK  "the address is saved on this device. Now the switch can be turned on."
   homeTesting: 'Prófa …',                           // CHECK  "trying …"
   homeResult: {

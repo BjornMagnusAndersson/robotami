@@ -21,7 +21,7 @@ export function parseAddress(line) {
   const secret = line.trim().slice(at + 1);
   try {
     const url = new URL(line.trim().slice(0, at));
-    if (url.origin !== HOST || url.search || url.hash || !/^(\/a\/[\w.-]+)?\/macros\/s\/[\w-]+\/exec$/.test(url.pathname) || !/^[\w-]{16,}$/.test(secret)) return null;
+    if (url.origin !== HOST || url.search || url.hash || !/^(\/macros|\/a\/macros\/[\w.-]+)\/s\/[\w-]+\/exec$/.test(url.pathname) || !/^[\w-]{16,}$/.test(secret)) return null;
     return { url: url.origin + url.pathname, secret };
   } catch (e) { return null; }
 }

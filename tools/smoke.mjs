@@ -93,11 +93,32 @@ const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('
 /** Console errors, leaving out /favicon.ico (Chrome asks for it on the manifest page we seed from: a test artefact). */
 const consoleErrors = page => page.errors.filter(e => !e.endsWith('/favicon.ico'));
 
-/** Tap the button with value v in a settings group of the grown-up menu. */
-const pick = (page, setting, v) => page.locator(`.seg[data-setting="${setting}"] button[data-v="${v}"]`).click();
+/** Which of Námsferill's own tabs (day, week, month) is on. */
+const chosenView = page => page.locator('#report [role="tab"][aria-selected="true"]').getAttribute('data-view');
 
-/** The value of the chosen (gold) button in a settings group. */
-const chosen = (page, setting) => page.locator(`.seg[data-setting="${setting}"] button[aria-pressed="true"]`).getAttribute('data-v');
+/** Open a tab of the grown-up menu (Námsferill is where it opens: 'report'; the others 'settings', 'backup', 'device', 'about'). */
+const tab = (page, name) => page.click(`#menu [data-tab="${name}"]`);
+
+/**
+ * Set a setting of the grown-up menu to v ('1'/'0' for a switch, a number for a slider, a button's data-v for a segmented
+ * choice): a switch is tapped if it is not there yet, a slider is moved (its input and its let-go), a segment is tapped.
+ */
+async function pick(page, setting, v) {
+  const control = page.locator(`#menu [data-setting="${setting}"]`);
+  if (await control.getAttribute('role') === 'switch') {
+    if (await control.getAttribute('aria-checked') !== String(v === '1')) await control.click();
+  } else if (await control.evaluate(el => el instanceof HTMLInputElement)) {
+    await control.evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, String(v));
+  } else await control.locator(`button[data-v="${v}"]`).click();
+}
+
+/** The value a setting of the grown-up menu shows: a switch '1'/'0', a slider its value, a segmented choice the chosen (gold) button's data-v. */
+async function chosen(page, setting) {
+  const control = page.locator(`#menu [data-setting="${setting}"]`);
+  if (await control.getAttribute('role') === 'switch') return await control.getAttribute('aria-checked') === 'true' ? '1' : '0';
+  if (await control.evaluate(el => el instanceof HTMLInputElement)) return control.inputValue();
+  return control.locator('button[aria-pressed="true"]').getAttribute('data-v');
+}
 
 /**
  * Render every sound recipe (src/core/sound.js, bundled here on its own) into an OfflineAudioContext inside the page.
@@ -287,7 +308,7 @@ const squares = page => page.locator('#odometer').getAttribute('data-squares').t
 
 /**
  * What is wrong with the layout on the screen now (phone mode), as a list of messages: a button under 72 px (the
- * grown-up menu's volume bars may be narrower), a button or panel off the screen or on top of another (rings over the
+ * grown-up menu's own buttons: under 44), a button or panel off the screen or on top of another (rings over the
  * robot and Hannes's passing message may overlap things), text under 16 px. While the grown-up gate is open, only it
  * and its buttons count (it stands over the game).
  */
@@ -301,7 +322,8 @@ const layoutProblems = page => page.evaluate(() => {
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer, #labRow, #labBox')) {
     if (!seen(el) || (gate && !gate.contains(el))) continue;
     const r = el.getBoundingClientRect();
-    if (el.tagName === 'BUTTON' && !el.closest('.seg.meter') && (r.width < 71.5 || r.height < 71.5)) problems.push(`${name(el)} is ${Math.round(r.width)}×${Math.round(r.height)}`);
+    const least = el.closest('#menu') ? 43.5 : 71.5;          // the grown-up menu's own controls follow Apple's 44 pt, the rest is for him
+    if (el.tagName === 'BUTTON' && (r.width < least || r.height < least)) problems.push(`${name(el)} is ${Math.round(r.width)}×${Math.round(r.height)}`);
     if (scrolled(el) || floating(el)) continue;
     if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) problems.push(`${name(el)} is off the screen`);
     boxes.push([el, r]);
@@ -867,13 +889,19 @@ try {
   await answerGate(page);
   ok(await page.locator('#gate').isHidden() && await page.locator('#menu').isVisible(), 'the right answer opens the grown-up menu');
 
-  // 7. sound, vibration and font settings: each tap plays a sample and saves; the choices are still there after a reload
+  // 7. sound, vibration and font settings (the menu's Stillingar tab: switches, sliders, small segmented choices): each
+  //    change plays a sample and saves; the choices are still there after a reload
+  ok(await page.locator('#menu [data-pane="report"]').isVisible() && await page.locator('#menu [data-tab="report"][aria-selected="true"]').count() === 1,
+    'the menu opens on Námsferill, its first tab');
+  await tab(page, 'settings');
   ok(await chosen(page, 'sound') === '1' && await chosen(page, 'volume') === '1' && await chosen(page, 'vibration') === '0'
     && await chosen(page, 'music') === '1' && await chosen(page, 'musicVolume') === '0.8',
     'the menu shows the default settings (sound on, full volume, music on at 80 %, vibration off)');
   await pick(page, 'musicVolume', '0.4');
   await pick(page, 'music', '0');
-  ok(await page.locator('.seg[data-setting="musicVolume"].off').count() === 1, 'music off: its loudness is dimmed');
+  ok(await page.locator('#menu .mn-row.off [data-setting="musicVolume"]').count() === 1 && await page.locator('#menu .mn-row.off [data-setting="volume"]').count() === 0,
+    'music off: its loudness is dimmed');
+  ok(await page.locator('[data-setting="volume"] + output').textContent() === '100 %', 'a slider shows its percent');
   await pick(page, 'volume', '0.4');
   await pick(page, 'vibration', '2');
   await pick(page, 'sound', '0');
@@ -891,6 +919,7 @@ try {
   ok(settings.volume === 0.4 && settings.vibration === 2 && settings.sound === false && settings.font === 'andika'
     && settings.music === false && settings.musicVolume === 0.4, `the settings are saved (${JSON.stringify(settings)})`);
   await holdGear(page);
+  await tab(page, 'settings');
   ok(await chosen(page, 'sound') === '0' && await chosen(page, 'volume') === '0.4' && await chosen(page, 'vibration') === '2'
     && await chosen(page, 'music') === '0' && await chosen(page, 'musicVolume') === '0.4'
     && await chosen(page, 'font') === 'andika' && await page.evaluate(() => document.documentElement.dataset.font) === 'andika',
@@ -900,19 +929,54 @@ try {
   await pick(page, 'help', 'normal');
   await page.waitForTimeout(400);
   ok(await page.locator('#hannes.resting').count() === 0, 'help "venjuleg" wakes him again');
-  // the daily report to the owner (src/core/report-home.js): off at first, its two lines on show; on and off are saved
-  // at once; with no address in the code nothing is sent and nothing is logged; the page may talk to Google's script hosts
+  // the daily report to the owner (src/core/report-home.js; the Afrit tab): the switch is off and asleep at first with its two
+  // lines on show; the address is pasted by a grown-up (a wrong line is refused, a right one kept on this iPad only and
+  // shown with its secret hidden); then the switch works – on sends at once (the post carries the secret, the save in it
+  // has no address), a test post says how it went, the backup file has no address, and removing the address switches
+  // it off. The owner's script is played by the test (the page may talk to Google's script hosts only)
   const home = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).reportHome, KEY);
-  ok(await chosen(page, 'reportHome') === '0' && await page.locator('#menu [data-t="homeWhat"]').isVisible() && await page.locator('#menu [data-t="homeWhy"]').isVisible()
-    && await page.locator('#homeSent').isHidden(), 'the report switch is off at first, with what is sent and why under it');
+  const posts = [];
+  let answer = 'ok';
+  await page.route('https://script.google.com/**', route => {
+    posts.push(JSON.parse(route.request().postData()));
+    return route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: answer });
+  });
+  const LINE = 'https://script.google.com/macros/s/AKfycbxTESTTESTTEST/exec#abcdefghijklmnop1234';
+  await tab(page, 'backup');
+  const toggle = page.locator('#menu [data-setting="reportHome"]');
+  ok(await chosen(page, 'reportHome') === '0' && await toggle.isDisabled() && await page.locator('#menu [data-t="homeWhat"]').isVisible() && await page.locator('#menu [data-t="homeWhy"]').isVisible()
+    && await page.locator('#homeSent').isHidden() && await page.locator('#homeNew').isVisible(), 'the report switch is off and asleep at first, with what is sent and why under it and a field for the address');
+  await page.fill('#homeAddress', 'https://example.com/exec#abcdefghijklmnop1234');
+  await page.click('#homeSave');
+  ok(await page.locator('#homeStatus').textContent() === T.homeBad && (await home()).address === '' && await toggle.isDisabled(), "a line that is not the script's address is refused");
+  await page.fill('#homeAddress', LINE);
+  await page.click('#homeSave');
+  ok((await home()).address === LINE && await page.locator('#homeSet').isVisible() && await page.locator('#homeNew').isHidden() && !await toggle.isDisabled()
+    && !(await page.locator('#homeShown').textContent()).includes('abcdefghijklmnop') && await page.locator('#homeStatus').textContent() === T.homeSaved,
+  'a pasted address is kept on this iPad, its secret hidden on screen, and the switch wakes up');
+  await page.click('#homeTest');
+  await page.waitForFunction(t => document.getElementById('homeStatus').textContent === t, T.homeResult.ok);
+  ok(posts.length === 1 && posts[0].test === true && posts[0].secret === 'abcdefghijklmnop1234' && posts[0].game === 'robotami-report' && !posts[0].days, 'Prófa sends a small test post with the secret, and says it worked');
+  answer = 'no';
+  await page.click('#homeTest');
+  await page.waitForFunction(t => document.getElementById('homeStatus').textContent === t, T.homeResult.no);
+  answer = 'ok';
   await pick(page, 'reportHome', '1');
-  await page.waitForTimeout(600);
-  ok(await chosen(page, 'reportHome') === '1' && (await home()).on === true && (await home()).sent === '', 'switched on: saved, nothing sent without an address');
-  await pick(page, 'reportHome', '0');
-  await page.waitForTimeout(600);
-  ok((await home()).on === false && (await codes(page)).length === 0, `switched off again: saved, no error (${await codes(page)})`);
+  await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).reportHome.sent !== '', KEY);
+  const report = posts.at(-1);
+  ok(await chosen(page, 'reportHome') === '1' && (await home()).on === true && posts.length === 3 && report.secret === 'abcdefghijklmnop1234' && report.days.length >= 1
+    && report.save.state.reportHome.address === '' && !JSON.stringify(report).includes('AKfycbxTESTTESTTEST'),
+  'switched on: the report goes at once with the secret, and neither the address nor the secret is in the save inside it');
+  ok(await page.locator('#homeSent').isVisible() && (await codes(page)).length === 0, `… and the menu says when it last went (${await codes(page)})`);
+  const [backupDownload] = await Promise.all([page.waitForEvent('download'), page.click('#backupExport')]);
+  const backupFile = JSON.parse(readFileSync(await backupDownload.path(), 'utf8'));
+  ok(backupFile.state.reportHome.on === true && backupFile.state.reportHome.address === '', 'the backup file has no address');
+  await page.click('#homeRemove');
+  ok((await home()).address === '' && (await home()).on === false && await chosen(page, 'reportHome') === '0' && await toggle.isDisabled() && await page.locator('#homeNew').isVisible(),
+    'removing the address switches the report off and puts the field back');
+  await page.unroute('https://script.google.com/**');
   ok(await page.evaluate(() => /connect-src 'self' https:\/\/script\.google\.com https:\/\/script\.googleusercontent\.com(;|$)/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content)),
-    'the page may post the report to Google\'s script hosts, and nowhere else new');
+    "the page may post the report to Google's script hosts, and nowhere else new");
 
   // 8. every sound, rendered offline: below the limiter's knee (0.6, so a single sound never leans on it), loud enough
   //    to hear, and fading out within its stated length (the hum keeps going to the end)
@@ -1956,7 +2020,7 @@ try {
       // first let the buttons finish arriving (Prófa rises in): only the endless animations may still run
       await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {});
       const p = await layoutProblems(page);
-      ok(p.length === 0, `${size} ${where}: buttons whole, ≥ 72 px, not overlapping; text ≥ 16 px${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+      ok(p.length === 0, `${size} ${where}: buttons whole, ≥ 72 px (the grown-up menu's ≥ 44), not overlapping; text ≥ 16 px${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
     };
     await looks('title');
     await start(page);
@@ -2049,7 +2113,7 @@ try {
     await holdGear(page, { answer: false });
     await looks('grown-up gate');
     await answerGate(page);
-    await looks('grown-up menu');
+    for (const name of ['report', 'settings', 'backup', 'device', 'about']) { await tab(page, name); await looks(`grown-up menu: ${name}`); }
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
@@ -2320,9 +2384,12 @@ try {
     && await page.evaluate(() => location.search) === '?fps',
   `?webgpu tries WebGPU again and ?tier=high holds that tier; both leave the address, so a restart doesn't repeat them (${line.slice(0, 40)})`);
   await holdGear(page);
-  const info = await page.locator('#menuInfo').textContent();
-  ok(info.includes('WebGPU') && info.includes('high (?tier) (hæst low)'), `the grown-up menu shows the renderer, the tier and the ceiling (${info})`);
-  ok(new RegExp(`${T.screen} 1180×820 @1 · ${T.startTime} [0-9.]+ s · ${T.lostTimes} 0×$`).test(info) && !info.includes(T.oldSafari) && !info.includes(T.floats),
+  await tab(page, 'device');
+  /** The device rows (Tæki) as { name: value }. */
+  const rows = Object.fromEntries(await page.locator('#menuInfo > div').evaluateAll(list => list.map(r => [r.children[0].textContent, r.children[1].textContent])));
+  const info = JSON.stringify(rows);
+  ok(rows[T.graphics].includes('WebGPU') && rows[T.quality] === `high (?tier) (${T.qualityTop} low)`, `the grown-up menu's Tæki tab shows the renderer, the tier and the ceiling (${info})`);
+  ok(rows[T.screen] === '1180×820 @1' && /^[0-9.]+ s$/.test(rows[T.startTime]) && rows[T.lostTimes] === '0×' && !info.includes(T.oldSafari) && !info.includes(T.floats),
     `… and the screen (no small iPad or old Safari here), how long the start took and how often the graphics were lost (${info})`);
   await page.context().close();
 
@@ -2355,11 +2422,10 @@ try {
   await page.click('#back');
   await settled(page, 'shop');
   await holdGear(page);
-  ok(await page.locator('#reportOpen').textContent() === T.diaryOpen, `the grown-up menu has Námsferill (${await page.locator('#reportOpen').textContent()})`);
-  await page.click('#reportOpen');
+  ok(await page.locator('#menu [data-tab="report"]').textContent() === T.tabReport, 'the grown-up menu has Námsferill as its first tab');
   const story = await page.locator('#report .rp-story').textContent(), dayTitle = await page.locator('#report .rp-nav b').textContent();
-  ok(await page.locator('#menu').isHidden() && await page.locator('#report').isVisible() && /\d+\. desember/.test(dayTitle) && story.includes(T.report.today),
-    `Námsferill opens on today, over the menu (${dayTitle}: ${story.replace(/\s+/g, ' ').slice(0, 160)})`);
+  ok(await page.locator('#menu').isVisible() && await page.locator('#report').isVisible() && /\d+\. desember/.test(dayTitle) && story.includes(T.report.today),
+    `the menu opens on Námsferill: today (${dayTitle}: ${story.replace(/\s+/g, ' ').slice(0, 160)})`);
   ok(!/fann (hann|líka) út/.test(story), 'a day with no fix claims nothing');
   await page.click('#report .rp-all summary');
   const rawNotes = await page.locator('#report .rp-all pre').textContent();
@@ -2387,8 +2453,12 @@ try {
     && await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')).detail.length) === 1, 'Hreinsa asks first: one tap clears nothing');
   await page.click('#diaryClear');
   ok(await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')).detail.length) === 0 && await page.locator('#report').isVisible(), 'a second tap empties the diary');
-  await page.click('#report .rp-close');
-  ok(await page.locator('#report').isHidden() && await page.locator('#menu').isVisible(), '"Til baka" goes back to the menu');
+  await tab(page, 'settings');
+  ok(await page.locator('#report').isHidden() && await page.locator('#menu').isVisible(), 'another tab hides Námsferill, the menu stays');
+  await tab(page, 'report');
+  ok(await page.locator('#report .rp-nav b').isVisible() && await chosenView(page) === 'month', 'back on Námsferill: the tab you were on is as you left it');
+  await page.click('#menuX');
+  ok(await page.locator('#menu').isHidden(), 'the X closes the menu');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the diary: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
