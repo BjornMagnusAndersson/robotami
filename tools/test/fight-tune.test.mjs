@@ -5,6 +5,8 @@
    - the counters work against Flippi: the plain robots mostly lose, with more wheels or a Lóð (or Brynja + Lóð for
      Kubbur) they win at least half;
    - a Lóð never costs him the match against Krabbi (it was 6–6 → 3–9);
+   - four wheels are strong, not unbeatable: a plain four-wheeler (a heavy robot holds its ground in a claw only when it
+     weighs 1.4 × the claw robot) no longer beats Krabbi every time, and a starter with a Lóð gets the better of it;
    - Hannes's tip for a Brynja alone, flipped from the side, is the Lóð;
    - everything stays replayable: the same seed gives the same bout, also Flippi's opening and its flips. */
 import { test } from 'node:test';
@@ -31,7 +33,7 @@ test('bouts last: the middle one is 10 s or more, hardly any is over in 5 s, and
   assert.ok(short <= 0.2, `at most one bout in five is over in 5 s (${(short * 100).toFixed(0)} %)`);
   for (const r of rows) {
     const thought = /lod|brynja|power-pack/.test(r.name);        // built against something: allowed to be good
-    assert.ok(r.wins / r.bouts <= (thought ? 0.8 : 0.65), `${r.name} doesn't win nearly everything (${r.wins} of ${r.bouts})`);
+    assert.ok(r.wins / r.bouts <= (thought ? 0.75 : 0.65), `${r.name} doesn't win nearly everything (${r.wins} of ${r.bouts})`);
     assert.ok(r.wins / r.bouts >= 0.15, `${r.name} has a chance (${r.wins} of ${r.bouts})`);
   }
 });
@@ -52,6 +54,15 @@ test('a Lóð never costs him the match against Krabbi: at least 5 of 12, and no
   console.log(`  against Krabbi, 12 bouts: plain starter ${plain}, with Lóð ${weighted}`);
   assert.ok(weighted >= 5, `the starter with a Lóð wins at least 5 of 12 (${weighted})`);
   assert.ok(weighted >= plain - 3, 'a Lóð costs speed, not the match');
+});
+
+test('four wheels are strong, not unbeatable: Krabbi can drag a plain four-wheeler, a starter with a Lóð beats it, the starter on four wheels still wins', async () => {
+  const n = 12, plain = await wins('kubbur+wheels', 'krabbi', n), lod = await wins('starter+lod', 'kubbur+wheels', n);
+  const starter = await wins('starter+wheels', 'krabbi', n);
+  console.log(`  four wheels against Krabbi, ${n} bouts: plain four-wheeler ${plain}, starter on four wheels ${starter}; a Lóð starter against the four-wheeler ${lod}`);
+  assert.ok(plain <= 8, `Krabbi wins at least a third of the bouts against a plain four-wheeler (${plain} of ${n})`);
+  assert.ok(lod >= n / 2, `the starter with a Lóð beats the plain four-wheeler (${lod} of ${n})`);
+  assert.ok(starter >= n / 2, `the starter on four wheels still beats Krabbi (${starter} of ${n})`);
 });
 
 test('the tip for a Brynja alone, flipped from the side, is the Lóð', () => {
