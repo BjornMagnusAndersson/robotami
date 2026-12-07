@@ -135,13 +135,13 @@ const DOWN = 0.3;                                   // a robot this little uprig
 /**
  * Start a fight in a built ring. physics = the physics module (src/sim/world.js), robotData = his robot (saved data),
  * hannes = the helper, orbit = the ring's camera control, camera = the game's camera (where the bubbles go), pictures =
- * the picture maker (the opponents' pictures), level() = how much of the show the quality tier has room for (0 low,
- * 1 middle, 2 high), calm() = motion is calm (reduced motion: no drawn moves), onBack() = back to the workshop, record =
+ * the picture maker (the opponents' pictures), prepare(...things) = makes things that show later ready on the GPU (an
+ * opponent built again), level() = how much of the show the quality tier has room for (0 low, 1 middle, 2 high), calm() = motion is calm (reduced motion: no drawn moves), onBack() = back to the workshop, record =
  * the save's fight count { bouts, won, foe, adapt } with persist() to save it.
  * Returns { enter(), leave(), frame(dt), still, busy, robotData, later(), dispose() }.
- * @param {{ ring: any, physics: any, robotData: SavedRobot, hannes: any, orbit: Orbit, camera: any, pictures: any, level: () => number, calm: () => boolean, onBack: () => void, record: { bouts: number, won: number, foe: string, belts: Record<string, string[]>, adapt: Adapt }, persist: () => void }} options
+ * @param {{ ring: any, physics: any, robotData: SavedRobot, hannes: any, orbit: Orbit, camera: any, pictures: any, prepare: (...things: any[]) => Promise<void> | undefined, level: () => number, calm: () => boolean, onBack: () => void, record: { bouts: number, won: number, foe: string, belts: Record<string, string[]>, adapt: Adapt }, persist: () => void }} options
  */
-export async function createFight({ ring, physics, robotData, hannes, orbit, camera, pictures, level, calm, onBack, record, persist }) {
+export async function createFight({ ring, physics, robotData, hannes, orbit, camera, pictures, prepare, level, calm, onBack, record, persist }) {
   /** A robot built for the ring (its cables on) with its gadgets and its character (its face, its moves), in the ring's scene. */
   function fighter(data) {
     const built = buildRobot(data, RA.report), gadgets = createGadgets(built, []), key = characterOf(built.robot);
@@ -231,6 +231,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       const seed = record.bouts++;
       persist();
       const brought = bring();
+      if (brought.changed) await prepare(foes.get(foe).built.group, foes.get(foe).gadgets.group);   // (its new parts are made ready before it shows)
       entrance ||= brought.changed;
       state.brought = brought.adds;
       const [a, b] = pair();

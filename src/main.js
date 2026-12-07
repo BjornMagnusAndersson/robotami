@@ -268,11 +268,13 @@ async function boot() {
   const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
 
   /**
-   * Make things that will show in the shop later (not in its scene yet, or hidden) ready on the GPU as the shop's
-   * picture pipeline will draw them, with the shop's lights and reflections, so nothing stutters the first time they
-   * are drawn: in turn, in the background (gfx/line.js). Returns a promise.
+   * Make things that will show in a place later (not in its scene yet, or hidden) ready on the GPU as that place's
+   * picture pipeline will draw them, with its lights and reflections, so nothing stutters the first time they are
+   * drawn: in turn, in the background (gfx/line.js). preparer(place) gives the function that does it for that place
+   * (it does nothing when we are somewhere else); prepare is the shop's. Returns a promise.
    */
-  const prepare = (...things) => inTurn(() => here === places.shop && ready ? pipeline.prepare(things) : undefined);
+  const preparer = place => (...things) => inTurn(() => here === place && ready ? pipeline.prepare(things) : undefined);
+  const prepare = preparer(places.shop);
 
   // the build screen, wiring mode and the undo button they share with painting; the garage
   const build = createBuild({ game, bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row, calm });
@@ -453,7 +455,7 @@ async function boot() {
         ...ring, look: LOOK.ring, orbit, physics, drive: null, later: () => [...ring.hidden, ...(place.drive?.later() ?? [])],
         /** A fight with robotData (his robot); the fights fought and won are kept in the save. */
         start: robotData => createFight({
-          ring, physics, robotData, hannes, orbit, camera, pictures, calm, level: () => SHOW_LEVEL[quality.tier.name] ?? 2,
+          ring, physics, robotData, hannes, orbit, camera, pictures, calm, prepare: preparer(place), level: () => SHOW_LEVEL[quality.tier.name] ?? 2,
           onBack: () => go('shop'), record: game.state.fights, persist: () => game.persist(),
         }),
       };
