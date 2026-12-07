@@ -2855,7 +2855,7 @@ try {
   ok(await leads(seesawT.steps.heavier) && await leads(seesawT.steps.level), `the beam tips and Hannes says "${seesawT.steps.heavier}" – then "${seesawT.steps.level}"`);
   await page.locator('#seesaw:not(.busy)').waitFor({ timeout: 10000 }).catch(() => {});   // (the supports lift it back level by themselves)
   ok(await page.locator('#seesaw .ss-put[data-seat="r3"]:visible').count() === 1 && await page.locator('#seesaw .ss-put[data-seat="l3"]:visible').count() === 0,
-    'the supports are back: the right side's seats take a tap, the left's are Hannes's');
+    'the supports are back: the right side seats take a tap, the left seats belong to Hannes');
   await page.click('#seesaw .ss-put[data-seat="r3"]');
   await page.click('#seesawOut');
   const seesawDone = await doneCard();
