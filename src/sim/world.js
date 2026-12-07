@@ -76,15 +76,17 @@ export function makeWorld() {
 
     /**
      * A place's fixed shapes (floor, walls, ramps …) as one fixed body. shapes: [{ type: 'box', size: [w, h, d],
-     * pos: [x, y, z], rot: [x, y, z] (radians, optional), grip (optional) }] – the `statics` a place gives (e.g. the test
-     * hall). Every shape grips like the floor (FLOOR_GRIP) unless it has its own grip: then it multiplies the grip of
+     * pos: [x, y, z], rot: [x, y, z] (radians, optional), grip (optional) } | { type: 'hull', points: [[x, y, z], …], size,
+     * pos, grip (optional) }] – the `statics` a place gives (e.g. the test hall). A hull is the one convex lump round its
+     * points (a ramp's whole rise and top in one piece, so a wheel never catches a seam); its size and pos are the box round it. Every shape grips like the floor (FLOOR_GRIP) unless it has its own grip: then it multiplies the grip of
      * whatever touches it – ice (less than 1: even rubber tyres slip) or a rubber mat (more than 1: tyres grip
      * harder) – so a slippery caster ball stays slippery on the mat, and a robot still steers there.
      */
     addStatics(shapes) {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-      for (const { size: [w, h, d], pos: [x, y, z], rot = [0, 0, 0], grip } of shapes) {
-        const desc = RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setRotation(quaternion(rot)).setFriction(grip ?? FLOOR_GRIP);
+      for (const { size: [w, h, d], pos: [x, y, z], rot = [0, 0, 0], points, grip } of shapes) {
+        const desc = (points ? RAPIER.ColliderDesc.convexHull(new Float32Array(points.flat())) : RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2))
+          .setTranslation(...(points ? [0, 0, 0] : [x, y, z])).setRotation(quaternion(rot)).setFriction(grip ?? FLOOR_GRIP);
         if (grip !== undefined) desc.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Multiply);
         world.createCollider(desc, body);
       }

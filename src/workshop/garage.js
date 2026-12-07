@@ -21,6 +21,7 @@ import { addPart, freeSockets, plugIn } from './edit.js';
 import { needsPower } from '../sim/power.js';
 import { paintFor } from './place.js';
 import { BIN_SIZE } from '../core/save.js';
+import { withId } from '../parts/personality.js';
 
 export const MAX_ROBOTS = 12;        // robots in the garage
 export const NAME_LENGTH = 20;       // letters in a robot's name
@@ -104,7 +105,8 @@ export function newRobot(baseId, { id, name }) {
 }
 
 /**
- * A copy of a robot (everything but its id, which is new) with a name of its own ('Bolti 2').
+ * A copy of a robot (everything but its id, which is new) with a name of its own ('Bolti 2') – and the same
+ * personality (withId: a twin, not a stranger).
  * @param {SavedRobot} robot
  * @param {SavedRobot[]} robots
  * @param {string} id
@@ -112,18 +114,19 @@ export function newRobot(baseId, { id, name }) {
  * @returns {SavedRobot}
  */
 export function copyRobot(robot, robots, id, unnamed) {
-  return { ...structuredClone(robot), id, name: freeName(robot.name || unnamed, robots) };
+  return { ...withId(structuredClone(robot), id), name: freeName(robot.name || unnamed, robots) };
 }
 
 /**
  * The robots as the garage changes them: the list as saved, or – while he has never changed anything – the ready
- * robot on the pad, made his own with a new id (so it stays in the garage when another robot comes on).
+ * robot on the pad, made his own with a new id (so it stays in the garage when another robot comes on) and the
+ * personality it had (withId).
  * @param {SavedRobot[]} robots
  * @param {SavedRobot} ready
  * @param {string} id
  * @returns {SavedRobot[]}
  */
-export const owned = (robots, ready, id) => (robots.length ? robots : [{ ...ready, id }]);
+export const owned = (robots, ready, id) => (robots.length ? robots : [withId(ready, id)]);
 
 /**
  * The list with robot i first (the robot on the pad).
@@ -198,8 +201,16 @@ export function padReady(robots, ready, id) {
   if (!robots.length || canBuild(robots[0])) return robots;
   const i = robots.findIndex(canBuild);
   if (i > 0) return toFront(robots, i);
-  return addRobot(robots, { ...ready, id }).robots ?? robots;
+  return addRobot(robots, withId(ready, id)).robots ?? robots;
 }
+
+/**
+ * True when `name` is no name of his own yet: none, or the name a new robot gets (`unnamed`: 'Vélmenni',
+ * 'Vélmenni 2' …). Naming such a robot is the moment it gets its personality (src/ui/garage.js).
+ * @param {string | undefined} name
+ * @param {string} unnamed
+ */
+export const unnamedYet = (name, unnamed) => !name || name === unnamed || (name.startsWith(`${unnamed} `) && /^\d+$/.test(name.slice(unnamed.length + 1)));
 
 /**
  * A name from the name machine: a first part and a second part, joined ('Bolta' + 'Bjartur' → 'Bolta-Bjartur').

@@ -134,7 +134,9 @@
    the robot starts at the course's start (start again too). The
    stopwatch's lesson has its line laid where his robot needs 1, 2 or
    3 seconds (src/learn/stage.js pacedCourse: a trial run behind the
-   wipe as he comes in).
+   wipe as he comes in); the tape's lesson has Hannes's flag dropped
+   onto the floor the lesson's squares ahead of the robot as he comes
+   in (src/learn/stage.js flagSpot), and the lesson told where.
    The tilt table (Hallaborð, src/sim/tilt.js) is a measuring tool too:
    while it is out it is in the physics world, the robot starts on it
    (start again lays it flat and puts the robot back on it), the tilt
@@ -221,6 +223,8 @@ import { createWires } from '../gfx/cable.js';
 import { createRobotLights, DIM } from '../gfx/eyeglow.js';
 import { createServoGlow } from '../gfx/servoglow.js';
 import { createGadgets } from '../gfx/gadgets.js';
+import { createCharacter } from '../gfx/character.js';
+import { characterOf } from '../parts/personality.js';
 import { createAim } from '../gfx/aim.js';
 import { createDriveUI, paceOf } from '../ui/drive.js';
 import { cssNumber } from '../ui/layout.js';
@@ -231,9 +235,10 @@ import { createRng } from '../core/rng.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 import { createLook, standingHeight } from '../learn/look.js';
-import { stageToys, pacedCourse } from '../learn/stage.js';
+import { stageToys, pacedCourse, flagSpot } from '../learn/stage.js';
 import { allow } from '../learn/allow.js';
 import { lightAt } from '../sim/shade.js';
+import { AIR, createAir } from '../sim/bigair.js';
 
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);    // how a prize that is away is drawn: at no size
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
@@ -246,7 +251,6 @@ const NO_POWER = { wheel: 'noPowerWheels', arm: 'noPowerArm', claw: 'noPowerClaw
 const DANCE = DANCES[0];                             // the dance the button plays
 const TIDY = [{ b: 'arm', to: 'up' }, { b: 'claw', open: false }];   // after a dance: the robot as it was
 const HEAD = 2.4;                                    // a speech bubble's spot over the robot's main body (units)
-export const AIR = { height: 0.5, ticks: 8 };             // big air: every piece this high over the ground, this many steps
 const SLOW = { pace: 0.25, calm: 0.5, seconds: 1.2, ease: 10 };   // slow motion: speed (calm = with reduced motion), at most this long (real s)
 // a consequence Hannes explains (too heavy, the power lines): the why comes this many steps after it (2 s), and he
 // says the same one again only after this many (30 s)
@@ -353,13 +357,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // buildHall, now and again on every "start again" (remake): a brand-new world each time, so the same program plays out
   // the same every time (B-070). The drawn robot (built) and everything drawn stays; only these are new.
   const jets = jetsOf(built);                          // its air jets' nozzles: the picture of the air and every new world read this list
-  /** A new physics world for this robot at `at` (see buildHall: the gravity, the prizes in the hall, the lesson's toys, the pens' state). */
-  const hallOf = (at, planet, prizes, staged, drawing) => buildHall({ physics, hall, built, at, jets, report: RA.report, planet, prizes, staged, drawing });
-  let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true);
+  /** A new physics world for this robot at `at` (see buildHall: the gravity, the prizes in the hall, the lesson's toys, the pens' state, the bins a lesson has him fill). */
+  const hallOf = (at, planet, prizes, staged, drawing, share) => buildHall({ physics, hall, built, at, jets, report: RA.report, planet, prizes, staged, drawing, share });
+  let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, []);
   const main = built.bodies[0].node;
   const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
   const lights = createRobotLights(built);
+  const character = createCharacter(built, characterOf(built.robot), { free: true });   // its face, and its idle moves while parked
   let servos = limbs.joints.arm;                       // (the arm's joints: new ones with every new world)
   const picker = servos.length > 1;                    // more than one servo: he picks the one to move
   const glow = createServoGlow(built, picker ? servos : []);
@@ -402,7 +407,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   /** What a lesson sees of the hall (src/learn/look.js), read from the robot and toys in the world now. */
   const lookAtHall = () => createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws });   // (the props and the state are made below; read only in steps)
+    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm });   // (the props, the state and the buttons are made below; read only in steps)
   let look = lookAtHall();
   /** @type {{ toys: LessonToy[], program: Block[] | null, see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
@@ -412,6 +417,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let setOut = [];                                     // the lesson's toys that are staged (a step may bring others)
   /** @type {string[]} */
   let prizes = [];                                     // the kinds of prize toy he has won that are in the hall (a lesson: none)
+  /** @type {number[]} */
+  let sharing = [];                                    // the bins the lesson watching has him fill (their balls stay in them), else none
   /** @type {string[]} */
   let coming = [];                                     // prizes he won today still to drop in on this visit
   let dropWait = 0, falling = null;                    // steps until the next drops in; the one falling now ({ body, y: where it rests })
@@ -685,10 +692,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const lift = hall.view.target.y - hall.spawn.pos[1];  // the camera looks this far above the robot's feet
   const follow = new Vector3(), above = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), servoAt = new Vector3(), spot = { x: 0, y: 0 };
   const partAt = new Vector3(), toBody = new Matrix4(), pointing = new Vector3();
+  const air = createAir();                              // his flights: which one is big air (src/sim/bigair.js)
   const state = {
     tick: 0, whirr: 0, bumpAt: -BUMP.ticks, speed: 0, tipped: 0, told: false, dancing: false, planet: 'earth',
     song: null, danceTick: 0,                         // the dance's song (null: none, or music is off) and the step the dance began on
-    air: 0, thrown: false, slow: 0, pace: 1, steamTold: false,
+    thrown: false, slow: 0, pace: 1, steamTold: false,
     playTold: new Set(),                                // what the playground did that Hannes has said why this visit ('seesaw', 'ice')
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
@@ -1301,15 +1309,16 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   /**
-   * After every step: is the robot in the air, with real air under every piece (a slow fall onto its side keeps
-   * something on the ground, B-056)? Long enough → slow motion ("Vá!"). The Geysir's throw doesn't count (it has its
-   * own show); it ends when the robot is back on the ground.
+   * After every step: is the robot flying – real air under every piece (a slow fall onto its side keeps something on
+   * the ground, B-056) and a good way across (a drop off the ramp's lip is not a flight, B-081; src/sim/bigair.js)?
+   * Then slow motion ("Vá!"). The Geysir's throw doesn't count (it has its own show); it ends when the robot is back
+   * on the ground.
    */
   function flying() {
-    const up = bot.clearance() > AIR.height;
-    state.air = up ? state.air + 1 : 0;
-    if (!up && state.thrown && Math.abs(bot.main.linvel().y) < 1) state.thrown = false;
-    if (state.air !== AIR.ticks || state.thrown) return;
+    const clearance = bot.clearance(), at = bot.main.translation();
+    const big = air.see(clearance, at.x, at.z);
+    if (clearance <= AIR.height && state.thrown && Math.abs(bot.main.linvel().y) < 1) state.thrown = false;
+    if (!big || state.thrown) return;
     state.slow = SLOW.seconds;
     feats.note('air');
     hannes.say('success', 'wow', { icon: 'star' });
@@ -1335,7 +1344,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    */
   function remake(at) {
     const old = w;
-    ({ w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(at, state.planet, prizes, staged, pens.drawing));
+    ({ w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(at, state.planet, prizes, staged, pens.drawing, sharing));
     old.dispose();
     servos = limbs.joints.arm;
     look = lookAtHall();
@@ -1364,7 +1373,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     hall.ink.clear();
     lesson?.again();                                   // in a lesson it goes back to this visit's first step
     tools.reset();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, air: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
+    air.reset();
+    Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     geysir.reset();
     play('blip');
   }
@@ -1437,7 +1447,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    * dt = real seconds since the last frame. It stops early when the robot is back on the ground.
    */
   function pace(dt) {
-    if (state.slow > 0) state.slow = state.air ? state.slow - dt : 0;
+    if (state.slow > 0) state.slow = air.high ? state.slow - dt : 0;
     const want = state.slow > 0 ? (calm() ? SLOW.calm : SLOW.pace) : 1;
     state.pace += (want - state.pace) * (1 - Math.exp(-SLOW.ease * dt));
     if (Math.abs(want - state.pace) < 0.01) state.pace = want;
@@ -1506,6 +1516,18 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.glows = shown;
   }
 
+  /**
+   * True while the robot is parked and may show its character by itself (src/gfx/character.js): it stands at rest,
+   * upright, nothing drives it (no button, dance or program) and no lesson watches (a lesson's eyes belong elsewhere).
+   */
+  const parked = () => !lesson && !busy() && state.tipped === 0 && bot.main.isSleeping();
+
+  /** True while he drives (a button held), the robot dances or runs his program. */
+  function busy() {
+    const { input } = ui;
+    return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop);
+  }
+
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings. */
   function frame(dt) {
     const alpha = loop.advance(pace(dt));
@@ -1517,6 +1539,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       for (const node of shaking(servos[servo])) node.position.x += off;
     }
     gadgets.update(dt * state.pace, power.gains);
+    character.update(dt, parked(), calm(), camera.position);
     drawToys(alpha);
     drawAim(alpha, dt);
     if (state.cutAt > loop.tick - 2) lawnLooks.show();   // tufts cut since the last frame
@@ -1573,9 +1596,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      */
     get still() { return !state.dancing && !state.program && state.pace === 1 && bot.main.isSleeping() && toys.still && (!tower || tower.phase === 'ready'); },
     /** True while he drives (a button held), the robot dances or runs his program: Hannes keeps his unasked tips back. */
-    get busy() { const { input } = ui; return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop); },
+    get busy() { return busy(); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
+    /** The move its character plays by itself now ('' none: src/gfx/character.js). */
+    get moving() { return character.moving; },
     /**
      * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
      * out where it needs them – every other toy back in its place – its measuring tools set out (the tilt table too), the squares meter
@@ -1604,6 +1629,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       if (watch) slow = false;                                         // a lesson's visit starts on the hare (its steps may switch)
       ui.pace(snail(), snailTry);
       prizes = watch ? [] : won;
+      sharing = watch?.share ?? [];
       toys.prizes(prizes);
       stage();
       coming = watch ? [] : fresh.filter(kind => won.includes(kind) && !arrived.has(kind));
@@ -1612,6 +1638,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       tools.set(watch ? watch.tools : Object.fromEntries(KIT.map(k => [k, k === 'clock' ? (kept.clock ? kit.clock : null) : !!kit[k] && kept[k]])), !!watch, course);
       tools.ui.kit(kit);
       for (const key of KIT) tools.ui.on(key, tools.isOut(key));
+      const flag = watch?.flag ? flagSpot(built, home(), watch.flag) : null;   // (the tape's lesson: Hannes's flag drops as he comes in)
+      if (flag) tools.plant(flag.at);
+      watch?.planted(flag?.at ?? null);
       standing();
       ahead = rise = aside = 0;
       hillView = false;
@@ -1625,13 +1654,6 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       else if (lessonStart) reset(lessonStart);                        // the lesson's own start (the bowling lane)
     },
 
-    /**
-     * His guess was a flag `squares` ahead: it drops onto the floor there, ahead of the robot's start (src/scenes/measure.js
-     * plant) – landed() once it stands.
-     * @param {number} squares
-     * @param {() => void} landed
-     */
-    plantFlag: (squares, landed) => tools.plant(squares, home().yaw, landed),
     /** Where Hannes points in the hall (see onScreen). */
     onScreen,
     /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs, the claws' aim marks). */

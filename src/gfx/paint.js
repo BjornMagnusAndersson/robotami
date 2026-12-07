@@ -226,21 +226,31 @@ export const chase = (hex, pitch = 0.4) => cached(`chase:${hex}:${pitch}`, () =>
  * a shape's 0–1 picture coordinates). They blink now and then, wander a little by themselves (with calm motion they
  * are open and look straight ahead), and look the way the
  * mesh's own userData.gaze says (a Vector2 from −1 to 1: x = to the screen's own +X side, y = up) – so each screen
- * looks its own way with one shared material. The colour is the material's own glow colour, like chase().
+ * looks its own way with one shared material. Its userData.face (a Vector3) is the robot's face now (its personality,
+ * src/gfx/character.js): x = how open the lids are (1 wide open), y = how much the eyes curve into happy arcs "^ ^"
+ * (their pupils hidden), z = a wink (−1 the eye on the screen's −X side shut, 1 the other). The colour is the
+ * material's own glow colour, like chase().
  */
 export const eyes = (hex, w, h) => cached(`eyes:${hex}:${w}:${h}`, () => {
   const m = new MeshStandardNodeMaterial({ color: 0x000000, emissive: hex, emissiveIntensity: 2.2, roughness: 0.3 });
   const p = uv().sub(0.5).mul(vec2(w, h));
   const wander = vec2(time.mul(0.63).sin().mul(time.mul(0.21).add(1).sin()), time.mul(0.47).sin().mul(0.6)).mul(0.4);
   const look = /** @type {any} */ (userData('gaze', 'vec2')).mul(lively).add(wander).clamp(-1, 1).mul(vec2(0.075, 0.06));
+  const face = /** @type {any} */ (userData('face', 'vec3')), lids = float(face.x), arcs = float(face.y), wink = float(face.z);
   const blink = smoothstep(0.93, 0.985, float(1).sub(fract(time.div(3.7)).sub(0.5).abs().mul(2)));   // 1 for a moment every 3.7 s (open at time 0: calm motion)
-  const open = float(1).sub(blink.mul(0.9));
-  /** One eye, its middle x units from the screen's: the lit round, the dark pupil where it looks, a glint on the pupil. */
+  const open = float(1).sub(blink.mul(0.9)).mul(lids.max(0.06));
+  /**
+   * One eye, its middle x units from the screen's: the lit round (a band arching over a happy eye; shut in a wink), the
+   * dark pupil where it looks, a glint on the pupil.
+   */
   const eye = x => {
-    const q = p.sub(vec2(x, 0)), white = float(1).sub(smoothstep(0.2, 0.225, vec2(q.x, q.y.div(open)).length()));
+    const lid = open.mul(float(1).sub(wink.mul(Math.sign(x)).clamp(0, 1).mul(0.92)));
+    const q = p.sub(vec2(x, 0)), s = vec2(q.x, q.y.div(lid));
+    const arc = mix(float(1), smoothstep(0.17, 0.195, s.sub(vec2(0, -0.13)).length()), arcs);   // a happy eye: its lower part taken away
+    const white = float(1).sub(smoothstep(0.2, 0.225, s.length())).mul(arc);
     const pupil = smoothstep(0.105, 0.125, q.sub(look).length());
     const glint = float(1).sub(smoothstep(0.02, 0.035, q.sub(look).sub(vec2(0.035, 0.04)).length()));
-    return white.mul(pupil.mul(0.97).add(0.03).add(glint));
+    return white.mul(mix(pupil.mul(0.97).add(0.03).add(glint), float(1), arcs));
   };
   const lit = eye(-0.29).add(eye(0.29));
   const lines = step(0.5, fract(uv().y.mul(24))).mul(0.2).add(0.8);                           // fine screen lines

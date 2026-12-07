@@ -24,12 +24,12 @@ import { ORKA } from './lessons/orka.js';
 import { VINNUR } from './lessons/vinnur.js';
 import { CHECKS } from './checks.js';
 import { EXAMPLES } from './stage.js';
-import { RESULTS, FLAG } from './engine.js';
+import { RESULTS } from './engine.js';
 import { BUTTONS, NONE } from './allow.js';
 import { isDone } from './progress.js';
 import { PARTS } from '../parts/registry.js';
 import { LAYOUT } from '../scenes/hall.js';
-import { onGrid } from '../scenes/lab.js';
+import { onGrid, MOST_SPOTS } from '../scenes/lab.js';
 import { PALETTE, cleanProgram } from '../logic/program.js';
 
 /**
@@ -62,7 +62,7 @@ const PLACES = ['build', 'wires', 'hall', 'lab'];
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
   'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'same', 'path', 'hot', 'share', 'sun', 'hill', 'stacker', 'signal', 'job',
-  'fling', 'farther', 'aim', 'over', 'lever', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter'];   // the Hvers vegna card's drawings (src/ui/course.js)
+  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** The number on lesson `id`'s station on the course map: its chapter's letter and its number ('S2', '9'). @param {string} id */
 export function station(id) {
@@ -100,7 +100,7 @@ export function atBand(l, band) {
 /**
  * What is wrong with step `step` of `steps` (plain English, empty when nothing): its place, its check, its gate (known
  * parts, sockets as 'n:socket', wires as 'from:to', known buttons and lab blocks), the row it lays in the lab, its lines
- * – `line(path)` finds a line of its band – and a mark to reach (`pass` or `back`: the step it goes back to, and the
+ * – `line(path)` finds a line of its band – the square it asks for (on the grid), and a mark to reach (`pass` or `back`: the step it goes back to, and the
  * line it says then).
  * @param {LessonStep} step
  * @param {(path: string) => any} line
@@ -116,9 +116,10 @@ function stepProblems(step, line, steps) {
   for (const b of a.buttons ?? []) if (!BUTTONS.includes(b)) out.push(`${name}: no button ${b}`);
   for (const k of a.blocks ?? []) if (!PALETTE.some(p => p.key === k)) out.push(`${name}: no block ${k}`);
   if (step.row && !(['lab', 'hall'].includes(step.place) && cleanProgram(step.row).length === step.row.length)) out.push(`${name}: a row is the lab's or the hall's, of blocks it knows`);
-  for (const key of [step.say, step.after, step.spoilt, step.missed, step.hint?.say].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
+  for (const key of [step.say, ...(typeof step.after === 'object' ? Object.values(step.after) : [step.after]), step.missed, step.close, step.loopless, step.slow?.say, ...[step.spoilt, step.hint ?? []].flat().map(l => (typeof l === 'string' ? l : l?.say))].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
   const back = steps.findIndex(s => s.say === step.back);
   if ((step.pass !== undefined || step.back) && !(back >= 0 && back <= steps.indexOf(step) && step.missed)) out.push(`${name}: a mark to reach needs a step to go back to (this or an earlier one) and a line for it`);
+  if (step.done?.at && !onGrid({ c: step.done.at[0], r: step.done.at[1] })) out.push(`${name}: the square it asks for is on the lab's grid`);
   if (step.robot && !(step.robot.startsWith('example:') && EXAMPLES[step.robot.slice(8)])) out.push(`${name}: no ready robot ${step.robot}`);
   return out;
 }
@@ -142,20 +143,22 @@ export function lessonProblems(l, text) {
     if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
     if (r.stage.start && !LAYOUT[r.stage.start]?.start) out.push(`no start in the hall called ${r.stage.start}`);
     if (r.stage.finish && (!r.stage.tools?.clock || !r.stage.finish.every(n => n > 0))) out.push(`band ${band}: a paced line needs the stopwatch and seconds`);
-    const { goal, crates = [] } = r.stage.lab ?? {};
-    if ([goal, ...crates].some(sq => sq && !onGrid({ c: sq[0], r: sq[1] }))) out.push(`band ${band}: the lab's star and crates stand on the grid`);
+    const { goal, crates = [], spots = [] } = r.stage.lab ?? {};
+    if ([goal, ...crates, ...spots].some(sq => sq && !onGrid({ c: sq[0], r: sq[1] }))) out.push(`band ${band}: the lab's star, crates and coloured squares are on the grid`);
+    if (spots.length > MOST_SPOTS) out.push(`band ${band}: at most ${MOST_SPOTS} coloured squares`);
     if (r.stage.lab && !r.steps?.every(s => s.place === 'lab')) out.push(`band ${band}: a lab lesson happens in the lab`);
     if (!r.steps?.length) out.push(`band ${band}: no steps`);
     for (const step of r.steps ?? []) out.push(...stepProblems(step, line, r.steps).map(p => `band ${band}: ${p}`));
     const guesses = (r.steps ?? []).filter(s => s.guess).length;
     if (guesses !== (r.predict ? 1 : 0)) out.push(`band ${band}: a guess needs exactly one step marked guess`);
     if (!r.predict) continue;
-    const choose = r.predict.choose ?? [];
-    if (!choose.length) out.push(`band ${band}: a guess needs its choices`);
-    if (r.predict.flag && (!r.stage.tools?.tape || !choose.every(c => FLAG.test(c)))) out.push(`band ${band}: a flag guess needs the tape and flags ('f6')`);
+    const choose = r.predict.choose ?? [], flag = r.predict.flag;
+    if (!choose.length && !flag) out.push(`band ${band}: a guess needs its choices`);
+    if (flag && !(r.stage.tools?.tape && flag[0] >= 1 && flag[1] >= flag[0] && flag[1] <= 9 && line('squares')?.length === 2)) out.push(`band ${band}: a flag's guess needs the tape, 1 … 9 squares and its words for squares`);
     if (typeof line('ask') !== 'string' || choose.some(c => typeof line(`choices.${c}`) !== 'string')) out.push(`band ${band}: the guess needs its question and choices`);
     if (r.predict.answer && !choose.includes(r.predict.answer)) out.push('the answer must be one of the choices');
     if (r.predict.ranges && choose.some(c => !r.predict.ranges[c])) out.push(`band ${band}: a range for every choice`);
+    if (r.predict.squares && !choose.every(c => r.predict.squares[c] && onGrid({ c: r.predict.squares[c][0], r: r.predict.squares[c][1] }))) out.push(`band ${band}: a square on the grid for every choice`);
     if (!Object.hasOwn(RESULTS, r.predict.result)) out.push(`band ${band}: no result ${r.predict.result}`);
   }
   if (!ANIMS.includes(l.why.anim)) out.push(`no animation ${l.why.anim}`);

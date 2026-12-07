@@ -82,15 +82,16 @@ export function standingHeight({ shape }) {
  * – lists it fills again every step, read as they are); light() = how much light falls on the robot this step
  * (src/sim/shade.js lightAt; 1 without the shade); hill = the hill's physics (src/sim/roll.js addHill: the mark the robot is
  * held on, the one it rolls from – or −1); throws = what the throwing arms and the throwing corner did on the step
- * (HallThrows – the hall fills it again every step, read as it is). Returns { look, read(tick) }: read() fills the look
- * for this step and returns it.
+ * (HallThrows – the hall fills it again every step, read as it is); arm() = the arm button he holds now (1 up, −1
+ * down, 0 none – only while the gate has it awake: src/ui/drive.js steer). Returns { look, read(tick) }: read() fills
+ * the look for this step and returns it.
  * @param {{ bot: any, built: Built, limbs: any, grab: any, toys: { toy: any, body: any }[], gain: (n: number) => number,
  *   table?: () => ({ angle: number, normal: { x: number, y: number, z: number } } | null), planet?: () => string,
  *   weight?: () => number | null, dropped?: () => ({ heavy: number, light: number } | null), slow?: () => boolean,
  *   power: { users: PowerUser[], sources: PowerSource[], events: { kind: string, n: number }[] }, light?: () => number,
- *   hill?: { mark: number, from: number }, throws?: HallThrows }} options
+ *   hill?: { mark: number, from: number }, throws?: HallThrows, arm?: () => number }} options
  */
-export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1, hill = { mark: -1, from: -1 }, throws = { released: 0, landed: [], hits: [] } }) {
+export function createLook({ bot, built, limbs, grab, toys, gain, table = () => null, planet = () => 'earth', weight = () => 0, dropped = () => null, slow = () => false, power, light = () => 1, hill = { mark: -1, from: -1 }, throws = { released: 0, landed: [], hits: [], bins: [] }, arm = () => 0 }) {
   // per servo: the piece it carries farthest from its axis (the arm's tip, the claw), where it sits in its body
   const servos = limbs.joints.arm.map(j => {
     const body = built.bodies.find(b => b.key === j.key), pivot = new Vector3().setFromMatrixPosition(body.frame);
@@ -114,6 +115,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
     table: 0,                                     // how far the tilt table is tilted (degrees; 0 without it)
     lean: 0,                                      // how far the robot leans from the table's up – or, without it, from straight up (degrees)
     going: false,                                 // its wheels are told to turn (a drive button held): false from the step he lets go
+    arm: 0,                                       // the arm button he holds: 1 up, −1 down, 0 none (whether the arm can move or not)
     mark: -1,                                     // the hill's mark it is held on (src/sim/roll.js): −1 when it is on none
     rolling: -1,                                  // …and the mark it was let go from, rolling on (−1: none)
     air: 0,                                       // how high its lowest piece is over the ground under it (src/sim/robot.js clearance: about 0 unless it flies)
@@ -157,6 +159,7 @@ export function createLook({ bot, built, limbs, grab, toys, gain, table = () => 
       look.fx = front.x; look.fz = front.z;
       look.air = Math.min(bot.clearance(), 99);
       look.going = bot.going;
+      look.arm = arm();
       look.mark = hill.mark;
       look.rolling = hill.from;
       look.planet = planet();

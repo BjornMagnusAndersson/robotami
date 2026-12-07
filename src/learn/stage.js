@@ -36,12 +36,14 @@ export const MOST_CRATES = CRATE_PAINTS.length;
  * Hannes's tower car (chapter 3, Sterkur grunnur): a build plate on four Hjól – or, `wide`, each Hjól out on a short arm
  * – with Heili on the plate's front half, the battery box on its back half wired to the wheels, and two Lóð stacked on
  * Heili's head: heavy and up high. The narrow one tips on the tilt table at about 60°, the wide one hangs on to the
- * top (70°); with the Lóð moved low it hangs on too (tools/test/lessons.test.mjs).
+ * top (70°); with the Lóð moved low it hangs on too (tools/test/lessons.test.mjs). `tall`: a third Lóð on the stack, in
+ * another colour (a tower that is plainly another car: chapter 3's wide-or-narrow lesson).
  * @param {string} id
  * @param {boolean} wide
+ * @param {boolean} [tall]
  * @returns {SavedRobot}
  */
-function tower(id, wide) {
+function tower(id, wide, tall = false) {
   const sides = ['left', 'right', 'left-front', 'right-front'];
   /** A part numbered n of kind `part` on socket `socket` of part `on`. @returns {SavedPart} */
   const put = (n, part, on, socket) => ({ n, part, on: [on, socket], turn: 0 });
@@ -52,9 +54,10 @@ function tower(id, wide) {
   return {
     id: `lesson-${id}`, v: 1, name: '',
     parts: [
-      { n: 1, part: 'chassis-plate', paint: { main: 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
+      { n: 1, part: 'chassis-plate', paint: { main: tall ? 'ruby' : 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
       ...feet,
       put(6, 'brain', 1, 'top-front'), put(7, 'power-aa', 1, 'top-back'), put(8, 'ballast', 6, 'top'), put(9, 'ballast', 8, 'top'),
+      ...(tall ? [put(14, 'ballast', 9, 'top')] : []),
     ],
     wires: wheels.map(to => ({ from: 7, to })),
   };
@@ -238,6 +241,10 @@ export const EXAMPLES = {
   tower: () => tower('tower', false),
   /** Chapter 3: the same tower car with its wheels out wide on short arms. */
   towerWide: () => tower('tower-wide', true),
+  /** Chapter 3: a taller tower car (three Lóð on its head, another colour) – the wide-or-narrow lesson's, so it isn't the same tipping car again. */
+  towerTall: () => tower('tower-tall', false, true),
+  /** Chapter 3: the taller tower car with its wheels out wide on short arms. */
+  towerTallWide: () => tower('tower-tall-wide', true, true),
   /** Chapter 3: a build plate on two Hjól, Heili and the battery box on top, no Kúluhjól – it falls on its nose. */
   twoWheels: () => ({
     id: 'lesson-two-wheels', v: 1, name: '',
@@ -315,6 +322,40 @@ export function toolSpot(built, height) {
 function noseOf(built) {
   const main = built.bodies[0].frame.elements;
   return { x: main[12], z: main[14] + frontOf(built).ahead };
+}
+
+const SPREAD = 3;                        // a flag's guess: its three choices this many squares apart (a square off still counts: engine.js NEAR)
+const MOST_SQUARES = 12;                 // …and none further than the card's floor picture shows (src/ui/guesses.js lane)
+
+/**
+ * The flag Hannes plants for one play of a lesson whose guess is its distance (predict.flag: [fewest, most] squares
+ * ahead): its squares – seeded by `rng` (src/core/rng.js), never `last` (the play before) when there is another – and
+ * the three choices on the card: the truth among two others SPREAD apart, in order ('f3', 'f6', 'f9'), the truth in a
+ * seeded place among them (all between 1 and MOST_SQUARES), so the floor's squares must be counted.
+ * @param {number[]} range
+ * @param {ReturnType<typeof import('../core/rng.js').createRng>} rng
+ * @param {number} [last]
+ * @returns {{ squares: number, choose: string[] }}
+ */
+export function flagOut([fewest, most], rng, last = 0) {
+  const spots = Array.from({ length: most - fewest + 1 }, (_, i) => fewest + i), fresh = spots.filter(n => n !== last);
+  const squares = rng.pick(fresh.length ? fresh : spots);
+  const lows = [squares - 2 * SPREAD, squares - SPREAD, squares].filter(low => low >= 1 && low + 2 * SPREAD <= MOST_SQUARES);
+  const low = rng.pick(lows);
+  return { squares, choose: [0, 1, 2].map(i => `f${low + i * SPREAD}`) };
+}
+
+/**
+ * Where a flag `squares` ahead of a robot stands on the floor: from the middle of its nose at its start (`start`:
+ * { pos, yaw }, as addRobot puts it), along the way it faces – { from, at } ({ x, z } each, in the hall).
+ * @param {Built} built
+ * @param {{ pos: number[], yaw: number }} start
+ * @param {number} squares
+ */
+export function flagSpot(built, start, squares) {
+  const nose = noseOf(built), sin = Math.sin(start.yaw), cos = Math.cos(start.yaw);
+  const from = { x: start.pos[0] + nose.x * cos + nose.z * sin, z: start.pos[2] - nose.x * sin + nose.z * cos };
+  return { from, at: { x: from.x + sin * squares * SQUARE, z: from.z + cos * squares * SQUARE } };
 }
 
 /**

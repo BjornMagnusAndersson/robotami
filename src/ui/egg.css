@@ -3,11 +3,11 @@
    --c is a letter's own colour (set by egg.js). */
 
 /* the button over a 3D letter: see-through, right over it (egg.js moves it); a finger on it lights a soft glow */
-#eggSpot {
+.egg-spot {
   position: fixed; left: 0; top: 0; width: 88px; height: 88px; min-width: 0; min-height: 0; padding: 0;
   border: 0; border-radius: 50%; background: none;
 }
-#eggSpot:active { background: radial-gradient(circle, rgba(255, 255, 255, .3), transparent 70%); }
+.egg-spot:active { background: radial-gradient(circle, rgba(255, 255, 255, .3), transparent 70%); }
 
 /* a letter on a workshop screen: small and dim at the panel's corner, glinting now and then with a twinkle */
 .egg-letter {

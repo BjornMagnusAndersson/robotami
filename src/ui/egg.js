@@ -5,8 +5,9 @@
    - Six glowing letters hide around the game: four in the 3D places
      (the bay, the test hall twice, the lab) and two on the workshop's
      screens (the paint panel's corner, the top of the garage shelf).
-     A 3D letter gets a big see-through button over it while it is on
-     the screen (#eggSpot), so a finger finds it easily.
+     Each 3D letter has its own big see-through button (.egg-spot) over
+     it while it is on the screen, so a finger finds it easily and one
+     letter never takes another's button.
    - A tap: the letter bursts into sparks, a rising note plays (higher
      with every letter), and the letter flies into his holder – the
      row of six slots under Hannes, shown from the first find on (in
@@ -59,10 +60,14 @@ const HALF = 36;                     // px: half a letter button on a workshop s
  */
 export function createEgg({ game, hannes, camera, calm }) {
   const stage = document.getElementById('stage');
-  // the button over a 3D letter: right over the picture, under every other button
-  const spot = Object.assign(document.createElement('button'), { id: 'eggSpot', hidden: true });
-  spot.setAttribute('aria-label', T.egg.letter);
-  stage.after(spot);
+  // a button for each 3D letter: right over the picture, under every other button
+  const spots = new Map(LETTERS.filter(l => !CORNERS[l.id]).map(l => {
+    const b = Object.assign(document.createElement('button'), { className: 'egg-spot', hidden: true });
+    b.dataset.letter = l.id;
+    b.setAttribute('aria-label', T.egg.letter);
+    return [l.id, b];
+  }));
+  stage.after(...spots.values());
 
   // the letters on the workshop's screens
   const pageLetters = LETTERS.filter(l => CORNERS[l.id]).map(l => {
@@ -210,22 +215,18 @@ export function createEgg({ game, hannes, camera, calm }) {
     game.persist();
   }
 
-  /** Put the button over the place's first unfound 3D letter that is on the screen now (near enough), or hide it. */
-  function placeSpot() {
+  /** Put each 3D letter's button over its letter while that letter is unfound, near enough and on the screen now; hide the rest. */
+  function placeSpots() {
     const p = places.get(here());
-    let shown = null;
-    if (p && awake() && !document.body.dataset.mode) {
-      for (const [id, look] of p.looks) {
-        if (game.state.egg.found.includes(id) || look.at.distanceTo(camera.position) > FAR) continue;
-        point.copy(look.at).project(camera);
-        if (point.z > 1 || Math.abs(point.x) > 0.97 || Math.abs(point.y) > 0.97) continue;
-        shown = id;
-        spot.style.transform = `translate(${((point.x + 1) / 2) * innerWidth - SPOT / 2}px, ${((1 - point.y) / 2) * innerHeight - SPOT / 2}px)`;
-        break;
-      }
+    const live = !!p && awake() && !document.body.dataset.mode;
+    for (const [id, spot] of spots) {
+      const look = live ? p.looks.get(id) : null;
+      const near = !!look && !game.state.egg.found.includes(id) && look.at.distanceTo(camera.position) <= FAR;
+      if (near) point.copy(look.at).project(camera);
+      const on = near && point.z <= 1 && Math.abs(point.x) <= 0.97 && Math.abs(point.y) <= 0.97;
+      spot.hidden = !on;
+      if (on) spot.style.transform = `translate(${((point.x + 1) / 2) * innerWidth - SPOT / 2}px, ${((1 - point.y) / 2) * innerHeight - SPOT / 2}px)`;
     }
-    spot.hidden = !shown;
-    if (shown) spot.dataset.letter = shown;
   }
 
   /**
@@ -243,10 +244,12 @@ export function createEgg({ game, hannes, camera, calm }) {
     }
   }
 
-  spot.addEventListener('click', () => {
-    const r = spot.getBoundingClientRect();
-    collect(spot.dataset.letter, r.left + r.width / 2, r.top + r.height / 2);
-  });
+  for (const [id, spot] of spots) {
+    spot.addEventListener('click', () => {
+      const r = spot.getBoundingClientRect();
+      collect(id, r.left + r.width / 2, r.top + r.height / 2);
+    });
+  }
   for (const p of pageLetters) {
     p.button.addEventListener('click', () => {
       const r = p.button.getBoundingClientRect();
@@ -302,7 +305,7 @@ export function createEgg({ game, hannes, camera, calm }) {
         for (const look of p.looks.values()) look.update(dt, still);
         p.fireworks.update(dt);
       }
-      placeSpot();
+      placeSpots();
       placePageLetters();
       if (playing && (hintWait -= dt) < 0) { hintWait = HINT_EVERY; tryHint(); }
     },

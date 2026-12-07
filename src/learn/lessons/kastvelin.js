@@ -16,11 +16,13 @@
                          in an arc into the ring ahead – and again with
                          a second ball, which hops into the empty cup
                          from beside the robot
-     43 Meiri kraftur    the same robot on the lightning pack (⚡3): a
+     43 Eldingarpakkinn  the same robot on the lightning pack (⚡3): a
                          turbo throw (6–7 squares from its front); the
                          battery box dropped on it in its place: the
                          same throw, 5 squares – which threw further?
                          (only the power changed: a fair test)
+                         (A short throw takes the strong power: a turbo
+                         moment, never hot – Orka's long drive runs hot)
      44 Hittu hringinn   from the throwing start, a little more than a
                          throw from the ring in the taped loop: the
                          first throw comes down short – he starts again
@@ -30,12 +32,17 @@
                          start, the ring off to one side – turn too
      45 Keilukast        at the head of the bowling lane: how many pins
                          does one throw knock? (about four – it comes
-                         down among them; a second throw from the same
-                         robot knocks 0–3 more, so no harder band: it
-                         would be luck, not aim)
-     46 Yfir vegginn     (Lokaverk) he puts a Kastari on the starter
-                         himself and, from the throwing start, throws
-                         over a wall of crates into the ring behind it
+                         down among them; the pins knock each other).
+                         Then a new ball and a second throw he aims
+                         himself (he may turn and drive: knocking pins
+                         with the robot is his doing too); a throw that
+                         knocks none says so (start again)
+     46 Veggurinn        (Lokaverk) he puts a Kastari on the starter
+                         himself; from the throwing start, a wall of
+                         crates before the ring: does the ball get over
+                         it? His first throw shows (its arc clears the
+                         wall – and comes down short); then he drives
+                         nearer and throws over it into the ring
    Left out: 42 Hornið (the angle) – the Kastari lets its ball go at
    the point of its swing that sets the angle, and a later point also
    means a longer push: a flat throw flies fast and far (about 11
@@ -60,6 +67,9 @@ const AIM_LEFT = [['drive', 0, 1, 0.3], ['drive', 0, 0, 0.5], ['drive', 1, 0, 0.
 
 /** He presses Prófa in the build screen and goes into the test hall. */
 const test = /** @type {LessonStep} */ ({ say: 'test', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } });
+
+// a throw at the pins: a ball he threw (the robot needn't drive) knocks some over
+const KNOCK = { check: 'knocked', kind: 'pin', min: 1, strict: true, drive: false };
 
 /** A new ball: he presses "start again" (the robot back at its start, a ball in its cup). */
 const reload = /** @type {LessonStep} */ ({ say: 'reload', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } });
@@ -109,22 +119,28 @@ export const KASTVELIN = [
     stage: { robot: 'example:thrower', start: 'lane' },
     predict: { choose: ['n1', 'n3', 'n6'], ranges: { n1: [0, 1], n3: [2, 4], n6: [5, 10] }, pictures: 'pin', result: 'check' },
     steps: [
-      { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: { check: 'knocked', kind: 'pin', min: 1, strict: true, drive: false } },
+      { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: KNOCK, after: 'fell', spoilt: 'none' },
+      reload,
+      // a second throw, aimed by himself: he may turn and drive – knocking the pins with the robot is his own doing too
+      { say: 'aim', place: 'hall', allow: { buttons: ['drive', 'throw', 'reset'] }, ...POINT_THROW, done: { ...KNOCK, touch: 10 }, spoilt: 'none' },
     ],
-    why: { anim: 'heavy' },
-    solve: [['throw', 6]],
+    why: { anim: 'hop' },
+    solve: [['throw', 6], ['reset'], ['drive', 0, 1, 0.1], ['throw', 6]],
   },
   {
     id: 'c6-wall', chapter: 'kastvelin', tracks: ['E', 'P'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'design', icon: 'throw',
     stage: { robot: 'starter', start: 'throwing', toys: WALL },
-    predict: { choose: ['over', 'bump'], answer: 'over', result: 'answer' },
+    // his first throw, from where he starts, answers the guess (physics: over the wall, short of the ring); no harder
+    // band – from the stopwatch's start (band 2's way to aim with a turn) the ball flies beside the wall, not at it
+    predict: { choose: ['over', 'bump'], result: 'check' },
     steps: [
       { say: 'add', place: 'build', allow: { parts: ['thrower'], sockets: ['2:top'], wires: ['3:7'] }, point: 'tile:thrower', icon: 'throw', done: { check: 'added', part: 'thrower' } },
       test,
-      { say: 'over', guess: true, place: 'hall', allow: AIM, point: '[data-hold=up]', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
+      { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: { check: 'thrown', wall: 'crate' }, after: 'flew' },
+      reload,
+      { say: 'over', place: 'hall', allow: AIM, point: '[data-hold=up]', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
     ],
     why: { anim: 'over' },
-    levels: { 2: { words: 'b2', stage: { robot: 'starter', start: 'finish', toys: WALL }, solve: [['add', 'thrower', 2, 'top'], ['hall'], ...AIM_LEFT] } },
-    solve: [['add', 'thrower', 2, 'top'], ['hall'], ['drive', 1, 0, 0.45], ['drive', 0, 0, 1], ['throw']],
+    solve: [['add', 'thrower', 2, 'top'], ['hall'], ['throw'], ['reset'], ['drive', 1, 0, 0.45], ['drive', 0, 0, 1], ['throw']],
   },
 ];

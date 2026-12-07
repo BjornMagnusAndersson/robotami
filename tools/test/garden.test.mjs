@@ -92,6 +92,33 @@ test('stars: ★ for some grass, ★★ for all of it, ★★★ only when no fl
   assert.ok(STARS.some < STARS.all && STARS.all < 1);
 });
 
+/**
+ * Mow the bed the way a child drives: rows up and down the bed `gap` apart, the line wavering sideways by up to about
+ * `wobble` units (it never runs straight), the blade steered clear of the flowers (a step that would touch one is
+ * skipped: he drives round it). Returns the garden, mowed.
+ */
+function mowSloppily(gap, wobble) {
+  const g = createGarden(BED), r = 0.9, [hx, hz] = BED.half, [cx, cz] = BED.centre;
+  let tick = 1, row = 0;
+  for (let x = cx - hx + 0.6; x < cx + hx; x += gap, row++) {
+    for (let t = 0; t <= 2 * hz; t += 0.2) {
+      const z = cz + (row % 2 ? hz - t : t - hz);                               // up one row, back down the next
+      const bx = x + wobble * (0.6 * Math.sin(0.9 * t + row) + 0.4 * Math.sin(2.7 * t + 2 * row)), blade = { x: bx, y: 0.3, z, nx: 0, ny: 1, nz: 0, r };
+      if (g.flowers.every(f => Math.hypot(f.x - bx, f.z - z) >= r + GARDEN.flower.r)) g.step(tick++, [blade]);
+    }
+  }
+  return g;
+}
+
+test('a sloppy mow – wobbly rows, a gap here and there – still earns three stars; a clearly poor one earns one', () => {
+  const sloppy = mowSloppily(1.7, 0.6), poor = mowSloppily(2.8, 0.6);   // (the blade is 1.8 wide: rows 1.7 apart that waver by half a unit miss strips here and there)
+  console.log(`garden: a wobbly mow cut ${(sloppy.share * 100).toFixed(1)} % (${sloppy.stars} stars, ${sloppy.hurt} flowers hurt), a poor one ${(poor.share * 100).toFixed(1)} % (${poor.stars} stars)`);
+  assert.equal(sloppy.hurt, 0);
+  assert.ok(sloppy.share > STARS.all && sloppy.share < 0.95, `it really was sloppy: it missed ${((1 - sloppy.share) * 100).toFixed(1)} % of the grass`);
+  assert.equal(sloppy.stars, 3, 'wobbly rows with small gaps: all three stars');
+  assert.equal(poor.stars, 1, 'rows far apart leave strips of grass: one star, not three');
+});
+
 /** The robot (saved data) at the garden's start in the hall, and the garden; drive(forward, turn) for n steps cuts as it goes. */
 async function inGarden(data) {
   const w = await createWorld();

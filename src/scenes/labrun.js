@@ -60,6 +60,13 @@
    try; the last run's trail stays, faint, to compare), and nothing of
    the lab is saved – not the row, not the shelf, not its bin. A run
    that ends on the star throws sparks; one that pushed a crate thuds.
+   A courier lesson (Sendillinn) sets out coloured squares (`spots`):
+   the one the open step asks for breathes – or, named (not coloured),
+   its column and row light up and cross – and a run that ends on it
+   (or, with nothing asked, on any of them still waiting), where its
+   blocks lead, pops a parcel up over it: sparks, a fanfare. The
+   squares' names lie round the grid, except while a number strip is
+   out.
    A lesson far away (its `delay`: Mars) sends the row like a signal:
    Hannes says it is on its way, and the robot starts that many seconds
    after ▶ (counted in physics steps).
@@ -115,7 +122,9 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   const built = buildRobot(robotData, RA.report);
   lab.scene.add(built.group);
   const bot = addRobot(w, built, lab.spawn);
-  const startAt = standOn(bot, built, lab.spawn, lab.statics); // where it starts: the middle of its wheels on the start square
+  /** Where it starts facing `yaw` (it is put there): the middle of its wheels on the start square. @param {number} yaw */
+  const startFacing = yaw => { bot.reset(lab.spawn.pos, yaw); return { pos: standOn(bot, built, { ...lab.spawn, yaw }, lab.statics), yaw }; };
+  let startPose = startFacing(lab.spawn.yaw);                // (a lesson may turn it round: teach)
   const limbs = createLimbs(bot, built, physics.STEP);
   createWires(built);
   const lights = createRobotLights(built);
@@ -153,6 +162,8 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   let grab = null;                   // the grab help with a lesson's crates
   /** @type {ReturnType<typeof createLabLook> | null} */
   let sight = null;                  // a lesson's look (src/learn/look.js)
+  /** @type {boolean[]} */
+  let delivered = [];                // a courier lesson's spots that have their parcel
   const placer = new Object3D();     // (a crate's pose, for its picture)
   const at = { x: 0, z: 0 }, head = new Vector3(), screen = new Vector3(), spot = { x: 0, y: 0 };
 
@@ -400,15 +411,32 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
 
   /**
    * A lesson's run has ended with the robot on square `real` (the lesson's check says what it means, and Hannes says the
-   * lesson's line): on the gold star sparks and a fanfare; a crate pushed off its square, a thud.
+   * lesson's line): on the gold star sparks and a fanfare; on a courier's spot its parcel pops up (parcelAt); a crate
+   * pushed off its square, a thud.
    */
   function tried(real) {
-    const goal = lesson.goal;
-    if (goal && real.c === goal[0] && real.r === goal[1]) {
-      lab.starred();
-      playFanfare('built');
-      feel('win');
-    } else if (sight.look.bumped) feel('bump');
+    const goal = lesson.goal, spot = parcelAt(real);
+    if (spot >= 0) {
+      delivered[spot] = true;
+      lab.deliver(spot);
+      play('pop');
+    } else if (goal && real.c === goal[0] && real.r === goal[1]) lab.starred();
+    else {
+      if (sight.look.bumped) feel('bump');
+      return;
+    }
+    playFanfare('built');
+    feel('win');
+  }
+
+  /**
+   * The courier's spot whose parcel a run that ended on square `real` delivers: the one the open step asks for – or, with
+   * nothing asked, any still waiting – when the robot stopped there, where its blocks lead; else −1.
+   */
+  function parcelAt(real) {
+    const asked = lesson.asked, plan = sight.look.plan;
+    if (real.c !== plan.c || real.r !== plan.r) return -1;
+    return lesson.spots.findIndex(([c, r], i) => c === real.c && r === real.r && !delivered[i] && (!asked || (asked[0] === c && asked[1] === r)));
   }
 
   /** Start choosing a square for the flag (on), or stop: the squares breathe, the camera holds still meanwhile. */
@@ -445,7 +473,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   function home() {
     stop();
     grab?.reset();
-    bot.reset(startAt, lab.spawn.yaw);
+    bot.reset(startPose.pos, startPose.yaw);
     limbs.reset();
     pens.reset();
     pens.down(true);
@@ -491,8 +519,9 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   }
 
   /**
-   * A lesson sets out its things (its gold star, crates, number strip), lays its row and watches every step – or, null,
-   * the lab is his own again (the things gone). The robot starts on the start square.
+   * A lesson sets out its things (its gold star, crates, number strip, coloured squares), lays its row and watches every step – or, null,
+   * the lab is his own again (the things gone). The robot starts on the start square – turned round, facing the camera, when
+   * the lesson asks (`turned`).
    * @param {LabWatch | null} watch
    */
   function teach(watch) {
@@ -506,19 +535,37 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     const goal = watch?.goal ? { c: watch.goal[0], r: watch.goal[1] } : null;
     lab.star(goal);
     lab.numbers(!!watch?.strip);
+    lab.labels(!watch?.strip);
+    lab.spots((watch?.spots ?? []).map(([c, r]) => ({ c, r })), !!watch?.coloured);
+    delivered = [];
+    ask();
     sight = watch ? createLabLook({ bot, crates: crates?.list ?? [], goal }) : null;
+    const yaw = lab.spawn.yaw + (watch?.turned ? Math.PI : 0);
+    if (yaw !== startPose.yaw) startPose = startFacing(yaw);
     goHome(!!watch || !!was);                          // (his own drawing stays from visit to visit; a lesson's floor starts clean)
     if (!watch) return;
-    watch.onRow(blocks => ui.load(blocks));
+    watch.onStep(row => {
+      if (row) ui.load(row);
+      ask();
+    });
     ui.load(watch.row);
   }
 
-  /** A lesson's things off the grid: no star, no numbers, no crates drawn. */
+  /** The square the lesson's open step asks for, shown on the grid: a coloured spot breathes, a named one gets its cross. */
+  function ask() {
+    const asked = lesson?.asked;
+    lab.ask(asked ? { c: asked[0], r: asked[1] } : null, !lesson?.coloured);
+  }
+
+  /** A lesson's things off the grid: no star, no numbers, no coloured squares or parcels, no crates drawn – the squares' names back. */
   function putAway() {
     for (let i = 0; i < MOST_CRATES; i++) lab.crate(i, null);
     lab.flush();
     lab.star(null);
     lab.numbers(false);
+    lab.labels(true);
+    lab.spots([], false);
+    lab.ask(null, false);
   }
 
   /**
