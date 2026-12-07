@@ -20,6 +20,7 @@ export const T = {
     hello: 'Hæ! Ég er Hannes.',                     // CHECK
     pressTest: 'Ýttu á Prófa til að keyra!',        // CHECK  "press Test to run" (the first tip)
     driveTip: 'Haltu inni örvunum til að keyra!',   // CHECK  first time in the test hall
+    arrangeHello: 'Dragðu hlutina þangað sem þú vilt!', // CHECK  "drag the things where you want!" (Brautasmiðja opens)
     servoTip: 'Pikkaðu á tölu til að velja servó!', // CHECK  "tap a number to choose a servo" (a robot with 2+ servos, after he first moves the arm)
     noPowerWheels: 'Hjólin fá ekki rafmagn!',      // CHECK  he drives with the wheels' wire unplugged
     noPowerArm: 'Servóið fær ekki rafmagn!',       // CHECK  he moves the arm with the servo's wire unplugged
@@ -257,6 +258,14 @@ export const T = {
     hill: 'Brekkumerki',                            // CHECK  "hill marks": its button (once its lesson is done) – three marks up the hill's back slope, the tape measures how far a robot rolls
     mark: 'Merki',                                  // CHECK  "mark": a tap on a mark sets the robot on it (for screen readers)
     letgo: 'Sleppa',                                // CHECK  "let go": the button that lets the robot go from the mark (for screen readers)
+  },
+  // Brautasmiðja: he arranges the test hall himself (src/ui/arrange.js) – its button in the hall, and its own buttons
+  arrange: {
+    open: 'Brautasmiðja',                           // CHECK  "course workshop": the hall button that lets him move, turn and take away the hall's things (screen readers)
+    done: 'Búið',                                   // CHECK  "done": back to driving, in his own hall
+    home: 'Raða aftur',                             // CHECK  "arrange again": the hall back the way it was built
+    turn: 'Snúa',                                   // CHECK  "turn": a quarter turn for the thing he picked (screen readers)
+    bin: 'Taka burt',                               // CHECK  "take away": the bin – the thing he picked or drags leaves the hall (screen readers)
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {

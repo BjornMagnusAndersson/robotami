@@ -132,7 +132,11 @@ type GameState = {
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
   egg: EggHunt;
   reportHome: ReportHome;
+  hall: { props: HallProp[] | null };
 };
+
+/** A prop of his own test hall (Brautasmiðja, src/sim/arrange.js): which one, the square its middle stands on ([i, j]), its quarter turns (0–3). */
+type HallProp = { id: string; square: number[]; turn: number };
 
 /** The daily report to the owner (src/core/report-home.js): the grown-up's switch, the day ('YYYY-MM-DD') and time (ISO) it last went ('' = never). */
 type ReportHome = { on: boolean; sent: string; at: string };

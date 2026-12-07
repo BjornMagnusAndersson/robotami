@@ -271,7 +271,15 @@
   #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) .icon { width: 60px; height: 60px; }
   #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: 104px; }
   #nowBlock { padding: 14px; }
-  #tidy, #reset, #garden { width: 72px; height: 72px; }
+  #tidy, #reset, #garden, #arrangeOpen { width: 72px; height: 72px; }
+  #arrangeOpen .icon { width: 46px; height: 46px; }
+  /* Brautasmiðja's own buttons (arrange.css): 72 px */
+  :is(#arHome, #arUndo), #arPick button { width: 72px; height: 72px; }
+  :is(#arHome, #arUndo) .icon, #arPick button .icon, #arDone .icon { width: 44px; height: 44px; }
+  #arrange .ar-bar, #arPick { gap: 10px; }
+  #arDone { min-height: 72px; padding: 0 18px 0 12px; font-size: 24px; }
+  #arBin { width: 104px; height: 104px; }
+  #arBin .icon { width: 56px; height: 56px; }
   #tidy .icon, #reset .icon, #back .icon, #garden .icon:not(.gd-round .icon) { width: 44px; height: 44px; }
   #garden .gd-round .icon { width: 20px; height: 20px; }
   /* the garden's card: smaller words, the stars over their words */

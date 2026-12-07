@@ -24,6 +24,7 @@ import { createGrab } from './grab.js';
 import { createThrowers, createRange } from './throw.js';
 import { createPens } from './pen.js';
 import { createFeats } from './feats.js';
+import { hallFor } from './arrange.js';
 
 /**
  * Make a new physics world with the hall and his robot in it, and everything that watches or works the robot there.
@@ -33,23 +34,26 @@ import { createFeats } from './feats.js';
  * its picture reads), report(code, detail) = the error log, planet = the world's gravity (a key of PLANETS), prizes =
  * the kinds of prize toy that are in the hall, staged = the places of the toys a lesson set out (see toys.tidy),
  * drawing = the pens are told to draw (they are, in a new visit), share = the bins a sharing lesson fills (their balls stay in
- * them; the balls that miss come home to its heap by the robot, hall.sharing.heap). The toys stand in their places, every ball is in its
- * cup and every pen is up (and goes down by itself when told to draw).
+ * them; the balls that miss come home to its heap by the robot, hall.sharing.heap), props = his own hall's props (Brautasmiðja,
+ * src/sim/arrange.js: the ones he moved, turned or took away; null = the hall as built – always in a lesson). The toys
+ * stand in their places, every ball is in its cup and every pen is up (and goes down by itself when told to draw).
  * Returns { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats }; the caller
  * frees the world (w.dispose()) when it makes the next one.
  * @param {{ physics: any, hall: any, built: Built, at: { pos: number[], yaw: number, pitch?: number }, jets: any[],
- *   report: (code: string, detail: string) => void, planet?: string, prizes?: string[], staged?: { i: number, pos: number[], yaw: number }[], drawing?: boolean, share?: number[] }} options
+ *   report: (code: string, detail: string) => void, planet?: string, prizes?: string[], staged?: { i: number, pos: number[], yaw: number }[], drawing?: boolean, share?: number[],
+ *   props?: import('./arrange.js').Prop[] | null }} options
  */
-export function buildHall({ physics, hall, built, at, jets, report, planet = 'earth', prizes = [], staged = [], drawing = true, share = [] }) {
+export function buildHall({ physics, hall, built, at, jets, report, planet = 'earth', prizes = [], staged = [], drawing = true, share = [], props = null }) {
   const { STEP, PLANETS } = physics;
   const w = physics.makeWorld();
-  w.addStatics(hall.statics);
+  const course = hallFor(hall, props);                 // his own hall's fixed shapes and toys (the hall's own without props)
+  w.addStatics(course.statics);
   w.setGravity(PLANETS[planet]);
   const bot = addRobot(w, built, at);
   const hill = addHill(bot, hall.roll);                // the hill's marks: set on one, let go, the sand (src/sim/roll.js)
   const limbs = createLimbs(bot, built, STEP);         // the arm and claw, and which joints belong to which part (for power)
   const boosters = createBoosters(bot, built, STEP, jets);   // its air jets (for the boost button)
-  const toys = addToys(w, hall.toys, hall.goal, report);
+  const toys = addToys(w, course.toys, hall.goal, report);
   toys.prizes(prizes);
   toys.tidy(staged);
   const playground = createPlayground(hall.playground, toys.list.find(e => e.toy.hinge));   // the seesaw and the ice
