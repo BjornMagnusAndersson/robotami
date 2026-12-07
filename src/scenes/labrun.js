@@ -40,8 +40,8 @@
    without power to its wheels stays put, and Hannes says why.
    His row may hold arm and claw blocks: they are in the box for a robot
    with that part – in a lesson when its step allows them, in free play
-   once chapter 10 has begun (canArm) – and the arm and claw move as the
-   hall's buttons move them.
+   from the start (D-177: what the theatre shows he can build) – and the
+   arm and claw move as the hall's buttons move them.
    A pen arm (src/sim/pen.js) goes down as the lab opens: wherever the
    robot drives, its nib draws a glowing line on the grid (src/gfx/ink.js
    lab.ink). The lines stay – run after run, even after a trip to the
@@ -111,11 +111,10 @@ const SAYS = { slid: 'labSlid', near: 'labNear', miss: 'labMiss', wall: 'labWall
  * Start a lab session in the built lab. physics = the physics module (src/sim/world.js), robotData = a saved robot,
  * program = his saved row for this robot (a list of blocks), onProgram(blocks) = he changed it (save it), store = his
  * shelf of programs in the save ({ shelf, bin, keep(shelf, bin) }), hannes = the helper, camera, orbit = the lab's
- * camera control, calm() = true for calm motion, canStep() = true once he has the step button (chapter 2 won), canArm() =
- * true once the arm and claw blocks are his (chapter 10 begun), onBack() = back to the workshop, onTheatre() = onto the theatre's stage.
+ * camera control, calm() = true for calm motion, canStep() = true once he has the step button (chapter 2 won), onBack() = back to the workshop, onTheatre() = onto the theatre's stage.
  * Returns { enter(), leave(), frame(dt), still, busy, robotData, later(), dispose() }.
  */
-export async function createLabRun({ lab, physics, robotData, program, onProgram, store, hannes, camera, orbit, calm, canStep, canArm, onBack, onTheatre }) {
+export async function createLabRun({ lab, physics, robotData, program, onProgram, store, hannes, camera, orbit, calm, canStep, onBack, onTheatre }) {
   const w = await physics.createWorld();
   w.addStatics(lab.statics);
   for (const trail of [lab.trail, lab.before, lab.miss]) trail.clear();   // (a new robot: the old one's trails and flag go)
@@ -258,10 +257,9 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     calm,
     /**
      * True when the box may show block `kind`: the arm, claw and pen blocks only for a robot with that part – in a lesson
-     * when its step allows them, in free play the pen block always (the part is his) and the arm and claw blocks once
-     * they are his.
+     * when its step allows them, in free play always (the part is his).
      */
-    offered: kind => !Object.hasOwn(parts, kind) || (parts[kind] && (allow.held ? allow.block(kind) : kind === 'pen' || canArm())),
+    offered: kind => !Object.hasOwn(parts, kind) || (parts[kind] && (!allow.held || allow.block(kind))),
     /** He changed his program: keep it, and save it (not a lesson's row). A stepped run waiting for its next block is over. */
     onChange(blocks) {
       state.blocks = blocks;
