@@ -205,3 +205,27 @@ test('a robot thrown off the stage is brought back to its mark and Hannes says w
   assert.ok(Math.hypot(at.x - b.mark.pos[0], at.z - b.mark.pos[2]) < 0.6, 'it is back on its mark when the bow begins');
   w.dispose();
 });
+
+test('a robot that lies on its side is set upright on its mark and Hannes says why, once', async () => {
+  const w = await createWorld();
+  w.addStatics(LAYOUT.statics);
+  const guards = [];
+  const cast = withRow([{ b: 'wait', beats: 20 }]);
+  const stage = createShowStage({
+    w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
+    players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks, beat: p.beat })),
+    hooks: { lights: () => true, beep: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
+    report: () => {},
+  });
+  const [, b] = stage.players, at = { x: 0, z: 0 }, side = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };
+  while (stage.clock.part !== 'playing') stage.step();
+  const here = b.bot.main.translation();
+  for (let n = 0; n < 90; n++) { b.bot.carry({ x: here.x, y: 1.5, z: here.z }, side, STEP); stage.step(); }   // (somebody tips it onto its side and holds it there)
+  while (stage.clock.part === 'playing') stage.step();
+  b.bot.standing(at);
+  const r = b.bot.main.rotation();
+  assert.deepEqual(guards, [[1, 'tipped']]);
+  assert.ok(1 - 2 * (r.x * r.x + r.z * r.z) > 0.9, 'it is upright again');
+  assert.ok(Math.hypot(at.x - b.mark.pos[0], at.z - b.mark.pos[2]) < 0.6, 'it is back on its mark when the bow begins');
+  w.dispose();
+});
