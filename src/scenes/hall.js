@@ -485,6 +485,9 @@ export const LAYOUT = {
   // the braking straight: where its lesson's robot starts (beside the ramp hill, looking along it to the left wall) and the
   // let-go line across it (src/sim/brake.js)
   brake: { start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, line: BRAKE.line },
+  // the hill's foot, where the hill lesson's robot starts (chapter 8, Brekkan): in front of the ramp hill's middle, looking up
+  // its front slope, clear of the domino hook; the crates it pushes stand on the floor in front of it
+  climb: { start: { pos: [RAMP.x, 0, 12.4], yaw: Math.PI } },
   // the shade (src/sim/shade.js): where its lesson's robot starts (the braking straight's start), the dark floor under
   // the sail (x and z from … to), its four posts ([x, z]), their height and their physics boxes (there only while the
   // shade is out: src/scenes/testdrive.js)

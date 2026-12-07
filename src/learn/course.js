@@ -20,6 +20,7 @@ import { ENDURTEKNING } from './lessons/endurtekning.js';
 import { KRANINN } from './lessons/kraninn.js';
 import { KASTVELIN } from './lessons/kastvelin.js';
 import { TUNGLID } from './lessons/tunglid.js';
+import { HJOLIN } from './lessons/hjolin.js';
 import { ORKA } from './lessons/orka.js';
 import { VINNUR } from './lessons/vinnur.js';
 import { CHECKS } from './checks.js';
@@ -51,6 +52,7 @@ export const CHAPTERS = [
   { id: 'kraninn', icon: 'arm', tracks: ['E', 'P', 'M'], letter: '', lessons: KRANINN, card: true },
   { id: 'kastvelin', icon: 'throw', tracks: ['P', 'M', 'E'], letter: '', lessons: KASTVELIN, card: true, prize: 'throw' },
   { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', lessons: TUNGLID, card: true },
+  { id: 'hjolin', icon: 'wheel', tracks: ['E', 'P', 'M'], letter: '', lessons: HJOLIN, card: true },
   { id: 'orka', icon: 'bolt', tracks: ['E', 'P', 'M'], letter: '', lessons: ORKA, card: true },
   { id: 'vinnur', icon: 'crate', tracks: ['C', 'E', 'M'], letter: '', lessons: VINNUR, card: true, prize: 'brush' },
 ].map((c, i, list) => ({
@@ -59,6 +61,7 @@ export const CHAPTERS = [
 
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
 const PLACES = ['build', 'wires', 'hall', 'lab'];
+const MOST_LINE = 14;                    // the furthest a lesson's finish line may lie from the robot's front, in squares (the hall's floor ends there)
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
   'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'same', 'path', 'hot', 'share', 'sun', 'hill', 'stacker', 'signal', 'job',
@@ -143,6 +146,8 @@ export function lessonProblems(l, text) {
     if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
     if (r.stage.start && !LAYOUT[r.stage.start]?.start) out.push(`no start in the hall called ${r.stage.start}`);
     if (r.stage.finish && (!r.stage.tools?.clock || !r.stage.finish.every(n => n > 0))) out.push(`band ${band}: a paced line needs the stopwatch and seconds`);
+    if (r.stage.line && (!r.stage.tools?.clock || !(r.stage.line > 0 && r.stage.line <= MOST_LINE))) out.push(`band ${band}: a line some squares ahead needs the stopwatch and at most ${MOST_LINE} squares`);
+    if (r.stage.rival && !(r.stage.rival.startsWith('example:') && EXAMPLES[r.stage.rival.slice(8)] && r.stage.tools?.clock)) out.push(`band ${band}: a rival is one of Hannes's cars and needs the stopwatch's line`);
     const { goal, crates = [], spots = [] } = r.stage.lab ?? {};
     if ([goal, ...crates, ...spots].some(sq => sq && !onGrid({ c: sq[0], r: sq[1] }))) out.push(`band ${band}: the lab's star, crates and coloured squares are on the grid`);
     if (spots.length > MOST_SPOTS) out.push(`band ${band}: at most ${MOST_SPOTS} coloured squares`);

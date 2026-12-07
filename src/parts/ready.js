@@ -17,6 +17,24 @@ const PLATED = { ...PLAIN_GREEN, metal: 'steel' };                  // plates: s
 
 export const READY = {
   /**
+   * Dráttarvélin (the tractor, chapter 8's example robot): a green armoured car whose two built-in wheels at the back are
+   * helped by two big ruby Stórhjól on its sides – four wheels that drive – with a brain on top and a battery box on its
+   * back feeding all four. It pushes crates over the ramp hill: three of them (tools/test/hjolin.test.mjs).
+   * @returns {SavedRobot}
+   */
+  tractor: () => ({
+    id: 'tractor', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car3', paint: GREEN },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: GREEN },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0, paint: BLACK },
+      { n: 4, part: 'mover-wheel-big', on: [1, 'left'], turn: 0, paint: { main: 'ruby', metal: 'steel', stripe: null } },
+      { n: 5, part: 'mover-wheel-big', on: [1, 'right'], turn: 0, paint: { main: 'ruby', metal: 'steel', stripe: null } },
+    ],
+    wires: [1, 4, 5].map(to => ({ from: 3, to })),
+    lastN: 5,
+  }),
+  /**
    * Kolkrabbinn (the octopus robot, the special gift of 24 December): a green armoured box on two Hjól with a pair of
    * Kassafætur under its nose (it stands on four points and drives like a car), a brain on top with a battery box on
    * its back, and on each of the brain's ears a servo – a shoulder – with lime Axlagaddar on its disk and a

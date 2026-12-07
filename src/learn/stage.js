@@ -91,6 +91,31 @@ function fromStarter(id, fn) {
 }
 
 /**
+ * Hannes's wheel cars (chapter 8, Hjól og gírar): a build plate with its brain on the front, a battery box on the back
+ * wired to every wheel and – `caster` – two wheels and a Kúluhjól under its nose, else four wheels. `left` and `right`
+ * are the wheel parts of each side (a lopsided car has two different ones).
+ * @param {string} id
+ * @param {string} left
+ * @param {string} right
+ * @param {boolean} [caster]
+ * @returns {SavedRobot}
+ */
+function wheelCar(id, left, right, caster = false) {
+  /** A part numbered n of kind `part` on socket `socket` of the plate. @returns {SavedPart} */
+  const put = (n, part, socket) => ({ n, part, on: [1, socket], turn: 0 });
+  const feet = [put(2, left, 'left'), put(3, right, 'right'), ...(caster ? [put(4, 'mover-caster', 'bottom-front')] : [put(4, left, 'left-front'), put(5, right, 'right-front')])];
+  const wheels = feet.filter(p => p.part.startsWith('mover-wheel')).map(p => p.n), next = 2 + feet.length;
+  return {
+    id: `lesson-${id}`, v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-plate', paint: { main: 'peridot', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
+      ...feet, put(next, 'brain', 'top-front'), put(next + 1, 'power-aa', 'top-back'),
+    ],
+    wires: wheels.map(to => ({ from: next + 1, to })),
+  };
+}
+
+/**
  * The lab's crates for a lesson's squares ([column, row] each, src/scenes/lab.js): the hall's crate (its shape, weight and
  * grip) standing in the middle of each square, a colour each – at most MOST_CRATES.
  * @param {number[][]} squares
@@ -245,6 +270,14 @@ export const EXAMPLES = {
   towerTall: () => tower('tower-tall', false, true),
   /** Chapter 3: the taller tower car with its wheels out wide on short arms. */
   towerTallWide: () => tower('tower-tall-wide', true, true),
+  /** Chapter 8: Hannes's wheel car – four Hjól on a build plate (the one turn of a wheel, the race, the stopwatch lessons). */
+  racer: () => wheelCar('racer', 'mover-wheel', 'mover-wheel'),
+  /** Chapter 8: the same car on four Stórhjól (the swap of the race, the slow lessons). */
+  racerBig: () => wheelCar('racer-big', 'mover-wheel-big', 'mover-wheel-big'),
+  /** Chapter 8: Hannes's lopsided car – a Stórhjól on its left, a Hjól on its right, a Kúluhjól under its nose: it curves. */
+  lopsided: () => wheelCar('lopsided', 'mover-wheel-big', 'mover-wheel', true),
+  /** Chapter 8: Hannes's little car – two Hjól and a Kúluhjól: too weak for the hill (its Lokaverk). */
+  littleCar: () => wheelCar('little-car', 'mover-wheel', 'mover-wheel', true),
   /** Chapter 3: a build plate on two Hjól, Heili and the battery box on top, no Kúluhjól – it falls on its nose. */
   twoWheels: () => ({
     id: 'lesson-two-wheels', v: 1, name: '',
@@ -397,14 +430,17 @@ export function stageToys(toys, built, spawn, layout, standing) {
  * and the line laid where it needs that many seconds from `start` ({ pos, yaw }: where it really starts, along the
  * course). Returns the course with its line there (courseAt in src/scenes/hall.js), the seconds it was laid for and
  * whether the try is driven on the snail (slow), or null: no paced line asked for, or none fits (the hall's own line).
+ * A lesson with `line` (chapter 8: a race over so many squares) gets its line that many squares ahead of the robot's front
+ * (never past the last spot the hall allows), seconds 0, driven by hand.
  * @param {LessonWatch | null} watch
  * @param {Built} built
  * @param {{ pos: number[], yaw: number }} start
  */
 export async function pacedCourse(watch, built, start) {
-  if (!watch?.finish) return null;
+  if (!watch?.finish && !watch?.line) return null;
   const { near, far } = LAYOUT.finish, way = Math.cos(start.yaw);   // (the course runs along z: way = +1 or −1)
   const front = start.pos[2] + way * frontOf(built).ahead;
+  if (watch.line) return { ...courseAt(Math.max(far, front + way * watch.line * SQUARE)), seconds: 0, slow: false };
   const runs = { fast: await trialRun(built, 1), slow: await trialRun(built, SLOW) };
   const line = paceLine(runs, watch.finish.seconds, watch.finish.pick, { near, room: (far - front) / way });
   return line && { ...courseAt(front + way * line.ahead), seconds: line.seconds, slow: line.slow };

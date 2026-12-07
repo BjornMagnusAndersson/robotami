@@ -170,7 +170,7 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
  * (null: its own) and planted(at): where the hall planted the flag ({ x, z }).
  */
 type LessonWatch = {
-  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; finish: { seconds: number[]; pick: number } | null; flag: number; program: Block[] | null;
+  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; finish: { seconds: number[]; pick: number } | null; line: number; flag: number; program: Block[] | null;
   see: (look: HallLook) => void; again: () => void; course: (line: any) => void; planted: (at: { x: number; z: number } | null) => void;
 };
 
@@ -213,7 +213,7 @@ type LessonStep = {
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
   stage: {
-    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[]; share?: number[];
+    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[]; line?: number; rival?: string; share?: number[];
     lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number; spots?: number[][]; coloured?: boolean; turned?: boolean };
   };
   predict?: { choose?: string[]; flag?: number[]; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string };

@@ -38,8 +38,20 @@
                                                      (level: the robot never leaned more than `level`° on the way;
                                                      to 'flag': it stopped within a square of the flag the hall
                                                      planted – a stop further off spoils it until he drives on)
-     { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
-                                                     (the visit's own line when the hall laid one: `here.finish`)
+     { check: 'timed', slow, rate }                  the stopwatch timed a drive from moving off to the finish line
+                                                     (the visit's own line when the hall laid one: `here.finish`);
+                                                     slow: a try not driven on the snail is short; rate: the result is
+                                                     that many squares divided by the seconds shown (squares a second)
+     { check: 'steered', min, want, names }          a drive of at least `min` squares (along the way it went) and the robot
+                                                     lay still again: result 'straight', 'left' or 'right' (names: their three names) – by how far the
+                                                     way its nose points turned from start to stop; want: another result
+                                                     is a short try; a stop on a shorter drive spoils it until he drives on
+     { check: 'crept', seconds }                     the stopwatch timed a drive that never stood still on the way: result
+                                                     the seconds shown, short when under `seconds`; a stop on the way spoils
+                                                     the try (start again)
+     { check: 'hilled', n }                          `n` crates are over the ramp hill's top (settled): done; the robot lying
+                                                     still 3 s with fewer, or on its back, or still driving after 25 s: done
+                                                     and short
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again (it came to rest and
                                                      none fell, for a few seconds: the try is spoilt)
      { check: 'knocked', kind, min, touch, near, strict, drive }
@@ -69,7 +81,8 @@
      { check: 'rolled', mark }                       it was let go off mark `mark` and rolled down the hill's back slope
                                                      onto the sand to a stop (result: the whole squares from the slope's
                                                      foot to its front; src/sim/roll.js); driving instead spoils the try
-     { check: 'braked' }                             on the braking straight he let go at the line and the robot
+     { check: 'braked', at }                         on the braking straight he let go at the line (at: another line across
+                                                     it, x – the edge of the ice) and the robot
                                                      slid to a stop (result: the whole squares from where he let
                                                      go to where its front stopped); a let-go away from the line,
                                                      or a drive button pressed again while it slides, spoils the
@@ -160,7 +173,7 @@
 import { LAYOUT } from '../scenes/hall.js';
 import { STEP } from '../sim/world.js';
 import { otherSide } from '../workshop/edit.js';
-import { createTape, createStopwatch, stillness, shownSeconds, SQUARE } from '../sim/measure.js';
+import { createTape, createStopwatch, stillness, shownSeconds, SQUARE, MEASURE } from '../sim/measure.js';
 import { createTiltMeter } from '../sim/tilt.js';
 import { createJump } from '../sim/jump.js';
 import { createBrake } from '../sim/brake.js';
@@ -186,6 +199,7 @@ const RING_EDGE = 1;               // delivered in a ring: its middle in the rin
 const GAVE_UP = 240;               // a drive or a throw that has lain still this many steps (4 s) with nothing knocked is a miss
 const NEAR = 1.5;                  // knocked: the robot's front this near to where a toy stood (while it still stands straight) is a touch
 const STRAIGHT = 0.97;             // …standing straight: this upright (a toy already falling leans more)
+const CREPT_STILL = 30;            // crept: the front standing still this many steps (½ s) on the way is a stop
 const WALL_DEPTH = 1;              // thrown over a wall: past a toy's middle by this much (half a crate) is past its far side
 
 /** True when a toy of `kind`, not held, lies on its side (knocked over where a claw can't take it). @param {HallLook} look @param {string} kind */
@@ -595,20 +609,25 @@ Object.assign(CHECKS, {
    * the one the hall laid for this visit (`here.finish`, a paced line: src/sim/measure.js paceLine), else the hall's
    * own (LAYOUT.finish) – result = the whole seconds it shows (shownSeconds).
    */
-  timed: (_, here) => {
-    let watch = null, done = false, result = 0;
+  timed: ({ slow = false, rate = 0 }, here) => {
+    let watch = null, done = false, result = 0, hare = false;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return result; },
+      /** True when the try had to be on the snail and was not (src/learn/engine.js: he tries again). */
+      get short() { return hare; },
       /** A new visit: the stopwatch waits for it to move off (at the line the hall lays for it). */
       visit() { if (!done) watch = null; },
-      /** Done on the step it stops at the line. */
+      /** Done on the step it stops at the line (the snail, when it must be, noted as it moves off). */
       see(look) {
         watch ??= createStopwatch(here.finish ?? LAYOUT.finish);
-        if (done || watch.see(look) !== 'stop') return;
+        const e = watch.see(look);
+        if (e === 'go') hare = slow && !look.slow;
+        if (done || e !== 'stop') return;
         done = true;
-        result = shownSeconds(watch.seconds(look.tick));
+        const seconds = shownSeconds(watch.seconds(look.tick));
+        result = rate ? Math.round(rate / seconds) : seconds;
       },
     };
   },
@@ -790,8 +809,8 @@ Object.assign(CHECKS, {
    * he let go to where its front stopped (src/sim/brake.js). A let-go away from the line, or pressing again while it
    * slides, spoils the try (start again: the step begins afresh).
    */
-  braked: () => {
-    const brake = createBrake(LAYOUT.brake.line);
+  braked: ({ at = LAYOUT.brake.line.x }) => {
+    const brake = createBrake({ ...LAYOUT.brake.line, x: at });
     let done = false;
     return {
       ...quiet(),
@@ -1131,6 +1150,110 @@ Object.assign(CHECKS, {
     look => look.ran.filter(b => b.b === 'turn').reduce((n, b) => n + (b.dir === 'left' ? 1 : -1), 0),
     (look, n, from) => Math.abs(+n) !== quarters || look.facing !== from,
   ),
+});
+
+const AHEAD = (8 * Math.PI) / 180;   // steered: a drive whose nose turned this much (8°) or less went straight
+const HOLD_UP = { still: 180, over: 1500, settle: 30 };   // hilled: lying still 3 s with too few over is a miss; driving on for 25 s is too; n crates over this many steps in a row is done
+const OVER = { x: 4.5, z: 1 };    // hilled: a crate is over the hill's top when it is past the hill's flat top's back edge (this far) and within the hill's width (this far outside it)
+
+/** The angle between two headings, the short way round (−π … π). @param {number} a */
+const wrapped = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+
+Object.assign(CHECKS, {
+  /**
+   * A drive of at least `min` squares: the way it went counts, not how far it ended from the start (a robot that drives in
+   * a circle goes far and ends near). Each look adds the front's step to the way and the turn of the way its nose points
+   * to the turn; once it has lain still again (MEASURE.still) a long enough drive is measured – result 'straight' (turned
+   * AHEAD or less), 'left' or 'right' – and a shorter one spoils the try until he drives on. `want`: another result is short.
+   */
+  steered: ({ min = 6, want = '', names = ['straight', 'left', 'right'] }) => {
+    const still = stillness();
+    let result = '', done = false, spoilt = false, moving = false, went = 0, turned = 0, rest = null, heading = null, last = null;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return result; },
+      get short() { return done && !!want && result !== want; },
+      get spoilt() { return spoilt; },
+      /** A new visit: nothing driven yet. */
+      visit() { if (!done) { still.reset(); moving = spoilt = false; went = turned = 0; rest = heading = last = null; } },
+      /** Count the way and the turn of a drive; measure it once the robot lies still. */
+      see(look) {
+        const steps = still.see(look), now = Math.atan2(look.fx - look.x, look.fz - look.z);
+        rest ??= { x: look.fx, z: look.fz };
+        if (moving || Math.hypot(look.fx - rest.x, look.fz - rest.z) > MEASURE.start) {
+          if (!moving) { moving = true; spoilt = false; went = turned = 0; }
+          went += Math.hypot(look.fx - last.x, look.fz - last.z);
+          turned += wrapped(now - heading);
+        }
+        last = { x: look.fx, z: look.fz };
+        heading = now;
+        if (!moving || steps < MEASURE.still.ticks || done) return;
+        moving = false;
+        rest = { ...last };
+        if (went < min * SQUARE) { spoilt = true; return; }
+        result = names[Math.abs(turned) <= AHEAD ? 0 : turned > 0 ? 1 : 2];
+        done = true;
+      },
+    };
+  },
+
+  /**
+   * A slow crossing: the stopwatch's drive to the finish line without ever standing still on the way (for a moment the
+   * front moves less than a hair: a hand off the button) – result the seconds shown, short when under `seconds`. A stop
+   * on the way spoils the try for good: he starts again.
+   */
+  crept: ({ seconds = 3 }, here) => {
+    const still = stillness();
+    let watch = null, done = false, result = 0, stopped = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return result; },
+      get short() { return done && result < seconds; },
+      get spoilt() { return stopped; },
+      /** A new visit: the stopwatch waits for it to move off. */
+      visit() { if (!done) { watch = null; stopped = false; still.reset(); } },
+      /** Time the crossing; note a stop on the way. */
+      see(look) {
+        watch ??= createStopwatch(here.finish ?? LAYOUT.finish);
+        const e = watch.see(look), steps = still.see(look);
+        if (watch.state === 'run' && steps >= CREPT_STILL) stopped = true;
+        if (done || e !== 'stop' || stopped) return;
+        done = true;
+        result = shownSeconds(watch.seconds(look.tick));
+      },
+    };
+  },
+
+  /**
+   * Crates over the ramp hill: `n` of the lesson's crates lie past its flat top (z less than its back edge by OVER.z, x
+   * within its width) for HOLD_UP.settle steps – done. Done and short instead when the robot lies still for HOLD_UP.still
+   * steps with fewer over, lies on its back (TIPPED), or has been driving HOLD_UP.over steps: a try that cannot go on.
+   */
+  hilled: ({ n = 1 }) => {
+    const { min, max } = LAYOUT.hill;
+    let done = false, short = false, over = 0, lying = 0, driving = 0, tipped = 0, mark = null;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get short() { return short; },
+      get result() { return over; },
+      /** A new visit: the try begins again. */
+      visit() { if (!done) { over = lying = driving = tipped = 0; mark = null; } },
+      /** Count the crates over the top; give the try up when it can't go on. */
+      see(look) {
+        if (done) return;
+        const crates = look.toys.filter(t => t.kind === 'crate' && t.x >= min[0] - OVER.x && t.x <= max[0] + OVER.x && t.z < min[1] - OVER.z).length;
+        over = crates >= n ? over + 1 : 0;
+        if (!mark || Math.hypot(look.fx - mark.x, look.fz - mark.z) > 0.2) { mark = { x: look.fx, z: look.fz }; lying = 0; } else lying++;
+        tipped = look.up < TIPPED.up ? tipped + 1 : 0;
+        driving += look.going ? 1 : 0;
+        if (over >= HOLD_UP.settle) done = true;
+        else if ((lying >= HOLD_UP.still && driving > 0) || tipped >= TIPPED.ticks || driving >= HOLD_UP.over) { done = true; short = true; }
+      },
+    };
+  },
 });
 
 /**
