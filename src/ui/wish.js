@@ -21,7 +21,7 @@
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 import { pointAt } from './hannes.js';
-import { wishOfDay, wishById, wishDone, lineOf, TRIED } from '../rewards/wishes.js';
+import { wishOfDay, wishById, wishDone, lineOf, inHall, TRIED } from '../rewards/wishes.js';
 import { keptBack, dayOf } from '../rewards/gifts.js';
 import { begun } from '../learn/course.js';
 import { diary } from '../core/diary.js';
@@ -51,7 +51,7 @@ export function createWish({ game, hannes, bench, calm }) {
 
   /** Look at the calendar: today's wish (a new one on a new day, saved), and the button as it should be. */
   function refresh() {
-    const next = wishOfDay(game.state.wishes, dayOf(new Date()), has);
+    const next = wishOfDay(game.state.wishes, dayOf(new Date()), has, inHall(game.state.hall.props));
     if (next !== game.state.wishes) { game.state.wishes = next; game.persist(); }
     wish = wishById(next.id) ?? null;
     button.hidden = !wish;
