@@ -279,11 +279,11 @@ const ANIMS = {
 /**
  * Build the course's screens and wire them up. game: { state, persist() }; bench: the workbench; hannes: the helper;
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
- * screen also points at a part: pointAtPart(n)); here(): where he is ('shop', 'hall' or 'lab'); go(name, whileCovered):
+ * screen also points at a part and at a free socket: pointAtPart(n), pointAtSocket(n, socket)); here(): where he is ('shop', 'hall' or 'lab'); go(name, whileCovered):
  * go to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
  * hallSpot(name, out): the screen spot of a thing in the test hall ('finish', 'flag', 'ring', 'tape', 'pins', 'crate') written into out, or null.
  * Returns { active, hall(), lab(), kit(), won(), wonToday(), measuring(), explain() } (see each).
- * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
+ * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any, pointAtSocket(n: number, socket: string): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
  *   cover: (name: string, fn: () => void) => Promise<void>, hallSpot: (name: string, out: { x: number, y: number }) => ({ x: number, y: number } | null) }} options
  */
@@ -311,7 +311,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
 
   /**
    * Where Hannes points for a step's `point` (src/learn/lessons/smidjan.js): a tile in the tray, a part on the robot, a
-   * port in Víra, a thing in the test hall ('hall:finish', 'hall:flag', 'hall:ring', 'hall:tape', 'hall:pins', 'hall:crate'), or a button (a CSS selector) – a callout
+   * free socket on it ('socket:<part n>:<socket>'), a port in Víra, a thing in the test hall ('hall:finish', 'hall:flag', 'hall:ring', 'hall:tape', 'hall:pins', 'hall:crate'), or a button (a CSS selector) – a callout
    * target, found again every frame (the screens make their elements anew), or null for nothing.
    * @param {string | null} point
    */
@@ -319,6 +319,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     if (!point) return null;
     const [kind, a, b] = point.split(':');
     if (kind === 'part') return build.pointAtPart(Number(a));
+    if (kind === 'socket') return build.pointAtSocket(Number(a), b);
     if (kind === 'hall') return out => hallSpot(a, out);
     const selector = kind === 'tile' ? `#build [data-part="${a}"]` : kind === 'port' ? `.w-port[data-n="${a}"][data-kind="${b}"]` : point;
     return out => { const el = document.querySelector(selector); return el ? pointAt(el)(out) : null; };

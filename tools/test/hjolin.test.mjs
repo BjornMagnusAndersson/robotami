@@ -13,6 +13,7 @@ import { LAYOUT } from '../../src/scenes/hall.js';
 import { createStopwatch, shownSeconds } from '../../src/sim/measure.js';
 import { rivalSpot } from '../../src/sim/rival.js';
 import { STEP } from '../../src/sim/world.js';
+import { allow } from '../../src/learn/allow.js';
 import { setUp, hallVisit, play } from './lessonrig.mjs';
 import { starterRig, apart } from './rig.mjs';
 
@@ -323,6 +324,45 @@ test("c8-hill: Hannes's big car (a car with two Stórhjól on its sides) pushes 
     const over = rig.toys.filter(t => t.body.translation().z < -8).length;
     assert.equal(over, want, name);
   }
+});
+
+/** The crates (of the Lokaverk's first `n`) Hannes's little car with four wheels pushes over the hill with a Lóð on socket `socket` (none: no Lóð). */
+async function crossedWith(socket, n) {
+  const data = EXAMPLES.littleCar();
+  data.parts.push({ n: 7, part: 'mover-wheel', on: [1, 'left-front'], turn: 0 }, { n: 8, part: 'mover-wheel', on: [1, 'right-front'], turn: 0 });
+  data.wires.push({ from: 6, to: 7 }, { from: 6, to: 8 });
+  if (socket) data.parts.push({ n: 9, part: 'ballast', on: [1, socket], turn: 0 });
+  const spots = [[[13, 8.6]], [[13, 8.6], [13, 6.2]], [[11.9, 8.6], [14.1, 8.6], [13, 6.2]]][n - 1];
+  const rig = await starterRig({ data, statics: LAYOUT.statics, pos: [LAYOUT.climb.start.pos[0], 0.05, LAYOUT.climb.start.pos[2]], yaw: Math.PI, toys: spots.map(pos => ({ kind: 'crate', pos: [pos[0], 1, pos[1]] })) });
+  for (let i = 0; i < 16 / STEP; i++) { rig.bot.drive(1, 0, false); rig.w.step(); rig.grab?.step(); }
+  const over = rig.toys.filter(t => t.body.translation().z < -8).length;
+  rig.w.dispose();
+  return over;
+}
+
+test('c8-hill: where the Lóð sits matters – over the front wheels it gets three crates over, behind the wheels none (not even one: it lifts the nose)', async () => {
+  for (const socket of ['top-front-left', 'top-front-right']) assert.equal(await crossedWith(socket, 3), 3, socket);
+  for (const socket of ['top-back-left', 'top-back-right', 'back']) assert.equal(await crossedWith(socket, 1), 0, `${socket}: one crate, still none`);
+  assert.equal(await crossedWith(null, 1), 1, 'four wheels and no Lóð carry one crate – a Lóð behind them is worse than none');
+});
+
+test('c8-hill: while he holds the Lóð the rings over the front wheels glow green (and no other part, no other ring does); a miss with the Lóð behind the wheels says "over the wheels" and points at a glowing ring', async () => {
+  const fix = L('c8-hill').steps[1];
+  allow.set(fix.allow);
+  assert.deepEqual(['top-front-left', 'top-front-right', 'top-left', 'top-back-left'].map(socket => allow.best('ballast', 1, socket)), [true, true, false, false]);
+  assert.ok(!allow.best('mover-wheel', 1, 'top-front-left'), 'only for the Lóð');
+  allow.set(null);
+  assert.ok(!allow.best('ballast', 1, 'top-front-left'), 'free play: nothing glows green');
+  // the little car, then four wheels and the Lóð at the back: it does not get over; the workshop says where it belongs
+  const s = setUp(L('c8-hill'));
+  await play(s, [['drive', 0, 0, 0.3], ['drive', 1, 0, 16], ['add', 'mover-wheel', 1, 'left-front'], ['add', 'mover-wheel', 1, 'right-front'], ['add', 'ballast', 1, 'top-back-left'], ['hall'], ['drive', 0, 0, 0.3], ['drive', 1, 0, 16]]);
+  assert.equal(s.lesson.step.say, 'fix');
+  assert.equal(lineOf(s.said.at(-1)), line('c8-hill', 'overWheels'));
+  assert.equal(s.pointed.at(-1), 'socket:1:top-front-left');
+  // with the Lóð over the wheels it does
+  await play(s, [['remove', 9], ['add', 'ballast', 1, 'top-front-right'], ['hall'], ['drive', 0, 0, 0.3], ['drive', 1, 0, 16]]);
+  assert.ok(s.done);
+  s.hall?.leave();
 });
 
 test('every lesson of the chapter has its why card (two lines), its word, and a drawing for every guess – the Lokaverk has no guess', () => {

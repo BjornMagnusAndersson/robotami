@@ -51,7 +51,11 @@
      60 Brekkan         (Lokaverk) crates over the ramp hill: Hannes's
                         little car (two wheels and a Kúluhjól) gets
                         nowhere, four wheels with a weight over the front
-                        wheels get 1, 2 or 3 crates over (band 1, 2, 3)
+                        wheels get 1, 2 or 3 crates over (band 1, 2, 3).
+                        Where the Lóð sits matters (behind the wheels it
+                        lifts the nose: 0 crates, even for one): the rings
+                        over the front wheels glow green while he holds it,
+                        and a miss with it elsewhere makes Hannes say so
    A try that misses says so and the step opens again (the Lokaverk
    gives a hint in two stages) – never a fail. Lesson ids are saved:
    never rename.
@@ -102,12 +106,15 @@ const slide = (say, x) => ({ say, place: 'hall', allow: DRIVE, point: '[data-hol
 /** The race's toys: the six crates of the hall (the tower by the course's left lane) and the beach ball (before the goal) stand out of the way in the back right corner. */
 const AWAY = [...[[19.5, -17], [22.5, -17], [19.5, -20], [22.5, -20], [19.5, -23], [22.5, -23]].map(at => ({ kind: 'crate', at })), { kind: 'ball', at: [21, -12] }];
 
+/** Where a Lóð does the car most good: over the front pair of wheels (the weight presses them down; behind them it lifts the nose – 0 crates over, tools/test/hjolin.test.mjs). */
+const BEST = ['1:top-front-left', '1:top-front-right'];
+
 /**
- * The hill's workshop: wheels and weights on any free socket, any part off, turned or mirrored, new wheels wired by
- * themselves – the weight view to look with, undo, and Prófa.
+ * The hill's workshop: wheels and weights on any free socket (the places over the front wheels glow green for the Lóð),
+ * any part off, turned or mirrored, new wheels wired by themselves – the weight view to look with, undo, and Prófa.
  * @type {LessonStep['allow']}
  */
-const FIX = { parts: ['mover-wheel', 'mover-wheel-big', 'ballast', 'mover-caster'], sockets: null, remove: null, turn: null, mirror: null, wires: null, buttons: ['test', 'undo', 'weight'] };
+const FIX = { glow: { ballast: BEST }, parts: ['mover-wheel', 'mover-wheel-big', 'ballast', 'mover-caster'], sockets: null, remove: null, turn: null, mirror: null, wires: null, buttons: ['test', 'undo', 'weight'] };
 /** The snail's workshop: the swap of the wheels (a Hjól for a Stórhjól, both of its pair) and more battery boxes. */
 const SLOW = { parts: ['mover-wheel', 'power-aa'], swap: [2, 3, 4, 5], sockets: null, buttons: ['test', 'undo'] };
 
@@ -137,6 +144,8 @@ function hill(n) {
       {
         say: 'fix', place: 'build', allow: FIX, point: 'tile:mover-wheel', icon: 'build', done: { check: 'visited' },
         hint: [{ say: 'wheels', point: 'tile:mover-wheel', icon: 'wheel' }, { say: 'weight', point: 'tile:ballast', icon: 'weight' }],
+        // after a miss with the Lóð somewhere else: over the wheels, where the ring glows
+        poor: { part: 'ballast', best: BEST, line: { say: 'overWheels', point: `socket:${BEST[0]}`, icon: 'weight' } },
       },
       climb('again', { back: 'fix', missed: 'stuck2' }),
     ],

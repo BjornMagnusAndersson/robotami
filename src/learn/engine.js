@@ -52,7 +52,8 @@
    its `loopless` line ("Flott! Nú með Aftur!") – and
    that step opens again (fix it, try again – as often as it takes). After HINT_AFTER such misses a
    step with a `hint` says it instead of its own line; a step with two hints says the first after one
-   miss less (a nudge first, then the plain way). A
+   miss less (a nudge first, then the plain way). A step with a `poor` place ({ part, best, line }) says its
+   line first after any miss while that part sits anywhere but its best sockets (the workbench's last robot). A
    step marked `sweep` also has the toys put back as the new try opens
    (the balls go home: `toys` then hands the hall a fresh list, which
    sets them all out again – the robot stays where it stands).
@@ -87,6 +88,14 @@ const NO_TOYS = [];                      // a lesson that sets out no toys (alwa
 export const FLAG = /^f\d{1,2}$/;        // a flag's guess: 'f' and the squares from the robot's front to the flag
 const HINT_AFTER = 2;                    // misses (tries short of a step's pass) before a step gives its (last) hint
 const NEAR = 1;                          // a flag this many squares from where the robot stopped (or nearer) was a good guess
+
+/**
+ * True when robot `robot` carries a `poor.part` on a socket that is not one of `poor.best` ('n:socket'): the weight he
+ * put on the hill's car sits in a poor place (a step's `poor`).
+ * @param {LessonStep['poor']} poor
+ * @param {SavedRobot | null} robot
+ */
+const placedPoorly = (poor, robot) => !!poor && !!robot && robot.parts.some(p => p?.part === poor.part && Array.isArray(p.on) && !poor.best.includes(`${p.on[0]}:${p.on[1]}`));
 
 /**
  * True when `guess` is one he can make in a lesson's guess (`predict` of its record): one of its choices – for a flag's
@@ -133,7 +142,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   /** @type {string | number} */
   let result = '';                                       // what happened, once done (RESULTS)
   // what the notebook's result is made from (RESULTS): the facts, what the guess's step measured (its first try) and every try
-  const seen = { facts: null, measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]) };
+  const seen = { facts: null, robot: /** @type {SavedRobot | null} */ (null), measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]) };
 
   /**
    * The text key of one of this lesson's lines: the band's own words when the record has some (`words`, e.g. 'b2':
@@ -163,11 +172,13 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   /**
    * The open step's line as said now: its own – or, once he has missed HINT_AFTER times, its hint when it has one (with
    * two hints, the first a miss sooner); on a visit whose paced finish line is driven on the snail (src/sim/measure.js
-   * paceLine), its snail line when it has one.
+   * paceLine), its snail line when it has one. After a miss, a step with a `poor` place says its line first while the
+   * part it names sits somewhere else than its best places ("weight over the wheels", pointing at a glowing socket).
    * @returns {{ say: string, point?: string, icon?: string }}
    */
   function lineNow() {
     const step = steps[index], hints = step.hint ? [step.hint].flat() : [];
+    if (misses && placedPoorly(step.poor, seen.robot)) return step.poor.line;
     const hint = hints[Math.min(misses - HINT_AFTER - 1 + hints.length, hints.length - 1)];   // (a negative place: none yet)
     return hint ?? (here.finish?.slow && step.slow ? step.slow : step);
   }
@@ -268,6 +279,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
      */
     edit(e) {
       seen.facts = e.facts;
+      seen.robot = e.after;
       if (phase !== 'step') return;
       check.edit(e);
       after();

@@ -1792,6 +1792,7 @@ export const T = {
         fix: 'Breyttu bílnum – svo Prófa!',           // CHECK  "change the car – then Prófa!"
         wheels: 'Fleiri hjól sem keyra!',            // CHECK  the first hint: "more wheels that drive!"
         weight: 'Þyngd yfir hjólunum!',              // CHECK  the second hint: "weight over the wheels!"
+        overWheels: 'Settu lóðið yfir hjólin!',      // CHECK  "put the weight over the wheels!" (after a miss with the Lóð somewhere else: Hannes points at the glowing ring)
         again: 'Aftur upp brekkuna!',                  // CHECK  "up the hill again!"
         stuck2: 'Enn ekki! Bættu hann meira.',       // CHECK  "still not! improve it more."
       },
