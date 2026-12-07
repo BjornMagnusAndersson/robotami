@@ -206,7 +206,7 @@ export const MOVES = {
     /** Back to drink, swallowing; upright, a burp with a toss of the head, a small hop. */
     pose(t, o) {
       const back = smooth(span(t, 0, 0.3)) * (1 - smooth(span(t, 1.2, 1.45)));
-      o.pitch = -0.38 * back - 0.12 * bump(t, 1.55, 1.85);
+      o.pitch = -0.28 * back - 0.1 * bump(t, 1.55, 1.85);
       o.squash = 1 + 0.04 * gulps(t, GLUGS.gulp) - 0.1 * bump(t, 1.5, 1.62) + 0.1 * bump(t, 1.58, 1.9);
       o.lift = 0.22 * bump(t, 1.58, 1.95) + 0.12 * bump(t, 1.95, 2.2);
       o.lid = 1 - 0.55 * back;
@@ -222,7 +222,7 @@ export const MOVES = {
       const back = smooth(span(t, 0.35, 0.6)) * (1 - smooth(span(t, 1.45, 1.65)));
       const peek = bump(t, 1.65, 2.05);
       o.yaw = away * (1.1 * turned - 0.5 * peek * turned);
-      o.pitch = -0.3 * back;
+      o.pitch = -0.22 * back;
       o.squash = 1 - 0.06 * turned + 0.03 * gulps(t, GLUGS.sneak);
       o.lid = 1 - 0.5 * back;
       o.smile = 0.7 * peek;
@@ -236,7 +236,7 @@ export const MOVES = {
     pose(t, o) {
       const back = smooth(span(t, 0, 0.2)) * (1 - smooth(span(t, 0.95, 1.15)));
       const proud = smooth(span(t, 1.1, 1.4)) * (1 - smooth(span(t, 2, 2.3)));
-      o.pitch = -0.48 * back - 0.14 * proud;
+      o.pitch = -0.36 * back - 0.14 * proud;
       o.squash = 1 + 0.03 * gulps(t, GLUGS.chug) + 0.08 * proud;
       o.yaw = 0.3 * Math.sin(Math.PI * 2 * span(t, 1.3, 2)) * proud;
       o.wink = span(t, 1.75, 1.8) * (1 - span(t, 2.05, 2.1));
@@ -251,7 +251,7 @@ export const MOVES = {
     pose(t, o) {
       const back = smooth(span(t, 0, 0.6)) * (1 - smooth(span(t, 1.45, 1.9)));
       const nod = smooth(span(t, 1.5, 1.95)) * (1 - easeOut(span(t, 1.95, 2.05)));
-      o.pitch = -0.3 * back + 0.22 * nod - 0.12 * bump(t, 1.95, 2.25);
+      o.pitch = -0.22 * back + 0.22 * nod - 0.12 * bump(t, 1.95, 2.25);
       o.lid = 1 - 0.85 * smooth(span(t, 0.4, 1.6)) * (1 - span(t, 1.95, 2)) + 0.5 * bump(t, 1.95, 2.3);
       o.lift = 0.25 * bump(t, 1.95, 2.2);
       o.squash = 1 + 0.025 * gulps(t, GLUGS.sip) + 0.07 * bump(t, 1.95, 2.2);

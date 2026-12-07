@@ -80,10 +80,10 @@ test('every personality drinks its own way in at most three seconds: the can com
     assert.ok(move.glugs.length >= 2 && move.glugs.every(g => g >= move.pour[0] && g <= move.pour[1]), `${key}: every glug while it pours`);
     const d = dresser(buildRobot(robotByName('starter').data, () => {}), key);
     const { tipped, bright, after } = playSwig(d);
-    assert.equal(d.ring.seen.drips, move.glugs.length, `${key}: a stream of drops at each glug`);
+    assert.ok(d.ring.seen.drips >= (move.pour[1] - move.pour[0]) / SWIG.drops - 1, `${key}: a stream of gold drops while it pours (${d.ring.seen.drips})`);
     assert.equal(d.ring.seen.steam, key === 'cheerful' ? 1 : 0, `${key}: only Kátur burps steam`);
     assert.ok(d.ring.seen.pour > 0.99 && d.ring.seen.gone === 1, `${key}: the can tips all the way to pour, then goes (${d.ring.seen.pour})`);
-    assert.ok(tipped > 0.25, `${key}: it tips its head back (${tipped.toFixed(2)} rad)`);
+    assert.ok(tipped > 0.2, `${key}: it tips its head back (${tipped.toFixed(2)} rad)`);
     assert.ok(bright > 1.8, `${key}: its lights glow gold and bright (${bright.toFixed(2)} × their own)`);
     assert.ok(Math.abs(d.robot.built.group.quaternion.w) > 0.9999 && Math.abs(after - 1) < 1e-6, `${key}: afterwards it stands as it was, its lights its own`);
   }
@@ -121,7 +121,7 @@ test('the same fight with and without the swig: the same result, the same rounds
 });
 
 test('the can pours onto the head – onto a wheel on the head – and weird robots all get their swig', () => {
-  const eyes = new Vector3(), up = new Vector3(0, 0.75, 0);
+  const eyes = new Vector3(), up = new Vector3(0, 1.5, 0);
   /** Where the can's spout is first asked to be for built robot `b`. */
   const spoutOf = b => {
     const d = dresser(b, 'cheerful');
@@ -132,12 +132,13 @@ test('the can pours onto the head – onto a wheel on the head – and weird rob
   const starter = buildRobot(robotByName('starter').data, () => {});
   const at = spoutOf(starter);
   starter.group.getObjectByName('eyes').getWorldPosition(eyes);
-  assert.ok(at.distanceTo(eyes.add(up)) < 1e-6, 'the starter robot: just over its eyes (its arm is beside its head, not over it)');
+  assert.ok(Math.abs(at.x - eyes.x) < 1e-6 && Math.abs(at.z - eyes.z) < 1e-6 && at.y > eyes.y + up.y + 0.3,
+    `the starter robot: on the top of its head over its eyes (${(at.y - eyes.y).toFixed(2)} over them; its arm is beside its head)`);
   const wheely = buildRobot(BUILDS.wheelHead(), () => {});
   const onWheel = spoutOf(wheely);
   let wheel = null;
   wheely.group.traverse(o => { if (o.userData.n === 7) wheel = new Box3().setFromObject(o); });
-  assert.ok(wheel.containsPoint(onWheel.clone().setY(wheel.max.y)) && Math.abs(onWheel.y - (wheel.max.y + 0.75)) < 0.02,
+  assert.ok(wheel.containsPoint(onWheel.clone().setY(wheel.max.y)) && Math.abs(onWheel.y - (wheel.max.y + up.y)) < 0.02,
     `a wheel on its head: poured onto the wheel (${onWheel.y.toFixed(2)}, the wheel's top ${wheel.max.y.toFixed(2)})`);
   for (let i = 0; i < 16; i++) {
     const b = buildRobot(randomRobot(`swig:${i}`).data, () => {});

@@ -44,7 +44,9 @@
    --mood=showoff gives the robot on the pad (the starter robot, or --robot's) that personality (cheerful, shy, showoff,
   sleepy: D-149) – its face, and its idle move about 4 s after the last touch (Syfjaður dozes off after 6 s); --move=ms
   waits (after --wait) for a robot to begin a move by itself (an idle move, an answer, a bow) and takes the picture that
-  many ms into it (--mood=showoff --start --wait=0 --move=600: mid-swagger);
+  many ms into it (--mood=showoff --start --wait=0 --move=600: mid-swagger); --swig=ms (with --ring) waits for his robot's
+  swig of oil (at the end of the entrance) and takes the picture that many ms into it (--ring --wait=0 --swig=1400);
+  --swig=ms:n the n-th swig (2: in the first corner break);
   --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
@@ -189,6 +191,12 @@ try {
     if (flag('drop')) await page.mouse.up();
   }
   await page.waitForTimeout(Number(arg('wait', 4000)));
+  if (arg('swig')) {                                     // the ring: that many ms into his robot's n-th swig of oil
+    const [ms, n = '1'] = arg('swig').split(':'), swigging = on => page.waitForFunction(v => (document.getElementById('fight')?.dataset.swig ?? '') === v, on ? '1' : '', { timeout: 120000, polling: 16 });
+    for (let i = 1; i < Number(n); i++) await swigging(true).then(() => swigging(false));
+    await swigging(true).catch(() => console.log('no swig began'));
+    await page.waitForTimeout(Number(ms));
+  }
   if (arg('move')) {                                     // a robot moving by itself (its character): that many ms into the move
     await page.waitForFunction(() => document.body.dataset.move, null, { timeout: 30000, polling: 16 }).catch(() => console.log('no move began'));
     await page.waitForTimeout(Number(arg('move')));

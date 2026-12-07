@@ -15,8 +15,10 @@ import { lathe, cylinder, rod, ball, ring, merged, at } from '../gfx/shapes.js';
 import { gem, metal, glow } from '../gfx/paint.js';
 
 const GOLD = 0xffc247;
+const SIZE = 2.2;                                    // drawn at one unit across, then made this big (a toy can a robot's head can drink from)
+const TIP = [0.97, -0.19, 0];                        // the spout's tip, at one unit
 // where the spout's tip is, from the top of the handle (the can hangs from there)
-export const SPOUT = /** @type {[number, number, number]} */ ([0.97, -0.19, 0]);
+export const SPOUT = /** @type {[number, number, number]} */ (TIP.map(v => v * SIZE));
 
 /** Build the oil can (see the top of this file). Returns its group, hanging from (0, 0, 0). */
 export function oilCan() {
@@ -27,9 +29,11 @@ export function oilCan() {
   g.add(at(cylinder(0.447, 0.1, glow(GOLD, 2.5), 32), 0, -0.81, 0));
   g.add(at(cylinder(0.14, 0.08, gold, 20), 0, -0.3, 0));
   // the spout: thick at the body, a long thin pipe up and out, a little ball at its tip
-  g.add(rod([0.22, -0.66, 0], [0.48, -0.5, 0], 0.08, gold, 12), rod([0.4, -0.55, 0], SPOUT, 0.04, gold, 10), at(ball(0.055, gold, 12), ...SPOUT));
+  g.add(rod([0.22, -0.66, 0], [0.48, -0.5, 0], 0.08, gold, 12), rod([0.4, -0.55, 0], TIP, 0.04, gold, 10), at(ball(0.055, gold, 12), TIP[0], TIP[1], TIP[2]));
   // the handle: an arch over the top that hangs on the hook, with its two legs down to the shoulder
   g.add(at(ring(0.26, 0.04, chrome, 24, Math.PI), 0, -0.26, 0, -Math.PI / 2, 0, 0));
   g.add(rod([-0.26, -0.26, 0], [-0.26, -0.47, 0], 0.04, chrome, 8), rod([0.26, -0.26, 0], [0.26, -0.47, 0], 0.04, chrome, 8));
-  return merged(g);
+  const can = merged(g);
+  can.scale.setScalar(SIZE);
+  return can;
 }

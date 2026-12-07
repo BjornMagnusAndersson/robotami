@@ -168,7 +168,11 @@ const SLOW = { speed: 0.3, time: 1.2 };             // a robot going over: the b
 // the icon of each of Hannes the announcer's calls (src/arena/show.js)
 const CALLS = { fightHello: 'ring', annHello: 'ring', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'ring', annClinch: 'wheel', annPart: 'ring' };
 const UP = new Vector3(0, 1, 0);
-const DOWN = 0.3;                                   // a robot this little upright is down (the referee counts it: src/arena/bout.js)
+const DOWN = 0.3;
+// his robot's swig of oil: the camera cuts to a close look at its face and the can – from `far` units in front of it,
+// turned `turn` radians aside, `high` units over the point it looks at, `over` units over where the can pours – and
+// back after it
+const SWIG_CAM = { far: 10, turn: 0.55, high: 1.2, over: 0.6 };                                   // a robot this little upright is down (the referee counts it: src/arena/bout.js)
 
 /**
  * Start a fight in a built ring. physics = the physics module (src/sim/world.js), robotData = his robot (saved data),
@@ -236,7 +240,9 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   };
   // the entrance: seconds into it (−1: none now) and what of it has happened; the slow motion: real seconds left; the
   // moment playing now while the bout waits (null none: see moment()), and where the camera was before it
-  const show = { t: -1, done: new Set(), slow: 0, moment: null, eye: null };
+  // where the camera was and looked before his robot's swig (back null: no swig on now), and where it looks from and at
+  // during it (and his robot's front)
+  const show = { t: -1, done: new Set(), slow: 0, moment: null, eye: null, back: null, backAt: new Vector3(), from: new Vector3(), at: new Vector3(), front: new Vector3() };
   const loop = createLoop({ step, hz: 60 });
 
   /** Show only the opponent in the ring now. */
@@ -439,7 +445,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       }
     }
     if (once('back', E.back)) { ring.stage.spot(0); ui.title(-1); }   // (back to his corner for his swig of oil)
-    if (once('swig', E.swig)) swig.start(camera.position);
+    if (once('swig', E.swig)) drink();
     if (show.t >= E.end) {
       show.t = -1;
       ring.stage.dim(false);
@@ -840,7 +846,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     }
     if (!r.swig && r.t >= REST.swig) {
       r.swig = true;
-      swig.start(camera.position);
+      drink();
     }
     if (!r.call && r.t >= REST.end - REST.call) {
       r.call = true;
@@ -852,6 +858,24 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       ui.phase('count');
       loop.reset();
     }
+  }
+
+  /**
+   * His robot's swig of oil starts, and the camera cuts to its face: in front of it and a little aside, inside the ropes
+   * (frame() holds it there and cuts back after).
+   */
+  function drink() {
+    if (!show.back) {
+      show.back = camera.position.clone();
+      show.backAt.copy(orbit.controls.target);
+    }
+    const node = mine.built.bodies[0].node;
+    swig.where(show.at).y += SWIG_CAM.over;
+    show.front.set(0, 0, 1).applyQuaternion(node.quaternion).setY(0).normalize().applyAxisAngle(UP, SWIG_CAM.turn);
+    inside(show.from.copy(show.at).addScaledVector(show.front, SWIG_CAM.far).setY(show.at.y + SWIG_CAM.high), AGAIN.wall);
+    orbit.controls.target.copy(show.at);
+    swig.start(show.from);
+    ui.swig(true);
   }
 
   /** Draw both robots between the last two steps (alpha 0–1). */
@@ -944,6 +968,16 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       if (edgeOf(mid.x, mid.z) > -4) look.set(mid.x * FOLLOW, TOP + 1.5, mid.z * FOLLOW);
     }
     swig.update(dt);
+    if (swig.playing) {
+      orbit.place(show.from);
+      look.copy(show.at);
+    } else if (show.back) {                            // (the swig is over: the camera goes back)
+      orbit.place(show.back);
+      orbit.controls.target.copy(show.backAt);
+      look.copy(show.backAt);
+      show.back = null;
+      ui.swig(false);
+    }
     for (const f of [a, b]) f.gadgets.update(dt, null);
     if (show.moment?.kind === 'replay') return;       // (the replay draws the robots as they were: no faces, stars or bubbles now)
     for (const f of [a, b]) f.character.update(dt, false, calm(), camera.position);
