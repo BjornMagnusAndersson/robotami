@@ -86,6 +86,7 @@ import { createLimbs } from '../sim/limbs.js';
 import { createGrab } from '../sim/grab.js';
 import { createPens } from '../sim/pen.js';
 import { inkOf } from '../gfx/paint.js';
+import { screenPoint } from '../gfx/screen.js';
 import { createPower } from '../sim/power.js';
 import { addToys } from '../sim/toys.js';
 import { labCrates, MOST_CRATES } from '../learn/stage.js';
@@ -165,16 +166,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   /** @type {boolean[]} */
   let delivered = [];                // a courier lesson's spots that have their parcel
   const placer = new Object3D();     // (a crate's pose, for its picture)
-  const at = { x: 0, z: 0 }, head = new Vector3(), screen = new Vector3(), spot = { x: 0, y: 0 };
-
-  /** The screen point of world point p (written into out), or null when it is behind the camera. */
-  function toScreen(p, out) {
-    screen.copy(p).project(camera);
-    if (screen.z > 1) return null;
-    out.x = (screen.x + 1) / 2 * innerWidth;
-    out.y = (1 - screen.y) / 2 * innerHeight;
-    return out;
-  }
+  const at = { x: 0, z: 0 }, head = new Vector3(), spot = { x: 0, y: 0 };
 
   /** Which way the robot faces on the floor (radians, as the runner counts: 0 = +Z, growing to the left). */
   function heading() {
@@ -391,7 +383,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     if (lesson) { tried(real); return; }
     const how = verdict(real, plan(state.ran, state.from), guessed, onGrid);
     /** Hannes's callout to the robot where it stopped. */
-    const robot = out => toScreen(head.set(at.x, 1, at.z), out);
+    const robot = out => screenPoint(camera, head.set(at.x, 1, at.z), out);
     if (guessed) {
       state.flag = 'told';
       if (how !== 'right') {                     // a dashed line from his flag to where it stopped
@@ -578,7 +570,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     if (crates) drawCrates();
     ui.running(state.signal ? 'run' : !runner.running ? 'idle' : !runner.paced ? 'run' : runner.waiting ? 'wait' : 'step');
     ui.block(runner.at, runner.waiting ? runner.coming : -1, runner.round);
-    ui.placeBubble(toScreen(head.copy(bot.main.translation()).setY(HEAD), spot));
+    ui.placeBubble(screenPoint(camera, head.copy(bot.main.translation()).setY(HEAD), spot));
     hum.set(bot.wheelSpeed());
   }
   frame(0);
