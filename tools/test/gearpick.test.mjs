@@ -199,6 +199,23 @@ test('c8-gears, band 1: only Sterkt clears the five crates – the solve script 
   s.hall.leave();
 });
 
+test('a child who looks at the hall for a while before he holds the arrow is not told "too heavy": time spent not driving never counts as a stuck try (c8-gears and c8-hill share the check)', async () => {
+  for (const wait of [0, 4, 9]) {
+    const s = setUp(L('c8-gears'), { band: 1 });
+    await play(s, [['gear', 2], ['gear', 2], ['hall']]);
+    s.hall.run(wait);
+    s.hall.run(16, { up: 1 });
+    assert.ok(s.done, `Sterkt after ${wait} s of looking`);
+    s.hall.leave();
+  }
+  const slow = setUp(L('c8-hill'), { band: 1 });
+  await play(slow, [['drive', 0, 0, 0.3], ['drive', 1, 0, 16], ...atBand(L('c8-hill'), 1).solve.slice(1, 4), ['hall']]);
+  slow.hall.run(8);
+  slow.hall.run(16, { up: 1 });
+  assert.ok(slow.done, 'the Lokaverk too: wheels and a weight, then a long look, then the climb');
+  slow.hall.leave();
+});
+
 test("c8-gears, band 2: Hratt wins the race against Hannes's plain car, with Hannes saying so – then the hill (the guess is asked there) and only Sterkt does it", async () => {
   const record = atBand(L('c8-gears'), 2), s = setUp(L('c8-gears'), { band: 2, guess: 'gNone' });
   assert.equal(s.lesson.step.say, 'pickRace');

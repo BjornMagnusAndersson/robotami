@@ -1326,7 +1326,7 @@ Object.assign(CHECKS, {
         if (done) return;
         const crates = look.toys.filter(t => t.kind === 'crate' && t.x >= min[0] - OVER.x && t.x <= max[0] + OVER.x && t.z < min[1] - OVER.z).length;
         over = crates >= n ? over + 1 : 0;
-        if (!mark || Math.hypot(look.fx - mark.x, look.fz - mark.z) > HOLD_UP.moved) { mark = { x: look.fx, z: look.fz }; lying = 0; } else lying++;
+        if (!look.going || !mark || Math.hypot(look.fx - mark.x, look.fz - mark.z) > HOLD_UP.moved) { mark = { x: look.fx, z: look.fz }; lying = 0; } else lying++;   // (only a robot that is being driven can lie still: time spent looking at the hall is no try)
         tipped = look.up < TIPPED.up ? tipped + 1 : 0;
         driving += look.going ? 1 : 0;
         if (over >= HOLD_UP.settle) done = true;

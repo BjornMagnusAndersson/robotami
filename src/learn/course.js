@@ -132,13 +132,14 @@ function stepProblems(step, line, steps) {
  * What is wrong with a stage (a lesson's, or the one a step brings: the record's stage with the step's laid over it): its
  * start in the hall, a paced line, a line some squares ahead and the rival car that races it.
  * @param {LessonRecord['stage']} stage
+ * @param {number} band  the band it is checked at (named in the problems, but the start's)
  */
-function stageProblems(stage) {
+function stageProblems(stage, band) {
   const out = [];
   if (stage.start && !LAYOUT[stage.start]?.start) out.push(`no start in the hall called ${stage.start}`);
-  if (stage.finish && (!stage.tools?.clock || !stage.finish.every(n => n > 0))) out.push('a paced line needs the stopwatch and seconds');
-  if (stage.line && (!stage.tools?.clock || !(stage.line > 0 && stage.line <= MOST_LINE))) out.push(`a line some squares ahead needs the stopwatch and at most ${MOST_LINE} squares`);
-  if (stage.rival && !(stage.rival.startsWith('example:') && EXAMPLES[stage.rival.slice(8)] && stage.tools?.clock)) out.push("a rival is one of Hannes's cars and needs the stopwatch's line");
+  if (stage.finish && (!stage.tools?.clock || !stage.finish.every(n => n > 0))) out.push(`band ${band}: a paced line needs the stopwatch and seconds`);
+  if (stage.line && (!stage.tools?.clock || !(stage.line > 0 && stage.line <= MOST_LINE))) out.push(`band ${band}: a line some squares ahead needs the stopwatch and at most ${MOST_LINE} squares`);
+  if (stage.rival && !(stage.rival.startsWith('example:') && EXAMPLES[stage.rival.slice(8)] && stage.tools?.clock)) out.push(`band ${band}: a rival is one of Hannes's cars and needs the stopwatch's line`);
   return out;
 }
 
@@ -159,7 +160,7 @@ export function lessonProblems(l, text) {
     const line = path => [own, text[l.id], text].map(at => path.split('.').reduce((v, k) => v?.[k], at)).find(v => v !== undefined);
     if (r.words && !text[l.id]?.[r.words]) out.push(`band ${band}: no words ${r.words}`);
     if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
-    for (const stage of [r.stage, ...(r.steps ?? []).filter(s => s.stage).map(s => ({ ...r.stage, ...s.stage }))]) out.push(...stageProblems(stage).map(p => `band ${band}: ${p}`));
+    for (const stage of [r.stage, ...(r.steps ?? []).filter(s => s.stage).map(s => ({ ...r.stage, ...s.stage }))]) out.push(...stageProblems(stage, band));
     const { goal, crates = [], spots = [] } = r.stage.lab ?? {};
     if ([goal, ...crates, ...spots].some(sq => sq && !onGrid({ c: sq[0], r: sq[1] }))) out.push(`band ${band}: the lab's star, crates and coloured squares are on the grid`);
     const beam = r.stage.seesaw;
