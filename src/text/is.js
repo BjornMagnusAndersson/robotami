@@ -21,6 +21,7 @@ export const T = {
     pressTest: 'Ýttu á Prófa til að keyra!',        // CHECK  "press Test to run" (the first tip)
     driveTip: 'Haltu inni örvunum til að keyra!',   // CHECK  first time in the test hall
     arrangeHello: 'Dragðu hlutina þangað sem þú vilt!', // CHECK  "drag the things where you want!" (Brautasmiðja opens)
+    hallFull: 'Salurinn er fullur!',                // CHECK  "the hall is full!" (Brautasmiðja: no room for one more – taking one away makes room)
     servoTip: 'Pikkaðu á tölu til að velja servó!', // CHECK  "tap a number to choose a servo" (a robot with 2+ servos, after he first moves the arm)
     noPowerWheels: 'Hjólin fá ekki rafmagn!',      // CHECK  he drives with the wheels' wire unplugged
     noPowerArm: 'Servóið fær ekki rafmagn!',       // CHECK  he moves the arm with the servo's wire unplugged
@@ -270,6 +271,10 @@ export const T = {
     home: 'Raða aftur',                             // CHECK  "arrange again": the hall back the way it was built
     turn: 'Snúa',                                   // CHECK  "turn": a quarter turn for the thing he picked (screen readers)
     bin: 'Taka burt',                               // CHECK  "take away": the bin – the thing he picked or drags leaves the hall (screen readers)
+    // the tray of things he can add (screen readers): a crate, a pin, a ball, a cone, a ramp, a low wall
+    add: { crate: 'Kassi', pin: 'Keila', ball: 'Bolti', cone: 'Umferðarkeila', ramp: 'Skábraut', wall: 'Veggur' }, // CHECK
+    // his three courses (screen readers)
+    courses: ['Braut 1', 'Braut 2', 'Braut 3'],     // CHECK  "course 1, 2, 3"
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {

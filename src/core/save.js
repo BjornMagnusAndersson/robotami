@@ -21,7 +21,7 @@ import { freshLearning, cleanLearning } from '../learn/progress.js';
 import { freshWishes, cleanWishes } from '../rewards/wishes.js';
 import { freshLab, cleanLab } from '../logic/program.js';
 import { freshEgg, cleanEgg } from '../rewards/egg.js';
-import { cleanProps } from '../sim/arrange.js';
+import { cleanProps, cleanCourses } from '../sim/arrange.js';
 
 export const KEY = 'robotami.v1';             // the live game's save (the preview's is 'robotami-preview.v1')
 export const SAVE_VERSION = 1;
@@ -44,7 +44,7 @@ export function freshState() {
     lab: freshLab(),           // the lab: the row he builds for each robot (by its id), his shelf of programs and its bin (src/logic/program.js)
     egg: freshEgg(),           // the letter hunt: the letters he has found, sessions since the last find or hint, the last hint (src/rewards/egg.js)
     reportHome: { on: false, sent: '', at: '' },   // the daily report to the owner: the grown-up's switch (off), the day and time it last went (src/core/report-home.js)
-    hall: { props: null },     // his own test hall (Brautasmiðja, src/sim/arrange.js): the props as he placed them, null = the hall as built
+    hall: { props: null, course: 0, courses: [null, null, null] },   // his own test hall (Brautasmiðja, src/sim/arrange.js): the props as he placed them, null = the hall as built; he keeps three courses (the one he is on, 0–2, is `props` too and saves itself)
   };
 }
 
@@ -93,6 +93,9 @@ export function upgrade(d) {
   if (typeof d.reportHome?.sent === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.reportHome.sent)) s.reportHome.sent = d.reportHome.sent;
   if (typeof d.reportHome?.at === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(d.reportHome.at)) s.reportHome.at = d.reportHome.at;
   s.hall.props = cleanProps(d.hall?.props);   // a save from before Brautasmiðja has none: the hall as built
+  s.hall.course = [0, 1, 2].includes(d.hall?.course) ? d.hall.course : 0;
+  s.hall.courses = cleanCourses(d.hall?.courses);   // (a save from before the courses has none: three halls as built)
+  s.hall.courses[s.hall.course] = s.hall.props;     // the one he is on is his hall now
   return s;
 }
 

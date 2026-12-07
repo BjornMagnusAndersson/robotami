@@ -69,7 +69,7 @@ test('the hall as built is unchanged: the same numbers, and his home list gives 
 });
 
 test('the props he may move: the crate tower, two crates, the pins, the dominoes, the ball and the jump ramp', () => {
-  assert.deepEqual(TABLE.map(e => e.id), ['tower', 'crate-corner', 'crate-back', 'pins', 'dominoes', 'ball', 'jump']);
+  assert.deepEqual(TABLE.filter(e => !e.spare).map(e => e.id), ['tower', 'crate-corner', 'crate-back', 'pins', 'dominoes', 'ball', 'jump']);
   const pins = TABLE.find(e => e.id === 'pins'), jump = TABLE.find(e => e.id === 'jump');
   assert.equal(pins.toys.length, 10);
   assert.ok(pins.toys.every(i => LAYOUT.toys[i].kind === 'pin'));

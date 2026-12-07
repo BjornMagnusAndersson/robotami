@@ -765,6 +765,91 @@ try {
   await page.click('#back');
   await settled(page, 'shop');
 
+  // 5c. Brautasmiðja part 2 (D-155): the tray of things he can add, the hall's room, his three courses. On the floor tier
+  //     (?tier=floor: the least room, 12 more things) he drags a cone from the tray onto a square, taps the crate tile and
+  //     then squares (tap-tap), until the tray dims and Hannes says "Salurinn er fullur!" once (a tap on a dim tile only
+  //     shakes it); a thing dragged to the bin makes room for one more. Courses: a tap on the second picture starts a hall
+  //     as built, what he adds there saves itself, and the first picture has his first hall again.
+  await page.goto(url + '?tier=floor');
+  await waitReady(page);
+  await start(page);
+  await page.click('#test');
+  await settled(page, 'hall');
+  await page.click('#arrangeOpen');
+  await page.waitForTimeout(800);
+  await page.evaluate(() => {
+    window.said = [];
+    new MutationObserver(() => { if (document.getElementById('hannesText').textContent.includes('fullur')) said.push(Date.now()); })
+      .observe(document.getElementById('hannesText'), { childList: true, characterData: true, subtree: true });
+  });
+  const trayTiles = await page.locator('.ar-tile').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { kind: el.dataset.kind, w: r.width, h: r.height }; }));
+  ok(trayTiles.map(t => t.kind).join() === 'crate,pin,ball,cone,ramp,wall' && trayTiles.every(t => t.w >= 72 && t.h >= 72) && await page.locator('#arTray.full').count() === 0,
+    `the tray has a picture of a crate, a pin, a ball, a cone, a ramp and a low wall, each big enough for a finger, and it is not dim (${trayTiles.map(t => t.kind)})`);
+  /** The saved hall's added things (ids that start with new-). */
+  const added = async () => ((await hallSaved()) ?? []).filter(p => p.id.startsWith('new-'));
+  /** The centre of tray tile `kind` on the screen. */
+  const tileAt = async kind => { const b = await page.locator(`.ar-tile[data-kind=${kind}]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  // drag a cone from the tray: it floats above the finger, lands where the finger says
+  await dragProp(await tileAt('cone'), [330, 380]);
+  const cones = await fromSave(page, added, v => v.length === 1);
+  ok(cones.length === 1 && cones[0].id === 'new-cone-1', `a cone dragged from the tray onto the floor is in his hall, saved (${JSON.stringify(cones)})`);
+  // tap-tap: the crate tile glows, each floor tap puts a crate there, until the hall is full
+  await page.mouse.click(...await tileAt('crate'));
+  ok(await page.locator('.ar-tile[data-kind=crate][aria-pressed=true]').count() === 1, 'a tap on the crate tile arms it (it glows)');
+  const grid = [];
+  for (let y = 200; y <= 600; y += 47) for (let x = 100; x <= 900; x += 53) grid.push([x, y]);
+  for (const [x, y] of grid) {
+    if (await page.locator('#arTray.full').count()) break;
+    if (await page.locator('.ar-tile[data-kind=crate][aria-pressed=true]').count() === 0) await page.mouse.click(...await tileAt('crate'));   // (a tap that lands on a thing picks it and lets the tile go: tap the tile again)
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(120);
+  }
+  const filled = await fromSave(page, added, v => v.length >= 12);   // (the save follows a moment after the last tap)
+  ok(await page.locator('#arTray.full').count() === 1 && filled.length === 12 && (await page.locator('#hannesText').textContent()) === T.hannesSays.hallFull,
+    `the floor tier has room for 12 more things: the tray dims and Hannes says "${T.hannesSays.hallFull}" (${filled.length} added)`);
+  await page.mouse.click(...await tileAt('crate'));          // (a dim tile: it shakes and nothing is added)
+  await page.mouse.click(...await tileAt('cone'));
+  await page.mouse.click(300, 300);
+  await page.waitForTimeout(500);
+  ok((await added()).length === 12 && (await page.evaluate(() => said.length)) === 1, `past the room nothing is added, and he is told once (told ${await page.evaluate(() => said.length)}×)`);
+  // take one away on the bin: the tray wakes, one more fits
+  const lastAt = await spotOf(filled.at(-1).id);
+  await page.mouse.move(...lastAt);
+  await page.mouse.down();
+  await page.mouse.move(lastAt[0] + 20, lastAt[1] + 20, { steps: 4 });
+  const bin = await page.locator('#arBin').boundingBox();
+  await page.mouse.move(bin.x + bin.width / 2, bin.y + bin.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  ok((await added()).length === 11 && await page.locator('#arTray.full').count() === 0, 'a thing dragged onto the bin leaves the hall and the tray wakes: there is room for one more');
+  await page.mouse.click(...await tileAt('cone'));
+  await page.mouse.click(grid[0][0] + 35, grid[0][1] + 27);
+  await page.waitForTimeout(400);
+  const nowAdded = (await added()).length;
+  ok(nowAdded >= 11, `…and he can add again (${nowAdded} added)`);
+  // courses: the second one is a hall as built; the first keeps his things
+  const hallOne = JSON.stringify(await hallSaved());
+  await page.locator('.ar-course[data-course="1"]').click();
+  await page.waitForTimeout(500);
+  ok(await hallSaved() === null && await page.locator('.ar-course[data-course="1"][aria-pressed=true]').count() === 1 && await page.locator('#arTray.full').count() === 0,
+    'a tap on the second course: a hall as built, that course is the one he is on');
+  await page.mouse.click(...await tileAt('crate'));
+  await page.mouse.click(300, 400);
+  await page.waitForTimeout(400);
+  const hallTwo = await hallSaved();
+  ok(hallTwo?.some(p => p.id === 'new-crate-1'), 'what he adds there is saved on that course');
+  await page.locator('.ar-course[data-course="0"]').click();
+  await page.waitForTimeout(500);
+  ok(JSON.stringify(await hallSaved()) === hallOne, 'the first course has his first hall again');
+  const courses = await page.evaluate(k => JSON.parse(localStorage.getItem(k)).hall, KEY);
+  ok(courses.course === 0 && courses.courses.length === 3 && JSON.stringify(courses.courses[0]) === hallOne && courses.courses[1]?.some(p => p.id === 'new-crate-1'), 'the save keeps the three courses');
+  await page.click('#arDone');
+  await page.waitForTimeout(800);
+  ok(await page.locator('#drive [data-hold=up]').isVisible() && (await codes(page)).length === 0 && consoleErrors(page).length === 0,
+    `and he drives in it: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.click('#back');
+  await settled(page, 'shop');
+
   // 6. the gear: a short tap only shows "Haltu inni"; a hold opens the grown-up gate (a sum on a number pad, D-057):
   //    Loka goes back, a wrong answer shakes and keeps the menu shut, the right one opens the menu
   await page.locator('#gear').click();
