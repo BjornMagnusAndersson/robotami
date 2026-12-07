@@ -1,0 +1,146 @@
+/* The test hall's buttons on an iPad (and any screen bigger than a phone) – so he sees his robot first, not a control
+   panel (the phone has its own: phone.css). Everything sits in rows and columns along the edges, on one grid: 8 px
+   between buttons, 68 px for a button he taps now and then, 84 px for the arm and claw and what the parts add, 96 px
+   for the arrows (his main control). The middle of the screen has no button in it.
+     top left     Hannes and the power meters
+     top right    Ósk, the magnifier and the gear in a row; under them "Verkstæði" and "start again"; under those the
+                  toolbox – the buttons he needs now and then (Brautasmiðja, the garden, tidy, dance, his programs and
+                  the measuring tools) are folded into it: a tap opens them along the edge, picking one or a tap
+                  elsewhere folds them (src/ui/drive.js). While the robot dances, the dance button – now "stop" – stands in
+                  the toolbox's place.
+     bottom left  the speed switch over the arrow cross
+     bottom right the arm and claw; a row over them for what the robot's parts add (throw, tilt, drop, let go, pen,
+                  boost, horn: src/ui/drive.js gives each of those that is out a --slot and --xrow)
+     bottom mid   the planets (folded to the chosen one; a tap unfolds the others upwards) and the squares meter, either
+                  side of the middle line
+   What these rules replace (the rules in drive.css, which a phone still uses) is set again here, so this file loads
+   after drive.css and its neighbours and before phone.css. */
+@media (min-width: 601px) and (min-height: 501px) {
+  :root {
+    --hall-room: .16;                                        /* the buttons at the bottom cover little: the robot sits lower */
+    --btn: 68px; --step: 76px;                               /* the other buttons; a button and the gap after it */
+  }
+  #drive {
+    --key: 96px; --arm: 84px;                                /* the arrows; arm and claw (and what the parts add) */
+    --armh: 210px;                                           /* the arm block's height: its words, then two rows */
+    --sy: calc(max(24px, env(safe-area-inset-top)) + 2 * var(--step));   /* the toolbox's top: under the two rows at the top */
+  }
+
+  /* the top right: Ósk and the magnifier shrink to the gear's size and sit beside it in a row (the workshop keeps its own) */
+  body[data-place=hall] { --zoom: 68px; --wish: 68px; }
+  body[data-place=hall] #gear { width: 68px; height: 68px; }
+  body[data-place=hall] :is(#zoom, #wish) { top: max(24px, env(safe-area-inset-top)); }
+  body[data-place=hall] #zoom { right: calc(var(--edge) + var(--step)); }
+  body[data-place=hall] #zoom .icon { width: 44px; height: 44px; }
+  body[data-place=hall] #wish { right: calc(var(--edge) + 2 * var(--step)); }
+  body[data-place=hall] #wish .icon { width: 40px; height: 40px; margin-top: -2px; }
+  body[data-place=hall] #wish span { font-size: 16px; }
+
+  /* Hannes: a smaller orb and plate, his message close to it; the power meters in two columns under him */
+  body[data-place=hall] #hannes .h-who { grid-template-columns: 128px; width: 128px; }
+  body[data-place=hall] #hannes :is(.h-ball-button, .h-orb) { width: 96px; height: 96px; }
+  body[data-place=hall] #hannes .h-who > .h-tag { padding-top: 36px; margin-top: -36px; }
+  body[data-place=hall] #hannes .h-name { padding: 2px 9px 3px; font-size: 17px; }
+  body[data-place=hall] #hannes.open .h-name { padding: 6px 12px 8px; font-size: 20px; }
+  body[data-place=hall] #hannes .h-chip {
+    left: 134px; top: 12px; min-height: 64px; font-size: 24px;
+    max-width: min(560px, calc(100vw - 2 * var(--edge) - 134px - 88px - var(--zoom-room) - var(--wish-room)));
+  }
+  #cells { top: calc(max(20px, env(safe-area-inset-top)) + 140px); grid-template-columns: repeat(2, auto); }
+
+  /* the arrow cross, bottom left, with the speed switch (the snail and the hare) in a row over it */
+  #drive .pad { grid-template: auto repeat(3, var(--key)) / repeat(3, var(--key)); }
+  #drive .paces { grid-area: 1 / 1 / 2 / -1; display: flex; justify-content: center; gap: 8px; }
+  #drive .pace { width: 64px; height: 64px; }
+  #drive .pace .icon { width: 42px; height: 42px; }
+  #drive [data-hold=up] { grid-area: 2 / 2; }
+  #drive [data-hold=left] { grid-area: 3 / 1; }
+  #drive .hub { grid-area: 3 / 2; }
+  #drive [data-hold=right] { grid-area: 3 / 3; }
+  #drive [data-hold=down] { grid-area: 4 / 2; }
+  #drive .hold .icon { width: 56px; height: 56px; }
+  #drive .hub .icon { width: 60px; height: 60px; }
+
+  /* the arm and claw, bottom right */
+  #drive .acts { grid-template: 26px var(--arm) var(--arm) / repeat(2, var(--arm)); gap: 8px 14px; }
+  #drive :is([data-hold=armUp], [data-hold=armDown], [data-hold=open], [data-hold=close]) { width: var(--arm); height: var(--arm); }
+  #drive .cap { font-size: 20px; }
+  #drive .servo { width: 72px; }
+
+  /* what the robot's parts add: a round button each in a row over the arm block (three to a row, a fourth starts the next) */
+  #drive :is([data-hold=throw], [data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=boost], [data-hold=horn]),
+  #drive #pen {
+    position: fixed; top: auto; left: auto; width: var(--arm); height: var(--arm); min-width: 0; padding: 0; border-radius: 50%;
+    right: calc(var(--edge) + var(--slot, 0) * (var(--arm) + 8px));
+    bottom: calc(var(--low) + var(--armh) + 8px + var(--xrow, 0) * (var(--arm) + 8px));
+  }
+  #drive :is([data-hold=throw], [data-hold=tilt], [data-hold=drop], [data-hold=letgo]) .icon { width: 56px; height: 56px; }
+  #drive #pen .icon { width: 52px; height: 52px; }
+  /* a second row of them (four or more) would lie under the open toolbox's measuring tools: it waits while the toolbox is open */
+  #drive.tools :is([data-hold], #pen):not([data-row="0"])[data-row] { visibility: hidden; }
+  #drive #nowBlock { position: fixed; top: var(--sy); right: calc(var(--edge) + var(--step)); width: var(--btn); height: var(--btn); padding: 14px; }
+
+  /* the top right, second row: "Verkstæði" and "start again" (the buttons of the toolbox are taken out of this row) */
+  #drive .corner { position: fixed; top: calc(max(24px, env(safe-area-inset-top)) + var(--step)); display: flex; align-items: center; gap: 8px; }
+  #drive .pair { display: contents; }
+  #back { min-height: var(--btn); gap: 8px; padding: 0 18px 0 12px; font-size: 22px; }
+  #back .icon { width: 44px; height: 44px; }
+  #reset { width: var(--btn); height: var(--btn); }
+  #reset .icon { width: 44px; height: 44px; }
+
+  /* the toolbox, under them, and what is folded into it: a grid of 72 px buttons growing left and down from its corner
+     (right edge, --step apart); the measuring tools below, up to four across */
+  #toolbox {
+    display: grid; place-items: center; position: fixed; right: var(--edge); top: var(--sy); width: var(--btn); height: var(--btn);
+    min-width: 0; min-height: 0; padding: 0; border-radius: 18px; color: var(--cyan-hi); background: var(--panel);
+    border: 2px solid rgba(63, 216, 255, .6); box-shadow: 0 0 16px rgba(63, 216, 255, .22);
+  }
+  #toolbox .icon { width: 46px; height: 46px; }
+  #toolbox[aria-expanded=true], #drive:has(#measure [data-tool][aria-pressed=true], #programPanel:not([hidden])) #toolbox, body:has(#gardenCard:not([hidden])) #toolbox {
+    color: var(--gold); border-color: var(--gold); background-color: rgba(60, 44, 8, .85);
+    box-shadow: 0 0 22px rgba(255, 194, 71, .5), inset 0 0 16px rgba(255, 194, 71, .22);
+  }
+  #drive.dancing #toolbox { display: none; }
+  #drive :is(#arrangeOpen, #garden, #tidy, #dance, #programs) {
+    position: fixed; display: none; width: var(--btn); height: var(--btn); min-width: 0; min-height: 0; padding: 0; border-radius: 18px;
+    right: calc(var(--edge) + var(--c, 0) * var(--step)); top: calc(var(--sy) + var(--r, 0) * var(--step));
+  }
+  #drive.tools :is(#arrangeOpen, #garden, #tidy, #dance, #programs):not([hidden]), #drive.dancing #dance { display: grid; place-items: center; animation: tool-in .22s cubic-bezier(.3, 1.4, .5, 1) both; }
+  @keyframes tool-in { from { opacity: 0; scale: .6; } }
+  #arrangeOpen { --c: 1; --r: 0; }
+  #garden { --c: 2; --r: 0; }
+  #tidy { --c: 0; --r: 1; }
+  #dance { --c: 1; --r: 1; }
+  #programs { --c: 2; --r: 1; }
+  #drive.dancing #dance { --c: 0; --r: 0; }
+  #drive :is(#dance, #programs) { gap: 0; font: 700 16px/1.1 var(--title); letter-spacing: 0; }
+  #drive :is(#dance, #programs) .icon { width: 38px; height: 38px; }
+  #drive :is(#dance, #programs) span { margin-top: -2px; }
+  #drive :is(#arrangeOpen, #tidy) .icon { width: 46px; height: 46px; }
+  #garden .icon:not(.gd-round .icon) { width: 40px; height: 40px; margin-top: -10px; }
+  #garden .gd-round { bottom: 5px; }
+  #garden .gd-round .icon { width: 18px; height: 18px; }
+  #measure .m-kit { position: fixed; display: none; left: auto; bottom: auto; right: var(--edge); top: calc(var(--sy) + 2 * var(--step)); grid-template-columns: repeat(4, var(--btn)); gap: 8px; direction: rtl; }
+  #drive.tools #measure .m-kit { display: grid; }
+  #measure .m-kit button { width: var(--btn); height: var(--btn); }
+  #measure .m-kit button .icon { width: 44px; height: 44px; }
+
+  /* the planets, bottom middle, left of the middle line: folded to the chosen one (drive.css), a tap unfolds the others
+     above it; the squares meter right of the line, smaller */
+  #gravity { left: auto; right: calc(50% + 6px); bottom: var(--low); transform: none; gap: 4px; padding: 6px; border-radius: 18px; }
+  #drive .planet { width: var(--btn); height: var(--btn); font-size: 16px; border-radius: 14px; }
+  #drive .planet .icon { width: 38px; height: 38px; }
+  :is(#odometer, #measureReads) { left: calc(50% + 6px); bottom: calc(var(--low) + 8px); transform: none; }
+  #odometer { gap: 8px; padding: 6px 16px 6px 10px; }
+  #odometer .icon { width: 32px; height: 32px; }
+  #odometer b { font-size: 34px; }
+  #odometer span { font-size: 22px; }
+
+  /* an upright iPad: the middle is narrow, so the squares meter stands over the planets, both just right of the arrows;
+     the measuring tools three across (four would reach into the middle) */
+  @media (max-aspect-ratio: 1/1) {
+    #gravity { left: calc(var(--edge) + 3 * var(--key) + 28px); right: auto; }
+    :is(#odometer, #measureReads) { left: calc(var(--edge) + 3 * var(--key) + 28px); bottom: calc(var(--low) + var(--btn) + 18px); }
+    #measure .m-kit { grid-template-columns: repeat(3, var(--btn)); }
+  }
+}
