@@ -11,9 +11,10 @@
                the robots (a clunk as each lamp comes on)
      playing   both robots play their programs (src/logic/show.js
                castOf: his rows, or Hannes's duet – the first show he
-               ever sees; its high five clinks with a burst of stars);
-               the spots follow them, lagging a little like a real
-               spot operator
+               ever sees; its high five clinks with a burst of stars,
+               and the camera leans in towards the middle for it and
+               back out for the party); the spots follow them, lagging
+               a little like a real spot operator
      bowing    each robot tips its nose in a bow, the audience claps,
                a fanfare
      closing   the curtains slide shut, the spots go out
@@ -49,6 +50,7 @@ const CLAPS = [0.8, 1, 0.6];             // the applause as the robots bow: one 
 const SAYS = { corner: 'theatreCorner', wall: 'theatreWall', off: 'theatreOff', tipped: 'theatreTipped', stuck: 'theatreStuck' };   // what Hannes says when the guard brings a robot back, by reason
 const HEAD = 3.4;                       // a speech bubble's spot over a robot's middle (units over the stage's floor)
 const HALF = 10.5;                      // the camera shows at least this far either side of the stage's middle (both robots, some stage)
+const CLOSE = { half: 6.5, up: 4, rate: 1.1 };   // the lean-in for the high five: the camera shows this far either side of the hands (units), looks at them this high over the stage, and gets there in 1 / rate seconds
 
 /**
  * Start a visit to the built theatre with this cast (castOf, src/logic/show.js). physics = the physics module
@@ -108,6 +110,8 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
   const aims = theatre.marks.map(m => new Vector3(m.pos[0], 0, m.pos[2]));
   const at = { x: 0, z: 0 }, head = new Vector3(), spot = { x: 0, y: 0 }, eye = new Vector3(), seat = new Vector3(), target = new Vector3();
   let glide = 1;                                     // how far the camera has glided from the wide look to the stage (1 = done, or he took over)
+  let lean = 0;                                      // how far the camera has leaned in towards the robots' hands for the high five (0 = the stage's look, 1 = close)
+  let mine = false;                                  // he touched the screen: the camera is his, the show no longer moves it
 
   /** One physics step: what a part of the show starting now sounds like (and the applause through the bow), then the show's step. */
   function step() {
@@ -153,8 +157,32 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
   /** The camera starts far back (the whole frame in view) and glides in as the curtains open – with calm motion it is just there. */
   function startGlide() {
     glide = calm() ? 1 : 0;
+    lean = 0;
+    mine = false;
     orbit.place(calm() ? stageEye(eye) : theatre.wide.eye);
     orbit.follow(calm() ? theatre.view.target : theatre.wide.target);
+  }
+
+  /**
+   * The camera leans in towards the middle between the two robots while they give each other their high five (the duet's
+   * second act) and back out for the party: a smooth push of about a second. Still with calm motion, or once the camera is his.
+   */
+  function leanIn(dt) {
+    const want = stage.clock.part === 'playing' && stage.act === 1 && !calm() ? 1 : 0;
+    const before = lean;
+    lean = Math.min(1, Math.max(0, lean + Math.sign(want - lean) * dt * CLOSE.rate));
+    if (mine || glide < 1 || lean === before) return;
+    head.set(0, theatre.stage.h + CLOSE.up, 0);                        // the middle between the robots, at hand height
+    for (const p of stage.players) {
+      p.bot.standing(at);
+      head.x += at.x / 2;
+      head.z += at.z / 2;
+    }
+    const k = smooth(lean), across = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+    stageEye(seat);
+    const close = eye.subVectors(seat, theatre.view.target).setLength(Math.max(orbit.controls.minDistance, CLOSE.half / across)).add(head);
+    orbit.place(seat.lerp(close, k));
+    orbit.follow(target.lerpVectors(theatre.view.target, head, k));
   }
 
   /** The curtains, the spots, the house lights and the camera, as the show's part and its progress say. */
@@ -187,7 +215,7 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
   }
 
   /** He touched the screen: the camera is his from now on (the glide stops where it is). */
-  const takeOver = () => { glide = 1; };
+  const takeOver = () => { glide = 1; mine = true; };
 
   /** Every drawn frame: the physics steps that are due, the robots drawn between them, the show's lights and curtains. */
   function frame(dt) {
@@ -196,6 +224,7 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
     spray.update(dt);
     flash.update(dt);
     show(dt);
+    leanIn(dt);
     stage.players.forEach((p, i) => {                 // a speech bubble stays while its say block runs, over its robot
       const bubble = ui.bubbles[i];
       if (bubble.speaking && p.runner.block?.b !== 'say') bubble.hide();
