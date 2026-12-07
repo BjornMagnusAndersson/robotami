@@ -12,9 +12,12 @@
      node tools/fight.mjs --table=16 [--a=starter,starter+lod] [--b=kubbur,flippi]   wins and how long a bout lasts, each of
                                           the first robots against each of the others (TABLE_BUILDS, TABLE_FOES by default)
      node tools/fight.mjs --tourney=4     everyone in TOURNEY against everyone: each one's win rate, how long bouts last
+     node tools/fight.mjs --fights=16 [--a=starter,…] [--b=kubbur,…]  FIGHTS (best of three rounds, src/arena/fight-rounds.js): wins, and how the
+                                          rounds end (out / ko / points) and how long a round lasts, for each robot against each opponent
      node tools/fight.mjs --adapt=16 [--a=starter,…]  his builds (ADAPT_BUILDS) against each opponent plain and as it comes after
                                           he beat it with each trick (src/arena/answers.js): what each trick is worth, and the
                                           build that does best against each answering opponent
+   --rounds makes --table, --tourney and --adapt count whole fights (best of three rounds) instead of single bouts.
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
    the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
    (src/arena/brain.js STYLES; the first robot is 'his' unless told). 'name~part' is that robot without that part
@@ -31,6 +34,7 @@ import { starterRobot } from '../src/parts/starter.js';
 import { ROSTER } from '../src/arena/roster.js';
 import { withAdds, answerFor, trickOf, freshAdapt } from '../src/arena/answers.js';
 import { createBout, BOUT } from '../src/arena/bout.js';
+import { createFight } from '../src/arena/fight-rounds.js';
 import { BUILDS } from './builds.mjs';
 import { T } from '../src/text/is.js';
 import { tipFor, boutFacts } from '../src/arena/tips.js';
@@ -89,6 +93,25 @@ export async function runBout(builts, styles, seed, report = () => {}) {
     if (bout.tick % 60 === 0) for (const bot of bout.bots) { const p = bot.main.translation(); poses += `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)};`; }
   }
   return { result: bout.result, steps: bout.tick, hits, poses, tactics, bout };
+}
+
+/**
+ * Run one whole fight (best of three rounds, src/arena/fight-rounds.js) between builts [a, b] with styles, from seed.
+ * Returns { result (the fight's: winner, how, wins, rounds), rounds: [{ winner, how, seconds, log }], seconds (all the
+ * rounds' fighting time together) }.
+ */
+export async function runFight(builts, styles, seed, report = () => {}) {
+  const fight = await createFight({ physics, builts, styles, seed, report });
+  const rounds = [];
+  while (!fight.over) {
+    while (!fight.bout.result) fight.step();
+    const { winner, how, tick } = fight.bout.result;
+    rounds.push({ winner, how, seconds: (tick - BOUT.count) / 60, log: fight.bout.log });
+    if (!fight.over) await fight.next();
+  }
+  const result = fight.result;
+  fight.dispose();
+  return { result, rounds, seconds: rounds.reduce((sum, r) => sum + r.seconds, 0) };
 }
 
 const TELLS = { open: 'opens its claw wide', plate: 'lowers its flipper plate', rev: 'backs up, revving', steam: 'starts to steam' };
@@ -317,11 +340,17 @@ function fighter(name) {
 
 /**
  * One bout between robots `a` and `b` (names), from `seed`: `a` stands in the first corner for an even seed, the second for
- * an odd one. Returns { won (`a` won), seconds (the fight's length), how ('out', 'ko', 'points') }.
+ * an odd one. Returns { won (`a` won), seconds (the fight's length), how ('out', 'ko', 'points') }. With `rounds` it is a
+ * whole fight (best of three) and also returns the rounds: [{ won (`a` won the round), how, seconds }], seconds = all of them.
  */
-export async function meet(a, b, seed) {
+export async function meet(a, b, seed, rounds = false) {
   const A = fighter(a), B = fighter(b), swap = seed % 2;
-  const { result, bout } = await runBout(swap ? [B.built, A.built] : [A.built, B.built], swap ? [B.style, A.style] : [A.style, B.style], seed);
+  const builts = swap ? [B.built, A.built] : [A.built, B.built], styles = swap ? [B.style, A.style] : [A.style, B.style];
+  if (rounds) {
+    const f = await runFight(builts, styles, seed);
+    return { won: f.result.winner === swap, seconds: f.seconds, how: f.result.how, rounds: f.rounds.map(r => ({ won: r.winner === swap, how: r.how, seconds: r.seconds })) };
+  }
+  const { result, bout } = await runBout(builts, styles, seed);
   bout.dispose();
   return { won: result.winner === swap, seconds: (result.tick - BOUT.count) / 60, how: result.how };
 }
@@ -331,18 +360,20 @@ export const median = list => [...list].sort((x, y) => x - y)[Math.floor(list.le
 
 /**
  * Wins and the length of bouts: each robot of `names` against each of `foes`, seeds 0 … n − 1. Returns rows
- * { name, cells: [{ foe, wins, seconds: [the bouts' lengths] }] }.
+ * { name, cells: [{ foe, wins, seconds: [the bouts' lengths], rounds: [every round played: { won, how, seconds }] }] }
+ * (with `rounds`: whole fights, best of three, seconds = a fight's fighting time; else rounds is empty).
  */
-export async function table(names, foes, n) {
+export async function table(names, foes, n, rounds = false) {
   const rows = [];
   for (const name of names) {
     const cells = [];
     for (const foe of foes) {
-      const cell = { foe, wins: 0, seconds: [] };
+      const cell = { foe, wins: 0, seconds: [], rounds: [] };
       for (let seed = 0; seed < n; seed++) {
-        const r = await meet(name, foe, seed);
+        const r = await meet(name, foe, seed, rounds);
         if (r.won) cell.wins++;
         cell.seconds.push(r.seconds);
+        cell.rounds.push(...(r.rounds ?? []));
       }
       cells.push(cell);
     }
@@ -353,14 +384,14 @@ export async function table(names, foes, n) {
 
 /**
  * Everyone of `names` against everyone else, seeds 0 … n − 1 (FIGHTS.md §6: no build may win more than 60 %). Returns
- * { rows: [{ name, wins, bouts, seconds: [its bouts' lengths] }], seconds: [every bout's length] }.
+ * { rows: [{ name, wins, bouts, seconds: [its bouts' lengths] }], seconds: [every bout's length] } (`rounds`: whole fights).
  */
-export async function tourney(names, n) {
+export async function tourney(names, n, rounds = false) {
   const rows = names.map(name => ({ name, wins: 0, bouts: 0, seconds: [] })), seconds = [];
   for (let i = 0; i < names.length; i++) {
     for (let j = i + 1; j < names.length; j++) {
       for (let seed = 0; seed < n; seed++) {
-        const r = await meet(names[i], names[j], seed);
+        const r = await meet(names[i], names[j], seed, rounds);
         rows[r.won ? i : j].wins++;
         for (const row of [rows[i], rows[j]]) { row.bouts++; row.seconds.push(r.seconds); }
         seconds.push(r.seconds);
@@ -385,12 +416,13 @@ export function answeredName(foe, trick) {
  * What his builds are worth against opponents that answer (D-170): each of `builds` against every opponent of the roster plain
  * and as it comes after it saw him win with each trick that has an answer, seeds 0 … n − 1. Returns { foes (the opponents'
  * names, plain first), rows: [{ name, trick, plain (wins against each plain opponent), own (wins against each opponent as it
- * answers this build's own trick – the build that keeps being used), wins (wins against every one of `foes`) }] }.
+ * answers this build's own trick – the build that keeps being used), wins (wins against every one of `foes`) }] }
+ * (`rounds`: whole fights, best of three).
  */
-export async function adaptTable(builds, n) {
+export async function adaptTable(builds, n, rounds = false) {
   const plain = Object.keys(ROSTER), tricks = builds.map(name => trickOf(robotByName(name).data));
   const foes = [...new Set([...plain, ...plain.flatMap(foe => tricks.map(t => answeredName(foe, t)))])];
-  const rows = (await table(builds, foes, n)).map((row, i) => {
+  const rows = (await table(builds, foes, n, rounds)).map((row, i) => {
     const wins = row.cells.map(c => c.wins), at = name => wins[foes.indexOf(name)];
     return { name: row.name, trick: tricks[i], plain: plain.map(at), own: plain.map(foe => at(answeredName(foe, tricks[i]))), wins };
   });
@@ -469,9 +501,20 @@ async function main() {
     }
     return;
   }
+  const rounds = 'rounds' in arg;
+  if (arg.fights) {
+    const foes = (arg.b ?? 'kubbur,krabbi,flippi').split(','), n = Number(arg.fights);
+    console.log(`${'robot'.padEnd(18)} ${foes.map(f => f.padEnd(10)).join(' ')}| the rounds: out / ko / points, a round lasts (mean), rounds per fight`);
+    for (const r of await table((arg.a ?? 'starter,starter+brynja,starter+lod,starter+wheels').split(','), foes, n, true)) {
+      const played = r.cells.flatMap(c => c.rounds), pct = how => (played.filter(x => x.how === how).length / played.length * 100).toFixed(0).padStart(2);
+      const mean = played.reduce((sum, x) => sum + x.seconds, 0) / played.length;
+      console.log(`${r.name.padEnd(18)} ${r.cells.map(c => `${c.wins}-${n - c.wins}`.padEnd(10)).join(' ')}| ${pct('out')} / ${pct('ko')} / ${pct('points')} %, ${mean.toFixed(1)} s, ${(played.length / (n * foes.length)).toFixed(2)}`);
+    }
+    return;
+  }
   if (arg.table) {
     const foes = (arg.b ?? TABLE_FOES.join(',')).split(','), n = Number(arg.table), all = [];
-    for (const r of await table((arg.a ?? TABLE_BUILDS.join(',')).split(','), foes, n)) {
+    for (const r of await table((arg.a ?? TABLE_BUILDS.join(',')).split(','), foes, n, rounds)) {
       all.push(...r.cells.flatMap(c => c.seconds));
       console.log(r.name.padEnd(18), r.cells.map(c => `${String(c.wins).padStart(2)}-${String(n - c.wins).padEnd(2)} ${median(c.seconds).toFixed(0).padStart(2)} s`).join(' | '));
     }
@@ -479,7 +522,7 @@ async function main() {
     return;
   }
   if (arg.adapt) {
-    const n = Number(arg.adapt), { foes, rows } = await adaptTable((arg.a ?? ADAPT_BUILDS.join(',')).split(','), n);
+    const n = Number(arg.adapt), { foes, rows } = await adaptTable((arg.a ?? ADAPT_BUILDS.join(',')).split(','), n, rounds);
     const names = Object.keys(ROSTER).join(' | ');
     console.log(`${'build'.padEnd(20)} trick    | each opponent plain: ${names} | each one answering this trick: ${names}`);
     for (const r of rows) console.log(`${r.name.padEnd(20)} ${r.trick.padEnd(8)} | ${r.plain.map(w => `${w}-${n - w}`.padEnd(5)).join(' | ')} | ${r.own.map(w => `${w}-${n - w}`.padEnd(5)).join(' | ')}`);
@@ -490,7 +533,7 @@ async function main() {
     return;
   }
   if (arg.tourney) {
-    const { rows, seconds } = await tourney(TOURNEY, Number(arg.tourney));
+    const { rows, seconds } = await tourney(TOURNEY, Number(arg.tourney), rounds);
     for (const r of rows.sort((x, y) => y.wins - x.wins)) console.log(`${r.name.padEnd(18)} wins ${String(r.wins).padStart(3)} of ${r.bouts} = ${(r.wins / r.bouts * 100).toFixed(0)} %, its bouts last ${median(r.seconds).toFixed(1)} s`);
     console.log(`a bout lasts ${median(seconds).toFixed(1)} s (middle one), ${(seconds.filter(x => x < 5).length / seconds.length * 100).toFixed(0)} % under 5 s, ${(seconds.filter(x => x >= 29.9).length / seconds.length * 100).toFixed(0)} % to the end of the time`);
     return;

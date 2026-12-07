@@ -55,6 +55,9 @@
    same order, every random number from the bout's seed, only step
    counts – so the same robots and seed give the same bout every time
    (a bout can be replayed), and another seed another bout.
+   A bout can be one round of a fight (src/arena/fight-rounds.js): then
+   `ends(winner)` says whether that winner's win ends the fight; when it
+   doesn't, the winner only cheers a little (no victory dance).
    A robot whose physics goes wild (NaN, flown off: RA-F02) is put
    back in its corner, whole.
    --------------------------------------------------------------- */
@@ -109,9 +112,11 @@ const UP = new Vector3(0, 1, 0), STILL = new Quaternion(), ZERO = { x: 0, y: 0, 
  * knock-out count (0, or 1 … 5) of the robot that is down now; bots = the two physics robots (src/sim/robot.js:
  * remember/sync for drawing); sheets = what each can fight with (src/arena/read.js); effects = what happens to them
  * (src/arena/effects.js: effects.state[i] is what has happened to robot i now).
- * @param {{ physics: any, builts: Built[], styles?: string[], seed: number | string, report?: LogProblem }} options
+ * ends(winner) = whether robot `winner` winning this bout ends the whole fight (a round of a fight, src/arena/fight-rounds.js:
+ * not always): only then does the winner dance its victory dance, otherwise it just cheers. A bout of its own always ends.
+ * @param {{ physics: any, builts: Built[], styles?: string[], seed: number | string, report?: LogProblem, ends?: (winner: number) => boolean }} options
  */
-export async function createBout({ physics, builts, styles = ['his', 'pushy'], seed, report = () => {} }) {
+export async function createBout({ physics, builts, styles = ['his', 'pushy'], seed, report = () => {}, ends = () => true }) {
   const w = await physics.createWorld(), { RAPIER, world } = w;
   w.addStatics(RING.statics);
   const rng = createRng(`bout:${seed}`);
@@ -260,7 +265,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     state.count = 0;
     note(winner, { kind: 'won', how });
     note(winner, { kind: 'show', what: 'cheer' });
-    dances[winner].start(characters[winner].victory, BOUT.dance.beat);
+    if (ends(winner)) dances[winner].start(characters[winner].victory, BOUT.dance.beat);
   }
 
   /** The referee after a fight step: a ring-out, the knock-out count, the bell at the end of the time. */
