@@ -35,7 +35,7 @@
 .rp-story p { font-size: 19.5px; line-height: 1.5; margin: 0 0 10px; }
 .rp-story p:last-child { margin-bottom: 0; }
 .rp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.rp-tag { font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #12324a; color: var(--cyan-hi); }
+.rp-tag { font-size: 16px; font-weight: 700; padding: 3px 12px; border-radius: 99px; background: #12324a; color: var(--cyan-hi); }
 .rp-tag.g { background: #3a2c08; color: var(--gold); }
 .rp-ask { font-size: 21px; font-weight: 700; color: var(--cyan-hi); }
 ol.rp-hard { margin: 0; padding-left: 24px; }
@@ -86,8 +86,8 @@ text.rp-soft { font-size: 13px; }
 .rp-bar { fill: var(--cyan-deep); }
 .rp-bar.now { fill: var(--cyan); }
 .rp-dot { fill: var(--gold); stroke: var(--card); stroke-width: 2; }
-.rp-daytable { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 14px; color: var(--soft); margin-top: 2px; }
-.rp-daytable b { display: block; color: var(--text); font-size: 15px; }
+.rp-daytable { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 16px; color: var(--soft); margin-top: 2px; }
+.rp-daytable b { display: block; color: var(--text); font-size: 16px; }
 .rp-daytable .now b { color: var(--cyan-hi); }
 .rp-three dt { font: 700 18px var(--title); color: var(--gold); margin-top: 10px; }
 .rp-three dt:first-child { margin-top: 0; }
@@ -100,7 +100,7 @@ text.rp-soft { font-size: 13px; }
 .rp-moved { list-style: none; margin: 0; padding: 0; }
 .rp-moved li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .rp-moved li:last-child { border-bottom: 0; }
-.rp-moved small { color: var(--soft); font-size: 15px; }
+.rp-moved small { color: var(--soft); font-size: 16px; }
 
 /* stages: met · solved · known (gold when he uses it himself) */
 .rp-pips { display: inline-flex; gap: 4px; vertical-align: middle; margin-right: 8px; }
@@ -113,19 +113,19 @@ text.rp-soft { font-size: 13px; }
 .rp-col { fill: var(--cyan-deep); }
 .rp-col.now { fill: var(--cyan); }
 .rp-num { fill: var(--text); font-size: 18px; font-weight: 700; }
-.rp-wklab { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; text-align: center; font-size: 14px; color: var(--soft); margin-top: 4px; }
+.rp-wklab { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; text-align: center; font-size: 16px; color: var(--soft); margin-top: 4px; }
 .rp-area .rp-cols { width: 68px; height: 38px; flex: none; }
 .rp-area .rp-col { fill: var(--cyan); }
 .rp-area { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .rp-area-top { display: flex; align-items: flex-end; gap: 12px; }
 .rp-area-top .name { flex: 1; font-weight: 800; font-size: 18px; }
-.rp-area-top small { display: block; font-weight: 400; color: var(--soft); font-size: 14.5px; }
+.rp-area-top small { display: block; font-weight: 400; color: var(--soft); font-size: 16px; }
 .rp-area p { font-size: 16.5px; margin: 6px 0 0; }
-.rp-later { color: #6f8ca0; font-size: 15.5px; }
+.rp-later { color: #6f8ca0; font-size: 16px; }
 .rp-ideas { width: 100%; border-collapse: collapse; font-size: 17px; }
 .rp-ideas td { padding: 9px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .rp-ideas td:first-child { width: 72px; }
 .rp-ideas tr:last-child td { border-bottom: 0; }
-.rp-ideas small { display: block; color: var(--soft); font-size: 15px; }
+.rp-ideas small { display: block; color: var(--soft); font-size: 16px; }
 .rp-ideas .wait td { color: #6f8ca0; }
 .rp-footer { text-align: center; color: #6f8ca0; font-size: 16px; margin-top: 22px; }
