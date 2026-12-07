@@ -97,17 +97,20 @@ function swapFindings(before, after, ns, id) {
   return out;
 }
 
-test('kinds: servos, wheels, batteries and brains swap among their own; the rest are one of a kind', () => {
+test('kinds: servos, wheels, batteries, brains and arms swap among their own; the rest are one of a kind', () => {
   const kinds = Object.groupBy(PARTS.all().filter(kindOf), kindOf);
   assert.deepEqual(kinds.servo.map(d => d.id), ['servo-disk', 'servo-strong']);
   assert.deepEqual(kinds.wheel.map(d => d.id).sort(), ['mover-wheel', 'mover-wheel-big', 'mover-wheel-free', 'mover-wheel-monster']);
   assert.ok(kinds.power.length === 5, 'every battery');
   assert.deepEqual(kinds.brain.map(d => d.id), ['brain', 'brain-super'], 'Heili and Ofurheili (no new code for brains)');
-  for (const id of ['chassis-car3', 'arm-short', 'claw', 'turntable', 'mover-caster', 'mover-feet', 'booster', 'light']) assert.equal(kindOf(PARTS.get(id)), null, id);
+  assert.deepEqual(kinds.arm.map(d => d.id), ['arm-short', 'arm-long', 'arm-tentacle'], 'the arms (not the turntable: it turns by itself)');
+  for (const id of ['chassis-car3', 'claw', 'turntable', 'mover-caster', 'mover-feet', 'booster', 'light']) assert.equal(kindOf(PARTS.get(id)), null, id);
   const robot = starterRobot();
   assert.ok(canSwap(robot, 4, 'servo-strong') && canSwap(robot, 3, 'power-pack'));
   assert.ok(!canSwap(robot, 4, 'servo-disk'), 'the same part: no swap');
-  assert.ok(!canSwap(robot, 4, 'mover-wheel') && !canSwap(robot, 5, 'arm-long') && !canSwap(robot, 99, 'servo-strong'), 'another kind, one of a kind, no such part');
+  assert.ok(!canSwap(robot, 4, 'mover-wheel') && !canSwap(robot, 6, 'arm-long') && !canSwap(robot, 99, 'servo-strong'), 'another kind, one of a kind, no such part');
+  const long = swapPart(robot, 5, 'arm-long').robot;
+  assert.ok(long.parts.find(p => p.n === 5).part === 'arm-long' && long.parts.find(p => p.n === 6).on[0] === 5, 'the long arm takes the short one\'s place, the claw still on its end');
 });
 
 test('14 Dec: "Prófa núna" swaps the starter\'s Servó for the Kraftservó where it sits and fits a Hleðslupakki wired to it', async () => {

@@ -36,12 +36,14 @@ export const MOST_CRATES = CRATE_PAINTS.length;
  * Hannes's tower car (chapter 3, Sterkur grunnur): a build plate on four Hjól – or, `wide`, each Hjól out on a short arm
  * – with Heili on the plate's front half, the battery box on its back half wired to the wheels, and two Lóð stacked on
  * Heili's head: heavy and up high. The narrow one tips on the tilt table at about 60°, the wide one hangs on to the
- * top (70°); with the Lóð moved low it hangs on too (tools/test/lessons.test.mjs).
+ * top (70°); with the Lóð moved low it hangs on too (tools/test/lessons.test.mjs). `tall`: a third Lóð on the stack, in
+ * another colour (a tower that is plainly another car: chapter 3's wide-or-narrow lesson).
  * @param {string} id
  * @param {boolean} wide
+ * @param {boolean} [tall]
  * @returns {SavedRobot}
  */
-function tower(id, wide) {
+function tower(id, wide, tall = false) {
   const sides = ['left', 'right', 'left-front', 'right-front'];
   /** A part numbered n of kind `part` on socket `socket` of part `on`. @returns {SavedPart} */
   const put = (n, part, on, socket) => ({ n, part, on: [on, socket], turn: 0 });
@@ -52,9 +54,10 @@ function tower(id, wide) {
   return {
     id: `lesson-${id}`, v: 1, name: '',
     parts: [
-      { n: 1, part: 'chassis-plate', paint: { main: 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
+      { n: 1, part: 'chassis-plate', paint: { main: tall ? 'ruby' : 'topaz', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
       ...feet,
       put(6, 'brain', 1, 'top-front'), put(7, 'power-aa', 1, 'top-back'), put(8, 'ballast', 6, 'top'), put(9, 'ballast', 8, 'top'),
+      ...(tall ? [put(14, 'ballast', 9, 'top')] : []),
     ],
     wires: wheels.map(to => ({ from: 7, to })),
   };
@@ -85,6 +88,31 @@ function fromStarter(id, fn) {
   data.id = `lesson-${id}`;
   fn(data);
   return data;
+}
+
+/**
+ * Hannes's wheel cars (chapter 8, Hjól og gírar): a build plate with its brain on the front, a battery box on the back
+ * wired to every wheel and – `caster` – two wheels and a Kúluhjól under its nose, else four wheels. `left` and `right`
+ * are the wheel parts of each side (a lopsided car has two different ones).
+ * @param {string} id
+ * @param {string} left
+ * @param {string} right
+ * @param {boolean} [caster]
+ * @returns {SavedRobot}
+ */
+function wheelCar(id, left, right, caster = false) {
+  /** A part numbered n of kind `part` on socket `socket` of the plate. @returns {SavedPart} */
+  const put = (n, part, socket) => ({ n, part, on: [1, socket], turn: 0 });
+  const feet = [put(2, left, 'left'), put(3, right, 'right'), ...(caster ? [put(4, 'mover-caster', 'bottom-front')] : [put(4, left, 'left-front'), put(5, right, 'right-front')])];
+  const wheels = feet.filter(p => p.part.startsWith('mover-wheel')).map(p => p.n), next = 2 + feet.length;
+  return {
+    id: `lesson-${id}`, v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-plate', paint: { main: 'peridot', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'onyx' } } },
+      ...feet, put(next, 'brain', 'top-front'), put(next + 1, 'power-aa', 'top-back'),
+    ],
+    wires: wheels.map(to => ({ from: next + 1, to })),
+  };
 }
 
 /**
@@ -238,6 +266,25 @@ export const EXAMPLES = {
   tower: () => tower('tower', false),
   /** Chapter 3: the same tower car with its wheels out wide on short arms. */
   towerWide: () => tower('tower-wide', true),
+  /** Chapter 3: a taller tower car (three Lóð on its head, another colour) – the wide-or-narrow lesson's, so it isn't the same tipping car again. */
+  towerTall: () => tower('tower-tall', false, true),
+  /** Chapter 3: the taller tower car with its wheels out wide on short arms. */
+  towerTallWide: () => tower('tower-tall-wide', true, true),
+  /** Chapter 8: Hannes's wheel car – four Hjól on a build plate (the one turn of a wheel, the race, the stopwatch lessons). */
+  racer: () => wheelCar('racer', 'mover-wheel', 'mover-wheel'),
+  /** Chapter 8: the same car on four Stórhjól (the swap of the race, the slow lessons). */
+  racerBig: () => wheelCar('racer-big', 'mover-wheel-big', 'mover-wheel-big'),
+  /**
+   * Chapter 8: Hannes's lopsided car – a Stórhjól on its left, a Hjól on its right, a Kúluhjól under its nose and a Lóð on its
+   * top (it keeps the car steady: without it the way it first leans decides which side it veers to): it curves right.
+   */
+  lopsided: () => {
+    const d = wheelCar('lopsided', 'mover-wheel-big', 'mover-wheel', true);
+    d.parts.push({ n: 7, part: 'ballast', on: [1, 'top'], turn: 0 });
+    return d;
+  },
+  /** Chapter 8: Hannes's little car – two Hjól and a Kúluhjól: too weak for the hill (its Lokaverk). */
+  littleCar: () => wheelCar('little-car', 'mover-wheel', 'mover-wheel', true),
   /** Chapter 3: a build plate on two Hjól, Heili and the battery box on top, no Kúluhjól – it falls on its nose. */
   twoWheels: () => ({
     id: 'lesson-two-wheels', v: 1, name: '',
@@ -317,6 +364,40 @@ function noseOf(built) {
   return { x: main[12], z: main[14] + frontOf(built).ahead };
 }
 
+const SPREAD = 3;                        // a flag's guess: its three choices this many squares apart (a square off still counts: engine.js NEAR)
+const MOST_SQUARES = 12;                 // …and none further than the card's floor picture shows (src/ui/guesses.js lane)
+
+/**
+ * The flag Hannes plants for one play of a lesson whose guess is its distance (predict.flag: [fewest, most] squares
+ * ahead): its squares – seeded by `rng` (src/core/rng.js), never `last` (the play before) when there is another – and
+ * the three choices on the card: the truth among two others SPREAD apart, in order ('f3', 'f6', 'f9'), the truth in a
+ * seeded place among them (all between 1 and MOST_SQUARES), so the floor's squares must be counted.
+ * @param {number[]} range
+ * @param {ReturnType<typeof import('../core/rng.js').createRng>} rng
+ * @param {number} [last]
+ * @returns {{ squares: number, choose: string[] }}
+ */
+export function flagOut([fewest, most], rng, last = 0) {
+  const spots = Array.from({ length: most - fewest + 1 }, (_, i) => fewest + i), fresh = spots.filter(n => n !== last);
+  const squares = rng.pick(fresh.length ? fresh : spots);
+  const lows = [squares - 2 * SPREAD, squares - SPREAD, squares].filter(low => low >= 1 && low + 2 * SPREAD <= MOST_SQUARES);
+  const low = rng.pick(lows);
+  return { squares, choose: [0, 1, 2].map(i => `f${low + i * SPREAD}`) };
+}
+
+/**
+ * Where a flag `squares` ahead of a robot stands on the floor: from the middle of its nose at its start (`start`:
+ * { pos, yaw }, as addRobot puts it), along the way it faces – { from, at } ({ x, z } each, in the hall).
+ * @param {Built} built
+ * @param {{ pos: number[], yaw: number }} start
+ * @param {number} squares
+ */
+export function flagSpot(built, start, squares) {
+  const nose = noseOf(built), sin = Math.sin(start.yaw), cos = Math.cos(start.yaw);
+  const from = { x: start.pos[0] + nose.x * cos + nose.z * sin, z: start.pos[2] - nose.x * sin + nose.z * cos };
+  return { from, at: { x: from.x + sin * squares * SQUARE, z: from.z + cos * squares * SQUARE } };
+}
+
 /**
  * Where a lesson's toys go in the hall: for each entry of the stage's `toys` – { kind, at: 'tool', height, ahead }
  * (where the robot's tool comes down to `height`, `ahead` units further forward), { kind, at: 'front', ahead, side }
@@ -356,14 +437,17 @@ export function stageToys(toys, built, spawn, layout, standing) {
  * and the line laid where it needs that many seconds from `start` ({ pos, yaw }: where it really starts, along the
  * course). Returns the course with its line there (courseAt in src/scenes/hall.js), the seconds it was laid for and
  * whether the try is driven on the snail (slow), or null: no paced line asked for, or none fits (the hall's own line).
+ * A lesson with `line` (chapter 8: a race over so many squares) gets its line that many squares ahead of the robot's front
+ * (never past the last spot the hall allows), seconds 0, driven by hand.
  * @param {LessonWatch | null} watch
  * @param {Built} built
  * @param {{ pos: number[], yaw: number }} start
  */
 export async function pacedCourse(watch, built, start) {
-  if (!watch?.finish) return null;
+  if (!watch?.finish && !watch?.line) return null;
   const { near, far } = LAYOUT.finish, way = Math.cos(start.yaw);   // (the course runs along z: way = +1 or −1)
   const front = start.pos[2] + way * frontOf(built).ahead;
+  if (watch.line) return { ...courseAt(Math.max(far, front + way * watch.line * SQUARE)), seconds: 0, slow: false };
   const runs = { fast: await trialRun(built, 1), slow: await trialRun(built, SLOW) };
   const line = paceLine(runs, watch.finish.seconds, watch.finish.pick, { near, room: (far - front) / way });
   return line && { ...courseAt(front + way * line.ahead), seconds: line.seconds, slow: line.slow };

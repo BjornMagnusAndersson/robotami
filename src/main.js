@@ -78,6 +78,9 @@ const LENS = 38;                                    // degrees: how tall the cam
 // how narrow and how wide (degrees) the view may get across: on an iPad (or a computer), and on a phone – wider both
 // ways there, so the whole robot and some room fit on the small screen between the buttons (B-049)
 const ACROSS = { tablet: [24, 56], phone: [32, 66] };
+// how much of the ring's show each quality tier has room for (src/scenes/ring.js: 0 a sparse crowd, thin fog and
+// fountains; 1 more; 2 – 'high' and 'ultra' – the full show): the old iPad loses show pieces before frames (D-149)
+const SHOW_LEVEL = { floor: 0, low: 0, medium: 1 };
 
 /**
  * Notices when nothing is happening: no touch, pointer or wheel input and a still camera.
@@ -286,7 +289,6 @@ async function boot() {
   // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
   const course = createCourse({
     game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : here === places.lab ? 'lab' : 'hall'), go, cover,
-    plantFlag: (squares, landed) => (places.hall?.drive ? places.hall.drive.plantFlag(squares, landed) : landed()),
     hallSpot: (name, out) => places.hall?.drive?.onScreen(name, out) ?? null,
   });
 
@@ -451,7 +453,7 @@ async function boot() {
         ...ring, look: LOOK.ring, orbit, physics, drive: null, later: () => [...ring.hidden, ...(place.drive?.later() ?? [])],
         /** A fight with robotData (his robot); the fights fought and won are kept in the save. */
         start: robotData => createFight({
-          ring, physics, robotData, hannes, orbit, camera, pictures, rich: () => !['low', 'floor'].includes(quality.tier.name),
+          ring, physics, robotData, hannes, orbit, camera, pictures, calm, level: () => SHOW_LEVEL[quality.tier.name] ?? 2,
           onBack: () => go('shop'), record: game.state.fights, persist: () => game.persist(),
         }),
       };
@@ -563,6 +565,7 @@ async function boot() {
   let shake = 0;
   onBump(level => { shake = Math.max(shake, level); }, calm);
   let sinceDrawn = 0, shadowAge = 0;
+  let shownMove = '';                                  // the move a robot on screen plays by itself (body data-move, for the tests)
   /**
    * One frame of the game: the simulation, the camera, Hannes and the buttons, then the picture – unless the picture
    * pipeline is warming up (ready) or the graphics are lost: then the game goes on and the screen keeps its last
@@ -600,13 +603,16 @@ async function boot() {
     hannes.update();
     const still = calm();
     setMotionCalm(still);                              // paints, lights and cables that move by themselves stand still
-    here.update(timer.getElapsed(), dt, still);
+    here.update(timer.getElapsed(), dt, still, camera.position);
     egg.update(dt, still);
     if (here === places.shop) { delivery.update(dt); wiring.update(dt); }
     if (drawing && !pace.calm) quality.frame(sinceDrawn * 1000);   // only lively frames drawn in full tell how fast the iPad is
+    // the robot on screen moving by itself (its character, src/gfx/character.js: an idle move, its answer, a bow)
+    const move = (here === places.shop ? shop.character?.moving : here.drive && 'moving' in here.drive ? here.drive.moving : '') || '';
+    if (move !== shownMove) document.body.dataset.move = shownMove = move;
     // the sun's shadow: every lively frame; when calm only while something in it still moves, 10 times a second
     shadowAge += sinceDrawn;
-    if (shadowDue(!pace.calm, here.stirs?.() ?? false, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }
+    if (shadowDue(!pace.calm, (here.stirs?.() ?? false) || !!move, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }
     sinceDrawn = 0;
     if (!drawing) return;
     pipeline.render();

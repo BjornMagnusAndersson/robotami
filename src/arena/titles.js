@@ -6,8 +6,12 @@
    picked by their id, so a robot keeps its title when it is renamed,
    repainted or rebuilt; the opponents have their own
    (T.fight.foeTitles). Later the name machine picks it with the name.
+   Its name comes with its personality's flavour (D-149): "Kubbur hinn
+   Stórkostlegi" (T.personalities.titles) – and a robot he never named
+   is called by its personality ("Kátur").
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
+import { PERSONALITIES, characterOf } from '../parts/personality.js';
 
 /** A small number from text (the same text always gives the same number). */
 function hashOf(text) {
@@ -26,3 +30,17 @@ export function titleOf(robot, foe = null) {
   const all = T.fight.titles;
   return all[hashOf(robot.id ?? '') % all.length];
 }
+
+/**
+ * A robot's name in the ring: its own (an opponent's: foe = its roster id), or – he never named it – its personality's
+ * ("Kátur").
+ * @param {SavedRobot} robot
+ * @param {string | null} [foe]
+ */
+export const ringName = (robot, foe = null) => (foe ? T.fight.foes[foe] : robot.name || T.personalities.names[characterOf(robot)]);
+
+/**
+ * The flavour its personality gives its name ("hinn Glaði", "hinn Stórkostlegi" …).
+ * @param {SavedRobot} robot
+ */
+export const flavourOf = robot => T.personalities.titles[PERSONALITIES[characterOf(robot)].title];

@@ -30,9 +30,13 @@
                             the Moon it slides about 19 units, too long
                             for the hall (Hannes's picture says so)
      Lóð (D-117)            Hannes's weird robot (a wheel on its head)
-                            somersaults when it lands a Moon jump; two
-                            Lóð low at its back and it lands on its
-                            wheels – and climbs the ramp slower
+                            somersaults when it lands a Moon jump (Hannes
+                            says how it landed); the workshop opens for
+                            Lóð on any free ring – put where he likes,
+                            tried on the Moon; a landing that goes over
+                            sends him back (the hint after two: heavy at
+                            the back). Two Lóð low at its back land on
+                            its wheels – and climb the ramp slower
    Left out for now: 51 Lendingarfarið (needs the drop tower to lift a
    robot and a new Stuðpúði part). The chapter's reward card follows
    its Lokaverk (src/learn/course.js CHAPTERS). Lesson ids are saved:
@@ -87,6 +91,13 @@ const JUMPING = [['drive', 1, 0, 7]];
 /** The tests' child on the braking straight: full ahead until the front is at the line (1.3 s), let go and watch it stop. */
 const BRAKING = [['drive', 1, 0, 1.3], ['drive', 0, 0, 4]];
 
+/**
+ * The steady landing's workshop: Lóð on any free socket (a part off, undo, the weight view) – then Prófa; a landing that
+ * goes over sends him back here (the Lokaverk way, as chapter 3's).
+ * @type {LessonStep['allow']}
+ */
+const FIX = { parts: ['ballast'], sockets: null, remove: null, buttons: ['test', 'undo', 'weight'] };
+
 /** @type {LessonRecord[]} */
 export const TUNGLID = [
   {
@@ -139,13 +150,12 @@ export const TUNGLID = [
     predict: { choose: ['wheels', 'flip'], result: 'check' },
     steps: [
       goTo('moon'),
-      { ...jump('jump', { measure: 'landing' }), guess: true },
-      { say: 'left', place: 'build', allow: { parts: ['ballast'], sockets: ['1:top-back-left'] }, point: 'tile:ballast', icon: 'weight', done: { check: 'added', part: 'ballast' } },
-      { say: 'right', place: 'build', allow: { parts: ['ballast'], sockets: ['1:top-back-right'] }, point: 'tile:ballast', icon: 'weight', done: { check: 'added', part: 'ballast' } },
+      { ...jump('jump', { measure: 'landing' }), guess: true, after: { flip: 'flipped', wheels: 'wheeled' } },
+      { say: 'weights', place: 'build', allow: FIX, point: 'tile:ballast', icon: 'weight', done: { check: 'visited' }, hint: { say: 'back', point: 'tile:ballast', icon: 'weight' } },
       goTo('moon'),
-      { ...jump('jump2', { upright: true }), spoilt: 'over' },
+      { ...jump('jump2', { upright: true }), back: 'weights', missed: 'over' },
     ],
     why: { anim: 'steady' },
-    solve: [['planet', 'moon'], ...JUMPING, ['add', 'ballast', 1, 'top-back-left'], ['add', 'ballast', 1, 'top-back-right'], ['planet', 'moon'], ...JUMPING],
+    solve: [['planet', 'moon'], ...JUMPING, ['add', 'ballast', 1, 'top-back-left'], ['add', 'ballast', 1, 'top-back-right'], ['hall'], ['planet', 'moon'], ...JUMPING],
   },
 ];

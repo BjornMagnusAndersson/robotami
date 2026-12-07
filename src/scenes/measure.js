@@ -9,9 +9,10 @@
      (1, 2, 3 … with a rising note), the count on the screen. Short
      gold lines show where the front was and where it stopped. When
      the robot moves off again the tape zips back.
-   - The flag (the tape lesson's guess): the flag he picked on the
-     guess card drops onto the floor that many squares ahead of the
-     robot's front – a little fall, a thunk and a ring of light; once
+   - The flag (the tape lesson's): Hannes's flag drops onto the floor
+     the lesson's squares ahead of the robot's front as he comes in –
+     a little fall, a thunk and a ring of light; he guesses how far it
+     is, and drives to it; once
      measured, a dashed line joins it to where the front really
      stopped (no score – how near it was is just there to see).
    - Skeiðklukka (the stopwatch): its own course left of the start
@@ -66,6 +67,7 @@ import { createTableLooks } from './tilt.js';
 import { createTowerLooks } from './drop.js';
 import { createScaleLooks } from './scale.js';
 import { createShadeLooks } from './shade.js';
+import { createStripLooks } from './playground.js';
 import { createHillLooks } from './hill.js';
 import { createWeigher } from '../sim/scale.js';
 import { createJump } from '../sim/jump.js';
@@ -79,6 +81,7 @@ const TAPE = { width: 0.85, thick: 0.05, aside: 0.9, speed: 6, slowest: 3, zip: 
 const CASE = 1.3;                        // the tape case's size (its shape is drawn for 1; the robot is ~6 units wide)
 const DROP = 0.35;                       // seconds the tape case takes to drop in
 const SCALE = [NOTES.C5, NOTES.D5, NOTES.E5, NOTES.F5, NOTES.G5, NOTES.A5, NOTES.B5, NOTES.C6];   // the notes the squares count up on
+const GRIP_WINDOW = 12;                  // the grip lesson's let-go spots count this far either side of the middle between them (units)
 const RING = 10;                         // seconds once round the stopwatch's face
 const CLOCK = { y: 3.5, r: 1.35, tilt: 0.18, press: 0.12 };   // the stopwatch on its stand: its middle's height, radius, lean back, how far its button goes in
 const LINE = { width: 0.9, beacon: 0.4 };   // the finish line: how wide; the beacon puck past its right end
@@ -341,22 +344,21 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
   guessLine.castShadow = guessLine.receiveShadow = false;
   const letGo = letGoLine(hall.brake.line, L), lastMark = flat(0.2, 1, L.witness);   // the let-go line; where the last slide stopped
   const finish = finishLine(hall.finish, L), table = createTableLooks(hall.table), towerLooks = createTowerLooks(hall.drop), scaleLooks = createScaleLooks(hall.scale);
-  const shadeLooks = createShadeLooks(hall.shade), hillLooks = createHillLooks(hall.roll);
-  group.add(tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark, table.group, towerLooks.group, scaleLooks.group, shadeLooks.group, hillLooks.group);
+  const shadeLooks = createShadeLooks(hall.shade), hillLooks = createHillLooks(hall.roll), iceLooks = createStripLooks(hall.gripLane);
+  iceLooks.visible = false;
+  group.add(iceLooks, tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark, table.group, towerLooks.group, scaleLooks.group, shadeLooks.group, hillLooks.group);
   for (const o of [tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark]) o.visible = false;
   hall.scene.add(group);
   const meshes = [];
   group.traverse(o => { if (/** @type {any} */ (o).isMesh) meshes.push(o); });
 
   // what is out, and what it measures
-  const out = { tape: false, clock: /** @type {'ring' | 'seconds' | null} */ (null), table: false, drop: false, scale: false, jump: false, hill: false, brake: false, shade: false };
+  const out = { tape: false, clock: /** @type {'ring' | 'seconds' | null} */ (null), table: false, drop: false, scale: false, jump: false, hill: false, brake: false, shade: false, grip: false };
   let lesson = false;                                      // a lesson set the tools out (no kit buttons; the tape measures from the start)
   let course = hall.finish;                                // the stopwatch's course and line now (a lesson may lay its own)
   let tape = createTape(), watch = createStopwatch(course);
-  let last = null;                                         // the last look (where the robot's front is now)
-  let start = null;                                        // where the front stood at the start of the visit ({ x, z })
   let flagAt = null;                                       // where the flag stands ({ x, z }), or null
-  let fall = null;                                         // the flag falling: { t – 0 … 1 of its fall, then 1 … of its squash, landed() }, or null
+  let fall = null;                                         // the flag falling: { t – 0 … 1 of its fall, then 1 … of its squash }, or null
   let before = null;                                       // the run before this one, in seconds (the face's gold mark), or null
   let run = null;                                          // the stopwatch's run that ended last, in seconds (null: none yet)
   // the tape as shown: its zero, way and length (units), how much of it is out (units), unrolling or zipping back
@@ -578,7 +580,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
 
   /**
    * Every frame while the flag falls: down from FLAG.drop (faster and faster), then a thunk, a ring of light round it
-   * and a little squash; when it stands still, landed() (the lesson goes on). Calm motion: it is down at once.
+   * and a little squash, until it stands still. Calm motion: it is down at once.
    */
   function fallFlag(dt) {
     if (!fall) return;
@@ -591,9 +593,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
     L.flagPower.value = fall.t < 1 ? 0 : 0.8 + 1.6 * (1 - after);   // (its ring flashes as it lands, then glows on)
     if (fall.t < 2) return;
     flag.scale.setScalar(FLAG.size);
-    const { landed } = fall;
     fall = null;
-    landed();
   }
 
   return /** @satisfies {Sealed} */ ({
@@ -604,7 +604,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
     ui,
 
     /** True while a tool is out (the test drive reads the look every step then). */
-    get shown() { return out.tape || !!out.clock || out.table || out.drop || out.scale || out.jump || out.hill || out.brake || out.shade; },
+    get shown() { return out.tape || !!out.clock || out.table || out.drop || out.scale || out.jump || out.hill || out.brake || out.shade || out.grip; },
 
     /**
      * Which tools are out for this visit: `tools` ({ tape, clock, table, drop, scale, jump, hill, brake, shade }; a lesson's – or, in free play, the ones he has put
@@ -625,13 +625,14 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       out.hill = !!tools.hill;
       out.brake = !!tools.brake;
       out.shade = !!tools.shade;
+      out.grip = !!tools.grip;
       lesson = inLesson;
       course = line;
       finish.lay(course);
       tape = createTape({ fromStart: lesson });
       watch = createStopwatch(course);
       before = run = null;
-      start = last = flagAt = fall = null;
+      flagAt = fall = null;
       flag.visible = flagRing.visible = false;
       tapeAway();
       showClock();
@@ -640,7 +641,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       showTower();
       showScale();
       jump = createJump(hall.kicker.lip);
-      brake = createBrake(hall.brake.line);
+      brake = out.grip ? createBrake({ ...hall.brake.line, x: (hall.brake.line.x + hall.gripLane.letGo) / 2 }, { early: GRIP_WINDOW, late: GRIP_WINDOW }) : createBrake(hall.brake.line);   // (with the ice out Hannes lets go at the line or on the ice: both count)
       crossing = false;
       roll = createRoll(hall.roll);
       hillLooks.show(out.hill);
@@ -649,6 +650,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       letGo.visible = out.brake;
       lastMark.visible = false;
       shadeLooks.show(out.shade);
+      iceLooks.visible = out.grip;
     },
 
     /**
@@ -658,7 +660,6 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
     reset() {
       tape.reset();
       watch.reset();
-      start = last = null;
       if (out.brake) keepLast();
       tapeAway();
       if (out.table) showTable();
@@ -671,8 +672,6 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
 
     /** One physics step's look (only while a tool is out): the tape and the stopwatch follow the robot. @param {HallLook} look */
     see(look) {
-      last = look;
-      start ??= { x: look.fx, z: look.fz };
       if (out.tape) {
         const e = tape.see(look);
         if (e === 'off' && shown.state !== 'away') { Object.assign(shown, { state: 'zip', count: 0 }); stopRing.visible = guessLine.visible = false; ui.clear(); }
@@ -712,21 +711,18 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
     },
 
     /**
-     * His guess on the card was a flag `squares` ahead: it drops onto the floor that many squares from the robot's front
-     * at the start, along the way it faces (`yaw`); landed() once it stands (src/ui/course.js wakes the arrows then).
-     * @param {number} squares
-     * @param {number} yaw
-     * @param {() => void} landed
+     * Hannes plants the tape lesson's flag at floor spot `at` ({ x, z }: src/learn/stage.js flagSpot): it drops onto the
+     * floor there, with a thunk and a ring of light.
+     * @param {{ x: number, z: number }} at
      */
-    plant(squares, yaw, landed) {
-      const from = start ?? (last ? { x: last.fx, z: last.fz } : { x: hall.spawn.pos[0], z: hall.spawn.pos[2] });
-      flagAt = { x: from.x + Math.sin(yaw) * squares * SQUARE, z: from.z + Math.cos(yaw) * squares * SQUARE };
+    plant(at) {
+      flagAt = { x: at.x, z: at.z };
       flag.visible = flagRing.visible = true;
       flag.position.set(flagAt.x, FLAG.drop, flagAt.z);
       flag.rotation.set(0, Math.atan2(flagAt.z - camera.position.z, camera.position.x - flagAt.x), 0);   // its cloth broadside to the camera
       flagRing.position.set(flagAt.x, 0.03, flagAt.z);
       L.flagPower.value = 0;
-      fall = { t: 0, landed };
+      fall = { t: 0 };
     },
 
     /**
@@ -747,7 +743,6 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       if (after('scale') !== out.scale) { out.scale = after('scale'); showScale(); }
       if (after('jump') !== out.jump) { out.jump = after('jump'); jump = createJump(hall.kicker.lip); if (!out.jump) tapeAway(); }
       if (after('hill') !== out.hill) { out.hill = after('hill'); roll = createRoll(hall.roll); hillLooks.show(out.hill); hillLooks.clear(); if (!out.hill) { tapeAway(); ui.hill(null); } }
-      start = null;
       play(out[key] ? 'pop' : 'blip', 0.7);
     },
 

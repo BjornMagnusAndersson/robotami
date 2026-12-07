@@ -129,6 +129,7 @@ export function describe(e, names) {
     case 'snap': return `${t} snaps its plate up under the other robot's ${e.side}`;
     case 'weak': return `${t} its snap tipped nothing: too little power for the flipper`;
     case 'show': return `${t} (show) ${e.what === 'taunt' ? `taunts (${e.move})` : e.what === 'cheer' ? 'cheers' : 'bows'}`;
+    case 'beep': return `${t} (dance) beeps ${e.note}`;
     case 'crane': return `${t} (crane) ${e.what === 'hook' ? 'is hooked and lifted onto its wheels' : 'is set down'}`;
     case 'say': return `${t} Hannes: ${T.hannesSays[e.key] ?? e.key}`;
     case 'won': return `${t} WINS (${e.how})`;

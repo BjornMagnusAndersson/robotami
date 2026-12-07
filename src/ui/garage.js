@@ -17,6 +17,11 @@
      words spin to a fun name), Afrita (a copy), Deila (its share code,
      src/core/share.js), Henda (into the recycle bin, which keeps the
      last 5; "Ruslið" fetches one back).
+   - Its personality (D-149, src/parts/personality.js): its face beside
+     its name; a tap shows the four big faces – Kátur, Feiminn, Montinn,
+     Syfjaður – and a tap on one gives it that one: the robot answers at
+     once in character. The faces come by themselves the first time a
+     robot gets a name of his own. Every card wears its robot's face.
    - Limits (12 robots, the last robot stays) and broken codes are
      explained by Hannes, never a bare "no". A robot whose base this
      game doesn't know (a newer game's, B-013) gets a "?" card.
@@ -33,9 +38,10 @@ import { pointAt } from './hannes.js';
 import { play } from '../core/sound.js';
 import { PARTS } from '../parts/registry.js';
 import { encodeRobot, decodeRobot } from '../core/share.js';
+import { PERSONALITY_KEYS, characterOf } from '../parts/personality.js';
 import {
   MAX_ROBOTS, freshId, canBuild, bases, partCount, cleanName, freeName, newRobot, copyRobot, owned, toFront, addRobot,
-  throwAway, restore, shelfOrder, machineName, receive,
+  throwAway, restore, shelfOrder, machineName, receive, unnamedYet,
 } from '../workshop/garage.js';
 
 const TAP_PX = 12, TAP_MS = 500;       // a finger that moves less and lifts sooner than this tapped
@@ -69,13 +75,13 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     <div class="gr-head">
       <button class="gr-back" aria-label="${T.garage.back}">${icon('back')}</button>
       <div class="gr-who">
-        <small>${T.garage.onPad}</small>
+        <small>${T.garage.onPad}<span class="gr-count"></span></small>
         <label class="gr-name">${icon('pencil')}<input id="garageName" type="text" maxlength="20" autocomplete="off" autocapitalize="words"
           spellcheck="false" enterkeyhint="done" aria-label="${T.garage.rename}"></label>
         <div class="gr-reels" hidden><span><i></i></span><b>-</b><span><i></i></span></div>
       </div>
+      <button id="garageMood" aria-label="${T.garage.mood}"></button>
       <h2 class="gr-title"></h2>
-      <span class="gr-count"></span>
       <button id="garageBin" aria-label="${T.garage.bin}">${icon('trash')}<b></b></button>
     </div>
     <div class="gr-body"></div>
@@ -89,7 +95,7 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
   document.getElementById('gear').before(panel);
 
   const body = panel.querySelector('.gr-body'), nameField = panel.querySelector('#garageName'), reels = panel.querySelector('.gr-reels');
-  const binButton = panel.querySelector('#garageBin'), removeButton = panel.querySelector('[data-act="remove"]');
+  const binButton = panel.querySelector('#garageBin'), removeButton = panel.querySelector('[data-act="remove"]'), moodButton = panel.querySelector('#garageMood');
   const canvas = document.querySelector('#stage canvas');
   const shots = new Map();             // robot id → { data, url (a promise of its picture) }: drawn again when the robot changes
   let open = false, view = 'shelf';
@@ -129,10 +135,11 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     for (const [id, s] of shots) if (!ids.has(id)) { s.url.then(u => u && URL.revokeObjectURL(u)); shots.delete(id); }
   }
 
-  /** A card for robot `r` (data- attribute `key` = its place in its list); onPad marks it in gold. */
+  /** A card for robot `r` (data- attribute `key` = its place in its list), wearing its face; onPad marks it in gold. */
   function card(r, key, value, onPad = false) {
-    const known = canBuild(r);
+    const known = canBuild(r), mood = characterOf(r);
     return `<button class="gr-card${known ? '' : ' gr-unknown'}" data-${key}="${value}" data-id="${esc(r.id)}" aria-pressed="${onPad}">
+      <i class="gr-tag" data-mood="${mood}">${icon(mood)}</i>
       <i class="gr-pic">${known ? '<img alt="" draggable="false" hidden>' : icon('unknown')}</i>
       <b>${esc(r.name || T.garage.unnamed)}</b><small>${partsText(partCount(r))}</small></button>`;
   }
@@ -154,9 +161,11 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     panel.dataset.bin = recycled.length;
     panel.querySelector('.gr-count').textContent = `${robots.length} / ${Math.max(robots.length, MAX_ROBOTS)}`;   // (a gift robot may take it past the limit)
     binButton.querySelector('b').textContent = recycled.length || '';
-    panel.querySelector('.gr-title').textContent = { bases: T.garage.pickBase, bin: T.garage.bin, share: T.garage.code, paste: T.garage.pasteTitle }[view] ?? '';
+    panel.querySelector('.gr-title').textContent = { bases: T.garage.pickBase, bin: T.garage.bin, share: T.garage.code, paste: T.garage.pasteTitle, mood: T.garage.mood }[view] ?? '';
     if (document.activeElement !== nameField) nameField.value = robots[0].name;
     nameField.placeholder = T.garage.unnamed;
+    const mood = panel.dataset.mood = moodButton.dataset.mood = characterOf(robots[0]);
+    moodButton.innerHTML = icon(mood);
     if (view === 'shelf') {
       body.innerHTML = `<div class="gr-cards"><button class="gr-card gr-new" data-new>${icon('plus')}<b>${T.garage.newRobot}</b></button>
         ${shelfOrder(robots).map(i => card(robots[i], 'i', i, i === 0)).join('')}</div>`;
@@ -169,6 +178,9 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
       body.innerHTML = `<div class="gr-cards">${bases().map(d => `<button class="gr-card gr-base" data-base="${d.id}"><i class="gr-pic"><img alt="" draggable="false" hidden></i><b>${T.parts[d.id] ?? d.id}</b></button>`).join('')}
         <button class="gr-card gr-base" data-code>${icon('code')}<b>${T.garage.fromCode}</b></button></div>`;
       for (const el of body.querySelectorAll('[data-base]')) pictures.of(PARTS.get(el.dataset.base)).then(url => { const img = el.querySelector('img'); if (url) { img.src = url; img.hidden = false; } });
+    } else if (view === 'mood') {
+      body.innerHTML = `<div class="gr-faces">${PERSONALITY_KEYS.map(k => `<button class="gr-face" data-mood="${k}" aria-pressed="${k === mood}">
+        ${icon(k)}<b>${T.personalities.names[k]}</b></button>`).join('')}</div>`;
     } else if (view === 'share') {
       body.innerHTML = `<textarea class="gr-code" readonly rows="4"></textarea><div class="gr-row"><button data-copy>${icon('copy')}<span>${T.garage.copyCode}</span></button>
         ${navigator.share ? `<button data-send>${icon('share')}<span>${T.garage.send}</span></button>` : ''}</div>`;
@@ -223,13 +235,24 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     bring();
   }
 
-  /** Give the robot on the pad a new name (tidied; an empty name stays as it was). */
+  /**
+   * Give the robot on the pad a new name (tidied; an empty name stays as it was). Its first name of his own brings
+   * the four faces, to pick who it is.
+   */
   function rename(text) {
     const name = cleanName(text);
     if (name && name !== bench.robot.name) {
+      if (unnamedYet(bench.robot.name, T.garage.unnamed)) view = 'mood';
       bench.rename(name);
       hannes.say('success', 'nameNew', { icon: 'star' });
     }
+    render();
+    showPlate();
+  }
+
+  /** He picked personality `key` for the robot on the pad: saved, and the robot answers in character. */
+  function characterise(key) {
+    bench.characterise(key);
     render();
     showPlate();
   }
@@ -322,9 +345,10 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     if (next === 'share') hannes.say('tip', 'codeShown', { icon: 'share' });
   }
 
-  /** The name plate in the shop: the robot on the pad's name (hidden when it has none). */
+  /** The name plate in the shop: the robot on the pad's face and name (hidden when it has no name). */
   function showPlate() {
-    plate.textContent = bench.robot.name;
+    const mood = plate.dataset.mood = characterOf(bench.robot);
+    plate.innerHTML = `${icon(mood)}${esc(bench.robot.name)}`;
     plate.hidden = !bench.robot.name;
   }
 
@@ -354,6 +378,7 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
   addEventListener('resize', makeRoom);
   panel.querySelector('.gr-back').addEventListener('click', () => go(view === 'paste' ? 'bases' : 'shelf'));
   binButton.addEventListener('click', () => go('bin'));
+  moodButton.addEventListener('click', () => go('mood'));
   panel.querySelector('.gr-acts').addEventListener('click', e => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'spin') spin();
@@ -374,6 +399,7 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     else if (d.send !== undefined) navigator.share({ text: body.querySelector('.gr-code').value }).catch(() => {});
     else if (d.paste !== undefined) navigator.clipboard.readText().then(text => { body.querySelector('.gr-code').value = text.trim(); }, () => {});
     else if (d.fetch !== undefined) fromCode();
+    else if (d.mood) characterise(d.mood);
   });
   // the name: typed on the on-screen keyboard; "done" (Enter) or tapping elsewhere keeps it
   nameField.addEventListener('change', () => rename(nameField.value));

@@ -26,6 +26,8 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
   background: var(--panel); border: 2px solid; font: 700 28px var(--title);
 }
 .f-plate .icon { width: 40px; height: 40px; }
+.f-face { display: contents; }
+.f-plate .f-face .icon { width: 46px; height: 46px; }
 .f-blue { color: #cfe5ff; border-color: var(--blue-corner); box-shadow: 0 0 18px rgba(47, 140, 255, .45); }
 .f-red { color: #ffd6d6; border-color: var(--red-corner); box-shadow: 0 0 18px rgba(255, 59, 59, .45); }
 .f-wins { display: flex; align-items: center; gap: 2px; color: var(--gold); }
@@ -40,7 +42,14 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
   text-shadow: 0 0 24px rgba(255, 194, 71, .7), 0 6px 30px rgba(0, 0, 0, .7);
 }
 .f-big[data-kind=go] { color: var(--cyan-hi); font-size: 110px; text-shadow: 0 0 24px rgba(63, 216, 255, .8), 0 6px 30px rgba(0, 0, 0, .7); }
-.f-big[data-kind=ko] { color: #ff6a5a; text-shadow: 0 0 26px rgba(255, 59, 59, .8), 0 6px 30px rgba(0, 0, 0, .7); }
+/* the referee's count: bigger, slamming in with a ring of red light that spreads out from it */
+.f-big[data-kind=ko] { color: #ff6a5a; font-size: 200px; text-shadow: 0 0 30px rgba(255, 59, 59, .9), 0 6px 30px rgba(0, 0, 0, .7); }
+.f-big[data-kind=ko]::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%;
+  border: 8px solid #ff6a5a; box-shadow: 0 0 30px rgba(255, 59, 59, .8), inset 0 0 30px rgba(255, 59, 59, .6); opacity: 0;
+}
+.f-big.pop[data-kind=ko]::after { animation: f-ring .8s ease-out both; }
+@keyframes f-ring { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.9); } }
 .f-big.pop { animation: f-pop .55s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes f-pop { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: none; } }
 
@@ -81,7 +90,8 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 }
 .f-title[hidden] { display: none; }
 .f-title[data-side="1"] { border-color: var(--red-corner); box-shadow: 0 0 46px rgba(255, 59, 59, .55), inset 0 0 30px rgba(255, 59, 59, .25); }
-.f-title .f-name { font: 700 30px var(--title); color: #cfe5ff; letter-spacing: .04em; }
+.f-title .f-name { display: flex; align-items: center; gap: 12px; font: 700 30px var(--title); color: #cfe5ff; letter-spacing: .04em; }
+.f-title .f-face .icon { width: 50px; height: 50px; }
 .f-title[data-side="1"] .f-name { color: #ffd6d6; }
 .f-title strong {
   font: 700 76px/1.05 var(--title); color: var(--gold); white-space: nowrap;

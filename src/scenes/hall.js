@@ -174,15 +174,19 @@ const SHADE = { x: [-15, -5], z: [-1, 7], post: 0.6, high: 6 };
 // the throwing corner (src/sim/throw.js): the ball rack by the ramp hill's side at the back of the hall, a little past
 // the lane's end (knocked pins roll out before it) – a trough on a cabinet (its middle line x, from z … to z: the low
 // front end towards the hall's middle, the high end at the back), how wide, its floor's height at the front, how steeply it rises to the back (radians), how
-// high its rails stand over its floor, and the balls in it (they roll down to the front); two bins (their middles [x, z])
-// against the back wall, either side of the crate there, how wide (from the middle to the outside of the wall), high and
-// thick their walls are; the rings on the floor ([x, z, radius]): behind the lane's end, where a throw from beside the
+// high its rails stand over its floor, and the balls in it (they roll down to the front); three bins (their middles [x, z]) in a row
+// against the back wall, the right one in front of the crate there and the left one beside the goal's net – how wide (from
+// the middle to the outside of the wall), high and thick their walls are; the rings on the floor ([x, z, radius]): behind the lane's end, where a throw from beside the
 // rack lands, straight ahead of the start pad, where his very first throw lands (the ring lights at once), and further
 // in the taped loop. Nothing of it stands in a lane, a ramp's way down or a lesson's place (the rings are only light on
 // the floor)
 const RACK = { x: 7.9, z: [-12.6, -18.2], width: 1.4, floor: 1.2, slope: 0.08, rail: 0.5, balls: 6 };
-const BINS = [[-0.5, -22.6], [6.8, -22.6]];
-const BIN = { r: 1.5, h: 1.4, wall: 0.2 };
+const BINS = [[-4.2, -22.6], [-0.5, -22.6], [3.2, -22.6]];
+const BIN = { r: 1.5, h: 2.3, wall: 0.2 };
+// where the sharing lesson starts (src/learn/lessons/vinnur.js c10-share): a throw from the bins, a little turned to
+// the middle one (so his first throw lands in it), left of the bowling pins – the robot's tail is clear of the pin at x 0.7; its balls lie in a heap behind it – the balls that miss
+// come home to the heap, not to the rack – and `extra` more balls than the rack's six come out for it
+const SHARING = { at: [-2.3, -9.3], yaw: Math.PI - 0.13, heap: [-2.3, -3.9], extra: 6 };
 const RINGS = [[3.5, -16, 2.6], [-1, -4.4, 2.2], [-11, -10, 2.6]];
 // where the throwing lessons start (chapter 6, src/learn/lessons/kastvelin.js): in line with the ring in the taped loop,
 // facing it, a little more than one throw away – the first throw comes down short of it; clear of the crate tower
@@ -209,24 +213,16 @@ const STRIPS = [
   { kind: 'rubber', x: [-24.6, -18.6], z: [16.2, 22.2], grip: 1.5 },
 ];
 const STRIP_HIGH = 0.06;
+// an ice strip laid over the braking straight's far end (chapter 8, Grip – only in its lesson, tools.grip): x and z from … to,
+// its grip. A robot let go with all its wheels on it slides about three times as far as on the floor (Hannes lets the
+// 4-wheeler go ICE_LET_GO: its back wheels are 2.7 behind its front and all four are on the ice 2 units later); 8 units of
+// ice are left to the wall for the slide. The floor's slide, let go at the let-go line (x −8), ends at x −10.8, clear of it
+const ICE_LANE = { kind: 'ice', x: [-25, -12.5], z: BRAKE.line.z, grip: 0.15 };
+const ICE_LET_GO = ICE_LANE.x[1] - 4.7;
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
 const box = (size, pos, rot = [0, 0, 0]) => ({ type: 'box', size, pos, rot });
-
-/**
- * One slope of a ramp ({ x, width }) as a physics box: its top face runs from `low` (on the floor) to `high` ([z, y]
- * points), the whole ramp width, `thick` deep. It reaches 1 unit further down under the floor, so a wheel rolls onto
- * it without a lip.
- */
-function slope(ramp, low, high, thick = 1, under = 1) {
-  const len = Math.hypot(high[0] - low[0], high[1] - low[1]);
-  const uz = (high[0] - low[0]) / len, uy = (high[1] - low[1]) / len;     // along the slope, upwards
-  const nz = -uy * Math.sign(uz), ny = Math.abs(uz);                      // the slope's face direction (up and out)
-  const cz = (low[0] - uz * under + high[0]) / 2 - nz * thick / 2;
-  const cy = (low[1] - uy * under + high[1]) / 2 - ny * thick / 2;
-  return box([ramp.width, thick, len + under], [ramp.x, cy, cz], [Math.atan2(nz, ny), 0, 0]);
-}
 
 /**
  * The goal's fixed shapes: two posts and the crossbar at its mouth, and the net behind (back, sides and roof), so a
@@ -244,15 +240,52 @@ function goalShapes() {
 }
 
 /**
- * A ramp's physics shapes, piece by piece along its side profile ([z, y] points from one foot to the other): a
- * slope where it rises or falls, a block where it is flat.
+ * A static convex lump for the physics world: the smallest shape round the points ([x, y, z]), with the box round them
+ * (size, pos) for the places that only ask where it stands in the way (clearSpot).
+ */
+function hull(points) {
+  const lo = [0, 1, 2].map(k => Math.min(...points.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...points.map(p => p[k])));
+  return { type: 'hull', points, size: hi.map((h, k) => h - lo[k]), pos: hi.map((h, k) => (h + lo[k]) / 2), rot: [0, 0, 0] };
+}
+
+/**
+ * Cut a ramp's side profile ([z, y] points from the high-z foot to the low-z foot) into its convex runs: a run goes on
+ * while the top only ever bends down (a hill, a lip), and a new one starts where the ground bends up again (a tail
+ * below a steep drop). Neighbouring runs share the vertex where they meet.
+ */
+function convexRuns(profile) {
+  const runs = [[profile[0], profile[1]]];
+  for (let i = 2; i < profile.length; i++) {
+    const [a, b, c] = profile.slice(i - 2, i + 1);
+    const bendsDown = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) >= 0;
+    if (bendsDown) runs[runs.length - 1].push(c); else runs.push([b, c]);
+  }
+  return runs;
+}
+
+/**
+ * A ramp's physics shapes: each convex run of its profile as ONE solid lump across the ramp's width, from its top
+ * face down to 1 unit under the floor. One piece, so a wheel crossing the crest never meets a seam where the next
+ * piece's edge could catch it (B-083). A run that ends on the floor carries its top face on 1 unit further, under the
+ * floor, so a wheel rolls onto it without a lip; a run that starts where another ends reaches back under that one, so
+ * the two overlap and the join has no edge on top.
  */
 function rampShapes(ramp) {
-  return ramp.profile.slice(1).map((b, i) => {
-    const a = ramp.profile[i];
-    if (a[1] === b[1]) return box([ramp.width, a[1], Math.abs(a[0] - b[0])], [ramp.x, a[1] / 2, (a[0] + b[0]) / 2]);
-    return a[1] < b[1] ? slope(ramp, a, b) : slope(ramp, b, a);
+  const half = ramp.width / 2, under = 1;
+  return convexRuns(ramp.profile).map((run, k, runs) => {
+    const line = [...run], first = run[0], last = run.at(-1);
+    if (first[1] === 0) line.unshift(carriedOn(run[1], first, under));
+    else if (k > 0) line.unshift([(first[0] + runs[k - 1].at(-2)[0]) / 2, -under]);
+    if (last[1] === 0) line.push(carriedOn(run.at(-2), last, under));
+    const bottom = [line[0], line.at(-1)].map(([z]) => [z, -under]);
+    return hull([...line, ...bottom].flatMap(([z, y]) => [[ramp.x - half, y, z], [ramp.x + half, y, z]]));
   });
+}
+
+/** The point `far` units further on than `to`, in the direction from `from` to `to` ([z, y] points). */
+function carriedOn(from, to, far) {
+  const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  return [to[0] + (to[0] - from[0]) / len * far, to[1] + (to[1] - from[1]) / len * far];
 }
 
 /** How high the ball rack's trough floor is at z (it rises from its front end to the back). */
@@ -291,6 +324,15 @@ function rackBalls() {
     const z = z0 - i * 2 * r * Math.cos(slope), touch = z - r * Math.sin(slope);
     return toy('throwBall', [RACK.x, rackFloor(touch) + r * Math.cos(slope), z], 0, RAINBOW[(i * 3) % RAINBOW.length]);
   });
+}
+
+/**
+ * Six more throwing balls for the sharing lesson (src/learn/lessons/vinnur.js): away from the hall like a prize (hidden,
+ * out of the physics) until a lesson sets them out beside the robot – they go home to the rack's top end like the others.
+ */
+function shareBalls() {
+  const at = rackBalls()[0].pos;   // (hidden, they wait on the rack's first ball's spot)
+  return Array.from({ length: SHARING.extra }, (_, i) => ({ ...toy('throwBall', at, 0, RAINBOW[(i * 3 + 1) % RAINBOW.length]), prize: true }));
 }
 
 /**
@@ -334,8 +376,10 @@ function seesawStand() {
   return box([0.7, h, width - 0.8], [x, h / 2, z]);
 }
 
-/** The floor strips as fixed shapes, each with its own grip: a slab STRIP_HIGH over the floor (and as deep under it). */
-const stripShapes = () => STRIPS.map(({ x, z, grip }) => ({ ...box([x[1] - x[0], 2 * STRIP_HIGH, z[1] - z[0]], [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2]), grip }));
+/** A floor strip as a fixed shape with its own grip: a slab STRIP_HIGH over the floor (and as deep under it). */
+const stripShape = ({ x, z, grip }) => ({ ...box([x[1] - x[0], 2 * STRIP_HIGH, z[1] - z[0]], [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2]), grip });
+/** The playground's floor strips as fixed shapes. */
+const stripShapes = () => STRIPS.map(stripShape);
 
 /** Every fixed physics shape of the hall: floor, hall walls, low walls, the ramp hill, the jump ramp, the goal, the ball rack and the bins, the seesaw's stand and the floor strips. */
 function staticShapes() {
@@ -346,8 +390,7 @@ function staticShapes() {
     box([1, ROOM.height, 2 * R], [-R - 0.5, ROOM.height / 2, 0]), box([1, ROOM.height, 2 * R], [R + 0.5, ROOM.height / 2, 0]),
     box([L, WALL.h, WALL.t], [0, WALL.h / 2, -H]), box([L, WALL.h, WALL.t], [0, WALL.h / 2, H]),
     box([WALL.t, WALL.h, L], [-H, WALL.h / 2, 0]), box([WALL.t, WALL.h, L], [H, WALL.h / 2, 0]),
-    ...rampShapes(RAMP), ...rampShapes(KICKER),
-    ...goalShapes(), ...rackShapes(), ...BINS.flatMap(binShapes), seesawStand(), ...stripShapes(),
+    ...goalShapes(), ...rackShapes(), ...BINS.flatMap(binShapes), seesawStand(), ...stripShapes(), ...rampShapes(RAMP), ...rampShapes(KICKER),
   ];
 }
 
@@ -416,6 +459,7 @@ export const LAYOUT = {
     toy('heavyBall', [BOWL[0], TOY.heavyBall.shape.r, BOWL[1]]),   // (new toys go after the ones before, so those keep their places)
     ...rackBalls(),
     seesaw(),
+    ...shareBalls(),
   ],
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
@@ -426,6 +470,8 @@ export const LAYOUT = {
   // the bowling lane: where a bowling lesson's robot starts (Keiluhöllin, src/learn/lessons/keiluhollin.js) – at the head of
   // the lane, just right of the pad, looking straight down it at the head pin
   lane: { start: { pos: [LANE.x, 0, PAD.centre[1]], yaw: Math.PI } },
+  // the sharing lesson's start, and where the heap of its balls lies (the height balls dropped there fall from)
+  sharing: { start: { pos: [SHARING.at[0], 0, SHARING.at[1]], yaw: SHARING.yaw }, heap: [SHARING.heap[0], 2.6, SHARING.heap[1]] },
   garden: {
     centre: BED.centre, half: BED.half,
     flowers: BED.flowers.map(([x, z]) => /** @type {[number, number]} */ ([BED.centre[0] + x, BED.centre[1] + z])),
@@ -447,6 +493,13 @@ export const LAYOUT = {
   // the braking straight: where its lesson's robot starts (beside the ramp hill, looking along it to the left wall) and the
   // let-go line across it (src/sim/brake.js)
   brake: { start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, line: BRAKE.line },
+  // the ice over the braking straight (src/sim/brake.js lets a robot go there; src/scenes/testdrive.js adds its shape while the
+  // grip tool is out): the strip as the playground has them, how high it stands, and where Hannes lets the ice lesson's
+  // robot go (x)
+  gripLane: { strips: [ICE_LANE], high: STRIP_HIGH, letGo: ICE_LET_GO, statics: [stripShape(ICE_LANE)] },
+  // the hill's foot, where the hill lesson's robot starts (chapter 8, Brekkan): in front of the ramp hill's middle, looking up
+  // its front slope, clear of the domino hook; the crates it pushes stand on the floor in front of it
+  climb: { start: { pos: [RAMP.x, 0, 12.4], yaw: Math.PI } },
   // the shade (src/sim/shade.js): where its lesson's robot starts (the braking straight's start), the dark floor under
   // the sail (x and z from … to), its four posts ([x, z]), their height and their physics boxes (there only while the
   // shade is out: src/scenes/testdrive.js)

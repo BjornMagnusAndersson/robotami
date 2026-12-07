@@ -9,7 +9,7 @@
      a pin, and the starter driving over the hall's ramp hill and jump ramp (a slope is not leaning).
    - The rule itself: lying on its side, flying, or an arm lifting is not leaning; a short wobble is not enough.
    - Big air (the slow-motion "Vá!") needs air under every piece: a robot tipping over never counts (B-056: the old
-     measure, from each piece's middle, rose as the pieces tipped), one dropped from high up does. */
+     measure, from each piece's middle, rose as the pieces tipped), one dropped from high up has it (and is a flight once it is carried across: bigair.test.mjs). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
@@ -22,7 +22,7 @@ import { createGrab } from '../../src/sim/grab.js';
 import { lean, leanWhy, LEAN } from '../../src/sim/lean.js';
 import { balanceOf } from '../../src/workshop/balance.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
-import { AIR } from '../../src/scenes/testdrive.js';
+import { AIR } from '../../src/sim/bigair.js';
 import { BUILDS } from '../builds.mjs';
 
 const AGAIN = 1800;                              // Hannes says the same line at most once in half a minute (steps)

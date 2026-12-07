@@ -2,14 +2,16 @@
 /* ---------------------------------------------------------------
    What he sees over the ring (styles in fight.css): he only watches,
    so there is little to press.
-   - two name plates at the top: his robot in blue (left, with a gold
-     star and the bouts he has won) against the other robot in red;
+   - two name plates at the top: his robot in blue (left: its face,
+     its name, a gold star and the bouts he has won) against the other
+     robot in red;
    - at the entrance a title card for each robot as it lands in its
-     corner: its name and its ring title in big gold letters (D-148),
-     sliding in from its own side in its corner's colour;
+     corner: its face, its name with its personality's flavour ("…
+     hinn Glaði", D-149) and its ring title in big gold letters
+     (D-148), sliding in from its own side in its corner's colour;
    - the big words in the middle: the countdown 3, 2, 1, "Af stað!",
-     and the knock-out count 1 … 5 in red while a robot lies on its
-     back;
+     and the referee's count 1 … 5 in red, each number slamming in
+     with a ring of light, while a robot lies on its side or back;
    - little bubbles over a robot: "Haha!" when it taunts, "Úff!" when
      it hangs over the edge, "Jei!" when it cheers, "Takk!" when it
      bows (placed every frame over the robot by the fight);
@@ -20,16 +22,19 @@
      ring for the next bout), and the way back to the workshop, top
      right under the gear.
    The page tells the tests where the bout is: #fight's data-phase
-   ('entrance', 'count', 'fight', 'over') and data-winner (0 his, 1
-   the other).
+   ('entrance', 'count', 'fight', 'over'), data-winner (0 his, 1
+   the other), data-bells (the ring's bell rang so many times) and
+   data-show (how much of the show the quality tier has room for:
+   0 low, 1 middle, 2 high).
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 
 /**
  * Build the ring's screen (hidden until the ring shows). onAgain() is called by "Aftur!", onBack() by the way back,
- * onPick(id) by an opponent's picture. Returns { show(on), plates(mine, foe, wins), title(side, name, title), big(text,
- * kind), bubble(i, key), place(i, x, y), phase(name, winner), result(won, how), foes(list, current), again(on), remove() }.
+ * onPick(id) by an opponent's picture. Returns { show(on), plates(mine, foe, wins), title(side, card), big(text, kind),
+ * bubble(i, key), place(i, x, y), phase(name, winner), bell(), level(n), result(won, how), foes(list, current),
+ * again(on), remove() }.
  * @param {{ onAgain: () => void, onBack: () => void, onPick: (id: string) => void }} handlers
  */
 export function createFightUI({ onAgain, onBack, onPick }) {
@@ -37,11 +42,11 @@ export function createFightUI({ onAgain, onBack, onPick }) {
   root.id = 'fight';
   root.innerHTML = `
 <div class="f-plates">
-  <div class="f-plate f-blue">${iconSvg('robot')}<b class="f-mine"></b><span class="f-wins" aria-label="${T.fight.wins}">${iconSvg('star')}<i></i></span></div>
+  <div class="f-plate f-blue"><i class="f-face"></i><b class="f-mine"></b><span class="f-wins" aria-label="${T.fight.wins}">${iconSvg('star')}<i></i></span></div>
   <div class="f-vs">${iconSvg('bolt')}</div>
-  <div class="f-plate f-red"><b class="f-foe"></b>${iconSvg('robot')}</div>
+  <div class="f-plate f-red"><b class="f-foe"></b><i class="f-face"></i></div>
 </div>
-<div class="f-title" hidden><span class="f-name"></span><strong></strong></div>
+<div class="f-title" hidden><span class="f-name"><i class="f-face"></i><span></span></span><strong></strong></div>
 <div class="f-big" aria-live="polite"></div>
 <span class="f-bubble" hidden></span><span class="f-bubble" hidden></span>
 <div class="f-result" hidden><span class="f-cup">${iconSvg('trophy')}</span><b></b><span class="f-how"></span></div>
@@ -59,7 +64,7 @@ export function createFightUI({ onAgain, onBack, onPick }) {
     if (b && !b.classList.contains('on')) onPick(b.dataset.foe);
   });
   for (const b of bubbles) b.addEventListener('animationend', () => { b.hidden = true; });
-  let shown = '';                                       // the big words on show (the page changes only when they do)
+  let shown = '', bells = 0;                            // the big words on show (the page changes only when they do); the bells rung
 
   /** Start element el's animation `name` again (a new word, a new bubble, the next title card). */
   function repop(el, name) {
@@ -71,21 +76,39 @@ export function createFightUI({ onAgain, onBack, onPick }) {
   return {
     /** Show the screen (the ring is on the screen) or hide it. */
     show(on) { root.classList.toggle('on', on); },
-    /** The name plates: his robot's name (or "your robot"), the other robot's, and how many bouts he has won. */
+    /**
+     * The name plates: each robot's name and face (mine, foe: { name, face – a personality key, its icon }), and how
+     * many bouts he has won.
+     * @param {{ name: string, face: string }} mine
+     * @param {{ name: string, face: string }} foe
+     * @param {number} wins
+     */
     plates(mine, foe, wins) {
-      $('.f-mine').textContent = mine || T.fight.mine;
-      $('.f-foe').textContent = foe;
+      $('.f-mine').textContent = mine.name;
+      $('.f-foe').textContent = foe.name;
+      $('.f-blue .f-face').innerHTML = iconSvg(mine.face);
+      $('.f-red .f-face').innerHTML = iconSvg(foe.face);
       $('.f-wins i').textContent = String(wins);
     },
-    /** The entrance's title card for side 0 (his robot, blue) or 1 (the other, red): its name and ring title; side −1 hides it. */
-    title(side, name = '', title = '') {
-      card.hidden = side < 0;
-      if (side < 0) return;
+    /**
+     * The entrance's title card for side 0 (his robot, blue) or 1 (the other, red): its face, its name with its
+     * flavour, and its ring title; side −1 (or no card) hides it.
+     * @param {number} side
+     * @param {{ face: string, name: string, title: string }} [about]
+     */
+    title(side, about) {
+      card.hidden = side < 0 || !about;
+      if (card.hidden) return;
       card.dataset.side = String(side);
-      card.querySelector('.f-name').textContent = name;
-      card.querySelector('strong').textContent = title;
+      card.querySelector('.f-face').innerHTML = iconSvg(about.face);
+      card.querySelector('.f-name span').textContent = about.name;
+      card.querySelector('strong').textContent = about.title;
       repop(card, 'in');
     },
+    /** The ring's bell rang (counted for the tests). */
+    bell() { root.dataset.bells = String(++bells); },
+    /** How much of the show the quality tier has room for now (0 low, 1 middle, 2 high; for the tests). @param {number} n */
+    level(n) { if (root.dataset.show !== String(n)) root.dataset.show = String(n); },
     /** The big words in the middle ('' = none); kind 'count' (the countdown), 'go', or 'ko' (the knock-out count, red). */
     big(text, kind = 'count') {
       if (text + kind === shown) return;

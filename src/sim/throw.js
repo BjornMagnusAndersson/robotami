@@ -209,6 +209,20 @@ export function createThrowers(w, bot, built, toys, grabbed) {
     }
   }
 
+  /**
+   * A ball fastened in a cup sleeps and wakes with its robot. The robot is put to sleep when it has stood still a while
+   * (src/sim/robot.js park, which runs before this): an awake ball on a joint to a sleeping arm is a tug of war the
+   * sleeping side loses – the robot sank through the floor and was flung across the hall (the sharing lesson, 12 throws in).
+   */
+  w.beforeStep(() => {
+    for (const arm of arms) {
+      if (!arm.held) continue;
+      const ball = toys[arm.ball].body, asleep = bot.body(arm.key).isSleeping();
+      if (asleep && !ball.isSleeping()) ball.sleep();
+      else if (!asleep && ball.isSleeping()) ball.wakeUp();
+    }
+  });
+
   return {
     arms,
 
@@ -290,18 +304,23 @@ export function createThrowers(w, bot, built, toys, grabbed) {
  * The throwing corner (LAYOUT.throwing: { rack: { home: [x, y, z] – where a ball comes home, min / max: [x, z] – the
  * rack's floor space }, rings: [{ at: [x, z], r }], bins: [{ at: [x, z], r, h }] }) watching the hall's toys (its
  * balls: kind 'throwBall'). thrown(i) tells it toy i was just thrown. Call step() after every physics step. Returns
- * { step(), thrown(i), reset(), hits, landed }: step() returns this step's hits [{ kind: 'ring' | 'bin', i (which one),
+ * { step(), thrown(i), reset(), hits, landed, inBins }: step() returns this step's hits [{ kind: 'ring' | 'bin', i (which one),
  * ball }] (also in `hits`), notes in `landed` where thrown balls touched down on this step ([{ ball, x, z, ring }]: the
- * floor ring it came down in, −1: none, or not on the floor) and puts home a ball that has lain still away from the
- * rack long enough (counted in `homed`). grabbed(i) = true while a claw holds toy i; waits(i) = true while ball i lies
- * by a robot's cup, waiting for its turn (createThrowers byCup): neither is sent home.
+ * floor ring it came down in, −1: none, or not on the floor), how many balls lie in each bin now (`inBins`) and puts
+ * home a ball that has lain still away from the rack long enough (counted in `homed`). grabbed(i) = true while a claw
+ * holds toy i; waits(i) = true while ball i lies by a robot's cup, waiting for its turn (createThrowers byCup): neither
+ * is sent home.
+ * A sharing lesson (share: { keep: the bins whose balls stay in them – no ball in one goes home –, home: where the others
+ * come home to [x, y, z], by the robot, not at the rack }) counts what each bin holds.
  * @param {any} layout
  * @param {{ toy: any, body: any, away?: boolean, riding?: boolean }[]} toys
  * @param {(i: number) => boolean} grabbed
  * @param {(i: number) => boolean} [waits]
+ * @param {{ keep: number[], home: number[] }} [share]
  */
-export function createRange(layout, toys, grabbed, waits = () => false) {
+export function createRange(layout, toys, grabbed, waits = () => false, share = { keep: [], home: layout.rack.home }) {
   const { rack, rings, bins } = layout;
+  const inBins = bins.map(() => 0);
   const balls = toys.flatMap((t, i) => (t.toy.kind === 'throwBall' ? [{ i, r: t.toy.shape.r, air: false, fall: 0, still: 0, bin: -1 }] : []));
   const byToy = new Map(balls.map(b => [b.i, b]));
   /** @type {{ kind: 'ring' | 'bin', i: number, ball: number }[]} */
@@ -325,12 +344,14 @@ export function createRange(layout, toys, grabbed, waits = () => false) {
     /** After every physics step: the hits of this step (see above), and balls that come home. */
     step() {
       hits.length = landed.length = 0;
+      inBins.fill(0);
       for (const b of balls) {
         const t = toys[b.i];
         if (t.away) continue;
         const c = t.body.translation(), s = t.body.linvel();
         if (t.riding || grabbed(b.i)) { b.air = false; b.still = 0; continue; }
         const bin = binOf(b, c);
+        if (bin >= 0) inBins[bin]++;
         if (bin >= 0 && bin !== b.bin) { hits.push({ kind: 'bin', i: bin, ball: b.i }); b.bin = bin; }   // (once: a ball bouncing about in it lights it no more)
         if (b.air) {
           // it touches down: on the floor, or anything that turns its fall upwards (a crate, a pin, a bin's rim)
@@ -344,9 +365,9 @@ export function createRange(layout, toys, grabbed, waits = () => false) {
           }
         }
         const lying = t.body.isSleeping() || Math.hypot(s.x, s.y, s.z) < THROW.still;
-        b.still = lying && !onRack(c) && !waits(b.i) ? b.still + 1 : 0;
+        b.still = lying && !onRack(c) && !waits(b.i) && !share.keep.includes(bin) ? b.still + 1 : 0;
         if (b.still < THROW.home) continue;
-        const [x, y, z] = rack.home;
+        const [x, y, z] = share.home;
         t.body.setTranslation({ x, y, z }, true);
         t.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         t.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -364,6 +385,9 @@ export function createRange(layout, toys, grabbed, waits = () => false) {
 
     /** Where thrown balls touched down on this step (see above). */
     landed,
+
+    /** How many balls lie in each bin now (after the last step; the list is the same one every time). */
+    inBins,
 
     /** Everything as at the start (the toys were put back). */
     reset() { for (const b of balls) Object.assign(b, { air: false, fall: 0, still: 0, bin: -1 }); },

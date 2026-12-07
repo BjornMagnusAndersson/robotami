@@ -1,12 +1,16 @@
 /* Unit tests for building against a flipper and for the fight's show (fight-4: D-115, D-117, D-119), all in Node:
    - the fight sheet reads Brynja (which side it faces), the Lóð and where the weight is: a robot with its weight low
      and wide leans further before it tips (tipAngle);
-   - counters work: his starter robot with Brynja, with Lóð low, with both is never flipped by Flippi and wins more
+   - counters work: his starter robot with Brynja, with Lóð low, with both is hardly ever flipped by Flippi and wins more
      often than without; against a Flippi on a Hleðslupakki (a real flip) Lóð keeps it on its wheels;
    - a flipper on too little power that snaps and tips nothing says so in the log ('weak'); on its own ⚡2 never;
    - Hannes's tip after a lost bout is chosen from what decided it (the rule table, and real bouts);
    - a robot that can't get up loses by the count, then the referee's crane sets it on its wheels; the loser bows;
-   - the show: the winner cheers, a showy brain taunts a robot that went down, Hannes calls out the bout. */
+   - the show: the winner cheers and dances its victory dance (its notes in the log), a showy brain taunts a robot that
+     went down, Hannes calls out the bout;
+   - the show is only a picture (D-149): a bout drawn with all of it – irregular frames, slow motion, every robot's
+     face and moves (src/gfx/character.js) playing on its drawing – is the same bout, bit for bit, as one stepped
+     straight through. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
@@ -19,6 +23,10 @@ import { TOP } from '../../src/arena/ring.js';
 import { ANNOUNCE } from '../../src/arena/show.js';
 import { T } from '../../src/text/is.js';
 import { ICONS } from '../../src/ui/icons.js';
+import { PERSONALITIES, characterOf } from '../../src/parts/personality.js';
+import { createCharacter } from '../../src/gfx/character.js';
+import { createLoop } from '../../src/core/loop.js';
+import { Group, Vector3 } from 'three/webgpu';
 import { runBout, robotByName, counterTable, turnOver, DOWN } from '../fight.mjs';
 
 /** Robot `name` (tools/fight.mjs robotByName) built, with its brain style. */
@@ -138,11 +146,14 @@ test('a robot that can\'t get up loses by the count; then the referee\'s crane s
   bout.dispose();
 });
 
-test('the show: the winner cheers, a showy brain taunts a robot that went down, Hannes calls out the bout', async () => {
-  const a = built('flippi@power-pack'), b = built('starter'), seen = { taunt: 0, cheer: 0, hello: 0, flip: 0, flipped: 0, bouts: 0 };
+test('the show: the winner cheers and dances its own victory dance, a showy brain taunts a robot that went down, Hannes calls out the bout', async () => {
+  const a = built('flippi@power-pack'), b = built('starter'), seen = { taunt: 0, cheer: 0, danced: 0, hello: 0, flip: 0, flipped: 0, bouts: 0 };
   for (let seed = 0; seed < 8; seed++) {
     const { bout } = await runBout([a.built, b.built], ['his', b.style], seed);
-    for (let t = 0; t < 30; t++) bout.step();
+    for (let t = 0; t < BOUT.dance.most; t++) bout.step();
+    // the winner's victory dance is its personality's: its notes, in order, in the log
+    const winner = bout.result.winner, tune = PERSONALITIES[characterOf([a, b][winner].built.robot)].victory.filter(k => k.b === 'beep').map(k => k.note);
+    if (JSON.stringify(bout.log.filter(e => e.kind === 'beep' && e.robot === winner).map(e => e.note)) === JSON.stringify(tune)) seen.danced++;
     const has = (kind, what) => bout.log.some(e => e.kind === kind && (e.what === what || e.key === what));
     seen.bouts++;
     if (has('show', 'taunt')) seen.taunt++;
@@ -155,8 +166,51 @@ test('the show: the winner cheers, a showy brain taunts a robot that went down, 
   }
   console.log(`  ${JSON.stringify(seen)}`);
   assert.equal(seen.cheer, seen.bouts, 'every winner cheers');
+  assert.equal(seen.danced, seen.bouts, 'and dances its own victory dance, every note of it');
   assert.equal(seen.hello, seen.bouts, 'every bout starts with Hannes\'s welcome');
   assert.ok(seen.taunt >= 1, 'a robot that went down gets taunted now and then');
   assert.ok(seen.flipped >= 1 && seen.flip === seen.flipped, 'every bout with a flip gets it called');
   for (const key of ['annHello', 'annBang', 'annFlip', 'annUp', 'annClose', 'annCrane']) assert.ok(T.hannesSays[key], `Hannes has words for ${key}`);
+});
+
+test('the show is only a picture: a bout drawn with every face, move and slow motion is the same bout, bit for bit', async () => {
+  const mine = built('starter'), foe = built('kubbur'), seed = 4;      // (seed 4: a flip, a taunt, the count, the crane)
+  /** Where both robots are and what happened, as text: the log, and every body's place and turn. */
+  const print = bout => JSON.stringify([bout.log, bout.bots.map(b => [{ ...b.main.translation() }, { ...b.main.rotation() }])]);
+
+  // straight through, nothing drawn
+  const plain = await createBout({ physics, builts: [mine.built, foe.built], styles: [mine.style, foe.style], seed });
+  while (!plain.result || plain.tick - plain.result.tick < BOUT.dance.most) plain.step();
+  const expected = print(plain);
+  plain.dispose();
+
+  // the same bout as the ring draws it: frames of uneven length, slow motion after a flip, the robots drawn between
+  // the steps, their characters playing every move and mood the show asks for on those very drawings
+  const shown = await createBout({ physics, builts: [mine.built, foe.built], styles: [mine.style, foe.style], seed });
+  const room = new Group().add(mine.built.group, foe.built.group), eye = new Vector3(0, 21, 29);
+  const characters = [mine, foe].map(r => createCharacter(r.built, characterOf(r.built.robot), { free: true }));
+  let slow = 0, frames = 0;
+  const loop = createLoop({
+    /** One step of the bout, and what the show does with its events. */
+    step() {
+      if (shown.result && shown.tick - shown.result.tick >= BOUT.dance.most) return;
+      shown.step();
+      for (const e of shown.events) {
+        const c = characters[e.robot], who = PERSONALITIES[c.key];
+        if (e.kind === 'show') { if (e.what === 'taunt') c.act(who.taunt); else if (e.what === 'bow') c.bow(); else c.mood('happy', 4); }
+        if (e.kind === 'fx' && e.fx === 'flipped' && e.on) { slow = 1.2; c.mood('dizzy', 2); }
+      }
+    },
+  });
+  characters.forEach(c => c.act(PERSONALITIES[c.key].entrance));
+  while (!shown.result || shown.tick - shown.result.tick < BOUT.dance.most) {
+    const dt = [1 / 60, 1 / 30, 1 / 45, 1 / 120][frames++ % 4];
+    const alpha = loop.advance(dt * (slow > 0 ? 0.3 : 1));
+    slow = Math.max(0, slow - dt);
+    for (const bot of shown.bots) bot.sync(alpha);
+    characters.forEach(c => { c.mood('determined', 0.5); c.update(dt, true, false, eye); });
+  }
+  assert.ok(room.children.length === 2 && frames > 0, 'the robots were drawn');
+  assert.equal(print(shown), expected, 'the same log, the same places and turns');
+  shown.dispose();
 });

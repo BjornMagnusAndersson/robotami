@@ -201,6 +201,12 @@
   .gr-row { gap: 8px; margin-top: 8px; }
   .gr-row button { min-height: 72px; gap: 8px; font-size: 20px; }
   .gr-row .gr-ico { width: 36px; height: 36px; }
+  #garage .gr-head > #garageMood .gr-ico { width: 50px; height: 50px; }
+  .gr-tag .gr-ico { width: 26px; height: 26px; }
+  #robotName .gr-ico { width: 26px; height: 26px; margin-right: 8px; }
+  .gr-faces { gap: 8px; }
+  .gr-face { min-height: 96px; padding: 6px 2px; font-size: 17px; }
+  .gr-face .gr-ico { width: 60px; height: 60px; }
 
   /* the grown-up menu: the whole screen inside the safe area, one column */
   .panel { font-size: 18px; }
@@ -417,8 +423,10 @@
   .b-tabs { display: grid; grid-template-columns: repeat(2, var(--tab)); grid-auto-rows: var(--tab); align-content: start; overflow: visible; }
   .b-tiles { grid-template-columns: var(--tile); }
 
-  /* the garage on the left at full height too: three cards across, scrolled up and down */
+  /* the garage on the left at full height too: three cards across, scrolled up and down; its head has no room for the
+     count beside "Á pallinum" (the robot's face takes it) */
   #garage { --top: max(12px, env(safe-area-inset-top)); inset: var(--top) auto var(--low) var(--edge); width: var(--garage-w); max-height: none; }
+  .gr-who .gr-count { display: none; }
   @keyframes gr-in { from { opacity: 0; transform: translateX(-30px); } }
   #robotName { bottom: calc(var(--low) + 18px); max-width: min(320px, calc(100vw - 2 * var(--edge) - 540px)); }    /* between the button row and Prófa */
 
@@ -469,7 +477,8 @@
   #courseOpen .icon, #lessonBar button .icon { width: 44px; height: 44px; }
   #lessonBar { gap: 8px; }
   #lessonBar button { width: 72px; height: 72px; }
-  #course { inset: var(--top) var(--edge) var(--low); width: auto; max-height: none; translate: none; padding: 12px 14px; }
+  #course { inset: var(--top) var(--edge) var(--low); width: auto; max-height: none; translate: none; padding: 12px 14px 0; }
+  .c-card { margin: 0 -14px; padding: 10px 14px 12px; }
   .c-chapter b { font-size: 24px; }
   .c-chapter small { font-size: 17px; }
   .c-line { gap: 4px; padding: 14px 0 18px; }
@@ -486,6 +495,9 @@
   .l-choices { gap: 10px; }
   .l-choices button { width: auto; flex: 1; font-size: 20px; padding: 8px; }
   .l-pic { width: 120px; height: 96px; }
+  #lessonGuess.low p { font-size: 21px; }
+  #lessonGuess.low .l-choices button { width: auto; }
+  #lessonGuess.low .l-pic { width: 100%; height: 56px; }
   .l-anim { width: min(240px, 60vw); }
   .l-word b { font-size: 24px; }
 }
@@ -523,11 +535,13 @@
   body[data-place=ring] #wish:not([hidden]) { display: none; }
   .f-plates { inset: auto auto var(--low) var(--edge); margin: 0; gap: 8px; }
   .f-plate { min-height: 48px; gap: 6px; padding: 4px 10px; font-size: 18px; }
-  .f-plate > .icon { display: none; }
+  .f-plate .f-face .icon { width: 30px; height: 30px; }
   .f-wins .icon { width: 22px; height: 22px; }
   .f-vs .icon { width: 32px; height: 32px; }
   .f-big { font-size: 96px; }
   .f-big[data-kind=go] { font-size: 64px; }
+  .f-big[data-kind=ko] { font-size: 120px; }
+  .f-big[data-kind=ko]::after { width: 140px; height: 140px; margin: -70px 0 0 -70px; border-width: 6px; }
   .f-result { top: 22%; padding: 10px 26px 14px; }
   .f-result b { font-size: 52px; }
   .f-how { font-size: 20px; }
@@ -537,7 +551,8 @@
   #ringBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* icon only; the word stays for screen readers */
   #ringBack .icon { width: 44px; height: 44px; }
   .f-title { left: auto; right: var(--edge); bottom: var(--low); margin: 0; padding: 6px 22px 10px; }
-  .f-title .f-name { font-size: 18px; }
+  .f-title .f-name { font-size: 18px; gap: 8px; }
+  .f-title .f-face .icon { width: 30px; height: 30px; }
   .f-title strong { font-size: 40px; }
   .f-bubble { font-size: 20px; padding: 4px 12px 6px; }
   .f-foes { right: var(--edge); bottom: calc(var(--low) + var(--row) + 12px); gap: 8px; }

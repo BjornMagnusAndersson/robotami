@@ -19,27 +19,32 @@
      19 Tveir, þrír, fjórir a car on two wheels falls on its nose and
                             scrapes along; a Kúluhjól under its nose
                             makes three feet: it drives level
-     20 Þungt neðst         the tower car tips; he takes the Lóð off its
+     20 Uppi eða niðri?     the tower car tips; he takes the Lóð off its
                             head and puts them low on its front: on the
                             table again it hangs on much longer (two
                             tries; which stands longer?)
-     21 Breitt eða mjótt?   the tower car tips; Hannes sets its wheels
-                            out wide (the same car, one change): it hangs
-                            on longer
+     21 Breitt eða mjótt?   a taller tower (three Lóð on its head, another
+                            colour: not the car the chapter opened with)
+                            tips at 9–10; Hannes sets its wheels out wide
+                            (the same car, one change): it hangs on longer
      23 Skrítið virkar líka Hannes's weird robot – a wheel spinning on its
                             head, two arms, a horn – drives across the
                             stopwatch's finish line all the same
      24 Turninn stendur     the Lokaverk (L24 Óveltanlegur): the tower car, his to
                             fix his own way (any of the chapter's parts,
                             any socket, the weight view) until it holds
-                            at the top of the table. A try that tips
-                            sends him back to the workshop; after two,
-                            Hannes points at the Lóð. At the top (70°)
-                            only weight down low holds: the two Lóð
-                            anywhere on the plate, on its high side, or
-                            off its head – with the wheels wide too;
-                            wide wheels alone or the Lóð stacked at its
-                            nose tip at notch 13–14 (physics decides)
+                            right to the top of the table (notch 14 –
+                            the tower tipped at 11). A try that tips
+                            sooner sends him back to the workshop: after
+                            one, Hannes says to try both ideas (wide and
+                            heavy low), after two he points at the Lóð:
+                            side by side. Up there weight down low
+                            holds on (the two Lóð anywhere on the plate,
+                            on its high side, or off its head – with the
+                            wheels wide too), and Þungt neðst's fix (the
+                            Lóð stacked at its nose) gets to the top
+                            before it creeps over; wide wheels alone tip
+                            at 13 (physics decides)
    Left out for now: 22 Farmurinn (a crate on the robot's top over the
    hill needs the stage to put a toy on the robot); the jump ramp half
    of 24 (its tilt half is the Lokaverk). The chapter's reward card
@@ -113,11 +118,11 @@ export const GRUNNUR = [
   },
   {
     id: 'c3-wide', chapter: 'grunnur', tracks: ['E', 'M'], kind: 'experiment', band: 1, areas: ['data'], minutes: 6, idea: 'balance', icon: 'car',
-    stage: { robot: 'example:tower', tools: { table: true } },
+    stage: { robot: 'example:towerTall', tools: { table: true } },
     predict: { choose: ['narrow', 'wide'], pictures: 'notch', result: 'most' },
     steps: [
       FIRST,
-      { say: 'wide', robot: 'example:towerWide', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } },
+      { say: 'wide', robot: 'example:towerTallWide', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } },
       tilt('again'),
     ],
     why: { anim: 'wide' },
@@ -134,11 +139,14 @@ export const GRUNNUR = [
   {
     id: 'c3-final', chapter: 'grunnur', tracks: ['E', 'P'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'balance', icon: 'tilt',
     stage: { robot: 'example:tower', tools: { table: true } },
-    // will his fix hold at the top? (his first try: the notch it tipped at, or HELD)
-    predict: { choose: ['holds', 'falls'], ranges: { holds: [HELD, HELD], falls: [0, TOP] }, pictures: 'notch', result: 'check' },
+    // will his fix get to the top? (his first try: the notch it tipped at, or HELD)
+    predict: { choose: ['holds', 'falls'], ranges: { holds: [TOP, HELD], falls: [0, TOP - 1] }, pictures: 'notch', result: 'check' },
     steps: [
-      { say: 'fix', place: 'build', allow: FIX, icon: 'build', done: { check: 'visited' }, hint: { say: 'low', point: 'part:8', icon: 'weight' } },
-      { ...tilt('top'), guess: true, pass: HELD, back: 'fix', missed: 'tipped' },
+      {
+        say: 'fix', place: 'build', allow: FIX, icon: 'build', done: { check: 'visited' },
+        hint: [{ say: 'both', icon: 'weight' }, { say: 'side', point: 'part:8', icon: 'weight' }],
+      },
+      { ...tilt('top'), guess: true, pass: TOP, back: 'fix', missed: 'tipped' },
     ],
     why: { anim: 'final' },
     solve: [['remove', 8], ['add', 'ballast', 1, 'top-left'], ['add', 'ballast', 1, 'top-right'], ['hall'], ...TILTING],

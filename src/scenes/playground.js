@@ -74,17 +74,32 @@ function stand({ at: [x, z], width, thick, high }) {
 }
 
 /**
- * The playground's still pictures: the seesaw's stand and the floor strips (playground = LAYOUT.playground: seesaw,
- * strips [{ kind, x, z }], high – how high the strips stand). Returns a Group, baked into a few meshes.
- * @param {{ seesaw: any, strips: { kind: string, x: number[], z: number[] }[], high: number }} playground
+ * Floor strips as slabs (strips [{ kind, x, z }], high – how high they stand), in a Group not yet baked.
+ * @param {{ kind: string, x: number[], z: number[] }[]} strips
+ * @param {number} high
  */
-export function createPlaygroundLooks({ seesaw, strips, high }) {
-  const g = new Group().add(stand(seesaw));
+function slabs(strips, high) {
+  const g = new Group();
   for (const { kind, x, z } of strips) {
     const paint = kind === 'ice' ? iceMaterial(x, z) : rubberMaterial(x, z);
     const slab = roundBox(x[1] - x[0], high + 0.02, z[1] - z[0], paint, high / 2, 2);
     slab.receiveShadow = true;
     g.add(at(slab, (x[0] + x[1]) / 2, (high - 0.02) / 2, (z[0] + z[1]) / 2));
   }
-  return merged(g);
+  return g;
 }
+
+/**
+ * The playground's still pictures: the seesaw's stand and the floor strips (playground = LAYOUT.playground: seesaw,
+ * strips [{ kind, x, z }], high – how high the strips stand). Returns a Group, baked into a few meshes.
+ * @param {{ seesaw: any, strips: { kind: string, x: number[], z: number[] }[], high: number }} playground
+ */
+export function createPlaygroundLooks({ seesaw, strips, high }) {
+  return merged(new Group().add(stand(seesaw), slabs(strips, high)));
+}
+
+/**
+ * Only floor strips, baked (LAYOUT.gripLane: the ice laid over the braking straight in the grip lesson).
+ * @param {{ strips: { kind: string, x: number[], z: number[] }[], high: number }} lane
+ */
+export const createStripLooks = ({ strips, high }) => merged(slabs(strips, high));

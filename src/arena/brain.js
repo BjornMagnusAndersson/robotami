@@ -45,9 +45,12 @@
    masked show-wrestling): when the other robot goes down on its side
    or back, a showy brain taunts it for a moment – a honk, an arm
    waved, a spin on the spot (its build decides which) – before it
-   goes on; once the bout is over the winner does its victory wiggle
-   and the loser, back on its wheels, bows (its nose bobs, an arm
-   dips). Each goes into the log ('show') for the picture.
+   goes on; once the bout is over the loser, back on its wheels,
+   bows (its nose bobs, an arm dips) – the winner dances its victory
+   dance (src/arena/bout.js). Each goes into the log ('show') for the
+   picture.
+   A robot's personality (src/parts/personality.js) leans its style a
+   little (leaned): flavour, never a stat (FIGHTS.md §3.6).
    Everything it does goes into the bout's log (note): the tactic it
    picks, the reflexes, its tells (the claw opens, the plate goes
    down) and its moves.
@@ -77,6 +80,19 @@ export const STYLES = {
   // careful (Varkárni): keeps to the middle and guards the edge; waits for the moment to flip
   careful: { like: { centre: 0.8, push: 1.2, flank: 0.4, bait: 0.9, guard: 1.3, grab: 1, flip: 2.2, spin: 1, dash: 1 }, react: 12, every: 6, edge: 3.6, aim: 0.5, slip: 0.1, patience: 90, showy: 0.3, open: 120 },
 };
+
+/**
+ * A style leaned by a personality (its `lean`: tactic id → a factor near 1, and how showy it is): the same style,
+ * liking those tactics a little more or less, showing off as often as the personality does.
+ * @param {Style} style
+ * @param {{ like: Record<string, number>, showy: number }} lean
+ * @returns {Style}
+ */
+export function leaned(style, lean) {
+  const like = { ...style.like };
+  for (const [id, k] of Object.entries(lean.like)) like[id] = (like[id] ?? 1) * k;
+  return { ...style, like, showy: lean.showy };
+}
 
 const KEEP = 1.25;           // the running tactic's score counts this much more (commitment) …
 const HOLD = 24;             // … and twice that in its first this many steps (0.4 s), so it hardly ever dithers …
@@ -139,12 +155,12 @@ function remember(s, p) {
 }
 
 /**
- * Make a brain for one robot. rng: its own seeded random numbers (src/core/rng.js); style: one of STYLES; mine and
+ * Make a brain for one robot. rng: its own seeded random numbers (src/core/rng.js); style: one of STYLES (leaned by its personality); mine and
  * theirs: the two robots' fight sheets (src/arena/read.js); note(event): where its events go (the bout's log). The ring
- * is a square round 0, 0 (src/arena/ring.js). Returns { think(me, foe, tick), tactic, tactics, cheer(tick) }: think
+ * is a square round 0, 0 (src/arena/ring.js). Returns { think(me, foe, tick), tactic, tactics, bow(t) }: think
  * gives the buttons for this step from what it sees of itself (me) and of the other robot (foe) – it keeps its own
- * memory of the other robot, so the picture it acts on is `react` steps old; tactics = the ids its build can do; cheer
- * and bow give the winner's and the loser's buttons after the bout.
+ * memory of the other robot, so the picture it acts on is `react` steps old; tactics = the ids its build can do; bow
+ * gives the loser's buttons after the bout.
  * @param {{ next: () => number, range: (a: number, b: number) => number, chance: (p: number) => boolean }} rng
  * @param {Style} style
  * @param {import('./read.js').Sheet} mine
@@ -166,7 +182,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   };
   let tactic = m.running, since = -Infinity, reflex = '', before = '';   // (before: the reflex at the end of the step before)
   let slowFor = 0, backUntil = -1, stall = 0, stallEdge = 0;
-  let sawDown = false, showUntil = -1, cheered = false, bowed = false;
+  let sawDown = false, showUntil = -1, bowed = false;
   // how it shows off: honking with a horn, else waving a lifting arm, else spinning on the spot
   const lifter = mine.arms.find(a => a.lifts), move = mine.horns ? 'honk' : lifter ? 'wave' : 'spin';
   const digs = mine.mass > theirs.mass * RESIST.heavier;   // heavy enough to hold its ground when it is held
@@ -345,17 +361,6 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         toward(m, 0, 0, 0.8);
         return reflexed('edge');
       }
-      return order;
-    },
-
-    /** After winning: a happy wiggle on the spot (turning left and right, a little forward and back), and a honk. */
-    cheer(tick) {
-      if (!cheered) { cheered = true; note({ kind: 'show', what: 'cheer' }); }
-      const beat = Math.floor(tick / 14) % 4;
-      order.turn = beat % 2 ? 1 : -1;
-      order.forward = beat < 2 ? 0.25 : -0.25;
-      order.arm = 0; order.claw = 0; order.boost = 0;
-      order.horn = beat === 0 ? 1 : 0;
       return order;
     },
 
