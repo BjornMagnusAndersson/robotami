@@ -97,7 +97,7 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
  */
 export const FX = {
   loose: { hold: 4, bump: 0.5, sturdy: { flipper: 2, spinner: 2, scoop: 2 }, most: 3 },
-  unplug: { force: 1.6, r: 0.6, pull: 0.6, open: 0.3 },
+  unplug: { force: 1.6, r: 0.6, pull: 0.7, open: 0.3 },
   dizzy: { force: 6, spin: 12, calm: 120, slow: 0.3 },
   hot: { push: 0.5, speed: 1, max: 300, cool: 0.5, after: 0.4 },
   lifted: { gap: 0.3, ticks: 18 },

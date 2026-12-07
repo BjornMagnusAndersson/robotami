@@ -100,6 +100,7 @@ const CASES = [
   ['centre', 'flippi', 'kubbur', null], ['push', 'kubbur', 'starter', null], ['flank', 'kubbur', 'starter', null],
   ['bait', 'spinnerBot', 'kubbur', 'sidestep'], ['guard', 'flippi', 'krabbi', null], ['grab', 'starter', 'kubbur', 'close'],
   ['flip', 'flippi', 'kubbur', 'flip'], ['spin', 'spinnerBot', 'kubbur', 'pass'], ['dash', 'boosterCar', 'kubbur', 'dash'],
+  ['hunt', 'starter', 'krabbi', 'pinch'],
 ];
 const natural = [];                                    // every effect event of those bouts (for the effects test)
 

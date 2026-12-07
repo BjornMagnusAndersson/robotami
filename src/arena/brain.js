@@ -61,8 +61,8 @@
                from the edges, the other robot not coming)
      come on   backed off to charge again (above): it rocks forwards
                and back facing the other robot, then the run-up
-     feint     a flank now and then starts as a charge straight at it,
-               and swerves (src/arena/tactics.js)
+     feint     a push from afar now and then is a feint: straight at it,
+               then a swerve, and in from the side (src/arena/tactics.js)
      hunt      it goes for the other robot's plugs (src/arena/
                tactics.js 'hunt'), and pops one
      bow       the loser of a round bows (its nose bobs, an arm dips):
@@ -90,7 +90,7 @@ import { TACTICS, toward, wrap, skid, brake } from './tactics.js';
  * it pushes against the other robot without getting it nearer an edge before it tries something else (patience) and
  * its chance of showing off when it has won an exchange or the other robot went down (showy), for how many steps at the
  * start it goes for the middle first, so that the first clash is there and not in a corner (open), its chance of backing
- * off to charge again when it is losing a shove (backs), its chance of starting a flank with a feint (feint) and its
+ * off to charge again when it is losing a shove (backs), its chance of making a push from afar a feint (feint) and its
  * flourishes – the first of them its build can do is its own (flair: moves of FLAIR's lists; leaned() gives them).
  * @typedef {{ like: Record<string, number>, react: number, every: number, edge: number, aim: number, slip: number, patience: number, showy: number, open: number, backs: number, feint: number, flair: string[] }} Style
  */
@@ -98,14 +98,14 @@ import { TACTICS, toward, wrap, skid, brake } from './tactics.js';
 /** @type {Record<string, Style>} */
 export const STYLES = {
   // his robot: as clever as Hannes can make it, the same in every fight (FIGHTS.md §3.5) – it uses what he built
-  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2, hunt: 1 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6, open: 0, backs: 0.6, feint: 0.35, flair: [] },
+  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2, hunt: 1.3 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6, open: 0, backs: 0.6, feint: 0.35, flair: [] },
   // pushy (Frekja): loves to shove, charges straight, rides close to the edge, reacts a little slower – and seldom backs
   // off when it is losing a shove (it keeps on pushing)
   pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3, hunt: 0.6 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110, showy: 0.9, open: 0, backs: 0.3, feint: 0.2, flair: [] },
   // grabby (Krabbi): grabs whenever it can and drags; slow to react, a little careless at the edge
-  grabby: { like: { centre: 0.5, push: 0.8, flank: 0.3, bait: 0.3, guard: 0.4, grab: 1.7, flip: 1, spin: 1, dash: 1, hunt: 0.9 }, react: 12, every: 8, edge: 2.6, aim: 0.6, slip: 0.12, patience: 140, showy: 0.5, open: 120, backs: 0.5, feint: 0.15, flair: [] },
+  grabby: { like: { centre: 0.5, push: 0.8, flank: 0.3, bait: 0.3, guard: 0.4, grab: 1.7, flip: 1, spin: 1, dash: 1, hunt: 1 }, react: 12, every: 8, edge: 2.6, aim: 0.6, slip: 0.12, patience: 140, showy: 0.5, open: 120, backs: 0.5, feint: 0.15, flair: [] },
   // careful (Varkárni): keeps to the middle and guards the edge; waits for the moment to flip
-  careful: { like: { centre: 0.8, push: 1.2, flank: 0.4, bait: 0.9, guard: 1.3, grab: 1, flip: 2.2, spin: 1, dash: 1, hunt: 1 }, react: 12, every: 6, edge: 3.6, aim: 0.5, slip: 0.1, patience: 90, showy: 0.3, open: 120, backs: 0.8, feint: 0.4, flair: [] },
+  careful: { like: { centre: 0.8, push: 1.2, flank: 0.4, bait: 0.9, guard: 1.3, grab: 1, flip: 2.2, spin: 1, dash: 1, hunt: 1.2 }, react: 12, every: 6, edge: 3.6, aim: 0.5, slip: 0.1, patience: 90, showy: 0.3, open: 120, backs: 0.8, feint: 0.4, flair: [] },
 };
 
 /**
@@ -177,7 +177,7 @@ const SHOVE = { back: 2, apart: 20 };
 // forwards and back for `ticks` steps facing the other robot (the "come on!") – if the other robot is further than `far`
 // units, and until it comes within `near`
 const BACK = { room: 3.5 };
-const ROCK = { ticks: 40, far: 7, near: 6 };
+const ROCK = { ticks: 36, far: 7.5, near: 6.8 };
 
 /**
  * What a robot looks like to its own brain at one step (src/arena/bout.js writes it): where it stands (x, z), the way it
@@ -320,7 +320,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       let pick = rng.next() * options.reduce((sum, [, w]) => sum + w, 0);
       for (const [id, w] of options) { move = id; if ((pick -= w) < 0) break; }
     }
-    rocks = move === 'feint' && rng.chance(0.5 + 0.5 * style.showy);
+    rocks = move === 'feint' && rng.chance(0.3 + 0.4 * style.showy);
     m.side = rng.chance(0.5) ? 1 : -1;
     tired.set(tactic, tick + TIRED.ticks);
     const room = move === 'circle' ? BREAK.back : BREAK.far;
@@ -551,8 +551,8 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     },
 
     /**
-     * After losing, back on its wheels: a bow, t steps into it (1 … SHOW.bow) – a little roll forward and back so its
-     * nose bobs, and a lifting arm dipping down and up again.
+     * After losing a round, back on its wheels (or as the next round counts down): a bow, t steps into it (0 or 1 …
+     * SHOW.bow) – a little roll forward and back so its nose bobs, and a lifting arm dipping down and up again.
      * @param {number} t
      */
     bow(t) {

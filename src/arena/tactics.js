@@ -9,10 +9,10 @@
    A tactic that has done what it came for, or given up, says so
    (done: 'ok' or 'miss'); a missed one is tried less for a while.
      centre  back to the middle, facing the other robot
-     push    drive at it and shove it towards the nearest edge
-     flank   swing round to its side, then push it sideways; now and
-             then (its style's `feint`) it starts as a charge straight
-             at it and swerves at the last moment (the feint: "Hehe!")
+     push    drive at it and shove it towards the nearest edge; now and
+             then (its style's `feint`) a push from afar is a feint: it
+             swerves at the last moment ("Hehe!") and flanks instead
+     flank   swing round to its side, then push it sideways
      bait    (the matador) it charges at me near the edge: wait for it,
              step aside at the last moment, so it flies past
      guard   near the edge with it facing me: turn to face it and meet
@@ -79,21 +79,23 @@ const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
 // a dash: from `near` to `far` units apart (middle to middle: touching is ≈ 5.5) it lines up this straight (cosine),
 // backs up for `rev` steps and rams for at most `ram`
 const DASH = { near: 7, far: 20, rev: 12, ram: 45, face: 0.97 };
-// a flank's feint: started further than `far` units apart, it charges straight at it until `near`, then swerves
-const FEINT = { far: 8.5, near: 6.8 };
+// a push's feint: started further than `far` units apart with the other robot facing it at least `faces`, it charges
+// straight at it until `near`, then swerves and would rather come from the side for `side` steps (a flank)
+const FEINT = { far: 8.5, faces: 0.5, near: 6.5, side: 75 };
 // a cable hunt: it is worth it when a plug faces it at least `seen` (the cosine of the angle between the way from the
 // other robot's middle to the plug and to it; best from `clear`) – `behind` and its score `stuck` times as much when the
 // other robot can't turn to face it (too hot, dizzy, lifted) – the other robot `near` … `far` units away and not coming
 // on faster than `closing` units/s; it circles round the other robot `orbit` units out until it comes at the plug within
-// `cone`. A claw then comes on (slower within `slow` units of the plug) with its mouth more than `open` open and shuts
+// `cone`. A claw then comes on once it is within `level` of the plug's height (slower within `slow` units of the plug)
+// with its mouth more than `open` open and shuts
 // within `pinch` of the plug, squeezing for `squeeze` steps; any other tool backs up to `runup` units apart (middle to
 // middle: a knock with no run-up is too soft) and strikes. A plug turned away further than `lost` ends it; touching for
 // `bump` steps (or a squeeze) with nothing popped is a try that missed – it backs off `away` steps and lines up again, at
 // most `tries` times. It holds a claw on an arm within `high` units of the plug's height; gives up after `give` steps, and
 // hunts again only `again` steps after a hunt ended
 const HUNT = {
-  seen: 0.2, behind: -0.8, stuck: 1.5, clear: 0.9, near: 6, far: 13, closing: 3, orbit: 8.5, cone: 0.8, slow: 2, open: 0.7, pinch: 0.5, squeeze: 20, runup: 8,
-  lost: -0.2, bump: 24, away: 30, tries: 2, high: 0.25, give: 240, again: 600,
+  seen: -0.3, behind: -0.8, stuck: 1.5, clear: 0.9, near: 6, far: 13, closing: 3, orbit: 8.5, cone: 0.8, slow: 2, open: 0.7, pinch: 0.6, squeeze: 20, level: 0.6, runup: 8,
+  lost: -0.2, bump: 24, away: 30, tries: 2, high: 0.25, give: 240, again: 420,
 };
 // the tools it hunts with, the hardest hitter first (src/arena/effects.js PUNCH)
 const HUNTERS = ['spinner', 'flipper', 'scoop', 'claw'];
@@ -258,29 +260,29 @@ export const TACTICS = [
   {
     id: 'push', family: 'push', needs: drives,
     score: ({ c }) => 0.55 + 0.3 * ramp(c.dist, 9, 3) + 0.35 * ramp(c.foeEdge, 5, 1) + 0.15 * ramp(c.myFace, 0.3, 0.9),
-    /** At it – and the nearer it is to an edge, the more on through towards that edge. */
+    /**
+     * At it – and the nearer it is to an edge, the more on through towards that edge. Now and then (m.feint) a push
+     * from afar, the other robot watching it come, is a feint: at the last moment it swerves (the log hears of it) and
+     * comes again from the side (a flank).
+     */
     act(m) {
-      const at = ahead(m), e = edgeWay(m), lean = 2 * ramp(m.foe.edge, 7, 2);
+      const { plan } = m, at = ahead(m), e = edgeWay(m), lean = 2 * ramp(m.foe.edge, 7, 2);
+      plan.feint ??= m.c.dist > FEINT.far && m.c.faces > FEINT.faces && m.chance(m.feint);
+      plan.busy = plan.feint;                                         // (a feint holds on to the fake charge until the swerve)
       toward(m, at.x + e.x * lean, at.z + e.z * lean, 1);
+      if (plan.feint && m.c.dist < FEINT.near) {
+        m.note({ kind: 'show', what: 'feint' });
+        m.sideUntil = m.tick + FEINT.side;
+        m.done = 'ok';
+      }
     },
   },
   {
     id: 'flank', family: 'circle', needs: drives,
     score: ({ c, tick, sideUntil }) => ramp(c.faces, 0.4, 0.9) * ramp(c.dist, 3.5, 6) * ramp(c.dist, 14, 9) * 1.2 + (tick < sideUntil ? 1 : 0),
-    /**
-     * A spot beside the other robot (its left or right), then in at its side. Now and then (m.feint) it starts from afar
-     * as a charge straight at it, and swerves for the spot at the last moment (the feint: the log hears of it).
-     */
+    /** A spot beside the other robot (its left or right), then in at its side. */
     act(m) {
-      const { foe, me, side, plan } = m, hx = Math.sin(foe.heading), hz = Math.cos(foe.heading);
-      plan.feint ??= m.c.dist > FEINT.far && m.chance(m.feint);
-      if (plan.feint && !plan.swerved) {
-        const at = ahead(m);
-        toward(m, at.x, at.z, 1);
-        plan.busy = m.c.dist >= FEINT.near;                           // (it holds on to the fake until the swerve)
-        if (!plan.busy) { plan.swerved = true; m.note({ kind: 'show', what: 'feint' }); }
-        return;
-      }
+      const { foe, me, side } = m, hx = Math.sin(foe.heading), hz = Math.cos(foe.heading);
       const sx = foe.x + hz * 4 * side - hx * 1.5, sz = foe.z - hx * 4 * side - hz * 1.5, at = ahead(m);
       if (Math.hypot(sx - me.x, sz - me.z) > 1.8) toward(m, sx, sz, 1); else toward(m, at.x, at.z, 1);
     },
@@ -484,13 +486,17 @@ export const TACTICS = [
       }
       const reach = Math.hypot(tool.x - p.x, tool.y - p.y, tool.z - p.z);
       if (claw) {                                                      // the claw: its open mouth onto the plug, then shut
-        bring(m, tool, p.x, p.z, plan.shut !== undefined ? 0 : reach > HUNT.slow ? 0.8 : 0.4);
-        if (plan.shut === undefined && me.claw > HUNT.open && reach < HUNT.pinch) { plan.shut = tick; m.note({ kind: 'act', what: 'close' }); }
+        // (the claw not yet at the plug's height: it waits a little way off – a claw on top of the other robot can't come down)
+        const level = Math.abs(tool.y - p.y) < HUNT.level, speed = !level ? (m.c.dist > HUNT.runup ? 0.4 : 0) : reach > HUNT.slow ? 0.8 : 0.4;
+        bring(m, tool, p.x, p.z, plan.shut !== undefined ? 0 : speed);
+        if (!level && m.c.dist < HUNT.runup - 1) order.forward = -0.5;
+        if (plan.shut === undefined && me.claw > HUNT.open && reach < HUNT.pinch) { plan.shut = tick; m.note({ kind: 'act', what: 'pinch' }); }
         if (plan.shut !== undefined && tick - plan.shut > HUNT.squeeze) miss(m);
         else if (plan.shut === undefined && me.touch && (plan.bump = (plan.bump ?? 0) + 1) > HUNT.bump) miss(m);
         return;
       }
       bring(m, tool, p.x, p.z, 1);                                     // the strike: the tool onto the plug, full speed
+      if (!plan.bump && !me.touch && plan.struck !== plan.tries) { plan.struck = plan.tries; m.note({ kind: 'act', what: 'strike' }); }
       plan.bump = me.touch ? (plan.bump ?? 0) + 1 : 0;
       if (plan.bump > HUNT.bump) miss(m);
     },
@@ -507,7 +513,7 @@ export const TACTICS = [
  * would rather come from the side until this step), order = the buttons it presses,
  * tool(kind) = its first tool of that kind as it is now, note(event) = into the bout's log, done = set by a tactic that
  * is finished ('ok') or gives up ('miss'), ended = tactic id → the step it last finished or gave up, feint = its
- * chance of starting a flank with a feint, chance(p) = true with chance p (its own seeded numbers).
+ * chance of making a push from afar a feint, chance(p) = true with chance p (its own seeded numbers).
  * @typedef {{
  *   me: import('./brain.js').Sight, foe: import('./brain.js').Picture, them: import('./brain.js').Sight,
  *   c: { dist: number, closing: number, faces: number, myFace: number, myEdge: number, foeEdge: number },

@@ -156,7 +156,7 @@ export async function runFight(builts, styles, seed, report = () => {}, show = f
 }
 
 const TELLS = { open: 'opens its claw wide', plate: 'lowers its flipper plate', rev: 'backs up, revving', steam: 'starts to steam' };
-const ACTS = { close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass', dash: 'BOOSTS and rams', sidestep: 'steps aside (olé!)' };
+const ACTS = { close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass', dash: 'BOOSTS and rams', sidestep: 'steps aside (olé!)', pinch: 'pinches at the plug', strike: 'strikes at the plug' };
 const FX_ON = { loose: 'rattles: a piece is coming loose', unplug: 'has a wire popped out', dizzy: 'is dizzy', hot: 'runs hot: wheels let go', lifted: 'has its wheels in the air', flipped: 'is on its side', grabbed: 'is GRABBED' };
 const SHOWS = { faceoff: 'swaggers in the face-off', taunt: 'taunts', comeon: 'rocks: "come on!"', feint: 'swerves: a feint', hunt: 'eyes a plug', pop: 'POPS the plug out', bow: 'bows', cheer: 'cheers' };
 const FX_OFF = { loose: 'loses a piece', dizzy: 'is clear-headed again', hot: 'has cooled down', lifted: 'is back on its wheels', flipped: 'is back up', grabbed: 'is free again' };
