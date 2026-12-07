@@ -23,7 +23,7 @@
               pen block: { b: 'pen', down }) – a new one lifts it (the
               pen is down when the robot starts)
    The arm and claw blocks are in the box only for a robot that has
-   that part – in free play once chapter 10 has begun – and the pen
+   that part – in free play from the start (D-177) – and the pen
    block for a robot with a pen arm (src/scenes/labrun.js offered).
    They are saved as the runner's own blocks ({ b: 'forward', squares }
    …), so the ids and fields are the runner's: NEVER rename one.

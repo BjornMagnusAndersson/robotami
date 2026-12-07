@@ -10,36 +10,39 @@ import { buildRobot } from '../../src/parts/build.js';
 import { canBuild } from '../../src/workshop/garage.js';
 import { createWorld, STEP } from '../../src/sim/world.js';
 import { createShowStage } from '../../src/sim/show.js';
-import { castOf, createShowClock, mirrored, PARTS, PLAY, ORDER } from '../../src/logic/show.js';
-import { DANCES } from '../../src/logic/dances.js';
+import { castOf, createShowClock, PARTS, PLAY, ORDER } from '../../src/logic/show.js';
+import { duetRows } from '../../src/logic/duet.js';
 import { LAYOUT } from '../../src/scenes/theatre.js';
-import { NOTES } from '../../src/core/sound.js';
 import { GEMS } from '../../src/gfx/paint.js';
 import { LAYOUT as LAB } from '../../src/scenes/lab.js';
 import { SQUARE } from '../../src/logic/run.js';
 import { starterRig } from './rig.mjs';
+import { BUILDS } from '../builds.mjs';
 
 const spare = EXAMPLES.hannes();
 const row = [{ b: 'forward', squares: 1 }, { b: 'turn', dir: 'left', amount: 'quarter' }, { b: 'forward', squares: 1 }, { b: 'turn', dir: 'left', amount: 'quarter' }];
 
-test('the cast: his robot and Hannes\'s when he has one; his rows, or the dance – a pair of dancers mirrored', () => {
-  const mine = starterRobot();
-  const alone = castOf({ pad: mine, robots: [], rows: {}, spare, canPlay: canBuild });
-  assert.deepEqual(alone.map(p => p.robot.id), ['starter', spare.id]);
-  assert.ok(alone.every(p => p.dance && p.beat === DANCES[0].beat));
-  assert.deepEqual(alone[1].blocks, mirrored(DANCES[0].blocks), 'the second dancer dances the mirror image');
-  assert.equal(JSON.stringify(mirrored(mirrored(DANCES[0].blocks))), JSON.stringify(DANCES[0].blocks));
+test('the cast: his robot and Hannes\'s when he has one; the first show is the duet, then his rows – a robot without a row plays its part of the duet', () => {
+  const mine = starterRobot(), duet = duetRows(true);
+  const first = castOf({ pad: mine, robots: [], rows: { starter: row }, spare, canPlay: canBuild, first: true });
+  assert.deepEqual(first.map(p => p.robot.id), ['starter', spare.id]);
+  assert.deepEqual(first.map(p => p.blocks), duet, 'the first show is the duet (two ready robots: with the high five), whatever his rows are');
+
+  const alone = castOf({ pad: mine, robots: [], rows: {}, spare, canPlay: canBuild, first: false });
+  assert.deepEqual(alone.map(p => p.blocks), duet, 'without rows of his own they play the two parts of the duet');
 
   const b = { ...starterRobot(), id: 'b' }, c = { ...starterRobot(), id: 'c' };
-  const three = castOf({ pad: mine, robots: [mine, b, c], rows: { c: row }, spare, canPlay: canBuild });
+  const three = castOf({ pad: mine, robots: [mine, b, c], rows: { c: row }, spare, canPlay: canBuild, first: false });
   assert.deepEqual(three.map(p => p.robot.id), ['starter', 'c'], 'the second is one with a row of its own');
-  assert.deepEqual(three[1].blocks, row);
-  assert.equal(three[1].beat, 0);
-  assert.equal(three[0].blocks, DANCES[0].blocks, 'a lone dancer dances it as it is');
+  assert.deepEqual(three[1].blocks, row, 'his row plays');
+  assert.deepEqual(three[0].blocks, duet[0], 'the one without a row plays the left part of the duet');
 
   const long = Array.from({ length: 30 }, () => ({ b: 'wait', beats: 1 }));
-  const cut = castOf({ pad: mine, robots: [mine], rows: { starter: long }, spare, canPlay: canBuild });
-  assert.equal(cut[0].blocks.length, 12, 'as much of his row as the brain remembers (Heili: 12)');
+  const short = castOf({ pad: mine, robots: [mine], rows: { starter: long }, spare, canPlay: canBuild, first: false });
+  assert.equal(short[0].blocks.length, 12, 'as much of his row as the brain remembers (Heili: 12)');
+
+  const odd = castOf({ pad: { ...BUILDS.plateCar(), id: 'plate' }, robots: [], rows: {}, spare, canPlay: canBuild, first: true });
+  assert.deepEqual(odd.map(p => p.blocks), duetRows(false), 'a robot without the ready robot\'s arm: a greeting instead of the high five');
 });
 
 test('the show\'s clock: every part in order, playing until the programs are done (at least a moment, at most 40 s)', () => {
@@ -73,19 +76,18 @@ test('the show\'s clock: every part in order, playing until the programs are don
 /**
  * A whole show in headless physics with this cast: two robots on the stage's marks. Returns what happened: the parts'
  * first steps, the most each robot leaned (lowest "up"), how far each went from its mark, the nod (the most each
- * dipped its nose), where each ended and where each stood when the bow began (the curtains close soon after), notes and
+ * dipped its nose), where each ended and where each stood when the bow began (the curtains close soon after), the bow's
  * lights, error codes, and the guard's calls: [robot, reason, the part it was in].
  */
 async function playShow(cast, rounds = 1) {
   const w = await createWorld();
   w.addStatics(LAYOUT.statics);
-  const notes = [], lights = [], reports = [], guards = [];
+  const lights = [], reports = [], guards = [];
   const stage = createShowStage({
     w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
-    players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks, beat: p.beat })),
+    players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks })),
     hooks: {
       lights: (i, c) => Object.hasOwn(GEMS, c) && lights.push([i, c]) > 0,
-      beep: (i, n) => Object.hasOwn(NOTES, n) && notes.push([i, n, stage.clock.tick]) > 0,
       say: () => true,
       guard: (i, reason) => guards.push([i, reason, stage.clock.part]),
     },
@@ -116,35 +118,37 @@ async function playShow(cast, rounds = 1) {
     out.push({ parts, up, far, nose, start, bow, end, wild, tick: stage.clock.tick });
   }
   w.dispose();
-  return { rounds: out, notes, lights, reports, guards };
+  return { rounds: out, lights, reports, guards };
 }
 
-test('a show: his starter and Hannes\'s robot dance as a mirrored pair, bow and end back on their marks – twice the same', async () => {
-  const cast = castOf({ pad: starterRobot(), robots: [], rows: {}, spare, canPlay: canBuild });
+test('the first show: his starter and Hannes\'s robot play the duet, bow and stand side by side – twice the same', async () => {
+  const cast = castOf({ pad: starterRobot(), robots: [], rows: {}, spare, canPlay: canBuild, first: true });
   const a = await playShow(cast, 2);
   for (const [i, r] of a.rounds.entries()) {
     const secs = r.tick * STEP;
     console.log(`  show ${i + 1}: ${secs.toFixed(1)} s (playing from ${(r.parts.playing * STEP).toFixed(1)} s, bow at ${(r.parts.bowing * STEP).toFixed(1)} s); ` +
-      `nods ${r.nose.map(d => d.toFixed(1) + '°').join(' / ')}, most leaned ${r.up.map(u => u.toFixed(3)).join(' / ')}, furthest ${r.far.map(f => f.toFixed(2)).join(' / ')} units`);
+      `nods ${r.nose.map(d => d.toFixed(1) + '°').join(' / ')}, most leaned ${r.up.map(u => u.toFixed(3)).join(' / ')}`);
     assert.ok(!r.wild, 'nothing goes wild');
-    assert.ok(secs > 20 && secs < 45, `a show lasts about half a minute (${secs.toFixed(1)} s)`);
+    assert.ok(secs > 25 && secs < 45, `a show lasts about half a minute (${secs.toFixed(1)} s)`);
     assert.ok(r.parts.playing * STEP < 5, 'the robots start playing within 5 s of the tap');
     for (let k = 0; k < 2; k++) {
       assert.ok(r.up[k] > 0.75, `robot ${k} never tips over (most leaned ${r.up[k].toFixed(3)})`);
       assert.ok(r.nose[k] > 4, `robot ${k} bows: its nose dips (${r.nose[k].toFixed(1)}°)`);
-      assert.ok(r.far[k] < 6, `robot ${k} stays near its mark (${r.far[k].toFixed(2)})`);
-      assert.ok(Math.hypot(r.end[k].x - r.start[k].x, r.end[k].z - r.start[k].z) < 0.5, `robot ${k} ends near its mark`);
+      assert.ok(Math.abs(Math.abs(r.end[k].x) - 4) < 1, `robot ${k} ends in column ±2 (${r.end[k].x.toFixed(2)})`);
     }
+    assert.ok(r.end[0].x > 0 && r.end[1].x < 0, 'the two have swapped sides');
   }
   assert.ok(a.rounds[1].start.every((s, k) => Math.hypot(s.x - a.rounds[0].start[k].x, s.z - a.rounds[0].start[k].z) < 0.05), 'the next show starts on the marks again');
   assert.deepEqual(a.reports, [], 'every block is one the runner knows');
-  assert.ok(a.notes.length > 20 && a.lights.length > 6, 'with notes and lights');
+  assert.deepEqual(a.guards, [], 'the guard never has to step in');
+  assert.ok(a.lights.length >= 2, 'the bow light');
   const b = await playShow(cast, 1);
   assert.deepEqual(b.rounds[0], a.rounds[0], 'the same show plays out exactly the same');
 });
 
-/** A cast whose second robot plays this row (the first dances). */
-const withRow = blocks => castOf({ pad: starterRobot(), robots: [{ ...starterRobot(), id: 'b' }], rows: { b: blocks }, spare, canPlay: canBuild });
+
+/** A cast whose second robot plays this row (the first one stands still, so the duet's walking does not come into it). */
+const withRow = blocks => castOf({ pad: starterRobot(), robots: [{ ...starterRobot(), id: 'b' }], rows: { starter: [{ b: 'wait', beats: 2 }], b: blocks }, spare, canPlay: canBuild, first: false });
 /** How far robot i is from its mark, in units. */
 const fromMark = (r, i, where) => Math.hypot(where[i].x - r.start[i].x, where[i].z - r.start[i].z);
 
@@ -192,8 +196,8 @@ test('a robot thrown off the stage is brought back to its mark and Hannes says w
   const cast = withRow([{ b: 'wait', beats: 20 }]);
   const stage = createShowStage({
     w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
-    players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks, beat: p.beat })),
-    hooks: { lights: () => true, beep: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
+    players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks })),
+    hooks: { lights: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
     report: () => {},
   });
   const [, b] = stage.players, at = { x: 0, z: 0 }, toss = { x: 30, y: 6, z: -4 };
@@ -213,8 +217,8 @@ test('a robot that lies on its side is set upright on its mark and Hannes says w
   const cast = withRow([{ b: 'wait', beats: 20 }]);
   const stage = createShowStage({
     w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
-    players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks, beat: p.beat })),
-    hooks: { lights: () => true, beep: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
+    players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks })),
+    hooks: { lights: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
     report: () => {},
   });
   const [, b] = stage.players, at = { x: 0, z: 0 }, side = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };

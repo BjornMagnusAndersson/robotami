@@ -604,7 +604,7 @@
 }
 @media (orientation: landscape) and (max-height: 500px) {
   :root { --lab-room: .3; --lab-left: .32; }
-  #labBox { grid-template-columns: repeat(3, var(--lbox)); }
+  #labBox { grid-template-columns: repeat(4, var(--lbox)); }
   #lab .lb-corner { top: var(--top); right: calc(var(--edge) + 160px); display: flex; flex-direction: row-reverse; }
   #theatre .th-corner { top: var(--top); right: calc(var(--edge) + 160px); }
   body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 560px); }   /* ends before back, Forritin mín, start again and the theatre */

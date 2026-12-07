@@ -2050,7 +2050,7 @@ test('chapter 9, the numbers behind the lessons (open floor, full ahead): too st
   assert.ok(shade.speed < solar.speed * 0.6 && empty[0] * STEP < 0.5 && helped.speed > solar.speed, 'in the shade the solar cell gives out at once; a battery carries it – faster than the sun alone');
 });
 
-test('chapter 10, Vélmennið vinnur, comes after Orka on the course map: its stations go on, every lesson in the lab but the one in the throwing corner, its Lokaverk last, then its card – the arm and claw blocks wait for it', () => {
+test('chapter 10, Vélmennið vinnur, comes after Orka on the course map: its stations go on, every lesson in the lab but the one in the throwing corner, its Lokaverk last, then its card', () => {
   const work = CHAPTERS.find(c => c.id === 'vinnur'), power = CHAPTERS.find(c => c.id === 'orka');
   assert.equal(CHAPTERS.indexOf(work), CHAPTERS.indexOf(power) + 1, 'the last station of the course');
   assert.deepEqual(work.lessons.map(l => l.id), ['c10-stack', 'c10-courier', 'c10-mars', 'c10-share', 'c10-dance', 'c10-final'], 'the courier after the stacker, sharing after Mars; the big job is the Lokaverk');
@@ -2061,9 +2061,9 @@ test('chapter 10, Vélmennið vinnur, comes after Orka on the course map: its st
     assert.ok(atBand(l, band).steps.every(st => st.place === (l.id === 'c10-share' ? 'hall' : 'lab')), `${l.id} band ${band}: in the lab – Deilum boltunum in the hall, with the Kastari`);
   }
   const learning = freshLearning();
-  assert.ok(!begun(learning).has('vinnur') && !won(learning, 'brush'), 'before it: no arm blocks in free play, no paint');
+  assert.ok(!begun(learning).has('vinnur') && !won(learning, 'brush'), 'before it: no paint');
   finished(learning, 'c10-stack', '2026-12-06');
-  assert.ok(begun(learning).has('vinnur'), 'its first lesson finished: the arm and claw blocks are his');
+  assert.ok(begun(learning).has('vinnur'), 'its first lesson finished: the chapter has begun');
   finished(learning, 'c10-final', '2026-12-06');
   assert.ok(won(learning, 'brush'), 'the Lokaverk finished: the chapter\'s paint is his');
 });

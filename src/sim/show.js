@@ -34,24 +34,28 @@ import { Quaternion, Vector3 } from 'three/webgpu';
 // and how near a rim side (units from the grid's edge, measured to the robot's middle: it is wider than long on the
 // sides, and its nose reaches far ahead) counts as at the wall.
 const GUARD = { still: 120, away: 0.5, tipped: 60, up: 0.3, lift: 5, carry: 90, side: { x: 2.6, z: 3.4 } };
+// The robots touching (the high five): looked for every few physics steps, and a new touch counts only this many steps after
+// the last one (a touch that goes on – hands pressed together – is one touch)
+const TOUCH = { every: 3, quiet: 60 };
 const NOD = 5.5;                         // how fast a robot tips its nose down to bow (radians per second, for one step)
 
 /**
  * Put the cast on the stage. w = a physics world with the stage's fixed shapes in it, STEP = seconds per physics
- * step, players = [{ built (src/parts/build.js), blocks, beat }], marks = where each stands ({ pos, yaw, area }, as a
+ * step, players = [{ built (src/parts/build.js), blocks }], marks = where each stands ({ pos, yaw, area }, as a
  * place's spawn), statics = the stage's fixed shapes (to find a clear spot), hooks = what the theatre does when a robot
- * acts (each gets the player's number i): lights(i, color) → true for a colour it knows, beep(i, note) → true for a note
+ * acts (each gets the player's number i): lights(i, color) → true for a colour it knows (the bow's light), say(i, line) → true for a line it knows,
  * it knows, say(i, line) → true for a line it knows, power(i, gains) its lights' power, guard(i, reason) = a robot was
- * brought back to its mark ('corner', 'wall', 'stuck', 'off' or 'tipped'; once a show); report(code, detail) logs.
+ * brought back to its mark ('corner', 'wall', 'stuck', 'off' or 'tipped'; once a show), touch(point) = the two robots
+ * touched ({ x, y, z } in the world: the duet's high five clinks, once a touch); report(code, detail) logs.
  * grid = the lab's grid on the stage ({ mid: its middle's z, edge: half its size, out: how far the rim's outer face lies beyond it, at most }).
  * Returns { clock, players: [{ bot, built, runner }], step(), restart(), still }.
- * @param {{ w: any, STEP: number, grid: { mid: number, edge: number, out: number }, players: { built: Built, blocks: Block[], beat: number }[], marks: { pos: number[], yaw: number, area: number }[],
- *   statics: any[], hooks: { lights(i: number, color: string): boolean, beep(i: number, note: string): boolean, say(i: number, line: string): boolean, power?(i: number, gains: any): void, guard?(i: number, reason: string): void },
+ * @param {{ w: any, STEP: number, grid: { mid: number, edge: number, out: number }, players: { built: Built, blocks: Block[] }[], marks: { pos: number[], yaw: number, area: number }[],
+ *   statics: any[], hooks: { lights(i: number, color: string): boolean, say(i: number, line: string): boolean, power?(i: number, gains: any): void, guard?(i: number, reason: string): void, touch?(point: { x: number, y: number, z: number }): void },
  *   report: (code: string, detail?: string) => void }} what
  */
 export function createShowStage({ w, STEP, grid, players, marks, statics, hooks, report }) {
   const clock = createShowClock();
-  const cast = players.map(({ built, blocks, beat }, i) => {
+  const cast = players.map(({ built, blocks }, i) => {
     const bot = addRobot(w, built, { ...marks[i], team: i });
     const home = standOn(bot, built, marks[i], statics);
     const limbs = createLimbs(bot, built, STEP);
@@ -71,15 +75,15 @@ export function createShowStage({ w, STEP, grid, players, marks, statics, hooks,
         bot.drive(live ? forward : 0, live ? turn : 0, true);
       },
       lights: color => hooks.lights(i, color),
-      beep: note => hooks.beep(i, note),
       say: line => hooks.say(i, line),
       /** A pen block: there is no ink on the stage – the pen arm stays as it is and the program goes on. */
       pen: () => true,
     }, report);
-    return { bot, built, limbs, power, runner, regain, home, blocks, beat, mark: marks[i], rest: poseOf(bot), carry: null, leaning: 0, still: null };
+    return { bot, built, limbs, power, runner, regain, home, blocks, mark: marks[i], rest: poseOf(bot), carry: null, leaning: 0, still: null };
   });
   const at = { x: 0, z: 0 }, pos = new Vector3(), quat = new Quaternion();
   let told = false;                                  // Hannes was told why a robot was brought back (once a show)
+  let touched = -TOUCH.quiet;                        // the show's tick when the robots last touched
 
   /** Where the robot's main body is, and how it is turned, now (a pose: pos and quat). */
   function poseOf(bot) {
@@ -100,6 +104,7 @@ export function createShowStage({ w, STEP, grid, players, marks, statics, hooks,
       p.leaning = 0;
     }
     told = false;
+    touched = -TOUCH.quiet;
   }
 
   /** What is wrong with robot p now: 'off' the stage, 'tipped' over, stuck ('corner', 'wall' or 'stuck'), or '' when all is well. */
@@ -129,6 +134,22 @@ export function createShowStage({ w, STEP, grid, players, marks, statics, hooks,
     if (!told) { told = true; hooks.guard?.(i, reason); }
   }
 
+  /** Where the two robots touch now (a point in the world), or null when they don't. */
+  function meeting() {
+    const theirs = new Set(cast[1].built.bodies.map(b => cast[1].bot.body(b.key).handle));
+    let point = null;
+    for (const { key } of cast[0].built.bodies) {
+      const body = cast[0].bot.body(key);
+      for (let c = 0; c < body.numColliders() && !point; c++) {
+        const own = body.collider(c);
+        w.world.contactPairsWith(own, other => {
+          if (!point && theirs.has(other.parent()?.handle)) w.world.contactPair(own, other, contact => { if (contact.numSolverContacts()) point = contact.solverContactPoint(0); });
+        });
+      }
+    }
+    return point;
+  }
+
   /** One step of the carry: the robot lifts, glides over its mark and comes down on it, upright and facing the audience. */
   function carried(p) {
     const k = smooth(++p.carry.n / GUARD.carry);
@@ -141,7 +162,7 @@ export function createShowStage({ w, STEP, grid, players, marks, statics, hooks,
   /** A part of the show begins: what the robots do at its start (see the top of this file). */
   function begin(part) {
     if (part === 'dark') homeAll();
-    else if (part === 'playing') for (const p of cast) p.runner.start(p.blocks, p.beat);
+    else if (part === 'playing') for (const p of cast) p.runner.start(p.blocks);
     else if (part === 'bowing') {
       for (const p of cast) {
         p.runner.start(BOW);
@@ -170,6 +191,11 @@ export function createShowStage({ w, STEP, grid, players, marks, statics, hooks,
         p.runner.stop();
         p.bot.reset(p.home, p.mark.yaw);
       }
+    }
+    if (clock.part === 'playing' && clock.steps % TOUCH.every === 0) {
+      const point = meeting();
+      if (point && clock.tick - touched > TOUCH.quiet) hooks.touch?.(point);
+      if (point) touched = clock.tick;
     }
     clock.step(cast.every(p => !p.runner.running && !p.carry && !p.leaning));
   }
