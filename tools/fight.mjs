@@ -35,7 +35,7 @@ import { ROSTER } from '../src/arena/roster.js';
 import { withAdds, answerFor, trickOf, freshAdapt } from '../src/arena/answers.js';
 import { createBout, BOUT } from '../src/arena/bout.js';
 import { createFight } from '../src/arena/fight-rounds.js';
-import { CLINCH } from '../src/arena/brain.js';
+import { CLINCH } from '../src/arena/clinch.js';
 import { BUILDS } from './builds.mjs';
 import { T } from '../src/text/is.js';
 import { tipFor, boutFacts } from '../src/arena/tips.js';

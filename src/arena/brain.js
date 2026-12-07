@@ -23,14 +23,13 @@
      rest     its motors are hot: they let go, so it waits
      right    on its side or back: pushes itself up with its arms
      unstick  wheels turning but going nowhere: back off and turn
-     break    a clinch: touching it, and either both hardly move for
-              a second or so, or it gets no nearer an edge for a while
-              (its patience): back off and try something else – come
-              again from the side, feint (back off, then charge
-              straight at it) or try its tool (a flip, a grab, a dash).
-              Which one is its style's liking and its build; no clinch
-              lasts long (a robot that is winning the push, moving the
-              other one on, is not in a clinch and keeps pushing)
+     break    touching it, and it gets no nearer an edge: after a
+              while (its patience) it breaks off and tries something
+              else – comes again from the side, feints (backs off, then
+              charges straight at it) or tries its tool (a flip, a
+              grab, a dash). Which one is its style's liking and its
+              build. (A clinch the brains can't undo is parted by the
+              referee: src/arena/clinch.js, bout.js)
      resist   held in a claw: dig in, the wheels
               pulling against it, the arm pumping – the heavier, the harder; a
               robot not heavier than the claw robot wriggles instead (below)
@@ -106,35 +105,9 @@ const BUSY = 2;              // … and this much more again in the middle of a 
 const NEAR_BEST = 0.9;       // tactics within this share of the best one may be picked
 const TIRED = { ticks: 180, by: 0.6 };              // a tactic that failed scores this much less for this many steps
 const STUCK = { ticks: 50, speed: 0.8, back: 36 };   // wheels driven, slower than this for this many steps: back off this many
-// pushed it this much nearer an edge in a while, or else back off this many steps – and then rather come from the side
-// for this many more
-const BREAK = { gain: 1.2, back: 30, side: 75 };
-// a clinch: the robots touch and neither has roamed further than `spread` units in the last `window` steps (1¼ s: a robot
-// that shoves the other on goes further than that; one that jiggles on the spot, forwards and back, doesn't) – and has
-// stayed so for `ticks` more steps: time to break it off. It backs off for `back` steps (a feint or a tool try backs
-// off further, to have room: `far`)
-export const CLINCH = { window: 75, spread: 2, ticks: 10, back: 36, far: 48 };
-
-/**
- * Where a robot has been over its last `size` steps: add(x, z) every step, spread() = how far apart the places it has
- * been at are (the diagonal of the box round them; Infinity until it has been watched that long), clear() starts over. Pure.
- * @param {number} size
- */
-export function createTrail(size) {
-  const xs = new Float64Array(size), zs = new Float64Array(size);
-  let n = 0;
-  return {
-    /** Note where the robot is now. */
-    add(x, z) { xs[n % size] = x; zs[n % size] = z; n++; },
-    /** Forget where it has been (it was moved by hand: the places before don't count). */
-    clear() { n = 0; },
-    /** How far the places of the last `size` steps reach (the box round them, corner to corner). */
-    spread() {
-      if (n < size) return Infinity;
-      return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
-    },
-  };
-}
+// pushed it this much nearer an edge in a while, or else break off: back off `back` steps (a circle) or `far` steps (a
+// feint or a tool try backs off further, to have room), and after a circle come from the side for `side` more
+const BREAK = { gain: 1.2, back: 30, far: 48, side: 75 };
 // the opening (a style's `open` steps): the robot goes for the middle until it is within `near` units of it or the other
 // robot is within `apart` units
 const OPEN = { near: 2.5, apart: 7 };
@@ -219,8 +192,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     tool: kind => m.me.tools.find(t => t.kind === kind),
   };
   let tactic = m.running, since = -Infinity, reflex = '', before = '';   // (before: the reflex at the end of the step before)
-  const trails = [createTrail(CLINCH.window), createTrail(CLINCH.window)];   // where it and the other robot have been
-  let slowFor = 0, backUntil = -1, stall = 0, stallEdge = 0, locked = 0, then = '';   // (then: the tactic it starts once it has backed off)
+  let slowFor = 0, backUntil = -1, stall = 0, stallEdge = 0, then = '';   // (then: the tactic it starts once it has backed off)
   let sawDown = false, showUntil = -1, bowed = false;
   // how it shows off: honking with a horn, else waving a lifting arm, else spinning on the spot
   const lifter = mine.arms.find(a => a.lifts), move = mine.horns ? 'honk' : lifter ? 'wave' : 'spin';
@@ -267,7 +239,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   }
 
   /**
-   * Break a clinch (or a stalemate) off at step tick: it backs off, and then does one of three things, picked by its
+   * Break a stalemate (a clinch) off at step tick: it backs off, and then does one of three things, picked by its
    * style's liking for them (and what its build can do): circle (come again from the side), feint (back off further, then
    * charge straight at it) or a tool try (its flip, grab, spin or dash, started after backing off). What it was doing
    * counts as failed for a while, so the same thing is not picked again at once.
@@ -281,11 +253,11 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     for (const [id, w] of options) { move = id; if ((pick -= w) < 0) break; }
     m.side = rng.chance(0.5) ? 1 : -1;
     tired.set(tactic, tick + TIRED.ticks);
-    const room = move === 'circle' ? CLINCH.back : CLINCH.far;
+    const room = move === 'circle' ? BREAK.back : BREAK.far;
     backUntil = tick + room;
     if (move === 'circle') m.sideUntil = backUntil + BREAK.side;
     then = move === 'circle' ? '' : move === 'feint' ? 'push' : move;
-    locked = 0; stall = 0;
+    stall = 0;
     note({ kind: 'break', move });
   }
 
@@ -348,7 +320,6 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       seen++;
       m.foe = pictures[seen >= pictures.length ? seen % pictures.length : 0];
       m.me = me; m.tick = tick; before = reflex;
-      trails[0].add(me.x, me.z); trails[1].add(m.foe.x, m.foe.z);
       if (me.fx.dizzy) return reflexed('dizzy');                       // it can't think: it keeps doing what it did
       const drove = order.forward;                                     // (what it told its wheels last step)
       order.forward = 0; order.turn = 0; order.arm = 0; order.claw = 0; order.boost = 0; order.horn = 0;
@@ -379,10 +350,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       // (not in the middle of a move: a grab or a flip has its own patience)
       if (!me.touch || tick < backUntil || m.plan.busy) stall = 0;
       else if (stall++ === 0 || old.edge < stallEdge - BREAK.gain) { stall = 1; stallEdge = old.edge; }
-      // a clinch: touching, neither has got far for a while (not while one holds the other in a claw: that has its own logic)
-      const still = me.touch && !me.fx.holding && !me.fx.grabbed && tick >= backUntil && trails[0].spread() < CLINCH.spread && trails[1].spread() < CLINCH.spread;
-      locked = still ? locked + 1 : 0;
-      if (stall > (me.edge < 3 ? style.patience / 2 : style.patience) || locked > CLINCH.ticks) {     // (pressed against the edge itself: sooner)
+      if (stall > (me.edge < 3 ? style.patience / 2 : style.patience)) {     // (pressed against the edge itself: sooner)
         breakOff(tick);
         reflexed('break');
       }

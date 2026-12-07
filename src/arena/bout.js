@@ -75,7 +75,8 @@ import { createRng } from '../core/rng.js';
 import { NOTES } from '../core/sound.js';
 import { createRunner } from '../logic/run.js';
 import { PERSONALITIES, characterOf } from '../parts/personality.js';
-import { createBrain, createTrail, leaned, STYLES, SHOW, CLINCH } from './brain.js';
+import { createBrain, leaned, STYLES, SHOW } from './brain.js';
+import { CLINCH, createTrail } from './clinch.js';
 import { capabilities } from './read.js';
 import { createEffects, FX } from './effects.js';
 import { createHelp } from './help.js';
@@ -105,7 +106,7 @@ export const BOUT = {
   // the referee parts a clinch (the two touch, neither has roamed further than the brains' CLINCH.spread in CLINCH.window steps) after
   // `after` steps of it: each robot is set upright, moved `apart` units away from the other (less when that is nearer than `room` to an edge) and dropped
   // from `drop` units up
-  part: { after: 90, apart: 1.6, room: 2, drop: 0.4 },
+  part: { after: 75, apart: 1.6, room: 2, drop: 0.4 },
 };
 const JITTER = { pos: 0.6, yaw: 0.2 };   // each bout's start spots and turns wander by up to this much (the seed's)
 const FAR = 30;                          // units: a tool further than this from the other robot is just "far"
