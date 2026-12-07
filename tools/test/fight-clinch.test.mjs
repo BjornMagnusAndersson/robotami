@@ -71,14 +71,16 @@ test('the referee parts a clinch: both robots upright, further apart, standing s
   const run = async () => {
     const bout = await createBout({ physics, builts: p.builts, styles: p.styles, seed: found });
     const sights = [];
-    let before = null, partAt = -1;
+    let partAt = -1;
+    /** How far apart the two robots' main bodies are, and how upright robot i's is (1 straight up), as the physics has them now. */
+    const apart = () => { const [p, q] = bout.bots.map(bot => bot.main.translation()); return Math.hypot(p.x - q.x, p.z - q.z); };
+    const upright = i => { const r = bout.bots[i].main.rotation(); return 1 - 2 * (r.x * r.x + r.z * r.z); };
     while (!bout.result) {
-      before = bout.sights.map(s => ({ x: s.x, z: s.z }));
+      const before = apart();
       bout.step();
       if (partAt < 0 && bout.events.some(e => e.kind === 'referee')) {
         partAt = bout.tick;
-        const [a, b] = bout.sights, apartBefore = Math.hypot(before[0].x - before[1].x, before[0].z - before[1].z), apartNow = Math.hypot(a.x - b.x, a.z - b.z);
-        sights.push(apartNow > apartBefore, a.up > 0.9, b.up > 0.9, bout.clinch === 0);
+        sights.push(apart() > before + 1, upright(0) > 0.9, upright(1) > 0.9, bout.clinch === 0);
       }
     }
     const log = JSON.stringify(bout.log);
