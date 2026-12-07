@@ -125,6 +125,9 @@
    bowling lane: there "start again" takes it too), and after
    every physics step it gets a look at the hall (src/learn/look.js) –
    its check sees the job done from real game state.
+   Hannes points at what a lesson sends him to – the floor ring, the taped
+   line, the pins, a crate (src/scenes/spots.js, onScreen) – as a place on
+   the screen over the thing, where it is now (he may have moved it).
    The measuring tools (src/scenes/measure.js – the tape, the flag, the
    stopwatch on its own course): a lesson sets its tools out (and puts
    the camera high over the way ahead); once he has finished their
@@ -243,6 +246,7 @@ import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 import { createLook, standingHeight } from '../learn/look.js';
 import { stageToys, pacedCourse, flagSpot, EXAMPLES } from '../learn/stage.js';
+import { LESSON_RING, nearestOnTape, middleOf, nearestCrate } from './spots.js';
 import { addRival, rivalSpot } from '../sim/rival.js';
 import { allow } from '../learn/allow.js';
 import { lightAt } from '../sim/shade.js';
@@ -583,14 +587,31 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     rival = addRival(w, rivalBuilt, { pos, yaw: at.yaw }, course.z);
   }
 
+  const middle = { x: 0, y: 0, z: 0 }, onTape = { x: 0, z: 0 };
   /**
-   * Where Hannes points in the hall: the screen spot of `name` ('finish', 'flag': src/scenes/measure.js spot), written
-   * into `out`, or null while it isn't there (asked every frame).
+   * The world spot (written into `pointing`) of a thing a lesson sends him to: 'ring' – the floor ring in the taped loop,
+   * 'tape' – the taped line, where it is nearest the robot, 'pins' – the middle of the pins, 'crate' – the crate to drive
+   * to (a lesson's own if it set some out; the toys stand where he left them: src/scenes/spots.js). Null for another name.
+   * @param {string} name
+   */
+  function floorSpot(name) {
+    const me = bot.main.translation();
+    if (name === 'ring') return pointing.set(hall.throwing.rings[LESSON_RING].at[0], 0.1, hall.throwing.rings[LESSON_RING].at[1]);
+    if (name === 'tape') { nearestOnTape(hall.tape, me.x, me.z, onTape); return pointing.set(onTape.x, 0.1, onTape.z); }
+    /** Where the loose toys of `kind` are now (of the lesson's own, when it set toys out and `own`). @param {string} kind @param {boolean} own */
+    const placesOf = (kind, own) => toys.list.filter(({ toy, away }, i) => !away && toy.kind === kind && (!own || !staged.length || staged.some(s => s.i === i))).map(({ body }) => body.translation());
+    const at = name === 'pins' ? middleOf(placesOf('pin', false), middle) : name === 'crate' ? nearestCrate(placesOf('crate', true), me.x, me.z) : null;
+    return at && pointing.set(at.x, at.y, at.z);
+  }
+
+  /**
+   * Where Hannes points in the hall: the screen spot of `name` ('ring', 'tape', 'pins', 'crate': floorSpot; 'finish',
+   * 'flag' …: src/scenes/measure.js spot), written into `out`, or null while it isn't there (asked every frame).
    * @param {string} name
    * @param {{ x: number, y: number }} out
    */
   function onScreen(name, out) {
-    const at = tools.spot(name, pointing);
+    const at = floorSpot(name) ?? tools.spot(name, pointing);
     return at && toScreen(at, out);
   }
 

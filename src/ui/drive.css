@@ -224,10 +224,14 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 /* back to the workshop, tidy the toys and start again: top right, under the gear */
 #drive .corner { position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 90px); display: grid; justify-items: end; gap: 16px; }
 #drive .pair { display: flex; gap: 14px; }
-/* a short iPad (1024 × 768, 1180 × 820): the buttons would run into the big tilt (drop, throw) button over the dance button, so
-   back and the row of four stand side by side – one row high instead of two – just under Hannes's message */
+/* a short iPad (1024 × 768, 1180 × 820): the big buttons would run into back and the row of four under it, and (two of them
+   side by side) into the measuring kit – so back and the row stand side by side (one row high instead of two, just under
+   Hannes's message) and the big buttons are a little smaller */
 @media (orientation: landscape) and (min-height: 501px) and (max-height: 860px) {
   #drive .corner { top: calc(max(24px, env(safe-area-inset-top)) + 110px); display: flex; flex-direction: row-reverse; align-items: center; gap: 14px; }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) { width: 104px; height: 104px; bottom: calc(100% + 12px); }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) .icon { width: 68px; height: 68px; }
+  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: 116px; }
 }
 #tidy { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--cyan-hi); background: var(--panel); box-shadow: 0 0 18px rgba(63, 216, 255, .25); }
 #tidy .icon { width: 58px; height: 58px; }
