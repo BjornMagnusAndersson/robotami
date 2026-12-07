@@ -289,6 +289,15 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 @keyframes w-roll-hi { 0%, 10% { transform: translate(0, 0); } 55%, 90% { transform: translate(149px, 56px); } 100% { transform: translate(0, 0); } }
 @keyframes w-roll-lo { 0%, 10% { transform: translate(0, 0); } 42%, 90% { transform: translate(57px, 22px); } 100% { transform: translate(0, 0); } }
 
+/* chapter 8's drawings: the race (the small wheels start fast, the big ones finish first) and the mirror (the big wheel's twin
+   fades in on the other side) */
+.w-wheels .w-small { animation: w-race-small 4.4s linear infinite; }
+.w-wheels .w-big { animation: w-race-big 4.4s linear infinite; }
+@keyframes w-race-small { 0% { transform: translateX(0); } 35% { transform: translateX(72px); } 85%, 100% { transform: translateX(130px); } }
+@keyframes w-race-big { 0% { transform: translateX(0); } 35% { transform: translateX(46px); } 70%, 100% { transform: translateX(130px); } }
+.w-mirror .w-twin { opacity: 0; animation: w-twin 4s ease-in-out infinite; }
+@keyframes w-twin { 0%, 25% { opacity: 0; } 55%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
 /* chapter 10's drawings: the stacking program's moves coming in one by one, a signal crawling from the Earth to Mars,
    the big job's small steps coming together round a star */
 .w-stacker .w-in { opacity: 0; animation: w-weigh 4s ease-out infinite; }

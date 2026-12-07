@@ -2890,6 +2890,26 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c4-square"].done').count() === 1, 'one Flott: back on the map, Ferningurinn ticked');
+  // chapter 8's first station (WRITTEN, NOT RUN – the job had no browser): Hannes's program turns the small wheels exactly
+  // once – two squares on the tape – with the stripe on the tyre; the guess card comes first
+  const turnT = T.lessons['c8-turn'];
+  ok(await page.locator('#course [data-lesson="c8-turn"] span').textContent() === station('c8-turn') && !!turnT,
+    `the wheels are on the map between the Moon and Mars and the power: their first station is number ${station('c8-turn')}`);
+  await page.click('#course [data-lesson="c8-turn"]');
+  await page.click('#lessonGo');
+  await settled(page, 'hall');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3, 'Einn hringur: the guess card first – the small wheel, the big one or the same');
+  await page.click('#lessonGuess [data-choice="wBig"]');
+  ok(await leads(turnT.steps.roll) && !await asleep('#programs') && await asleep('#drive [data-hold="up"]'),
+    `then only the program button is awake (the arrows sleep) – Hannes: "${turnT.steps.roll}"`);
+  await page.click('#programs');
+  await page.click('#programGo');
+  ok(await leads(turnT.steps.sq2), `▶ rolls the small wheels one turn: the tape reads two squares – Hannes "${turnT.steps.sq2}"`);
+  ok(await leads(turnT.steps.swap), `then the workshop: "${turnT.steps.swap}"`);
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.click('#courseOpen');
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');
