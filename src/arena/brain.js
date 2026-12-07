@@ -26,9 +26,9 @@
      break    touching it, and it gets no nearer an edge: after a
               while (its patience) back off and come again from the
               side – no stalemate lasts long
-     resist   held in a claw by a lighter robot: dig in, the wheels
-              pulling against it, the arm pumping – a heavy robot is
-              hard to drag (a lighter one wriggles, below)
+     resist   held in a claw: dig in, the wheels
+              pulling against it, the arm pumping – the heavier, the harder; a
+              robot not heavier than the claw robot wriggles instead (below)
      wriggle  lifted, grabbed or tipping back nose to nose: back off
               hard, turning, swinging its arm, before it goes over
    And one has the last word over whatever it was going to do:
@@ -57,6 +57,7 @@
    Pure: no clock, no Math.random – only tick counts and the seeded
    random numbers it is given (src/core/rng.js).
    --------------------------------------------------------------- */
+import { span } from '../core/ease.js';
 import { TACTICS, toward, wrap, skid, brake } from './tactics.js';
 
 /**
@@ -106,7 +107,13 @@ const BREAK = { gain: 1.2, back: 30, side: 75 };
 // the opening (a style's `open` steps): the robot goes for the middle until it is within `near` units of it or the other
 // robot is within `apart` units
 const OPEN = { near: 2.5, apart: 7 };
-const RESIST = { heavier: 1.4, pull: 0.2 };   // held in a claw by a robot lighter than 1/this of its own weight, a robot digs in (at 1.3 a plain four-wheeler was too heavy for Krabbi to drag at all)
+// held in a claw, a robot wriggles free (backing off, turning) when it is no heavier than the claw robot and digs in (the
+// wheels pull against it at throttle `pull`) when it is much heavier – in between a blend of the two, from `from` × the
+// claw robot's weight to `to` × (no weight where it suddenly cannot be dragged)
+const RESIST = { from: 1.2, to: 1.5, pull: 0.2 };
+
+/** How far a robot held in a claw goes from wriggling free (0) to digging in (1): `ratio` = its weight ÷ the claw robot's. */
+export const digIn = ratio => span(ratio, RESIST.from, RESIST.to);
 const EDGE = { room: 1 };                           // the edge reflex brakes when the floor left is less than this plus the way it would slide
 const WRIGGLE = { up: 0.88, ticks: 28, pump: 8 };   // tipped this far (its up) against it, or lifted or grabbed: back off, turning, this many steps, the arm pumping
 // getting up: every arm swings all the way down, waits `hold` steps there, all the way up, waits, and so on – but goes
@@ -185,7 +192,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   let sawDown = false, showUntil = -1, bowed = false;
   // how it shows off: honking with a horn, else waving a lifting arm, else spinning on the spot
   const lifter = mine.arms.find(a => a.lifts), move = mine.horns ? 'honk' : lifter ? 'wave' : 'spin';
-  const digs = mine.mass > theirs.mass * RESIST.heavier;   // heavy enough to hold its ground when it is held
+  const dig = digIn(mine.mass / theirs.mass);   // held in a claw: how much of the way from wriggling free (0) to digging in (1) it goes
   const tired = new Map();                           // tactic id → the step until which it is liked less
 
   /** The tactic becomes `id` (at step tick): a fresh plan and side, and the log hears of it. */
@@ -322,14 +329,16 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         reflexed('break');
       }
       // being lifted, held or tipped back against it: wriggle free (it notices at its own reaction speed)
-      const caught = me.fx.grabbed && !digs || me.fx.lifted || (me.up < WRIGGLE.up && me.touch && !m.plan.busy);
+      const caught = me.fx.lifted || (me.up < WRIGGLE.up && me.touch && !m.plan.busy);
       if (caught && tick >= backUntil && tick % style.every === 0) {
         backUntil = tick + WRIGGLE.ticks; m.side = rng.chance(0.5) ? 1 : -1;
         reflexed('wriggle');
       }
-      if (me.fx.grabbed && digs) {                                     // held in a claw by a lighter robot: dig in – the wheels pull against it
-        reflexed('resist');
+      if (me.fx.grabbed) {                                             // held in a claw: wriggle free or dig in (wheels pulling against it), by weight
+        reflexed(dig > 0.5 ? 'resist' : 'wriggle');
         toward(m, old.x, old.z, RESIST.pull);
+        order.forward = dig * order.forward - (1 - dig);
+        order.turn = dig * order.turn + (1 - dig) * m.side;
         pump(tick, WRIGGLE.pump);
       } else if (tick < backUntil) {                                   // backwards in a tight arc, out of its way
         order.forward = -1; order.turn = m.side;

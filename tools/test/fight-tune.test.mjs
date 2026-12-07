@@ -5,8 +5,9 @@
    - the counters work against Flippi: the plain robots mostly lose, with more wheels or a Lóð (or Brynja + Lóð for
      Kubbur) they win at least half;
    - a Lóð never costs him the match against Krabbi (it was 6–6 → 3–9);
-   - four wheels are strong, not unbeatable: a plain four-wheeler (a heavy robot holds its ground in a claw only when it
-     weighs 1.4 × the claw robot) no longer beats Krabbi every time, and a starter with a Lóð gets the better of it;
+   - four wheels are strong, not unbeatable: Krabbi's claw drags a heavy robot the slower the heavier it is (a smooth pull
+     by weight ratio, no weight where it suddenly can't be dragged), so a plain four-wheeler no longer beats Krabbi every
+     time, and a starter with a Lóð gets the better of it;
    - Hannes's tip for a Brynja alone, flipped from the side, is the Lóð;
    - everything stays replayable: the same seed gives the same bout, also Flippi's opening and its flips. */
 import { test } from 'node:test';
@@ -16,6 +17,7 @@ import { boutFacts, tipFor } from '../../src/arena/tips.js';
 import { capabilities } from '../../src/arena/read.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { T } from '../../src/text/is.js';
+import { digIn } from '../../src/arena/brain.js';
 import { robotByName, runBout, table, tourney, median } from '../fight.mjs';
 
 /** Wins of robot `name` against `foe` over `n` bouts. */
@@ -63,6 +65,21 @@ test('four wheels are strong, not unbeatable: Krabbi can drag a plain four-wheel
   assert.ok(plain <= 8, `Krabbi wins at least a third of the bouts against a plain four-wheeler (${plain} of ${n})`);
   assert.ok(lod >= n / 2, `the starter with a Lóð beats the plain four-wheeler (${lod} of ${n})`);
   assert.ok(starter >= n / 2, `the starter on four wheels still beats Krabbi (${starter} of ${n})`);
+});
+
+test('a heavier robot is dragged a little slower, never suddenly not at all: the pull-back grows smoothly with the weight ratio', () => {
+  const at = r => digIn(r), step = 0.01;
+  assert.equal(at(1), 0, 'a robot as heavy as the claw robot (or lighter) does not dig in: it wriggles');
+  assert.ok(at(3) === 1 && at(2) === 1, 'a much heavier robot digs in fully, and no more');
+  let biggest = 0;
+  for (let r = 0.5; r < 3; r += step) {
+    assert.ok(at(r + step) >= at(r), `never less for a heavier robot (${r.toFixed(2)})`);
+    biggest = Math.max(biggest, at(r + step) - at(r));
+  }
+  assert.ok(biggest < 0.05, `no cliff: the pull-back grows at most ${(biggest * 100).toFixed(1)} % of its full value per 0.01 of weight ratio`);
+  const mass = name => capabilities(buildRobot(robotByName(name).data, () => {}), { joints: { arm: [], claw: [] } }).mass;
+  const [krabbi, four, starter4, lod] = ['krabbi', 'kubbur+wheels', 'starter+wheels', 'starter+lod'].map(mass);
+  assert.ok(at(four / krabbi) > 0 && at(four / krabbi) < at(starter4 / krabbi) && at(starter4 / krabbi) < at(lod / krabbi), 'Kubbur on four wheels, the starter on four wheels, the starter with a Lóð: each a little harder to drag');
 });
 
 test('the tip for a Brynja alone, flipped from the side, is the Lóð', () => {
