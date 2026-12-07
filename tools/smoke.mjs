@@ -412,6 +412,20 @@ async function holdTo(page, key, n) {
   await page.waitForTimeout(1200);
 }
 
+/**
+ * Hold a drive button until `selector` shows on the page – the tilt table held until the meter says it is up or the car
+ * has tipped: a child holds until he sees it, whatever the speed of his iPad (it gives up after 25 s and lets go anyway) –
+ * then wait for things to settle.
+ */
+async function holdUntil(page, key, selector) {
+  const box = await page.locator(`#drive [data-hold="${key}"]`).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.locator(selector).first().waitFor({ timeout: 25000 }).catch(() => {});
+  await page.mouse.up();
+  await page.waitForTimeout(1200);
+}
+
 const chrome = await openChrome();
 try {
   const { browser, url } = chrome;
@@ -2582,7 +2596,7 @@ try {
   ok(await page.locator('#lessonGuess [data-choice]').count() === 2, 'Prófa as it is: the guess card – will it hold now?');
   await page.click('#lessonGuess [data-choice="holds"]');
   await leads(final.steps.top);
-  await hold(page, 'tilt', 9000);
+  await holdUntil(page, 'tilt', '#measure .m-tilt.tipped');
   ok(await page.locator('#measure .m-tilt.tipped').count() === 1 && await leads(final.steps.tipped), `as it is the tower car tips: "${final.steps.tipped}"`);
   await settled(page, 'shop').catch(() => {});                   // (the build screen opens behind the wipe, while the place is still the hall: wait until the workshop is really there)
   ok(await page.locator('body[data-place="shop"][data-mode="build"]').count() === 1 && await leads(final.steps.both), `then the workshop opens again by itself, with a nudge: "${final.steps.both}"`);
@@ -2603,7 +2617,7 @@ try {
   await page.click('#test');
   await settled(page, 'hall');
   await leads(final.steps.top);
-  await hold(page, 'tilt', 7000);
+  await holdUntil(page, 'tilt', '#measure .m-tilt.held, #measure .m-tilt.tipped');
   const heldChip = await page.locator('#measure .m-tilt.held b').waitFor({ timeout: 8000 }).then(() => page.locator('#measure .m-tilt.held b').textContent(), () => null);
   ok(heldChip === `${TOP} ★` && await page.locator('#measure .m-tilt.tipped').count() === 0 && await leads(final.done),
     `the Lóð off its head: it holds at the top – the meter shows "${heldChip}" in gold and Hannes says "${final.done}"`);
@@ -3012,7 +3026,8 @@ try {
   await page.click('#lessonGuess [data-choice="wBig"]');
   ok(await leads(turnT.steps.roll) && !await asleep('#programs') && await asleep('#drive [data-hold="up"]'),
     `then only the program button is awake (the arrows sleep) – Hannes: "${turnT.steps.roll}"`);
-  await page.click('#programs');
+  ok(await page.locator('#programPanel').isVisible() && await page.locator('#programPanel .pg-card').count() === 1,
+    'the lesson opens his program row by itself (he only taps ▶)');
   await page.click('#programGo');
   ok(await leads(turnT.steps.sq2), `▶ rolls the small wheels one turn: the tape reads two squares – Hannes "${turnT.steps.sq2}"`);
   ok(await leads(turnT.steps.swap), `then the workshop: "${turnT.steps.swap}"`);
