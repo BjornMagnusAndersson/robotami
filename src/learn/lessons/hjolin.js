@@ -280,7 +280,7 @@ export const HJOLIN = [
       { say: 'skate', place: 'hall', allow: DRIVE, point: '[data-hold=left]', icon: 'ice', done: { check: 'skated', seconds: 15 } },
     ],
     why: { anim: 'brake' },
-    solve: [['drive', 1, 0, 0.3], ['drive', 0, 0, 5], ['reset'], ['drive', 1, 0, 0.3], ['drive', 0, 0, 6], ['drive', 0, 1, 16]],
+    solve: [['drive', 1, 0, 0.3], ['drive', 0, 0, 5], ['reset'], ['drive', 1, 0, 0.3], ['drive', 0, 0, 6], ['drive', 0, 1, 8], ['drive', 0, -1, 8]],
   },
   {
     id: 'c8-gears', chapter: 'hjolin', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: ['count'], minutes: 8, idea: 'gears', icon: 'cogBig',

@@ -2353,6 +2353,36 @@ try {
     }
   }
 
+  // 23g3. the workshop's top row (the owner: "the Námskort button sits on top of today's wish", B-089): the gear, the magnifier,
+  //        Ósk and Námskort stand in a line, none on another, all inside the screen, each at least 72 px, and Hannes's message
+  //        ends before the first of them – on every iPad shape and both phones
+  {
+    for (const [width, height] of [[1180, 820], [1080, 810], [1024, 768], [820, 1180], [390, 844], [844, 390]]) {
+      const size = `${width}×${height}`;
+      page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
+      await seed(page, url, { [KEY]: JSON.stringify(freshState()) });
+      await start(page);
+      await page.waitForSelector('#wish:not([hidden])', { timeout: 15000 }).catch(() => {});
+      await page.waitForSelector('#hannes .h-chip', { state: 'visible', timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(600);
+      const boxes = await page.evaluate(() => Object.fromEntries(['gear', 'zoom', 'wish', 'courseOpen', 'test'].map(id => {
+        const el = document.getElementById(id), r = el?.getBoundingClientRect();
+        return [id, el && r.width > 0 && getComputedStyle(el).display !== 'none' ? { x: r.left, y: r.top, w: r.width, h: r.height } : null];
+      })));
+      const chip = await page.evaluate(() => { const el = document.querySelector('#hannes .h-chip'), r = el?.getBoundingClientRect(); return el && getComputedStyle(el).opacity !== '0' ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; });
+      const row = ['gear', 'zoom', 'wish', 'courseOpen'], missing = row.filter(id => !boxes[id]);
+      const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      const touching = row.flatMap((a, i) => row.slice(i + 1).filter(b => boxes[a] && boxes[b] && meet(boxes[a], boxes[b])).map(b => `${a}/${b}`));
+      const out = row.filter(id => boxes[id] && (boxes[id].x < 0 || boxes[id].y < 0 || boxes[id].x + boxes[id].w > width || boxes[id].y + boxes[id].h > height));
+      const small = row.filter(id => boxes[id] && Math.min(boxes[id].w, boxes[id].h) < 72);
+      const chipOn = chip ? row.filter(id => boxes[id] && meet(chip, boxes[id])) : [];
+      ok(!missing.length && !touching.length && !out.length && !small.length && !chipOn.length,
+        `${size}: the workshop's gear, magnifier, Ósk and Námskort stand in a line – none on another, all on the screen, 72 px or more, Hannes's message clear of them (${[missing.length && `missing ${missing}`, touching.length && `touching ${touching}`, out.length && `off screen ${out}`, small.length && `small ${small}`, chipOn.length && `under the message ${chipOn}`].filter(Boolean).join('; ') || 'ok'})`);
+      await page.screenshot({ path: `tools/out/top-row-${size}.png` }).catch(() => {});
+      await page.context().close();
+    }
+  }
+
   // 23h. Hannes points at the thing a lesson sends him to, not at the drive button: the Crane job (c5-final) says "into the
   //      ring" – his callout line ends out in the hall, on no button and not at the up arrow, and the ring's glow is there
   {
