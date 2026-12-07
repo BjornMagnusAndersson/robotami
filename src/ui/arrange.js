@@ -34,12 +34,15 @@ const FLOAT = 60;                 // a dragged prop floats this far above the fi
 const LIFT = 1.5;                 // …and this high over the floor (units)
 const DRAG = 10;                  // a finger that moves this far (pixels) drags; less is a tap
 const REACH = 0.8;                // a tap this close to a prop (units) picks it: small props are easy to hit
+const PICK = [1, 4, 7];           // the heights (units) a tap looks for a prop at, low first
 const SHAKE = { time: 0.45, size: 0.35, hz: 9 };   // a prop that can't go there shakes (seconds, units, shakes a second)
 // the camera over the hall: where it looks first (over the middle, a little towards the start pad – inside the room, as
 // the camera control wants), from where (from there:
 // high and steep, under the ceiling's lights), with a wider lens (degrees tall) – about two thirds of the hall shows; a
 // drag on the floor slides the view, as far as `reach` units from the middle each way
-const VIEW = { target: new Vector3(3, 3, 4), eye: new Vector3(0, 23, 13), lens: 58, reach: 17 };
+// (and at least `across` degrees wide: a phone held upright gets a taller lens, so the view isn't a narrow strip)
+const VIEW = { target: new Vector3(3, 3, 4), eye: new Vector3(0, 23, 13), lens: 58, across: 50, reach: 17 };
+const RIM = 0.5;                  // the glowing box on the floor reaches this far round the prop (units)
 const TINT = { picked: 0x3fd8ff, fits: 0x5dff8a, no: 0xff8a2a };   // the box on the floor: picked, a drop that fits, one that doesn't
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);
 
@@ -113,6 +116,18 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     return best;
   }
 
+  /**
+   * The prop under screen point (x, y), or '': looked for low down first, then higher up (a finger on the crate tower's
+   * top is far from its foot on the floor).
+   */
+  function propUnder(x, y) {
+    for (const height of PICK) {
+      const at = floorAt(x, y, height), id = at ? propAt(at) : '';
+      if (id) return id;
+    }
+    return '';
+  }
+
   /** The square nearest floor point [x, z]. */
   const squareAt = at => [Math.round(at[0] / SQUARE), Math.round(at[1] / SQUARE)];
 
@@ -144,7 +159,7 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
   /** Finger down in the hall: on a prop – a drag or a pick; on the floor – a tap, or a drag that slides the view. (The camera doesn't turn.) */
   function down(e) {
     if (!editing || e.target !== element || press) return;
-    const at = floorAt(e.clientX, e.clientY, 1), id = at ? propAt(at) : '';
+    const id = propUnder(e.clientX, e.clientY);
     press = { id, x: e.clientX, y: e.clientY, prop: !!id, dragging: false, pointer: e.pointerId, grab: id ? null : floorAt(e.clientX, e.clientY) };
     e.stopImmediatePropagation();
     e.preventDefault();
@@ -253,15 +268,18 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     hall.toyLooks.flush();
   }
 
+  /** A floor box made RIM units bigger all round (the glowing box shows round a prop, not only under it). */
+  const around = r => ({ x: [r.x[0] - RIM, r.x[1] + RIM], z: [r.z[0] - RIM, r.z[1] + RIM] });
+
   /** The glowing box on the floor: where the dragged prop would land (green: it fits; orange: it doesn't), else round the picked prop. */
   function markFloor() {
     if (held && press) {
       const entry = entryOf(press.id), tried = { id: press.id, square: held.square, turn: held.turn };
       const fits = !overBinNow && !whyNot(table, blocked, editing.props, tried);
-      hall.propLooks.mark(overBinNow ? null : rectAt(entry, placeOf(entry, tried).centre, held.turn), fits ? TINT.fits : TINT.no);
+      hall.propLooks.mark(overBinNow ? null : around(rectAt(entry, placeOf(entry, tried).centre, held.turn)), fits ? TINT.fits : TINT.no);
     } else {
       const prop = picked && propOf(picked);
-      hall.propLooks.mark(prop ? rectOf(prop) : null, TINT.picked);
+      hall.propLooks.mark(prop ? around(rectOf(prop)) : null, TINT.picked);
     }
   }
 
@@ -320,7 +338,7 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
       picked = '';
       eyeBefore = camera.position.clone().sub(orbit.controls.target);
       lensBefore = camera.fov;
-      camera.fov = VIEW.lens;
+      camera.fov = Math.max(VIEW.lens, 2 * Math.atan(Math.tan(VIEW.across * Math.PI / 360) / camera.aspect) * 180 / Math.PI);
       camera.updateProjectionMatrix();
       orbit.controls.target.copy(VIEW.target);
       orbit.follow(VIEW.target);

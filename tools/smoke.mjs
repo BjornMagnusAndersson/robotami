@@ -704,12 +704,12 @@ try {
   ok((await fromSave(page, () => savedProp('jump'), p => p.turn === 2)).turn === 2, 'two taps on the turn button: two quarter turns');
   await page.click('#arUndo');
   ok((await fromSave(page, () => savedProp('jump'), p => p.turn === 1)).turn === 1, 'undo takes back the last turn');
-  const ballAt = await spotOf('ball');
-  await page.mouse.click(...ballAt);
+  const towerNow = await spotOf('tower'), towerWas = JSON.stringify(await savedProp('tower'));
+  await page.mouse.click(...towerNow);
   await page.waitForTimeout(300);
-  ok(await page.locator('#arPick').isVisible(), 'tap-tap: a tap on the beach ball picks it…');
-  await page.mouse.click(ballAt[0] + 90, ballAt[1] + 40);
-  ok(await fromSave(page, async () => (await savedProp('ball')).square[0] !== -5, v => v), `…and a tap on the floor puts it there (${JSON.stringify(await savedProp('ball'))})`);
+  ok(await page.locator('#arPick').isVisible(), 'tap-tap: a tap on the crate tower picks it…');
+  await page.mouse.click(towerNow[0] - 120, towerNow[1] + 30);
+  ok(await fromSave(page, async () => JSON.stringify(await savedProp('tower')) !== towerWas, v => v), `…and a tap on the floor puts it there (${towerWas} → ${JSON.stringify(await savedProp('tower'))})`);
   await page.click('#arDone');
   await page.waitForTimeout(800);
   ok(await page.locator('#arrange.on').count() === 0 && await page.locator('#drive [data-hold=up]').isVisible(), '✓ ends it: the drive buttons are back');

@@ -610,26 +610,29 @@ const roundRect = (p, c, b, r) => {
 /**
  * What the floor draws of Brautasmiðja (src/sim/arrange.js), set from the game without a new shader: where the pins'
  * spots and the jump ramp's run-up arrows are (they go with their props – each prop's middle `at`, its turn as [cos, sin],
- * `shown` 0 when he took it away), how much the squares glow while he arranges (grid, 0–1) and the box marked on the
- * floor round the prop he picked or drags (its middle, half its size, its colour, how much it shows).
+ * `shown` 0 when he took it away; `pivot` its middle at home), how much the squares glow while he arranges (grid, 0–1)
+ * and the box marked on the floor round the prop he picked or drags (its middle, half its size, its colour, how much it
+ * shows). table = the props (propTable).
  */
-function floorUniforms() {
-  /** A prop's place on the floor, at home. */
-  const prop = pivot => ({ at: uniform(new Vector2(...pivot)), turn: uniform(new Vector2(1, 0)), shown: uniform(1) });
-  const table = propTable(LAYOUT);
+function floorUniforms(table) {
+  /** Prop id's place on the floor, at home. */
+  const prop = id => {
+    const { pivot } = table.find(e => e.id === id);
+    return { pivot, at: uniform(new Vector2(...pivot)), turn: uniform(new Vector2(1, 0)), shown: uniform(1) };
+  };
   return {
-    pins: prop(table.find(e => e.id === 'pins').pivot), jump: prop(table.find(e => e.id === 'jump').pivot), grid: uniform(0),
+    pins: prop('pins'), jump: prop('jump'), grid: uniform(0),
     mark: { at: uniform(new Vector2()), half: uniform(new Vector2(1, 1)), tint: uniform(new Color(0x3fd8ff)), shown: uniform(0) },
   };
 }
 
 /**
  * A floor point p (xz) as it lies from a prop he may have moved (u: its floor uniforms) – the point the same distance
- * from the prop's middle at home (pivot [x, z]), turned back – so what the floor draws of it moves and turns with it.
+ * from the prop's middle at home, turned back – so what the floor draws of it moves and turns with it.
  */
-function fromProp(p, u, pivot) {
+function fromProp(p, u) {
   const d = p.sub(u.at), c = u.turn.x, s = u.turn.y;
-  return vec2(d.x.mul(c).sub(d.y.mul(s)), d.x.mul(s).add(d.y.mul(c))).add(vec2(...pivot));
+  return vec2(d.x.mul(c).sub(d.y.mul(s)), d.x.mul(s).add(d.y.mul(c))).add(vec2(...u.pivot));
 }
 
 /**
@@ -641,8 +644,7 @@ function fromProp(p, u, pivot) {
  * the squares glow cyan and the prop he picked has a glowing box round it.
  */
 function floorMaterial(u) {
-  const p = positionWorld.xz, table = propTable(LAYOUT);
-  const pinsAt = fromProp(p, u.pins, table.find(e => e.id === 'pins').pivot), jumpAt = fromProp(p, u.jump, table.find(e => e.id === 'jump').pivot);
+  const p = positionWorld.xz, pinsAt = fromProp(p, u.pins), jumpAt = fromProp(p, u.jump);
   const mottle = mx_fractal_noise_float(vec3(p.mul(0.06), 0), 3).mul(0.5).add(0.5);
   const inside = step(abs(p.x), HALF).mul(step(abs(p.z), HALF));
 
@@ -890,7 +892,7 @@ function hallRoom() {
 export async function createHall(renderer) {
   const scene = new Scene();
   scene.background = new Color(0x15181c);
-  const onFloor = floorUniforms(), table = propTable(LAYOUT);
+  const table = propTable(LAYOUT), onFloor = floorUniforms(table);
   const floor = new Mesh(new PlaneGeometry(2 * ROOM.half, 2 * ROOM.half), floorMaterial(onFloor));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
