@@ -50,14 +50,14 @@ const CLAPS = [0.8, 1, 0.6];             // the applause as the robots bow: one 
 const SAYS = { corner: 'theatreCorner', wall: 'theatreWall', off: 'theatreOff', tipped: 'theatreTipped', stuck: 'theatreStuck' };   // what Hannes says when the guard brings a robot back, by reason
 const HEAD = 3.4;                       // a speech bubble's spot over a robot's middle (units over the stage's floor)
 const HALF = 10.5;                      // the camera shows at least this far either side of the stage's middle (both robots, some stage)
-const CLOSE = { half: 6.5, up: 4, rate: 1.1 };   // the lean-in for the high five: the camera shows this far either side of the hands (units), looks at them this high over the stage, and gets there in 1 / rate seconds
+const CLOSE = { half: 9.5, up: 5, rate: 1.4 };   // the lean-in for the high five: the camera shows this far either side of the hands (units), looks at them this high over the stage, and gets there in 1 / rate seconds
 
 /**
  * Start a visit to the built theatre with this cast (castOf, src/logic/show.js). physics = the physics module
  * (src/sim/world.js), camera, orbit = the theatre's camera control, hannes (says why the guard brought a robot back, and
  * hands the stage to him after the first show), first = this is the first show he ever sees (Hannes's duet), calm() = true for calm motion, onBack() = back to
  * the lab. Returns { enter(), leave(), frame(dt), still, busy, later(), dispose() }.
- * @param {{ theatre: any, physics: any, cast: { robot: SavedRobot, blocks: Block[] }[], camera: any, orbit: Orbit,
+ * @param {{ theatre: any, physics: any, cast: { robot: SavedRobot, blocks: Block[], then: Block[][] }[], camera: any, orbit: Orbit,
  *   hannes: { say(level: string, key: string, options?: any): void }, first: boolean, calm: () => boolean, onBack: () => void }} what
  */
 export async function createShowRun({ theatre, physics, cast, camera, orbit, hannes, first, calm, onBack }) {
@@ -81,7 +81,7 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
   theatre.scene.add(stars);
   const stage = createShowStage({
     w, STEP: physics.STEP, grid: theatre.grid, statics: theatre.statics, marks: theatre.marks, report: RA.report,
-    players: cast.map((p, i) => ({ built: built[i], blocks: p.blocks })),
+    players: cast.map((p, i) => ({ built: built[i], blocks: p.blocks, then: p.then })),
     hooks: {
       lights: (i, color) => lights[i].set(color),
       power: (i, gains) => lights[i].power(gains),
@@ -180,7 +180,8 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
     }
     const k = smooth(lean), across = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
     stageEye(seat);
-    const close = eye.subVectors(seat, theatre.view.target).setLength(Math.max(orbit.controls.minDistance, CLOSE.half / across)).add(head);
+    const far = seat.distanceTo(head), near = Math.min(far, Math.max(orbit.controls.minDistance, CLOSE.half / across));   // (it stays on the audience's side of the curtain line: it only moves towards the hands)
+    const close = eye.subVectors(seat, head).multiplyScalar(near / far).add(head);
     orbit.place(seat.lerp(close, k));
     orbit.follow(target.lerpVectors(theatre.view.target, head, k));
   }

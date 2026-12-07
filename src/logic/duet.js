@@ -31,6 +31,7 @@
    robot stays a square or more from the rim; tools/test/duet.test.mjs plays it with real robots to prove it. The show's
    bow follows.
    --------------------------------------------------------------- */
+import { MOST_SQUARES } from './program.js';
 
 // short ways to write the blocks of the lab's box (src/logic/program.js PALETTE)
 const say = line => ({ b: 'say', line });                       // a speech bubble with one of the ready lines (SAY)
@@ -40,6 +41,9 @@ const right = () => ({ b: 'turn', dir: 'right', amount: 'quarter' });  // a quar
 const arm = to => ({ b: 'arm', to });                           // the arm: up or half way (straight forward)
 const wait = seconds => ({ b: 'wait', beats: seconds * 2 });    // stand still (a beat is half a second)
 const spin = turn => ({ b: 'repeat', times: 4, body: [turn()] });   // Aftur 4 × a quarter turn: a whole spin
+
+/** A drive of any number of squares, in the blocks the lab has (it drives 1 … MOST_SQUARES squares at a time): a long way is two blocks. */
+const drive = squares => (squares > MOST_SQUARES ? [forward(MOST_SQUARES), forward(squares - MOST_SQUARES)] : [forward(squares)]);
 
 /** How the ready robots stand for their high five (and every pair that greets instead): n columns apart, B m rows in front of A. */
 export const READY = { n: 4, m: 3 };
@@ -66,7 +70,7 @@ export function duetActs(five) {
         forward(2),                                                // 2 roll
         left(),                                                    // 3 face
         left(), forward(1), right(),                               // 4 step aside
-        forward(a + 3),                                            // 5 cross
+        ...drive(a + 3),                                           // 5 cross
         left(), left(),                                            // 6 line up
       ],
       meetA,                                                       // 7 high five
@@ -78,7 +82,7 @@ export function duetActs(five) {
         forward(2),                                                // 2 roll
         right(),                                                   // 3 face
         left(), forward(3), right(),                               // 4 step aside
-        forward(3 - b),                                            // 5 cross
+        ...drive(3 - b),                                           // 5 cross
         right(), forward(4 - m), right(),                          // 6 line up
       ],
       meetB,                                                       // 7 high five

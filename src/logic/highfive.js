@@ -23,7 +23,7 @@ import { ARM, hanging, upAndDown } from '../sim/limbs.js';
  * last stretch), and how far back and to the side a robot may reach and still stand on the start squares (and turn on
  * them) without touching the rim – a bigger one only greets, as it did.
  */
-const FIT = { depth: [0.1, 1.3], across: 0.3, ahead: 0.1, height: 0.3, gap: 0.8, turn: 0.5, edge: 8.5, tip: 1.5, rear: 3.2, half: 3.5 };
+const FIT = { depth: [0.1, 1.3], across: 0.2, ahead: 0.1, height: 0.3, gap: 0.8, turn: 0.5, edge: 8.5, tip: 1.5, rear: 3.2, half: 3.5 };
 const SQUARE = 2;                       // one floor square, in units (src/logic/run.js SQUARE)
 const MARGIN = { n: [4, 5, 6], m: [-1, 0, 1, 2, 3] };   // the columns apart and the rows of B in front of A that the choreography has room for (src/logic/duet.js)
 
