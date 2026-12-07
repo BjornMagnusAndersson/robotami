@@ -20,7 +20,7 @@ const isBody = key => key === 'main' || key.includes('wheel');
 const between = (x, y, reach) => Math.max(0, x.contactCollider(y, reach)?.distance ?? Infinity);
 
 /**
- * Play the duet's two programs (rows = [row for the left mark, row for the right mark]) with robots a and b (saved-robot
+ * Play the duet's two programs (acts = duetActs(…): [the left mark's acts, the right mark's acts]) with robots a and b (saved-robot
  * data) in one whole show on the stage. Returns what happened: { guards: [[robot, reason, part]], reports, lights, said,
  * touches: [{ at: seconds into playing, point }] (what the stage called a touch: the high five's clink),
  * rimTouches: [[robot, step]], meets: [{ keys: [piece of robot 0, piece of robot 1], at: seconds into playing, blocks: [block of 0, block of 1] }],
@@ -29,9 +29,9 @@ const between = (x, y, reach) => Math.max(0, x.contactCollider(y, reach)?.distan
  * ({ x, z } in squares from the grid's middle, and heading in degrees), playing: seconds the programs played, wild }.
  * @param {SavedRobot} a
  * @param {SavedRobot} b
- * @param {Block[][]} rows
+ * @param {Block[][][]} acts
  */
-export async function playDuet(a, b, rows) {
+export async function playDuet(a, b, acts) {
   const w = await createWorld();
   const floor = w.addStatics(LAYOUT.statics);
   const bump = new Set(RIM.map(k => floor.collider(k).handle));
@@ -39,7 +39,7 @@ export async function playDuet(a, b, rows) {
   const out = { guards: [], reports: [], lights: [], said: [], touches: [], rimTouches: [], meets: [], rim: Infinity, gap: Infinity, up: [1, 1], end: [], playing: 0, wild: false };
   const stage = createShowStage({
     w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
-    players: [a, b].map((r, i) => ({ built: buildRobot(r, () => {}), blocks: rows[i] })),
+    players: [a, b].map((r, i) => ({ built: buildRobot(r, () => {}), blocks: acts[i][0], then: acts[i].slice(1) })),
     hooks: {
       lights: (i, c) => out.lights.push([i, c]) > 0,
       say: (i, line) => out.said.push([i, line]) > 0,
