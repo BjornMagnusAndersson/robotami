@@ -187,6 +187,11 @@
    "Byrja" puts the robot in front of the garden with the grass grown
    back and the camera behind it – a robot without a mower gets one
    lent (the game builds a new test drive with it: onLend).
+   Brautasmiðja (src/ui/arrange.js, D-155): his own hall – the props he
+   moved, turned or took away (src/sim/arrange.js) – is what every new
+   world of free play is made from (start again too); a lesson's visit is
+   always made from the hall as built, and with the jump tape out the jump
+   ramp is at home. While he arranges, the physics rests.
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
@@ -242,6 +247,8 @@ import { addRival, rivalSpot } from '../sim/rival.js';
 import { allow } from '../learn/allow.js';
 import { lightAt } from '../sim/shade.js';
 import { AIR, createAir } from '../sim/bigair.js';
+import { worldProps, sameHall } from '../sim/arrange.js';
+import { createArranging } from '../ui/arrange.js';
 
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);    // how a prize that is away is drawn: at no size
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
@@ -351,10 +358,11 @@ const picked = new Map();                            // the servo the arm button
  * on its side for a moment (the build screen may say why later: createTipWatch in src/workshop/goal.js), measuring() =
  * true when a measuring tool may come out in the hall now (a lesson's, or one he has: their looks are made ready with
  * the hall only then – on the old iPad every new look costs seconds), programs() = his programs to run in the hall (each
- * a list of blocks: src/ui/programs.js).
+ * a list of blocks: src/ui/programs.js), arranged = his own hall (Brautasmiðja, src/ui/arrange.js): { props – as saved
+ * (null: the hall as built), keep(props) – save a change }.
  * Returns { enter(), leave(), frame(dt), toGarden(lent), still, busy, robotData, dispose() }.
  */
-export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped, measuring, programs }) {
+export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped, measuring, programs, arranged }) {
   const { STEP, PLANETS } = physics;
   await physics.startPhysics();
   const built = buildRobot(robotData, RA.report);
@@ -365,9 +373,17 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // buildHall, now and again on every "start again" (remake): a brand-new world each time, so the same program plays out
   // the same every time (B-070). The drawn robot (built) and everything drawn stays; only these are new.
   const jets = jetsOf(built);                          // its air jets' nozzles: the picture of the air and every new world read this list
-  /** A new physics world for this robot at `at` (see buildHall: the gravity, the prizes in the hall, the lesson's toys, the pens' state, the bins a lesson has him fill). */
-  const hallOf = (at, planet, prizes, staged, drawing, share) => buildHall({ physics, hall, built, at, jets, report: RA.report, planet, prizes, staged, drawing, share });
-  let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, []);
+  /**
+   * A new physics world for this robot at `at` (see buildHall: the gravity, the prizes in the hall, the lesson's toys, the
+   * pens' state, the bins a lesson has him fill, his hall's props), the jump ramp and the floor drawn where the props have them.
+   */
+  function hallOf(at, planet, prizes, staged, drawing, share, props) {
+    builtWith = props;
+    hall.propLooks.show(props);
+    return buildHall({ physics, hall, built, at, jets, report: RA.report, planet, prizes, staged, drawing, share, props });
+  }
+  let builtWith = null;                                // the props the world was made with (null: the hall as built)
+  let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, [], arranged.props);
   const main = built.bodies[0].node;
   const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
@@ -471,7 +487,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let seesawLook = 0;                                  // …this far over its pivot (units)
 
   const ui = createDriveUI({ onReset: () => reset(), onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick,
-    onGarden: () => card.open(garden.best, lawn.share > 0), onPace: setPace, onPen: () => penDown(!pens.drawing) });
+    onGarden: () => card.open(garden.best, lawn.share > 0), onPace: setPace, onPen: () => penDown(!pens.drawing), onArrange: arrange });
+  const arranging = createArranging({
+    hall, camera, orbit, element: orbit.controls.domElement, layer: ui.root, away: i => toys.list[i].away, store: arranged, hannes, onDone: () => reset(),
+  });
   ui.pace(slow);
   ui.plugs(plugs.map(plug => plug.members));
   ui.servos(picker ? servos.length : 0);
@@ -1407,7 +1426,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    */
   function remake(at) {
     const old = w;
-    ({ w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(at, state.planet, prizes, staged, pens.drawing, sharing));
+    ({ w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(at, state.planet, prizes, staged, pens.drawing, sharing, propsNow()));
     old.dispose();
     servos = limbs.joints.arm;
     look = lookAtHall();
@@ -1442,6 +1461,21 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     geysir.reset();
     play('blip');
+  }
+
+  /** The props of the hall a new world is made with now (see worldProps: a lesson's hall is the hall as built, free play his). */
+  const propsNow = () => worldProps(hall.propLooks.table, arranged.props, { lesson: !!lesson, jumpTape: tools.isOut('jump') });
+
+  /**
+   * Brautasmiðja: he arranges the hall himself (src/ui/arrange.js). It opens on a fresh start – the robot parked where it
+   * starts, every toy in its place – and while it is open the physics rests; when he is done, a new world from his hall.
+   */
+  function arrange() {
+    if (lesson || arranging.isOpen) return;
+    halt();
+    reset();
+    hum.set(0);
+    arranging.open();
   }
 
   /** Every toy back in its place – the lesson's toys (its open step's) where it needs them. */
@@ -1593,8 +1627,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop);
   }
 
-  /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings. */
+  /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings (while he arranges the hall: only that). */
   function frame(dt) {
+    if (arranging.isOpen) { arranging.frame(dt); return; }
     const alpha = loop.advance(pace(dt));
     state.song?.follow(loop.tick - state.danceTick + alpha);
     bot.sync(alpha);
@@ -1648,6 +1683,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     },
     /** Back to the workshop: end any dance, tell the diary about the drive (and that the garden is left), hide the buttons, stop the hum, take away any message about the hall, put out any hot glow. */
     leave() {
+      arranging.close();
       halt();
       card.close();
       heat(false);
@@ -1687,6 +1723,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       course = paced ?? hall.finish;
       snailTry = !!paced?.slow;                                        // a try laid for the snail (3 seconds): driven on it, shown on the switch
       watch?.course(paced);
+      arranging.close();
       lesson = watch;
       if ((watch?.id ?? '') !== trailOf) hall.fx.trail.clear();     // the last throws' dots stay from visit to visit of one lesson (or of free play)
       trailOf = watch?.id ?? '';
@@ -1698,6 +1735,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       ui.pace(snail(), snailTry);
       prizes = watch ? [] : won;
       sharing = watch?.share ?? [];
+      if (!sameHall(builtWith, propsNow())) remake(spawn);         // a lesson's visit has the hall as built, free play his own
       toys.prizes(prizes);
       stage();
       coming = watch ? [] : fresh.filter(kind => won.includes(kind) && !arrived.has(kind));
@@ -1731,6 +1769,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     later: () => [...glow.rings, ...gadgets.group.children, ...aim.meshes, ...(measuring() ? tools.meshes : []), ...balance.meshes],
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */
     dispose() {
+      arranging.remove();
       tools.dispose();
       balance.dispose();
       shelf.remove();

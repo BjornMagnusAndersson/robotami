@@ -668,6 +668,85 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `driving, the arm, the claw, the plugs and going back cause no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
 
+  // 5b. Brautasmiðja (D-155, src/ui/arrange.js): the hall button with the crate over the squares opens it – the drive
+  //     buttons step aside, the squares glow and Hannes says what to do. He drags the crate tower to a new square, drags
+  //     the pins onto the bin, drags the jump ramp to where they stood, turns it twice and undoes the second turn, then taps
+  //     ✓ and drives in his own hall. Every change is saved at once; after a reload his hall is still there; "Raða aftur"
+  //     puts it back as built (the save says null again).
+  await page.click('#test');
+  await settled(page, 'hall');
+  /** His hall in the save (null: the hall as built). */
+  const hallSaved = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).hall.props, KEY);
+  /** A prop of his hall in the save, by id (undefined: taken away). */
+  const savedProp = async id => (await hallSaved())?.find(p => p.id === id);
+  /** Where a prop's middle is on the screen now ([x, y]). */
+  const spotOf = id => page.evaluate(i => { const s = getComputedStyle(document.querySelector(`.ar-spot[data-prop="${i}"]`)); return [parseFloat(s.left), parseFloat(s.top)]; }, id);
+  /** Drag from screen point `from` to `to` with the mouse (a finger), in small steps. The prop floats 60 px above the finger: it lands where `to` is. */
+  async function dragProp(from, to) {
+    await page.mouse.move(from[0], from[1]);
+    await page.mouse.down();
+    await page.mouse.move(to[0], to[1] + 60, { steps: 16 });
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+  }
+  await page.click('#arrangeOpen');
+  await page.waitForTimeout(800);
+  ok(await page.locator('#arrange.on').count() === 1 && await page.locator('#drive.arranging').count() === 1 && await page.locator('#drive [data-hold=up]').isHidden()
+    && await page.locator('#hannesText').textContent() === T.hannesSays.arrangeHello && await page.locator('#arUndo').isDisabled() && await page.locator('#arHome').isDisabled(),
+    'Brautasmiðja opens: the drive buttons step aside, Hannes says what to do, undo and Raða aftur sleep (nothing to take back)');
+  const towerAt = await spotOf('tower');
+  await dragProp(towerAt, [towerAt[0] + 160, towerAt[1] - 20]);
+  const towerSaved = await fromSave(page, () => savedProp('tower'), p => !!p && (p.square[0] !== -6 || p.square[1] !== 6));
+  ok(towerSaved && towerSaved.square[0] > -6, `the crate tower dragged to the right lands on a new square, saved at once (${JSON.stringify(towerSaved)})`);
+  const pinsAt = await spotOf('pins');
+  await page.mouse.move(pinsAt[0], pinsAt[1]);
+  await page.mouse.down();
+  await page.mouse.move(pinsAt[0] + 20, pinsAt[1] + 20, { steps: 4 });
+  const binBox = await page.locator('#arBin').boundingBox();
+  ok(!!binBox, 'while he drags, the bin shows');
+  await page.mouse.move(binBox.x + binBox.width / 2, binBox.y + binBox.height / 2, { steps: 12 });
+  ok(await page.locator('#arBin.hot').count() === 1, 'over the bin it glows');
+  await page.mouse.up();
+  ok(await fromSave(page, async () => !await savedProp('pins'), v => v) && await page.locator('#arBin').isHidden(), 'the pins dropped on the bin are taken away (saved), the bin hides');
+  await dragProp(await spotOf('jump'), pinsAt);
+  const ramp = await fromSave(page, () => savedProp('jump'), p => p.square[0] !== 11);
+  ok(ramp.square[0] < 5, `the jump ramp dragged to where the pins stood (${JSON.stringify(ramp)})`);
+  ok(await page.locator('#arPick').isVisible(), 'the ramp he just moved stays picked: its turn and bin buttons show over it');
+  await page.click('#arTurn');
+  await page.click('#arTurn');
+  ok((await fromSave(page, () => savedProp('jump'), p => p.turn === 2)).turn === 2, 'two taps on the turn button: two quarter turns');
+  await page.click('#arUndo');
+  ok((await fromSave(page, () => savedProp('jump'), p => p.turn === 1)).turn === 1, 'undo takes back the last turn');
+  const towerNow = await spotOf('tower'), towerWas = JSON.stringify(await savedProp('tower'));
+  await page.mouse.click(...towerNow);
+  await page.waitForTimeout(300);
+  ok(await page.locator('#arPick').isVisible(), 'tap-tap: a tap on the crate tower picks it…');
+  await page.mouse.click(towerNow[0] - 120, towerNow[1] + 30);
+  ok(await fromSave(page, async () => JSON.stringify(await savedProp('tower')) !== towerWas, v => v), `…and a tap on the floor puts it there (${towerWas} → ${JSON.stringify(await savedProp('tower'))})`);
+  await page.click('#arDone');
+  await page.waitForTimeout(800);
+  ok(await page.locator('#arrange.on').count() === 0 && await page.locator('#drive [data-hold=up]').isVisible(), '✓ ends it: the drive buttons are back');
+  await hold(page, 'up', 1200);
+  ok(await squares(page) >= 1, `he drives in his own hall (${await squares(page)} squares)`);
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `Brautasmiðja causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  const hallBefore = await hallSaved();
+  await page.reload();
+  await waitReady(page);
+  await start(page);
+  ok(JSON.stringify(await hallSaved()) === JSON.stringify(hallBefore), 'after a reload his hall is still in the save');
+  await page.click('#test');
+  await settled(page, 'hall');
+  await page.click('#arrangeOpen');
+  await page.waitForTimeout(800);
+  ok(await page.locator('.ar-spot[data-prop=pins][data-at=gone]').count() === 1 && await page.locator('#arHome').isEnabled(), 'and in the hall: the pins are still away, Raða aftur is awake');
+  await page.click('#arHome');
+  ok(await fromSave(page, async () => (await hallSaved()) === null, v => v) && await page.locator('.ar-spot[data-prop=pins][data-at=here]').count() === 1, 'Raða aftur: the hall as built again (the save says null)');
+  await page.click('#arDone');
+  await page.waitForTimeout(500);
+  await page.click('#back');
+  await settled(page, 'shop');
+
   // 6. the gear: a short tap only shows "Haltu inni"; a hold opens the grown-up gate (a sum on a number pad, D-057):
   //    Loka goes back, a wrong answer shakes and keeps the menu shut, the right one opens the menu
   await page.locator('#gear').click();

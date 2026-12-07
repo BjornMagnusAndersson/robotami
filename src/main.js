@@ -375,7 +375,7 @@ async function boot() {
           const locked = id => keptBack(game.state.gifts.opened, begun(game.state.learning), id);
           return createTestDrive({
             hall, physics, robotData, hannes, camera, orbit, onBack: () => go('shop'), calm, locked,
-            garden, onLend: () => lendMower(place), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring,
+            garden, onLend: () => lendMower(place), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring, arranged,
             /** His programs to run in the hall: the row he is building for this robot in the lab (unless a card holds it), then his shelf's cards. */
             programs() {
               const { programs, shelf } = game.state.lab, row = cleanProgram(programs[robotData.id]), cards = shelf.map(c => c.blocks);
@@ -427,6 +427,15 @@ async function boot() {
       return place;
     } catch (e) { RA.report('RA-G03', 'lab', e); return null; }
   }
+
+  // his own test hall in the save (Brautasmiðja, src/sim/arrange.js): the props as he placed them, read anew each time (a
+  // backup may replace the save)
+  const arranged = {
+    /** His props (null: the hall as built). */
+    get props() { return game.state.hall.props; },
+    /** Keep his props (null: the hall as built), and save. @param {HallProp[] | null} props */
+    keep(props) { game.state.hall.props = props; game.persist(); },
+  };
 
   // the garden's stars in the save: the most he has earned (src/sim/garden.js)
   const garden = {
