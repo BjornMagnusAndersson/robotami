@@ -386,6 +386,29 @@ export const SOUNDS = {
       });
     },
   },
+  // two robots locked together in the ring (src/scenes/fight.js, a clinch): a low metal groan with a creak in it
+  strain: {
+    len: 0.55,
+    /** A low sawtooth sliding down and wobbling, a creaking band of noise, and a faint knock of metal on metal. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'sawtooth', f0: 96, f1: 70, glide: 0.45, peak: 0.1, attack: 0.05, decay: 0.45, lowpass: 420 });
+      tone(ac, out, t + 0.04, { type: 'sawtooth', f0: 101, f1: 74, glide: 0.4, peak: 0.07, attack: 0.05, decay: 0.4, lowpass: 380 });
+      noise(ac, out, t, { freq: 700, to: 1500, q: 6, peak: 0.07, attack: 0.08, decay: 0.4 });
+      tone(ac, out, t + 0.3, { type: 'triangle', f0: 330, f1: 260, glide: 0.08, peak: 0.05, decay: 0.12 });
+    },
+  },
+  // the referee's whistle in the ring: a short high trill, twice (he parts two robots that cannot get free)
+  whistle: {
+    len: 0.55,
+    /** Two bursts of a bright, slightly breathy sine trill. */
+    play(ac, out, t) {
+      for (const at of [0, 0.26]) {
+        tone(ac, out, t + at, { f0: 2350, f1: 2500, glide: 0.04, peak: 0.16, attack: 0.01, decay: 0.2 });
+        tone(ac, out, t + at, { f0: 2365, f1: 2520, glide: 0.04, peak: 0.1, attack: 0.01, decay: 0.2 });
+        noise(ac, out, t + at, { type: 'highpass', freq: 5000, q: 0.7, peak: 0.04, decay: 0.2 });
+      }
+    },
+  },
   // a big moment in the ring: the whole crowd swells into a roar and dies away – a band of noise rising and falling,
   // a rumble of stamping under it and a flurry of happy robot chirps from all over the stands
   swell: {

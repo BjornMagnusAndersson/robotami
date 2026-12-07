@@ -53,6 +53,30 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 .f-big.pop { animation: f-pop .55s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes f-pop { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: none; } }
 
+/* "Lota 2!" before a next round: cyan, a little smaller than the countdown */
+.f-big[data-kind=round] { color: #fff; font-size: 120px; text-shadow: 0 0 26px rgba(63, 216, 255, .85), 0 6px 30px rgba(0, 0, 0, .7); }
+
+/* the three round lights under the plates: empty, then his blue or the other's red; the round being fought pulses */
+.f-rounds { position: absolute; inset: calc(max(24px, env(safe-area-inset-top)) + 194px) 0 auto; width: max-content; margin: 0 auto; display: flex; gap: 18px; }
+.f-rounds i {
+  width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(207, 229, 255, .55); background: rgba(8, 18, 36, .6);
+  transition: background-color .35s ease, box-shadow .35s ease, border-color .35s ease;
+}
+.f-rounds i[data-w="0"] { background: var(--blue-corner); border-color: #cfe5ff; box-shadow: 0 0 20px rgba(47, 140, 255, .9); }
+.f-rounds i[data-w="1"] { background: var(--red-corner); border-color: #ffd6d6; box-shadow: 0 0 20px rgba(255, 59, 59, .9); }
+.f-rounds i.now { border-color: var(--gold); animation: f-now 1s ease-in-out infinite alternate; }
+@keyframes f-now { from { box-shadow: 0 0 4px rgba(255, 194, 71, .3); } to { box-shadow: 0 0 22px rgba(255, 194, 71, .95); } }
+
+/* the corner break between two rounds: an hourglass in a ring of light that fills up (--p, 0 … 1); a tap goes on */
+.f-rest {
+  position: absolute; left: 50%; top: 56%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; display: grid;
+  place-items: center; color: var(--gold);
+  background: conic-gradient(var(--gold) calc(var(--p, 0) * 360deg), rgba(8, 18, 36, .75) 0); box-shadow: 0 0 30px rgba(255, 194, 71, .35);
+}
+.f-rest[hidden] { display: none; }
+.f-rest::before { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: var(--panel); }
+.f-rest .icon { position: relative; width: 84px; height: 84px; }
+
 /* after the bout: the banner in the middle (gold with a cup when his robot won) */
 .f-result {
   position: absolute; inset: 30% 0 auto; width: max-content; margin: 0 auto; display: grid; justify-items: center; gap: 6px;
@@ -176,7 +200,7 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 .f-badge .icon { width: min(120px, 15vw, 22vh); height: min(120px, 15vw, 22vh); margin-top: -6vh; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); }
 .f-badge:not([class*=belt-]) .icon { width: 76px; height: 76px; margin-top: 0; color: var(--gold); stroke: #8a5a00; stroke-width: 2; }
 
-#fight:not([data-photo=""])[data-photo] .f-plates, #fight[data-replay="1"] .f-plates { opacity: 0; transition: opacity .3s; }
+#fight:not([data-photo=""])[data-photo] :is(.f-plates, .f-rounds), #fight[data-replay="1"] :is(.f-plates, .f-rounds) { opacity: 0; transition: opacity .3s; }
 #fight:not([data-photo=""])[data-photo] .f-rec { display: none; }
 
 /* the camera's flash */

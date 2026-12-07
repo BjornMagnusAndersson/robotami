@@ -551,6 +551,12 @@
   .f-plate .f-face .icon { width: 30px; height: 30px; }
   .f-wins .icon { width: 22px; height: 22px; }
   .f-vs .icon { width: 32px; height: 32px; }
+  .f-rounds { inset: auto auto calc(var(--low) + 58px) var(--edge); margin: 0; gap: 12px; }
+  .f-rounds i { width: 28px; height: 28px; border-width: 2px; }
+  .f-rest { width: 112px; height: 112px; margin: -56px 0 0 -56px; }
+  .f-rest::before { inset: 9px; }
+  .f-rest .icon { width: 62px; height: 62px; }
+  .f-big[data-kind=round] { font-size: 72px; }
   .f-big { font-size: 96px; }
   .f-big[data-kind=go] { font-size: 64px; }
   .f-big[data-kind=ko] { font-size: 120px; }
@@ -573,6 +579,7 @@
 }
 @media (orientation: portrait) and (max-width: 600px) {
   .f-plates { bottom: calc(var(--low) + var(--row) + 12px); }
+  .f-rounds { bottom: calc(var(--low) + var(--row) + 12px + 58px); }
   .f-title { left: 0; right: 0; bottom: calc(var(--low) + var(--row) + 76px); margin: 0 auto; }
   #ringBack { top: calc(var(--top) + 156px); }
 }

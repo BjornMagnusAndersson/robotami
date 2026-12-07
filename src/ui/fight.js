@@ -5,13 +5,18 @@
    - two name plates at the top: his robot in blue (left: its face,
      its name, a gold star and the bouts he has won) against the other
      robot in red;
+   - under them three round lights (a fight is the best of three rounds): empty, then his colour or the other robot's as
+     each round is decided, the round now on pulsing – no numbers to read;
    - at the entrance a title card for each robot as it lands in its
      corner: its face, its name with its personality's flavour ("…
      hinn Glaði", D-149) and its ring title in big gold letters
      (D-148), sliding in from its own side in its corner's colour;
    - the big words in the middle: the countdown 3, 2, 1, "Af stað!",
-     and the referee's count 1 … 5 in red, each number slamming in
-     with a ring of light, while a robot lies on its side or back;
+     "Lota 2!" before a next round, and the referee's count 1 … 5 in
+     red, each number slamming in with a ring of light, while a robot
+     lies on its side or back;
+   - between two rounds the short corner break: a ring of light that
+     fills up in about five seconds, and a tap anywhere goes on;
    - little bubbles over a robot: "Haha!" when it taunts, "Úff!" when
      it hangs over the edge, "Jei!" when it cheers, "Takk!" when it
      bows (placed every frame over the robot by the fight);
@@ -23,14 +28,17 @@
    - the winner photo: a white flash and the ring frozen in a photo's
      white frame, its caption a belt (the new one, in its colours) and
      "Meistarabelti!" – or, after a lost bout, a star and "Næstum!";
-   - a tap anywhere goes on past the replay or the photo;
+   - a tap anywhere goes on past the replay, the photo or the corner break;
    - "Aftur!" (another bout), big and gold, once the bout is over, with
      the opponents beside it as pictures (tap one: it comes into the
      ring for the next bout), and the way back to the workshop, top
      right under the gear.
    The page tells the tests where the bout is: #fight's data-phase
-   ('entrance', 'count', 'fight', 'over'), data-winner (0 his, 1
-   the other), data-bells (the ring's bell rang so many times),
+   ('entrance', 'count', 'fight', 'round' (a round decided, the fight
+   goes on), 'rest' (the corner break), 'over' (the fight is decided)),
+   data-winner (0 his, 1 the other), data-rounds (the round lights:
+   one character each, 0 his, 1 the other's, - not yet), data-rest (1
+   in the corner break), data-bells (the ring's bell rang so many times),
    data-confetti (the confetti cannons fired so many times),
    data-replay (1 while the best moment plays again), data-photo (the
    opponent whose belt is in the photo, 'almost' after a lost bout) and
@@ -42,9 +50,10 @@ import { iconSvg } from './icons.js';
 
 /**
  * Build the ring's screen (hidden until the ring shows). onAgain() is called by "Aftur!", onBack() by the way back,
- * onPick(id) by an opponent's picture, onSkip() by a tap anywhere during the replay or the photo. Returns { show(on),
+ * onPick(id) by an opponent's picture, onSkip() by a tap anywhere during the replay, the photo or the corner break. Returns { show(on),
  * plates(mine, foe, wins), title(side, card), big(text, kind), bubble(i, key), place(i, x, y), phase(name, winner),
- * bell(), confetti(), level(n), result(won, how), foes(list, current), again(on), replay(on), photo(belt), flash(), remove() }.
+ * rounds(winners, now), rest(on), restTime(share), bell(), confetti(), level(n), result(won, how), foes(list, current),
+ * again(on), replay(on), photo(belt), flash(), remove() }.
  * @param {{ onAgain: () => void, onBack: () => void, onPick: (id: string) => void, onSkip: () => void }} handlers
  */
 export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
@@ -56,11 +65,13 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
   <div class="f-vs">${iconSvg('bolt')}</div>
   <div class="f-plate f-red"><b class="f-foe"></b><i class="f-face"></i></div>
 </div>
+<div class="f-rounds" role="img" aria-label="${T.fight.rounds}"><i></i><i></i><i></i></div>
 <div class="f-title" hidden><span class="f-name"><i class="f-face"></i><span></span></span><strong></strong></div>
 <div class="f-big" aria-live="polite"></div>
 <span class="f-bubble" hidden></span><span class="f-bubble" hidden></span>
 <div class="f-replay" hidden><span class="f-rec" aria-label="${T.fight.replay}">${iconSvg('rewind')}<i></i></span></div>
 <div class="f-photo" hidden><div class="f-shot"><span class="f-caption"><span class="f-badge"></span><b></b></span></div></div>
+<div class="f-rest" hidden role="img" aria-label="${T.fight.rest}">${iconSvg('hourglass')}</div>
 <div class="f-flash"></div>
 <button class="f-skip" aria-label="${T.fight.skip}" hidden></button>
 <div class="f-result" hidden><span class="f-cup">${iconSvg('trophy')}</span><b></b><span class="f-how"></span></div>
@@ -71,7 +82,8 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
   const $ = sel => root.querySelector(sel);
   const bigText = $('.f-big'), result = $('.f-result'), again = $('#again'), card = $('.f-title'), foes = $('.f-foes');
   const bubbles = [...root.querySelectorAll('.f-bubble')];
-  const replay = $('.f-replay'), photo = $('.f-photo'), flash = $('.f-flash'), skip = $('.f-skip');
+  const replay = $('.f-replay'), photo = $('.f-photo'), flash = $('.f-flash'), skip = $('.f-skip'), rest = $('.f-rest');
+  const lights = [...root.querySelectorAll('.f-rounds i')];
   again.addEventListener('click', onAgain);
   skip.addEventListener('click', onSkip);
   $('#ringBack').addEventListener('click', onBack);
@@ -81,6 +93,9 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
   });
   for (const b of bubbles) b.addEventListener('animationend', () => { b.hidden = true; });
   let shown = '', bells = 0, confetti = 0;              // the big words on show (the page changes only when they do); the bells rung; the confetti fired
+
+  /** The tap-anywhere layer is there while the replay, the photo or the corner break shows. */
+  const tapLayer = () => { skip.hidden = replay.hidden === true && photo.hidden === true && rest.hidden === true; };
 
   /** Start element el's animation `name` again (a new word, a new bubble, the next title card). */
   function repop(el, name) {
@@ -184,12 +199,31 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
       }
       for (const b of foes.children) b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.foe === current);
     },
+    /**
+     * The round lights: winners = who won each of the three rounds (0 his robot, 1 the other, −1 not played yet), now =
+     * the round being fought (0 … 2; −1 none: the fight is over) – its light pulses.
+     * @param {number[]} winners
+     * @param {number} now
+     */
+    rounds(winners, now) {
+      lights.forEach((l, i) => { l.dataset.w = String(winners[i]); l.classList.toggle('now', i === now); });
+      root.dataset.rounds = winners.map(w => (w < 0 ? '-' : w)).join('');
+    },
+    /** The corner break between two rounds (on): a ring of light fills up, and a tap anywhere goes on; or (off) it is over. */
+    rest(on) {
+      rest.hidden = !on;
+      root.dataset.rest = on ? '1' : '';
+      if (on) rest.style.setProperty('--p', '0');
+      tapLayer();
+    },
+    /** How much of the corner break has gone (0 … 1): the ring of light. */
+    restTime(share) { rest.style.setProperty('--p', share.toFixed(3)); },
     /** Show "Aftur!" and the opponents (on) or hide them. */
     again(on) { again.hidden = foes.hidden = !on; },
     /** The best moment again (on): the film bars and the badge, and a tap anywhere goes on; or (off) back to the bout. */
     replay(on) {
       replay.hidden = !on;
-      skip.hidden = !on && photo.hidden === true;
+      tapLayer();
       root.dataset.replay = on ? '1' : '';
     },
     /**
@@ -200,7 +234,7 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
      */
     photo(belt) {
       photo.hidden = belt === null;
-      skip.hidden = photo.hidden === true && replay.hidden === true;
+      tapLayer();
       root.dataset.photo = belt === null ? '' : belt || 'almost';
       if (belt === null) return;
       const badge = photo.querySelector('.f-badge');

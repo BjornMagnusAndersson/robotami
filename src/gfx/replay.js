@@ -24,7 +24,7 @@ const qa = new Quaternion(), qb = new Quaternion();
 
 /**
  * Make a replay memory for robots of at most `most` bodies together (both robots' body counts added up).
- * Returns { start(counts), note(tick, poses), mark(tick, score), cut(), clip, placeAt(k, nodes), focus(k, robot, into) }:
+ * Returns { start(counts), round(), note(tick, poses), mark(tick, score), cut(), clip, placeAt(k, nodes), focus(k, robot, into) }:
  * clip = { frames (0: nothing to replay), at (the moment's step in it), score }.
  * @param {number} most
  */
@@ -61,6 +61,11 @@ export function createReplay(most) {
       last = first = -1;
       pending = null;
       Object.assign(clip, { frames: 0, at: 0, score: 0 });
+    },
+    /** The next round of the same fight (a new world, the steps of its start again): the steps so far are forgotten, the best moment so far stays. */
+    round() {
+      last = first = -1;
+      pending = null;
     },
     /**
      * Step `tick` was taken: note both robots' poses (poses = [his robot's, the other's]: the numbers the physics

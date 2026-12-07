@@ -189,6 +189,9 @@ export const T = {
     annCrane: 'Kraninn kemur til hjálpar!',           // CHECK  the referee's crane lifts a robot that can't get up: "the crane comes to help!"
     annBlue: 'Í bláa horninu…',                       // CHECK  the entrance: his robot drops into its corner: "in the blue corner…"
     annRed: 'Og í rauða horninu…',                     // CHECK  … then the other robot into its own: "and in the red corner…"
+    annClinch: 'Fastir!',                             // CHECK  two robots locked together, pushing, going nowhere: "stuck!"
+    annPart: 'Skilja!',                               // CHECK  the referee parts two robots that cannot get free: "separate!"
+    roundWin: 'Vel gert!',                            // CHECK  his robot won a round of the fight (not the fight): "well done!"
     // CHECK  the referee's count over a robot that went down (one a second, the crane's lamps flash): "one!" … "five!"
     annCount1: 'Einn!', annCount2: 'Tveir!', annCount3: 'Þrír!', annCount4: 'Fjórir!', annCount5: 'Fimm!',
     // the letter hunt (src/ui/egg.js): a letter found, the last one, the name complete, the paint it gives; a tap on the holder; the hints
@@ -334,6 +337,9 @@ export const T = {
     lost: 'Næstum!',                                // CHECK  the other robot won: "almost!"
     how: { out: 'Út úr hringnum!', ko: 'Á hvolfi!', points: 'Nær miðjunni!' }, // CHECK  how it was decided: "out of the ring!", "upside down!", "nearer the middle!"
     again: 'Aftur!',                                // CHECK  another bout: "again!"
+    round: ['', 'Lota 1!', 'Lota 2!', 'Lota 3!'],     // CHECK  the big words before each round of a fight (index = the round): "round 1!" …
+    rounds: 'Lotur',                                // CHECK  the three round lights at the top (for screen readers): "rounds"
+    rest: 'Hlé',                                    // CHECK  the short break between two rounds (for screen readers): "break"
     wins: 'Sigrar',                                 // CHECK  his wins in the ring so far (the count by his name plate; screen readers)
     // CHECK  ring titles (D-148): each robot of his gets one at its entrance, picked by its id (src/arena/titles.js) –
     // "the steel fist", "the thunder wheel", "the screw king", "the gear troll", "the stainless giant", "the wheel hero",
@@ -342,7 +348,7 @@ export const T = {
       'Járnjaxlinn', 'Eldingin', 'Vélaljónið', 'Kraftakötturinn', 'Neistinn mikli', 'Bangsinn sterki'],
     foeTitles: { kubbur: 'Kassinn ógurlegi', krabbi: 'Klípumeistarinn', flippi: 'Veltikóngurinn' }, // CHECK  "the terrible box", "the pinch master", "the flip king"
     // CHECK  little bubbles over a robot in the ring: a taunt, a near ring-out, its victory cheer, its bow after losing
-    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!' },
+    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!', feint: 'Hehe!' },   // (feint: it backs off, then charges)
     pick: 'Veldu andstæðing',                       // CHECK  the row of opponents after a bout (for screen readers): "pick an opponent"
     replay: 'Sjáðu aftur!',                         // CHECK  the best moment again in slow motion: on its frame, "see it again!"
     skip: 'Áfram',                                  // CHECK  a tap anywhere goes on past the replay or the photo (for screen readers): "onwards"

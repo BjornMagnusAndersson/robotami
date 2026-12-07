@@ -64,10 +64,25 @@
      (src/arena/tips.js). When his own flipper snaps on too little
      power and tips nothing, Hannes says so at once, once a bout
      (D-119).
-   Every bout gets the next seed from the save (fights.bouts), so no
+   A fight is the best of three rounds (src/arena/fight-rounds.js): three
+   round lights at the top fill in his colour or the other's as each
+   round is decided; the round's winner cheers a little (no dance: that
+   is for the end of the fight), and a moment later both robots stand
+   whole in their corners again (a column of light) for the short
+   corner break – an hourglass ring that fills in about five seconds,
+   Hannes's one tip from what just happened, a tap anywhere goes on –
+   and "Lota 2!" (then 3, 2, 1). The belt, the win count, what the
+   opponent learns, the best moment again and the winner photo are
+   once, at the end of the fight, the best moment from any round.
+   Two robots that lock together pushing (a clinch, src/arena/clinch.js)
+   groan and throw small sparks, Hannes says "Fastir!", and a robot
+   that breaks off shows it (a feint says "Hehe!"); when neither can
+   get free the referee's whistle blows and they are set apart in
+   columns of light.
+   Every fight gets the next seed from the save (fights.bouts), so no
    two are the same, and any one can be played again exactly; the show
    is only a picture and never changes the bout (slow motion only
-   draws the same steps more slowly). Bouts won are counted too (the
+   draws the same steps more slowly). Fights won are counted too (the
    star by his name).
    How much of the show there is room for comes from the quality tier
    (level: the crowd, the fog, the fountains – src/scenes/ring.js):
@@ -86,14 +101,15 @@ import { createWires } from '../gfx/cable.js';
 import { createGadgets } from '../gfx/gadgets.js';
 import { createCharacter } from '../gfx/character.js';
 import { PERSONALITIES, characterOf } from '../parts/personality.js';
-import { createBout, BOUT } from '../arena/bout.js';
+import { BOUT } from '../arena/bout.js';
+import { createFight as createRounds, fightOver, ROUNDS } from '../arena/fight-rounds.js';
 import { ROSTER, FIRST_FOE } from '../arena/roster.js';
 import { TOP, HALF, ROPES, edgeOf, RING } from '../arena/ring.js';
 import { ANNOUNCE } from '../arena/show.js';
 import { tipFor } from '../arena/tips.js';
-import { ADDS, answerFor, withAdds, boutOver, wantsHint } from '../arena/answers.js';
+import { ADDS, answerFor, withAdds, wantsHint } from '../arena/answers.js';
 import { titleOf, ringName, flavourOf } from '../arena/titles.js';
-import { wornBelt, winBelt } from '../arena/belts.js';
+import { wornBelt } from '../arena/belts.js';
 import { wearBelt } from '../gfx/belt.js';
 import { createReplay } from '../gfx/replay.js';
 import { PODIUM } from './ring.js';
@@ -108,12 +124,22 @@ const SHOW = { confetti: 30, replay: 50, back: 150, banner: 170, why: 300 };
 // one more at `hard` force), a push (scraping: still something to show after a lost bout)
 const MOMENT = { out: 4, flip: 3, shove: 1, hard: 8000, push: 0.5 };
 // the best moment again: the clip plays at `slow` speed at the moment and `fast` from `near` steps away from it; the
-// camera looks from the side, `far` units away and `high` over it, swinging round by `swing` radians as it plays;
-// a clip shorter than `least` steps isn't worth it; after a lost bout the photo holds `hold` seconds
-const AGAIN = { slow: 0.22, fast: 0.6, near: 40, far: 14, high: 9, swing: 0.4, least: 30, hold: 2.8 };
+// camera looks from the corner of the ring on its side (up to `far` units away, but never nearer than `wall` units to the
+// ropes: inside them) and `high` over it, swinging round by `swing` radians as it plays – low, inside the ropes, so no rope
+// is between it and the robots;
+// a clip shorter than `least` steps isn't worth it; after a lost fight the photo holds `hold` seconds
+const AGAIN = { slow: 0.22, fast: 0.6, near: 40, far: 16, high: 3.4, swing: 0.4, least: 30, hold: 2.8, wall: 1.8 };
 // the winner photo (seconds): the podium rises, his robot hops on (from, to; this high), the belt goes on, its pose, the
 // flash; the photo stays until a tap or this long; the camera this far from the podium and this high over it
-const PHOTO = { rise: 0.6, hop: [0.55, 1.15], arc: 2.6, belt: 1.35, pose: 1.7, flash: 2.3, stay: 6, far: 14, high: 7.5 };
+const PHOTO = { rise: 0.6, hop: [0.55, 1.15], arc: 2.6, belt: 1.35, pose: 1.7, flash: 2.3, stay: 6, far: 16, high: 3.6 };
+// after a round that doesn't end the fight: this many steps later the corner break begins (both robots whole in their
+// corners); the break lasts `end` seconds (a tap skips to the call), Hannes's tip comes at `tip`, and "Lota n!" shows for
+// the last `call` seconds before the countdown
+const ROUND = { rest: 90 };
+const REST = { end: 5, tip: 0.8, call: 1.3 };
+// a clinch on show (steps of it, counted by the bout from its second): small sparks every `spark` steps, a groan every `groan`,
+// Hannes calls it at the start – and not again for `gap` steps
+const CLINCH_SHOW = { spark: 14, groan: 50, gap: 420 };
 const GO_TICKS = 60;                                // "Af stað!" stays this many steps
 const FOLLOW = 0.45;                                // the camera looks this share of the way from the middle to the robots
 // the entrance (seconds): when each robot drops in (his, then the other), how long it falls and from how high, how long
@@ -128,7 +154,7 @@ const MOOD_S = { bell: 2.5, shove: 1.5, taunt: 2, dance: 4, bow: 2.5, entrance: 
 const HEAD = 2.2;                                   // dizzy stars circle this high over a robot's main body
 const SLOW = { speed: 0.3, time: 1.2 };             // a robot going over: the bout plays at this speed for this long (seconds)
 // the icon of each of Hannes the announcer's calls (src/arena/show.js)
-const CALLS = { fightHello: 'ring', annHello: 'ring', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'ring' };
+const CALLS = { fightHello: 'ring', annHello: 'ring', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'ring', annClinch: 'wheel', annPart: 'ring' };
 const UP = new Vector3(0, 1, 0);
 const DOWN = 0.3;                                   // a robot this little upright is down (the referee counts it: src/arena/bout.js)
 
@@ -179,14 +205,21 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   /** The name plates as they are now. */
   const plates = () => ui.plates(plate(0), plate(1), record.won);
 
-  /** @type {Awaited<ReturnType<typeof createBout>> | null} */
-  let bout = null;
-  let starting = null;                                // the next bout while it is being made (a tap meanwhile waits for it)
-  // the step the bout was decided on (−1: not yet); each robot's last edge distance; the last count beeped; Hannes said his
-  // flipper was too weak in this bout; each robot hangs over the edge now; each robot is held by the crane; the first
-  // bout since he came in (Hannes says what happens here at its countdown); the opponent whose belt his robot won in this
-  // bout ('' none); what the opponent has brought to this bout (the names of its ADDS, none: its plain self)
-  const state = { decided: -1, edges: [0, 0], counted: 0, weak: false, hanging: [false, false], craned: [false, false], first: true, belt: '', brought: /** @type {string[]} */ ([]) };
+  /** @type {Awaited<ReturnType<typeof createRounds>> | null} */
+  let rounds = null;                                  // the fight: up to three rounds, one bout each (src/arena/fight-rounds.js)
+  /** @type {Awaited<ReturnType<typeof createRounds>>['bout'] | null} */
+  let bout = null;                                    // the round in the ring now (rounds.bout)
+  let starting = null;                                // the next fight or round while it is being made (a tap meanwhile waits for it)
+  // the step the round was decided on (−1: not yet); each robot's last edge distance; the last count beeped; Hannes said his
+  // flipper was too weak in this fight; each robot hangs over the edge now; each robot is held by the crane; the first
+  // fight since he came in (Hannes says what happens here at its countdown); the opponent whose belt his robot won in this
+  // fight ('' none); what the opponent has brought to this fight (the names of its ADDS, none: its plain self); the step
+  // the last clinch was called (−Infinity: none yet in this round); the corner break (null: none now): seconds into it,
+  // and what of it has happened
+  const state = {
+    decided: -1, edges: [0, 0], counted: 0, weak: false, hanging: [false, false], craned: [false, false], first: true, belt: '',
+    brought: /** @type {string[]} */ ([]), called: -Infinity, rest: /** @type {{ t: number, tip: boolean, call: boolean, hint: { key: string, icon: string } | null } | null} */ (null),
+  };
   // the entrance: seconds into it (−1: none now) and what of it has happened; the slow motion: real seconds left; the
   // moment playing now while the bout waits (null none: see moment()), and where the camera was before it
   const show = { t: -1, done: new Set(), slow: 0, moment: null, eye: null };
@@ -220,14 +253,35 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   plates();
 
   /**
-   * A new bout with the next seed: both robots back in their corners. With an entrance (coming in, a new opponent)
-   * they drop in one by one first; without (Aftur!) the countdown starts at once – unless the opponent has come back with
-   * something new on it, which gets its entrance too.
+   * The picture for the round now in the ring (a fight's first, or a next one) starts clean: nothing decided, no crane, no
+   * count, no moment playing, both robots drawn in their corners.
+   */
+  function fresh() {
+    loop.reset();
+    Object.assign(state, { decided: -1, edges: [0, 0], counted: 0, hanging: [false, false], craned: [false, false], called: -Infinity });
+    quiet();
+    ring.stage.crane(null);
+    ui.result(null);
+    ui.again(false);
+    show.slow = 0;
+    sync(0);
+  }
+
+  /** The round lights as the fight stands: who won each round, and the round now being fought. */
+  function lights() {
+    const won = rounds.rounds.map(r => r.winner);
+    ui.rounds(Array.from({ length: ROUNDS.most }, (_, i) => won[i] ?? -1), rounds.over ? -1 : rounds.round - 1);
+  }
+
+  /**
+   * A new fight with the next seed: both robots in their corners, no round won. With an entrance (coming in, a new
+   * opponent) they drop in one by one first; without (Aftur!) the countdown starts at once – unless the opponent has come
+   * back with something new on it, which gets its entrance too.
    */
   function again(entrance) {
     starting ??= (async () => {
-      bout?.dispose();
-      bout = null;
+      rounds?.dispose();
+      rounds = bout = null;
       const seed = record.bouts++;
       persist();
       const brought = bring();
@@ -235,23 +289,39 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       entrance ||= brought.changed;
       state.brought = brought.adds;
       const [a, b] = pair();
-      bout = await createBout({ physics, builts: [a.built, b.built], styles: ['his', ROSTER[foe].style], seed, report: RA.report });
-      loop.reset();
-      Object.assign(state, { decided: -1, edges: [0, 0], counted: 0, weak: false, hanging: [false, false], craned: [false, false], belt: '' });
+      rounds = await createRounds({ physics, builts: [a.built, b.built], styles: ['his', ROSTER[foe].style], seed, report: RA.report });
+      bout = rounds.bout;
+      Object.assign(state, { weak: false, belt: '' });
       replay.start([a.built.bodies.length, b.built.bodies.length]);
-      quiet();
+      fresh();
       dress();
-      ring.stage.crane(null);
-      ui.result(null);
-      ui.again(false);
-      show.slow = 0;
+      lights();
       show.t = entrance ? 0 : -1;
       show.done.clear();
       ui.phase(entrance ? 'entrance' : 'count');
-      sync(0);
       if (entrance) for (const f of pair()) f.built.group.visible = f.gadgets.group.visible = false;
     })().finally(() => { starting = null; });
     return starting;
+  }
+
+  /**
+   * The corner break after a round that did not end the fight: the next round's world is made (both robots whole in their
+   * corners, a column of light each), the round lights show how it stands and the break begins.
+   */
+  function rest() {
+    starting ??= (async () => {
+      const lost = bout.result.winner === 1, tip = lost ? tipFor(bout.log, bout.result, bout.sheets, 0) : null;
+      bout = null;                                       // (the old round's world goes now: nothing steps or draws it while the new one is made)
+      bout = await rounds.next();
+      replay.round();
+      fresh();
+      lights();
+      for (const c of RING.corners) ring.fx.beam({ x: c.pos[0], y: TOP, z: c.pos[2] });
+      play('pop');
+      state.rest = { t: 0, tip: false, call: false, hint: tip };
+      ui.phase('rest');
+      ui.rest(true);
+    })().finally(() => { starting = null; });
   }
 
   /** He tapped another opponent's picture: it comes into the ring, with an entrance. */
@@ -368,9 +438,17 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     for (const e of bout.events) {
       const i = e.robot, f = pair()[i];
       if (e.kind === 'say') {
-        const key = e.key === 'annHello' && state.first ? 'fightHello' : e.key;   // (the first bout: what happens here)
+        if (e.key === 'annHello' && rounds.round > 1) continue;                   // (welcome only once a fight)
+        const key = e.key === 'annHello' && state.first ? 'fightHello' : e.key;   // (the first fight: what happens here)
         if (e.key === 'annHello') state.first = false;
         hannes.say('info', key, { icon: CALLS[key] ?? 'ring' });
+      } else if (e.kind === 'break') {
+        play('whoosh', 0.35);
+        if (e.move === 'feint') ui.bubble(i, 'feint');
+      } else if (e.kind === 'referee') {
+        play('whistle', 0.8);
+        hannes.say('info', 'annPart', { icon: CALLS.annPart });
+        for (const s of bout.sights) ring.fx.beam({ x: s.x, y: TOP, z: s.z });
       } else if (e.kind === 'show') {
         ui.bubble(i, e.what);
         if (e.what === 'taunt') { f.character.act(f.who.taunt, calm()); f.character.mood('happy', MOOD_S.taunt); }
@@ -396,16 +474,16 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
    * middle is pleased with its shove), ropes, the count, the end.
    */
   function step() {
-    if (!bout || show.t >= 0 || show.moment) return;   // (the bout waits through the entrance and a moment)
+    if (!bout || show.t >= 0 || show.moment || state.rest) return;   // (the bout waits through the entrance, a moment and the corner break)
     const tick = bout.tick;
     if (tick < BOUT.count && tick % 60 === 0) play('beep', 0.8);
     if (tick === BOUT.count) {
       bell();
       ui.phase('fight');
       for (const f of pair()) f.character.mood('determined', MOOD_S.bell);
-      if (!bout.canDrive[0]) hannes.say('warning', 'fightStuck', { icon: 'wheel' });
+      if (!bout.canDrive[0] && rounds.round === 1) hannes.say('warning', 'fightStuck', { icon: 'wheel' });
     }
-    const hits = bout.step();
+    const hits = rounds.step();
     replay.note(bout.tick, [bout.bots[0].pose, bout.bots[1].pose]);
     for (const hit of hits) {
       ring.fx.hit(hit.at, hit.hard);
@@ -418,6 +496,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       if (shover === 0 && !bout.result) replay.mark(bout.tick, hit.hard ? MOMENT.shove + Math.min(1, hit.force / MOMENT.hard) : MOMENT.push);
     }
     events();
+    clinch();
     if (!state.weak && bout.events.some(e => e.kind === 'weak' && e.robot === 0)) {   // (once a bout)
       state.weak = true;
       hannes.say('tip', 'tipWeak', { icon: 'bolt' });
@@ -448,6 +527,10 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     if (!r) return;
     if (state.decided < 0) decided(r);
     const since = bout.tick - state.decided;
+    if (!rounds.over) {                                  // (one round of the fight: on to the corner break)
+      if (since === ROUND.rest) rest();
+      return;
+    }
     if (since === SHOW.confetti) {
       const p = pair()[r.winner].built.bodies[0].node.position;
       ring.fx.confetti({ x: p.x, y: p.y + 3, z: p.z });
@@ -474,18 +557,27 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   }
 
   /**
-   * The bout was just decided: the bell, the fans jump, roar and raise their signs, the save counts a win and what the
-   * other robot saw him win with (or his lost bouts in a row); Hannes says so.
+   * The round was just decided (it counts in the step it ends, src/arena/fight-rounds.js): the bell, the round lights.
+   * When it was the fight's end: the fans jump, roar and raise their signs, the save counts a win, the belt and what the
+   * other robot saw him win with (or his lost fights in a row); Hannes says so. Otherwise just a small cheer – the
+   * winner's own, from the bout – and Hannes's "well done" when his robot won it.
    */
   function decided(r) {
     state.decided = bout.tick;
-    ui.phase('over', r.winner);
+    lights();
     bell();
+    if (!rounds.over) {
+      replay.cut();                                      // (the best moment so far is kept, with what there is of it)
+      ui.phase('round', r.winner);
+      ring.fx.cheer(0.5);
+      play(r.winner === 0 ? 'chime' : 'droop', 0.6);
+      if (r.winner === 0) hannes.say('info', 'roundWin', { icon: 'star' });
+      return;
+    }
+    ui.phase('over', r.winner);
     roar();
-    boutOver(record.adapt, foe, robotData, r.winner === 0, state.brought.length > 0);
+    if (fightOver(record, foe, robotData, r.winner === 0, state.brought.length > 0)) state.belt = foe;   // (the first time it beat this one: the belt is its)
     if (r.winner === 0) {
-      record.won++;
-      if (winBelt(record, robotData.id, foe)) state.belt = foe;   // (the first time it beat this one: the belt is its, saved at once)
       plates();
       playFanfare('built');
       hannes.say('success', 'fightWin', { icon: 'trophy' });
@@ -493,11 +585,40 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     persist();
   }
 
+  const mid2 = new Vector3();
+  /**
+   * A clinch on show (src/arena/clinch.js: touching, neither going anywhere): Hannes calls "Fastir!" at its start, small
+   * sparks fly between the two and the metal groans while it lasts. The bout breaks it off soon enough (src/arena/brain.js,
+   * and the referee).
+   */
+  function clinch() {
+    const c = bout.clinch;
+    if (c <= 0) return;
+    const [a, b] = bout.sights;
+    if (c === 1 && bout.tick - state.called > CLINCH_SHOW.gap) {
+      state.called = bout.tick;
+      hannes.say('info', 'annClinch', { icon: CALLS.annClinch });
+    }
+    if (c % CLINCH_SHOW.spark === 0) ring.fx.hit(mid2.set((a.x + b.x) / 2, TOP + 1.4, (a.z + b.z) / 2), false);
+    if (c % CLINCH_SHOW.groan === 1) play('strain', 0.5);
+  }
+
   /** The banner after the bout (not after the winner photo: that said it), with "Aftur!" and the opponents' pictures beside it. */
   function banner(said = false) {
     if (!said) ui.result(bout.result.winner === 0, bout.result.how);
     ui.foes(pictured, foe);
     ui.again(true);
+  }
+
+  /** The angle (radians from +z, towards +x) of the diagonal nearest to direction (x, z): the way to the ring's nearest corner. */
+  const cornerAngle = (x, z) => Math.round((Math.atan2(x, z) - Math.PI / 4) / (Math.PI / 2)) * Math.PI / 2 + Math.PI / 4;
+
+  /** Camera spot p kept inside the ropes (not nearer to them than `wall` units), so no rope is ever between it and the robots. */
+  function inside(p, wall) {
+    const k = HALF - wall;
+    p.x = Math.max(-k, Math.min(k, p.x));
+    p.z = Math.max(-k, Math.min(k, p.z));
+    return p;
   }
 
   const focus = new Vector3(), other = new Vector3(), side = new Vector3(), eye = new Vector3(), ahead = new Vector3();
@@ -528,7 +649,9 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     } else {
       // the hop onto the podium starts from where each of his robot's pieces is now
       m.from = nodes()[0].map(n => ({ p: n.position.clone(), q: n.quaternion.clone() }));
-      side.subVectors(camera.position, focus.set(0, 0, 0)).setY(0).normalize();
+      side.subVectors(camera.position, focus.set(0, 0, 0)).setY(0);
+      const corner = cornerAngle(side.x, side.z);                  // (the photo is taken from the ring's corner nearest the camera)
+      side.set(Math.sin(corner), 0, Math.cos(corner));
       focus.set(0, TOP + PODIUM.h + 1.4, 0);
       orbit.controls.target.copy(focus);
       ring.stage.dim(true);
@@ -551,9 +674,11 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     banner(true);
   }
 
-  /** Everything a moment changed goes back (a new bout, leaving the ring): no replay, no photo, no podium, the camera back. */
+  /** Everything a moment changed goes back (a new round, leaving the ring): no replay, no photo, no podium, no corner break, the camera back. */
   function quiet() {
     show.moment = null;
+    state.rest = null;
+    ui.rest(false);
     ui.replay(false);
     ui.photo(null);
     ring.stage.podium(0);
@@ -562,8 +687,15 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     show.eye = null;
   }
 
-  /** A tap anywhere during a moment: the replay ends; the podium goes straight to the photo, and from the photo on. */
+  /**
+   * A tap anywhere during a moment: the replay ends; the podium goes straight to the photo, and from the photo on; in the
+   * corner break it goes straight to the call of the next round ("Lota 2!"), and from there to its countdown.
+   */
   function skip() {
+    if (state.rest) {
+      state.rest.t = state.rest.t < REST.end - REST.call ? REST.end - REST.call : REST.end;
+      return;
+    }
     const m = show.moment;
     if (!m || m.kind === 'stay') return;
     if (m.kind === 'podium' && m.t < PHOTO.flash) m.t = PHOTO.flash;
@@ -603,10 +735,10 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       }
     }
     replay.placeAt(m.k, nodes());
-    const a = (m.k / clip.frames - 0.5) * AGAIN.swing, c = Math.cos(a), s = Math.sin(a);
-    eye.set(side.x * c - side.z * s, 0, side.x * s + side.z * c).multiplyScalar(AGAIN.far).add(focus);
+    const a = cornerAngle(side.x, side.z) + (m.k / clip.frames - 0.5) * AGAIN.swing;
+    eye.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(AGAIN.far).add(focus);
     eye.y = focus.y + AGAIN.high;
-    orbit.place(eye);
+    orbit.place(inside(eye, AGAIN.wall));
     orbit.follow(focus);
     if (m.k >= clip.frames - 1 && m.hold <= 0) end();
   }
@@ -655,9 +787,45 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     }
     eye.copy(side).multiplyScalar(PHOTO.far).add(focus);
     eye.y = focus.y + PHOTO.high;
-    orbit.place(eye);
+    orbit.place(inside(eye, AGAIN.wall));
     orbit.follow(focus);
     if (m.t > PHOTO.flash + PHOTO.stay) end();
+  }
+
+  /**
+   * One frame of the corner break between two rounds (dt seconds): the ring of light fills up; after a moment Hannes's one
+   * tip from what just happened (after a round he lost); then "Lota n!" for the last part of it – and the countdown.
+   */
+  function cornering(dt) {
+    const r = state.rest;
+    r.t += dt;
+    ui.restTime(Math.min(1, r.t / REST.end));
+    if (!r.tip && r.t >= REST.tip) {
+      r.tip = true;
+      if (r.hint) hannes.say('tip', r.hint.key, { icon: r.hint.icon });
+    }
+    cornerShow(r.t);
+    if (!r.call && r.t >= REST.end - REST.call) {
+      r.call = true;
+      play('chime', 0.7);
+    }
+    if (r.t >= REST.end) {
+      state.rest = null;
+      ui.rest(false);
+      ui.phase('count');
+      loop.reset();
+    }
+  }
+
+  /**
+   * What the two robots do in their corners during the break, t seconds into it: the one who won the round is proud, the
+   * other a little shy (their faces; the robots stand quietly). The oil swig – a robot taking a gulp from its can in its
+   * corner – is a later show: it plays from here, between the tip and the call.
+   */
+  function cornerShow(t) {
+    if (t > 0.1) return;
+    const winner = rounds.rounds.at(-1).winner;
+    pair().forEach((f, i) => f.character.mood(i === winner ? 'proud' : 'shy', REST.end));
   }
 
   /** Draw both robots between the last two steps (alpha 0–1). */
@@ -666,7 +834,8 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   /** The big words for this moment: 3, 2, 1, "Af stað!", or the knock-out count. */
   function words() {
     const tick = bout?.tick ?? 0;
-    if (!bout || show.t >= 0) ui.big('');
+    if (state.rest) ui.big(state.rest.call ? T.fight.round[rounds.round] : '', 'round');
+    else if (!bout || show.t >= 0) ui.big('');
     else if (tick < BOUT.count) ui.big(String(3 - Math.floor(tick / 60)), 'count');
     else if (!bout.result && tick < BOUT.count + GO_TICKS) ui.big(T.fight.go, 'go');
     else if (bout.count) ui.big(String(bout.count), 'ko');
@@ -742,7 +911,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     } else {
       const speed = show.slow > 0 ? SLOW.speed : 1;
       show.slow = Math.max(0, show.slow - dt);
-      sync(loop.advance(dt * speed));
+      if (state.rest) cornering(dt); else sync(loop.advance(dt * speed));
       mid.addVectors(a.built.bodies[0].node.position, b.built.bodies[0].node.position).multiplyScalar(0.5);
       // (a robot far off the ring, falling, doesn't drag the camera away)
       if (edgeOf(mid.x, mid.z) > -4) look.set(mid.x * FOLLOW, TOP + 1.5, mid.z * FOLLOW);
@@ -779,7 +948,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     },
     /** True while nothing moves: the bout is over and the physics has put both robots to sleep (the picture may rest). */
     get still() { return !!bout?.result && show.t < 0 && (show.moment?.kind ?? 'stay') === 'stay' && bout.bots.every(x => x.main.isSleeping()); },
-    /** True while a bout runs: Hannes keeps his unasked tips back. */
+    /** True while a fight runs: Hannes keeps his unasked tips back. */
     get busy() { return !bout?.result; },
     /** The robot this fight was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
@@ -787,7 +956,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     later: () => [mine, ...foes.values()].flatMap(f => [...f.gadgets.group.children, f.built.group]),
     /** End this fight for good: its bout, robots, pictures and screen go (the ring itself stays). */
     dispose() {
-      bout?.dispose();
+      rounds?.dispose();
       worn?.dispose();
       ui.remove();
       for (const f of [mine, ...foes.values()]) {
