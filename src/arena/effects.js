@@ -13,8 +13,9 @@
               and falls away with everything on it – a real piece on
               the canvas; its wires go with it (a battery that falls
               off leaves its robot without power)
-     unplug   a hard knock right at a plug pops its wire out: what
-              it fed stops (the cable dangles)
+     unplug   a hard knock right at a plug pops its wire out, and so
+              does a claw closing with the plug in its mouth (it pulls
+              it out): what it fed stops (the cable dangles)
      dizzy    a big knock on the brain, or spun round very fast: for
               a moment its motors run slow and its brain can't think
      hot      its wheels pushed hard and went nowhere for seconds: the
@@ -85,7 +86,8 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
  * (dizzy: only a tool's knock on the brain counts, not two noses bumping.)
  * loose: a hit on a piece over `hold` adds (force − hold) / hold to its bolt stress (a bump with no tool only `bump` of
  *   that; a fight tool built for knocks holds `sturdy` times as much); at 1 it comes off – at most `most` pieces per
- *   robot in a bout; unplug: a hit of at least `force` within `r` units of a plug; dizzy: a hit of at least
+ *   robot in a bout; unplug: a hit of at least `force` within `r` units of a plug, or a claw closing (still more than
+ *   `open` open) with a plug within `pull` units of its mouth's middle; dizzy: a hit of at least
  *   `force` on the brain, or the main body spinning faster than `spin` radians per second – then `calm` steps when it
  *   can't get dizzy again, and its motors run at `slow`; hot: steps of pushing at least `push` of full throttle while
  *   rolling slower than `speed` (units/s) against the other robot warm it by 1 (else it cools by `cool`), at `max` it
@@ -95,7 +97,7 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
  */
 export const FX = {
   loose: { hold: 4, bump: 0.5, sturdy: { flipper: 2, spinner: 2, scoop: 2 }, most: 3 },
-  unplug: { force: 1.6, r: 0.6 },
+  unplug: { force: 1.6, r: 0.6, pull: 0.6, open: 0.3 },
   dizzy: { force: 6, spin: 12, calm: 120, slow: 0.3 },
   hot: { push: 0.5, speed: 1, max: 300, cool: 0.5, after: 0.4 },
   lifted: { gap: 0.3, ticks: 18 },
@@ -107,7 +109,7 @@ export const FX = {
  * The effects of a bout. w = the physics world (src/sim/world.js), bots and builts = the two robots in physics and as
  * built, sheets = their fight sheets (src/arena/read.js), powers = their power models (src/sim/power.js), owner =
  * collider handle → { robot, n, key } for every robot collider, note(robot, event) = where each event goes (the bout's
- * log). Returns { state, hit(i, n, key, force, kind, at), step(tick, orders, sights), gone(i, n), clear(i) }: state[i]
+ * log). Returns { state, hit(i, n, key, force, kind, at), step(tick, orders, sights), gone(i, n), plugged(i, k) (wire k still carries power), clear(i) }: state[i]
  * is robot i's effects now ({ dizzy, hot, lifted, flipped, grabbed (held by the other), holding, heat, lost (pieces
  * that came off), unplugged (wires pulled out) … }).
  * @param {{ w: any, bots: any[], builts: Built[], sheets: import('./read.js').Sheet[], powers: any[], owner: Map<number, { robot: number, n: number, key: string }>, note: (robot: number, event: Record<string, any>) => void }} options
@@ -127,7 +129,7 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
   });
   const state = [fresh(), fresh()];
   let tick = 0;
-  const p = new Vector3(), q = new Quaternion(), a = new Vector3();
+  const p = new Vector3(), q = new Quaternion(), a = new Vector3(), mouth = new Vector3();
 
   /** Effect `kind` starts (or ends: on = false) for robot i, with what else the picture needs to know. */
   function tell(i, kind, on, more = {}) { note(i, { kind: 'fx', fx: kind, on, ...more }); }
@@ -163,19 +165,29 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
       }
     }
     const spot = f >= FX.unplug.force ? at() : null;
-    if (spot) {
-      let best = null, gap = FX.unplug.r;
-      for (const port of sheets[i].ports) {
-        if (s.unplugged.includes(port.wire) || cut(i, port.wire)) continue;
-        const d = worldOf(i, port.key, port.at, a).distanceTo(spot);
-        if (d < gap) { gap = d; best = port; }
-      }
-      if (best) {
-        s.unplugged.push(best.wire);
-        replug(i);
-        tell(i, 'unplug', true, { wire: best.wire, n: best.n });
-      }
+    if (spot) unplug(i, spot, FX.unplug.r, 'knock');
+  }
+
+  /**
+   * Robot i's plug nearest the world point `spot`, if one still plugged in is within `reach` units of it, pops out (how:
+   * 'knock' – a hard knock there, 'pull' – a claw pinched it): what it fed stops. True when one did.
+   * @param {number} i
+   * @param {Vector3} spot
+   * @param {number} reach
+   * @param {string} how
+   */
+  function unplug(i, spot, reach, how) {
+    let best = null, gap = reach;
+    for (const port of sheets[i].ports) {
+      if (!plugged(i, port.wire)) continue;
+      const d = worldOf(i, port.key, port.at, a).distanceTo(spot);
+      if (d < gap) { gap = d; best = port; }
     }
+    if (!best) return false;
+    state[i].unplugged.push(best.wire);
+    replug(i);
+    tell(i, 'unplug', true, { wire: best.wire, n: best.n, how });
+    return true;
   }
 
   /** Robot i gets dizzy (why: 'knock' or 'spin'), unless it was just dizzy. */
@@ -187,15 +199,15 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
     tell(i, 'dizzy', true, { why });
   }
 
-  /** True when wire k of robot i was cut: a part at either end of it came off. */
-  const cut = (i, k) => {
-    const wire = builts[i].robot.wires[k];
-    return state[i].lost.includes(wire.from) || state[i].lost.includes(wire.to);
+  /** True when wire k of robot i still carries power: not pulled out, and no part at either end of it came off. */
+  const plugged = (i, k) => {
+    const wire = builts[i].robot.wires[k], s = state[i];
+    return !s.unplugged.includes(k) && !s.lost.includes(wire.from) && !s.lost.includes(wire.to);
   };
 
   /** Robot i's power model hears which wires still carry power: not the pulled ones, nor those to parts that came off. */
   function replug(i) {
-    powers[i].plug(builts[i].robot.wires.filter((_, k) => !state[i].unplugged.includes(k) && !cut(i, k)));
+    powers[i].plug(builts[i].robot.wires.filter((_, k) => plugged(i, k)));
   }
 
   /**
@@ -263,10 +275,11 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
   }
 
   /**
-   * Robot i's claws after a step: one that is closing (the claw button held closed) and pinches the other robot with
-   * both fingers for a moment grabs it; a hold ends when the claw opens, loses power, or has held long enough.
+   * Robot i's claws after a step: one that is closing (the claw button held closed) with a plug of the other robot in its
+   * mouth pulls it out; one that pinches the other robot with both fingers for a moment grabs it; a hold ends when the
+   * claw opens, loses power, or has held long enough. sight = how robot i is now (how open its claw is).
    */
-  function claws(i, order) {
+  function claws(i, order, sight) {
     const s = state[i], c = sheets[i].claws[0];
     if (!c) return;
     if (s.grip) {
@@ -274,7 +287,9 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
       if (why) letGo(i, why);
       return;
     }
-    const key = order.claw < 0 && tick - s.freeAt >= FX.grip.again && bots[i].gain(c.n) && !s.lost.includes(c.n) ? pinch(i, c) : null;
+    const works = order.claw < 0 && bots[i].gain(c.n) && !s.lost.includes(c.n);
+    if (works && sight.claw > FX.unplug.open) unplug(1 - i, worldOf(i, c.palm, c.grip, mouth), FX.unplug.pull, 'pull');
+    const key = works && tick - s.freeAt >= FX.grip.again ? pinch(i, c) : null;
     s.touching = key ? s.touching + 1 : 0;
     if (s.touching >= FX.grip.ticks) fasten(i, c, key);
   }
@@ -322,7 +337,7 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
         const s = state[i], sight = sights[i];
         if (s.dizzy && --s.dizzy === 0) tell(i, 'dizzy', false);
         for (const [key, at] of s.shaking) if (tick >= at) comeOff(i, key);
-        claws(i, orders[i]);
+        claws(i, orders[i], sight);
         wheels(i, orders[i], sight);
         s.up = sight.up < FX.flipped.up ? s.up + 1 : 0;
         if (!s.flipped && s.up >= FX.flipped.ticks) { s.flipped = true; tell(i, 'flipped', true); }
@@ -334,6 +349,8 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
 
     /** True when robot i's part n came off in this bout (on its own, or with the piece it was on). */
     gone: (i, n) => state[i].lost.includes(n),
+
+    plugged,
 
     /** Robot i is whole and new again (put back in its corner): every effect on it is undone, its wires plugged back in. */
     clear(i) {

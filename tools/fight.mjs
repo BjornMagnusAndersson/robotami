@@ -17,6 +17,8 @@
      node tools/fight.mjs --adapt=16 [--a=starter,…]  his builds (ADAPT_BUILDS) against each opponent plain and as it comes after
                                           he beat it with each trick (src/arena/answers.js): what each trick is worth, and the
                                           build that does best against each answering opponent
+     node tools/fight.mjs --humor=100 [--a=starter] [--b=kubbur,flippi]  the fight's show: whole fights of the first robot
+                                          against each opponent – show moments a fight by kind, plugs popped on purpose, clinches
    --rounds makes --table, --tourney and --adapt count whole fights (best of three rounds) instead of single bouts.
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
    the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
@@ -115,19 +117,37 @@ export async function runBout(builts, styles, seed, report = () => {}) {
   return { result: bout.result, steps: bout.tick, hits, poses, tactics, lock: watch.result, bout };
 }
 
+// how long the picture (src/scenes/fight.js) lets a round play on after it is decided: to the corner break (rest), and
+// after the fight to the loser being put back in its corner (back) and the end of its bow (to: time for the crane too)
+const PICTURE = { rest: 90, back: 150, to: 240 };
+
+/**
+ * A round that was just decided plays on as the picture lets it: to the corner break – the winner's flourish – or, the
+ * fight's last, until the loser is back in its corner (unless the crane has it) and has bowed.
+ */
+function playOn(fight) {
+  const bout = fight.bout, { winner, tick: end } = bout.result;
+  while (bout.tick - end < (fight.over ? PICTURE.to : PICTURE.rest)) {
+    if (fight.over && bout.tick - end === PICTURE.back && !bout.craned[1 - winner]) bout.back(1 - winner);
+    fight.step();
+  }
+}
+
 /**
  * Run one whole fight (best of three rounds, src/arena/fight-rounds.js) between builts [a, b] with styles, from seed.
  * Returns { result (the fight's: winner, how, wins, rounds), rounds: [{ winner, how, seconds, log, lock }], seconds (all the
- * rounds' fighting time together) } – each round also has its lock (lockWatch's result).
+ * rounds' fighting time together) } – each round also has its lock (lockWatch's result). With `show` each round plays on
+ * after it is decided as long as the picture lets it (playOn), so its log has the flourishes and bows too.
  */
-export async function runFight(builts, styles, seed, report = () => {}) {
+export async function runFight(builts, styles, seed, report = () => {}, show = false) {
   const fight = await createFight({ physics, builts, styles, seed, report });
   const rounds = [];
   while (!fight.over) {
     const watch = lockWatch();
     while (!fight.bout.result) { fight.step(); watch.step(fight.bout); }
+    if (show) playOn(fight);
     const { winner, how, tick } = fight.bout.result;
-    rounds.push({ winner, how, seconds: (tick - BOUT.count) / 60, log: fight.bout.log, lock: watch.result });
+    rounds.push({ winner, how, seconds: (tick - BOUT.count) / 60, log: fight.bout.log, lock: watch.result, tried: fight.bout.tried });
     if (!fight.over) await fight.next();
   }
   const result = fight.result;
@@ -138,6 +158,7 @@ export async function runFight(builts, styles, seed, report = () => {}) {
 const TELLS = { open: 'opens its claw wide', plate: 'lowers its flipper plate', rev: 'backs up, revving', steam: 'starts to steam' };
 const ACTS = { close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass', dash: 'BOOSTS and rams', sidestep: 'steps aside (olé!)' };
 const FX_ON = { loose: 'rattles: a piece is coming loose', unplug: 'has a wire popped out', dizzy: 'is dizzy', hot: 'runs hot: wheels let go', lifted: 'has its wheels in the air', flipped: 'is on its side', grabbed: 'is GRABBED' };
+const SHOWS = { faceoff: 'swaggers in the face-off', taunt: 'taunts', comeon: 'rocks: "come on!"', feint: 'swerves: a feint', hunt: 'eyes a plug', pop: 'POPS the plug out', bow: 'bows', cheer: 'cheers' };
 const FX_OFF = { loose: 'loses a piece', dizzy: 'is clear-headed again', hot: 'has cooled down', lifted: 'is back on its wheels', flipped: 'is back up', grabbed: 'is free again' };
 
 /** One log event as a line a person can read; names = [the first robot's, the second's]. */
@@ -155,7 +176,8 @@ export function describe(e, names) {
     case 'help': return `${t} (help) ${e.what === 'flip' ? 'nearly over' : 'nearly up'} (up ${e.up}): a nudge of ${e.extra} rad/s`;
     case 'snap': return `${t} snaps its plate up under the other robot's ${e.side}`;
     case 'weak': return `${t} its snap tipped nothing: too little power for the flipper`;
-    case 'show': return `${t} (show) ${e.what === 'taunt' ? `taunts (${e.move})` : e.what === 'cheer' ? 'cheers' : 'bows'}`;
+    case 'show': return `${t} (show) ${SHOWS[e.what] ?? e.what}${e.move ? ` (${e.move})` : ''}${e.why ? ` – ${e.why}` : ''}${e.n ? ` [part ${e.n}]` : ''}`;
+    case 'break': return `${t} breaks off: ${e.move}${e.why ? ` (${e.why})` : ''}`;
     case 'beep': return `${t} (dance) beeps ${e.note}`;
     case 'crane': return `${t} (crane) ${e.what === 'hook' ? 'is hooked and lifted onto its wheels' : 'is set down'}`;
     case 'say': return `${t} Hannes: ${T.hannesSays[e.key] ?? e.key}`;
@@ -482,6 +504,62 @@ export async function tipsTable(n) {
   return rows;
 }
 
+/**
+ * The show moments the humor table counts, from a round's log: the face-off swagger, a taunt, backing off to charge
+ * again (charge; of those, after losing a shove: losing; with the "come on!" rock: comeon), a flank's feint, a cable
+ * hunt (its eyes on a plug) and the plug it popped, a bow, a winner's cheer.
+ */
+export const MOMENTS = ['faceoff', 'taunt', 'charge', 'losing', 'comeon', 'feint', 'hunt', 'pop', 'bow', 'cheer'];
+/** The moments in the middle of a round (not the face-off, the bow or the cheer, which every round has). */
+const MIDDLE = ['taunt', 'charge', 'feint', 'hunt', 'pop'];
+
+/** The show moments of one log event (MOMENTS), as a list (a break that backs off after losing a shove is two). */
+function momentsOf(e) {
+  if (e.kind === 'show') return [e.what];
+  if (e.kind === 'break' && e.move === 'feint') return e.why === 'losing' ? ['charge', 'losing'] : ['charge'];
+  return [];
+}
+
+/**
+ * The fight's show (the humor table): robot `a` against each of `foes`, whole fights over seeds 0 … n − 1 (the corners
+ * swapped every other fight), every round played on after it is decided as the picture does it (playOn). Per foe:
+ * { foe, fights, wins (a's), moments (MOMENTS → how many in all), middle (the fights' counts of moments in the middle of
+ * a round), others (the fights' counts of moments besides the face-off), huntable (fights where a robot could hunt a
+ * plug), popped (of those, fights where a plug was popped on purpose), unplugs (plugs popped in all, on purpose or not),
+ * locked, steps (steps in a clinch, steps of fighting), longest (the longest clinch, steps), rounds }.
+ */
+export async function humorTable(a, foes, n) {
+  const rows = [], A = fighter(a);
+  for (const foe of foes) {
+    const B = fighter(foe), row = { foe, fights: n, wins: 0, moments: Object.fromEntries(MOMENTS.map(k => [k, 0])), middle: [], others: [],
+      huntable: 0, popped: 0, unplugs: 0, locked: 0, steps: 0, longest: 0, rounds: 0 };
+    for (let seed = 0; seed < n; seed++) {
+      const swap = seed % 2, builts = swap ? [B.built, A.built] : [A.built, B.built], styles = swap ? [B.style, A.style] : [A.style, B.style];
+      const f = await runFight(builts, styles, seed, () => {}, true);
+      if (f.result.winner === swap) row.wins++;
+      let middle = 0, others = 0, pops = 0, hunts = false;
+      for (const r of f.rounds) {
+        row.rounds++;
+        row.locked += r.lock.locked; row.steps += r.lock.steps; row.longest = Math.max(row.longest, r.lock.longest);
+        hunts ||= r.tried.some(t => t.includes('hunt'));
+        for (const e of r.log) {
+          for (const k of momentsOf(e)) {
+            row.moments[k]++;
+            if (MIDDLE.includes(k)) middle++;
+            if (k !== 'faceoff' && k !== 'losing' && k !== 'comeon') others++;
+            if (k === 'pop') pops++;
+          }
+          if (e.kind === 'fx' && e.fx === 'unplug') row.unplugs++;
+        }
+      }
+      row.middle.push(middle); row.others.push(others);
+      if (hunts) { row.huntable++; if (pops) row.popped++; }
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
 /** The command line: a table of bouts, one bout's log, or one of the lab's tables (see the top of this file). */
 async function main() {
   const arg = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
@@ -519,6 +597,18 @@ async function main() {
     const foe = arg.b ?? 'flippi', bases = (arg.a ?? 'kubbur,starter').split(',');
     for (const r of await counterTable(foe, bases, Number(arg.counters), arg.as)) {
       console.log(`${r.name.padEnd(20)} vs ${foe.padEnd(8)} ${String(r.wins).padStart(2)} – ${String(arg.counters - r.wins).padEnd(2)} | flipped ${String(r.flipped).padStart(2)}, snaps at it ${String(r.snaps).padStart(2)} | ${JSON.stringify(r.how)}`);
+    }
+    return;
+  }
+  if (arg.humor) {
+    const a = arg.a ?? 'starter', n = Number(arg.humor), mean = list => (list.reduce((s, x) => s + x, 0) / list.length).toFixed(1);
+    for (const r of await humorTable(a, (arg.b ?? 'kubbur,flippi').split(','), n)) {
+      const per = Object.entries(r.moments).map(([k, v]) => `${k} ${(v / n).toFixed(2)}`).join(', ');
+      console.log(`${a} vs ${r.foe}: ${r.wins}-${n - r.wins} in ${n} fights (${(r.rounds / n).toFixed(2)} rounds a fight)`);
+      console.log(`  per fight: ${per}`);
+      console.log(`  besides the face-off ${mean(r.others)} a fight (fewest ${Math.min(...r.others)}, ${r.others.filter(x => x >= 2).length}/${n} fights ≥ 2); in the middle of rounds ${mean(r.middle)} a fight`);
+      console.log(`  plugs: popped on purpose in ${r.popped}/${r.huntable} fights a robot could hunt (${r.huntable ? (r.popped / r.huntable * 100).toFixed(0) : '–'} %), ${r.unplugs} popped in all`);
+      console.log(`  clinches: ${(r.locked / r.steps * 100).toFixed(0)} % of the time, the longest ${(r.longest / 60).toFixed(1)} s`);
     }
     return;
   }
