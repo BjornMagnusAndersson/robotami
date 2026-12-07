@@ -1,12 +1,13 @@
 /* Unit tests for building against a flipper and for the fight's show (fight-4: D-115, D-117, D-119), all in Node:
    - the fight sheet reads Brynja (which side it faces), the Lóð and where the weight is: a robot with its weight low
      and wide leans further before it tips (tipAngle);
-   - counters work: his starter robot with Brynja, with Lóð low, with both is never flipped by Flippi and wins more
+   - counters work: his starter robot with Brynja, with Lóð low, with both is hardly ever flipped by Flippi and wins more
      often than without; against a Flippi on a Hleðslupakki (a real flip) Lóð keeps it on its wheels;
    - a flipper on too little power that snaps and tips nothing says so in the log ('weak'); on its own ⚡2 never;
    - Hannes's tip after a lost bout is chosen from what decided it (the rule table, and real bouts);
    - a robot that can't get up loses by the count, then the referee's crane sets it on its wheels; the loser bows;
-   - the show: the winner cheers, a showy brain taunts a robot that went down, Hannes calls out the bout. */
+   - the show: the winner cheers and dances its victory dance (its notes in the log), a showy brain taunts a robot that
+     went down, Hannes calls out the bout. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
@@ -19,6 +20,7 @@ import { TOP } from '../../src/arena/ring.js';
 import { ANNOUNCE } from '../../src/arena/show.js';
 import { T } from '../../src/text/is.js';
 import { ICONS } from '../../src/ui/icons.js';
+import { PERSONALITIES, characterOf } from '../../src/parts/personality.js';
 import { runBout, robotByName, counterTable, turnOver, DOWN } from '../fight.mjs';
 
 /** Robot `name` (tools/fight.mjs robotByName) built, with its brain style. */
@@ -46,7 +48,8 @@ test('counters work: Brynja, Lóð or both keep his robot on its wheels against 
   const rows = await counterTable('flippi', ['starter'], 12), [plain, ...countered] = rows;
   for (const r of rows) console.log(`  ${r.name.padEnd(20)} vs Flippi ${r.wins} – ${12 - r.wins}, flipped ${r.flipped}, ${JSON.stringify(r.how)}`);
   for (const r of countered) {
-    assert.equal(r.flipped, 0, `${r.name} is never flipped`);
+    // (hardly ever: each robot's personality leans its brain a little, so a bout now and then runs another way – D-149)
+    assert.ok(r.flipped <= 1 && r.flipped * 4 <= plain.flipped, `${r.name} is hardly ever flipped (${r.flipped} of 12; the plain starter ${plain.flipped})`);
     assert.ok(r.wins > plain.wins, `${r.name} wins more often than the plain starter (${r.wins} > ${plain.wins})`);
   }
   // a Flippi on a Hleðslupakki really flips: the plain starter goes over, with Lóð low it stays on its wheels
@@ -138,11 +141,14 @@ test('a robot that can\'t get up loses by the count; then the referee\'s crane s
   bout.dispose();
 });
 
-test('the show: the winner cheers, a showy brain taunts a robot that went down, Hannes calls out the bout', async () => {
-  const a = built('flippi@power-pack'), b = built('kubbur'), seen = { taunt: 0, cheer: 0, hello: 0, flip: 0, flipped: 0, bouts: 0 };
+test('the show: the winner cheers and dances its own victory dance, a showy brain taunts a robot that went down, Hannes calls out the bout', async () => {
+  const a = built('flippi@power-pack'), b = built('kubbur'), seen = { taunt: 0, cheer: 0, danced: 0, hello: 0, flip: 0, flipped: 0, bouts: 0 };
   for (let seed = 0; seed < 4; seed++) {
     const { bout } = await runBout([a.built, b.built], ['careful', b.style], seed);
-    for (let t = 0; t < 30; t++) bout.step();
+    for (let t = 0; t < BOUT.dance.most; t++) bout.step();
+    // the winner's victory dance is its personality's: its notes, in order, in the log
+    const winner = bout.result.winner, tune = PERSONALITIES[characterOf([a, b][winner].built.robot)].victory.filter(k => k.b === 'beep').map(k => k.note);
+    if (JSON.stringify(bout.log.filter(e => e.kind === 'beep' && e.robot === winner).map(e => e.note)) === JSON.stringify(tune)) seen.danced++;
     const has = (kind, what) => bout.log.some(e => e.kind === kind && (e.what === what || e.key === what));
     seen.bouts++;
     if (has('show', 'taunt')) seen.taunt++;
@@ -155,6 +161,7 @@ test('the show: the winner cheers, a showy brain taunts a robot that went down, 
   }
   console.log(`  ${JSON.stringify(seen)}`);
   assert.equal(seen.cheer, seen.bouts, 'every winner cheers');
+  assert.equal(seen.danced, seen.bouts, 'and dances its own victory dance, every note of it');
   assert.equal(seen.hello, seen.bouts, 'every bout starts with Hannes\'s welcome');
   assert.ok(seen.taunt >= 1, 'a robot that went down gets taunted now and then');
   assert.ok(seen.flipped >= 1 && seen.flip === seen.flipped, 'every bout with a flip gets it called');

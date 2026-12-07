@@ -16,6 +16,10 @@
      Flippi  a low sapphire four-wheeler with a flipper plate on its
              front, standing up like a shield: careful, it guards the
              edge, lowers the plate when it comes and snaps it up
+   Each is someone too (D-149, src/parts/personality.js): Kubbur is
+   Montinn (the show-off), Krabbi Syfjaður (sleepy and slow), Flippi
+   Feiminn (shy, it keeps its distance) – their faces, entrance
+   poses, taunts, dances and bows in the ring.
    Ids are saved later (results per opponent): never rename one.
    Names live in src/text/is.js (T.fight.foes).
    --------------------------------------------------------------- */
@@ -36,7 +40,7 @@ export const ROSTER = {
   kubbur: {
     style: 'pushy',
     robot: () => ({
-      id: 'foe-kubbur', v: 1, name: '',
+      id: 'foe-kubbur', v: 1, name: '', personality: 'showoff',
       parts: [
         { n: 1, part: 'chassis-car3', paint: RUBY },
         { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: RUBY },
@@ -51,7 +55,7 @@ export const ROSTER = {
   krabbi: {
     style: 'grabby',
     robot: () => ({
-      id: 'foe-krabbi', v: 1, name: '',
+      id: 'foe-krabbi', v: 1, name: '', personality: 'sleepy',
       parts: [
         { n: 1, part: 'chassis-car3', paint: CORAL },
         { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: CORAL },
@@ -65,7 +69,7 @@ export const ROSTER = {
   flippi: {
     style: 'careful',
     robot: () => ({
-      id: 'foe-flippi', v: 1, name: '',
+      id: 'foe-flippi', v: 1, name: '', personality: 'shy',
       parts: [
         { n: 1, part: 'chassis-car4', paint: SAPPHIRE },
         { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: SAPPHIRE },

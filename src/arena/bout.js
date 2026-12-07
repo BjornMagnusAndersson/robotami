@@ -12,7 +12,10 @@
    The steps, counted from 0 (60 a second, src/sim/world.js STEP):
      'count'  3 s: the robots stand in their corners (3, 2, 1 …)
      'fight'  at most 30 s: the brains drive
-     'over'   someone won; the loser stops, the winner wiggles. A
+     'over'   someone won; the loser stops, the winner dances its
+              victory dance (its personality's, src/parts/
+              personality.js: a little block program, run as the
+              lab runs his programs – src/logic/run.js). A
               robot left lying on its side or back in the ring (it
               couldn't get up: it lost) is lifted by the referee's
               crane, turned onto its wheels and set down (D-119: a
@@ -41,8 +44,11 @@
    ending ('fx'), the helps ('help'), a flipper's snaps ('snap') and
    its snaps that failed on too little power ('weak'), honks
    ('horn'), the end ('won'), the show ('show': taunts, the cheer,
-   the bow; 'crane': hook and down), Hannes the announcer's calls
-   ('say', src/arena/show.js).
+   the bow; 'crane': hook and down; 'beep': a note of the victory
+   dance), Hannes the announcer's calls ('say', src/arena/show.js).
+   Every robot is someone (D-149): its personality leans its brain a
+   little (a liking for a few tactics, how showy it is – flavour,
+   never a stat: FIGHTS.md §3.6) and picks its victory dance.
    bout.events is just this step's: the picture draws them
    (src/scenes/fight.js).
    Deterministic: a fresh world for every bout, the robots put in the
@@ -58,7 +64,10 @@ import { createPower } from '../sim/power.js';
 import { createLimbs, armButton } from '../sim/limbs.js';
 import { createBoosters } from '../sim/boost.js';
 import { createRng } from '../core/rng.js';
-import { createBrain, STYLES, SHOW } from './brain.js';
+import { NOTES } from '../core/sound.js';
+import { createRunner } from '../logic/run.js';
+import { PERSONALITIES, characterOf } from '../parts/personality.js';
+import { createBrain, leaned, STYLES, SHOW } from './brain.js';
 import { capabilities } from './read.js';
 import { createEffects, FX } from './effects.js';
 import { createHelp } from './help.js';
@@ -81,7 +90,7 @@ export const BOUT = {
   scrapeGap: 14,           // and one scrape every this many
   toolGap: 10,             // a robot's tool hits go into the log at most once every this many steps
   pressNear: 5.5,          // pushing forward counts for points within this distance of the other robot
-  cheer: 200,              // the winner wiggles this many steps after the bout
+  dance: { beat: 24, most: 300 },   // the winner's victory dance: physics steps per beat, and it stops after this many at the latest
   // the referee's crane (D-119): this many steps after the bout it hooks a robot lying on its side or back in the ring,
   // lifts it `lift` units while turning it onto its wheels for `rise` steps, holds it up `hold`, lowers it `lower`
   crane: { wait: 60, rise: 40, hold: 24, lower: 36, lift: 3 },
@@ -125,7 +134,22 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     const e = { tick: state.tick - BOUT.count, robot: i, ...event };
     log.push(e); events.push(e);
   };
-  const brains = builts.map((_, i) => createBrain(createRng(`brain:${seed}:${i}`), STYLES[styles[i]], sheets[i], sheets[1 - i], e => note(i, e)));
+  const characters = builts.map(b => PERSONALITIES[characterOf(b.robot)]);   // who each robot is (its personality)
+  const brains = builts.map((_, i) => createBrain(createRng(`brain:${seed}:${i}`), leaned(STYLES[styles[i]], characters[i].lean), sheets[i], sheets[1 - i], e => note(i, e)));
+  // each robot's victory dance: its personality's block program, run on its own physics as the lab runs his programs;
+  // its notes go into the log ('beep') for the picture to play
+  const dances = builts.map((_, i) => createRunner({
+    /** The robot's main body (a new one after it is put back). */
+    get main() { return bots[i].main; },
+    standing: p => bots[i].standing(p),
+    /** The wheels, held exactly (a dance's turns are measured). */
+    drive: (forward, turn) => bots[i].drive(forward, turn, true),
+    reach: (limb, place) => limbs[i].reach(limb, place),
+    /** A dance changes no lights in the ring. */
+    lights: () => true,
+    /** A note: into the log, for the picture to play. */
+    beep: name => Object.hasOwn(NOTES, name) && (note(i, { kind: 'beep', note: name }), true),
+  }, report));
   const queue = new RAPIER.EventQueue(true);
   /** @type {Map<number, { robot: number, n: number, key: string }>} */
   const owner = new Map();                     // collider handle → which robot, part and piece
@@ -235,6 +259,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     result = { winner, how, tick: state.tick };
     state.count = 0;
     note(winner, { kind: 'won', how });
+    note(winner, { kind: 'show', what: 'cheer' });
+    dances[winner].start(characters[winner].victory, BOUT.dance.beat);
   }
 
   /** The referee after a fight step: a ring-out, the knock-out count, the bell at the end of the time. */
@@ -285,12 +311,14 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     }
   }
 
+  /** True while robot i dances its victory dance (it has the wheels and the arm then; at most BOUT.dance.most steps). */
+  const dancing = i => dances[i].running && state.tick - result.tick < BOUT.dance.most;
+
   /**
-   * Robot i's buttons once the bout is over: the winner's victory wiggle for a while, the loser's bow once it is back on
-   * its wheels (set down by the crane, or back in its corner), and otherwise none.
+   * Robot i's buttons once the bout is over: the loser's bow once it is back on its wheels (set down by the crane, or
+   * back in its corner), and otherwise none (the winner's dance drives it itself).
    */
   function after(i) {
-    if (i === result.winner && state.tick - result.tick < BOUT.cheer) return brains[i].cheer(state.tick);
     if (state.bow[i] >= 0 && state.tick - state.bow[i] <= SHOW.bow) return brains[i].bow(state.tick - state.bow[i]);
     return idle;
   }
@@ -397,8 +425,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     get craned() { return cranes.map(c => !!c); },
     bots,
     /**
-     * One physics step: the brains press their buttons (once the countdown is over; after the bout only the winner,
-     * wiggling), the power models, the world, the hits and effects, the referee. Returns the hits of this step (an
+     * One physics step: the brains press their buttons (once the countdown is over; after the bout the winner dances
+     * and the loser bows), the power models, the world, the hits and effects, the referee. Returns the hits of this step (an
      * array that is reused).
      */
     step() {
@@ -409,6 +437,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
         if (result) orders[i] = after(i);
         else if (fightTick >= 0) orders[i] = brains[i].think(sights[i], sights[1 - i], fightTick);
         press(i, orders[i]);
+        if (result && dancing(i)) dances[i].step();                  // (after the buttons: the dance has the wheels and the arm)
         if (powers[i].step(bots[i].work)) bots[i].power(powers[i].gains);
         if (result) crane(i);
       }
