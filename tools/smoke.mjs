@@ -2430,6 +2430,7 @@ try {
     await page.locator('#course .c-map').evaluate(el => { el.scrollTop = 0; });
     const seen = await byrja('s2-servo');
     ok(seen.every(Boolean), `${w}×${h}: a tap on a station near the top – its Byrja in sight without scrolling, the map stays put (${seen})`);
+    ok(await page.locator('#course .c-map').evaluate(el => el.scrollWidth <= el.clientWidth), `${w}×${h}: the map has no sideways scroll (a chapter of seven stations fits its row)`);
     if (w === 1180) await page.screenshot({ path: 'tools/out/map-card-ipad.png' }).catch(() => {});
     else await page.screenshot({ path: 'tools/out/map-card-phone.png' }).catch(() => {});
   }

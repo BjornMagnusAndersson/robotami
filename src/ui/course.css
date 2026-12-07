@@ -36,7 +36,7 @@ body[data-mode=course][data-place] :is(#test, #robotName, button#undo) { display
 /* the stations on a circuit line: a glowing trace behind them, a pulse running along it */
 .c-line { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 22px 6px 30px; }
 .c-line::before, .c-line::after {
-  content: ''; position: absolute; left: calc(var(--station) / 2); right: calc(var(--station) / 2); top: calc(22px + var(--station) / 2 - 3px);
+  content: ''; position: absolute; left: calc(var(--station) / 2); right: calc(var(--station) / 2); top: calc(50% - 7px);                      /* (the stations' middle: the line's padding is 22 above, 30 below) */
   height: 6px; border-radius: 3px;
 }
 .c-line::before { background: linear-gradient(90deg, var(--cyan-deep), var(--cyan), var(--gold)); opacity: .55; box-shadow: 0 0 12px rgba(63, 216, 255, .5); }
@@ -44,7 +44,7 @@ body[data-mode=course][data-place] :is(#test, #robotName, button#undo) { display
 @keyframes c-run { from { background-position: -30% 0; } to { background-position: 130% 0; } }
 .c-station {
   position: relative; z-index: 1; flex: none; display: grid; place-items: center; align-content: center; gap: 0;
-  width: var(--station); height: var(--station); min-width: 0; padding: 0; border-radius: 50%;
+  flex: 0 1 var(--station); width: var(--station); height: auto; aspect-ratio: 1; align-self: flex-start; min-width: 0; padding: 0; border-radius: 50%;   /* (a crowded row – seven stations on a narrower iPad – shrinks them all alike) */
   background: radial-gradient(circle at 40% 32%, rgba(63, 216, 255, .35), rgba(6, 24, 38, .95) 70%); color: var(--cyan-hi);
   border: 3px solid var(--cyan); box-shadow: 0 0 18px rgba(63, 216, 255, .35);
 }
