@@ -35,11 +35,30 @@ import { ROSTER } from '../src/arena/roster.js';
 import { withAdds, answerFor, trickOf, freshAdapt } from '../src/arena/answers.js';
 import { createBout, BOUT } from '../src/arena/bout.js';
 import { createFight } from '../src/arena/fight-rounds.js';
+import { CLINCH } from '../src/arena/brain.js';
 import { BUILDS } from './builds.mjs';
 import { T } from '../src/text/is.js';
 import { tipFor, boutFacts } from '../src/arena/tips.js';
 
 const CAP = BOUT.count + BOUT.fight + 1;               // no bout runs past this many steps
+
+/**
+ * Watches a bout for clinches (the bout counts them: bout.clinch, src/arena/bout.js – the robots touch and neither has
+ * roamed further than CLINCH.spread in CLINCH.window steps). Call `step(bout)` after every step of the bout; `result` is
+ * { locked (steps in a clinch, each clinch counted from after its first CLINCH.window steps), longest (the longest clinch,
+ * steps, those first CLINCH.window ones counted in), steps (steps of fighting watched) }.
+ */
+export function lockWatch() {
+  let locked = 0, longest = 0, steps = 0;
+  return {
+    step(bout) {
+      if (bout.phase !== 'fight') return;
+      steps++;
+      if (bout.clinch > 0) { locked++; longest = Math.max(longest, bout.clinch + CLINCH.window); }
+    },
+    get result() { return { locked, longest, steps }; },
+  };
+}
 
 /**
  * The same robot (saved data) without its parts of id `part`, nor what sits on them, nor their wires: the robot with no
@@ -81,32 +100,34 @@ export function robotByName(name) {
 /**
  * Run one bout to its end (or the cap) between builts [a, b] with styles, from seed. Returns { result, steps, hits,
  * poses (every body's pose every 60 steps: the fingerprint of "the same bout"), tactics (step counts per tactic per
- * robot), bout } – the bout is left open (dispose it).
+ * robot), lock (lockWatch's result), bout } – the bout is left open (dispose it).
  */
 export async function runBout(builts, styles, seed, report = () => {}) {
   const bout = await createBout({ physics, builts, styles, seed, report });
   let hits = 0, poses = '';
-  const tactics = [{}, {}];
+  const tactics = [{}, {}], watch = lockWatch();
   while (!bout.result && bout.tick < CAP) {
     hits += bout.step().length;
+    watch.step(bout);
     if (bout.phase === 'fight') bout.tactics.forEach((t, i) => { tactics[i][t] = (tactics[i][t] ?? 0) + 1; });
     if (bout.tick % 60 === 0) for (const bot of bout.bots) { const p = bot.main.translation(); poses += `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)};`; }
   }
-  return { result: bout.result, steps: bout.tick, hits, poses, tactics, bout };
+  return { result: bout.result, steps: bout.tick, hits, poses, tactics, lock: watch.result, bout };
 }
 
 /**
  * Run one whole fight (best of three rounds, src/arena/fight-rounds.js) between builts [a, b] with styles, from seed.
- * Returns { result (the fight's: winner, how, wins, rounds), rounds: [{ winner, how, seconds, log }], seconds (all the
- * rounds' fighting time together) }.
+ * Returns { result (the fight's: winner, how, wins, rounds), rounds: [{ winner, how, seconds, log, lock }], seconds (all the
+ * rounds' fighting time together) } – each round also has its lock (lockWatch's result).
  */
 export async function runFight(builts, styles, seed, report = () => {}) {
   const fight = await createFight({ physics, builts, styles, seed, report });
   const rounds = [];
   while (!fight.over) {
-    while (!fight.bout.result) fight.step();
+    const watch = lockWatch();
+    while (!fight.bout.result) { fight.step(); watch.step(fight.bout); }
     const { winner, how, tick } = fight.bout.result;
-    rounds.push({ winner, how, seconds: (tick - BOUT.count) / 60, log: fight.bout.log });
+    rounds.push({ winner, how, seconds: (tick - BOUT.count) / 60, log: fight.bout.log, lock: watch.result });
     if (!fight.over) await fight.next();
   }
   const result = fight.result;
@@ -341,14 +362,14 @@ function fighter(name) {
 /**
  * One bout between robots `a` and `b` (names), from `seed`: `a` stands in the first corner for an even seed, the second for
  * an odd one. Returns { won (`a` won), seconds (the fight's length), how ('out', 'ko', 'points') }. With `rounds` it is a
- * whole fight (best of three) and also returns the rounds: [{ won (`a` won the round), how, seconds }], seconds = all of them.
+ * whole fight (best of three) and also returns the rounds: [{ won (`a` won the round), how, seconds, lock }], seconds = all of them.
  */
 export async function meet(a, b, seed, rounds = false) {
   const A = fighter(a), B = fighter(b), swap = seed % 2;
   const builts = swap ? [B.built, A.built] : [A.built, B.built], styles = swap ? [B.style, A.style] : [A.style, B.style];
   if (rounds) {
     const f = await runFight(builts, styles, seed);
-    return { won: f.result.winner === swap, seconds: f.seconds, how: f.result.how, rounds: f.rounds.map(r => ({ won: r.winner === swap, how: r.how, seconds: r.seconds })) };
+    return { won: f.result.winner === swap, seconds: f.seconds, how: f.result.how, rounds: f.rounds.map(r => ({ won: r.winner === swap, how: r.how, seconds: r.seconds, lock: r.lock })) };
   }
   const { result, bout } = await runBout(builts, styles, seed);
   bout.dispose();
@@ -360,7 +381,7 @@ export const median = list => [...list].sort((x, y) => x - y)[Math.floor(list.le
 
 /**
  * Wins and the length of bouts: each robot of `names` against each of `foes`, seeds 0 … n − 1. Returns rows
- * { name, cells: [{ foe, wins, seconds: [the bouts' lengths], rounds: [every round played: { won, how, seconds }] }] }
+ * { name, cells: [{ foe, wins, seconds: [the bouts' lengths], rounds: [every round played: { won, how, seconds, lock }] }] }
  * (with `rounds`: whole fights, best of three, seconds = a fight's fighting time; else rounds is empty).
  */
 export async function table(names, foes, n, rounds = false) {
@@ -504,11 +525,13 @@ async function main() {
   const rounds = 'rounds' in arg;
   if (arg.fights) {
     const foes = (arg.b ?? 'kubbur,krabbi,flippi').split(','), n = Number(arg.fights);
-    console.log(`${'robot'.padEnd(18)} ${foes.map(f => f.padEnd(10)).join(' ')}| the rounds: out / ko / points, a round lasts (mean), rounds per fight`);
+    console.log(`${'robot'.padEnd(18)} ${foes.map(f => f.padEnd(10)).join(' ')}| the rounds: out / ko / points, a round lasts (mean), rounds per fight | clinches: locked share of the time, rounds with a lock over 3 s, the longest lock`);
     for (const r of await table((arg.a ?? 'starter,starter+brynja,starter+lod,starter+wheels').split(','), foes, n, true)) {
       const played = r.cells.flatMap(c => c.rounds), pct = how => (played.filter(x => x.how === how).length / played.length * 100).toFixed(0).padStart(2);
       const mean = played.reduce((sum, x) => sum + x.seconds, 0) / played.length;
-      console.log(`${r.name.padEnd(18)} ${r.cells.map(c => `${c.wins}-${n - c.wins}`.padEnd(10)).join(' ')}| ${pct('out')} / ${pct('ko')} / ${pct('points')} %, ${mean.toFixed(1)} s, ${(played.length / (n * foes.length)).toFixed(2)}`);
+      const locked = played.reduce((sum, x) => sum + x.lock.locked, 0) / played.reduce((sum, x) => sum + x.lock.steps, 0);
+      const long = played.filter(x => x.lock.longest > 180).length / played.length, longest = Math.max(...played.map(x => x.lock.longest)) / 60;
+      console.log(`${r.name.padEnd(18)} ${r.cells.map(c => `${c.wins}-${n - c.wins}`.padEnd(10)).join(' ')}| ${pct('out')} / ${pct('ko')} / ${pct('points')} %, ${mean.toFixed(1)} s, ${(played.length / (n * foes.length)).toFixed(2)} | ${(locked * 100).toFixed(0)} %, ${(long * 100).toFixed(0)} %, ${longest.toFixed(1)} s`);
     }
     return;
   }

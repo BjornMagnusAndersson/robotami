@@ -26,6 +26,11 @@
              half a second) – a ring-out
      ko      the other robot lay on its side or back for 1 s, and
              then 5 more seconds while Hannes counted 1 … 5
+     break   not an end: two robots that touch and have got nowhere for
+             2½ seconds (a clinch the brains' own breaking off didn't
+             undo – wedged into each other) are parted by the referee:
+             both set upright, a little further apart (a 'referee' line in
+             the log)
      points  the time ran out: the one nearer the middle wins, plus a
              little for every second it was pushing forward into the
              other one (so a robot that only waits doesn't win)
@@ -70,7 +75,7 @@ import { createRng } from '../core/rng.js';
 import { NOTES } from '../core/sound.js';
 import { createRunner } from '../logic/run.js';
 import { PERSONALITIES, characterOf } from '../parts/personality.js';
-import { createBrain, leaned, STYLES, SHOW } from './brain.js';
+import { createBrain, createTrail, leaned, STYLES, SHOW, CLINCH } from './brain.js';
 import { capabilities } from './read.js';
 import { createEffects, FX } from './effects.js';
 import { createHelp } from './help.js';
@@ -97,6 +102,10 @@ export const BOUT = {
   // the referee's crane (D-119): this many steps after the bout it hooks a robot lying on its side or back in the ring,
   // lifts it `lift` units while turning it onto its wheels for `rise` steps, holds it up `hold`, lowers it `lower`
   crane: { wait: 60, rise: 40, hold: 24, lower: 36, lift: 3 },
+  // the referee parts a clinch (the two touch, neither has roamed further than the brains' CLINCH.spread in CLINCH.window steps) after
+  // `after` steps of it: each robot is set upright, moved `apart` units away from the other (less when that is nearer than `room` to an edge) and dropped
+  // from `drop` units up
+  part: { after: 90, apart: 1.6, room: 2, drop: 0.4 },
 };
 const JITTER = { pos: 0.6, yaw: 0.2 };   // each bout's start spots and turns wander by up to this much (the seed's)
 const FAR = 30;                          // units: a tool further than this from the other robot is just "far"
@@ -133,7 +142,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   const log = [];
   /** @type {Record<string, any>[]} */
   const events = [];
-  const state = { tick: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, lastTool: [-Infinity, -Infinity], count: 0, horn: [false, false], bow: [-1, -1] };
+  const trails = [createTrail(CLINCH.window), createTrail(CLINCH.window)];   // where each robot has been (for the clinch)
+  const state = { tick: 0, still: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, lastTool: [-Infinity, -Infinity], count: 0, horn: [false, false], bow: [-1, -1] };
   /** Robot i did something (event: { kind, … }): into the log and this step's events, with the fight's step. */
   const note = (i, event) => {
     const e = { tick: state.tick - BOUT.count, robot: i, ...event };
@@ -334,6 +344,31 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     if (d < BOUT.pressNear && (me.vx * dx + me.vz * dz) / d > 1) state.press[i]++;
   }
 
+  /**
+   * Count the steps the two robots have been in a clinch (touching, neither has got far for a while); after BOUT.part.after of them the
+   * referee parts them: each robot is carried upright, `apart` units away from the other along the line between them (not
+   * out towards an edge: nearer than `room` it stays), and dropped a little – whole, standing still.
+   */
+  function refereeParts() {
+    const [a, b] = sights;
+    trails[0].add(a.x, a.z); trails[1].add(b.x, b.z);
+    state.still = a.touch && trails[0].spread() < CLINCH.spread && trails[1].spread() < CLINCH.spread ? state.still + 1 : 0;
+    if (state.still < BOUT.part.after) return;
+    state.still = 0;
+    for (const t of trails) t.clear();
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1;
+    for (let i = 0; i < 2; i++) {
+      const s = sights[i], nx = (i ? dx : -dx) / d, nz = (i ? dz : -dz) / d;
+      let k = BOUT.part.apart;
+      while (k > 0 && edgeOf(s.x + nx * k, s.z + nz * k) < BOUT.part.room && edgeOf(s.x + nx * k, s.z + nz * k) < s.edge) k -= 0.4;
+      const r = bots[i].main.rotation();
+      const turned = now.set(r.x, r.y, r.z, r.w).invert().premultiply(want.setFromAxisAngle(UP, s.heading));
+      const low = bots[i].carry(turned, ZERO);
+      bots[i].carry(STILL, { x: nx * Math.max(0, k), y: TOP + 0.05 + BOUT.part.drop - low, z: nz * Math.max(0, k) });
+    }
+    note(0, { kind: 'referee', what: 'part' });
+  }
+
   /** A contact point between colliders a and b (handles), written into out; false when they have none left. */
   function pointOf(a, b, out) {
     let found = false;
@@ -408,6 +443,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     get phase() { return result ? 'over' : state.tick < BOUT.count ? 'count' : 'fight'; },
     /** How it was decided: { winner, how, tick }, or null while it runs. */
     get result() { return result; },
+    /** How many steps the robots have been in a clinch (touching, neither roaming: CLINCH.spread), beyond the CLINCH.window first; 0 when not. */
+    get clinch() { return state.still; },
     /** The knock-out count shown now: 0, or 1 … 5. */
     get count() { return state.count; },
     /** What each brain is doing ('push', 'grab' … or a reflex): for the tests and a look at the fight. */
@@ -462,6 +499,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
         help.step(fightTick, flipped);
         pressing(0); pressing(1);
         referee(fightTick);
+        if (!result) refereeParts();
       }
       announcer.step(state.tick, events, result ? [] : sights, hits.some(h => h.hard));
       state.tick++;
