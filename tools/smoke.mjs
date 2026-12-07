@@ -2085,15 +2085,16 @@ try {
     await page.context().close();
   }
 
-  // 23g. the hall's buttons on every screen size (B-076): a robot with a throwing arm, every lesson done (all seven kit
-  //      buttons, the Brautasmiðja and garden buttons) and the tilt table put out (its big tilt button beside the
-  //      throw button): every button whole, 72 px or more and not on top of another – on the short iPads (1024 × 768,
+  // 23g. the hall's buttons on every screen size (B-076): a robot with a throwing arm (the starter robot on a sideways
+  //      phone, where the tilt and throw buttons side by side don't fit beside the planets: B-078), every lesson done (all
+  //      seven kit buttons, the Brautasmiðja and garden buttons) and the tilt table put out (its big tilt button beside
+  //      the throw button): every button whole, 72 px or more and not on top of another – on the short iPads (1024 × 768,
   //      1180 × 820) the start-again button used to cover the tilt button's top
   for (const [width, height] of [[1024, 768], [1180, 820], [1366, 1024], [390, 844], [844, 390]]) {
-    const size = `${width}×${height}`, kitState = freshState();
+    const size = `${width}×${height}`, kitState = freshState(), throwing = !(width > height && height < 500);
     for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
     page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
-    await seed(page, url, { [KEY]: JSON.stringify({ ...kitState, robots: [{ ...BUILDS.throwerCar(), id: 'r000', name: 'Prufa' }] }) });
+    await seed(page, url, { [KEY]: JSON.stringify({ ...kitState, ...(throwing && { robots: [{ ...BUILDS.throwerCar(), id: 'r000', name: 'Prufa' }] }) }) });
     await start(page);
     await page.waitForTimeout(800);
     await page.click('#test');
@@ -2106,8 +2107,8 @@ try {
     await page.click('#measure [data-tool=table]');
     await page.waitForTimeout(1200);
     p = await wrong();
-    ok(await page.locator('#drive [data-hold=tilt]').isVisible() && await page.locator('#drive [data-hold=throw]').isVisible() && p.length === 0,
-      `${size} the tilt table out: the tilt and throw buttons show, and nothing overlaps – not start again either${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    ok(await page.locator('#drive [data-hold=tilt]').isVisible() && await page.locator('#drive [data-hold=throw]').isVisible() === throwing && p.length === 0,
+      `${size} the tilt table out: the tilt${throwing ? ' and throw buttons show' : ' button shows'}, and nothing overlaps – not start again either${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
     await page.screenshot({ path: `tools/out/hud-polish/hall-${size}.png` });
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
@@ -2129,6 +2130,7 @@ try {
     await settled(page, 'hall');
     await page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, T.lessons['c5-final'].steps.move, { timeout: 30000 }).catch(() => {});
     await page.waitForSelector('#hannesLine.on', { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(3000);                                // (the camera settles over the way ahead)
     const dot = await page.evaluate(() => {
       const d = /** @type {SVGCircleElement} */ (document.querySelector('#hannesLine.on .h-dot'));
       if (!d) return null;
