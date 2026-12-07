@@ -12,14 +12,18 @@
    the light falls in shafts. Its sizes come from
    src/arena/ring.js, the same numbers the physics uses.
    Effects (purely a picture, src/gfx/burst.js): sparks where the
-   robots crash or scrape, confetti for the winner, a beam of light
-   where the loser comes back whole; at an entrance a low fog rolling
+   robots crash or scrape, confetti for the winner (cannons on the
+   corner posts shoot slips in the gems' colours that tumble down over
+   the ring, src/gfx/confetti.js; a little pop of it where a robot
+   goes out through the ropes), a beam of light where the loser comes
+   back whole; at an entrance a low fog rolling
    out over the corner and two spark fountains by its post; dizzy
    stars over a robot that went over (src/gfx/dizzy.js).
    The quality tier says how much of the show there is room for
    (level: 0 the low tiers, 1 the middle, 2 the high – the old iPad
    first, D-149): the crowd's size and its signs' flicker, the fog's
-   and the fountains' sprites, the sweeping beams over the fans.
+   and the fountains' sprites, the confetti's slips, the sweeping
+   beams over the fans.
    --------------------------------------------------------------- */
 import {
   Scene, Group, Mesh, PlaneGeometry, CylinderGeometry, DirectionalLight, HemisphereLight, Vector3, Color, Object3D,
@@ -29,11 +33,12 @@ import {
   positionWorld, positionLocal, float, vec3, abs, max, mix, step, smoothstep, fract, length, color, time, sin, atan,
   mx_fractal_noise_float, uniform, uv, normalView, positionViewDirection, dot,
 } from 'three/tsl';
-import { roundBox, box, cylinder, ball, flatRing, ring as torus, merged, at } from '../gfx/shapes.js';
+import { roundBox, box, cylinder, roundCylinder, ball, flatRing, ring as torus, merged, at } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
 import { gem, metal, glow, rubber } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
 import { createBurst } from '../gfx/burst.js';
+import { createConfetti } from '../gfx/confetti.js';
 import { createDizzy } from '../gfx/dizzy.js';
 import { createCrowd } from './crowd.js';
 import { HALF, TOP, ROPES, POST, MAT, RING } from '../arena/ring.js';
@@ -48,10 +53,14 @@ const BLUE = 0x2f8cff, RED = 0xff3b3b, CYAN = 0x6fe6ff, GOLD = 0xffc247;
 const SUN_DIR = new Vector3(-8, -42, -12).normalize();  // nearly straight down: shadows under the robots, shafts through the rig
 // an entrance's show, by quality level (0 low, 1 middle, 2 high): the fog's puffs, each spark fountain's sparks
 const ENTRANCE_FX = { fog: [14, 28, 48], sparks: [60, 110, 160] };
+// the end of a bout, by quality level: the confetti slips the four post cannons shoot, the gold sparkles over the
+// winner; a ring-out's little pop of confetti
+const END_FX = { rain: [90, 240, 520], gold: [40, 60, 90], pop: [24, 40, 64] };
 // the spark fountains: on the crash mats beside the corner, this far out from the middle across and along the side
 const FOUNTAIN = { out: HALF + 1.4, along: HALF - 2.6 };
 const SIGNS_UP = 2.6;                                       // seconds the fans hold their signs up on a big moment
 const REFEREE = { hover: 2.8, lamp: 0xff4a2e };            // the referee's crane over a robot being counted: this high over it; its lamp
+export const PODIUM = { h: 1.05, r: 2.3 };                  // the winner's podium in the middle of the ring: its height and radius
 
 /**
  * The canvas on the platform: deep navy with a faint weave, a white line round the edge, the corners' colours (his
@@ -291,10 +300,11 @@ function hall() {
 }
 
 /**
- * The effects: sparks (a few of each kind, used in turn, so crashes close together each get their own), confetti, the
- * beam where a robot comes back, and an entrance's fog and spark fountains (made for the high level; a lower one draws
- * fewer of their sprites). Returns { group, hit(point, hard), confetti(point), beam(point), fog(corner, level),
- * fountains(corner, level), update(dt) }.
+ * The effects: sparks (a few of each kind, used in turn, so crashes close together each get their own), confetti (a rain
+ * from the four corner posts' cannons over the winner, a little pop where a robot goes out), the beam where a robot
+ * comes back, and an entrance's fog and spark fountains (made for the high level; a lower one draws fewer of their
+ * sprites). Returns { group, hit(point, hard), confetti(point, level), pop(point, level), beam(point), fog(corner,
+ * level), fountains(corner, level), update(dt) }.
  */
 function effects() {
   const ORIGIN = new Vector3();
@@ -307,14 +317,14 @@ function effects() {
     at: ORIGIN, count: 12, life: 0.45, stagger: 0.05, speed: 6, spread: 0.9, drag: 1.5, gravity: 18, size: [0.32, 0.08],
     colours: [0xffa53a, 0xffe2a0], glow: true,
   }));
-  const confetti = createBurst({
-    at: ORIGIN, count: 140, life: 3.2, stagger: 0.4, speed: 16, spread: 0.55, drag: 1.4, gravity: 9, size: [0.4, 0.35],
-    colours: [0xff3b6b, 0x46d0ff], opacity: 1,
-  });
+  const confetti = createConfetti({ count: END_FX.rain[2], life: 6.5, stagger: 0.9, fall: 3.2, drag: 1.4 });
+  const pop = createConfetti({ count: END_FX.pop[2], life: 3.2, stagger: 0.1, size: 0.3 });
   const gold = createBurst({
-    at: ORIGIN, count: 90, life: 2.6, stagger: 0.5, speed: 14, spread: 0.5, drag: 1.4, gravity: 8, size: [0.3, 0.2],
-    colours: [0xffc247, 0x7dff3a], glow: true,
+    at: ORIGIN, count: END_FX.gold[2], life: 2.6, stagger: 0.5, speed: 14, spread: 0.5, drag: 1.4, gravity: 8, size: [0.3, 0.2],
+    colours: [0xffc247, 0xfff3d6], glow: true,
   });
+  // the confetti cannons: on top of the four corner posts
+  const c = HALF - POST.inset, cannons = [[-c, c], [c, -c], [c, c], [-c, -c]].map(([x, z]) => new Vector3(x, TOP + POST.h + 0.6, z));
   const beam = createBurst({
     at: ORIGIN, count: 50, life: 1.1, stagger: 0.5, speed: 9, spread: 0.12, drag: 0.6, gravity: -4, size: [0.5, 0.1],
     colours: [0x6fe6ff, 0xffffff], glow: true,
@@ -331,7 +341,7 @@ function effects() {
     at: ORIGIN, count: ENTRANCE_FX.sparks[2], life: 1.4, stagger: 0.8, speed: 24, spread: 0.1, drag: 0.25, gravity: 24, size: [0.75, 0.15],
     colours: [0xffc247, 0xfff6e0], glow: true,
   }));
-  const all = [...big, ...flashes, ...small, confetti, gold, beam, pillar, ...fogs, ...jets];
+  const all = [...big, ...flashes, ...small, confetti, pop, gold, beam, pillar, ...fogs, ...jets];
   let nextBig = 0, nextSmall = 0, nextJets = 0;
   /** Fire burst b at point p (a Vector3 or { x, y, z }). */
   const fire = (b, p) => { b.sprite.position.set(p.x, p.y, p.z); b.fire(); };
@@ -344,8 +354,15 @@ function effects() {
       if (hard) { fire(big[nextBig], p); fire(flashes[nextBig], p); nextBig = (nextBig + 1) % big.length; }
       else { fire(small[nextSmall], p); nextSmall = (nextSmall + 1) % small.length; }
     },
-    /** Confetti and gold sparkles burst up over the winner. */
-    confetti(p) { fire(confetti, p); fire(gold, p); },
+    /** The four post cannons shoot confetti over the ring towards the winner at p, and gold sparkles burst up over it. */
+    confetti(p, level) {
+      confetti.fire(cannons, p, { count: END_FX.rain[level], up: 11, out: 13, spread: 4, floor: TOP + 0.05 });
+      fireSome(gold, { x: p.x, y: p.y + 3, z: p.z }, END_FX.gold[level]);
+    },
+    /** A little pop of confetti where a robot went out through the ropes (p: on the edge, at the ropes' height). */
+    pop(p, level) {
+      pop.fire([p], { x: p.x * 1.4, y: p.y, z: p.z * 1.4 }, { count: END_FX.pop[level], up: 9, out: 5, spread: 3, floor: MAT.h + 0.05 });
+    },
     /** A column of light where a robot comes back. */
     beam(p) { fire(beam, p); fire(pillar, { x: p.x, y: p.y + 2, z: p.z }); },
     /** Fog rolls out over start corner c (0 his, 1 the other's) as its robot drops in. */
@@ -365,6 +382,23 @@ function effects() {
   };
 }
 
+
+/**
+ * The winner's podium (D-149): a round step in the middle of the ring – a sapphire drum with a glowing cyan band, a gold
+ * rim and a gold top – hidden inside the platform until a robot wins its first belt, then it rises out of the canvas.
+ * Returns the group (baked: a few draws).
+ */
+function podium() {
+  const g = new Group(), { h, r } = PODIUM;
+  g.add(at(roundCylinder(r, 0.6, gem('sapphire'), 0.08, 40), 0, 0.3, 0));
+  g.add(at(cylinder(r + 0.03, 0.1, glow(CYAN, 3), 40), 0, 0.32, 0));
+  g.add(at(torus(r - 0.05, 0.09, metal('gold'), 40), 0, 0.6, 0));
+  g.add(at(roundCylinder(r * 0.76, h - 0.6, metal('gold'), 0.08, 40), 0, 0.6 + (h - 0.6) / 2, 0));
+  g.add(at(torus(r * 0.6, 0.05, glow(GOLD, 3), 40), 0, h + 0.01, 0));
+  const baked = merged(g);
+  baked.visible = false;
+  return baked;
+}
 
 /**
  * The entrance's stage (D-148, FIGHTS.md §10 "Tone"): the hall's lights go down and a followspot from the rig picks out
@@ -427,6 +461,8 @@ function stage() {
   const foot = new Vector3(), top = new Vector3(), want = new Vector3(), down = new Vector3(0, -1, 0), dir = new Vector3();
   const at3 = new Vector3();                         // where the crane's hook is (the robot's top), or where it rises from
   const now = { dim: 0, k: 0, wantDim: 0, corner: -1, hook: 0, lift: 0, time: 0, count: 0 };
+  /** Where spot c falls on the canvas (into out): a start corner (0, 1), or the podium's top in the middle (2). */
+  const spotAt = (c, out) => (c === 2 ? out.set(0, TOP + PODIUM.h, 0) : out.set(RING.corners[c].pos[0], TOP, RING.corners[c].pos[2]));
   /** The followspot's lamp for corner point p (x, z): on the rig, nearly over it (a little further back). */
   const lampOver = (p, out) => out.set(p.x * 0.9, RIG.y - 1.4, p.z * 0.5 - 2);
   /** Point mesh m (hanging down from `from`) at `to`, stretched to reach it. */
@@ -442,11 +478,11 @@ function stage() {
     get level() { return now.dim; },
     /** The hall's lights down (on) or back up. */
     dim(on) { now.wantDim = on ? 1 : 0; },
-    /** The followspot on start corner c (0 his, 1 the other's: its pool slides over), or off (−1). */
+    /** The followspot on start corner c (0 his, 1 the other's: its pool slides over), on the podium in the middle (2), or off (−1). */
     spot(c) {
-      if (c >= 0 && now.corner < 0) foot.set(RING.corners[c].pos[0], TOP, RING.corners[c].pos[2]);   // (it fades in where it is wanted)
+      if (c >= 0 && now.corner < 0) spotAt(c, foot);   // (it fades in where it is wanted)
       now.corner = c;
-      if (c >= 0) tint.value.set(c === 0 ? BLUE : RED);
+      if (c >= 0) tint.value.set([BLUE, RED, GOLD][c]);
     },
     /** The crane's hook at point p (a robot's top, while the crane holds it), or null: it rises back up into the rig. */
     crane(p) {
@@ -474,13 +510,10 @@ function stage() {
       k.value = now.k;
       sweepK.value = rich ? now.dim : 0;
       sweep.visible = rich && now.dim > 0;
-      if (now.corner >= 0) {
-        const c = RING.corners[now.corner].pos;
-        foot.lerp(want.set(c[0], TOP, c[2]), Math.min(1, dt * 5));
-      }
+      if (now.corner >= 0) foot.lerp(spotAt(now.corner, want), Math.min(1, dt * 5));
       lampOver(foot, top);
       hang(cone, top, foot);
-      pool.position.set(foot.x, TOP + 0.03, foot.z);
+      pool.position.set(foot.x, foot.y + 0.03, foot.z);
       light.position.copy(top);
       aim.position.copy(foot);
       light.intensity = SPOT.light * now.k;
@@ -507,7 +540,7 @@ function stage() {
 /**
  * Build the ring (in turn, see gfx/line.js). Needs the started renderer (to capture the arena into the environment
  * map). Returns { scene, sun, view, statics, corners, update, fx, hidden, relight }: statics and corners are RING's
- * (src/arena/ring.js); fx = { hit(point, hard), confetti(point), beam(point), fog(corner), fountains(corner),
+ * (src/arena/ring.js); fx = { hit(point, hard), confetti(point), pop(point), beam(point), fog(corner), fountains(corner),
  * dizzy(i, point), rope(side), cheer(level, signs) } – rope(side) flashes one side's ropes (0 −z, 1 +z, 2 −x, 3 +x),
  * cheer(level, signs) makes the fans bob (0 calm … 1 jumping) and, on a big moment, raise their signs; stage = the
  * entrance's lights, the referee's crane and level(n): how much of the show the quality tier has room for (0 low,
@@ -547,15 +580,19 @@ export async function createRing(renderer) {
   scene.add(light, show.group, show.light);          // (after the capture: the beams and the stage are no light to reflect)
   const full = { sun: sun.intensity, sky: sky.intensity, room: scene.environmentIntensity };
 
-  const fx = effects(), dizzy = createDizzy(2);
-  scene.add(fx.group, dizzy.mesh);
+  const fx = effects(), dizzy = createDizzy(2), step = podium();
+  scene.add(fx.group, dizzy.mesh, step);
   const flashes = [0, 0, 0, 0];
   let cheer = 0, signs = 0, level = 2;            // how much the fans cheer (fading), seconds their signs stay up; the show's level
   const target = new Vector3(0, TOP + 1.5, 0);
   return {
-    ...RING, scene, sun, relight, hidden: [fx.group, show.group, dizzy.mesh],
+    ...RING, scene, sun, relight, hidden: [fx.group, show.group, dizzy.mesh, step],
     fx: {
-      hit: fx.hit, confetti: fx.confetti, beam: fx.beam, dizzy: dizzy.set,
+      hit: fx.hit, beam: fx.beam, dizzy: dizzy.set,
+      /** Confetti rains over the ring from the corner posts towards the winner at p (as much as the show's level has room for). */
+      confetti(p) { fx.confetti(p, level); },
+      /** A little pop of confetti where a robot went out through the ropes. */
+      pop(p) { fx.pop(p, level); },
       /** Fog rolls out over start corner c as its robot drops in (as much as the show's level has room for). */
       fog(c) { fx.fog(c, level); },
       /** Start corner c's spark fountains shoot up. */
@@ -568,9 +605,14 @@ export async function createRing(renderer) {
         if (up) signs = SIGNS_UP;
       },
     },
-    /** The entrance's lights and the referee's crane (see stage): dim(on), spot(corner), crane(point), referee(point, count). */
+    /** The entrance's lights, the referee's crane (see stage) and the podium: dim(on), spot(corner), crane(point), referee(point, count), podium(k). */
     stage: {
       dim: show.dim, spot: show.spot, crane: show.crane, referee: show.referee,
+      /** The winner's podium: k = how far it has risen out of the canvas (0 hidden inside the platform … 1 up). @param {number} k */
+      podium(k) {
+        step.visible = k > 0;
+        step.position.y = TOP - PODIUM.h * (1 - k);
+      },
       /** How much of the show the quality tier has room for: 0 (low tiers), 1 (middle), 2 (high). @param {number} n */
       level(n) {
         if (n !== level) crowd.level(n);

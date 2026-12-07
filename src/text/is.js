@@ -164,6 +164,8 @@ export const T = {
     fightHello: 'Vélmennið þitt berst sjálft. Horfðu á!', // CHECK  in the ring: "your robot fights by itself. Watch!"
     fightWin: 'Vá! Þú vannst!',                     // CHECK  his robot won the bout: "wow! you won!"
     fightLose: 'Flott tilraun! Prófum aftur!',      // CHECK  the other robot won: "nice try! let's try again!"
+    beltWon: 'Vá! Beltið er þitt!',                 // CHECK  the winner photo: his robot won a new belt – "wow! the belt is yours!"
+    almost: 'Sjáðu! Flott ýting!',                  // CHECK  after a lost bout, the photo of his robot's best push: "look! a great push!"
     fightWhy: 'Breyttu vélmenninu og reyndu aftur!', // CHECK  a moment after a loss: "change the robot and try again!"
     fightStuck: 'Vélmennið þitt kemst ekki úr stað.', // CHECK  his robot has no wheel with power: "your robot can't move"
     fightTip: 'Ýttu hinu vélmenninu út úr hringnum!', // CHECK  asked in the ring: "push the other robot out of the ring!"
@@ -324,6 +326,10 @@ export const T = {
     // CHECK  little bubbles over a robot in the ring: a taunt, a near ring-out, its victory cheer, its bow after losing
     bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!' },
     pick: 'Veldu andstæðing',                       // CHECK  the row of opponents after a bout (for screen readers): "pick an opponent"
+    replay: 'Sjáðu aftur!',                         // CHECK  the best moment again in slow motion: on its frame, "see it again!"
+    skip: 'Áfram',                                  // CHECK  a tap anywhere goes on past the replay or the photo (for screen readers): "onwards"
+    belt: 'Meistarabelti!',                         // CHECK  the winner photo with a new belt (D-148): "champion's belt!"
+    belts: 'Belti',                                 // CHECK  a robot's belts by its name on the garage shelf (for screen readers): "belts"
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {

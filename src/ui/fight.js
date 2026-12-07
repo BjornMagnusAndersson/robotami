@@ -17,6 +17,13 @@
      bows (placed every frame over the robot by the fight);
    - after the bout a banner: a cup and "Sigur!" when his robot won,
      "Næstum!" when it didn't, and how it was decided under it;
+   - the best moment again (src/gfx/replay.js): the picture gets black
+     bars top and bottom like a film and a "winding back" badge with a
+     blinking red dot – it reads without words;
+   - the winner photo: a white flash and the ring frozen in a photo's
+     white frame, its caption a belt (the new one, in its colours) and
+     "Meistarabelti!" – or, after a lost bout, a star and "Næstum!";
+   - a tap anywhere goes on past the replay or the photo;
    - "Aftur!" (another bout), big and gold, once the bout is over, with
      the opponents beside it as pictures (tap one: it comes into the
      ring for the next bout), and the way back to the workshop, top
@@ -32,12 +39,12 @@ import { iconSvg } from './icons.js';
 
 /**
  * Build the ring's screen (hidden until the ring shows). onAgain() is called by "Aftur!", onBack() by the way back,
- * onPick(id) by an opponent's picture. Returns { show(on), plates(mine, foe, wins), title(side, card), big(text, kind),
- * bubble(i, key), place(i, x, y), phase(name, winner), bell(), level(n), result(won, how), foes(list, current),
- * again(on), remove() }.
- * @param {{ onAgain: () => void, onBack: () => void, onPick: (id: string) => void }} handlers
+ * onPick(id) by an opponent's picture, onSkip() by a tap anywhere during the replay or the photo. Returns { show(on),
+ * plates(mine, foe, wins), title(side, card), big(text, kind), bubble(i, key), place(i, x, y), phase(name, winner),
+ * bell(), level(n), result(won, how), foes(list, current), again(on), replay(on), photo(belt), flash(), remove() }.
+ * @param {{ onAgain: () => void, onBack: () => void, onPick: (id: string) => void, onSkip: () => void }} handlers
  */
-export function createFightUI({ onAgain, onBack, onPick }) {
+export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
   const root = document.createElement('div');
   root.id = 'fight';
   root.innerHTML = `
@@ -49,6 +56,10 @@ export function createFightUI({ onAgain, onBack, onPick }) {
 <div class="f-title" hidden><span class="f-name"><i class="f-face"></i><span></span></span><strong></strong></div>
 <div class="f-big" aria-live="polite"></div>
 <span class="f-bubble" hidden></span><span class="f-bubble" hidden></span>
+<div class="f-replay" hidden><span class="f-rec" aria-label="${T.fight.replay}">${iconSvg('rewind')}<i></i></span></div>
+<div class="f-photo" hidden><div class="f-shot"><span class="f-caption"><span class="f-badge"></span><b></b></span></div></div>
+<div class="f-flash"></div>
+<button class="f-skip" aria-label="${T.fight.skip}" hidden></button>
 <div class="f-result" hidden><span class="f-cup">${iconSvg('trophy')}</span><b></b><span class="f-how"></span></div>
 <div class="f-foes" role="group" aria-label="${T.fight.pick}" hidden></div>
 <button id="again" class="big" hidden>${iconSvg('reset')}<span>${T.fight.again}</span></button>
@@ -57,7 +68,9 @@ export function createFightUI({ onAgain, onBack, onPick }) {
   const $ = sel => root.querySelector(sel);
   const bigText = $('.f-big'), result = $('.f-result'), again = $('#again'), card = $('.f-title'), foes = $('.f-foes');
   const bubbles = [...root.querySelectorAll('.f-bubble')];
+  const replay = $('.f-replay'), photo = $('.f-photo'), flash = $('.f-flash'), skip = $('.f-skip');
   again.addEventListener('click', onAgain);
+  skip.addEventListener('click', onSkip);
   $('#ringBack').addEventListener('click', onBack);
   foes.addEventListener('click', e => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
@@ -168,6 +181,31 @@ export function createFightUI({ onAgain, onBack, onPick }) {
     },
     /** Show "Aftur!" and the opponents (on) or hide them. */
     again(on) { again.hidden = foes.hidden = !on; },
+    /** The best moment again (on): the film bars and the badge, and a tap anywhere goes on; or (off) back to the bout. */
+    replay(on) {
+      replay.hidden = !on;
+      skip.hidden = !on && photo.hidden === true;
+      root.dataset.replay = on ? '1' : '';
+    },
+    /**
+     * The photo: the picture frozen in a white frame with its caption – belt = the opponent whose belt is new (its belt
+     * in its colours, "Meistarabelti!"), '' after a lost bout (a star, "Næstum!"); null takes the photo away. A tap anywhere
+     * goes on.
+     * @param {string | null} belt
+     */
+    photo(belt) {
+      photo.hidden = belt === null;
+      skip.hidden = photo.hidden === true && replay.hidden === true;
+      root.dataset.photo = belt === null ? '' : belt || 'almost';
+      if (belt === null) return;
+      const badge = photo.querySelector('.f-badge');
+      badge.className = `f-badge ${belt ? `belt-${belt}` : ''}`;
+      badge.innerHTML = iconSvg(belt ? 'belt' : 'star');
+      photo.querySelector('b').textContent = belt ? T.fight.belt : T.fight.lost;
+      repop(photo.querySelector('.f-shot'), 'in');
+    },
+    /** The camera's flash: the screen goes white for a blink. */
+    flash() { repop(flash, 'go'); },
     /** Take the screen off the page for good. */
     remove() { root.remove(); },
   };

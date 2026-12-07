@@ -129,7 +129,7 @@ type GameState = {
   learning: Learning;
   garden: { stars: number };
   wishes: WishDay;
-  fights: { bouts: number; won: number; foe: string };
+  fights: { bouts: number; won: number; foe: string; belts: Record<string, string[]> };
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
   egg: EggHunt;
   reportHome: ReportHome;

@@ -397,6 +397,27 @@ export const SOUNDS = {
       for (let i = 0; i < 7; i++) noise(ac, out, t + 0.08 + i * 0.09, { freq: 5600 - (i % 3) * 700, q: 5, peak: 0.06, decay: 0.02 });
     },
   },
+  // the winner photo's camera (src/scenes/fight.js): a toy camera's shutter – a crisp click-clack and the flash's whine
+  shutter: {
+    len: 0.5,
+    /** Two short clicks of noise, a low knock under them, and a thin tone gliding up (the flash charging again). */
+    play(ac, out, t) {
+      noise(ac, out, t, { freq: 3600, q: 2.2, peak: 0.26, decay: 0.025 });
+      tone(ac, out, t, { f0: 140, f1: 90, glide: 0.04, peak: 0.16, decay: 0.06 });
+      noise(ac, out, t + 0.07, { freq: 2600, q: 2, peak: 0.2, decay: 0.03 });
+      tone(ac, out, t + 0.12, { f0: 1800, f1: 4200, glide: 0.34, peak: 0.025, attack: 0.05, decay: 0.32 });
+    },
+  },
+  // the best moment again (src/scenes/fight.js): a tape winding back – a falling warble of noise and a wobbling tone
+  rewind: {
+    len: 0.6,
+    /** A band of noise sweeping down, fast clicks over it, a tone sliding down. */
+    play(ac, out, t) {
+      noise(ac, out, t, { freq: 4200, to: 900, q: 2.5, peak: 0.16, attack: 0.02, decay: 0.55 });
+      for (let i = 0; i < 6; i++) noise(ac, out, t + i * 0.07, { freq: 3000, q: 6, peak: 0.05, decay: 0.015 });
+      tone(ac, out, t, { type: 'triangle', f0: 1400, f1: 300, glide: 0.5, peak: 0.07, decay: 0.55 });
+    },
+  },
   // two robots crash in the ring: a hollow metal bonk (a panel struck) and a spit of grit – a toy crash, nothing breaks
   clang: {
     len: 0.42,

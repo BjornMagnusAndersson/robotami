@@ -138,3 +138,61 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 .f-pick img { width: 112%; height: 112%; object-fit: contain; }
 .f-pick .icon { width: 54px; height: 54px; }
 .f-pick.on { border-color: var(--red-corner); box-shadow: 0 0 22px rgba(255, 59, 59, .6); }
+
+/* the best moment again: black film bars sliding in at the top and bottom, a badge winding back with a blinking red dot */
+.f-replay { position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(0, 0, 0, .55); }
+.f-replay[hidden] { display: none; }
+.f-replay::before, .f-replay::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #04060a; animation: f-bar .45s ease-out both;
+}
+.f-replay::before { top: 0; }
+.f-replay::after { bottom: 0; --from: 100%; }
+@keyframes f-bar { from { transform: translateY(var(--from, -100%)); } to { transform: none; } }
+.f-rec {
+  position: absolute; left: calc(var(--edge) + 8px); bottom: calc(9vh + 18px); display: flex; align-items: center; gap: 12px;
+  padding: 8px 18px 8px 14px; border-radius: 14px; background: rgba(4, 6, 10, .7); border: 2px solid rgba(255, 255, 255, .35);
+  color: #fff; animation: rise-in .4s ease .2s both;
+}
+.f-rec .icon { width: 58px; height: 58px; animation: f-wind 1s steps(2) infinite; }
+.f-rec i { width: 22px; height: 22px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 14px #ff3b3b; animation: f-blink 1s steps(2) infinite; }
+@keyframes f-wind { 50% { transform: translateX(-6px); } }
+@keyframes f-blink { 50% { opacity: .15; } }
+
+/* the winner photo: the picture frozen in a white frame (dimmed round it), its caption in the frame's wide bottom edge */
+.f-photo { position: absolute; inset: 0; }
+.f-photo[hidden] { display: none; }
+.f-shot {
+  position: absolute; inset: 13vh 9vw 18vh; border: 16px solid #fbf8f1; border-bottom-width: 0; border-radius: 6px;
+  box-shadow: 0 0 0 100vmax rgba(4, 6, 12, .5), 0 18px 50px rgba(0, 0, 0, .6);
+}
+.f-shot.in { animation: f-shot .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes f-shot { from { transform: scale(1.12) rotate(0); } to { transform: rotate(-2deg); } }
+.f-caption {
+  position: absolute; left: -16px; right: -16px; top: 100%; height: 104px; display: flex; align-items: center; justify-content: center;
+  gap: 18px; background: #fbf8f1; border-radius: 0 0 6px 6px; font: 700 52px var(--title); color: #26324a;
+}
+.f-badge .icon { width: 120px; height: 120px; margin-top: -40px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); }
+.f-badge:not([class*=belt-]) .icon { width: 76px; height: 76px; margin-top: 0; color: var(--gold); stroke: #8a5a00; stroke-width: 2; }
+
+#fight:not([data-photo=""])[data-photo] .f-plates { opacity: 0; transition: opacity .3s; }
+#fight:not([data-photo=""])[data-photo] .f-rec { display: none; }
+
+/* the camera's flash */
+.f-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.f-flash.go { animation: f-flash .7s ease-out both; }
+@keyframes f-flash { from { opacity: 0; } 6% { opacity: .95; } to { opacity: 0; } }
+
+/* a tap anywhere goes on past the replay or the photo (under the way back) */
+.f-skip { position: absolute; inset: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.f-skip[hidden] { display: none; }
+#fight .f-skip { pointer-events: auto; }
+#ringBack { z-index: 1; }
+
+/* the belts in their colours (src/arena/belts.js BELTS): strap, plates, jewel – the ring's photo and the garage shelf */
+.belt-kubbur { --strap: #d3123f; --plate: #c8cdd3; --jewel: #3fc6e0; }
+.belt-krabbi { --strap: #f08a24; --plate: #e8ebee; --jewel: #d3123f; }
+.belt-flippi { --strap: #1f4fd1; --plate: #ffc247; --jewel: #f2c200; }
+[class*=belt-] .icon { stroke: rgba(0, 0, 0, .55); stroke-width: 1.6; }
+[class*=belt-] .b-strap { fill: var(--strap); }
+[class*=belt-] .b-plate { fill: var(--plate); }
+[class*=belt-] .b-jewel { fill: var(--jewel); stroke: none; }

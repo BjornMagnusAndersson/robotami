@@ -829,6 +829,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     /** The parts knocked off so far ({ n, body }: for drawing them where they lie). */
     get debris() { return debris; },
 
+    /** Every body's pose after the last step (7 numbers each, in the order of built.bodies; read only: src/gfx/replay.js copies it). */
+    get pose() { return poses.now; },
+
     /** Move the meshes to the robot's pose between the last two steps (alpha 0–1). */
     sync(alpha) {
       for (let i = 0; i < list.length; i++) poses.place(i, list[i].b.node, alpha);
