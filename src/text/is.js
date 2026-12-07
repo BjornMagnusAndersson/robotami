@@ -1622,13 +1622,13 @@ export const T = {
     'c8-snail': {
       title: 'Sniglakeppnin',                        // CHECK  "the snail race"
       hook: 'Í dag vinnur sá hægasti!',              // CHECK  "today the slowest wins!"
-      ask: 'Hvað gerir hann hægastan?',              // CHECK  "what makes it the slowest?"
+      ask: 'Hvað hægir mest á honum?',               // CHECK  "what slows it down most?"
       choices: { smallWheels: 'Lítil hjól', snailSwitch: 'Snigillinn', manyBatteries: 'Margar rafhlöður' }, // CHECK  "small wheels" · "the snail" (the speed switch) · "many batteries"
       steps: {
         try: 'Breyttu bílnum – svo Prófa!',           // CHECK  "change the car – then Prófa!" (the swap of the wheels, more batteries)
         cross: 'Hægt yfir línuna – ekki stoppa!',    // CHECK  "slowly over the line – don't stop!"
         quick: 'Of fljótur! Reyndu aftur.',          // CHECK  "too quick! try again."
-        stopped: 'Ekki stoppa! Aftur.',              // CHECK  "don't stop! again." (it stood still on the way: start again)
+        stopped: 'Stoppaðu ekki! Aftur.',            // CHECK  "don't stop! again." (it stood still on the way: start again)
         snail: 'Ýttu á snigilinn!',                  // CHECK  "press the snail!" (the hint after two misses)
       },
       done: 'Snigillinn er hægastur!',               // CHECK  "the snail is the slowest!"
@@ -1652,7 +1652,7 @@ export const T = {
       word: 'hraði',                                 // CHECK  "speed"
       b2: {
         hook: 'Hve marga reiti fer snigillinn?',     // CHECK  band 2: "how many squares does the snail go?"
-        ask: 'Hve marga reiti á einni sekúndu?',     // CHECK  "how many squares in one second?"
+        ask: 'Hve marga reiti á hverri sekúndu?',    // CHECK  band 2: "how many squares in every second?"
         choices: { n2: '2 reitir', n3: '3 reitir', n4: '4 reitir' }, // CHECK  "2 squares" · "3 squares" · "4 squares"
         done: 'Snigillinn fer 3 reiti á sekúndu!',    // CHECK  "the snail goes 3 squares a second!"
         why: ['Hraði er reitir á hverri sekúndu.', '3 reitir á 1 sekúndu eru 3 á sek.'], // CHECK  "speed is squares every second" · "3 squares in 1 second is 3 a sec"
@@ -1688,14 +1688,14 @@ export const T = {
         fix: 'Breyttu bílnum – svo Prófa!',           // CHECK  "change the car – then Prófa!"
         wheels: 'Fleiri hjól sem keyra!',            // CHECK  the first hint: "more wheels that drive!"
         weight: 'Þyngd yfir hjólunum!',              // CHECK  the second hint: "weight over the wheels!"
-        again: 'Nú upp brekkuna – aftur!',           // CHECK  "now up the hill – again!"
+        again: 'Aftur upp brekkuna!',                  // CHECK  "up the hill again!"
         stuck2: 'Enn ekki! Bættu hann meira.',       // CHECK  "still not! improve it more."
       },
       done: 'Kassarnir komust yfir brekkuna!',       // CHECK  "the crates got over the hill!"
       why: ['Prófa, bæta, prófa aftur.', 'Þannig vinna verkfræðingar.'], // CHECK  "test, improve, test again" · "that is how engineers work"
       word: 'verkfræðingur',                         // CHECK  "engineer"
-      b2: { hook: 'Nú tvo kassa yfir brekkuna!', done: 'Báðir kassarnir komust yfir!' }, // CHECK  band 2: "now two crates over the hill!" · "both crates got over!"
-      b3: { hook: 'Nú þrjá kassa yfir brekkuna!', done: 'Allir kassarnir komust yfir!' }, // CHECK  band 3: "now three crates over the hill!" · "all the crates got over!"
+      b2: { hook: 'Tveir kassar yfir brekkuna!', done: 'Báðir kassarnir komust yfir!' }, // CHECK  band 2: "two crates over the hill!" · "both crates got over!"
+      b3: { hook: 'Þrír kassar yfir brekkuna!', done: 'Allir kassarnir komust yfir!' }, // CHECK  band 3: "three crates over the hill!" · "all the crates got over!"
     },
   },
 

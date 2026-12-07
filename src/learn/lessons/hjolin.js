@@ -118,6 +118,7 @@ const LITTLE_FIXED = [['add', 'mover-wheel', 1, 'left-front'], ['add', 'mover-wh
  */
 function hill(n) {
   const words = n > 1 ? `b${n}` : undefined;
+  /** A drive up the hill with the crates (the same step each time; `more` adds its way back to the workshop). */
   const climb = (say, more = {}) => ({ say, place: /** @type {const} */ ('hall'), allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'hilled', n }, ...more });
   return {
     words, stage: { robot: 'example:littleCar', start: 'climb', toys: CRATES[n - 1] },
