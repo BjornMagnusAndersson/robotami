@@ -27,10 +27,11 @@
      spot slides back to the blue corner and Hannes's crane swings the
      oil can over his robot – it tips its head back, glug glug, its
      lights glow gold, its eyes happy, and its personality's little
-     flourish (a burp of steam, a peek, a flex, a doze). Before a
-     fight with no entrance ("Aftur!") and in every corner break it
-     drinks the same way, in a short corner break of its own ("Lota
-     1!"). Only a picture: the bout is the same with or without it.
+     flourish (a burp of steam, a peek, a flex, a doze), the camera
+     close on its face. It drinks the same way in every corner break,
+     and a fight with no entrance ("Aftur!") starts with a corner
+     break too ("Lota 1!"). Only a picture: the bout is the same with
+     or without it (tools/test/swig.test.mjs).
      The bout: 3, 2, 1 with a beep each, the ring's bell (ding-ding-
      ding) and "Af stað!" – they drive at each other. Crashes throw big
      sparks with a clang, pushing grinds out small ones; a robot going
