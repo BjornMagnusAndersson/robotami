@@ -7,10 +7,9 @@
    The cast: two robots, each with a program. His robot on the pad
    comes first, with the row he built for it in the lab; the second is
    another robot of his (one with a row of its own if he has one), or
-   Hannes's little robot when he has only one. A robot without a row
-   dances the ready-made dance (src/logic/dances.js); two dancers dance
-   it as mirror images of each other (every turn the other way), side
-   by side like a real dance pair.
+   Hannes's little robot when he has only one. The very first show he
+   sees is Hannes's duet (src/logic/duet.js) whatever his rows are, and
+   a robot without a row of its own plays its part of the duet.
 
    The show, on physics steps (60 a second), one part after another:
      dark      the house lights go down; the curtains are closed
@@ -26,8 +25,8 @@
    Nothing here reads the clock: a show only moves when step() is
    called, once per physics step.
    --------------------------------------------------------------- */
-import { DANCES } from './dances.js';
 import { cleanProgram, fit, memoryOf } from './program.js';
+import { duetRows, hasReadyArm } from './duet.js';
 
 /** How long each part of a show lasts, in physics steps (60 a second); playing ends when the programs do. */
 export const PARTS = { dark: 36, opening: 150, finding: 96, bowing: 150, closing: 150 };
@@ -39,40 +38,24 @@ export const ORDER = /** @type {const} */ (['dark', 'opening', 'finding', 'playi
 /** The bow (a program for the block runner): lights amber, the arm down and up again. The nod itself is physics (src/sim/show.js). */
 export const BOW = [{ b: 'lights', color: 'amber' }, { b: 'arm', to: 'down' }, { b: 'wait', beats: 1 }, { b: 'arm', to: 'up' }];
 
-const DANCE = DANCES[0];                    // the dance a robot without a program dances
-
-/**
- * A program with every turn going the other way (inside repeats too): the mirror image of the dance, for the second
- * dancer of a pair.
- * @param {Block[]} blocks
- * @returns {Block[]}
- */
-export function mirrored(blocks) {
-  return blocks.map(b => b.b === 'turn' ? { ...b, dir: b.dir === 'left' ? 'right' : 'left' }
-    : b.b === 'repeat' ? { ...b, body: mirrored(b.body) } : b);
-}
-
 /**
  * Who plays in the show, and what. pad = his robot on the pad (it plays first), robots = his garage (the pad's robot may
  * be among them; a fresh game has none), rows = his rows by robot id (state.lab.programs), spare = Hannes's robot (saved-robot data) for when he has only one, canPlay(robot) = true for a
- * robot the game can build. Returns two players: { robot, blocks, beat, dance } – blocks his row as far as the
- * robot's brain remembers it (beat 0), or the dance (beat: the dance's), the second dancer's mirrored.
- * @param {{ pad: SavedRobot, robots: SavedRobot[], rows: Record<string, any>, spare: SavedRobot, canPlay: (robot: SavedRobot) => boolean }} what
+ * robot the game can build, first = the first show he ever sees: Hannes's duet (src/logic/duet.js), whatever his rows are.
+ * Returns two players: { robot, blocks } – blocks his row as far as the robot's brain remembers it, or – a robot with no row
+ * of its own, or the first show – its part of the duet (the left mark's, then the right mark's).
+ * @param {{ pad: SavedRobot, robots: SavedRobot[], rows: Record<string, any>, spare: SavedRobot, canPlay: (robot: SavedRobot) => boolean, first: boolean }} what
+ * @returns {{ robot: SavedRobot, blocks: Block[] }[]}
  */
-export function castOf({ pad, robots, rows, spare, canPlay }) {
+export function castOf({ pad, robots, rows, spare, canPlay, first }) {
   const playable = [pad, ...robots.filter(r => r.id !== pad.id)].filter(canPlay);
   /** The row he built for this robot, as far as its brain remembers it (empty: none). */
   const rowOf = robot => fit(cleanProgram(rows[robot.id]), memoryOf(robot));
-  const first = playable[0] ?? spare;
-  const others = playable.filter(r => r !== first);
+  const lead = playable[0] ?? spare;
+  const others = playable.filter(r => r !== lead);
   const second = others.find(r => rowOf(r).length) ?? others[0] ?? spare;
-  let dancers = 0;
-  return [first, second].map(robot => {
-    const row = rowOf(robot);
-    if (row.length) return { robot, blocks: row, beat: 0, dance: false };
-    const blocks = dancers++ ? mirrored(DANCE.blocks) : DANCE.blocks;
-    return { robot, blocks, beat: DANCE.beat, dance: true };
-  });
+  const duet = duetRows(hasReadyArm(lead) && hasReadyArm(second));
+  return [lead, second].map((robot, i) => ({ robot, blocks: (!first && rowOf(robot).length ? rowOf(robot) : duet[i]) }));
 }
 
 /**

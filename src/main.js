@@ -452,14 +452,25 @@ async function boot() {
       rooms.push(theatre.relight);
       const orbit = createOrbit(camera, renderer.domElement, theatre.view);
       orbit.onPhone(onPhone());
-      return {
-        ...theatre, look: LOOK.theatre, orbit, physics, drive: null, fresh: true, later: () => theatre.hidden,
-        /** A show with two of his robots (or his and Hannes's) and their programs as they are now (src/logic/show.js castOf). */
-        start: () => createShowRun({
-          theatre, physics, camera, orbit, hannes, calm, onBack: () => go('lab'),
-          cast: castOf({ pad: bench.robot, robots: game.state.robots, rows: game.state.lab.programs, spare: EXAMPLES.hannes(), canPlay: canBuild }),
-        }),
+      // (later: what shows in the theatre later and is made ready with it – the high five's stars)
+      const place = {
+        ...theatre, look: LOOK.theatre, orbit, physics, drive: null, fresh: true,
+        /**
+         * A show with two of his robots (or his and Hannes's) and their programs as they are now (src/logic/show.js castOf) –
+         * the very first one is Hannes's duet, and then it is his own to make.
+         */
+        start() {
+          const first = !game.state.theatre.seen;
+          game.state.theatre.seen = true;
+          game.persist();
+          return createShowRun({
+            theatre, physics, camera, orbit, hannes, first, calm, onBack: () => go('lab'),
+            cast: castOf({ pad: bench.robot, robots: game.state.robots, rows: game.state.lab.programs, spare: EXAMPLES.hannes(), canPlay: canBuild, first }),
+          });
+        },
+        later: () => [...theatre.hidden, ...(place.drive?.later() ?? [])],
       };
+      return place;
     } catch (e) { RA.report('RA-G03', 'theatre', e); return null; }
   }
 

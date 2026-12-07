@@ -10,30 +10,33 @@
      finding   two follow spots swing in from the wings and land on
                the robots (a clunk as each lamp comes on)
      playing   both robots play their programs (src/logic/show.js
-               castOf: his rows, or the dance – a pair of dancers
-               mirrored, with the dance's own song); the spots follow
-               them, lagging a little like a real spot operator
+               castOf: his rows, or Hannes's duet – the first show he
+               ever sees; its high five clinks with a burst of stars);
+               the spots follow them, lagging a little like a real
+               spot operator
      bowing    each robot tips its nose in a bow, the audience claps,
                a fanfare
      closing   the curtains slide shut, the spots go out
      over      the house lights come back up; a big gold ▶ plays the
-               show again
+               show again (after the first show Hannes says "now you
+               make the show", pointing at the back button)
    The back button (by the gear) goes back to the lab at any time.
    The physics of the show is src/sim/show.js; this file draws it,
    plays its sounds and runs its buttons. Time comes in only through
    frame(dt); the show itself counts physics steps.
    --------------------------------------------------------------- */
-import { Vector3 } from 'three/webgpu';
+import { Group, Vector3 } from 'three/webgpu';
 import '../parts/index.js';
 import { createLoop } from '../core/loop.js';
 import { play, hum, NOTES } from '../core/sound.js';
-import { danceMusic, playFanfare } from '../core/music.js';
+import { playFanfare } from '../core/music.js';
 import { smooth } from '../core/ease.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
 import { createWires } from '../gfx/cable.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
 import { createShowStage } from '../sim/show.js';
-import { DANCES } from '../logic/dances.js';
+import { createBurst } from '../gfx/burst.js';
+import { pointAt } from '../ui/hannes.js';
 import { createTheatreUI } from '../ui/theatre.js';
 import { screenPoint } from '../gfx/screen.js';
 import { SAY } from '../logic/program.js';
@@ -49,12 +52,13 @@ const HALF = 10.5;                      // the camera shows at least this far ei
 
 /**
  * Start a visit to the built theatre with this cast (castOf, src/logic/show.js). physics = the physics module
- * (src/sim/world.js), camera, orbit = the theatre's camera control, hannes (says why the guard brought a robot back), calm() = true for calm motion, onBack() = back to
+ * (src/sim/world.js), camera, orbit = the theatre's camera control, hannes (says why the guard brought a robot back, and
+ * hands the stage to him after the first show), first = this is the first show he ever sees (Hannes's duet), calm() = true for calm motion, onBack() = back to
  * the lab. Returns { enter(), leave(), frame(dt), still, busy, later(), dispose() }.
- * @param {{ theatre: any, physics: any, cast: { robot: SavedRobot, blocks: Block[], beat: number, dance: boolean }[], camera: any, orbit: Orbit,
- *   hannes: { say(level: string, key: string, options?: any): void }, calm: () => boolean, onBack: () => void }} what
+ * @param {{ theatre: any, physics: any, cast: { robot: SavedRobot, blocks: Block[] }[], camera: any, orbit: Orbit,
+ *   hannes: { say(level: string, key: string, options?: any): void }, first: boolean, calm: () => boolean, onBack: () => void }} what
  */
-export async function createShowRun({ theatre, physics, cast, camera, orbit, hannes, calm, onBack }) {
+export async function createShowRun({ theatre, physics, cast, camera, orbit, hannes, first, calm, onBack }) {
   const w = await physics.createWorld();
   w.addStatics(theatre.statics);
   const built = cast.map(p => buildRobot(p.robot, RA.report));
@@ -63,21 +67,26 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
     createWires(b);
   }
   const lights = built.map(b => createRobotLights(b));
-  const pair = cast.every(p => p.dance);             // two dancers: only the first one's notes sound (they play the same tune)
   let introduced = false;                            // Hannes has said what the show is (once a visit)
-  /** @type {ReturnType<typeof danceMusic>} */
-  let song = null;                                   // the dance's song while a dancer plays (null: music is off, or no dancer)
+  let handedOver = false;                            // Hannes has said the stage is his now (once, after the first show)
+  // the high five's stars: a spray of gold sparks and a flash where the two robots touch (made ready with the visit: `later`)
+  const spray = createBurst({
+    at: new Vector3(), count: 60, life: 1, stagger: 0.15, speed: 11, spread: 1.3, drag: 1.2, gravity: 10, size: [0.7, 0.12],
+    colours: [0xffc247, 0xfff3d6], glow: true,
+  });
+  const flash = createBurst({ at: new Vector3(), count: 2, life: 0.35, speed: 0, size: [1.5, 5], colours: [0xfff3d6, 0x9ff0ff], glow: true });
+  const stars = new Group().add(spray.sprite, flash.sprite);
+  theatre.scene.add(stars);
   const stage = createShowStage({
     w, STEP: physics.STEP, grid: theatre.grid, statics: theatre.statics, marks: theatre.marks, report: RA.report,
-    players: cast.map((p, i) => ({ built: built[i], blocks: p.blocks, beat: p.beat })),
+    players: cast.map((p, i) => ({ built: built[i], blocks: p.blocks })),
     hooks: {
       lights: (i, color) => lights[i].set(color),
       power: (i, gains) => lights[i].power(gains),
-      /** A robot's note: the dance's song plays it on its lead (the second dancer of a pair is silent: the same note). */
-      beep(i, note) {
+      /** A robot's note; false for a note it doesn't know. */
+      beep(_i, note) {
         if (!Object.hasOwn(NOTES, note)) return false;
-        if (pair && i > 0) return true;
-        if (!(song && cast[i].dance && song.lead(NOTES[note], stage.clock.steps))) play('note', 0.8, NOTES[note]);
+        play('note', 0.8, NOTES[note]);
         return true;
       },
       /** A say block: a speech bubble over the robot (frame() moves it with the robot), with a chirp; false for a line it doesn't know. */
@@ -89,6 +98,12 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
       },
       /** The guard brought a robot back to its mark: Hannes says why, so the moment is a lesson, not a failure. */
       guard: (_i, reason) => hannes.say('info', SAYS[reason], { icon: 'robot' }),
+      /** The two robots touch (the duet's high five): a clink, stars at the touch, a cheer. */
+      touch(point) {
+        for (const b of [spray, flash]) { b.sprite.position.set(point.x, point.y, point.z); b.fire(); }
+        play('sparkle', 0.7);
+        play('applause', 0.5);
+      },
     },
   });
   const loop = createLoop({ step, hz: 1 / physics.STEP });
@@ -117,12 +132,12 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
       introduced = true;
     }
     else if (part === 'finding') play('clunk', 0.6);
-    else if (part === 'playing' && cast.some(p => p.dance)) song = danceMusic(DANCES[0].id, DANCES[0].beat, physics.STEP);
-    else if (part === 'bowing') {
-      song?.end();
-      song = null;
-      playFanfare('built');
-    } else if (part === 'closing') play('whoosh', 0.35);
+    else if (part === 'bowing') playFanfare('built');
+    else if (part === 'closing') play('whoosh', 0.35);
+    else if (part === 'over' && first && !handedOver) {                    // the first show is over: the stage is his now
+      handedOver = true;
+      hannes.say('info', 'theatreHandOver', { icon: 'blocks', target: pointAt(ui.back) });
+    }
   }
 
   /** ▶ after the show: the same show again, from the start (the robots back on their marks behind the curtains). */
@@ -184,7 +199,8 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
   function frame(dt) {
     const alpha = loop.advance(dt);
     for (const p of stage.players) p.bot.sync(alpha);
-    if (song && stage.clock.part === 'playing') song.follow(stage.clock.steps + alpha);
+    spray.update(dt);
+    flash.update(dt);
     show(dt);
     stage.players.forEach((p, i) => {                 // a speech bubble stays while its say block runs, over its robot
       const bubble = ui.bubbles[i];
@@ -203,10 +219,8 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
       startGlide();
       hum.set(0);
     },
-    /** Back to the lab: the music stops, the buttons go. */
+    /** Back to the lab: the buttons go. */
     leave() {
-      song?.end();
-      song = null;
       removeEventListener('pointerdown', takeOver);
       ui.show(false);
     },
@@ -214,11 +228,13 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
     get still() { return stage.still && look.house > 0.99; },
     /** True while the show is on (Hannes keeps his unasked tips back). */
     get busy() { return stage.clock.part !== 'over'; },
-    /** What shows later in the theatre and is made ready with it (nothing of the visit's own). */
-    later: () => [],
+    /** What shows later in the theatre and is made ready with it: the high five's stars. */
+    later: () => [spray.sprite, flash.sprite],
     /** End this visit for good: its robots, their lights and the physics world go (the theatre itself stays, its spots off). */
     dispose() {
       ui.remove();
+      theatre.scene.remove(stars);
+      for (const b of [spray, flash]) b.sprite.material.dispose();
       for (const l of lights) l.dispose();
       for (const b of built) disposeRobot(b.group);
       w.dispose();

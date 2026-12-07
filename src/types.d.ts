@@ -134,6 +134,7 @@ type GameState = {
   wishes: WishDay;
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
   egg: EggHunt;
+  theatre: { seen: boolean };
   reportHome: ReportHome;
   hall: { props: HallProp[] | null; course: number; courses: (HallProp[] | null)[] };
 };

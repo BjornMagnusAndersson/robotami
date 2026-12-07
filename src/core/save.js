@@ -43,6 +43,7 @@ export function freshState() {
     wishes: freshWishes(),     // Hannes's wish of the day: today's, done or not, told or not; the ones done lately (src/rewards/wishes.js)
     lab: freshLab(),           // the lab: the row he builds for each robot (by its id), his shelf of programs and its bin (src/logic/program.js)
     egg: freshEgg(),           // the letter hunt: the letters he has found, sessions since the last find or hint, the last hint (src/rewards/egg.js)
+    theatre: { seen: false },  // the robot theatre: he has seen the first show, Hannes's duet (src/logic/duet.js); after it his own rows play
     reportHome: { on: false, sent: '', at: '' },   // the daily report to the owner: the grown-up's switch (off), the day and time it last went (src/core/report-home.js)
     hall: { props: null, course: 0, courses: [null, null, null] },   // his own test hall (Brautasmiðja, src/sim/arrange.js): the props as he placed them, null = the hall as built; he keeps three courses (the one he is on, 0–2, is `props` too and saves itself)
   };
@@ -87,6 +88,7 @@ export function upgrade(d) {
   // kept clean (a block this version doesn't know is left out)
   s.lab = cleanLab(d.lab);
   s.egg = cleanEgg(d.egg);                    // a save from before the letter hunt has none: nothing found yet
+  s.theatre.seen = d.theatre?.seen === true;  // a save from before the duet has none: the first show is still to come
   // the report home: off unless the save says on, its stamps only when they look like a day and a time (a save from
   // before it has none: off, never sent)
   s.reportHome.on = d.reportHome?.on === true;
