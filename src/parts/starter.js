@@ -17,7 +17,7 @@ const AMBER_STRIPE = { pattern: 'racing', color: 'amber' };
  * @returns {SavedRobot}
  */
 export const starterRobot = () => ({
-  id: 'starter', v: 1, name: '',
+  id: 'starter', v: 1, name: '', personality: 'cheerful',      // (Kátur: the first robot he meets is a happy one)
   parts: [
     { n: 1, part: 'chassis-car3', paint: { main: 'emerald', metal: 'gunmetal', stripe: AMBER_STRIPE } },
     { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'emerald', metal: 'steel', stripe: AMBER_STRIPE } },

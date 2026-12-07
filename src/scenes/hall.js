@@ -220,6 +220,12 @@ const STRIPS = [
   { kind: 'rubber', x: [-24.6, -18.6], z: [16.2, 22.2], grip: 1.5 },
 ];
 const STRIP_HIGH = 0.06;
+// an ice strip laid over the braking straight's far end (chapter 8, Grip – only in its lesson, tools.grip): x and z from … to,
+// its grip. A robot let go with all its wheels on it slides about three times as far as on the floor (Hannes lets the
+// 4-wheeler go ICE_LET_GO: its back wheels are 2.7 behind its front and all four are on the ice 2 units later); 8 units of
+// ice are left to the wall for the slide. The floor's slide, let go at the let-go line (x −8), ends at x −10.8, clear of it
+const ICE_LANE = { kind: 'ice', x: [-25, -12.5], z: BRAKE.line.z, grip: 0.15 };
+const ICE_LET_GO = ICE_LANE.x[1] - 4.7;
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
@@ -377,8 +383,10 @@ function seesawStand() {
   return box([0.7, h, width - 0.8], [x, h / 2, z]);
 }
 
-/** The floor strips as fixed shapes, each with its own grip: a slab STRIP_HIGH over the floor (and as deep under it). */
-const stripShapes = () => STRIPS.map(({ x, z, grip }) => ({ ...box([x[1] - x[0], 2 * STRIP_HIGH, z[1] - z[0]], [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2]), grip }));
+/** A floor strip as a fixed shape with its own grip: a slab STRIP_HIGH over the floor (and as deep under it). */
+const stripShape = ({ x, z, grip }) => ({ ...box([x[1] - x[0], 2 * STRIP_HIGH, z[1] - z[0]], [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2]), grip });
+/** The playground's floor strips as fixed shapes. */
+const stripShapes = () => STRIPS.map(stripShape);
 
 /** Every fixed physics shape of the hall: floor, hall walls, low walls, the ramp hill, the jump ramp, the goal, the ball rack and the bins, the seesaw's stand and the floor strips. */
 function staticShapes() {
@@ -492,6 +500,13 @@ export const LAYOUT = {
   // the braking straight: where its lesson's robot starts (beside the ramp hill, looking along it to the left wall) and the
   // let-go line across it (src/sim/brake.js)
   brake: { start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, line: BRAKE.line },
+  // the ice over the braking straight (src/sim/brake.js lets a robot go there; src/scenes/testdrive.js adds its shape while the
+  // grip tool is out): the strip as the playground has them, how high it stands, and where Hannes lets the ice lesson's
+  // robot go (x)
+  gripLane: { strips: [ICE_LANE], high: STRIP_HIGH, letGo: ICE_LET_GO, statics: [stripShape(ICE_LANE)] },
+  // the hill's foot, where the hill lesson's robot starts (chapter 8, Brekkan): in front of the ramp hill's middle, looking up
+  // its front slope, clear of the domino hook; the crates it pushes stand on the floor in front of it
+  climb: { start: { pos: [RAMP.x, 0, 12.4], yaw: Math.PI } },
   // the shade (src/sim/shade.js): where its lesson's robot starts (the braking straight's start), the dark floor under
   // the sail (x and z from … to), its four posts ([x, z]), their height and their physics boxes (there only while the
   // shade is out: src/scenes/testdrive.js)

@@ -238,6 +238,51 @@ export const SOUNDS = {
       noise(ac, out, t, { freq: 800, q: 0.8, peak: 0.07, attack: 0.004, decay: 0.09 });
     },
   },
+  // the robots' voices (their personalities, src/parts/personality.js), each at any pitch:
+  // Kátur – a bright chirp: two quick blips skipping up, over a soft round note
+  chirp: {
+    len: 0.25,
+    /** Two rising blips, the second higher, and a low triangle under the first. */
+    play(ac, out, t, pitch = 880) {
+      tone(ac, out, t, { f0: pitch, f1: pitch * 1.5, glide: 0.06, peak: 0.26, decay: 0.09 });
+      tone(ac, out, t, { type: 'triangle', f0: pitch / 2, peak: 0.08, decay: 0.08 });
+      tone(ac, out, t + 0.09, { f0: pitch * 1.25, f1: pitch * 2, glide: 0.07, peak: 0.26, decay: 0.12 });
+    },
+  },
+  // Feiminn – a tiny shy peep: a soft high note bending down a little, and a smaller one after it
+  peep: {
+    len: 0.2,
+    /** Two soft sines, the second quieter and lower. */
+    play(ac, out, t, pitch = 1320) {
+      tone(ac, out, t, { f0: pitch, f1: pitch * 0.94, glide: 0.05, peak: 0.14, attack: 0.01, decay: 0.09 });
+      tone(ac, out, t + 0.11, { f0: pitch * 0.9, peak: 0.07, attack: 0.01, decay: 0.07 });
+    },
+  },
+  // Montinn – a fanfare-ish honk: "ta-ta-taaa!" on a brassy buzz, the last note a fourth up and held
+  fanfare: {
+    len: 0.64,
+    /** Two short brassy notes, then a long one a fourth higher with a round note under it. */
+    play(ac, out, t, pitch = 392) {
+      for (const at of [t, t + 0.1]) {
+        tone(ac, out, at, { type: 'sawtooth', f0: pitch, peak: 0.12, attack: 0.01, decay: 0.08, lowpass: 2400 });
+        tone(ac, out, at, { type: 'square', f0: pitch * 2, peak: 0.03, attack: 0.01, decay: 0.07, lowpass: 3000 });
+      }
+      const top = pitch * 4 / 3;
+      tone(ac, out, t + 0.2, { type: 'sawtooth', f0: top, f1: top * 1.01, glide: 0.3, peak: 0.14, attack: 0.015, decay: 0.4, lowpass: 2600 });
+      tone(ac, out, t + 0.2, { type: 'square', f0: top * 2, peak: 0.04, attack: 0.015, decay: 0.3, lowpass: 3200 });
+      tone(ac, out, t + 0.2, { type: 'triangle', f0: top / 2, peak: 0.1, attack: 0.015, decay: 0.35 });
+    },
+  },
+  // Syfjaður – a slow yawn: a sleepy slide up, then a long slide down, with a breath of air
+  yawn: {
+    len: 0.9,
+    /** A triangle sliding up, then down to under half its pitch, over soft low noise. */
+    play(ac, out, t, pitch = 520) {
+      tone(ac, out, t, { type: 'triangle', f0: pitch * 0.8, f1: pitch, glide: 0.25, peak: 0.2, attack: 0.08, decay: 0.25 });
+      tone(ac, out, t + 0.3, { type: 'triangle', f0: pitch, f1: pitch * 0.45, glide: 0.5, peak: 0.2, attack: 0.03, decay: 0.55 });
+      noise(ac, out, t, { type: 'lowpass', freq: 900, q: 0.7, peak: 0.05, attack: 0.15, decay: 0.6 });
+    },
+  },
   // the Geysir erupts: a rushing whoosh that rises, a deep rumble under it and a hiss of steam
   whoosh: {
     len: 0.95,

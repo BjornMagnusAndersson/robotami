@@ -223,6 +223,8 @@ import { createWires } from '../gfx/cable.js';
 import { createRobotLights, DIM } from '../gfx/eyeglow.js';
 import { createServoGlow } from '../gfx/servoglow.js';
 import { createGadgets } from '../gfx/gadgets.js';
+import { createCharacter } from '../gfx/character.js';
+import { characterOf } from '../parts/personality.js';
 import { createAim } from '../gfx/aim.js';
 import { createDriveUI, paceOf } from '../ui/drive.js';
 import { cssNumber } from '../ui/layout.js';
@@ -235,7 +237,8 @@ import { createRng } from '../core/rng.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 import { createLook, standingHeight } from '../learn/look.js';
-import { stageToys, pacedCourse, flagSpot } from '../learn/stage.js';
+import { stageToys, pacedCourse, flagSpot, EXAMPLES } from '../learn/stage.js';
+import { addRival, rivalSpot } from '../sim/rival.js';
 import { allow } from '../learn/allow.js';
 import { lightAt } from '../sim/shade.js';
 import { AIR, createAir } from '../sim/bigair.js';
@@ -369,6 +372,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
   const lights = createRobotLights(built);
+  const character = createCharacter(built, characterOf(built.robot), { free: true });   // its face, and its idle moves while parked
   let servos = limbs.joints.arm;                       // (the arm's joints: new ones with every new world)
   const picker = servos.length > 1;                    // more than one servo: he picks the one to move
   const glow = createServoGlow(built, picker ? servos : []);
@@ -408,12 +412,18 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const gripAt = new Vector3(), shellPose = new Object3D();
   // the power model: what every part gets from its sources, step by step; the robot's motors read its gains
   const power = createPower(built.robot);
+  // Hannes's car in the next lane, in a race lesson (src/sim/rival.js): drawn from the one robot built for it, put into every new world
+  /** @type {ReturnType<typeof addRival> | null} */
+  let rival = null;
+  /** @type {Built | null} */
+  let rivalBuilt = null;
+  let rivalKey = '';                                   // the ready robot it is ('example:racerBig'), '' without one
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   /** What a lesson sees of the hall (src/learn/look.js), read from the robot and toys in the world now. */
   const lookAtHall = () => createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm, seesaw: () => balance.sim });   // (the props, the state and the buttons are made below; read only in steps)
+    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm, rival: () => rival?.at ?? null, seesaw: () => balance.sim });   // (the props, the state and the buttons are made below; read only in steps)
   let look = lookAtHall();
-  /** @type {{ toys: LessonToy[], program: Block[] | null, see: (look: HallLook) => void, again: () => void } | null} */
+  /** @type {{ toys: LessonToy[], program: Block[] | null, letGo: number | null, see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
   let staged = [];
@@ -491,6 +501,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let snailTry = false;                                // this visit's try is driven on the snail (its paced line was laid for it): the switch holds it
   let stand = null;                                    // the stopwatch's stand in the physics world while it is out (at `standsAt`)
   let sail = null;                                     // the shade's posts in the physics world while it is out
+  let sheet = null;                                    // the ice over the braking straight in the physics world while it is out (the grip lesson)
   let standsAt = null;
   /** @type {ReturnType<typeof addTable> | null} */
   let table = null;                                    // the tilt table in the physics world while it is out
@@ -504,7 +515,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /**
    * The stopwatch's stand is solid while the stopwatch is out, at this visit's line (its fixed shape added to the world,
    * moved or taken away); the tilt table, the drop tower and the scale are in the world while they are out (the table's
-   * and the tower's buttons show), and so are the shade's posts.
+   * and the tower's buttons show), and so are the shade's posts and the grip lesson's ice.
    */
   function standing() {
     const want = tools.isOut('clock') ? course : null;
@@ -522,10 +533,35 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const shading = tools.isOut('shade');
     if (shading && !sail) sail = w.addStatics(hall.shade.statics);
     if (!shading && sail) { w.remove(sail); sail = null; }
+    const icing = tools.isOut('grip');
+    if (icing && !sheet) sheet = w.addStatics(hall.gripLane.statics);
+    if (!icing && sheet) { w.remove(sheet); sheet = null; }
     const weighing = tools.isOut('scale');
     if (weighing && !scale) scale = addScale(w, hall.scale);
     if (!weighing && scale) { scale.remove(); scale = null; }
     balance.sync(w);
+  }
+
+  /**
+   * Hannes's car for this visit (the lesson's `rival`, 'example:<key>' – or '' for none): its robot drawn once, then put in
+   * the world on its lane (putRival).
+   * @param {string} key
+   */
+  function setRival(key) {
+    if (key !== rivalKey) {
+      if (rivalBuilt) { hall.scene.remove(rivalBuilt.group); disposeRobot(rivalBuilt.group); }
+      rivalBuilt = key ? buildRobot(EXAMPLES[key.slice(8)](), RA.report) : null;
+      if (rivalBuilt) hall.scene.add(rivalBuilt.group);
+      rivalKey = key;
+    }
+    putRival();
+  }
+
+  /** Hannes's car on its lane, one to the left of the stopwatch course's start, in the world now (none without one). */
+  function putRival() {
+    if (!rivalBuilt) { rival = null; return; }
+    const at = rivalSpot(courseStart), pos = clearSpot(rivalBuilt, { ...at, pos: [at.pos[0], 0.05, at.pos[2]], area: hall.spawn.area }, hall.statics);
+    rival = addRival(w, rivalBuilt, { pos, yaw: at.yaw }, course.z);
   }
 
   /**
@@ -894,7 +930,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     } else {
       if (state.program) programOver(false);                                             // stopped (■, or a button)
       const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);        // the speed switch; creeping while he aims at a toy
-      drive(input.forward * pace, input.turn * HAND_SPIN * pace, false);
+      const letGo = lesson?.letGo != null && look.look.fx <= lesson.letGo;      // Hannes lets the robot go at his line (Grip): the arrow counts no more
+      drive(letGo ? 0 : input.forward * pace, input.turn * HAND_SPIN * pace, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       const there = !!input.arm && reach('arm', armButton(input.arm), servos[servo]?.key ?? null);   // up, or down to the floor
       state.held = there && on(servos[servo]?.n) ? state.held + 1 : 0;
@@ -914,10 +951,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (power.step(bot.work, state.light)) regain();
     if (table?.step(input.tilt)) bot.main.wakeUp();   // a robot asleep on the table wakes as it tilts
     if (tools.isOut('hill')) hill.step();                                 // the sand slows what rolls on it
+    rival?.step(look.look);                                               // Hannes's car in the next lane (a race)
     w.step();
     balance.step();
     landed = tower?.step(!!input.drop) ?? null;
     bot.remember();
+    rival?.bot.remember();
     noteToys();
 
     if (bot.isWild()) {
@@ -1372,13 +1411,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     old.dispose();
     servos = limbs.joints.arm;
     look = lookAtHall();
-    stand = table = tower = scale = sail = null;       // (they stood in the old world)
+    stand = table = tower = scale = sail = sheet = null;     // (they stood in the old world)
     balance.forget();
     standsAt = null;
     landed = null;
     falling = null;
     trailed = -1;
     standing();
+    putRival();
     power.reset();                                     // every power source full; the new robot is told what each part gets
     regain();
     relight();
@@ -1541,17 +1581,31 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.glows = shown;
   }
 
+  /**
+   * True while the robot is parked and may show its character by itself (src/gfx/character.js): it stands at rest,
+   * upright, nothing drives it (no button, dance or program) and no lesson watches (a lesson's eyes belong elsewhere).
+   */
+  const parked = () => !lesson && !busy() && state.tipped === 0 && bot.main.isSleeping();
+
+  /** True while he drives (a button held), the robot dances or runs his program. */
+  function busy() {
+    const { input } = ui;
+    return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop);
+  }
+
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings. */
   function frame(dt) {
     const alpha = loop.advance(pace(dt));
     state.song?.follow(loop.tick - state.danceTick + alpha);
     bot.sync(alpha);
+    rival?.bot.sync(alpha);
     const picked = userOf.get(servos[servo]?.n), faint = !!picked?.work && (picked.state === 'sag' || picked.state === 'weak');
     if ((state.strain >= STRAIN.ticks || faint) && !calm()) {   // a servo that strains, or moves on too little power, shakes its arm a little (drawn only)
       const off = HEAVY.shake * Math.sin((loop.tick + alpha) * STEP * HEAVY.hz * 2 * Math.PI);
       for (const node of shaking(servos[servo])) node.position.x += off;
     }
     gadgets.update(dt * state.pace, power.gains);
+    character.update(dt, parked(), calm(), camera.position);
     drawToys(alpha);
     drawAim(alpha, dt);
     if (state.cutAt > loop.tick - 2) lawnLooks.show();   // tufts cut since the last frame
@@ -1610,9 +1664,11 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      */
     get still() { return !state.dancing && !state.program && state.pace === 1 && bot.main.isSleeping() && toys.still && (!tower || tower.phase === 'ready'); },
     /** True while he drives (a button held), the robot dances or runs his program: Hannes keeps his unasked tips back. */
-    get busy() { const { input } = ui; return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop); },
+    get busy() { return busy(); },
     /** The robot this drive was made for (the saved data), so the game can tell when his robot has changed. */
     robotData,
+    /** The move its character plays by itself now ('' none: src/gfx/character.js). */
+    get moving() { return character.moving; },
     /**
      * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
      * out where it needs them – every other toy back in its place – its measuring tools set out (the tilt table too), the squares meter
@@ -1655,6 +1711,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       watch?.planted(flag?.at ?? null);
       balance.teach(watch?.seesaw ?? null);
       standing();
+      setRival(watch?.rival ?? '');
       ahead = rise = aside = 0;
       hillView = seesawView = false;
       ui.root.classList.toggle('measuring', !!watch && (tools.shown || !!watch.seesaw));   // (a lesson's tools count; the squares meter rests)
@@ -1683,6 +1740,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       aim.dispose();
       lights.dispose();
       disposeRobot(built.group);
+      if (rivalBuilt) { hall.scene.remove(rivalBuilt.group); disposeRobot(rivalBuilt.group); }
       w.dispose();
     },
     frame,

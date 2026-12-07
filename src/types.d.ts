@@ -57,8 +57,11 @@ type SavedPart = { n: number; part: string; on?: [number, string]; turn?: number
 /** A power wire: from a power source's number to the number of a part that uses power. */
 type Wire = { from: number; to: number };
 
-/** A robot as saved (in the save's `robots` list, the garage's bin and share codes). Only ids, never objects. */
-type SavedRobot = { id?: string; v?: number; name?: string; parts: SavedPart[]; wires?: Wire[]; lastN?: number };
+/**
+ * A robot as saved (in the save's `robots` list, the garage's bin and share codes). Only ids, never objects.
+ * personality: the key he picked (src/parts/personality.js); missing → the one its id gives.
+ */
+type SavedRobot = { id?: string; v?: number; name?: string; personality?: string; parts: SavedPart[]; wires?: Wire[]; lastN?: number };
 
 /* ---- a part definition (src/parts/registry.js; the standard is in PARTS.md) ---- */
 
@@ -154,9 +157,9 @@ type Learning = {
  * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
  * jump tape (it measures every jump off a ramp, src/sim/jump.js) and the rolling marks (three marks up the ramp hill's back
  * slope with the tape for how far a robot rolls, src/sim/roll.js) – false / null when not there; and, only in its
- * lesson (no kit button), the braking line with its tape (src/sim/brake.js) and the shade (Skugginn, src/sim/shade.js).
+ * lesson (no kit button), the braking line with its tape (src/sim/brake.js) and the shade (Skugginn, src/sim/shade.js) and the ice laid over the braking straight's end (Grip).
  */
-type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; hill?: boolean; brake?: boolean; shade?: boolean };
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; hill?: boolean; brake?: boolean; shade?: boolean; grip?: boolean };
 
 /** A measuring tool's name (its kit button and its key in Tools). */
 type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
@@ -170,7 +173,7 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
  * (null: its own) and planted(at): where the hall planted the flag ({ x, z }).
  */
 type LessonWatch = {
-  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; seesaw: LessonSeesaw | null; finish: { seconds: number[]; pick: number } | null; flag: number; program: Block[] | null;
+  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; seesaw: LessonSeesaw | null; finish: { seconds: number[]; pick: number } | null; line: number; rival: string; flag: number; program: Block[] | null; letGo: number | null;
   see: (look: HallLook) => void; again: () => void; course: (line: any) => void; planted: (at: { x: number; z: number } | null) => void;
 };
 
@@ -222,7 +225,7 @@ type LessonStep = {
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
   stage: {
-    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[]; share?: number[]; seesaw?: LessonSeesaw;
+    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[]; line?: number; rival?: string; share?: number[]; seesaw?: LessonSeesaw;
     lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number; spots?: number[][]; coloured?: boolean; turned?: boolean };
   };
   predict?: { choose?: string[]; flag?: number[]; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string };
@@ -248,6 +251,7 @@ type HallLook = {
   power: { users: PowerUser[]; sources: PowerSource[]; events: { kind: string; n: number }[] };
   throws: HallThrows;
   seesaw: SeesawLook | null;
+  rival: { x: number; z: number } | null;
 };
 
 /** What a lesson sees of the lesson seesaw (src/sim/seesaw.js): where it is in its try, how far the right side is down (degrees), the tries so far, the steps it has lain tipped and held level, its crates. */
@@ -438,7 +442,7 @@ type Place = {
   scene: import('three/webgpu').Scene;
   sun: import('three/webgpu').DirectionalLight;
   view: Shop['view'];
-  update(time: number, dt: number, reducedMotion: boolean): void;
+  update(time: number, dt: number, reducedMotion: boolean, eye: import('three/webgpu').Vector3): void;
   stirs?(): boolean;
   later?(): import('three/webgpu').Object3D[];
   relight(renderer: any, onStep?: (k: number) => void): Promise<void>;

@@ -165,6 +165,11 @@ export const IDEAS = {
   pivot: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   divide: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   lever: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  circle: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  wheelSize: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  symmetry: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  speed: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  friction: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
 };
 
 /** The date as 'YYYY-MM-DD' (the device's own day). @param {Date} at */

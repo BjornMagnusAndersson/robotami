@@ -1,0 +1,244 @@
+// @ts-check
+/* ---------------------------------------------------------------
+   Chapter 8 – Hjól og gírar (wheels and gears): what a wheel's size
+   does, and what makes a robot slow, fast, straight or grippy
+   (LEARNING.md §3, lessons 53–56, 58–60; Gírabekkurinn, 57, and the
+   gearing that goes with it wait for a gear bench). Data only, like
+   chapter S (src/learn/lessons/smidjan.js has the record's fields).
+   The props are the hall's own: the tape, the stopwatch (its line may
+   lie a fixed number of squares ahead: `stage.line`), the braking
+   straight – with a strip of ice laid over its far end in the grip
+   lesson (`tools.grip`) –, the ramp hill and, in the race, Hannes's
+   second car in the next lane (`stage.rival`, src/sim/rival.js).
+   Hannes's cars are build plates on wheels (src/learn/stage.js
+   EXAMPLES: racer, racerBig, lopsided, littleCar). Every number was
+   played in Node physics (tools/test/hjolin.test.mjs):
+     53 Einn hringur    one turn of a wheel, rolled by Hannes's program
+                        (▶ drives exactly the wheel's rim round): the
+                        small wheels two squares on the tape, then he
+                        swaps on the big ones – four squares. Band 2
+                        guesses the squares
+     54 Stórt hjól,     two cars side by side – his on small wheels,
+        lítið hjól      Hannes's on big ones – race 14 squares: the big
+                        wheels start slower and win (the small car 2.5 s,
+                        the big car 2.2 s, a car length and a half)
+     58 Spegilvélmennið Hannes's lopsided car (a big wheel on its left, a
+                        small one on its right) curves to the right; he
+                        takes the small wheel off and mirrors the big one:
+                        it drives straight
+     55 Sniglakeppnin   the slowest crossing of the stopwatch's line,
+                        never standing still: the snail switch does it
+                        (4 s on small wheels, 3 s on big), small or big
+                        wheels or more batteries on the hare don't (2 s)
+     56 Hraðamælirinn   speed is squares a second: band 1 times the hare
+                        and then the snail over 12 squares (2 s, 4 s); band 2
+                        and 3 the snail over 3 squares in 1 s, over 12 in
+                        4 s – 3 squares a second
+     59 Grip            the braking straight, let go at full speed: on the
+                        floor the starter slides 2 squares, on the ice
+                        strip 5 (the wall stops it). Rubber slides as the
+                        floor does, so there is no rubber run
+     60 Brekkan         (Lokaverk) crates over the ramp hill: Hannes's
+                        little car (two wheels and a Kúluhjól) gets
+                        nowhere, four wheels with a weight over the front
+                        wheels get 1, 2 or 3 crates over (band 1, 2, 3)
+   A try that misses says so and the step opens again (the Lokaverk
+   gives a hint in two stages) – never a fail. Lesson ids are saved:
+   never rename.
+   --------------------------------------------------------------- */
+
+import { LAYOUT } from '../../scenes/hall.js';
+
+/** A forward block of `squares` squares (a fraction is fine: the runner measures the real way). */
+const F = squares => ({ b: 'forward', squares });
+
+// Hannes's program for one wheel turn: the rim's length, 2π × the wheel's radius, in squares (2 units each), the way the
+// robot really rolls it (a Hjól, radius 0.9: exactly 2.83; a Stórhjól, radius 1.3, runs on a little: 3.68 for one turn)
+const ONE_TURN = { small: [F(2.827)], big: [F(3.676)] };
+
+/** Only the program button: he taps ▶ and Hannes's program drives. */
+const PROGRAM = { buttons: ['programs'] };
+/** The hall's drive arrows and "start again". */
+const DRIVE = { buttons: ['drive', 'reset'] };
+
+/** @type {LessonStep} */
+const TEST = { say: 'test', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'build', done: { check: 'visited' } };
+/** Between two slides: he presses "start again" (the robot back on the straight, the strip as it was). @type {LessonStep} */
+const AGAIN = { say: 'again', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } };
+
+/**
+ * A wheel run with Hannes's program: ▶ drives, the tape counts the squares.
+ * @param {string} say
+ * @param {Block[]} row
+ * @returns {LessonStep}
+ */
+const roll = (say, row) => ({ say, place: 'hall', allow: PROGRAM, point: '#programGo', icon: 'wheel', row, done: { check: 'travelled', min: 1 }, tally: true });
+
+/** What a drive's turn is called in the mirror lesson: straight on, to the left, to the right (the guess's choices). */
+const WAYS = ['lineAhead', 'curveLeft', 'curveRight'];
+/** Hannes says "drive further" (he stopped before it could be told), pointing at the drive arrow. @type {LessonLine} */
+const FAR = { say: 'far', point: '[data-hold=up]', icon: 'up' };
+
+/**
+ * A slide on the braking straight: he holds the arrow and Hannes lets the robot go himself – the same every time – across
+ * the straight at x (done.auto: the hall stops the arrow there); done once the robot has stopped – how far it slid is
+ * kept (tally). A hand that lets go well before it spoils the try: Hannes says to hold on and start again.
+ * @param {string} say
+ * @param {number} x
+ * @returns {LessonStep}
+ */
+const slide = (say, x) => ({ say, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'braked', x, auto: true }, tally: true, spoilt: 'wait' });
+
+/** The race's toys: the six crates of the hall (the tower by the course's left lane) and the beach ball (before the goal) stand out of the way in the back right corner. */
+const AWAY = [...[[19.5, -17], [22.5, -17], [19.5, -20], [22.5, -20], [19.5, -23], [22.5, -23]].map(at => ({ kind: 'crate', at })), { kind: 'ball', at: [21, -12] }];
+
+/**
+ * The hill's workshop: wheels and weights on any free socket, any part off, turned or mirrored, new wheels wired by
+ * themselves – the weight view to look with, undo, and Prófa.
+ * @type {LessonStep['allow']}
+ */
+const FIX = { parts: ['mover-wheel', 'mover-wheel-big', 'ballast', 'mover-caster'], sockets: null, remove: null, turn: null, mirror: null, wires: null, buttons: ['test', 'undo', 'weight'] };
+/** The snail's workshop: the swap of the wheels (a Hjól for a Stórhjól, both of its pair) and more battery boxes. */
+const SLOW = { parts: ['mover-wheel', 'power-aa'], swap: [2, 3, 4, 5], sockets: null, buttons: ['test', 'undo'] };
+
+/** Where the hill's crates stand (by how many): at the foot of the slope, in front of the robot. */
+const CRATES = [
+  [[13, 8.6]],
+  [[13, 8.6], [13, 6.2]],
+  [[11.9, 8.6], [14.1, 8.6], [13, 6.2]],
+].map(spots => spots.map(at => ({ kind: 'crate', at })));
+/** What the child does to Hannes's little car: two more wheels on the front sockets and a weight over them. */
+const LITTLE_FIXED = [['add', 'mover-wheel', 1, 'left-front'], ['add', 'mover-wheel', 1, 'right-front'], ['add', 'ballast', 1, 'top-front-left']];
+
+/**
+ * The hill's steps for `n` crates over its top: Hannes's little car tries first (and can't: it is no miss), then he fixes it;
+ * a try that ends without them sends him back to the workshop (after one miss the first hint, after two the second).
+ * @param {number} n
+ * @returns {{ words?: string, stage: LessonRecord['stage'], steps: LessonStep[] }}
+ */
+function hill(n) {
+  const words = n > 1 ? `b${n}` : undefined;
+  /** A drive up the hill with the crates (the same step each time; `more` adds its way back to the workshop). */
+  const climb = (say, more = {}) => ({ say, place: /** @type {const} */ ('hall'), allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'hilled', n }, ...more });
+  return {
+    words, stage: { robot: 'example:littleCar', start: 'climb', toys: CRATES[n - 1] },
+    steps: [
+      climb('try', { after: { 0: 'stuck' } }),
+      {
+        say: 'fix', place: 'build', allow: FIX, point: 'tile:mover-wheel', icon: 'build', done: { check: 'visited' },
+        hint: [{ say: 'wheels', point: 'tile:mover-wheel', icon: 'wheel' }, { say: 'weight', point: 'tile:ballast', icon: 'weight' }],
+      },
+      climb('again', { back: 'fix', missed: 'stuck2' }),
+    ],
+  };
+}
+
+/** The tests' child in bands 2 and 3 of the speed lesson: the snail, then a drive across the line (and a rest for the stopwatch). */
+const SNAIL_RUN = [['pace', 'slow'], ['drive', 1, 0, 9], ['drive', 0, 0, 2]];
+
+/** @type {LessonRecord[]} */
+export const HJOLIN = [
+  {
+    id: 'c8-turn', chapter: 'hjolin', tracks: ['M', 'E'], kind: 'measure', band: 1, areas: ['count'], minutes: 6, idea: 'circle', icon: 'wheel',
+    stage: { robot: 'example:racer', tools: { tape: true } },
+    // the guess: which wheel rolls further in one turn (the tries in this order: small, then big)
+    predict: { choose: ['wSmall', 'wBig', 'wSame'], result: 'most' },
+    steps: [
+      { ...roll('roll', ONE_TURN.small), guess: true, after: { 2: 'sq2' } },
+      { say: 'swap', place: 'build', allow: { parts: ['mover-wheel-big'], swap: [2, 3, 4, 5] }, point: 'tile:mover-wheel-big', icon: 'wheel', done: { check: 'added', part: 'mover-wheel-big', total: 4 } },
+      TEST,
+      roll('roll2', ONE_TURN.big),
+    ],
+    why: { anim: 'tape' },
+    levels: { 2: { words: 'b2', predict: { choose: ['n1', 'n2', 'n3'], ranges: { n1: [0, 1], n2: [2, 2], n3: [3, 99] }, pictures: 'square', result: 'check' } } },
+    solve: [['program'], ['swap', 2, 'mover-wheel-big'], ['swap', 4, 'mover-wheel-big'], ['hall'], ['program']],
+  },
+  {
+    id: 'c8-race', chapter: 'hjolin', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 7, idea: 'wheelSize', icon: 'fast',
+    // his car on small wheels, Hannes's on big ones in the next lane, over 13 squares to the stopwatch's line (the goal's mouth
+    // is just behind where Hannes's car brakes, so the crates and the ball stand out of the way)
+    stage: { robot: 'example:racer', rival: 'example:racerBig', tools: { clock: 'ring' }, line: 13, toys: AWAY },
+    predict: { choose: ['rSmall', 'rBig', 'rSame'], result: 'check' },
+    steps: [{
+      say: 'go', guess: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'fast', done: { check: 'raced', names: ['rSmall', 'rBig', 'rSame'] },
+      spoilt: { say: 'hold', point: '#reset', icon: 'reset' },
+    }],
+    why: { anim: 'wheels' },
+    solve: [['drive', 1, 0, 6], ['drive', 0, 0, 2]],
+  },
+  {
+    id: 'c8-mirror', chapter: 'hjolin', tracks: ['M', 'E'], kind: 'build', band: 1, areas: [], minutes: 6, idea: 'symmetry', icon: 'mirror',
+    stage: { robot: 'example:lopsided', start: 'brake' },
+    predict: { choose: ['lineAhead', 'curveLeft', 'curveRight'], result: 'check' },
+    // the choices' answers as the check reports them: 'straight', 'left', 'right'
+    steps: [
+      { say: 'drive', guess: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'steered', min: 10, names: WAYS }, spoilt: FAR, after: { curveLeft: 'veerLeft', curveRight: 'veerRight', lineAhead: 'veerNone' } },
+      { say: 'off', place: 'build', allow: { remove: [3] }, point: 'part:3', icon: 'remove', done: { check: 'removed', part: 'mover-wheel' } },
+      { say: 'mirror', place: 'build', allow: { mirror: [2], wires: ['6:8'] }, point: 'part:2', icon: 'mirror', done: { check: 'pair' } },
+      TEST,
+      { say: 'drive2', place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'steered', min: 8, names: WAYS, want: 'lineAhead' }, back: 'drive2', missed: 'still', spoilt: FAR },
+    ],
+    why: { anim: 'mirror' },
+    solve: [['drive', 1, 0, 2.2], ['drive', 0, 0, 2], ['remove', 3], ['mirror', 2], ['hall'], ['drive', 1, 0, 2.2], ['drive', 0, 0, 2]],
+  },
+  {
+    id: 'c8-snail', chapter: 'hjolin', tracks: ['E', 'P'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'speed', icon: 'slow',
+    stage: { robot: 'example:racerBig', tools: { clock: 'seconds' }, line: 14 },
+    predict: { choose: ['smallWheels', 'snailSwitch', 'manyBatteries'], answer: 'snailSwitch', result: 'answer' },
+    steps: [
+      { say: 'try', guess: true, place: 'build', allow: SLOW, point: '#test', icon: 'slow', done: { check: 'visited' } },
+      {
+        say: 'cross', place: 'hall', allow: { buttons: ['drive', 'pace', 'reset'] }, point: '[data-hold=up]', icon: 'slow', done: { check: 'crept', seconds: 3 },
+        back: 'try', missed: 'quick', spoilt: { say: 'stopped', point: '#reset', icon: 'reset' }, hint: { say: 'snail', point: '[data-pace=slow]', icon: 'slow' },
+      },
+    ],
+    why: { anim: 'speed' },
+    solve: [['hall'], ['pace', 'slow'], ['drive', 1, 0, 8]],
+  },
+  {
+    id: 'c8-speed', chapter: 'hjolin', tracks: ['M', 'P'], kind: 'measure', band: 1, areas: ['time'], minutes: 6, idea: 'speed', icon: 'clock',
+    stage: { robot: 'example:racer', tools: { clock: 'seconds' }, line: 12 },
+    // band 1: the hare takes 2 seconds over 12 squares – how long does the snail take? (4: half the speed, twice the time)
+    predict: { choose: ['n2', 'n4', 'n8'], ranges: { n2: [0, 2], n4: [3, 5], n8: [6, 99] }, pictures: 'clock', result: 'check' },
+    steps: [
+      { say: 'hareRun', place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'fast', done: { check: 'timed' }, after: { 2: 'hare2' } },
+      AGAIN,
+      { say: 'snail', place: 'hall', allow: { buttons: ['pace'] }, point: '[data-pace=slow]', icon: 'slow', done: { check: 'paced', slow: true } },
+      { say: 'run', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'slow', done: { check: 'timed', slow: true }, back: 'snail', missed: 'notSnail' },
+    ],
+    why: { anim: 'clock' },
+    levels: {
+      // band 2: the snail over 3 squares takes 1 second – how many squares in each second?
+      2: {
+        words: 'b2', stage: { robot: 'example:racer', tools: { clock: 'seconds' }, line: 3 },
+        predict: { choose: ['n2', 'n3', 'n4'], ranges: { n2: [2, 2], n3: [3, 3], n4: [4, 4] }, pictures: 'square', result: 'check' },
+        steps: [
+          { say: 'snail', place: 'hall', allow: { buttons: ['pace'] }, point: '[data-pace=slow]', icon: 'slow', done: { check: 'paced', slow: true } },
+          { say: 'run', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'slow', done: { check: 'timed', slow: true, rate: 3 }, back: 'snail', missed: 'notSnail' },
+        ],
+        solve: SNAIL_RUN,
+      },
+      // band 3: 12 squares in 4 seconds – shared out evenly, 3 squares each second
+      3: { words: 'b3', solve: SNAIL_RUN, stage: { robot: 'example:racer', tools: { clock: 'seconds' }, line: 12 }, steps: [
+        { say: 'snail', place: 'hall', allow: { buttons: ['pace'] }, point: '[data-pace=slow]', icon: 'slow', done: { check: 'paced', slow: true } },
+        { say: 'run', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'slow', done: { check: 'timed', slow: true, rate: 12 }, back: 'snail', missed: 'notSnail' },
+      ] },
+    },
+    solve: [['drive', 1, 0, 3], ['drive', 0, 0, 3], ['reset'], ['pace', 'slow'], ['drive', 1, 0, 8]],
+  },
+  {
+    id: 'c8-grip', chapter: 'hjolin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: ['count'], minutes: 7, idea: 'friction', icon: 'ice',
+    stage: { robot: 'example:racer', start: 'brake', tools: { brake: true, grip: true } },
+    predict: { choose: ['onFloor', 'onIce'], result: 'most' },            // where does it slide further? (the tries in this order)
+    steps: [{ ...slide('floor', LAYOUT.brake.line.x), guess: true }, AGAIN, slide('ice', LAYOUT.gripLane.letGo)],
+    why: { anim: 'brake' },
+    solve: [['drive', 1, 0, 1.3], ['drive', 0, 0, 4], ['reset'], ['drive', 1, 0, 1.9], ['drive', 0, 0, 5]],
+  },
+  {
+    id: 'c8-hill', chapter: 'hjolin', tracks: ['E'], kind: 'build', band: 1, areas: ['count'], minutes: 9, idea: 'design', icon: 'hill',
+    ...hill(1),
+    why: { anim: 'job' },
+    levels: { 2: hill(2), 3: hill(3) },
+    solve: [['drive', 1, 0, 14], ...LITTLE_FIXED, ['hall'], ['drive', 1, 0, 16]],
+  },
+];
