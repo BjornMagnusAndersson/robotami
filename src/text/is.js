@@ -258,6 +258,9 @@ export const T = {
     hill: 'Brekkumerki',                            // CHECK  "hill marks": its button (once its lesson is done) – three marks up the hill's back slope, the tape measures how far a robot rolls
     mark: 'Merki',                                  // CHECK  "mark": a tap on a mark sets the robot on it (for screen readers)
     letgo: 'Sleppa',                                // CHECK  "let go": the button that lets the robot go from the mark (for screen readers)
+    supports: 'Stoðir burt!',                       // CHECK  "supports away!": the seesaw lesson's big button (src/ui/seesaw.js) – the blocks under the beam go and it is free to turn
+    seatAdd: 'Settu kassa á sætið',                 // CHECK  "put a crate on the seat" (a seat's tile, for screen readers)
+    seatTake: 'Taktu kassa af sætinu',              // CHECK  "take a crate off the seat" (a seat's crates, for screen readers)
   },
   // Brautasmiðja: he arranges the test hall himself (src/ui/arrange.js) – its button in the hall, and its own buttons
   arrange: {
@@ -1267,6 +1270,41 @@ export const T = {
       why: ['Lóðið að aftan togar á móti kassanum.', 'Alvöru kranar eru með mótvægi.'], // CHECK  "the weight at the back pulls against the crate" · "real cranes have a counterweight"
       word: 'mótvægi',                              // CHECK  "a counterweight"
     },
+    'c5-seesaw': {
+      title: 'Vegasaltið',                           // CHECK  "the seesaw" (L35)
+      hook: 'Prófum vegasaltið mitt!',               // CHECK  "let's try my seesaw!"
+      ask: 'Hvað gerist þegar stoðirnar fara?',      // CHECK  "what happens when the supports go?"
+      choices: {                                     // CHECK  band 1: the beam's three ways · the crates' number (accusative: how many crates?)
+        leftDown: 'Vinstri niður', rightDown: 'Hægri niður', levelBeam: 'Það helst jafnt',
+        n1: 'Einn', n2: 'Tvo', n3: 'Þrjá', n4: 'Fjóra',
+      },
+      steps: {
+        out: 'Ýttu á „Stoðir burt!“',                // CHECK  "press 'supports away!'" (Hannes points at the big button)
+        heavier: 'Þyngri hliðin fer niður!',         // CHECK  "the heavier side goes down!" (it tipped left: the side with more crates)
+        level: 'Settu kassa hægra megin. Svo stoðir burt!', // CHECK  "put crates on the right side. then supports away!"
+        near: 'Næstum! Prófaðu aftur.',              // CHECK  "almost! try again." (a try that tipped: the supports come back by themselves)
+        same: 'Settu jafn marga kassa á sama sæti!', // CHECK  the hint after two tips: "put as many crates on the same seat!"
+        place: 'Settu kassa á sæti 2. Svo stoðir burt!', // CHECK  band 2: "put crates on seat 2. then supports away!"
+        try: 'Prófaðu tvo kassa á sæti 2!',          // CHECK  band 2's hint: "try two crates on seat 2!"
+      },
+      done: 'Jafnvægi! Vegasaltið stendur jafnt.',   // CHECK  "balance! the seesaw stands level."
+      why: ['2 kassar á sæti 3 eru 6.', 'Sama tala báðum megin – jafnvægi!'], // CHECK  "2 crates on seat 3 are 6" · "the same number on both sides – balance!"
+      word: 'jafnvægi',                              // CHECK  "balance"
+      b2: {
+        hook: 'Hjálpaðu mér að jafna vegasaltið!',   // CHECK  band 2: "help me level the seesaw!"
+        ask: 'Hvað þarf marga kassa á sæti 2?',      // CHECK  "how many crates are needed on seat 2?"
+        why: ['1 kassi á sæti 4 er 4.', '2 kassar á sæti 2 eru líka 4. Jafnvægi!'], // CHECK  "1 crate on seat 4 is 4" · "2 crates on seat 2 are 4 as well. balance!"
+      },
+      b3: {
+        hook: 'Jöfnum vegasaltið aftur!',            // CHECK  band 3: "let's level the seesaw again!"
+        ask: 'Hvað þarf marga kassa á sæti 6?',      // CHECK  "how many crates are needed on seat 6?"
+        steps: {
+          place: 'Settu kassa á sæti 6. Svo stoðir burt!', // CHECK  band 3: "put crates on seat 6. then supports away!"
+          try: 'Prófaðu tvo kassa á sæti 6!',        // CHECK  band 3's hint: "try two crates on seat 6!"
+        },
+        why: ['3 kassar á sæti 4 eru 12.', '2 kassar á sæti 6 eru líka 12. Jafnvægi!'], // CHECK  "3 crates on seat 4 are 12" · "2 crates on seat 6 are 12 as well. balance!"
+      },
+    },
     'c5-stack': {
       title: 'Stöflum kössum',                       // CHECK  "let's stack crates" (L37 Staflarinn: the checker doesn't know that word)
       hook: 'Kraninn minn er með lyftigaffal!',      // CHECK  "my crane has a lifting fork!" (Kraninn: the Lyftigaffall on its arm)
@@ -1987,6 +2025,7 @@ export const T = {
       times: { name: 'Margföldun', about: 'stærðfræði', lesson: 'sama hoppið aftur og aftur er margföldun', then: '', ask: ['„Hvar lendir þú eftir þrjú hopp af tveimur?“', 'Ef hann telur 2, 4, 6 hefur hann skilið það.'] }, // CHECK
       perimeter: { name: 'Ummál', about: 'stærðfræði', lesson: 'leiðin hringinn í kringum form er allar hliðarnar lagðar saman', then: '', ask: ['„Hvað eru margir reitir hringinn um rétthyrninginn?“', 'Ef hann leggur saman allar fjórar hliðarnar hefur hann skilið það.'] }, // CHECK
       divide: { name: 'Deiling', about: 'stærðfræði', lesson: 'að skipta jafnt er deiling', then: '', ask: ['„Hvað fær hver karfa marga bolta?“', 'Ef hann segir hvað kemur í hverja körfu hefur hann skilið það.'] }, // CHECK
+      lever: { name: 'Vegasalt og jafnvægi', about: 'eðlisfræði', lesson: 'vegasalt er í jafnvægi þegar kassar × sæti er jafnt báðum megin', then: '', ask: ['„Hve marga kassa þurfti á sæti 2?“', 'Ef hann segir að færri kassar langt frá miðjunni vegi jafnt og fleiri nær hefur hann skilið það.'] }, // CHECK
       pivot: { name: 'Snúningsmiðja', about: 'eðlisfræði', lesson: 'vélmenni snýst um miðjuna milli hjólanna', then: '', ask: ['„Af hverju teiknaði fremri penninn eyru?“', 'Ef hann bendir á miðjuna milli hjólanna hefur hann skilið það.'] }, // CHECK
       height: { name: 'Hæð gefur hraða', about: 'eðlisfræði', lesson: 'því hærra sem hluturinn byrjar, því hraðar og lengra rúllar hann', then: '', ask: ['„Af hverju rúllaði hann lengra af efsta merkinu?“', 'Ef hann segir að hærra upp gefi meiri hraða niðri hefur hann skilið það.'] }, // CHECK
       circle: { name: 'Hringur hjólsins', about: 'stærðfræði', lesson: 'hjól leggur brúnina á gólfið á hverjum hring', then: '', ask: ['„Hvað fer hjólið langt á einum hring?“', 'Ef hann segir að stærra hjól fari lengra á hverjum hring hefur hann skilið það.'] }, // CHECK

@@ -144,15 +144,44 @@ export const shapeMatrix = s => new Matrix4().compose(new Vector3(...(s.pos || [
   new Quaternion().setFromEuler(new Euler(...(s.rot || [0, 0, 0]))), new Vector3(1, 1, 1));
 
 /**
+ * The turn that hangs a free hinge's piece plumb: the rotation (in robot space) about the hinge `at`, about its `axis`,
+ * that brings the middle of the piece's mass straight below the hinge – where gravity settles it. A piece whose hinge
+ * stands upright, or whose mass is already on the hinge's axis, has no plumb way: no turn. `matrix` is the part's,
+ * `link` the piece (its shapes are spread by its mass equally, as buildRobot gives them).
+ * @param {Link} link
+ * @param {Matrix4} matrix
+ * @param {Vector3} at
+ * @param {Vector3} axis
+ */
+function plumbTurn(link, matrix, at, axis) {
+  const way = axis.clone().normalize(), out = new Vector3(), down = new Vector3(0, -1, 0).addScaledVector(way, way.y);
+  for (const s of link.collider) out.add(new Vector3(...(s.pos || [0, 0, 0])));
+  out.divideScalar(link.collider.length).applyMatrix4(new Matrix4().multiplyMatrices(matrix, new Matrix4().makeTranslation(...link.pos))).sub(at);
+  out.addScaledVector(way, -out.dot(way));
+  if (out.length() < 1e-3 || down.length() < 0.1) return new Matrix4();
+  const angle = Math.atan2(way.dot(out.clone().cross(down)), out.dot(down));
+  return new Matrix4().makeTranslation(at).multiply(new Matrix4().makeRotationAxis(way, angle)).multiply(new Matrix4().makeTranslation(at.clone().negate()));
+}
+
+/**
+ * What takes a place in robot space (as the robot was built) to the same place in the body's own frame as the body
+ * sits at the start: the inverse of its frame, after its rest turn (a fork hangs plumb: plumbTurn).
+ * @param {{ frame: Matrix4, rest: Matrix4 }} body   a body of a built robot (or a group of placeParts)
+ */
+export const intoBody = body => body.frame.clone().invert().multiply(body.rest);
+
+/**
  * Where every part of a (cleaned) robot sits, and its rigid groups.
- * Returns { parts: [{ n, def, paint, matrix, group, spacer }], groups: Map key → { key, frame, parent, joint } }.
+ * Returns { parts: [{ n, def, paint, matrix, group, spacer }], groups: Map key → { key, frame, rest, parent, joint } }.
  * matrix = the part in robot space (on its spacer, if it has one); group = the key of the rigid group it belongs to;
  * spacer = the spacer it sits on when it would sink into its parent ({ height, size }, or null: src/parts/seat.js);
- * frame = the group's frame in robot space (a shift); joint = { part n, link name, link def, axis in robot space }.
+ * frame = the group's frame in robot space (a shift); rest = the turn (in robot space, about the group's joint point)
+ * from how it was built to how it sits at the start: none, except for a free hinge's group (plumbTurn); joint = { part n,
+ * link name, link def, axis in robot space }.
  * @param {SavedRobot} robot  a cleaned robot (cleanRobot)
  */
 export function placeParts(robot) {
-  const groups = new Map([[MAIN, { key: MAIN, frame: new Matrix4(), parent: null, joint: null }]]);
+  const groups = new Map([[MAIN, { key: MAIN, frame: new Matrix4(), rest: new Matrix4(), parent: null, joint: null }]]);
   /** @type {Map<number, PlacedPart>} */
   const placed = new Map();
   for (const p of robot.parts) {
@@ -170,9 +199,10 @@ export function placeParts(robot) {
     const turn = new Quaternion().setFromRotationMatrix(matrix);
     for (const [name, link] of Object.entries(def.links)) {
       const at = new Vector3(...link.pos).applyMatrix4(matrix);
+      const axis = new Vector3(...link.axis).applyQuaternion(turn);
       groups.set(`${p.n}:${name}`, {
-        key: `${p.n}:${name}`, frame: new Matrix4().makeTranslation(at), parent: link.on ? `${p.n}:${link.on}` : group,
-        joint: { n: p.n, name, link, axis: new Vector3(...link.axis).applyQuaternion(turn) },
+        key: `${p.n}:${name}`, frame: new Matrix4().makeTranslation(at), rest: link.joint === 'hang' ? plumbTurn(link, matrix, at, axis) : new Matrix4(),
+        parent: link.on ? `${p.n}:${link.on}` : group, joint: { n: p.n, name, link, axis },
       });
     }
   }

@@ -73,12 +73,15 @@ export const armButton = dir => (dir > 0 ? 0 : 'floor');
 export function upAndDown(built, b) {
   const [lo, hi] = b.joint.link.limits ?? [-Math.PI, Math.PI];
   const axis = b.joint.axis.clone().normalize(), pivot = new Vector3().setFromMatrixPosition(b.frame);
-  // the load: the middle of the mass of what it turns (it and everything hanging on it), straight out from the axis
+  // the load: the middle of the mass of what it turns (it and everything hanging on it), straight out from the axis – with
+  // what hangs on a free hinge (a fork) as it was built, not as it hangs: the arm's places are the same for a fork as for
+  // a rigid load, so a program's "half way" and the lessons' crate heights keep their places
   const out = new Vector3(), at = new Vector3();
   let mass = 0;
   for (const body of hanging(built, b.key)) {
+    const asBuilt = body.rest.clone().invert();
     for (const c of body.colliders) {
-      at.setFromMatrixPosition(c.matrix).add(new Vector3().setFromMatrixPosition(body.frame)).sub(pivot);
+      at.setFromMatrixPosition(c.matrix).applyMatrix4(body.frame).applyMatrix4(asBuilt).sub(pivot);
       out.addScaledVector(at.addScaledVector(axis, -at.dot(axis)), c.mass);
       mass += c.mass;
     }

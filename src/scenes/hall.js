@@ -62,6 +62,10 @@
                                     src/scenes/playground.js), a rubber mat
                                     where its high end comes down
      back left corner               an ice strip: slide and spin
+     the taped loop's open floor    the lesson seesaw (Vegasaltið, only in its
+                                    lesson: src/sim/seesaw.js, its picture
+                                    src/scenes/seesaw.js): a plank across the
+                                    hall on a pivot, numbered seats, crates
    The pad and the way ahead of it stay free.
    Brautasmiðja (D-155, src/sim/arrange.js): the crate tower, the two lone
    crates, the pins, the domino hook, the beach ball and the jump ramp
@@ -204,6 +208,9 @@ const AIMING = [-11, 8];
 // and 6 units past the foot (1, 2 and 3 squares), and a long robot still stops before the wall. The back slope is
 // the roll's way: the front one runs into the domino hook; nothing of the throwing corner stands on it
 const ROLL = { marks: [-15, -12, -9], lift: 0.1, slow: 25, end: -24.5 };
+// the lesson seesaw (Vegasaltið, src/sim/seesaw.js, only in its lesson): its pivot stands in the taped loop's open floor, the plank lying
+// across the hall (X); the robot waits out of the way, behind the camera
+const BALANCE = { at: [-8, 0], pivot: 2.6, start: { pos: [-3, 0, 17], yaw: Math.PI } };
 // the seesaw (Vegasalt): a wide plank (the starter is 6 across: room to drive on a little crooked) on a stand behind the pad, left of the garden, along the
 // front wall – its middle [x, z], how long, wide and thick, how high its middle turns on the stand, how far its ends
 // taper to a thin edge (toe: a robot's caster slides up onto the low end instead of bumping into it), how heavy, the
@@ -583,6 +590,8 @@ export const LAYOUT = {
     bins: BINS.map(at => ({ at, ...BIN })),
     start: { pos: [AIMING[0], 0, AIMING[1]], yaw: Math.PI },
   },
+  // the lesson seesaw (src/sim/seesaw.js): where its pivot stands and how high, and where its lesson's robot starts
+  balance: BALANCE,
   // the playground: the seesaw (its stand's middle [x, z], its size and how high it turns; where a robot drives on from
   // the garden side, facing the plank's low end) and the floor strips ({ kind, x, z, grip } each, how high they are)
   playground: {

@@ -2933,6 +2933,36 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c10-share"].done').count() === 1, 'one Flott: back on the map, Deilum boltunum ticked');
+  // chapter 5's seesaw (Vegasaltið), in the hall: Hannes's crates stand on the numbered seats; the guess card sits low (the beam
+  // stays in sight), then Stoðir burt! – it tips to the left and the supports lift it back by themselves – a tap on the right's
+  // seat 3 puts a crate on, supports out again: it holds level – done, with the card of dots
+  const seesawT = T.lessons['c5-seesaw'];
+  ok(await page.locator('#course [data-lesson="c5-seesaw"] span').textContent() === station('c5-seesaw') && !!seesawT,
+    `the seesaw is on the map after the counterweight: its station is number ${station('c5-seesaw')}`);
+  await page.click('#course [data-lesson="c5-seesaw"]');
+  await page.click('#lessonGo');
+  await settled(page, 'hall');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3 && await page.locator('#lessonGuess.low').count() === 1,
+    'Vegasaltið opens in the hall: the guess card first, low on the screen (the beam stays in sight) – left down, right down or level');
+  await page.click('#lessonGuess [data-choice="leftDown"]');
+  const seatsShown = await page.locator('#seesaw .ss-put:visible').count();
+  ok(await leads(seesawT.steps.out) && await page.locator('#seesawOut').isVisible() && !await asleep('#seesawOut') && seatsShown === 0,
+    `Stoðir burt! is awake, the seats' taps sleep – Hannes: "${seesawT.steps.out}"`);
+  await page.click('#seesawOut');
+  ok(await leads(seesawT.steps.heavier) && await leads(seesawT.steps.level), `the beam tips and Hannes says "${seesawT.steps.heavier}" – then "${seesawT.steps.level}"`);
+  await page.locator('#seesaw:not(.busy)').waitFor({ timeout: 10000 }).catch(() => {});   // (the supports lift it back level by themselves)
+  ok(await page.locator('#seesaw .ss-put[data-seat="r3"]:visible').count() === 1 && await page.locator('#seesaw .ss-put[data-seat="l3"]:visible').count() === 0,
+    'the supports are back: the right side seats take a tap, the left seats belong to Hannes');
+  await page.click('#seesaw .ss-put[data-seat="r3"]');
+  await page.click('#seesawOut');
+  const seesawDone = await doneCard();
+  const seesawPage = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c5-seesaw')))?.pages?.find(p => p.l === 'c5-seesaw');
+  ok(seesawDone.every(Boolean) && await page.locator('#lessonWhy .w-equal').isVisible() && !!seesawPage && seesawPage.g === 'leftDown' && seesawPage.r === 'leftDown',
+    `two crates against two on seat 3: level for 2 s – the card of dots opens by itself, and his page: he guessed left down, left went down (${JSON.stringify(seesawPage)})`);
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c5-seesaw"].done').count() === 1, 'one Flott: back on the map, Vegasaltið ticked');
   // chapter 4's first station: Teiknarinn's pen sits between its wheels – Hannes's eight blocks draw a square on the
   // grid; his Aftur does it twice (half a square: "Næstum!"); its chooser set to 4 draws the whole square
   const squareT = T.lessons['c4-square'];

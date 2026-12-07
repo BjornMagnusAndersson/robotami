@@ -1,5 +1,8 @@
 /* Tests for the Lyftigaffall, the lifting fork (src/parts/tool.js, src/sim/grab.js forks), in headless physics.
    - Its hinge hangs it level: lowered to the floor and lifted high, its tines stay flat.
+   - It is placed plumb (src/parts/robot.js plumbTurn): in the workshop's pose, drawn and in the physics' shapes, its tines
+     are level whichever way the arm it hangs on points and on a car's front – and the physics, started from that pose,
+     doesn't swing.
    - A child's crate job, played the way he would with the buttons: arm down, drive at a hall crate by eye (off to one
      side, or at an angle), stop when the tips reach it, hold arm-up a moment, drive 5 squares on to another crate,
      steer till the load is over it, hold arm-down until it rests, back away. The crate must be lifted clear of the
@@ -18,6 +21,7 @@ import { createGrab } from '../../src/sim/grab.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { BUILDS, forkOn } from '../builds.mjs';
 import { starterRobot } from '../../src/parts/starter.js';
+import { CHECKS } from '../fuzz.mjs';
 
 const CRATE = LAYOUT.toys.find(t => t.kind === 'crate');
 const SQUARE = 2;                                            // units in a floor square
@@ -116,6 +120,41 @@ test('the fork hangs level: flat on the floor and lifted high, whichever way the
   const low = r.hanger.collider(2).translation().y;
   assert.ok(low < 0.35, `arm-down puts the tines on the floor (their middle ${low.toFixed(2)} up)`);
   r.w.dispose();
+});
+
+/** The robots with a fork on a horizontal hinge: on the arm (the arm turned each of four ways) and on the car's front. */
+function forkBuilds() {
+  const arms = [0, 1, 2, 3].map(turn => {
+    const r = BUILDS.forkArm();
+    r.parts.find(p => p.part === 'arm-short').turn = turn;
+    return [`arm turned ${turn}`, r];
+  });
+  return [...arms, ['car front', forkOn(starterRobot(), 'fork-car', [1, 'front'], 0)]];
+}
+
+test('the fork is placed plumb: tines level (2 degrees) on the arm turned any way and on a car\'s front, drawn where it is placed', () => {
+  for (const [name, data] of forkBuilds()) {
+    const built = buildRobot(data, () => assert.fail('nothing reported'));
+    const body = built.bodies.find(b => b.joint?.link.joint === 'hang');
+    assert.ok(Math.abs(body.joint.axis.y) < 0.01, `${name}: the hinge lies level`);
+    const tine = body.colliders[2], q = new Quaternion().setFromRotationMatrix(body.frame.clone().multiply(tine.matrix));
+    const lean = Math.asin(new Vector3(0, 0, 1).applyQuaternion(q).y) * 180 / Math.PI;
+    assert.ok(Math.abs(lean) < 2, `${name}: the tines lean ${lean.toFixed(1)} degrees`);
+    assert.deepEqual([...CHECKS.drawn(built), ...CHECKS.solid(built)], [], name);
+  }
+});
+
+test('started from that pose the fork doesn\'t swing: under 2 degrees in the first second', async () => {
+  for (const [name, data] of forkBuilds()) {
+    const w = await createWorld();
+    w.addFloor(400, 400);
+    const bot = addRobot(w, buildRobot(data, () => assert.fail('nothing reported')), { pos: [0, 0.05, 0] });
+    const hanger = bot.body(`${data.parts.find(p => p.part === 'lifter-fork').n}:hanger`), start = lean(hanger);
+    let most = 0;
+    for (let i = 0; i < 1 / STEP; i++) { w.step(); most = Math.max(most, Math.abs(lean(hanger) - start)); }
+    assert.ok(most < 0.035, `${name}: the fork swung ${(most * 180 / Math.PI).toFixed(1)} degrees`);
+    w.dispose();
+  }
 });
 
 test('a child\'s crate job: lift a hall crate from 3 imperfect approaches, carry it 5 squares, stack it on another (2 of 3)', async () => {

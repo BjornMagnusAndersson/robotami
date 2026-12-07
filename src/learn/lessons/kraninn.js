@@ -28,7 +28,20 @@
                              on Heili's back it holds the crate up (its
                              own card: a crane with its back weight, not
                              S5's seesaw)
-     37 Staflarinn           Kraninn scoops a crate with the
+     35 Vegasaltið           a lesson-only seesaw in the taped loop's open
+                             floor (src/sim/seesaw.js: a beam on a pivot with
+                             numbered seats, crates of one weight, two supports
+                             under its ends). Band 1: Hannes puts 2 crates on the
+                             left's seat 3 and 1 on the right's – his guess (left
+                             down, right down or level), Stoðir burt!, it tips
+                             left; then he makes it level himself (a tap on a seat
+                             puts a crate on, a tap on a crate takes it off). Band
+                             2: 1 crate on the left's seat 4 – how many on the
+                             right's seat 2? (2). Band 3: 3 on seat 4 – how many
+                             on seat 6? (2). A try that tips is never lost: "Næstum!
+                             Prófaðu aftur." and the supports lift the beam back
+                             level by themselves
+    37 Staflarinn           Kraninn scoops a crate with the
                              Lyftigaffall and stacks it on another three
                              squares on, one move at a time: the fork
                              down; under the crate and up; over the other
@@ -41,10 +54,7 @@
      40 Kranaverkið          (Lokaverk) Kraninn – his to change in the
                              workshop – moves two crates into the floor
                              ring in the taped loop: lifted, or pushed
-   Left out: 35 Vegasaltið (the hall's seesaw rests on a hidden weight,
-   its seats are a unit wide where a crate is two, and placing crates
-   on it needs the hand tool – a level seesaw is a job of its own),
-   38 Kassaveggurinn (the hand tool), 39 Píramídinn (a push slides a
+   Left out: 38 Kassaveggurinn (the hand tool), 39 Píramídinn (a push slides a
    whole stack along – a column and a pyramid alike, at any speed: the
    crates grip each other and the robot's push builds up smoothly, so
    nothing topples; honest on the tilt table, which needs crates on it).
@@ -74,6 +84,11 @@ const BUILD = {
   parts: ['arm-short', 'arm-long', 'servo-disk', 'gripper', 'claw', 'lifter-fork', 'ballast', 'mover-wheel'],
   sockets: null, remove: null, turn: null, mirror: null, wires: null, buttons: ['test', 'undo', 'weight'],
 };
+
+/** The seats he may tap in Vegasaltið: the right side's, 'r1' … 'rN' (the seesaw's keys: side and seat). @param {number} n */
+const RIGHT = n => Array.from({ length: n }, (_, i) => `r${i + 1}`);
+const OUT = { buttons: ['supports', 'reset'] };            // the supports' button awake (the seats asleep)
+const SEATS = { buttons: ['supports', 'seats', 'reset'] }; // …and the seats' taps
 
 /** He presses Prófa in the build screen and goes into the test hall. */
 const test = /** @type {LessonStep} */ ({ say: 'test', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } });
@@ -120,6 +135,46 @@ export const KRANINN = [
     ],
     why: { anim: 'counter' },
     solve: [['lift'], ['add', 'ballast', 2, 'back'], ['hall'], ['lift']],
+  },
+  {
+    id: 'c5-seesaw', chapter: 'kraninn', tracks: ['M', 'E', 'P'], kind: 'experiment', band: 1, areas: ['count'], minutes: 8, idea: 'lever', icon: 'seesaw',
+    // band 1: 2 crates on the left's seat 3, 1 on the right's – his guess, Stoðir burt!, it tips left; then he levels it (1 more on the right's seat 3,
+    // or 3 on seat 2 …: any right-side seats are his to tap)
+    stage: { robot: 'example:hannes', start: 'balance', seesaw: { seats: 4, left: [[3, 2]], right: [[3, 1]], free: RIGHT(4) } },
+    predict: { choose: ['leftDown', 'rightDown', 'levelBeam'], result: 'check' },
+    steps: [
+      { say: 'out', guess: true, place: 'hall', allow: OUT, point: '#seesawOut', icon: 'supports', done: { check: 'seesaw', want: 'tip' }, after: 'heavier' },
+      {
+        say: 'level', place: 'hall', allow: SEATS, point: '[data-seat=r3]', icon: 'seat', done: { check: 'seesaw', want: 'level', seat: 3 },
+        back: 'level', missed: 'near', hint: { say: 'same', point: '[data-seat=r3]', icon: 'seat' },
+      },
+    ],
+    why: { anim: 'equal' },
+    levels: {
+      // band 2: 1 crate on the left's seat 4 (= 4): how many on the right's seat 2? Only that seat is his to tap
+      2: {
+        words: 'b2', stage: { robot: 'example:hannes', start: 'balance', seesaw: { seats: 4, left: [[4, 1]], right: [], free: ['r2'] } },
+        predict: { choose: ['n1', 'n2', 'n4'], answer: 'n2', pictures: 'seat', result: 'answer' },
+        steps: [{
+          say: 'place', guess: true, place: 'hall', allow: SEATS, point: '[data-seat=r2]', icon: 'seat', done: { check: 'seesaw', want: 'level', seat: 2 },
+          back: 'place', missed: 'near', hint: { say: 'try', point: '[data-seat=r2]', icon: 'seat' },
+        }],
+        why: { anim: 'equal2' },
+        solve: [['seat', 'right', 2], ['seat', 'right', 2], ['supports']],
+      },
+      // band 3: 3 crates on the left's seat 4 (= 12): how many on the right's seat 6?
+      3: {
+        words: 'b3', stage: { robot: 'example:hannes', start: 'balance', seesaw: { seats: 6, left: [[4, 3]], right: [], free: ['r6'] } },
+        predict: { choose: ['n1', 'n2', 'n3'], answer: 'n2', pictures: 'seat', result: 'answer' },
+        steps: [{
+          say: 'place', guess: true, place: 'hall', allow: SEATS, point: '[data-seat=r6]', icon: 'seat', done: { check: 'seesaw', want: 'level', seat: 6 },
+          back: 'place', missed: 'near', hint: { say: 'try', point: '[data-seat=r6]', icon: 'seat' },
+        }],
+        why: { anim: 'equal3' },
+        solve: [['seat', 'right', 6], ['seat', 'right', 6], ['supports']],
+      },
+    },
+    solve: [['supports'], ['seat', 'right', 3], ['supports']],
   },
   {
     id: 'c5-stack', chapter: 'kraninn', tracks: ['E', 'P', 'M'], kind: 'play', band: 1, areas: [], minutes: 8, idea: 'lifter', icon: 'crate',
