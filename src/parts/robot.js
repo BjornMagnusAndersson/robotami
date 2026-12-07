@@ -13,6 +13,7 @@
    which is not saved: it follows from the parent, the socket, the part and its turn (src/parts/seat.js).
    paint = { main, metal, stripe: { pattern, color } | null, glow? }; missing slots use the part's own default
    (glow = the colour of the part's own lights, a key of GLOWS; left out = cyan).
+   gear? = 'fast' | 'strong' on a part with a wheel motor (src/parts/gear.js); left out = the wheel as it always was.
    Only ids are saved (part, socket, colour), so NEVER rename one (RA-S06 when one is gone).
    cleanRobot() is for BUILDING only: it drops what it doesn't know. Never write its result back to the save – the
    save keeps the original, so a robot from a newer game version (or after a fixed mistake) comes back whole.
@@ -28,6 +29,7 @@ import { PARTS, glandsOf } from './registry.js';
 import { onSocket, spacerOf } from './seat.js';
 import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
 import { isPersonality } from './personality.js';
+import { isGear, canGearPart } from './gear.js';
 
 export const ROBOT_VERSION = 1;
 export const MAX_PARTS = 30;
@@ -63,6 +65,21 @@ function cleanPaint(p, def, report) {
 }
 
 /**
+ * A part's gear (src/parts/gear.js) as `{ gear }`, or nothing: it stays only on a part with a wheel motor and only when
+ * it is one this game knows. A gear that is left off is reported (RA-S06) – a newer game's, or one on a part that can't.
+ * @param {SavedPart} p
+ * @param {PartDef} def
+ * @param {LogProblem} report
+ * @returns {{ gear?: 'fast' | 'strong' }}
+ */
+function cleanGear(p, def, report) {
+  if (p.gear === undefined) return {};
+  if (canGearPart(def) && isGear(p.gear)) return { gear: p.gear };
+  report('RA-S06', `gear:${p.part}:${String(p.gear).slice(0, 20)}`);
+  return {};
+}
+
+/**
  * Turn whatever was saved (or came in a share code) into a robot the game can build. Unknown parts, sockets and
  * colours are left out and reported (RA-S06); a part whose parent is gone falls off with it; one part per socket;
  * at most MAX_PARTS parts; wires only from a power source to a part that uses power; a personality this game doesn't
@@ -94,7 +111,10 @@ export function cleanRobot(r, report) {
       if (!root && !parent.def.sockets.some(s => s.id === p.on[1])) { report('RA-S06', `socket:${parent.def.id}.${p.on[1]}`); kept.set(p.n, null); continue; }
       if (!root && used.has(spot)) continue;
       used.add(spot);
-      const part = { n: p.n, part: p.part, ...(root ? {} : { on: [p.on[0], p.on[1]], turn: [0, 1, 2, 3].includes(p.turn) ? p.turn : 0 }), paint: cleanPaint(p.paint, def, report) };
+      const part = {
+        n: p.n, part: p.part, ...(root ? {} : { on: [p.on[0], p.on[1]], turn: [0, 1, 2, 3].includes(p.turn) ? p.turn : 0 }),
+        paint: cleanPaint(p.paint, def, report), ...cleanGear(p, def, report),
+      };
       kept.set(p.n, { def, part });
       out.parts.push(part);
       grew = true;
@@ -202,7 +222,7 @@ export function placeParts(robot) {
       const axis = new Vector3(...link.axis).applyQuaternion(turn);
       groups.set(`${p.n}:${name}`, {
         key: `${p.n}:${name}`, frame: new Matrix4().makeTranslation(at), rest: link.joint === 'hang' ? plumbTurn(link, matrix, at, axis) : new Matrix4(),
-        parent: link.on ? `${p.n}:${link.on}` : group, joint: { n: p.n, name, link, axis },
+        parent: link.on ? `${p.n}:${link.on}` : group, joint: { n: p.n, name, link, axis, ...(p.gear && { gear: p.gear }) },
       });
     }
   }
