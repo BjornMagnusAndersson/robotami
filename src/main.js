@@ -78,6 +78,9 @@ const LENS = 38;                                    // degrees: how tall the cam
 // how narrow and how wide (degrees) the view may get across: on an iPad (or a computer), and on a phone – wider both
 // ways there, so the whole robot and some room fit on the small screen between the buttons (B-049)
 const ACROSS = { tablet: [24, 56], phone: [32, 66] };
+// how much of the ring's show each quality tier has room for (src/scenes/ring.js: 0 a sparse crowd, thin fog and
+// fountains; 1 more; 2 – 'high' and 'ultra' – the full show): the old iPad loses show pieces before frames (D-149)
+const SHOW_LEVEL = { floor: 0, low: 0, medium: 1 };
 
 /**
  * Notices when nothing is happening: no touch, pointer or wheel input and a still camera.
@@ -450,7 +453,7 @@ async function boot() {
         ...ring, look: LOOK.ring, orbit, physics, drive: null, later: () => [...ring.hidden, ...(place.drive?.later() ?? [])],
         /** A fight with robotData (his robot); the fights fought and won are kept in the save. */
         start: robotData => createFight({
-          ring, physics, robotData, hannes, orbit, camera, pictures, rich: () => !['low', 'floor'].includes(quality.tier.name),
+          ring, physics, robotData, hannes, orbit, camera, pictures, calm, level: () => SHOW_LEVEL[quality.tier.name] ?? 2,
           onBack: () => go('shop'), record: game.state.fights, persist: () => game.persist(),
         }),
       };

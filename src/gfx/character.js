@@ -17,6 +17,10 @@
        update's `idle`); a touch anywhere on the page stops them at once
        (they ease back in a blink) – and a dozing Syfjaður wakes with a
        start
+     - moods (MOODS): for a moment the face shows how the robot feels –
+       determined at the ring's bell, happy after a good push, dizzy
+       (its eyes roll round) after a flip, proud or shy as it bows –
+       blended over its own resting face, then back to it
    Purely a picture: it moves only the drawn robot (the group's own
    place, turn and size), never the physics, and the physics never
    waits for it. With calm motion only the face shows (no moves).
@@ -183,6 +187,22 @@ export const MOVES = {
   },
 };
 
+/**
+ * The moods a face can show for a moment (mood()): lid = how open its eyes are (1 wide open), smile, tilt (as in
+ * PERSONALITIES' eyes: − inner ends down, determined or cocky; + outer ends down, worried or shy) and look [x, y] –
+ * or roll: the eyes roll round and round (dizzy).
+ * @type {Record<string, { lid: number, smile: number, tilt: number, look?: [number, number], roll?: boolean }>}
+ */
+export const MOODS = {
+  determined: { lid: 0.55, smile: 0, tilt: -0.3, look: [0, 0] },
+  happy: { lid: 0.9, smile: 1, tilt: 0, look: [0, 0.2] },
+  dizzy: { lid: 0.8, smile: 0, tilt: 0.15, roll: true },
+  proud: { lid: 0.7, smile: 0.6, tilt: -0.15, look: [0, 0.35] },
+  shy: { lid: 0.75, smile: 0.25, tilt: 0.15, look: [0.6, -0.6] },
+};
+const MOOD_EASE = 6;                     // a mood comes and goes in about 1/6 s
+const ROLL = 9;                          // dizzy eyes roll round this fast (radians a second)
+
 const REST = Object.freeze(still());                     // the pose at rest
 const FIELDS = Object.keys(REST);
 const UP = new Vector3(0, 1, 0);
@@ -194,7 +214,7 @@ if (typeof addEventListener === 'function') addEventListener('pointerdown', () =
  * The character of a built robot, as a picture: its face, its moves (see the top of this file). key = its
  * personality; free = the robot stands where the physics puts it (the test hall: its drawn group is moved about its
  * main body, the way that faces; else about where the group stands now, facing its own +Z – the workshop's pad).
- * Returns { key, moving, set(key, answer, calm), bow(calm), update(dt, idle, calm, eye) }.
+ * Returns { key, moving, set(key, answer, calm), bow(calm), act(move, calm), mood(name, seconds), update(dt, idle, calm, eye) }.
  * @param {Built} built
  * @param {string} key
  * @param {{ free?: boolean }} [options]
@@ -217,6 +237,7 @@ export function createCharacter(built, key, { free = false } = {}) {
   let quiet = 0, due = p.idle.wait;                      // seconds left alone with no move playing; how many the next idle move waits for
   let blinkAt = 2, clock = 0, moved = true, away = 1;
   let seen = touches;                                    // the touches it has answered
+  let mood = MOODS.happy, moodLeft = 0, moodK = 0;        // the mood on its face, seconds it has left, how much it shows (0–1)
 
   /** He touched something: an idle move stops at once (a dozing robot wakes with a start); the next one waits again. */
   function touch() {
@@ -289,13 +310,18 @@ export function createCharacter(built, key, { free = false } = {}) {
     clock += dt;
     if (clock > blinkAt + BLINK.len) blinkAt = clock + BLINK.gap + (Math.sin(clock * 12.9898) * 0.5 + 0.5) * BLINK.more;
     const blink = clock > blinkAt && clock < blinkAt + BLINK.len ? 0.15 : 1;
-    const lid = Math.max(0.06, p.eyes.lid * pose.lid), smile = Math.min(1, p.eyes.smile + pose.smile);
-    const [restX, restY] = p.eyes.look, lookX = restX + (pose.lookX - restX) * pose.looking, lookY = restY + (pose.lookY - restY) * pose.looking;
+    moodLeft -= dt;
+    moodK += Math.sign((moodLeft > 0 ? 1 : 0) - moodK) * Math.min(Math.abs((moodLeft > 0 ? 1 : 0) - moodK), dt * MOOD_EASE);
+    const k = moodK, own = 1 - k;                         // (the mood's share of the face, and its own resting face's)
+    const lid = Math.max(0.06, (p.eyes.lid * own + mood.lid * k) * pose.lid), smile = Math.min(1, p.eyes.smile * own + mood.smile * k + pose.smile);
+    const tilt = p.eyes.tilt * own + mood.tilt * k;
+    const [wantX, wantY] = mood.roll ? [0.9 * Math.cos(clock * ROLL), 0.9 * Math.sin(clock * ROLL)] : mood.look;
+    const restX = p.eyes.look[0] * own + wantX * k, restY = p.eyes.look[1] * own + wantY * k, lookX = restX + (pose.lookX - restX) * pose.looking, lookY = restY + (pose.lookY - restY) * pose.looking;
     for (const { group, home, pills } of pillGroups) {
       group.scale.y = Math.min(1.25, lid * (1 - 0.35 * smile)) * blink;
       group.position.set(home.x + lookX * LOOK.x, home.y + lookY * LOOK.y + 0.04 * smile, home.z);
       for (const pill of pills) {
-        pill.mesh.rotation.z = pill.turn - pill.side * p.eyes.tilt;
+        pill.mesh.rotation.z = pill.turn - pill.side * tilt;
         pill.mesh.scale.x = 1 - 0.9 * Math.max(0, pose.wink * pill.side);
       }
     }
@@ -326,6 +352,19 @@ export function createCharacter(built, key, { free = false } = {}) {
     },
     /** Its bow, in its own way (its personality's) – with calm motion, none. @param {boolean} [calm] */
     bow(calm = false) { if (!calm) begin(p.bow.move, true); },
+    /**
+     * Play move `name` (one of MOVES: the ring asks for its entrance pose and its taunt) – with calm motion, none.
+     * @param {string} name
+     * @param {boolean} [calm]
+     */
+    act(name, calm = false) { if (!calm && MOVES[name]) begin(name, true); },
+    /**
+     * Show mood `name` (one of MOODS) on its face for `seconds`, then its own face again (calm motion too: a face is no
+     * motion).
+     * @param {string} name
+     * @param {number} seconds
+     */
+    mood(name, seconds) { mood = MOODS[name]; moodLeft = seconds; },
     /**
      * Every frame: dt = seconds; idle = it may move by itself now (nobody touches anything, nothing else needs his eyes);
      * calm = motion is calm (no moves at all); eye = the camera's place in the world (to turn away from it).

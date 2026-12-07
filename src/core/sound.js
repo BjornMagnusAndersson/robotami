@@ -362,14 +362,39 @@ export const SOUNDS = {
       for (const f of [1047, 1319, 1568]) bell(ac, out, t + 0.6, f, 0.34, 0.1);
     },
   },
-  // the ring's bell (src/scenes/fight.js): one bright ding of a big brass bell – its ringing partials, a little apart
+  // the ring's bell (src/scenes/fight.js), at the start of a bout and at its end: the boxing ring's ding-ding-ding – a
+  // big brass bell struck three times quickly, each strike ringing on under the next
   bell: {
-    len: 0.95,
-    /** A struck bell: the hum, the strike note and its inharmonic partials, the high ones dying first, and the clack. */
+    len: 1.25,
+    /** Three strikes: the hum, the strike note and its inharmonic partials (the high ones dying first), and the clack. */
     play(ac, out, t) {
-      [[1, 0.2, 0.9], [2.0, 0.12, 0.75], [2.76, 0.08, 0.55], [5.4, 0.05, 0.35], [8.9, 0.03, 0.2]].forEach(([k, peak, decay]) =>
-        tone(ac, out, t, { f0: 740 * k, peak, attack: 0.003, decay }));
-      noise(ac, out, t, { type: 'highpass', freq: 3500, q: 0.7, peak: 0.08, decay: 0.03 });
+      [0, 0.16, 0.32].forEach((at, n) => {
+        const k = n === 2 ? 1 : 0.8;                  // (the last strike a little louder: it rings out)
+        [[1, 0.13, 0.9], [2.0, 0.08, 0.75], [2.76, 0.05, 0.55], [5.4, 0.035, 0.35], [8.9, 0.02, 0.2]].forEach(([f, peak, decay]) =>
+          tone(ac, out, t + at, { f0: 740 * f, peak: peak * k, attack: 0.003, decay }));
+        noise(ac, out, t + at, { type: 'highpass', freq: 3500, q: 0.7, peak: 0.07 * k, decay: 0.03 });
+      });
+    },
+  },
+  // a big moment in the ring: the whole crowd swells into a roar and dies away – a band of noise rising and falling,
+  // a rumble of stamping under it and a flurry of happy robot chirps from all over the stands
+  swell: {
+    len: 2.3,
+    /** A long rising and falling roar, a low rumble, and twelve chirps going up. */
+    play(ac, out, t) {
+      noise(ac, out, t, { freq: 900, to: 2400, q: 0.5, peak: 0.14, attack: 0.7, decay: 1.55 });
+      noise(ac, out, t, { type: 'lowpass', freq: 320, q: 0.6, peak: 0.1, attack: 0.5, decay: 1.6 });
+      [1046, 1319, 1175, 1568, 1397, 1760, 1568, 2093, 1760, 2349, 1976, 2637].forEach((f, i) =>
+        tone(ac, out, t + 0.15 + i * 0.11, { type: 'triangle', f0: f * 0.75, f1: f, glide: 0.08, peak: 0.055, decay: 0.18 }));
+    },
+  },
+  // a spark fountain by the corner post at a robot's entrance: a whoosh up as it lights, and its sparks crackling
+  gerb: {
+    len: 0.9,
+    /** A rising hiss, then a run of tiny crackles. */
+    play(ac, out, t) {
+      noise(ac, out, t, { type: 'highpass', freq: 1800, to: 5200, q: 0.6, peak: 0.11, attack: 0.05, decay: 0.8 });
+      for (let i = 0; i < 7; i++) noise(ac, out, t + 0.08 + i * 0.09, { freq: 5600 - (i % 3) * 700, q: 5, peak: 0.06, decay: 0.02 });
     },
   },
   // two robots crash in the ring: a hollow metal bonk (a panel struck) and a spit of grit – a toy crash, nothing breaks

@@ -183,6 +183,8 @@ export const T = {
     annCrane: 'Kraninn kemur til hjálpar!',           // CHECK  the referee's crane lifts a robot that can't get up: "the crane comes to help!"
     annBlue: 'Í bláa horninu…',                       // CHECK  the entrance: his robot drops into its corner: "in the blue corner…"
     annRed: 'Og í rauða horninu…',                     // CHECK  … then the other robot into its own: "and in the red corner…"
+    // CHECK  the referee's count over a robot that went down (one a second, the crane's lamps flash): "one!" … "five!"
+    annCount1: 'Einn!', annCount2: 'Tveir!', annCount3: 'Þrír!', annCount4: 'Fjórir!', annCount5: 'Fimm!',
     // the letter hunt (src/ui/egg.js): a letter found, the last one, the name complete, the paint it gives; a tap on the holder; the hints
     eggFirst: 'Vá! Glóandi stafur! Fleiri eru faldir.', // CHECK  "wow! a glowing letter! more are hidden." (his first letter)
     eggFound: 'Enn einn stafur! Haltu áfram að leita!', // CHECK  "one more letter! keep looking!" (the 2nd to the 5th)
@@ -284,7 +286,6 @@ export const T = {
   // the ring (src/scenes/fight.js, src/ui/fight.js): the workshop's button to it, the name plates, the big words
   fight: {
     open: 'Bardagi',                                // CHECK  the workshop's button to the ring: "fight"
-    mine: 'Þitt vélmenni',                          // CHECK  his robot's name plate when it has no name: "your robot"
     foes: { kubbur: 'Kubbur', krabbi: 'Krabbi', flippi: 'Flippi' }, // CHECK  the other robots' names ("Kubbur": a little block, "Krabbi": a crab, "Flippi": a flipper)
     // CHECK  what each robot's fight brain is doing (src/arena/tactics.js and the reflexes in src/arena/brain.js): for a name bubble over it
     tactics: {
@@ -548,7 +549,7 @@ export const T = {
       sleepy: 'Syfjaður',                           // CHECK  sleepy
     },
     titles: {
-      cheerful: 'hinn Glaði',                       // CHECK  "the Happy one" (a ring title's end, later: the fights)
+      cheerful: 'hinn Glaði',                       // CHECK  "the Happy one" (in the ring after a robot's name: "Kubbur hinn Stórkostlegi")
       shy: 'hinn Hógværi',                          // CHECK  "the Modest one"
       showoff: 'hinn Stórkostlegi',                 // CHECK  "the Magnificent"
       sleepy: 'hinn Svefnþungi',                    // CHECK  "the Heavy-sleeper"

@@ -6,39 +6,52 @@
    robot and a red one for the other), corner posts in the corner
    colours, ropes of light (no physics: a robot pushed out goes
    through them, and they flash), soft crash mats below, three tiers of
-   little robot fans all round who bob and jump up when someone wins,
-   and a lighting rig overhead with a screen cube – the sun shines
-   down through it, so the light falls in shafts. Its sizes come from
+   little robot fans all round who bob, jump up and raise glowing signs
+   on the big moments (src/scenes/crowd.js), and a lighting rig
+   overhead with a screen cube – the sun shines down through it, so
+   the light falls in shafts. Its sizes come from
    src/arena/ring.js, the same numbers the physics uses.
    Effects (purely a picture, src/gfx/burst.js): sparks where the
    robots crash or scrape, confetti for the winner, a beam of light
-   where the loser comes back whole.
+   where the loser comes back whole; at an entrance a low fog rolling
+   out over the corner and two spark fountains by its post; dizzy
+   stars over a robot that went over (src/gfx/dizzy.js).
+   The quality tier says how much of the show there is room for
+   (level: 0 the low tiers, 1 the middle, 2 the high – the old iPad
+   first, D-149): the crowd's size and its signs' flicker, the fog's
+   and the fountains' sprites, the sweeping beams over the fans.
    --------------------------------------------------------------- */
 import {
-  Scene, Group, Mesh, PlaneGeometry, CylinderGeometry, DirectionalLight, HemisphereLight, Vector3, Color, InstancedMesh, Object3D,
+  Scene, Group, Mesh, PlaneGeometry, CylinderGeometry, DirectionalLight, HemisphereLight, Vector3, Color, Object3D,
   MeshStandardNodeMaterial, MeshBasicNodeMaterial, AdditiveBlending, DoubleSide, SpotLight,
 } from 'three/webgpu';
 import {
   positionWorld, positionLocal, float, vec3, abs, max, mix, step, smoothstep, fract, length, color, time, sin, atan,
-  mx_fractal_noise_float, uniform, instanceIndex, hash, uv, normalView, positionViewDirection, dot,
+  mx_fractal_noise_float, uniform, uv, normalView, positionViewDirection, dot,
 } from 'three/tsl';
 import { roundBox, box, cylinder, ball, flatRing, ring as torus, merged, at } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
-import { gem, metal, glow, rubber, GEMS } from '../gfx/paint.js';
+import { gem, metal, glow, rubber } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
 import { createBurst } from '../gfx/burst.js';
+import { createDizzy } from '../gfx/dizzy.js';
+import { createCrowd } from './crowd.js';
 import { HALF, TOP, ROPES, POST, MAT, RING } from '../arena/ring.js';
 
 const ROOM = { half: 46, height: 34 };                 // the arena hall round the ring
 const TIERS = [{ d: 21, y: 0.8 }, { d: 24.5, y: 2.2 }, { d: 28, y: 3.6 }];   // the stands: distance from the middle, top height
-const FANS_PER_ROW = 13;                              // robot fans along each side of each tier
 const RIG = { y: 25, half: 14 };                      // the lighting rig over the ring: its height, half its size
 const SCREEN = { y: 19.5, w: 8, h: 4.2 };              // the screen cube under the rig
 const SPOT = { r: 3.2, light: 2600 };                 // the entrance's followspot: its pool's radius on the canvas, its light (candela)
 const DIM = { sun: 0.78, sky: 0.65, room: 0.7 };      // how much of the sun, the sky light and the room's reflections the dimmed hall loses
 const BLUE = 0x2f8cff, RED = 0xff3b3b, CYAN = 0x6fe6ff, GOLD = 0xffc247;
 const SUN_DIR = new Vector3(-8, -42, -12).normalize();  // nearly straight down: shadows under the robots, shafts through the rig
-const FAN_COLOURS = ['ruby', 'sapphire', 'emerald', 'citrine', 'amethyst', 'turquoise', 'topaz', 'rose-quartz', 'peridot', 'pearl'];
+// an entrance's show, by quality level (0 low, 1 middle, 2 high): the fog's puffs, each spark fountain's sparks
+const ENTRANCE_FX = { fog: [14, 28, 48], sparks: [60, 110, 160] };
+// the spark fountains: on the crash mats beside the corner, this far out from the middle across and along the side
+const FOUNTAIN = { out: HALF + 1.4, along: HALF - 2.6 };
+const SIGNS_UP = 2.6;                                       // seconds the fans hold their signs up on a big moment
+const REFEREE = { hover: 4.5, lamp: 0xff4a2e };            // the referee's crane over a robot being counted: this high over it; its lamp
 
 /**
  * The canvas on the platform: deep navy with a faint weave, a white line round the edge, the corners' colours (his
@@ -149,6 +162,22 @@ function posts() {
 }
 
 /**
+ * The spark fountains' nozzles: a squat dark canister with a glowing gold mouth on the crash mats beside each start
+ * corner, two a corner (where src/scenes/ring.js effects() fires the fountains).
+ */
+function nozzles() {
+  const g = new Group(), mouth = glow(GOLD, 3), can = metal('gunmetal');
+  for (const { pos: [x, , z] } of RING.corners) {
+    const sx = Math.sign(x), sz = Math.sign(z);
+    for (const [nx, nz] of [[sx * FOUNTAIN.out, sz * FOUNTAIN.along], [sx * FOUNTAIN.along, sz * FOUNTAIN.out]]) {
+      g.add(at(cylinder(0.42, 0.5, can, 20), nx, MAT.h + 0.25, nz));
+      g.add(at(cylinder(0.3, 0.04, mouth, 20), nx, MAT.h + 0.51, nz));
+    }
+  }
+  return g;
+}
+
+/**
  * The ropes of light: three on each side, each side with its own flash (a uniform 0–1: a robot went through there).
  * Returns { group, flash: the four sides' uniforms (−z, +z, −x, +x) }.
  */
@@ -181,49 +210,6 @@ function stands() {
     }
   }
   return g;
-}
-
-/**
- * The robot fans in the stands: a little round-cornered robot each (a body in a gem colour and a glowing visor), all
- * drawn at once (two instanced meshes). They bob to their own beat and jump when `cheer` (a uniform 0–1) is up.
- * Returns { group, cheer }.
- */
-function fans() {
-  const spots = [];
-  TIERS.forEach(({ d, y }, t) => {
-    for (const [sx, sz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-      for (let k = 0; k < FANS_PER_ROW; k++) {
-        const along = (k - (FANS_PER_ROW - 1) / 2) * ((2 * d - 4) / FANS_PER_ROW) + (t % 2) * 0.7;
-        const x = sx ? sx * (d + 1.2) : along, z = sz ? sz * (d + 1.2) : along;
-        spots.push([x, y, z]);
-      }
-    }
-  });
-  const cheer = uniform(0);
-  /** How high fan number i bobs now: its own beat, and a jump while the crowd cheers. */
-  const bob = () => {
-    const i = float(instanceIndex), phase = hash(i).mul(6.283), speed = hash(i.add(7.1)).mul(2).add(3);
-    return abs(sin(time.mul(speed).add(phase))).mul(cheer.mul(1.4).add(0.12));
-  };
-  const body = new MeshStandardNodeMaterial({ roughness: 0.25, metalness: 0.4 });
-  body.positionNode = positionLocal.add(vec3(0, bob(), 0));
-  const visor = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.3 });
-  visor.emissiveNode = color(CYAN).mul(cheer.mul(4).add(2.5));
-  visor.positionNode = positionLocal.add(vec3(0, bob(), 0));
-  const bodies = new InstancedMesh(roundBox(1.3, 1.5, 1.0, body, 0.35, 2).geometry, body, spots.length);
-  const visorShape = box(0.95, 0.26, 0.12, visor).geometry.clone().translate(0, 0.98, 0.5);
-  const visors = new InstancedMesh(visorShape, visor, spots.length);
-  const place = new Object3D(), tint = new Color();
-  spots.forEach(([x, y, z], i) => {
-    place.position.set(x, y + 0.75, z);
-    place.rotation.set(0, Math.atan2(-x, -z), 0);
-    place.updateMatrix();
-    bodies.setMatrixAt(i, place.matrix);
-    visors.setMatrixAt(i, place.matrix);
-    bodies.setColorAt(i, tint.setHex(GEMS[FAN_COLOURS[(i * 7) % FAN_COLOURS.length]]));
-  });
-  bodies.castShadow = false; bodies.receiveShadow = true;
-  return { group: new Group().add(bodies, visors), cheer };
 }
 
 /** The screen cube's picture: an animated bar meter in blue (left half) and red (right half), with scan lines. */
@@ -305,8 +291,10 @@ function hall() {
 }
 
 /**
- * The effects: sparks (a few of each kind, used in turn, so crashes close together each get their own), confetti and
- * the beam where a robot comes back. Returns { group, hit(point, hard), confetti(point), beam(point), update(dt) }.
+ * The effects: sparks (a few of each kind, used in turn, so crashes close together each get their own), confetti, the
+ * beam where a robot comes back, and an entrance's fog and spark fountains (made for the high level; a lower one draws
+ * fewer of their sprites). Returns { group, hit(point, hard), confetti(point), beam(point), fog(corner, level),
+ * fountains(corner, level), update(dt) }.
  */
 function effects() {
   const ORIGIN = new Vector3();
@@ -332,10 +320,23 @@ function effects() {
     colours: [0x6fe6ff, 0xffffff], glow: true,
   });
   const pillar = createBurst({ at: ORIGIN, count: 3, life: 0.6, speed: 0, size: [3, 7], colours: [0x6fe6ff, 0xbff6ff], glow: true });
-  const all = [...big, ...flashes, ...small, confetti, gold, beam, pillar];
-  let nextBig = 0, nextSmall = 0;
+  // an entrance's fog: soft puffs rolling out low over the canvas from the corner, tinted with the corner's colour
+  const fogs = /** @type {[number, number][]} */ ([[0xe2ecff, 0x9cc0ff], [0xffe4e4, 0xffa8a8]]).map(colours => createBurst({
+    at: ORIGIN, count: ENTRANCE_FX.fog[2], life: 4.2, stagger: 0.5, speed: 12, spread: 1, low: 0.9, drag: 0.55, gravity: -0.2, size: [3, 10],
+    colours, opacity: 0.95, cloud: true,
+  }));
+  // the spark fountains: two by the corner post, each a jet of gold sparks that falls back in an arc – two of each, so
+  // one can start on the next beat while the last one's sparks still fall
+  const jets = [0, 1, 2, 3].map(() => createBurst({
+    at: ORIGIN, count: ENTRANCE_FX.sparks[2], life: 1.4, stagger: 0.8, speed: 24, spread: 0.1, drag: 0.25, gravity: 24, size: [0.75, 0.15],
+    colours: [0xffc247, 0xfff6e0], glow: true,
+  }));
+  const all = [...big, ...flashes, ...small, confetti, gold, beam, pillar, ...fogs, ...jets];
+  let nextBig = 0, nextSmall = 0, nextJets = 0;
   /** Fire burst b at point p (a Vector3 or { x, y, z }). */
   const fire = (b, p) => { b.sprite.position.set(p.x, p.y, p.z); b.fire(); };
+  /** Fire burst b at p with only `count` of its sprites (a lower quality level draws fewer). */
+  const fireSome = (b, p, count) => { b.sprite.count = count; fire(b, p); };
   return {
     group: new Group().add(...all.map(b => b.sprite)),
     /** Sparks where the robots crashed (hard) or scraped. */
@@ -347,6 +348,18 @@ function effects() {
     confetti(p) { fire(confetti, p); fire(gold, p); },
     /** A column of light where a robot comes back. */
     beam(p) { fire(beam, p); fire(pillar, { x: p.x, y: p.y + 2, z: p.z }); },
+    /** Fog rolls out over start corner c (0 his, 1 the other's) as its robot drops in. */
+    fog(c, level) {
+      const [x, , z] = RING.corners[c].pos;
+      fireSome(fogs[c], { x: x * 1.1, y: TOP + 0.4, z: z * 1.1 }, ENTRANCE_FX.fog[level]);
+    },
+    /** The two spark fountains by start corner c's post shoot up (on a beat of its jingle). */
+    fountains(c, level) {
+      const [x, , z] = RING.corners[c].pos, sx = Math.sign(x), sz = Math.sign(z);
+      fireSome(jets[nextJets], { x: sx * FOUNTAIN.out, y: MAT.h, z: sz * FOUNTAIN.along }, ENTRANCE_FX.sparks[level]);
+      fireSome(jets[nextJets + 1], { x: sx * FOUNTAIN.along, y: MAT.h, z: sz * FOUNTAIN.out }, ENTRANCE_FX.sparks[level]);
+      nextJets = (nextJets + 2) % jets.length;
+    },
     /** Move every burst's clock on. */
     update(dt) { for (const b of all) b.update(dt); },
   };
@@ -358,9 +371,10 @@ function effects() {
  * one corner – a real light (no shadow of its own: cheap on an old iPad), a see-through cone that glows (whiter at the
  * lamp, the corner's colour lower down) and a pool of light on the canvas with a bright rim. On the better quality
  * tiers two coloured beams also sweep over the fans. And the referee's crane (D-119): a striped hook on a cable from the
- * rig that comes down for a robot left on its back and takes it up onto its wheels. Nothing here is physics.
- * Returns { group, light, sweep, dim(on), spot(corner), crane(point), update(dt, rich) }; the dimming itself is done by
- * the ring (update gives the level).
+ * rig with a red lamp at each end. While a robot that went down is counted it hovers over it and its lamps flash with
+ * every number; for a robot left on its back after the bout it comes down and takes it up onto its wheels. Nothing here
+ * is physics. Returns { group, light, sweep, dim(on), spot(corner), crane(point), referee(point, count),
+ * update(dt, rich) }; the dimming itself is done by the ring (update gives the level).
  */
 function stage() {
   const group = new Group();
@@ -393,13 +407,16 @@ function stage() {
   });
   const sweep = new Group().add(...sweeps);
   // the referee's crane: a cable down from the rig and a striped block with a hook under it
-  const crane = new Group(), steel = metal('chrome');
+  const crane = new Group(), steel = metal('chrome'), flash = uniform(0);
+  const lamp = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.3 });
+  lamp.emissiveNode = color(REFEREE.lamp).mul(flash.mul(9).add(0.8));
   const cable = cylinder(0.07, 1, metal('gunmetal'), 8);
   cable.geometry = cable.geometry.clone().translate(0, 0.5, 0);
   const hook = new Group().add(
     at(roundBox(1.3, 0.6, 0.7, gem('citrine'), 0.12, 2), 0, 0.75, 0),
     at(roundBox(1.32, 0.16, 0.72, gem('onyx'), 0.05, 1), 0, 0.75, 0),
     at(torus(0.38, 0.1, steel, 24, Math.PI * 1.5), 0, 0.05, 0, Math.PI / 2, 0, 0),
+    at(ball(0.26, lamp, 16), -0.78, 0.75, 0), at(ball(0.26, lamp, 16), 0.78, 0.75, 0),
   );
   crane.add(cable, hook);
   for (const m of [cone, ...sweeps]) m.castShadow = m.receiveShadow = false;
@@ -409,7 +426,7 @@ function stage() {
 
   const foot = new Vector3(), top = new Vector3(), want = new Vector3(), down = new Vector3(0, -1, 0), dir = new Vector3();
   const at3 = new Vector3();                         // where the crane's hook is (the robot's top), or where it rises from
-  const now = { dim: 0, k: 0, wantDim: 0, corner: -1, hook: 0, lift: 0, time: 0 };
+  const now = { dim: 0, k: 0, wantDim: 0, corner: -1, hook: 0, lift: 0, time: 0, count: 0 };
   /** The followspot's lamp for corner point p (x, z): on the rig, nearly over it (a little further back). */
   const lampOver = (p, out) => out.set(p.x * 0.9, RIG.y - 1.4, p.z * 0.5 - 2);
   /** Point mesh m (hanging down from `from`) at `to`, stretched to reach it. */
@@ -435,6 +452,19 @@ function stage() {
     crane(p) {
       if (p) { at3.copy(p); now.hook = 1; } else now.hook = 0;
     },
+    /**
+     * The referee counts a robot that went down, its top at point p: the crane hovers over it and its lamps flash at every
+     * new number of `count` (1 …).
+     * @param {Vector3} p
+     * @param {number} count
+     */
+    referee(p, count) {
+      at3.copy(p);
+      at3.y += REFEREE.hover;
+      now.hook = 1;
+      if (count !== now.count) flash.value = 1;
+      now.count = count;
+    },
     /** Every frame: the lights fade, the pool slides after its corner, the beams sweep, the hook comes and goes. */
     update(dt, rich) {
       now.time += dt;
@@ -458,6 +488,8 @@ function stage() {
         const a = now.time * 0.7 + i * Math.PI, s = i ? 1 : -1;
         hang(sweeps[i], want.set(s * (ROOM.half - 4), ROOM.height - 3, -s * (ROOM.half - 4)), dir.set(Math.sin(a) * 24, 2, Math.cos(a * 0.8) * 24));
       }
+      flash.value = Math.max(0, flash.value - dt * 2.5);
+      if (!now.hook) now.count = 0;
       // the crane: down quickly onto the robot's top, then (let go) back up into the rig
       now.lift += Math.sign(now.hook - now.lift) * Math.min(Math.abs(now.hook - now.lift), dt * (now.hook ? 6 : 1.5));
       crane.visible = now.lift > 0.001;
@@ -475,9 +507,12 @@ function stage() {
 /**
  * Build the ring (in turn, see gfx/line.js). Needs the started renderer (to capture the arena into the environment
  * map). Returns { scene, sun, view, statics, corners, update, fx, hidden, relight }: statics and corners are RING's
- * (src/arena/ring.js); fx = { hit(point, hard), confetti(point), beam(point), rope(side), cheer(level) } – rope(side)
- * flashes one side's ropes (0 −z, 1 +z, 2 −x, 3 +x), cheer(level) makes the fans bob (0 calm … 1 jumping);
- * hidden = things that show later (made ready ahead: main.js); relight(renderer) captures the arena again.
+ * (src/arena/ring.js); fx = { hit(point, hard), confetti(point), beam(point), fog(corner), fountains(corner),
+ * dizzy(i, point), rope(side), cheer(level, signs) } – rope(side) flashes one side's ropes (0 −z, 1 +z, 2 −x, 3 +x),
+ * cheer(level, signs) makes the fans bob (0 calm … 1 jumping) and, on a big moment, raise their signs; stage = the
+ * entrance's lights, the referee's crane and level(n): how much of the show the quality tier has room for (0 low,
+ * 1 middle, 2 high); hidden = things that show later (made ready ahead: main.js); relight(renderer) captures the arena
+ * again.
  */
 export async function createRing(renderer) {
   const scene = new Scene();
@@ -485,8 +520,8 @@ export async function createRing(renderer) {
   const floor = new Mesh(new PlaneGeometry(2 * ROOM.half, 2 * ROOM.half), floorMaterial());
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  const rope = ropes(), crowd = fans();
-  scene.add(floor, merged(hall(), false), merged(stands(), false), merged(rig(), false), merged(platform()), merged(mats()), merged(posts()), rope.group, crowd.group);
+  const rope = ropes(), crowd = createCrowd(TIERS);
+  scene.add(floor, merged(hall(), false), merged(stands(), false), merged(rig(), false), merged(platform()), merged(mats()), merged(posts()), merged(nozzles()), rope.group, crowd.group);
   const lit = uniform(1), light = beams(lit), show = stage();
 
   const sun = new DirectionalLight(0xfff3e6, 5.5);
@@ -512,25 +547,35 @@ export async function createRing(renderer) {
   scene.add(light, show.group, show.light);          // (after the capture: the beams and the stage are no light to reflect)
   const full = { sun: sun.intensity, sky: sky.intensity, room: scene.environmentIntensity };
 
-  const fx = effects();
-  scene.add(fx.group);
+  const fx = effects(), dizzy = createDizzy(2);
+  scene.add(fx.group, dizzy.mesh);
   const flashes = [0, 0, 0, 0];
-  let cheer = 0, rich = false;
+  let cheer = 0, signs = 0, level = 2;            // how much the fans cheer (fading), seconds their signs stay up; the show's level
   const target = new Vector3(0, TOP + 1.5, 0);
   return {
-    ...RING, scene, sun, relight, hidden: [fx.group, show.group],
+    ...RING, scene, sun, relight, hidden: [fx.group, show.group, dizzy.mesh],
     fx: {
-      hit: fx.hit, confetti: fx.confetti, beam: fx.beam,
+      hit: fx.hit, confetti: fx.confetti, beam: fx.beam, dizzy: dizzy.set,
+      /** Fog rolls out over start corner c as its robot drops in (as much as the show's level has room for). */
+      fog(c) { fx.fog(c, level); },
+      /** Start corner c's spark fountains shoot up. */
+      fountains(c) { fx.fountains(c, level); },
       /** One side's ropes flash (a robot went through them). */
       rope(side) { flashes[side] = 1; },
-      /** The fans cheer this much (0 calm … 1 jumping); it fades by itself. */
-      cheer(level) { cheer = Math.max(cheer, level); },
+      /** The fans cheer this much (0 calm … 1 jumping; it fades by itself); with `up` (a big moment) they raise their signs. */
+      cheer(amount, up = false) {
+        cheer = Math.max(cheer, amount);
+        if (up) signs = SIGNS_UP;
+      },
     },
-    /** The entrance's lights and the referee's crane (see stage): dim(on), spot(corner), crane(point). */
+    /** The entrance's lights and the referee's crane (see stage): dim(on), spot(corner), crane(point), referee(point, count). */
     stage: {
-      dim: show.dim, spot: show.spot, crane: show.crane,
-      /** Whether the quality tier has room for the whole show (the fans' sweeping beams). */
-      rich(on) { rich = on; },
+      dim: show.dim, spot: show.spot, crane: show.crane, referee: show.referee,
+      /** How much of the show the quality tier has room for: 0 (low tiers), 1 (middle), 2 (high). @param {number} n */
+      level(n) {
+        if (n !== level) crowd.level(n);
+        level = n;
+      },
     },
     // the camera goes all the way round the ring, above the ropes; on a phone it may back away further
     view: {
@@ -541,7 +586,8 @@ export async function createRing(renderer) {
     /** Every frame (dt = seconds since the last one; calm = reduced motion): the effects, the stage and the hall's lights, the ropes' flashes fading, the fans. */
     update(_, dt, calm) {
       fx.update(dt);
-      show.update(dt, rich);
+      dizzy.update(dt);
+      show.update(dt, level > 0);
       const d = show.level;
       sun.intensity = full.sun * (1 - DIM.sun * d);
       sky.intensity = full.sky * (1 - DIM.sky * d);
@@ -553,6 +599,9 @@ export async function createRing(renderer) {
       }
       cheer = Math.max(0, cheer - dt * 0.25);
       crowd.cheer.value = calm ? 0 : cheer;
+      signs = Math.max(0, signs - dt);
+      const up = signs > 0 && !calm ? 1 : 0;        // (the signs shoot up quickly and come down slowly)
+      crowd.raise.value += Math.sign(up - crowd.raise.value) * Math.min(Math.abs(up - crowd.raise.value), dt * (up ? 5 : 1.5));
     },
   };
 }
