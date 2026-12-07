@@ -6,7 +6,8 @@
    the rubber mat and gets off the ice. Weird robots driven at the seesaw and over the strips never go wild and never
    stay stuck – except one that lies still, leaning on a piece that is not a wheel (an arm under its back props it up on
    the ice strip's start: a traction trap, B-075; or it lies on its side): he presses "start again". A robot standing
-   level on its wheels that does not move is still stuck. */
+   level on its wheels that does not move is still stuck. A robot dropped on its back, claw first, from a height or thrown
+   down, never has a claw finger pushed through the floor (B-084). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LAYOUT } from '../../src/scenes/hall.js';
@@ -188,4 +189,50 @@ test('a robot lying still on a piece that is no wheel counts as propped; one on 
   h.run(4);
   assert.equal(propped(h.rig), true, `upside down on its roof: propped (leaning ${bot.tilt()?.toFixed(2)})`);
   w.dispose();
+});
+
+/**
+ * Drop the starter on its back, claw first, so that its lowest piece's middle starts `height` units over the floor (and
+ * with `fall` extra units per second downwards), turned a little differently each time (seeded). Returns the deepest a
+ * piece ever pressed into the floor, how deep it still pressed at the end, and the lowest height any piece's middle reached.
+ * (A robot put on its back with `reset(pos, yaw, Math.PI)` straight at the height of its origin starts with the claw
+ * *under* the floor – the arm is 5 units long – which is no drop at all: B-084.)
+ */
+async function dropOnBack(height, fall, tries) {
+  const { bot, w, built } = await starterRig({ statics: LAYOUT.statics, pos: [0, 0.05, 8] });
+  let seed = 99, deepest = 0, left = 0, lowest = Infinity;
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let n = 0; n < tries; n++) {
+    const x = -2 + random() * 4, z = 12 + random() * 8, yaw = random() * 2 * Math.PI, roll = Math.PI * (0.8 + random() * 0.4);   // open floor, nearly upside down
+    bot.reset([x, 20, z], yaw, roll);
+    const low = Math.min(...built.bodies.map(b => bot.body(b.key).translation().y));
+    bot.reset([x, 20 - low + height, z], yaw, roll);
+    if (fall) bot.lift(-fall);
+    for (let i = 0; i < 4 / STEP; i++) {
+      w.step();
+      left = 0;
+      for (const b of built.bodies) {
+        const body = bot.body(b.key);
+        lowest = Math.min(lowest, body.translation().y);
+        for (let k = 0; k < body.numColliders(); k++) {
+          w.world.contactPairsWith(body.collider(k), other => {
+            if (other.parent()?.isFixed()) w.world.contactPair(body.collider(k), other, m => { for (let j = 0; j < m.numContacts(); j++) left = Math.max(left, -m.contactDist(j)); });
+          });
+        }
+      }
+      deepest = Math.max(deepest, left);
+    }
+  }
+  w.dispose();
+  return { deepest, left, lowest };
+}
+
+test('a hard landing on its back never pushes a claw finger through the hall floor (B-084): dropped from 3 to 9 units, or thrown down at 60 units a second', async () => {
+  for (const [height, fall] of [[3, 0], [6, 0], [9, 0], [1.5, 60]]) {
+    const { deepest, left, lowest } = await dropOnBack(height, fall, 25);
+    console.log(`  from ${height} units${fall ? ` at ${fall} u/s` : ''}: pressed in at most ${deepest.toFixed(2)}, ${left.toFixed(2)} at the end, lowest piece middle ${lowest.toFixed(2)}`);
+    assert.ok(deepest < 0.7, `from ${height}: never deeper than ${deepest.toFixed(2)} (the floor is 1 thick; past 0.5 the way out is down)`);
+    assert.ok(left < 0.15, `from ${height}: nothing is left pressed into the floor (${left.toFixed(2)})`);
+    assert.ok(lowest > -0.5, `from ${height}: no piece goes under the floor's top (lowest ${lowest.toFixed(2)})`);
+  }
 });
