@@ -396,6 +396,7 @@
   #cells { top: calc(var(--top) + 212px); }          /* the power meters: a column under the squares meter */
   #drive .corner, #drive .pair { flex-direction: column; gap: 6px; }       /* back and the garden: a column under the magnifier */
   #drive .corner { display: flex; top: calc(var(--top) + 156px); }
+  #arrangeOpen { position: absolute; top: 78px; right: 78px; }            /* Brautasmiðja: left of the garden (the measuring kit's column stays below it) */
   /* tidy and start again: a column over the folded planets, bottom right (the robot keeps the right side) */
   #tidy, #reset { position: fixed; right: var(--edge); }
   #reset { bottom: calc(var(--low) + var(--key) + 6px); }
