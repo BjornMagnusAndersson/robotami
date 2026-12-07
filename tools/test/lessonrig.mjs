@@ -204,12 +204,13 @@ export async function hallVisit(setup) {
   /**
    * A child steering by eye: point ref() (what he lines up – the fork, a held crate) towards floor point (x, z) with
    * short taps – a turn while it points well off, a drive when in line (longer while far), a look after each – until
-   * it is within `near` (at most 160 taps).
+   * it is within `near` and not off to one side of it by more than 0.6 (a crate beside the tines is not scooped;
+   * at most 160 taps).
    */
   function byEye(x, z, ref, near) {
     for (let k = 0; k < 160 && !setup.done; k++) {
       const r = ref(), gap = Math.atan2(x - r.x, z - r.z) - heading(), off = Math.atan2(Math.sin(gap), Math.cos(gap)), far = Math.hypot(x - r.x, z - r.z);
-      if (far < near) return;
+      if (far < near && Math.abs(far * Math.sin(off)) < 0.6) return;
       if (Math.abs(off) > 0.12 && far > 1) hold(0.12, { [off > 0 ? 'left' : 'right']: 1 });
       else hold(far > 4 ? 0.3 : 0.12, { up: 1 });
       hold(0.3);
