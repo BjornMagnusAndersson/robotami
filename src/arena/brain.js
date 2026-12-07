@@ -33,8 +33,14 @@
               hard, turning, swinging its arm, before it goes over
    And one has the last word over whatever it was going to do:
      edge     going out near the edge, forwards or backwards: steer
-              for the middle (not while it shoves the other robot
-              right in front of it)
+              for the middle, and brake when it is going out too fast
+              to stop in the floor that is left (not while it shoves
+              the other robot right in front of it)
+   The opening (a style's `open`): at the start a careful or grabby
+   robot goes for the middle first (a claw ready, open) until the other
+   robot is near, so the first clash is in the middle of the ring and
+   not in a corner – a flip or a drag there leaves room to fight on
+   (bouts last 10–30 s, not 3).
    The show (FIGHTS.md §10 "Tone": a bout is a comical show, like
    masked show-wrestling): when the other robot goes down on its side
    or back, a showy brain taunts it for a moment – a honk, an arm

@@ -19,6 +19,12 @@
             A snap on a battery that is too weak for the plate (⚡1 for
             a ⚡2 flipper) that tips nothing over says so in the log
             ('weak', D-119): Hannes can say why it failed.
+     grip   the canvas grips what slides on it: for a moment after a
+            snap the robot under it loses a little of its sideways
+            speed every step, so a flip tosses it a few units (D-156:
+            it used to fly across the ring and the bout was over in
+            3 s). The same for every robot; physics still decides the
+            flip itself.
      right  a robot on its side or back pushes itself up with what it
             has (its brain swings its arms: src/arena/brain.js). When
             an arm that moves has just pressed on the canvas – a servo
@@ -55,7 +61,7 @@ import { FX } from './effects.js';
  *   (past its side, towards its wheels) and still rising, gets a nudge towards `spin` (at most `most` more).
  */
 export const HELP = {
-  flip: { snap: 4, window: 40, up: 0.6, past: 12, spin: 5, most: 3, heavier: 1.3, grip: 90, keep: 0.97 },
+  flip: { snap: 4, window: 40, up: 0.6, past: 25, spin: 5, most: 3, heavier: 1.3, grip: 90, keep: 0.97 },
   right: { recent: 20, up: 0.3, spin: 3.5, most: 2.5 },
 };
 
@@ -184,7 +190,7 @@ export function createHelp({ w, bots, builts, limbs, sheets, owner, note }) {
     return (Math.acos(Math.min(1, Math.max(-1, now.up))) * 180) / Math.PI - tipAngle(sheets[i], way.x, way.z);
   }
 
-  /** Robot i, snapped: the canvas grips it – its pieces lose a little of their sideways speed (bots[i].slide, HELP.flip.keep). */
+  /** Robot i, snapped: the canvas grips it – its pieces lose a little of their sideways speed (HELP.flip.keep). */
   function grip(i) {
     for (const b of builts[i].bodies) {
       const body = bots[i].body(b.key), v = body.linvel();
