@@ -2138,7 +2138,7 @@ try {
       return { x: Math.round(x), y: Math.round(y), free: !document.elementsFromPoint(x, y).some(el => el.closest('button')), fromUp: Math.round(Math.hypot(x - (up.left + up.width / 2), y - (up.top + up.height / 2))) };
     });
     await page.screenshot({ path: 'tools/out/hud-polish/lesson-ring.png' });
-    ok(!!dot && dot.free && dot.y < page.viewportSize().height * 0.7 && dot.fromUp > 200, `the crane job: Hannes's line ends on the ring out in the hall, not on the up arrow (${JSON.stringify(dot)})`);
+    ok(!!dot && dot.free && dot.y > 0 && dot.y < page.viewportSize().height * 0.7 && dot.fromUp > 200, `the crane job: Hannes's line ends on the ring out in the hall, not on the up arrow (${JSON.stringify(dot)})`);
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `pointing at the ring: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
@@ -2588,13 +2588,14 @@ try {
   ok(await page.locator('#drive .pace.held').count() === 0 && await page.locator('#drive [data-pace=fast][aria-pressed=true]').count() === 1,
     "after the stopwatch's snail try the switch is free again: the next visit drives on the hare");
   await page.waitForSelector('#hannesLine.on', { timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(3000);                                // (the camera settles down the lane)
   const pinsDot = await page.evaluate(() => {
     const d = /** @type {SVGCircleElement} */ (document.querySelector('#hannesLine.on .h-dot'));
     if (!d) return null;
     const x = d.cx.baseVal.value, y = d.cy.baseVal.value, up = document.querySelector('[data-hold=up]').getBoundingClientRect();
     return { x: Math.round(x), y: Math.round(y), free: !document.elementsFromPoint(x, y).some(el => el.closest('button')), fromUp: Math.round(Math.hypot(x - (up.left + up.width / 2), y - (up.top + up.height / 2))) };
   });
-  ok(!!pinsDot && pinsDot.free && pinsDot.fromUp > 200, `the first crash: Hannes's line ends on the pins out in the lane, not on the up arrow (${JSON.stringify(pinsDot)})`);
+  ok(!!pinsDot && pinsDot.free && pinsDot.y > 0 && pinsDot.y < page.viewportSize().height * 0.5 && pinsDot.fromUp > 200, `the first crash: Hannes's line ends on the pins out in the lane, not on the up arrow (${JSON.stringify(pinsDot)})`);
   await hold(page, 'up', 2500);
   const crashed = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c1-crash')))?.pages?.find(p => p.l === 'c1-crash');
   ok(!!crashed && crashed.g === 'n9' && crashed.r >= 2 && await leads(crash.done),
