@@ -224,8 +224,8 @@ type LessonLine = { say: string; point?: string; icon?: string };
 type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string | Record<string, string>; tally?: boolean; spoilt?: string | LessonLine; robot?: string; row?: Block[];
-  pass?: number; back?: string; missed?: string; close?: string; loopless?: string; sweep?: boolean; hint?: LessonLine | LessonLine[];
-  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[];
+  pass?: number; back?: string; missed?: string | Record<string, string>; close?: string; loopless?: string; sweep?: boolean; hint?: LessonLine | LessonLine[];
+  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[]; stage?: Partial<LessonRecord['stage']>; stays?: boolean;
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
@@ -372,7 +372,7 @@ type Game = {
 
 /** A placed part of a robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
 type PlacedPart = {
-  n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null;
+  n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null; gear?: string;
 };
 
 /** A part of a built robot: placed, with its power port in robot space and the way its cable leaves it (src/parts/robot.js portAt), or null. */
@@ -440,10 +440,13 @@ type TestDrive = Awaited<ReturnType<typeof import('./scenes/testdrive.js').creat
 /** A lab session: his robot on the lab's grid, run by his program of blocks (src/scenes/labrun.js). */
 type LabRun = Awaited<ReturnType<typeof import('./scenes/labrun.js').createLabRun>>;
 
+/** A visit to the theatre: two robots playing their programs on its stage (src/scenes/showrun.js). */
+type ShowRun = Awaited<ReturnType<typeof import('./scenes/showrun.js').createShowRun>>;
+
 /**
- * A place the game can be in (src/main.js): the shop, the test hall or the lab, as its scene file made it, with the
- * picture's look and the camera control – and, in the hall and the lab, the physics, the session with his robot (a test
- * drive, a lab session) and how to start one.
+ * A place the game can be in (src/main.js): the shop, the test hall, the lab or the theatre, as its scene file made it,
+ * with the picture's look and the camera control – and, in the hall, the lab and the theatre, the physics, the session
+ * with his robot (a test drive, a lab session, a show) and how to start one; fresh = a new session every visit.
  */
 type Place = {
   scene: import('three/webgpu').Scene;
@@ -451,13 +454,15 @@ type Place = {
   view: Shop['view'];
   update(time: number, dt: number, reducedMotion: boolean, eye: import('three/webgpu').Vector3): void;
   stirs?(): boolean;
+  setTier?(tier: Tier): void;
   later?(): import('three/webgpu').Object3D[];
   relight(renderer: any, onStep?: (k: number) => void): Promise<void>;
   look: PlaceLook;
   orbit: Orbit;
   physics?: typeof import('./sim/world.js');
-  drive?: TestDrive | LabRun | null;
-  start?(robotData: SavedRobot): Promise<TestDrive | LabRun>;
+  drive?: TestDrive | LabRun | ShowRun | null;
+  start?(robotData: SavedRobot): Promise<TestDrive | LabRun | ShowRun>;
+  fresh?: boolean;
 };
 
 /** The test hall as a place: its session is always a test drive. */
@@ -465,6 +470,9 @@ type HallPlace = Place & { drive?: TestDrive | null };
 
 /** The lab as a place: its session is always a lab session. */
 type LabPlace = Place & { drive?: LabRun | null };
+
+/** The theatre as a place: a new show every visit (fresh). */
+type TheatrePlace = Place & { drive?: ShowRun | null };
 
 /* ---- the page, as this game uses it ---- */
 

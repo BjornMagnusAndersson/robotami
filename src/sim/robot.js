@@ -66,6 +66,8 @@
    Flying: lift(speed) throws the whole robot upwards (the test hall's
    geysir), and clearance() tells how high it is over whatever is
    under it (to notice a big jump).
+   Carrying: carry(pos, quat, dt) lifts the whole robot gently, as one piece, towards a pose (the theatre's guard
+   brings a stuck robot back to its mark with it).
    Leaning: tilt() tells how upright it stands on the ground under it
    (the test hall warns when it leans far over).
    Coasting: coast(true) makes the wheel motors let go, like a clutch,
@@ -584,6 +586,41 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
       for (const { body } of list) {
         const v = body.linvel();
         body.setLinvel({ x: v.x, y: speed, z: v.z }, true);
+      }
+    },
+
+    /**
+     * Tip the whole robot nose down (speed > 0, radians per second; nose up below 0) round its main body's middle, as one
+     * piece: every piece turns with the same speed and moves as a turning robot would move it. Gravity and its wheels
+     * bring it back – a bow (the theatre: src/sim/show.js).
+     */
+    nod(speed) {
+      const main = list[0].body, r = main.rotation(), m = main.translation();
+      // the main body's sideways axis (its own +X) in the world: turning round it tips its nose (+Z) down
+      const ax = (1 - 2 * (r.y * r.y + r.z * r.z)) * speed, ay = 2 * (r.x * r.y + r.w * r.z) * speed, az = 2 * (r.x * r.z - r.w * r.y) * speed;
+      for (const { body } of list) {
+        const p = body.translation(), v = body.linvel(), w = body.angvel();
+        const dx = p.x - m.x, dy = p.y - m.y, dz = p.z - m.z;
+        body.setLinvel({ x: v.x + ay * dz - az * dy, y: v.y + az * dx - ax * dz, z: v.z + ax * dy - ay * dx }, true);
+        body.setAngvel({ x: w.x + ax, y: w.y + ay, z: w.z + az }, true);
+      }
+    },
+
+    /**
+     * Carry the whole robot gently, as one piece: every piece gets the speed that brings the main body to pos ({ x, y, z }),
+     * turned as quat ({ x, y, z, w }), dt seconds from now (call it every step with the pose it should have next). The
+     * pieces turn round the main body's middle together, so nothing is torn apart (the theatre's guard, src/sim/show.js).
+     */
+    carry(pos, quat, dt) {
+      const main = list[0].body, m = main.translation(), have = new Quaternion().copy(main.rotation());
+      const turn = new Quaternion().copy(quat).multiply(have.invert());
+      if (turn.w < 0) turn.set(-turn.x, -turn.y, -turn.z, -turn.w);          // the short way round
+      const angle = 2 * Math.acos(Math.min(1, turn.w)), along = Math.hypot(turn.x, turn.y, turn.z) || 1;
+      const k = angle / along / dt, wx = turn.x * k, wy = turn.y * k, wz = turn.z * k;
+      for (const { body } of list) {
+        const p = body.translation(), dx = p.x - m.x, dy = p.y - m.y, dz = p.z - m.z;
+        body.setLinvel({ x: (pos.x - m.x) / dt + wy * dz - wz * dy, y: (pos.y - m.y) / dt + wz * dx - wx * dz, z: (pos.z - m.z) / dt + wx * dy - wy * dx }, true);
+        body.setAngvel({ x: wx, y: wy, z: wz }, true);
       }
     },
 

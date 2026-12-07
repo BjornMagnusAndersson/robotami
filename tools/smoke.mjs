@@ -57,7 +57,7 @@ import { fill } from '../src/core/report.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
 import { GIFTS, keptBack } from '../src/rewards/gifts.js';
-import { BUILDS, sampleRow, sampleShelf } from './builds.mjs';
+import { BUILDS, dashRow, sampleRow, sampleShelf } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 import { POWER_BUILDS } from './builds.mjs';
@@ -2324,6 +2324,85 @@ try {
     await page.context().close();
   }
 
+  // 23i. Gírval (chapter 8's prize, src/parts/gear.js): the round menu on a wheel has a gear button only once the hill is won –
+  //      before, only a lesson step lends it: c8-gears asks its guess first (the hill, band 1), then opens the workshop with the
+  //      menu on the wheels offering that one button; Hratt's tap shows a cog on the hub. With the hill won, free play has it: each
+  //      tap gives all the wheels of the kind the next gear (saved at once), one more none again; undo takes a tap back
+  {
+    /** Tap the 3D view over the robot, point by point (only where nothing covers it), until the round menu is open on part n. */
+    const menuOn = async n => {
+      const tray = await page.locator('#build').boundingBox() ?? { x: 0, width: 0 }, size = page.viewportSize();
+      for (let y = 160; y < size.height - 160; y += 24) {
+        for (let x = tray.x + tray.width + 40; x < size.width - 120; x += 24) {
+          if (await page.locator('#build').getAttribute('data-menu') === String(n)) return true;
+          if (await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [x, y])) await page.mouse.click(x, y);
+        }
+      }
+      return await page.locator('#build').getAttribute('data-menu') === String(n);
+    };
+    const gearsSaved = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0].parts.filter(p => p.gear).map(p => `${p.n}:${p.gear}`).join(' '), KEY);
+    const gearT = T.lessons['c8-gears'];
+    const before = freshState();
+    for (const id of ['c8-turn', 'c8-race', 'c8-mirror', 'c8-snail', 'c8-speed', 'c8-grip']) before.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+    before.robots = [{ ...BUILDS.plateCar(), id: 'r1', name: 'Gír' }];
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify(before) });
+    await start(page);
+    await openBuild(page);
+    ok(await menuOn(2) && await page.locator('#buildMenu [data-do="turn"]').isVisible() && await page.locator('#buildMenu [data-do="gear"]').isHidden(),
+      'before the hill is won the round menu on a wheel has no gear button');
+    await page.click('#buildOpen');
+    await page.click('#courseOpen');
+    await page.click('#course [data-lesson="c8-gears"]');
+    await page.click('#lessonGo');
+    await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+    ok(await page.locator('#lessonGuess [data-choice]').count() === 3 && await page.locator('#lessonGuess .l-pic').count() === 3,
+      `Gírar: the guess card comes first with three pictures – a small cog, no cog, a big cog ("${gearT.ask}")`);
+    await page.click('#lessonGuess [data-choice="gFast"]');
+    await page.waitForFunction(() => document.body.dataset.mode === 'build', null, { timeout: 30000 }).catch(() => {});
+    ok(await menuOn(2) && await page.locator('#buildMenu [data-do="gear"]').isVisible() && await page.locator('#buildMenu [data-do="turn"]').isHidden()
+      && await page.locator('#buildMenu [data-do="remove"]').isHidden(), 'the lesson lends the gear button: the menu on a wheel offers that one button');
+    await page.waitForTimeout(700);                                // (the buttons pop up)
+    const box = await page.locator('#buildMenu [data-do="gear"]').boundingBox(), view = page.viewportSize();
+    ok(box.width >= 72 && box.height >= 72 && box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height,
+      `the button is big and whole on the screen (${Math.round(box.width)} px at ${Math.round(box.x)},${Math.round(box.y)})`);
+    await page.click('#buildMenu [data-do="gear"]');
+    await page.waitForTimeout(400);
+    ok(await page.locator('#buildMenu [data-do="gear"]').getAttribute('data-gear') === 'fast', 'a tap: Hratt (the small cyan cog on the button, a cog on the hub)');
+    await page.click('#buildMenu [data-do="gear"]');
+    ok(await page.locator('#buildMenu [data-do="gear"]').getAttribute('data-gear') === 'strong', 'another: Sterkt (the big gold cog)');
+    ok(await gearsSaved() === '', "a lesson's robot is lent: nothing of it is saved");
+    await page.click('#lessonBar [data-act="stop"]');
+    await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the gear lesson: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+
+    const won = freshState();
+    won.learning.lessons['c8-hill'] = { t: 1, d: '2026-12-05' };
+    won.robots = [{ ...BUILDS.plateCar(), id: 'r1', name: 'Gír' }];
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify(won) });
+    await start(page);
+    await openBuild(page);
+    ok(await menuOn(2) && await page.locator('#buildMenu [data-do="gear"]').isVisible() && await page.locator('#buildMenu [data-do="turn"]').isVisible(), 'with the hill won the menu on a wheel has the gear button beside the others');
+    const gears = [];
+    for (let i = 0; i < 3; i++) {
+      await page.click('#buildMenu [data-do="gear"]');
+      await page.waitForTimeout(500);
+      gears.push(await page.locator('#buildMenu [data-do="gear"]').getAttribute('data-gear'));
+    }
+    ok(gears.join() === 'fast,strong,' && await gearsSaved() === '', `three taps: Hratt, Sterkt, none (${gears}) – and the save has no gear again`);
+    await page.click('#buildMenu [data-do="gear"]');
+    await page.waitForTimeout(500);
+    ok(await gearsSaved() === '2:fast 3:fast', `one tap: both wheels of the pair are geared and saved (${await gearsSaved()})`);
+    ok(await page.locator('#hannesText').textContent() === T.hannesSays.gearTip, `Hannes says the idea once: "${T.hannesSays.gearTip}"`);
+    await page.click('#undo');
+    await page.waitForTimeout(400);
+    ok(await gearsSaved() === '' && await page.locator('#buildMenu [data-do="gear"]').getAttribute('data-gear') === '', 'undo takes the tap back: no gear, the button shows no cog');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `free play with gears: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
   // 24. WebGPU failing while the game starts (as on an iPad 9: a GPU buffer came back smaller than asked for, so three.js
   //     threw and the start never finished): the game logs RA-G05 and tries WebGPU again one quality tier lower (for
   //     good); if that fails too, it starts on WebGL 2 and stays on it; ?webgpu forgets that and tries WebGPU again.
@@ -3855,6 +3934,60 @@ try {
     await page.click('#pen');
     ok(await page.locator('#pen').getAttribute('aria-pressed') === 'false', 'a tap lifts it');
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the pen: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 28h. the theatre (Leikhúsið, D-053): the red curtain button in the lab's corner opens it and the show begins by
+  //      itself – the curtains open, the spots find the robots (his robot and Hannes's) and they play; at the end the
+  //      curtains close and the gold ▶ plays it again; the back button goes to the lab
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, {});
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    ok(await page.locator('#labTheatre').isVisible(), 'the lab has the theatre button');
+    await page.click('#labTheatre');
+    await settled(page, 'theatre');
+    /** The show's part (the theatre's buttons say it: data-part). */
+    const part = () => page.locator('#theatre').getAttribute('data-part');
+    /** Wait until the show is in part `name` (at most `ms`). */
+    const reach = (name, ms) => page.waitForFunction(p => document.getElementById('theatre')?.dataset.part === p, name, { timeout: ms }).then(() => true, () => false);
+    ok(await page.locator('#theatre.on').count() === 1 && ['dark', 'opening'].includes(await part()), `the show begins by itself, the curtains still shut (${await part()})`);
+    ok(await reach('opening', 5000), 'the curtains open');
+    ok(await reach('playing', 20000), `the spots find the robots and they play (${await part()})`);
+    const stage = await page.screenshot();
+    ok(stage.length > 100000, `the stage is drawn (screenshot ${Math.round(stage.length / 1024)} KB)`);
+    ok(await reach('bowing', 50000) && await reach('over', 10000) && await page.locator('#theatreAgain').isVisible(), `they bow, the curtains close and the gold ▶ comes up (${await part()})`);
+    await page.click('#theatreAgain');
+    ok(await page.locator('#theatreAgain').isHidden() && ['dark', 'opening'].includes(await part()), `▶ plays the show again (${await part()})`);
+    await page.click('#theatreBack');
+    await settled(page, 'lab');
+    ok(await page.locator('#theatre').count() === 0 && await page.locator('#lab.on').count() === 1, 'the back button goes to the lab (the theatre\'s buttons are gone)');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the theatre: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 28i. the theatre's guard (D-151): his row drives his robot off the front of the stage – the robot is stopped by the rim,
+  //      carried back to its mark, Hannes says why (once), and the show ends well: bow, curtains close, ▶
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    const dash = { ...freshState() };
+    dash.lab.programs.starter = dashRow();
+    await seed(page, url, { [KEY]: JSON.stringify(dash) });
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    await page.click('#labTheatre');
+    await settled(page, 'theatre');
+    const reachPart = (name, ms) => page.waitForFunction(p => document.getElementById('theatre')?.dataset.part === p, name, { timeout: ms }).then(() => true, () => false);
+    const said = () => page.locator('#hannesText').textContent();
+    const guardLines = [T.hannesSays.theatreWall, T.hannesSays.theatreCorner, T.hannesSays.theatreStuck];
+    ok(await reachPart('playing', 15000), 'the show plays his row');
+    await page.waitForFunction(lines => lines.includes(document.getElementById('hannesText')?.textContent), guardLines, { timeout: 25000 }).catch(() => {});
+    ok(guardLines.includes(await said()), `the robot ran into the rim: Hannes says why (${await said()})`);
+    ok(await reachPart('bowing', 30000) && await reachPart('over', 12000) && await page.locator('#theatreAgain').isVisible(), 'and the show ends well: they bow, the curtains close, the gold ▶ comes up');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the guard: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
 

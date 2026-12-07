@@ -15,6 +15,8 @@
      mirror   part numbers whose round menu offers "Spegla"
      turn     part numbers whose round menu offers "Snúa"
      info     part numbers whose round menu offers "Upplýsingar"
+     gear     part numbers whose round menu offers the gear button (Gírval, src/parts/gear.js) and that may change
+              their gear – a gear change reaches every wheel of the part's kind, so name them all
      wires    'from:to' – the wires that may be laid; only their ports
               wake in Víra (src/ui/wires.js)
      unplug   wires may be pulled out (in Víra and in the hall)
@@ -48,24 +50,24 @@ import { mirrorSpot } from '../workshop/edit.js';
  * (to the workshop – from the hall or the lab), mark1 / mark2 / mark3 (the three rolling marks on the hill, low to high: a tap sets
  * the robot on one) and letgo (the button that lets it go), supports (the seesaw's "Stoðir burt!") and seats (a tap on the seesaw's seats puts a crate on, a tap on a crate takes it off); in
  * the lab: run (▶ and ■), step (one block at a time – once chapter 2 is won), home (the robot back on the start square),
- * clear (Hreinsa and its ↶), flag (the guess flag), shelf (Forritin mín); anywhere: wish (the star), gift (the crate's badge), hannes (his own tips and lines, besides the
+ * clear (Hreinsa and its ↶), flag (the guess flag), shelf (Forritin mín), theatre (the button to the stage); anywhere: wish (the star), gift (the crate's badge), hannes (his own tips and lines, besides the
  * lesson's), egg (the letter hunt: its hidden letters and its holder – no lesson wakes it, so they sleep in every lesson).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
   'drive', 'pace', 'arm', 'claw', 'dance', 'programs', 'boost', 'horn', 'throw', 'pen', 'tilt', 'drop', 'reset', 'tidy', 'arrange', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab',
-  'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo', 'supports', 'seats'];
+  'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo', 'supports', 'seats', 'theatre'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,
- *   turn: number[] | null, info: number[] | null, swap: number[] | null, wires: string[] | null, unplug: boolean, blocks: string[] | null,
+ *   turn: number[] | null, info: number[] | null, gear: number[] | null, swap: number[] | null, wires: string[] | null, unplug: boolean, blocks: string[] | null,
  *   buttons: string[] | null }} Allowed
  */
 
 /** Free play: everything is allowed. @type {Allowed} */
-export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, swap: null, wires: null, unplug: true, blocks: null, buttons: null });
+export const ALL = Object.freeze({ parts: null, sockets: null, remove: null, mirror: null, turn: null, info: null, gear: null, swap: null, wires: null, unplug: true, blocks: null, buttons: null });
 
 /** Nothing is allowed (what a lesson step starts from). @type {Allowed} */
-export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], swap: [], wires: [], unplug: false, blocks: [], buttons: [] });
+export const NONE = Object.freeze({ parts: [], sockets: [], remove: [], mirror: [], turn: [], info: [], gear: [], swap: [], wires: [], unplug: false, blocks: [], buttons: [] });
 
 /** A step's description – only what it names, the rest asleep. @param {Partial<Allowed>} step @returns {Allowed} */
 export const only = step => ({ ...NONE, ...step });
@@ -76,8 +78,8 @@ const has = (list, key) => list === null || list.includes(key);
 /** The socket key of a saved part that sits on another ('n:socket'), or '' for the base. */
 const seat = p => (Array.isArray(p.on) ? `${p.on[0]}:${p.on[1]}` : '');
 
-/** A saved part as plain text without its turn and paint (to tell what else changed). */
-const bare = p => JSON.stringify({ ...p, turn: 0, paint: null });
+/** A saved part as plain text without its turn, paint and gear (to tell what else changed). */
+const bare = ({ turn: _t, paint: _p, gear: _g, ...rest }) => JSON.stringify(rest);
 
 /**
  * True when the change of a robot from `before` to `after` (saved data) is allowed by `a`: every part put on is
@@ -113,6 +115,7 @@ export function fits(a, before, after) {
     }
     if (a.parts !== null && bare(p) !== bare(old)) return false;
     if (p.turn !== old.turn && !has(a.turn, p.n)) return false;
+    if (p.gear !== old.gear && !has(a.gear, p.n)) return false;
     if (JSON.stringify(p.paint) !== JSON.stringify(old.paint) && !has(a.buttons, 'paint')) return false;
   }
   /** True when part n may come off: it may itself, or it sits (through others) on a part that may and comes off too. */
@@ -153,12 +156,12 @@ export function createAllow() {
     lends: id => now.parts !== null && now.parts.includes(id),
     /** True when the free socket `socket` of part n may take a part. @param {number} n @param {string} socket */
     socket: (n, socket) => has(now.sockets, `${n}:${socket}`),
-    /** True when the round menu on part n may offer `what` ('turn' | 'mirror' | 'remove' | 'info'). @param {'turn' | 'mirror' | 'remove' | 'info'} what @param {number} n */
+    /** True when the round menu on part n may offer `what` ('turn' | 'mirror' | 'remove' | 'info' | 'gear'). @param {'turn' | 'mirror' | 'remove' | 'info' | 'gear'} what @param {number} n */
     act: (what, n) => has(now[what], n),
     /** True when a part of its kind may be dropped on part n, taking its place (swap – or it may come off). @param {number} n */
     swap: n => has(now.swap, n) || has(now.remove, n),
     /** True when a tap on part n may open its round menu (it offers something). @param {number} n */
-    tap: n => ['turn', 'mirror', 'remove', 'info'].some(what => has(now[what], n)),
+    tap: n => ['turn', 'mirror', 'remove', 'info', 'gear'].some(what => has(now[what], n)),
     /** True when a wire from part `from` to part `to` may be laid. @param {number} from @param {number} to */
     wire: (from, to) => has(now.wires, `${from}:${to}`),
     /** True when the port of part n ('out' gives power, 'in' takes it) is awake: an end of a wire he may lay, or any with unplug. @param {number} n @param {'in' | 'out'} kind */

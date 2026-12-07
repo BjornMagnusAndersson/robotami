@@ -66,7 +66,7 @@ const MOST_LINE = 14;                    // the furthest a lesson's finish line 
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
   'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'same', 'path', 'hot', 'share', 'sun', 'hill', 'stacker', 'signal', 'job',
-  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal', 'equal', 'equal2', 'equal3', 'wheels', 'mirror'];   // the Hvers vegna card's drawings (src/ui/course.js)
+  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal', 'equal', 'equal2', 'equal3', 'wheels', 'mirror', 'cogs'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** The number on lesson `id`'s station on the course map: its chapter's letter and its number ('S2', '9'). @param {string} id */
 export function station(id) {
@@ -120,11 +120,26 @@ function stepProblems(step, line, steps) {
   for (const b of a.buttons ?? []) if (!BUTTONS.includes(b)) out.push(`${name}: no button ${b}`);
   for (const k of a.blocks ?? []) if (!PALETTE.some(p => p.key === k)) out.push(`${name}: no block ${k}`);
   if (step.row && !(['lab', 'hall'].includes(step.place) && cleanProgram(step.row).length === step.row.length)) out.push(`${name}: a row is the lab's or the hall's, of blocks it knows`);
-  for (const key of [step.say, ...(typeof step.after === 'object' ? Object.values(step.after) : [step.after]), step.missed, step.close, step.loopless, step.slow?.say, ...[step.spoilt, step.hint ?? []].flat().map(l => (typeof l === 'string' ? l : l?.say))].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
+  for (const key of [step.say, ...(typeof step.after === 'object' ? Object.values(step.after) : [step.after]), ...(typeof step.missed === 'object' ? Object.values(step.missed) : [step.missed]), step.close, step.loopless, step.slow?.say, ...[step.spoilt, step.hint ?? []].flat().map(l => (typeof l === 'string' ? l : l?.say))].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
   const back = steps.findIndex(s => s.say === step.back);
   if ((step.pass !== undefined || step.back) && !(back >= 0 && back <= steps.indexOf(step) && step.missed)) out.push(`${name}: a mark to reach needs a step to go back to (this or an earlier one) and a line for it`);
   if (step.done?.at && !onGrid({ c: step.done.at[0], r: step.done.at[1] })) out.push(`${name}: the square it asks for is on the lab's grid`);
   if (step.robot && !(step.robot.startsWith('example:') && EXAMPLES[step.robot.slice(8)])) out.push(`${name}: no ready robot ${step.robot}`);
+  return out;
+}
+
+/**
+ * What is wrong with a stage (a lesson's, or the one a step brings: the record's stage with the step's laid over it): its
+ * start in the hall, a paced line, a line some squares ahead and the rival car that races it.
+ * @param {LessonRecord['stage']} stage
+ * @param {number} band  the band it is checked at (named in the problems, but the start's)
+ */
+function stageProblems(stage, band) {
+  const out = [];
+  if (stage.start && !LAYOUT[stage.start]?.start) out.push(`no start in the hall called ${stage.start}`);
+  if (stage.finish && (!stage.tools?.clock || !stage.finish.every(n => n > 0))) out.push(`band ${band}: a paced line needs the stopwatch and seconds`);
+  if (stage.line && (!stage.tools?.clock || !(stage.line > 0 && stage.line <= MOST_LINE))) out.push(`band ${band}: a line some squares ahead needs the stopwatch and at most ${MOST_LINE} squares`);
+  if (stage.rival && !(stage.rival.startsWith('example:') && EXAMPLES[stage.rival.slice(8)] && stage.tools?.clock)) out.push(`band ${band}: a rival is one of Hannes's cars and needs the stopwatch's line`);
   return out;
 }
 
@@ -145,10 +160,7 @@ export function lessonProblems(l, text) {
     const line = path => [own, text[l.id], text].map(at => path.split('.').reduce((v, k) => v?.[k], at)).find(v => v !== undefined);
     if (r.words && !text[l.id]?.[r.words]) out.push(`band ${band}: no words ${r.words}`);
     if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
-    if (r.stage.start && !LAYOUT[r.stage.start]?.start) out.push(`no start in the hall called ${r.stage.start}`);
-    if (r.stage.finish && (!r.stage.tools?.clock || !r.stage.finish.every(n => n > 0))) out.push(`band ${band}: a paced line needs the stopwatch and seconds`);
-    if (r.stage.line && (!r.stage.tools?.clock || !(r.stage.line > 0 && r.stage.line <= MOST_LINE))) out.push(`band ${band}: a line some squares ahead needs the stopwatch and at most ${MOST_LINE} squares`);
-    if (r.stage.rival && !(r.stage.rival.startsWith('example:') && EXAMPLES[r.stage.rival.slice(8)] && r.stage.tools?.clock)) out.push(`band ${band}: a rival is one of Hannes's cars and needs the stopwatch's line`);
+    for (const stage of [r.stage, ...(r.steps ?? []).filter(s => s.stage).map(s => ({ ...r.stage, ...s.stage }))]) out.push(...stageProblems(stage, band));
     const { goal, crates = [], spots = [] } = r.stage.lab ?? {};
     if ([goal, ...crates, ...spots].some(sq => sq && !onGrid({ c: sq[0], r: sq[1] }))) out.push(`band ${band}: the lab's star, crates and coloured squares are on the grid`);
     const beam = r.stage.seesaw;

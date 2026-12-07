@@ -11,7 +11,9 @@
      opened himself (the tray, the paint panel …); a "nudge" comes by
      itself after a while (press Prófa, a gift waits). Nudges keep a
      minute (GAP) from the last tip; an intro answers his own tap, so
-     it may come at once (the build tip must not wait a minute).
+     it may come at once (the build tip must not wait a minute). A "once"
+     is an intro that comes the first time he does its thing and never
+     again: one time of doing it himself (help.done) is enough to know it.
    - help.level: 'much' (no fading), 'normal', 'little' (Hannes starts
      every session resting). help.rest: he rests now – a tap on his
      face lasts this session only (a child taps faces: one curious tap
@@ -23,11 +25,12 @@ export const HELP_LEVELS = ['much', 'normal', 'little'];
 export const KNOWN = 2;                  // done himself this many times: the tip no longer comes unasked
 export const GAP = 60;                   // seconds between a tip and the next nudge
 
-/** Every unasked tip (a key of T.hannesSays) and its kind: 'intro' or 'nudge' (see the top of this file). */
+/** Every unasked tip (a key of T.hannesSays) and its kind: 'intro', 'nudge' or 'once' (see the top of this file). */
 export const TIPS = {
   buildTip: 'intro', paintTip: 'intro', garageTip: 'intro', driveTip: 'intro', servoTip: 'intro', armTip: 'intro', boostTip: 'intro', weightTip: 'intro',
   labTip: 'intro', labGuessTip: 'intro', labStepTip: 'intro',
   pressTest: 'nudge', delivery: 'nudge',
+  gearTip: 'once',
 };
 
 /** A help record as a new save has it. @returns {Help} */
@@ -75,8 +78,8 @@ export function startSession(help) {
  */
 export function mayTip(help, session, key, time, busy) {
   if (help.rest || busy || session.shown.has(key)) return false;
-  if (help.level !== 'much' && (help.done[key] ?? 0) >= KNOWN) return false;
-  if (TIPS[key] !== 'intro' && time - session.last < GAP) return false;
+  if (help.level !== 'much' && (help.done[key] ?? 0) >= (TIPS[key] === 'once' ? 1 : KNOWN)) return false;
+  if (TIPS[key] !== 'intro' && TIPS[key] !== 'once' && time - session.last < GAP) return false;
   session.shown.add(key);
   session.last = time;
   return true;

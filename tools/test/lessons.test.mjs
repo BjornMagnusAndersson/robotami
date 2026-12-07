@@ -77,7 +77,7 @@ test('every line Hannes says in a lesson is at most 7 words, and the why card is
     const s = setUp(l, { band });
     const results = Object.keys(T.lessons[l.id].results ?? {}).map(r => s.lesson.key(`results.${r}`));   // (what he hears instead of 'done')
     const keys = [s.lesson.key('hook'), s.lesson.key('done'), ...results,
-      ...s.lesson.record.steps.flatMap(st => [st.say, ...(typeof st.after === 'object' ? Object.values(st.after) : [st.after]), st.spoilt?.say ?? st.spoilt, st.missed, st.close, st.loopless, st.slow?.say, ...[st.hint ?? []].flat().map(h => h.say)].filter(Boolean).map(n => s.lesson.key(`steps.${n}`)))];
+      ...s.lesson.record.steps.flatMap(st => [st.say, ...(typeof st.after === 'object' ? Object.values(st.after) : [st.after]), st.spoilt?.say ?? st.spoilt, ...(typeof st.missed === 'object' ? Object.values(st.missed) : [st.missed]), st.close, st.loopless, st.slow?.say, ...[st.hint ?? []].flat().map(h => h.say)].filter(Boolean).map(n => s.lesson.key(`steps.${n}`)))];
     for (const key of keys) {
       assert.notEqual(lineOf(key), key, `${l.id} band ${band}: ${key} exists`);
       assert.ok(words(lineOf(key)) <= 7, `${l.id}: "${lineOf(key)}" is ${words(lineOf(key))} words`);

@@ -22,11 +22,11 @@ const words = s => s.said.map(lineOf);
 /** The lines of lesson `id`'s steps (T.lessons[id].steps). */
 const line = (id, key) => T.lessons[id].steps[key];
 
-test('chapter 8, Hjól og gírar, sits between the Moon and Mars and Orka: seven lessons, the hill last, then its card', () => {
+test('chapter 8, Hjól og gírar, sits between the Moon and Mars and Orka: eight lessons, the gears before the hill, the hill last, then its card', () => {
   const ids = CHAPTERS.map(c => c.id), at = ids.indexOf('hjolin');
   assert.deepEqual([ids[at - 1], ids[at + 1]], ['tunglid', 'orka']);
   const list = CHAPTERS[at].lessons.map(l => l.id);
-  assert.deepEqual(list, ['c8-turn', 'c8-race', 'c8-mirror', 'c8-snail', 'c8-speed', 'c8-grip', 'c8-hill']);
+  assert.deepEqual(list, ['c8-turn', 'c8-race', 'c8-mirror', 'c8-snail', 'c8-speed', 'c8-grip', 'c8-gears', 'c8-hill']);
   assert.equal(rewardAfter('c8-hill').id, 'hjolin');
   assert.equal(rewardAfter('c8-grip'), null, 'only the Lokaverk ends with the card');
   for (const id of list) assert.ok(station(id) && L(id).chapter === 'hjolin' && atBand(L(id), 1).solve.length, id);
@@ -34,7 +34,7 @@ test('chapter 8, Hjól og gírar, sits between the Moon and Mars and Orka: seven
 });
 
 test("Hannes's wheel cars: four Hjól or four Stórhjól on a plate, a lopsided one (big left, small right) and a little one (two wheels and a Kúluhjól) – each builds cleanly", () => {
-  for (const key of ['racer', 'racerBig', 'lopsided', 'littleCar']) {
+  for (const key of ['racer', 'racerBig', 'lopsided', 'littleCar', 'gearCar']) {
     const data = EXAMPLES[key](), built = buildRobot(data, () => assert.fail(`${key}: nothing is reported`));
     assert.equal(cleanRobot(data, () => assert.fail('kept clean')).parts.length, data.parts.length, key);
     assert.ok(built.bodies.length > 1, key);

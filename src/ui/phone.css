@@ -518,7 +518,7 @@
   #lessonGuess p, .l-why p { font-size: 21px; }
   .l-choices { gap: 10px; }
   .l-choices button { width: auto; flex: 1; font-size: 20px; padding: 8px; }
-  .l-pic { width: 120px; height: 96px; }
+  .l-pic { width: min(120px, 100%); height: auto; aspect-ratio: 5 / 4; }
   #lessonGuess.low p { font-size: 21px; }
   #lessonGuess.low .l-choices button { width: auto; }
   #lessonGuess.low .l-pic { width: 100%; height: 56px; }
@@ -574,6 +574,13 @@
   #labBack span, #labShelf span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #labBack .icon, #labShelf .icon { width: 44px; height: 44px; }
   #labHome .icon { width: 52px; height: 52px; }
+  #labTheatre { width: 72px; height: 72px; border-radius: 18px; }
+  #labTheatre .icon { width: 52px; height: 52px; }
+  #theatreBack { width: 72px; min-height: 72px; height: 72px; padding: 0; justify-content: center; border-radius: 18px; }
+  #theatreBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #theatreBack .icon { width: 44px; height: 44px; }
+  #theatreAgain { width: 96px; height: 96px; }
+  #theatreAgain .icon { width: 54px; height: 54px; translate: 4px 0; }
   #labClear { width: 72px; height: 72px; right: calc(var(--edge) + 2px); bottom: calc(var(--low) + var(--lslot) + 46px); }
   #labClear .icon { width: 44px; height: 44px; }
   :root { --pcard: 98px; }
@@ -601,7 +608,7 @@
   #lab .lb-bar { flex-wrap: wrap; justify-content: space-between; align-items: flex-end; row-gap: 8px; }
   #lab .lb-prog { order: 1; flex: 1 0 100%; }
   #labBox { left: 50%; translate: -50% 0; bottom: calc(var(--low) + var(--lslot) + 52px); }
-  #lab .lb-corner { top: calc(var(--top) + 156px); }
+  #lab .lb-corner, #theatre .th-corner { top: calc(var(--top) + 156px); }
   #labClear { bottom: calc(var(--low) + var(--lslot) + 136px); }
   #labStep { position: absolute; left: 2px; bottom: calc(var(--lslot) + 136px); }
   #shelf { inset: calc(var(--top) + 156px) var(--edge) var(--low); width: auto; }
@@ -611,7 +618,8 @@
   :root { --lab-room: .3; --lab-left: .32; }
   #labBox { grid-template-columns: repeat(3, var(--lbox)); }
   #lab .lb-corner { top: var(--top); right: calc(var(--edge) + 160px); display: flex; flex-direction: row-reverse; }
-  body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 400px); }   /* ends before back, Forritin mín and start again */
+  #theatre .th-corner { top: var(--top); right: calc(var(--edge) + 160px); }
+  body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 560px); }   /* ends before back, Forritin mín, start again and the theatre */
   #shelf { inset: calc(var(--top) + 80px) var(--edge) var(--low) auto; width: 380px; }
 }
 
