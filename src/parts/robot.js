@@ -3,7 +3,7 @@
    A robot as saved data, and where each of its parts sits.
 
    Saved robot (in the save's `robots` list and in share codes):
-     { id, v: 1, name,
+     { id, v: 1, name, personality?,                                    personality: src/parts/personality.js
        parts: [ { n: 1, part: 'chassis-car3', paint },                  the first part is the root
                 { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint }, on = [parent's n, socket id]
                 … ],
@@ -27,6 +27,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { PARTS, glandsOf } from './registry.js';
 import { onSocket, spacerOf } from './seat.js';
 import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
+import { isPersonality } from './personality.js';
 
 export const ROBOT_VERSION = 1;
 export const MAX_PARTS = 30;
@@ -64,13 +65,17 @@ function cleanPaint(p, def, report) {
 /**
  * Turn whatever was saved (or came in a share code) into a robot the game can build. Unknown parts, sockets and
  * colours are left out and reported (RA-S06); a part whose parent is gone falls off with it; one part per socket;
- * at most MAX_PARTS parts; wires only from a power source to a part that uses power.
+ * at most MAX_PARTS parts; wires only from a power source to a part that uses power; a personality this game doesn't
+ * know is left off (its id gives it one: characterOf in src/parts/personality.js).
  * @param {SavedRobot} r
  * @param {LogProblem} report
  * @returns {SavedRobot}
  */
 export function cleanRobot(r, report) {
-  const out = { id: String(r?.id ?? ''), v: ROBOT_VERSION, name: typeof r?.name === 'string' ? r.name.slice(0, 40) : '', parts: [], wires: [] };
+  const out = {
+    id: String(r?.id ?? ''), v: ROBOT_VERSION, name: typeof r?.name === 'string' ? r.name.slice(0, 40) : '',
+    ...(isPersonality(r?.personality) && { personality: r.personality }), parts: [], wires: [],
+  };
   const kept = new Map(), used = new Set();
   let waiting = (Array.isArray(r?.parts) ? r.parts : []).filter(isObj);
   const rootN = waiting.find(p => !Array.isArray(p.on))?.n;        // only the first part without a parent is the root

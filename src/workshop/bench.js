@@ -66,6 +66,18 @@ export function createBench({ game, shop, calm }) {
     return show;
   }
 
+  /**
+   * Save his robot with `what` changed (its name or personality: not changes of its parts, so not for undo). A lent
+   * robot keeps its own (Hannes's); returns false then.
+   * @param {Partial<SavedRobot>} what
+   */
+  function keep(what) {
+    if (lent) return false;
+    keepRobot(game.state.robots, { ...robot(), ...what }, freshId);
+    game.persist();
+    return true;
+  }
+
   return /** @satisfies {Sealed} */ ({
     /** The robot on the pad: his robot as saved (plain data, see src/parts/robot.js), or a lent one. */
     get robot() { return robot(); },
@@ -117,14 +129,15 @@ export function createBench({ game, shop, calm }) {
      */
     lock() { history.clear(); },
 
-    /** Undo the last change (the robot keeps its id and its name), when the gate lets undo be used. Returns true if there was one. */
+    /** Undo the last change (the robot keeps its id, its name and its personality), when the gate lets undo be used. Returns true if there was one. */
     undo() {
       if (!allow.button('undo')) return false;
       const before = history.undo();
       if (!before) return false;
       if (lent) lent = before;
       else {
-        game.state.robots[0] = { ...before, id: robot().id, name: robot().name };
+        const { id, name, personality } = robot();
+        game.state.robots[0] = { ...before, id, name, ...(personality && { personality }) };
         game.persist();
       }
       rebuild('undo');
@@ -132,21 +145,31 @@ export function createBench({ game, shop, calm }) {
     },
 
     /** Give his robot a new name (saved; nothing to build again, and not a change undo takes back; a lent robot keeps its own). @param {string} name */
-    rename(name) {
-      if (lent) return;                    // (a lent robot keeps Hannes's name)
-      keepRobot(game.state.robots, { ...robot(), name }, freshId);
-      game.persist();
+    rename(name) { keep({ name }); },
+
+    /**
+     * Give his robot a personality (a key of PERSONALITIES, src/parts/personality.js): saved like its name – nothing to
+     * build again, not a change undo takes back; a lent robot keeps its own. The robot on the pad answers at once in
+     * character (src/gfx/character.js).
+     * @param {string} personality
+     */
+    characterise(personality) {
+      if (keep({ personality })) shop.character?.set(personality, true, calm());
     },
 
     /**
      * Another robot is first in the save now (the garage put it there): undo forgets the last robot's changes, and
-     * the new one is put together on the pad with the whole assembly show. Returns the show.
+     * the new one is put together on the pad with the whole assembly show – whole, it bows, in its own way (its
+     * personality's bow). Returns the show.
      * @param {() => void} [onDone]
      */
     bring(onDone) {
       history.clear();
       lent = null;
-      return rebuild('show', null, onDone);
+      return rebuild('show', null, () => {
+        shop.character?.bow(calm());
+        onDone?.();
+      });
     },
 
     /**

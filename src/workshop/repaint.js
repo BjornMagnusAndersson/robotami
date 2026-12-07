@@ -6,6 +6,7 @@
    with only the paint of the chosen parts changed.
    --------------------------------------------------------------- */
 import { otherSide } from './edit.js';
+import { withId } from '../parts/personality.js';
 
 /** True for a plain object. */
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -63,11 +64,12 @@ export function withPaint(robot, ns, change) {
 
 /**
  * Put a painted robot in the list of saved robots, as the one on the turntable (the first). The first time, the
- * list is empty and the robot is a copy of the ready starter robot: it gets its own id (made by freshId()).
+ * list is empty and the robot is a copy of the ready starter robot: it gets its own id (made by freshId()) and keeps
+ * the personality it had (withId).
  * @param {SavedRobot[]} robots
  * @param {SavedRobot} robot
  * @param {() => string} freshId
  */
 export function keepRobot(robots, robot, freshId) {
-  robots[0] = robots.length ? robot : { ...robot, id: freshId() };
+  robots[0] = robots.length ? robot : withId(robot, freshId());
 }
