@@ -227,7 +227,7 @@ export const SMIDJAN = [
     steps: [
       { say: 'build', place: 'build', allow: MINE, point: '#test', icon: 'build', done: { check: 'visited' } },
       { say: 'wave', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'arm', done: { check: 'wave', swings: 2, size: 1 } },
-      { say: 'push', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'crate', done: { check: 'delivered', kind: 'crate', near: 1.5 } },
+      { say: 'push', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: 'hall:tape', icon: 'crate', done: { check: 'delivered', kind: 'crate', near: 1.5 } },
     ],
     why: { anim: 'combine' },
     solve: [['add', 'mover-wheel', 2, 'top'], ['hall'], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['push']],

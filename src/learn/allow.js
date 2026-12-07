@@ -44,16 +44,16 @@ import { mirrorSpot } from '../workshop/edit.js';
  * The buttons a step can wake, by name. In the workshop: build, wires, paint, garage, course (Námskort), undo, weight,
  * test (Prófa), lab (Forrita: a lab lesson goes there by itself, so it sleeps in every lesson); in the hall: drive (the
  * arrow cross), pace (the Hægt/Hratt switch), arm (arm up / down and the servo picker), claw, dance, boost, horn, throw (the Kastari's), pen (the pen arm's: down or up), tilt (the tilt table's button), drop
- * (the drop tower's button), programs (his programs: the program button and its ▶ / ■), reset, tidy, garden, planets, plugs, back
+ * (the drop tower's button), programs (his programs: the program button and its ▶ / ■), reset, tidy, arrange (Brautasmiðja: no lesson wakes it), garden, planets, plugs, back
  * (to the workshop – from the hall or the lab), mark1 / mark2 / mark3 (the three rolling marks on the hill, low to high: a tap sets
- * the robot on one) and letgo (the button that lets it go); in
+ * the robot on one) and letgo (the button that lets it go), supports (the seesaw's "Stoðir burt!") and seats (a tap on the seesaw's seats puts a crate on, a tap on a crate takes it off); in
  * the lab: run (▶ and ■), step (one block at a time – once chapter 2 is won), home (the robot back on the start square),
  * clear (Hreinsa and its ↶), flag (the guess flag), shelf (Forritin mín); anywhere: wish (the star), gift (the crate's badge), hannes (his own tips and lines, besides the
  * lesson's), egg (the letter hunt: its hidden letters and its holder – no lesson wakes it, so they sleep in every lesson).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
-  'drive', 'pace', 'arm', 'claw', 'dance', 'programs', 'boost', 'horn', 'throw', 'pen', 'tilt', 'drop', 'reset', 'tidy', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab',
-  'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo'];
+  'drive', 'pace', 'arm', 'claw', 'dance', 'programs', 'boost', 'horn', 'throw', 'pen', 'tilt', 'drop', 'reset', 'tidy', 'arrange', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab',
+  'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo', 'supports', 'seats'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,

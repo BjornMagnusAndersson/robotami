@@ -31,10 +31,10 @@
               under its own weight and more under a load, and wobbles
               when the servo it hangs on swings it
      'hang'   a free hinge nothing drives (a crane fork's): what hangs
-              on it swings down by its own weight until it hangs straight
-              below the hinge, whichever way the arm above it points – so
-              a fork's tines stay level while the arm lifts – and a damper
-              calms its swinging
+              on it starts straight below the hinge (src/parts/robot.js
+              plumbTurn) and its own weight keeps it there, whichever way
+              the arm above it points – so a fork's tines stay level while
+              the arm lifts – and a damper calms its swinging
      'fling'  a throwing arm (the Kastari): held like a servo until
               fling() lets its spring go – the arm swings round with a
               steady push (src/sim/throw.js lets the ball go and winds

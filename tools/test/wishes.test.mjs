@@ -27,13 +27,14 @@ import { createBoosters } from '../../src/sim/boost.js';
 import { createFeats } from '../../src/sim/feats.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { createAir } from '../../src/sim/bigair.js';
-import { WISHES, wishById, lineOf, wishOfDay, wishDone, freshWishes, cleanWishes, bandFor, canDo, RECENT, TRIED } from '../../src/rewards/wishes.js';
+import { WISHES, wishById, lineOf, wishOfDay, wishDone, freshWishes, cleanWishes, bandFor, canDo, inHall, RECENT, TRIED } from '../../src/rewards/wishes.js';
 import { keptBack } from '../../src/rewards/gifts.js';
 import { freshState, upgrade } from '../../src/core/save.js';
 import { storyOf, momentsOf } from '../../src/core/report.js';
 import { freshLine } from '../../src/core/learn.js';
 import { addPart, removePart, freeSockets } from '../../src/workshop/edit.js';
 import { withPaint } from '../../src/workshop/repaint.js';
+import { propTable, homeProps } from '../../src/sim/arrange.js';
 import { createRng } from '../../src/core/rng.js';
 import { T } from '../../src/text/is.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
@@ -394,6 +395,58 @@ test('the day\'s pick: the same for the same day and save, easy first, never one
   assert.equal(done.past.length, RECENT);
   assert.equal(done.past.at(-1), a.id);
   assert.ok(done.done && done.n === 1);
+});
+
+/** Two years of days, doing every other wish: the id picked each day, in his hall `props` (null = as built). */
+function twoYears(props, has = fresh) {
+  let record = freshWishes();
+  return Array.from({ length: 730 }, (_, i) => {
+    const next = wishOfDay(record, new Date(Date.UTC(2026, 11, 5 + i)).toISOString().slice(0, 10), has, inHall(props));
+    record = i % 2 ? wishDone(next) : next;
+    return next.id;
+  });
+}
+
+test('the wish never asks for a prop he took out of his hall; nothing taken away, nothing changes; there is always one', () => {
+  const table = propTable(LAYOUT), all = homeProps(table).map(p => p.id);
+  for (const w of WISHES) for (const need of w.toys ?? []) {
+    for (const id of [need].flat()) assert.ok(all.includes(id), `"${w.id}" needs a prop of the hall: "${id}"`);
+  }
+  // the hall as built (null: an old save has no list) and the same hall as a saved list: the very same wishes every day
+  const before = twoYears(null), saved = twoYears(homeProps(table));
+  assert.deepEqual(saved, before, 'every prop in place: the same wishes as the hall as built');
+  assert.equal(before.slice(0, 12).join(), 'hill,moon,geysir,dance,rampJump,horn,rampJump,pins,dominoes,crate,dominoes,strike', 'the wishes the game picked before the props were his to take away');
+  // each prop taken away: the wishes that need it are never picked, others still come, and the rest of the hall is as before
+  const needing = prop => WISHES.filter(w => (w.toys ?? []).some(need => [need].flat().includes(prop) && [need].flat().every(id => id === prop))).map(w => w.id);
+  for (const prop of all) {
+    const without = homeProps(table).filter(p => p.id !== prop), picked = new Set(twoYears(without));
+    for (const id of needing(prop)) assert.ok(!picked.has(id), `without "${prop}": never "${id}"`);
+    assert.ok(picked.size >= 12, `without "${prop}": ${picked.size} different wishes over two years`);
+  }
+  const noPins = new Set(twoYears(homeProps(table).filter(p => p.id !== 'pins')));
+  for (const id of ['pins', 'strike', 'lift', 'carry']) assert.ok(!noPins.has(id), `no pins: never "${id}"`);
+  assert.ok(new Set(before).has('pins'), 'with the pins there, the pins wish comes');
+  // a wish with a list of props (the crates) stays offered while any one of them stands
+  assert.ok(canDo(wishById('crate'), fresh, inHall([{ id: 'crate-back' }])), 'one crate left: the crate wish stays');
+  assert.ok(!canDo(wishById('crate'), fresh, inHall([{ id: 'pins' }])), 'no crates left: no crate wish');
+
+  // everything he may take away is gone, every part he could have: still a doable wish, every day, every band
+  const bare = twoYears([]), has = () => true;
+  for (const n of [0, 5, 20]) {
+    for (const day of ['2026-12-05', '2027-03-14', '2027-09-01']) {
+      const x = wishById(wishOfDay({ ...freshWishes(), n }, day, has, inHall([])).id);
+      assert.ok(x && !(x.toys ?? []).length, `n=${n}, ${day}: a wish that needs no prop (${x?.id})`);
+    }
+  }
+  assert.equal(bare.length, 730);
+  assert.ok(new Set(bare).size >= 4, `with an empty hall: ${new Set(bare).size} different wishes`);
+
+  // a wish already kept for today stays when its prop is taken away (and can be done again when it comes back)
+  const day = '2026-12-05', today = wishOfDay(freshWishes(), day, fresh, inHall(homeProps(table)));
+  assert.equal(wishOfDay(today, day, fresh, inHall([])), today, 'kept all day, whatever he takes away');
+  const pinsDay = { ...today, id: 'pins' };
+  assert.equal(wishOfDay(pinsDay, day, fresh, inHall([])).id, 'pins', 'the pins wish stays today with the pins gone');
+  assert.ok(wishOfDay(pinsDay, '2026-12-06', fresh, inHall([])).id !== 'pins', 'tomorrow it is something he can do');
 });
 
 test('the save keeps the wish of the day; an old or damaged save gets the default', () => {

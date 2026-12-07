@@ -125,6 +125,9 @@
    bowling lane: there "start again" takes it too), and after
    every physics step it gets a look at the hall (src/learn/look.js) –
    its check sees the job done from real game state.
+   Hannes points at what a lesson sends him to – the floor ring, the taped
+   line, the pins, a crate (src/scenes/spots.js, onScreen) – as a place on
+   the screen over the thing, where it is now (he may have moved it).
    The measuring tools (src/scenes/measure.js – the tape, the flag, the
    stopwatch on its own course): a lesson sets its tools out (and puts
    the camera high over the way ahead); once he has finished their
@@ -187,6 +190,11 @@
    "Byrja" puts the robot in front of the garden with the grass grown
    back and the camera behind it – a robot without a mower gets one
    lent (the game builds a new test drive with it: onLend).
+   Brautasmiðja (src/ui/arrange.js, D-155): his own hall – the props he
+   moved, turned or took away (src/sim/arrange.js) – is what every new
+   world of free play is made from (start again too); a lesson's visit is
+   always made from the hall as built, and with the jump tape out the jump
+   ramp is at home. While he arranges, the physics rests.
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
@@ -230,16 +238,21 @@ import { createDriveUI, paceOf } from '../ui/drive.js';
 import { cssNumber } from '../ui/layout.js';
 import { createMeasureUI } from '../ui/measure.js';
 import { createMeasure } from './measure.js';
+import { createSeesawRun } from './seesawrun.js';
+import { halfLength } from '../sim/seesaw.js';
 import { createGardenCard } from '../ui/garden.js';
 import { createRng } from '../core/rng.js';
 import { pointAt } from '../ui/hannes.js';
 import { diary } from '../core/diary.js';
 import { createLook, standingHeight } from '../learn/look.js';
 import { stageToys, pacedCourse, flagSpot, EXAMPLES } from '../learn/stage.js';
+import { LESSON_RING, nearestOnTape, middleOf, nearestCrate } from './spots.js';
 import { addRival, rivalSpot } from '../sim/rival.js';
 import { allow } from '../learn/allow.js';
 import { lightAt } from '../sim/shade.js';
 import { AIR, createAir } from '../sim/bigair.js';
+import { worldProps, sameHall } from '../sim/arrange.js';
+import { createArranging } from '../ui/arrange.js';
 
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);    // how a prize that is away is drawn: at no size
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
@@ -290,6 +303,9 @@ const JUMPING = { back: 17, up: 28, right: -18, ahead: 11, left: 0, phone: { bac
 // ball's whole arc and its trail of dots, up to where it comes down, in the picture from the side. On a phone Hannes's
 // message box covers the top of the picture, so the camera backs away and rises (`phone`) to bring the top of the arc under it
 const THROWING = { back: 26, up: 22, right: 12, ahead: 8, left: 0, phone: { back: 31, up: 26, right: 14, ahead: 10 } };
+// …and at the bowling lane (Keiluhöllin): from straight behind the robot, high up, looking at the lane's middle – the robot
+// at the bottom of the picture and the pins up the middle of it, wherever the camera was before
+const LANE_VIEW = { back: 22, up: 27, right: 0, ahead: 10, left: 0, phone: { back: 30, up: 30, right: 0, ahead: 10 } };
 // The props' views: where the camera stands from the point it looks at (x, y, z along the hall's own directions; a
 // phone's own numbers in `phone`) – see lookFrom.
 // With the tilt table out: the camera in front of it (+Z), looking along the hinge (clear of the crate tower) at a
@@ -306,6 +322,11 @@ const TOWER_VIEW = { x: 35, y: 10, z: 10, look: 12.5, aside: 5, phone: { x: 42, 
 // view; a phone looks from more behind, at a point `aside` to the robot's right (< 0: towards the dial), so the dial
 // stands clear of the narrow picture's edge and its buttons
 const SCALE_VIEW = { x: 7, y: 9, z: 13, aside: 0, phone: { x: 1, y: 11, z: 19, aside: -2 } };
+// with the lesson seesaw out: the camera in front of the beam (+Z) and above it – the beam's whole length and `room` more in the
+// picture's width (or as much as the camera may back away), looking from `lift` radians over the floor at a point `look` over the beam's
+// pivot (the crates' stacks fit above it, the stops and the supports below)
+// (a phone held upright puts the beam lower in the picture: clear of the round buttons in its top right corner)
+const SEESAW_VIEW = { room: 8, near: 16, lift: 0.85, look: 0.8, phone: { look: 5 } };
 // with the hill's marks out: the camera looks at a point over the back slope's foot (up at the robot's usual height: the
 // camera never looks from under it) from the right of the hill (+X, as far out as the hall lets it), a little along the hall
 // (z) and high up – the three marks up the slope at the left of the picture, the sand run-out at its right, a roll going
@@ -344,10 +365,11 @@ const picked = new Map();                            // the servo the arm button
  * on its side for a moment (the build screen may say why later: createTipWatch in src/workshop/goal.js), measuring() =
  * true when a measuring tool may come out in the hall now (a lesson's, or one he has: their looks are made ready with
  * the hall only then – on the old iPad every new look costs seconds), programs() = his programs to run in the hall (each
- * a list of blocks: src/ui/programs.js).
+ * a list of blocks: src/ui/programs.js), arranged = his own hall (Brautasmiðja, src/ui/arrange.js): { props – as saved
+ * (null: the hall as built), keep(props) – save a change }.
  * Returns { enter(), leave(), frame(dt), toGarden(lent), still, busy, robotData, dispose() }.
  */
-export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped, measuring, programs }) {
+export async function createTestDrive({ hall, physics, robotData, hannes, camera, orbit, onBack, calm, locked, garden, onLend, watch, onTipped, measuring, programs, arranged }) {
   const { STEP, PLANETS } = physics;
   await physics.startPhysics();
   const built = buildRobot(robotData, RA.report);
@@ -358,9 +380,17 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // buildHall, now and again on every "start again" (remake): a brand-new world each time, so the same program plays out
   // the same every time (B-070). The drawn robot (built) and everything drawn stays; only these are new.
   const jets = jetsOf(built);                          // its air jets' nozzles: the picture of the air and every new world read this list
-  /** A new physics world for this robot at `at` (see buildHall: the gravity, the prizes in the hall, the lesson's toys, the pens' state, the bins a lesson has him fill). */
-  const hallOf = (at, planet, prizes, staged, drawing, share) => buildHall({ physics, hall, built, at, jets, report: RA.report, planet, prizes, staged, drawing, share });
-  let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, []);
+  /**
+   * A new physics world for this robot at `at` (see buildHall: the gravity, the prizes in the hall, the lesson's toys, the
+   * pens' state, the bins a lesson has him fill, his hall's props), the jump ramp and the floor drawn where the props have them.
+   */
+  function hallOf(at, planet, prizes, staged, drawing, share, props) {
+    builtWith = props;
+    hall.propLooks.show(props);
+    return buildHall({ physics, hall, built, at, jets, report: RA.report, planet, prizes, staged, drawing, share, props });
+  }
+  let builtWith = null;                                // the props the world was made with (null: the hall as built)
+  let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, [], arranged.props);
   const main = built.bodies[0].node;
   const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
@@ -414,7 +444,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   // a lesson watching (teach): it sees the hall through the look after every step; its toys are set out (staged)
   /** What a lesson sees of the hall (src/learn/look.js), read from the robot and toys in the world now. */
   const lookAtHall = () => createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm, rival: () => rival?.at ?? null });   // (the props, the state and the buttons are made below; read only in steps)
+    planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm, rival: () => rival?.at ?? null, seesaw: () => balance.sim });   // (the props, the state and the buttons are made below; read only in steps)
   let look = lookAtHall();
   /** @type {{ toys: LessonToy[], program: Block[] | null, letGo: number | null, see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
@@ -460,9 +490,14 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const jumpStart = clearAt(hall.kicker.start);        // at the jump ramp's run-up
   let lessonStart = null;                              // a lesson's own start (the bowling lane), while it watches
   let hillView = false;                                // the hill's marks are out: the camera looks at the slope's foot, not at the robot
+  let seesawView = false;                              // the lesson seesaw is out: the camera looks at the beam's middle, not at the robot
+  let seesawLook = 0;                                  // …this far over its pivot (units)
 
   const ui = createDriveUI({ onReset: () => reset(), onBack, onPlug: togglePlug, onDance: () => dance(!state.dancing), onTidy: tidyToys, onGravity: planet, onServo: pick,
-    onGarden: () => card.open(garden.best, lawn.share > 0), onPace: setPace, onPen: () => penDown(!pens.drawing) });
+    onGarden: () => card.open(garden.best, lawn.share > 0), onPace: setPace, onPen: () => penDown(!pens.drawing), onArrange: arrange });
+  const arranging = createArranging({
+    hall, camera, orbit, element: orbit.controls.domElement, layer: ui.root, away: i => toys.list[i].away, store: arranged, hannes, onDone: () => reset(),
+  });
   ui.pace(slow);
   ui.plugs(plugs.map(plug => plug.members));
   ui.servos(picker ? servos.length : 0);
@@ -478,6 +513,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const memory = memoryOf(robotData);                  // how many blocks its brain runs
   const shelf = createProgramUI(ui.root, ui.root.querySelector('#dance'), { onRun: runProgram, onStop: () => runner.stop() });
   const bubble = createBubble(ui.root);                // a say block's speech bubble over the robot
+  const balance = createSeesawRun({ hall, root: ui.root, toScreen });   // the lesson seesaw (Vegasaltið): its beam, picture and buttons, while its lesson has it out
 
   // the measuring tools (src/scenes/measure.js): set out by a lesson, or – once he has them – by their kit buttons
   const tools = createMeasure({
@@ -529,6 +565,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const weighing = tools.isOut('scale');
     if (weighing && !scale) scale = addScale(w, hall.scale);
     if (!weighing && scale) { scale.remove(); scale = null; }
+    balance.sync(w);
   }
 
   /**
@@ -553,14 +590,31 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     rival = addRival(w, rivalBuilt, { pos, yaw: at.yaw }, course.z);
   }
 
+  const middle = { x: 0, y: 0, z: 0 }, onTape = { x: 0, z: 0 };
   /**
-   * Where Hannes points in the hall: the screen spot of `name` ('finish', 'flag': src/scenes/measure.js spot), written
-   * into `out`, or null while it isn't there (asked every frame).
+   * The world spot (written into `pointing`) of a thing a lesson sends him to: 'ring' – the floor ring in the taped loop,
+   * 'tape' – the taped line, where it is nearest the robot, 'pins' – the middle of the pins, 'crate' – the crate to drive
+   * to (a lesson's own if it set some out; the toys stand where he left them: src/scenes/spots.js). Null for another name.
+   * @param {string} name
+   */
+  function floorSpot(name) {
+    const me = bot.main.translation();
+    if (name === 'ring') return pointing.set(hall.throwing.rings[LESSON_RING].at[0], 0.1, hall.throwing.rings[LESSON_RING].at[1]);
+    if (name === 'tape') { nearestOnTape(hall.tape, me.x, me.z, onTape); return pointing.set(onTape.x, 0.1, onTape.z); }
+    /** Where the loose toys of `kind` are now (of the lesson's own, when it set toys out and `own`). @param {string} kind @param {boolean} own */
+    const placesOf = (kind, own) => toys.list.filter(({ toy, away }, i) => !away && toy.kind === kind && (!own || !staged.length || staged.some(s => s.i === i))).map(({ body }) => body.translation());
+    const at = name === 'pins' ? middleOf(placesOf('pin', false), middle) : name === 'crate' ? nearestCrate(placesOf('crate', true), me.x, me.z) : null;
+    return at && pointing.set(at.x, at.y, at.z);
+  }
+
+  /**
+   * Where Hannes points in the hall: the screen spot of `name` ('ring', 'tape', 'pins', 'crate': floorSpot; 'finish',
+   * 'flag' …: src/scenes/measure.js spot), written into `out`, or null while it isn't there (asked every frame).
    * @param {string} name
    * @param {{ x: number, y: number }} out
    */
   function onScreen(name, out) {
-    const at = tools.spot(name, pointing);
+    const at = floorSpot(name) ?? tools.spot(name, pointing);
     return at && toScreen(at, out);
   }
 
@@ -644,6 +698,21 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     ahead = rise = aside = 0;
     hillView = true;
     orbit.place(HILL_VIEW.off.clone().add(orbit.controls.target));   // (from the point it looks at now: the camera glides along with that point to the hill's)
+  }
+
+  /**
+   * The lesson seesaw is out (a lesson's `seesaw`): the robot to its start out of the way (a new world with the beam in it)
+   * and the camera in front of the beam and above it, as far back as its length needs (the picture's width, the camera's
+   * furthest), looking at its middle.
+   * @param {LessonSeesaw} spec
+   */
+  function toSeesaw(spec) {
+    reset(lessonStart);
+    seesawView = true;
+    seesawLook = phoneView(SEESAW_VIEW).look;
+    const wide = 2 * halfLength(spec.seats) + SEESAW_VIEW.room, far = orbit.controls.maxDistance;
+    const dist = Math.min(far, Math.max(SEESAW_VIEW.near, wide / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)));
+    lookFrom({ x: 0, y: dist * Math.sin(SEESAW_VIEW.lift), z: dist * Math.cos(SEESAW_VIEW.lift) });
   }
 
   /**
@@ -927,6 +996,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (tools.isOut('hill')) hill.step();                                 // the sand slows what rolls on it
     rival?.step(look.look);                                               // Hannes's car in the next lane (a race)
     w.step();
+    balance.step();
     landed = tower?.step(!!input.drop) ?? null;
     bot.remember();
     rival?.bot.remember();
@@ -1380,11 +1450,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    */
   function remake(at) {
     const old = w;
-    ({ w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(at, state.planet, prizes, staged, pens.drawing, sharing));
+    ({ w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(at, state.planet, prizes, staged, pens.drawing, sharing, propsNow()));
     old.dispose();
     servos = limbs.joints.arm;
     look = lookAtHall();
     stand = table = tower = scale = sail = sheet = null;     // (they stood in the old world)
+    balance.forget();
     standsAt = null;
     landed = null;
     falling = null;
@@ -1414,6 +1485,21 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     geysir.reset();
     play('blip');
+  }
+
+  /** The props of the hall a new world is made with now (see worldProps: a lesson's hall is the hall as built, free play his). */
+  const propsNow = () => worldProps(hall.propLooks.table, arranged.props, { lesson: !!lesson, jumpTape: tools.isOut('jump') });
+
+  /**
+   * Brautasmiðja: he arranges the hall himself (src/ui/arrange.js). It opens on a fresh start – the robot parked where it
+   * starts, every toy in its place – and while it is open the physics rests; when he is done, a new world from his hall.
+   */
+  function arrange() {
+    if (lesson || arranging.isOpen) return;
+    halt();
+    reset();
+    hum.set(0);
+    arranging.open();
   }
 
   /** Every toy back in its place – the lesson's toys (its open step's) where it needs them. */
@@ -1565,8 +1651,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop);
   }
 
-  /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings. */
+  /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings (while he arranges the hall: only that). */
   function frame(dt) {
+    if (arranging.isOpen) { arranging.frame(dt); return; }
     const alpha = loop.advance(pace(dt));
     state.song?.follow(loop.tick - state.danceTick + alpha);
     bot.sync(alpha);
@@ -1584,6 +1671,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     clippings();
     follow.set(main.position.x, main.position.y + lift, main.position.z);
     if (hillView) follow.copy(HILL_VIEW.look);        // the hill's marks out: the camera looks at the slope's foot, not at the robot
+    else if (seesawView) follow.set(hall.balance.at[0], hall.balance.pivot + seesawLook, hall.balance.at[1]);   // the lesson seesaw: its middle
     else if (ahead || rise || aside) {                  // looking ahead (up, aside): until the robot has gone that far along the way from its start – or only up or aside, all the time (the tilt table, the scale)
       const { pos: [hx, , hz] } = home(), gone = (follow.x - hx) * way.x + (follow.z - hz) * way.z;
       const k = ahead ? Math.min(Math.max(ahead - gone, 0), ahead) / ahead : 1;
@@ -1595,6 +1683,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     ui.squares(feats.squares);
     ui.holding(hill.mark >= 0);                         // the let-go button shows while the robot is held on a mark
     tools.frame(dt, loop.tick + alpha);
+    balance.frame(dt);
     meters();
     heat();
     if (state.dancing) ui.block(runner.block);
@@ -1618,6 +1707,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     },
     /** Back to the workshop: end any dance, tell the diary about the drive (and that the garden is left), hide the buttons, stop the hum, take away any message about the hall, put out any hot glow. */
     leave() {
+      arranging.close();
       halt();
       card.close();
       heat(false);
@@ -1657,6 +1747,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       course = paced ?? hall.finish;
       snailTry = !!paced?.slow;                                        // a try laid for the snail (3 seconds): driven on it, shown on the switch
       watch?.course(paced);
+      arranging.close();
       lesson = watch;
       if ((watch?.id ?? '') !== trailOf) hall.fx.trail.clear();     // the last throws' dots stay from visit to visit of one lesson (or of free play)
       trailOf = watch?.id ?? '';
@@ -1668,6 +1759,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       ui.pace(snail(), snailTry);
       prizes = watch ? [] : won;
       sharing = watch?.share ?? [];
+      if (!sameHall(builtWith, propsNow())) remake(spawn);         // a lesson's visit has the hall as built, free play his own
       toys.prizes(prizes);
       stage();
       coming = watch ? [] : fresh.filter(kind => won.includes(kind) && !arrived.has(kind));
@@ -1679,27 +1771,32 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       const flag = watch?.flag ? flagSpot(built, home(), watch.flag) : null;   // (the tape's lesson: Hannes's flag drops as he comes in)
       if (flag) tools.plant(flag.at);
       watch?.planted(flag?.at ?? null);
+      balance.teach(watch?.seesaw ?? null);
       standing();
       setRival(watch?.rival ?? '');
       ahead = rise = aside = 0;
-      hillView = false;
-      ui.root.classList.toggle('measuring', !!watch && tools.shown);   // (a lesson's tools count; the squares meter rests)
-      if (table) toTable();                                            // on the tilt table, looking along its hinge
+      hillView = seesawView = false;
+      ui.root.classList.toggle('measuring', !!watch && (tools.shown || !!watch.seesaw));   // (a lesson's tools count; the squares meter rests)
+      if (watch?.seesaw) toSeesaw(watch.seesaw);                       // the lesson seesaw: the whole beam in the picture
+      else if (table) toTable();                                            // on the tilt table, looking along its hinge
       else if (scale) toScale();                                       // on the scale
       else if (tower) toTower();                                       // in front of the drop tower, looking up it
       else if (tools.isOut('hill')) toHill();                          // the hill's marks: the slope's foot in the picture
       else if ((watch && tools.shown) || tools.isOut('clock') || tools.isOut('jump')) measureFromStart();   // the floor ahead, the flag, the course or the ramp in the picture
       else if (watch && throwers.arms.length) measureFromStart(THROWING);  // a throwing lesson: the arc in the picture
-      else if (lessonStart) reset(lessonStart);                        // the lesson's own start (the bowling lane)
+      else if (watch?.start === 'lane') measureFromStart(LANE_VIEW);      // the bowling lane: the pins in the picture
+      else if (lessonStart) reset(lessonStart);                        // the lesson's own start
     },
 
     /** Where Hannes points in the hall (see onScreen). */
     onScreen,
     /** What shows later in the hall and is made ready with it (the servos' rings, the gadgets' puffs, the claws' aim marks). */
-    later: () => [...glow.rings, ...gadgets.group.children, ...aim.meshes, ...(measuring() ? tools.meshes : [])],
+    later: () => [...glow.rings, ...gadgets.group.children, ...aim.meshes, ...(measuring() ? tools.meshes : []), ...balance.meshes],
     /** End this test drive for good: its robot, cables, buttons and physics world go (the hall itself stays). */
     dispose() {
+      arranging.remove();
       tools.dispose();
+      balance.dispose();
       shelf.remove();
       ui.remove();
       card.remove();

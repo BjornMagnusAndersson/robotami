@@ -30,6 +30,7 @@ import { BUTTONS, NONE } from './allow.js';
 import { isDone } from './progress.js';
 import { PARTS } from '../parts/registry.js';
 import { LAYOUT } from '../scenes/hall.js';
+import { SEESAW } from '../sim/seesaw.js';
 import { onGrid, MOST_SPOTS } from '../scenes/lab.js';
 import { PALETTE, cleanProgram } from '../logic/program.js';
 
@@ -65,7 +66,7 @@ const MOST_LINE = 14;                    // the furthest a lesson's finish line 
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
   'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'same', 'path', 'hot', 'share', 'sun', 'hill', 'stacker', 'signal', 'job',
-  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal', 'wheels', 'mirror'];   // the Hvers vegna card's drawings (src/ui/course.js)
+  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal', 'equal', 'equal2', 'equal3', 'wheels', 'mirror'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** The number on lesson `id`'s station on the course map: its chapter's letter and its number ('S2', '9'). @param {string} id */
 export function station(id) {
@@ -150,6 +151,9 @@ export function lessonProblems(l, text) {
     if (r.stage.rival && !(r.stage.rival.startsWith('example:') && EXAMPLES[r.stage.rival.slice(8)] && r.stage.tools?.clock)) out.push(`band ${band}: a rival is one of Hannes's cars and needs the stopwatch's line`);
     const { goal, crates = [], spots = [] } = r.stage.lab ?? {};
     if ([goal, ...crates, ...spots].some(sq => sq && !onGrid({ c: sq[0], r: sq[1] }))) out.push(`band ${band}: the lab's star, crates and coloured squares are on the grid`);
+    const beam = r.stage.seesaw;
+    if (beam && !(beam.seats >= 1 && beam.seats <= 6 && [...beam.left, ...beam.right].every(([seat, n]) => seat >= 1 && seat <= beam.seats && n >= 1 && n <= SEESAW.most)
+      && beam.free.every(k => /^[lr][1-6]$/.test(k) && +k[1] >= 1 && +k[1] <= beam.seats))) out.push(`band ${band}: the seesaw has 1 … 6 seats a side, crates on its seats (at most ${SEESAW.most} each) and open seats it has`);
     if (spots.length > MOST_SPOTS) out.push(`band ${band}: at most ${MOST_SPOTS} coloured squares`);
     if (r.stage.lab && !r.steps?.every(s => s.place === 'lab')) out.push(`band ${band}: a lab lesson happens in the lab`);
     if (!r.steps?.length) out.push(`band ${band}: no steps`);

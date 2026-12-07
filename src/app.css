@@ -4,6 +4,7 @@
 @import './ui/drive.css';
 @import './ui/fight.css';
 @import './ui/garden.css';
+@import './ui/arrange.css';
 @import './ui/paint.css';
 @import './ui/build.css';
 @import './ui/delivery.css';
@@ -13,6 +14,7 @@
 @import './ui/garage.css';
 @import './ui/course.css';
 @import './ui/measure.css';
+@import './ui/seesaw.css';
 @import './ui/lab.css';
 @import './ui/gate.css';
 @import './ui/toy.css';

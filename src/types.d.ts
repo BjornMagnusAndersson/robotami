@@ -133,7 +133,11 @@ type GameState = {
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
   egg: EggHunt;
   reportHome: ReportHome;
+  hall: { props: HallProp[] | null };
 };
+
+/** A prop of his own test hall (Brautasmiðja, src/sim/arrange.js): which one, the square its middle stands on ([i, j]), its quarter turns (0–3). */
+type HallProp = { id: string; square: number[]; turn: number };
 
 /** The daily report to the owner (src/core/report-home.js): the grown-up's switch, the day ('YYYY-MM-DD') and time (ISO) it last went ('' = never). */
 type ReportHome = { on: boolean; sent: string; at: string };
@@ -168,15 +172,24 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
 /**
  * What watches the test hall during a lesson (src/learn/session.js hall): its toys and tools, where the robot starts
  * ('' = the start pad, else a place of the hall's LAYOUT with its own start: 'lane'), the bins it has him fill (share: their
- * balls stay in them; [] = none: a sharing lesson), the paced finish line it asks for
+ * balls stay in them; [] = none: a sharing lesson), the seesaw it sets out (null: none: Vegasaltið), the paced finish line it asks for
  * (the seconds it may take, this visit's pick 0 … 1; null: none), the flag Hannes plants (its squares ahead of the
  * robot's front; 0: none), its look after every step, "start again", course(line): where the hall laid the finish line
  * (null: its own) and planted(at): where the hall planted the flag ({ x, z }).
  */
 type LessonWatch = {
-  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; finish: { seconds: number[]; pick: number } | null; line: number; rival: string; flag: number; program: Block[] | null; letGo: number | null;
+  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; seesaw: LessonSeesaw | null; finish: { seconds: number[]; pick: number } | null; line: number; rival: string; flag: number; program: Block[] | null; letGo: number | null;
   see: (look: HallLook) => void; again: () => void; course: (line: any) => void; planted: (at: { x: number; z: number } | null) => void;
 };
+
+/**
+ * The lesson seesaw a lesson sets out (src/sim/seesaw.js): the seats on each side, the crates Hannes puts on
+ * ([[seat, count], …] per side) and the seats he may tap ('l3' / 'r2': side and seat).
+ */
+type LessonSeesaw = { seats: number; left: number[][]; right: number[][]; free: string[] };
+
+/** Where a seesaw seat's tap areas go on the screen (src/ui/seesaw.js place): on – the seat is in view, its tile's middle and width, and how tall its crates look (on: it has some, standing over the tile). */
+type SeatSpot = { on: boolean; x: number; y: number; w: number; crates: { on: boolean; h: number } };
 
 /**
  * What watches the lab during a lesson (src/learn/session.js lab): the gold star's square ([column, row], or null), the
@@ -217,7 +230,7 @@ type LessonStep = {
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
   stage: {
-    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[]; line?: number; rival?: string; share?: number[];
+    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[]; line?: number; rival?: string; share?: number[]; seesaw?: LessonSeesaw;
     lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number; spots?: number[][]; coloured?: boolean; turned?: boolean };
   };
   predict?: { choose?: string[]; flag?: number[]; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string };
@@ -242,8 +255,12 @@ type HallLook = {
   light: number;
   power: { users: PowerUser[]; sources: PowerSource[]; events: { kind: string; n: number }[] };
   throws: HallThrows;
+  seesaw: SeesawLook | null;
   rival: { x: number; z: number } | null;
 };
+
+/** What a lesson sees of the lesson seesaw (src/sim/seesaw.js): where it is in its try, how far the right side is down (degrees), the tries so far, the steps it has lain tipped and held level, its crates. */
+type SeesawLook = { phase: 'held' | 'free' | 'lifting'; down: number; tries: number; rest: number; level: number; crates: { left: number[]; right: number[] } };
 
 /**
  * What the throwing arms and the throwing corner did on a physics step (src/scenes/testdrive.js, src/sim/throw.js): how

@@ -247,6 +247,9 @@ export const CHECKS = {
     built.group.updateMatrixWorld(true);
     for (const p of built.parts) {
       const mesh = partMeshes(p), is = new Box3();
+      for (const name of Object.keys(p.def.links)) {         // a moving piece sits turned to how it starts (a fork hangs plumb)
+        mesh.getObjectByName(name)?.applyMatrix4(p.matrix.clone().invert().multiply(built.bodies.find(b => b.key === `${p.n}:${name}`).rest).multiply(p.matrix));
+      }
       mesh.applyMatrix4(p.matrix);
       mesh.updateMatrixWorld(true);
       const should = new Box3().setFromObject(mesh, true);
@@ -279,7 +282,7 @@ export const CHECKS = {
       const pieces = [[p.group, [0, 0, 0], p.def.collider], ...Object.entries(p.def.links).map(([name, link]) => [`${p.n}:${name}`, link.pos, link.collider])];
       for (const [key, pivot, shapes] of pieces) {
         for (const s of shapes) {
-          at.set(...(s.pos ?? [0, 0, 0])).add(is.set(...pivot)).applyMatrix4(p.matrix);
+          at.set(...(s.pos ?? [0, 0, 0])).add(is.set(...pivot)).applyMatrix4(p.matrix).applyMatrix4(built.bodies.find(b => b.key === key).rest);
           if (!has(key, s)) out.push(`solid: part ${p.n} (${p.def.id}): no ${s.type} at ${show(at)} in body ${key}`);
         }
       }

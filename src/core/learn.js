@@ -164,6 +164,7 @@ export const IDEAS = {
   perimeter: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   pivot: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   divide: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  lever: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   circle: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   wheelSize: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   symmetry: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },

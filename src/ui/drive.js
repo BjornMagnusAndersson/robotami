@@ -39,7 +39,9 @@
      dance (a program); tap again to stop. While it dances the hold
      buttons rest, and a round chip shows the block that is running.
    - a "start again" button (the robot back on its wheels on the start
-     pad), a "tidy up" button (every toy back in its place), the garden
+     pad), a "tidy up" button (every toy back in its place), the
+     Brautasmiðja button (he arranges the hall himself: src/ui/arrange.js;
+     while he does, the drive buttons step aside), the garden
      button (opens the garden's card, src/ui/garden.js; three small
      pips under it light up with this round's stars) and the way back
      to the workshop, top right under the gear.
@@ -132,14 +134,14 @@ function blockIcon(block) {
  * by the workshop button, onPlug(i) by a tap on plug ring i, onDance() by the dance button, onTidy() by the tidy-up
  * button, onGravity(key) by a planet of the gravity switch ('earth', 'moon', 'mars'), onServo(i) by servo i's button
  * in the picker (0, 1 …), onGarden() by the garden button, onPace(slow) by the speed switch (true: the snail), onPen() by
- * the pen button.
+ * the pen button, onArrange() by the Brautasmiðja button (src/ui/arrange.js).
  * Returns { input, root, show(on), pace(slow), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
  * boosters(count), horns(count), pens(count), pen(down), throwers(count), tapped(key), tilting(on), dropping(on), holding(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
  * cell(i, orka, load, state), garden(stars) }:
  * input = { forward, turn, arm, claw } from -1 to 1 and boost, throw, tilt, drop and letgo (0 or 1), kept up to date while buttons
  * are held (the game reads it every physics step).
  */
-export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden, onPace, onPen }) {
+export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGravity, onServo, onGarden, onPace, onPen, onArrange }) {
   const root = document.createElement('div');
   root.id = 'drive';
   root.innerHTML = `
@@ -156,7 +158,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 </div>
 <div class="corner">
   <button id="back" class="word" data-allow="back">${iconSvg('shop')}<span>${T.drive.back}</span></button>
-  <div class="pair"><button id="garden" data-allow="garden" aria-label="${T.garden.open}">${iconSvg('flower')}<span class="gd-round">${iconSvg('star').repeat(3)}</span></button><button id="tidy" data-allow="tidy" aria-label="${T.drive.tidy}">${iconSvg('tidy')}</button><button id="reset" data-allow="reset" aria-label="${T.drive.reset}">${iconSvg('reset')}</button></div>
+  <div class="pair"><button id="arrangeOpen" data-allow="arrange" aria-label="${T.arrange.open}">${iconSvg('arrange')}</button><button id="garden" data-allow="garden" aria-label="${T.garden.open}">${iconSvg('flower')}<span class="gd-round">${iconSvg('star').repeat(3)}</span></button><button id="tidy" data-allow="tidy" aria-label="${T.drive.tidy}">${iconSvg('tidy')}</button><button id="reset" data-allow="reset" aria-label="${T.drive.reset}">${iconSvg('reset')}</button></div>
 </div>
 <div id="gravity" role="group" data-allow="planets" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
   `<button class="planet" data-planet="${key}" aria-pressed="false">${iconSvg(key)}<span>${T.planets[key]}</span></button>`).join('')}</div>
@@ -221,6 +223,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   root.querySelector('#reset').addEventListener('click', onReset);
   root.querySelector('#tidy').addEventListener('click', onTidy);
   root.querySelector('#garden').addEventListener('click', onGarden);
+  root.querySelector('#arrangeOpen').addEventListener('click', onArrange);
   const pips = [...root.querySelectorAll('#garden .gd-round .icon')];
   const planets = [...root.querySelectorAll('.planet')];
   const planetSwitch = root.querySelector('#gravity');
