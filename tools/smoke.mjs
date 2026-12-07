@@ -46,7 +46,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch, orbit } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch, orbit, tool, planet as pickPlanet, hudProblems } from './browser.mjs';
 import { PARTS } from '../src/parts/index.js';
 import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
@@ -322,7 +322,7 @@ const layoutProblems = page => page.evaluate(() => {
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer, #labRow, #labBox')) {
     if (!seen(el) || (gate && !gate.contains(el))) continue;
     const r = el.getBoundingClientRect();
-    const least = el.closest('#menu') ? 43.5 : 71.5;          // the grown-up menu's own controls follow Apple's 44 pt, the rest is for him
+    const least = el.closest('#menu') ? 43.5 : W > 600 && H > 500 ? 63.5 : 71.5;      // the grown-up menu's own controls follow Apple's 44 pt; an iPad's secondary buttons 64 px (the owner's call), a phone's 72
     if (el.tagName === 'BUTTON' && (r.width < least || r.height < least)) problems.push(`${name(el)} is ${Math.round(r.width)}×${Math.round(r.height)}`);
     if (scrolled(el) || floating(el)) continue;
     if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) problems.push(`${name(el)} is off the screen`);
@@ -648,14 +648,14 @@ try {
   const planet = () => page.locator('#gravity [aria-pressed=true]').getAttribute('data-planet');
   ok(await planet() === 'earth', 'the hall opens on Earth');
   for (const [key, says] of [['moon', 'gravityMoon'], ['mars', 'gravityMars'], ['earth', 'gravityEarth']]) {
-    await page.click(`#gravity [data-planet=${key}]`);
+    await pickPlanet(page, key);
     ok(await planet() === key && await page.locator('#hannesText').textContent() === T.hannesSays[says], `tapping ${key}: it glows and Hannes says "${T.hannesSays[says]}"`);
   }
-  await page.click('#gravity [data-planet=moon]');
+  await pickPlanet(page, 'moon');
   await hold(page, 'up', 600);
   ok(await squares(page) >= 1, `on the Moon the robot still drives (${await squares(page)} squares)`);
-  await page.click('#gravity [data-planet=earth]');
-  await page.click('#tidy');
+  await pickPlanet(page, 'earth');
+  await tool(page, '#tidy');
   await page.waitForTimeout(500);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `the gravity switch and "tidy" cause no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
@@ -667,7 +667,7 @@ try {
   /** True while the dance button shows that the robot is dancing. */
   const dancing = () => page.locator('#dance').getAttribute('aria-pressed').then(v => v === 'true');
   const beforeDance = await oscillators();
-  await page.click('#dance');
+  await tool(page, '#dance');
   ok(await dancing() && await page.locator('#hannesText').textContent() === T.hannesSays.dance && await page.locator('#dance').innerText() === T.drive.danceStop,
     '"Dansa" starts the dance: the button turns into "Stoppa" and Hannes cheers');
   await page.waitForTimeout(500);
@@ -687,9 +687,9 @@ try {
   const danced = await squares(page);
   await hold(page, 'up', 600);
   ok(await squares(page) > danced, `after the dance the drive buttons work again (${danced} → ${await squares(page)} squares)`);
-  await page.click('#dance');
+  await tool(page, '#dance');
   await page.waitForTimeout(2500);
-  await page.click('#dance');
+  await tool(page, '#dance');
   ok(!await dancing(), 'a second tap stops the dance');
   await page.waitForTimeout(1500);
   const stopped = await squares(page);
@@ -730,7 +730,7 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(300);
   }
-  await page.click('#arrangeOpen');
+  await tool(page, '#arrangeOpen');
   await page.waitForTimeout(800);
   ok(await page.locator('#arrange.on').count() === 1 && await page.locator('#drive.arranging').count() === 1 && await page.locator('#drive [data-hold=up]').isHidden()
     && await page.locator('#hannesText').textContent() === T.hannesSays.arrangeHello && await page.locator('#arUndo').isDisabled() && await page.locator('#arHome').isDisabled(),
@@ -777,7 +777,7 @@ try {
   ok(JSON.stringify(await hallSaved()) === JSON.stringify(hallBefore), 'after a reload his hall is still in the save');
   await page.click('#test');
   await settled(page, 'hall');
-  await page.click('#arrangeOpen');
+  await tool(page, '#arrangeOpen');
   await page.waitForTimeout(800);
   ok(await page.locator('.ar-spot[data-prop=pins][data-at=gone]').count() === 1 && await page.locator('#arHome').isEnabled(), 'and in the hall: the pins are still away, Raða aftur is awake');
   await page.click('#arHome');
@@ -797,7 +797,7 @@ try {
   await start(page);
   await page.click('#test');
   await settled(page, 'hall');
-  await page.click('#arrangeOpen');
+  await tool(page, '#arrangeOpen');
   await page.waitForTimeout(800);
   await page.evaluate(() => {
     window.said = [];
@@ -2286,7 +2286,7 @@ try {
     const wrong = async () => (await layoutProblems(page)).filter(p => !p.startsWith('#hannesOrb overlaps #hannesName'));
     let p = await wrong();
     ok(p.length === 0, `${size} the hall with the kit, Brautasmiðja, the garden and the throw button: whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
-    if (await page.locator('#measure .m-box').isVisible()) await page.click('#measure .m-box');
+    for (const opener of ['#measure .m-box', '#toolbox']) if (await page.locator(opener).isVisible()) await page.click(opener);   // (upright phone: the kit's box; iPad: the toolbox; sideways phone: none)
     await page.click('#measure [data-tool=table]');
     await page.waitForTimeout(1200);
     p = await wrong();
@@ -2295,6 +2295,62 @@ try {
     await page.screenshot({ path: `tools/out/hud-polish/hall-${size}.png` });
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
+  }
+
+  // 23g2. the hall's buttons stay along the edges, so he sees his robot first (the owner on his iPad 9: "so busy, buttons
+  //       everywhere"): on every iPad shape no button or meter stands in the middle third of the screen and none lies on
+  //       another (a phone's screen is too small for that: its buttons are checked in 23f and 23g) – with the starter robot; with a Kastari and the tilt table out; and with an
+  //       arm, claw, booster, horn, Kastari and pen all at once. On an iPad the less-used buttons are folded into the
+  //       toolbox: a tap opens them, picking one (or a tap elsewhere) folds them, and each one works through it
+  {
+    const lookAlike = BUILDS.showCar(), everything = {
+      ...lookAlike, id: 'r000', name: 'Prufa',
+      parts: [...lookAlike.parts.filter(p => p.part !== 'flag' && p.part !== 'eye-screen'),
+        { n: 12, part: 'booster', on: [1, 'top-back-right'], turn: 0 }, { n: 13, part: 'thrower', on: [2, 'top'], turn: 0 }, { n: 14, part: 'pen-arm', on: [1, 'front'], turn: 0 }],
+    };
+    const robots = { starter: [], 'kastari and table': [{ ...BUILDS.throwerCar(), id: 'r000', name: 'Prufa' }], 'everything': [everything] };
+    for (const [width, height] of [[1180, 820], [1080, 810], [820, 1180]]) {
+      const size = `${width}×${height}`;
+      for (const [what, list] of Object.entries(robots)) {
+        const kitState = freshState();
+        for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+        page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
+        await seed(page, url, { [KEY]: JSON.stringify({ ...kitState, ...(list.length && { robots: list }) }) });
+        await start(page);
+        await page.waitForTimeout(800);
+        await page.click('#test');
+        await settled(page, 'hall');
+        await page.waitForTimeout(600);
+        let problems = await hudProblems(page);
+        if (what === 'everything') {
+          const out = await page.evaluate(() => ['boost', 'horn', 'throw'].filter(k => document.querySelector(`#drive [data-hold=${k}]:not([hidden])`)).join(' ') + (document.querySelector('#pen:not([hidden])') ? ' pen' : ''));
+          ok(out === 'boost horn throw pen', `${size}: the robot with everything has its boost, horn, throw and pen buttons (${out})`);
+        }
+        ok(problems.length === 0, `${size} ${what}: nothing in the middle third of the screen, nothing on top of anything${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+        await page.click('#toolbox');
+        const open = await page.evaluate(() => ['#arrangeOpen', '#garden', '#tidy', '#dance'].every(sel => document.querySelector(sel).checkVisibility()) && document.getElementById('drive').classList.contains('tools'));
+        problems = await hudProblems(page);
+        ok(open && problems.length === 0, `${size} ${what}: the toolbox opens Brautasmiðja, the garden, tidy and dance along the edge, still clear of the middle and of each other${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+        await page.screenshot({ path: `tools/out/hall-hud/${size}-${what.replaceAll(' ', '-')}-open.png` });
+        await page.click('#garden');
+        ok(await page.locator('#gardenCard:not([hidden])').count() === 1 && !await page.locator('#drive').evaluate(el => el.classList.contains('tools')) && await page.locator('#toolbox').evaluate(el => getComputedStyle(el).color === 'rgb(255, 194, 71)'),
+          `${size} ${what}: picking the garden opens its card and folds the toolbox, which glows gold while the card is open`);
+        await page.click('#gardenCard .gd-close');
+        await page.click('#toolbox');
+        await page.mouse.click(10, height / 2);                   // (the bare floor at the left edge)
+        ok(!await page.locator('#drive').evaluate(el => el.classList.contains('tools')), `${size} ${what}: a tap anywhere else folds the toolbox`);
+        await page.screenshot({ path: `tools/out/hall-hud/${size}-${what.replaceAll(' ', '-')}.png` });
+        if (what === 'kastari and table') {
+          await tool(page, '#measure [data-tool=table]');
+          await page.waitForTimeout(800);
+          problems = await hudProblems(page);
+          ok(await page.locator('#drive [data-hold=tilt]').isVisible() && problems.length === 0, `${size}: with the tilt table out too, the tilt and throw buttons show and the middle stays free${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+          await page.screenshot({ path: `tools/out/hall-hud/${size}-table.png` });
+        }
+        ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size} ${what}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+        await page.context().close();
+      }
+    }
   }
 
   // 23h. Hannes points at the thing a lesson sends him to, not at the drive button: the Crane job (c5-final) says "into the
@@ -3029,7 +3085,7 @@ try {
   ok(earthTape === '2' && await leads(T.lessons.steps.again), `start again, full speed and let go at the line: the tape from where he let go counts ${earthTape} squares on Earth`);
   await page.click('#reset');
   ok(await leads(T.lessons.steps.mars), 'start again: Hannes points at Mars');
-  await page.click('#gravity [data-planet=mars]');
+  await pickPlanet(page, 'mars');
   ok(await leads(braking.steps.slide2), `on Mars: "${braking.steps.slide2}"`);
   await holdTo(page, 'up', 7);                                 // (the line is 14 units – 7 squares – from the start: full speed, let go there)
   const brakeDone = await doneCard();
@@ -3379,22 +3435,23 @@ try {
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');
+  await page.click('#toolbox');
   ok(await page.locator('#measure [data-tool="tape"]').isVisible() && await page.locator('#measure [data-tool="clock"]').isVisible()
     && await page.locator('#measure [data-tool="table"]').isVisible(),
     'after the lessons the tape, the stopwatch and the tilt table stay in the hall: a kit button for each');
-  await page.click('#measure [data-tool="table"]');
+  await tool(page, '#measure [data-tool="table"]');
   ok(await page.locator('#measure [data-tool="table"][aria-pressed="true"]').count() === 1 && await page.locator('#drive [data-hold="tilt"]').isVisible()
     && await page.locator('#measure .m-tilt:not([hidden])').count() === 1, 'a tap puts the tilt table out: its button and its meter');
   await hold(page, 'tilt', 1500);
   ok(Number(await page.locator('#measure .m-tilt b').textContent()) >= 2, 'held, the table tilts');
-  await page.click('#measure [data-tool="table"]');
+  await tool(page, '#measure [data-tool="table"]');
   ok(await page.locator('#drive [data-hold="tilt"]').isHidden() && await page.locator('#measure .m-tilt').isHidden(), 'a tap puts it away again');
-  await page.click('#measure [data-tool="drop"]');
+  await tool(page, '#measure [data-tool="drop"]');
   ok(await page.locator('#measure [data-tool="drop"][aria-pressed="true"]').count() === 1 && await page.locator('#drive [data-hold="drop"]').isVisible()
     && await page.locator('#measure .m-drop:not([hidden])').count() === 1, 'the drop tower stays too: a tap puts it out – its button and its fall bars');
-  await page.click('#measure [data-tool="drop"]');
+  await tool(page, '#measure [data-tool="drop"]');
   ok(await page.locator('#drive [data-hold="drop"]').isHidden() && await page.locator('#measure .m-drop').isHidden(), 'a tap puts it away again');
-  await page.click('#measure [data-tool="clock"]');
+  await tool(page, '#measure [data-tool="clock"]');
   ok(await page.locator('#measure [data-tool="clock"][aria-pressed="true"]').count() === 1 && await page.locator('#measure .m-clock:not([hidden])').count() === 1,
     'a tap puts the stopwatch out');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the course: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
@@ -3791,8 +3848,9 @@ try {
     await settled(page, 'hall');
     /** What the program panel shows: hidden, its state, how many cards, the chosen one. */
     const panel = () => page.evaluate(() => { const p = document.getElementById('programPanel'); return { open: !p.hidden, state: p.dataset.state, cards: Number(p.dataset.cards), chosen: Number(p.dataset.chosen) }; });
+    if (!phone) await page.click('#toolbox');
     ok(await page.locator('#programs').isVisible() && !(await panel()).open, `${size}: the hall has the program button, its cards closed`);
-    await page.click('#programs');
+    await tool(page, '#programs');
     let p = await panel();
     ok(p.open && p.cards === 4 && p.chosen === 0 && await page.locator('#programPanel .pg-card[aria-pressed=true] polyline.ps-trail').count() === 1,
       `${size}: a tap opens his cards – his row for this robot first, then the shelf's 3 – the first gold, each its path picture (${JSON.stringify(p)})`);
@@ -3837,7 +3895,7 @@ try {
     await start(page);
     await page.click('#test');
     await settled(page, 'hall');
-    await page.click('#programs');
+    await tool(page, '#programs');
     await page.click('#programGo');
     const tipped = await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.seesaw, { timeout: 20000 }).then(() => true, () => false);
     ok(tipped, `the seesaw: his row drives the robot up its low end and tips it – Hannes: "${await page.locator('#hannesText').textContent()}"`);
