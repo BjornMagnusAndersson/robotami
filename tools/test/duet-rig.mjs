@@ -13,16 +13,19 @@ const RIM = [3, 4, 5, 6];                         // the places of the rim's fou
 const NEAR = 4;                                   // how far apart (units) two things may be and still be measured
 const GAP_EVERY = 6;                              // steps between two measurements of how close the robots are
 
+/** True for a piece of a robot that is its body or a wheel (the arms and hands are the rest: they may meet in the high five). */
+const isBody = key => key === 'main' || key.includes('wheel');
+
 /** The distance between two colliders (units; 0 when they touch), looking no further than `reach` units: Infinity when they are further apart. */
 const between = (x, y, reach) => Math.max(0, x.contactCollider(y, reach)?.distance ?? Infinity);
 
 /**
  * Play the duet's two programs (rows = [row for the left mark, row for the right mark]) with robots a and b (saved-robot
- * data) in one whole show on the stage. Returns what happened: { guards: [[robot, reason, part]], reports, notes, lights, said,
+ * data) in one whole show on the stage. Returns what happened: { guards: [[robot, reason, part]], reports, lights, said,
  * touches: [{ at: seconds into playing, point }] (what the stage called a touch: the high five's clink),
  * rimTouches: [[robot, step]], meets: [{ keys: [piece of robot 0, piece of robot 1], at: seconds into playing, blocks: [block of 0, block of 1] }],
  * rim: how near (units) any piece of a robot came to the rim's inner faces, gap: how near the robots came to each other
- * (units, not counting the steps of the high five), up: the least upright each stood (1 = straight), end: where each ended
+ * (units, arms and hands against each other not counted: the high five), up: the least upright each stood (1 = straight), end: where each ended
  * ({ x, z } in squares from the grid's middle, and heading in degrees), playing: seconds the programs played, wild }.
  * @param {SavedRobot} a
  * @param {SavedRobot} b
@@ -33,13 +36,12 @@ export async function playDuet(a, b, rows) {
   const floor = w.addStatics(LAYOUT.statics);
   const bump = new Set(RIM.map(k => floor.collider(k).handle));
   for (let k = RIM.at(-1) + 1; k < floor.numColliders(); k++) bump.add(floor.collider(k).handle);
-  const out = { guards: [], reports: [], notes: [], lights: [], said: [], touches: [], rimTouches: [], meets: [], rim: Infinity, gap: Infinity, up: [1, 1], end: [], playing: 0, wild: false };
+  const out = { guards: [], reports: [], lights: [], said: [], touches: [], rimTouches: [], meets: [], rim: Infinity, gap: Infinity, up: [1, 1], end: [], playing: 0, wild: false };
   const stage = createShowStage({
     w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
     players: [a, b].map((r, i) => ({ built: buildRobot(r, () => {}), blocks: rows[i] })),
     hooks: {
       lights: (i, c) => out.lights.push([i, c]) > 0,
-      beep: (i, n) => out.notes.push([i, n]) > 0,
       say: (i, line) => out.said.push([i, line]) > 0,
       guard: (i, reason) => out.guards.push([i, reason, stage.clock.part]),
       touch: point => out.touches.push({ at: (n - began) * STEP, point: { ...point } }),
@@ -49,7 +51,7 @@ export async function playDuet(a, b, rows) {
   /** Every piece of each robot as it is now: [{ key, body }] (a robot's bodies are made again whenever it is reset). */
   const piecesNow = () => stage.players.map(p => p.built.bodies.map(bd => ({ key: bd.key, body: p.bot.body(bd.key) })));
   const at = { x: 0, z: 0 }, mid = LAYOUT.grid.mid;
-  let began = 0, n = 0, five = [0, 0];
+  let began = 0, n = 0;
   const met = new Set();
   while (stage.clock.part !== 'over' && n++ < 90 / STEP) {
     stage.step();
@@ -63,8 +65,6 @@ export async function playDuet(a, b, rows) {
     });
     const bodies = piecesNow(), owner = new Map();            // owner: body handle → [robot, piece]
     bodies.forEach((list, i) => list.forEach(({ key, body }) => owner.set(body.handle, [i, key])));
-    const armsOut = stage.players.every(p => p.runner.block?.b === 'arm');
-    if (armsOut) five = [five[0] || n, n];
     bodies.forEach((list, i) => {
       for (const { body } of list) for (let c = 0; c < body.numColliders(); c++) {
         const col = body.collider(c);
@@ -79,9 +79,9 @@ export async function playDuet(a, b, rows) {
       }
     });
     if (n % GAP_EVERY === 0) {
-      const pieces = bodies.map(list => list.flatMap(({ body }) => Array.from({ length: body.numColliders() }, (_, c) => body.collider(c))));
-      for (const list of pieces) for (const col of list) for (const k of RIM) out.rim = Math.min(out.rim, between(col, floor.collider(k), NEAR));
-      if (!armsOut && !(five[0] && n - five[1] < 40)) for (const p of pieces[0]) for (const q of pieces[1]) out.gap = Math.min(out.gap, between(p, q, NEAR));
+      const pieces = bodies.map(list => list.flatMap(({ key, body }) => Array.from({ length: body.numColliders() }, (_, c) => ({ key, col: body.collider(c) }))));
+      for (const list of pieces) for (const { col } of list) for (const k of RIM) out.rim = Math.min(out.rim, between(col, floor.collider(k), NEAR));
+      for (const p of pieces[0]) for (const q of pieces[1]) if (isBody(p.key) || isBody(q.key)) out.gap = Math.min(out.gap, between(p.col, q.col, NEAR));
     }
   }
   for (let k = 0; k < 1 / STEP; k++) stage.step();
@@ -90,7 +90,6 @@ export async function playDuet(a, b, rows) {
     const r = p.bot.main.rotation();
     return { x: at.x / SQUARE, z: (at.z - mid) / SQUARE, heading: Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y)) * 180 / Math.PI };
   });
-  out.five = five.map(k => (k - began) * STEP);
   w.dispose();
   return out;
 }

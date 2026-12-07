@@ -13,7 +13,6 @@ import { createShowStage } from '../../src/sim/show.js';
 import { castOf, createShowClock, PARTS, PLAY, ORDER } from '../../src/logic/show.js';
 import { duetRows } from '../../src/logic/duet.js';
 import { LAYOUT } from '../../src/scenes/theatre.js';
-import { NOTES } from '../../src/core/sound.js';
 import { GEMS } from '../../src/gfx/paint.js';
 import { LAYOUT as LAB } from '../../src/scenes/lab.js';
 import { SQUARE } from '../../src/logic/run.js';
@@ -77,19 +76,18 @@ test('the show\'s clock: every part in order, playing until the programs are don
 /**
  * A whole show in headless physics with this cast: two robots on the stage's marks. Returns what happened: the parts'
  * first steps, the most each robot leaned (lowest "up"), how far each went from its mark, the nod (the most each
- * dipped its nose), where each ended and where each stood when the bow began (the curtains close soon after), notes and
+ * dipped its nose), where each ended and where each stood when the bow began (the curtains close soon after), the bow's
  * lights, error codes, and the guard's calls: [robot, reason, the part it was in].
  */
 async function playShow(cast, rounds = 1) {
   const w = await createWorld();
   w.addStatics(LAYOUT.statics);
-  const notes = [], lights = [], reports = [], guards = [];
+  const lights = [], reports = [], guards = [];
   const stage = createShowStage({
     w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
     players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks })),
     hooks: {
       lights: (i, c) => Object.hasOwn(GEMS, c) && lights.push([i, c]) > 0,
-      beep: (i, n) => Object.hasOwn(NOTES, n) && notes.push([i, n, stage.clock.tick]) > 0,
       say: () => true,
       guard: (i, reason) => guards.push([i, reason, stage.clock.part]),
     },
@@ -120,7 +118,7 @@ async function playShow(cast, rounds = 1) {
     out.push({ parts, up, far, nose, start, bow, end, wild, tick: stage.clock.tick });
   }
   w.dispose();
-  return { rounds: out, notes, lights, reports, guards };
+  return { rounds: out, lights, reports, guards };
 }
 
 test('the first show: his starter and Hannes\'s robot play the duet, bow and stand side by side – twice the same', async () => {
@@ -143,7 +141,7 @@ test('the first show: his starter and Hannes\'s robot play the duet, bow and sta
   assert.ok(a.rounds[1].start.every((s, k) => Math.hypot(s.x - a.rounds[0].start[k].x, s.z - a.rounds[0].start[k].z) < 0.05), 'the next show starts on the marks again');
   assert.deepEqual(a.reports, [], 'every block is one the runner knows');
   assert.deepEqual(a.guards, [], 'the guard never has to step in');
-  assert.ok(a.notes.length > 12 && a.lights.length > 6, 'with notes and lights');
+  assert.ok(a.lights.length >= 2, 'the bow's light');
   const b = await playShow(cast, 1);
   assert.deepEqual(b.rounds[0], a.rounds[0], 'the same show plays out exactly the same');
 });
@@ -199,7 +197,7 @@ test('a robot thrown off the stage is brought back to its mark and Hannes says w
   const stage = createShowStage({
     w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
     players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks })),
-    hooks: { lights: () => true, beep: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
+    hooks: { lights: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
     report: () => {},
   });
   const [, b] = stage.players, at = { x: 0, z: 0 }, toss = { x: 30, y: 6, z: -4 };
@@ -220,7 +218,7 @@ test('a robot that lies on its side is set upright on its mark and Hannes says w
   const stage = createShowStage({
     w, STEP, grid: LAYOUT.grid, statics: LAYOUT.statics, marks: LAYOUT.marks,
     players: cast.map(p => ({ built: buildRobot(p.robot, () => {}), blocks: p.blocks })),
-    hooks: { lights: () => true, beep: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
+    hooks: { lights: () => true, say: () => true, guard: (i, reason) => guards.push([i, reason]) },
     report: () => {},
   });
   const [, b] = stage.players, at = { x: 0, z: 0 }, side = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };

@@ -43,14 +43,14 @@ const NOD = 5.5;                         // how fast a robot tips its nose down 
  * Put the cast on the stage. w = a physics world with the stage's fixed shapes in it, STEP = seconds per physics
  * step, players = [{ built (src/parts/build.js), blocks }], marks = where each stands ({ pos, yaw, area }, as a
  * place's spawn), statics = the stage's fixed shapes (to find a clear spot), hooks = what the theatre does when a robot
- * acts (each gets the player's number i): lights(i, color) → true for a colour it knows, beep(i, note) → true for a note
+ * acts (each gets the player's number i): lights(i, color) → true for a colour it knows (the bow's light), say(i, line) → true for a line it knows,
  * it knows, say(i, line) → true for a line it knows, power(i, gains) its lights' power, guard(i, reason) = a robot was
  * brought back to its mark ('corner', 'wall', 'stuck', 'off' or 'tipped'; once a show), touch(point) = the two robots
  * touched ({ x, y, z } in the world: the duet's high five clinks, once a touch); report(code, detail) logs.
  * grid = the lab's grid on the stage ({ mid: its middle's z, edge: half its size, out: how far the rim's outer face lies beyond it, at most }).
  * Returns { clock, players: [{ bot, built, runner }], step(), restart(), still }.
  * @param {{ w: any, STEP: number, grid: { mid: number, edge: number, out: number }, players: { built: Built, blocks: Block[] }[], marks: { pos: number[], yaw: number, area: number }[],
- *   statics: any[], hooks: { lights(i: number, color: string): boolean, beep(i: number, note: string): boolean, say(i: number, line: string): boolean, power?(i: number, gains: any): void, guard?(i: number, reason: string): void, touch?(point: { x: number, y: number, z: number }): void },
+ *   statics: any[], hooks: { lights(i: number, color: string): boolean, say(i: number, line: string): boolean, power?(i: number, gains: any): void, guard?(i: number, reason: string): void, touch?(point: { x: number, y: number, z: number }): void },
  *   report: (code: string, detail?: string) => void }} what
  */
 export function createShowStage({ w, STEP, grid, players, marks, statics, hooks, report }) {
@@ -75,7 +75,6 @@ export function createShowStage({ w, STEP, grid, players, marks, statics, hooks,
         bot.drive(live ? forward : 0, live ? turn : 0, true);
       },
       lights: color => hooks.lights(i, color),
-      beep: note => hooks.beep(i, note),
       say: line => hooks.say(i, line),
       /** A pen block: there is no ink on the stage – the pen arm stays as it is and the program goes on. */
       pen: () => true,

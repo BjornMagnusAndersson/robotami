@@ -28,7 +28,7 @@
 import { Group, Vector3 } from 'three/webgpu';
 import '../parts/index.js';
 import { createLoop } from '../core/loop.js';
-import { play, hum, NOTES } from '../core/sound.js';
+import { play, hum } from '../core/sound.js';
 import { playFanfare } from '../core/music.js';
 import { smooth } from '../core/ease.js';
 import { buildRobot, disposeRobot } from '../parts/build.js';
@@ -83,12 +83,6 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
     hooks: {
       lights: (i, color) => lights[i].set(color),
       power: (i, gains) => lights[i].power(gains),
-      /** A robot's note; false for a note it doesn't know. */
-      beep(_i, note) {
-        if (!Object.hasOwn(NOTES, note)) return false;
-        play('note', 0.8, NOTES[note]);
-        return true;
-      },
       /** A say block: a speech bubble over the robot (frame() moves it with the robot), with a chirp; false for a line it doesn't know. */
       say(i, line) {
         if (!SAY.includes(line)) return false;

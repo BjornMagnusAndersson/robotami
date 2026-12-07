@@ -7,14 +7,11 @@ import assert from 'node:assert/strict';
 import { starterRobot } from '../../src/parts/starter.js';
 import { EXAMPLES } from '../../src/learn/stage.js';
 import { duetRows, hasReadyArm } from '../../src/logic/duet.js';
-import { MOST_SQUARES, SAY } from '../../src/logic/program.js';
-import { NOTES } from '../../src/core/sound.js';
-import { GEMS } from '../../src/gfx/paint.js';
+import { cleanProgram, kindOf, sizeOf, PALETTE } from '../../src/logic/program.js';
 import { BUILDS } from '../builds.mjs';
 import { playDuet } from './duet-rig.mjs';
 
 const hannes = EXAMPLES.hannes();
-const ARMS = ['up', 'middle'];
 
 /** Walk a row on paper: the squares it passes ([column, row] from the grid's middle, rows grow towards the audience) and where it ends, from `from` facing the audience. */
 function walk(blocks, from) {
@@ -28,20 +25,14 @@ function walk(blocks, from) {
   return { passed, end: [c, r], heading: h };
 }
 
-test('the duet is two rows of blocks the runner knows, in the lab ranges (lights and notes are the runner blocks: the lab has none yet)', () => {
+test('the duet is two rows of blocks from the lab box and nothing else: the lab keeps every block as it is (D-177)', () => {
   for (const high of [true, false]) for (const [i, row] of duetRows(high).entries()) {
-    for (const b of row) {
-      if (b.b === 'forward') assert.ok(Number.isInteger(b.squares) && b.squares >= 1 && b.squares <= MOST_SQUARES, `row ${i}: forward ${b.squares} is whole squares, 1–${MOST_SQUARES}`);
-      else if (b.b === 'turn') assert.equal(b.amount, 'quarter', `row ${i}: only quarter turns`);
-      else if (b.b === 'wait') assert.ok(Number.isInteger(b.beats / 2) && b.beats <= 10, `row ${i}: whole seconds of waiting`);
-      else if (b.b === 'arm') assert.ok(ARMS.includes(b.to), `row ${i}: the arm goes up or half way`);
-      else if (b.b === 'say') assert.ok(SAY.includes(b.line), `row ${i}: ${b.line} is one of the ready lines`);
-      else if (b.b === 'lights') assert.ok(Object.hasOwn(GEMS, b.color), `row ${i}: ${b.color} is a gem colour`);
-      else if (b.b === 'beep') assert.ok(Object.hasOwn(NOTES, b.note), `row ${i}: ${b.note} is a note`);
-      else assert.fail(`row ${i}: ${b.b} is not a block the duet may use`);
-    }
+    assert.deepEqual(cleanProgram(row), row, `row ${i}: the lab's own cleaning changes nothing (whole squares, quarter turns, ready lines, whole seconds, arm up or half way, Aftur 2–9)`);
+    for (const b of [...row, ...row.flatMap(x => x.body ?? [])]) assert.ok(kindOf(b) !== null, `row ${i}: ${b.b} is a block in the lab's box`);
+    console.log(`  duet row ${i} (${high ? 'high five' : 'greeting'}): ${row.length} blocks, ${sizeOf(row)} places of a brain's memory`);
   }
-  for (const row of duetRows(true)) assert.equal(row.filter(x => x.b === 'say').length, 1, 'a speech bubble each');
+  for (const row of duetRows(true)) assert.equal(row.filter(x => x.b === 'say').length, 2, 'two speech bubbles each');
+  assert.ok(PALETTE.some(p => p.key === 'arm'), 'the arm block is in the box');
 });
 
 test('the duet on paper: every square on the grid with one to spare from the rim, they pass four rows apart, swap sides and end side by side', () => {
@@ -89,14 +80,14 @@ test('the duet with the ready robots: they roll, cross, high-five with a clink i
   assert.ok(a.playing > 15 && a.playing < 24, `it plays for about twenty seconds (${a.playing.toFixed(1)})`);
   assert.ok(Math.abs(a.touches[0].point.x) < 1.5, 'the hands meet in the middle of the stage');
   assert.ok(a.touches[0].at > 9 && a.touches[0].at < 13, 'about half way through');
-  assert.deepEqual(a.said.map(s => s[1]).sort(), ['hi', 'yay'], 'a line each');
+  assert.deepEqual(a.said.map(s => s[1]).sort(), ['fun', 'hi', 'wow', 'yay'], 'two lines each: hello and the cheer');
   assert.ok(a.rim > 0.8 && a.gap > 1.5, 'room to spare: the rim and the other robot are never close');
   const b = await playDuet(starterRobot(), hannes, duetRows(true));
   assert.deepEqual(b, a, 'the same duet plays out exactly the same');
 });
 
 // builds a child might put on the stage: with wheels that follow squares, small enough for the grid
-const FIT = ['plateCar', 'car4', 'bareServo', 'wristArm', 'crateArm', 'flipperCar', 'boosterCar', 'strongArm', 'showCar', 'superBrain', 'throwerCar', 'backThrower', 'scoopCar', 'forkArm', 'drawCart', 'tentacleClaw'];
+const FIT = ['plateCar', 'car4', 'bareServo', 'wristArm', 'crateArm', 'flipperCar', 'boosterCar', 'strongArm', 'showCar', 'superBrain', 'throwerCar', 'backThrower', 'scoopCar', 'forkArm', 'drawCart'];
 
 test('the duet with the example builds, on either side of a ready robot: nothing touches anything, the greeting instead of the high five', async () => {
   const rows = duetRows(false);
