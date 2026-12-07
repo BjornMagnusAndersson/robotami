@@ -372,7 +372,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
         const next = c.lessons.find(l => !done(l.id));
         return `<div class="c-chapter"><b>${W.chapters[c.id].name}</b><small>${W.chapters[c.id].intro}</small></div>
           <div class="c-line">${c.lessons.map((l, i) => {
-            const last = i === c.lessons.length - 1, cls = [done(l.id) && 'done', l === next && 'next', last && 'final'].filter(Boolean).join(' ');
+            const cls = [done(l.id) && 'done', l === next && 'next', rewardAfter(l.id) && 'final'].filter(Boolean).join(' ');
             return `<button class="c-station ${cls}" data-lesson="${l.id}" aria-label="${W[l.id].title}">${iconSvg(l.icon)}<span>${c.letter}${c.first + i}</span>${done(l.id) ? `<i>${iconSvg('done')}</i>` : ''}</button>`;
           }).join('')}</div>`;
       }).join('')}</div>
@@ -381,7 +381,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
 
   /**
    * Choose station `id` ('' for none): only its station lights (the map stays as it is, scrolled where it was) and the
-   * card at the foot shows its name (and "Lokaverk" for a chapter's last), Byrja, and Hvers vegna? once finished.
+   * card at the foot shows its name (and "Lokaverk" for a chapter's final job: its last lesson, when the chapter ends with a card), Byrja, and Hvers vegna? once finished.
    * @param {string} id
    */
   function pick(id) {
@@ -390,8 +390,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     const box = /** @type {HTMLElement} */ (map.querySelector('.c-card')), l = LESSONS.get(id);
     box.hidden = !l;
     if (!l) return;
-    const last = CHAPTERS.find(c => c.id === l.chapter).lessons.at(-1) === l;
-    box.innerHTML = `<div class="c-title">${iconSvg(l.icon)}<div>${last ? `<small>${W.final}</small>` : ''}<b>${W[id].title}</b></div></div>
+    box.innerHTML = `<div class="c-title">${iconSvg(l.icon)}<div>${rewardAfter(id) ? `<small>${W.final}</small>` : ''}<b>${W[id].title}</b></div></div>
       <div class="c-buttons">${isDone(learning(), id) ? `<button id="lessonWhyOpen">${label('unknown', W.why)}</button>` : ''}
       <button id="lessonGo" class="big">${label('right', W.start)}</button></div>`;
   }

@@ -213,7 +213,7 @@ type LessonLine = { say: string; point?: string; icon?: string };
 /** One step of a lesson's guided path (src/learn/engine.js): see the top of src/learn/lessons/smidjan.js. */
 type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
-  done: { check: string } & Record<string, any>; guess?: boolean; after?: string; tally?: boolean; spoilt?: string | LessonLine; robot?: string; row?: Block[];
+  done: { check: string } & Record<string, any>; guess?: boolean; after?: string | Record<string, string>; tally?: boolean; spoilt?: string | LessonLine; robot?: string; row?: Block[];
   pass?: number; back?: string; missed?: string; close?: string; loopless?: string; sweep?: boolean; hint?: LessonLine | LessonLine[];
   slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[];
 };

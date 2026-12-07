@@ -8,7 +8,8 @@
    `tools`:
      1 Rannsóknabók the notebook page itself (src/ui/notebook.js): a
                     guess first, then the drive into the pins – the
-                    book keeps the guess beside what happened, and every
+                    book keeps the guess beside what happened (a drive
+                    that knocks none: Hannes says so, start again), and every
                     lesson after it adds a page (first in the chapter,
                     so it isn't the bowling alley's first lesson again
                     right before it)
@@ -41,14 +42,16 @@
  * The one step of a measuring lesson: his guess first, then he drives (and may start again) until `done` – a check
  * that measures (src/learn/checks.js). Hannes points at `point`: where to drive to (the finish
  * line), or the arrow forward. `slow`: the line he says instead, with the snail, on a try driven on the snail (the
- * stopwatch's 3 seconds: src/sim/measure.js paceLine).
+ * stopwatch's 3 seconds: src/sim/measure.js paceLine). `more`: what else the step has (a `spoilt` line).
  * @param {any} done
- * @param {string} [point]
- * @param {string} [slow]
+ * @param {{ point?: string, slow?: string } & Omit<Partial<LessonStep>, 'slow' | 'point'>} [options]
  * @returns {LessonStep[]}
  */
-const drive = (done, point = '[data-hold=up]', slow = '') =>
-  [{ say: 'drive', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point, icon: 'up', done, ...(slow ? { slow: { say: slow, point, icon: 'slow' } } : {}) }];
+const drive = (done, { point = '[data-hold=up]', slow = '', ...more } = {}) =>
+  [{ say: 'drive', guess: true, place: 'hall', allow: { buttons: ['drive', 'reset'] }, point, icon: 'up', done, ...(slow ? { slow: { say: slow, point, icon: 'slow' } } : {}), ...more }];
+
+/** The stopwatch's step: Hannes points at the finish line, and says so on the snail. */
+const CLOCK = { point: 'hall:finish', slow: 'driveSlow' };
 
 /** Between two tries: he presses "start again" (the robot back at the start). @type {LessonStep} */
 const AGAIN = { say: 'again', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } };
@@ -59,7 +62,7 @@ export const STOFAN = [
     id: 'c0-book', chapter: 'stofan', tracks: ['P', 'M'], kind: 'experiment', band: 1, areas: ['data'], minutes: 5, idea: 'predict', icon: 'book',
     stage: { robot: 'his' },
     predict: { choose: ['n2', 'n7'], ranges: { n2: [0, 4], n7: [5, 10] }, pictures: 'pin', result: 'check' },
-    steps: drive({ check: 'pinsDown', min: 1 }),
+    steps: drive({ check: 'pinsDown', min: 1 }, { spoilt: 'none' }),
     why: { anim: 'page' },
     solve: [['drive', 0, -1, 0.3], ['drive', 1, 0, 2], ['drive', 0, 0, 4]],
   },
@@ -79,7 +82,7 @@ export const STOFAN = [
     stage: { robot: 'his', tools: { clock: 'ring' }, finish: [1, 2, 3] },
     predict: { choose: ['n1', 'n2', 'n3'], ranges: { n1: [0, 1], n2: [2, 2], n3: [3, 99] }, pictures: 'clock', result: 'check' },
     // a timed drive with the guess first, then start again and a second try at the same line (the same time again)
-    steps: [...drive({ check: 'timed' }, 'hall:finish', 'driveSlow'), AGAIN, { ...drive({ check: 'timed' }, 'hall:finish', 'driveSlow')[0], say: 'drive2', guess: false }],
+    steps: [...drive({ check: 'timed' }, CLOCK), AGAIN, { ...drive({ check: 'timed' }, CLOCK)[0], say: 'drive2', guess: false }],
     why: { anim: 'clock' },
     levels: { 2: { stage: { robot: 'his', tools: { clock: 'seconds' }, finish: [1, 2, 3] } } },   // band 2: the stopwatch shows whole seconds
     solve: [['drive', 1, 0, 4], ['reset'], ['drive', 1, 0, 4]],

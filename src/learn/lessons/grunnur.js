@@ -23,9 +23,10 @@
                             head and puts them low on its front: on the
                             table again it hangs on much longer (two
                             tries; which stands longer?)
-     21 Breitt eða mjótt?   the tower car tips; Hannes sets its wheels
-                            out wide (the same car, one change): it hangs
-                            on longer
+     21 Breitt eða mjótt?   a taller tower (three Lóð on its head, another
+                            colour: not the car the chapter opened with)
+                            tips at 9–10; Hannes sets its wheels out wide
+                            (the same car, one change): it hangs on longer
      23 Skrítið virkar líka Hannes's weird robot – a wheel spinning on its
                             head, two arms, a horn – drives across the
                             stopwatch's finish line all the same
@@ -117,11 +118,11 @@ export const GRUNNUR = [
   },
   {
     id: 'c3-wide', chapter: 'grunnur', tracks: ['E', 'M'], kind: 'experiment', band: 1, areas: ['data'], minutes: 6, idea: 'balance', icon: 'car',
-    stage: { robot: 'example:tower', tools: { table: true } },
+    stage: { robot: 'example:towerTall', tools: { table: true } },
     predict: { choose: ['narrow', 'wide'], pictures: 'notch', result: 'most' },
     steps: [
       FIRST,
-      { say: 'wide', robot: 'example:towerWide', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } },
+      { say: 'wide', robot: 'example:towerTallWide', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } },
       tilt('again'),
     ],
     why: { anim: 'wide' },

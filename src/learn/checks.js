@@ -13,16 +13,19 @@
    in the test hall (a look after every physics step)
      { check: 'visited' }                            he went into the test hall (pressed Prófa)
      { check: 'clawOpen', open }                     a claw with power is open at least `open` (0–1) of its way
-     { check: 'inReach', ticks }                     a toy is in a claw's mouth (closing now would catch it) for a moment
-     { check: 'holding', kind }                      a claw holds a toy of `kind`
+     { check: 'inReach', ticks, kind }               a toy is in a claw's mouth (closing now would catch it) for a moment
+                                                     (kind: a toy of that kind lying on its side spoils the try)
+     { check: 'holding', kind }                      a claw holds a toy of `kind` (one of its kind lying on its side spoils the try)
      { check: 'armMoved', rise, give }               a servo with power moved its load at least `rise` up or down
                                                      (give: or he held an arm button `give` seconds without that
                                                      – it only turned round: a short try)
      { check: 'armHeld', seconds }                   he held an arm button `seconds` in all, whatever the arm
                                                      did (it only turned round, or had no power to move)
-     { check: 'lifted', kind, rise }                 a claw holds a toy of `kind` at least `rise` above where it stands
+     { check: 'lifted', kind, rise }                 a claw holds a toy of `kind` at least `rise` above where it stands (one lying
+                                                     on its side, let go, spoils the try)
      { check: 'holdUp', kind, rise, seconds, tips }  …and holds it so for `seconds` with the robot upright (tips: its
-                                                     falling over ends the try too – result 'tipped', short)
+                                                     falling over ends the try too – result 'tipped', short; without it the robot
+                                                     lying on its side spoils the try)
      { check: 'tried', kind, rise }                  an arm went down `rise` and up again: result 'up' (a claw or fork
                                                      brought a toy of `kind` up with it) or 'empty' (short)
      { check: 'tipped' }                             the robot lies on its side (fell over) for a moment
@@ -37,14 +40,16 @@
                                                      planted – a stop further off spoils it until he drives on)
      { check: 'timed' }                              the stopwatch timed a drive from moving off to the finish line
                                                      (the visit's own line when the hall laid one: `here.finish`)
-     { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again
+     { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again (it came to rest and
+                                                     none fell, for a few seconds: the try is spoilt)
      { check: 'knocked', kind, min, touch, near, strict, drive }
                                                      he drove, toys of `kind` were knocked over (at least `min`:
                                                      0 counts too) and everything lay still again, the robot and
                                                      every toy – the robot's front came `near` no more than
                                                      `touch` of their places while they stood straight (strict: at
                                                      all); the rest fell by the chain, or by the ball he pushed
-                                                     – or threw (drive: false – he needn't drive at all)
+                                                     – or threw (drive: false – he needn't drive at all; a ball let go and
+                                                     everything lying still with fewer than `min` down spoils the try)
      { check: 'seesaw', want, seat }                 a try with the lesson seesaw (the supports went out after this step opened) was
                                                      decided: want 'tip' – it tipped (result 'leftDown' / 'rightDown') or held
                                                      level (result 'levelBeam'); want 'level' – it held level for 2 s (result:
@@ -63,7 +68,7 @@
      { check: 'jumped', measure, upright }           the robot flew off a ramp, landed and settled (result: the
                                                      whole squares it flew – or, measure 'landing', 'wheels' or
                                                      'flip'); upright: only a landing on its wheels counts (one
-                                                     on its side spoils the try)
+                                                     on its side is a short try)
      { check: 'perched', mark }                      the robot is set on the hill's mark `mark` (0 = the lowest) and held
      { check: 'rolled', mark }                       it was let go off mark `mark` and rolled down the hill's back slope
                                                      onto the sand to a stop (result: the whole squares from the slope's
@@ -113,7 +118,8 @@
                                                      blocks lead elsewhere (the rim stopped it), is
                                                      short – and (loop) one without an Aftur
      { check: 'danced', moves }                      result: the blocks it ran; a try whose blocks aren't
-                                                     the moves `moves` (palette keys, in order) is short
+                                                     the moves `moves` (palette keys, in order; speech
+                                                     between them doesn't count) is short
      { check: 'spun', quarters }                     result: its quarter turns (left minus right); a try
                                                      that doesn't turn that many one way round and face
                                                      as it began is short
@@ -182,9 +188,13 @@ const READY = 20;                  // in reach: a toy in a claw's mouth this man
 const TIPPED = { up: 0.35, ticks: 60 };   // fell over: this little upright (on its side) for this many steps in a row (1 s)
 const OFF = 0.5;                   // tried: a held toy this much higher than when it stands is up off the floor
 const RING_EDGE = 1;               // delivered in a ring: its middle in the ring or at most this far outside it (a crate half over its edge)
+const GAVE_UP = 240;               // a drive or a throw that has lain still this many steps (4 s) with nothing knocked is a miss
 const NEAR = 1.5;                  // knocked: the robot's front this near to where a toy stood (while it still stands straight) is a touch
 const STRAIGHT = 0.97;             // …standing straight: this upright (a toy already falling leans more)
 const WALL_DEPTH = 1;              // thrown over a wall: past a toy's middle by this much (half a crate) is past its far side
+
+/** True when a toy of `kind`, not held, lies on its side (knocked over where a claw can't take it). @param {HallLook} look @param {string} kind */
+const lyingToy = (look, kind) => look.toys.some(t => t.kind === kind && !t.held && t.up < UPRIGHT);
 
 /** How many parts of kind `part` a saved robot has. */
 const count = (robot, part) => robot.parts.filter(p => p?.part === part).length;
@@ -292,23 +302,34 @@ export const CHECKS = {
    * A toy is in a claw's mouth – closing the claw now would catch it (the ring round it is green) – for `ticks` steps
    * in a row: well inside, not just touching its edge (the arm stops as the step ends, and settles a little).
    */
-  inReach: ({ ticks = READY }) => {
-    let steps = 0, done = false;
+  inReach: ({ ticks = READY, kind = '' }) => {
+    let steps = 0, done = false, fallen = false;
     return {
       ...quiet(),
       get done() { return done; },
-      /** Count the steps in a row a toy is in a claw's mouth. */
+      get spoilt() { return fallen; },
+      /** Count the steps in a row a toy is in a claw's mouth; note a toy of its kind knocked over. */
       see(look) {
         steps = look.ready ? steps + 1 : 0;
         done ||= steps >= ticks;
+        fallen = !done && !!kind && lyingToy(look, kind);
       },
     };
   },
 
   /** A claw holds a toy of `kind`. */
   holding: ({ kind }) => {
-    let done = false;
-    return { ...quiet(), get done() { return done; }, /** Done once a toy of its kind is held. */ see(look) { done ||= look.toys.some(t => t.kind === kind && t.held); } };
+    let done = false, fallen = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get spoilt() { return fallen; },
+      /** Done once a toy of its kind is held; spoilt while one lies knocked over. */
+      see(look) {
+        done ||= look.toys.some(t => t.kind === kind && t.held);
+        fallen = !done && lyingToy(look, kind);
+      },
+    };
   },
 
   /** The robot lies on its side (how upright it stands under `up`) for `ticks` steps in a row: it fell over. */
@@ -363,12 +384,16 @@ export const CHECKS = {
 
   /** A claw holds a toy of `kind` with its middle at least `rise` units above where it stands. */
   lifted: ({ kind, rise = 2 }) => {
-    let done = false;
+    let done = false, fallen = false;
     return {
       ...quiet(),
       get done() { return done; },
-      /** Done once a held toy of its kind is high enough. */
-      see(look) { done ||= look.toys.some(t => t.kind === kind && t.held && t.y >= t.base + rise); },
+      get spoilt() { return fallen; },
+      /** Done once a held toy of its kind is high enough; spoilt while one lies knocked over. */
+      see(look) {
+        done ||= look.toys.some(t => t.kind === kind && t.held && t.y >= t.base + rise);
+        fallen = !done && lyingToy(look, kind);
+      },
     };
   },
 
@@ -383,6 +408,8 @@ export const CHECKS = {
       get done() { return done; },
       get result() { return result; },
       get short() { return result === 'tipped'; },
+      /** True while the robot lies on its side with no `tips` to send him back: the try can't be done. */
+      get spoilt() { return !tips && !done && lying >= TIPPED.ticks; },
       /** A new visit: the count starts again. */
       visit() { steps = 0; lying = 0; },
       /** Count the steps in a row it holds the toy up and stands – and, with tips, the steps in a row it lies. */
@@ -597,21 +624,28 @@ Object.assign(CHECKS, {
    */
   pinsDown: ({ min = 1 }) => {
     const still = stillness();
-    let count = 0, same = 0, done = false;
+    /** @type {{ x: number, z: number } | null} */
+    let from = null;
+    let count = 0, same = 0, drove = false, missed = false, done = false;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return count; },
+      /** True once he drove, came to rest and no pin fell for a few seconds: he starts again. */
+      get spoilt() { return missed; },
       /** A new visit (the toys are set up again). */
-      visit() { still.reset(); count = 0; same = 0; },
-      /** Count the fallen pins; done when they and the robot have settled. */
+      visit() { still.reset(); count = 0; same = 0; from = null; drove = missed = false; },
+      /** Count the fallen pins; done when they and the robot have settled – a miss when they never fell. */
       see(look) {
         const resting = still.see(look);
         if (done) return;
+        from ??= { x: look.fx, z: look.fz };
+        drove ||= Math.hypot(look.fx - from.x, look.fz - from.z) > KNOCK.drove;
         const down = look.toys.filter(p => p.kind === 'pin' && p.y < p.base - DOWN).length;
         same = down === count ? same + 1 : 0;
         count = down;
         done = count >= min && same >= SETTLED && resting >= SETTLED;
+        missed = !done && drove && count === 0 && same >= GAVE_UP && resting >= GAVE_UP;
       },
     };
   },
@@ -630,15 +664,15 @@ Object.assign(CHECKS, {
     const still = stillness(), touched = new Set();
     /** @type {{ x: number, z: number }[] | null} */
     let home = null, last = null, mid = null, from = null;
-    let count = 0, same = 0, calm = 0, drove = false, rolled = false, done = false;
+    let count = 0, same = 0, calm = 0, drove = false, rolled = false, thrown = false, missed = false, done = false;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return count; },
-      /** True once the robot came near more of them than it may: this try can't be done. */
-      get spoilt() { return touched.size > touch; },
+      /** True once the robot came near more of them than it may – or a ball he threw has come to rest and fewer than `min` fell: this try can't be done. */
+      get spoilt() { return touched.size > touch || missed; },
       /** A new visit (the toys are set up again): where they stand at the next look is where they stood. */
-      visit() { still.reset(); touched.clear(); home = last = mid = from = null; count = same = calm = 0; drove = rolled = false; },
+      visit() { still.reset(); touched.clear(); home = last = mid = from = null; count = same = calm = 0; drove = rolled = thrown = missed = false; },
       /** Count the toys knocked over and the ones the robot came near; done when they and the robot have settled. */
       see(look) {
         const resting = still.see(look);
@@ -662,7 +696,9 @@ Object.assign(CHECKS, {
         same = down === count ? same + 1 : 0;
         calm = stirred ? 0 : calm + 1;
         count = down;
+        thrown ||= look.throws.released > 0;
         done = (drove || !drive) && count >= min && (min > 0 || rolled) && touched.size <= touch && same >= SETTLED && calm >= SETTLED && resting >= SETTLED;
+        missed = !done && !drive && thrown && count < min && same >= GAVE_UP && calm >= GAVE_UP && resting >= GAVE_UP;
       },
     };
   },
@@ -736,24 +772,21 @@ Object.assign(CHECKS, {
   /**
    * The robot flew off a ramp, landed and settled: result = the whole squares from the ramp's lip to where its front came
    * down (src/sim/jump.js)
-   * – or, with measure 'landing', 'wheels' (it settled on its wheels) or 'flip' (it went over). upright: a landing on its side doesn't
-   * count – the try is spoilt (start again: the step begins afresh).
+   * – or, with measure 'landing', 'wheels' (it settled on its wheels) or 'flip' (it went over). upright: a landing on its side
+   * is a short try (the step's `back` sends him back to the workshop for another).
    */
   jumped: ({ measure = 'squares', upright = false }) => {
     const jump = createJump(LAYOUT.kicker.lip);
-    let done = false, spoilt = false;
+    let done = false;
     return {
       ...quiet(),
       get done() { return done; },
-      get spoilt() { return spoilt; },
+      get short() { return upright && !jump.upright; },
       get result() { return measure === 'landing' ? (jump.upright ? 'wheels' : 'flip') : jump.squares; },
       /** A new visit: no jump yet. */
-      visit() { if (!done) { jump.reset(); spoilt = false; } },
-      /** Done once a jump has settled (on its wheels, when it must be). */
-      see(look) {
-        if (done || jump.see(look) !== 'done') return;
-        if (upright && !jump.upright) spoilt = true; else done = true;
-      },
+      visit() { if (!done) jump.reset(); },
+      /** Done once a jump has settled. */
+      see(look) { if (!done) done = jump.see(look) === 'done'; },
     };
   },
 
@@ -1093,8 +1126,8 @@ Object.assign(CHECKS, {
    */
   landed: ({ on = -1, loop = false }) => runEnds(look => look.number, (look, n) => missOr(on >= 0 && (n !== on || !planned(look)), loop, look)),
 
-  /** A run ended: how many blocks it ran; short unless its blocks were `moves` (palette keys, in order). */
-  danced: ({ moves }) => runEnds(look => look.ran.length, look => look.ran.map(kindOf).join() !== moves.join()),
+  /** A run ended: how many blocks it ran; short unless its blocks were `moves` (palette keys, in order) – speech between them doesn't count. */
+  danced: ({ moves }) => runEnds(look => look.ran.length, look => look.ran.map(kindOf).filter(k => k !== 'say').join() !== moves.join()),
 
   /** A run ended: where the crates are ('stack', 'up', 'floor'); short unless a crate stands on crate `on`, or unless it ended `want`. */
   stacked: ({ on, want }) => runEnds(
