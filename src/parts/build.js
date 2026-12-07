@@ -43,7 +43,7 @@ import { gearCog } from './gear-look.js';
  */
 export function partMeshes(p, ports = 0) {
   const look = lookOf(p.paint), mesh = p.def.build(look, ports);
-  if (p.gear) for (const [name, link] of Object.entries(p.def.links)) if (link.joint === 'motor') mesh.getObjectByName(name)?.add(gearCog(p.gear, link, look));
+  if (p.gear) for (const [name, link] of Object.entries(p.def.links)) if (link.joint === 'motor') mesh.getObjectByName(name)?.add(gearCog(p.gear, link));
   if (p.spacer) mesh.add(spacerLook(p.spacer, look).translateY(-p.spacer.height));
   return mesh;
 }

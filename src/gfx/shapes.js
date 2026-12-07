@@ -7,7 +7,7 @@
    so the round shapes take an optional detail (segments or sides);
    the defaults are the smooth ones the shop uses.
    --------------------------------------------------------------- */
-import { Mesh, Group, InstancedMesh, BoxGeometry, CylinderGeometry, RingGeometry, TorusGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, Object3D, Vector2, Vector3 } from 'three/webgpu';
+import { Mesh, Group, InstancedMesh, BoxGeometry, CylinderGeometry, RingGeometry, TorusGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, ExtrudeGeometry, Shape, Object3D, Vector2, Vector3 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -148,6 +148,23 @@ export function tyre(r, w, material, sides = 48) {
   profile.push([r * 0.62, w / 2]);
   return lathe(profile, material, sides);
 }
+
+/**
+ * A chunky toothed cog lying round the Y axis, h thick, its middle at y = 0: `teeth` flat-topped teeth reaching out to
+ * radius R from a body of radius R × root, every edge bevelled (a slanted band all round both faces), so the teeth catch
+ * the light like a real metal toy gear. Its faces are flat-shaded: crisp facets, no smudgy round look. bevel = how wide
+ * the slanted edge is.
+ */
+export const cog = (R, h, teeth, material, root = 0.76, bevel = 0.03) => mesh(geo(`cg:${R}:${h}:${teeth}:${root}:${bevel}`, () => {
+  const step = (Math.PI * 2) / teeth, outline = [];
+  for (let i = 0; i < teeth; i++) {                                 // each tooth: up its flank, across its flat top, down again
+    const a = i * step;
+    for (const [r, s] of [[R * root, -0.3], [R, -0.17], [R, 0.17], [R * root, 0.3]]) outline.push(new Vector2(Math.cos(a + s * step) * r, Math.sin(a + s * step) * r));
+  }
+  const b = Math.min(bevel, h / 3);
+  return new ExtrudeGeometry(new Shape(outline), { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1, curveSegments: 1 })
+    .translate(0, 0, -h / 2 + b).rotateX(-Math.PI / 2);
+}), material);
 
 /**
  * Many identical bolt heads in one draw call (an instanced mesh).

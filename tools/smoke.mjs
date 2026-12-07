@@ -3223,6 +3223,11 @@ try {
   await page.click('#lessonWhy [data-act="ok"]');
   ok(await page.locator('#lessonWhy:not([hidden]) .w-medal').isVisible() && (await page.locator('#lessonWhy').textContent()).includes(T.lessons.chapters.grunnur.name)
     && (await page.locator('#lessonWhy').textContent()).includes(T.lessons.chapterDone), 'Flott: the chapter\'s own card – a medal, "Sterkur grunnur"');
+  const medal = await page.evaluate(() => {
+    const seen = el => { const r = el?.getBoundingClientRect(); return !!r && r.width > 8 && r.height > 8 && getComputedStyle(el).visibility === 'visible'; };
+    return [seen(document.querySelector('#lessonWhy .w-medal > g')), document.querySelectorAll('#lessonWhy .w-spark').length === 4, seen(document.querySelector('#lessonWhy [data-act="ok"] .icon'))];
+  });
+  ok(medal.every(Boolean), `the card shows the chapter's icon in the medal, four sparks round it and a tick on Flott! (${medal})`);
   await page.click('#lessonWhy [data-act="ok"]');
   await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
   ok(await page.locator('#course [data-lesson="c3-final"].done').count() === 1, 'its Flott: back on the map, the Lokaverk ticked');
