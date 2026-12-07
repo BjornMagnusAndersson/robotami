@@ -80,21 +80,21 @@ const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
 // backs up for `rev` steps and rams for at most `ram`
 const DASH = { near: 7, far: 20, rev: 12, ram: 45, face: 0.97 };
 // a push's feint: started further than `far` units apart with the other robot facing it at least `faces`, it charges
-// straight at it until `near`, then swerves and would rather come from the side for `side` steps (a flank)
-const FEINT = { far: 8.5, faces: 0.5, near: 6.5, side: 75 };
+// straight at it until `near`, then swerves for `swerve` steps for a spot `wide` units beside it, and would rather come
+// from the side for `side` steps after (a flank)
+const FEINT = { far: 8.5, faces: 0.5, near: 6.5, swerve: 30, wide: 5, side: 75 };
 // a cable hunt: it is worth it when a plug faces it at least `seen` (the cosine of the angle between the way from the
-// other robot's middle to the plug and to it; best from `clear`) – `behind` and its score `stuck` times as much when the
-// other robot can't turn to face it (too hot, dizzy, lifted) – the other robot `near` … `far` units away and not coming
-// on faster than `closing` units/s; it circles round the other robot `orbit` units out until it comes at the plug within
-// `cone`. A claw then comes on once it is within `level` of the plug's height (slower within `slow` units of the plug)
-// with its mouth more than `open` open and shuts
-// within `pinch` of the plug, squeezing for `squeeze` steps; any other tool backs up to `runup` units apart (middle to
-// middle: a knock with no run-up is too soft) and strikes. A plug turned away further than `lost` ends it; touching for
-// `bump` steps (or a squeeze) with nothing popped is a try that missed – it backs off `away` steps and lines up again, at
-// most `tries` times. It holds a claw on an arm within `high` units of the plug's height; gives up after `give` steps, and
-// hunts again only `again` steps after a hunt ended
+// other robot's middle to the plug and to it; best from `clear`) – `behind`, and its score `stuck` times as much, when
+// the other robot can't turn to face it (too hot, dizzy, lifted) – the other robot `near` … `far` units away and not
+// coming on faster than `closing` units/s. It circles round the other robot `orbit` units out until it comes at the plug
+// within `cone`. A claw then comes on once it is within `level` of the plug's height (slower within `slow` units of the
+// plug), its mouth more than `open` open, and shuts within `pinch` of the plug, squeezing for `squeeze` steps; any other
+// tool backs up to `runup` units apart (middle to middle: a knock with no run-up is too soft) and strikes. Once it goes
+// for it, a plug turned away further than `lost` ends it; touching for `bump` steps (or a squeeze) with nothing popped is
+// a try that missed – it backs off `away` steps and lines up again, at most `tries` times. It holds a claw on an arm
+// within `high` units of the plug's height; gives up after `give` steps, and hunts again only `again` steps after a hunt
 const HUNT = {
-  seen: -0.3, behind: -0.8, stuck: 1.5, clear: 0.9, near: 6, far: 13, closing: 3, orbit: 8.5, cone: 0.8, slow: 2, open: 0.7, pinch: 0.6, squeeze: 20, level: 0.6, runup: 8,
+  seen: -0.3, behind: -0.8, stuck: 1.5, clear: 0.9, near: 5.5, far: 17, closing: 4, orbit: 8.5, cone: 0.8, slow: 2, open: 0.7, pinch: 0.9, squeeze: 20, level: 0.6, runup: 8,
   lost: -0.2, bump: 24, away: 30, tries: 2, high: 0.25, give: 240, again: 420,
 };
 // the tools it hunts with, the hardest hitter first (src/arena/effects.js PUNCH)
@@ -262,19 +262,21 @@ export const TACTICS = [
     score: ({ c }) => 0.55 + 0.3 * ramp(c.dist, 9, 3) + 0.35 * ramp(c.foeEdge, 5, 1) + 0.15 * ramp(c.myFace, 0.3, 0.9),
     /**
      * At it – and the nearer it is to an edge, the more on through towards that edge. Now and then (m.feint) a push
-     * from afar, the other robot watching it come, is a feint: at the last moment it swerves (the log hears of it) and
-     * comes again from the side (a flank).
+     * from afar, the other robot watching it come, is a feint: at the last moment it swerves past its side (the log
+     * hears of it), and then would rather come from the side (a flank).
      */
     act(m) {
-      const { plan } = m, at = ahead(m), e = edgeWay(m), lean = 2 * ramp(m.foe.edge, 7, 2);
+      const { plan, foe, tick } = m, at = ahead(m), e = edgeWay(m), lean = 2 * ramp(m.foe.edge, 7, 2);
       plan.feint ??= m.c.dist > FEINT.far && m.c.faces > FEINT.faces && m.chance(m.feint);
-      plan.busy = plan.feint;                                         // (a feint holds on to the fake charge until the swerve)
-      toward(m, at.x + e.x * lean, at.z + e.z * lean, 1);
-      if (plan.feint && m.c.dist < FEINT.near) {
-        m.note({ kind: 'show', what: 'feint' });
-        m.sideUntil = m.tick + FEINT.side;
-        m.done = 'ok';
+      plan.busy = plan.feint;                                         // (a feint holds on to the fake charge and the swerve)
+      if (plan.swerve !== undefined) {                                 // the swerve: for a spot beside it
+        const hx = Math.sin(foe.heading), hz = Math.cos(foe.heading);
+        toward(m, foe.x + hz * FEINT.wide * m.side, foe.z - hx * FEINT.wide * m.side, 1);
+        if (tick - plan.swerve > FEINT.swerve) { m.sideUntil = tick + FEINT.side; m.done = 'ok'; }
+        return;
       }
+      toward(m, at.x + e.x * lean, at.z + e.z * lean, 1);
+      if (plan.feint && m.c.dist < FEINT.near) { plan.swerve = tick; m.note({ kind: 'show', what: 'feint' }); }
     },
   },
   {
@@ -442,7 +444,7 @@ export const TACTICS = [
       const f = facing(m, them.ports[k]), stuck = them.fx.hot || them.fx.dizzy || them.fx.lifted, seen = stuck ? HUNT.behind : HUNT.seen;
       return (0.6 + 0.9 * ramp(f, seen, HUNT.clear)) * ramp(f, seen - 0.2, seen) * (stuck ? HUNT.stuck : 1)
         * ramp(c.dist, HUNT.near - 1, HUNT.near) * ramp(c.dist, HUNT.far, HUNT.far - 2) * ramp(c.closing, HUNT.closing, HUNT.closing - 1.5)
-        * ramp(c.myEdge, 3, 5) * ramp(c.foeEdge, 2.5, 4.5);
+        * ramp(c.myEdge, 2, 3.5) * ramp(c.foeEdge, 1.5, 3);
     },
     /**
      * Pick the plug that faces it most (the log hears which: the eyes' tell), circle round the other robot until it

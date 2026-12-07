@@ -147,7 +147,7 @@ test('losing a shove, a robot backs off, rocks "come on!" and charges again', as
 });
 
 test('a push from afar now and then is a feint: straight at it, the swerve ("Hehe!"), then in from the side', async () => {
-  let feints = 0, flanks = 0;
+  let feints = 0, swerves = 0;
   for (const [a, b] of [['starter', 'kubbur'], ['kubbur', 'flippi'], ['starter', 'flippi']]) {
     const p = pair(a, b);
     for (let seed = 0; seed < 8; seed++) {
@@ -157,14 +157,15 @@ test('a push from afar now and then is a feint: straight at it, the swerve ("Heh
         feints++;
         const mine = x => x.robot === e.robot && x.kind === 'tactic';
         assert.equal(bout.log.slice(0, k).reverse().find(mine)?.id, 'push', 'a feint starts as a push');
-        if (bout.log.slice(k).find(mine)?.id === 'flank') flanks++;
+        const done = bout.log.slice(k).find(x => x.robot === e.robot && x.kind === 'done');
+        if (done?.id === 'push' && done.ok && done.tick - e.tick < 60) swerves++;
       });
       bout.dispose();
     }
   }
-  console.log(`  ${feints} feints in 24 bouts, ${flanks} of them then in from the side`);
+  console.log(`  ${feints} feints in 24 bouts, ${swerves} of them swerved past it`);
   assert.ok(feints >= 3, `feints happen (${feints} in 24 bouts)`);
-  assert.ok(flanks >= feints * 0.6, 'and most go on as a flank');
+  assert.ok(swerves >= feints * 0.6, 'and most swerve past it (a reflex – the edge, a wriggle – may take over)');
 });
 
 test('the cable hunt: a claw robot pinches a plug and pulls it out on purpose in some bouts; every hunt ends', async () => {

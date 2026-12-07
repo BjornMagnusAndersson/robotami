@@ -101,7 +101,7 @@ export const STYLES = {
   his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2, hunt: 1.3 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6, open: 0, backs: 0.6, feint: 0.35, flair: [] },
   // pushy (Frekja): loves to shove, charges straight, rides close to the edge, reacts a little slower – and seldom backs
   // off when it is losing a shove (it keeps on pushing)
-  pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3, hunt: 0.6 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110, showy: 0.9, open: 0, backs: 0.3, feint: 0.2, flair: [] },
+  pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3, hunt: 0.6 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110, showy: 0.9, open: 0, backs: 0.4, feint: 0.2, flair: [] },
   // grabby (Krabbi): grabs whenever it can and drags; slow to react, a little careless at the edge
   grabby: { like: { centre: 0.5, push: 0.8, flank: 0.3, bait: 0.3, guard: 0.4, grab: 1.7, flip: 1, spin: 1, dash: 1, hunt: 1 }, react: 12, every: 8, edge: 2.6, aim: 0.6, slip: 0.12, patience: 140, showy: 0.5, open: 120, backs: 0.5, feint: 0.15, flair: [] },
   // careful (Varkárni): keeps to the middle and guards the edge; waits for the moment to flip
@@ -165,19 +165,20 @@ const WRIGGLE = { up: 0.88, ticks: 28, pump: 8 };   // tipped this far (its up) 
 const RIGHT = { hold: 12, rising: 0.01, most: 90, back: -0.5 };
 // the show: a taunt lasts `taunt` steps – only further than `edge` units from an edge, the other robot further than `far`
 // units and not coming on faster than `closing` units/s, at most one every `gap` steps, within `wait` steps of the
-// exchange it won (it ends early when the other robot comes within `near`); its honks and arm pumps keep time every `beat`
-// steps; a bow lasts `bow` steps, its nose bobbing in the first `bob`; a round's winner flourishes for `flourish` steps
-export const SHOW = { taunt: 45, edge: 4, far: 7.5, closing: 2.5, gap: 180, wait: 120, near: 6.5, beat: 8, bow: 60, bob: 12, flourish: 60 };
+// exchange it won; it ends early when the other robot comes within `near` or on faster than `cut`. Its honks and arm
+// pumps keep time every `beat` steps; a bow lasts `bow` steps, its nose bobbing in the first `bob`; a round's winner
+// flourishes for `flourish` steps
+export const SHOW = { taunt: 45, edge: 4, far: 8, closing: 1.5, gap: 300, wait: 120, near: 7.2, cut: 2, beat: 8, bow: 60, bob: 12, flourish: 60 };
 // the face-off in the countdown: it swaggers from `from` steps before the start until `square` steps before it, then turns to face the other robot
 export const FACE = { from: 110, square: 30 };
 // an exchange: one robot shoved the other back this many units (along the line between them as they met) while they
 // touched; a contact is over after `apart` steps without touching
 const SHOVE = { back: 2, apart: 20 };
 // losing a shove, it backs off (when it has `room` units from the edge behind it); backed off to charge again, it rocks
-// forwards and back for `ticks` steps facing the other robot (the "come on!") – if the other robot is further than `far`
-// units, and until it comes within `near`
+// forwards and back for `ticks` steps facing the other robot (the "come on!") – if the other robot is further than `near`
+// units and not coming on faster than `coming` units/s, and until it comes within `near` or faster than `cut`
 const BACK = { room: 3.5 };
-const ROCK = { ticks: 36, far: 7.5, near: 6.8 };
+export const ROCK = { ticks: 36, near: 6.8, coming: 1, cut: 2 };
 
 /**
  * What a robot looks like to its own brain at one step (src/arena/bout.js writes it): where it stands (x, z), the way it
@@ -339,29 +340,33 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   /**
    * Keep count of the exchanges at step tick, from its own sight (me) and the other robot's (foe): the other robot losing
    * a piece or a plug, the referee parting them, and – while they touch – who shoves whom back (SHOVE.back units along
-   * the line between them as they met; the other robot as it remembers it). Winning one may lead to a taunt (win).
+   * the line between them as they met: what it feels, at once; it has won the shove once they part). Winning one may
+   * lead to a taunt (win).
    * Returns true in the step it starts losing a shove (it has been shoved back that far).
    * @param {number} tick
    * @param {Sight} me
    * @param {Sight} foe
    */
   function exchanges(tick, me, foe) {
-    const old = m.foe, lost = foe.fx.lost.length + foe.fx.unplugged.length;
+    const lost = foe.fx.lost.length + foe.fx.unplugged.length;
     if (lost > losses) win(tick, 'knock');
     losses = lost;
     if (me.parted > parted) { parted = me.parted; win(tick, 'parted'); }
     if (!me.touch) {
-      if (++apart > SHOVE.apart) contact = null;
+      if (++apart > SHOVE.apart && contact) {                       // (the exchange is over: the one that shoved the other back won it)
+        if (contact.won) win(tick, 'shove');
+        contact = null;
+      }
       return false;
     }
     apart = 0;
     if (!contact) {
-      const dx = old.x - me.x, dz = old.z - me.z, d = Math.hypot(dx, dz) || 1;
-      contact = { fx: old.x, fz: old.z, mx: me.x, mz: me.z, ux: dx / d, uz: dz / d, won: false, lost: false };
+      const dx = foe.x - me.x, dz = foe.z - me.z, d = Math.hypot(dx, dz) || 1;
+      contact = { fx: foe.x, fz: foe.z, mx: me.x, mz: me.z, ux: dx / d, uz: dz / d, won: false, lost: false };
       return false;
     }
     const c = contact;
-    if (!c.won && (old.x - c.fx) * c.ux + (old.z - c.fz) * c.uz >= SHOVE.back) { c.won = true; win(tick, 'shove'); }
+    if ((foe.x - c.fx) * c.ux + (foe.z - c.fz) * c.uz >= SHOVE.back) c.won = true;
     if (!c.lost && (c.mx - me.x) * c.ux + (c.mz - me.z) * c.uz >= SHOVE.back) { c.lost = true; return true; }
     return false;
   }
@@ -415,6 +420,12 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   }
 
   /**
+   * Rocking forwards and back, t steps into it, at throttle `k`: half a beat forwards first, then a whole beat each way –
+   * so it rocks round the spot it started on instead of creeping forwards.
+   */
+  const rock = (t, k) => (Math.floor(t / SHOW.beat + 0.5) % 2 ? -k : k);
+
+  /**
    * Its flourish, t steps into it (into order): honk-honk in time with a little wiggle, the arm flexed up and down, a spin
    * on the spot, a bouncy rock forwards and back, or a shy little wiggle (peek). `still`: no rolling (a rock becomes a
    * wiggle – near an edge).
@@ -424,7 +435,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     if (flourish === 'honk') { order.horn = 1 - beat; order.turn = beat ? 0.4 : -0.4; }
     else if (flourish === 'flex') pump(t, SHOW.beat);
     else if (flourish === 'spin') order.turn = m.side;
-    else if (flourish === 'rock' && !still) order.forward = beat ? -0.6 : 0.6;
+    else if (flourish === 'rock' && !still) order.forward = rock(t, 0.45);
     else if (flourish) order.turn = Math.floor(t / (SHOW.beat * 1.5)) % 2 ? -0.35 : 0.35;
   }
 
@@ -473,7 +484,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         else won = -1;
       }
       if (tick < showUntil) {
-        if (old.down || m.c.dist > SHOW.near) {
+        if (old.down || (m.c.dist > SHOW.near && m.c.closing < SHOW.cut)) {
           swagger(tick - showFrom);
           return reflexed('show');
         }
@@ -510,12 +521,12 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       } else if (tick < backUntil) {                                   // backwards in a tight arc, out of its way
         order.forward = -1; order.turn = m.side;
         if (reflex === 'wriggle') pump(tick, WRIGGLE.pump);
-      } else if (then && rocks && m.c.dist > (tick < rockUntil ? ROCK.near : ROCK.far)) {
+      } else if (then && rocks && m.c.dist > ROCK.near && m.c.closing < (tick < rockUntil ? ROCK.cut : ROCK.coming)) {
         // backed off to charge again: first "come on!" – rocking forwards and back, facing it – until it comes
         if (rockUntil < 0) { rockFrom = tick; rockUntil = tick + ROCK.ticks; note({ kind: 'show', what: 'comeon' }); }
         if (tick >= rockUntil) rocks = false;
         toward(m, old.x, old.z, 0);
-        order.forward = Math.floor((tick - rockFrom) / SHOW.beat) % 2 ? -0.5 : 0.5;
+        order.forward = rock(tick - rockFrom, 0.5);
         reflexed('show');
       } else {
         reflex = '';
