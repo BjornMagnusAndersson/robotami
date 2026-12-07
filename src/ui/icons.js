@@ -160,7 +160,7 @@ export const ICONS = {
   ramp: '<path d="M4 42h40"/><path class="f" d="M6 42l31-19.5V42Z"/><path class="thick" d="M37 22.5l5 3.5V42"/>',
   // Brautasmiðja's throwing targets: a tub with a ball dropping into it; a glowing ring flat on the floor with a dot in its middle
   bin: '<ellipse cx="24" cy="25" rx="14" ry="4.5"/><path class="f" d="M10 25l3.5 15q10.5 4.5 21 0L38 25"/><circle class="f" cx="24" cy="9" r="5"/><path d="M24 16.5v4" stroke-dasharray="1.5 2.5"/>',
-  ring: '<ellipse class="thick" cx="24" cy="28" rx="19" ry="10"/><ellipse cx="24" cy="28" rx="9" ry="4.5"/><circle class="f" cx="24" cy="28" r="2.5"/><circle class="f" cx="24" cy="9" r="4.5"/>',
+  ring: '<ellipse class="thick" cx="24" cy="35" rx="19" ry="8.5"/><ellipse cx="24" cy="35" rx="9" ry="3.8"/><circle class="f" cx="24" cy="8" r="5"/><path d="M24 15.5v9" stroke-dasharray="1.5 2.5"/>',
   wall: '<rect x="4" y="19" width="40" height="22" rx="3.5"/><path d="M4 30h40M17 19v11M31 19v11M10.5 30v11M24 30v11M37.5 30v11"/>',
   arrange: '<path d="M3 36l21-9 21 9-21 9Z"/><path d="M13.5 31.5l21 9M34.5 31.5l-21 9"/><path class="f" d="M15 10.5l9-4.5 9 4.5v9.5l-9 4.5-9-4.5Z"/><path d="M24 27v3" stroke-dasharray="1.5 2.5"/>',
   // the hall back the way it was built: its squares with a round arrow over them

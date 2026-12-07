@@ -56,7 +56,7 @@
 .ar-tile.no { opacity: .4; }
 .ar-tile.shake { animation: ar-tile-shake .4s ease; }
 @keyframes ar-tile-shake { 20% { translate: -9px 0; } 40% { translate: 9px 0; } 60% { translate: -6px 0; } 80% { translate: 5px 0; } }
-@media (max-width: 1160px) { #arTray { bottom: calc(var(--low) + 96px + 14px); } }
+@media (max-width: 1340px) { #arTray { bottom: calc(var(--low) + 96px + 14px); } }
 
 /* his three courses: the hall from above, one over the other down the right side – the one he is on has a gold frame */
 #arCourses { position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 110px); display: flex; flex-direction: column; gap: 12px; }
