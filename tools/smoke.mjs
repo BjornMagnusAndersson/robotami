@@ -845,12 +845,12 @@ try {
   await start(page);
   await page.click('#ringOpen');
   await settled(page, 'ring');
-  ok(await page.locator('#fight .f-mine').textContent() === 'Bolti', 'the plate shows his robot's name (Bolti)');
+  ok(await page.locator('#fight .f-mine').textContent() === 'Bolti', 'the plate shows the name of his robot (Bolti)');
   /** Wait for the referee's big red number n and what Hannes says then; null if it never comes. */
   const counted = n => page.waitForFunction(k => { const big = document.querySelector('#fight .f-big'); return big.dataset.kind === 'ko' && big.textContent === k; }, String(n), { timeout: 60000, polling: 50 })
     .then(() => page.locator('#hannesText').textContent(), () => null);
-  const one = await counted(1), three = await counted(3);
-  ok(one === T.hannesSays.annCount1 && three === T.hannesSays.annCount3, `a robot that went down is counted in big red numbers, Hannes saying them ("${one}" … "${three}")`);
+  const countOne = await counted(1), countThree = await counted(3);
+  ok(countOne === T.hannesSays.annCount1 && countThree === T.hannesSays.annCount3, `a robot that went down is counted in big red numbers, Hannes saying them ("${countOne}" … "${countThree}")`);
   await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'over', null, { timeout: 20000 }).catch(() => {});
   ok(await page.locator('#fight').getAttribute('data-winner') === '1' && await page.locator('#fight').getAttribute('data-bells') === '2',
     'at five it is a knock-out: the bell rings the bout out');
