@@ -295,6 +295,11 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-wheels .w-big { animation: w-race-big 4.4s linear infinite; }
 @keyframes w-race-small { 0% { transform: translateX(0); } 35% { transform: translateX(72px); } 85%, 100% { transform: translateX(130px); } }
 @keyframes w-race-big { 0% { transform: translateX(0); } 35% { transform: translateX(46px); } 70%, 100% { transform: translateX(130px); } }
+.w-cogs :is(.w-fast, .w-slow) { transform-box: fill-box; transform-origin: 50% 50%; }
+.w-cogs .w-fast { animation: w-spin-fast 4s linear infinite; }
+.w-cogs .w-slow { animation: w-spin-slow 4s linear infinite; }
+@keyframes w-spin-fast { to { transform: rotate(-1080deg); } }
+@keyframes w-spin-slow { to { transform: rotate(360deg); } }
 .w-mirror .w-twin { opacity: 0; animation: w-twin 4s ease-in-out infinite; }
 @keyframes w-twin { 0%, 25% { opacity: 0; } 55%, 85% { opacity: 1; } 100% { opacity: 0; } }
 

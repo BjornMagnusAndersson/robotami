@@ -48,7 +48,7 @@ import { LAYOUT as LAB } from '../../src/scenes/lab.js';
 import { createRunner } from '../../src/logic/run.js';
 import { PALETTE, SAY, memoryOf, insert, change, remove, move, fit } from '../../src/logic/program.js';
 import { createBench } from '../../src/workshop/bench.js';
-import { addPart, removePart, addWire, mirrorPart, plugIn, swapPart } from '../../src/workshop/edit.js';
+import { addPart, removePart, addWire, mirrorPart, plugIn, swapPart, gearPart } from '../../src/workshop/edit.js';
 import { lightAt } from '../../src/sim/shade.js';
 import { freshState } from '../../src/core/save.js';
 import { createSession } from '../../src/learn/session.js';
@@ -498,7 +498,7 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
  * Play a lesson's `solve` script (its band's own when it has one) – or another script – on a set-up lesson, going
  * where each step happens first (the hall for a hall step, out of it for a workshop step).
  * Steps: ['add', part, n, socket] · ['remove', n] · ['mirror', n] · ['swap', n, part] (the part dropped on part n) ·
- * ['undo'] · ['wire', from, to] · ['hall'] (he
+ * ['gear', n] (a tap on the gear button of the wheel part n: the next gear for the wheels of its kind) · ['undo'] · ['wire', from, to] · ['hall'] (he
  * presses Prófa: a new visit, when Prófa is awake) · ['hold', 'arm' | 'claw' | 'forward' | 'turn' | 'tilt' | 'drop', dir, s] ·
  * ['fork', k, up] (a child forks the lesson's k-th toy by eye and lifts it: hallVisit scoop) · ['onto', k, near] (carries it over
  * the lesson's k-th toy by eye and sets it down there: hallVisit carry) · ['to', x, z, near] (…over floor point x, z) ·
@@ -540,6 +540,7 @@ export async function play(setup, script = setup.lesson.record.solve) {
     else if (what === 'mirror') { const { robot: next, ns } = mirrorPart(robot, args[0]); change(what, plugIn(next, ns, allow.wire)); }
     else if (what === 'wire') change(what, addWire(robot, args[0], args[1]));
     else if (what === 'swap') change(what, swapPart(robot, args[0], args[1], { may: allow.wire }).robot);
+    else if (what === 'gear') { if (allow.act('gear', args[0])) change(what, gearPart(robot, args[0]).robot); else setup.refused.push(what); }
     else if (what === 'undo') { if (!bench.undo()) setup.refused.push(what); }
     else if (!hall) setup.refused.push(what);            // a hall action in the workshop: there is no such button
     else if (what === 'reset') { if (!hall.reset()) setup.refused.push(what); }

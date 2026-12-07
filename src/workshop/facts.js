@@ -35,7 +35,7 @@ export function areaOf(hull) {
  * height (of its weight over the floor, as built), area (of the shape it stands on), mass, sources: [{ n, part, level,
  * cap, energy, need }], users: [n] (parts that use power), unpowered: [n] (of those, the ones with no wire), hot: [n]
  * (on a source two ⚡ too strong), arms: [{ n (the servo), at (where it sits: 'parent n:socket', '' for the base), lifts,
- * load, strength }], ids (its part ids, sorted), wires (how many plugs: a side's wheels share one), shape (its parts, where they sit and its wires as one
+ * load, strength }], ids (its part ids, sorted), wires (how many plugs: a side's wheels share one), gears (how many parts have a gear), shape (its parts, where they sit and its wires as one
  * text, paint left out: the same text = the same robot), goal (Hannes's next goal) }.
  * balance: the built robot's balanceOf, when it has been worked out already.
  * @param {Built} built
@@ -58,6 +58,7 @@ export function robotFacts(built, balance = balanceOf(built)) {
     }),
     ids: robot.parts.map(p => p.part).sort(),
     wires: plugsOf(robot).length,
+    gears: robot.parts.filter(p => p.gear).length,
     shape: JSON.stringify([robot.parts.map(p => [p.n, p.part, p.on, p.turn]), robot.wires]),
     goal: nextGoal(robot, verdict === 'red'),
   };

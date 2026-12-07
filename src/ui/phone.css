@@ -520,7 +520,7 @@
   #lessonGuess p, .l-why p { font-size: 21px; }
   .l-choices { gap: 10px; }
   .l-choices button { width: auto; flex: 1; font-size: 20px; padding: 8px; }
-  .l-pic { width: 120px; height: 96px; }
+  .l-pic { width: min(120px, 100%); height: auto; aspect-ratio: 5 / 4; }
   #lessonGuess.low p { font-size: 21px; }
   #lessonGuess.low .l-choices button { width: auto; }
   #lessonGuess.low .l-pic { width: 100%; height: 56px; }

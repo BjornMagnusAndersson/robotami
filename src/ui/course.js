@@ -213,6 +213,8 @@ const ANIMS = {
   wheels: '<path d="M8 40h184M8 92h184"/><path class="gold dash" d="M172 20v92"/><g class="w-small"><rect x="14" y="26" width="30" height="12" rx="4"/><circle class="f" cx="22" cy="42" r="5"/><circle class="f" cx="36" cy="42" r="5"/></g><g class="w-big"><rect x="14" y="76" width="30" height="12" rx="4"/><circle class="gold f" cx="22" cy="94" r="9"/><circle class="gold f" cx="38" cy="94" r="9"/></g>',
   // a lopsided car (one big wheel, one small) and a mirror line: the big wheel's twin appears on the other side, the two match
   mirror: '<path class="gold dash" d="M100 8v104"/><rect x="62" y="40" width="76" height="40" rx="8"/><circle class="gold f" cx="62" cy="60" r="16"/><circle class="f" cx="138" cy="60" r="8"/><g class="w-twin"><circle class="gold f" cx="138" cy="60" r="16"/></g>',
+  // Gírval (LEARNING 57): a small cyan cog turns the big gold one – three quick turns of the small cog for one slow turn of the big
+  cogs: `<g transform="translate(-1 9.2) scale(2.2)"><g class="w-fast">${ICONS.cogSmall}</g></g><g transform="translate(65.2 9.2) scale(2.2)"><g class="w-slow">${ICONS.cogBig.replaceAll('class="f"', 'class="gold f"')}</g></g>`,
   // a signal from the Earth to Mars: the dot of light crawls along the long way between them (LEARNING 69)
   signal: `<g transform="translate(4 36)">${ICONS.earth}</g><g transform="translate(148 36)">${ICONS.mars}</g><path class="w-wire" d="M54 60C84 20 118 20 146 60"/><path class="w-run gold" d="M54 60C84 20 118 20 146 60"/>`,
   // the big job breaks into its small steps: the crate, the arm down, the arm forward, driving – coming together round a
@@ -619,7 +621,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     wonToday,
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {
-      const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
+      const tools = session.lesson ? { ...session.lesson.record.stage, ...session.lesson.step?.stage }.tools ?? {} : kit();
       return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.hill || tools.brake || tools.shade);
     },
     /**

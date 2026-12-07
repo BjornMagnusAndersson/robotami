@@ -285,6 +285,16 @@ export const EXAMPLES = {
   },
   /** Chapter 8: Hannes's little car – two Hjól and a Kúluhjól: too weak for the hill (its Lokaverk). */
   littleCar: () => wheelCar('little-car', 'mover-wheel', 'mover-wheel', true),
+  /**
+   * Chapter 8: Hannes's gear car (Gírarnir) – his little car with the two front Hjól and a Lóð over them that fix it for the hill:
+   * four Hjól, a Kúluhjól and a weight. It races plain in the next lane and pushes crates up the hill; he gives its wheels a gear.
+   */
+  gearCar: () => {
+    const d = wheelCar('gear-car', 'mover-wheel', 'mover-wheel', true), battery = d.wires[0].from;
+    d.parts.push({ n: 7, part: 'mover-wheel', on: [1, 'left-front'], turn: 0 }, { n: 8, part: 'mover-wheel', on: [1, 'right-front'], turn: 0 }, { n: 9, part: 'ballast', on: [1, 'top-front-left'], turn: 0 });
+    d.wires.push({ from: battery, to: 7 }, { from: battery, to: 8 });
+    return d;
+  },
   /** Chapter 3: a build plate on two Hjól, Heili and the battery box on top, no Kúluhjól – it falls on its nose. */
   twoWheels: () => ({
     id: 'lesson-two-wheels', v: 1, name: '',

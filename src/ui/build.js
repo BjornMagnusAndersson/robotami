@@ -29,7 +29,10 @@
      (it comes off with everything on it and lifts away as a
      hologram) and Upplýsingar (a card: what it is for – and how to use
      it, where that is easy to get wrong – its ⚡ and how heavy it is,
-     as one to three weights: no numbers).
+     as one to three weights: no numbers). On a wheel, once he has won
+     Gírval (chapter 8) or a lesson lends it, a fifth: Gír – each tap
+     gives the wheels of its kind the next gear (none → a small cyan cog,
+     Hratt → a big gold cog, Sterkt → none), drawn on the hub.
    - A part that moves (or rides on one: an arm on a servo) shows how
      with the motion arrow and a small wiggle (src/workshop/motion.js)
      when it is added, tapped, turned or its card is opened. Before it
@@ -79,10 +82,11 @@ import { pointAt } from './hannes.js';
 import { PARTS, tabOf } from '../parts/registry.js';
 import { isDriveWheel } from '../parts/drive.js';
 import { keptBack, isLocked } from '../rewards/gifts.js';
-import { begun } from '../learn/course.js';
+import { begun, canGear } from '../learn/course.js';
+import { canGearPart } from '../parts/gear.js';
 import { play } from '../core/sound.js';
 import { feel } from '../core/feel.js';
-import { addPart, removePart, turnPart, mirrorPart, mirrorSpot, whyNot, plugIn, canSwap, swapping, swapPart, fitGift, kindOf } from '../workshop/edit.js';
+import { addPart, removePart, turnPart, gearPart, mirrorPart, mirrorSpot, whyNot, plugIn, canSwap, swapping, swapPart, fitGift, kindOf } from '../workshop/edit.js';
 import { cssNumber } from './layout.js';
 import { trayOf, socketSpots, swapSpots, seatOn, nearest, paintFor, factsOf, fitDistance } from '../workshop/place.js';
 import { createHolograms } from '../workshop/ghost.js';
@@ -98,7 +102,8 @@ import { needsBattery } from '../sim/power.js';
 
 const TAP_PX = 12, TAP_MS = 500;      // a finger that moves less and lifts sooner than this tapped
 const FLOAT = 60;                     // a dragged part floats this far above the finger (pixels)
-const MENU = { turn: 'spin', mirror: 'mirror', remove: 'remove', info: 'info' };     // the round menu: what each button does, its icon
+const MENU = { turn: 'spin', mirror: 'mirror', remove: 'remove', info: 'info', gear: 'cogNone' };     // the round menu: what each button does, its icon (the gear button's changes with the gear)
+const COG_ICONS = { fast: 'cogSmall', strong: 'cogBig' };   // the gear button's face for each gear (no gear: MENU's)
 const FIRST_TAB = 'arm';              // the tab the tray opens on (servos and arms: the most fun to add), if it has parts
 // each tab's icon (TABS in src/parts/registry.js; its name is T.tabs, its colour .f-<tab> in build.css)
 const TAB_ICONS = { brain: 'brain', power: 'battery', chassis: 'car', mover: 'wheel', arm: 'arm', tool: 'clawOpen', sensor: 'glow', look: 'star' };
@@ -135,6 +140,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   tray.innerHTML = '<div class="b-tabs"></div><div class="b-shelf"><h2 id="buildTab"></h2><div class="b-tiles"></div></div>';
   const menu = Object.assign(document.createElement('div'), { id: 'buildMenu', hidden: true });
   menu.innerHTML = Object.entries(MENU).map(([what, name]) => `<button data-do="${what}">${icon(name)}<span>${T.partMenu[what]}</span></button>`).join('');
+  const gearButton = /** @type {HTMLElement} */ (menu.querySelector('[data-do="gear"]'));
   const card = Object.assign(document.createElement('section'), { id: 'buildInfo', className: 'panel', hidden: true });
   card.innerHTML = `<div class="b-card"><i class="b-pic"><img alt="" draggable="false" hidden></i><div><h2></h2><p class="b-does"></p>
     <p class="b-how">${icon('bulb')}<span></span></p><p class="b-facts"><span class="b-power"></span><span class="b-weight" aria-label="${T.partInfo.weight}">${icon('weight').repeat(3)}</span></p></div></div>
@@ -506,7 +512,8 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     menu.hidden = false;
     card.hidden = true;
     state('menu', n);
-    menuEdge = Math.SQRT2 * cssNumber('--r', menu) + 56;
+    const r = cssNumber('--r', menu);
+    menuEdge = Math.max(Math.SQRT2 * r + 56, 1.75 * r + 52);        // (the gear button stands above the others)
     placeMenu();
     play('beep');
     showMotion(n);
@@ -519,10 +526,37 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   function markMenu() {
     const base = !Array.isArray(savedPart(menuN)?.on);
     for (const b of /** @type {HTMLCollectionOf<HTMLElement>} */ (menu.children)) {
+      if (b === gearButton) continue;
       b.hidden = !allow.act(b.dataset.do, menuN);
       b.classList.toggle('off', b.dataset.do !== 'info' && (base || (b.dataset.do === 'mirror' && !mirrorSpot(bench.robot, menuN))));
     }
+    const gear = savedPart(menuN)?.gear;
+    gearButton.hidden = !gearOffered(menuN);
+    gearButton.dataset.gear = gear ?? '';
+    gearButton.querySelector('svg').innerHTML = ICONS[COG_ICONS[gear] ?? MENU.gear];
     marker.mark(bench.built.group, [menuN]);
+  }
+
+  /** True when the round menu on part n offers the gear button: a wheel with a motor, once he has won Gírval – or a lesson step lends it. @param {number} n */
+  function gearOffered(n) {
+    const def = PARTS.get(savedPart(n)?.part);
+    return !!def && canGearPart(def) && (allow.held ? allow.act('gear', n) : canGear(game.state));
+  }
+
+  /** The gear button was tapped on part n: its wheels get the next gear (one undo step). Hannes says the idea the first time. @param {number} n */
+  function setGear(n) {
+    const { robot, ns } = gearPart(bench.robot, n);
+    if (!ns.length) return;
+    skip();
+    const before = bench.robot;
+    bench.change(robot);
+    if (bench.robot === before) return;                  // (the lesson gate didn't let it)
+    feel('snap');
+    play('beep');
+    if (savedPart(n)?.gear && !allow.held) {
+      hannes.tip('info', 'gearTip', { icon: 'cogBig' });
+      hannes.did('gearTip');
+    }
   }
 
   /** Close the round menu (and the info card). */
@@ -570,6 +604,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   function act(what) {
     const n = menuN;
     if (what === 'info') { showInfo(n); return; }
+    if (what === 'gear') { setGear(n); return; }
     if (!Array.isArray(savedPart(n)?.on)) { explain('base'); return; }
     if (what === 'turn') {
       skip();

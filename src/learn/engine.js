@@ -45,7 +45,8 @@
    short – short of its `pass` (the least its check may measure: the
    Lokaverk's "held at the top"), or short by its check's own measure
    (a lab run that stopped off the star: src/learn/checks.js `short`):
-   Hannes says its `missed` line – or, for a try that came close (its
+   Hannes says its `missed` line (a table by what the check measured when the try can tell
+   different things: { rival: 'line', same: 'line' }) – or, for a try that came close (its
    check's `near`: a square off), its `close` line ("Næstum!") – or, for
    a try that was right but for a missing Aftur (its check's `loopless`),
    its `loopless` line ("Flott! Nú með Aftur!") – and
@@ -183,7 +184,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     if (step.back && (check.short || (step.pass !== undefined && +check.result < step.pass))) {
       misses++;
       if (step.sweep) sweeps++;
-      const missed = check.loopless && step.loopless ? step.loopless : check.near && step.close ? step.close : step.missed;
+      const missed = check.loopless && step.loopless ? step.loopless : check.near && step.close ? step.close : typeof step.missed === 'object' ? step.missed[check.result] : step.missed;
       tell('warning', `steps.${missed}`, { icon: step.icon ?? lesson.icon });
       enter(steps.findIndex(s => s.say === step.back), true);
       return;
