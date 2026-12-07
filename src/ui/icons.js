@@ -133,6 +133,10 @@ export const ICONS = {
   unplug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/><path class="thick" d="M7 7l34 34"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner
   crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
+  // Brautasmiðja: a crate lifted over the hall's squares, with a short drop line under it (he moves the hall's things)
+  arrange: '<path d="M3 36l21-9 21 9-21 9Z"/><path d="M13.5 31.5l21 9M34.5 31.5l-21 9"/><path class="f" d="M15 10.5l9-4.5 9 4.5v9.5l-9 4.5-9-4.5Z"/><path d="M24 27v3" stroke-dasharray="1.5 2.5"/>',
+  // the hall back the way it was built: its squares with a round arrow over them
+  hallBack: '<path d="M3 36l21-9 21 9-21 9Z"/><path d="M13.5 31.5l21 9M34.5 31.5l-21 9"/><path class="thick" d="M33.5 17A10 10 0 1 1 28 7.6"/><path class="f" d="M31.5 1.5l1.5 11.5-11.5-1.5Z"/>',
   // a parcel (Sendillinn): a box with a lid, a ribbon down its middle and a bow on top
   parcel: '<rect x="9" y="21" width="30" height="21" rx="2.5"/><rect x="6" y="15" width="36" height="7" rx="2"/><path class="thick" d="M24 15v27"/><path d="M24 15c-3-6-11-9-11-4s7 4 11 4c4 0 11 0 11-4s-8-2-11 4Z"/>',
   // the garage: the building with its roll-up door; a new robot (+), copy (two cards), share (out of a box), the
