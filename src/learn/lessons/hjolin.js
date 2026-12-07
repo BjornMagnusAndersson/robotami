@@ -270,8 +270,9 @@ export const HJOLIN = [
     predict: { choose: ['gFast', 'gNone', 'gStrong'], answer: 'gStrong', result: 'answer' },
     steps: GEAR_HILL_STEPS,
     why: { anim: 'cogs' },
-    // band 2 and up: the race first (Hratt wins it), then the hill – the guess is asked when the hill opens, after he has seen
-    // the fast gear win (the surprise is that it can't push)
+    // band 2 and up (bands 3 to 5 run this too: a number question – "how many seconds slower?", "three times as hard" – would be
+    // a second guess, and a lesson has one): the race first (Hratt wins it), then the hill – the guess is asked when the hill
+    // opens, after he has seen the fast gear win (the surprise is that it can't push)
     levels: { 2: {
       stage: { robot: 'example:racer' }, steps: [...GEAR_RACE_STEPS, ...GEAR_HILL_STEPS],
       solve: [['gear', 2], ['hall'], ['drive', 1, 0, 6], ['gear', 2], ['gear', 2], ['hall'], ['drive', 0, 0, 1], ['drive', 1, 0, 14]],

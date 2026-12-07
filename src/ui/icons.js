@@ -23,6 +23,9 @@ function cog(outer, inner, teeth, hole) {
   return `<path class="f" fill-rule="evenodd" d="${rim}ZM${24 + hole} 24a${hole} ${hole} 0 1 0 ${-2 * hole} 0a${hole} ${hole} 0 1 0 ${2 * hole} 0Z"/>`;
 }
 
+/** The big cog (Sterkt's), also the gear icon: Gírval's card and every button that has no picture of its own. */
+const BIG_COG = cog(21, 16.5, 12, 6);
+
 /** A fat arrow pointing up, turned by `deg` degrees (90 = right, 180 = down, 270 = left). */
 const arrow = deg => `<path class="f" transform="rotate(${deg} 24 24)" d="M24 5L42 24.5H31.5V42h-15V24.5H6Z"/>`;
 
@@ -52,12 +55,12 @@ export const ICONS = {
   bolt: '<path class="f" d="M27.5 4.5L10.5 27H22l-3 16.5L37.5 20H26Z"/>',
   plug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/>',
   wheel: `<circle class="thick" cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="5"/>${around('<path d="M24 19v-8.5"/>', 5)}`,
-  gear: `<circle cx="24" cy="24" r="12.5"/><circle cx="24" cy="24" r="4.5"/>${around('<path class="thick" d="M24 11.5V6"/>', 8)}`,
+  gear: BIG_COG,
   // Gírval (a gear for a wheel): no cog yet (a dotted outline of one), Hratt's small cog (a few teeth, quick) and Sterkt's big
   // cog (many teeth, strong) – the gear button's three faces, and the guess pictures
   cogNone: `<circle cx="24" cy="24" r="13" stroke-dasharray="3.2 4.4"/><circle cx="24" cy="24" r="4" stroke-dasharray="2 3"/>${around('<path d="M24 11V6.5" stroke-dasharray="1.6 2.6"/>', 10)}`,
   cogSmall: cog(11, 8, 8, 3),
-  cogBig: cog(21, 16.5, 12, 6),
+  cogBig: BIG_COG,
   brush: '<path d="M41 7a4.2 4.2 0 0 1 0 6L26 28l-6-6L35 7a4.2 4.2 0 0 1 6 0Z"/><path class="f" d="M17.5 24.5l6 6C23 37 17.5 41.5 7 41.5c4.5-4 3.5-10 10.5-17Z"/>',
   star: '<path class="f" d="M24 6l4.4 12.6 13.3.4-10.6 8.1 3.8 12.8L24 32.3l-10.9 7.6 3.8-12.8L6.3 19l13.3-.4Z"/>',
   // Hannes's wish of the day: a star with two twinkles (its star fills in once the wish is done: wish.css)
