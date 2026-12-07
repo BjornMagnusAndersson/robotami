@@ -84,7 +84,7 @@ const BREAK = { gain: 1.2, back: 30, side: 75 };
 // the opening (a style's `open` steps): the robot goes for the middle until it is within `near` units of it or the other
 // robot is within `apart` units
 const OPEN = { near: 2.5, apart: 7 };
-const RESIST = { heavier: 1.6, pull: 0.2 };                   // held in a claw by a robot lighter than this share of its own weight, a robot digs in
+const RESIST = { heavier: 1.3, pull: 0.2 };                   // held in a claw by a robot lighter than this share of its own weight, a robot digs in
 const EDGE = { room: 1 };                           // the edge reflex brakes when the floor left is less than this plus the way it would slide
 const WRIGGLE = { up: 0.88, ticks: 28, pump: 8 };   // tipped this far (its up) against it, or lifted or grabbed: back off, turning, this many steps, the arm pumping
 // getting up: every arm swings all the way down, waits `hold` steps there, all the way up, waits, and so on – but goes
