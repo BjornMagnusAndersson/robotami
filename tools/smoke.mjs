@@ -2272,7 +2272,7 @@ try {
           `${size} ${what}: picking the garden opens its card and folds the toolbox, which glows gold while the card is open`);
         await page.click('#gardenCard .gd-close');
         await page.click('#toolbox');
-        await page.mouse.click(width / 2, height * 0.95);
+        await page.mouse.click(10, height / 2);                   // (the bare floor at the left edge)
         ok(!await page.locator('#drive').evaluate(el => el.classList.contains('tools')), `${size} ${what}: a tap anywhere else folds the toolbox`);
         await page.screenshot({ path: `tools/out/hall-hud/${size}-${what.replaceAll(' ', '-')}.png` });
         if (what === 'kastari and table') {

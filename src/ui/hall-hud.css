@@ -39,7 +39,7 @@
   /* Hannes: a smaller orb and plate, his message close to it; the power meters in two columns under him */
   body[data-place=hall] #hannes .h-who { grid-template-columns: 128px; width: 128px; }
   body[data-place=hall] #hannes :is(.h-ball-button, .h-orb) { width: 96px; height: 96px; }
-  body[data-place=hall] #hannes .h-who > .h-tag { padding-top: 24px; margin-top: -24px; }
+  body[data-place=hall] #hannes .h-who > .h-tag { padding-top: 36px; margin-top: -36px; }
   body[data-place=hall] #hannes .h-name { padding: 2px 9px 3px; font-size: 17px; }
   body[data-place=hall] #hannes.open .h-name { padding: 6px 12px 8px; font-size: 20px; }
   body[data-place=hall] #hannes .h-chip {
