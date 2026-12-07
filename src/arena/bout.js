@@ -348,7 +348,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
    * winner's dance drives it itself).
    */
   function after(i) {
-    if (state.bow[i] >= 0 && state.tick - state.bow[i] <= SHOW.bow) return brains[i].bow(state.tick - state.bow[i]);
+    if (state.bow[i] >= 0 && state.tick - state.bow[i] <= SHOW.bow) return brains[i].bow(state.tick - state.bow[i], sights[i]);
     const since = state.tick - result.tick;
     if (i === result.winner && !dances[i].running && since < SHOW.flourish) return brains[i].cheer(since, sights[i]);
     return idle;
@@ -360,8 +360,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
    */
   function waiting(i, before) {
     const t = before + BOUT.count;
-    if (i === bows && t < SHOW.bow) return brains[i].bow(t + 1);
-    return brains[i].faceOff(before, sights[i], sights[1 - i]);
+    if (i === bows && t < SHOW.bow) return brains[i].bow(t + 1, sights[i]);
+    return brains[i].faceOff(before, sights[i]);
   }
 
   /** Pushing forward into the other robot counts a little for points. */

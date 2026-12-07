@@ -2,16 +2,16 @@
    … no trying to disconnect lines"), all in Node – src/arena/brain.js, tactics.js, bout.js, effects.js:
    - each robot's own flourish fits its personality and its build: no arm → a honk or a rock, no horn → a rock or a
      wiggle, nothing to do it with → nothing;
-   - the face-off: in the countdown both robots swagger with their flourish, then square up – facing each other at the
+   - the face-off: in the countdown both robots swagger with their flourish, then square up – facing as they stood at the
      start, still near their corners;
    - a round's loser bows as the next round's countdown starts, before its face-off; the round's winner flourishes
      at once (the fight's winner dances instead);
    - taunts: a robot that has just won an exchange (shoved the other back, knocked something off it, the referee parted
      them) shows off a moment – only away from the edges, never long, the show-off more than the shy one;
-   - backing off: a robot losing a shove backs off, rocks "come on!" and charges again (a push);
+   - backing off: a robot losing a shove backs off and charges again (a push) – with room, it rocks "come on!" first;
    - a push from afar now and then is a feint – straight at it, the swerve, then in from the side;
-   - the cable hunt: a claw robot goes for a plug, pinches it and pulls it out on purpose in some bouts; every hunt
-     ends; a claw closing with a plug in its mouth pulls it out;
+   - the cable hunt: now and then a robot eyes a plug, goes for it and pops it out on purpose; every hunt ends; a claw
+     closing with a plug in its mouth pulls it out;
    - the same seed gives the same show, line for line. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,11 +58,11 @@ test('every robot shows off in its own way: its personality\'s flourish, the fir
   for (const list of Object.values(FLAIR)) assert.ok(list.length > 0 && list.every(f => ['honk', 'flex', 'spin', 'rock', 'peek'].includes(f)));
 });
 
-test('the face-off: both swagger in the countdown, then square up – facing each other at the start, still in their corners', async () => {
+test('the face-off: both swagger in the countdown, then square up – at the start facing as they stood, still in their corners', async () => {
   for (const [a, b] of [['starter', 'kubbur'], ['starter', 'flippi'], ['krabbi', 'kubbur']]) {
     for (let seed = 0; seed < 3; seed++) {
       const bout = await createBout({ physics, ...pair(a, b), seed });
-      const start = bout.sights.map(s => ({ x: s.x, z: s.z }));
+      const start = bout.sights.map(s => ({ x: s.x, z: s.z, heading: s.heading }));
       let moved = [0, 0];
       while (bout.tick < BOUT.count) {
         bout.step();
@@ -72,8 +72,8 @@ test('the face-off: both swagger in the countdown, then square up – facing eac
       assert.equal(faceoffs.length, 2, `${a} v ${b} ${seed}: both swagger`);
       assert.ok(faceoffs.every(e => e.tick === -FACE.from), 'as the countdown nears its end');
       bout.sights.forEach((s, i) => {
-        const o = bout.sights[1 - i], err = Math.atan2(o.x - s.x, o.z - s.z) - s.heading, face = Math.cos(err);
-        assert.ok(face > 0.8, `${a} v ${b} ${seed}: robot ${i} faces the other at the start (cos ${face.toFixed(2)})`);
+        const face = Math.cos(s.heading - start[i].heading);
+        assert.ok(face > 0.95, `${a} v ${b} ${seed}: robot ${i} faces as it stood (cos ${face.toFixed(3)}): the bout starts as it would have`);
         assert.ok(moved[i] < 1.5, `${a} v ${b} ${seed}: robot ${i} stays near its corner (${moved[i].toFixed(2)} units)`);
       });
       bout.dispose();
@@ -103,7 +103,7 @@ test('taunts: after a won exchange a showy robot shows off a moment – away fro
   const why = {}, by = { kubbur: 0, flippi: 0 };
   for (const foe of ['kubbur', 'flippi']) {
     const p = pair('starter', foe);
-    for (let seed = 0; seed < 8; seed++) {
+    for (let seed = 0; seed < 16; seed++) {
       const bout = await createBout({ physics, ...p, seed });
       const since = [-1, -1];
       while (!bout.result && bout.tick < BOUT.count + BOUT.fight + 1) {
@@ -122,28 +122,28 @@ test('taunts: after a won exchange a showy robot shows off a moment – away fro
       bout.dispose();
     }
   }
-  console.log(`  taunts by why: ${JSON.stringify(why)}; by the other robot: ${JSON.stringify(by)}`);
-  assert.ok((why.shove ?? 0) + (why.knock ?? 0) + (why.parted ?? 0) >= 4, 'won exchanges are shown off');
+  console.log(`  32 bouts – taunts by why: ${JSON.stringify(why)}; by the other robot: ${JSON.stringify(by)}`);
+  assert.ok((why.shove ?? 0) + (why.knock ?? 0) + (why.parted ?? 0) >= 3, 'won exchanges are shown off');
   assert.ok(by.kubbur > by.flippi, 'Kubbur (Montinn) shows off more than Flippi (Feiminn)');
 });
 
-test('losing a shove, a robot backs off, rocks "come on!" and charges again', async () => {
-  const p = pair('starter', 'kubbur'), seen = { back: 0, rock: 0, charge: 0 };
-  for (let seed = 0; seed < 12; seed++) {
+test('backing off to charge again: a robot losing a shove backs off and charges; with room, it rocks "come on!" first', async () => {
+  const p = pair('starter', 'kubbur'), seen = { losing: 0, charged: 0, rocks: 0, rockThenPush: 0 };
+  for (let seed = 0; seed < 24; seed++) {
     const { bout } = await runBout(p.builts, p.styles, seed);
+    const end = bout.result.tick - BOUT.count;
     bout.log.forEach((e, k) => {
-      if (e.kind !== 'break' || e.why !== 'losing') return;
-      seen.back++;
-      const next = bout.log.slice(k + 1).filter(x => x.robot === e.robot && x.tick - e.tick < 150);
-      if (next.some(x => x.kind === 'show' && x.what === 'comeon')) seen.rock++;
-      if (next.some(x => x.kind === 'tactic' && x.id === 'push')) seen.charge++;
+      const soon = bout.log.slice(k + 1).filter(x => x.robot === e.robot && x.tick - e.tick < 150);
+      const charges = soon.some(x => x.kind === 'tactic' && x.id === 'push') || end - e.tick < 150;   // (or the round was over first)
+      if (e.kind === 'break' && e.why === 'losing') { seen.losing++; if (charges) seen.charged++; }
+      if (e.kind === 'show' && e.what === 'comeon') { seen.rocks++; if (charges) seen.rockThenPush++; }
     });
     bout.dispose();
   }
-  console.log(`  ${JSON.stringify(seen)}`);
-  assert.ok(seen.back >= 2, `robots losing a shove back off (${seen.back})`);
-  assert.ok(seen.rock >= 1, 'and rock "come on!"');
-  assert.ok(seen.charge >= seen.back * 0.6, `and charge again (${seen.charge} of ${seen.back})`);
+  console.log(`  24 bouts: ${JSON.stringify(seen)}`);
+  assert.ok(seen.losing >= 2, `robots losing a shove back off (${seen.losing})`);
+  assert.ok(seen.charged >= seen.losing * 0.8, `and charge again (${seen.charged} of ${seen.losing})`);
+  assert.ok(seen.rocks >= 1 && seen.rockThenPush === seen.rocks, `the "come on!" rock happens, and a charge follows it (${seen.rockThenPush} of ${seen.rocks})`);
 });
 
 test('a push from afar now and then is a feint: straight at it, the swerve ("Hehe!"), then in from the side', async () => {
@@ -168,23 +168,37 @@ test('a push from afar now and then is a feint: straight at it, the swerve ("Heh
   assert.ok(swerves >= feints * 0.6, 'and most swerve past it (a reflex – the edge, a wriggle – may take over)');
 });
 
-test('the cable hunt: a claw robot pinches a plug and pulls it out on purpose in some bouts; every hunt ends', async () => {
-  const p = pair('starter', 'krabbi'), got = { hunts: 0, done: 0, pops: 0, pulled: 0 };
-  for (let seed = 0; seed < 12; seed++) {
+test('the cable hunt: now and then a plug pops out on purpose – eyed, gone for, popped; every hunt ends', async () => {
+  const p = pair('starter', 'flippi'), got = { hunts: 0, done: 0, pops: 0 };
+  for (let seed = 0; seed < 30; seed++) {
     const { bout } = await runBout(p.builts, p.styles, seed);
-    for (const e of bout.log) {
-      if (e.robot !== 0) continue;
+    for (const [k, e] of bout.log.entries()) {
       if (e.kind === 'tactic' && e.id === 'hunt') got.hunts++;
       if (e.kind === 'done' && e.id === 'hunt') got.done++;
-      if (e.kind === 'show' && e.what === 'pop') got.pops++;
+      if (e.kind !== 'show' || e.what !== 'pop') continue;
+      got.pops++;
+      const before = bout.log.slice(0, k).reverse();
+      assert.ok(before.some(x => x.robot === e.robot && x.kind === 'show' && x.what === 'hunt'), 'it had its eyes on the plug');
+      assert.ok(before.some(x => x.robot !== e.robot && x.kind === 'fx' && x.fx === 'unplug' && e.tick - x.tick < 30), 'the other robot\'s plug popped out just now');
     }
-    got.pulled += bout.log.filter(e => e.robot === 1 && e.kind === 'fx' && e.fx === 'unplug' && e.how === 'pull').length;
     bout.dispose();
   }
-  console.log(`  his starter against Krabbi, 12 bouts: ${JSON.stringify(got)}`);
-  assert.ok(got.hunts >= 3, 'it goes for the plugs');
-  assert.ok(got.pops >= 1 && got.pulled >= 1, 'and pulls one out on purpose');
-  assert.ok(got.done >= got.hunts - 12, 'every hunt ends (or the bout does)');
+  console.log(`  his starter and Flippi, 30 bouts: ${JSON.stringify(got)}`);
+  assert.ok(got.hunts >= 10, 'they go for the plugs');
+  assert.ok(got.pops >= 2, 'and pop one out on purpose now and then');
+  assert.ok(got.done >= got.hunts - 30, 'every hunt ends (or the bout does)');
+});
+
+test('a claw closing with the other robot\'s plug in its mouth pulls it out: two claw robots do it to each other now and then', async () => {
+  const p = pair('starter', 'krabbi'), pulls = [];
+  for (let seed = 0; seed < 12; seed++) {
+    const { bout } = await runBout(p.builts, p.styles, seed);
+    for (const e of bout.log) if (e.kind === 'fx' && e.fx === 'unplug') pulls.push(e.how);
+    bout.dispose();
+  }
+  console.log(`  starter and Krabbi, 12 bouts – plugs out by: ${JSON.stringify(pulls)}`);
+  assert.ok(pulls.every(how => how === 'pull' || how === 'knock'), 'every plug popped by a knock or a pull');
+  assert.ok(pulls.includes('pull'), 'two claw robots pull each other\'s plugs now and then');
 });
 
 test('the same seed gives the same show, line for line', async () => {

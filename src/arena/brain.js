@@ -81,7 +81,7 @@
    random numbers it is given (src/core/rng.js).
    --------------------------------------------------------------- */
 import { span } from '../core/ease.js';
-import { TACTICS, toward, wrap, skid, brake } from './tactics.js';
+import { TACTICS, toward, wrap, skid, brake, armTo } from './tactics.js';
 
 /**
  * A style (a personality): how much it likes each tactic (like: tactic id → weight; 0 = never), how many steps old its
@@ -169,8 +169,8 @@ const RIGHT = { hold: 12, rising: 0.01, most: 90, back: -0.5 };
 // pumps keep time every `beat` steps; a bow lasts `bow` steps, its nose bobbing in the first `bob`; a round's winner
 // flourishes for `flourish` steps
 export const SHOW = { taunt: 45, edge: 4, far: 8, closing: 1.5, gap: 300, wait: 120, near: 7.2, cut: 2, beat: 8, bow: 60, bob: 12, flourish: 60 };
-// the face-off in the countdown: it swaggers from `from` steps before the start until `square` steps before it, then turns to face the other robot
-export const FACE = { from: 110, square: 30 };
+// the face-off in the countdown: it swaggers from `from` steps before the start until `square` steps before it, then turns back the way it stood
+export const FACE = { from: 110, square: 60 };
 // an exchange: one robot shoved the other back this many units (along the line between them as they met) while they
 // touched; a contact is over after `apart` steps without touching
 const SHOVE = { back: 2, apart: 20 };
@@ -223,7 +223,7 @@ function remember(s, p) {
 /**
  * Make a brain for one robot. rng: its own seeded random numbers (src/core/rng.js); style: one of STYLES (leaned by its personality); mine and
  * theirs: the two robots' fight sheets (src/arena/read.js); note(event): where its events go (the bout's log). The ring
- * is a square round 0, 0 (src/arena/ring.js). Returns { think(me, foe, tick), faceOff(before, me, foe), bow(t),
+ * is a square round 0, 0 (src/arena/ring.js). Returns { think(me, foe, tick), faceOff(before, me), bow(t),
  * cheer(t, me), tactic, tactics, move }: think gives the buttons for this step from what it sees of itself (me)
  * and of the other robot (foe) – it keeps its own memory of the other robot, so the picture it acts on is `react` steps
  * old; tactics = the ids its build can do; faceOff gives its buttons in the countdown, bow the loser's buttons after a
@@ -252,6 +252,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   let slowFor = 0, backUntil = -1, stall = 0, stallEdge = 0, then = '';   // (then: the tactic it starts once it has backed off)
   let rocks = false, rockFrom = 0, rockUntil = -1;   // backed off to charge: does it rock first ("come on!"), from when, until when
   let sawDown = false, showFrom = 0, showUntil = -1, lastShow = -Infinity, bowAt = Infinity;   // (bowAt: how far into its bow it was a step ago)
+  let stance = 0, rest = -1;                         // the way it faced as its face-off began, where its lifting arm was (it goes back to both)
   let won = -1, why = '';                            // it won an exchange: it may show off until step `won` (why: how it won it)
   let losses = 0, parted = -Infinity;                // the other robot's pieces lost and plugs pulled, the referee's last parting, as seen
   /** @type {{ fx: number, fz: number, mx: number, mz: number, ux: number, uz: number, won: boolean, lost: boolean } | null} */
@@ -563,10 +564,13 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
 
     /**
      * After losing a round, back on its wheels (or as the next round counts down): a bow, t steps into it (0 or 1 …
-     * SHOW.bow) – a little roll forward and back so its nose bobs, and a lifting arm dipping down and up again.
+     * SHOW.bow) – a little roll forward and back so its nose bobs, and a lifting arm dipping down and up again. me = how
+     * its robot is now.
      * @param {number} t
+     * @param {Sight} me
      */
-    bow(t) {
+    bow(t, me) {
+      if (lifter && rest < 0) rest = me.arms[lifter.index].at;      // (where its arm was before the first bow or face-off)
       if (t <= bowAt) note({ kind: 'show', what: 'bow' });           // (a bow begins: the first step of it)
       bowAt = t;
       release();
@@ -577,19 +581,21 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
 
     /**
      * The countdown, `before` steps before the fight starts (−BOUT.count … −1): it stands, then swaggers with its
-     * flourish (the face-off: the log hears of it), then turns to face the other robot (it squares up).
+     * flourish (the face-off: the log hears of it), then turns back the way it stood and its arm back where it was (it
+     * squares up again; at the bell the referee sets both on their marks: src/arena/bout.js).
      * @param {number} before
      * @param {Sight} me
-     * @param {Sight} foe
      */
-    faceOff(before, me, foe) {
+    faceOff(before, me) {
+      if (lifter && rest < 0) rest = me.arms[lifter.index].at;
       release();
       if (!flourish || before < -FACE.from) return order;
-      if (before === -FACE.from) note({ kind: 'show', what: 'faceoff', move: flourish });
+      if (before === -FACE.from) { stance = me.heading; note({ kind: 'show', what: 'faceoff', move: flourish }); }
       if (before < -FACE.square) swagger(before + FACE.from);
       else {
         m.me = me;
-        toward(m, foe.x, foe.z, 0);
+        toward(m, me.x + Math.sin(stance), me.z + Math.cos(stance), 0);
+        if (lifter && rest >= 0) armTo(m, lifter.index, rest);
       }
       return order;
     },
