@@ -80,3 +80,13 @@ test('the reading font is kept when known, and falls back to the default otherwi
   assert.equal(upgrade({ settings: { font: 'constructor' } }).settings.font, 'nunito');
   assert.equal(freshState().settings.font, 'nunito');
 });
+
+test('the theatre: the first show (Hannes\'s duet) is still to come in a new save and one from before it; seen is kept only when it says true', () => {
+  assert.equal(freshState().theatre.seen, false);
+  assert.equal(upgrade({ robots: [] }).theatre.seen, false);              // a save from before the duet
+  assert.equal(upgrade({ theatre: { seen: true } }).theatre.seen, true);
+  for (const strange of ['yes', 1, null, {}, [true]]) assert.equal(upgrade({ theatre: { seen: strange } }).theatre.seen, false);
+  assert.equal(upgrade({ theatre: 'seen' }).theatre.seen, false);
+  const s = freshState(); s.theatre.seen = true;
+  assert.deepEqual(upgrade(JSON.parse(JSON.stringify(s))).theatre, { seen: true }, 'it survives a save and a load');
+});

@@ -48,7 +48,7 @@ import { LAYOUT as LAB } from '../../src/scenes/lab.js';
 import { createRunner } from '../../src/logic/run.js';
 import { PALETTE, SAY, memoryOf, insert, change, remove, move, fit } from '../../src/logic/program.js';
 import { createBench } from '../../src/workshop/bench.js';
-import { addPart, removePart, addWire, mirrorPart, plugIn, swapPart } from '../../src/workshop/edit.js';
+import { addPart, removePart, addWire, mirrorPart, plugIn, swapPart, gearPart } from '../../src/workshop/edit.js';
 import { lightAt } from '../../src/sim/shade.js';
 import { freshState } from '../../src/core/save.js';
 import { createSession } from '../../src/learn/session.js';
@@ -158,6 +158,7 @@ export async function hallVisit(setup) {
   const out = new Set();                                  // the wires whose plugs he has pulled out ('from:to')
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, throw: 0, tilt: 0, drop: 0 };
   let tick = 0;
+  let autoRun = false;                                    // Hannes's run is on (the arrow was tapped; see step)
   // his programs run as in the hall: firmly, if the wheels have power
   const runner = createRunner({
     /** The robot's main body. */
@@ -175,9 +176,13 @@ export async function hallVisit(setup) {
     if (hill && (forward || turn)) hill.drive();                 // driving lets a robot held on a mark go
     const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);
     const wheels = limbs.joints.wheel.some(j => on(j.n));
-    const ahead = watch?.letGo != null && look.look.fx <= watch.letGo ? 0 : forward;     // (Hannes lets the robot go at his line: Grip)
+    // Hannes's run (Grip): a tap on the arrow and the robot drives itself to his line, no steering (src/scenes/testdrive.js)
+    const auto = watch?.letGo != null;
+    autoRun &&= auto;
+    if (auto && forward > 0) autoRun = true;
+    const ahead = auto ? +(autoRun && look.look.fx > watch.letGo) : forward;
     if (runner.running) runner.step();
-    else if ((ahead || turn) && wheels) bot.drive(ahead * pace, turn * HAND_SPIN * pace, false); else bot.drive(0, 0, false);
+    else if ((ahead || (!auto && turn)) && wheels) bot.drive(ahead * pace, auto ? 0 : turn * HAND_SPIN * pace, false); else bot.drive(0, 0, false);
     if (arm && servo && on(servo.n)) limbs.reach('arm', armButton(arm), servo.key);
     if (claw && limbs.joints.claw.some(j => on(j.n))) limbs.reach('claw', claw > 0 ? Infinity : 0);
     const at = bot.main.translation();
@@ -287,6 +292,7 @@ export async function hallVisit(setup) {
     /** "Start again" (only while it is awake): the robot back on the pad, the lesson's toys set out, the lesson back to the visit's first step. */
     reset() {
       if (!allow.button('reset')) return false;
+      autoRun = false;
       grab.reset();
       throwers.reset();
       table?.reset();
@@ -498,7 +504,7 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
  * Play a lesson's `solve` script (its band's own when it has one) – or another script – on a set-up lesson, going
  * where each step happens first (the hall for a hall step, out of it for a workshop step).
  * Steps: ['add', part, n, socket] · ['remove', n] · ['mirror', n] · ['swap', n, part] (the part dropped on part n) ·
- * ['undo'] · ['wire', from, to] · ['hall'] (he
+ * ['gear', n] (a tap on the gear button of the wheel part n: the next gear for the wheels of its kind) · ['undo'] · ['wire', from, to] · ['hall'] (he
  * presses Prófa: a new visit, when Prófa is awake) · ['hold', 'arm' | 'claw' | 'forward' | 'turn' | 'tilt' | 'drop', dir, s] ·
  * ['fork', k, up] (a child forks the lesson's k-th toy by eye and lifts it: hallVisit scoop) · ['onto', k, near] (carries it over
  * the lesson's k-th toy by eye and sets it down there: hallVisit carry) · ['to', x, z, near] (…over floor point x, z) ·
@@ -540,6 +546,7 @@ export async function play(setup, script = setup.lesson.record.solve) {
     else if (what === 'mirror') { const { robot: next, ns } = mirrorPart(robot, args[0]); change(what, plugIn(next, ns, allow.wire)); }
     else if (what === 'wire') change(what, addWire(robot, args[0], args[1]));
     else if (what === 'swap') change(what, swapPart(robot, args[0], args[1], { may: allow.wire }).robot);
+    else if (what === 'gear') { if (allow.act('gear', args[0])) change(what, gearPart(robot, args[0]).robot); else setup.refused.push(what); }
     else if (what === 'undo') { if (!bench.undo()) setup.refused.push(what); }
     else if (!hall) setup.refused.push(what);            // a hall action in the workshop: there is no such button
     else if (what === 'reset') { if (!hall.reset()) setup.refused.push(what); }

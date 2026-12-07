@@ -71,7 +71,7 @@ h1 {
 #warmth i { display: block; height: 100%; width: calc(var(--k, 0) * 100%); background: var(--cyan-hi); box-shadow: 0 0 8px var(--cyan); transition: width .4s ease; }
 
 /* The grown-up's things and the toast lie over everything of the game – over Hannes's callout line too (hannes.css) */
-#gear, #gate, #menu, #report, #licences, #toast, #fps { z-index: 2; }
+#gear, #gate, #menu, #toast, #fps { z-index: 2; }
 
 /* Gear (grown-up menu): hold for 1 s, the ring fills while holding */
 #gear {
@@ -94,7 +94,7 @@ h1 {
   color: var(--cyan-hi); background: var(--panel); border-color: rgba(63, 216, 255, .5);
 }
 body[data-place] #zoom { display: grid; }
-body[data-show] #zoom, body:has(:is(#gate, #menu, #report, #licences, #giftCard):not([hidden])) #zoom { display: none; }
+body[data-show] #zoom, body:has(:is(#gate, #menu, #giftCard):not([hidden])) #zoom { display: none; }
 #zoom .icon { width: 58px; height: 58px; pointer-events: none; }
 
 /* Hologram panel: dark glass with gold corner brackets and faint scanlines */
@@ -110,24 +110,6 @@ body[data-show] #zoom, body:has(:is(#gate, #menu, #report, #licences, #giftCard)
 .panel h3 { margin: 22px 0 8px; font: 700 24px var(--title); color: var(--cyan-hi); }
 .row { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; }
 
-/* Settings: a label, then a row of big choice buttons; the chosen one glows gold */
-.setting { display: grid; grid-template-columns: 230px 1fr; align-items: center; gap: 8px 16px; margin: 12px 0; }
-@media (max-width: 1000px) { .setting { grid-template-columns: 1fr; margin: 18px 0; } }
-.seg { display: flex; flex-wrap: wrap; gap: 12px; transition: opacity .3s ease; }
-.seg button[aria-pressed="true"] {
-  color: var(--gold); border-color: var(--gold); background: rgba(255, 194, 71, .18); box-shadow: 0 0 16px rgba(255, 194, 71, .3);
-}
-.seg.off { opacity: .4; }
-/* Volume: five bars getting taller; every bar up to the chosen one is lit */
-.meter button { display: flex; align-items: flex-end; justify-content: center; padding: 12px 0; }
-.meter i { width: 16px; border-radius: 3px; background: rgba(63, 216, 255, .3); }
-.meter button:nth-child(1) i { height: 10px; }
-.meter button:nth-child(2) i { height: 18px; }
-.meter button:nth-child(3) i { height: 27px; }
-.meter button:nth-child(4) i { height: 37px; }
-.meter button:nth-child(5) i { height: 46px; }
-.meter button.lit i { background: var(--cyan-hi); box-shadow: 0 0 10px rgba(63, 216, 255, .6); }
-.meter button[aria-pressed="true"] i { background: var(--gold); box-shadow: 0 0 12px rgba(255, 194, 71, .7); }
 .small { font-size: 18px; opacity: .85; }
 pre { white-space: pre-wrap; font: 15px/1.4 ui-monospace, Menlo, monospace; max-height: 30vh; overflow: auto; margin: 0;
   padding: 12px; background: rgba(0, 0, 0, .3); border-radius: 6px; -webkit-user-select: text; user-select: text; }
@@ -149,19 +131,7 @@ pre { white-space: pre-wrap; font: 15px/1.4 ui-monospace, Menlo, monospace; max-
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }
 
-/* the reading-font buttons show each font's own name in that font; the sample line below uses the chosen one */
-.seg.fonts button { font-size: 24px; }
-.seg.fonts button[data-v="nunito"] { font-family: 'Nunito', sans-serif; }
-.seg.fonts button[data-v="andika"] { font-family: 'Andika', sans-serif; }
-.seg.fonts button[data-v="atkinson"] { font-family: 'Atkinson Hyperlegible', sans-serif; }
-.seg.fonts button[data-v="lexend"] { font-family: 'Lexend', sans-serif; }
-.font-sample { margin: 8px 0 0; font: 800 26px/1.3 var(--read); color: var(--text); }
-/* the grown-up menu and its licences page are read, not glanced at: nearly solid, so the title and the scene don't
-   show through the text */
-#menu, #licences { background-color: rgba(4, 16, 26, .97); }
-/* the licences: each full text as it is, the page scrolls (not each text) */
-#licences pre { max-height: none; font-size: 14px; }
-/* their X (.panel-x): in the top right corner, and it stays there while the page scrolls (the text flows round it) */
+/* the lesson map's X (.panel-x): in the top right corner, and it stays there while the page scrolls (the text flows round it) */
 .panel-x {
   position: sticky; top: 0; float: right; z-index: 1; display: grid; place-items: center; width: 96px; height: 96px;
   min-width: 0; margin: -12px -16px 8px 16px; padding: 0; color: var(--gold); border-color: var(--gold);

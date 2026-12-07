@@ -38,6 +38,9 @@
    --drop then lets it go there (on a part of its kind: a swap) – the picture --wait ms into the assembly show.
    --robot=name puts another robot on the pad: an example build from tools/builds.mjs (crane, plateCar … hungryCar, lightningCar …) or a weird
    fuzz robot (fuzz:1:23, see tools/fuzz.mjs).
+   --clip=x,y,w,h takes only that part of the picture (with a big --size, a close look at something small).
+   --gear=fast (or strong) gives every wheel of the robot on the pad that gear (the cog on its hub; --learned=c8-hill opens the
+   round menu's gear button).
    --mood=showoff gives the robot on the pad (the starter robot, or --robot's) that personality (cheerful, shy, showoff,
   sleepy: D-149) – its face, and its idle move about 4 s after the last touch (Syfjaður dozes off after 6 s); --move=ms
   waits (after --wait) for a robot to begin a move by itself (an idle move, an answer, a bow) and takes the picture that
@@ -46,16 +49,16 @@
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
    --lab presses "Byrja" and then "Forrita" (the lab); --program=N saves a row of N blocks for the robot first (forward,
-  turns and say in turn; with --robot for that robot, else the starter robot), e.g. --robot=superBrain --program=15 --lab; --program=square: Aftur 4 × [⬆ 2, ↻];
+  turns and say in turn; with --robot for that robot, else the starter robot), e.g. --robot=superBrain --program=15 --lab; --program=square: Aftur 4 × [⬆ 2, ↻]; --program=dash: ⬆ 5, ⬆ 5 (off the theatre's front);
   --shelf=N puts N programs on his shelf (tools/builds.mjs sampleShelf; --do=#labShelf opens it).
   --bands=count:2,… sets his bands in those math areas (a lesson runs at its band for them: --bands=count:2 and
   --do="#courseOpen;[data-lesson=c10-courier];#lessonGo" opens Sendillinn by the squares' names).
   --egg=m,a,… saves those letters of the letter hunt as found (src/rewards/egg.js; --egg=all: every one – the paint is his,
   and --do=#eggHolder plays the name's unfold again).
   --diary writes a sample diary first (tools/diary-sample.mjs: the mockup's week, 18–24 Jan 2027 – use it with
-   --date=2027-01-21) and, with --menu, opens Námsferill (the learning report); --report=week (or month) picks its tab,
-   --all opens its "Sýna allt", --scroll=px scrolls it down. --licences with --menu opens Leyfi (the licences page;
-   --scroll=px scrolls it too).
+   --date=2027-01-21); the menu opens on Námsferill (the learning report): --report=week (or month) picks its tab,
+   --all opens its "Sýna allt". --tab=settings|backup|device|about (with --menu) opens another tab of the menu;
+   --licences is --tab=about with the licences loaded. --scroll=px scrolls the menu's tab down.
    Prints any logged error codes; with --menu also the version, graphics backend, quality tier and fps. */
 import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, orbit, zoom, openBuild, sweepSockets, OLD_IPAD } from './browser.mjs';
 import '../src/parts/index.js';
@@ -63,8 +66,10 @@ import { freshState, KEY } from '../src/core/save.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { bases, newRobot } from '../src/workshop/garage.js';
 import { withPaint } from '../src/workshop/repaint.js';
-import { BUILDS, POWER_BUILDS, sampleRow, sampleShelf, squareRow } from './builds.mjs';
+import { BUILDS, POWER_BUILDS, dashRow, sampleRow, sampleShelf, squareRow } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
+import { canGearPart } from '../src/parts/gear.js';
+import { PARTS } from '../src/parts/registry.js';
 import { sampleBook } from './diary-sample.mjs';
 import { GIFTS, dayOf } from '../src/rewards/gifts.js';
 import { freshWishes } from '../src/rewards/wishes.js';
@@ -93,14 +98,15 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), ...(flag('loading') && { cpu: 5 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot') || arg('mood') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg') || arg('bands') || arg('foe') || arg('belts')) {   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('gear') || arg('mood') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg') || arg('bands') || arg('foe') || arg('belts')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
-    const robots = (arg('robot') || arg('mood') ? [{ ...(one ?? starterRobot()), id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [])
-      .map(r => (arg('mood') ? { ...r, personality: arg('mood') } : r));
+    const robots = (arg('robot') || arg('gear') || arg('mood') ? [{ ...(one ?? starterRobot()), id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [])
+      .map(r => (arg('mood') ? { ...r, personality: arg('mood') } : r))
+      .map(r => (arg('gear') ? { ...r, parts: r.parts.map(p => (canGearPart(PARTS.get(p.part)) ? { ...p, gear: arg('gear') } : p)) } : r));
     const waiting = arg('waiting', '').split(',');
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
-    if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : sampleRow(Number(arg('program')));
+    if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : arg('program') === 'dash' ? dashRow() : sampleRow(Number(arg('program')));
     if (arg('shelf')) state.lab.shelf = sampleShelf(Number(arg('shelf')));
     if (arg('foe')) { const [foe, bouts = '0'] = arg('foe').split(':'); state.fights = { ...state.fights, bouts: Number(bouts), foe }; }
     if (arg('belts')) state.fights.belts = Object.fromEntries(arg('belts').split('/').map((list, i) => [robots[i]?.id ?? 'starter', list.split(',')]));
@@ -188,24 +194,19 @@ try {
     await page.waitForTimeout(Number(arg('move')));
   }
   if (flag('menu') || flag('gate')) await holdGear(page, { answer: flag('menu') });
-  if (flag('diary') && flag('menu')) {
-    await page.click('#reportOpen');
+  if (flag('menu')) {
     if (arg('report')) await page.click(`#report [data-view="${arg('report')}"]`);
     if (flag('all')) for (const summary of await page.locator('#report details summary').all()) await summary.click();
-    await page.locator('#report').evaluate((el, y) => { el.scrollTop = y; }, Number(arg('scroll', 0)));
-    await page.waitForTimeout(300);
-  }
-  if (flag('licences') && flag('menu')) {
-    await page.click('#licencesOpen');
-    await page.waitForSelector('#licences .lc-entry, #licences .lc-list p');
-    await page.locator('#licences').evaluate((el, y) => { el.scrollTop = y; }, Number(arg('scroll', 0)));
+    if (arg('tab') || flag('licences')) await page.click(`#menu [data-tab="${arg('tab', 'about')}"]`);
+    if (flag('licences')) await page.waitForSelector('#licences .lc-entry, #licences .lc-list p');
+    await page.locator('#menu .mn-body').evaluate((el, y) => { el.scrollTop = y; }, Number(arg('scroll', 0)));
     await page.waitForTimeout(300);
   }
   if (arg('see')) {
     await page.locator(arg('see')).first().evaluate(el => el.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(300);
   }
-  await page.screenshot({ path: out });
+  await page.screenshot({ path: out, ...(arg('clip') && { clip: Object.fromEntries(arg('clip').split(',').map((v, i) => [['x', 'y', 'width', 'height'][i], Number(v)])) }) });
   const info = await page.evaluate(() => ({ menu: document.getElementById('menuInfo').textContent, errors: RA.list().map(e => `${e.code} ${e.detail} ${e.msg}`) }));
   console.log(out, '|', await page.evaluate(() => document.getElementById('status').textContent) || 'ready', flag('menu') ? '| ' + info.menu : '',
     flag('fps') ? '| ' + await page.evaluate(() => document.getElementById('fps')?.textContent) : '');

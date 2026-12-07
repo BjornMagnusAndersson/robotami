@@ -63,17 +63,18 @@ import { createRng } from '../core/rng.js';
 
 /**
  * Make the lesson session. game: { state, persist() }; bench: the workbench; say(level, key, options): Hannes says a
- * lesson's line; onStep(lesson, read): a step opened (or its guess was made) – the page goes to its place and shows it
- * (read: Hannes has just said a line to read first);
+ * lesson's line; onStep(lesson, read, back): a step opened (or its guess was made) – the page goes to its place and shows it
+ * (read: Hannes has just said a line to read first; back: a try fell short and sent him back to this step);
  * onDone(result): the lesson is done (saved already); today(): the day ('YYYY-MM-DD') for its progress.
  * @param {{ game: Game, bench: Bench, say: (level: string, key: string, options?: object) => void,
- *   onStep?: (lesson: Lesson, read: boolean) => void, onDone?: (result: LessonResult) => void, today: () => string }} options
+ *   onStep?: (lesson: Lesson, read: boolean, back: boolean) => void, onDone?: (result: LessonResult) => void, today: () => string }} options
  */
 export function createSession({ game, bench, say, onStep = () => {}, onDone = () => {}, today }) {
   /** @type {Lesson | null} */
   let lesson = null;
   let before = bench.robot;                // the robot on the workbench before its last build (for the checks)
   let brought = -1;                        // the step whose own robot was lent last (a step's `robot` comes once as it opens)
+  const lentOnce = new Set();              // the steps whose own robot has been lent (a step that `stays` lends it only the first time)
   let visits = 0;                          // his visits to the test hall in this lesson (each its own pick of a paced line)
   let plays = 0;                           // the lessons begun since the game opened (each flag its own pick)
   let lastFlag = 0;                        // the squares of the flag planted last (the next play's is another)
@@ -86,16 +87,19 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
   /** The lesson record `id` as it runs at his band now. @param {string} id */
   const plan = id => { const l = LESSONS.get(id); return atBand(l, bandFor(l, game.state.learning.bands)); };
 
-  /** The open step changed: its own robot comes (once, as it opens), the gate follows it, then the page. @param {boolean} read */
-  function stepped(read) {
+  /** The open step changed: its own robot comes (once, as it opens), the gate follows it, then the page. @param {boolean} read @param {boolean} back */
+  function stepped(read, back) {
     const robot = lesson.step?.robot;
-    if (robot && brought !== lesson.index) bench.lend(EXAMPLES[robot.slice(8)]());
+    if (robot && brought !== lesson.index && !(lesson.step.stays && lentOnce.has(lesson.index))) {
+      bench.lend(EXAMPLES[robot.slice(8)]());
+      lentOnce.add(lesson.index);
+    }
     brought = robot ? lesson.index : -1;
     const row = lesson.step?.place === 'lab' ? lesson.step.row ?? null : null;
     if (lesson.step?.place === 'lab') toLab?.(row && laid !== lesson.index ? row : null);
     laid = row ? lesson.index : laid;
     allow.set(lesson.allow);
-    onStep(lesson, read);
+    onStep(lesson, read, back);
   }
 
   /** The lesson is done: ticked and its notebook page saved, Námsferill told. @param {LessonResult} result */
@@ -152,6 +156,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       diary.opened('lesson');
       laid = -1;
       ran = [];
+      lentOnce.clear();
       const { stage, predict } = atBand(record, band);
       bench.lend(lessonRobot(stage, bench.robot, r => buildRobot(r, () => {})));
       const flag = predict?.flag ? flagOut(predict.flag, createRng(`${id}:flag:${game.state.learning.lessons[id]?.t ?? 0}:${++plays}`), lastFlag) : null;
@@ -172,10 +177,11 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
     hall() {
       if (!lesson) return null;
       lesson.visit();
-      const { id } = lesson.record, { tools = {}, start = '', finish = null, line = 0, share = [], seesaw = null } = lesson.record.stage, played = lesson;
+      const { id } = lesson.record, played = lesson;
+      const { tools = {}, start = '', finish = null, line = 0, share = [], seesaw = null, rival = '' } = { ...lesson.record.stage, ...lesson.step?.stage };   // (a step may bring its own start, line, rival …)
       const pick = createRng(`${id}:${game.state.learning.lessons[id]?.t ?? 0}:${++visits}`).next();
       return {
-        id, get toys() { return played.toys; }, tools, start, share, seesaw, finish: finish && { seconds: finish, pick }, line, rival: lesson.record.stage.rival ?? '', flag: played.flag,
+        id, get toys() { return played.toys; }, tools, start, share, seesaw, finish: finish && { seconds: finish, pick }, line, rival, flag: played.flag,
         /** Where Hannes lets the robot go by himself (the open step's `x`, when it asks for him to): the arrows count no more past it. */
         get letGo() { const d = played.step?.done; return d?.auto ? d.x : null; },
         get program() { return played.record.steps.slice(0, played.index + 1).findLast(s => s.row)?.row ?? null; },

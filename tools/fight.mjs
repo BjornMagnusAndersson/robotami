@@ -221,8 +221,8 @@ export async function flipCount(name, sources, foes, n) {
  * point just over the canvas – onto its back, its side or its nose, to see whether it gets up.
  */
 export function turnOver(bot, axis, angle) {
-  const c = bot.main.translation(), low = bot.carry(new Quaternion().setFromAxisAngle(axis, angle), { x: -c.x, y: 0, z: -c.z });
-  bot.carry(new Quaternion(), { x: 0, y: TOP + 0.05 - low, z: 0 });
+  const c = bot.main.translation(), low = bot.hoist(new Quaternion().setFromAxisAngle(axis, angle), { x: -c.x, y: 0, z: -c.z });
+  bot.hoist(new Quaternion(), { x: 0, y: TOP + 0.05 - low, z: 0 });
 }
 
 /** The ways a robot is turned over for the getting-up table: onto its back, its side, its nose. */

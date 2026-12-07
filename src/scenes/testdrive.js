@@ -218,6 +218,7 @@ import { createPoses } from '../sim/poses.js';
 import { createGeysir } from '../sim/toys.js';
 import { GRAB } from '../sim/grab.js';
 import { inkOf } from '../gfx/paint.js';
+import { screenPoint } from '../gfx/screen.js';
 import { mowersOf, bladeOf, GARDEN } from '../sim/garden.js';
 import { createPower, heatOf, needsBattery, POWER } from '../sim/power.js';
 import { createRunner } from '../logic/run.js';
@@ -515,11 +516,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const memory = memoryOf(robotData);                  // how many blocks its brain runs
   const shelf = createProgramUI(ui.root, ui.root.querySelector('#dance'), { onRun: runProgram, onStop: () => runner.stop() });
   const bubble = createBubble(ui.root);                // a say block's speech bubble over the robot
-  const balance = createSeesawRun({ hall, root: ui.root, toScreen });   // the lesson seesaw (Vegasaltið): its beam, picture and buttons, while its lesson has it out
+  /** A world point's screen spot through this hall's camera (what the seesaw and the measuring tools are handed). @param {Vector3} p @param {{ x: number, y: number }} out */
+  const worldToScreen = (p, out) => screenPoint(camera, p, out);
+  const balance = createSeesawRun({ hall, root: ui.root, toScreen: worldToScreen });   // the lesson seesaw (Vegasaltið): its beam, picture and buttons, while its lesson has it out
 
   // the measuring tools (src/scenes/measure.js): set out by a lesson, or – once he has them – by their kit buttons
   const tools = createMeasure({
-    hall, built, camera, toScreen, calm,
+    hall, built, camera, toScreen: worldToScreen, calm,
     ui: createMeasureUI(ui.root, { onTool: key => toggleTool(/** @type {ToolKey} */ (key)), onMark: perch }),
     tower: () => tower,
     onHeld: () => hannes.say('success', 'held', { icon: 'star' }),   // (in a lesson its own lines lead: src/ui/hannes.js)
@@ -617,7 +620,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
    */
   function onScreen(name, out) {
     const at = floorSpot(name) ?? tools.spot(name, pointing);
-    return at && toScreen(at, out);
+    return at && screenPoint(camera, at, out);
   }
 
   /**
@@ -794,7 +797,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   }
 
   const lift = hall.view.target.y - hall.spawn.pos[1];  // the camera looks this far above the robot's feet
-  const follow = new Vector3(), above = new Vector3(), screen = new Vector3(), plugAt = new Vector3(), servoAt = new Vector3(), spot = { x: 0, y: 0 };
+  const follow = new Vector3(), above = new Vector3(), plugAt = new Vector3(), servoAt = new Vector3(), spot = { x: 0, y: 0 };
   const partAt = new Vector3(), toBody = new Matrix4(), pointing = new Vector3();
   const air = createAir();                              // his flights: which one is big air (src/sim/bigair.js)
   const state = {
@@ -803,6 +806,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     thrown: false, slow: 0, pace: 1, steamTold: false,
     playTold: new Set(),                                // what the playground did that Hannes has said why this visit ('seesaw', 'ice')
     droveHimself: false,                              // he has driven with the buttons in this drive (counted for Hannes's tip)
+    autoRun: false,                                   // Hannes's run is on: the arrow was tapped and the robot drives itself to his let-go line (the grip lesson)
     arming: false,                                    // an arm button was held last step (letting go may bring the picker's tip)
     held: 0,                                          // steps an arm button has been held with the arm already as far as it goes
     noted: 0,                                         // the squares of this drive the play diary has been told of
@@ -821,19 +825,10 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const warned = new Set();                             // the "no power" messages Hannes has said (not again until it is fixed)
   const noSource = needsBattery(built.robot);           // parts that use power, but no power source at all
 
-  /** The screen point of world point p (written into out, an { x, y } object), or null when it is behind the camera. */
-  function toScreen(p, out) {
-    screen.copy(p).project(camera);
-    if (screen.z > 1) return null;
-    out.x = (screen.x + 1) / 2 * innerWidth;
-    out.y = (1 - screen.y) / 2 * innerHeight;
-    return out;
-  }
-
   /** Hannes's callout to the plug that feeds part n – for a wheel, its side's (or no callout if no plug does). */
   function plugTarget(n) {
     const i = plugs.findIndex(plug => plug.members.includes(n));
-    return i < 0 ? null : out => toScreen(wires.plugPoint(i, plugAt), out);
+    return i < 0 ? null : out => screenPoint(camera, wires.plugPoint(i, plugAt), out);
   }
 
   /**
@@ -975,8 +970,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     } else {
       if (state.program) programOver(false);                                             // stopped (■, or a button)
       const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);        // the speed switch; creeping while he aims at a toy
-      const letGo = lesson?.letGo != null && look.look.fx <= lesson.letGo;      // Hannes lets the robot go at his line (Grip): the arrow counts no more
-      drive(letGo ? 0 : input.forward * pace, input.turn * HAND_SPIN * pace, false);
+      // Hannes's run (Grip): one tap on the arrow and the robot drives itself to his line and lets go there – the same every
+      // time, whatever his finger does after the tap (and no steering while it runs)
+      const auto = lesson?.letGo != null;
+      state.autoRun &&= auto;
+      if (auto && input.forward > 0) state.autoRun = true;
+      const forward = auto ? +(state.autoRun && look.look.fx > lesson.letGo) : input.forward;
+      drive(forward * pace, auto ? 0 : input.turn * HAND_SPIN * pace, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       const there = !!input.arm && reach('arm', armButton(input.arm), servos[servo]?.key ?? null);   // up, or down to the floor
       state.held = there && on(servos[servo]?.n) ? state.held + 1 : 0;
@@ -1127,7 +1127,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const why = built.parts.some(p => pieces.has(p.group) && p.def.id === 'arm-long') ? 'tooHeavyLong' : 'tooHeavyFar';
     const stronger = STRONGER[partOf.get(j.n).def.id], weak = stronger && tooWeak({ behind: limbs.behind(j.key), up });
     const next = weak ? [why, locked(stronger.part) ? stronger.soon : stronger.now] : why;
-    const said = explain(tick, 'tooHeavy', next, 'warning', { icon: 'weight', target: out => toScreen(shaking(j)[0].getWorldPosition(servoAt), out) });
+    const said = explain(tick, 'tooHeavy', next, 'warning', { icon: 'weight', target: out => screenPoint(camera, shaking(j)[0].getWorldPosition(servoAt), out) });
     if (said) state.heavyAt = tick;
     return lifting;
   }
@@ -1142,7 +1142,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.lean = table?.angle ? 0 : lean(state.lean, { tilt: bot.tilt(), lifting });   // (on the tilted table the meter tells)
     if (state.lean !== LEAN.ticks || tick - state.heavyAt < WHY.again) return;
     const why = leanWhy({ moved: tick - state.movedAt < LEAN.moved, arm: servos.some(j => j.lifts) });
-    if (explain(tick, 'lean', why, 'tip', { icon: 'lean', laugh: true, target: out => toScreen(main.position, out) })) state.heavyAt = tick;
+    if (explain(tick, 'lean', why, 'tip', { icon: 'lean', laugh: true, target: out => screenPoint(camera, main.position, out) })) state.heavyAt = tick;
   }
 
   /** Where a point of part n (in the part's own units, like its sparkPoint) is in the hall now, written into out (a Vector3). */
@@ -1154,7 +1154,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
 
   /** Hannes says what the power did (an entry of POWER_SAYS) with a callout to part n, and later why (`why`: another why than the entry's). */
   function tell(tick, what, n, why = what.why) {
-    explain(tick, what.key, why, what.level, { icon: what.icon, target: out => toScreen(partPoint(n, partOf.get(n).def.sparkPoint, partAt), out) });
+    explain(tick, what.key, why, what.level, { icon: what.icon, target: out => screenPoint(camera, partPoint(n, partOf.get(n).def.sparkPoint, partAt), out) });
   }
 
   /**
@@ -1241,7 +1241,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     for (const e of events) {
       if (e.kind === 'throw') {
         feel('fling');
-        if (e.ball < 0) explain(tick, 'throwEmpty', null, 'tip', { icon: 'throw', target: out => toScreen(rackAt, out) });
+        if (e.ball < 0) explain(tick, 'throwEmpty', null, 'tip', { icon: 'throw', target: out => screenPoint(camera, rackAt, out) });
       } else if (e.kind === 'release') {
         range.thrown(e.ball);
         throws.released++;
@@ -1275,7 +1275,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   /** The screen point over flower i (written into out), or null when it is behind the camera. */
   function flowerPoint(i, out) {
     const f = lawn.flowers[i];
-    return toScreen(flowerAt.set(f.x, GARDEN.flower.h, f.z), out);
+    return screenPoint(camera, flowerAt.set(f.x, GARDEN.flower.h, f.z), out);
   }
 
   /**
@@ -1484,7 +1484,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     lesson?.again();                                   // in a lesson it goes back to this visit's first step
     tools.reset();
     air.reset();
-    Object.assign(state, { speed: 0, tipped: 0, told: false, noted: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
+    Object.assign(state, { autoRun: false, speed: 0, tipped: 0, told: false, noted: 0, thrown: false, slow: 0, strain: 0, lean: 0, whyAt: Infinity, faint: 0 });
     geysir.reset();
     play('blip');
   }
@@ -1691,9 +1691,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (state.dancing) ui.block(runner.block);
     if (state.program) shelf.block(runner.at, runner.round);
     if (bubble.speaking && runner.block?.b !== 'say') bubble.hide();
-    if (bubble.speaking) bubble.place(toScreen(above.copy(main.position).setY(main.position.y + HEAD), spot));
+    if (bubble.speaking) bubble.place(screenPoint(camera, above.copy(main.position).setY(main.position.y + HEAD), spot));
     ui.air(boosters.level);
-    for (let i = 0; i < plugs.length; i++) ui.placePlug(i, plugAwake(i) ? toScreen(wires.plugPoint(i, plugAt), spot) : null, wires.plugged(i));
+    for (let i = 0; i < plugs.length; i++) ui.placePlug(i, plugAwake(i) ? screenPoint(camera, wires.plugPoint(i, plugAt), spot) : null, wires.plugged(i));
     hum.set(bot.wheelSpeed());
   }
   frame(0);

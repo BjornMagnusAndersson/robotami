@@ -319,8 +319,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     if (t > rise + hold + lower) return;
     const k = smooth(Math.min(1, t / rise)), height = t <= rise + hold ? lift * k : lift * (1 - smooth((t - rise - hold) / lower));
     const r = bots[i].main.rotation();
-    const low = bots[i].carry(want.copy(c.from).slerp(c.to, k).multiply(now.set(r.x, r.y, r.z, r.w).invert()), ZERO);
-    bots[i].carry(STILL, { x: 0, y: TOP + 0.05 + height - low, z: 0 });
+    const low = bots[i].hoist(want.copy(c.from).slerp(c.to, k).multiply(now.set(r.x, r.y, r.z, r.w).invert()), ZERO);
+    bots[i].hoist(STILL, { x: 0, y: TOP + 0.05 + height - low, z: 0 });
     if (t === rise + hold + lower) {
       note(i, { kind: 'crane', what: 'down' });
       state.bow[i] = state.tick;
@@ -366,8 +366,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       while (k > 0 && edgeOf(s.x + nx * k, s.z + nz * k) < BOUT.part.room && edgeOf(s.x + nx * k, s.z + nz * k) < s.edge) k -= 0.4;
       const r = bots[i].main.rotation();
       const turned = now.set(r.x, r.y, r.z, r.w).invert().premultiply(want.setFromAxisAngle(UP, s.heading));
-      const low = bots[i].carry(turned, ZERO);
-      bots[i].carry(STILL, { x: nx * Math.max(0, k), y: TOP + 0.05 + BOUT.part.drop - low, z: nz * Math.max(0, k) });
+      const low = bots[i].hoist(turned, ZERO);
+      bots[i].hoist(STILL, { x: nx * Math.max(0, k), y: TOP + 0.05 + BOUT.part.drop - low, z: nz * Math.max(0, k) });
     }
     note(0, { kind: 'referee', what: 'part' });
   }

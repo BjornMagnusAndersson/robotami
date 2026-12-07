@@ -235,11 +235,11 @@ const STRIPS = [
 ];
 const STRIP_HIGH = 0.06;
 // an ice strip laid over the braking straight's far end (chapter 8, Grip – only in its lesson, tools.grip): x and z from … to,
-// its grip. A robot let go with all its wheels on it slides about three times as far as on the floor (Hannes lets the
-// 4-wheeler go ICE_LET_GO: its back wheels are 2.7 behind its front and all four are on the ice 2 units later); 8 units of
-// ice are left to the wall for the slide. The floor's slide, let go at the let-go line (x −8), ends at x −10.8, clear of it
-const ICE_LANE = { kind: 'ice', x: [-25, -12.5], z: BRAKE.line.z, grip: 0.15 };
-const ICE_LET_GO = ICE_LANE.x[1] - 4.7;
+// its grip. Hannes lets the robot go (ICE_LET_GO: its front just on the ice, the same speed as at the floor's line) and it
+// glides about three times as far as the floor's slide (2.8 units, let go at the let-go line x −8: it ends at x −10.8,
+// clear of the ice) – 8 units, a good way short of the wall
+const ICE_LANE = { kind: 'ice', x: [-25, -12.5], z: BRAKE.line.z, grip: 0.1 };
+const ICE_LET_GO = ICE_LANE.x[1] - 0.8;
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */

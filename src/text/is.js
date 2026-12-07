@@ -123,6 +123,7 @@ export const T = {
     goalDrive: 'Prófaðu að keyra!',                  // CHECK  "try driving!" (nothing missing)
     goalBalance: 'Komdu punktinum inn í formið!',    // CHECK  "get the dot into the shape!" (the robot tips: the weight view opens with it)
     // the weight view in the build screen (src/workshop/weight.js)
+    gearTip: 'Hratt er fljótt. Sterkt ýtir fast!', // CHECK  "Hratt is quick. Sterkt pushes hard!" (the first time he gives a wheel a gear – once, never again)
     weightTip: 'Punkturinn inni í forminu? Þá stendur það!', // CHECK  "the dot inside the shape? then it stands!" (the first times he opens the weight view)
     tipsRest: 'Þungt öðrum megin – það veltur!',     // CHECK  "heavy on one side – it tips!" (a change made the robot tip as it stands)
     tipsArm: 'Armurinn getur velt vélmenninu!',      // CHECK  "the arm can tip the robot over!" (a change made it tip once an arm swings out)
@@ -222,10 +223,18 @@ export const T = {
     labHad: 'Þetta forrit er þegar vistað!',          // CHECK  "this program is saved already!" (Vista on a row a card holds: that card shines)
     labLoaded: 'Ýttu á ▶ og sjáðu!',                  // CHECK  "press ▶ and see!" (he tapped a card: it is his row now; points at ▶)
     labShelfFull: 'Hillan er full! Hentu einu fyrst.', // CHECK  "the shelf is full! throw one away first" (12 programs)
+    theatreTip: 'Vélmennin þín leika á sviðinu!',     // CHECK  "your robots perform on the stage!" (Hannes asked, in the theatre)
+    theatreHandOver: 'Nú semur þú sýninguna!',          // CHECK  "now you compose the show!" (Hannes, after the first show – Hannes's duet; he points at the back button)
+    // the theatre's guard brought a robot back to its mark (src/sim/show.js): what Hannes says it did
+    theatreCorner: 'Þú forritaðir hann út í horn!',   // CHECK  "you programmed it into a corner!"
+    theatreWall: 'Hann rakst á vegginn!',             // CHECK  "it ran into the wall!"
+    theatreOff: 'Hann fór út af sviðinu!',            // CHECK  "it went off the stage!"
+    theatreTipped: 'Hann valt um koll!',              // CHECK  "it tipped over!"
+    theatreStuck: 'Hann komst ekki lengra!',          // CHECK  "it couldn't get further!"
   },
 
   // the places' names, shown while the screen wipes from one to the other
-  placeNames: { shop: 'Vélaverkstæðið', hall: 'Prófunarsalurinn', lab: 'Tæknistofan', ring: 'Hringurinn' },   // CHECK  (ring: "the ring")
+  placeNames: { shop: 'Vélaverkstæðið', hall: 'Prófunarsalurinn', lab: 'Tæknistofan', theatre: 'Leikhúsið', ring: 'Hringurinn' },   // CHECK  (ring: "the ring")
   waking: 'Augnablik…',                             // CHECK  "one moment…" (on the wipe while the 3D is built again, e.g. after the iPad woke)
 
   // the workshop's button to the test hall, and the drive buttons there (labels for screen readers, short captions)
@@ -270,6 +279,7 @@ export const T = {
     throw: 'Kasta',                                 // CHECK  "throw": the throw button (for screen readers): a press throws with the Kastari
     pen: 'Penni',                                   // CHECK  "pen": the pen button (for screen readers): a tap puts the pen down or lifts it
     tools: 'Mælitæki',                              // CHECK  "measuring tools": the one button that holds the kit on an upright phone (a tap opens the tools, picking one closes them)
+    toolbox: 'Verkfærakassinn',                     // CHECK  "the toolbox": the one button in the test hall that holds the ones he uses now and then (a tap opens them along the edge)
     tape: 'Málband',                                // CHECK  the tape's button (once its lesson is done): every drive is measured
     clock: 'Skeiðklukka',                           // CHECK  the stopwatch's button (once its lesson is done): drives to the finish line are timed
     seconds: ['sekúnda', 'sekúndur'],               // CHECK  the stopwatch's whole seconds: 1, 21 … sekúnda / 0, 2, 3 … sekúndur
@@ -372,6 +382,12 @@ export const T = {
     // the say block's ready lines (their pictures: EMOJI in src/logic/program.js)
     say: { hi: 'Halló!', wow: 'Vá!', yay: 'Jibbí!', fun: 'Gaman!', haha: 'Haha!', beep: 'Ég er vélmenni!' }, // CHECK
   },
+  // the robot theatre (src/ui/theatre.js): its button in the lab, and its own buttons
+  theatre: {
+    open: 'Leikhús',                                // CHECK  "theatre": the lab's button onto the stage (for screen readers)
+    back: 'Til baka',                               // CHECK  "back": to the lab
+    again: 'Aftur',                                 // CHECK  "again": play the show again (for screen readers)
+  },
   // the gravity switch's three worlds (captions under the drawn planets)
   planets: { earth: 'Jörðin', moon: 'Tunglið', mars: 'Mars' }, // CHECK
 
@@ -467,7 +483,7 @@ export const T = {
     look: 'Skraut',                                 // CHECK  lights, horns, flags …
   },
   // the round menu round a part he tapped on the robot
-  partMenu: { turn: 'Snúa', mirror: 'Spegla', remove: 'Taka af', info: 'Upplýsingar' }, // CHECK
+  partMenu: { turn: 'Snúa', mirror: 'Spegla', remove: 'Taka af', info: 'Upplýsingar', gear: 'Gír' }, // CHECK  (Gír = "gear": the button on a wheel that picks Hratt, Sterkt or none)
   // the info card of a part
   partInfo: {
     needs: 'Notar rafmagn',                         // CHECK  "uses power" (followed by its ⚡ level)
@@ -634,7 +650,7 @@ export const T = {
       kastvelin: { name: 'Kastvélin', intro: 'Hvernig hittir maður í mark?', card: 'Kastarinn er þinn – settu hann á vélmennið!' }, // CHECK  "the throwing machine" · "how do you hit the target?" · the chapter's card after its Lokaverk (beside the throw icon): "the Kastari is yours – put it on the robot!" (it came into his tray with the chapter's first lesson)
       tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?', title: 'Geimfarar', card: 'Fallturninn, vogin og stökkmálið eru þín!' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?" · the chapter's card after its Lokaverk: "astronauts" · "the drop tower, the scale and the jump tape are yours!"
       vinnur: { name: 'Vélmennið vinnur', intro: 'Forrit sem vinna alvöru verk!', title: 'Verkfræðingur', card: 'Teikningagull er þitt – prófaðu það í Mála!' }, // CHECK  "the robot works" · "programs that do real jobs!" · the chapter's card after its Lokaverk: "engineer" · "blueprint gold is yours – try it in Mála!"
-      hjolin: { name: 'Hjól og gírar', intro: 'Hvað gera stór og lítil hjól?', card: 'Verkfræðingar prófa aftur og aftur!' }, // CHECK  "wheels and gears" · "what do big and small wheels do?" · the chapter's card after its Lokaverk: "engineers test again and again!"
+      hjolin: { name: 'Hjól og gírar', intro: 'Hvað gera stór og lítil hjól?', title: 'Gírval', card: 'Nú velur þú gír á hvert hjól!' }, // CHECK  "wheels and gears" · "what do big and small wheels do?" · the chapter's card after its Lokaverk (beside the gear icon): "Gírval" (choosing a gear) · "now you pick a gear for every wheel!"
       orka: { name: 'Orka', intro: 'Hvaðan kemur rafmagnið?', title: 'Rafvirki', card: 'Sólarsellan, eldingarpakkinn og skotkubburinn eru þín!' }, // CHECK  "power (energy)" · "where does the electricity come from?" · the chapter's card after its Lokaverk: "electrician" · "the solar cell, the lightning pack and the burst block are yours!" (they came into his tray with the chapter's first lesson)
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
@@ -1802,13 +1818,35 @@ export const T = {
       ask: 'Hvar rennur hann lengra?',               // CHECK  "where does it slide further?"
       choices: { onFloor: 'Á gólfinu', onIce: 'Á svelli' }, // CHECK  "on the floor" · "on the ice"
       steps: {
-        floor: 'Haltu inni – Hannes sleppir við línuna!', // CHECK  "hold it down – Hannes lets go at the line!" (the hall stops the arrow there by itself: the same every time)
-        ice: 'Haltu inni – Hannes sleppir á svellinu!', // CHECK  "hold it down – Hannes lets go on the ice!"
-        wait: 'Haltu inni þar til hann sleppir! Aftur.', // CHECK  "hold it down until it lets go! again." (he let go of the arrow far before Hannes's line: start again)
+        floor: 'Ýttu á örina – Hannes sleppir við línuna!', // CHECK  "tap the arrow – Hannes lets go at the line!" (the car drives itself and lets go: the same every time)
+        ice: 'Nú á svelli! Ýttu aftur á örina.',     // CHECK  "now on ice! tap the arrow again."
+        iceFar: 'Sjáðu! Miklu lengra!',               // CHECK  "look! much further!" (after the ice slide: two flags side by side)
+        skate: 'Prófaðu að beygja á svellinu!',       // CHECK  "try turning on the ice!" (a quarter of a minute of driving about on it)
       },
       done: 'Á svelli rennur það miklu lengra!',     // CHECK  "on ice it slides much further!"
       why: ['Á svelli renna hjólin.', 'Núningur heldur hjólunum föstum.'], // CHECK  "on ice the wheels slide" · "friction holds the wheels"
       word: 'núningur',                              // CHECK  "friction"
+    },
+    'c8-gears': {
+      title: 'Gírar',                                // CHECK  "gears"
+      hook: 'Hratt eða sterkt? Prófum gírana!',      // CHECK  "fast or strong? let's try the gears!"
+      ask: 'Hvaða gír ýtir 5 kössum upp?',           // CHECK  "which gear pushes 5 crates up?"
+      choices: { gFast: 'Hratt', gNone: 'Enginn gír', gStrong: 'Sterkt' }, // CHECK  "Hratt" (the small cog) · "no gear" · "Sterkt" (the big cog)
+      steps: {
+        pickRace: 'Veldu gír á hjólin – svo Prófa!',  // CHECK  "pick a gear for the wheels – then Prófa!" (a tap on a wheel: the gear button; the race)
+        race: 'Haltu inni – keyrðu í mark!',          // CHECK  "hold it down – drive to the finish!"
+        hold: 'Haltu inni alla leið! Aftur.',         // CHECK  "hold it down all the way! again."
+        raceWon: 'Hratt kom fyrst í mark!',           // CHECK  "Hratt came first to the finish!"
+        raceTie: 'Jafnt! Veldu annan gír.',           // CHECK  "a tie! pick another gear." (no gear: the same car as Hannes's)
+        raceSlow: 'Hannes vann! Veldu annan gír.',    // CHECK  "Hannes won! pick another gear." (Sterkt turns slowly)
+        pickHill: 'Veldu gír – svo Prófa!',           // CHECK  "pick a gear – then Prófa!"
+        push: 'Haltu inni – ýttu kössunum upp!',      // CHECK  "hold it down – push the crates up!"
+        tooHeavy: 'Of þungt! Prófaðu annan gír.',     // CHECK  "too heavy! try another gear."
+        hintStrong: 'Prófaðu sterka gírinn!',         // CHECK  "try the strong gear!" (the hint after two tries that got nowhere)
+      },
+      done: 'Sterkt kom öllum kössunum yfir!',        // CHECK  "Sterkt got all the crates over!"
+      why: ['Hratt: snýst hratt, ýtir lítið.', 'Sterkt: snýst hægt, ýtir fast.'], // CHECK  "Hratt: turns fast, pushes little" · "Sterkt: turns slowly, pushes hard"
+      word: 'gír',                                    // CHECK  "gear"
     },
     'c8-hill': {
       title: 'Brekkan',                              // CHECK  "the hill" – the chapter's Lokaverk
@@ -1819,6 +1857,7 @@ export const T = {
         fix: 'Breyttu bílnum – svo Prófa!',           // CHECK  "change the car – then Prófa!"
         wheels: 'Fleiri hjól sem keyra!',            // CHECK  the first hint: "more wheels that drive!"
         weight: 'Þyngd yfir hjólunum!',              // CHECK  the second hint: "weight over the wheels!"
+        overWheels: 'Settu lóðið yfir hjólin!',      // CHECK  "put the weight over the wheels!" (after a miss with the Lóð somewhere else: Hannes points at the glowing ring)
         again: 'Aftur upp brekkuna!',                  // CHECK  "up the hill again!"
         stuck2: 'Enn ekki! Bættu hann meira.',       // CHECK  "still not! improve it more."
       },
@@ -1833,6 +1872,12 @@ export const T = {
   // grown-up menu
   menuTitle: 'Fyrir fullorðna',                     // CHECK
   menuClose: 'Loka',
+  // the grown-up menu's tabs (src/ui/menu.js): what he has learnt · settings · backup and the report home · this device · about the game
+  tabReport: 'Námsferill',                          // CHECK  "learning path"
+  tabSettings: 'Stillingar',                        // CHECK  "settings"
+  tabBackup: 'Afrit',                               // CHECK  "backup"
+  tabDevice: 'Tæki',                                // CHECK  "device"
+  tabAbout: 'Um',                                   // CHECK  "about"
   gateAsk: 'Reiknaðu dæmið til að opna stillingarnar.', // CHECK  the grown-up gate: a sum only a grown-up does at a glance
   gateErase: 'Stroka út',                           // CHECK  the gate's number pad: take the last digit away
   gateOk: 'Staðfesta',                              // CHECK  the gate's number pad: check the answer
@@ -1841,6 +1886,7 @@ export const T = {
   backupImport: 'Sækja afrit',                      // CHECK
   backupDone: 'Afrit vistað',                       // CHECK
   backupLoaded: 'Afrit sótt',                       // CHECK
+  backupAbout: 'Afrit er skrá sem þú geymir. Í henni eru vélmennin hans, stillingarnar og Námsferillinn. Heimilisfang skýrslunnar fer aldrei í hana.', // CHECK  "a backup is a file you keep yourself: his robots, the settings and the learning path. The report's address never goes in it."
   soundTitle: 'Hljóð, tónlist og titringur',       // CHECK
   sound: 'Hljóð',                                   // CHECK
   volume: 'Hljóðstyrkur',                           // CHECK
@@ -1864,14 +1910,26 @@ export const T = {
   homeWhat: 'Leikurinn sendir einu sinni á dag hvað hann gerir og hve lengi, ásamt vélmennunum hans og villukóðum. Aldrei neitt sem hann skrifar.', // CHECK  "once a day the game sends what he does and for how long, with his robots and error codes. Never anything he types."
   homeWhy: 'Svo Magnús sjái hvað honum finnst skemmtilegt, búi til meira af því og lagi það sem er erfitt.', // CHECK  "so Magnús sees what he enjoys, makes more of it and fixes what is hard"
   homeSent: 'Síðasta sending var {day}.',           // CHECK  "the last sending was <5. desember>"
+  // the report's address (D-171): one pasted line, kept on this iPad only
+  homeAddress: 'Heimilisfang skýrslu',              // CHECK  "the report's address" (the field's label)
+  homeSave: 'Vista',                                // CHECK  "save"
+  homeTest: 'Prófa',                                // CHECK  "try it" (sends a test post)
+  homeRemove: 'Fjarlægja',                          // CHECK  "remove"
+  homeBad: 'Þetta er ekki rétt lína. Límdu alla línuna sem þú fékkst.', // CHECK  "this isn't the right line. Paste the whole line you were given"
+  homeSaved: 'Heimilisfangið er vistað á þessu tæki. Nú má kveikja á rofanum.', // CHECK  "the address is saved on this device. Now the switch can be turned on."
+  homeTesting: 'Prófa …',                           // CHECK  "trying …"
+  homeResult: {
+    ok: 'Tókst! Skýrslan kemst heim.',              // CHECK  "it worked! the report gets home"
+    no: 'Svarað var „nei“: leyndarmálið passar ekki. Límdu línuna aftur.', // CHECK  "answered 'no': the secret doesn't match. Paste the line again."
+    other: 'Eitthvað annað svaraði. Er þetta heimilisfang skriftunnar?', // CHECK  "something else answered. Is this the script's address?"
+    offline: 'Ekkert samband. Prófaðu aftur með netinu.', // CHECK  "no connection. Try again online."
+    none: 'Ekkert heimilisfang vistað.',            // CHECK  "no address saved"
+  },
   errors: 'Villukóðar',
   errorsCopy: 'Afrita',
   errorsClear: 'Hreinsa',
   errorsNone: 'Engar villur.',                      // CHECK
   // the learning report in the grown-up menu (src/ui/report.js, from the play diary src/core/diary.js)
-  diaryTitle: 'Námsferill',                         // CHECK  "learning path" (the menu entry; was "Dagbók")
-  diaryAbout: 'Það sem hann fann út – og það sem hann glímdi við. Allt geymt á þessu tæki.', // CHECK  "what he figured out – and what he struggled with. All kept on this device."
-  diaryOpen: 'Opna Námsferil',                      // CHECK  "open the learning path" (the menu's button)
   diarySave: 'Vista sem skrá',                      // CHECK  "save as a file"
   diaryClear: 'Hreinsa',                            // CHECK  "clear"
   diary: {
@@ -1941,7 +1999,6 @@ export const T = {
   report: {
     title: 'Námsferill',                            // CHECK  "learning path"
     sub: 'Það sem hann fann út – og það sem hann glímdi við.', // CHECK  "what he figured out – and what he struggled with"
-    close: 'Til baka',                              // CHECK  "back" (to the grown-up menu)
     tabs: ['Dagur', 'Vika', 'Mánuður'],             // CHECK  "day, week, month"
     earlier: 'Fyrr',                                // CHECK  "earlier" (the ‹ button, for screen readers)
     later: 'Síðar',                                 // CHECK  "later" (the › button)
@@ -2101,6 +2158,7 @@ export const T = {
       wheelSize: { name: 'Stórt hjól, lítið hjól', about: 'eðlisfræði', lesson: 'stórt hjól er seint af stað en hraðara á endanum', then: '', ask: ['„Hvaða hjól vann langt kapp – og af hverju?“', 'Ef hann segir að stóra hjólið fari lengra á hverjum hring hefur hann skilið það.'] }, // CHECK
       symmetry: { name: 'Samhverfa', about: 'stærðfræði', lesson: 'vélmenni sem er eins báðum megin ekur beint', then: '', ask: ['„Af hverju ók skakka vélmennið í boga?“', 'Ef hann bendir á hjólin sem voru ólík hefur hann skilið það.'] }, // CHECK
       speed: { name: 'Hraði', about: 'stærðfræði', lesson: 'hraði er hve marga reiti vélmennið fer á hverri sekúndu', then: '', ask: ['„Hve marga reiti fer snigillinn á sekúndu?“', 'Ef hann skiptir reitunum á sekúndurnar hefur hann skilið það.'] }, // CHECK
+      gears: { name: 'Gírar', about: 'eðlisfræði', lesson: 'hratt hjól ýtir lítið, sterkt hjól snýst hægt og ýtir fast', then: '', ask: ['„Hvaða gír kom kössunum upp brekkuna – og af hverju?“', 'Ef hann segir að sterki gírinn snúist hægt en ýti fast hefur hann skilið það.'] }, // CHECK
       friction: { name: 'Núningur', about: 'eðlisfræði', lesson: 'á hálu gólfi renna hjólin langt', then: '', ask: ['„Af hverju rann vélmennið svona langt á svellinu?“', 'Ef hann segir að hjólin nái ekki taki á svelli hefur hann skilið það.'] }, // CHECK
       solar: { name: 'Sólarorka', about: 'rafmagn', lesson: 'sólarsella gefur rafmagn bara þegar ljós fellur á hana', then: '', ask: ['„Af hverju hægði sólarbíllinn á sér í skugganum?“', 'Ef hann segir að sólarsellan þurfi ljós hefur hann skilið það.'] }, // CHECK
     },
@@ -2155,7 +2213,6 @@ export const T = {
   licencesTitle: 'Leyfi',                           // CHECK  "licences" (the menu's heading and the page's title)
   licencesAbout: 'Leikurinn notar opinn hugbúnað og letur sem aðrir gerðu. Hér eru leyfin þeirra í heild.', // CHECK  "the game uses open software and fonts that others made. here are their licences in full."
   licencesOwner: '© 2026 Björn Magnus Andersson. Allur réttur áskilinn.', // CHECK  "© 2026 … All rights reserved." (the game's own copyright, as in LICENSE)
-  licencesOpen: 'Opna leyfi',                       // CHECK  "open the licences" (the menu's button)
   licences: {
     uses: { graphics: 'þrívíddin', physics: 'eðlisfræðin', font: 'letur' }, // CHECK  what each does in the game: "the 3D", "the physics", "a font" (after its name: "three.js – þrívíddin")
     missing: 'Leyfin náðust ekki. Opnaðu aftur með netsambandi.', // CHECK  "the licences couldn't be fetched. open again with an internet connection."
@@ -2171,6 +2228,11 @@ export const T = {
   startTime: 'Ræsing',                              // CHECK  "start-up" (how long the last start took, in seconds)
   version: 'Útgáfa',
   preview: 'prufa',                                 // CHECK  marks the preview copy ("test") in the info line
+  deviceTitle: 'Þetta tæki',                        // CHECK  "this device" (the heading over the info rows)
+  graphics: 'Myndvinnsla',                          // CHECK  "graphics" (which drawing engine runs)
+  speed: 'Hraði',                                   // CHECK  "speed" (frames a second, CPU time, draw calls)
+  aboutTitle: 'Um leikinn',                         // CHECK  "about the game"
+  aboutOpen: 'Opna kynningarsíðuna',                // CHECK  "open the about page"
   installHelp: 'Á iPad: Deila → Setja á heimaskjá. Þá geymast vélmennin örugglega.', // CHECK
 
   // part names, by part id (short words a child reads)

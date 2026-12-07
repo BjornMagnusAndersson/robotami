@@ -31,16 +31,19 @@ import { cleanRobot, intoBody, placeParts, portAt, shapeMatrix } from './robot.j
 import { portsOf } from './drive.js';
 import { leadBlocked } from './wires.js';
 import { spacerLook, spacerShape } from './seat.js';
+import { gearCog } from './gear-look.js';
 
 /**
- * A placed part's meshes in its own paint, in its own space: what its build() makes, and under it the spacer it sits
- * on, if it has one (src/parts/seat.js) – so a finger on the spacer chooses the part, and the part's show moves both.
+ * A placed part's meshes in its own paint, in its own space: what its build() makes, with a cog (src/parts/gear-look.js)
+ * on every driven wheel of a geared part, and under it the spacer it sits on, if it has one (src/parts/seat.js) – so a
+ * finger on the spacer chooses the part, and the part's show moves both.
  * ports = how many brain ports its robot uses (a brain lights that many port lights).
  * @param {PlacedPart} p
  * @param {number} [ports]
  */
 export function partMeshes(p, ports = 0) {
   const look = lookOf(p.paint), mesh = p.def.build(look, ports);
+  if (p.gear) for (const [name, link] of Object.entries(p.def.links)) if (link.joint === 'motor') mesh.getObjectByName(name)?.add(gearCog(p.gear, link, look));
   if (p.spacer) mesh.add(spacerLook(p.spacer, look).translateY(-p.spacer.height));
   return mesh;
 }

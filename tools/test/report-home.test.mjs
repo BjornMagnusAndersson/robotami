@@ -7,17 +7,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
-import { packageOf, createReportHome, nameless, REPORT_URL } from '../../src/core/report-home.js';
+import { packageOf, createReportHome, nameless } from '../../src/core/report-home.js';
+import { parseAddress, shownAddress } from '../../src/core/report-address.js';
 import { createDiary, countsOf, diary as gameDiary, KINDS, ROOMS, ALONGSIDE } from '../../src/core/diary.js';
-import { freshState, upgrade, readBackup } from '../../src/core/save.js';
+import { freshState, upgrade, readBackup, backupText } from '../../src/core/save.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { starterRobot } from '../../src/parts/starter.js';
 import { LESSONS } from '../../src/learn/course.js';
 import { T } from '../../src/text/is.js';
-import { securityRules, REPORT_HOSTS } from '../csp.mjs';
+import { securityRules } from '../csp.mjs';
 import { sampleBook } from '../diary-sample.mjs';
 import { setUp, play } from './lessonrig.mjs';
 
-const URL = 'https://script.google.com/macros/s/test/exec';
+const URL = 'https://script.google.com/macros/s/AKfycbxTEST/exec';
+const SECRET = 'abcdefghijklmnop1234';
+const LINE = `${URL}#${SECRET}`;                                // what a grown-up pastes into the menu
 const GAME = { version: '0.9.9', build: 'abc123', home: 'robotami' };
 const NAME = 'Leynivélmenni';                               // a name he typed: it must never be sent
 
@@ -51,7 +56,8 @@ const sampleErrors = () => [
  * A report home on fakes: { home, game, sent (bodies posted), logged (codes reported), clock, net }. net.online,
  * net.answer ('ok', or another text), net.status, net.fail (fetch throws), net.hold (fetch waits until aborted).
  */
-function rig({ state = sampleState(), url = URL } = {}) {
+function rig({ state = sampleState(), line = LINE } = {}) {
+  state.reportHome.address = line;
   const game = { state, saves: 0, persist() { game.saves++; } };
   const sent = [], logged = [];
   const clock = { at: new Date(2027, 0, 24, 15, 0, 0) };
@@ -69,7 +75,7 @@ function rig({ state = sampleState(), url = URL } = {}) {
     if (net.hold) return new Promise((_, no) => init.signal.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError'))));
     return Promise.resolve(new Response(net.answer, { status: net.status }));
   };
-  const home = createReportHome({ game, diary: fakeDiary, url, now: () => clock.at, fetch, online: () => net.online, log, about: () => GAME });
+  const home = createReportHome({ game, diary: fakeDiary, now: () => clock.at, fetch, online: () => net.online, log, about: () => GAME });
   return { home, game, sent, logged, clock, net };
 }
 
@@ -129,7 +135,10 @@ test('it goes once a calendar day: the post, the stamp, nothing more that day, a
   assert.equal(post.method, 'POST');
   assert.deepEqual(post.headers, { 'Content-Type': 'text/plain' }, 'plain text: no preflight');
   assert.equal(JSON.parse(post.body).game, 'robotami-report');
-  assert.deepEqual(r.game.state.reportHome, { on: true, sent: '2027-01-24', at: new Date(2027, 0, 24, 15).toISOString() });
+  assert.equal(JSON.parse(post.body).secret, SECRET, 'every post carries the secret');
+  assert.equal(JSON.parse(post.body).save.state.reportHome.address, '', 'the save inside has no address');
+  assert.ok(!post.body.includes('AKfycbxTEST'), 'the address itself is not in the body');
+  assert.deepEqual(r.game.state.reportHome, { on: true, sent: '2027-01-24', at: new Date(2027, 0, 24, 15).toISOString(), address: LINE });
   assert.equal(r.game.saves, 1, 'the stamp is saved');
   assert.equal(await r.home.send(), false, 'the same day: nothing more');
   r.clock.at = new Date(2027, 0, 24, 23, 59);
@@ -155,7 +164,7 @@ test('offline or failed: nothing stamped, logged as RA-S09 when it failed, and t
   }
   assert.deepEqual(r.logged, ['RA-S09', 'RA-S09', 'RA-S09']);
   // the next start: a new report home on the same save, the network back (its answer with a line break: still ok)
-  const next = createReportHome({ game: r.game, diary: { book: () => sampleWithNew(), old: () => null }, url: URL, now: () => r.clock.at,
+  const next = createReportHome({ game: r.game, diary: { book: () => sampleWithNew(), old: () => null }, now: () => r.clock.at,
     fetch: () => Promise.resolve(new Response('ok\n')), online: () => true, log: { list: () => [], report: () => {}, guard: (c, d, fn) => fn() }, about: () => GAME });
   assert.equal(await next.send(), true);
   assert.equal(r.game.state.reportHome.sent, '2027-01-24');
@@ -166,13 +175,12 @@ test('switch off, or no address: nothing is ever sent', async () => {
   assert.equal(off.game.state.reportHome.on, false, 'off in a new save');
   assert.equal(await off.home.send(), false);
   off.home.changed();
-  const empty = rig({ url: '' });
+  const empty = rig({ line: '' });
   empty.game.state.reportHome.on = true;
   assert.equal(await empty.home.send(), false);
   empty.home.changed();
   await new Promise(done => setTimeout(done, 10));
   assert.deepEqual([off.sent.length, empty.sent.length], [0, 0]);
-  assert.equal(REPORT_URL === '' || REPORT_HOSTS.some(h => REPORT_URL.startsWith(h + '/')), true, 'the address, once given, is on an allowed host');
 });
 
 test('the switch: on sends at once; off stops a send on its way, quietly, and nothing is stamped', async () => {
@@ -190,14 +198,15 @@ test('the switch: on sends at once; off stops a send on its way, quietly, and no
 });
 
 test('the save: a new one is off; an old one (none) upgrades to off; damage falls back; good values are kept', () => {
-  assert.deepEqual(freshState().reportHome, { on: false, sent: '', at: '' });
+  assert.deepEqual(freshState().reportHome, { on: false, sent: '', at: '', address: '' });
   const old = { ...freshState() };
   delete old.reportHome;
-  assert.deepEqual(upgrade(old).reportHome, { on: false, sent: '', at: '' });
+  assert.deepEqual(upgrade(old).reportHome, { on: false, sent: '', at: '', address: '' });
   for (const bad of [null, 7, 'on', [], { on: 'yes', sent: 'tomorrow', at: 5 }, { on: 1, sent: '2027-1-2', at: 'x' }]) {
-    assert.deepEqual(upgrade({ ...freshState(), reportHome: bad }).reportHome, { on: false, sent: '', at: '' }, JSON.stringify(bad));
+    assert.deepEqual(upgrade({ ...freshState(), reportHome: bad }).reportHome, { on: false, sent: '', at: '', address: '' }, JSON.stringify(bad));
   }
-  const good = { on: true, sent: '2027-01-24', at: '2027-01-24T15:00:00.000Z' };
+  assert.equal(upgrade({ ...freshState(), reportHome: { on: true, address: 'https://evil.example/exec#abcdefghijklmnop1234' } }).reportHome.address, '', 'an address that is not the script\'s is dropped');
+  const good = { on: true, sent: '2027-01-24', at: '2027-01-24T15:00:00.000Z', address: LINE };
   assert.deepEqual(upgrade(JSON.parse(JSON.stringify({ ...freshState(), reportHome: good }))).reportHome, good);
 });
 
@@ -247,4 +256,44 @@ test('the page may talk to Google\'s two script hosts, and to nothing else new',
   assert.equal(rules.match(/https:/g).length, 2, 'only those two hosts anywhere in the rules');
   assert.match(rules, /default-src 'self'/);
   assert.match(rules, /script-src 'self' 'wasm-unsafe-eval' 'sha256-x'/);
+});
+
+test('the pasted line: only the owner\'s script address with a secret is taken; on screen the secret is hidden', () => {
+  assert.deepEqual(parseAddress(` ${LINE} `), { url: URL, secret: SECRET });
+  assert.equal(parseAddress(`https://script.google.com/a/macros/example.com/s/AKfycbxTEST/exec#${SECRET}`)?.url, 'https://script.google.com/a/macros/example.com/s/AKfycbxTEST/exec', 'a Workspace address');
+  for (const bad of ['', URL, `${URL}#short`, `${URL}?x=1#${SECRET}`, `http://script.google.com/macros/s/AKfycbxTEST/exec#${SECRET}`, `https://script.google.com/macros/s/AKfycbxTEST/dev#${SECRET}`,
+    `https://evil.example/macros/s/AKfycbxTEST/exec#${SECRET}`, `https://script.google.com.evil.example/macros/s/x/exec#${SECRET}`, 'not a line', null, 7]) {
+    assert.equal(parseAddress(bad), null, String(bad));
+  }
+  assert.ok(!shownAddress(LINE).includes(SECRET) && shownAddress(LINE).includes('#••••'));
+  assert.equal(shownAddress('nope'), '');
+});
+
+test('a backup file never holds the address and secret; the game\'s code never holds an address at all', () => {
+  const state = sampleState();
+  state.reportHome.address = LINE;
+  assert.ok(!backupText(state).includes(SECRET) && !backupText(state).includes('AKfycbxTEST'));
+  assert.equal(readBackup(backupText(state)).state.reportHome.address, '');
+  assert.equal(state.reportHome.address, LINE, 'his own save keeps it');
+  const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+  for (const file of walk('src').filter(p => /\.(js|html|css)$/.test(p))) {
+    assert.ok(!/script\.google\.com\/macros\/s\/[\w-]{8,}/.test(readFileSync(file, 'utf8')), `${file} holds a script address`);
+  }
+});
+
+test('Prófa: no address says so; ok and no are told apart; anything else or no network is reported as it is, nothing is stamped', async () => {
+  assert.equal(await rig({ line: '' }).home.ping(), 'none');
+  const r = rig();
+  assert.equal(await r.home.ping(), 'ok');
+  const post = JSON.parse(r.sent[0].body);
+  assert.deepEqual([r.sent[0].to, post.test, post.secret, post.days], [URL, true, SECRET, undefined], 'a small test post with the secret');
+  r.net.answer = 'no';
+  assert.equal(await r.home.ping(), 'no');
+  r.net.answer = '<html>';
+  assert.equal(await r.home.ping(), 'other');
+  r.net.status = 500;
+  assert.equal(await r.home.ping(), 'other');
+  r.net.fail = true;
+  assert.equal(await r.home.ping(), 'offline');
+  assert.deepEqual([r.game.state.reportHome.sent, r.logged, r.game.saves], ['', [], 0], 'a test never stamps, logs or saves');
 });

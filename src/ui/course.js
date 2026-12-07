@@ -72,7 +72,7 @@ import { lull } from './asleep.js';
 import { byCount } from '../text/count.js';
 
 const W = T.lessons;
-const READ = { least: 4000, word: 1500 };   // a line Hannes has just said (the hook, what happened) stays this long a word, at least, before the step's line
+const READ = { least: 4000, word: 1500, miss: 2500 };   // a line Hannes has just said (the hook, what happened) stays this long a word, at least, before the step's line – after a miss, which he saw happen, this long (he is already on his way)
 const DONE_MS = 1400;                    // the done moment (the sound, Hannes's happy line) plays this long before the Hvers vegna card opens
 
 /** A button's inside: an icon and a word. */
@@ -213,6 +213,8 @@ const ANIMS = {
   wheels: '<path d="M8 40h184M8 92h184"/><path class="gold dash" d="M172 20v92"/><g class="w-small"><rect x="14" y="26" width="30" height="12" rx="4"/><circle class="f" cx="22" cy="42" r="5"/><circle class="f" cx="36" cy="42" r="5"/></g><g class="w-big"><rect x="14" y="76" width="30" height="12" rx="4"/><circle class="gold f" cx="22" cy="94" r="9"/><circle class="gold f" cx="38" cy="94" r="9"/></g>',
   // a lopsided car (one big wheel, one small) and a mirror line: the big wheel's twin appears on the other side, the two match
   mirror: '<path class="gold dash" d="M100 8v104"/><rect x="62" y="40" width="76" height="40" rx="8"/><circle class="gold f" cx="62" cy="60" r="16"/><circle class="f" cx="138" cy="60" r="8"/><g class="w-twin"><circle class="gold f" cx="138" cy="60" r="16"/></g>',
+  // Gírval (LEARNING 57): a small cyan cog turns the big gold one – three quick turns of the small cog for one slow turn of the big
+  cogs: `<g transform="translate(-1 9.2) scale(2.2)"><g class="w-fast">${ICONS.cogSmall}</g></g><g transform="translate(65.2 9.2) scale(2.2)"><g class="w-slow">${ICONS.cogBig.replaceAll('class="f"', 'class="gold f"')}</g></g>`,
   // a signal from the Earth to Mars: the dot of light crawls along the long way between them (LEARNING 69)
   signal: `<g transform="translate(4 36)">${ICONS.earth}</g><g transform="translate(148 36)">${ICONS.mars}</g><path class="w-wire" d="M54 60C84 20 118 20 146 60"/><path class="w-run gold" d="M54 60C84 20 118 20 146 60"/>`,
   // the big job breaks into its small steps: the crate, the arm down, the arm forward, driving – coming together round a
@@ -277,11 +279,11 @@ const ANIMS = {
 /**
  * Build the course's screens and wire them up. game: { state, persist() }; bench: the workbench; hannes: the helper;
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
- * screen also points at a part: pointAtPart(n)); here(): where he is ('shop', 'hall' or 'lab'); go(name, whileCovered):
+ * screen also points at a part and at a free socket: pointAtPart(n), pointAtSocket(n, socket)); here(): where he is ('shop', 'hall' or 'lab'); go(name, whileCovered):
  * go to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
  * hallSpot(name, out): the screen spot of a thing in the test hall ('finish', 'flag', 'ring', 'tape', 'pins', 'crate') written into out, or null.
  * Returns { active, hall(), lab(), kit(), won(), wonToday(), measuring(), explain() } (see each).
- * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any },
+ * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any, pointAtSocket(n: number, socket: string): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
  *   cover: (name: string, fn: () => void) => Promise<void>, hallSpot: (name: string, out: { x: number, y: number }) => ({ x: number, y: number } | null) }} options
  */
@@ -309,7 +311,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
 
   /**
    * Where Hannes points for a step's `point` (src/learn/lessons/smidjan.js): a tile in the tray, a part on the robot, a
-   * port in Víra, a thing in the test hall ('hall:finish', 'hall:flag', 'hall:ring', 'hall:tape', 'hall:pins', 'hall:crate'), or a button (a CSS selector) – a callout
+   * free socket on it ('socket:<part n>:<socket>'), a port in Víra, a thing in the test hall ('hall:finish', 'hall:flag', 'hall:ring', 'hall:tape', 'hall:pins', 'hall:crate'), or a button (a CSS selector) – a callout
    * target, found again every frame (the screens make their elements anew), or null for nothing.
    * @param {string | null} point
    */
@@ -317,6 +319,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     if (!point) return null;
     const [kind, a, b] = point.split(':');
     if (kind === 'part') return build.pointAtPart(Number(a));
+    if (kind === 'socket') return build.pointAtSocket(Number(a), b);
     if (kind === 'hall') return out => hallSpot(a, out);
     const selector = kind === 'tile' ? `#build [data-part="${a}"]` : kind === 'port' ? `.w-port[data-n="${a}"][data-kind="${b}"]` : point;
     return out => { const el = document.querySelector(selector); return el ? pointAt(el)(out) : null; };
@@ -332,15 +335,15 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     hannes.say(level, key, { ...options, loud: true, ...(level !== 'success' && { seconds: 0 }), ...(point !== undefined && { target: where(point) }) });
   }
 
-  /** How long line `key` stays up for a slow reader: READ.word a word, at least READ.least (ms). @param {string} key */
-  const readMs = key => Math.max(READ.least, lineOf(key).split(/\s+/).filter(w => /\p{L}/u.test(w)).length * READ.word);
+  /** How long line `key` stays up for a slow reader: READ.word a word, at least READ.least (ms) – after a miss just READ.miss. @param {string} key @param {boolean} missed */
+  const readMs = (key, missed) => (missed ? READ.miss : Math.max(READ.least, lineOf(key).split(/\s+/).filter(w => /\p{L}/u.test(w)).length * READ.word));
 
-  /** Wait while he reads line `key` (readMs) – or until he taps Hannes (skip). @param {string} key @returns {Promise<void>} */
-  function reading(key) {
+  /** Wait while he reads line `key` (readMs) – or until he taps Hannes (skip). @param {string} key @param {boolean} [missed] @returns {Promise<void>} */
+  function reading(key, missed = false) {
     return new Promise(done => {
       /** The wait is over: on. */
       const end = () => { clearTimeout(timer); if (skip === end) skip = null; done(); };
-      const timer = window.setTimeout(end, readMs(key));
+      const timer = window.setTimeout(end, readMs(key, missed));
       skip = end;
     });
   }
@@ -475,19 +478,24 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   /**
    * A step opened (or its guess was made): when the page has done the steps before, it waits while he reads what
    * Hannes has just said (`read`: the hook, what happened – reading), goes to the step's place, then shows the guess
-   * card or says the step's line.
+   * card or says the step's line. A try that fell short (`back`) sends him to another place at once and he reads
+   * there: he saw it happen, so the wait in the hall would be dead time with his buttons asleep.
    * @param {Lesson} lesson
    * @param {boolean} read
+   * @param {boolean} back
    */
-  function stepped(lesson, read) {
+  function stepped(lesson, read, back) {
     const step = lesson.step, phase = lesson.phase, toRead = read ? told : null;
     if (!read) told = null;                // (a step that opened without one: nothing to say again before its line)
     /** Still the same lesson, step and phase (he may have stopped, or the step be done already). */
     const still = () => !ending && session.lesson === lesson && lesson.step === step && lesson.phase === phase;
     line = line.then(async () => {
-      if (toRead) await reading(toRead.key);
+      const leaving = back && (away(step.place) ? here() !== step.place : modes.now !== step.place);   // sent to another place
+      if (toRead && !leaving) await reading(toRead.key);
       if (!still()) return;
       await reach(step.place);
+      if (!still()) return;
+      if (toRead && leaving) await reading(toRead.key, true);
       if (!still()) return;
       if (phase === 'guess') showGuess(lesson); else lesson.tellStep();
     });
@@ -619,7 +627,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     wonToday,
     /** True when a measuring tool may come out in the test hall now: the lesson running sets one out, or he has one. */
     measuring() {
-      const tools = session.lesson ? session.lesson.record.stage.tools ?? {} : kit();
+      const tools = session.lesson ? { ...session.lesson.record.stage, ...session.lesson.step?.stage }.tools ?? {} : kit();
       return !!(tools.tape || tools.clock || tools.table || tools.drop || tools.scale || tools.jump || tools.hill || tools.brake || tools.shade);
     },
     /**

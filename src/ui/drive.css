@@ -60,6 +60,9 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive [data-hold=down] { grid-area: 3 / 2; }
 #drive .hub { grid-area: 2 / 2; display: grid; place-items: center; color: rgba(63, 216, 255, .45); }
 #drive .hub .icon { width: 70px; height: 70px; }
+/* the speed switch's two buttons sit in the cross's grid itself (a phone: in its top corners) – on an iPad in a row of their
+   own over it (hall-hud.css) */
+#drive .paces { display: contents; }
 /* the speed switch in the cross's top corners: the snail (Hægt) left of the up arrow, the hare (Hratt) right of it –
    round, a little smaller than the arrows; the chosen one glows gold, the other rests dimmed */
 #drive .pace {
@@ -171,12 +174,9 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive #pen[hidden] { display: none; }
 #drive #pen[aria-pressed=true] { color: #ffb27a; border-color: #ff8a3d; box-shadow: 0 0 24px rgba(255, 138, 61, .55), inset 0 0 18px rgba(255, 138, 61, .25); }
 #drive.dancing #pen { opacity: 0; }
-#drive #pen:not([hidden]) ~ :is([data-hold=boost], [data-hold=horn]) { right: calc(100% + 124px); }
-#drive #pen:not([hidden]) ~ [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 232px); }
 
 /* the horn button (a robot with a horn): where the boost button is – or left of it, for a robot with both */
 #drive [data-hold=horn] { position: absolute; right: calc(100% + 16px); top: 0; width: 96px; height: 96px; border-radius: 50%; }
-#drive [data-hold=boost]:not([hidden]) ~ [data-hold=horn] { right: calc(100% + 124px); }
 #drive [data-hold=horn][hidden] { display: none; }
 #drive.dancing [data-hold=horn] { opacity: 0; }
 
@@ -189,7 +189,6 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 }
 #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) .icon { width: 84px; height: 84px; }
 #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw])[hidden] { display: none; }
-#drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: 148px; }
 
 /* arm and claw, bottom right: a column each, with a gold caption */
 #drive .acts { position: absolute; right: var(--edge); bottom: var(--low); display: grid; grid-template-columns: repeat(2, var(--key)); gap: 8px 14px; justify-items: center; }
@@ -224,15 +223,6 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 /* back to the workshop, tidy the toys and start again: top right, under the gear */
 #drive .corner { position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 90px); display: grid; justify-items: end; gap: 16px; }
 #drive .pair { display: flex; gap: 14px; }
-/* a short iPad (1024 × 768, 1180 × 820): the big buttons would run into back and the row of four under it, and (two of them
-   side by side) into the measuring kit – so back and the row stand side by side (one row high instead of two, just under
-   Hannes's message) and the big buttons are a little smaller */
-@media (orientation: landscape) and (min-height: 501px) and (max-height: 860px) {
-  #drive .corner { top: calc(max(24px, env(safe-area-inset-top)) + 110px); display: flex; flex-direction: row-reverse; align-items: center; gap: 14px; }
-  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) { width: 104px; height: 104px; bottom: calc(100% + 12px); }
-  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) .icon { width: 68px; height: 68px; }
-  #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: 116px; }
-}
 #tidy { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--cyan-hi); background: var(--panel); box-shadow: 0 0 18px rgba(63, 216, 255, .25); }
 #tidy .icon { width: 58px; height: 58px; }
 #back { display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 0 24px 0 16px; font: 700 26px var(--title); color: var(--cyan-hi); background: var(--panel); }
@@ -240,8 +230,7 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #reset { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--gold); border-color: var(--gold); background: var(--panel); box-shadow: 0 0 18px rgba(255, 194, 71, .25); }
 #reset .icon { width: 58px; height: 58px; }
 
-/* squares driven: bottom middle (above the arrows when the iPad is upright). The measuring tools' readouts
-   (ui/measure.js) take its place while one shows */
+/* squares driven: bottom middle. The measuring tools' readouts (ui/measure.js) take its place while one shows */
 :is(#odometer, #measureReads) { position: absolute; left: 50%; bottom: var(--low); transform: translateX(-50%); }
 #odometer {
   display: flex; align-items: center; gap: 10px;
@@ -250,12 +239,12 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #odometer .icon { width: 40px; height: 40px; }
 #odometer b { min-width: 1.2em; font: 700 42px/1 var(--title); text-align: right; color: var(--gold); }
 #odometer span { font: 800 26px var(--read); }
-@media (max-aspect-ratio: 1/1) { :is(#odometer, #measureReads) { left: var(--edge); transform: none; bottom: calc(var(--low) + 3 * var(--key) + 16px + 18px); } }
 
-/* the gravity switch: three big planets in a hologram bar, bottom middle (over the squares meter). Each planet has
-   its own colour; the chosen one glows in it, the others rest dimmed. Upright: a column on the right. */
+/* the gravity switch: three planets in a hologram bar, bottom middle. Each planet has its own colour; the chosen one
+   glows in it, the others rest dimmed. Folded it shows only the chosen planet (the others hide, it comes last in the
+   column); a tap on it unfolds the others above it, a tap on a planet picks it and folds them (src/ui/drive.js) */
 #gravity {
-  position: absolute; left: 50%; bottom: calc(var(--low) + 74px); transform: translateX(-50%); display: flex; gap: 10px; padding: 8px;
+  position: absolute; left: 50%; bottom: calc(var(--low) + 74px); transform: translateX(-50%); display: flex; flex-direction: column; gap: 10px; padding: 8px;
   background: var(--panel); border: 1.5px solid rgba(63, 216, 255, .5); border-radius: 24px; box-shadow: 0 6px 18px rgba(0, 0, 0, .4);
 }
 #drive .planet {
@@ -267,6 +256,8 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive .planet .icon { width: 52px; height: 52px; }
 #drive .planet span { color: var(--text); }
 #drive .planet:active { transform: scale(.94); }
+#gravity:not(.open) .planet[aria-pressed=false] { display: none; }
+#drive .planet[aria-pressed=true] { order: 1; }
 #drive .planet[aria-pressed=true] {
   opacity: 1; border-color: var(--world); background-color: color-mix(in srgb, var(--world) 16%, transparent);
   box-shadow: 0 0 22px color-mix(in srgb, var(--world) 55%, transparent), inset 0 0 16px color-mix(in srgb, var(--world) 25%, transparent);
@@ -274,9 +265,6 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive [data-planet=earth] { --world: #5cc8ff; }
 #drive [data-planet=moon] { --world: #e4ebf2; }
 #drive [data-planet=mars] { --world: #ff7b4a; }
-@media (max-aspect-ratio: 1/1) {
-  #gravity { left: auto; right: var(--edge); transform: none; flex-direction: column; bottom: calc(var(--low) + 2 * var(--key) + 96px + 80px); }
-}
 
 /* a ring round each power plug on the robot (it follows the plug); tap it to unplug or plug in */
 #drive .plugs { position: absolute; inset: 0; }
@@ -288,31 +276,34 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive .plug.out { border: 3px solid var(--cyan); box-shadow: 0 0 16px rgba(63, 216, 255, .6), inset 0 0 12px rgba(63, 216, 255, .4); animation: plug-call 1.4s ease-in-out infinite; }
 @keyframes plug-call { 50% { border-color: var(--cyan-hi); box-shadow: 0 0 28px rgba(63, 216, 255, .9), inset 0 0 18px rgba(63, 216, 255, .6); } }
 
+/* the toolbox button (an iPad: hall-hud.css) */
+#toolbox { display: none; }
+
 /* the power meters (one per power source), top left under Hannes: ⚡ strength, a battery that empties (Orka) and a bar
    of how much is asked of it now (Afl) with a mark where it is full. Sagging: amber. A resting fuse: red, the bar
    counts down. Empty (tired, its parts crawl): grey, the ⚡ dimmed, a Zzz badge breathing slowly like a sleeper; its
    battery fills again while the robot stands still. Nothing here is a button. */
-#cells { position: absolute; left: var(--edge); top: calc(max(20px, env(safe-area-inset-top)) + 196px); display: grid; gap: 10px; justify-items: start; }
+#cells { position: absolute; left: var(--edge); top: calc(max(20px, env(safe-area-inset-top)) + 196px); display: grid; gap: 6px; justify-items: start; }
 #drive .cell {
-  --tone: var(--cyan); position: relative; display: grid; grid-template-columns: auto 124px; grid-template-rows: 30px 14px; align-items: center; gap: 8px 12px;
-  padding: 11px 20px 11px 12px; background: var(--panel); border: 2px solid color-mix(in srgb, var(--tone) 60%, transparent); border-radius: 14px;
+  --tone: var(--cyan); position: relative; display: grid; grid-template-columns: auto 84px; grid-template-rows: 20px 10px; align-items: center; gap: 5px 8px;
+  padding: 6px 14px 6px 6px; background: var(--panel); border: 2px solid color-mix(in srgb, var(--tone) 60%, transparent); border-radius: 10px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, .4), inset 0 0 14px color-mix(in srgb, var(--tone) 14%, transparent); transition: border-color .2s ease, box-shadow .2s ease;
 }
 #drive .c-lv { grid-row: 1 / 3; display: flex; color: var(--gold); filter: drop-shadow(0 0 5px rgba(255, 194, 71, .5)); }
-#drive .c-lv .icon { width: 30px; height: 44px; margin: 0 -6px; stroke-width: 2; }
+#drive .c-lv .icon { width: 20px; height: 30px; margin: 0 -4px; stroke-width: 2; }
 /* Orka: a little battery with a knob; its filling shrinks to the left */
-#drive .c-orka { position: relative; height: 30px; border: 2.5px solid var(--cyan-hi); border-radius: 7px; padding: 3px; }
-#drive .c-orka::after { content: ''; position: absolute; right: -8px; top: 7px; width: 5px; height: 11px; border-radius: 0 3px 3px 0; background: var(--cyan-hi); }
+#drive .c-orka { position: relative; height: 20px; border: 2px solid var(--cyan-hi); border-radius: 5px; padding: 2px; }
+#drive .c-orka::after { content: ''; position: absolute; right: -6px; top: 4px; width: 4px; height: 8px; border-radius: 0 3px 3px 0; background: var(--cyan-hi); }
 #drive .c-orka i {
   --fill: var(--cyan); display: block; height: 100%; border-radius: 3px; transform-origin: left; transition: transform .25s linear;
-  background: repeating-linear-gradient(90deg, var(--fill) 0 19px, transparent 19px 22.4px); box-shadow: 0 0 10px color-mix(in srgb, var(--fill) 60%, transparent);
+  background: repeating-linear-gradient(90deg, var(--fill) 0 13px, transparent 13px 15.2px); box-shadow: 0 0 10px color-mix(in srgb, var(--fill) 60%, transparent);
 }
 #drive .cell:is([data-orka="0"], [data-orka="1"], [data-orka="2"], [data-orka="3"], [data-orka="4"]) .c-orka i { --fill: var(--warning); }
 /* Afl: a bar; the white mark at two thirds is all the source can give */
-#drive .c-afl { position: relative; height: 14px; border-radius: 7px; background: rgba(159, 240, 255, .2); overflow: hidden; }
+#drive .c-afl { position: relative; height: 10px; border-radius: 5px; background: rgba(159, 240, 255, .2); overflow: hidden; }
 #drive .c-afl::after { content: ''; position: absolute; left: 66.7%; top: 0; width: 3px; height: 100%; background: #fff; }
 #drive .c-afl i { display: block; height: 100%; background: var(--tone); transform-origin: left; transform: scaleX(0); transition: transform .12s linear; box-shadow: 0 0 8px var(--tone); }
-#drive .cell > .icon { position: absolute; right: -16px; top: -16px; width: 40px; height: 40px; padding: 5px; border-radius: 50%; background: var(--panel); color: var(--cyan-hi); border: 2px solid var(--cyan); display: none; }
+#drive .cell > .icon { position: absolute; right: -12px; top: -12px; width: 30px; height: 30px; padding: 3px; border-radius: 50%; background: var(--panel); color: var(--cyan-hi); border: 2px solid var(--cyan); display: none; }
 #drive .cell[data-state=sag] { --tone: var(--warning); }
 #drive .cell[data-state=rest] { --tone: var(--overload); animation: cell-rest .5s ease-in-out infinite alternate; }
 #drive .cell[data-state=tired] { --tone: #7f8ea3; }

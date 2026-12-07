@@ -209,30 +209,29 @@
   .gr-face { min-height: 96px; padding: 6px 2px; font-size: 17px; }
   .gr-face .gr-ico { width: 60px; height: 60px; }
 
-  /* the grown-up menu: the whole screen inside the safe area, one column */
+  /* panels (the lesson map and the like): smaller type, a smaller X */
   .panel { font-size: 18px; }
-  #menu, #licences { inset: var(--top) var(--edge) var(--low); padding: 16px 18px; }
-  /* the licence texts in the reading font, their hand-wrapped lines running on as words (src/ui/licences.js, B-058) */
-  #licences pre { font: 16px/1.45 var(--read); overflow-wrap: anywhere; }
-  #licences .lc-soft { white-space: normal; }
-  #licences .lc-list { margin-right: 80px; }          /* a column of its own for the X, which stays while the page scrolls */
   .panel-x { width: 72px; height: 72px; margin: -6px -8px 6px 12px; }
   .panel-x .icon { width: 40px; height: 40px; }
   .panel h2 { font-size: 24px; }
   .panel h3 { margin: 16px 0 6px; font-size: 20px; }
-  .setting { grid-template-columns: 1fr; margin: 10px 0; gap: 6px; }
-  @media (orientation: landscape) { .setting { grid-template-columns: 170px 1fr; } }
-  .seg { gap: 8px; }
-  .seg.meter { flex-wrap: nowrap; }
-  .seg.meter button { flex: 1 1 0; min-width: 0; max-width: 96px; }     /* five bars in a row: on the narrowest phones under 72 px wide (grown-ups only) */
-  .seg.fonts button { font-size: 19px; }
-  .font-sample { font-size: 20px; }
   .row { gap: 10px; }
-  /* Námsferill (report.css): the whole screen inside the safe area; tiles two by two, a smaller ring */
-  #report { inset: var(--top) var(--edge) var(--low); font-size: 17px; }
+  /* the grown-up menu: the whole screen inside the safe area; its tabs slide sideways; a slider shares the row with its name
+     above it; Námsferill (report.css) inside it: tiles two by two, a smaller ring. Its buttons keep the menu's own 44 px. */
+  #menu { inset: var(--top) var(--edge) var(--low); width: auto; }
+  #menu button { min-width: 0; min-height: 44px; border-radius: 10px; }          /* the page's 72 px phone buttons are for him */
+  #menu .mn-x { min-height: 48px; width: 48px; }
+  .mn-body { padding: 2px 14px 24px; }
+  .mn-row { flex-wrap: wrap; }
+  .mn-ctl { width: 100%; }
+  .mn-label { min-width: 45%; }                       /* a wide choice then drops under its name, to the right */
+  .mn-seg { flex-wrap: nowrap; max-width: 100%; margin-left: auto; }
+  #menu .mn-seg button { min-width: 44px; flex: 1 1 0; padding: 0 10px; }
+  .mn-seg.fonts { flex-wrap: wrap; }
+  .font-sample { font-size: 19px; }
+  #licences pre { font: 16px/1.45 var(--read); overflow-wrap: anywhere; }
+  #licences .lc-soft { white-space: normal; }
   .rp-wrap { padding: 14px 14px 32px; }
-  .rp-head h2 { font-size: 24px; }
-  .rp-close { min-width: 0; padding: 0 16px; font-size: 18px; }
   .rp-tabs button { font-size: 19px; }
   .rp-nav b { font-size: 18px; }
   .rp-tiles { grid-template-columns: repeat(2, 1fr); }
@@ -316,21 +315,8 @@
   #measure .m-kit button .icon { width: 44px; height: 44px; }
   #measure .m-num i { width: 36px; height: 36px; margin: -18px 0 0 -18px; font-size: 19px; }
   #gravity { gap: 4px; padding: 6px; border-radius: 18px; }
-  /* the power meters, smaller (they show, nothing is tapped) */
-  #cells { gap: 6px; }
-  #drive .cell { grid-template-columns: auto 84px; grid-template-rows: 20px 10px; gap: 5px 8px; padding: 6px 14px 6px 6px; border-radius: 10px; }
-  #drive .c-lv .icon { width: 20px; height: 30px; margin: 0 -4px; }
-  #drive .c-orka { height: 20px; border-width: 2px; padding: 2px; border-radius: 5px; }
-  #drive .c-orka::after { right: -6px; top: 4px; width: 4px; height: 8px; }
-  #drive .c-orka i { background: repeating-linear-gradient(90deg, var(--fill) 0 13px, transparent 13px 15.2px); }
-  #drive .c-afl { height: 10px; }
-  #drive .cell > .icon { right: -12px; top: -12px; width: 30px; height: 30px; padding: 3px; }
   #drive .planet { width: 72px; height: 72px; font-size: 16px; border-radius: 14px; }
   #drive .planet .icon { width: 38px; height: 38px; }
-  /* the gravity switch folded to the chosen planet (a tap on it unfolds the other two above it, src/ui/drive.js) */
-  #gravity { flex-direction: column; }
-  #gravity:not(.open) .planet[aria-pressed=false] { display: none; }
-  #drive .planet[aria-pressed=true] { order: 1; }
   #drive .plug { left: -38px; top: -38px; width: 76px; height: 76px; }
   #servos { gap: 4px; right: calc(100% + 6px); }
   #drive .servo { width: var(--key); font-size: 34px; border-radius: 14px; }
@@ -521,7 +507,7 @@
   #lessonGuess p, .l-why p { font-size: 21px; }
   .l-choices { gap: 10px; }
   .l-choices button { width: auto; flex: 1; font-size: 20px; padding: 8px; }
-  .l-pic { width: 120px; height: 96px; }
+  .l-pic { width: min(120px, 100%); height: auto; aspect-ratio: 5 / 4; }
   #lessonGuess.low p { font-size: 21px; }
   #lessonGuess.low .l-choices button { width: auto; }
   #lessonGuess.low .l-pic { width: 100%; height: 56px; }
@@ -623,6 +609,13 @@
   #labBack span, #labShelf span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #labBack .icon, #labShelf .icon { width: 44px; height: 44px; }
   #labHome .icon { width: 52px; height: 52px; }
+  #labTheatre { width: 72px; height: 72px; border-radius: 18px; }
+  #labTheatre .icon { width: 52px; height: 52px; }
+  #theatreBack { width: 72px; min-height: 72px; height: 72px; padding: 0; justify-content: center; border-radius: 18px; }
+  #theatreBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #theatreBack .icon { width: 44px; height: 44px; }
+  #theatreAgain { width: 96px; height: 96px; }
+  #theatreAgain .icon { width: 54px; height: 54px; translate: 4px 0; }
   #labClear { width: 72px; height: 72px; right: calc(var(--edge) + 2px); bottom: calc(var(--low) + var(--lslot) + 46px); }
   #labClear .icon { width: 44px; height: 44px; }
   :root { --pcard: 98px; }
@@ -650,7 +643,7 @@
   #lab .lb-bar { flex-wrap: wrap; justify-content: space-between; align-items: flex-end; row-gap: 8px; }
   #lab .lb-prog { order: 1; flex: 1 0 100%; }
   #labBox { left: 50%; translate: -50% 0; bottom: calc(var(--low) + var(--lslot) + 52px); }
-  #lab .lb-corner { top: calc(var(--top) + 156px); }
+  #lab .lb-corner, #theatre .th-corner { top: calc(var(--top) + 156px); }
   #labClear { bottom: calc(var(--low) + var(--lslot) + 136px); }
   #labStep { position: absolute; left: 2px; bottom: calc(var(--lslot) + 136px); }
   #shelf { inset: calc(var(--top) + 156px) var(--edge) var(--low); width: auto; }
@@ -658,9 +651,10 @@
 }
 @media (orientation: landscape) and (max-height: 500px) {
   :root { --lab-room: .3; --lab-left: .32; }
-  #labBox { grid-template-columns: repeat(3, var(--lbox)); }
+  #labBox { grid-template-columns: repeat(4, var(--lbox)); }
   #lab .lb-corner { top: var(--top); right: calc(var(--edge) + 160px); display: flex; flex-direction: row-reverse; }
-  body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 400px); }   /* ends before back, Forritin mín and start again */
+  #theatre .th-corner { top: var(--top); right: calc(var(--edge) + 160px); }
+  body[data-place=lab] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 560px); }   /* ends before back, Forritin mín, start again and the theatre */
   #shelf { inset: calc(var(--top) + 80px) var(--edge) var(--low) auto; width: 380px; }
 }
 

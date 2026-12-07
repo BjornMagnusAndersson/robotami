@@ -49,7 +49,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch, orbit } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, showTile, sweepSockets, createFingers, pinch, orbit, tool, planet as pickPlanet, hudProblems } from './browser.mjs';
 import { PARTS } from '../src/parts/index.js';
 import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
@@ -60,7 +60,7 @@ import { fill } from '../src/core/report.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
 import { GIFTS, keptBack } from '../src/rewards/gifts.js';
-import { BUILDS, sampleRow, sampleShelf } from './builds.mjs';
+import { BUILDS, dashRow, sampleRow, sampleShelf } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 import { characterOf } from '../src/parts/personality.js';
@@ -97,11 +97,32 @@ const physicsLoaded = page => page.evaluate(() => performance.getEntriesByType('
 /** Console errors, leaving out /favicon.ico (Chrome asks for it on the manifest page we seed from: a test artefact). */
 const consoleErrors = page => page.errors.filter(e => !e.endsWith('/favicon.ico'));
 
-/** Tap the button with value v in a settings group of the grown-up menu. */
-const pick = (page, setting, v) => page.locator(`.seg[data-setting="${setting}"] button[data-v="${v}"]`).click();
+/** Which of Námsferill's own tabs (day, week, month) is on. */
+const chosenView = page => page.locator('#report [role="tab"][aria-selected="true"]').getAttribute('data-view');
 
-/** The value of the chosen (gold) button in a settings group. */
-const chosen = (page, setting) => page.locator(`.seg[data-setting="${setting}"] button[aria-pressed="true"]`).getAttribute('data-v');
+/** Open a tab of the grown-up menu (Námsferill is where it opens: 'report'; the others 'settings', 'backup', 'device', 'about'). */
+const tab = (page, name) => page.click(`#menu [data-tab="${name}"]`);
+
+/**
+ * Set a setting of the grown-up menu to v ('1'/'0' for a switch, a number for a slider, a button's data-v for a segmented
+ * choice): a switch is tapped if it is not there yet, a slider is moved (its input and its let-go), a segment is tapped.
+ */
+async function pick(page, setting, v) {
+  const control = page.locator(`#menu [data-setting="${setting}"]`);
+  if (await control.getAttribute('role') === 'switch') {
+    if (await control.getAttribute('aria-checked') !== String(v === '1')) await control.click();
+  } else if (await control.evaluate(el => el instanceof HTMLInputElement)) {
+    await control.evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, String(v));
+  } else await control.locator(`button[data-v="${v}"]`).click();
+}
+
+/** The value a setting of the grown-up menu shows: a switch '1'/'0', a slider its value, a segmented choice the chosen (gold) button's data-v. */
+async function chosen(page, setting) {
+  const control = page.locator(`#menu [data-setting="${setting}"]`);
+  if (await control.getAttribute('role') === 'switch') return await control.getAttribute('aria-checked') === 'true' ? '1' : '0';
+  if (await control.evaluate(el => el instanceof HTMLInputElement)) return control.inputValue();
+  return control.locator('button[aria-pressed="true"]').getAttribute('data-v');
+}
 
 /**
  * Render every sound recipe (src/core/sound.js, bundled here on its own) into an OfflineAudioContext inside the page.
@@ -291,7 +312,7 @@ const squares = page => page.locator('#odometer').getAttribute('data-squares').t
 
 /**
  * What is wrong with the layout on the screen now (phone mode), as a list of messages: a button under 72 px (the
- * grown-up menu's volume bars may be narrower), a button or panel off the screen or on top of another (rings over the
+ * grown-up menu's own buttons: under 44), a button or panel off the screen or on top of another (rings over the
  * robot and Hannes's passing message may overlap things), text under 16 px. While the grown-up gate is open, only it
  * and its buttons count (it stands over the game).
  */
@@ -305,7 +326,8 @@ const layoutProblems = page => page.evaluate(() => {
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer, #labRow, #labBox')) {
     if (!seen(el) || (gate && !gate.contains(el))) continue;
     const r = el.getBoundingClientRect();
-    if (el.tagName === 'BUTTON' && !el.closest('.seg.meter') && (r.width < 71.5 || r.height < 71.5)) problems.push(`${name(el)} is ${Math.round(r.width)}×${Math.round(r.height)}`);
+    const least = el.closest('#menu') ? 43.5 : W > 600 && H > 500 ? 63.5 : 71.5;      // the grown-up menu's own controls follow Apple's 44 pt; an iPad's secondary buttons 64 px (the owner's call), a phone's 72
+    if (el.tagName === 'BUTTON' && (r.width < least || r.height < least)) problems.push(`${name(el)} is ${Math.round(r.width)}×${Math.round(r.height)}`);
     if (scrolled(el) || floating(el)) continue;
     if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) problems.push(`${name(el)} is off the screen`);
     boxes.push([el, r]);
@@ -630,14 +652,14 @@ try {
   const planet = () => page.locator('#gravity [aria-pressed=true]').getAttribute('data-planet');
   ok(await planet() === 'earth', 'the hall opens on Earth');
   for (const [key, says] of [['moon', 'gravityMoon'], ['mars', 'gravityMars'], ['earth', 'gravityEarth']]) {
-    await page.click(`#gravity [data-planet=${key}]`);
+    await pickPlanet(page, key);
     ok(await planet() === key && await page.locator('#hannesText').textContent() === T.hannesSays[says], `tapping ${key}: it glows and Hannes says "${T.hannesSays[says]}"`);
   }
-  await page.click('#gravity [data-planet=moon]');
+  await pickPlanet(page, 'moon');
   await hold(page, 'up', 600);
   ok(await squares(page) >= 1, `on the Moon the robot still drives (${await squares(page)} squares)`);
-  await page.click('#gravity [data-planet=earth]');
-  await page.click('#tidy');
+  await pickPlanet(page, 'earth');
+  await tool(page, '#tidy');
   await page.waitForTimeout(500);
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `the gravity switch and "tidy" cause no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
@@ -649,7 +671,7 @@ try {
   /** True while the dance button shows that the robot is dancing. */
   const dancing = () => page.locator('#dance').getAttribute('aria-pressed').then(v => v === 'true');
   const beforeDance = await oscillators();
-  await page.click('#dance');
+  await tool(page, '#dance');
   ok(await dancing() && await page.locator('#hannesText').textContent() === T.hannesSays.dance && await page.locator('#dance').innerText() === T.drive.danceStop,
     '"Dansa" starts the dance: the button turns into "Stoppa" and Hannes cheers');
   await page.waitForTimeout(500);
@@ -669,9 +691,9 @@ try {
   const danced = await squares(page);
   await hold(page, 'up', 600);
   ok(await squares(page) > danced, `after the dance the drive buttons work again (${danced} → ${await squares(page)} squares)`);
-  await page.click('#dance');
+  await tool(page, '#dance');
   await page.waitForTimeout(2500);
-  await page.click('#dance');
+  await tool(page, '#dance');
   ok(!await dancing(), 'a second tap stops the dance');
   await page.waitForTimeout(1500);
   const stopped = await squares(page);
@@ -773,7 +795,7 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(300);
   }
-  await page.click('#arrangeOpen');
+  await tool(page, '#arrangeOpen');
   await page.waitForTimeout(800);
   ok(await page.locator('#arrange.on').count() === 1 && await page.locator('#drive.arranging').count() === 1 && await page.locator('#drive [data-hold=up]').isHidden()
     && await page.locator('#hannesText').textContent() === T.hannesSays.arrangeHello && await page.locator('#arUndo').isDisabled() && await page.locator('#arHome').isDisabled(),
@@ -820,7 +842,7 @@ try {
   ok(JSON.stringify(await hallSaved()) === JSON.stringify(hallBefore), 'after a reload his hall is still in the save');
   await page.click('#test');
   await settled(page, 'hall');
-  await page.click('#arrangeOpen');
+  await tool(page, '#arrangeOpen');
   await page.waitForTimeout(800);
   ok(await page.locator('.ar-spot[data-prop=pins][data-at=gone]').count() === 1 && await page.locator('#arHome').isEnabled(), 'and in the hall: the pins are still away, Raða aftur is awake');
   await page.click('#arHome');
@@ -840,7 +862,7 @@ try {
   await start(page);
   await page.click('#test');
   await settled(page, 'hall');
-  await page.click('#arrangeOpen');
+  await tool(page, '#arrangeOpen');
   await page.waitForTimeout(800);
   await page.evaluate(() => {
     window.said = [];
@@ -932,13 +954,19 @@ try {
   await answerGate(page);
   ok(await page.locator('#gate').isHidden() && await page.locator('#menu').isVisible(), 'the right answer opens the grown-up menu');
 
-  // 7. sound, vibration and font settings: each tap plays a sample and saves; the choices are still there after a reload
+  // 7. sound, vibration and font settings (the menu's Stillingar tab: switches, sliders, small segmented choices): each
+  //    change plays a sample and saves; the choices are still there after a reload
+  ok(await page.locator('#menu [data-pane="report"]').isVisible() && await page.locator('#menu [data-tab="report"][aria-selected="true"]').count() === 1,
+    'the menu opens on Námsferill, its first tab');
+  await tab(page, 'settings');
   ok(await chosen(page, 'sound') === '1' && await chosen(page, 'volume') === '1' && await chosen(page, 'vibration') === '0'
     && await chosen(page, 'music') === '1' && await chosen(page, 'musicVolume') === '0.8',
     'the menu shows the default settings (sound on, full volume, music on at 80 %, vibration off)');
   await pick(page, 'musicVolume', '0.4');
   await pick(page, 'music', '0');
-  ok(await page.locator('.seg[data-setting="musicVolume"].off').count() === 1, 'music off: its loudness is dimmed');
+  ok(await page.locator('#menu .mn-row.off [data-setting="musicVolume"]').count() === 1 && await page.locator('#menu .mn-row.off [data-setting="volume"]').count() === 0,
+    'music off: its loudness is dimmed');
+  ok(await page.locator('[data-setting="volume"] + output').textContent() === '100 %', 'a slider shows its percent');
   await pick(page, 'volume', '0.4');
   await pick(page, 'vibration', '2');
   await pick(page, 'sound', '0');
@@ -956,6 +984,7 @@ try {
   ok(settings.volume === 0.4 && settings.vibration === 2 && settings.sound === false && settings.font === 'andika'
     && settings.music === false && settings.musicVolume === 0.4, `the settings are saved (${JSON.stringify(settings)})`);
   await holdGear(page);
+  await tab(page, 'settings');
   ok(await chosen(page, 'sound') === '0' && await chosen(page, 'volume') === '0.4' && await chosen(page, 'vibration') === '2'
     && await chosen(page, 'music') === '0' && await chosen(page, 'musicVolume') === '0.4'
     && await chosen(page, 'font') === 'andika' && await page.evaluate(() => document.documentElement.dataset.font) === 'andika',
@@ -965,19 +994,56 @@ try {
   await pick(page, 'help', 'normal');
   await page.waitForTimeout(400);
   ok(await page.locator('#hannes.resting').count() === 0, 'help "venjuleg" wakes him again');
-  // the daily report to the owner (src/core/report-home.js): off at first, its two lines on show; on and off are saved
-  // at once; with no address in the code nothing is sent and nothing is logged; the page may talk to Google's script hosts
+  // the daily report to the owner (src/core/report-home.js; the Afrit tab): the switch is off and asleep at first with its two
+  // lines on show; the address is pasted by a grown-up (a wrong line is refused, a right one kept on this iPad only and
+  // shown with its secret hidden); then the switch works – on sends at once (the post carries the secret, the save in it
+  // has no address), a test post says how it went, the backup file has no address, and removing the address switches
+  // it off. The owner's script is played by the test (the page may talk to Google's script hosts only)
   const home = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).reportHome, KEY);
-  ok(await chosen(page, 'reportHome') === '0' && await page.locator('#menu [data-t="homeWhat"]').isVisible() && await page.locator('#menu [data-t="homeWhy"]').isVisible()
-    && await page.locator('#homeSent').isHidden(), 'the report switch is off at first, with what is sent and why under it');
+  const posts = [];
+  let answer = 'ok';
+  await page.route('https://script.google.com/**', route => {
+    posts.push(JSON.parse(route.request().postData()));
+    return route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: answer });
+  });
+  const LINE = 'https://script.google.com/macros/s/AKfycbxTESTTESTTEST/exec#abcdefghijklmnop1234';
+  await tab(page, 'backup');
+  const toggle = page.locator('#menu [data-setting="reportHome"]');
+  ok(await chosen(page, 'reportHome') === '0' && await toggle.isDisabled() && await page.locator('#menu [data-t="homeWhat"]').isVisible() && await page.locator('#menu [data-t="homeWhy"]').isVisible()
+    && await page.locator('#homeSent').isHidden() && await page.locator('#homeNew').isVisible(), 'the report switch is off and asleep at first, with what is sent and why under it and a field for the address');
+  await page.fill('#homeAddress', 'https://example.com/exec#abcdefghijklmnop1234');
+  await page.click('#homeSave');
+  ok(await page.locator('#homeStatus').textContent() === T.homeBad && (await home()).address === '' && await toggle.isDisabled(), "a line that is not the script's address is refused");
+  await page.fill('#homeAddress', LINE);
+  await page.click('#homeSave');
+  await page.waitForTimeout(500);                       // the save is written a moment after the tap
+  ok((await home()).address === LINE && await page.locator('#homeSet').isVisible() && await page.locator('#homeNew').isHidden() && !await toggle.isDisabled()
+    && !(await page.locator('#homeShown').textContent()).includes('abcdefghijklmnop') && await page.locator('#homeStatus').textContent() === T.homeSaved,
+  'a pasted address is kept on this iPad, its secret hidden on screen, and the switch wakes up');
+  await page.click('#homeTest');
+  await page.waitForFunction(t => document.getElementById('homeStatus').textContent === t, T.homeResult.ok);
+  ok(posts.length === 1 && posts[0].test === true && posts[0].secret === 'abcdefghijklmnop1234' && posts[0].game === 'robotami-report' && !posts[0].days, 'Prófa sends a small test post with the secret, and says it worked');
+  answer = 'no';
+  await page.click('#homeTest');
+  await page.waitForFunction(t => document.getElementById('homeStatus').textContent === t, T.homeResult.no);
+  answer = 'ok';
   await pick(page, 'reportHome', '1');
-  await page.waitForTimeout(600);
-  ok(await chosen(page, 'reportHome') === '1' && (await home()).on === true && (await home()).sent === '', 'switched on: saved, nothing sent without an address');
-  await pick(page, 'reportHome', '0');
-  await page.waitForTimeout(600);
-  ok((await home()).on === false && (await codes(page)).length === 0, `switched off again: saved, no error (${await codes(page)})`);
+  await page.waitForFunction(k => JSON.parse(localStorage.getItem(k)).reportHome.sent !== '', KEY);
+  const report = posts.at(-1);
+  ok(await chosen(page, 'reportHome') === '1' && (await home()).on === true && posts.length === 3 && report.secret === 'abcdefghijklmnop1234' && report.days.length >= 1
+    && report.save.state.reportHome.address === '' && !JSON.stringify(report).includes('AKfycbxTESTTESTTEST'),
+  'switched on: the report goes at once with the secret, and neither the address nor the secret is in the save inside it');
+  ok(/^\d{4}-\d\d-\d\d$/.test((await home()).sent) && (await codes(page)).length === 0, `… and it is stamped as sent, with no error (${await codes(page)})`);
+  const [backupDownload] = await Promise.all([page.waitForEvent('download'), page.click('#backupExport')]);
+  const backupFile = JSON.parse(readFileSync(await backupDownload.path(), 'utf8'));
+  ok(backupFile.state.reportHome.on === true && backupFile.state.reportHome.address === '', 'the backup file has no address');
+  await page.click('#homeRemove');
+  await page.waitForTimeout(500);
+  ok((await home()).address === '' && (await home()).on === false && await chosen(page, 'reportHome') === '0' && await toggle.isDisabled() && await page.locator('#homeNew').isVisible(),
+    'removing the address switches the report off and puts the field back');
+  await page.unroute('https://script.google.com/**');
   ok(await page.evaluate(() => /connect-src 'self' https:\/\/script\.google\.com https:\/\/script\.googleusercontent\.com(;|$)/.test(document.querySelector('meta[http-equiv="Content-Security-Policy"]').content)),
-    'the page may post the report to Google\'s script hosts, and nowhere else new');
+    "the page may post the report to Google's script hosts, and nowhere else new");
 
   // 8. every sound, rendered offline: below the limiter's knee (0.6, so a single sound never leans on it), loud enough
   //    to hear, and fading out within its stated length (the hum keeps going to the end)
@@ -2080,7 +2146,7 @@ try {
       // first let the buttons finish arriving (Prófa rises in): only the endless animations may still run
       await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {});
       const p = await layoutProblems(page);
-      ok(p.length === 0, `${size} ${where}: buttons whole, ≥ 72 px, not overlapping; text ≥ 16 px${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+      ok(p.length === 0, `${size} ${where}: buttons whole, ≥ 72 px (the grown-up menu's ≥ 44), not overlapping; text ≥ 16 px${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
     };
     await looks('title');
     await start(page);
@@ -2178,7 +2244,7 @@ try {
     await holdGear(page, { answer: false });
     await looks('grown-up gate');
     await answerGate(page);
-    await looks('grown-up menu');
+    for (const name of ['report', 'settings', 'backup', 'device', 'about']) { await tab(page, name); await looks(`grown-up menu: ${name}`); }
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
@@ -2349,7 +2415,7 @@ try {
     const wrong = async () => (await layoutProblems(page)).filter(p => !p.startsWith('#hannesOrb overlaps #hannesName'));
     let p = await wrong();
     ok(p.length === 0, `${size} the hall with the kit, Brautasmiðja, the garden and the throw button: whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
-    if (await page.locator('#measure .m-box').isVisible()) await page.click('#measure .m-box');
+    for (const opener of ['#measure .m-box', '#toolbox']) if (await page.locator(opener).isVisible()) await page.click(opener);   // (upright phone: the kit's box; iPad: the toolbox; sideways phone: none)
     await page.click('#measure [data-tool=table]');
     await page.waitForTimeout(1200);
     p = await wrong();
@@ -2358,6 +2424,92 @@ try {
     await page.screenshot({ path: `tools/out/hud-polish/hall-${size}.png` });
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
+  }
+
+  // 23g2. the hall's buttons stay along the edges, so he sees his robot first (the owner on his iPad 9: "so busy, buttons
+  //       everywhere"): on every iPad shape no button or meter stands in the middle third of the screen and none lies on
+  //       another (a phone's screen is too small for that: its buttons are checked in 23f and 23g) – with the starter robot; with a Kastari and the tilt table out; and with an
+  //       arm, claw, booster, horn, Kastari and pen all at once. On an iPad the less-used buttons are folded into the
+  //       toolbox: a tap opens them, picking one (or a tap elsewhere) folds them, and each one works through it
+  {
+    const lookAlike = BUILDS.showCar(), everything = {
+      ...lookAlike, id: 'r000', name: 'Prufa',
+      parts: [...lookAlike.parts.filter(p => p.part !== 'flag' && p.part !== 'eye-screen'),
+        { n: 12, part: 'booster', on: [1, 'top-back-right'], turn: 0 }, { n: 13, part: 'thrower', on: [2, 'top'], turn: 0 }, { n: 14, part: 'pen-arm', on: [1, 'front'], turn: 0 }],
+    };
+    const robots = { starter: [], 'kastari and table': [{ ...BUILDS.throwerCar(), id: 'r000', name: 'Prufa' }], 'everything': [everything] };
+    for (const [width, height] of [[1180, 820], [1080, 810], [820, 1180]]) {
+      const size = `${width}×${height}`;
+      for (const [what, list] of Object.entries(robots)) {
+        const kitState = freshState();
+        for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+        page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
+        await seed(page, url, { [KEY]: JSON.stringify({ ...kitState, ...(list.length && { robots: list }) }) });
+        await start(page);
+        await page.waitForTimeout(800);
+        await page.click('#test');
+        await settled(page, 'hall');
+        await page.waitForTimeout(600);
+        let problems = await hudProblems(page);
+        if (what === 'everything') {
+          const out = await page.evaluate(() => ['boost', 'horn', 'throw'].filter(k => document.querySelector(`#drive [data-hold=${k}]:not([hidden])`)).join(' ') + (document.querySelector('#pen:not([hidden])') ? ' pen' : ''));
+          ok(out === 'boost horn throw pen', `${size}: the robot with everything has its boost, horn, throw and pen buttons (${out})`);
+        }
+        ok(problems.length === 0, `${size} ${what}: nothing in the middle third of the screen, nothing on top of anything${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+        await page.click('#toolbox');
+        const open = await page.evaluate(() => ['#arrangeOpen', '#garden', '#tidy', '#dance'].every(sel => document.querySelector(sel).checkVisibility()) && document.getElementById('drive').classList.contains('tools'));
+        problems = await hudProblems(page);
+        ok(open && problems.length === 0, `${size} ${what}: the toolbox opens Brautasmiðja, the garden, tidy and dance along the edge, still clear of the middle and of each other${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+        await page.screenshot({ path: `tools/out/hall-hud/${size}-${what.replaceAll(' ', '-')}-open.png` });
+        await page.click('#garden');
+        ok(await page.locator('#gardenCard:not([hidden])').count() === 1 && !await page.locator('#drive').evaluate(el => el.classList.contains('tools')) && await page.locator('#toolbox').evaluate(el => getComputedStyle(el).color === 'rgb(255, 194, 71)'),
+          `${size} ${what}: picking the garden opens its card and folds the toolbox, which glows gold while the card is open`);
+        await page.click('#gardenCard .gd-close');
+        await page.click('#toolbox');
+        await page.mouse.click(10, height / 2);                   // (the bare floor at the left edge)
+        ok(!await page.locator('#drive').evaluate(el => el.classList.contains('tools')), `${size} ${what}: a tap anywhere else folds the toolbox`);
+        await page.screenshot({ path: `tools/out/hall-hud/${size}-${what.replaceAll(' ', '-')}.png` });
+        if (what === 'kastari and table') {
+          await tool(page, '#measure [data-tool=table]');
+          await page.waitForTimeout(800);
+          problems = await hudProblems(page);
+          ok(await page.locator('#drive [data-hold=tilt]').isVisible() && problems.length === 0, `${size}: with the tilt table out too, the tilt and throw buttons show and the middle stays free${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+          await page.screenshot({ path: `tools/out/hall-hud/${size}-table.png` });
+        }
+        ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size} ${what}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+        await page.context().close();
+      }
+    }
+  }
+
+  // 23g3. the workshop's top row (the owner: "the Námskort button sits on top of today's wish", B-089): the gear, the magnifier,
+  //        Ósk and Námskort stand in a line, none on another, all inside the screen, each at least 72 px, and Hannes's message
+  //        ends before the first of them – on every iPad shape and both phones
+  {
+    for (const [width, height] of [[1180, 820], [1080, 810], [1024, 768], [820, 1180], [390, 844], [844, 390]]) {
+      const size = `${width}×${height}`;
+      page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
+      await seed(page, url, { [KEY]: JSON.stringify(freshState()) });
+      await start(page);
+      await page.waitForSelector('#wish:not([hidden])', { timeout: 15000 }).catch(() => {});
+      await page.waitForSelector('#hannes .h-chip', { state: 'visible', timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(600);
+      const boxes = await page.evaluate(() => Object.fromEntries(['gear', 'zoom', 'wish', 'courseOpen', 'test'].map(id => {
+        const el = document.getElementById(id), r = el?.getBoundingClientRect();
+        return [id, el && r.width > 0 && getComputedStyle(el).display !== 'none' ? { x: r.left, y: r.top, w: r.width, h: r.height } : null];
+      })));
+      const chip = await page.evaluate(() => { const el = document.querySelector('#hannes .h-chip'), r = el?.getBoundingClientRect(); return el && getComputedStyle(el).opacity !== '0' ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; });
+      const row = ['gear', 'zoom', 'wish', 'courseOpen'], missing = row.filter(id => !boxes[id]);
+      const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      const touching = row.flatMap((a, i) => row.slice(i + 1).filter(b => boxes[a] && boxes[b] && meet(boxes[a], boxes[b])).map(b => `${a}/${b}`));
+      const out = row.filter(id => boxes[id] && (boxes[id].x < 0 || boxes[id].y < 0 || boxes[id].x + boxes[id].w > width || boxes[id].y + boxes[id].h > height));
+      const small = row.filter(id => boxes[id] && Math.min(boxes[id].w, boxes[id].h) < 72);
+      const chipOn = chip ? row.filter(id => boxes[id] && meet(chip, boxes[id])) : [];
+      ok(!missing.length && !touching.length && !out.length && !small.length && !chipOn.length,
+        `${size}: the workshop's gear, magnifier, Ósk and Námskort stand in a line – none on another, all on the screen, 72 px or more, Hannes's message clear of them (${[missing.length && `missing ${missing}`, touching.length && `touching ${touching}`, out.length && `off screen ${out}`, small.length && `small ${small}`, chipOn.length && `under the message ${chipOn}`].filter(Boolean).join('; ') || 'ok'})`);
+      await page.screenshot({ path: `tools/out/top-row-${size}.png` }).catch(() => {});
+      await page.context().close();
+    }
   }
 
   // 23h. Hannes points at the thing a lesson sends him to, not at the drive button: the Crane job (c5-final) says "into the
@@ -2386,6 +2538,85 @@ try {
     await page.screenshot({ path: 'tools/out/hud-polish/lesson-ring.png' });
     ok(!!dot && dot.free && dot.y > 0 && dot.y < page.viewportSize().height * 0.7 && dot.fromUp > 200, `the crane job: Hannes's line ends on the ring out in the hall, not on the up arrow (${JSON.stringify(dot)})`);
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `pointing at the ring: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 23i. Gírval (chapter 8's prize, src/parts/gear.js): the round menu on a wheel has a gear button only once the hill is won –
+  //      before, only a lesson step lends it: c8-gears asks its guess first (the hill, band 1), then opens the workshop with the
+  //      menu on the wheels offering that one button; Hratt's tap shows a cog on the hub. With the hill won, free play has it: each
+  //      tap gives all the wheels of the kind the next gear (saved at once), one more none again; undo takes a tap back
+  {
+    /** Tap the 3D view over the robot, point by point (only where nothing covers it), until the round menu is open on part n. */
+    const menuOn = async n => {
+      const tray = await page.locator('#build').boundingBox() ?? { x: 0, width: 0 }, size = page.viewportSize();
+      for (let y = 160; y < size.height - 160; y += 24) {
+        for (let x = tray.x + tray.width + 40; x < size.width - 120; x += 24) {
+          if (await page.locator('#build').getAttribute('data-menu') === String(n)) return true;
+          if (await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [x, y])) await page.mouse.click(x, y);
+        }
+      }
+      return await page.locator('#build').getAttribute('data-menu') === String(n);
+    };
+    const gearsSaved = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.robots[0].parts.filter(p => p.gear).map(p => `${p.n}:${p.gear}`).join(' '), KEY);
+    const gearT = T.lessons['c8-gears'];
+    const before = freshState();
+    for (const id of ['c8-turn', 'c8-race', 'c8-mirror', 'c8-snail', 'c8-speed', 'c8-grip']) before.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+    before.robots = [{ ...BUILDS.plateCar(), id: 'r1', name: 'Gír' }];
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify(before) });
+    await start(page);
+    await openBuild(page);
+    ok(await menuOn(2) && await page.locator('#buildMenu [data-do="turn"]').isVisible() && await page.locator('#buildMenu [data-do="gear"]').isHidden(),
+      'before the hill is won the round menu on a wheel has no gear button');
+    await page.click('#buildOpen');
+    await page.click('#courseOpen');
+    await page.click('#course [data-lesson="c8-gears"]');
+    await page.click('#lessonGo');
+    await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+    ok(await page.locator('#lessonGuess [data-choice]').count() === 3 && await page.locator('#lessonGuess .l-pic').count() === 3,
+      `Gírar: the guess card comes first with three pictures – a small cog, no cog, a big cog ("${gearT.ask}")`);
+    await page.click('#lessonGuess [data-choice="gFast"]');
+    await page.waitForFunction(() => document.body.dataset.mode === 'build', null, { timeout: 30000 }).catch(() => {});
+    ok(await menuOn(2) && await page.locator('#buildMenu [data-do="gear"]').isVisible() && await page.locator('#buildMenu [data-do="turn"]').isHidden()
+      && await page.locator('#buildMenu [data-do="remove"]').isHidden(), 'the lesson lends the gear button: the menu on a wheel offers that one button');
+    await page.waitForTimeout(700);                                // (the buttons pop up)
+    const box = await page.locator('#buildMenu [data-do="gear"]').boundingBox(), view = page.viewportSize();
+    ok(box.width >= 72 && box.height >= 72 && box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height,
+      `the button is big and whole on the screen (${Math.round(box.width)} px at ${Math.round(box.x)},${Math.round(box.y)})`);
+    await page.click('#buildMenu [data-do="gear"]');
+    await page.waitForTimeout(400);
+    ok(await page.locator('#buildMenu [data-do="gear"]').getAttribute('data-gear') === 'fast', 'a tap: Hratt (the small cyan cog on the button, a cog on the hub)');
+    await page.click('#buildMenu [data-do="gear"]');
+    ok(await page.locator('#buildMenu [data-do="gear"]').getAttribute('data-gear') === 'strong', 'another: Sterkt (the big gold cog)');
+    ok(await gearsSaved() === '', "a lesson's robot is lent: nothing of it is saved");
+    await page.click('#lessonBar [data-act="stop"]');
+    await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the gear lesson: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+
+    const won = freshState();
+    won.learning.lessons['c8-hill'] = { t: 1, d: '2026-12-05' };
+    won.robots = [{ ...BUILDS.plateCar(), id: 'r1', name: 'Gír' }];
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify(won) });
+    await start(page);
+    await openBuild(page);
+    ok(await menuOn(2) && await page.locator('#buildMenu [data-do="gear"]').isVisible() && await page.locator('#buildMenu [data-do="turn"]').isVisible(), 'with the hill won the menu on a wheel has the gear button beside the others');
+    const gears = [];
+    for (let i = 0; i < 3; i++) {
+      await page.click('#buildMenu [data-do="gear"]');
+      await page.waitForTimeout(500);
+      gears.push(await page.locator('#buildMenu [data-do="gear"]').getAttribute('data-gear'));
+    }
+    ok(gears.join() === 'fast,strong,' && await gearsSaved() === '', `three taps: Hratt, Sterkt, none (${gears}) – and the save has no gear again`);
+    await page.click('#buildMenu [data-do="gear"]');
+    await page.waitForTimeout(500);
+    ok(await gearsSaved() === '2:fast 3:fast', `one tap: both wheels of the pair are geared and saved (${await gearsSaved()})`);
+    ok(await page.locator('#hannesText').textContent() === T.hannesSays.gearTip, `Hannes says the idea once: "${T.hannesSays.gearTip}"`);
+    await page.click('#undo');
+    await page.waitForTimeout(400);
+    ok(await gearsSaved() === '' && await page.locator('#buildMenu [data-do="gear"]').getAttribute('data-gear') === '', 'undo takes the tap back: no gear, the button shows no cog');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `free play with gears: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
 
@@ -2449,9 +2680,12 @@ try {
     && await page.evaluate(() => location.search) === '?fps',
   `?webgpu tries WebGPU again and ?tier=high holds that tier; both leave the address, so a restart doesn't repeat them (${line.slice(0, 40)})`);
   await holdGear(page);
-  const info = await page.locator('#menuInfo').textContent();
-  ok(info.includes('WebGPU') && info.includes('high (?tier) (hæst low)'), `the grown-up menu shows the renderer, the tier and the ceiling (${info})`);
-  ok(new RegExp(`${T.screen} 1180×820 @1 · ${T.startTime} [0-9.]+ s · ${T.lostTimes} 0×$`).test(info) && !info.includes(T.oldSafari) && !info.includes(T.floats),
+  await tab(page, 'device');
+  /** The device rows (Tæki) as { name: value }. */
+  const rows = Object.fromEntries(await page.locator('#menuInfo > div').evaluateAll(list => list.map(r => [r.children[0].textContent, r.children[1].textContent])));
+  const info = JSON.stringify(rows);
+  ok(rows[T.graphics].includes('WebGPU') && rows[T.quality] === `high (?tier) (${T.qualityTop} low)`, `the grown-up menu's Tæki tab shows the renderer, the tier and the ceiling (${info})`);
+  ok(rows[T.screen] === '1180×820 @1' && /^[0-9.]+ s$/.test(rows[T.startTime]) && rows[T.lostTimes] === '0×' && !info.includes(T.oldSafari) && !info.includes(T.floats),
     `… and the screen (no small iPad or old Safari here), how long the start took and how often the graphics were lost (${info})`);
   await page.context().close();
 
@@ -2484,11 +2718,10 @@ try {
   await page.click('#back');
   await settled(page, 'shop');
   await holdGear(page);
-  ok(await page.locator('#reportOpen').textContent() === T.diaryOpen, `the grown-up menu has Námsferill (${await page.locator('#reportOpen').textContent()})`);
-  await page.click('#reportOpen');
+  ok(await page.locator('#menu [data-tab="report"]').textContent() === T.tabReport, 'the grown-up menu has Námsferill as its first tab');
   const story = await page.locator('#report .rp-story').textContent(), dayTitle = await page.locator('#report .rp-nav b').textContent();
-  ok(await page.locator('#menu').isHidden() && await page.locator('#report').isVisible() && /\d+\. desember/.test(dayTitle) && story.includes(T.report.today),
-    `Námsferill opens on today, over the menu (${dayTitle}: ${story.replace(/\s+/g, ' ').slice(0, 160)})`);
+  ok(await page.locator('#menu').isVisible() && await page.locator('#report').isVisible() && /\d+\. desember/.test(dayTitle) && story.includes(T.report.today),
+    `the menu opens on Námsferill: today (${dayTitle}: ${story.replace(/\s+/g, ' ').slice(0, 160)})`);
   ok(!/fann (hann|líka) út/.test(story), 'a day with no fix claims nothing');
   await page.click('#report .rp-all summary');
   const rawNotes = await page.locator('#report .rp-all pre').textContent();
@@ -2516,8 +2749,12 @@ try {
     && await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')).detail.length) === 1, 'Hreinsa asks first: one tap clears nothing');
   await page.click('#diaryClear');
   ok(await page.evaluate(() => JSON.parse(localStorage.getItem('robotami.diary')).detail.length) === 0 && await page.locator('#report').isVisible(), 'a second tap empties the diary');
-  await page.click('#report .rp-close');
-  ok(await page.locator('#report').isHidden() && await page.locator('#menu').isVisible(), '"Til baka" goes back to the menu');
+  await tab(page, 'settings');
+  ok(await page.locator('#report').isHidden() && await page.locator('#menu').isVisible(), 'another tab hides Námsferill, the menu stays');
+  await tab(page, 'report');
+  ok(await page.locator('#report .rp-nav b').isVisible() && await chosenView(page) === 'month', 'back on Námsferill: the tab you were on is as you left it');
+  await page.click('#menuX');
+  ok(await page.locator('#menu').isHidden(), 'the X closes the menu');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the diary: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
@@ -3007,7 +3244,7 @@ try {
   ok(earthTape === '2' && await leads(T.lessons.steps.again), `start again, full speed and let go at the line: the tape from where he let go counts ${earthTape} squares on Earth`);
   await page.click('#reset');
   ok(await leads(T.lessons.steps.mars), 'start again: Hannes points at Mars');
-  await page.click('#gravity [data-planet=mars]');
+  await pickPlanet(page, 'mars');
   ok(await leads(braking.steps.slide2), `on Mars: "${braking.steps.slide2}"`);
   await holdTo(page, 'up', 7);                                 // (the line is 14 units – 7 squares – from the start: full speed, let go there)
   const brakeDone = await doneCard();
@@ -3357,22 +3594,23 @@ try {
   await page.click('#course .panel-x');
   await page.click('#test');
   await settled(page, 'hall');
+  await page.click('#toolbox');
   ok(await page.locator('#measure [data-tool="tape"]').isVisible() && await page.locator('#measure [data-tool="clock"]').isVisible()
     && await page.locator('#measure [data-tool="table"]').isVisible(),
     'after the lessons the tape, the stopwatch and the tilt table stay in the hall: a kit button for each');
-  await page.click('#measure [data-tool="table"]');
+  await tool(page, '#measure [data-tool="table"]');
   ok(await page.locator('#measure [data-tool="table"][aria-pressed="true"]').count() === 1 && await page.locator('#drive [data-hold="tilt"]').isVisible()
     && await page.locator('#measure .m-tilt:not([hidden])').count() === 1, 'a tap puts the tilt table out: its button and its meter');
   await hold(page, 'tilt', 1500);
   ok(Number(await page.locator('#measure .m-tilt b').textContent()) >= 2, 'held, the table tilts');
-  await page.click('#measure [data-tool="table"]');
+  await tool(page, '#measure [data-tool="table"]');
   ok(await page.locator('#drive [data-hold="tilt"]').isHidden() && await page.locator('#measure .m-tilt').isHidden(), 'a tap puts it away again');
-  await page.click('#measure [data-tool="drop"]');
+  await tool(page, '#measure [data-tool="drop"]');
   ok(await page.locator('#measure [data-tool="drop"][aria-pressed="true"]').count() === 1 && await page.locator('#drive [data-hold="drop"]').isVisible()
     && await page.locator('#measure .m-drop:not([hidden])').count() === 1, 'the drop tower stays too: a tap puts it out – its button and its fall bars');
-  await page.click('#measure [data-tool="drop"]');
+  await tool(page, '#measure [data-tool="drop"]');
   ok(await page.locator('#drive [data-hold="drop"]').isHidden() && await page.locator('#measure .m-drop').isHidden(), 'a tap puts it away again');
-  await page.click('#measure [data-tool="clock"]');
+  await tool(page, '#measure [data-tool="clock"]');
   ok(await page.locator('#measure [data-tool="clock"][aria-pressed="true"]').count() === 1 && await page.locator('#measure .m-clock:not([hidden])').count() === 1,
     'a tap puts the stopwatch out');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the course: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
@@ -3769,8 +4007,9 @@ try {
     await settled(page, 'hall');
     /** What the program panel shows: hidden, its state, how many cards, the chosen one. */
     const panel = () => page.evaluate(() => { const p = document.getElementById('programPanel'); return { open: !p.hidden, state: p.dataset.state, cards: Number(p.dataset.cards), chosen: Number(p.dataset.chosen) }; });
+    if (!phone) await page.click('#toolbox');
     ok(await page.locator('#programs').isVisible() && !(await panel()).open, `${size}: the hall has the program button, its cards closed`);
-    await page.click('#programs');
+    await tool(page, '#programs');
     let p = await panel();
     ok(p.open && p.cards === 4 && p.chosen === 0 && await page.locator('#programPanel .pg-card[aria-pressed=true] polyline.ps-trail').count() === 1,
       `${size}: a tap opens his cards – his row for this robot first, then the shelf's 3 – the first gold, each its path picture (${JSON.stringify(p)})`);
@@ -3815,7 +4054,7 @@ try {
     await start(page);
     await page.click('#test');
     await settled(page, 'hall');
-    await page.click('#programs');
+    await tool(page, '#programs');
     await page.click('#programGo');
     const tipped = await page.waitForFunction(t => document.getElementById('hannesText').textContent === t, T.hannesSays.seesaw, { timeout: 20000 }).then(() => true, () => false);
     ok(tipped, `the seesaw: his row drives the robot up its low end and tips it – Hannes: "${await page.locator('#hannesText').textContent()}"`);
@@ -3914,6 +4153,66 @@ try {
     await page.click('#pen');
     ok(await page.locator('#pen').getAttribute('aria-pressed') === 'false', 'a tap lifts it');
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the pen: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 28h. the theatre (Leikhúsið, D-053): the red curtain button in the lab's corner opens it and the show begins by
+  //      itself – the curtains open, the spots find the robots (his robot and Hannes's) and they play Hannes's duet (the
+  //      first show he ever sees, D-175); at the end the curtains close, Hannes says the stage is his now (the first show is
+  //      remembered in the save) and the gold ▶ plays it again; the back button goes to the lab
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, {});
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    ok(await page.locator('#labTheatre').isVisible(), 'the lab has the theatre button');
+    ok(await page.locator('#labBox [data-kind="arm"]').isVisible() && await page.locator('#labBox [data-kind="claw"]').isVisible(), 'free play from the start: the starter robot box has the arm and claw blocks (what the theatre shows he can build)');
+    await page.click('#labTheatre');
+    await settled(page, 'theatre');
+    /** The show's part (the theatre's buttons say it: data-part). */
+    const part = () => page.locator('#theatre').getAttribute('data-part');
+    /** Wait until the show is in part `name` (at most `ms`). */
+    const reach = (name, ms) => page.waitForFunction(p => document.getElementById('theatre')?.dataset.part === p, name, { timeout: ms }).then(() => true, () => false);
+    ok(await page.locator('#theatre.on').count() === 1 && ['dark', 'opening'].includes(await part()), `the show begins by itself, the curtains still shut (${await part()})`);
+    ok(await reach('opening', 5000), 'the curtains open');
+    ok(await reach('playing', 20000), `the spots find the robots and they play (${await part()})`);
+    const stage = await page.screenshot();
+    ok(stage.length > 100000, `the stage is drawn (screenshot ${Math.round(stage.length / 1024)} KB)`);
+    ok(await reach('bowing', 50000) && await reach('over', 10000) && await page.locator('#theatreAgain').isVisible(), `they bow, the curtains close and the gold ▶ comes up (${await part()})`);
+    await page.waitForFunction(line => document.getElementById('hannesText')?.textContent === line, T.hannesSays.theatreHandOver, { timeout: 5000 }).catch(() => {});
+    ok(await page.locator('#hannesText').textContent() === T.hannesSays.theatreHandOver, `after the duet Hannes says the stage is his now (${await page.locator('#hannesText').textContent()})`);
+    ok(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).theatre?.seen, KEY) === true, 'the first show is remembered in the save');
+    await page.click('#theatreAgain');
+    ok(await page.locator('#theatreAgain').isHidden() && ['dark', 'opening'].includes(await part()), `▶ plays the show again (${await part()})`);
+    await page.click('#theatreBack');
+    await settled(page, 'lab');
+    ok(await page.locator('#theatre').count() === 0 && await page.locator('#lab.on').count() === 1, 'the back button goes to the lab (the theatre\'s buttons are gone)');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the theatre: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 28i. the theatre's guard (D-151): his row drives his robot off the front of the stage – the robot is stopped by the rim,
+  //      carried back to its mark, Hannes says why (once), and the show ends well: bow, curtains close, ▶
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    const dash = { ...freshState() };
+    dash.lab.programs.starter = dashRow();
+    dash.theatre.seen = true;                        // (he has seen Hannes's duet: his own row plays now)
+    await seed(page, url, { [KEY]: JSON.stringify(dash) });
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    await page.click('#labTheatre');
+    await settled(page, 'theatre');
+    const reachPart = (name, ms) => page.waitForFunction(p => document.getElementById('theatre')?.dataset.part === p, name, { timeout: ms }).then(() => true, () => false);
+    const said = () => page.locator('#hannesText').textContent();
+    const guardLines = [T.hannesSays.theatreWall, T.hannesSays.theatreCorner, T.hannesSays.theatreStuck];
+    ok(await reachPart('playing', 15000), 'the show plays his row');
+    await page.waitForFunction(lines => lines.includes(document.getElementById('hannesText')?.textContent), guardLines, { timeout: 25000 }).catch(() => {});
+    ok(guardLines.includes(await said()), `the robot ran into the rim: Hannes says why (${await said()})`);
+    ok(await reachPart('bowing', 30000) && await reachPart('over', 12000) && await page.locator('#theatreAgain').isVisible(), 'and the show ends well: they bow, the curtains close, the gold ▶ comes up');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the guard: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
 

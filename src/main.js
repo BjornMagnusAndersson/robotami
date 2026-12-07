@@ -12,7 +12,9 @@
    his robot; a tap skips it) → the shop → "Prófa" → the test hall
    (built the first time it is opened) → "Verkstæði" → the shop …
    "Forrita" → the lab (Tæknistofan, also built on first use: his
-   robot on a grid of squares and his program of blocks, D-106).
+   robot on a grid of squares and his program of blocks, D-106) →
+   the theatre button → the theatre (Leikhúsið, built on first use: two
+   of his robots play their programs on a stage, D-053).
    "Bardagi" → the ring (built the first time too: his robot fights
    Kubbur, src/scenes/fight.js) → "Verkstæði" → the shop …
    A wipe covers the screen while the place changes. Each place keeps
@@ -36,6 +38,10 @@ import { createHall } from './scenes/hall.js';
 import { createTestDrive } from './scenes/testdrive.js';
 import { createLab } from './scenes/lab.js';
 import { createLabRun } from './scenes/labrun.js';
+import { createTheatre } from './scenes/theatre.js';
+import { createShowRun } from './scenes/showrun.js';
+import { castOf } from './logic/show.js';
+import { EXAMPLES } from './learn/stage.js';
 import { cleanProgram, cardOf } from './logic/program.js';
 import { createRing } from './scenes/ring.js';
 import { createFight } from './scenes/fight.js';
@@ -64,7 +70,7 @@ import { createCourse } from './ui/course.js';
 import { createZoom } from './ui/zoom.js';
 import { endToy } from './ui/toy.js';
 import { createPictures } from './workshop/pictures.js';
-import { padReady, freshId } from './workshop/garage.js';
+import { padReady, freshId, canBuild } from './workshop/garage.js';
 import { lend } from './workshop/edit.js';
 import { starterRobot } from './parts/starter.js';
 import { cssNumber } from './ui/layout.js';
@@ -132,6 +138,7 @@ const LOOK = {
   hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
   lab: { rays: 0x9fd8ff, shafts: 0, bloom: 0.6, ssr: 0.8 },
   ring: { rays: 0xcfe4ff, shafts: 0, bloom: 0.6, ssr: 0.6 },
+  theatre: { rays: 0xffe0b0, shafts: 0, bloom: 0.85, ssr: 0.45 },
 };
 
 // the start note, first of all (core/start.js): if the last start was cut off, this logs where (RA-A08)
@@ -205,7 +212,8 @@ async function boot() {
   const fit = tier => renderer.setPixelRatio(Math.min(devicePixelRatio, tier.pixelRatio));
   const quality = createQuality(tier => {
     fit(tier);
-    if (pipeline && pipeline.ssr !== tier.ssr) newPipeline(); else pipeline?.setQuality(tier);
+    if (pipeline && pipeline.ssr !== tier.ssr) newPipeline();
+    else if (pipeline) { here.setTier?.(tier); pipeline.setQuality(tier); }
   }, { pinned: switches.tier });
   start.about(`${backend} ${quality.tier.name}`);
   // on WebGPU: if starting fails or gets stuck, or the first frames fail, start again a tier lower, then on WebGL 2
@@ -239,7 +247,7 @@ async function boot() {
   const shopLetters = egg.dress('shop', shop.scene);
   // (later: what shows in a place later and is made ready with it, see newPipeline – in the shop the assembly show's
   // bolts and sparks, the robot's lights until their part has arrived, its cables and port markers during the show)
-  /** @type {{ shop: Place, hall?: HallPlace, lab?: LabPlace, ring?: Place }} */
+  /** @type {{ shop: Place, hall?: HallPlace, lab?: LabPlace, theatre?: TheatrePlace, ring?: Place }} */
   const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later(), ...shopLetters], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   places.shop.orbit.onPhone(onPhone());                // on a phone the camera may back away further (B-049)
   let here = places.shop, moving = false;
@@ -255,6 +263,7 @@ async function boot() {
     return inTurn(async () => {
       ready = false;
       pipeline?.dispose();
+      here.setTier?.(quality.tier);
       pipeline = createPipeline(renderer, here.scene, camera, here.sun, here.look, quality.tier);
       try { await pipeline.warmUp(here.later?.() ?? [], onStep); } finally { ready = true; }   // (a warm-up that failed still lets it draw)
     });
@@ -303,6 +312,7 @@ async function boot() {
       if (course.active) return course.explain();
       if (here === places.lab) return { level: 'info', key: 'labTip', icon: 'robot' };
       if (here === places.ring) return { level: 'info', key: 'fightTip', icon: 'ring' };
+      if (here === places.theatre) return { level: 'info', key: 'theatreTip', icon: 'theatre' };
       if (here !== places.shop) return { level: 'info', key: 'driveTip', icon: 'wheel' };
       if (modes.now === 'build') return build.explain();
       if (modes.now === 'wires') return wiring.explain();
@@ -428,8 +438,7 @@ async function boot() {
           lab, physics, robotData, program: cleanProgram(game.state.lab.programs[robotData.id]), store, hannes, camera, orbit, calm, onBack: () => go('shop'),
           /** The step button is his once he has finished chapter 2 (Fyrstu forritin). */
           canStep: () => won(game.state.learning, 'step'),
-          /** The arm and claw blocks are his once chapter 10 (Vélmennið vinnur) has begun. */
-          canArm: () => begun(game.state.learning).has('vinnur'),
+          onTheatre: () => go('theatre'),
           /** He changed his row: keep it with his robot's id, and save. */
           onProgram(blocks) { game.state.lab.programs[robotData.id] = blocks; game.persist(); },
         }),
@@ -462,6 +471,41 @@ async function boot() {
       await freshDrive(place);
       return place;
     } catch (e) { RA.report('RA-G03', 'ring', e); return null; }
+  }
+
+  /**
+   * Build the theatre and its physics (the first time he taps the theatre button in the lab). Every visit is a new show
+   * (fresh): the robots and their programs may have changed since the last. Returns the place, or null if it can't
+   * open (RA-F01 or RA-G03 is logged).
+   */
+  async function openTheatre() {
+    const physics = await loadPhysics();
+    if (!physics) return null;
+    try {
+      const theatre = await inTurn(() => createTheatre(renderer));
+      rooms.push(theatre.relight);
+      const orbit = createOrbit(camera, renderer.domElement, theatre.view);
+      orbit.onPhone(onPhone());
+      // (later: what shows in the theatre later and is made ready with it – the high five's stars)
+      const place = {
+        ...theatre, look: LOOK.theatre, orbit, physics, drive: null, fresh: true,
+        /**
+         * A show with two of his robots (or his and Hannes's) and their programs as they are now (src/logic/show.js castOf) –
+         * the very first one is Hannes's duet, and then it is his own to make.
+         */
+        start() {
+          const first = !game.state.theatre.seen;
+          game.state.theatre.seen = true;
+          game.persist();
+          return createShowRun({
+            theatre, physics, camera, orbit, hannes, first, calm, onBack: () => go('lab'),
+            cast: castOf({ pad: bench.robot, robots: game.state.robots, rows: game.state.lab.programs, spare: EXAMPLES.hannes(), canPlay: canBuild, first }),
+          });
+        },
+        later: () => [...theatre.hidden, ...(place.drive?.later() ?? [])],
+      };
+      return place;
+    } catch (e) { RA.report('RA-G03', 'theatre', e); return null; }
   }
 
   // his own test hall in the save (Brautasmiðja, src/sim/arrange.js): the props as he placed them, read anew each time (a
@@ -525,8 +569,9 @@ async function boot() {
   }
 
   /**
-   * Go to another place ('shop', 'hall', 'lab' or 'ring'): cover the screen, swap the scene, camera control, pipeline and
-   * buttons, uncover. Taps during the change are ignored. whileCovered() runs first behind the wipe (a lesson sets its
+   * Go to another place ('shop', 'hall', 'lab', 'ring' or 'theatre'): cover the screen, swap the scene, camera control, pipeline
+   * and buttons, uncover. Taps during the change are ignored. A place that starts anew every visit (fresh: the theatre)
+   * ends its session when he leaves it. whileCovered() runs first behind the wipe (a lesson sets its
    * stage there: the robot it lends drives in the hall). Going to where he is only runs it, under the wipe.
    * @param {string} name
    * @param {() => void} [whileCovered]
@@ -539,14 +584,16 @@ async function boot() {
     await veil(true, T.placeNames[name]);
     modes.close();                           // leaving the shop: painting, building, wiring or the garage closes
     whileCovered?.();                        // (after it: a lesson may open the screen its step needs)
-    places[name] ??= await ({ lab: openLab, ring: openRing }[name] ?? openHall)();
+    places[name] ??= await ({ lab: openLab, ring: openRing, theatre: openTheatre }[name] ?? openHall)();
     const next = places[name];
     if (next?.physics) await freshDrive(next);
     if (next) {
-      here.drive?.leave();
+      const left = here;
+      left.drive?.leave();
       diary.closed(document.body.dataset.place);
       diary.opened(name);
       here = next;
+      if (left.fresh) { left.drive?.dispose(); left.drive = null; }
       for (const p of Object.values(places)) if (p) p.orbit.controls.enabled = p === here;
       await newPipeline(veilAt);
       document.body.dataset.place = name;

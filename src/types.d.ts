@@ -135,6 +135,7 @@ type GameState = {
   fights: { bouts: number; won: number; foe: string; belts: Record<string, string[]>; adapt: Adapt };
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
   egg: EggHunt;
+  theatre: { seen: boolean };
   reportHome: ReportHome;
   hall: { props: HallProp[] | null; course: number; courses: (HallProp[] | null)[] };
 };
@@ -142,8 +143,8 @@ type GameState = {
 /** A prop of his own test hall (Brautasmiðja, src/sim/arrange.js): which one, the square its middle stands on ([i, j]), its quarter turns (0–3). */
 type HallProp = { id: string; square: number[]; turn: number };
 
-/** The daily report to the owner (src/core/report-home.js): the grown-up's switch, the day ('YYYY-MM-DD') and time (ISO) it last went ('' = never). */
-type ReportHome = { on: boolean; sent: string; at: string };
+/** The daily report to the owner (src/core/report-home.js): the grown-up's switch, the day ('YYYY-MM-DD') and time (ISO) it last went ('' = never), and where it goes: the pasted line address#secret ('' = nowhere; src/core/report-address.js). */
+type ReportHome = { on: boolean; sent: string; at: string; address: string };
 
 /** A block of a program (src/logic/run.js): its id `b` and its fields (forward: squares; turn: dir, amount; say: line …). */
 type Block = { b: string; [field: string]: any };
@@ -225,8 +226,9 @@ type LessonLine = { say: string; point?: string; icon?: string };
 type LessonStep = {
   say: string; place: 'build' | 'wires' | 'hall' | 'lab'; allow: Partial<import('./learn/allow.js').Allowed>; point?: string; icon?: string;
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string | Record<string, string>; tally?: boolean; spoilt?: string | LessonLine; robot?: string; row?: Block[];
-  pass?: number; back?: string; missed?: string; close?: string; loopless?: string; sweep?: boolean; hint?: LessonLine | LessonLine[];
-  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[];
+  pass?: number; back?: string; missed?: string | Record<string, string>; close?: string; loopless?: string; sweep?: boolean; hint?: LessonLine | LessonLine[];
+  poor?: { part: string; best: string[]; line: LessonLine };
+  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[]; stage?: Partial<LessonRecord['stage']>; stays?: boolean;
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
@@ -375,7 +377,7 @@ type Game = {
 
 /** A placed part of a robot: where it sits (matrix, in robot space) and the key of the rigid group it moves with. */
 type PlacedPart = {
-  n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null;
+  n: number; def: PartDef; paint: Paint; matrix: import('three/webgpu').Matrix4; group: string; spacer: Spacer | null; gear?: string;
 };
 
 /** A part of a built robot: placed, with its power port in robot space and the way its cable leaves it (src/parts/robot.js portAt), or null. */
@@ -446,10 +448,14 @@ type LabRun = Awaited<ReturnType<typeof import('./scenes/labrun.js').createLabRu
 /** A fight in the ring: his robot against another in a bout he watches (src/scenes/fight.js). */
 type Fight = Awaited<ReturnType<typeof import('./scenes/fight.js').createFight>>;
 
+/** A visit to the theatre: two robots playing their programs on its stage (src/scenes/showrun.js). */
+type ShowRun = Awaited<ReturnType<typeof import('./scenes/showrun.js').createShowRun>>;
+
 /**
- * A place the game can be in (src/main.js): the shop, the test hall, the lab or the ring, as its scene file made it,
- * with the picture's look and the camera control – and, in the hall, the lab and the ring, the physics, the session
- * with his robot (a test drive, a lab session, a fight) and how to start one.
+ * A place the game can be in (src/main.js): the shop, the test hall, the lab, the ring or the theatre, as its scene file
+ * made it, with the picture's look and the camera control – and, in the hall, the lab, the ring and the theatre, the
+ * physics, the session with his robot (a test drive, a lab session, a fight, a show) and how to start one; fresh = a new
+ * session every visit.
  */
 type Place = {
   scene: import('three/webgpu').Scene;
@@ -457,13 +463,15 @@ type Place = {
   view: Shop['view'];
   update(time: number, dt: number, reducedMotion: boolean, eye: import('three/webgpu').Vector3): void;
   stirs?(): boolean;
+  setTier?(tier: Tier): void;
   later?(): import('three/webgpu').Object3D[];
   relight(renderer: any, onStep?: (k: number) => void): Promise<void>;
   look: PlaceLook;
   orbit: Orbit;
   physics?: typeof import('./sim/world.js');
-  drive?: TestDrive | LabRun | Fight | null;
-  start?(robotData: SavedRobot): Promise<TestDrive | LabRun | Fight>;
+  drive?: TestDrive | LabRun | Fight | ShowRun | null;
+  start?(robotData: SavedRobot): Promise<TestDrive | LabRun | Fight | ShowRun>;
+  fresh?: boolean;
 };
 
 /** The test hall as a place: its session is always a test drive. */
@@ -471,6 +479,9 @@ type HallPlace = Place & { drive?: TestDrive | null };
 
 /** The lab as a place: its session is always a lab session. */
 type LabPlace = Place & { drive?: LabRun | null };
+
+/** The theatre as a place: a new show every visit (fresh). */
+type TheatrePlace = Place & { drive?: ShowRun | null };
 
 /* ---- the page, as this game uses it ---- */
 

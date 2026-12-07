@@ -1,7 +1,7 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   Námsferill – the parents' learning report (D-080, D-082), opened
-   from the grown-up menu (src/ui/menu.js, behind its gate). Three
+   Námsferill – the parents' learning report (D-080, D-082), the first
+   tab of the grown-up menu (src/ui/menu.js, behind its gate). Three
    tabs: Dagur, Vika, Mánuður, each with ‹ › to step back and forward.
    - Dagur: the story (what he figured out, strongest first), the ring
      of time per room, four tiles, "Það besta í dag", "Var að glíma
@@ -137,17 +137,15 @@ ${columns(a.perWeek, 68, 38, 4)}</div>${a.text ? `<p>${html(a.text)}</p>` : ''}<
 }
 
 /**
- * Make the report's panel (hidden) and put it in the page. toast(text) shows a short message; download(text, name)
- * hands the grown-up a file; onClose() runs when it closes (back to the menu). Returns { open() }.
- * @param {{ toast: (text: string) => void, download: (text: string, name: string) => void, onClose: () => void }} options
+ * Fill `panel` (the report's place in the grown-up menu's first tab) with the report. toast(text) shows a short
+ * message; download(text, name) hands the grown-up a file. Returns { open() }, which draws today again.
+ * @param {{ panel: HTMLElement, toast: (text: string) => void, download: (text: string, name: string) => void }} options
  */
-export function createReport({ toast, download, onClose }) {
-  const panel = Object.assign(document.createElement('section'), { id: 'report', className: 'panel', hidden: true });
-  panel.innerHTML = `<div class="rp-wrap"><header class="rp-head"><div><h2>${html(R.title)}</h2><p class="rp-soft">${html(R.sub)}</p></div><button class="rp-close">${html(R.close)}</button></header>
+export function createReport({ panel, toast, download }) {
+  panel.innerHTML = `<div class="rp-wrap"><p class="rp-soft rp-sub">${html(R.sub)}</p>
 <nav class="rp-tabs" role="tablist">${VIEWS.map((v, i) => `<button role="tab" data-view="${v}">${html(R.tabs[i])}</button>`).join('')}</nav>
 <div class="rp-nav"><button data-go="-1" aria-label="${html(R.earlier)}">‹</button><b></b><button data-go="1" aria-label="${html(R.later)}">›</button></div>
 <div class="rp-body"></div><p class="rp-footer">${html(R.footer)}</p></div>`;
-  document.getElementById('menu').after(panel);
   const body = panel.querySelector('.rp-body'), title = panel.querySelector('.rp-nav b');
   let view = 'day', at = '', today = '', played = [], first = '', sureTimer = 0;   // first: the oldest day kept (a week line's Monday, or a played day)
   /** @type {DiaryBook} */
@@ -162,7 +160,6 @@ export function createReport({ toast, download, onClose }) {
     for (const b of panel.querySelectorAll('[data-view]')) b.setAttribute('aria-selected', String(b.dataset.view === view));
     for (const b of panel.querySelectorAll('[data-go]')) /** @type {HTMLButtonElement} */ (b).disabled = !target(Number(b.dataset.go));
     panel.dataset.view = view;
-    panel.scrollTop = 0;
   }
 
   /** Where ‹ (-1) or › (1) goes from here: the played day before or after (day view), a week or 4 weeks; '' = nowhere. */
@@ -184,8 +181,7 @@ export function createReport({ toast, download, onClose }) {
   panel.addEventListener('click', e => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
     if (!b) return;
-    if (b.classList.contains('rp-close')) { panel.hidden = true; unsure(); onClose(); }
-    else if (b.dataset.view) { view = b.dataset.view; draw(); }
+    if (b.dataset.view) { view = b.dataset.view; draw(); }
     else if (b.dataset.go) { const to = target(Number(b.dataset.go)); if (to) { at = to; draw(); } }
     else if (b.id === 'diarySave') {
       download(diaryFile(diary.book(), diary.old(), RA.version), `robotami-namsferill-${today}.json`);
@@ -199,7 +195,7 @@ export function createReport({ toast, download, onClose }) {
     }
   });
 
-  /** Open the report on today (the time played up to now is noted first), on view `on` (the day at first). */
+  /** Draw the report on today (the time played up to now is noted first), on view `on` (the day at first). */
   function open(on = 'day') {
     diary.pause(); diary.resume();
     book = diary.book();
@@ -209,7 +205,7 @@ export function createReport({ toast, download, onClose }) {
     first = book.weeks[0]?.w ?? played[0];
     view = on;
     at = today;
-    panel.hidden = false;
+    unsure();
     draw();
   }
 

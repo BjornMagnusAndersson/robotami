@@ -293,6 +293,16 @@ export const SOUNDS = {
       noise(ac, out, t + 0.1, { type: 'highpass', freq: 5200, q: 0.7, peak: 0.07, attack: 0.15, decay: 0.65 });
     },
   },
+  // rubber tyres gripping the floor as a robot slows (the grip lesson, the floor's slide): a short rubbery squeak, up then down
+  squeak: {
+    len: 0.4,
+    /** Two quick squeaks (a triangle wave sliding up, then down) over a little scuff of noise. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'triangle', f0: 820, f1: 1500, glide: 0.1, peak: 0.2, attack: 0.01, decay: 0.14 });
+      tone(ac, out, t + 0.15, { type: 'triangle', f0: 1450, f1: 960, glide: 0.12, peak: 0.16, attack: 0.01, decay: 0.16 });
+      noise(ac, out, t, { type: 'highpass', freq: 3800, q: 0.7, peak: 0.05, decay: 0.3 });
+    },
+  },
   // the delivery crate (src/scenes/crate.js) rattles before it opens: four knocks, each a little higher
   rattle: {
     len: 0.42,
@@ -447,6 +457,20 @@ export const SOUNDS = {
     play(ac, out, t) {
       tone(ac, out, t, { f0: 120, f1: 45, glide: 0.12, peak: 0.62, attack: 0.003, decay: 0.18 });
       noise(ac, out, t, { type: 'lowpass', freq: 400, q: 0.7, peak: 0.2, decay: 0.03 });
+    },
+  },
+  // the theatre's audience claps as the robots bow (src/scenes/showrun.js plays it a few times in a row, louder then softer):
+  // many hands at once
+  applause: {
+    len: 0.95,
+    /** About forty short claps, each its own pitch and length (a fixed sequence: it sounds the same every time). */
+    play(ac, out, t) {
+      let x = 0x51f2a7;
+      for (let i = 0; i < 40; i++) {
+        x = (x * 1103515245 + 12345) >>> 0;
+        const at = (i / 40) * 0.8 + (x % 1000) / 1000 * 0.05, swell = 0.6 + 0.4 * Math.sin(Math.PI * at / 0.85);
+        noise(ac, out, t + at, { freq: 900 + (x % 1900), q: 1.4, peak: 0.06 + 0.3 * swell, decay: 0.03 + (x % 37) / 1000 });
+      }
     },
   },
 };

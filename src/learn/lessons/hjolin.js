@@ -11,8 +11,8 @@
    lesson (`tools.grip`) –, the ramp hill and, in the race, Hannes's
    second car in the next lane (`stage.rival`, src/sim/rival.js).
    Hannes's cars are build plates on wheels (src/learn/stage.js
-   EXAMPLES: racer, racerBig, lopsided, littleCar). Every number was
-   played in Node physics (tools/test/hjolin.test.mjs):
+   EXAMPLES: racer, racerBig, lopsided, littleCar, gearCar). Every number was
+   played in Node physics (tools/test/hjolin.test.mjs, gear.test.mjs):
      53 Einn hringur    one turn of a wheel, rolled by Hannes's program
                         (▶ drives exactly the wheel's rim round): the
                         small wheels two squares on the tape, then he
@@ -34,14 +34,32 @@
                         and then the snail over 12 squares (2 s, 4 s); band 2
                         and 3 the snail over 3 squares in 1 s, over 12 in
                         4 s – 3 squares a second
-     59 Grip            the braking straight, let go at full speed: on the
-                        floor the starter slides 2 squares, on the ice
-                        strip 5 (the wall stops it). Rubber slides as the
-                        floor does, so there is no rubber run
+     59 Grip            the braking straight: one tap on the arrow and
+                        Hannes's car drives itself to the let-go line and
+                        lets go (no timing, no steering): on the floor it
+                        slides 1 square with a rubbery squeak, on the ice
+                        strip 3 with a whoosh (a flag drops where each one
+                        stopped), then a quarter of a minute of driving
+                        about on the ice. Rubber slides as the floor does,
+                        so there is no rubber run
+     57 Gírarnir       he gives the wheels a gear (Gírval, src/parts/gear.js) –
+                        from band 2 first a race over 13 squares against the
+                        same plain car (Hratt wins by a fifth of a second,
+                        Sterkt crawls: a try that isn't Hratt sends him back
+                        to pick again, Hannes saying what happened), then the
+                        steep hill with FIVE crates: no gear and Hratt stall,
+                        only Sterkt pushes all five over. The one guess is the
+                        hill's (a lesson has one guess); he finishes the
+                        chapter's prize on the Lokaverk, the lesson only lends
+                        the gear button (allow `gear`)
      60 Brekkan         (Lokaverk) crates over the ramp hill: Hannes's
                         little car (two wheels and a Kúluhjól) gets
                         nowhere, four wheels with a weight over the front
-                        wheels get 1, 2 or 3 crates over (band 1, 2, 3)
+                        wheels get 1, 2 or 3 crates over (band 1, 2, 3).
+                        Where the Lóð sits matters (behind the wheels it
+                        lifts the nose: 0 crates, even for one): the rings
+                        over the front wheels glow green while he holds it,
+                        and a miss with it elsewhere makes Hannes say so
    A try that misses says so and the step opens again (the Lokaverk
    gives a hint in two stages) – never a fail. Lesson ids are saved:
    never rename.
@@ -80,24 +98,27 @@ const WAYS = ['lineAhead', 'curveLeft', 'curveRight'];
 const FAR = { say: 'far', point: '[data-hold=up]', icon: 'up' };
 
 /**
- * A slide on the braking straight: he holds the arrow and Hannes lets the robot go himself – the same every time – across
- * the straight at x (done.auto: the hall stops the arrow there); done once the robot has stopped – how far it slid is
- * kept (tally). A hand that lets go well before it spoils the try: Hannes says to hold on and start again.
+ * A slide on the braking straight: he taps the arrow once and Hannes's car drives itself to the line at x at full speed and
+ * lets go there – the same every time, no timing and no steering for him (done.auto: the hall does it); done once the robot
+ * has stopped – how far it slid is kept (tally), and a flag drops where it stopped.
  * @param {string} say
  * @param {number} x
  * @returns {LessonStep}
  */
-const slide = (say, x) => ({ say, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'braked', x, auto: true }, tally: true, spoilt: 'wait' });
+const slide = (say, x) => ({ say, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'braked', x, auto: true }, tally: true });
 
 /** The race's toys: the six crates of the hall (the tower by the course's left lane) and the beach ball (before the goal) stand out of the way in the back right corner. */
 const AWAY = [...[[19.5, -17], [22.5, -17], [19.5, -20], [22.5, -20], [19.5, -23], [22.5, -23]].map(at => ({ kind: 'crate', at })), { kind: 'ball', at: [21, -12] }];
 
+/** Where a Lóð does the car most good: over the front pair of wheels (the weight presses them down; behind them it lifts the nose – 0 crates over, tools/test/hjolin.test.mjs). */
+const BEST = ['1:top-front-left', '1:top-front-right'];
+
 /**
- * The hill's workshop: wheels and weights on any free socket, any part off, turned or mirrored, new wheels wired by
- * themselves – the weight view to look with, undo, and Prófa.
+ * The hill's workshop: wheels and weights on any free socket (the places over the front wheels glow green for the Lóð),
+ * any part off, turned or mirrored, new wheels wired by themselves – the weight view to look with, undo, and Prófa.
  * @type {LessonStep['allow']}
  */
-const FIX = { parts: ['mover-wheel', 'mover-wheel-big', 'ballast', 'mover-caster'], sockets: null, remove: null, turn: null, mirror: null, wires: null, buttons: ['test', 'undo', 'weight'] };
+const FIX = { glow: { ballast: BEST }, parts: ['mover-wheel', 'mover-wheel-big', 'ballast', 'mover-caster'], sockets: null, remove: null, turn: null, mirror: null, wires: null, buttons: ['test', 'undo', 'weight'] };
 /** The snail's workshop: the swap of the wheels (a Hjól for a Stórhjól, both of its pair) and more battery boxes. */
 const SLOW = { parts: ['mover-wheel', 'power-aa'], swap: [2, 3, 4, 5], sockets: null, buttons: ['test', 'undo'] };
 
@@ -127,11 +148,32 @@ function hill(n) {
       {
         say: 'fix', place: 'build', allow: FIX, point: 'tile:mover-wheel', icon: 'build', done: { check: 'visited' },
         hint: [{ say: 'wheels', point: 'tile:mover-wheel', icon: 'wheel' }, { say: 'weight', point: 'tile:ballast', icon: 'weight' }],
+        // after a miss with the Lóð somewhere else: over the wheels, where the ring glows
+        poor: { part: 'ballast', best: BEST, line: { say: 'overWheels', point: `socket:${BEST[0]}`, icon: 'weight' } },
       },
       climb('again', { back: 'fix', missed: 'stuck2' }),
     ],
   };
 }
+
+/** Gírarnir's two workshops: the round menu's gear button on the wheels of Hannes's race car (parts 2 to 5) and on his hill car (2, 3 and the two he fixed it with: 7, 8), and Prófa. */
+const GEAR_RACE = { gear: [2, 3, 4, 5], buttons: ['test', 'undo'] };
+const GEAR_HILL = { gear: [2, 3, 7, 8], buttons: ['test', 'undo'] };
+/** The hill's five crates (the three of the Lokaverk's top band and two further up the slope: tools/test/gear.test.mjs). */
+const FIVE = [[11.9, 8.6], [14.1, 8.6], [13, 6.2], [11.9, 3.8], [14.1, 3.8]].map(at => ({ kind: 'crate', at }));
+/** The race of Gírarnir's band 2: his car against Hannes's plain one in the next lane, 13 squares, the stopwatch's ring out for it. @type {LessonStep[]} */
+const GEAR_RACE_STEPS = [
+  { say: 'pickRace', place: 'build', robot: 'example:racer', stays: true, allow: GEAR_RACE, point: 'part:2', icon: 'cogBig', done: { check: 'visited' } },
+  {
+    say: 'race', place: 'hall', stage: { tools: { clock: 'ring' }, line: 13, rival: 'example:racer' }, toys: AWAY, allow: DRIVE, point: '[data-hold=up]', icon: 'fast',
+    done: { check: 'raced', want: 'mine' }, spoilt: { say: 'hold', point: '#reset', icon: 'reset' }, back: 'pickRace', missed: { same: 'raceTie', rival: 'raceSlow' }, after: 'raceWon',
+  },
+];
+/** The hill of Gírarnir (all bands): the five crates and the gear car; a try that gets nowhere sends him back to pick again, after two the strong gear is pointed out. @type {LessonStep[]} */
+const GEAR_HILL_STEPS = [
+  { say: 'pickHill', guess: true, place: 'build', robot: 'example:gearCar', stays: true, allow: GEAR_HILL, point: 'part:2', icon: 'cogBig', done: { check: 'visited' }, hint: { say: 'hintStrong', point: 'part:2', icon: 'cogBig' } },
+  { say: 'push', place: 'hall', stage: { start: 'climb' }, toys: FIVE, allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'hilled', n: 5 }, back: 'pickHill', missed: 'tooHeavy' },
+];
 
 /** The tests' child in bands 2 and 3 of the speed lesson: the snail, then a drive across the line (and a rest for the stopwatch). */
 const SNAIL_RUN = [['pace', 'slow'], ['drive', 1, 0, 9], ['drive', 0, 0, 2]];
@@ -230,9 +272,31 @@ export const HJOLIN = [
     id: 'c8-grip', chapter: 'hjolin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: ['count'], minutes: 7, idea: 'friction', icon: 'ice',
     stage: { robot: 'example:racer', start: 'brake', tools: { brake: true, grip: true } },
     predict: { choose: ['onFloor', 'onIce'], result: 'most' },            // where does it slide further? (the tries in this order)
-    steps: [{ ...slide('floor', LAYOUT.brake.line.x), guess: true }, AGAIN, slide('ice', LAYOUT.gripLane.letGo)],
+    steps: [
+      { ...slide('floor', LAYOUT.brake.line.x), guess: true },
+      AGAIN,
+      { ...slide('ice', LAYOUT.gripLane.letGo), after: 'iceFar' },
+      // the fun part is his: a quarter of a minute of driving about on the ice, sliding turns
+      { say: 'skate', place: 'hall', allow: DRIVE, point: '[data-hold=left]', icon: 'ice', done: { check: 'skated', seconds: 15 } },
+    ],
     why: { anim: 'brake' },
-    solve: [['drive', 1, 0, 1.3], ['drive', 0, 0, 4], ['reset'], ['drive', 1, 0, 1.9], ['drive', 0, 0, 5]],
+    solve: [['drive', 1, 0, 0.3], ['drive', 0, 0, 5], ['reset'], ['drive', 1, 0, 0.3], ['drive', 0, 0, 6], ['drive', 0, 1, 8], ['drive', 0, -1, 8]],
+  },
+  {
+    id: 'c8-gears', chapter: 'hjolin', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: ['count'], minutes: 8, idea: 'gears', icon: 'cogBig',
+    // band 1: the hill only, five crates and his gear car; the guess comes before anything shows (nothing is in the hall yet)
+    stage: { robot: 'example:gearCar' },
+    predict: { choose: ['gFast', 'gNone', 'gStrong'], answer: 'gStrong', result: 'answer' },
+    steps: GEAR_HILL_STEPS,
+    why: { anim: 'cogs' },
+    // band 2 and up (bands 3 to 5 run this too: a number question – "how many seconds slower?", "three times as hard" – would be
+    // a second guess, and a lesson has one): the race first (Hratt wins it), then the hill – the guess is asked when the hill
+    // opens, after he has seen the fast gear win (the surprise is that it can't push)
+    levels: { 2: {
+      stage: { robot: 'example:racer' }, steps: [...GEAR_RACE_STEPS, ...GEAR_HILL_STEPS],
+      solve: [['gear', 2], ['hall'], ['drive', 1, 0, 6], ['gear', 2], ['gear', 2], ['hall'], ['drive', 0, 0, 1], ['drive', 1, 0, 14]],
+    } },
+    solve: [['gear', 2], ['gear', 2], ['hall'], ['drive', 0, 0, 1], ['drive', 1, 0, 14]],
   },
   {
     id: 'c8-hill', chapter: 'hjolin', tracks: ['E'], kind: 'build', band: 1, areas: ['count'], minutes: 9, idea: 'design', icon: 'hill',

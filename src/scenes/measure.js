@@ -39,7 +39,9 @@
      robot's front crosses it – the moment to let go. The tape lies
      from where he let go to where the front stopped (src/sim/brake.js);
      on the next run a gold mark stays across the floor where the last
-     one stopped (further or shorter: no counting needed).
+     one stopped (further or shorter: no counting needed). In the grip
+     lesson a flag drops where each of its two slides stopped, side by
+     side along the straight: the floor's, then the ice's.
    - The shade (Skugginn, only in the solar cell's lesson,
      src/scenes/shade.js): a dark sail on four posts over the braking
      straight, a dark pool on the floor where the light stops.
@@ -343,11 +345,12 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
   const guessLine = new Mesh(new PlaneGeometry(1, 0.28).translate(0.5, 0, 0).rotateX(-Math.PI / 2), L.guess);
   guessLine.castShadow = guessLine.receiveShadow = false;
   const letGo = letGoLine(hall.brake.line, L), lastMark = flat(0.2, 1, L.witness);   // the let-go line; where the last slide stopped
+  const slideFlags = [flagToy(), flagToy()];               // the grip lesson's: one drops where each slide stopped
   const finish = finishLine(hall.finish, L), table = createTableLooks(hall.table), towerLooks = createTowerLooks(hall.drop), scaleLooks = createScaleLooks(hall.scale);
   const shadeLooks = createShadeLooks(hall.shade), hillLooks = createHillLooks(hall.roll), iceLooks = createStripLooks(hall.gripLane);
   iceLooks.visible = false;
-  group.add(iceLooks, tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark, table.group, towerLooks.group, scaleLooks.group, shadeLooks.group, hillLooks.group);
-  for (const o of [tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark]) o.visible = false;
+  group.add(iceLooks, tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark, ...slideFlags, table.group, towerLooks.group, scaleLooks.group, shadeLooks.group, hillLooks.group);
+  for (const o of [tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark, ...slideFlags]) o.visible = false;
   hall.scene.add(group);
   const meshes = [];
   group.traverse(o => { if (/** @type {any} */ (o).isMesh) meshes.push(o); });
@@ -359,6 +362,8 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
   let tape = createTape(), watch = createStopwatch(course);
   let flagAt = null;                                       // where the flag stands ({ x, z }), or null
   let fall = null;                                         // the flag falling: { t – 0 … 1 of its fall, then 1 … of its squash }, or null
+  /** @type {{ flag: Group, t: number }[]} */
+  const slides = [];                                       // the slide flags dropped so far (the grip lesson's): each one's fall, as `fall`
   let before = null;                                       // the run before this one, in seconds (the face's gold mark), or null
   let run = null;                                          // the stopwatch's run that ended last, in seconds (null: none yet)
   // the tape as shown: its zero, way and length (units), how much of it is out (units), unrolling or zipping back
@@ -538,7 +543,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
    * for the next run to slide past – or not).
    */
   function keepLast() {
-    if (shown.state === 'away' || shown.state === 'zip') return;
+    if (out.grip || shown.state === 'away' || shown.state === 'zip') return;
     const [z0, z1] = hall.brake.line.z;
     lastMark.position.set(stopRing.position.x, 0.03, (z0 + z1) / 2);
     lastMark.scale.set(0.2, 1, z1 - z0);
@@ -554,7 +559,19 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
     if (crossing && !short && brake.state === 'run') { L.letGoFlash.value = 1; play('note', 0.7, NOTES.C6); }
     crossing = short;
     if (e === 'go' && shown.state !== 'away') { keepLast(); Object.assign(shown, { state: 'zip', count: 0 }); stopRing.visible = false; ui.clear(); }
-    if (e === 'measured') lay(brake.from, brake.to);
+    if (e === 'off' && out.grip) play(brake.from.x < hall.gripLane.strips[0].x[1] ? 'whoosh' : 'squeak', 0.9);   // (the ice glides, the floor grips)
+    if (e === 'measured') { lay(brake.from, brake.to); if (out.grip) plantSlide(brake.to); }
+  }
+
+  /** A flag drops by the straight's side where a slide of the grip lesson stopped (the first two: the floor's, then the ice's). @param {{ x: number, z: number }} to */
+  function plantSlide(to) {
+    const mark = slideFlags[slides.length];
+    if (!mark) return;
+    const z = hall.brake.line.z[1] + FLAG.ring;
+    mark.visible = true;
+    mark.position.set(to.x, FLAG.drop, z);
+    mark.rotation.set(0, Math.atan2(z - camera.position.z, camera.position.x - to.x), 0);
+    slides.push({ flag: mark, t: 0 });
   }
 
   /**
@@ -583,17 +600,29 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
    * and a little squash, until it stands still. Calm motion: it is down at once.
    */
   function fallFlag(dt) {
+    for (const slide of slides) if (slide.t < 2) fallOne(slide.flag, slide, dt);
     if (!fall) return;
-    const was = fall.t;
-    fall.t = calm() ? 2 : fall.t + dt / (fall.t < 1 ? FLAG.fall : FLAG.squash);
-    if (was < 1 && fall.t >= 1) play('clunk', 1);
-    const k = Math.min(fall.t, 1), after = Math.min(Math.max(fall.t - 1, 0), 1), squash = Math.sin(after * Math.PI) * 0.18;
-    flag.position.y = FLAG.drop * (1 - k * k);
-    flag.scale.set(FLAG.size * (1 + squash * 0.5), FLAG.size * (1 - squash), FLAG.size * (1 + squash * 0.5));
+    const after = fallOne(flag, fall, dt);
     L.flagPower.value = fall.t < 1 ? 0 : 0.8 + 1.6 * (1 - after);   // (its ring flashes as it lands, then glows on)
-    if (fall.t < 2) return;
-    flag.scale.setScalar(FLAG.size);
-    fall = null;
+    if (fall.t >= 2) fall = null;
+  }
+
+  /**
+   * One frame of one flag's fall (`f.t`: 0 … 1 falling, 1 … 2 squashing): its height and squash, a thunk as it lands.
+   * Returns how far through its squash it is (0 … 1).
+   * @param {Group} mesh
+   * @param {{ t: number }} f
+   * @param {number} dt
+   */
+  function fallOne(mesh, f, dt) {
+    const was = f.t;
+    f.t = calm() ? 2 : f.t + dt / (f.t < 1 ? FLAG.fall : FLAG.squash);
+    if (was < 1 && f.t >= 1) play('clunk', 1);
+    const k = Math.min(f.t, 1), after = Math.min(Math.max(f.t - 1, 0), 1), squash = Math.sin(after * Math.PI) * 0.18;
+    mesh.position.y = FLAG.drop * (1 - k * k);
+    mesh.scale.set(FLAG.size * (1 + squash * 0.5), FLAG.size * (1 - squash), FLAG.size * (1 + squash * 0.5));
+    if (f.t >= 2) mesh.scale.setScalar(FLAG.size);
+    return after;
   }
 
   return /** @satisfies {Sealed} */ ({
@@ -649,6 +678,8 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       if (!out.hill) ui.hill(null);
       letGo.visible = out.brake;
       lastMark.visible = false;
+      for (const mark of slideFlags) mark.visible = false;
+      slides.length = 0;
       shadeLooks.show(out.shade);
       iceLooks.visible = out.grip;
     },

@@ -46,15 +46,16 @@
                                                      lay still again: result 'straight', 'left' or 'right' (names: their three names) – by how far the
                                                      way its nose points turned from start to stop; want: another result
                                                      is a short try; a stop on a shorter drive spoils it until he drives on
-     { check: 'raced', tol, names }                  a race against Hannes's car in the next lane (look.rival): done once both fronts have
+     { check: 'raced', tol, names, want }            a race against Hannes's car in the next lane (look.rival): done once both fronts have
                                                      crossed the finish line – result 'mine', 'rival' or 'same' (names: their three
-                                                     names; `same`: within `tol` seconds); standing still short of the line while
+                                                     names; `same`: within `tol` seconds; `want`: another result is short, so
+                                                     the step can send him back to try again); standing still short of the line while
                                                      Hannes's car has crossed spoils the try (he holds the arrow all the way)
      { check: 'crept', seconds }                     the stopwatch timed a drive that never stood still on the way: result
                                                      the seconds shown, short when under `seconds`; a stop on the way spoils
                                                      the try (start again)
      { check: 'hilled', n }                          `n` crates are over the ramp hill's top (settled): done; the robot lying
-                                                     still 3 s with fewer, or on its back, or still driving after 25 s: done
+                                                     still 1 s with fewer, or on its back, or still driving after 25 s: done
                                                      and short
      { check: 'pinsDown', min }                      a drive knocked pins over and everything lay still again (it came to rest and
                                                      none fell, for a few seconds: the try is spoilt)
@@ -95,6 +96,8 @@
                                                      go to where its front stopped); a let-go away from the line,
                                                      or a drive button pressed again while it slides, spoils the
                                                      try
+     { check: 'skated', seconds }                    he drove about on the grip lesson's ice strip: done once the robot's middle has been on it
+                                                     with its wheels told to turn for `seconds` in all (result: the whole seconds so far)
    in the test hall, its throwing corner (src/sim/throw.js, as the look has it)
      { check: 'thrown', ring, wall }                 a ball he threw came down (result: the whole squares from
                                                      the robot's front, as it let go, to where it came down – or,
@@ -833,6 +836,22 @@ Object.assign(CHECKS, {
     };
   },
 
+  /**
+   * He drove about on the grip lesson's ice strip (LAYOUT.gripLane): done once the robot's middle has been on it with its
+   * wheels told to turn for `seconds` in all – steering, sliding, backing: time off the ice or standing still doesn't count.
+   */
+  skated: ({ seconds = 15 }) => {
+    const [x0, x1] = LAYOUT.gripLane.strips[0].x, [z0, z1] = LAYOUT.gripLane.strips[0].z;
+    let steps = 0;
+    return {
+      ...quiet(),
+      get done() { return steps >= seconds / STEP; },
+      get result() { return Math.floor(steps * STEP); },
+      /** Count the step when the robot is driving on the ice. */
+      see(look) { if (look.going && look.x >= x0 && look.x <= x1 && look.z >= z0 && look.z <= z1) steps++; },
+    };
+  },
+
   /** The robot was set on the hill's mark `mark` (a tap on it: held there – look.mark). */
   perched: ({ mark }) => {
     let done = false;
@@ -1202,7 +1221,7 @@ Object.assign(CHECKS, {
 });
 
 const AHEAD = (8 * Math.PI) / 180;   // steered: a drive whose nose turned this much (8°) or less went straight
-const HOLD_UP = { still: 180, over: 1500, settle: 30, moved: 0.8 };   // hilled: lying within `moved` units for this many steps (3 s) with too few over is a miss (a robot whose wheels spin shakes a little); driving on for 25 s is too; n crates over this many steps in a row is done
+const HOLD_UP = { still: 60, over: 1500, settle: 30, moved: 0.25 };   // hilled: lying within `moved` units for this many steps (1 s) with too few over is a miss (a robot whose wheels spin shakes a hair; the slowest pass, the strong gear's, never lies still half that long: tools/test/hjolin.test.mjs); driving on for 25 s is too; n crates over this many steps in a row is done
 const OVER = { x: 4.5, z: 1 };    // hilled: a crate is over the hill's top when it is past the hill's flat top's back edge (this far) and within the hill's width (this far outside it)
 
 /** The angle between two headings, the short way round (−π … π). @param {number} a */
@@ -1280,13 +1299,14 @@ Object.assign(CHECKS, {
    * −Z: its z at or past the line's); done when both have crossed – the one that crossed more than `tol` seconds sooner
    * won. His standing still short of the line (1½ s) after Hannes's car has crossed spoils the try: start again.
    */
-  raced: ({ tol = 0.1, names = ['mine', 'rival', 'same'] }, here) => {
+  raced: ({ tol = 0.1, names = ['mine', 'rival', 'same'], want = '' }, here) => {
     const still = stillness();
     let mine = 0, other = 0, stood = 0, result = '', done = false;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return result; },
+      get short() { return done && !!want && result !== want; },
       get spoilt() { return !done && other > 0 && mine === 0 && stood >= SETTLED; },
       /** A new visit: the race is not begun. */
       visit() { if (!done) { mine = other = 0; stood = 0; still.reset(); } },
@@ -1324,7 +1344,7 @@ Object.assign(CHECKS, {
         if (done) return;
         const crates = look.toys.filter(t => t.kind === 'crate' && t.x >= min[0] - OVER.x && t.x <= max[0] + OVER.x && t.z < min[1] - OVER.z).length;
         over = crates >= n ? over + 1 : 0;
-        if (!mark || Math.hypot(look.fx - mark.x, look.fz - mark.z) > HOLD_UP.moved) { mark = { x: look.fx, z: look.fz }; lying = 0; } else lying++;
+        if (!look.going || !mark || Math.hypot(look.fx - mark.x, look.fz - mark.z) > HOLD_UP.moved) { mark = { x: look.fx, z: look.fz }; lying = 0; } else lying++;   // (only a robot that is being driven can lie still: time spent looking at the hall is no try)
         tipped = look.up < TIPPED.up ? tipped + 1 : 0;
         driving += look.going ? 1 : 0;
         if (over >= HOLD_UP.settle) done = true;

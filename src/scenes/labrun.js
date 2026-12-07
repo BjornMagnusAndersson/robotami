@@ -40,8 +40,8 @@
    without power to its wheels stays put, and Hannes says why.
    His row may hold arm and claw blocks: they are in the box for a robot
    with that part – in a lesson when its step allows them, in free play
-   once chapter 10 has begun (canArm) – and the arm and claw move as the
-   hall's buttons move them.
+   from the start (D-177: what the theatre shows he can build) – and the
+   arm and claw move as the hall's buttons move them.
    A pen arm (src/sim/pen.js) goes down as the lab opens: wherever the
    robot drives, its nib draws a glowing line on the grid (src/gfx/ink.js
    lab.ink). The lines stay – run after run, even after a trip to the
@@ -86,6 +86,7 @@ import { createLimbs } from '../sim/limbs.js';
 import { createGrab } from '../sim/grab.js';
 import { createPens } from '../sim/pen.js';
 import { inkOf } from '../gfx/paint.js';
+import { screenPoint } from '../gfx/screen.js';
 import { createPower } from '../sim/power.js';
 import { addToys } from '../sim/toys.js';
 import { labCrates, MOST_CRATES } from '../learn/stage.js';
@@ -110,11 +111,10 @@ const SAYS = { slid: 'labSlid', near: 'labNear', miss: 'labMiss', wall: 'labWall
  * Start a lab session in the built lab. physics = the physics module (src/sim/world.js), robotData = a saved robot,
  * program = his saved row for this robot (a list of blocks), onProgram(blocks) = he changed it (save it), store = his
  * shelf of programs in the save ({ shelf, bin, keep(shelf, bin) }), hannes = the helper, camera, orbit = the lab's
- * camera control, calm() = true for calm motion, canStep() = true once he has the step button (chapter 2 won), canArm() =
- * true once the arm and claw blocks are his (chapter 10 begun), onBack() = back to the workshop.
+ * camera control, calm() = true for calm motion, canStep() = true once he has the step button (chapter 2 won), onBack() = back to the workshop, onTheatre() = onto the theatre's stage.
  * Returns { enter(), leave(), frame(dt), still, busy, robotData, later(), dispose() }.
  */
-export async function createLabRun({ lab, physics, robotData, program, onProgram, store, hannes, camera, orbit, calm, canStep, canArm, onBack }) {
+export async function createLabRun({ lab, physics, robotData, program, onProgram, store, hannes, camera, orbit, calm, canStep, onBack, onTheatre }) {
   const w = await physics.createWorld();
   w.addStatics(lab.statics);
   for (const trail of [lab.trail, lab.before, lab.miss]) trail.clear();   // (a new robot: the old one's trails and flag go)
@@ -165,16 +165,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
   /** @type {boolean[]} */
   let delivered = [];                // a courier lesson's spots that have their parcel
   const placer = new Object3D();     // (a crate's pose, for its picture)
-  const at = { x: 0, z: 0 }, head = new Vector3(), screen = new Vector3(), spot = { x: 0, y: 0 };
-
-  /** The screen point of world point p (written into out), or null when it is behind the camera. */
-  function toScreen(p, out) {
-    screen.copy(p).project(camera);
-    if (screen.z > 1) return null;
-    out.x = (screen.x + 1) / 2 * innerWidth;
-    out.y = (1 - screen.y) / 2 * innerHeight;
-    return out;
-  }
+  const at = { x: 0, z: 0 }, head = new Vector3(), spot = { x: 0, y: 0 };
 
   /** Which way the robot faces on the floor (radians, as the runner counts: 0 = +Z, growing to the left). */
   function heading() {
@@ -266,10 +257,9 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     calm,
     /**
      * True when the box may show block `kind`: the arm, claw and pen blocks only for a robot with that part – in a lesson
-     * when its step allows them, in free play the pen block always (the part is his) and the arm and claw blocks once
-     * they are his.
+     * when its step allows them, in free play always (the part is his).
      */
-    offered: kind => !Object.hasOwn(parts, kind) || (parts[kind] && (allow.held ? allow.block(kind) : kind === 'pen' || canArm())),
+    offered: kind => !Object.hasOwn(parts, kind) || (parts[kind] && (!allow.held || allow.block(kind))),
     /** He changed his program: keep it, and save it (not a lesson's row). A stepped run waiting for its next block is over. */
     onChange(blocks) {
       state.blocks = blocks;
@@ -298,7 +288,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
       guess(false);
       shelf.open();
     },
-    onRun: runAll, onStep: stepOne, onStop: stop, onHome: () => goHome(true), onBack, onGuess: guess,
+    onRun: runAll, onStep: stepOne, onStop: stop, onHome: () => goHome(true), onBack, onTheatre, onGuess: guess,
     /** He let the flag go over screen point (x, y): plant it on the square there (off the grid: nothing). */
     onDrop(x, y) { plant(lab.squareAt(x, y, camera)); },
     /** He drags the flag over screen point (x, y) (or let go off the screen: null): light the square under it. */
@@ -391,7 +381,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     if (lesson) { tried(real); return; }
     const how = verdict(real, plan(state.ran, state.from), guessed, onGrid);
     /** Hannes's callout to the robot where it stopped. */
-    const robot = out => toScreen(head.set(at.x, 1, at.z), out);
+    const robot = out => screenPoint(camera, head.set(at.x, 1, at.z), out);
     if (guessed) {
       state.flag = 'told';
       if (how !== 'right') {                     // a dashed line from his flag to where it stopped
@@ -578,7 +568,7 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     if (crates) drawCrates();
     ui.running(state.signal ? 'run' : !runner.running ? 'idle' : !runner.paced ? 'run' : runner.waiting ? 'wait' : 'step');
     ui.block(runner.at, runner.waiting ? runner.coming : -1, runner.round);
-    ui.placeBubble(toScreen(head.copy(bot.main.translation()).setY(HEAD), spot));
+    ui.placeBubble(screenPoint(camera, head.copy(bot.main.translation()).setY(HEAD), spot));
     hum.set(bot.wheelSpeed());
   }
   frame(0);

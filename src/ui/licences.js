@@ -1,20 +1,19 @@
 // @ts-check
 /* ---------------------------------------------------------------
-   Leyfi – the licences page, opened from the grown-up menu (src/ui/
+   Leyfi – the licences, in the "Um" tab of the grown-up menu (src/ui/
    menu.js, behind its gate). The game ships code and fonts others
    made (three.js, Rapier, the five fonts); this page shows each one's
    name, what it does in the game, version, licence and home page, and
    the full licence text. The build copies the texts from the packages
    in node_modules into licences.json (tools/build.mjs), so they stay
    current; the page fetches that file the first time it opens (the
-   offline copy keeps it). The X in the corner goes back to the menu.
+   offline copy keeps it).
    The texts are wrapped by hand at about 80 letters. On an iPad they
    show just so; on a phone that line is too long, so the line breaks
    inside a paragraph are marked (.lc-soft) and phone.css lets them run
    on as spaces – the words then wrap at the phone's edge (B-058).
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
-import { iconSvg } from './icons.js';
 
 const L = T.licences;
 
@@ -46,18 +45,13 @@ function licenceText(text) {
 }
 
 /**
- * Make the licences page (hidden) and put it in the page, after the menu. onClose() runs when its X is tapped (back to
- * the menu). Returns { open() }.
- * @param {{ onClose: () => void }} options
+ * Fill `panel` (the licences' place in the grown-up menu's last tab) with the heading and the list. Returns { open() },
+ * which fetches the texts the first time the tab is shown.
+ * @param {{ panel: HTMLElement }} options
  */
-export function createLicences({ onClose }) {
-  const panel = Object.assign(document.createElement('section'), { id: 'licences', className: 'panel', hidden: true });
-  const close = Object.assign(document.createElement('button'), { className: 'panel-x', innerHTML: iconSvg('close') });
-  close.setAttribute('aria-label', T.menuClose);
+export function createLicences({ panel }) {
   const list = el('div', 'lc-list');
-  panel.append(close, el('h2', '', T.licencesTitle), el('p', '', T.licencesOwner), el('p', 'small', T.licencesAbout), list);
-  document.getElementById('menu').after(panel);
-  close.addEventListener('click', () => { panel.hidden = true; onClose(); });
+  panel.append(el('h3', '', T.licencesTitle), el('p', '', T.licencesOwner), el('p', 'small', T.licencesAbout), list);
   let loaded = false;                                     // the texts are on the page (fetched once)
 
   /**
@@ -84,10 +78,8 @@ export function createLicences({ onClose }) {
   }
 
   return {
-    /** Show the page, at its top; the texts are fetched the first time. */
+    /** The tab is shown: the texts are fetched the first time. */
     open() {
-      panel.hidden = false;
-      panel.scrollTop = 0;
       if (!loaded) load();
     },
   };
