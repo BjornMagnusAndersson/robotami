@@ -20,6 +20,9 @@
    Montinn (the show-off), Krabbi Syfjaður (sleepy and slow), Flippi
    Feiminn (shy, it keeps its distance) – their faces, entrance
    poses, taunts, dances and bows in the ring.
+   Each also has the paint of what it brings against his build (`accent`,
+   src/arena/answers.js): a Lóð or a Brynja on Kubbur is ruby, on
+   Krabbi coral, on Flippi sapphire – it is still the same bot.
    Ids are saved later (results per opponent): never rename one.
    Names live in src/text/is.js (T.fight.foes).
    --------------------------------------------------------------- */
@@ -33,12 +36,14 @@ const SAPPHIRE = { main: 'sapphire', metal: 'chrome', stripe: { pattern: 'racing
 const PLATE = { main: 'aquamarine', metal: 'chrome', stripe: { pattern: 'chevron', color: 'sapphire' } };
 
 /**
- * The opponents: id → { style (its brain, src/arena/brain.js STYLES), robot() – a fresh copy of its saved-robot data }.
- * @type {Record<string, { style: string, robot: () => SavedRobot }>}
+ * The opponents: id → { style (its brain, src/arena/brain.js STYLES), robot() – a fresh copy of its saved-robot data,
+ * accent – the paint of the parts it brings against his build }.
+ * @type {Record<string, { style: string, robot: () => SavedRobot, accent: Paint }>}
  */
 export const ROSTER = {
   kubbur: {
     style: 'pushy',
+    accent: { main: 'ruby', metal: 'brass', stripe: null },
     robot: () => ({
       id: 'foe-kubbur', v: 1, name: '', personality: 'showoff',
       parts: [
@@ -54,6 +59,7 @@ export const ROSTER = {
   },
   krabbi: {
     style: 'grabby',
+    accent: { main: 'topaz', metal: 'copper', stripe: null },
     robot: () => ({
       id: 'foe-krabbi', v: 1, name: '', personality: 'sleepy',
       parts: [
@@ -68,6 +74,7 @@ export const ROSTER = {
   },
   flippi: {
     style: 'careful',
+    accent: { main: 'sapphire', metal: 'chrome', stripe: null },
     robot: () => ({
       id: 'foe-flippi', v: 1, name: '', personality: 'shy',
       parts: [

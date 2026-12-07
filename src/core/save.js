@@ -21,6 +21,7 @@ import { freshLearning, cleanLearning } from '../learn/progress.js';
 import { freshWishes, cleanWishes } from '../rewards/wishes.js';
 import { freshLab, cleanLab } from '../logic/program.js';
 import { freshEgg, cleanEgg } from '../rewards/egg.js';
+import { freshAdapt, cleanAdapt } from '../arena/answers.js';
 
 export const KEY = 'robotami.v1';             // the live game's save (the preview's is 'robotami-preview.v1')
 export const SAVE_VERSION = 1;
@@ -40,7 +41,7 @@ export function freshState() {
     learning: freshLearning(), // the course: the lessons he started, finished and skipped, his band per math area (src/learn/progress.js)
     garden: { stars: 0 },      // the most stars he has earned in the test hall's garden, 0–3 (src/sim/garden.js)
     wishes: freshWishes(),     // Hannes's wish of the day: today's, done or not, told or not; the ones done lately (src/rewards/wishes.js)
-    fights: { bouts: 0, won: 0, foe: 'kubbur' }, // the ring: bouts fought (the next bout's seed) and won, the opponent he picked last (src/scenes/fight.js)
+    fights: { bouts: 0, won: 0, foe: 'kubbur', adapt: freshAdapt() }, // the ring: bouts fought (the next bout's seed) and won, the opponent he picked last (src/scenes/fight.js), what each opponent has seen him win with (src/arena/answers.js)
     lab: freshLab(),           // the lab: the row he builds for each robot (by its id), his shelf of programs and its bin (src/logic/program.js)
     egg: freshEgg(),           // the letter hunt: the letters he has found, sessions since the last find or hint, the last hint (src/rewards/egg.js)
     reportHome: { on: false, sent: '', at: '' },   // the daily report to the owner: the grown-up's switch (off), the day and time it last went (src/core/report-home.js)
@@ -86,6 +87,7 @@ export function upgrade(d) {
   s.fights.bouts = Math.round(num(d.fights?.bouts, 0, Number.MAX_SAFE_INTEGER, 0));
   s.fights.won = Math.round(num(d.fights?.won, 0, s.fights.bouts, 0));
   if (typeof d.fights?.foe === 'string' && /^[a-z0-9-]{1,20}$/.test(d.fights.foe)) s.fights.foe = d.fights.foe;   // (an id this version doesn't know: the ring starts with its first opponent)
+  s.fights.adapt = cleanAdapt(d.fights?.adapt);   // a save from before the opponents answered has none: nothing seen yet
   // a save from before the lab has none: no programs yet; from before the shelf: its rows go onto the shelf. Each block
   // kept clean (a block this version doesn't know is left out)
   s.lab = cleanLab(d.lab);

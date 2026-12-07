@@ -73,6 +73,7 @@ import { ROSTER, FIRST_FOE } from '../arena/roster.js';
 import { TOP, edgeOf, RING } from '../arena/ring.js';
 import { ANNOUNCE } from '../arena/show.js';
 import { tipFor } from '../arena/tips.js';
+import { ADDS, answerFor, withAdds, boutOver, wantsHint } from '../arena/answers.js';
 import { titleOf, ringName, flavourOf } from '../arena/titles.js';
 import { createFightUI } from '../ui/fight.js';
 import { T } from '../text/is.js';
@@ -100,9 +101,9 @@ const DOWN = 0.3;                                   // a robot this little uprig
  * hannes = the helper, orbit = the ring's camera control, camera = the game's camera (where the bubbles go), pictures =
  * the picture maker (the opponents' pictures), level() = how much of the show the quality tier has room for (0 low,
  * 1 middle, 2 high), calm() = motion is calm (reduced motion: no drawn moves), onBack() = back to the workshop, record =
- * the save's fight count { bouts, won, foe } with persist() to save it.
+ * the save's fight count { bouts, won, foe, adapt } with persist() to save it.
  * Returns { enter(), leave(), frame(dt), still, busy, robotData, later(), dispose() }.
- * @param {{ ring: any, physics: any, robotData: SavedRobot, hannes: any, orbit: Orbit, camera: any, pictures: any, level: () => number, calm: () => boolean, onBack: () => void, record: { bouts: number, won: number, foe: string }, persist: () => void }} options
+ * @param {{ ring: any, physics: any, robotData: SavedRobot, hannes: any, orbit: Orbit, camera: any, pictures: any, level: () => number, calm: () => boolean, onBack: () => void, record: { bouts: number, won: number, foe: string, adapt: Adapt }, persist: () => void }} options
  */
 export async function createFight({ ring, physics, robotData, hannes, orbit, camera, pictures, level, calm, onBack, record, persist }) {
   /** A robot built for the ring (its cables on) with its gadgets and its character (its face, its moves), in the ring's scene. */
@@ -113,8 +114,9 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     return { built, gadgets, character: createCharacter(built, key, { free: true }), who: PERSONALITIES[key], face: key };
   }
   const mine = fighter(robotData);
-  // every opponent built once (the ones not in the ring now hidden), so changing opponents never builds while he watches
-  const foes = new Map(Object.keys(ROSTER).map(id => [id, fighter(ROSTER[id].robot())]));
+  // every opponent built once (the ones not in the ring now hidden), so changing opponents never builds while he watches;
+  // each is its plain self until it has seen him win (src/arena/answers.js), and `key` says what it has brought on (its ADDS)
+  const foes = new Map(Object.keys(ROSTER).map(id => [id, { ...fighter(ROSTER[id].robot()), key: '' }]));
   let foe = ROSTER[record.foe] ? record.foe : FIRST_FOE;
   /** The two robots in the ring now: his, and the opponent. */
   const pair = () => [mine, foes.get(foe)];
@@ -133,7 +135,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   // the step the bout was decided on (−1: not yet); each robot's last edge distance; the last count beeped; Hannes said his
   // flipper was too weak in this bout; each robot hangs over the edge now; each robot is held by the crane; the first
   // bout since he came in (Hannes says what happens here at its countdown)
-  const state = { decided: -1, edges: [0, 0], counted: 0, weak: false, hanging: [false, false], craned: [false, false], first: true };
+  const state = { decided: -1, edges: [0, 0], counted: 0, weak: false, hanging: [false, false], craned: [false, false], first: true, brought: /** @type {string[]} */ ([]) };
   // the entrance: seconds into it (−1: none now) and what of it has happened; the slow motion: real seconds left
   const show = { t: -1, done: new Set(), slow: 0 };
   const loop = createLoop({ step, hz: 60 });
@@ -141,11 +143,34 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   /** Show only the opponent in the ring now. */
   function showFoe() { for (const [id, f] of foes) f.built.group.visible = f.gadgets.group.visible = id === foe; }
   showFoe();
+
+  /** Take a robot of the ring out of the scene and free what it drew with. */
+  function retire(f) {
+    f.gadgets.group.removeFromParent();
+    f.gadgets.dispose();
+    disposeRobot(f.built.group);
+  }
+
+  /**
+   * The opponent comes to the next bout with what it has learnt from him (src/arena/answers.js answerFor): when that is
+   * not what it wears now, its robot is built again with a Lóð, a Brynja or more wheels on it. Returns what it brings
+   * (the names of ADDS; none: its plain self) and whether that changed since the last bout.
+   */
+  function bring() {
+    const { adds } = answerFor(record.adapt, foe), key = adds.join('+'), f = foes.get(foe), changed = key !== f.key;
+    if (changed) {
+      retire(f);
+      foes.set(foe, { ...fighter(withAdds(ROSTER[foe].robot(), adds, ROSTER[foe].accent)), key });
+      showFoe();
+    }
+    return { adds, changed };
+  }
   plates();
 
   /**
    * A new bout with the next seed: both robots back in their corners. With an entrance (coming in, a new opponent)
-   * they drop in one by one first; without (Aftur!) the countdown starts at once.
+   * they drop in one by one first; without (Aftur!) the countdown starts at once – unless the opponent has come back with
+   * something new on it, which gets its entrance too.
    */
   function again(entrance) {
     starting ??= (async () => {
@@ -153,6 +178,9 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       bout = null;
       const seed = record.bouts++;
       persist();
+      const brought = bring();
+      entrance ||= brought.changed;
+      state.brought = brought.adds;
       const [a, b] = pair();
       bout = await createBout({ physics, builts: [a.built, b.built], styles: ['his', ROSTER[foe].style], seed, report: RA.report });
       loop.reset();
@@ -251,6 +279,10 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
         f.character.mood(f.face === 'shy' ? 'shy' : 'proud', MOOD_S.entrance);
       }
       if (once(`cheer${i}`, landed + 1)) play('cheer', i ? 0.5 : 0.8);
+      if (i && state.brought.length && once('brought', landed + 1.2)) {         // the other robot has come with something against what he built
+        const [what] = state.brought;
+        hannes.say('info', T.fight.brought[what].replace('{foe}', T.fight.foes[foe]), { icon: ADDS[what].icon });
+      }
     }
     if (show.t >= E.end) {
       show.t = -1;
@@ -363,24 +395,29 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       ui.again(true);
     }
     if (since === SHOW.why && r.winner === 1) {
-      const tip = tipFor(bout.log, r, bout.sheets, 0);
+      // three lost bouts in a row against a robot that came with something: a picture of a part that does well against it
+      const tip = wantsHint(record.adapt, foe, robotData) ? { key: 'tipTry', icon: answerFor(record.adapt, foe).hint } : tipFor(bout.log, r, bout.sheets, 0);
       hannes.say('tip', tip.key, { icon: tip.icon });
     }
   }
 
-  /** The bout was just decided: the bell, the fans jump, roar and raise their signs, the save counts a win; Hannes says so. */
+  /**
+   * The bout was just decided: the bell, the fans jump, roar and raise their signs, the save counts a win and what the
+   * other robot saw him win with (or his lost bouts in a row); Hannes says so.
+   */
   function decided(r) {
     state.decided = bout.tick;
     ui.phase('over', r.winner);
     bell();
     roar();
+    boutOver(record.adapt, foe, robotData, r.winner === 0, state.brought.length > 0);
     if (r.winner === 0) {
       record.won++;
-      persist();
       plates();
       playFanfare('built');
       hannes.say('success', 'fightWin', { icon: 'trophy' });
     } else hannes.say('info', 'fightLose', { icon: 'smile' });
+    persist();
   }
 
   /** Draw both robots between the last two steps (alpha 0–1). */

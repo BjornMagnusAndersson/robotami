@@ -129,7 +129,7 @@ type GameState = {
   learning: Learning;
   garden: { stars: number };
   wishes: WishDay;
-  fights: { bouts: number; won: number; foe: string };
+  fights: { bouts: number; won: number; foe: string; adapt: Adapt };
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
   egg: EggHunt;
   reportHome: ReportHome;
@@ -284,6 +284,8 @@ type WishDay = { day: string; id: string; done: boolean; told: boolean; past: st
  * sessions since his last find or Hannes's last hint, and the letter Hannes hinted at last ('' none yet).
  */
 type EggHunt = { found: string[]; since: number; hinted: string };
+/** What the opponents have seen him win with (src/arena/answers.js): per opponent his last winning trick; his lost bouts in a row against an opponent that answered, with this robot (sig = its parts). */
+type Adapt = { seen: Record<string, string>; row: { foe: string; sig: string; lost: number } };
 
 /** What the test hall can see for sure that he did (src/sim/feats.js). */
 type Feats = ReturnType<typeof import('./sim/feats.js').createFeats>;

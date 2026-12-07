@@ -7,16 +7,19 @@
      node tools/fight.mjs --spin=10       spinner self-tips by mount height, against Kubbur
      node tools/fight.mjs --ladder=12 [--a=starter]  a robot against each robot of the roster (and Flippi on a pack)
      node tools/fight.mjs --counters=12 [--a=kubbur,starter] [--b=flippi] [--as=his]   each robot plain, with Brynja, with Lóð,
-                                          with both (COUNTERS) against a flipper robot, corners swapped
+                                          with both (ADDS in src/arena/answers.js) against a flipper robot, corners swapped
      node tools/fight.mjs --tips=12       Hannes's tip after each lost bout, by match-up (TIP_PAIRS)
      node tools/fight.mjs --table=16 [--a=starter,starter+lod] [--b=kubbur,flippi]   wins and how long a bout lasts, each of
                                           the first robots against each of the others (TABLE_BUILDS, TABLE_FOES by default)
      node tools/fight.mjs --tourney=4     everyone in TOURNEY against everyone: each one's win rate, how long bouts last
+     node tools/fight.mjs --adapt=16 [--a=starter,…]  his builds (ADAPT_BUILDS) against each opponent plain and as it comes after
+                                          he beat it with each trick (src/arena/answers.js): what each trick is worth, and the
+                                          build that does best against each answering opponent
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
    the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
    (src/arena/brain.js STYLES; the first robot is 'his' unless told). 'name~part' is that robot without that part
    (e.g. krabbi~claw: Krabbi with no claw), 'name@source' that robot on another power source (e.g. flippi@power-pack),
-   'name+counter' that robot with a counter built on (COUNTERS: starter+brynja, kubbur+lod, starter+brynja+lod).
+   'name+counter' that robot with a counter built on (ADDS: starter+brynja, kubbur+lod, starter+brynja+lod).
    --log=seed prints that bout step by step.
    Also used by tools/test/fight.test.mjs (runBout, describe, robotByName, toolWorth, turnOver). */
 import { Quaternion, Vector3 } from 'three/webgpu';
@@ -26,6 +29,7 @@ import { buildRobot } from '../src/parts/build.js';
 import { TOP } from '../src/arena/ring.js';
 import { starterRobot } from '../src/parts/starter.js';
 import { ROSTER } from '../src/arena/roster.js';
+import { withAdds, answerFor, trickOf, freshAdapt } from '../src/arena/answers.js';
 import { createBout, BOUT } from '../src/arena/bout.js';
 import { BUILDS } from './builds.mjs';
 import { T } from '../src/text/is.js';
@@ -47,30 +51,9 @@ export function without(data, part) {
 }
 
 /**
- * What he can build against a flipper (D-115, D-117, D-128): counter name → the parts it adds on the robot's root part
- * ({ part, on: its socket }) – Brynja on the front (a flipper's plate rides up it), a Lóð low on each side (heavy and
- * low: hard to tip) – or, for more driven wheels (the "Fleiri hjól" tip), `{ chassis }`: the same robot on that body.
- */
-export const COUNTERS = {
-  brynja: [{ part: 'armour-wedge', on: 'front' }],
-  lod: [{ part: 'ballast', on: 'left' }, { part: 'ballast', on: 'right' }],
-  wheels: { chassis: 'chassis-car4' },
-};
-
-/** The same robot (saved data) with counter `name` (COUNTERS) built on its root part, the new parts numbered after its last. */
-export function withCounter(data, name) {
-  const root = data.parts.find(p => !p.on), counter = COUNTERS[name];
-  if (!counter) throw new Error(`no counter called ${name}`);
-  if (!Array.isArray(counter)) return { ...data, parts: data.parts.map(p => (p === root ? { ...p, part: counter.chassis } : p)) };
-  let n = Math.max(...data.parts.map(p => p.n));
-  const parts = [...data.parts, ...counter.map(a => ({ n: ++n, part: a.part, on: [root.n, a.on], turn: 0 }))];
-  return { ...data, parts, lastN: n };
-}
-
-/**
  * A robot's saved data and its brain style by name (see the top of this file; 'name~part' = that robot without that
  * part, 'name@source' = that robot with its power sources swapped for that one, 'name+counter' = that robot with a
- * counter of COUNTERS built on, e.g. starter+brynja+lod).
+ * counter of ADDS built on, e.g. starter+brynja+lod).
  */
 export function robotByName(name) {
   if (name.includes('@')) {
@@ -79,7 +62,7 @@ export function robotByName(name) {
   }
   if (name.includes('+')) {
     const [base, ...adds] = name.split('+'), r = robotByName(base);
-    return { ...r, data: adds.reduce(withCounter, r.data) };
+    return { ...r, data: withAdds(r.data, adds) };
   }
   if (name.includes('~')) {
     const [base, part] = name.split('~'), r = robotByName(base);
@@ -387,6 +370,33 @@ export async function tourney(names, n) {
   return { rows, seconds };
 }
 
+/** His builds in the answers table (src/arena/answers.js): the starter plain and with each counter, the claw robots, the weak tool robots. */
+export const ADAPT_BUILDS = ['starter', 'starter+lod', 'starter+brynja', 'starter+wheels', 'starter+brynja+lod', 'strongArm', 'tentacleClaw', 'octopus',
+  'flipperCar', 'spinnerBot', 'boosterCar'];
+
+/** Opponent `foe` as it comes to a bout after he beat it with a robot of trick `trick` (a robot name for robotByName): its plain self when it has no answer. */
+export function answeredName(foe, trick) {
+  const adapt = freshAdapt();
+  adapt.seen[foe] = trick;
+  return [foe, ...answerFor(adapt, foe).adds].join('+');
+}
+
+/**
+ * What his builds are worth against opponents that answer (D-170): each of `builds` against every opponent of the roster plain
+ * and as it comes after it saw him win with each trick that has an answer, seeds 0 … n − 1. Returns { foes (the opponents'
+ * names, plain first), rows: [{ name, trick, plain (wins against each plain opponent), own (wins against each opponent as it
+ * answers this build's own trick – the build that keeps being used), wins (wins against every one of `foes`) }] }.
+ */
+export async function adaptTable(builds, n) {
+  const plain = Object.keys(ROSTER), tricks = builds.map(name => trickOf(robotByName(name).data));
+  const foes = [...new Set([...plain, ...plain.flatMap(foe => tricks.map(t => answeredName(foe, t)))])];
+  const rows = (await table(builds, foes, n)).map((row, i) => {
+    const wins = row.cells.map(c => c.wins), at = name => wins[foes.indexOf(name)];
+    return { name: row.name, trick: tricks[i], plain: plain.map(at), own: plain.map(foe => at(answeredName(foe, tricks[i]))), wins };
+  });
+  return { foes, rows };
+}
+
 /** The match-ups of the tips table: his robot (with his brain) against another, each losing in its own way. */
 export const TIP_PAIRS = [
   ['starter', 'flippi'], ['starter', 'flippi@power-pack'], ['starter+brynja', 'flippi@power-pack'], ['starter+lod', 'flippi@power-pack'],
@@ -466,6 +476,17 @@ async function main() {
       console.log(r.name.padEnd(18), r.cells.map(c => `${String(c.wins).padStart(2)}-${String(n - c.wins).padEnd(2)} ${median(c.seconds).toFixed(0).padStart(2)} s`).join(' | '));
     }
     console.log(`foes: ${foes.join(' | ')}; a bout lasts ${median(all).toFixed(1)} s (middle one), ${(all.filter(x => x < 5).length / all.length * 100).toFixed(0)} % under 5 s`);
+    return;
+  }
+  if (arg.adapt) {
+    const n = Number(arg.adapt), { foes, rows } = await adaptTable((arg.a ?? ADAPT_BUILDS.join(',')).split(','), n);
+    const names = Object.keys(ROSTER).join(' | ');
+    console.log(`${'build'.padEnd(20)} trick    | each opponent plain: ${names} | each one answering this trick: ${names}`);
+    for (const r of rows) console.log(`${r.name.padEnd(20)} ${r.trick.padEnd(8)} | ${r.plain.map(w => `${w}-${n - w}`.padEnd(5)).join(' | ')} | ${r.own.map(w => `${w}-${n - w}`.padEnd(5)).join(' | ')}`);
+    for (const [i, foe] of foes.entries()) {
+      const best = rows.map(r => ({ name: r.name, wins: r.wins[i] })).sort((x, y) => y.wins - x.wins)[0];
+      console.log(`${foe.padEnd(22)} the best build against it: ${best.name} ${best.wins}-${n - best.wins} (${(best.wins / n * 100).toFixed(0)} %)`);
+    }
     return;
   }
   if (arg.tourney) {
