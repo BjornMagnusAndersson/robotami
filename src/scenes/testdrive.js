@@ -303,6 +303,9 @@ const JUMPING = { back: 17, up: 28, right: -18, ahead: 11, left: 0, phone: { bac
 // ball's whole arc and its trail of dots, up to where it comes down, in the picture from the side. On a phone Hannes's
 // message box covers the top of the picture, so the camera backs away and rises (`phone`) to bring the top of the arc under it
 const THROWING = { back: 26, up: 22, right: 12, ahead: 8, left: 0, phone: { back: 31, up: 26, right: 14, ahead: 10 } };
+// …and at the bowling lane (Keiluhöllin): from straight behind the robot, high up, looking at the lane's middle – the robot
+// at the bottom of the picture and the pins up the middle of it, wherever the camera was before
+const LANE_VIEW = { back: 22, up: 27, right: 0, ahead: 10, left: 0, phone: { back: 30, up: 30, right: 0, ahead: 10 } };
 // The props' views: where the camera stands from the point it looks at (x, y, z along the hall's own directions; a
 // phone's own numbers in `phone`) – see lookFrom.
 // With the tilt table out: the camera in front of it (+Z), looking along the hinge (clear of the crate tower) at a
@@ -1781,7 +1784,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       else if (tools.isOut('hill')) toHill();                          // the hill's marks: the slope's foot in the picture
       else if ((watch && tools.shown) || tools.isOut('clock') || tools.isOut('jump')) measureFromStart();   // the floor ahead, the flag, the course or the ramp in the picture
       else if (watch && throwers.arms.length) measureFromStart(THROWING);  // a throwing lesson: the arc in the picture
-      else if (lessonStart) reset(lessonStart);                        // the lesson's own start (the bowling lane)
+      else if (watch?.start === 'lane') measureFromStart(LANE_VIEW);      // the bowling lane: the pins in the picture
+      else if (lessonStart) reset(lessonStart);                        // the lesson's own start
     },
 
     /** Where Hannes points in the hall (see onScreen). */
