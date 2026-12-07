@@ -785,7 +785,4 @@ function reload(why = '') {
   location.reload();
 }
 
-// Safari: stop pinch-zooming the page itself (the 3D view handles pinch on its own)
-document.addEventListener('gesturestart', e => e.preventDefault());
-
 boot();

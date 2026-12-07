@@ -20,6 +20,11 @@ function savedSettings() {
   catch (e) { return cleanSettings(null); }
 }
 
+// Safari: stop pinch-zooming the page itself (the 3D view handles pinch on its own). From the start's first second, not
+// once the game has loaded: a pinch on the loading toy used to zoom the page, and then the game's block stopped the
+// pinch back out, so the page stayed zoomed in.
+document.addEventListener('gesturestart', e => e.preventDefault());
+
 const settings = savedSettings();
 applySound(settings);                                   // sound off in the grown-up menu: the toy is silent too
 startToy({ calm: () => settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches });
