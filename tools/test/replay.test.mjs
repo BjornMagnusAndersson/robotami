@@ -52,3 +52,21 @@ test('a moment at the very end is cut with what there is; a new bout forgets the
   replay.cut();
   assert.equal(replay.clip.frames, 0, 'no moment: no clip');
 });
+
+test('a next round of the same fight keeps the best moment so far: a weaker moment in it doesn\'t replace it, a better one does', () => {
+  const counts = [1, 1], replay = createReplay(2);
+  replay.start(counts);
+  for (let t = 0; t <= 200; t++) replay.note(t, posesAt(t, counts));
+  replay.mark(150, 2);
+  replay.cut();
+  assert.deepEqual([replay.clip.score, replay.clip.frames > 0], [2, true], 'round 1: a moment of score 2');
+  replay.round();
+  assert.equal(replay.clip.score, 2, 'a new round forgets the steps, not the best moment');
+  for (let t = 0; t <= 200; t++) replay.note(t, posesAt(1000 + t, counts));    // (the world is new: its steps count from 0 again)
+  replay.mark(100, 1);
+  replay.cut();
+  assert.equal(replay.focus(replay.clip.at, 0, new Vector3()).x, 150, 'round 2\'s weaker moment (score 1) leaves round 1\'s in the clip');
+  replay.mark(120, 3);
+  replay.cut();
+  assert.deepEqual([replay.clip.score, replay.focus(replay.clip.at, 0, new Vector3()).x], [3, 1120], 'a better one in round 2 takes its place');
+});
