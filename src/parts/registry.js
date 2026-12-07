@@ -166,6 +166,7 @@ export function partProblems(def) {
       !isVec(s.pos) && `socket "${s.id}": pos must be [x, y, z]`,
       !(isVec(s.normal) && Math.abs(Math.hypot(...s.normal) - 1) < 1e-6) && `socket "${s.id}": normal must be a unit [x, y, z]`,
       s.link && !links[s.link] && `socket "${s.id}": link "${s.link}" does not exist`,
+      links[s.link]?.joint === 'hang' && `socket "${s.id}": nothing sits on a free hinge's piece – it hangs plumb by itself`,
     );
     ids.add(s.id);
   }

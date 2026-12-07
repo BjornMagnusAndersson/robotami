@@ -41,6 +41,7 @@
    --------------------------------------------------------------- */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { hanging } from './limbs.js';
+import { intoBody } from '../parts/robot.js';
 
 export const GRAB = {
   reach: 2,                    // units: a toy this near a tool's middle is in reach (the nearest one glows)
@@ -126,7 +127,7 @@ export function toolsOf(built, limbs) {
 export function forksOf(built, limbs) {
   return built.parts.filter(p => p.def.fork).map(p => {
     const { link, seat, ahead } = p.def.fork, key = `${p.n}:${link}`;
-    const into = built.bodies.find(b => b.key === key).frame.clone().invert().multiply(p.matrix);   // part units → the body's frame
+    const into = intoBody(built.bodies.find(b => b.key === key)).multiply(p.matrix);   // part units → the body's frame (it hangs plumb)
     return {
       n: p.n, key, seat: new Vector3(...seat).applyMatrix4(into), ahead: new Vector3(...ahead).transformDirection(into),
       lifter: limbs.joints.arm.find(j => j.lifts && hanging(built, j.key).some(b => b.key === key)) ?? null,
