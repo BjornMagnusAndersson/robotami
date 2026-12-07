@@ -50,7 +50,11 @@
        once when the try can't count any more – or { say, point, icon }:
        Hannes points there, not at "start again"), robot (one of Hannes's
        ready robots, 'example:<key>', lent as the step opens: the next
-       try with one thing changed), pass (the least its check must
+       try with one thing changed – lent again each time a miss sends him
+       back to it, unless the step `stays`: then his changes to it, a
+       gear, are still on it), stage (the step's own start, line, rival,
+       tools laid over the lesson's stage for the hall visit it opens),
+       pass (the least its check must
        measure: a try short of it goes back to the step named `back`,
        Hannes saying `missed` – the Lokaverk's "fix it until it holds";
        `close` instead when the try came a square near: "Næstum!";

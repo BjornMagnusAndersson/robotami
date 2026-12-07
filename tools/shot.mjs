@@ -37,6 +37,9 @@
    --drop then lets it go there (on a part of its kind: a swap) – the picture --wait ms into the assembly show.
    --robot=name puts another robot on the pad: an example build from tools/builds.mjs (crane, plateCar … hungryCar, lightningCar …) or a weird
    fuzz robot (fuzz:1:23, see tools/fuzz.mjs).
+   --clip=x,y,w,h takes only that part of the picture (with a big --size, a close look at something small).
+   --gear=fast (or strong) gives every wheel of the robot on the pad that gear (the cog on its hub; --learned=c8-hill opens the
+   round menu's gear button).
    --mood=showoff gives the robot on the pad (the starter robot, or --robot's) that personality (cheerful, shy, showoff,
   sleepy: D-149) – its face, and its idle move about 4 s after the last touch (Syfjaður dozes off after 6 s); --move=ms
   waits (after --wait) for a robot to begin a move by itself (an idle move, an answer, a bow) and takes the picture that
@@ -64,6 +67,8 @@ import { bases, newRobot } from '../src/workshop/garage.js';
 import { withPaint } from '../src/workshop/repaint.js';
 import { BUILDS, POWER_BUILDS, sampleRow, sampleShelf, squareRow } from './builds.mjs';
 import { randomRobot } from './fuzz.mjs';
+import { canGearPart } from '../src/parts/gear.js';
+import { PARTS } from '../src/parts/registry.js';
 import { sampleBook } from './diary-sample.mjs';
 import { GIFTS, dayOf } from '../src/rewards/gifts.js';
 import { freshWishes } from '../src/rewards/wishes.js';
@@ -92,11 +97,12 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), ...(flag('loading') && { cpu: 5 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot') || arg('mood') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg') || arg('bands')) {   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('gear') || arg('mood') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg') || arg('bands')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
-    const robots = (arg('robot') || arg('mood') ? [{ ...(one ?? starterRobot()), id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [])
-      .map(r => (arg('mood') ? { ...r, personality: arg('mood') } : r));
+    const robots = (arg('robot') || arg('gear') || arg('mood') ? [{ ...(one ?? starterRobot()), id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [])
+      .map(r => (arg('mood') ? { ...r, personality: arg('mood') } : r))
+      .map(r => (arg('gear') ? { ...r, parts: r.parts.map(p => (canGearPart(PARTS.get(p.part)) ? { ...p, gear: arg('gear') } : p)) } : r));
     const waiting = arg('waiting', '').split(',');
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
     if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : sampleRow(Number(arg('program')));
@@ -198,7 +204,7 @@ try {
     await page.locator(arg('see')).first().evaluate(el => el.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(300);
   }
-  await page.screenshot({ path: out });
+  await page.screenshot({ path: out, ...(arg('clip') && { clip: Object.fromEntries(arg('clip').split(',').map((v, i) => [['x', 'y', 'width', 'height'][i], Number(v)])) }) });
   const info = await page.evaluate(() => ({ menu: document.getElementById('menuInfo').textContent, errors: RA.list().map(e => `${e.code} ${e.detail} ${e.msg}`) }));
   console.log(out, '|', await page.evaluate(() => document.getElementById('status').textContent) || 'ready', flag('menu') ? '| ' + info.menu : '',
     flag('fps') ? '| ' + await page.evaluate(() => document.getElementById('fps')?.textContent) : '');

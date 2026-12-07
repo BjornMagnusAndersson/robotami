@@ -123,6 +123,7 @@ export const T = {
     goalDrive: 'Prófaðu að keyra!',                  // CHECK  "try driving!" (nothing missing)
     goalBalance: 'Komdu punktinum inn í formið!',    // CHECK  "get the dot into the shape!" (the robot tips: the weight view opens with it)
     // the weight view in the build screen (src/workshop/weight.js)
+    gearTip: 'Hratt er fljótt. Sterkt ýtir fast!', // CHECK  "Hratt is quick. Sterkt pushes hard!" (the first time he gives a wheel a gear – once, never again)
     weightTip: 'Punkturinn inni í forminu? Þá stendur það!', // CHECK  "the dot inside the shape? then it stands!" (the first times he opens the weight view)
     tipsRest: 'Þungt öðrum megin – það veltur!',     // CHECK  "heavy on one side – it tips!" (a change made the robot tip as it stands)
     tipsArm: 'Armurinn getur velt vélmenninu!',      // CHECK  "the arm can tip the robot over!" (a change made it tip once an arm swings out)
@@ -404,7 +405,7 @@ export const T = {
     look: 'Skraut',                                 // CHECK  lights, horns, flags …
   },
   // the round menu round a part he tapped on the robot
-  partMenu: { turn: 'Snúa', mirror: 'Spegla', remove: 'Taka af', info: 'Upplýsingar' }, // CHECK
+  partMenu: { turn: 'Snúa', mirror: 'Spegla', remove: 'Taka af', info: 'Upplýsingar', gear: 'Gír' }, // CHECK  (Gír = "gear": the button on a wheel that picks Hratt, Sterkt or none)
   // the info card of a part
   partInfo: {
     needs: 'Notar rafmagn',                         // CHECK  "uses power" (followed by its ⚡ level)
@@ -571,7 +572,7 @@ export const T = {
       kastvelin: { name: 'Kastvélin', intro: 'Hvernig hittir maður í mark?', card: 'Kastarinn er þinn – settu hann á vélmennið!' }, // CHECK  "the throwing machine" · "how do you hit the target?" · the chapter's card after its Lokaverk (beside the throw icon): "the Kastari is yours – put it on the robot!" (it came into his tray with the chapter's first lesson)
       tunglid: { name: 'Tunglið og Mars', intro: 'Hvernig er að vera á tunglinu?', title: 'Geimfarar', card: 'Fallturninn, vogin og stökkmálið eru þín!' }, // CHECK  "the Moon and Mars" · "what is it like on the Moon?" · the chapter's card after its Lokaverk: "astronauts" · "the drop tower, the scale and the jump tape are yours!"
       vinnur: { name: 'Vélmennið vinnur', intro: 'Forrit sem vinna alvöru verk!', title: 'Verkfræðingur', card: 'Teikningagull er þitt – prófaðu það í Mála!' }, // CHECK  "the robot works" · "programs that do real jobs!" · the chapter's card after its Lokaverk: "engineer" · "blueprint gold is yours – try it in Mála!"
-      hjolin: { name: 'Hjól og gírar', intro: 'Hvað gera stór og lítil hjól?', card: 'Verkfræðingar prófa aftur og aftur!' }, // CHECK  "wheels and gears" · "what do big and small wheels do?" · the chapter's card after its Lokaverk: "engineers test again and again!"
+      hjolin: { name: 'Hjól og gírar', intro: 'Hvað gera stór og lítil hjól?', title: 'Gírval', card: 'Nú velur þú gír á hvert hjól!' }, // CHECK  "wheels and gears" · "what do big and small wheels do?" · the chapter's card after its Lokaverk (beside the gear icon): "Gírval" (choosing a gear) · "now you pick a gear for every wheel!"
       orka: { name: 'Orka', intro: 'Hvaðan kemur rafmagnið?', title: 'Rafvirki', card: 'Sólarsellan, eldingarpakkinn og skotkubburinn eru þín!' }, // CHECK  "power (energy)" · "where does the electricity come from?" · the chapter's card after its Lokaverk: "electrician" · "the solar cell, the lightning pack and the burst block are yours!" (they came into his tray with the chapter's first lesson)
     },
     final: 'Lokaverk',                              // CHECK  the last lesson of a chapter: "final job"
@@ -1747,6 +1748,27 @@ export const T = {
       why: ['Á svelli renna hjólin.', 'Núningur heldur hjólunum föstum.'], // CHECK  "on ice the wheels slide" · "friction holds the wheels"
       word: 'núningur',                              // CHECK  "friction"
     },
+    'c8-gears': {
+      title: 'Gírar',                                // CHECK  "gears"
+      hook: 'Hratt eða sterkt? Prófum gírana!',      // CHECK  "fast or strong? let's try the gears!"
+      ask: 'Hvaða gír ýtir 5 kössum upp?',           // CHECK  "which gear pushes 5 crates up?"
+      choices: { gFast: 'Hratt', gNone: 'Enginn gír', gStrong: 'Sterkt' }, // CHECK  "Hratt" (the small cog) · "no gear" · "Sterkt" (the big cog)
+      steps: {
+        pickRace: 'Veldu gír á hjólin – svo Prófa!',  // CHECK  "pick a gear for the wheels – then Prófa!" (a tap on a wheel: the gear button; the race)
+        race: 'Haltu inni – keyrðu í mark!',          // CHECK  "hold it down – drive to the finish!"
+        hold: 'Haltu inni alla leið! Aftur.',         // CHECK  "hold it down all the way! again."
+        raceWon: 'Hratt kom fyrst í mark!',           // CHECK  "Hratt came first to the finish!"
+        raceTie: 'Jafnt! Veldu annan gír.',           // CHECK  "a tie! pick another gear." (no gear: the same car as Hannes's)
+        raceSlow: 'Hannes vann! Veldu annan gír.',    // CHECK  "Hannes won! pick another gear." (Sterkt turns slowly)
+        pickHill: 'Veldu gír – svo Prófa!',           // CHECK  "pick a gear – then Prófa!"
+        push: 'Haltu inni – ýttu kössunum upp!',      // CHECK  "hold it down – push the crates up!"
+        tooHeavy: 'Of þungt! Prófaðu annan gír.',     // CHECK  "too heavy! try another gear."
+        hintStrong: 'Prófaðu sterka gírinn!',         // CHECK  "try the strong gear!" (the hint after two tries that got nowhere)
+      },
+      done: 'Sterkt kom öllum kössunum yfir!',        // CHECK  "Sterkt got all the crates over!"
+      why: ['Hratt: snýst hratt, ýtir lítið.', 'Sterkt: snýst hægt, ýtir fast.'], // CHECK  "Hratt: turns fast, pushes little" · "Sterkt: turns slowly, pushes hard"
+      word: 'gír',                                    // CHECK  "gear"
+    },
     'c8-hill': {
       title: 'Brekkan',                              // CHECK  "the hill" – the chapter's Lokaverk
       hook: 'Komdu kössunum yfir brekkuna!',         // CHECK  "get the crates over the hill!"
@@ -2038,6 +2060,7 @@ export const T = {
       wheelSize: { name: 'Stórt hjól, lítið hjól', about: 'eðlisfræði', lesson: 'stórt hjól er seint af stað en hraðara á endanum', then: '', ask: ['„Hvaða hjól vann langt kapp – og af hverju?“', 'Ef hann segir að stóra hjólið fari lengra á hverjum hring hefur hann skilið það.'] }, // CHECK
       symmetry: { name: 'Samhverfa', about: 'stærðfræði', lesson: 'vélmenni sem er eins báðum megin ekur beint', then: '', ask: ['„Af hverju ók skakka vélmennið í boga?“', 'Ef hann bendir á hjólin sem voru ólík hefur hann skilið það.'] }, // CHECK
       speed: { name: 'Hraði', about: 'stærðfræði', lesson: 'hraði er hve marga reiti vélmennið fer á hverri sekúndu', then: '', ask: ['„Hve marga reiti fer snigillinn á sekúndu?“', 'Ef hann skiptir reitunum á sekúndurnar hefur hann skilið það.'] }, // CHECK
+      gears: { name: 'Gírar', about: 'eðlisfræði', lesson: 'hratt hjól ýtir lítið, sterkt hjól snýst hægt og ýtir fast', then: '', ask: ['„Hvaða gír kom kössunum upp brekkuna – og af hverju?“', 'Ef hann segir að sterki gírinn snúist hægt en ýti fast hefur hann skilið það.'] }, // CHECK
       friction: { name: 'Núningur', about: 'eðlisfræði', lesson: 'á hálu gólfi renna hjólin langt', then: '', ask: ['„Af hverju rann vélmennið svona langt á svellinu?“', 'Ef hann segir að hjólin nái ekki taki á svelli hefur hann skilið það.'] }, // CHECK
       solar: { name: 'Sólarorka', about: 'rafmagn', lesson: 'sólarsella gefur rafmagn bara þegar ljós fellur á hana', then: '', ask: ['„Af hverju hægði sólarbíllinn á sér í skugganum?“', 'Ef hann segir að sólarsellan þurfi ljós hefur hann skilið það.'] }, // CHECK
     },

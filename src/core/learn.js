@@ -170,6 +170,7 @@ export const IDEAS = {
   symmetry: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   speed: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   friction: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  gears: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
 };
 
 /** The date as 'YYYY-MM-DD' (the device's own day). @param {Date} at */
@@ -353,6 +354,7 @@ export function createLearner({ mind, line, now }) {
       const was = facts.get(id);
       facts.set(id, f);
       if (why === 'undo') { undone(id, f); return; }
+      if (f.gears && !id.startsWith('lesson-') && mind.ideas.gears?.[0] && dayNumber(today()) > dayNumber(mind.ideas.gears[0]) && stage('gears', 2)) entry('gears', 'known', 'geared');   // a gear on his own robot on a later day than the lesson: used by himself
       const size = was ? sizeOf(was, f) : 1;
       if (!size) return;
       check(id, f);

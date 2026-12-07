@@ -28,6 +28,7 @@
    --------------------------------------------------------------- */
 import { PARTS, isWheel } from '../parts/registry.js';
 import { MAX_PARTS } from '../parts/robot.js';
+import { canGearPart } from '../parts/gear.js';
 import { needsPower, poweredParts } from '../sim/power.js';
 import { driveSides, fillSides, isDriveWheel, matesOf, portsOf, takesPort } from '../parts/drive.js';
 
@@ -175,6 +176,43 @@ export function removePart(robot, n) {
  */
 export function turnPart(robot, n) {
   return { ...robot, parts: robot.parts.map(p => (isObj(p) && p.n === n && Array.isArray(p.on) ? { ...p, turn: ((p.turn ?? 0) + 1) % 4 } : p)) };
+}
+
+/** The gear a tap on the gear button gives next: none → Hratt → Sterkt → none. @param {string | undefined} gear @returns {'fast' | 'strong' | undefined} */
+export const nextGear = gear => (gear === 'fast' ? 'strong' : gear === 'strong' ? undefined : 'fast');
+
+/**
+ * The parts a gear change on part n reaches: n and every other wheel of the same kind on the robot (all his Hjól, or all
+ * his Stórhjól) – so a car's wheels always turn alike and it drives straight. Empty when part n can't have a gear (no
+ * wheel motor).
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @returns {number[]}
+ */
+export function gearing(robot, n) {
+  const parts = partsOf(robot), part = parts.find(p => p.n === n), def = PARTS.get(part?.part);
+  return def && canGearPart(def) ? parts.filter(p => p.part === part.part).map(p => p.n) : [];
+}
+
+/**
+ * Give the wheels of part n's kind its next gear (nextGear: none → Hratt → Sterkt → none; Hratt turns faster and pushes
+ * less, Sterkt the other way round, src/parts/gear.js). Returns { robot, ns: the parts changed } – the same robot and no
+ * numbers when part n has no wheel motor to gear.
+ * @param {SavedRobot} robot
+ * @param {number} n
+ * @returns {{ robot: SavedRobot, ns: number[] }}
+ */
+export function gearPart(robot, n) {
+  const ns = gearing(robot, n), gear = nextGear(partsOf(robot).find(p => p.n === n)?.gear);
+  if (!ns.length) return { robot, ns };
+  return { robot: { ...robot, parts: robot.parts.map(p => (isObj(p) && ns.includes(p.n) ? withGear(p, gear) : p)) }, ns };
+}
+
+/** Part `p` with gear `gear` (undefined: the wheel as it always was – the key is left off, so a robot without gears saves as it did). @param {SavedPart} p @param {string | undefined} gear */
+function withGear(p, gear) {
+  const out = { ...p };
+  if (gear) out.gear = gear; else delete out.gear;
+  return out;
 }
 
 /**
@@ -405,7 +443,8 @@ function replug(robot, m, may) {
  * Swap part n for part `id` (KID-REVIEW #4): the new part takes its place – the same number, socket and turn, and its
  * paint (or `paint`) – so what sits on it stays on and its wires stay. A mirror pair swaps both (swapping). A wire that
  * leaves it running weak (or too strong) moves to a battery that suits it, if the robot has one (replug); a part with
- * no power plugs itself in (plugIn). `may(from, to)`: the wires the lesson gate allows (any in free play). Returns
+ * no power plugs itself in (plugIn). A gear stays on a wheel swapped for another driven wheel and goes when the new
+ * part has no wheel motor (a free wheel). `may(from, to)`: the wires the lesson gate allows (any in free play). Returns
  * { robot, ns: [the swapped numbers] }, or { robot, ns: [], why }: 'swap' (not one of its kind, or something on it has
  * no socket on the new part) or a reason from refusal() (more ports in use than the brain has – free wheels made
  * motor wheels, or later a brain with fewer ports).
@@ -422,7 +461,7 @@ export function swapPart(robot, n, id, { paint, may = () => true } = {}) {
   /** @type {SavedRobot} */
   let out = {
     ...robot,
-    parts: robot.parts.map(p => (isObj(p) && ns.includes(p.n) ? { ...p, part: id, paint: paint ? structuredClone(paint) : p.paint } : p)),
+    parts: robot.parts.map(p => (isObj(p) && ns.includes(p.n) ? withGear({ ...p, part: id, paint: paint ? structuredClone(paint) : p.paint }, canGearPart(def) ? p.gear : undefined) : p)),
     wires: needsPower(def) || def.power === 'source' ? robot.wires : (robot.wires ?? []).filter(w => !ns.includes(w?.to)),
   };
   for (const m of ns) out = replug(out, m, may);

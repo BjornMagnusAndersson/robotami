@@ -46,9 +46,10 @@
                                                      lay still again: result 'straight', 'left' or 'right' (names: their three names) – by how far the
                                                      way its nose points turned from start to stop; want: another result
                                                      is a short try; a stop on a shorter drive spoils it until he drives on
-     { check: 'raced', tol, names }                  a race against Hannes's car in the next lane (look.rival): done once both fronts have
+     { check: 'raced', tol, names, want }            a race against Hannes's car in the next lane (look.rival): done once both fronts have
                                                      crossed the finish line – result 'mine', 'rival' or 'same' (names: their three
-                                                     names; `same`: within `tol` seconds); standing still short of the line while
+                                                     names; `same`: within `tol` seconds; `want`: another result is short, so
+                                                     the step can send him back to try again); standing still short of the line while
                                                      Hannes's car has crossed spoils the try (he holds the arrow all the way)
      { check: 'crept', seconds }                     the stopwatch timed a drive that never stood still on the way: result
                                                      the seconds shown, short when under `seconds`; a stop on the way spoils
@@ -1280,13 +1281,14 @@ Object.assign(CHECKS, {
    * −Z: its z at or past the line's); done when both have crossed – the one that crossed more than `tol` seconds sooner
    * won. His standing still short of the line (1½ s) after Hannes's car has crossed spoils the try: start again.
    */
-  raced: ({ tol = 0.1, names = ['mine', 'rival', 'same'] }, here) => {
+  raced: ({ tol = 0.1, names = ['mine', 'rival', 'same'], want = '' }, here) => {
     const still = stillness();
     let mine = 0, other = 0, stood = 0, result = '', done = false;
     return {
       ...quiet(),
       get done() { return done; },
       get result() { return result; },
+      get short() { return done && !!want && result !== want; },
       get spoilt() { return !done && other > 0 && mine === 0 && stood >= SETTLED; },
       /** A new visit: the race is not begun. */
       visit() { if (!done) { mine = other = 0; stood = 0; still.reset(); } },

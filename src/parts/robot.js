@@ -214,7 +214,7 @@ export function placeParts(robot) {
       matrix = parent.matrix.clone().multiply(onSocket(socket, p.turn, spacer?.height));
       group = socket.link ? `${parent.n}:${socket.link}` : parent.group;
     }
-    const part = { n: p.n, def, paint: p.paint, matrix, group, spacer };
+    const part = { n: p.n, def, paint: p.paint, matrix, group, spacer, ...(p.gear && { gear: p.gear }) };
     placed.set(p.n, part);
     const turn = new Quaternion().setFromRotationMatrix(matrix);
     for (const [name, link] of Object.entries(def.links)) {
