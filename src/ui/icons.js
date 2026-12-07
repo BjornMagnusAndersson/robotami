@@ -204,6 +204,11 @@ export const ICONS = {
   flag: '<path class="thick" d="M12 44V5"/><path class="f" d="M14 6h24l-6 8.5 6 8.5H14Z"/><path d="M5 44h14"/>',
   say: '<path d="M6 11a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v15a6 6 0 0 1-6 6H22l-10 9v-9a6 6 0 0 1-6-6Z"/><circle class="f" cx="16" cy="18.5" r="2.6"/><circle class="f" cx="24" cy="18.5" r="2.6"/><circle class="f" cx="32" cy="18.5" r="2.6"/>',
   blocks: '<rect x="3" y="17" width="13" height="13" rx="3"/><rect x="18" y="17" width="13" height="13" rx="3"/><rect x="33" y="17" width="12" height="13" rx="3"/><path class="f" d="M7.5 20.5l5 3-5 3Z"/><path d="M16 23.5h2M31 23.5h2"/><path class="thick" d="M9 38h30"/><path d="M9 10h30" stroke-dasharray="3 4"/>',
+  // the robot theatre (src/ui/theatre.js): a stage under a scalloped valance, its curtains tied back at the sides and a
+  // star in the middle
+  theatre: '<path class="f" d="M3 5h42v6c-3.5 3-7 3-10.5 0-3.5 3-7 3-10.5 0-3.5 3-7 3-10.5 0-3.5 3-7 3-10.5 0Z"/>' +
+    '<path class="f" d="M4 12h10c-1 9 .5 15 5 19-3.5 1.5-5.5 5-6 9H4Z"/><path class="f" d="M44 12H34c1 9-.5 15-5 19 3.5 1.5 5.5 5 6 9h9Z"/>' +
+    '<path class="f" d="M24 19l2.4 4.8 5.3.8-3.8 3.7.9 5.3-4.8-2.5-4.8 2.5.9-5.3-3.8-3.7 5.3-.8Z"/><path class="thick" d="M2 43.5h44"/>',
   // the bowling alley (src/learn/lessons/keiluhollin.js): one pin hit by a speed-lined ball, three bars of different
   // heights (tries), dominoes toppling in a row, the big ball with its slices
   pin: `${pin(30)}<circle class="f" cx="12" cy="36" r="7"/><path d="M2 24h8M4 29h5"/>`,

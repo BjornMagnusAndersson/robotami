@@ -50,12 +50,12 @@ import { mirrorSpot } from '../workshop/edit.js';
  * (to the workshop – from the hall or the lab), mark1 / mark2 / mark3 (the three rolling marks on the hill, low to high: a tap sets
  * the robot on one) and letgo (the button that lets it go), supports (the seesaw's "Stoðir burt!") and seats (a tap on the seesaw's seats puts a crate on, a tap on a crate takes it off); in
  * the lab: run (▶ and ■), step (one block at a time – once chapter 2 is won), home (the robot back on the start square),
- * clear (Hreinsa and its ↶), flag (the guess flag), shelf (Forritin mín); anywhere: wish (the star), gift (the crate's badge), hannes (his own tips and lines, besides the
+ * clear (Hreinsa and its ↶), flag (the guess flag), shelf (Forritin mín), theatre (the button to the stage); anywhere: wish (the star), gift (the crate's badge), hannes (his own tips and lines, besides the
  * lesson's), egg (the letter hunt: its hidden letters and its holder – no lesson wakes it, so they sleep in every lesson).
  */
 export const BUTTONS = ['build', 'wires', 'paint', 'garage', 'course', 'undo', 'weight', 'test',
   'drive', 'pace', 'arm', 'claw', 'dance', 'programs', 'boost', 'horn', 'throw', 'pen', 'tilt', 'drop', 'reset', 'tidy', 'arrange', 'garden', 'planets', 'plugs', 'back', 'wish', 'gift', 'hannes', 'lab',
-  'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo', 'supports', 'seats'];
+  'run', 'step', 'home', 'clear', 'flag', 'shelf', 'egg', 'mark1', 'mark2', 'mark3', 'letgo', 'supports', 'seats', 'theatre'];
 
 /**
  * @typedef {{ parts: string[] | null, sockets: string[] | null, remove: number[] | null, mirror: number[] | null,

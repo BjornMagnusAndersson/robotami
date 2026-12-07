@@ -75,6 +75,7 @@
    can see is also on the panel as data- attributes (parts, chosen,
    snap, menu, busy, motion, preview, weight) for the browser tests.
    --------------------------------------------------------------- */
+import { screenPoint } from '../gfx/screen.js';
 import { Box3, Plane, Raycaster, Sphere, Vector2, Vector3 } from 'three/webgpu';
 import { T } from '../text/is.js';
 import { ICONS } from './icons.js';
@@ -255,21 +256,10 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
     return spots.map(s => {
       point.copy(s.swap === null ? s.pos : centres.get(s.swap)).applyMatrix4(matrixWorld);
       const facing = dir.copy(s.normal).transformDirection(matrixWorld).dot(eye.subVectors(camera.position, point).normalize());
-      return toScreen(point, { x: 0, y: 0, facing });
+      const out = { x: 0, y: 0, facing };
+      screenPoint(camera, point, out);
+      return out;
     });
-  }
-
-  /**
-   * A point of the world (changed) on the screen, written into out: { x, y } in pixels.
-   * @template {{ x: number, y: number }} O
-   * @param {Vector3} p
-   * @param {O} out
-   * @returns {O}
-   */
-  function toScreen(p, out) {
-    p.project(camera);
-    out.x = ((p.x + 1) / 2) * innerWidth; out.y = ((1 - p.y) / 2) * innerHeight;
-    return out;
   }
 
   /**
@@ -280,7 +270,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   function armTip(id) {
     if (!isArm(PARTS.get(id))) return false;
     const swing = spots.find(s => s.swing);
-    const target = swing && (out => (spots.includes(swing) ? toScreen(point.copy(swing.pos).applyMatrix4(bench.built.group.matrixWorld), out) : null));
+    const target = swing && (out => (spots.includes(swing) ? screenPoint(camera, point.copy(swing.pos).applyMatrix4(bench.built.group.matrixWorld), out) : null));
     return hannes.tip('tip', 'armTip', { icon: 'arm', target });
   }
 
@@ -370,7 +360,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
   /** Hannes's line to the weight view: at the plumb point of the worst case on the pad while it shows, else at its button. */
   function weightTarget() {
     if (!weighing) return pointAt(weighButton);
-    return out => toScreen(point.set(balance.worst.com.x, balance.floor, balance.worst.com.z).applyMatrix4(bench.built.group.matrixWorld), out);
+    return out => screenPoint(camera, point.set(balance.worst.com.x, balance.floor, balance.worst.com.z).applyMatrix4(bench.built.group.matrixWorld), out);
   }
 
   /**
@@ -785,7 +775,7 @@ export function createBuild({ game, bench, shop, camera, orbit, hannes, pictures
      * at the part to tap), or nowhere while it isn't there.
      * @param {number} n
      */
-    pointAtPart: n => out => (bench.built.parts.some(p => p.n === n) ? toScreen(partBox(bench.built.group, n, box).getCenter(point).applyMatrix4(bench.built.group.matrixWorld), out) : null),
+    pointAtPart: n => out => (bench.built.parts.some(p => p.n === n) ? screenPoint(camera, partBox(bench.built.group, n, box).getCenter(point).applyMatrix4(bench.built.group.matrixWorld), out) : null),
     /**
      * Fit a gift's part `id` on his robot for him ("Prófa núna" on the gift's card, KID-REVIEW #4: fitGift in edit.js) –
      * in place of the part of its kind he has, wearing `paint` (as in the crate), with the part the gift `brings` – with

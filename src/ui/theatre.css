@@ -1,0 +1,29 @@
+/* The robot theatre's buttons (src/ui/theatre.js) and its way in from the lab (src/ui/lab.js). */
+
+/* in the lab's corner, under start again: the way onto the stage – red velvet with a gold edge */
+#labTheatre {
+  width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 26px; color: #ffd98a;
+  border-color: var(--gold); background: radial-gradient(circle at 50% 30%, #b3142a, #5a0712 75%);
+  box-shadow: 0 0 22px rgba(255, 90, 90, .35), inset 0 -8px 14px rgba(0, 0, 0, .35);
+}
+#labTheatre .icon { width: 66px; height: 66px; }
+
+#theatre { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+#theatre.on { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+#theatre button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
+/* by the gear, top right: back to the lab (as the lab's own back button) */
+#theatre .th-corner { position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 90px); display: grid; justify-items: end; }
+#theatreBack { display: flex; align-items: center; gap: 10px; min-height: 84px; padding: 0 24px 0 16px; font: 700 26px var(--title); color: var(--cyan-hi); background: var(--panel); }
+#theatreBack .icon { width: 50px; height: 50px; }
+/* the curtain is down: a big gold play-again button in the middle at the bottom, breathing */
+#theatreAgain {
+  position: absolute; left: 50%; bottom: var(--low); translate: -50% 0; width: 132px; height: 132px; min-width: 0; padding: 0; display: grid; place-items: center;
+  border-radius: 50%; color: #1b1203; background: radial-gradient(circle at 40% 35%, #ffe7a6, var(--gold) 55%, #c78a12); border: 3px solid #fff1c4;
+  box-shadow: 0 0 30px rgba(255, 194, 71, .65), inset 0 -8px 14px rgba(120, 70, 0, .45);
+  animation: th-in .4s cubic-bezier(.3, 1.6, .5, 1), th-beat 1.2s ease-in-out .4s infinite;
+}
+#theatreAgain[hidden] { display: none; }
+#theatreAgain .icon { width: 72px; height: 72px; translate: 5px 0; }
+@keyframes th-in { from { scale: .3; opacity: 0; } }
+@keyframes th-beat { 50% { box-shadow: 0 0 50px rgba(255, 194, 71, .95), inset 0 -8px 14px rgba(120, 70, 0, .45); } }
+body[data-place=theatre] #wish { display: none !important; }   /* (the wish of the day waits in the workshop) */

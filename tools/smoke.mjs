@@ -57,7 +57,7 @@ import { fill } from '../src/core/report.js';
 import { runMonkey } from './monkey.mjs';
 import { measureMusic, describe } from './music.mjs';
 import { GIFTS, keptBack } from '../src/rewards/gifts.js';
-import { BUILDS, sampleRow, sampleShelf } from './builds.mjs';
+import { BUILDS, dashRow, sampleRow, sampleShelf } from './builds.mjs';
 import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 import { POWER_BUILDS } from './builds.mjs';
@@ -3864,6 +3864,60 @@ try {
     await page.click('#pen');
     ok(await page.locator('#pen').getAttribute('aria-pressed') === 'false', 'a tap lifts it');
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the pen: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 28h. the theatre (Leikhúsið, D-053): the red curtain button in the lab's corner opens it and the show begins by
+  //      itself – the curtains open, the spots find the robots (his robot and Hannes's) and they play; at the end the
+  //      curtains close and the gold ▶ plays it again; the back button goes to the lab
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    await seed(page, url, {});
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    ok(await page.locator('#labTheatre').isVisible(), 'the lab has the theatre button');
+    await page.click('#labTheatre');
+    await settled(page, 'theatre');
+    /** The show's part (the theatre's buttons say it: data-part). */
+    const part = () => page.locator('#theatre').getAttribute('data-part');
+    /** Wait until the show is in part `name` (at most `ms`). */
+    const reach = (name, ms) => page.waitForFunction(p => document.getElementById('theatre')?.dataset.part === p, name, { timeout: ms }).then(() => true, () => false);
+    ok(await page.locator('#theatre.on').count() === 1 && ['dark', 'opening'].includes(await part()), `the show begins by itself, the curtains still shut (${await part()})`);
+    ok(await reach('opening', 5000), 'the curtains open');
+    ok(await reach('playing', 20000), `the spots find the robots and they play (${await part()})`);
+    const stage = await page.screenshot();
+    ok(stage.length > 100000, `the stage is drawn (screenshot ${Math.round(stage.length / 1024)} KB)`);
+    ok(await reach('bowing', 50000) && await reach('over', 10000) && await page.locator('#theatreAgain').isVisible(), `they bow, the curtains close and the gold ▶ comes up (${await part()})`);
+    await page.click('#theatreAgain');
+    ok(await page.locator('#theatreAgain').isHidden() && ['dark', 'opening'].includes(await part()), `▶ plays the show again (${await part()})`);
+    await page.click('#theatreBack');
+    await settled(page, 'lab');
+    ok(await page.locator('#theatre').count() === 0 && await page.locator('#lab.on').count() === 1, 'the back button goes to the lab (the theatre\'s buttons are gone)');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the theatre: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 28i. the theatre's guard (D-151): his row drives his robot off the front of the stage – the robot is stopped by the rim,
+  //      carried back to its mark, Hannes says why (once), and the show ends well: bow, curtains close, ▶
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    const dash = { ...freshState() };
+    dash.lab.programs.starter = dashRow();
+    await seed(page, url, { [KEY]: JSON.stringify(dash) });
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    await page.click('#labTheatre');
+    await settled(page, 'theatre');
+    const reachPart = (name, ms) => page.waitForFunction(p => document.getElementById('theatre')?.dataset.part === p, name, { timeout: ms }).then(() => true, () => false);
+    const said = () => page.locator('#hannesText').textContent();
+    const guardLines = [T.hannesSays.theatreWall, T.hannesSays.theatreCorner, T.hannesSays.theatreStuck];
+    ok(await reachPart('playing', 15000), 'the show plays his row');
+    await page.waitForFunction(lines => lines.includes(document.getElementById('hannesText')?.textContent), guardLines, { timeout: 25000 }).catch(() => {});
+    ok(guardLines.includes(await said()), `the robot ran into the rim: Hannes says why (${await said()})`);
+    ok(await reachPart('bowing', 30000) && await reachPart('over', 12000) && await page.locator('#theatreAgain').isVisible(), 'and the show ends well: they bow, the curtains close, the gold ▶ comes up');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the guard: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
 
