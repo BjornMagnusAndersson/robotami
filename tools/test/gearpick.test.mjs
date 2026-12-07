@@ -139,7 +139,8 @@ test('the gear icons and the guess pictures are drawn: a small cog, a big cog an
   const predict = L('c8-gears').predict, pictures = predict.choose.map(c => choicePicture(predict, c));
   assert.equal(new Set(pictures).size, 3);
   assert.ok(pictures.every(p => p.includes('circle')), 'each is a wheel');
-  assert.ok(pictures[0].includes('gold') && pictures[2].includes('gold') && !pictures[1].includes('gold'), 'the cogs are gold, no gear has none');
+  assert.ok(!pictures[0].includes('gold') && pictures[0].includes('class="f"'), 'Hratt: a cyan cog, as on the wheel and the button');
+  assert.ok(pictures[2].includes('class="gold f"') && !pictures[1].includes('gold'), 'Sterkt: a gold cog; no gear: none');
 });
 
 test('c8-gears is a lesson of chapter 8 before the hill, with its words, its guess in three pictures and a drawing for the why card', () => {

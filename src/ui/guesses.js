@@ -56,8 +56,9 @@ const STAR = (cx, cy) => `<path class="gold f" transform="translate(${cx - 60} $
 const ZZZ = '<path class="gold" d="M64 22h8l-8 9h8M76 10h7l-7 8h7"/>';
 const SAIL = '<path d="M14 71V12M86 71V12"/><path class="thick" d="M14 12q36 8 72 0"/>';
 // Gírval's guess pictures: a wheel on the floor with a small cog on its hub (Hratt), with nothing (no gear) or with a big cog
-// (Sterkt) – the cogs in gold, as on the robot's wheels, drawn with the gear button's own cog icons
-const COG_ON_WHEEL = (cog, scale) => `<path d="M4 71h92"/><circle class="thick" cx="50" cy="48" r="23"/><g transform="translate(50 48) scale(${scale}) translate(-24 -24)">${cog.replaceAll('class="f"', 'class="gold f"')}</g>`;
+// (Sterkt) – in the colours they have on the robot's wheels and on the gear button (Hratt cyan, Sterkt gold), drawn with the
+// gear button's own cog icons; tint = the cog's colour class ('' = the picture's cyan)
+const COG_ON_WHEEL = (cog, scale, tint = '') => `<path d="M4 71h92"/><circle class="thick" cx="50" cy="48" r="23"/><g transform="translate(50 48) scale(${scale}) translate(-24 -24)">${tint ? cog.replaceAll('class="f"', `class="${tint} f"`) : cog}</g>`;
 // a robot on the scale's platform, an arrow beside it (down: heavier, up: lighter)
 const SCALE = arrow => `<path d="M4 71h92"/><rect x="18" y="62" width="50" height="7" rx="2"/><rect x="28" y="38" width="30" height="24" rx="5"/><path class="gold thick" d="${arrow}"/>`;
 
@@ -170,9 +171,9 @@ const PICTURES = {
   square: '<path class="gold thick" d="M30 66V18h40v48Z"/><circle class="f" cx="30" cy="66" r="5"/>',
   stairs: '<path class="gold thick" d="M12 68h19V52h19V36h19V20h19"/><circle class="f" cx="12" cy="68" r="5"/>',
   frontPen: `${CART}<path class="gold" d="M50 15v5"/><circle class="gold f" cx="50" cy="9" r="6"/>`,
-  gFast: COG_ON_WHEEL(ICONS.cogSmall, 1.05),
+  gFast: COG_ON_WHEEL(ICONS.cogSmall, 0.68),
   gNone: '<path d="M4 71h92"/><circle class="thick" cx="50" cy="48" r="23"/><circle class="f" cx="50" cy="48" r="3.5"/>',
-  gStrong: COG_ON_WHEEL(ICONS.cogBig, 0.86),
+  gStrong: COG_ON_WHEEL(ICONS.cogBig, 0.86, 'gold'),
   wSmall: '<path d="M4 71h92"/><circle cx="16" cy="65" r="6"/><path class="gold thick" d="M16 71h38"/><path class="gold dash" d="M54 64v12"/>',
   wBig: '<path d="M4 71h92"/><circle cx="16" cy="62" r="9"/><path class="gold thick" d="M16 71h57"/><path class="gold dash" d="M73 64v12"/>',
   wSame: '<path d="M4 38h92M4 71h92"/><circle cx="16" cy="31" r="7"/><path class="gold thick" d="M16 38h44"/><circle cx="16" cy="64" r="7"/><path class="gold thick" d="M16 71h44"/>',
