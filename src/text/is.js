@@ -484,6 +484,22 @@ export const T = {
     back: 'Til baka',                               // CHECK  back to the shelf (for screen readers)
     part: 'hlutur',                                 // CHECK  1 hlutur (also 21, 31 …)
     parts: 'hlutir',                                // CHECK  2, 3 … hlutir (the parts on a card)
+    mood: 'Veldu skap',                             // CHECK  "pick a mood": the heading over the four faces (D-149)
+  },
+  // a robot's personality (src/parts/personality.js, D-149): its name under its face, and its ring title's flavour
+  personalities: {
+    names: {
+      cheerful: 'Kátur',                            // CHECK  cheerful
+      shy: 'Feiminn',                               // CHECK  shy
+      showoff: 'Montinn',                           // CHECK  the show-off
+      sleepy: 'Syfjaður',                           // CHECK  sleepy
+    },
+    titles: {
+      cheerful: 'hinn Glaði',                       // CHECK  "the Happy one" (a ring title's end, later: the fights)
+      shy: 'hinn Hógværi',                          // CHECK  "the Modest one"
+      showoff: 'hinn Stórkostlegi',                 // CHECK  "the Magnificent"
+      sleepy: 'hinn Svefnþungi',                    // CHECK  "the Heavy-sleeper"
+    },
   },
   // the name machine's two wheels: the first part and the second part of a name ('Bolta' + 'Bjartur' → 'Bolta-Bjartur')
   nameFirst: [                                      // CHECK  robot words, written to go in front of a name

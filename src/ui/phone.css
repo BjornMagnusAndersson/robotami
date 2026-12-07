@@ -201,6 +201,12 @@
   .gr-row { gap: 8px; margin-top: 8px; }
   .gr-row button { min-height: 72px; gap: 8px; font-size: 20px; }
   .gr-row .gr-ico { width: 36px; height: 36px; }
+  #garage .gr-head > #garageMood .gr-ico { width: 50px; height: 50px; }
+  .gr-tag .gr-ico { width: 26px; height: 26px; }
+  #robotName .gr-ico { width: 26px; height: 26px; margin-right: 8px; }
+  .gr-faces { gap: 8px; }
+  .gr-face { min-height: 96px; padding: 6px 2px; font-size: 17px; }
+  .gr-face .gr-ico { width: 60px; height: 60px; }
 
   /* the grown-up menu: the whole screen inside the safe area, one column */
   .panel { font-size: 18px; }
@@ -417,8 +423,10 @@
   .b-tabs { display: grid; grid-template-columns: repeat(2, var(--tab)); grid-auto-rows: var(--tab); align-content: start; overflow: visible; }
   .b-tiles { grid-template-columns: var(--tile); }
 
-  /* the garage on the left at full height too: three cards across, scrolled up and down */
+  /* the garage on the left at full height too: three cards across, scrolled up and down; its head has no room for the
+     count beside "Á pallinum" (the robot's face takes it) */
   #garage { --top: max(12px, env(safe-area-inset-top)); inset: var(--top) auto var(--low) var(--edge); width: var(--garage-w); max-height: none; }
+  .gr-who .gr-count { display: none; }
   @keyframes gr-in { from { opacity: 0; transform: translateX(-30px); } }
   #robotName { bottom: calc(var(--low) + 18px); max-width: min(320px, calc(100vw - 2 * var(--edge) - 540px)); }    /* between the button row and Prófa */
 

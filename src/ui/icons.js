@@ -28,6 +28,9 @@ const foot = '<path d="M0-8c4 0 5.5 4 5 8-.4 3-1.4 4.5-1.4 7 0 2.5-1.6 4-3.6 4s-
 /** A fat arrow that comes up from below and bends round to the left (turn left on the spot). */
 const turn = '<path class="thick" d="M35 42V26a11 11 0 0 0-11-11h-7"/><path class="f" d="M19 3.5L5 15l14 11.5Z"/>';
 
+/** A robot's head (a rounded box with ears and its antenna), for the personalities' faces. */
+const head = '<rect x="7" y="14" width="34" height="31" rx="9"/><path d="M24 14V8.5M4 26v9M44 26v9"/><circle class="f" cx="24" cy="6.5" r="2.6"/>';
+
 export const ICONS = {
   smile: '<circle cx="24" cy="24" r="18"/><circle class="f" cx="17.5" cy="20" r="2.4"/><circle class="f" cx="30.5" cy="20" r="2.4"/><path d="M15.5 28Q24 37 32.5 28"/>',
   bulb: '<path d="M18.5 29.6A12 12 0 1 1 29.5 29.6V34H18.5Z"/><path d="M19.5 39.5h9M22 44h4M24 34V24l-3.5-3.5M24 24l3.5-3.5"/>',
@@ -187,6 +190,13 @@ export const ICONS = {
   sweep: '<g transform="rotate(32 24 24)"><path class="thick" d="M24 1v20"/><rect class="f" x="17" y="20" width="14" height="6" rx="2"/><path d="M18 27l-5 16q11 3 22 0l-5-16"/><path d="M22 28l-2.5 14M26 28l2.5 14"/></g><circle class="f" cx="7" cy="40" r="2.4"/><circle class="f" cx="4" cy="33" r="1.8"/><circle class="f" cx="12" cy="45" r="1.6"/>',
   // his programs (Forritin mín): two cards, the front one with a path drawn on it from a start square to a dot
   programs: '<rect x="13" y="4" width="28" height="31" rx="5"/><rect class="f" x="6" y="12" width="29" height="32" rx="5" fill-opacity=".2"/><path class="thick" d="M14 38V28h13v-9"/><circle class="f" cx="27" cy="18" r="3.6"/><path d="M10.5 35h7v6h-7Z"/>',
+  // the personalities (D-149): a robot's head with four faces – Kátur's happy arc eyes and big smile, Feiminn's eyes
+  // looking away and down with a small wobbly mouth and a blush, Montinn's wink and open grin with a sparkle,
+  // Syfjaður's shut eyes, small round mouth and its Zzz
+  cheerful: `${head}<path class="thick" d="M13.5 28q4-5.5 8 0M26.5 28q4-5.5 8 0"/><path class="f" d="M15 33h18q-1.5 8-9 8t-9-8Z"/>`,
+  shy: `${head}<circle class="f" cx="14.5" cy="29" r="2.6"/><circle class="f" cx="25" cy="29" r="2.6"/><path d="M18 37q2-2 4 0t4 0"/><path d="M31 34l2.5-2.5M35 34.5l2.5-2.5"/>`,
+  showoff: `${head}<path class="thick" d="M13 27.5h8"/><circle class="f" cx="31" cy="26.5" r="3.4"/><path class="f" d="M14 32.5h20q-1.5 8.5-10 8.5t-10-8.5Z"/><path class="f" d="M41 0l1.5 3.7 3.7 1.5-3.7 1.5-1.5 3.8-1.5-3.8-3.7-1.5 3.7-1.5Z"/>`,
+  sleepy: `${head}<path class="thick" d="M13 27q4 4 8 0M27 27q4 4 8 0"/><circle cx="24" cy="36" r="2.6"/><path d="M32 1h6.5L32 8.5h6.5M40 9h4l-4 4.5h4"/>`,
   // the repeat block (Aftur): two arrows chasing each other round a loop
   repeat: '<path class="thick" d="M8 29v-6a9 9 0 0 1 9-9h15"/><path class="f" d="M30 5l11 9-11 9Z"/><path class="thick" d="M40 19v6a9 9 0 0 1-9 9H16"/><path class="f" d="M18 25L7 34l11 9Z"/>',
 };

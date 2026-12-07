@@ -1556,21 +1556,37 @@ try {
     && shed.robots[0].name === `${T.garage.unnamed} 2`, `it is saved first, ready to drive, named "${shed.robots[0]?.name}"; the starter robot is kept`);
   ok(await page.locator('#build').getAttribute('data-parts') === '6', 'the pad has the new robot (6 parts)');
 
-  // its name: typed on the keyboard, shown on its card and (with the garage closed) on the plate in the shop
+  // its name: typed on the keyboard – its first name of his own brings the four faces (D-149): he picks Montinn, the
+  // robot answers with a spin; shown on its card and (with the garage closed) on the plate in the shop
   await page.locator('#garageName').fill('Þrumu Kalli');
   await page.locator('#garageName').press('Enter');
   shed = await garageSave(s => s.robots[0]?.name === 'Þrumu Kalli');
-  ok(shed.robots[0].name === 'Þrumu Kalli' && await page.locator('#garage .gr-card[aria-pressed=true] b').textContent() === 'Þrumu Kalli' && await says() === T.hannesSays.nameNew,
-    `a typed name is saved and shown on the card (${shed.robots[0].name})`);
+  ok(shed.robots[0].name === 'Þrumu Kalli' && await says() === T.hannesSays.nameNew && await shelf('view') === 'mood'
+    && await page.locator('#garage .gr-face').count() === 4, `a typed name is saved, and its first name brings the four faces (${shed.robots[0].name})`);
+  await page.click('#garage .gr-face[data-mood="showoff"]');
+  shed = await garageSave(s => s.robots[0]?.personality === 'showoff');
+  ok(shed.robots[0].personality === 'showoff' && await page.locator('#garage .gr-face[aria-pressed=true]').getAttribute('data-mood') === 'showoff'
+    && await page.waitForFunction(() => document.body.dataset.move === 'spin', null, { timeout: 3000 }).then(() => true, () => false),
+  'he taps Montinn: it is saved, and the robot answers at once with a spin');
+  await page.click('#garage .gr-back');
+  ok(await page.locator('#garage .gr-card[aria-pressed=true] b').textContent() === 'Þrumu Kalli'
+    && await page.locator('#garage .gr-card[aria-pressed=true] .gr-tag').getAttribute('data-mood') === 'showoff' && await page.locator('#garageMood').getAttribute('data-mood') === 'showoff',
+  'back on the shelf, its card shows its name and wears Montinn\'s face, and so does the face beside its name');
   await page.click('#garageOpen');
   ok(await page.locator('#garage').isHidden() && await page.locator('#robotName').isVisible() && await page.locator('#robotName').textContent() === 'Þrumu Kalli'
-    && await page.locator('#test').isVisible(), '"Búið" closes the garage; the name shows on the plate in the shop, and Prófa is back');
+    && await page.locator('#robotName').getAttribute('data-mood') === 'showoff' && await page.locator('#test').isVisible(),
+  '"Búið" closes the garage; its face and name show on the plate in the shop, and Prófa is back');
   await padDone();
   await page.click('#test');
   await settled(page, 'hall');
   await hold(page, 'up', 1000);
   const newDriven = await squares(page);
   ok(newDriven >= 2, `Prófa: the new robot drives on the first ⬆, no trip to Víra (${newDriven} squares in 1 s)`);
+  // parked, it shows its character by itself (Montinn swaggers: a picture only, D-149); a touch anywhere stops it at once
+  const parkedMove = await page.waitForFunction(() => document.body.dataset.move, null, { timeout: 15000 }).then(h => h.jsonValue(), () => '');
+  await page.mouse.click(600, 140);
+  ok(parkedMove === 'flex' && await page.waitForFunction(() => !document.body.dataset.move, null, { timeout: 1000 }).then(() => true, () => false),
+    `parked in the hall it swaggers by itself like Montinn (${parkedMove || 'nothing'}), and a touch stops it at once`);
   await page.click('#back');
   await settled(page, 'shop');
   await page.click('#garageOpen');
@@ -1598,6 +1614,9 @@ try {
   await page.click('#garageOpen');
   ok(await shelf('pad') === starterId && await page.locator('#build').getAttribute('data-parts') === '6' && await shelf('robots') === '2',
     'after a reload the same robot is on the pad');
+  ok((await garageSave()).robots.find(r => r.id === plateId)?.personality === 'showoff'
+    && await page.locator(`#garage .gr-card[data-id="${plateId}"] .gr-tag`).getAttribute('data-mood') === 'showoff',
+  'and the robot he made Montinn is still Montinn, its card wearing its face');
 
   // a copy comes onto the pad; thrown into the bin it can be fetched back
   await page.click('#garage [data-act="copy"]');
