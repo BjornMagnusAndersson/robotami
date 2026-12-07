@@ -22,6 +22,9 @@
      Syfjaður – and a tap on one gives it that one: the robot answers at
      once in character. The faces come by themselves the first time a
      robot gets a name of his own. Every card wears its robot's face.
+   - The belts a robot has won in the ring (D-148, src/arena/belts.js)
+     stand as little belts in their colours in its card's corner – only
+     what it won, never a count of anything lost.
    - Limits (12 robots, the last robot stays) and broken codes are
      explained by Hannes, never a bare "no". A robot whose base this
      game doesn't know (a newer game's, B-013) gets a "?" card.
@@ -39,6 +42,7 @@ import { play } from '../core/sound.js';
 import { PARTS } from '../parts/registry.js';
 import { encodeRobot, decodeRobot } from '../core/share.js';
 import { PERSONALITY_KEYS, characterOf } from '../parts/personality.js';
+import { beltsOf } from '../arena/belts.js';
 import {
   MAX_ROBOTS, freshId, canBuild, bases, partCount, cleanName, freeName, newRobot, copyRobot, owned, toFront, addRobot,
   throwAway, restore, shelfOrder, machineName, receive, unnamedYet,
@@ -135,11 +139,15 @@ export function createGarage({ game, bench, hannes, pictures, orbit, calm, modes
     for (const [id, s] of shots) if (!ids.has(id)) { s.url.then(u => u && URL.revokeObjectURL(u)); shots.delete(id); }
   }
 
-  /** A card for robot `r` (data- attribute `key` = its place in its list), wearing its face; onPad marks it in gold. */
+  /**
+   * A card for robot `r` (data- attribute `key` = its place in its list), wearing its face and the belts it has won in
+   * the ring (src/arena/belts.js, each in its colours); onPad marks it in gold.
+   */
   function card(r, key, value, onPad = false) {
-    const known = canBuild(r), mood = characterOf(r);
+    const known = canBuild(r), mood = characterOf(r), belts = beltsOf(game.state.fights, r.id);
     return `<button class="gr-card${known ? '' : ' gr-unknown'}" data-${key}="${value}" data-id="${esc(r.id)}" aria-pressed="${onPad}">
-      <i class="gr-tag" data-mood="${mood}">${icon(mood)}</i>
+      <i class="gr-tag" data-mood="${mood}">${icon(mood)}</i>${belts.length ? `
+      <i class="gr-belts" aria-label="${T.fight.belts}">${belts.map(b => `<i class="belt-${b}">${icon('belt')}</i>`).join('')}</i>` : ''}
       <i class="gr-pic">${known ? '<img alt="" draggable="false" hidden>' : icon('unknown')}</i>
       <b>${esc(r.name || T.garage.unnamed)}</b><small>${partsText(partCount(r))}</small></button>`;
   }

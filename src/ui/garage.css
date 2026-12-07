@@ -92,6 +92,9 @@ body[data-show] #robotName, body:has(.panel:not([hidden])) #robotName, body[data
 #garage .gr-head > #garageMood .gr-ico { width: 60px; height: 60px; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--mood) 55%, transparent)); }
 .gr-tag { position: absolute; top: 5px; right: 5px; color: var(--mood); pointer-events: none; }
 .gr-tag .gr-ico { width: 34px; height: 34px; stroke-width: 3.6; filter: drop-shadow(0 0 5px rgba(0, 0, 0, .9)); }
+/* the belts it has won in the ring (colours: .belt-… in fight.css), stacked in the card's other top corner */
+.gr-belts { position: absolute; top: 4px; left: 5px; display: grid; gap: 0; pointer-events: none; }
+.gr-belts .gr-ico { width: 46px; height: 46px; margin-bottom: -18px; filter: drop-shadow(0 0 4px rgba(255, 194, 71, .55)); }
 #robotName .gr-ico { width: 38px; height: 38px; margin: -6px 12px -6px 0; vertical-align: middle; color: var(--mood); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--mood) 70%, transparent)); }
 /* the four faces: two by two beside the robot, in a row under it (portrait) */
 .gr-faces { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; padding-top: 4px; }

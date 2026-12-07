@@ -419,6 +419,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     if (since === SHOW.confetti) {
       const p = pair()[r.winner].built.bodies[0].node.position;
       ring.fx.confetti({ x: p.x, y: p.y + 3, z: p.z });
+      ui.confetti();
     }
     if (since === SHOW.replay) {
       replay.cut();
@@ -508,7 +509,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     orbit.place(show.eye);
     show.eye = null;
     if (m.kind !== 'podium') return;
-    orbit.follow(look.set(0, TOP + 1.5, 0));
+    orbit.follow(look.set(0, TOP + 4.5, 0));             // (looking a little over the podium: the banner leaves his robot in sight)
     ring.stage.dim(false);
     banner();
   }
@@ -610,6 +611,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       play('shutter');
       ui.photo(state.belt);
       ring.fx.confetti(focus);
+      ui.confetti();
       roar();
       playFanfare('built');
       hannes.say('success', 'beltWon', { icon: 'trophy' });

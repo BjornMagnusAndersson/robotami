@@ -192,7 +192,7 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 .belt-kubbur { --strap: #d3123f; --plate: #c8cdd3; --jewel: #3fc6e0; }
 .belt-krabbi { --strap: #f08a24; --plate: #e8ebee; --jewel: #d3123f; }
 .belt-flippi { --strap: #1f4fd1; --plate: #ffc247; --jewel: #f2c200; }
-[class*=belt-] .icon { stroke: rgba(0, 0, 0, .55); stroke-width: 1.6; }
-[class*=belt-] .b-strap { fill: var(--strap); }
-[class*=belt-] .b-plate { fill: var(--plate); }
-[class*=belt-] .b-jewel { fill: var(--jewel); stroke: none; }
+[class*=belt-] svg { stroke: rgba(0, 0, 0, .55); stroke-width: 1.6; }
+[class*=belt-] svg .b-strap { fill: var(--strap); }
+[class*=belt-] svg .b-plate { fill: var(--plate); }
+[class*=belt-] svg .b-jewel { fill: var(--jewel); stroke: none; }

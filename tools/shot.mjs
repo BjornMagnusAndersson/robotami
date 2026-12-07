@@ -11,7 +11,7 @@
    quality tier (a new device starts at medium otherwise); --start presses "Byrja" (and skips the
    opening show with a tap); --show presses "Byrja" and lets the opening show play (--wait=2500 is the middle of it;
    --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --ring presses
-   "Byrja" and then "Bardagi" (the ring: the entrance, about 6 s, then 3 s of countdown and the bout – --wait=ms picks the moment); --foe=flippi:8 puts that opponent in the ring and makes 8 the next bout's seed; --belts=kubbur,flippi gives his robot those belts (src/arena/belts.js); --hold=key:ms,key:ms… then holds drive buttons one after
+   "Byrja" and then "Bardagi" (the ring: the entrance, about 6 s, then 3 s of countdown and the bout – --wait=ms picks the moment); --foe=flippi:8 puts that opponent in the ring and makes 8 the next bout's seed; --belts=kubbur,flippi gives his robot those belts (src/arena/belts.js; /kubbur after it the next robot's); --hold=key:ms,key:ms… then holds drive buttons one after
    the other (keys: up down left right armUp armDown open close boost); --unplug=i taps plug ring i (before the holds);
    --dance=ms taps the dance button (after the holds) and lets the robot dance that long;
    --drag=dx,dy orbits the camera by dragging that many pixels;
@@ -103,7 +103,7 @@ try {
     if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : sampleRow(Number(arg('program')));
     if (arg('shelf')) state.lab.shelf = sampleShelf(Number(arg('shelf')));
     if (arg('foe')) { const [foe, bouts = '0'] = arg('foe').split(':'); state.fights = { ...state.fights, bouts: Number(bouts), foe }; }
-    if (arg('belts')) state.fights.belts = { [robots[0]?.id ?? 'starter']: arg('belts').split(',') };
+    if (arg('belts')) state.fights.belts = Object.fromEntries(arg('belts').split('/').map((list, i) => [robots[i]?.id ?? 'starter', list.split(',')]));
     if (arg('bands')) state.learning.bands = Object.fromEntries(arg('bands').split(',').map(p => p.split(':')).map(([area, band]) => [area, Number(band)]));
     if (arg('egg')) state.egg.found = arg('egg') === 'all' ? LETTERS.map(l => l.id) : arg('egg').split(',');
     for (const id of arg('learned', '').split(',').filter(Boolean)) {

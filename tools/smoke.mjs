@@ -728,12 +728,18 @@ try {
   const winner = Number(await page.locator('#fight').getAttribute('data-winner'));
   ok(await phase() === 'over' && [0, 1].includes(winner) && await page.locator('#fight').getAttribute('data-bells') === '2',
     `the bout ends with a winner by itself (${winner === 0 ? 'his robot' : 'Kubbur'}, after ${((Date.now() - boutStart) / 1000 + 2.5).toFixed(0)} s), and the bell again`);
+  // (the best moment again and a winner photo come first: a tap goes on past each)
+  for (let t = 0; t < 60 && !await page.locator('#again').isVisible(); t++) {
+    if (await page.locator('#fight .f-skip').isVisible()) await page.click('#fight .f-skip');
+    await page.waitForTimeout(500);
+  }
   await page.locator('#again').waitFor({ state: 'visible', timeout: 15000 });
   ok(await page.locator('#fight .f-pick').count() === 3 && await page.locator('#fight .f-pick.on[data-foe=kubbur]').count() === 1, 'the three opponents show beside it, Kubbur ringed');
   ok(await page.locator('.f-result b').textContent() === (winner === 0 ? T.fight.won : T.fight.lost), `then the banner says "${winner === 0 ? T.fight.won : T.fight.lost}" and "Aftur!" shows`);
   await page.waitForTimeout(500);
   const fights = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).fights, KEY), f => f.bouts === 1);
-  ok(JSON.stringify(fights) === JSON.stringify({ bouts: 1, won: winner === 0 ? 1 : 0, foe: 'kubbur' }), `the save counts the bout (and the win): ${JSON.stringify(fights)}`);
+  const belts = winner === 0 ? { [ringRobot.id]: ['kubbur'] } : {};
+  ok(JSON.stringify(fights) === JSON.stringify({ bouts: 1, won: winner === 0 ? 1 : 0, foe: 'kubbur', belts }), `the save counts the bout (and the win, and its belt): ${JSON.stringify(fights)}`);
   await page.click('#again');
   await page.waitForTimeout(300);
   ok(await phase() === 'count' && await page.locator('.f-result').isHidden() && await page.locator('#again').isHidden(), '"Aftur!" starts another countdown');
@@ -966,6 +972,45 @@ try {
   ok(await page.locator('#fight').getAttribute('data-winner') === '1' && await page.locator('#fight').getAttribute('data-bells') === '2',
     'at five it is a knock-out: the bell rings the bout out');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the count causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
+  // 11d. the ending of a won bout (D-149): bout 0 of his starter robot (Bolti) against Kubbur – it wins; confetti, then
+  //      the best moment again in its film frame, which a tap ends; its first win against Kubbur: Kubbur's belt is saved
+  //      at once and the winner photo comes (the podium), a tap goes on to the banner; the next bout starts with no
+  //      photo left, and the garage shelf shows the belt by his robot
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...starterRobotData(), id: 'r-belt', name: 'Bolti' }], fights: { bouts: 0, won: 0, foe: 'kubbur' } }) });
+  await start(page);
+  await page.click('#ringOpen');
+  await settled(page, 'ring');
+  /** #fight's data- attribute `key` (the ring's state for the tests, src/ui/fight.js). */
+  const fightData = key => page.locator('#fight').getAttribute(`data-${key}`);
+  await page.waitForFunction(() => document.getElementById('fight').dataset.phase === 'over', null, { timeout: 90000 }).catch(() => {});
+  ok(await fightData('winner') === '0', `bout 0: his robot wins (${await fightData('winner')})`);
+  await page.waitForFunction(() => document.getElementById('fight').dataset.confetti, null, { timeout: 5000 }).catch(() => {});
+  ok(await fightData('confetti') === '1', 'confetti shoots from the corner posts');
+  await page.waitForFunction(() => document.getElementById('fight').dataset.replay === '1', null, { timeout: 8000 }).catch(() => {});
+  ok(await page.locator('#fight .f-replay').isVisible() && await page.locator('#fight .f-rec').isVisible(), 'then the best moment plays again, in its film frame');
+  const beltSaved = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).fights.belts, KEY), b => !!b['r-belt']);
+  ok(JSON.stringify(beltSaved) === JSON.stringify({ 'r-belt': ['kubbur'] }), `his first win against Kubbur: its belt is his robot's, saved at once (${JSON.stringify(beltSaved)})`);
+  await page.click('#fight .f-skip');
+  await page.waitForTimeout(300);
+  ok(await fightData('replay') === '' && await page.locator('#fight .f-replay').isHidden(), 'a tap ends the replay');
+  await page.waitForFunction(() => document.getElementById('fight').dataset.photo === 'kubbur', null, { timeout: 15000 }).catch(() => {});
+  ok(await page.locator('#fight .f-photo .belt-kubbur .icon').isVisible() && await page.locator('#fight .f-photo b').textContent() === T.fight.belt
+    && await page.locator('#hannesText').textContent() === T.hannesSays.beltWon, 'then the podium and the winner photo: the belt of Kubbur, and Hannes says it is his');
+  await page.click('#fight .f-skip');
+  await page.locator('#again').waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+  ok(await page.locator('#fight .f-photo').isHidden() && await page.locator('.f-result b').textContent() === T.fight.won && await page.locator('#again').isVisible(), 'another tap: the banner and "Aftur!"');
+  await page.click('#again');
+  await page.waitForTimeout(300);
+  ok(await fightData('phase') === 'count' && await fightData('photo') === '', '"Aftur!": the next bout (no photo left)');
+  await page.click('#ringBack');
+  await settled(page, 'shop');
+  await page.click('#garageOpen');
+  await page.waitForTimeout(600);
+  ok(await page.locator('#garage .gr-card[data-id="r-belt"] .gr-belts .belt-kubbur').count() === 1, 'the garage shelf shows the belt by his robot');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the ending causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
   // 12. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)

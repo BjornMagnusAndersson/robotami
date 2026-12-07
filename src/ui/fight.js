@@ -30,7 +30,10 @@
      right under the gear.
    The page tells the tests where the bout is: #fight's data-phase
    ('entrance', 'count', 'fight', 'over'), data-winner (0 his, 1
-   the other), data-bells (the ring's bell rang so many times) and
+   the other), data-bells (the ring's bell rang so many times),
+   data-confetti (the confetti cannons fired so many times),
+   data-replay (1 while the best moment plays again), data-photo (the
+   opponent whose belt is in the photo, 'almost' after a lost bout) and
    data-show (how much of the show the quality tier has room for:
    0 low, 1 middle, 2 high).
    --------------------------------------------------------------- */
@@ -41,7 +44,7 @@ import { iconSvg } from './icons.js';
  * Build the ring's screen (hidden until the ring shows). onAgain() is called by "Aftur!", onBack() by the way back,
  * onPick(id) by an opponent's picture, onSkip() by a tap anywhere during the replay or the photo. Returns { show(on),
  * plates(mine, foe, wins), title(side, card), big(text, kind), bubble(i, key), place(i, x, y), phase(name, winner),
- * bell(), level(n), result(won, how), foes(list, current), again(on), replay(on), photo(belt), flash(), remove() }.
+ * bell(), confetti(), level(n), result(won, how), foes(list, current), again(on), replay(on), photo(belt), flash(), remove() }.
  * @param {{ onAgain: () => void, onBack: () => void, onPick: (id: string) => void, onSkip: () => void }} handlers
  */
 export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
@@ -77,7 +80,7 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
     if (b && !b.classList.contains('on')) onPick(b.dataset.foe);
   });
   for (const b of bubbles) b.addEventListener('animationend', () => { b.hidden = true; });
-  let shown = '', bells = 0;                            // the big words on show (the page changes only when they do); the bells rung
+  let shown = '', bells = 0, confetti = 0;              // the big words on show (the page changes only when they do); the bells rung; the confetti fired
 
   /** Start element el's animation `name` again (a new word, a new bubble, the next title card). */
   function repop(el, name) {
@@ -120,6 +123,8 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
     },
     /** The ring's bell rang (counted for the tests). */
     bell() { root.dataset.bells = String(++bells); },
+    /** The confetti cannons fired (counted for the tests). */
+    confetti() { root.dataset.confetti = String(++confetti); },
     /** How much of the show the quality tier has room for now (0 low, 1 middle, 2 high; for the tests). @param {number} n */
     level(n) { if (root.dataset.show !== String(n)) root.dataset.show = String(n); },
     /** The big words in the middle ('' = none); kind 'count' (the countdown), 'go', or 'ko' (the knock-out count, red). */

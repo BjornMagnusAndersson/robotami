@@ -203,6 +203,7 @@
   .gr-row .gr-ico { width: 36px; height: 36px; }
   #garage .gr-head > #garageMood .gr-ico { width: 50px; height: 50px; }
   .gr-tag .gr-ico { width: 26px; height: 26px; }
+  .gr-belts .gr-ico { width: 30px; height: 30px; margin-bottom: -9px; }
   #robotName .gr-ico { width: 26px; height: 26px; margin-right: 8px; }
   .gr-faces { gap: 8px; }
   .gr-face { min-height: 96px; padding: 6px 2px; font-size: 17px; }

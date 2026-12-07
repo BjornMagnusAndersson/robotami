@@ -9,8 +9,9 @@
    - the show: the winner cheers and dances its victory dance (its notes in the log), a showy brain taunts a robot that
      went down, Hannes calls out the bout;
    - the show is only a picture (D-149): a bout drawn with all of it – irregular frames, slow motion, every robot's
-     face and moves (src/gfx/character.js) playing on its drawing – is the same bout, bit for bit, as one stepped
-     straight through. */
+     face and moves (src/gfx/character.js) playing on its drawing, every step recorded for the best moment again and
+     its clip played on the drawing while the bout waits (src/gfx/replay.js) – is the same bout, bit for bit, as one
+     stepped straight through. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
@@ -26,6 +27,7 @@ import { ICONS } from '../../src/ui/icons.js';
 import { PERSONALITIES, characterOf } from '../../src/parts/personality.js';
 import { createCharacter } from '../../src/gfx/character.js';
 import { createLoop } from '../../src/core/loop.js';
+import { createReplay } from '../../src/gfx/replay.js';
 import { Group, Vector3 } from 'three/webgpu';
 import { runBout, robotByName, counterTable, turnOver, DOWN } from '../fight.mjs';
 
@@ -173,7 +175,7 @@ test('the show: the winner cheers and dances its own victory dance, a showy brai
   for (const key of ['annHello', 'annBang', 'annFlip', 'annUp', 'annClose', 'annCrane']) assert.ok(T.hannesSays[key], `Hannes has words for ${key}`);
 });
 
-test('the show is only a picture: a bout drawn with every face, move and slow motion is the same bout, bit for bit', async () => {
+test('the show is only a picture: a bout drawn with every face, move, slow motion and the replay is the same bout, bit for bit', async () => {
   const mine = built('starter'), foe = built('kubbur'), seed = 4;      // (seed 4: a flip, a taunt, the count, the crane)
   /** Where both robots are and what happened, as text: the log, and every body's place and turn. */
   const print = bout => JSON.stringify([bout.log, bout.bots.map(b => [{ ...b.main.translation() }, { ...b.main.rotation() }])]);
@@ -189,12 +191,16 @@ test('the show is only a picture: a bout drawn with every face, move and slow mo
   const shown = await createBout({ physics, builts: [mine.built, foe.built], styles: [mine.style, foe.style], seed });
   const room = new Group().add(mine.built.group, foe.built.group), eye = new Vector3(0, 21, 29);
   const characters = [mine, foe].map(r => createCharacter(r.built, characterOf(r.built.robot), { free: true }));
-  let slow = 0, frames = 0;
+  const replay = createReplay(mine.built.bodies.length + foe.built.bodies.length), nodes = [mine, foe].map(r => r.built.bodies.map(b => b.node));
+  replay.start(nodes.map(n => n.length));
+  let slow = 0, frames = 0, played = 0;
   const loop = createLoop({
-    /** One step of the bout, and what the show does with its events. */
+    /** One step of the bout, and what the show does with its events (every step recorded, every hit a moment). */
     step() {
       if (shown.result && shown.tick - shown.result.tick >= BOUT.dance.most) return;
-      shown.step();
+      const hits = shown.step();
+      replay.note(shown.tick, shown.bots.map(b => b.pose));
+      for (const h of hits) replay.mark(shown.tick, h.force);
       for (const e of shown.events) {
         const c = characters[e.robot], who = PERSONALITIES[c.key];
         if (e.kind === 'show') { if (e.what === 'taunt') c.act(who.taunt); else if (e.what === 'bow') c.bow(); else c.mood('happy', 4); }
@@ -204,6 +210,11 @@ test('the show is only a picture: a bout drawn with every face, move and slow mo
   });
   characters.forEach(c => c.act(PERSONALITIES[c.key].entrance));
   while (!shown.result || shown.tick - shown.result.tick < BOUT.dance.most) {
+    if (shown.result && !played) {                  // the bout waits while its best moment plays again on the drawing
+      replay.cut();
+      for (let k = 0; k < replay.clip.frames; k += 0.37) replay.placeAt(k, nodes);
+      played = replay.clip.frames;
+    }
     const dt = [1 / 60, 1 / 30, 1 / 45, 1 / 120][frames++ % 4];
     const alpha = loop.advance(dt * (slow > 0 ? 0.3 : 1));
     slow = Math.max(0, slow - dt);
@@ -211,6 +222,7 @@ test('the show is only a picture: a bout drawn with every face, move and slow mo
     characters.forEach(c => { c.mood('determined', 0.5); c.update(dt, true, false, eye); });
   }
   assert.ok(room.children.length === 2 && frames > 0, 'the robots were drawn');
+  assert.ok(played > 30, `a clip of the best moment was played (${played} steps)`);
   assert.equal(print(shown), expected, 'the same log, the same places and turns');
   shown.dispose();
 });
