@@ -385,7 +385,7 @@ async function boot() {
           const locked = id => keptBack(game.state.gifts.opened, begun(game.state.learning), id);
           return createTestDrive({
             hall, physics, robotData, hannes, camera, orbit, onBack: () => go('shop'), calm, locked,
-            garden, onLend: () => lendMower(place), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring,
+            garden, onLend: () => lendMower(place), watch: wish.hall, onTipped: build.tipped, measuring: course.measuring, arranged,
             /** His programs to run in the hall: the row he is building for this robot in the lab (unless a card holds it), then his shelf's cards. */
             programs() {
               const { programs, shelf } = game.state.lab, row = cleanProgram(programs[robotData.id]), cards = shelf.map(c => c.blocks);
@@ -462,6 +462,15 @@ async function boot() {
       };
     } catch (e) { RA.report('RA-G03', 'theatre', e); return null; }
   }
+
+  // his own test hall in the save (Brautasmiðja, src/sim/arrange.js): the props as he placed them, read anew each time (a
+  // backup may replace the save)
+  const arranged = {
+    /** His props (null: the hall as built). */
+    get props() { return game.state.hall.props; },
+    /** Keep his props (null: the hall as built), and save. @param {HallProp[] | null} props */
+    keep(props) { game.state.hall.props = props; game.persist(); },
+  };
 
   // the garden's stars in the save: the most he has earned (src/sim/garden.js)
   const garden = {
@@ -569,6 +578,7 @@ async function boot() {
   let shake = 0;
   onBump(level => { shake = Math.max(shake, level); }, calm);
   let sinceDrawn = 0, shadowAge = 0;
+  let shownMove = '';                                  // the move a robot on screen plays by itself (body data-move, for the tests)
   /**
    * One frame of the game: the simulation, the camera, Hannes and the buttons, then the picture – unless the picture
    * pipeline is warming up (ready) or the graphics are lost: then the game goes on and the screen keeps its last
@@ -606,13 +616,16 @@ async function boot() {
     hannes.update();
     const still = calm();
     setMotionCalm(still);                              // paints, lights and cables that move by themselves stand still
-    here.update(timer.getElapsed(), dt, still);
+    here.update(timer.getElapsed(), dt, still, camera.position);
     egg.update(dt, still);
     if (here === places.shop) { delivery.update(dt); wiring.update(dt); }
     if (drawing && !pace.calm) quality.frame(sinceDrawn * 1000);   // only lively frames drawn in full tell how fast the iPad is
+    // the robot on screen moving by itself (its character, src/gfx/character.js: an idle move, its answer, a bow)
+    const move = (here === places.shop ? shop.character?.moving : here.drive && 'moving' in here.drive ? here.drive.moving : '') || '';
+    if (move !== shownMove) document.body.dataset.move = shownMove = move;
     // the sun's shadow: every lively frame; when calm only while something in it still moves, 10 times a second
     shadowAge += sinceDrawn;
-    if (shadowDue(!pace.calm, here.stirs?.() ?? false, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }
+    if (shadowDue(!pace.calm, (here.stirs?.() ?? false) || !!move, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }
     sinceDrawn = 0;
     if (!drawing) return;
     pipeline.render();

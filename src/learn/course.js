@@ -20,6 +20,7 @@ import { ENDURTEKNING } from './lessons/endurtekning.js';
 import { KRANINN } from './lessons/kraninn.js';
 import { KASTVELIN } from './lessons/kastvelin.js';
 import { TUNGLID } from './lessons/tunglid.js';
+import { HJOLIN } from './lessons/hjolin.js';
 import { ORKA } from './lessons/orka.js';
 import { VINNUR } from './lessons/vinnur.js';
 import { CHECKS } from './checks.js';
@@ -29,6 +30,7 @@ import { BUTTONS, NONE } from './allow.js';
 import { isDone } from './progress.js';
 import { PARTS } from '../parts/registry.js';
 import { LAYOUT } from '../scenes/hall.js';
+import { SEESAW } from '../sim/seesaw.js';
 import { onGrid, MOST_SPOTS } from '../scenes/lab.js';
 import { PALETTE, cleanProgram } from '../logic/program.js';
 
@@ -36,7 +38,7 @@ import { PALETTE, cleanProgram } from '../logic/program.js';
  * The chapters on the course map, in order: id (saved), icon, tracks, the letter before its stations' numbers, the
  * lessons – and `card`: its last lesson (the Lokaverk) ends with the chapter's own card (rewardAfter); `prize`: what
  * finishing it gives him (won – the icon of the same name shows on the card: 'step' = the lab's step button, 'brush' = a
- * paint of its own in Mála: CHAPTER_PAINT). Each gets the
+ * paint of its own in Mála: CHAPTER_PAINT, 'gear' = Gírval, a gear for any wheel: canGear). Each gets the
  * number of its first station (`first`): the stations of the chapters with the same letter are counted on one after
  * another (the lab's are 1–3, the bowling alley's go on from 4 …), so a chapter put in between moves the numbers after
  * it – never an id.
@@ -51,6 +53,7 @@ export const CHAPTERS = [
   { id: 'kraninn', icon: 'arm', tracks: ['E', 'P', 'M'], letter: '', lessons: KRANINN, card: true },
   { id: 'kastvelin', icon: 'throw', tracks: ['P', 'M', 'E'], letter: '', lessons: KASTVELIN, card: true, prize: 'throw' },
   { id: 'tunglid', icon: 'moon', tracks: ['P', 'M', 'E'], letter: '', lessons: TUNGLID, card: true },
+  { id: 'hjolin', icon: 'wheel', tracks: ['E', 'P', 'M'], letter: '', lessons: HJOLIN, card: true, prize: 'gear' },
   { id: 'orka', icon: 'bolt', tracks: ['E', 'P', 'M'], letter: '', lessons: ORKA, card: true },
   { id: 'vinnur', icon: 'crate', tracks: ['C', 'E', 'M'], letter: '', lessons: VINNUR, card: true, prize: 'brush' },
 ].map((c, i, list) => ({
@@ -59,10 +62,11 @@ export const CHAPTERS = [
 
 export const CAP = 4;                    // the highest band a lesson climbs to until a grown-up opens band 5 (D-047)
 const PLACES = ['build', 'wires', 'hall', 'lab'];
+const MOST_LINE = 14;                    // the furthest a lesson's finish line may lie from the robot's front, in squares (the hall's floor ends there)
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
   'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'same', 'path', 'hot', 'share', 'sun', 'hill', 'stacker', 'signal', 'job',
-  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal'];   // the Hvers vegna card's drawings (src/ui/course.js)
+  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal', 'equal', 'equal2', 'equal3', 'wheels', 'mirror'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** The number on lesson `id`'s station on the course map: its chapter's letter and its number ('S2', '9'). @param {string} id */
 export function station(id) {
@@ -116,7 +120,7 @@ function stepProblems(step, line, steps) {
   for (const b of a.buttons ?? []) if (!BUTTONS.includes(b)) out.push(`${name}: no button ${b}`);
   for (const k of a.blocks ?? []) if (!PALETTE.some(p => p.key === k)) out.push(`${name}: no block ${k}`);
   if (step.row && !(['lab', 'hall'].includes(step.place) && cleanProgram(step.row).length === step.row.length)) out.push(`${name}: a row is the lab's or the hall's, of blocks it knows`);
-  for (const key of [step.say, step.after, step.missed, step.close, step.loopless, step.slow?.say, ...[step.spoilt, step.hint ?? []].flat().map(l => (typeof l === 'string' ? l : l?.say))].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
+  for (const key of [step.say, ...(typeof step.after === 'object' ? Object.values(step.after) : [step.after]), step.missed, step.close, step.loopless, step.slow?.say, ...[step.spoilt, step.hint ?? []].flat().map(l => (typeof l === 'string' ? l : l?.say))].filter(Boolean)) if (typeof line(`steps.${key}`) !== 'string') out.push(`${name}: no line steps.${key}`);
   const back = steps.findIndex(s => s.say === step.back);
   if ((step.pass !== undefined || step.back) && !(back >= 0 && back <= steps.indexOf(step) && step.missed)) out.push(`${name}: a mark to reach needs a step to go back to (this or an earlier one) and a line for it`);
   if (step.done?.at && !onGrid({ c: step.done.at[0], r: step.done.at[1] })) out.push(`${name}: the square it asks for is on the lab's grid`);
@@ -143,8 +147,13 @@ export function lessonProblems(l, text) {
     if (r.stage.robot.startsWith('example:') && !EXAMPLES[r.stage.robot.slice(8)]) out.push(`no example robot ${r.stage.robot}`);
     if (r.stage.start && !LAYOUT[r.stage.start]?.start) out.push(`no start in the hall called ${r.stage.start}`);
     if (r.stage.finish && (!r.stage.tools?.clock || !r.stage.finish.every(n => n > 0))) out.push(`band ${band}: a paced line needs the stopwatch and seconds`);
+    if (r.stage.line && (!r.stage.tools?.clock || !(r.stage.line > 0 && r.stage.line <= MOST_LINE))) out.push(`band ${band}: a line some squares ahead needs the stopwatch and at most ${MOST_LINE} squares`);
+    if (r.stage.rival && !(r.stage.rival.startsWith('example:') && EXAMPLES[r.stage.rival.slice(8)] && r.stage.tools?.clock)) out.push(`band ${band}: a rival is one of Hannes's cars and needs the stopwatch's line`);
     const { goal, crates = [], spots = [] } = r.stage.lab ?? {};
     if ([goal, ...crates, ...spots].some(sq => sq && !onGrid({ c: sq[0], r: sq[1] }))) out.push(`band ${band}: the lab's star, crates and coloured squares are on the grid`);
+    const beam = r.stage.seesaw;
+    if (beam && !(beam.seats >= 1 && beam.seats <= 6 && [...beam.left, ...beam.right].every(([seat, n]) => seat >= 1 && seat <= beam.seats && n >= 1 && n <= SEESAW.most)
+      && beam.free.every(k => /^[lr][1-6]$/.test(k) && +k[1] >= 1 && +k[1] <= beam.seats))) out.push(`band ${band}: the seesaw has 1 … 6 seats a side, crates on its seats (at most ${SEESAW.most} each) and open seats it has`);
     if (spots.length > MOST_SPOTS) out.push(`band ${band}: at most ${MOST_SPOTS} coloured squares`);
     if (r.stage.lab && !r.steps?.every(s => s.place === 'lab')) out.push(`band ${band}: a lab lesson happens in the lab`);
     if (!r.steps?.length) out.push(`band ${band}: no steps`);
@@ -202,3 +211,11 @@ export const begun = learning => new Set(Object.keys(learning.lessons).map(id =>
  * @param {string} prize
  */
 export const won = (learning, prize) => CHAPTERS.some(c => c.prize === prize && isDone(learning, c.lessons.at(-1).id));
+
+/**
+ * True once he may pick a gear for a wheel (Gírval, src/parts/gear.js): chapter 8's prize, won by finishing the hill
+ * (c8-hill, its Lokaverk). The build screen asks it before it offers the choice; a robot that already carries a gear
+ * (a friend's share code) still drives with it – nothing is taken away.
+ * @param {{ learning: Learning }} state  the save
+ */
+export const canGear = state => won(state.learning, 'gear');

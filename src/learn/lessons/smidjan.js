@@ -44,7 +44,8 @@
        'hall:finish' / 'hall:flag' / 'hall:table' in the test hall, or a
        button's CSS selector), icon, done (the check that ends it:
        src/learn/checks.js), guess (the guess comes first), after (a
-       line said as it ends, before the next step), tally (what its
+       line said as it ends, before the next step – or a table of lines by what
+       its check measured: { flip: 'a', wheels: 'b' }), tally (what its
        check measured is kept: one try of several), spoilt (a line said
        once when the try can't count any more – or { say, point, icon }:
        Hannes points there, not at "start again"), robot (one of Hannes's
@@ -72,6 +73,9 @@
 
 const PRESS_TEST = { say: 'test', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } };
 
+/** S1's last step: in the hall he drives a short way on the wheel he put on (and took off, and brought back). @type {LessonStep} */
+const TRY_WHEEL = { say: 'drive', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'up', done: { check: 'travelled', min: 1 } };
+
 /** S4's first step: in the hall he tries the arm – it doesn't move (no wire) – before Hannes says why. @type {LessonStep} */
 const TRY_ARM = { say: 'try', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armHeld', seconds: 1 }, after: 'still' };
 
@@ -91,6 +95,8 @@ export const SMIDJAN = [
       { say: 'on', place: 'build', allow: { parts: ['mover-wheel'], sockets: ['1:front'] }, point: 'tile:mover-wheel', icon: 'wheel', done: { check: 'added', part: 'mover-wheel' } },
       { say: 'off', place: 'build', allow: { remove: [7] }, point: 'part:7', icon: 'remove', done: { check: 'removed', part: 'mover-wheel' } },
       { say: 'back', place: 'build', allow: { buttons: ['undo'] }, point: '#undo', icon: 'undo', done: { check: 'undone' } },
+      { ...PRESS_TEST, place: 'build' },
+      TRY_WHEEL,
     ],
     why: { anim: 'snap' },
     // band 3 (LEARNING: bands 1–2 are the same): the part and its mirror twin (Spegla)
@@ -102,11 +108,13 @@ export const SMIDJAN = [
           { say: 'mirror', place: 'build', allow: { mirror: [7] }, point: 'part:7', icon: 'mirror', done: { check: 'pair' } },
           { say: 'off', place: 'build', allow: { remove: [7] }, point: 'part:7', icon: 'remove', done: { check: 'removed', part: 'mover-wheel' } },
           { say: 'back', place: 'build', allow: { buttons: ['undo'] }, point: '#undo', icon: 'undo', done: { check: 'undone' } },
+          { ...PRESS_TEST, place: 'build' },
+          TRY_WHEEL,
         ],
-        solve: [['add', 'mover-wheel', 1, 'left'], ['mirror', 7], ['remove', 7], ['undo']],
+        solve: [['add', 'mover-wheel', 1, 'left'], ['mirror', 7], ['remove', 7], ['undo'], ['hall'], ['drive', 1, 0, 1.5], ['drive', 0, 0, 2]],
       },
     },
-    solve: [['add', 'mover-wheel', 1, 'front'], ['remove', 7], ['undo']],
+    solve: [['add', 'mover-wheel', 1, 'front'], ['remove', 7], ['undo'], ['hall'], ['drive', 1, 0, 1.5], ['drive', 0, 0, 2]],
   },
   {
     id: 's2-servo', chapter: 'smidjan', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'axis', icon: 'arm',
@@ -134,9 +142,9 @@ export const SMIDJAN = [
     stage: { robot: 'his', needs: 'lift', toys: [{ kind: 'pin', at: 'tool', height: 2, ahead: -0.3 }] },
     steps: [
       { say: 'open', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=open]', icon: 'clawOpen', done: { check: 'clawOpen' } },
-      { say: 'down', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'inReach' } },
-      { say: 'close', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=close]', icon: 'clawClose', done: { check: 'holding', kind: 'pin' } },
-      { say: 'up', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'lifted', kind: 'pin', rise: 2 } },
+      { say: 'down', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'inReach', kind: 'pin' }, spoilt: 'fell' },
+      { say: 'close', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=close]', icon: 'clawClose', done: { check: 'holding', kind: 'pin' }, spoilt: 'fell' },
+      { say: 'up', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'lifted', kind: 'pin', rise: 2 }, spoilt: 'fell' },
     ],
     why: { anim: 'grip' },
     // band 2: the pin stands 3 units further on – he lowers the arm a little and drives to it, creeping once it glows
@@ -146,9 +154,9 @@ export const SMIDJAN = [
         steps: [
           { say: 'open', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=open]', icon: 'clawOpen', done: { check: 'clawOpen' } },
           { say: 'down', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armDown]', icon: 'armDown', done: { check: 'armMoved', rise: 4.5 } },
-          { say: 'drive', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'up', done: { check: 'inReach', ticks: 1 } },
-          { say: 'close', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=close]', icon: 'clawClose', done: { check: 'holding', kind: 'pin' } },
-          { say: 'up', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'lifted', kind: 'pin', rise: 2 } },
+          { say: 'drive', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'up', done: { check: 'inReach', ticks: 1, kind: 'pin' }, spoilt: 'fell' },
+          { say: 'close', place: 'hall', allow: { buttons: ['claw', 'reset'] }, point: '[data-hold=close]', icon: 'clawClose', done: { check: 'holding', kind: 'pin' }, spoilt: 'fell' },
+          { say: 'up', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'armUp', done: { check: 'lifted', kind: 'pin', rise: 2 }, spoilt: 'fell' },
         ],
         solve: [['hold', 'claw', 1, 2], ['hold', 'arm', -1, 3], ['hold', 'forward', 1, 6], ['hold', 'claw', -1, 2], ['hold', 'arm', 1, 3]],
       },
@@ -191,7 +199,7 @@ export const SMIDJAN = [
       { say: 'weight', place: 'build', allow: { parts: ['power-aa'], sockets: ['1:right'] }, point: 'tile:power-aa', icon: 'battery', done: { check: 'added', part: 'power-aa' } },
       { say: 'more', place: 'build', allow: { parts: ['power-aa'], sockets: ['2:right'] }, point: 'tile:power-aa', icon: 'battery', done: { check: 'added', part: 'power-aa' } },
       { ...PRESS_TEST, place: 'build' },
-      { say: 'again', place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'holdUp', kind: 'crate', rise: 2, seconds: 5 } },
+      { say: 'again', place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'holdUp', kind: 'crate', rise: 2, seconds: 5 }, spoilt: 'tippedAgain' },
     ],
     why: { anim: 'seesaw' },
     // band 2: he guesses how many batteries it needs in all (it has one; one more still tips; it takes three)
@@ -206,7 +214,7 @@ export const SMIDJAN = [
           { say: 'again', place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'tipped' }, after: 'still' },
           { say: 'more', place: 'build', allow: { parts: ['power-aa'], sockets: ['2:right'] }, point: 'tile:power-aa', icon: 'battery', done: { check: 'added', part: 'power-aa' } },
           { ...PRESS_TEST, place: 'build' },
-          { say: 'again', place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'holdUp', kind: 'crate', rise: 2, seconds: 5 } },
+          { say: 'again', place: 'hall', allow: { buttons: ['arm', 'claw', 'reset'] }, point: '[data-hold=open]', icon: 'crate', done: { check: 'holdUp', kind: 'crate', rise: 2, seconds: 5 }, spoilt: 'tippedAgain' },
         ],
         solve: [['lift'], ['add', 'power-aa', 1, 'right'], ['hall'], ['lift'], ['add', 'power-aa', 2, 'right'], ['hall'], ['lift']],
       },
@@ -219,7 +227,7 @@ export const SMIDJAN = [
     steps: [
       { say: 'build', place: 'build', allow: MINE, point: '#test', icon: 'build', done: { check: 'visited' } },
       { say: 'wave', place: 'hall', allow: { buttons: ['arm', 'reset'] }, point: '[data-hold=armUp]', icon: 'arm', done: { check: 'wave', swings: 2, size: 1 } },
-      { say: 'push', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: '[data-hold=up]', icon: 'crate', done: { check: 'delivered', kind: 'crate', near: 1.5 } },
+      { say: 'push', place: 'hall', allow: { buttons: ['drive', 'reset'] }, point: 'hall:tape', icon: 'crate', done: { check: 'delivered', kind: 'crate', near: 1.5 } },
     ],
     why: { anim: 'combine' },
     solve: [['add', 'mover-wheel', 2, 'top'], ['hall'], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['hold', 'arm', -1, 1.2], ['hold', 'arm', 1, 1.2], ['push']],

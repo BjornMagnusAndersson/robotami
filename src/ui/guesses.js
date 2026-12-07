@@ -21,7 +21,7 @@
      named one ('C4') gold, its column and row lit.
    - A numbered choice ('n3') shows that many things of the lesson's
      kind (`predict.pictures`: batteries, floor squares, clock ticks,
-     pins, dominoes) – a guess drawn as outlines, what happened filled in, so
+     pins, dominoes, crates on a seat) – a guess drawn as outlines, what happened filled in, so
      the two lie side by side like picture bars (LEARNING P3: robot
      first, then pictures, the number last and small). A tilt result
      shows as the meter shows it: a robot that held is the top notch
@@ -91,7 +91,8 @@ const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" 
  * floor; strong – a lightning bolt by the Kastari and a long arc, plain – a battery box and the same arc (the one that
  * throws further); short, in, long – an arc coming down before a floor ring, in it, past it; over – an arc over a wall
  * into the ring, bump – the ball hitting the wall; chapter 5's: shortArm, longArm – a car holding a crate up on a short
- * arm, on a long one; atFront, atBack – a car holding a crate far out, a weight on its front or its back; claw, gripper
+ * arm, on a long one; atFront, atBack – a car holding a crate far out, a weight on its front or its back; leftDown, rightDown, levelBeam – the seesaw's beam
+ * with its left end down, its right end down, level; claw, gripper
  * – the claw's fingers or the Gripur's wide jaws over a crate; chapter 4's: square – a pen's line round a square, stairs –
  * a line going up in steps; frontPen, middlePen – the drawing cart from above, its pen (gold) on its front or in its
  * middle between the wheels. None of them hints at the answer.
@@ -157,12 +158,29 @@ const PICTURES = {
   longArm: `${CAR}<path class="gold thick" d="M44 34L84 14"/><rect class="gold" x="80" y="0" width="16" height="16" rx="2"/><path d="M4 71h92"/>`,
   atFront: `${CRANE}<rect class="gold f" x="52" y="36" width="12" height="10" rx="2"/>`,
   atBack: `${CRANE}<rect class="gold f" x="4" y="36" width="12" height="10" rx="2"/>`,
+  leftDown: '<path d="M4 71h92"/><path class="f" d="M50 52l-9 19h18Z"/><path class="gold thick" d="M10 60L90 40"/>',
+  rightDown: '<path d="M4 71h92"/><path class="f" d="M50 52l-9 19h18Z"/><path class="gold thick" d="M10 40L90 60"/>',
+  levelBeam: '<path d="M4 71h92"/><path class="f" d="M50 52l-9 19h18Z"/><path class="gold thick" d="M10 50H90"/><path class="gold dash" d="M10 40H90"/>',
   claw: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M42 12v22l6 6M58 12v22l-6 6"/><path d="M42 12h16M50 12V2"/>',
   gripper: '<path d="M4 71h92"/><rect x="30" y="45" width="40" height="26" rx="2"/><path class="gold thick" d="M24 16v38h6M76 16v38h-6"/><path d="M24 16h52M50 16V2"/>',
   bump: `${CATAPULT}${WALL}${RING}<path class="gold dash" d="M20 38Q32 26 40 42"/>${BALL(42, 46)}<path class="gold" d="M34 50l-5 4M36 56l-6 1M48 36l5-4"/>`,
   square: '<path class="gold thick" d="M30 66V18h40v48Z"/><circle class="f" cx="30" cy="66" r="5"/>',
   stairs: '<path class="gold thick" d="M12 68h19V52h19V36h19V20h19"/><circle class="f" cx="12" cy="68" r="5"/>',
   frontPen: `${CART}<path class="gold" d="M50 15v5"/><circle class="gold f" cx="50" cy="9" r="6"/>`,
+  wSmall: '<path d="M4 71h92"/><circle cx="16" cy="65" r="6"/><path class="gold thick" d="M16 71h38"/><path class="gold dash" d="M54 64v12"/>',
+  wBig: '<path d="M4 71h92"/><circle cx="16" cy="62" r="9"/><path class="gold thick" d="M16 71h57"/><path class="gold dash" d="M73 64v12"/>',
+  wSame: '<path d="M4 38h92M4 71h92"/><circle cx="16" cy="31" r="7"/><path class="gold thick" d="M16 38h44"/><circle cx="16" cy="64" r="7"/><path class="gold thick" d="M16 71h44"/>',
+  rSmall: `${CAR}<path d="M4 71h92"/><path class="gold thick" d="M60 50h30M64 58h26"/>`,
+  rBig: '<rect x="14" y="38" width="40" height="14" rx="5"/><circle class="f" cx="24" cy="60" r="11"/><circle class="f" cx="46" cy="60" r="11"/><rect x="24" y="26" width="20" height="12" rx="4"/><path d="M4 71h92"/><path class="gold thick" d="M60 50h30M64 58h26"/>',
+  rSame: `<g transform="translate(0 -22) scale(.7)">${CAR}</g><g transform="translate(0 6) scale(.7)">${CAR}</g><path d="M4 71h92"/><path class="gold thick" d="M64 24h26M64 52h26"/>`,
+  lineAhead: '<path class="gold thick" d="M50 70V16"/><path class="gold f" d="M37 26l13-20 13 20Z"/>',
+  curveLeft: '<path class="gold thick" d="M62 70Q62 38 36 24"/><path class="gold f" d="M24 32l4-22 16 16Z"/>',
+  curveRight: '<path class="gold thick" d="M38 70Q38 38 64 24"/><path class="gold f" d="M76 32l-4-22-16 16Z"/>',
+  smallWheels: `${CAR}<path d="M4 71h92"/>`,
+  snailSwitch: `<g transform="translate(26 14) scale(1.1)">${ICONS.slow}</g><path d="M4 71h92"/>`,
+  manyBatteries: '<path d="M4 71h92"/><rect x="14" y="38" width="20" height="33" rx="3"/><rect x="40" y="38" width="20" height="33" rx="3"/><rect x="66" y="38" width="20" height="33" rx="3"/><path class="gold f" d="M26 46l-8 11h6l-2 9 9-12h-6Z"/><path class="gold f" d="M52 46l-8 11h6l-2 9 9-12h-6Z"/><path class="gold f" d="M78 46l-8 11h6l-2 9 9-12h-6Z"/>',
+  onFloor: `${CAR}<path d="M4 71h92"/><path class="gold thick" d="M58 66h12"/>`,
+  onIce: `${CAR}<path d="M4 71h92"/><path class="gold thick" d="M58 66h34"/><path class="gold" d="M66 78l6-6M78 78l6-6M90 78l4-4"/>`,
   middlePen: `${CART}<circle class="dash" cx="50" cy="42" r="10"/><circle class="gold f" cx="50" cy="42" r="6"/>`,
 };
 
@@ -175,6 +193,7 @@ const THINGS = {
   domino: '<rect x="3.5" y="1.5" width="7" height="15" rx="1.5"/><circle class="f" cx="7" cy="6" r="1"/><circle class="f" cx="7" cy="12" r="1"/>',
   notch: '<path d="M1.5 16.5h11L1.5 6Z"/>',
   ball: '<circle cx="7" cy="10" r="6"/><path d="M3.6 8q1-3.4 4.4-3.8"/>',
+  seat: '<rect x="1.5" y="4" width="11" height="11" rx="2"/><path d="M1.5 9.5h11"/>',
 };
 const ROW = 6, CAP = 18;                 // things in a row; at most this many drawn (the number stays beside them)
 

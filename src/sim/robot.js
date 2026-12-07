@@ -15,8 +15,9 @@
               size does the rest, as in real life: the tyre runs at
               turning speed × radius and pushes the floor with torque ÷
               radius, so a big wheel goes faster but pushes weaker – and
-              speeds up more slowly. (A link's speed and strength would
-              gear a motor: × its turning speed, × its torque.)
+              speeds up more slowly. (A link's speed and strength gear a
+              motor: × its turning speed, × its torque – and so does the
+              gear he picks for a wheel, Hratt or Sterkt: src/parts/gear.js.)
      'free'   a wheel with no motor (a cart's or trailer's wheel): it
               turns freely on its axle, slowed only a little by its
               bearing, so it rolls when the robot is pushed or rolls
@@ -31,10 +32,10 @@
               under its own weight and more under a load, and wobbles
               when the servo it hangs on swings it
      'hang'   a free hinge nothing drives (a crane fork's): what hangs
-              on it swings down by its own weight until it hangs straight
-              below the hinge, whichever way the arm above it points – so
-              a fork's tines stay level while the arm lifts – and a damper
-              calms its swinging
+              on it starts straight below the hinge (src/parts/robot.js
+              plumbTurn) and its own weight keeps it there, whichever way
+              the arm above it points – so a fork's tines stay level while
+              the arm lifts – and a damper calms its swinging
      'fling'  a throwing arm (the Kastari): held like a servo until
               fling() lets its spring go – the arm swings round with a
               steady push (src/sim/throw.js lets the ball go and winds
@@ -78,6 +79,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { createPoses } from './poses.js';
 import { isBend } from '../parts/registry.js';
 import { sideOf } from '../parts/drive.js';
+import { GEARS } from '../parts/gear.js';
 
 // A wheel motor: its top turning speed (radians per second: a ready car's wheel, radius 1, rolls at 14 units/s = 1.4 m/s,
 // a fast toy) and the most it pushes, stalled (its torque). Driven by the buttons it works like a plain electric motor:
@@ -322,8 +324,11 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
       const joint = world.createImpulseJoint(RAPIER.JointData.revolute(anchor, { x: 0, y: 0, z: 0 }, b.joint.axis), parent.body, body, true);
       const { link } = b.joint;
       if (link.joint === 'motor') {
-        // the tyre's radius, how fast its motor turns it at most and how hard it pushes (a link may gear its motor)
-        const r = link.collider[0].r, spin = TOP_SPIN * (link.speed ?? 1), torque = MOTOR_TORQUE * (link.strength ?? 1);
+        // the tyre's radius, how fast its motor turns it at most and how hard it pushes (a link may gear its motor, and so
+        // may he: the part's gear, Hratt or Sterkt – no gear leaves both factors exactly as the link's own)
+        const gear = GEARS[b.joint.gear], r = link.collider[0].r;
+        const spin = TOP_SPIN * (link.speed ?? 1) * (gear?.speed ?? 1), strength = (link.strength ?? 1) * (gear?.strength ?? 1);
+        const torque = MOTOR_TORQUE * strength;
         joint.configureMotorModel(RAPIER.MotorModel.ForceBased);   // a torque, whatever the wheel weighs
         joint.setMotorMaxForce(MOTOR_HOLD);
         joint.configureMotorVelocity(0, MOTOR_BRAKE);         // a geared motor holds its wheel still until it drives
@@ -336,7 +341,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
         // joins (sideOf: a wheel on the middle line has none, and drives as a right one)
         wheels.push({ joint, body, n: b.joint.n, axis: b.joint.axis, r, sign: b.joint.axis.x < 0 ? -1 : 1,
           left: sideOf(b.frame.elements[12]) === 'left', speed: 0, want: 0, throttle: 0, soft: torque / spin, grip: torque / spin, top: spin * r,
-          shift: (SPIN_UP * (link.strength ?? 1) / r) * world.timestep, torque, most: MOTOR_HOLD });
+          shift: (SPIN_UP * strength / r) * world.timestep, torque, most: MOTOR_HOLD });
       } else if (link.joint === 'free') {
         joint.configureMotorModel(RAPIER.MotorModel.ForceBased);
         joint.setMotorMaxForce(FREE.drag);

@@ -16,14 +16,21 @@
    The text (version 1):  parts | wires | name
      parts: one per part, split by ';'  →  id,parent,socket,turn,main,metal,pattern,colour,glow
             (the root has no parent or socket; empty fields at the end are left off; the parts are numbered
-            1, 2, 3 … in this order, so parents and wires point at those numbers)
+            1, 2, 3 … in this order, so parents and wires point at those numbers). The root's line has
+            one more field: the robot's personality (src/parts/personality.js – the one it shows, so it
+            stays the same robot in another game). A game from before personalities reads nine fields
+            and passes over it; a code from before them has none, and the robot gets the one its new id
+            gives. After it, a part with a gear (src/parts/gear.js) has one more: its gear, on any part's
+            line – so a wheel's line, which has no personality, keeps that field empty (…,,fast). A game
+            from before gears reads the fields it knows and passes over this one: the wheel stays as it was.
      wires: 'from>to' split by ','
      name:  the rest (any letters: it is last, so it needs no escaping)
    Ids never hold , ; | or >, so the text needs no quotes – it packs much
-   smaller than JSON (the starter robot: 183 characters instead of 241).
+   smaller than JSON (the starter robot's code: 193 characters, with its personality).
    Pure: nothing here draws or saves, so it is unit-tested in Node.
    --------------------------------------------------------------- */
 import { ROBOT_VERSION } from '../parts/robot.js';
+import { characterOf } from '../parts/personality.js';
 
 export const CODE_VERSION = 1;
 const MAX_CODE = 6000;               // characters: a code longer than this isn't one of ours
@@ -50,10 +57,11 @@ const whole = s => (/^[1-9]\d{0,3}$/.test(s) ? Number(s) : null);
 export function pack(robot) {
   const parts = (Array.isArray(robot?.parts) ? robot.parts : []).filter(p => isObj(p) && Number.isInteger(p.n) && isId(p.part));
   const number = new Map(parts.map((p, i) => [p.n, i + 1]));
+  const root = parts.find(p => !Array.isArray(p.on));
   const lines = parts.map(p => {
     const paint = isObj(p.paint) ? p.paint : {}, stripe = isObj(paint.stripe) ? paint.stripe : {};
     const on = Array.isArray(p.on) && number.has(p.on[0]) ? [number.get(p.on[0]), p.on[1], p.turn || ''] : ['', '', ''];
-    return [p.part, ...on, paint.main, paint.metal, stripe.pattern, stripe.color, paint.glow]
+    return [p.part, ...on, paint.main, paint.metal, stripe.pattern, stripe.color, paint.glow, p === root ? characterOf(robot) : '', p.gear]
       .map(v => (v === undefined || v === null || (typeof v === 'string' && !isId(v)) ? '' : v)).join(',').replace(/,+$/, '');
   });
   const wires = (Array.isArray(robot?.wires) ? robot.wires : []).filter(w => number.has(w?.from) && number.has(w?.to)).map(w => `${number.get(w.from)}>${number.get(w.to)}`);
@@ -69,24 +77,26 @@ export function pack(robot) {
 export function unpack(text) {
   const [lines = '', wireText = '', ...name] = String(text).split('|');
   const parts = [];
+  let personality = '';
   for (const [i, line] of lines.split(';').slice(0, MAX_PARTS).entries()) {
-    const [part, parent, socket, turn, main, metal, pattern, color, glow] = line.split(',');
+    const [part, parent, socket, turn, main, metal, pattern, color, glow, mood, gear] = line.split(',');
     if (!isId(part)) continue;
     const p = { n: i + 1, part };
     if (parent || socket) {
       if (!whole(parent) || !isId(socket)) continue;               // a parent that makes no sense: the part can't sit anywhere
       Object.assign(p, { on: [whole(parent), socket], turn: ['1', '2', '3'].includes(turn) ? Number(turn) : 0 });
-    }
+    } else if (isId(mood)) personality ||= mood;                   // (the root's line: a newer game's key stays, as a part's does)
     p.paint = {};
     if (isId(main)) p.paint.main = main;
     if (isId(metal)) p.paint.metal = metal;
     p.paint.stripe = isId(pattern) && isId(color) ? { pattern, color } : null;
     if (isId(glow)) p.paint.glow = glow;
+    if (isId(gear)) p.gear = gear;                                 // (a gear this game doesn't know is dropped when the robot is built)
     parts.push(p);
   }
   if (!parts.length) throw new Error('no parts');
   const wires = wireText.split(',').map(w => w.split('>').map(whole)).filter(([from, to]) => from && to).map(([from, to]) => ({ from, to }));
-  return { v: ROBOT_VERSION, name: name.join('|').slice(0, NAME_LENGTH), parts, wires, lastN: parts.at(-1).n };
+  return { v: ROBOT_VERSION, name: name.join('|').slice(0, NAME_LENGTH), ...(personality && { personality }), parts, wires, lastN: parts.at(-1).n };
 }
 
 /** Bytes → base64url text (no padding). @param {Uint8Array} bytes */

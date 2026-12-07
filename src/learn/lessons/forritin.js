@@ -43,9 +43,11 @@
                           adds the turn and the drive; then a whole
                           turn: four quarter turns round (band 2: two
                           corners, both left)
-     15 Danspartý         Hannes's dance ↺ ↻ ↺ – what comes next? He
-                          adds it: the dance repeats (AB-AB; band 2
-                          ABB-ABB). His dance goes onto his shelf
+     15 Danspartý         Hannes's dance ↺ ↻ ↺ – he carries it on: the
+                          dance repeats (AB-AB-AB; band 2 ABB-ABB-AB),
+                          a say block may join in. No guess: the next
+                          move is plain to see. His dance goes onto
+                          his shelf
      16 Keiluforritið     in the test hall, at the head of the bowling
                           lane: Hannes's program at the pins, run three
                           times with "start again" between – do the
@@ -158,21 +160,20 @@ export const FORRITIN = [
   {
     id: 'c2-dance', chapter: 'forritin', tracks: ['C', 'M'], kind: 'program', band: 1, areas: [], minutes: 6, idea: 'pattern', icon: 'dance', keep: true,
     stage: { robot: 'example:hannes', lab: {} },
-    // ↺ ↻ ↺ … what comes next?
-    predict: { choose: ['left', 'right'], answer: 'right', result: 'answer' },
+    // ↺ ↻ ↺ … he carries the pattern on to a longer dance (no guess: the next move is plain to see; a say block may join in)
     steps: [
       { say: 'watch', place: 'lab', row: [L, R, L], allow: WATCH, point: RUN, icon: 'dance', done: { check: 'ran' } },
-      { say: 'next', guess: true, place: 'lab', allow: { blocks: ['left', 'right'], buttons: ['run', 'home', 'clear'] }, point: '#labBox', icon: 'dance',
-        done: { check: 'danced', moves: ['left', 'right', 'left', 'right'] }, back: 'next', missed: 'missed', hint: { say: 'pattern', point: box('right'), icon: 'dance' } },
+      { say: 'next', place: 'lab', allow: { blocks: ['left', 'right', 'say'], buttons: ['run', 'home', 'clear'] }, point: '#labBox', icon: 'dance',
+        done: { check: 'danced', moves: ['left', 'right', 'left', 'right', 'left', 'right'] }, back: 'next', missed: 'missed', hint: { say: 'pattern', point: box('right'), icon: 'dance' } },
     ],
     why: { anim: 'pattern' },
-    // band 2: an ABB dance – ↺ ↻ ↻ ↺ ↻ … ↻
+    // band 2: an ABB dance – ↺ ↻ ↻ ↺ ↻ … ↻ ↺ ↻
     levels: { 2: { words: 'b2', steps: [
       { say: 'watch', place: 'lab', row: [L, R, R, L, R], allow: WATCH, point: RUN, icon: 'dance', done: { check: 'ran' } },
-      { say: 'next', guess: true, place: 'lab', allow: { blocks: ['left', 'right'], buttons: ['run', 'home', 'clear'] }, point: '#labBox', icon: 'dance',
-        done: { check: 'danced', moves: ['left', 'right', 'right', 'left', 'right', 'right'] }, back: 'next', missed: 'missed', hint: { say: 'pattern', point: box('right'), icon: 'dance' } },
-    ] } },
-    solve: [...PLAY, ['tap', 'right'], ['run']],
+      { say: 'next', place: 'lab', allow: { blocks: ['left', 'right', 'say'], buttons: ['run', 'home', 'clear'] }, point: '#labBox', icon: 'dance',
+        done: { check: 'danced', moves: ['left', 'right', 'right', 'left', 'right', 'right', 'left', 'right'] }, back: 'next', missed: 'missed', hint: { say: 'pattern', point: box('right'), icon: 'dance' } },
+    ], solve: [...PLAY, ['tap', 'right'], ['tap', 'left'], ['tap', 'right'], ['run']] } },
+    solve: [...PLAY, ['tap', 'right'], ['tap', 'left'], ['tap', 'right'], ['run']],
   },
   {
     id: 'c2-pins', chapter: 'forritin', tracks: ['C', 'P', 'M'], kind: 'program', band: 1, areas: ['data'], minutes: 7, idea: 'program', icon: 'pin',

@@ -5,7 +5,7 @@
    nothing and move nothing; some use power. What they do in the test
    hall (wobble, honk, look about) is only a picture: src/gfx/gadgets.js.
    --------------------------------------------------------------- */
-import { Group, Vector2 } from 'three/webgpu';
+import { Group, Vector2, Vector3 } from 'three/webgpu';
 import { at, roundBox, box, cylinder, roundCylinder, ball, tyre, ring, rod, capsule, lathe, sheet, bolts } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
@@ -300,6 +300,7 @@ PARTS.add({
     const face = at(box(FACE.w, FACE.h, 0.02, eyes(look.glow, FACE.w, FACE.h)), 0, FACE.y, 0.275);
     face.name = 'eyeScreen';                                                             // one of the robot's own lights (eyeglow.js)
     face.userData.gaze = new Vector2();                                                  // where its eyes look (gadgets.js)
+    face.userData.face = new Vector3(1, 0, 0);                                           // its face: lids, happy arcs, a wink (character.js)
     return bakePiece('eye-screen', monitorShapes, look).add(face);
   },
 });

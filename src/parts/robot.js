@@ -3,7 +3,7 @@
    A robot as saved data, and where each of its parts sits.
 
    Saved robot (in the save's `robots` list and in share codes):
-     { id, v: 1, name,
+     { id, v: 1, name, personality?,                                    personality: src/parts/personality.js
        parts: [ { n: 1, part: 'chassis-car3', paint },                  the first part is the root
                 { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint }, on = [parent's n, socket id]
                 … ],
@@ -13,6 +13,7 @@
    which is not saved: it follows from the parent, the socket, the part and its turn (src/parts/seat.js).
    paint = { main, metal, stripe: { pattern, color } | null, glow? }; missing slots use the part's own default
    (glow = the colour of the part's own lights, a key of GLOWS; left out = cyan).
+   gear? = 'fast' | 'strong' on a part with a wheel motor (src/parts/gear.js); left out = the wheel as it always was.
    Only ids are saved (part, socket, colour), so NEVER rename one (RA-S06 when one is gone).
    cleanRobot() is for BUILDING only: it drops what it doesn't know. Never write its result back to the save – the
    save keeps the original, so a robot from a newer game version (or after a fixed mistake) comes back whole.
@@ -27,6 +28,8 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { PARTS, glandsOf } from './registry.js';
 import { onSocket, spacerOf } from './seat.js';
 import { GEMS, METALS, GLOWS } from '../gfx/paint.js';
+import { isPersonality } from './personality.js';
+import { isGear, canGearPart } from './gear.js';
 
 export const ROBOT_VERSION = 1;
 export const MAX_PARTS = 30;
@@ -62,15 +65,34 @@ function cleanPaint(p, def, report) {
 }
 
 /**
+ * A part's gear (src/parts/gear.js) as `{ gear }`, or nothing: it stays only on a part with a wheel motor and only when
+ * it is one this game knows. A gear that is left off is reported (RA-S06) – a newer game's, or one on a part that can't.
+ * @param {SavedPart} p
+ * @param {PartDef} def
+ * @param {LogProblem} report
+ * @returns {{ gear?: 'fast' | 'strong' }}
+ */
+function cleanGear(p, def, report) {
+  if (p.gear === undefined) return {};
+  if (canGearPart(def) && isGear(p.gear)) return { gear: p.gear };
+  report('RA-S06', `gear:${p.part}:${String(p.gear).slice(0, 20)}`);
+  return {};
+}
+
+/**
  * Turn whatever was saved (or came in a share code) into a robot the game can build. Unknown parts, sockets and
  * colours are left out and reported (RA-S06); a part whose parent is gone falls off with it; one part per socket;
- * at most MAX_PARTS parts; wires only from a power source to a part that uses power.
+ * at most MAX_PARTS parts; wires only from a power source to a part that uses power; a personality this game doesn't
+ * know is left off (its id gives it one: characterOf in src/parts/personality.js).
  * @param {SavedRobot} r
  * @param {LogProblem} report
  * @returns {SavedRobot}
  */
 export function cleanRobot(r, report) {
-  const out = { id: String(r?.id ?? ''), v: ROBOT_VERSION, name: typeof r?.name === 'string' ? r.name.slice(0, 40) : '', parts: [], wires: [] };
+  const out = {
+    id: String(r?.id ?? ''), v: ROBOT_VERSION, name: typeof r?.name === 'string' ? r.name.slice(0, 40) : '',
+    ...(isPersonality(r?.personality) && { personality: r.personality }), parts: [], wires: [],
+  };
   const kept = new Map(), used = new Set();
   let waiting = (Array.isArray(r?.parts) ? r.parts : []).filter(isObj);
   const rootN = waiting.find(p => !Array.isArray(p.on))?.n;        // only the first part without a parent is the root
@@ -89,7 +111,10 @@ export function cleanRobot(r, report) {
       if (!root && !parent.def.sockets.some(s => s.id === p.on[1])) { report('RA-S06', `socket:${parent.def.id}.${p.on[1]}`); kept.set(p.n, null); continue; }
       if (!root && used.has(spot)) continue;
       used.add(spot);
-      const part = { n: p.n, part: p.part, ...(root ? {} : { on: [p.on[0], p.on[1]], turn: [0, 1, 2, 3].includes(p.turn) ? p.turn : 0 }), paint: cleanPaint(p.paint, def, report) };
+      const part = {
+        n: p.n, part: p.part, ...(root ? {} : { on: [p.on[0], p.on[1]], turn: [0, 1, 2, 3].includes(p.turn) ? p.turn : 0 }),
+        paint: cleanPaint(p.paint, def, report), ...cleanGear(p, def, report),
+      };
       kept.set(p.n, { def, part });
       out.parts.push(part);
       grew = true;
@@ -139,15 +164,44 @@ export const shapeMatrix = s => new Matrix4().compose(new Vector3(...(s.pos || [
   new Quaternion().setFromEuler(new Euler(...(s.rot || [0, 0, 0]))), new Vector3(1, 1, 1));
 
 /**
+ * The turn that hangs a free hinge's piece plumb: the rotation (in robot space) about the hinge `at`, about its `axis`,
+ * that brings the middle of the piece's mass straight below the hinge – where gravity settles it. A piece whose hinge
+ * stands upright, or whose mass is already on the hinge's axis, has no plumb way: no turn. `matrix` is the part's,
+ * `link` the piece (its shapes are spread by its mass equally, as buildRobot gives them).
+ * @param {Link} link
+ * @param {Matrix4} matrix
+ * @param {Vector3} at
+ * @param {Vector3} axis
+ */
+function plumbTurn(link, matrix, at, axis) {
+  const way = axis.clone().normalize(), out = new Vector3(), down = new Vector3(0, -1, 0).addScaledVector(way, way.y);
+  for (const s of link.collider) out.add(new Vector3(...(s.pos || [0, 0, 0])));
+  out.divideScalar(link.collider.length).applyMatrix4(new Matrix4().multiplyMatrices(matrix, new Matrix4().makeTranslation(...link.pos))).sub(at);
+  out.addScaledVector(way, -out.dot(way));
+  if (out.length() < 1e-3 || down.length() < 0.1) return new Matrix4();
+  const angle = Math.atan2(way.dot(out.clone().cross(down)), out.dot(down));
+  return new Matrix4().makeTranslation(at).multiply(new Matrix4().makeRotationAxis(way, angle)).multiply(new Matrix4().makeTranslation(at.clone().negate()));
+}
+
+/**
+ * What takes a place in robot space (as the robot was built) to the same place in the body's own frame as the body
+ * sits at the start: the inverse of its frame, after its rest turn (a fork hangs plumb: plumbTurn).
+ * @param {{ frame: Matrix4, rest: Matrix4 }} body   a body of a built robot (or a group of placeParts)
+ */
+export const intoBody = body => body.frame.clone().invert().multiply(body.rest);
+
+/**
  * Where every part of a (cleaned) robot sits, and its rigid groups.
- * Returns { parts: [{ n, def, paint, matrix, group, spacer }], groups: Map key → { key, frame, parent, joint } }.
+ * Returns { parts: [{ n, def, paint, matrix, group, spacer }], groups: Map key → { key, frame, rest, parent, joint } }.
  * matrix = the part in robot space (on its spacer, if it has one); group = the key of the rigid group it belongs to;
  * spacer = the spacer it sits on when it would sink into its parent ({ height, size }, or null: src/parts/seat.js);
- * frame = the group's frame in robot space (a shift); joint = { part n, link name, link def, axis in robot space }.
+ * frame = the group's frame in robot space (a shift); rest = the turn (in robot space, about the group's joint point)
+ * from how it was built to how it sits at the start: none, except for a free hinge's group (plumbTurn); joint = { part n,
+ * link name, link def, axis in robot space }.
  * @param {SavedRobot} robot  a cleaned robot (cleanRobot)
  */
 export function placeParts(robot) {
-  const groups = new Map([[MAIN, { key: MAIN, frame: new Matrix4(), parent: null, joint: null }]]);
+  const groups = new Map([[MAIN, { key: MAIN, frame: new Matrix4(), rest: new Matrix4(), parent: null, joint: null }]]);
   /** @type {Map<number, PlacedPart>} */
   const placed = new Map();
   for (const p of robot.parts) {
@@ -165,9 +219,10 @@ export function placeParts(robot) {
     const turn = new Quaternion().setFromRotationMatrix(matrix);
     for (const [name, link] of Object.entries(def.links)) {
       const at = new Vector3(...link.pos).applyMatrix4(matrix);
+      const axis = new Vector3(...link.axis).applyQuaternion(turn);
       groups.set(`${p.n}:${name}`, {
-        key: `${p.n}:${name}`, frame: new Matrix4().makeTranslation(at), parent: link.on ? `${p.n}:${link.on}` : group,
-        joint: { n: p.n, name, link, axis: new Vector3(...link.axis).applyQuaternion(turn) },
+        key: `${p.n}:${name}`, frame: new Matrix4().makeTranslation(at), rest: link.joint === 'hang' ? plumbTurn(link, matrix, at, axis) : new Matrix4(),
+        parent: link.on ? `${p.n}:${link.on}` : group, joint: { n: p.n, name, link, axis, ...(p.gear && { gear: p.gear }) },
       });
     }
   }

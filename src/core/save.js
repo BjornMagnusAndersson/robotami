@@ -21,6 +21,7 @@ import { freshLearning, cleanLearning } from '../learn/progress.js';
 import { freshWishes, cleanWishes } from '../rewards/wishes.js';
 import { freshLab, cleanLab } from '../logic/program.js';
 import { freshEgg, cleanEgg } from '../rewards/egg.js';
+import { cleanProps } from '../sim/arrange.js';
 
 export const KEY = 'robotami.v1';             // the live game's save (the preview's is 'robotami-preview.v1')
 export const SAVE_VERSION = 1;
@@ -43,6 +44,7 @@ export function freshState() {
     lab: freshLab(),           // the lab: the row he builds for each robot (by its id), his shelf of programs and its bin (src/logic/program.js)
     egg: freshEgg(),           // the letter hunt: the letters he has found, sessions since the last find or hint, the last hint (src/rewards/egg.js)
     reportHome: { on: false, sent: '', at: '' },   // the daily report to the owner: the grown-up's switch (off), the day and time it last went (src/core/report-home.js)
+    hall: { props: null },     // his own test hall (Brautasmiðja, src/sim/arrange.js): the props as he placed them, null = the hall as built
   };
 }
 
@@ -90,6 +92,7 @@ export function upgrade(d) {
   s.reportHome.on = d.reportHome?.on === true;
   if (typeof d.reportHome?.sent === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.reportHome.sent)) s.reportHome.sent = d.reportHome.sent;
   if (typeof d.reportHome?.at === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(d.reportHome.at)) s.reportHome.at = d.reportHome.at;
+  s.hall.props = cleanProps(d.hall?.props);   // a save from before Brautasmiðja has none: the hall as built
   return s;
 }
 

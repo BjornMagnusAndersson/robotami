@@ -32,9 +32,11 @@
                          start, the ring off to one side – turn too
      45 Keilukast        at the head of the bowling lane: how many pins
                          does one throw knock? (about four – it comes
-                         down among them; a second throw from the same
-                         robot knocks 0–3 more, so no harder band: it
-                         would be luck, not aim)
+                         down among them; the pins knock each other).
+                         Then a new ball and a second throw he aims
+                         himself (he may turn and drive: knocking pins
+                         with the robot is his doing too); a throw that
+                         knocks none says so (start again)
      46 Veggurinn        (Lokaverk) he puts a Kastari on the starter
                          himself; from the throwing start, a wall of
                          crates before the ring: does the ball get over
@@ -65,6 +67,9 @@ const AIM_LEFT = [['drive', 0, 1, 0.3], ['drive', 0, 0, 0.5], ['drive', 1, 0, 0.
 
 /** He presses Prófa in the build screen and goes into the test hall. */
 const test = /** @type {LessonStep} */ ({ say: 'test', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'wheel', done: { check: 'visited' } });
+
+// a throw at the pins: a ball he threw (the robot needn't drive) knocks some over
+const KNOCK = { check: 'knocked', kind: 'pin', min: 1, strict: true, drive: false };
 
 /** A new ball: he presses "start again" (the robot back at its start, a ball in its cup). */
 const reload = /** @type {LessonStep} */ ({ say: 'reload', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } });
@@ -103,7 +108,7 @@ export const KASTVELIN = [
     steps: [
       { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: { check: 'thrown', ring: 2 }, after: 'short' },
       reload,
-      { say: 'nearer', place: 'hall', allow: AIM, point: '[data-hold=up]', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
+      { say: 'nearer', place: 'hall', allow: AIM, point: 'hall:ring', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
     ],
     why: { anim: 'aim' },
     levels: { 2: { words: 'b2', stage: { robot: 'example:thrower', start: 'finish' }, solve: [['throw'], ['reset'], ...AIM_LEFT] } },
@@ -114,10 +119,13 @@ export const KASTVELIN = [
     stage: { robot: 'example:thrower', start: 'lane' },
     predict: { choose: ['n1', 'n3', 'n6'], ranges: { n1: [0, 1], n3: [2, 4], n6: [5, 10] }, pictures: 'pin', result: 'check' },
     steps: [
-      { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: { check: 'knocked', kind: 'pin', min: 1, strict: true, drive: false } },
+      { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: KNOCK, after: 'fell', spoilt: 'none' },
+      reload,
+      // a second throw, aimed by himself: he may turn and drive – knocking the pins with the robot is his own doing too
+      { say: 'aim', place: 'hall', allow: { buttons: ['drive', 'throw', 'reset'] }, ...POINT_THROW, done: { ...KNOCK, touch: 10 }, spoilt: 'none' },
     ],
-    why: { anim: 'heavy' },
-    solve: [['throw', 6]],
+    why: { anim: 'hop' },
+    solve: [['throw', 6], ['reset'], ['drive', 0, 1, 0.1], ['throw', 6]],
   },
   {
     id: 'c6-wall', chapter: 'kastvelin', tracks: ['E', 'P'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'design', icon: 'throw',
@@ -130,7 +138,7 @@ export const KASTVELIN = [
       test,
       { say: 'throw', guess: true, place: 'hall', allow: THROW, ...POINT_THROW, done: { check: 'thrown', wall: 'crate' }, after: 'flew' },
       reload,
-      { say: 'over', place: 'hall', allow: AIM, point: '[data-hold=up]', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
+      { say: 'over', place: 'hall', allow: AIM, point: 'hall:ring', icon: 'up', done: { check: 'hit', kind: 'ring', i: 2 }, spoilt: 'missed' },
     ],
     why: { anim: 'over' },
     solve: [['add', 'thrower', 2, 'top'], ['hall'], ['throw'], ['reset'], ['drive', 1, 0, 0.45], ['drive', 0, 0, 1], ['throw']],

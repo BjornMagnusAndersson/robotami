@@ -28,6 +28,9 @@ const foot = '<path d="M0-8c4 0 5.5 4 5 8-.4 3-1.4 4.5-1.4 7 0 2.5-1.6 4-3.6 4s-
 /** A fat arrow that comes up from below and bends round to the left (turn left on the spot). */
 const turn = '<path class="thick" d="M35 42V26a11 11 0 0 0-11-11h-7"/><path class="f" d="M19 3.5L5 15l14 11.5Z"/>';
 
+/** A robot's head (a rounded box with ears and its antenna), for the personalities' faces. */
+const head = '<rect x="7" y="14" width="34" height="31" rx="9"/><path d="M24 14V8.5M4 26v9M44 26v9"/><circle class="f" cx="24" cy="6.5" r="2.6"/>';
+
 export const ICONS = {
   smile: '<circle cx="24" cy="24" r="18"/><circle class="f" cx="17.5" cy="20" r="2.4"/><circle class="f" cx="30.5" cy="20" r="2.4"/><path d="M15.5 28Q24 37 32.5 28"/>',
   bulb: '<path d="M18.5 29.6A12 12 0 1 1 29.5 29.6V34H18.5Z"/><path d="M19.5 39.5h9M22 44h4M24 34V24l-3.5-3.5M24 24l3.5-3.5"/>',
@@ -118,6 +121,10 @@ export const ICONS = {
   letgo: '<circle class="f" cx="15" cy="15" r="9"/><path class="thick" d="M25 25l15 15M42 28v14H28"/>',
   // the seesaw: a plank tipped on a little stand, a crate riding its high end
   seesaw: '<path class="thick" d="M3 44h42"/><path class="f" d="M24 31l-6.5 13h13Z"/><path class="thick" d="M4 37L44 23"/><rect class="f" x="31" y="12" width="10" height="10" rx="2" transform="rotate(-19 36 17)"/>',
+  // the seesaw's supports going out: a level plank on its stand, a block under each end with an arrow pushing it away
+  supports: '<path class="thick" d="M3 22h42"/><path class="f" d="M24 22l-5 9h10Z"/><rect class="f" x="4" y="28" width="9" height="14" rx="2"/><rect class="f" x="35" y="28" width="9" height="14" rx="2"/><path class="thick" d="M3 46h42"/><path d="M16 36h-6M32 36h6"/>',
+  // a crate on a seat (the seesaw lesson's guess pictures use it too)
+  seat: '<rect class="f" x="12" y="14" width="24" height="22" rx="4"/><path class="thick" d="M6 42h36"/><path d="M12 25h24"/>',
   // ice: a six-armed snowflake
   ice: around('<path class="thick" d="M24 24V5"/><path d="M19.5 9.5L24 13l4.5-3.5"/>', 6),
   // a jump off a ramp: the ramp, a dotted arc through the air, a landing mark
@@ -126,6 +133,10 @@ export const ICONS = {
   unplug: '<path d="M19 17V7M29 17V7M13 17h22v7a11 11 0 0 1-22 0ZM24 35v3.5q0 5 5 5h9"/><path class="thick" d="M7 7l34 34"/>',
   // the delivery crate: a chunky box with a lid, seen from a corner
   crate: '<path d="M6 16l18-9 18 9v18l-18 9-18-9Z"/><path d="M6 16l18 9 18-9M24 25v18"/><path class="thick" d="M15 11.5l18 9"/>',
+  // Brautasmiðja: a crate lifted over the hall's squares, with a short drop line under it (he moves the hall's things)
+  arrange: '<path d="M3 36l21-9 21 9-21 9Z"/><path d="M13.5 31.5l21 9M34.5 31.5l-21 9"/><path class="f" d="M15 10.5l9-4.5 9 4.5v9.5l-9 4.5-9-4.5Z"/><path d="M24 27v3" stroke-dasharray="1.5 2.5"/>',
+  // the hall back the way it was built: its squares with a round arrow over them
+  hallBack: '<path d="M3 36l21-9 21 9-21 9Z"/><path d="M13.5 31.5l21 9M34.5 31.5l-21 9"/><path class="thick" d="M33.5 17A10 10 0 1 1 28 7.6"/><path class="f" d="M31.5 1.5l1.5 11.5-11.5-1.5Z"/>',
   // a parcel (Sendillinn): a box with a lid, a ribbon down its middle and a bow on top
   parcel: '<rect x="9" y="21" width="30" height="21" rx="2.5"/><rect x="6" y="15" width="36" height="7" rx="2"/><path class="thick" d="M24 15v27"/><path d="M24 15c-3-6-11-9-11-4s7 4 11 4c4 0 11 0 11-4s-8-2-11 4Z"/>',
   // the garage: the building with its roll-up door; a new robot (+), copy (two cards), share (out of a box), the
@@ -157,6 +168,8 @@ export const ICONS = {
   // a tape measure: its round case and the tape pulled out, with ticks; a stopwatch: a round face, a hand, a button
   tape: '<rect x="4" y="12" width="26" height="26" rx="7"/><circle cx="17" cy="25" r="5.5"/><circle class="f" cx="17" cy="25" r="1.6"/><path d="M30 33h14v5H30"/><path d="M35 33v2.5M40 33v2.5"/><path d="M14 12v-3h8v3"/>',
   clock: '<circle cx="24" cy="27" r="16"/><path class="thick" d="M24 27V17M24 27l7 5"/><path class="thick" d="M20 6h8M24 6v5"/>',
+  // a toolbox: a lidded box with a handle and a latch (the measuring tools folded into one button on an upright phone)
+  toolbox: '<path d="M17 13V9.5A2.5 2.5 0 0 1 19.5 7h9A2.5 2.5 0 0 1 31 9.5V13"/><rect x="4" y="13" width="40" height="29" rx="6"/><path d="M4 26h40"/><rect class="f" x="20" y="22" width="8" height="9" rx="2"/>',
   // skip to the next lesson: a fat arrow into a bar
   next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
   // the lab (src/ui/lab.js): run (a fat triangle), the guess flag on its pole, a speech bubble, and three blocks in a
@@ -192,6 +205,13 @@ export const ICONS = {
   sweep: '<g transform="rotate(32 24 24)"><path class="thick" d="M24 1v20"/><rect class="f" x="17" y="20" width="14" height="6" rx="2"/><path d="M18 27l-5 16q11 3 22 0l-5-16"/><path d="M22 28l-2.5 14M26 28l2.5 14"/></g><circle class="f" cx="7" cy="40" r="2.4"/><circle class="f" cx="4" cy="33" r="1.8"/><circle class="f" cx="12" cy="45" r="1.6"/>',
   // his programs (Forritin mín): two cards, the front one with a path drawn on it from a start square to a dot
   programs: '<rect x="13" y="4" width="28" height="31" rx="5"/><rect class="f" x="6" y="12" width="29" height="32" rx="5" fill-opacity=".2"/><path class="thick" d="M14 38V28h13v-9"/><circle class="f" cx="27" cy="18" r="3.6"/><path d="M10.5 35h7v6h-7Z"/>',
+  // the personalities (D-149): a robot's head with four faces – Kátur's happy arc eyes and big smile, Feiminn's eyes
+  // looking away and down with a small wobbly mouth and a blush, Montinn's wink and open grin with a sparkle,
+  // Syfjaður's shut eyes, small round mouth and its Zzz
+  cheerful: `${head}<path class="thick" d="M13.5 28q4-5.5 8 0M26.5 28q4-5.5 8 0"/><path class="f" d="M15 33h18q-1.5 8-9 8t-9-8Z"/>`,
+  shy: `${head}<circle class="f" cx="14.5" cy="29" r="2.6"/><circle class="f" cx="25" cy="29" r="2.6"/><path d="M18 37q2-2 4 0t4 0"/><path d="M31 34l2.5-2.5M35 34.5l2.5-2.5"/>`,
+  showoff: `${head}<path class="thick" d="M13 27.5h8"/><circle class="f" cx="31" cy="26.5" r="3.4"/><path class="f" d="M14 32.5h20q-1.5 8.5-10 8.5t-10-8.5Z"/><path class="f" d="M41 0l1.5 3.7 3.7 1.5-3.7 1.5-1.5 3.8-1.5-3.8-3.7-1.5 3.7-1.5Z"/>`,
+  sleepy: `${head}<path class="thick" d="M13 27q4 4 8 0M27 27q4 4 8 0"/><circle cx="24" cy="36" r="2.6"/><path d="M32 1h6.5L32 8.5h6.5M40 9h4l-4 4.5h4"/>`,
   // the repeat block (Aftur): two arrows chasing each other round a loop
   repeat: '<path class="thick" d="M8 29v-6a9 9 0 0 1 9-9h15"/><path class="f" d="M30 5l11 9-11 9Z"/><path class="thick" d="M40 19v6a9 9 0 0 1-9 9H16"/><path class="f" d="M18 25L7 34l11 9Z"/>',
 };

@@ -26,14 +26,15 @@ import { createPower } from '../../src/sim/power.js';
 import { createBoosters } from '../../src/sim/boost.js';
 import { createFeats } from '../../src/sim/feats.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
-import { AIR } from '../../src/scenes/testdrive.js';
-import { WISHES, wishById, lineOf, wishOfDay, wishDone, freshWishes, cleanWishes, bandFor, canDo, RECENT, TRIED } from '../../src/rewards/wishes.js';
+import { createAir } from '../../src/sim/bigair.js';
+import { WISHES, wishById, lineOf, wishOfDay, wishDone, freshWishes, cleanWishes, bandFor, canDo, inHall, RECENT, TRIED } from '../../src/rewards/wishes.js';
 import { keptBack } from '../../src/rewards/gifts.js';
 import { freshState, upgrade } from '../../src/core/save.js';
 import { storyOf, momentsOf } from '../../src/core/report.js';
 import { freshLine } from '../../src/core/learn.js';
 import { addPart, removePart, freeSockets } from '../../src/workshop/edit.js';
 import { withPaint } from '../../src/workshop/repaint.js';
+import { propTable, homeProps } from '../../src/sim/arrange.js';
 import { createRng } from '../../src/core/rng.js';
 import { T } from '../../src/text/is.js';
 import { BUILDS, POWER_BUILDS } from '../builds.mjs';
@@ -46,7 +47,7 @@ const EAST = Math.PI / 2;
 /**
  * The hall as the test drive has it (src/scenes/testdrive.js), without the page: the robot `data` at pos turned by
  * yaw, every toy, the claws, the Geysir, the power model, the boosters and the feats, with today's wishes checked after
- * every step (fired: id → the step it first fired); big air is noticed by the hall's rule (AIR). run(seconds, act) runs physics; act(i, h) moves the robot before
+ * every step (fired: id → the step it first fired); big air is noticed by the hall's rule (src/sim/bigair.js). run(seconds, act) runs physics; act(i, h) moves the robot before
  * step i through h.bot / h.limbs / h.boost(true) – as the buttons do. world(key) switches the gravity (`world`: the
  * world it starts on).
  */
@@ -60,7 +61,8 @@ async function hall(data = starterRobot(), { pos = PAD, yaw = Math.PI, world = '
   const grab = createGrab(w, bot, built, limbs, toys.list), power = createPower(built.robot);
   const feats = createFeats({ bot, built, toys: toys.list, grab, layout: LAYOUT, step: STEP });
   const fired = new Map(), checks = WISHES.filter(x => x.hall);
-  let tick = 0, planet = 'earth', blow = false, air = 0;
+  let tick = 0, planet = 'earth', blow = false;
+  const air = createAir();
   bot.power(power.gains);
   const h = {
     w, bot, built, limbs, grab, toys, feats, fired,
@@ -80,8 +82,8 @@ async function hall(data = starterRobot(), { pos = PAD, yaw = Math.PI, world = '
         grab.step();
         if (toys.step(tick)) feats.note('goal');
         if (geysir.step(bot, w.gravity)) feats.note('geysir');
-        air = bot.clearance() > AIR.height ? air + 1 : 0;
-        if (air === AIR.ticks) feats.note('air');
+        const at = bot.main.translation();
+        if (air.see(bot.clearance(), at.x, at.z)) feats.note('air');
         feats.step({ planet, gains: power.gains, boosting });
         for (const x of checks) if (!fired.has(x.id) && x.hall(feats)) fired.set(x.id, tick);
         each?.(h);
@@ -178,12 +180,15 @@ test('scripted successes in the hall fire their wish; near misses don\'t', async
   h.run(1.5);
   assert.ok(h.fired.has('moonJump'), 'thrown up on the Moon');
 
-  // off the jump ramp at full speed on Earth: big air (D-104's steeper lip)
+  // off the jump ramp at full speed: on Earth the starter only drops past the lip (no flight, no wish); on the Moon it flies (B-081)
   h = await hall(starterRobot(), { pos: [21, 0.05, 20] });
   h.run(1.5, drive(1));
   assert.ok(!h.fired.has('rampJump'), 'on the run-up: not yet');
   h.run(1.5, drive(1));
-  assert.ok(h.fired.has('rampJump') && !h.fired.has('moonJump'), 'off the lip on Earth: the ramp jump, not a Moon jump');
+  assert.ok(!h.fired.has('rampJump'), 'a drop off the lip on Earth is no jump');
+  h = await hall(starterRobot(), { pos: [21, 0.05, 20], world: 'moon' });
+  h.run(3, drive(1));
+  assert.ok(h.fired.has('rampJump') && h.fired.has('moonJump'), 'off the lip on the Moon: a flight – the ramp jump, and a Moon jump too');
 
   // round on the spot; far, and on the Moon (a wide circle in the open middle of the hall)
   h = await hall();
@@ -390,6 +395,58 @@ test('the day\'s pick: the same for the same day and save, easy first, never one
   assert.equal(done.past.length, RECENT);
   assert.equal(done.past.at(-1), a.id);
   assert.ok(done.done && done.n === 1);
+});
+
+/** Two years of days, doing every other wish: the id picked each day, in his hall `props` (null = as built). */
+function twoYears(props, has = fresh) {
+  let record = freshWishes();
+  return Array.from({ length: 730 }, (_, i) => {
+    const next = wishOfDay(record, new Date(Date.UTC(2026, 11, 5 + i)).toISOString().slice(0, 10), has, inHall(props));
+    record = i % 2 ? wishDone(next) : next;
+    return next.id;
+  });
+}
+
+test('the wish never asks for a prop he took out of his hall; nothing taken away, nothing changes; there is always one', () => {
+  const table = propTable(LAYOUT), all = homeProps(table).map(p => p.id);
+  for (const w of WISHES) for (const need of w.toys ?? []) {
+    for (const id of [need].flat()) assert.ok(all.includes(id), `"${w.id}" needs a prop of the hall: "${id}"`);
+  }
+  // the hall as built (null: an old save has no list) and the same hall as a saved list: the very same wishes every day
+  const before = twoYears(null), saved = twoYears(homeProps(table));
+  assert.deepEqual(saved, before, 'every prop in place: the same wishes as the hall as built');
+  assert.equal(before.slice(0, 12).join(), 'hill,moon,geysir,dance,rampJump,horn,rampJump,pins,dominoes,crate,dominoes,strike', 'the wishes the game picked before the props were his to take away');
+  // each prop taken away: the wishes that need it are never picked, others still come, and the rest of the hall is as before
+  const needing = prop => WISHES.filter(w => (w.toys ?? []).some(need => [need].flat().includes(prop) && [need].flat().every(id => id === prop))).map(w => w.id);
+  for (const prop of all) {
+    const without = homeProps(table).filter(p => p.id !== prop), picked = new Set(twoYears(without));
+    for (const id of needing(prop)) assert.ok(!picked.has(id), `without "${prop}": never "${id}"`);
+    assert.ok(picked.size >= 12, `without "${prop}": ${picked.size} different wishes over two years`);
+  }
+  const noPins = new Set(twoYears(homeProps(table).filter(p => p.id !== 'pins')));
+  for (const id of ['pins', 'strike', 'lift', 'carry']) assert.ok(!noPins.has(id), `no pins: never "${id}"`);
+  assert.ok(new Set(before).has('pins'), 'with the pins there, the pins wish comes');
+  // a wish with a list of props (the crates) stays offered while any one of them stands
+  assert.ok(canDo(wishById('crate'), fresh, inHall([{ id: 'crate-back' }])), 'one crate left: the crate wish stays');
+  assert.ok(!canDo(wishById('crate'), fresh, inHall([{ id: 'pins' }])), 'no crates left: no crate wish');
+
+  // everything he may take away is gone, every part he could have: still a doable wish, every day, every band
+  const bare = twoYears([]), has = () => true;
+  for (const n of [0, 5, 20]) {
+    for (const day of ['2026-12-05', '2027-03-14', '2027-09-01']) {
+      const x = wishById(wishOfDay({ ...freshWishes(), n }, day, has, inHall([])).id);
+      assert.ok(x && !(x.toys ?? []).length, `n=${n}, ${day}: a wish that needs no prop (${x?.id})`);
+    }
+  }
+  assert.equal(bare.length, 730);
+  assert.ok(new Set(bare).size >= 4, `with an empty hall: ${new Set(bare).size} different wishes`);
+
+  // a wish already kept for today stays when its prop is taken away (and can be done again when it comes back)
+  const day = '2026-12-05', today = wishOfDay(freshWishes(), day, fresh, inHall(homeProps(table)));
+  assert.equal(wishOfDay(today, day, fresh, inHall([])), today, 'kept all day, whatever he takes away');
+  const pinsDay = { ...today, id: 'pins' };
+  assert.equal(wishOfDay(pinsDay, day, fresh, inHall([])).id, 'pins', 'the pins wish stays today with the pins gone');
+  assert.ok(wishOfDay(pinsDay, '2026-12-06', fresh, inHall([])).id !== 'pins', 'tomorrow it is something he can do');
 });
 
 test('the save keeps the wish of the day; an old or damaged save gets the default', () => {

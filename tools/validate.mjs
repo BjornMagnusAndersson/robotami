@@ -115,8 +115,8 @@ function turned(bot, key, axis) {
 /**
  * Motion, in headless physics with the part held still (its fixed piece pinned in the air): wheels spin when driven,
  * a free wheel given a spin by hand turns on (a little slower), spinners spin with power, servos reach an angle, claw
- * fingers reach both limits, a springy bend flicked by hand springs back and settles, a free hang let go swings down
- * and settles lower than it started, and nothing goes wild.
+ * fingers reach both limits, a springy bend flicked by hand springs back and settles, a free hang let go hangs plumb and
+ * still, flicked it swings and settles again, and nothing goes wild.
  */
 export async function motionFindings(def) {
   const links = Object.entries(def.links);
@@ -156,11 +156,14 @@ export async function motionFindings(def) {
       continue;
     }
     if (link.joint === 'hang') {
-      // a free hinge: let go as built (with the part upright), what hangs on it swings down by its own weight – to
-      // straight below the hinge or to a limit – and its damper calms it
-      const body = bot.body(key), was = body.worldCom().y;
-      run(3);
-      if (!(body.worldCom().y < was - 0.05) || spin() > 0.2) out.push(`${def.id} ${name}: let go, it doesn't swing down and settle (${(body.worldCom().y - was).toFixed(2)} lower, ${spin().toFixed(2)} rad/s after 3 s)`);
+      // a free hinge: let go as built it starts hanging plumb and stays still; flicked by hand it swings and its damper
+      // calms it, the weight straight below the hinge again
+      const body = bot.body(key), hinge = body.translation(), off = () => Math.hypot(body.worldCom().x - hinge.x, body.worldCom().z - hinge.z);
+      run(1);
+      if (off() > 0.05 || spin() > 0.05) out.push(`${def.id} ${name}: let go as built, it doesn't hang still (${off().toFixed(2)} off plumb, ${spin().toFixed(2)} rad/s after 1 s)`);
+      body.setAngvel({ x: axis.x * 4, y: axis.y * 4, z: axis.z * 4 }, true);
+      run(4);
+      if (off() > 0.05 || spin() > 0.2) out.push(`${def.id} ${name}: flicked, it doesn't swing back down and settle (${off().toFixed(2)} off plumb, ${spin().toFixed(2)} rad/s after 4 s)`);
       continue;
     }
     const [lo, hi] = link.limits || [-1, 1];

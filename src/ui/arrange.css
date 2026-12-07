@@ -1,0 +1,47 @@
+/* Brautasmiðja (ui/arrange.js): he arranges the test hall. Its button sits with the hall's corner buttons (drive.css);
+   while it is open the drive buttons step aside and these show: undo, "Raða aftur" and the gold ✓ bottom right, the
+   turn and bin buttons over the prop he picked, and a big bin bottom middle while he drags one. */
+#arrangeOpen { width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--gold); background: var(--panel); box-shadow: 0 0 18px rgba(255, 194, 71, .25); }
+#arrangeOpen .icon { width: 60px; height: 60px; }
+
+#arrange { display: none; }
+#arrange.on { display: block; }
+#drive.arranging > :not(#arrange, #veil) { visibility: hidden; }
+#arrange button { pointer-events: auto; }
+
+#arrange .ar-bar { position: absolute; right: var(--edge); bottom: var(--low); display: flex; align-items: flex-end; gap: 16px; }
+:is(#arHome, #arUndo) {
+  width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  color: var(--cyan-hi); background: var(--panel); box-shadow: 0 0 18px rgba(63, 216, 255, .25);
+}
+:is(#arHome, #arUndo) .icon { width: 58px; height: 58px; }
+:is(#arHome, #arUndo):disabled { opacity: .3; box-shadow: none; }
+#arDone {
+  display: flex; align-items: center; gap: 12px; min-height: 104px; padding: 0 34px 0 22px; font: 700 34px var(--title);
+  color: var(--gold); border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .4), inset 0 0 18px rgba(255, 194, 71, .15);
+}
+#arDone .icon { width: 60px; height: 60px; }
+
+/* over the picked prop (its place set from ui/arrange.js): turn it, or take it away */
+#arPick { position: absolute; left: var(--x, 50%); top: var(--y, 50%); translate: -50% -50%; display: flex; gap: 18px; animation: ar-pop .25s cubic-bezier(.3, 1.5, .5, 1); }
+#arPick[hidden] { display: none; }
+@keyframes ar-pop { from { opacity: 0; transform: scale(.7); } }
+#arPick button {
+  width: 96px; height: 96px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  background: var(--panel); color: var(--cyan-hi); border-color: var(--cyan); box-shadow: 0 0 20px rgba(63, 216, 255, .45);
+}
+#arPick button .icon { width: 58px; height: 58px; }
+#arPick #arBinIt { color: #ff9a7a; border-color: #ff7a5a; box-shadow: 0 0 20px rgba(255, 110, 80, .45); }
+
+/* the bin while he drags: drop the prop on it and it leaves the hall */
+#arBin {
+  position: absolute; left: 50%; bottom: var(--low); translate: -50% 0; width: 136px; height: 136px; display: grid; place-items: center;
+  border-radius: 50%; border: 3px dashed rgba(255, 122, 90, .8); background: rgba(40, 12, 8, .7); color: #ff9a7a;
+  box-shadow: 0 0 26px rgba(255, 110, 80, .35); transition: transform .15s ease, background .15s ease;
+}
+#arBin[hidden] { display: none; }
+#arBin .icon { width: 76px; height: 76px; }
+#arBin.hot { transform: scale(1.18); background: rgba(120, 30, 16, .85); color: #fff; border-style: solid; box-shadow: 0 0 40px rgba(255, 110, 80, .8); }
+
+/* each prop's spot on the screen: nothing to see (src/ui/arrange.js keeps them on the props' middles) */
+.ar-spot { position: absolute; left: var(--x, 0); top: var(--y, 0); width: 1px; height: 1px; pointer-events: none; }

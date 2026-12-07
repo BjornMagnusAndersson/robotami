@@ -37,7 +37,11 @@
    --drop then lets it go there (on a part of its kind: a swap) – the picture --wait ms into the assembly show.
    --robot=name puts another robot on the pad: an example build from tools/builds.mjs (crane, plateCar … hungryCar, lightningCar …) or a weird
    fuzz robot (fuzz:1:23, see tools/fuzz.mjs).
-   --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
+   --mood=showoff gives the robot on the pad (the starter robot, or --robot's) that personality (cheerful, shy, showoff,
+  sleepy: D-149) – its face, and its idle move about 4 s after the last touch (Syfjaður dozes off after 6 s); --move=ms
+  waits (after --wait) for a robot to begin a move by itself (an idle move, an answer, a bow) and takes the picture that
+  many ms into it (--mood=showoff --start --wait=0 --move=600: mid-swagger);
+  --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
    --lab presses "Byrja" and then "Forrita" (the lab); --program=N saves a row of N blocks for the robot first (forward,
@@ -88,10 +92,11 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), ...(flag('loading') && { cpu: 5 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg') || arg('bands')) {   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('mood') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg') || arg('bands')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
-    const robots = arg('robot') ? [{ ...one, id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [];
+    const robots = (arg('robot') || arg('mood') ? [{ ...(one ?? starterRobot()), id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [])
+      .map(r => (arg('mood') ? { ...r, personality: arg('mood') } : r));
     const waiting = arg('waiting', '').split(',');
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
     if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : arg('program') === 'dash' ? dashRow() : sampleRow(Number(arg('program')));
@@ -102,7 +107,7 @@ try {
       state.learning.lessons[id] = { t: 1, d: '2026-12-04', s: 0 };
       const { predict } = LESSONS.get(id);                // a lesson with a guess also gets a notebook page: the first choice guessed, the last happened (a flag: 7 squares measured)
       const last = predict?.choose?.at(-1), r = predict?.flag ? 7 : predict?.ranges ? predict.ranges[last][0] : predict?.answer ?? last;
-      if (predict) state.learning.pages.push({ l: id, d: '2026-12-04', g: predict.choose[0], r });
+      if (predict) state.learning.pages.push({ l: id, d: '2026-12-04', g: predict.choose?.[0] ?? 'f6', r });
     }
     if (arg('wish')) {
       const [id, done] = arg('wish').split(':');
@@ -171,6 +176,10 @@ try {
     if (flag('drop')) await page.mouse.up();
   }
   await page.waitForTimeout(Number(arg('wait', 4000)));
+  if (arg('move')) {                                     // a robot moving by itself (its character): that many ms into the move
+    await page.waitForFunction(() => document.body.dataset.move, null, { timeout: 30000, polling: 16 }).catch(() => console.log('no move began'));
+    await page.waitForTimeout(Number(arg('move')));
+  }
   if (flag('menu') || flag('gate')) await holdGear(page, { answer: flag('menu') });
   if (flag('diary') && flag('menu')) {
     await page.click('#reportOpen');

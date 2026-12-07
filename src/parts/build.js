@@ -27,7 +27,7 @@ import { lookOf } from '../gfx/paint.js';
 import { release } from '../gfx/shapes.js';
 import { bakeSkinned } from '../gfx/merge.js';
 import { LIGHTS } from '../gfx/eyeglow.js';
-import { cleanRobot, placeParts, portAt, shapeMatrix } from './robot.js';
+import { cleanRobot, intoBody, placeParts, portAt, shapeMatrix } from './robot.js';
 import { portsOf } from './drive.js';
 import { leadBlocked } from './wires.js';
 import { spacerLook, spacerShape } from './seat.js';
@@ -69,14 +69,14 @@ export function buildRobot(data, report) {
   /** @type {BuiltPart[]} */
   const parts = placed.map(p => ({ ...p, port: null }));
   const group = new Group(), ports = portsOf(robot);
-  const bodies = new Map(), inverse = new Map();      // inverse: robot space → the body's own frame
+  const bodies = new Map(), inverse = new Map();      // inverse: robot space as built → the body's own frame, as it sits at the start
   for (const g of groups.values()) {
     const node = new Group();
     node.name = g.key;
     setMatrix(node, g.frame);
     group.add(node);
     bodies.set(g.key, { ...g, node, colliders: [] });
-    inverse.set(g.key, g.frame.clone().invert());
+    inverse.set(g.key, intoBody(g));
   }
 
   for (const p of parts) {

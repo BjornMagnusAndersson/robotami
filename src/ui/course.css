@@ -36,7 +36,7 @@ body[data-mode=course][data-place] :is(#test, #robotName, button#undo) { display
 /* the stations on a circuit line: a glowing trace behind them, a pulse running along it */
 .c-line { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 22px 6px 30px; }
 .c-line::before, .c-line::after {
-  content: ''; position: absolute; left: calc(var(--station) / 2); right: calc(var(--station) / 2); top: calc(22px + var(--station) / 2 - 3px);
+  content: ''; position: absolute; left: calc(var(--station) / 2); right: calc(var(--station) / 2); top: calc(50% - 7px);                      /* (the stations' middle: the line's padding is 22 above, 30 below) */
   height: 6px; border-radius: 3px;
 }
 .c-line::before { background: linear-gradient(90deg, var(--cyan-deep), var(--cyan), var(--gold)); opacity: .55; box-shadow: 0 0 12px rgba(63, 216, 255, .5); }
@@ -44,7 +44,7 @@ body[data-mode=course][data-place] :is(#test, #robotName, button#undo) { display
 @keyframes c-run { from { background-position: -30% 0; } to { background-position: 130% 0; } }
 .c-station {
   position: relative; z-index: 1; flex: none; display: grid; place-items: center; align-content: center; gap: 0;
-  width: var(--station); height: var(--station); min-width: 0; padding: 0; border-radius: 50%;
+  flex: 0 1 var(--station); width: var(--station); height: auto; aspect-ratio: 1; align-self: flex-start; min-width: 0; padding: 0; border-radius: 50%;   /* (a crowded row – seven stations on a narrower iPad – shrinks them all alike) */
   background: radial-gradient(circle at 40% 32%, rgba(63, 216, 255, .35), rgba(6, 24, 38, .95) 70%); color: var(--cyan-hi);
   border: 3px solid var(--cyan); box-shadow: 0 0 18px rgba(63, 216, 255, .35);
 }
@@ -289,6 +289,15 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 @keyframes w-roll-hi { 0%, 10% { transform: translate(0, 0); } 55%, 90% { transform: translate(149px, 56px); } 100% { transform: translate(0, 0); } }
 @keyframes w-roll-lo { 0%, 10% { transform: translate(0, 0); } 42%, 90% { transform: translate(57px, 22px); } 100% { transform: translate(0, 0); } }
 
+/* chapter 8's drawings: the race (the small wheels start fast, the big ones finish first) and the mirror (the big wheel's twin
+   fades in on the other side) */
+.w-wheels .w-small { animation: w-race-small 4.4s linear infinite; }
+.w-wheels .w-big { animation: w-race-big 4.4s linear infinite; }
+@keyframes w-race-small { 0% { transform: translateX(0); } 35% { transform: translateX(72px); } 85%, 100% { transform: translateX(130px); } }
+@keyframes w-race-big { 0% { transform: translateX(0); } 35% { transform: translateX(46px); } 70%, 100% { transform: translateX(130px); } }
+.w-mirror .w-twin { opacity: 0; animation: w-twin 4s ease-in-out infinite; }
+@keyframes w-twin { 0%, 25% { opacity: 0; } 55%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
 /* chapter 10's drawings: the stacking program's moves coming in one by one, a signal crawling from the Earth to Mars,
    the big job's small steps coming together round a star */
 .w-stacker .w-in { opacity: 0; animation: w-weigh 4s ease-out infinite; }
@@ -350,6 +359,11 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 .w-deal .w-dealt { opacity: 0; animation: w-dealt 6s ease-out infinite; animation-delay: calc(var(--n, 0) * .5s); }
 .w-deal .w-p1 { --n: 1; } .w-deal .w-p2 { --n: 2; } .w-deal .w-p3 { --n: 3; } .w-deal .w-p4 { --n: 4; } .w-deal .w-p5 { --n: 5; }
 @keyframes w-dealt { 0%, 4% { opacity: 0; transform: translateY(-40px); } 14%, 80% { opacity: 1; transform: translateY(0); } 92%, 100% { opacity: 0; transform: translateY(0); } }
+
+/* the seesaw's why: each side's block of dots pops up, the left first, then the right (the same number) */
+:is(.w-equal, .w-equal2, .w-equal3) .w-dots { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; animation: w-dots 5s ease-out infinite; }
+:is(.w-equal, .w-equal2, .w-equal3) .w-p1 { animation-delay: .8s; }
+@keyframes w-dots { 0%, 4% { opacity: 0; transform: scale(.6); } 14%, 86% { opacity: 1; transform: scale(1); } 96%, 100% { opacity: 0; transform: scale(1); } }
 
 /* the chapter's card after its Lokaverk: a gold medal with the chapter's icon, sparks around it */
 .w-medal .w-ring { stroke-width: 7; }

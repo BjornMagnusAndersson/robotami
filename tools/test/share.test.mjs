@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
 import { encodeRobot, decodeRobot, pack, unpack } from '../../src/core/share.js';
 import { starterRobot } from '../../src/parts/starter.js';
+import { derived } from '../../src/parts/personality.js';
 import { buildRobot } from '../../src/parts/build.js';
 
 /** The starter robot as a code gives it back: everything but the id (the garage gives one). */
@@ -71,5 +72,5 @@ test('unpack leaves out what makes no sense', () => {
   assert.deepEqual(robot.parts.map(p => p.part), ['chassis-car3', 'brain']);
   assert.deepEqual(robot.parts[1], { n: 3, part: 'brain', on: [1, 'top'], turn: 0, paint: { main: 'ruby', stripe: null } });
   assert.deepEqual(robot.wires, [{ from: 3, to: 1 }, { from: 2, to: 2 }]);
-  assert.equal(pack({ parts: [null, { n: 1, part: 'chassis-car3' }] }), 'chassis-car3||');
+  assert.equal(pack({ parts: [null, { n: 1, part: 'chassis-car3' }] }), `chassis-car3,,,,,,,,,${derived('')}||`, 'the root line ends in its personality');
 });

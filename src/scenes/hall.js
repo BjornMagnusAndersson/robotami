@@ -62,19 +62,29 @@
                                     src/scenes/playground.js), a rubber mat
                                     where its high end comes down
      back left corner               an ice strip: slide and spin
+     the taped loop's open floor    the lesson seesaw (Vegasaltið, only in its
+                                    lesson: src/sim/seesaw.js, its picture
+                                    src/scenes/seesaw.js): a plank across the
+                                    hall on a pivot, numbered seats, crates
    The pad and the way ahead of it stay free.
+   Brautasmiðja (D-155, src/sim/arrange.js): the crate tower, the two lone
+   crates, the pins, the domino hook, the beach ball and the jump ramp
+   are his to move, turn and take away (LAYOUT.arrange: what each is
+   made of, and the floor they keep clear of); the floor's pin spots and
+   run-up arrows go with their props. The layout here is the hall as
+   built – the hall every lesson uses.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
    middle of a square (square lines are at odd numbers).
    The same layout gives the pictures and the physics shapes (statics).
    --------------------------------------------------------------- */
 import {
-  Scene, Group, Mesh, PlaneGeometry, ExtrudeGeometry, Shape, DirectionalLight, HemisphereLight, Vector3,
+  Scene, Group, Mesh, PlaneGeometry, ExtrudeGeometry, Shape, DirectionalLight, HemisphereLight, Vector3, Vector2,
   MeshStandardNodeMaterial, MeshPhysicalNodeMaterial, Color,
 } from 'three/webgpu';
 import {
-  positionWorld, normalWorld, float, vec2, vec3, abs, max, min, mix, step, smoothstep, fract, fwidth, length, color, time, sin,
-  mx_fractal_noise_float, mx_noise_float,
+  positionWorld, positionLocal, normalLocal, float, vec2, vec3, abs, max, min, mix, step, smoothstep, fract, fwidth, length, color, time, sin,
+  uniform, mx_fractal_noise_float, mx_noise_float,
 } from 'three/tsl';
 import { roundBox, ball, merged } from '../gfx/shapes.js';
 import { ink, toLine } from '../gfx/lines.js';
@@ -88,6 +98,7 @@ import { createInk } from '../gfx/ink.js';
 import { createGarden } from '../sim/garden.js';
 import { gem, metal, glow, glass } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
+import { propTable, placeOf } from '../sim/arrange.js';
 
 const HALF = 25;                                   // the driving area: 25 × 25 squares, x and z from -25 to 25
 const ROOM = { half: 38, height: 30 };              // the hall itself (a walkway runs between the low walls and the hall walls)
@@ -197,6 +208,9 @@ const AIMING = [-11, 8];
 // and 6 units past the foot (1, 2 and 3 squares), and a long robot still stops before the wall. The back slope is
 // the roll's way: the front one runs into the domino hook; nothing of the throwing corner stands on it
 const ROLL = { marks: [-15, -12, -9], lift: 0.1, slow: 25, end: -24.5 };
+// the lesson seesaw (Vegasaltið, src/sim/seesaw.js, only in its lesson): its pivot stands in the taped loop's open floor, the plank lying
+// across the hall (X); the robot waits out of the way, behind the camera
+const BALANCE = { at: [-8, 0], pivot: 2.6, start: { pos: [-3, 0, 17], yaw: Math.PI } };
 // the seesaw (Vegasalt): a wide plank (the starter is 6 across: room to drive on a little crooked) on a stand behind the pad, left of the garden, along the
 // front wall – its middle [x, z], how long, wide and thick, how high its middle turns on the stand, how far its ends
 // taper to a thin edge (toe: a robot's caster slides up onto the low end instead of bumping into it), how heavy, the
@@ -213,24 +227,16 @@ const STRIPS = [
   { kind: 'rubber', x: [-24.6, -18.6], z: [16.2, 22.2], grip: 1.5 },
 ];
 const STRIP_HIGH = 0.06;
+// an ice strip laid over the braking straight's far end (chapter 8, Grip – only in its lesson, tools.grip): x and z from … to,
+// its grip. A robot let go with all its wheels on it slides about three times as far as on the floor (Hannes lets the
+// 4-wheeler go ICE_LET_GO: its back wheels are 2.7 behind its front and all four are on the ice 2 units later); 8 units of
+// ice are left to the wall for the slide. The floor's slide, let go at the let-go line (x −8), ends at x −10.8, clear of it
+const ICE_LANE = { kind: 'ice', x: [-25, -12.5], z: BRAKE.line.z, grip: 0.15 };
+const ICE_LET_GO = ICE_LANE.x[1] - 4.7;
 const SUN_DIR = new Vector3(30, -42, -16).normalize();   // the main light: from up high on the left, so shadows fall clearly
 
 /** A static box for the physics world: { type: 'box', size: [w, h, d], pos: [x, y, z], rot: [x, y, z] (radians) }. */
 const box = (size, pos, rot = [0, 0, 0]) => ({ type: 'box', size, pos, rot });
-
-/**
- * One slope of a ramp ({ x, width }) as a physics box: its top face runs from `low` (on the floor) to `high` ([z, y]
- * points), the whole ramp width, `thick` deep. It reaches 1 unit further down under the floor, so a wheel rolls onto
- * it without a lip.
- */
-function slope(ramp, low, high, thick = 1, under = 1) {
-  const len = Math.hypot(high[0] - low[0], high[1] - low[1]);
-  const uz = (high[0] - low[0]) / len, uy = (high[1] - low[1]) / len;     // along the slope, upwards
-  const nz = -uy * Math.sign(uz), ny = Math.abs(uz);                      // the slope's face direction (up and out)
-  const cz = (low[0] - uz * under + high[0]) / 2 - nz * thick / 2;
-  const cy = (low[1] - uy * under + high[1]) / 2 - ny * thick / 2;
-  return box([ramp.width, thick, len + under], [ramp.x, cy, cz], [Math.atan2(nz, ny), 0, 0]);
-}
 
 /**
  * The goal's fixed shapes: two posts and the crossbar at its mouth, and the net behind (back, sides and roof), so a
@@ -248,15 +254,52 @@ function goalShapes() {
 }
 
 /**
- * A ramp's physics shapes, piece by piece along its side profile ([z, y] points from one foot to the other): a
- * slope where it rises or falls, a block where it is flat.
+ * A static convex lump for the physics world: the smallest shape round the points ([x, y, z]), with the box round them
+ * (size, pos) for the places that only ask where it stands in the way (clearSpot).
+ */
+function hull(points) {
+  const lo = [0, 1, 2].map(k => Math.min(...points.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...points.map(p => p[k])));
+  return { type: 'hull', points, size: hi.map((h, k) => h - lo[k]), pos: hi.map((h, k) => (h + lo[k]) / 2), rot: [0, 0, 0] };
+}
+
+/**
+ * Cut a ramp's side profile ([z, y] points from the high-z foot to the low-z foot) into its convex runs: a run goes on
+ * while the top only ever bends down (a hill, a lip), and a new one starts where the ground bends up again (a tail
+ * below a steep drop). Neighbouring runs share the vertex where they meet.
+ */
+function convexRuns(profile) {
+  const runs = [[profile[0], profile[1]]];
+  for (let i = 2; i < profile.length; i++) {
+    const [a, b, c] = profile.slice(i - 2, i + 1);
+    const bendsDown = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) >= 0;
+    if (bendsDown) runs[runs.length - 1].push(c); else runs.push([b, c]);
+  }
+  return runs;
+}
+
+/**
+ * A ramp's physics shapes: each convex run of its profile as ONE solid lump across the ramp's width, from its top
+ * face down to 1 unit under the floor. One piece, so a wheel crossing the crest never meets a seam where the next
+ * piece's edge could catch it (B-083). A run that ends on the floor carries its top face on 1 unit further, under the
+ * floor, so a wheel rolls onto it without a lip; a run that starts where another ends reaches back under that one, so
+ * the two overlap and the join has no edge on top.
  */
 function rampShapes(ramp) {
-  return ramp.profile.slice(1).map((b, i) => {
-    const a = ramp.profile[i];
-    if (a[1] === b[1]) return box([ramp.width, a[1], Math.abs(a[0] - b[0])], [ramp.x, a[1] / 2, (a[0] + b[0]) / 2]);
-    return a[1] < b[1] ? slope(ramp, a, b) : slope(ramp, b, a);
+  const half = ramp.width / 2, under = 1;
+  return convexRuns(ramp.profile).map((run, k, runs) => {
+    const line = [...run], first = run[0], last = run.at(-1);
+    if (first[1] === 0) line.unshift(carriedOn(run[1], first, under));
+    else if (k > 0) line.unshift([(first[0] + runs[k - 1].at(-2)[0]) / 2, -under]);
+    if (last[1] === 0) line.push(carriedOn(run.at(-2), last, under));
+    const bottom = [line[0], line.at(-1)].map(([z]) => [z, -under]);
+    return hull([...line, ...bottom].flatMap(([z, y]) => [[ramp.x - half, y, z], [ramp.x + half, y, z]]));
   });
+}
+
+/** The point `far` units further on than `to`, in the direction from `from` to `to` ([z, y] points). */
+function carriedOn(from, to, far) {
+  const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  return [to[0] + (to[0] - from[0]) / len * far, to[1] + (to[1] - from[1]) / len * far];
 }
 
 /** How high the ball rack's trough floor is at z (it rises from its front end to the back). */
@@ -347,8 +390,10 @@ function seesawStand() {
   return box([0.7, h, width - 0.8], [x, h / 2, z]);
 }
 
-/** The floor strips as fixed shapes, each with its own grip: a slab STRIP_HIGH over the floor (and as deep under it). */
-const stripShapes = () => STRIPS.map(({ x, z, grip }) => ({ ...box([x[1] - x[0], 2 * STRIP_HIGH, z[1] - z[0]], [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2]), grip }));
+/** A floor strip as a fixed shape with its own grip: a slab STRIP_HIGH over the floor (and as deep under it). */
+const stripShape = ({ x, z, grip }) => ({ ...box([x[1] - x[0], 2 * STRIP_HIGH, z[1] - z[0]], [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2]), grip });
+/** The playground's floor strips as fixed shapes. */
+const stripShapes = () => STRIPS.map(stripShape);
 
 /** Every fixed physics shape of the hall: floor, hall walls, low walls, the ramp hill, the jump ramp, the goal, the ball rack and the bins, the seesaw's stand and the floor strips. */
 function staticShapes() {
@@ -359,8 +404,7 @@ function staticShapes() {
     box([1, ROOM.height, 2 * R], [-R - 0.5, ROOM.height / 2, 0]), box([1, ROOM.height, 2 * R], [R + 0.5, ROOM.height / 2, 0]),
     box([L, WALL.h, WALL.t], [0, WALL.h / 2, -H]), box([L, WALL.h, WALL.t], [0, WALL.h / 2, H]),
     box([WALL.t, WALL.h, L], [-H, WALL.h / 2, 0]), box([WALL.t, WALL.h, L], [H, WALL.h / 2, 0]),
-    ...rampShapes(RAMP), ...rampShapes(KICKER),
-    ...goalShapes(), ...rackShapes(), ...BINS.flatMap(binShapes), seesawStand(), ...stripShapes(),
+    ...goalShapes(), ...rackShapes(), ...BINS.flatMap(binShapes), seesawStand(), ...stripShapes(), ...rampShapes(RAMP), ...rampShapes(KICKER),
   ];
 }
 
@@ -417,20 +461,69 @@ function rollLayout() {
   };
 }
 
+// the loose toys, in a fixed order (their pictures follow the same order)
+const TOYS = [
+  ...pins(), ...dominoes(), ...CRATES.map(([x, y, z, paint]) => toy('crate', [x, y, z], 0, paint)),
+  toy('ball', [BALL[0], TOY.ball.shape.r, BALL[1]]),
+  toy('heavyBall', [BOWL[0], TOY.heavyBall.shape.r, BOWL[1]]),   // (new toys go after the ones before, so those keep their places)
+  ...rackBalls(),
+  seesaw(),
+  ...shareBalls(),
+];
+const STATICS = staticShapes();
+
+/** The places in TOYS of the toys of a kind. */
+const toysOf = kind => TOYS.flatMap((t, i) => (t.kind === kind ? [i] : []));
+
+/**
+ * Brautasmiðja (D-155, src/sim/arrange.js): the props he may move, turn and take away – each the toys (their places in
+ * TOYS) and fixed shapes (in STATICS: the jump ramp's, the last ones) it is made of – and the floor they keep clear of
+ * ({ x: [from, to], z: [from, to] } each): the start pad, the heavy ball's spot, the garden, the seesaw and the floor
+ * strips, the goal, the Geysir, the ramp hill, the ball rack and the bins, and the measuring tools' places (the tilt
+ * table, the scale and its dial, the drop tower, the stopwatch's stand: he may put them out in free play). The lessons'
+ * own places (the braking straight, the shade) are free: a lesson sets out the hall as built.
+ */
+function arrangeLayout() {
+  const crates = toysOf('crate'), jump = rampShapes(KICKER).length;
+  /** A floor box from its middle [x, z] and half size [x, z]. */
+  const around = ([x, z], [hx, hz]) => ({ x: [x - hx, x + hx], z: [z - hz, z + hz] });
+  const rack = { x: [RACK.x - RACK.width / 2 - 0.5, RACK.x + RACK.width / 2 + 0.5], z: [RACK.z[1] - 0.5, RACK.z[0] + 0.5] };
+  return {
+    props: [
+      { id: 'tower', kind: 'tower', toys: crates.slice(0, 4) },
+      { id: 'crate-corner', kind: 'crate', toys: [crates[4]] },
+      { id: 'crate-back', kind: 'crate', toys: [crates[5]] },
+      { id: 'pins', kind: 'pins', toys: toysOf('pin') },
+      { id: 'dominoes', kind: 'dominoes', toys: toysOf('domino') },
+      { id: 'ball', kind: 'ball', toys: toysOf('ball') },
+      { id: 'jump', kind: 'jump', statics: Array.from({ length: jump }, (_, k) => STATICS.length - jump + k) },
+    ],
+    blocked: [
+      around(PAD.centre, [PAD.half, PAD.half]),
+      around(BOWL, [TOY.heavyBall.shape.r, TOY.heavyBall.shape.r]),
+      around(BED.centre, BED.half),
+      around(SEESAW.at, [SEESAW.length / 2, SEESAW.width / 2]),
+      ...STRIPS.map(({ x, z }) => ({ x, z })),
+      { x: [GOAL.x - GOAL.half - GOAL.bar, GOAL.x + GOAL.half + GOAL.bar], z: [GOAL.line - GOAL.depth, GOAL.line + GOAL.bar] },
+      around(GEYSIR.centre, [GEYSIR.r, GEYSIR.r]),
+      { x: [RAMP.x - RAMP.width / 2, RAMP.x + RAMP.width / 2], z: [RAMP.profile.at(-1)[0], RAMP.profile[0][0]] },
+      rack,
+      ...BINS.map(at => around(at, [BIN.r, BIN.r])),
+      { x: [TABLE.hinge[0] - TABLE.width, TABLE.hinge[0]], z: [TABLE.hinge[1] - TABLE.depth / 2, TABLE.hinge[1] + TABLE.depth / 2] },
+      around(SCALE.at, [SCALE.size[0] / 2, SCALE.size[1] / 2]), around(SCALE.dial, [0.5, 0.5]),
+      around(TOWER.at, [TOWER.base[0] / 2, TOWER.base[2] / 2]),
+      around([FINISH.clock, FINISH.z], [1.2, 0.7]),
+    ],
+  };
+}
+
 /** The hall's layout for the game, also usable without drawing anything (tests, physics). */
 export const LAYOUT = {
-  statics: staticShapes(),
+  statics: STATICS,
   // on the start pad, facing into the hall (−Z); a robot too big for it starts on the nearest clear spot within the area
   spawn: { pos: [PAD.centre[0], 0, PAD.centre[1]], yaw: Math.PI, area: HALF },
-  // the loose toys, in a fixed order (their pictures follow the same order)
-  toys: [
-    ...pins(), ...dominoes(), ...CRATES.map(([x, y, z, paint]) => toy('crate', [x, y, z], 0, paint)),
-    toy('ball', [BALL[0], TOY.ball.shape.r, BALL[1]]),
-    toy('heavyBall', [BOWL[0], TOY.heavyBall.shape.r, BOWL[1]]),   // (new toys go after the ones before, so those keep their places)
-    ...rackBalls(),
-    seesaw(),
-    ...shareBalls(),
-  ],
+  toys: TOYS,                // the loose toys, in a fixed order (their pictures follow the same order)
+  arrange: arrangeLayout(),  // what he may move in Brautasmiðja, and the floor it keeps clear of (src/sim/arrange.js)
   // the space inside the net: the ball's middle in here is a goal
   goal: { min: [GOAL.x - GOAL.half, 0, GOAL.line - GOAL.depth], max: [GOAL.x + GOAL.half, GOAL.height, GOAL.line - 0.6] },
   geysir: GEYSIR,
@@ -463,6 +556,13 @@ export const LAYOUT = {
   // the braking straight: where its lesson's robot starts (beside the ramp hill, looking along it to the left wall) and the
   // let-go line across it (src/sim/brake.js)
   brake: { start: { pos: [BRAKE.start[0], 0, BRAKE.start[1]], yaw: -Math.PI / 2 }, line: BRAKE.line },
+  // the ice over the braking straight (src/sim/brake.js lets a robot go there; src/scenes/testdrive.js adds its shape while the
+  // grip tool is out): the strip as the playground has them, how high it stands, and where Hannes lets the ice lesson's
+  // robot go (x)
+  gripLane: { strips: [ICE_LANE], high: STRIP_HIGH, letGo: ICE_LET_GO, statics: [stripShape(ICE_LANE)] },
+  // the hill's foot, where the hill lesson's robot starts (chapter 8, Brekkan): in front of the ramp hill's middle, looking up
+  // its front slope, clear of the domino hook; the crates it pushes stand on the floor in front of it
+  climb: { start: { pos: [RAMP.x, 0, 12.4], yaw: Math.PI } },
   // the shade (src/sim/shade.js): where its lesson's robot starts (the braking straight's start), the dark floor under
   // the sail (x and z from … to), its four posts ([x, z]), their height and their physics boxes (there only while the
   // shade is out: src/scenes/testdrive.js)
@@ -490,6 +590,8 @@ export const LAYOUT = {
     bins: BINS.map(at => ({ at, ...BIN })),
     start: { pos: [AIMING[0], 0, AIMING[1]], yaw: Math.PI },
   },
+  // the lesson seesaw (src/sim/seesaw.js): where its pivot stands and how high, and where its lesson's robot starts
+  balance: BALANCE,
   // the playground: the seesaw (its stand's middle [x, z], its size and how high it turns; where a robot drives on from
   // the garden side, facing the plank's low end) and the floor strips ({ kind, x, z, grip } each, how high they are)
   playground: {
@@ -515,13 +617,43 @@ const roundRect = (p, c, b, r) => {
 };
 
 /**
+ * What the floor draws of Brautasmiðja (src/sim/arrange.js), set from the game without a new shader: where the pins'
+ * spots and the jump ramp's run-up arrows are (they go with their props – each prop's middle `at`, its turn as [cos, sin],
+ * `shown` 0 when he took it away; `pivot` its middle at home), how much the squares glow while he arranges (grid, 0–1)
+ * and the box marked on the floor round the prop he picked or drags (its middle, half its size, its colour, how much it
+ * shows). table = the props (propTable).
+ */
+function floorUniforms(table) {
+  /** Prop id's place on the floor, at home. */
+  const prop = id => {
+    const { pivot } = table.find(e => e.id === id);
+    return { pivot, at: uniform(new Vector2(...pivot)), turn: uniform(new Vector2(1, 0)), shown: uniform(1) };
+  };
+  return {
+    pins: prop('pins'), jump: prop('jump'), grid: uniform(0),
+    mark: { at: uniform(new Vector2()), half: uniform(new Vector2(1, 1)), tint: uniform(new Color(0x3fd8ff)), shown: uniform(0) },
+  };
+}
+
+/**
+ * A floor point p (xz) as it lies from a prop he may have moved (u: its floor uniforms) – the point the same distance
+ * from the prop's middle at home, turned back – so what the floor draws of it moves and turns with it.
+ */
+function fromProp(p, u) {
+  const d = p.sub(u.at), c = u.turn.x, s = u.turn.y;
+  return vec2(d.x.mul(c).sub(d.y.mul(s)), d.x.mul(s).add(d.y.mul(c))).add(vec2(...u.pivot));
+}
+
+/**
  * The floor: a light, glossy resin floor with crisp square lines (thicker blue ones every 5 squares), the black
  * taped line loop, the glowing start pad with arrows, the bowling lane (maple boards, aiming arrows, a spot under
  * every pin), amber arrows to the jump ramp and white lines in front of the goal; outside the low walls a dark
  * walkway with a hazard band. All drawn by the shader from the world position: no textures, sharp at any distance.
+ * u = its Brautasmiðja uniforms (floorUniforms): the pins' spots and the run-up go with their props; while he arranges
+ * the squares glow cyan and the prop he picked has a glowing box round it.
  */
-function floorMaterial() {
-  const p = positionWorld.xz;
+function floorMaterial(u) {
+  const p = positionWorld.xz, pinsAt = fromProp(p, u.pins), jumpAt = fromProp(p, u.jump);
   const mottle = mx_fractal_noise_float(vec3(p.mul(0.06), 0), 3).mul(0.5).add(0.5);
   const inside = step(abs(p.x), HALF).mul(step(abs(p.z), HALF));
 
@@ -549,15 +681,20 @@ function floorMaterial() {
   /** A small arrow head on the lane pointing to the pins, its tip at (lane x ox, z 0). */
   const aim = ox => step(0, p.y).mul(step(p.y, 1)).mul(step(abs(lx.sub(ox)), p.y.mul(0.3)));
   const arrowsOnLane = [-2, -1, 0, 1, 2].map(aim).reduce((a, b) => max(a, b));
-  const spots = pins().map(({ pos: [x, , z] }) => ink(length(p.sub(vec2(x, z))), 0.3)).reduce((a, b) => max(a, b));
+  const spots = pins().map(({ pos: [x, , z] }) => ink(length(pinsAt.sub(vec2(x, z))), 0.3)).reduce((a, b) => max(a, b)).mul(u.pins.shown);
   const maple = mix(mix(mix(color(0xe3b06c), color(0xcf9550), mottle), color(0x9c6a35), boards.mul(0.5)), color(0x23272c), gutter);
-  const laneTop = mix(mix(maple, color(0xd3123f), arrowsOnLane), color(0x5a3a1e), spots.mul(0.8));
+  const laneTop = mix(maple, color(0xd3123f), arrowsOnLane);
 
   // the run-up to the jump ramp: three big amber arrow heads pointing at it
-  const kx = abs(p.x.sub(KICKER.x));
+  const kx = abs(jumpAt.x.sub(KICKER.x));
   /** One arrow head (a V pointing to −Z) with its tip at z0 on the jump ramp's middle line. */
-  const runArrow = z0 => ink(abs(p.y.sub(z0).sub(kx.mul(0.8))), 0.22).mul(step(kx, 2));
-  const runUp = [0, 1, 2].map(i => runArrow(RUNUP.from + i * (RUNUP.to - RUNUP.from) / 2)).reduce((a, b) => max(a, b));
+  const runArrow = z0 => ink(abs(jumpAt.y.sub(z0).sub(kx.mul(0.8))), 0.22).mul(step(kx, 2));
+  const runUp = [0, 1, 2].map(i => runArrow(RUNUP.from + i * (RUNUP.to - RUNUP.from) / 2)).reduce((a, b) => max(a, b)).mul(u.jump.shown);
+
+  // Brautasmiðja: the squares glow cyan, and the picked prop's box (a soft fill and a bright rim, rounded)
+  const box = abs(p.sub(u.mark.at)).sub(u.mark.half).add(0.3), edgeOf = length(max(box, 0)).add(min(max(box.x, box.y), 0)).sub(0.3);
+  const mark = max(ink(abs(edgeOf), 0.12), step(edgeOf, 0).mul(0.35)).mul(u.mark.shown);
+  const glowGrid = max(thin, thick).mul(u.grid);
 
   // in front of the goal: a white box line from post to post and out towards the ball
   const goalBox = ink(abs(roundRect(p, [GOAL.x, GOAL.line + 2.5], [GOAL.half + 2, 2.5], 0.05)), 0.07);
@@ -570,8 +707,10 @@ function floorMaterial() {
   const lines = mix(resin, color(0x3a4553), thin);
   const grid = mix(mix(lines, color(0x2672b4), thick), color(0x16304a), padArea.mul(0.12));
   let driving = mix(mix(grid, color(0x0d0f12), tape), laneTop, onLane);
+  driving = mix(driving, color(0x5a3a1e), spots.mul(0.8));     // (the pins' spots go with the pins, on or off the lane)
   driving = mix(mix(driving, color(0xffb020), runUp), color(0xf2f4f6), goalBox);
   driving = mix(driving, color(0x35d6ff), max(frame, arrows.mul(0.8)));
+  driving = mix(mix(driving, color(0x7fe8ff), glowGrid), u.mark.tint, mark);
   const walkway = mix(mix(color(0x2a2e34), color(0x353a41), mottle), hazard(p.x.add(p.y), 2.4), hazardBand);
 
   const m = new MeshStandardNodeMaterial();
@@ -581,7 +720,8 @@ function floorMaterial() {
   m.metalnessNode = inside.mul(float(0.2).sub(max(tape, onLane).mul(0.2)));       // a faint metallic sheen: the floor reflects (SSR)
   const pulse = sin(time.mul(2)).mul(0.25).add(0.75);                            // the start pad breathes gently
   m.emissiveNode = color(0x2fc8ff).mul(max(frame, arrows.mul(0.6)).mul(inside).mul(pulse).mul(1.4))
-    .add(color(0xff9a10).mul(runUp.mul(0.5)));
+    .add(color(0xff9a10).mul(runUp.mul(0.5)))
+    .add(color(0x2fc8ff).mul(glowGrid.mul(inside).mul(0.9))).add(u.mark.tint.mul(mark.mul(pulse).mul(1.6)));
   return m;
 }
 
@@ -612,19 +752,21 @@ function wallMaterial() {
  * arrow heads run up the side he drives up (towards −Z).
  */
 function rampMaterial(ramp) {
-  const top = smoothstep(0.6, 0.8, normalWorld.y);
-  const grooves = ink(toLine(positionWorld.z, 0.8, 0), 0.09);
-  const edge = step(ramp.width / 2 - 0.9, abs(positionWorld.x.sub(ramp.x)));
-  const deck = mix(mix(color(0x4a5159), color(0x23272c), grooves), hazard(positionWorld.x.add(positionWorld.z), 1.6), edge);
+  // (drawn from the ramp's own shape, which is made where it stands in the hall as built: the jump ramp he moves or turns
+  // in Brautasmiðja keeps its look)
+  const top = smoothstep(0.6, 0.8, normalLocal.y);
+  const grooves = ink(toLine(positionLocal.z, 0.8, 0), 0.09);
+  const edge = step(ramp.width / 2 - 0.9, abs(positionLocal.x.sub(ramp.x)));
+  const deck = mix(mix(color(0x4a5159), color(0x23272c), grooves), hazard(positionLocal.x.add(positionLocal.z), 1.6), edge);
   const m = new MeshPhysicalNodeMaterial({ clearcoatRoughness: 0.05 });
   m.colorNode = mix(color(ramp.side), deck, top);
   m.metalnessNode = mix(float(0.35), float(0.7).sub(edge.mul(0.4)), top);
   m.roughnessNode = mix(float(0.3), float(0.38).add(grooves.mul(0.3)), top);
   m.clearcoatNode = mix(float(1), float(0.15), top);
   if (ramp.arrows) {
-    const across = abs(positionWorld.x.sub(ramp.x));
-    const v = abs(fract(positionWorld.z.sub(across.mul(0.7)).div(1.6)).sub(0.5)).mul(1.6);    // V shapes pointing to −Z
-    const arrows = ink(v, 0.2).mul(step(across, ramp.width / 2 - 1.2)).mul(step(0.1, normalWorld.z)).mul(top);
+    const across = abs(positionLocal.x.sub(ramp.x));
+    const v = abs(fract(positionLocal.z.sub(across.mul(0.7)).div(1.6)).sub(0.5)).mul(1.6);    // V shapes pointing to −Z
+    const arrows = ink(v, 0.2).mul(step(across, ramp.width / 2 - 1.2)).mul(step(0.1, normalLocal.z)).mul(top);
     m.emissiveNode = color(ramp.arrows).mul(arrows.mul(1.8));
   }
   return m;
@@ -744,7 +886,7 @@ function hallRoom() {
 
 /**
  * Build the test hall (in turn, see gfx/line.js). Needs the started renderer (to capture the hall into the environment map).
- * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, garden, lawn, lawnLooks, toyLooks, fx, ink, hidden, relight }:
+ * Returns { scene, sun, view, update, statics, spawn, toys, goal, geysir, garden, lawn, lawnLooks, toyLooks, fx, ink, hidden, relight, propLooks }:
  * lawn = the garden's grass and flowers as they are now (src/sim/garden.js; LAYOUT.garden is where the garden lies), lawnLooks
  * their picture (garden.js); statics, spawn, toys, goal
  * and geysir are LAYOUT's (the game puts the toys in the physics world); toyLooks draws the loose toys where their
@@ -754,15 +896,38 @@ function hallRoom() {
  * thrown ball's hit on a floor ring or a bin (it flashes and sparkles: src/scenes/range.js), fx.trail the last throws'
  * trail of dots (src/scenes/range.js); ink = what pen arms draw on the floor (src/gfx/ink.js: it stays until "start
  * again"); hidden = things hidden now that show later (made ready ahead: main.js);
- * relight(renderer) captures the hall again (after the graphics were lost).
+ * relight(renderer) captures the hall again (after the graphics were lost); propLooks = what Brautasmiðja shows of the hall (see below).
  */
 export async function createHall(renderer) {
   const scene = new Scene();
   scene.background = new Color(0x15181c);
-  const floor = new Mesh(new PlaneGeometry(2 * ROOM.half, 2 * ROOM.half), floorMaterial());
+  const table = propTable(LAYOUT), onFloor = floorUniforms(table);
+  const floor = new Mesh(new PlaneGeometry(2 * ROOM.half, 2 * ROOM.half), floorMaterial(onFloor));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  scene.add(floor, hallRoom(), merged(lowWalls()), ramp(RAMP), ramp(KICKER));
+  // the jump ramp is a prop he may move and turn (Brautasmiðja): its shape is made where it stands at home, and it turns
+  // round its middle there (the group stands on its middle; the shape inside is set back by as much)
+  const jumpEntry = table.find(e => e.id === 'jump'), jump = new Group(), jumpRamp = ramp(KICKER);
+  jumpRamp.position.set(-jumpEntry.pivot[0], 0, -jumpEntry.pivot[1]);
+  jump.add(jumpRamp);
+  jump.position.set(jumpEntry.pivot[0], 0, jumpEntry.pivot[1]);
+  scene.add(floor, hallRoom(), merged(lowWalls()), ramp(RAMP), jump);
+
+  /**
+   * Draw the pins' floor spots or the jump ramp (`id`; the other props are toys, drawn where the game puts them) with
+   * the prop's middle at centre ([x, z]), turned `turn` quarter turns, lifted `lift` units (dragged) – or gone (shown false).
+   */
+  function poseProp(id, centre, turn, shown = true, lift = 0) {
+    const u = onFloor[id];
+    if (!u) return;
+    u.at.value.set(centre[0], centre[1]);
+    u.turn.value.set(Math.round(Math.cos(turn * Math.PI / 2)), Math.round(Math.sin(turn * Math.PI / 2)));
+    u.shown.value = shown ? 1 : 0;
+    if (id !== 'jump') return;
+    jump.visible = shown;
+    jump.position.set(centre[0], lift, centre[1]);
+    jump.rotation.y = turn * Math.PI / 2;
+  }
 
   // light: one main light from high up (the only shadow), a soft fill from the bright ceiling and the floor
   const sun = new DirectionalLight(0xfff7ee, 5);
@@ -801,7 +966,40 @@ export async function createHall(renderer) {
   const lift = 3;                                   // the camera looks at the robot's middle, above the low walls and crates
   const [sx, , sz] = LAYOUT.spawn.pos, reach = HALF + 3;
   return {
-    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, ink, fx: {
+    ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, ink,
+    /**
+     * What Brautasmiðja shows of the hall (src/ui/arrange.js; the toys are drawn where the game puts them): table = the props
+     * (src/sim/arrange.js propTable), show(props) – the pins' spots, the run-up and the jump ramp where his props have
+     * them (null: the hall as built), pose(id, centre, turn, shown, lift) – one of them anywhere (while he drags it),
+     * grid(k) – the squares glow (0–1), mark(rect, tint) – a glowing box on the floor ({ x: [from, to], z: [from, to] },
+     * a colour; null: none).
+     */
+    propLooks: {
+      table,
+      /** @param {HallProp[] | null} props */
+      show(props) {
+        for (const entry of table) {
+          const prop = props ? props.find(p => p.id === entry.id) : { id: entry.id, square: entry.home, turn: 0 };
+          const { centre, turn } = prop ? placeOf(entry, prop) : { centre: entry.pivot, turn: 0 };
+          poseProp(entry.id, centre, turn, !!prop);
+        }
+      },
+      pose: poseProp,
+      /** @param {number} k */
+      grid(k) { onFloor.grid.value = k; },
+      /**
+       * @param {{ x: number[], z: number[] } | null} rect
+       * @param {number} [tint]
+       */
+      mark(rect, tint = 0x3fd8ff) {
+        onFloor.mark.shown.value = rect ? 1 : 0;
+        if (!rect) return;
+        onFloor.mark.at.value.set((rect.x[0] + rect.x[1]) / 2, (rect.z[0] + rect.z[1]) / 2);
+        onFloor.mark.half.value.set((rect.x[1] - rect.x[0]) / 2, (rect.z[1] - rect.z[0]) / 2);
+        onFloor.mark.tint.value.set(tint);
+      },
+    },
+    fx: {
       goal: goal.score, geysir: geysir.erupt, sparks: overload.sparks, puff: overload.puff, fizz: overload.fizz, glow: overload.glow, prize: prize.fire,
       hit: range.hit, trail: range.trail,
     },

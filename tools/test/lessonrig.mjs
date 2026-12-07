@@ -14,7 +14,12 @@
    brain remembers), as src/scenes/testdrive.js does – a held button would stop it. A robot with a Kastari starts with a
    ball in its cup and throws on a tap of the throw button (while it is awake), as in the game (src/sim/throw.js): the
    lesson sees the balls let go, where they come down, the rings and bins they light and how many lie in each bin (a sharing
-   lesson: its bins keep their balls and the balls that miss come home to the heap by the robot).
+   lesson: its bins keep their balls and the balls that miss come home to the heap by the robot). A race has Hannes's car in the
+   next lane (src/sim/rival.js): it starts as his robot moves off, and "start again" puts it back. Where Hannes lets the robot go by
+   himself (a step's `auto` let-go: Grip), the arrow counts no more past his line.
+   The lesson seesaw (Vegasaltið, src/sim/seesaw.js) stands in the hall with Hannes's crates: a tap on a seat puts a crate on, a tap on a
+   crate takes one off, a tap on "Stoðir burt!" takes the supports away – only while the gate has them awake and the
+   seat is one the lesson opens (src/scenes/seesawrun.js).
    In the lab (as src/scenes/labrun.js runs a lesson there): the lab's grid in physics, the robot on the start square
    (turned round, facing the camera, when the lesson asks),
    the lesson's crates (with the grab help), gold star and row, his row's edits as his fingers make them
@@ -37,6 +42,7 @@ import { addTable, tableSpot } from '../../src/sim/tilt.js';
 import { addDropTower } from '../../src/sim/drop.js';
 import { addScale, scaleSpot } from '../../src/sim/scale.js';
 import { addHill, markAt } from '../../src/sim/roll.js';
+import { addSeesaw } from '../../src/sim/seesaw.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { LAYOUT as LAB } from '../../src/scenes/lab.js';
 import { createRunner } from '../../src/logic/run.js';
@@ -47,7 +53,8 @@ import { lightAt } from '../../src/sim/shade.js';
 import { freshState } from '../../src/core/save.js';
 import { createSession } from '../../src/learn/session.js';
 import { allow } from '../../src/learn/allow.js';
-import { stageToys, pacedCourse, labCrates, flagSpot } from '../../src/learn/stage.js';
+import { stageToys, pacedCourse, labCrates, flagSpot, EXAMPLES } from '../../src/learn/stage.js';
+import { addRival, rivalSpot } from '../../src/sim/rival.js';
 import { createLook, createLabLook, standingHeight } from '../../src/learn/look.js';
 import { fromTape } from '../../src/learn/checks.js';
 import { steer, paceOf } from '../../src/ui/drive.js';
@@ -58,7 +65,8 @@ const KEYS = { forward: ['up', 'down'], turn: ['left', 'right'], arm: ['armUp', 
 
 /**
  * Set a lesson up as the game does and begin it: { game, bench, session, lesson, said (Hannes's lines, in order),
- * steps (the step lines said, in order), done, refused (script actions the gate didn't let happen) }. his = his robot
+ * pointed (what each of them pointed at: the same places as said, null where it points at nothing), steps (the step
+ * lines said, in order), done, refused (script actions the gate didn't let happen) }. his = his robot
  * (saved data; default the starter), state = a whole save to play in instead, band = the band it runs at, guess = the
  * choice he taps on the guess card (default the first) – or a function of the lesson that picks it (a flag's choices
  * are picked as it begins).
@@ -69,10 +77,10 @@ export function setUp(record, { his = starterRobot(), state = null, band = recor
   const shop = { showRobot: r => buildRobot(r, () => {}), assemble: () => null };
   const bench = createBench({ game, shop, calm: () => true });
   bench.show();
-  const out = { game, bench, said: [], steps: [], done: null, refused: [], record, hall: null, lab: null, slow };
+  const out = { game, bench, said: [], pointed: [], steps: [], done: null, refused: [], record, hall: null, lab: null, slow };
   out.session = createSession({
     game, bench, today: () => '2026-12-04',
-    say: (level, key) => out.said.push(key),
+    say: (level, key, options) => { out.said.push(key); out.pointed.push(options?.point ?? null); },
     onStep: lesson => {
       if (lesson.phase === 'guess') lesson.choose(typeof guess === 'function' ? guess(lesson) : guess ?? lesson.choices[0]);
       else { out.steps.push(lesson.step.say); lesson.tellStep(); }
@@ -103,6 +111,7 @@ export async function hallVisit(setup) {
   const start = tools.clock ? LAYOUT.finish.start : tools.drop ? LAYOUT.drop.start : watch?.start ? LAYOUT[watch.start].start : LAYOUT.spawn;
   const table = tools.table ? addTable(w, LAYOUT.table) : null;
   if (tools.shade) w.addStatics(LAYOUT.shade.statics);
+  if (tools.grip) w.addStatics(LAYOUT.gripLane.statics);
   const tower = tools.drop ? addDropTower(w, LAYOUT.drop) : null;
   const scale = tools.scale ? addScale(w, LAYOUT.scale) : null;
   const spawn = table ? tableSpot(built, LAYOUT.table) : scale ? scaleSpot(built, LAYOUT.scale)
@@ -115,6 +124,8 @@ export async function hallVisit(setup) {
   const snailTry = !!paced?.slow;                          // a try laid for the snail is driven on it (src/scenes/testdrive.js teach)
   const snail = () => setup.slow || snailTry;
   const bot = addRobot(w, built, spawn);
+  const rival = watch?.rival ? addRival(w, buildRobot(EXAMPLES[watch.rival.slice(8)](), () => {}), rivalSpot(spawn), course.z) : null;   // Hannes's car in the next lane (a race)
+  let beam = watch?.seesaw ? addSeesaw(w, LAYOUT.balance, watch.seesaw) : null;   // the lesson seesaw, with Hannes's crates on
   const hill = tools.hill ? addHill(bot, LAYOUT.roll) : null;   // the hill's marks (src/sim/roll.js), while they are out
   const limbs = createLimbs(bot, built, STEP);
   const toys = addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
@@ -143,7 +154,7 @@ export async function hallVisit(setup) {
   let planet = 'earth', landed = null;                    // the gravity switch (every visit begins on Earth); the drop tower's balls landed this step
   let light = 1;                                          // how much light falls on the robot (0 under the shade's sail)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light, hill: hill ?? undefined, throws, arm: () => input.arm });
+    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light, hill: hill ?? undefined, throws, arm: () => input.arm, rival: () => rival?.at ?? null, seesaw: () => beam });
   const out = new Set();                                  // the wires whose plugs he has pulled out ('from:to')
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, throw: 0, tilt: 0, drop: 0 };
   let tick = 0;
@@ -164,8 +175,9 @@ export async function hallVisit(setup) {
     if (hill && (forward || turn)) hill.drive();                 // driving lets a robot held on a mark go
     const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);
     const wheels = limbs.joints.wheel.some(j => on(j.n));
+    const ahead = watch?.letGo != null && look.look.fx <= watch.letGo ? 0 : forward;     // (Hannes lets the robot go at his line: Grip)
     if (runner.running) runner.step();
-    else if ((forward || turn) && wheels) bot.drive(forward * pace, turn * HAND_SPIN * pace, false); else bot.drive(0, 0, false);
+    else if ((ahead || turn) && wheels) bot.drive(ahead * pace, turn * HAND_SPIN * pace, false); else bot.drive(0, 0, false);
     if (arm && servo && on(servo.n)) limbs.reach('arm', armButton(arm), servo.key);
     if (claw && limbs.joints.claw.some(j => on(j.n))) limbs.reach('claw', claw > 0 ? Infinity : 0);
     const at = bot.main.translation();
@@ -173,9 +185,12 @@ export async function hallVisit(setup) {
     if (power.step(bot.work, light)) bot.power(power.gains);
     if (table?.step(tilt)) bot.main.wakeUp();
     hill?.step();
+    rival?.step(look.look);
     w.step();
+    beam?.step();
     landed = tower?.step(!!drop) ?? null;
     bot.remember();
+    rival?.bot.remember();
     grab.step();
     const fling = tapped && throwers.arms.some(a => on(a.n));
     tapped = false;
@@ -195,12 +210,13 @@ export async function hallVisit(setup) {
   /**
    * A child steering by eye: point ref() (what he lines up – the fork, a held crate) towards floor point (x, z) with
    * short taps – a turn while it points well off, a drive when in line (longer while far), a look after each – until
-   * it is within `near` (at most 160 taps).
+   * it is within `near` and not off to one side of it by more than 0.6 (a crate beside the tines is not scooped;
+   * at most 160 taps).
    */
   function byEye(x, z, ref, near) {
     for (let k = 0; k < 160 && !setup.done; k++) {
       const r = ref(), gap = Math.atan2(x - r.x, z - r.z) - heading(), off = Math.atan2(Math.sin(gap), Math.cos(gap)), far = Math.hypot(x - r.x, z - r.z);
-      if (far < near) return;
+      if (far < near && Math.abs(far * Math.sin(off)) < 0.6) return;
       if (Math.abs(off) > 0.12 && far > 1) hold(0.12, { [off > 0 ? 'left' : 'right']: 1 });
       else hold(far > 4 ? 0.3 : 0.12, { up: 1 });
       hold(0.3);
@@ -277,6 +293,7 @@ export async function hallVisit(setup) {
       tower?.reset();
       runner.stop();
       bot.reset(spawn.pos, spawn.yaw);
+      rival?.reset();
       limbs.reset();
       power.reset();
       bot.power(power.gains);
@@ -284,6 +301,24 @@ export async function hallVisit(setup) {
       range.reset();
       watch?.again();
       throwers.fill();
+      if (beam) { beam.remove(); beam = addSeesaw(w, LAYOUT.balance, watch.seesaw); }   // (a new world in the game: Hannes's crates again)
+      return true;
+    },
+    /** The lesson seesaw's physics (null without one). */
+    get beam() { return beam; },
+    /**
+     * A tap on a seat of the lesson seesaw (only while the gate has the seats awake, the lesson opens that seat and the
+     * supports hold the beam): a crate goes on (put) or the top one comes off. False when it didn't happen.
+     * @param {'left' | 'right'} side @param {number} seat @param {boolean} put
+     */
+    seat(side, seat, put) {
+      if (!beam || !allow.button('seats') || !watch.seesaw.free.includes(`${side === 'left' ? 'l' : 'r'}${seat}`)) return false;
+      return put ? beam.add(side, seat) : beam.take(side, seat);
+    },
+    /** A tap on "Stoðir burt!" (only while the gate has it awake): the supports go; the hall goes on for `seconds` (the beam swings, settles, is lifted back). */
+    supports(seconds = 3) {
+      if (!beam || !allow.button('supports') || !beam.out()) return false;
+      hold(seconds);
       return true;
     },
     /** A tap on the throw button (only while it is awake): the next step throws, as in the game. */
@@ -468,7 +503,8 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
  * ['fork', k, up] (a child forks the lesson's k-th toy by eye and lifts it: hallVisit scoop) · ['onto', k, near] (carries it over
  * the lesson's k-th toy by eye and sets it down there: hallVisit carry) · ['to', x, z, near] (…over floor point x, z) ·
  * ['throw', s] (a tap on the throw button, then s seconds – 3 unless told – for the ball to fly and come down) ·
- * ['planet', key] (a tap on the gravity switch) · ['mark', i] (a tap on the hill's mark i, 0 = the lowest) · ['letgo'] (the let-go button) · ['program'] (▶ in the hall's program row: the lesson's program runs) ·
+ * ['planet', key] (a tap on the gravity switch) · ['mark', i] (a tap on the hill's mark i, 0 = the lowest) · ['letgo'] (the let-go button) · ['seat', side, seat] (a tap on a seat of
+ * the lesson seesaw: a crate goes on) · ['unseat', side, seat] (a tap on its crates: one comes off) · ['supports', s] ("Stoðir burt!", then s seconds – 3 unless told) · ['program'] (▶ in the hall's program row: the lesson's program runs) ·
  * in the lab LAB_ACTIONS (labVisit act) ·
  * ['lift'] (claw open, arm down, close, arm up) · ['push'] (S6: steer the crate onto the taped line) · ['drive',
  * forward, turn, s] · ['reset'] (start again) · ['pace', 'slow' | 'fast'] (a tap on the speed switch, while it is
@@ -512,6 +548,8 @@ export async function play(setup, script = setup.lesson.record.solve) {
     else if (what === 'planet') { if (!hall.gravity(args[0])) setup.refused.push(what); }
     else if (what === 'mark') { if (!hall.mark(args[0])) setup.refused.push(what); }
     else if (what === 'letgo') { if (!hall.letGo()) setup.refused.push(what); }
+    else if (what === 'seat' || what === 'unseat') { if (!hall.seat(args[0], args[1], what === 'seat')) setup.refused.push(what); }
+    else if (what === 'supports') { if (!hall.supports(args[0])) setup.refused.push(what); }
     else if (what === 'plug') { if (!hall.plug(args[0], args[1])) setup.refused.push(what); }
     else if (what === 'hold') hall.run(args[2], held(args[0], args[1]));
     else if (what === 'fork') hall.scoop(hall.staged[args[0]].i, args[1]);

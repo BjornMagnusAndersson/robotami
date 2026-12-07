@@ -7,7 +7,8 @@
    No program needed: he drives into things and physics does the rest.
    A prize (the heavy bowling ball) is a toy he wins: until then it is
    away – out of the physics and not drawn – except while a lesson
-   sets it out. The seesaw's plank is a toy too, on a hinge: it only
+   sets it out. A toy he took out of his hall in Brautasmiðja (`gone`,
+   src/sim/arrange.js) is away the same way, for good. The seesaw's plank is a toy too, on a hinge: it only
    turns on its stand, is put back like the others, and is never
    carried off; the playground watch sees it tip over and the robot
    slide on the ice (for Hannes).
@@ -85,7 +86,7 @@ function putAt(body, [x, y, z], yaw) {
 export function addToys(w, toys, goal, report) {
   const list = toys.map(toy => ({ toy, body: w.addLoose(toy), away: false }));
   let won = new Set();                        // the kinds of prize that are in the hall (he has won them)
-  for (const e of list) if (e.toy.prize) put(e, false);
+  for (const e of list) if (e.toy.prize || e.toy.gone) put(e, false);
   // per toy that settles: the spot and uprightness it has kept to and for how many steps, and whether it rolls out lying
   const calm = list.map(() => ({ x: 0, y: 0, z: 0, up: 1, steps: 0, lies: false }));
   const ball = list.find(e => e.toy.kind === 'ball');
@@ -193,7 +194,7 @@ export function addToys(w, toys, goal, report) {
       list.forEach((e, i) => {
         calm[i].steps = 0;
         putAt(e.body, e.toy.pos, e.toy.yaw);
-        if (e.toy.prize) put(e, won.has(e.toy.kind));
+        if (e.toy.prize || e.toy.gone) put(e, !e.toy.gone && won.has(e.toy.kind));
       });
       for (const { i, pos, yaw } of staged) { putAt(list[i].body, pos, yaw); put(list[i], true); }
       jumps++;
