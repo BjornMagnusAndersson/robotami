@@ -3937,7 +3937,7 @@ try {
     await page.click('#labOpen');
     await settled(page, 'lab');
     ok(await page.locator('#labTheatre').isVisible(), 'the lab has the theatre button');
-    ok(await page.locator('#labBox [data-kind="arm"]').isVisible() && await page.locator('#labBox [data-kind="claw"]').isVisible(), 'free play from the start: the starter robot's box has the arm and claw blocks (what the theatre shows he can build)');
+    ok(await page.locator('#labBox [data-kind="arm"]').isVisible() && await page.locator('#labBox [data-kind="claw"]').isVisible(), 'free play from the start: the starter robot box has the arm and claw blocks (what the theatre shows he can build)');
     await page.click('#labTheatre');
     await settled(page, 'theatre');
     /** The show's part (the theatre's buttons say it: data-part). */

@@ -141,7 +141,7 @@ test('the first show: his starter and Hannes\'s robot play the duet, bow and sta
   assert.ok(a.rounds[1].start.every((s, k) => Math.hypot(s.x - a.rounds[0].start[k].x, s.z - a.rounds[0].start[k].z) < 0.05), 'the next show starts on the marks again');
   assert.deepEqual(a.reports, [], 'every block is one the runner knows');
   assert.deepEqual(a.guards, [], 'the guard never has to step in');
-  assert.ok(a.lights.length >= 2, 'the bow's light');
+  assert.ok(a.lights.length >= 2, 'the bow light');
   const b = await playShow(cast, 1);
   assert.deepEqual(b.rounds[0], a.rounds[0], 'the same show plays out exactly the same');
 });
