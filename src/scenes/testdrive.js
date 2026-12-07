@@ -187,6 +187,11 @@
    "Byrja" puts the robot in front of the garden with the grass grown
    back and the camera behind it – a robot without a mower gets one
    lent (the game builds a new test drive with it: onLend).
+   Brautasmiðja (src/ui/arrange.js, D-155): his own hall – the props he
+   moved, turned or took away (src/sim/arrange.js) – is what every new
+   world of free play is made from (start again too); a lesson's visit is
+   always made from the hall as built, and with the jump tape out the jump
+   ramp is at home. While he arranges, the physics rests.
    Time comes in only through frame(dt); the steps count ticks, so the
    simulation itself never reads the clock.
    --------------------------------------------------------------- */
@@ -1441,6 +1446,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (lesson || arranging.isOpen) return;
     halt();
     reset();
+    hum.set(0);
     arranging.open();
   }
 

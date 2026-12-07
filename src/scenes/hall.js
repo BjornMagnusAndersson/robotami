@@ -63,6 +63,12 @@
                                     where its high end comes down
      back left corner               an ice strip: slide and spin
    The pad and the way ahead of it stay free.
+   Brautasmiðja (D-155, src/sim/arrange.js): the crate tower, the two lone
+   crates, the pins, the domino hook, the beach ball and the jump ramp
+   are his to move, turn and take away (LAYOUT.arrange: what each is
+   made of, and the floor they keep clear of); the floor's pin spots and
+   run-up arrows go with their props. The layout here is the hall as
+   built – the hall every lesson uses.
 
    Units: 1 = 10 cm, the floor is y = 0, the middle of the hall is the
    middle of a square (square lines are at odd numbers).
@@ -951,7 +957,7 @@ export async function createHall(renderer) {
   return {
     ...LAYOUT, scene, sun, toyLooks, relight, lawn, lawnLooks, ink,
     /**
-     * What Brautasmiðja shows of the hall (src/ui/arrange.js; the toys are drawn by the test drive): table = the props
+     * What Brautasmiðja shows of the hall (src/ui/arrange.js; the toys are drawn where the game puts them): table = the props
      * (src/sim/arrange.js propTable), show(props) – the pins' spots, the run-up and the jump ramp where his props have
      * them (null: the hall as built), pose(id, centre, turn, shown, lift) – one of them anywhere (while he drags it),
      * grid(k) – the squares glow (0–1), mark(rect, tint) – a glowing box on the floor ({ x: [from, to], z: [from, to] },

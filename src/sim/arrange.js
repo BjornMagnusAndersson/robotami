@@ -203,6 +203,7 @@ export function hallFor(layout, props) {
  */
 export function toysAt(layout, entry, centre, turn, lift = 0) {
   return entry.toys.map(i => {
+    // (at home – placeOf gives the pivot itself – the hall's own numbers, untouched)
     const toy = centre === entry.pivot && turn === 0 && !lift ? layout.toys[i] : movedToy(entry, layout.toys[i], centre, turn, lift);
     return { i, pos: toy.pos, yaw: toy.yaw };
   });
@@ -251,8 +252,9 @@ export function cleanProps(v) {
 
 /**
  * His hall's props while he changes them (the Brautasmiðja mode), with undo. Starts from `props` (null: the hall as
- * built). Every change is checked first: one that can't be done (a prop off the hall, onto something fixed, onto
- * another prop) changes nothing and says why. Returns { props, isHome, canUndo, move(id, square), turn(id),
+ * built). Every change is checked first: a prop moved or turned where it can't stand (off the hall, onto something
+ * fixed, onto another prop) goes to the nearest square it fits on (NUDGE), and if none is near it changes nothing and
+ * says why. Returns { props, isHome, canUndo, move(id, square), turn(id),
  * remove(id), home(), undo() }: move, turn and remove return '' when done, else why not (see whyNot).
  * @param {ReturnType<typeof propTable>} table
  * @param {{ x: number[], z: number[] }[]} blocked
