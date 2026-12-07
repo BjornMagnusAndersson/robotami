@@ -175,7 +175,9 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       const { id } = lesson.record, { tools = {}, start = '', finish = null, line = 0, share = [] } = lesson.record.stage, played = lesson;
       const pick = createRng(`${id}:${game.state.learning.lessons[id]?.t ?? 0}:${++visits}`).next();
       return {
-        id, get toys() { return played.toys; }, tools, start, share, finish: finish && { seconds: finish, pick }, line, flag: played.flag,
+        id, get toys() { return played.toys; }, tools, start, share, finish: finish && { seconds: finish, pick }, line, rival: lesson.record.stage.rival ?? '', flag: played.flag,
+        /** Where Hannes lets the robot go by himself (the open step's `at`, when it asks for him to): the arrows count no more past it. */
+        get letGo() { const d = played.step?.done; return d?.auto ? d.at : null; },
         get program() { return played.record.steps.slice(0, played.index + 1).findLast(s => s.row)?.row ?? null; },
         see: look => lesson?.see(look), again: () => lesson?.again(), course: line => lesson?.course(line), planted: at => lesson?.planted(at),
       };

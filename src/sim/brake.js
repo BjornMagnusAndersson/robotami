@@ -43,9 +43,11 @@ export const BRAKE = {
  * step a run begins, 'off' on the step he lets go near the line, 'measured' on the step the slide is measured,
  * 'spoilt' on the step a run is spoilt, else '' – reset(), and the last slide's from (where the front was as he let
  * go), to (where it stopped; both { x, z }), units, squares, state ('wait' | 'run' | 'slide' | 'measured' | 'spoilt') }.
+ * `early` and `late`: how far before and past the line a let-go still counts (BRAKE's, unless given).
  * @param {{ x: number, z: number[] }} line
+ * @param {{ early: number, late: number }} [window]
  */
-export function createBrake(line) {
+export function createBrake(line, { early, late } = BRAKE) {
   const still = stillness();
   const b = { state: 'wait', home: null, at: { x: 0, z: 0 }, from: { x: 0, z: 0 }, to: { x: 0, z: 0 }, units: 0, squares: 0 };
   return {
@@ -65,7 +67,7 @@ export function createBrake(line) {
         if (look.going) return '';
         if (Math.hypot(was.x - b.home.x, was.z - b.home.z) < BRAKE.tap) { b.state = 'wait'; return ''; }
         const past = line.x - was.x;                       // how far past the line the front was (it drives towards −X)
-        if (past < -BRAKE.early || past > BRAKE.late) { b.state = 'spoilt'; return 'spoilt'; }
+        if (past < -early || past > late) { b.state = 'spoilt'; return 'spoilt'; }
         Object.assign(b, { state: 'slide', from: was });
         still.reset();
         return 'off';

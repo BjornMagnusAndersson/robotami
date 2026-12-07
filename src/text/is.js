@@ -1589,6 +1589,7 @@ export const T = {
       choices: { rSmall: 'Litlu hjólin', rBig: 'Stóru hjólin', rSame: 'Jafnt' }, // CHECK  "the small wheels" · "the big wheels" · "a tie"
       steps: {
         go: 'Haltu inni – keyrðu í mark!',           // CHECK  "hold it down – drive to the finish!" (Hannes's car starts when his does)
+        hold: 'Haltu inni alla leið! Aftur.',        // CHECK  "hold it down all the way! again." (he let go short of the line while Hannes's car got there: start again)
       },
       done: 'Stóru hjólin vinna langt kapp!',        // CHECK  "the big wheels win a long race!"
       results: {
@@ -1670,10 +1671,9 @@ export const T = {
       ask: 'Hvar rennur hann lengra?',               // CHECK  "where does it slide further?"
       choices: { onFloor: 'Á gólfinu', onIce: 'Á svelli' }, // CHECK  "on the floor" · "on the ice"
       steps: {
-        floor: 'Keyrðu hratt – slepptu við línuna!',  // CHECK  "drive fast – let go at the line!"
-        ice: 'Nú á svellinu – slepptu við brúnina!',  // CHECK  "now on the ice – let go at the edge!"
-        line: 'Slepptu við línuna og bíddu! Byrjaðu aftur.', // CHECK  "let go at the line and wait! start again." (let go far from it, or pressed again while it slid)
-        edge: 'Slepptu við brún svellsins! Byrjaðu aftur.', // CHECK  "let go at the ice's edge! start again."
+        floor: 'Haltu inni – Hannes sleppir við línuna!', // CHECK  "hold it down – Hannes lets go at the line!" (the hall stops the arrow there by itself: the same every time)
+        ice: 'Haltu inni – Hannes sleppir á svellinu!', // CHECK  "hold it down – Hannes lets go on the ice!"
+        wait: 'Haltu inni þar til hann sleppir! Aftur.', // CHECK  "hold it down until it lets go! again." (he let go of the arrow far before Hannes's line: start again)
       },
       done: 'Á svelli rennur það miklu lengra!',     // CHECK  "on ice it slides much further!"
       why: ['Á svelli renna hjólin.', 'Núningur heldur hjólunum föstum.'], // CHECK  "on ice the wheels slide" · "friction holds the wheels"

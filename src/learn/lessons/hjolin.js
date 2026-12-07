@@ -47,6 +47,8 @@
    never rename.
    --------------------------------------------------------------- */
 
+import { LAYOUT } from '../../scenes/hall.js';
+
 /** A forward block of `squares` squares (a fraction is fine: the runner measures the real way). */
 const F = squares => ({ b: 'forward', squares });
 
@@ -76,6 +78,19 @@ const roll = (say, row) => ({ say, place: 'hall', allow: PROGRAM, point: '#progr
 const WAYS = ['lineAhead', 'curveLeft', 'curveRight'];
 /** Hannes says "drive further" (he stopped before it could be told), pointing at the drive arrow. @type {LessonLine} */
 const FAR = { say: 'far', point: '[data-hold=up]', icon: 'up' };
+
+/**
+ * A slide on the braking straight: he holds the arrow and Hannes lets the robot go himself – the same every time – across
+ * the straight at x `at` (done.auto: the hall stops the arrow there); done once the robot has stopped – how far it slid is
+ * kept (tally). A hand that lets go well before it spoils the try: Hannes says to hold on and start again.
+ * @param {string} say
+ * @param {number} at
+ * @returns {LessonStep}
+ */
+const slide = (say, at) => ({ say, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'braked', at, auto: true }, tally: true, spoilt: 'wait' });
+
+/** The race's toys: the six crates of the hall (the tower by the course's left lane) and the beach ball (before the goal) stand out of the way in the back right corner. */
+const AWAY = [...[[19.5, -17], [22.5, -17], [19.5, -20], [22.5, -20], [19.5, -23], [22.5, -23]].map(at => ({ kind: 'crate', at })), { kind: 'ball', at: [21, -12] }];
 
 /**
  * The hill's workshop: wheels and weights on any free socket, any part off, turned or mirrored, new wheels wired by
@@ -138,19 +153,32 @@ export const HJOLIN = [
     solve: [['program'], ['swap', 2, 'mover-wheel-big'], ['swap', 4, 'mover-wheel-big'], ['hall'], ['program']],
   },
   {
+    id: 'c8-race', chapter: 'hjolin', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: [], minutes: 7, idea: 'wheelSize', icon: 'fast',
+    // his car on small wheels, Hannes's on big ones in the next lane, over 13 squares to the stopwatch's line (the goal's mouth
+    // is just behind where Hannes's car brakes, so the crates and the ball stand out of the way)
+    stage: { robot: 'example:racer', rival: 'example:racerBig', tools: { clock: 'ring' }, line: 13, toys: AWAY },
+    predict: { choose: ['rSmall', 'rBig', 'rSame'], result: 'check' },
+    steps: [{
+      say: 'go', guess: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'fast', done: { check: 'raced', names: ['rSmall', 'rBig', 'rSame'] },
+      spoilt: { say: 'hold', point: '#reset', icon: 'reset' },
+    }],
+    why: { anim: 'wheels' },
+    solve: [['drive', 1, 0, 6], ['drive', 0, 0, 2]],
+  },
+  {
     id: 'c8-mirror', chapter: 'hjolin', tracks: ['M', 'E'], kind: 'build', band: 1, areas: [], minutes: 6, idea: 'symmetry', icon: 'mirror',
     stage: { robot: 'example:lopsided', start: 'brake' },
     predict: { choose: ['lineAhead', 'curveLeft', 'curveRight'], result: 'check' },
     // the choices' answers as the check reports them: 'straight', 'left', 'right'
     steps: [
-      { say: 'drive', guess: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'steered', min: 7, names: WAYS }, spoilt: FAR, after: { curveLeft: 'veerLeft', curveRight: 'veerRight', lineAhead: 'veerNone' } },
+      { say: 'drive', guess: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'steered', min: 10, names: WAYS }, spoilt: FAR, after: { curveLeft: 'veerLeft', curveRight: 'veerRight', lineAhead: 'veerNone' } },
       { say: 'off', place: 'build', allow: { remove: [3] }, point: 'part:3', icon: 'remove', done: { check: 'removed', part: 'mover-wheel' } },
-      { say: 'mirror', place: 'build', allow: { mirror: [2], wires: ['6:7'] }, point: 'part:2', icon: 'mirror', done: { check: 'pair' } },
+      { say: 'mirror', place: 'build', allow: { mirror: [2], wires: ['6:8'] }, point: 'part:2', icon: 'mirror', done: { check: 'pair' } },
       TEST,
       { say: 'drive2', place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'steered', min: 8, names: WAYS, want: 'lineAhead' }, back: 'drive2', missed: 'still', spoilt: FAR },
     ],
     why: { anim: 'mirror' },
-    solve: [['drive', 1, 0, 1.7], ['drive', 0, 0, 2], ['remove', 3], ['mirror', 2], ['hall'], ['drive', 1, 0, 1.7], ['drive', 0, 0, 2]],
+    solve: [['drive', 1, 0, 2.2], ['drive', 0, 0, 2], ['remove', 3], ['mirror', 2], ['hall'], ['drive', 1, 0, 2.2], ['drive', 0, 0, 2]],
   },
   {
     id: 'c8-snail', chapter: 'hjolin', tracks: ['E', 'P'], kind: 'build', band: 1, areas: [], minutes: 7, idea: 'speed', icon: 'slow',
@@ -196,6 +224,14 @@ export const HJOLIN = [
       ] },
     },
     solve: [['drive', 1, 0, 3], ['drive', 0, 0, 3], ['reset'], ['pace', 'slow'], ['drive', 1, 0, 8]],
+  },
+  {
+    id: 'c8-grip', chapter: 'hjolin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: ['count'], minutes: 7, idea: 'friction', icon: 'ice',
+    stage: { robot: 'example:racer', start: 'brake', tools: { brake: true, grip: true } },
+    predict: { choose: ['onFloor', 'onIce'], result: 'most' },            // where does it slide further? (the tries in this order)
+    steps: [{ ...slide('floor', LAYOUT.brake.line.x), guess: true }, AGAIN, slide('ice', LAYOUT.gripLane.letGo)],
+    why: { anim: 'brake' },
+    solve: [['drive', 1, 0, 1.3], ['drive', 0, 0, 4], ['reset'], ['drive', 1, 0, 1.9], ['drive', 0, 0, 5]],
   },
   {
     id: 'c8-hill', chapter: 'hjolin', tracks: ['E'], kind: 'build', band: 1, areas: ['count'], minutes: 9, idea: 'design', icon: 'hill',

@@ -65,7 +65,7 @@ const MOST_LINE = 14;                    // the furthest a lesson's finish line 
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
   'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'same', 'path', 'hot', 'share', 'sun', 'hill', 'stacker', 'signal', 'job',
-  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal'];   // the Hvers vegna card's drawings (src/ui/course.js)
+  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal', 'wheels', 'mirror'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** The number on lesson `id`'s station on the course map: its chapter's letter and its number ('S2', '9'). @param {string} id */
 export function station(id) {

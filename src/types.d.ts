@@ -154,9 +154,9 @@ type Learning = {
  * (Hallaborð, src/sim/tilt.js), the drop tower (Fallturn, src/sim/drop.js), the scale (Vogin, src/sim/scale.js) and the
  * jump tape (it measures every jump off a ramp, src/sim/jump.js) and the rolling marks (three marks up the ramp hill's back
  * slope with the tape for how far a robot rolls, src/sim/roll.js) – false / null when not there; and, only in its
- * lesson (no kit button), the braking line with its tape (src/sim/brake.js) and the shade (Skugginn, src/sim/shade.js).
+ * lesson (no kit button), the braking line with its tape (src/sim/brake.js) and the shade (Skugginn, src/sim/shade.js) and the ice laid over the braking straight's end (Grip).
  */
-type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; hill?: boolean; brake?: boolean; shade?: boolean };
+type Tools = { tape?: boolean; clock?: 'ring' | 'seconds' | null; table?: boolean; drop?: boolean; scale?: boolean; jump?: boolean; hill?: boolean; brake?: boolean; shade?: boolean; grip?: boolean };
 
 /** A measuring tool's name (its kit button and its key in Tools). */
 type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
@@ -170,7 +170,7 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
  * (null: its own) and planted(at): where the hall planted the flag ({ x, z }).
  */
 type LessonWatch = {
-  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; finish: { seconds: number[]; pick: number } | null; line: number; flag: number; program: Block[] | null;
+  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; finish: { seconds: number[]; pick: number } | null; line: number; rival: string; flag: number; program: Block[] | null; letGo: number | null;
   see: (look: HallLook) => void; again: () => void; course: (line: any) => void; planted: (at: { x: number; z: number } | null) => void;
 };
 
@@ -238,6 +238,7 @@ type HallLook = {
   light: number;
   power: { users: PowerUser[]; sources: PowerSource[]; events: { kind: string; n: number }[] };
   throws: HallThrows;
+  rival: { x: number; z: number } | null;
 };
 
 /**

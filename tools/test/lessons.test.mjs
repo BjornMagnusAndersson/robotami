@@ -225,7 +225,7 @@ test('every lesson, at every band, played step by step to done: its steps in ord
     assert.ok(s.done, `${l.id} band ${band} is done (steps: ${s.steps.join(' > ')})`);
     assert.deepEqual(s.steps, record.steps.map(st => st.say), `${l.id} band ${band}: every step in order`);
     assert.deepEqual(s.refused, [], `${l.id} band ${band}: its own solution is never refused`);
-    assert.equal(s.said.at(-1), `lessons.${l.id}.done`, 'the last line is the idea in words');
+    assert.equal(s.said.at(-1), s.lesson.key('done'), 'the last line is the idea in words (the band's own, when it has them)');
     assert.ok(s.said.every(key => lineOf(key) !== key), 'every line he said exists');
     assert.equal(s.game.saves, 1, 'the save is written once: when it is done');
     assert.ok(isDone(s.game.state.learning, l.id));
@@ -1874,9 +1874,9 @@ function speedOf(s, held, seconds) {
 /** The state of part n in the power model of the open hall visit (src/sim/power.js: 'ok', 'off', 'sag', 'tired' …). */
 const powerOf = (s, n) => s.hall.look.look.power.users.find(u => u.n === n)?.state;
 
-test('chapter 9, Orka, comes after the Moon and Mars on the course map: its stations go on, every lesson at band 1, its Lokaverk last, then its card; the strong packs wait for it', () => {
-  const power = CHAPTERS.find(c => c.id === 'orka'), moon = CHAPTERS.find(c => c.id === 'tunglid');
-  assert.equal(CHAPTERS.indexOf(power), CHAPTERS.indexOf(moon) + 1, 'the station after the Moon and Mars (LEARNING orders it after chapter 7 and 8)');
+test('chapter 9, Orka, comes after the wheels and gears (chapter 8) on the course map: its stations go on, every lesson at band 1, its Lokaverk last, then its card; the strong packs wait for it', () => {
+  const power = CHAPTERS.find(c => c.id === 'orka'), moon = CHAPTERS.find(c => c.id === 'hjolin');
+  assert.equal(CHAPTERS.indexOf(power), CHAPTERS.indexOf(moon) + 1, 'the station after the wheels and gears (LEARNING orders it after chapter 7 and 8)');
   assert.deepEqual(power.lessons.map(l => l.id), ['c9-path', 'c9-hill', 'c9-hot', 'c9-many', 'c9-sun'], 'the solar cell is the Lokaverk');
   assert.equal(power.first, moon.first + moon.lessons.length);
   assert.equal(station('c9-path'), String(moon.first + moon.lessons.length));

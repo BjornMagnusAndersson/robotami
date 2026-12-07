@@ -67,6 +67,7 @@ import { createTableLooks } from './tilt.js';
 import { createTowerLooks } from './drop.js';
 import { createScaleLooks } from './scale.js';
 import { createShadeLooks } from './shade.js';
+import { createStripLooks } from './playground.js';
 import { createHillLooks } from './hill.js';
 import { createWeigher } from '../sim/scale.js';
 import { createJump } from '../sim/jump.js';
@@ -80,6 +81,7 @@ const TAPE = { width: 0.85, thick: 0.05, aside: 0.9, speed: 6, slowest: 3, zip: 
 const CASE = 1.3;                        // the tape case's size (its shape is drawn for 1; the robot is ~6 units wide)
 const DROP = 0.35;                       // seconds the tape case takes to drop in
 const SCALE = [NOTES.C5, NOTES.D5, NOTES.E5, NOTES.F5, NOTES.G5, NOTES.A5, NOTES.B5, NOTES.C6];   // the notes the squares count up on
+const GRIP_WINDOW = 12;                  // the grip lesson's let-go spots count this far either side of the middle between them (units)
 const RING = 10;                         // seconds once round the stopwatch's face
 const CLOCK = { y: 3.5, r: 1.35, tilt: 0.18, press: 0.12 };   // the stopwatch on its stand: its middle's height, radius, lean back, how far its button goes in
 const LINE = { width: 0.9, beacon: 0.4 };   // the finish line: how wide; the beacon puck past its right end
@@ -342,15 +344,16 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
   guessLine.castShadow = guessLine.receiveShadow = false;
   const letGo = letGoLine(hall.brake.line, L), lastMark = flat(0.2, 1, L.witness);   // the let-go line; where the last slide stopped
   const finish = finishLine(hall.finish, L), table = createTableLooks(hall.table), towerLooks = createTowerLooks(hall.drop), scaleLooks = createScaleLooks(hall.scale);
-  const shadeLooks = createShadeLooks(hall.shade), hillLooks = createHillLooks(hall.roll);
-  group.add(tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark, table.group, towerLooks.group, scaleLooks.group, shadeLooks.group, hillLooks.group);
+  const shadeLooks = createShadeLooks(hall.shade), hillLooks = createHillLooks(hall.roll), iceLooks = createStripLooks(hall.gripLane);
+  iceLooks.visible = false;
+  group.add(iceLooks, tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark, table.group, towerLooks.group, scaleLooks.group, shadeLooks.group, hillLooks.group);
   for (const o of [tapeRoot, flag, flagRing, stopRing, guessLine, finish.group, letGo, lastMark]) o.visible = false;
   hall.scene.add(group);
   const meshes = [];
   group.traverse(o => { if (/** @type {any} */ (o).isMesh) meshes.push(o); });
 
   // what is out, and what it measures
-  const out = { tape: false, clock: /** @type {'ring' | 'seconds' | null} */ (null), table: false, drop: false, scale: false, jump: false, hill: false, brake: false, shade: false };
+  const out = { tape: false, clock: /** @type {'ring' | 'seconds' | null} */ (null), table: false, drop: false, scale: false, jump: false, hill: false, brake: false, shade: false, grip: false };
   let lesson = false;                                      // a lesson set the tools out (no kit buttons; the tape measures from the start)
   let course = hall.finish;                                // the stopwatch's course and line now (a lesson may lay its own)
   let tape = createTape(), watch = createStopwatch(course);
@@ -601,7 +604,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
     ui,
 
     /** True while a tool is out (the test drive reads the look every step then). */
-    get shown() { return out.tape || !!out.clock || out.table || out.drop || out.scale || out.jump || out.hill || out.brake || out.shade; },
+    get shown() { return out.tape || !!out.clock || out.table || out.drop || out.scale || out.jump || out.hill || out.brake || out.shade || out.grip; },
 
     /**
      * Which tools are out for this visit: `tools` ({ tape, clock, table, drop, scale, jump, hill, brake, shade }; a lesson's – or, in free play, the ones he has put
@@ -622,6 +625,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       out.hill = !!tools.hill;
       out.brake = !!tools.brake;
       out.shade = !!tools.shade;
+      out.grip = !!tools.grip;
       lesson = inLesson;
       course = line;
       finish.lay(course);
@@ -637,7 +641,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       showTower();
       showScale();
       jump = createJump(hall.kicker.lip);
-      brake = createBrake(hall.brake.line);
+      brake = out.grip ? createBrake({ ...hall.brake.line, x: (hall.brake.line.x + hall.gripLane.letGo) / 2 }, { early: GRIP_WINDOW, late: GRIP_WINDOW }) : createBrake(hall.brake.line);   // (with the ice out Hannes lets go at the line or on the ice: both count)
       crossing = false;
       roll = createRoll(hall.roll);
       hillLooks.show(out.hill);
@@ -646,6 +650,7 @@ export function createMeasure({ hall, built, camera, ui, toScreen, calm, tower, 
       letGo.visible = out.brake;
       lastMark.visible = false;
       shadeLooks.show(out.shade);
+      iceLooks.visible = out.grip;
     },
 
     /**

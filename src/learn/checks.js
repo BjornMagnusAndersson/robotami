@@ -46,6 +46,10 @@
                                                      lay still again: result 'straight', 'left' or 'right' (names: their three names) – by how far the
                                                      way its nose points turned from start to stop; want: another result
                                                      is a short try; a stop on a shorter drive spoils it until he drives on
+     { check: 'raced', tol, names }                  a race against Hannes's car in the next lane (look.rival): done once both fronts have
+                                                     crossed the finish line – result 'mine', 'rival' or 'same' (names: their three
+                                                     names; `same`: within `tol` seconds); standing still short of the line while
+                                                     Hannes's car has crossed spoils the try (he holds the arrow all the way)
      { check: 'crept', seconds }                     the stopwatch timed a drive that never stood still on the way: result
                                                      the seconds shown, short when under `seconds`; a stop on the way spoils
                                                      the try (start again)
@@ -1153,7 +1157,7 @@ Object.assign(CHECKS, {
 });
 
 const AHEAD = (8 * Math.PI) / 180;   // steered: a drive whose nose turned this much (8°) or less went straight
-const HOLD_UP = { still: 180, over: 1500, settle: 30 };   // hilled: lying still 3 s with too few over is a miss; driving on for 25 s is too; n crates over this many steps in a row is done
+const HOLD_UP = { still: 180, over: 1500, settle: 30, moved: 0.8 };   // hilled: lying within `moved` units for this many steps (3 s) with too few over is a miss (a robot whose wheels spin shakes a little); driving on for 25 s is too; n crates over this many steps in a row is done
 const OVER = { x: 4.5, z: 1 };    // hilled: a crate is over the hill's top when it is past the hill's flat top's back edge (this far) and within the hill's width (this far outside it)
 
 /** The angle between two headings, the short way round (−π … π). @param {number} a */
@@ -1227,6 +1231,35 @@ Object.assign(CHECKS, {
   },
 
   /**
+   * A race to the finish line against Hannes's car (look.rival): each front's first step at the line (the course runs along
+   * −Z: its z at or past the line's); done when both have crossed – the one that crossed more than `tol` seconds sooner
+   * won. His standing still short of the line (1½ s) after Hannes's car has crossed spoils the try: start again.
+   */
+  raced: ({ tol = 0.1, names = ['mine', 'rival', 'same'] }, here) => {
+    const still = stillness();
+    let mine = 0, other = 0, stood = 0, result = '', done = false;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get result() { return result; },
+      get spoilt() { return !done && other > 0 && mine === 0 && stood >= SETTLED; },
+      /** A new visit: the race is not begun. */
+      visit() { if (!done) { mine = other = 0; stood = 0; still.reset(); } },
+      /** Note the step each front crosses the line; the winner once both have. */
+      see(look) {
+        if (done) return;
+        const z = (here.finish ?? LAYOUT.finish).z;
+        stood = still.see(look);
+        if (!mine && look.fz <= z) mine = look.tick;
+        if (!other && look.rival && look.rival.z <= z) other = look.tick;
+        if (!mine || !other) return;
+        done = true;
+        result = names[Math.abs(mine - other) <= tol / STEP ? 2 : mine < other ? 0 : 1];
+      },
+    };
+  },
+
+  /**
    * Crates over the ramp hill: `n` of the lesson's crates lie past its flat top (z less than its back edge by OVER.z, x
    * within its width) for HOLD_UP.settle steps – done. Done and short instead when the robot lies still for HOLD_UP.still
    * steps with fewer over, lies on its back (TIPPED), or has been driving HOLD_UP.over steps: a try that cannot go on.
@@ -1246,7 +1279,7 @@ Object.assign(CHECKS, {
         if (done) return;
         const crates = look.toys.filter(t => t.kind === 'crate' && t.x >= min[0] - OVER.x && t.x <= max[0] + OVER.x && t.z < min[1] - OVER.z).length;
         over = crates >= n ? over + 1 : 0;
-        if (!mark || Math.hypot(look.fx - mark.x, look.fz - mark.z) > 0.2) { mark = { x: look.fx, z: look.fz }; lying = 0; } else lying++;
+        if (!mark || Math.hypot(look.fx - mark.x, look.fz - mark.z) > HOLD_UP.moved) { mark = { x: look.fx, z: look.fz }; lying = 0; } else lying++;
         tipped = look.up < TIPPED.up ? tipped + 1 : 0;
         driving += look.going ? 1 : 0;
         if (over >= HOLD_UP.settle) done = true;

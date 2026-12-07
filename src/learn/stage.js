@@ -274,8 +274,15 @@ export const EXAMPLES = {
   racer: () => wheelCar('racer', 'mover-wheel', 'mover-wheel'),
   /** Chapter 8: the same car on four Stórhjól (the swap of the race, the slow lessons). */
   racerBig: () => wheelCar('racer-big', 'mover-wheel-big', 'mover-wheel-big'),
-  /** Chapter 8: Hannes's lopsided car – a Stórhjól on its left, a Hjól on its right, a Kúluhjól under its nose: it curves. */
-  lopsided: () => wheelCar('lopsided', 'mover-wheel-big', 'mover-wheel', true),
+  /**
+   * Chapter 8: Hannes's lopsided car – a Stórhjól on its left, a Hjól on its right, a Kúluhjól under its nose and a Lóð on its
+   * top (it keeps the car steady: without it the way it first leans decides which side it veers to): it curves right.
+   */
+  lopsided: () => {
+    const d = wheelCar('lopsided', 'mover-wheel-big', 'mover-wheel', true);
+    d.parts.push({ n: 7, part: 'ballast', on: [1, 'top'], turn: 0 });
+    return d;
+  },
   /** Chapter 8: Hannes's little car – two Hjól and a Kúluhjól: too weak for the hill (its Lokaverk). */
   littleCar: () => wheelCar('little-car', 'mover-wheel', 'mover-wheel', true),
   /** Chapter 3: a build plate on two Hjól, Heili and the battery box on top, no Kúluhjól – it falls on its nose. */

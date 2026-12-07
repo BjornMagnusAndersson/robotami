@@ -14,7 +14,9 @@
    brain remembers), as src/scenes/testdrive.js does – a held button would stop it. A robot with a Kastari starts with a
    ball in its cup and throws on a tap of the throw button (while it is awake), as in the game (src/sim/throw.js): the
    lesson sees the balls let go, where they come down, the rings and bins they light and how many lie in each bin (a sharing
-   lesson: its bins keep their balls and the balls that miss come home to the heap by the robot).
+   lesson: its bins keep their balls and the balls that miss come home to the heap by the robot). A race has Hannes's car in the
+   next lane (src/sim/rival.js): it starts as his robot moves off, and "start again" puts it back. Where Hannes lets the robot go by
+   himself (a step's `auto` let-go: Grip), the arrow counts no more past his line.
    In the lab (as src/scenes/labrun.js runs a lesson there): the lab's grid in physics, the robot on the start square
    (turned round, facing the camera, when the lesson asks),
    the lesson's crates (with the grab help), gold star and row, his row's edits as his fingers make them
@@ -47,7 +49,8 @@ import { lightAt } from '../../src/sim/shade.js';
 import { freshState } from '../../src/core/save.js';
 import { createSession } from '../../src/learn/session.js';
 import { allow } from '../../src/learn/allow.js';
-import { stageToys, pacedCourse, labCrates, flagSpot } from '../../src/learn/stage.js';
+import { stageToys, pacedCourse, labCrates, flagSpot, EXAMPLES } from '../../src/learn/stage.js';
+import { addRival, rivalSpot } from '../../src/sim/rival.js';
 import { createLook, createLabLook, standingHeight } from '../../src/learn/look.js';
 import { fromTape } from '../../src/learn/checks.js';
 import { steer, paceOf } from '../../src/ui/drive.js';
@@ -104,6 +107,7 @@ export async function hallVisit(setup) {
   const start = tools.clock ? LAYOUT.finish.start : tools.drop ? LAYOUT.drop.start : watch?.start ? LAYOUT[watch.start].start : LAYOUT.spawn;
   const table = tools.table ? addTable(w, LAYOUT.table) : null;
   if (tools.shade) w.addStatics(LAYOUT.shade.statics);
+  if (tools.grip) w.addStatics(LAYOUT.gripLane.statics);
   const tower = tools.drop ? addDropTower(w, LAYOUT.drop) : null;
   const scale = tools.scale ? addScale(w, LAYOUT.scale) : null;
   const spawn = table ? tableSpot(built, LAYOUT.table) : scale ? scaleSpot(built, LAYOUT.scale)
@@ -116,6 +120,7 @@ export async function hallVisit(setup) {
   const snailTry = !!paced?.slow;                          // a try laid for the snail is driven on it (src/scenes/testdrive.js teach)
   const snail = () => setup.slow || snailTry;
   const bot = addRobot(w, built, spawn);
+  const rival = watch?.rival ? addRival(w, buildRobot(EXAMPLES[watch.rival.slice(8)](), () => {}), rivalSpot(spawn), course.z) : null;   // Hannes's car in the next lane (a race)
   const hill = tools.hill ? addHill(bot, LAYOUT.roll) : null;   // the hill's marks (src/sim/roll.js), while they are out
   const limbs = createLimbs(bot, built, STEP);
   const toys = addToys(w, LAYOUT.toys, LAYOUT.goal, () => {});
@@ -144,7 +149,7 @@ export async function hallVisit(setup) {
   let planet = 'earth', landed = null;                    // the gravity switch (every visit begins on Earth); the drop tower's balls landed this step
   let light = 1;                                          // how much light falls on the robot (0 under the shade's sail)
   const look = createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
-    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light, hill: hill ?? undefined, throws, arm: () => input.arm });
+    planet: () => planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => light, hill: hill ?? undefined, throws, arm: () => input.arm, rival: () => rival?.at ?? null });
   const out = new Set();                                  // the wires whose plugs he has pulled out ('from:to')
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, throw: 0, tilt: 0, drop: 0 };
   let tick = 0;
@@ -165,8 +170,9 @@ export async function hallVisit(setup) {
     if (hill && (forward || turn)) hill.drive();                 // driving lets a robot held on a mark go
     const pace = paceOf(snail(), grab.creep ? GRAB.creep : 1);
     const wheels = limbs.joints.wheel.some(j => on(j.n));
+    const ahead = watch?.letGo != null && look.look.fx <= watch.letGo ? 0 : forward;     // (Hannes lets the robot go at his line: Grip)
     if (runner.running) runner.step();
-    else if ((forward || turn) && wheels) bot.drive(forward * pace, turn * HAND_SPIN * pace, false); else bot.drive(0, 0, false);
+    else if ((ahead || turn) && wheels) bot.drive(ahead * pace, turn * HAND_SPIN * pace, false); else bot.drive(0, 0, false);
     if (arm && servo && on(servo.n)) limbs.reach('arm', armButton(arm), servo.key);
     if (claw && limbs.joints.claw.some(j => on(j.n))) limbs.reach('claw', claw > 0 ? Infinity : 0);
     const at = bot.main.translation();
@@ -174,9 +180,11 @@ export async function hallVisit(setup) {
     if (power.step(bot.work, light)) bot.power(power.gains);
     if (table?.step(tilt)) bot.main.wakeUp();
     hill?.step();
+    rival?.step(look.look);
     w.step();
     landed = tower?.step(!!drop) ?? null;
     bot.remember();
+    rival?.bot.remember();
     grab.step();
     const fling = tapped && throwers.arms.some(a => on(a.n));
     tapped = false;
@@ -278,6 +286,7 @@ export async function hallVisit(setup) {
       tower?.reset();
       runner.stop();
       bot.reset(spawn.pos, spawn.yaw);
+      rival?.reset();
       limbs.reset();
       power.reset();
       bot.power(power.gains);
