@@ -138,10 +138,12 @@ const HEAVY = { load: 11, rounds: 3, most: 24 };
 // it on at 0.1–0.2 units/s, awake for ever (B-066, B-009), while a robot that something is really carrying (the tilt
 // table) or an arm still settling moves about ten times more. Asleep it stays exactly where it is until something wakes it,
 // and nothing else about it changes (more solver rounds would have changed how its arms swing and how it tips). An order
-// to an arm joint starts the wait again. A robot lying on its back or side is put to sleep the same way: its claw fingers
-// are the lightest pieces it has and carry its whole weight between the floor and their stops, so they rattle at 2–3
-// radians per second for ever (B-090) – it is the same chatter, only with the robot upside down
-const PARKED = { after: 180, every: 6, move: 0.08, turn: 0.03 };
+// to an arm joint starts the wait again. Only a robot that stands fairly level (its up at least `level` straight up: the
+// cosine of 37°) or lies down (its up at most `lying` straight up: on its side or back, past 72°) is put to sleep: one
+// leaning against the tilt table's lip or tipping over is left to the physics. A robot lying on its back or side is the
+// same chatter: its claw fingers are the lightest pieces it has and carry its whole weight between the floor and their
+// stops, so they rattle at 2–3 radians per second for ever (B-090)
+const PARKED = { after: 180, every: 6, move: 0.08, turn: 0.03, level: 0.8, lying: 0.3 };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const TOUCH = 0.2;                      // tilt(): a piece whose lowest point is this near the ground under it touches it
 const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), ONE = new Vector3(1, 1, 1);
@@ -431,7 +433,8 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
   function park() {
     if (!wheels.length || coasting || !wheels.every(wh => !wh.speed && !wh.want)) { stood = calm = 0; return; }
     if (++stood % PARKED.every || list[0].body.isSleeping()) return;
-    calm = stirred() ? 0 : calm + PARKED.every;
+    const r = list[0].body.rotation(), up = 1 - 2 * (r.x * r.x + r.z * r.z);
+    calm = stirred() || (up < PARKED.level && up > PARKED.lying) ? 0 : calm + PARKED.every;
     if (calm < PARKED.after) return;
     for (const e of list) e.body.sleep();
     calm = 0;                                                  // woken again (a knock), it must lie quiet a while before it sleeps
