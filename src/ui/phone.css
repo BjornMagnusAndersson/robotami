@@ -225,7 +225,7 @@
   .mn-ctl { width: 100%; }
   .mn-label { min-width: 45%; }                       /* a wide choice then drops under its name, to the right */
   .mn-seg { flex-wrap: nowrap; max-width: 100%; margin-left: auto; }
-  #menu .mn-seg button { min-width: 0; flex: 1 1 0; padding: 0 10px; }
+  #menu .mn-seg button { min-width: 44px; flex: 1 1 0; padding: 0 10px; }
   .mn-seg.fonts { flex-wrap: wrap; }
   .font-sample { font-size: 19px; }
   #licences pre { font: 16px/1.45 var(--read); overflow-wrap: anywhere; }

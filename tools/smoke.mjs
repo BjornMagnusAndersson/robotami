@@ -951,6 +951,7 @@ try {
   ok(await page.locator('#homeStatus').textContent() === T.homeBad && (await home()).address === '' && await toggle.isDisabled(), "a line that is not the script's address is refused");
   await page.fill('#homeAddress', LINE);
   await page.click('#homeSave');
+  await page.waitForTimeout(500);                       // the save is written a moment after the tap
   ok((await home()).address === LINE && await page.locator('#homeSet').isVisible() && await page.locator('#homeNew').isHidden() && !await toggle.isDisabled()
     && !(await page.locator('#homeShown').textContent()).includes('abcdefghijklmnop') && await page.locator('#homeStatus').textContent() === T.homeSaved,
   'a pasted address is kept on this iPad, its secret hidden on screen, and the switch wakes up');
@@ -967,11 +968,12 @@ try {
   ok(await chosen(page, 'reportHome') === '1' && (await home()).on === true && posts.length === 3 && report.secret === 'abcdefghijklmnop1234' && report.days.length >= 1
     && report.save.state.reportHome.address === '' && !JSON.stringify(report).includes('AKfycbxTESTTESTTEST'),
   'switched on: the report goes at once with the secret, and neither the address nor the secret is in the save inside it');
-  ok(await page.locator('#homeSent').isVisible() && (await codes(page)).length === 0, `… and the menu says when it last went (${await codes(page)})`);
+  ok(/^\d{4}-\d\d-\d\d$/.test((await home()).sent) && (await codes(page)).length === 0, `… and it is stamped as sent, with no error (${await codes(page)})`);
   const [backupDownload] = await Promise.all([page.waitForEvent('download'), page.click('#backupExport')]);
   const backupFile = JSON.parse(readFileSync(await backupDownload.path(), 'utf8'));
   ok(backupFile.state.reportHome.on === true && backupFile.state.reportHome.address === '', 'the backup file has no address');
   await page.click('#homeRemove');
+  await page.waitForTimeout(500);
   ok((await home()).address === '' && (await home()).on === false && await chosen(page, 'reportHome') === '0' && await toggle.isDisabled() && await page.locator('#homeNew').isVisible(),
     'removing the address switches the report off and puts the field back');
   await page.unroute('https://script.google.com/**');
