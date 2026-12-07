@@ -119,3 +119,40 @@ test('only a robot much heavier than its wheels gets extra solver rounds (the re
   assert.ok(rounds(d) >= 4, `the starter with four Lóð: ${rounds(d)} more rounds`);
   assert.equal(heavyRounds(buildRobot(BUILDS.freeCart(), () => {})), 0, 'a cart with no motor wheel: none');
 });
+
+/** Lay robot `data` on the floor tipped by `pitch` (π = on its back, π/2 = on its nose), dropped from a little way up, and let it settle for `seconds`. */
+async function layTipped(data, pitch, seconds) {
+  const s = await starterRig({ data });
+  const low = () => Math.min(...s.built.bodies.map(b => s.bot.body(b.key).translation().y));
+  s.bot.reset([0, 6, 0], 0.7, pitch);
+  s.bot.reset([0, 6 - low() + 1.5, 0], 0.7, pitch);
+  s.still(seconds);
+  return s;
+}
+
+test('a robot lying on its back or its nose lies still and falls asleep: the claw fingers no longer rattle under its weight (B-090)', async () => {
+  const robots = { starter: starterRobot, 'tentacle claw': BUILDS.tentacleClaw, 'strong arm': BUILDS.strongArm, crane: BUILDS.crane, 'arm box car': BUILDS.armBoxCar,
+    'wrist arm': BUILDS.wristArm, 'full brain': BUILDS.fullBrain, 'thrower car': BUILDS.throwerCar };
+  const poses = { 'on its back': Math.PI, 'leaning back': Math.PI * 0.8, 'on its nose': Math.PI / 2 };
+  let awake = 0;
+  for (const [name, make] of Object.entries(robots)) for (const [how, pitch] of Object.entries(poses)) {
+    const s = await layTipped(make(), pitch, 15);
+    const lying = s.pose();
+    s.still(10);
+    const crept = apart(lying, s.pose());
+    if (!s.bot.main.isSleeping() || crept > 0.01) { awake++; console.log(`  ${name} ${how}: crept ${crept.toFixed(3)} units in 10 s, asleep: ${s.bot.main.isSleeping()}`); }
+    s.w.dispose();
+  }
+  assert.equal(awake, 0, `${awake} of ${Object.keys(robots).length * Object.keys(poses).length} tipped robots still moved or stayed awake`);
+});
+
+test('a robot asleep on its back wakes the moment he moves the claw or drives, as before', async () => {
+  for (const wake of [s => s.bot.aim('6:fingerL', 0.5), s => s.bot.drive(1, 0)]) {
+    const s = await layTipped(starterRobot(), Math.PI, 15);
+    assert.ok(s.bot.main.isSleeping(), 'it lies asleep');
+    wake(s);
+    s.still(0.2);
+    assert.ok(!s.bot.main.isSleeping(), 'and wakes for the button');
+    s.w.dispose();
+  }
+});
