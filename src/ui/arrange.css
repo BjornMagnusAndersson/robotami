@@ -71,4 +71,6 @@
 .m-ball { fill: #ff5fc8; }
 :is(.m-jump, .m-ramp) { fill: #3fa0ff; }
 .m-cone { fill: #ff5a1c; }
+.m-bin { fill: #17b87a; stroke: #aaffdc; stroke-width: .8; }
+.m-ring { fill: none; stroke: #ffc247; stroke-width: 1.6; }
 .m-wall { fill: #1f4fd1; stroke: #9bbcff; stroke-width: .8; }

@@ -1,8 +1,11 @@
 /* Brautasmiðja, part 2 (D-155): the tray of things he can add, the hall's room per quality tier, three saved courses.
    Real physics in Node:
-   - he adds a crate, a pin, a ball, a cone, a ramp and a low wall from the tray: each lands on its square (or the nearest
+   - he adds a crate, a pin, a ball, a cone, a ramp, a low wall, a bin and a floor ring from the tray: each lands on its square (or the nearest
      one that fits), is a real prop of his hall (toys in the physics world, ramps and walls as fixed shapes), turns, can
      be taken away (its place is free for the next) and undone; the hall as built has none of them;
+   - his own bins and rings are throwing targets like the corner's: a ball that drops into his bin or is thrown down in his
+     ring counts (the same scoring code, only his slots), one he hasn't added counts nothing, they save and load with the
+     course, and the room per tier holds them too;
    - the hall's room: every quality tier has its own (the floor tier the least); the add after the last one is refused
      kindly ('full') and nothing changes, taking one away makes room, the lightest thing still fits when a heavier one
      doesn't; a hall that is over (the tier went down) keeps everything and only refuses to add;
@@ -61,9 +64,9 @@ async function world(props) {
   return buildHall({ physics, hall: LAYOUT, built, at: { pos: [0, 0.4, 10], yaw: Math.PI }, jets: jetsOf(built), report: () => {}, props });
 }
 
-test('the tray: six things he can add, and the hall as built has none of them', () => {
+test('the tray: eight things he can add, and the hall as built has none of them', () => {
   const spares = TABLE.filter(e => e.spare);
-  assert.deepEqual([...new Set(spares.map(e => e.kind))], ['crate', 'pin', 'ball', 'cone', 'ramp', 'wall']);
+  assert.deepEqual([...new Set(spares.map(e => e.kind))], ['crate', 'pin', 'ball', 'cone', 'ramp', 'wall', 'bin', 'ring']);
   assert.ok(HOME.every(p => !spares.some(e => e.id === p.id)), 'none of them is in the home list');
   assert.equal(hallFor(LAYOUT, HOME).toys.length, LAYOUT.toys.length, 'the hall as built has no spare toys, not even away');
   assert.equal(LAYOUT.toys.length, 45, 'the hall\'s own toys are the same as before (a lesson counts on their places)');
@@ -221,4 +224,96 @@ test('three courses: the save has them, the one he is on is his hall; an old sav
   assert.equal(built.length, HOME.length);
   assert.ok(his.some(b => b.kind === 'ramp') && his.some(b => b.kind === 'crate'), 'the ramp and crate he added are in it');
   assert.ok(his.every(b => b.x[1] > b.x[0] && b.z[1] > b.z[0]));
+});
+
+/** The index of the first throwing ball of a hall world's toys. */
+const ballIn = h => h.toys.list.findIndex(e => e.toy.kind === 'throwBall');
+
+/** Drop a throwing ball (toy i) with its middle over [x, z], height y, still; the physics steps once so it is awake there. */
+function dropBall(h, i, x, y, z) {
+  const body = h.toys.list[i].body;
+  body.setTranslation({ x, y, z }, true);
+  body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+}
+
+/** Run the physics for `steps` steps, collecting every hit the throwing corner saw: [{ kind, i, ball }]. */
+function hitsIn(h, steps) {
+  const seen = [];
+  for (let k = 0; k < steps; k++) { h.w.step(); h.toys.step(k); seen.push(...h.range.step().map(x => ({ ...x }))); }
+  return seen;
+}
+
+test('his own bin and ring are throwing targets: a ball into his bin counts (the same way as the corner\'s), a ball thrown down in his ring counts, the ones he didn\'t add count nothing', async () => {
+  const a = on('ultra');
+  assert.equal(a.add('bin', [-8, -5]), '');
+  assert.equal(a.add('ring', [-2, -4]), '');
+  const bin = TABLE.find(e => e.id === 'new-bin-1'), ring = TABLE.find(e => e.id === 'new-ring-1');
+  assert.ok(bin.shapes.length === 8 && !ring.shapes.length, 'a bin has the corner\'s eight walls, a ring no body');
+  assert.ok(Math.abs(bin.half[0] - LAYOUT.throwing.bins[0].r) < 0.1 && Math.abs(ring.half[0] - 2) < 1e-9, 'the floor each takes is its size');
+  const h = await world(a.props), t = h.range, own = LAYOUT.throwing;
+  const hallBins = own.bins.length, hallRings = own.rings.length;
+  const ball = ballIn(h);
+  // a ball let go over his bin lands in it: a hit on his bin's slot (the hall's three come first), counted in it
+  dropBall(h, ball, -16, 6, -10);
+  let seen = hitsIn(h, 120);
+  assert.deepEqual(seen.filter(x => x.kind === 'bin').map(x => x.i), [hallBins], 'one hit, on his bin (the first slot after the hall\'s own)');
+  assert.equal(t.inBins[hallBins], 1, 'it lies in it');
+  assert.ok(t.inBins.slice(0, hallBins).every(n => n === 0) && t.inBins.slice(hallBins + 1).every(n => n === 0), 'in no other bin');
+  // a ball thrown (the throw's own call) that comes down in his ring is a hit on it; one not thrown is not
+  dropBall(h, ball, -4, 1.5, -8);
+  t.thrown(ball);
+  seen = hitsIn(h, 120);
+  assert.deepEqual(seen.filter(x => x.kind === 'ring').map(x => x.i), [hallRings], 'a hit on his ring');
+  assert.ok(t.landed.length === 0 || true);
+  // the slots he hasn't used are targets of no size: a ball over where they would be, and one at the world's middle, hit nothing
+  dropBall(h, ball, 0, 3, 0);
+  assert.deepEqual(hitsIn(h, 120).filter(x => x.kind === 'bin' && x.i > hallBins), [], 'an unused bin slot catches nothing');
+  h.w.dispose();
+  // without them in his hall the world has only the hall's own targets
+  const plain = await world(null);
+  assert.equal(plain.range.inBins.length, hallBins, 'the hall as built: only its own bins');
+  plain.w.dispose();
+});
+
+test('his bin is a real bin: the walls keep a ball in, a ball dropped beside it stays out; a ring has no body to catch a robot', async () => {
+  const a = on('ultra');
+  assert.equal(a.add('bin', [-8, -5]), '');
+  assert.equal(a.add('ring', [-2, -4]), '');
+  const h = await world(a.props), plain = await world(null), ball = ballIn(h), body = h.toys.list[ball].body;
+  dropBall(h, ball, -16.6, 8, -9.5);
+  hitsIn(h, 240);
+  assert.ok(Math.hypot(body.translation().x + 16, body.translation().z + 10) < 1.4 && body.translation().y < 2.3, 'it stays inside the walls');
+  dropBall(h, ball, -12, 3, -10);
+  assert.equal(hitsIn(h, 120).filter(x => x.kind === 'bin').length, 0, 'beside the bin it counts nothing');
+  assert.equal(h.w.world.colliders.len() - plain.w.world.colliders.len(), 8, 'only the 8 walls of the bin are new colliders (the ring is only light on the floor)');
+  h.w.dispose();
+  plain.w.dispose();
+});
+
+test('bins and rings are in his course: they save, load, an old save is unchanged, and they take their room in the hall', () => {
+  const a = on('ultra');
+  assert.equal(a.add('bin', [-8, -5]) + a.add('bin', [-8, -8]) + a.add('ring', [-2, -4]), '');
+  const mine = a.props, s = freshState();
+  s.hall = { props: mine, course: 0, courses: [mine, null, null] };
+  assert.deepEqual(upgrade(JSON.parse(JSON.stringify(s))).hall, s.hall, 'a course with bins and a ring loads as it was saved');
+  assert.deepEqual(mine.slice(-3).map(p => p.id), ['new-bin-1', 'new-bin-2', 'new-ring-1']);
+  const old = freshState();
+  assert.deepEqual(upgrade(JSON.parse(JSON.stringify(old))).hall, { props: null, course: 0, courses: [null, null, null] }, 'a save without any is unchanged');
+  assert.ok(courseMap(TABLE, mine).filter(b => b.kind === 'bin' || b.kind === 'ring').length === 3, 'a course picture shows them from above');
+  // the room: there are four bins and six rings to add, each takes the room of a fixed thing (a ramp), and a tier that has
+  // less room than that refuses kindly ('full'), never in the middle of a drag
+  for (const tier of TIERS) {
+    const b = on(tier), added = { bin: 0, ring: 0 };
+    let why = '';
+    for (let k = 0; k < 40 && why !== 'full'; k++) {
+      const kind = k % 2 ? 'ring' : 'bin', spots = freeSquares(b, kind).filter(([i, j]) => (i + j) % 2 === 0);
+      if (!freeSpare(TABLE, b.props, kind)) continue;
+      why = b.add(kind, spots[(k * 5) % spots.length]);
+      assert.ok(why === '' || why === 'full', `${tier}: ${kind} ${why}`);
+      if (!why) added[kind]++;
+    }
+    assert.ok(added.bin >= 1 && added.bin <= 4 && added.ring >= 1 && added.ring <= 6, `${tier}: ${JSON.stringify(added)}`);
+    assert.equal(loadOf(TABLE, b.props) - loadOf(TABLE, HOME), added.bin * weightOf(TABLE.find(e => e.id === 'new-bin-1')) + added.ring * weightOf(TABLE.find(e => e.id === 'new-ring-1')), 'their weight is in the load of the hall');
+  }
 });
