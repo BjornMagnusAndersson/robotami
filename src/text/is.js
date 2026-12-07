@@ -535,7 +535,6 @@ export const T = {
   // the names the ready robots get when a gift brings them into his garage (src/parts/ready.js); he can rename them
   readyRobots: {
     octopus: 'Kolkrabbinn',                         // CHECK  "the Octopus": green, with tentacle arms and shoulder spikes
-    tractor: 'Dráttarvélin',                        // CHECK  "the tractor": a car with four driven wheels, the big ones behind (chapter 8's example robot)
   },
 
   // the course (Námsleið, src/learn/): the course map, the lesson bar, the guess card, the Hvers vegna card – and each

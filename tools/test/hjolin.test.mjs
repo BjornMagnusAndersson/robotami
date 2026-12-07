@@ -7,7 +7,6 @@ import '../../src/parts/index.js';
 import { T, lineOf } from '../../src/text/is.js';
 import { CHAPTERS, LESSONS, station, rewardAfter, atBand } from '../../src/learn/course.js';
 import { EXAMPLES } from '../../src/learn/stage.js';
-import { READY } from '../../src/parts/ready.js';
 import { cleanRobot } from '../../src/parts/robot.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { LAYOUT } from '../../src/scenes/hall.js';
@@ -34,7 +33,7 @@ test('chapter 8, Hjól og gírar, sits between the Moon and Mars and Orka: seven
   assert.ok(T.lessons.chapters.hjolin.card);
 });
 
-test("Hannes's wheel cars: four Hjól or four Stórhjól on a plate, a lopsided one (big left, small right) and a little one (two wheels and a Kúluhjól) – each builds cleanly; Dráttarvélin is a ready robot with all its parts", () => {
+test("Hannes's wheel cars: four Hjól or four Stórhjól on a plate, a lopsided one (big left, small right) and a little one (two wheels and a Kúluhjól) – each builds cleanly", () => {
   for (const key of ['racer', 'racerBig', 'lopsided', 'littleCar']) {
     const data = EXAMPLES[key](), built = buildRobot(data, () => assert.fail(`${key}: nothing is reported`));
     assert.equal(cleanRobot(data, () => assert.fail('kept clean')).parts.length, data.parts.length, key);
@@ -42,9 +41,6 @@ test("Hannes's wheel cars: four Hjól or four Stórhjól on a plate, a lopsided 
   }
   assert.deepEqual(EXAMPLES.lopsided().parts.slice(1, 4).map(p => p.part), ['mover-wheel-big', 'mover-wheel', 'mover-caster']);
   assert.equal(EXAMPLES.lopsided().parts.at(-1).part, 'ballast', 'with a Lóð on top');
-  const tractor = READY.tractor();
-  assert.equal(cleanRobot(tractor, () => assert.fail('kept clean')).parts.length, tractor.parts.length);
-  assert.equal(T.readyRobots.tractor, 'Dráttarvélin');
 });
 
 test('one turn: the small Hjól roll exactly their rim round (2π × 0.9 units – the wheel turns once, two squares on the tape), the Stórhjól theirs (2π × 1.3 – four squares)', async () => {
@@ -319,9 +315,9 @@ test("c8-hill: Hannes's little car gets no crate over the hill (it is no miss: H
   }
 });
 
-test('c8-hill: Dráttarvélin (the tractor) pushes three crates over the hill at once; so does the starter robot – the little car is the one that cannot', async () => {
+test("c8-hill: Hannes's big car (a car with two Stórhjól on its sides) pushes three crates over the hill at once – the little car is the one that cannot", async () => {
   const spots = [[11.9, 8.6], [14.1, 8.6], [13, 6.2]];
-  for (const [name, data, want] of [['tractor', READY.tractor(), 3], ['little car', EXAMPLES.littleCar(), 0]]) {
+  for (const [name, data, want] of [['big car', EXAMPLES.bigCar(), 3], ['little car', EXAMPLES.littleCar(), 0]]) {
     const rig = await starterRig({ data, statics: LAYOUT.statics, pos: [LAYOUT.climb.start.pos[0], 0.05, LAYOUT.climb.start.pos[2]], yaw: Math.PI, toys: spots.map(pos => ({ kind: 'crate', pos: [pos[0], 1, pos[1]] })) });
     for (let i = 0; i < 16 / STEP; i++) { rig.bot.drive(1, 0, false); rig.w.step(); rig.grab?.step(); }
     const over = rig.toys.filter(t => t.body.translation().z < -8).length;
