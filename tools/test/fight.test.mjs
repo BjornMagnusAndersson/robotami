@@ -100,7 +100,7 @@ test('fair, with his robot the favourite against Kubbur: mostly ring-outs, short
 // per tactic: robots whose bout shows it (the first one uses it), and the move it makes in the log (null: steering only)
 const CASES = [
   ['centre', 'flippi', 'kubbur', null], ['push', 'kubbur', 'starter', null], ['flank', 'kubbur', 'starter', null],
-  ['bait', 'spinnerBot', 'starter', 'sidestep'], ['guard', 'flippi', 'krabbi', null], ['grab', 'starter', 'kubbur', 'close'],
+  ['bait', 'spinnerBot', 'kubbur', 'sidestep'], ['guard', 'flippi', 'krabbi', null], ['grab', 'starter', 'kubbur', 'close'],
   ['flip', 'flippi', 'kubbur', 'flip'], ['spin', 'spinnerBot', 'kubbur', 'pass'], ['dash', 'boosterCar', 'kubbur', 'dash'],
 ];
 const natural = [];                                    // every effect event of those bouts (for the effects test)

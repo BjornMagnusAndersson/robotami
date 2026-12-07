@@ -178,6 +178,7 @@ export const T = {
     tipWires: 'Leggðu vírana innar!',                 // CHECK  a wire popped out or a part came off: "lay the wires further in!"
     tipHeavy: 'Þungt vélmenni er erfitt að ýta!',     // CHECK  pushed out, the lighter robot: "a heavy robot is hard to push!"
     tipWheels: 'Fleiri hjól ýta fastar!',             // CHECK  its motors ran hot shoving: "more wheels push harder!"
+    tipTry: 'Hvað með þetta?',                        // CHECK  three lost bouts in a row against a robot that came with something: "what about this?" (the icon is a part that does well against it)
     // Hannes the ring announcer's calls (src/arena/show.js)
     annHello: 'Velkomin í hringinn!',                 // CHECK  the countdown starts: "welcome to the ring!"
     annBang: 'Búmm! Þvílíkt högg!',                   // CHECK  a big crash: "boom! what a hit!"
@@ -307,6 +308,8 @@ export const T = {
   fight: {
     open: 'Bardagi',                                // CHECK  the workshop's button to the ring: "fight"
     foes: { kubbur: 'Kubbur', krabbi: 'Krabbi', flippi: 'Flippi' }, // CHECK  the other robots' names ("Kubbur": a little block, "Krabbi": a crab, "Flippi": a flipper)
+    // CHECK  Hannes at its entrance, when the other robot has brought something against what he built (src/arena/answers.js ADDS); {foe} = its name
+    brought: { brynja: '{foe} kom með brynju!', lod: '{foe} kom með lóð!', pack: '{foe} kom með stærri rafhlöðu!' },
     // CHECK  what each robot's fight brain is doing (src/arena/tactics.js and the reflexes in src/arena/brain.js): for a name bubble over it
     tactics: {
       centre: 'Miðjan', push: 'Ýta', flank: 'Hringsóla', bait: 'Nautabaninn', guard: 'Verja', grab: 'Grípa og draga',
