@@ -41,8 +41,9 @@ const wait = seconds => ({ b: 'wait', beats: seconds * 2 });    // stand still (
 const notes = (...names) => names.map(note);                    // a little tune (each note takes a quarter of a second)
 
 /**
- * True when a robot has the ready robot's arm: a short arm on a servo on the left ear of a brain on the car with three
- * wheels. Two of them face to face, four squares apart and three rows out of line, meet with their arms (duetRows).
+ * True when a robot is the ready robot (in any paint, with any battery): a short arm with a claw on a servo on the left ear of a
+ * brain on the car with three wheels, and no other part. Two of them face to face, four squares apart and three rows out of line,
+ * meet with their arms (duetRows).
  * @param {SavedRobot} robot
  */
 export function hasReadyArm(robot) {
@@ -50,8 +51,11 @@ export function hasReadyArm(robot) {
   /** True when part p is part `host` 's, on its socket, turned `turn` times. */
   const sits = (p, host, socket, turn) => part(p?.on?.[0])?.part === host && p.on[1] === socket && p.turn === turn;
   const servo = robot.parts.find(p => p.part === 'servo-disk');
-  return !!servo && sits(servo, 'brain', 'left', 3) && sits(part(servo.on[0]), 'chassis-car3', 'top', 0)
-    && robot.parts.some(p => p.part === 'arm-short' && p.on[0] === servo.n && sits(p, 'servo-disk', 'horn', 0));
+  const arm = robot.parts.find(p => p.part === 'arm-short' && p.on[0] === servo?.n && sits(p, 'servo-disk', 'horn', 0));
+  const claws = robot.parts.filter(p => p.on?.[0] === arm?.n);
+  return !!arm && sits(servo, 'brain', 'left', 3) && sits(part(servo.on[0]), 'chassis-car3', 'top', 0)
+    && claws.length === 1 && claws[0].part === 'claw' && claws[0].on[1] === 'end' && claws[0].turn === 1
+    && robot.parts.length === 6;                        // (chassis, brain, battery, servo, arm, claw: anything more may be in the way)
 }
 
 /**
