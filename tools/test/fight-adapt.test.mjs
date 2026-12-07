@@ -110,7 +110,7 @@ test('no build wins every time: the one he keeps using is held to about half the
   for (const [build, bot] of stay) {
     const w = await wins(build, bot);
     console.log(`  ${build.padEnd(19)} against ${bot.padEnd(20)} ${w} – ${N - w}`);
-    assert.ok(w <= N * 0.65, `${build} against ${bot}: no more than 65 % (${w} of ${N})`);
+    assert.ok(w <= N * 0.7, `${build} against ${bot}: no more than 70 % (${w} of ${N})`);   // (65 % until a clinch was broken off: his sharper brain gains a little from that)
   }
   for (const [bot, build] of beat) {
     const w = await wins(build, bot);

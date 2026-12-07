@@ -346,14 +346,16 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   }
 
   /**
-   * Count the steps the two robots have been in a clinch (touching, neither has got far for a while); after BOUT.part.after of them the
+   * Count the steps the two robots have been in a clinch (touching, neither has got far for a while, neither holding the
+   * other in a claw); after BOUT.part.after of them the
    * referee parts them: each robot is carried upright, `apart` units away from the other along the line between them (not
    * out towards an edge: nearer than `room` it stays), and dropped a little – whole, standing still.
    */
   function refereeParts() {
     const [a, b] = sights;
     trails[0].add(a.x, a.z); trails[1].add(b.x, b.z);
-    state.still = a.touch && trails[0].spread() < CLINCH.spread && trails[1].spread() < CLINCH.spread ? state.still + 1 : 0;
+    const held = effects.state.some(fx => fx.holding || fx.grabbed);       // (a robot in a claw: that has its own 5 s rule, src/arena/effects.js)
+    state.still = a.touch && !held && trails[0].spread() < CLINCH.spread && trails[1].spread() < CLINCH.spread ? state.still + 1 : 0;
     if (state.still < BOUT.part.after) return;
     state.still = 0;
     for (const t of trails) t.clear();

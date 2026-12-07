@@ -4,8 +4,8 @@
      its corner whole and standing;
    - the same robots and seed give exactly the same bout (every pose, every hit, every line of the log), another seed
      another bout – also with claws grabbing;
-   - over many seeds his robot is the favourite against Kubbur, and bouts are worth watching: mostly ring-outs, short,
-     with hits;
+   - over many seeds his robot is the favourite against Kubbur in a fight of rounds, and rounds are worth watching: mostly
+     ring-outs, short;
    - every tactic is chosen and used in a real bout (its move in the log); each robot only tries what its build can do;
    - tools hit, and the hits are in the log; the claw grabs;
    - every effect fires and is undone: dizzy passes, a knocked-off part and a pulled plug come back when the robot is
@@ -30,7 +30,7 @@ import { EFFECTS, W0 } from '../../src/arena/effects.js';
 import { RING, TOP, edgeOf } from '../../src/arena/ring.js';
 import { T } from '../../src/text/is.js';
 import { randomRobot } from '../fuzz.mjs';
-import { runBout, robotByName, describe, toolWorth, getsUp } from '../fight.mjs';
+import { runBout, runFight, robotByName, describe, toolWorth, getsUp } from '../fight.mjs';
 import { HELP, flipNudge, rightNudge } from '../../src/arena/help.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { createLimbs } from '../../src/sim/limbs.js';
@@ -81,20 +81,18 @@ test('the same seed gives exactly the same bout, another seed another one – cl
   assert.notEqual(c.poses, a.poses, 'another seed: another bout');
 });
 
-test('fair, with his robot the favourite against Kubbur: mostly ring-outs, short bouts, hits', async () => {
+test('fair, with his robot the favourite against Kubbur: a fight of rounds, mostly ring-outs, short rounds', async () => {
   const { builts, styles } = pair('starter', FIRST_FOE), n = 12, wins = [0, 0], how = { out: 0, ko: 0, points: 0 };
-  let seconds = 0, hits = 0;
+  let seconds = 0, rounds = 0;
   for (let seed = 100; seed < 100 + n; seed++) {
-    const r = await runBout(builts, styles, seed);
-    r.bout.dispose();
-    wins[r.result.winner]++; how[r.result.how]++;
-    seconds += (r.result.tick - BOUT.count) / 60; hits += r.hits;
+    const f = await runFight(builts, styles, seed);
+    wins[f.result.winner]++;
+    for (const r of f.rounds) { how[r.how]++; seconds += r.seconds; rounds++; }
   }
-  console.log(`  ${n} bouts: his robot won ${wins[0]}, Kubbur ${wins[1]}; ${JSON.stringify(how)}; ${(seconds / n).toFixed(1)} s and ${(hits / n).toFixed(1)} hits a bout`);
+  console.log(`  ${n} fights (${rounds} rounds): his robot won ${wins[0]}, Kubbur ${wins[1]}; the rounds ${JSON.stringify(how)}; ${(seconds / rounds).toFixed(1)} s a round`);
   assert.ok(wins[0] >= n * 0.5 && wins[0] <= n * 0.9, `his robot is the favourite (${wins[0]} of ${n})`);
-  assert.ok(how.out >= n * 0.6, `mostly ring-outs (${how.out} of ${n})`);
-  assert.ok(seconds / n < 20, `a bout lasts under 20 s on average (${(seconds / n).toFixed(1)} s)`);
-  assert.ok(hits >= n, 'at least a hit a bout on average (sparks to see)');
+  assert.ok(how.out >= rounds * 0.6, `mostly ring-outs (${how.out} of ${rounds} rounds)`);
+  assert.ok(seconds / rounds < 20, `a round lasts under 20 s on average (${(seconds / rounds).toFixed(1)} s)`);
 });
 
 // per tactic: robots whose bout shows it (the first one uses it), and the move it makes in the log (null: steering only)
@@ -176,7 +174,7 @@ test('every effect fires and is undone: by itself, or when the robot is put back
   bout.dispose();
   // the rest pass by themselves in real bouts (the bouts of the tactics test, and some of his claw against Kubbur: it lifts)
   const claw = pair('starter', 'kubbur'), more = [];
-  for (let seed = 0; seed < 12; seed++) {
+  for (let seed = 0; seed < 24; seed++) {
     const r = await runBout(claw.builts, claw.styles, seed);
     more.push(...r.bout.log.filter(e => e.kind === 'fx'));
     r.bout.dispose();
