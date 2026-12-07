@@ -66,6 +66,10 @@
                                                      all); the rest fell by the chain, or by the ball he pushed
                                                      – or threw (drive: false – he needn't drive at all; a ball let go and
                                                      everything lying still with fewer than `min` down spoils the try)
+     { check: 'seesaw', want, seat }                 a try with the lesson seesaw (the supports went out after this step opened) was
+                                                     decided: want 'tip' – it tipped (result 'leftDown' / 'rightDown') or held
+                                                     level (result 'levelBeam'); want 'level' – it held level for 2 s (result:
+                                                     the crates on right seat `seat`), a tip is a short try
      { check: 'restarted' }                          he pressed "start again" (the toys set out for the next try)
      { check: 'paced', slow }                        the speed switch is on the snail (slow: true) or the hare
      { check: 'tilted' }                             on the tilt table the robot tipped over and lies still – or
@@ -179,6 +183,7 @@ import { STEP } from '../sim/world.js';
 import { otherSide } from '../workshop/edit.js';
 import { createTape, createStopwatch, stillness, shownSeconds, SQUARE, MEASURE } from '../sim/measure.js';
 import { createTiltMeter } from '../sim/tilt.js';
+import { SEESAW } from '../sim/seesaw.js';
 import { createJump } from '../sim/jump.js';
 import { createBrake } from '../sim/brake.js';
 import { createRoll } from '../sim/roll.js';
@@ -956,6 +961,46 @@ Object.assign(CHECKS, {
         if (steady < SETTLE) return;
         over = now.some(n => n > each);
         done = over || now.every(n => n === each);
+      },
+    };
+  },
+});
+
+const TIP_REST = 20;                // the lesson seesaw has tipped: it has lain still at its stop this many steps (⅓ s)
+
+Object.assign(CHECKS, {
+  /**
+   * A try with the lesson seesaw (src/sim/seesaw.js) – one that begins after this step opened (the supports go out; one
+   * already under way that is not decided yet counts, one already decided doesn't) – has been decided: the beam came to rest down at its stop (result 'leftDown' or 'rightDown'), or held level for
+   * SEESAW.seconds (result 'level'). `want: 'tip'`: either way it is done (the result is what the beam did). `want:
+   * 'level'`: only a level beam is done (result: the crates on right seat `seat`, the answer to "how many?"); one that
+   * tipped is a short try – the supports lift it back by themselves, and he tries again.
+   */
+  seesaw: ({ want, seat = 0 }) => {
+    let tries = -1, done = false, short = false, result = /** @type {string | number} */ ('');   // tries: how many the beam had made when this step first saw it (the ones before don't count)
+    /** True when the beam's try is decided: tipped at its stop, or held level. @param {SeesawLook} beam */
+    const decided = beam => beam.rest >= TIP_REST || beam.level >= SEESAW.seconds;
+    return {
+      ...quiet(),
+      get done() { return done; },
+      get short() { return short; },
+      get result() { return result; },
+      /** A new visit: a new beam (its tries start again). */
+      visit() { tries = -1; },
+      /** Judge a try that began after the step opened: held level, or tipped. */
+      see(look) {
+        const beam = look.seesaw;
+        if (!beam || done) return;
+        if (tries < 0) tries = beam.tries - (beam.phase === 'free' && !decided(beam) ? 1 : 0);
+        if (beam.tries <= tries) return;
+        if (beam.level >= SEESAW.seconds) {
+          done = true;
+          result = want === 'level' ? beam.crates.right[seat] : 'levelBeam';
+        } else if (decided(beam)) {
+          done = true;
+          short = want === 'level';
+          result = beam.down > 0 ? 'rightDown' : 'leftDown';
+        }
       },
     };
   },
