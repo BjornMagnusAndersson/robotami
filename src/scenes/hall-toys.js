@@ -166,7 +166,7 @@ const PIECES = {
   crate: () => [[roundBox(2, 2, 2, gem('pearl'), 0.3, 3).geometry, gem('pearl'), true], [roundBox(2.08, 0.5, 2.08, metal('gunmetal'), 0.12, 2).geometry, metal('gunmetal')]],
   ball: () => [[ball(1.4, null, 40).geometry, beachBall()]],
   heavyBall: () => [[ball(1.1, null, 48).geometry, bowlingBall()]],
-  cone: () => [[lathe(CONE, gem('lava'), 32).geometry, gem('lava')], [coneBand(), gem('pearl')]],
+  cone: () => [[lathe(CONE, gem('topaz'), 32).geometry, gem('topaz')], [coneBand(), gem('pearl')]],
   throwBall: () => [[ball(0.4, null, 24).geometry, gem('pearl'), true], [ring(0.39, 0.045, null, 32).geometry, gem('pearl')]],
 };
 

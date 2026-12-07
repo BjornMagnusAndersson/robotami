@@ -59,12 +59,12 @@
 @media (max-width: 1160px) { #arTray { bottom: calc(var(--low) + 96px + 14px); } }
 
 /* his three courses: the hall from above, one over the other down the right side – the one he is on has a gold frame */
-#arCourses { position: absolute; right: var(--edge); top: calc(var(--top) + 90px); display: flex; flex-direction: column; gap: 12px; }
+#arCourses { position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 110px); display: flex; flex-direction: column; gap: 12px; }
 .ar-course { width: 96px; height: 96px; min-width: 0; padding: 5px; border-radius: 22px; background: var(--panel); border-color: rgba(63, 216, 255, .4); }
 .ar-course svg { display: block; width: 100%; height: 100%; border-radius: 14px; }
 .ar-course[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .55); }
-.m-floor { fill: #1d2f42; }
-.m-fixed { fill: rgba(150, 175, 200, .22); }
+.m-floor { fill: #2a4863; }
+.m-fixed { fill: rgba(170, 195, 220, .18); }
 :is(.m-tower, .m-crate) { fill: #f2c200; }
 :is(.m-pins, .m-pin) { fill: #f2eee6; }
 .m-dominoes { fill: #a06bff; }

@@ -41,7 +41,11 @@ const TOUCH = 0.01;               // props may touch, not overlap (units)
 const UNDO = 40;                  // how many changes undo remembers
 const WEIGHT = { moving: 2, fixed: 1 };   // what a prop weighs in the hall's load: each loose toy it is made of, or its fixed shapes as one
 // how much more than the hall as built each quality tier has room for (in weights: a spare crate is 2, a ramp 1) – set
-// from measuring (tools/test/arrange.test.mjs says how; D-155): the floor is the 2015 iPad Pro
+// from measuring (D-155): the physics step with every extra toy awake and a robot ploughing through them costs this PC
+// about 0.035 ms a toy (all of them in a heap: the worst case), and the toys are instanced – one draw however many – so
+// only the ramps and walls add draws (about two each, with the shadow). The floor (the 2015 iPad Pro, 30 fps, about five
+// times slower than this PC) gets 12 more moving things: at worst 2–3 ms of its 33 ms frame; the better tiers the hall
+// scales up to the most spare toys there are (56 moving things at ultra stay under 2 ms here)
 export const EXTRA = { floor: 24, low: 40, medium: 64, high: 88, ultra: 112 };
 const NUDGE = { drop: 1, turn: 3 };  // a prop dropped (turned) where it doesn't fit goes to the nearest square it fits on, this many squares away at most
 
