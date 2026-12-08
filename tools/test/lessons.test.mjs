@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { PARTS } from '../../src/parts/registry.js';
 import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station, won, begun } from '../../src/learn/course.js';
 import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src/learn/progress.js';
-import { EXAMPLES, lessonRobot, toolSpot, canLift, flagSpot } from '../../src/learn/stage.js';
+import { EXAMPLES, lessonRobot, toolSpot, canLift, flagSpot, powerBoxes } from '../../src/learn/stage.js';
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
 import { allow, createAllow, fits, ALL, BUTTONS } from '../../src/learn/allow.js';
 import { guessedRight, canGuess, createLesson } from '../../src/learn/engine.js';
@@ -47,7 +47,7 @@ import { lightAt, createCrossing } from '../../src/sim/shade.js';
 import { createPower } from '../../src/sim/power.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { PALETTE, MAX_PROGRAMS, cleanProgram, plan, outline, rectangleOf } from '../../src/logic/program.js';
-import { choicePicture, resultPicture, tallyPicture } from '../../src/ui/guesses.js';
+import { choicePicture, resultPicture, tallyPicture, setupsSvg } from '../../src/ui/guesses.js';
 import { pageHtml } from '../../src/ui/notebook.js';
 import { nameOf, named, LAYOUT as LAB } from '../../src/scenes/lab.js';
 
@@ -988,9 +988,19 @@ test('chapter 1, a fair test: Hannes shows two runs, then the card asks – then
   first.hall?.leave();
   assert.equal(first.lesson.phase, 'step');
   assert.equal(first.lesson.step.say, 'weight', 'both runs watched: the card asked, the guess is made, the snail is next');
-  const [shown, other] = first.lesson.shows;
-  assert.equal(shown, first.lesson.tally[0], 'the card shows the pins of the first run');
-  assert.ok(other >= 8 && other - shown >= 5, `and the second run's: ${first.lesson.shows}`);
+  const [one, two] = first.lesson.runs;
+  assert.equal(one.pins, first.lesson.tally[0], 'the card shows the pins of the first run');
+  assert.ok(two.pins >= 8 && two.pins - one.pins >= 5, `and the second run's: ${one.pins}, ${two.pins}`);
+  // the card draws each run's real battery boxes and speed: the light robot's one box against the heavy one's three – both glowing rows differ
+  const count = robot => robot.parts.filter(p => p.part === 'power-aa').length, boxes = first.lesson.runs.slice(0, 2).map(r => powerBoxes(r.robot));
+  assert.deepEqual(boxes, [count(EXAMPLES.hannes()), count(EXAMPLES.hannesHeavy())], 'the batteries on the card match the robots he saw');
+  assert.ok(boxes[1] > boxes[0], `the heavy robot has more boxes (${boxes})`);
+  const card = setupsSvg(first.lesson.runs.slice(0, 2).map(r => ({ ...r, batteries: powerBoxes(r.robot) })), ['weight', 'speed']);
+  const [left, right] = [0, 1].map(side => [...card.matchAll(/<g transform="translate\(([-\d.]+) 37\) scale\(\.9\)">/g)].filter(m => (+m[1] < 100) === !side).length);
+  assert.deepEqual([left, right], boxes, 'the card draws one icon per box on each side: the weight row differs');
+  const bars = tallyPicture([1, 2, 10], 'pin', first.lesson.runs.slice(0, 3).map(r => ({ ...r, batteries: powerBoxes(r.robot) })));
+  assert.ok(bars.includes('scale(.27)') && bars.includes('scale(.45)'), 'the bars carry their speed and battery icons');
+  assert.ok(first.lesson.runs.slice(0, 2).every((r, i) => r.slow === (i === 0)), 'snail then hare');
   // each of his runs is one run from the start line: once it is done the arrow (and start again) sleep – only the next step's button is awake
   const after = setUp(record, { guess: 'speed' });
   await play(after, [['drive', 0, 0, 12], ['drive', 0, 0, 12], ['pace', 'slow'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8]]);

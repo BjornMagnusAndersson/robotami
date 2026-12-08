@@ -320,14 +320,19 @@ export function resultPicture(predict, result) {
  * His tries as picture bars (a lesson's tally, src/learn/engine.js): a gold bar per try, as tall as what it measured
  * (pins: ten fill it), its number under it – the first chart of his own (LEARNING P15). kind: what the tries count
  * (the lesson's `predict.pictures`: a tilt try that held is the top notch's bar, "14 ★").
+ * With `marks` (one per bar: { slow, batteries }) each bar carries two small icons under it – the snail or the hare, and its
+ * battery boxes – so the numbers say which run was which; the bars then stand a little higher on the picture.
  * @param {number[]} counts
  * @param {string} [kind]
+ * @param {{ slow: boolean, batteries: number }[]} [marks]
  */
-export function tallyPicture(counts, kind = '') {
+export function tallyPicture(counts, kind = '', marks = []) {
   const bars = counts.map(n => counted(kind, n)), most = Math.max(10, ...bars.map(b => b.count)), w = 100 / counts.length;
-  return `<path d="M2 62h96"/>${bars.map(({ count, text }, i) => {
-    const h = 56 * count / most, x = i * w + w / 2;
-    return `<rect class="gold solid" x="${x - 6}" y="${62 - h}" width="12" height="${h}" rx="2"/><text x="${x}" y="78" class="num">${text}</text>`;
+  const base = marks.length ? 52 : 62;
+  return `<path d="M2 ${base}h96"/>${bars.map(({ count, text }, i) => {
+    const h = (base - 6) * count / most, x = i * w + w / 2, m = marks[i];
+    const icons = m ? `<g transform="translate(${x - 16} ${base + 2}) scale(.27)">${ICONS[m.slow ? 'slow' : 'fast']}</g>${Array.from({ length: m.batteries }, (_, k) => `<g transform="translate(${x - 1 + k * 6.2} ${base + 3}) scale(.45)">${THINGS.battery}</g>`).join('')}` : '';
+    return `<rect class="gold solid" x="${x - 6}" y="${base - h}" width="12" height="${h}" rx="2"/>${icons}<text x="${x}" y="78" class="num">${text}</text>`;
   }).join('')}`;
 }
 
@@ -337,27 +342,26 @@ export const pictureSvg = inside => `<svg class="l-pic" viewBox="0 0 100 80" ari
 // Sanngjörn prófun's two runs on the guess card, on a 200 × 124 grid: two set-ups side by side (the left in the middle of the left half, the
 // right in the middle of the right half) in rows – the robot, its extra batteries, its speed – and under them the pins each knocked
 const SETUP = { left: 50, right: 150, rows: [{ key: 'robot', y: 2 }, { key: 'weight', y: 32 }, { key: 'speed', y: 62 }], row: 28, pins: 96 };
-/** What each row draws for a set-up (its middle at cx, the row's top at y): the robot, two battery boxes (filled when on, a faint outline when not), the snail or the hare. */
+/** What each row draws for a run's set-up (its middle at cx, the row's top at y): the robot, its battery boxes (as many as it really had), the snail or the hare. */
 const SETUP_ROWS = {
   robot: (cx, y) => `<g transform="translate(${cx - 18.7} ${y - 13.5}) scale(.55)">${CAR}</g>`,
-  weight: (cx, y, on) => [-17, 3].map(dx => `<g class="${on ? '' : 'dim'}" transform="translate(${cx + dx} ${y + 5}) scale(.9)">${THINGS.battery}</g>`).join(''),
-  speed: (cx, y, on) => `<g transform="translate(${cx - 14} ${y}) scale(.58)">${ICONS[on ? 'fast' : 'slow']}</g>`,
+  weight: (cx, y, run) => Array.from({ length: run.batteries }, (_, i) => `<g transform="translate(${cx + (i - (run.batteries - 1) / 2) * 14 - 6} ${y + 5}) scale(.9)">${THINGS.battery}</g>`).join(''),
+  speed: (cx, y, run) => `<g transform="translate(${cx - 14} ${y}) scale(.58)">${ICONS[run.slow ? 'slow' : 'fast']}</g>`,
 };
 
 /**
- * The two runs Hannes showed, as a picture for the guess card (src/ui/course.js): the left set-up is the light robot on the
- * snail, the right one the same robot with two more batteries on the hare; under each the pins it knocked (pins: [left,
- * right], ten in a row, the knocked ones gold). `lit` = the rows that differ: both sides glow.
- * @param {number[]} pins
+ * The two runs Hannes showed, as a picture for the guess card (src/ui/course.js): each side its robot with the battery boxes it really
+ * had and the snail or the hare it ran on; under each the pins it knocked (ten in a row, the knocked ones gold). `lit` = the rows
+ * that differ: both sides glow.
+ * @param {{ pins: number, slow: boolean, batteries: number }[]} runs  the left and the right run
  * @param {string[]} [lit]
  */
-export function setupsSvg(pins, lit = []) {
+export function setupsSvg(runs, lit = []) {
   const { left, right, rows, row } = SETUP;
   const strips = rows.map(({ key, y }) => {
-    const on = key === 'robot' ? [false, false] : [false, true];
-    return `<g class="row${lit.includes(key) ? ' on' : ''}"><rect class="hit" x="2" y="${y}" width="196" height="${row}" rx="6"/>${SETUP_ROWS[key](left, y, on[0])}${SETUP_ROWS[key](right, y, on[1])}</g>`;
+    return `<g class="row${lit.includes(key) ? ' on' : ''}"><rect class="hit" x="2" y="${y}" width="196" height="${row}" rx="6"/>${SETUP_ROWS[key](left, y, runs[0])}${SETUP_ROWS[key](right, y, runs[1])}</g>`;
   }).join('');
   const knocked = [left, right].map((cx, side) => Array.from({ length: 10 }, (_, i) =>
-    `<g class="${i < pins[side] ? 'gold solid' : 'dim'}" transform="translate(${cx - 46 + i * 9.4} ${SETUP.pins}) scale(.66)">${THINGS.pin}</g>`).join('')).join('');
+    `<g class="${i < runs[side].pins ? 'gold solid' : 'dim'}" transform="translate(${cx - 46 + i * 9.4} ${SETUP.pins}) scale(.66)">${THINGS.pin}</g>`).join('')).join('');
   return `<svg class="l-pic l-sets" viewBox="0 0 200 124" aria-hidden="true"><path class="dash dim" d="M100 2v120"/>${strips}${knocked}</svg>`;
 }

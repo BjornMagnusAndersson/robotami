@@ -235,7 +235,7 @@ type LessonStep = {
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string | Record<string, string>; tally?: boolean; spoilt?: string | LessonLine; robot?: string; row?: Block[];
   pass?: number; back?: string; missed?: string | Record<string, string>; close?: string; loopless?: string; sweep?: boolean; hint?: LessonLine | LessonLine[];
   poor?: { part: string; best: string[]; line: LessonLine };
-  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[]; stage?: Partial<LessonRecord['stage']>; stays?: boolean; fresh?: boolean; runs?: { slow: boolean }; shows?: boolean;
+  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[]; stage?: Partial<LessonRecord['stage']>; stays?: boolean; fresh?: boolean; runs?: { slow: boolean }; mark?: { slow: boolean };
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */

@@ -178,7 +178,6 @@ export function lessonProblems(l, text) {
     if (!choose.length && !flag) out.push(`band ${band}: a guess needs its choices`);
     if (flag && !(r.stage.tools?.tape && flag[0] >= 1 && flag[1] >= flag[0] && flag[1] <= 9 && line('squares')?.length === 2)) out.push(`band ${band}: a flag's guess needs the tape, 1 … 9 squares and its words for squares`);
     if (typeof line('ask') !== 'string' || choose.some(c => typeof line(`choices.${c}`) !== 'string')) out.push(`band ${band}: the guess needs its question and choices`);
-    if ((r.steps ?? []).filter(s => s.shows).length % 2) out.push(`band ${band}: the guess card shows two runs`);
     if (r.predict.answer && !choose.includes(r.predict.answer)) out.push('the answer must be one of the choices');
     if (r.predict.ranges && choose.some(c => !r.predict.ranges[c])) out.push(`band ${band}: a range for every choice`);
     if (r.predict.squares && !choose.every(c => r.predict.squares[c] && onGrid({ c: r.predict.squares[c][0], r: r.predict.squares[c][1] }))) out.push(`band ${band}: a square on the grid for every choice`);

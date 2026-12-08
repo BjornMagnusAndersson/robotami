@@ -64,6 +64,7 @@ import { play } from '../core/sound.js';
 import { dayOf } from '../core/learn.js';
 import { CHAPTERS, LESSONS, rewardAfter, nextLesson } from '../learn/course.js';
 import { createSession } from '../learn/session.js';
+import { powerBoxes } from '../learn/stage.js';
 import { allow } from '../learn/allow.js';
 import { isDone } from '../learn/progress.js';
 import { choicePicture, pictureSvg, setupsSvg } from './guesses.js';
@@ -565,6 +566,9 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     end();
   });
 
+  /** A run of a lesson with the battery boxes its robot really had (what the cards draw as its weight). @template {{ robot: string }} T @param {T} run */
+  const boxed = run => ({ ...run, batteries: powerBoxes(run.robot) });
+
   /**
    * The guess: the card – the question and a big picture button per choice (its band's words and pictures).
    * @param {Lesson} lesson
@@ -573,7 +577,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
     /** A choice's words: its own – or, a flag's distance, that many squares ('5 reitir': the lesson's [one, many] pair). */
     const words = c => (predict.flag ? byCount(W[lesson.record.id].squares, +c.slice(1)).replace('{n}', c.slice(1)) : text(`choices.${c}`));
-    guessCard.innerHTML = `<h2>${W.guess}</h2>${lesson.shows.length === 2 ? setupsSvg(lesson.shows, ['weight', 'speed']) : ''}<p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
+    guessCard.innerHTML = `<h2>${W.guess}</h2>${lesson.runs.length >= 2 ? setupsSvg(lesson.runs.slice(0, 2).map(boxed), ['weight', 'speed']) : ''}<p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${words(c)}</span></button>`).join('')}</div>`;
     guessCard.classList.toggle('low', !!predict.flag || !!lesson.record.stage.seesaw);   // (the flag and the floor's squares – the seesaw and its crates – stay in sight above it)
     guessCard.hidden = false;
@@ -596,7 +600,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    * @param {Lesson | null} played
    */
   function showWhy(l, played) {
-    const w = W[l.id], anim = played?.record.why.anim ?? l.why.anim, why = [0, 1].map(i => (played ? lineOf(played.key(`why.${i}`)) : w.why[i])), page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally) : '';
+    const w = W[l.id], anim = played?.record.why.anim ?? l.why.anim, why = [0, 1].map(i => (played ? lineOf(played.key(`why.${i}`)) : w.why[i])), page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally, played.runs.filter(r => r.tally).map(boxed)) : '';
     whyCard.innerHTML = `<svg class="l-anim w-${anim}" viewBox="0 0 200 120" aria-hidden="true">${ANIMS[anim]}</svg>
       <div class="l-why"><h2>${W.why}</h2><p>${why[0]}</p><p>${why[1]}</p>${page}
       <p class="l-word"><small>${W.word}</small><b>${w.word}</b></p></div>

@@ -222,12 +222,12 @@ export const KEILUHOLLIN = [
     stage: { robot: 'example:hannes', start: 'lane', ghost: 'first' },
     predict: { choose: ['weight', 'speed', 'unsure'], answer: 'speed', result: 'answer' },
     steps: [
-      watched('lightSlow', true, { tally: true, shows: true, after: 'few' }),   // (the two runs Hannes shows go on the guess card, what they really knocked)
-      watched('heavyFast', false, { robot: 'example:hannesHeavy', shows: true, after: 'won' }),
+      watched('lightSlow', true, { tally: true, mark: { slow: true }, after: 'few' }),   // (a marked run goes on the cards with its pins, speed and robot: the guess card shows the first two)
+      watched('heavyFast', false, { robot: 'example:hannesHeavy', mark: { slow: false }, after: 'won' }),
       { ...pace(true), say: 'weight', guess: true, fresh: true },
-      fairRun('heavySlow', { after: 'little' }),
+      fairRun('heavySlow', { mark: { slow: true }, after: 'little' }),
       { ...pace(false), say: 'off', robot: 'example:hannes' },
-      fairRun('lightFast'),
+      fairRun('lightFast', { mark: { slow: false } }),
     ],
     why: { anim: 'fair' },
     // (Hannes's two runs go by themselves: the drives are waiting)

@@ -143,7 +143,8 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   /** @type {string | number} */
   let result = '';                                       // what happened, once done (RESULTS)
   // what the notebook's result is made from (RESULTS): the facts, what the guess's step measured (its first try) and every try
-  const seen = { facts: null, robot: /** @type {SavedRobot | null} */ (null), measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]), shows: /** @type {number[]} */ ([]) };
+  const seen = { facts: null, robot: /** @type {SavedRobot | null} */ (null), measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]), runs: /** @type {{ pins: number, slow: boolean, robot: string, tally: boolean }[]} */ ([]) };
+  let robotKey = record.stage.robot;                     // the ready robot on the pad now (a step may bring another)
 
   /**
    * The text key of one of this lesson's lines: the band's own words when the record has some (`words`, e.g. 'b2':
@@ -171,6 +172,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   function enter(i, read = false, back = false) {
     index = i;
     opened++;
+    robotKey = steps[i].robot ?? robotKey;
     check = makeCheck(steps[i].done, here);
     spoiltTold = false;
     phase = steps[i].guess && !guess ? 'guess' : 'step';
@@ -200,7 +202,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     const step = steps[index];
     if (step.guess && !seen.tried) { seen.measured = check.result; seen.tried = true; }
     if (step.tally) seen.tally.push(+check.result);
-    if (step.shows) seen.shows.push(+check.result);
+    if (step.mark) seen.runs.push({ pins: +check.result, slow: step.mark.slow, robot: robotKey, tally: !!step.tally });
     if (step.back && (check.short || (step.pass !== undefined && +check.result < step.pass))) {
       misses++;
       if (step.sweep) sweeps++;
@@ -249,8 +251,11 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     get result() { return result; },
     /** What each try measured (the steps marked `tally`, in order). @returns {number[]} */
     get tally() { return seen.tally; },
-    /** What the two runs he watched measured (the steps marked `shows`, in order): the pins the guess card draws under the two set-ups. @returns {number[]} */
-    get shows() { return seen.shows; },
+    /**
+     * The runs of the steps marked `mark`, in order: the pins each knocked, whether it was on the snail, the ready robot it was (its key)
+     * and whether it is one of the tally's bars – what the guess card draws under the two set-ups and the Hvers vegna card's bars carry.
+     */
+    get runs() { return seen.runs; },
     /**
      * True when his guess matched what happened: the same choice, or – for a measured result – the result inside the
      * guessed choice's range (false also when there was no guess).
