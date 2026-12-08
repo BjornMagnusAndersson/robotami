@@ -26,11 +26,11 @@ import { buildRobot, disposeRobot } from '../../src/parts/build.js';
 import { ROSTER, FIRST_FOE } from '../../src/arena/roster.js';
 import { createBout, BOUT } from '../../src/arena/bout.js';
 import { TACTICS } from '../../src/arena/tactics.js';
-import { EFFECTS, W0 } from '../../src/arena/effects.js';
+import { EFFECTS, FX, W0 } from '../../src/arena/effects.js';
 import { RING, TOP, edgeOf } from '../../src/arena/ring.js';
 import { T } from '../../src/text/is.js';
 import { randomRobot } from '../fuzz.mjs';
-import { runBout, runFight, robotByName, describe, toolWorth, getsUp } from '../fight.mjs';
+import { runBout, runFight, robotByName, describe, toolWorth, getsUp, turnOver, DOWN } from '../fight.mjs';
 import { HELP, flipNudge, rightNudge } from '../../src/arena/help.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { createLimbs } from '../../src/sim/limbs.js';
@@ -167,6 +167,10 @@ test('every effect fires and is undone: by itself, or when the robot is put back
   fx.hit(1, battery, 'main', 2 * W0, 'spinner', () => at);
   run(2);
   assert.ok(fx.state[1].unplugged.length === 1 && kubbur.gain(1) === 0, 'the plug is out: no power to its wheels');
+  // turned over onto its back (set up here, not left to a flipper's luck): it lies on its back – the knock-out count starts
+  turnOver(kubbur, ...DOWN.back);
+  run(FX.flipped.ticks + 5);
+  assert.ok(fx.state[1].flipped && told('flipped', true), 'flipped');
   // put back in its corner: whole again – the horn on, the wire in, nothing left over
   bout.back(1);
   run(2);

@@ -525,19 +525,20 @@ function momentsOf(e) {
  * swapped every other fight), every round played on after it is decided as the picture does it (playOn). Per foe:
  * { foe, fights, wins (a's), moments (MOMENTS → how many in all), middle (the fights' counts of moments in the middle of
  * a round), others (the fights' counts of moments besides the face-off), huntable (fights where a robot could hunt a
- * plug), popped (of those, fights where a plug was popped on purpose), unplugs (plugs popped in all, on purpose or not),
+ * plug), popped (of those, fights where a hunt popped a plug), pulled (fights where a claw pulled a plug out, hunting or
+ * grabbing: on purpose too), unplugs (plugs popped in all, on purpose or not),
  * locked, steps (steps in a clinch, steps of fighting), longest (the longest clinch, steps), rounds }.
  */
 export async function humorTable(a, foes, n) {
   const rows = [], A = fighter(a);
   for (const foe of foes) {
     const B = fighter(foe), row = { foe, fights: n, wins: 0, moments: Object.fromEntries(MOMENTS.map(k => [k, 0])), middle: [], others: [],
-      huntable: 0, popped: 0, unplugs: 0, locked: 0, steps: 0, longest: 0, rounds: 0 };
+      huntable: 0, popped: 0, pulled: 0, unplugs: 0, locked: 0, steps: 0, longest: 0, rounds: 0 };
     for (let seed = 0; seed < n; seed++) {
       const swap = seed % 2, builts = swap ? [B.built, A.built] : [A.built, B.built], styles = swap ? [B.style, A.style] : [A.style, B.style];
       const f = await runFight(builts, styles, seed, () => {}, true);
       if (f.result.winner === swap) row.wins++;
-      let middle = 0, others = 0, pops = 0, hunts = false;
+      let middle = 0, others = 0, pops = 0, pulls = 0, hunts = false;
       for (const r of f.rounds) {
         row.rounds++;
         row.locked += r.lock.locked; row.steps += r.lock.steps; row.longest = Math.max(row.longest, r.lock.longest);
@@ -549,11 +550,12 @@ export async function humorTable(a, foes, n) {
             if (k !== 'faceoff' && k !== 'losing' && k !== 'comeon') others++;
             if (k === 'pop') pops++;
           }
-          if (e.kind === 'fx' && e.fx === 'unplug') row.unplugs++;
+          if (e.kind === 'fx' && e.fx === 'unplug' && e.on) { row.unplugs++; if (e.how === 'pull') pulls++; }
         }
       }
       row.middle.push(middle); row.others.push(others);
       if (hunts) { row.huntable++; if (pops) row.popped++; }
+      if (pops || pulls) row.pulled++;
     }
     rows.push(row);
   }
@@ -607,7 +609,7 @@ async function main() {
       console.log(`${a} vs ${r.foe}: ${r.wins}-${n - r.wins} in ${n} fights (${(r.rounds / n).toFixed(2)} rounds a fight)`);
       console.log(`  per fight: ${per}`);
       console.log(`  besides the face-off ${mean(r.others)} a fight (fewest ${Math.min(...r.others)}, ${r.others.filter(x => x >= 2).length}/${n} fights ≥ 2); in the middle of rounds ${mean(r.middle)} a fight`);
-      console.log(`  plugs: popped on purpose in ${r.popped}/${r.huntable} fights a robot could hunt (${r.huntable ? (r.popped / r.huntable * 100).toFixed(0) : '–'} %), ${r.unplugs} popped in all`);
+      console.log(`  plugs: a claw pulled one out (a hunt's, or a grab's) in ${r.pulled}/${n} fights (${(r.pulled / n * 100).toFixed(0)} %); a hunt popped one in ${r.popped}/${r.huntable} fights a robot could hunt, ${r.unplugs} popped in all`);
       console.log(`  clinches: ${(r.locked / r.steps * 100).toFixed(0)} % of the time, the longest ${(r.longest / 60).toFixed(1)} s`);
     }
     return;

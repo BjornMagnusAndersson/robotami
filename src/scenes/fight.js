@@ -518,6 +518,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
         roar();
         if (i === 1) replay.mark(bout.tick, MOMENT.flip);   // (his robot tipped it over)
       }
+      else if (e.kind === 'fx' && e.fx === 'unplug' && e.on && e.how === 'pull') ui.bubble(1 - i, 'pop');   // (the other robot's claw pulled its plug: "Náði!")
       else if (e.kind === 'crane') state.craned[i] = e.what === 'hook';
     }
   }

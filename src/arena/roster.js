@@ -7,7 +7,10 @@
    build lets it (src/arena/tactics.js):
      Kubbur  a ruby three-wheeler (the same car as his starter robot,
              so the fight is fair) with red eyes, a gold horn on its
-             nose and an antenna that wobbles: no tools, it pushes –
+             nose, an antenna that wobbles and a light bar on its right
+             shoulder with a cable of its own to the battery (a plug the
+             other robot's claw can reach: cables out in the open come
+             out): no tools, it pushes –
              slower to react and sloppier than his robot, riding
              close to the edge, so the starter robot is the favourite
      Krabbi  a coral three-wheeler with a big claw on its nose (the
@@ -50,11 +53,12 @@ export const ROSTER = {
         { n: 1, part: 'chassis-car3', paint: RUBY },
         { n: 2, part: 'brain', on: [1, 'top'], turn: 0, paint: RUBY },
         { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0, paint: DARK },
-        { n: 4, part: 'horn', on: [1, 'top-front-right'], turn: 0, paint: GOLD },
+        { n: 4, part: 'horn', on: [1, 'top-front-left'], turn: 0, paint: GOLD },
         { n: 5, part: 'antenna', on: [1, 'top-back-left'], turn: 0, paint: GOLD },
+        { n: 6, part: 'light-bar', on: [1, 'top-front-right'], turn: 1, paint: GOLD },   // (the side his claw comes at; the Lóð and the Brynja take the side and front sockets)
       ],
-      wires: [{ from: 3, to: 1 }],
-      lastN: 5,
+      wires: [{ from: 3, to: 1 }, { from: 3, to: 6 }],
+      lastN: 6,
     }),
   },
   krabbi: {
