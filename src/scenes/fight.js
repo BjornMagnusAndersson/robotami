@@ -137,6 +137,8 @@ import { titleOf, ringName, flavourOf } from '../arena/titles.js';
 import { wornBelt } from '../arena/belts.js';
 import { wearBelt } from '../gfx/belt.js';
 import { createReplay } from '../gfx/replay.js';
+import { createFallen } from '../gfx/fallen.js';
+import { hanging } from '../sim/limbs.js';
 import { PODIUM } from './ring.js';
 import { span, smooth } from '../core/ease.js';
 import { createFightUI } from '../ui/fight.js';
@@ -187,10 +189,11 @@ const FLAT = 0.86;                                  // a wheel with a flat tyre 
 const UP = new Vector3(0, 1, 0);
 const plug = new Vector3();                         // (where a plug a robot is after is, for its eyes)
 const DOWN = 0.3;
-// his robot's swig of oil: the camera cuts to a close look at its face and the can – from `far` units in front of it,
-// turned `turn` radians aside, `high` units over the point it looks at, `over` units over where the can pours – and
-// back after it
-const SWIG_CAM = { far: 10, turn: 0.55, high: 1.2, over: 0.6 };                                   // a robot this little upright is down (the referee counts it: src/arena/bout.js)
+// his robot's swig of oil: the camera cuts to a look at its face and the can – at the middle between its eyes and the
+// can's spout (`up` units higher, so the can hanging over the spout is in the picture too), from `far` units in front
+// of it (or `size` times the height of its upper body: a tall robot stands further back), turned `turn` radians aside,
+// `high` units over its eyes (about eye height, not looking down on it) – and back after it
+const SWIG_CAM = { far: 10, turn: 0.55, high: 0.3, up: 0.7, size: 4.5 };                                   // a robot this little upright is down (the referee counts it: src/arena/bout.js)
 
 /**
  * Start a fight in a built ring. physics = the physics module (src/sim/world.js), robotData = his robot (saved data),
@@ -231,6 +234,8 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   const ui = createFightUI({ onAgain: () => again(false), onBack, onPick: id => pick(id), onSkip: () => skip() });
   // the steps of every bout kept for the best moment again (room for his robot's bodies and the biggest opponent's)
   const replay = createReplay(mine.built.bodies.length + Math.max(...[...foes.values()].map(f => f.built.bodies.length)));
+  const fallen = createFallen();
+  const shed = [new Set(), new Set()];                 // per robot: the keys of the moving pieces knocked off it (drawn by their own nodes) this round
   /** The drawn nodes of both robots in the ring, in the order of their bodies (for the replay). */
   const nodes = () => pair().map(f => f.built.bodies.map(b => b.node));
   /** Robot i's name plate: its name in the ring and its face. */
@@ -746,6 +751,8 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     } else {
       // the hop onto the podium starts from where each of his robot's pieces is now
       m.from = nodes()[0].map(n => ({ p: n.position.clone(), q: n.quaternion.clone() }));
+      const lying = new Set([...shed[0]].flatMap(key => hanging(pair()[0].built, key).map(b => b.key)));   // (what was knocked off stays where it lies)
+      m.stays = pair()[0].built.bodies.map(b => lying.has(b.key));
       side.subVectors(camera.position, focus.set(0, 0, 0)).setY(0);
       const corner = cornerAngle(side.x, side.z);                  // (the photo is taken from the ring's corner nearest the camera)
       side.set(Math.sin(corner), 0, Math.cos(corner));
@@ -836,6 +843,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       }
     }
     replay.placeAt(m.k, nodes());
+    knockedOff();
     const a = cornerAngle(side.x, side.z) + (m.k / clip.frames - 0.5) * AGAIN.swing;
     eye.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(AGAIN.far).add(focus);
     eye.y = focus.y + AGAIN.high;
@@ -863,9 +871,11 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     to.lerp(from, 1 - k);
     to.y += PHOTO.arc * Math.sin(Math.PI * k);
     list.forEach((n, i) => {
+      if (m.stays[i]) return;
       n.position.copy(m.from[i].p).sub(from).applyQuaternion(spin).add(to);
       n.quaternion.copy(turn2.copy(spin).multiply(m.from[i].q));
     });
+    knockedOff();
     if (due('land', PHOTO.hop[1])) { play('thump'); feel('clang'); }
     if (due('belt', PHOTO.belt)) {
       dress();
@@ -931,9 +941,12 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       show.backAt.copy(orbit.controls.target);
     }
     const node = mine.built.bodies[0].node;
-    swig.where(show.at).y += SWIG_CAM.over;
+    topOf(0);                                                            // (box: the robot as drawn now)
+    const tall = swig.where(show.at).y - box.min.y;                      // (its upper body: from the can's spout down to its feet)
+    const eyes = swig.face(plug);
+    show.at.add(eyes).multiplyScalar(0.5).y += SWIG_CAM.up;
     show.front.set(0, 0, 1).applyQuaternion(node.quaternion).setY(0).normalize().applyAxisAngle(UP, SWIG_CAM.turn);
-    inside(show.from.copy(show.at).addScaledVector(show.front, SWIG_CAM.far).setY(show.at.y + SWIG_CAM.high), AGAIN.wall);
+    inside(show.from.copy(show.at).addScaledVector(show.front, Math.max(SWIG_CAM.far, SWIG_CAM.size * tall)).setY(eyes.y + SWIG_CAM.high), AGAIN.wall);
     orbit.controls.target.copy(show.at);
     swig.start(show.from);
     ui.swig(true);
@@ -942,7 +955,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   /** Draw both robots between the last two steps (alpha 0–1). */
   function sync(alpha) {
     for (const bot of bout?.bots ?? []) bot.sync(alpha);
-    fallen();
+    knockedOff();
   }
 
   /**
@@ -963,6 +976,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     if (e.fx === 'loose' && e.parts) {
       play('clunk', 0.9);
       const n = e.piece.startsWith('part:') ? Number(e.piece.slice(5)) : 0, part = n && f.built.parts.find(p => p.n === n);
+      if (!part) shed[i].add(e.piece);
       const lost = part ? pieceOf(f.built, part) : f.built.bodies.find(b => b.key === e.piece)?.node;
       if (lost) f.gadgets.glance(lost.getWorldPosition(plug));              // (it looks at what it lost)
     } else if (e.fx === 'unplug' && e.on) {
@@ -988,31 +1002,15 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     ring.fx.cheer(0.7);
   }
 
-  const lying = new Map(), lie = new Matrix4(), into = new Matrix4(), at3 = new Vector3(), turn4 = new Quaternion(), ONE3 = new Vector3(1, 1, 1);
-  /**
-   * The parts knocked off a robot that were bolted on (src/sim/robot.js drop: a loose piece of their own, no body node of
-   * their own) are drawn where their pieces lie now: each part's shapes move with its piece (they sat on their body as
-   * the piece did when it came off). `lying` keeps where each sat, to put it back (mend).
-   */
-  function fallen() {
-    pair().forEach((f, i) => {
-      for (const d of bout?.bots[i].debris ?? []) {
-        const part = f.built.parts.find(p => p.n === d.n), piece = part && pieceOf(f.built, part);
-        if (!piece) continue;
-        if (!lying.has(piece)) lying.set(piece, piece.matrix.clone());
-        const t = d.body.translation(), r = d.body.rotation();
-        lie.compose(at3.set(t.x, t.y, t.z), turn4.set(r.x, r.y, r.z, r.w), ONE3);
-        piece.parent.updateWorldMatrix(true, false);
-        into.copy(piece.parent.matrixWorld).invert().multiply(lie).multiply(lying.get(piece));
-        into.decompose(piece.position, piece.quaternion, piece.scale);
-      }
-    });
+  /** The parts knocked off both robots are drawn where they lie (after their robots' nodes are placed: sync, the replay, the hop). */
+  function knockedOff() {
+    pair().forEach((f, i) => fallen.place(f.built, bout?.bots[i].debris ?? []));
   }
 
   /** Both robots whole again as drawn (a new round, or back in the corner): fallen parts back on, plugs in, tyres full. */
   function mend() {
-    for (const [piece, was] of lying) was.decompose(piece.position, piece.quaternion, piece.scale);
-    lying.clear();
+    fallen.mend();
+    shed.forEach(keys => keys.clear());
     for (const f of pair()) {
       for (let k = 0; k < f.wires.plugs; k++) f.wires.plug(k, true);
       for (const b of f.built.bodies) b.node.scale.setScalar(1);
