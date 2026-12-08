@@ -184,6 +184,28 @@ export const BUILDS = {
       { n: 5, part: 'flipper', on: [1, 'front'], turn: 0 },
     ], { brain: 'top-back', power: 'top-front', wired: [2, 3, 5] }),
   }),
+  /**
+   * The owner's fight build (8 Dec): the ready 4-wheeler with a flipper on its front, the servo arm on Heili's ear and a
+   * Lóð on its back corner (weight at the back).
+   */
+  flipArm: () => ({
+    id: 'flip-arm', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car4', paint: { main: 'emerald', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'citrine' } } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      { n: 4, part: 'flipper', on: [1, 'front'], turn: 0 },
+      { n: 5, part: 'servo-disk', on: [2, 'left'], turn: 3 },
+      { n: 6, part: 'arm-short', on: [5, 'horn'], turn: 0 },
+      { n: 7, part: 'ballast', on: [1, 'top-back-right'], turn: 0 },
+    ],
+    wires: [1, 4, 5].map(to => ({ from: 3, to })),
+  }),
+  /** The owner's fight build with the starter robot's claw on the end of its arm. */
+  flipClaw: () => {
+    const robot = BUILDS.flipArm();
+    return { ...robot, id: 'flip-claw', parts: [...robot.parts, { n: 8, part: 'claw', on: [6, 'end'], turn: 1 }], wires: [...robot.wires, { from: 3, to: 8 }] };
+  },
   /** A box on four Hjól with a spinner on its front: its bar spins up and down in front of the robot. */
   spinnerBot: () => ({
     id: 'spinner-bot', v: 1, name: '',

@@ -35,9 +35,20 @@
              undo – wedged into each other) are parted by the referee:
              both set upright, a little further apart (a 'referee' line in
              the log)
-     points  the time ran out: the one nearer the middle wins, plus a
-             little for every second it was pushing forward into the
-             other one (so a robot that only waits doesn't win)
+     points  the time ran out: three robot judges (FIGHTS.md §1.2) each
+             raise a paddle for the robot that did more of one thing he
+             could watch – Sókn: pushed the other one back further;
+             Stjórn: tipped it over, lifted it or grabbed it more often;
+             Brögð: knocked more off it (a piece, a plug, the air of a tyre). A judge whose
+             thing was even goes with the one that pushed further (and
+             then the one nearer the middle). Two paddles win. The
+             result says which judges went which way and why (the thing
+             the winner did best: what the picture shows him)
+   The deciding moment (result.at, a step of the bout): the push over
+   the edge (the step the loser's middle last went past it), the fall
+   (the step it went down for the count), or – on points – the winner's
+   best moment the judges scored (a flip, a knock, its longest shove).
+   The replay shows that moment and no other (src/scenes/fight.js).
    Hits: Rapier reports the contacts between the two robots (contact
    force events): touching (for the brains), and on every piece hit
    how hard and with what (a tool counts more) – for the effects. For
@@ -97,6 +108,10 @@ export const BOUT = {
   outDrop: 1.2,            // a main body this far under the canvas is out
   outPast: 0.3,            // … or its centre of mass this far past the edge
   outTicks: 30,            // … for this many steps
+  // the solver's inner rounds in the ring (Rapier's 1 by default): two robots on top of each other – one lying on the other's
+  // raised arm, a light wheel squeezed between a heavy robot and the canvas – let their joints stretch and a wheel sank into
+  // the canvas (8 Dec, 1.7 units); with 2 rounds the pile holds its shape
+  solver: 2,
   touchForce: 60,          // the two robots touch: their contact pushes at least this hard (force units)
   scrapeForce: 250,        // a contact this hard is a scrape (pushing: small sparks)
   hitForce: 1500,          // … this hard a hit (a crash; the starter robot weighs ≈ 660)
@@ -104,6 +119,10 @@ export const BOUT = {
   scrapeGap: 14,           // and one scrape every this many
   toolGap: 10,             // a robot's tool hits go into the log at most once every this many steps
   pressNear: 5.5,          // pushing forward counts for points within this distance of the other robot
+  // the judges: a robot pushes the other back when they touch, it drives on at least `drive` units/s towards it and the
+  // other goes back; a shove is a push of at least `shove` units in one go (a moment the judges score); a judge's thing is
+  // "even" when the two are less than `even` apart (pushing: units; the others: times); the moments' worth for the replay
+  judges: { drive: 0.5, shove: 1.5, even: { push: 1, ctrl: 1, knock: 1 }, worth: { knock: 3, ctrl: 3, shove: 1 } },
   dance: { beat: 24, most: 300 },   // the winner's victory dance: physics steps per beat, and it stops after this many at the latest
   // the referee's crane (D-119): this many steps after the bout it hooks a robot lying on its side or back in the ring,
   // lifts it `lift` units while turning it onto its wheels for `rise` steps, holds it up `hold`, lowers it `lower`
@@ -123,7 +142,8 @@ const UP = new Vector3(0, 1, 0), STILL = new Quaternion(), ZERO = { x: 0, y: 0, 
  * names (src/arena/brain.js STYLES), seed = a number or text: the same seed gives the same bout, report = the error
  * log (RA-F02). Returns { step(), tick, phase, result, bots, count, tactics, sights, sheets, effects, log, events,
  * canDrive, craned, back(i), dispose() }: step() runs one physics step (60 a second) and returns the hits of that step; result =
- * null while it runs, else { winner (0 = his, 1 = the other), how ('out' | 'ko' | 'points'), tick }; count = the
+ * null while it runs, else { winner (0 = his, 1 = the other), how ('out' | 'ko' | 'points'), tick, at (the deciding
+ * moment's step), judges (on points: { paddles, why, scores }) }; count = the
  * knock-out count (0, or 1 … 5) of the robot that is down now; bots = the two physics robots (src/sim/robot.js:
  * remember/sync for drawing); sheets = what each can fight with (src/arena/read.js); effects = what happens to them
  * (src/arena/effects.js: effects.state[i] is what has happened to robot i now).
@@ -134,6 +154,7 @@ const UP = new Vector3(0, 1, 0), STILL = new Quaternion(), ZERO = { x: 0, y: 0, 
  */
 export async function createBout({ physics, builts, styles = ['his', 'pushy'], seed, report = () => {}, ends = () => true, bows = -1 }) {
   const w = await physics.createWorld(), { RAPIER, world } = w;
+  world.integrationParameters.numInternalPgsIterations = BOUT.solver;
   w.addStatics(RING.statics);
   const rng = createRng(`bout:${seed}`);
   const spots = RING.corners.map(c => ({
@@ -150,7 +171,10 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   /** @type {Record<string, any>[]} */
   const events = [];
   const trails = [createTrail(CLINCH.window), createTrail(CLINCH.window)];   // where each robot has been (for the clinch)
-  const state = { tick: 0, still: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, lastTool: [-Infinity, -Infinity], count: 0, horn: [false, false], bow: [-1, -1] };
+  const state = { tick: 0, still: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, lastTool: [-Infinity, -Infinity], count: 0, horn: [false, false], bow: [-1, -1], crossed: [-1, -1] };
+  // what the judges saw each robot do (units pushed, times it tipped / lifted / grabbed the other, pieces and plugs it
+  // knocked off), its shove going on now (units, the step it was furthest) and its best moment so far (step, worth)
+  const scored = [0, 1].map(() => ({ push: 0, ctrl: 0, knock: 0, run: 0, runAt: -1, best: -1, worth: 0 }));
   /** Robot i did something (event: { kind, … }): into the log and this step's events, with the fight's step. */
   const note = (i, event) => {
     const e = { tick: state.tick - BOUT.count, robot: i, ...event };
@@ -250,7 +274,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   }
   builts.forEach((_, i) => look(i));
 
-  /** @type {{ winner: number, how: string, tick: number } | null} */
+  /** @type {{ winner: number, how: string, tick: number, at: number, judges?: { paddles: number[], why: string, scores: Record<string, number[]> } } | null} */
   let result = null;
   /** @type {{ tick: number, force: number, at: { x: number, y: number, z: number }, hard: boolean, tool: string | null }[]} */
   const hits = [];
@@ -277,16 +301,25 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
 
   /** True when robot i is out of the ring: its main body dropped off the platform, or has hung past its edge a while. */
   function isOut(i) {
-    const c = bots[i].main.worldCom();
-    state.past[i] = edgeOf(c.x, c.z) < -BOUT.outPast ? state.past[i] + 1 : 0;
+    const c = bots[i].main.worldCom(), edge = edgeOf(c.x, c.z);
+    state.past[i] = edge < -BOUT.outPast ? state.past[i] + 1 : 0;
+    if (edge >= 0) state.crossed[i] = -1;
+    else if (state.crossed[i] < 0) state.crossed[i] = state.tick;          // (the step its middle went past the edge)
     return c.y < TOP - BOUT.outDrop || state.past[i] >= BOUT.outTicks;
   }
 
-  /** The bout is decided: robot `winner` won, `how`. */
-  function decide(winner, how) {
-    result = { winner, how, tick: state.tick };
+  /**
+   * The bout is decided: robot `winner` won, `how`; at = the deciding moment (a step of the bout); judges = on points,
+   * what the three judges said (see judge()).
+   * @param {number} winner
+   * @param {string} how
+   * @param {number} at
+   * @param {{ paddles: number[], why: string, scores: Record<string, number[]> }} [judges]
+   */
+  function decide(winner, how, at, judges) {
+    result = { winner, how, tick: state.tick, at, ...(judges && { judges }) };
     state.count = 0;
-    note(winner, { kind: 'won', how });
+    note(winner, { kind: 'won', how, at: at - BOUT.count, ...(judges && { paddles: judges.paddles, why: judges.why }) });
     note(winner, { kind: 'show', what: 'cheer', move: brains[winner].move });
     if (ends(winner)) dances[winner].start(characters[winner].victory, BOUT.dance.beat);
   }
@@ -296,7 +329,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     const out = [isOut(0), isOut(1)];
     if (out[0] || out[1]) {
       // both out in the same step: the one still nearer the middle wins
-      decide(out[0] && out[1] ? (sights[0].edge >= sights[1].edge ? 0 : 1) : out[0] ? 1 : 0, 'out');
+      const winner = out[0] && out[1] ? (sights[0].edge >= sights[1].edge ? 0 : 1) : out[0] ? 1 : 0, loser = 1 - winner;
+      decide(winner, 'out', state.crossed[loser] >= 0 ? state.crossed[loser] : state.tick);
       return;
     }
     state.count = 0;
@@ -304,12 +338,60 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       state.down[i] = sights[i].up < 0.3 ? state.down[i] + 1 : 0;
       const counted = state.down[i] - BOUT.koAfter;
       if (counted >= 0) state.count = Math.floor(counted / 60) + 1;
-      if (counted >= BOUT.koCount * 60) { decide(1 - i, 'ko'); return; }
+      if (counted >= BOUT.koCount * 60) { decide(1 - i, 'ko', state.tick - state.down[i]); return; }
     }
     if (fightTick >= BOUT.fight) {
-      /** Robot i's points: how far it is from the edge, and a little for every second it pushed forward. */
-      const score = i => sights[i].edge + state.press[i] / 60;
-      decide(score(0) >= score(1) ? 0 : 1, 'points');
+      const judges = judge(), winner = judges.paddles.filter(p => p === 0).length >= 2 ? 0 : 1, s = scored[winner];
+      decide(winner, 'points', s.best >= 0 ? s.best : state.tick, judges);
+    }
+  }
+
+  /**
+   * The three judges at the bell (FIGHTS.md §1.2): Sókn (who pushed the other back further), Stjórn (who tipped it over,
+   * lifted it or grabbed it more often), Brögð (who knocked more off it). Each raises its paddle for the one that did more
+   * of its thing; an even thing goes with the one that pushed further, then the one nearer the middle (and a little for
+   * every second it pressed forward). Returns { paddles: [Sókn's, Stjórn's, Brögð's] (0 his, 1 the other), why (what the
+   * winner did best that a judge saw: 'knock', 'ctrl', 'push' – or 'middle' when nothing was done at all), scores }.
+   */
+  function judge() {
+    const { even } = BOUT.judges, things = ['push', 'ctrl', 'knock'];
+    /** Robot i's place for an even judge: how far it pushed, then how near the middle it is and how much it pressed. */
+    const tie = i => scored[i].push * 100 + sights[i].edge + state.press[i] / 60;
+    const fallback = tie(0) >= tie(1) ? 0 : 1;
+    const plain = things.map(k => (Math.abs(scored[0][k] - scored[1][k]) < even[k] ? -1 : scored[0][k] > scored[1][k] ? 0 : 1));
+    const paddles = plain.map(p => (p < 0 ? fallback : p));
+    const winner = paddles.filter(p => p === 0).length >= 2 ? 0 : 1;
+    const why = ['knock', 'ctrl', 'push'].find(k => plain[things.indexOf(k)] === winner) ?? 'middle';
+    return { paddles, why, scores: Object.fromEntries(things.map(k => [k, [+scored[0][k].toFixed(1), +scored[1][k].toFixed(1)]])) };
+  }
+
+  /** A moment the judges scored for robot i (worth: how good it is to see again): its best so far is kept. */
+  function moment(i, worth) {
+    const s = scored[i];
+    if (worth >= s.worth) { s.worth = worth; s.best = state.tick; }
+  }
+
+  /**
+   * What the judges see this step: robot i driving on into the other one while it goes back (a push: units; a push of
+   * BOUT.judges.shove in one go is a shove, a moment), and this step's events – the other robot tipped over, lifted or
+   * grabbed (control), a piece of it knocked off or a plug popped (a knock).
+   */
+  function watch() {
+    const { drive, shove, worth } = BOUT.judges;
+    for (let i = 0; i < 2; i++) {
+      const me = sights[i], foe = sights[1 - i], dx = foe.x - me.x, dz = foe.z - me.z, d = Math.hypot(dx, dz) || 1, s = scored[i];
+      const goes = (foe.vx * dx + foe.vz * dz) / d, comes = (me.vx * dx + me.vz * dz) / d;
+      if (me.touch && comes > drive && goes > 0) {
+        const step = goes / 60;
+        s.push += step; s.run += step;
+        if (s.run >= shove) moment(i, worth.shove * Math.min(2, s.run / shove));
+      } else if (!me.touch) s.run = 0;
+    }
+    for (const e of events) {
+      if (e.kind !== 'fx') continue;
+      const by = scored[1 - e.robot];
+      if (e.on && (e.fx === 'flipped' || e.fx === 'lifted' || e.fx === 'grabbed')) { by.ctrl++; moment(1 - e.robot, worth.ctrl); }
+      if ((e.fx === 'loose' && !e.on && e.parts) || ((e.fx === 'unplug' || e.fx === 'flat') && e.on)) { by.knock++; moment(1 - e.robot, worth.knock); }
     }
   }
 
@@ -541,6 +623,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
         for (let i = 0; i < 2; i++) flipped[i] = effects.state[i].flipped;
         help.step(fightTick, flipped);
         pressing(0); pressing(1);
+        watch();
         referee(fightTick);
         if (!result) refereeParts();
       }

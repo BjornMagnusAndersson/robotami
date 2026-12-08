@@ -332,12 +332,12 @@ export const T = {
     // CHECK  what each robot's fight brain is doing (src/arena/tactics.js and the reflexes in src/arena/brain.js): for a name bubble over it
     tactics: {
       centre: 'Miðjan', push: 'Ýta', flank: 'Hringsóla', bait: 'Nautabaninn', guard: 'Verja', grab: 'Grípa og draga',
-      flip: 'Velta', spin: 'Snúðshögg', dash: 'Loftskellur',
+      flip: 'Velta', spin: 'Snúðshögg', dash: 'Loftskellur', bonk: 'Hamarshögg',
       edge: 'Brúnarvörn', right: 'Rétta sig', wriggle: 'Losna', rest: 'Hvíla', dizzy: 'Smá svimi', unstick: 'Losna', break: 'Aftur á bak', show: 'Sýna sig', hunt: 'Víraveiðar',
     },
     // CHECK  what happened to a robot in the fight (src/arena/effects.js EFFECTS): "a part came loose", "a wire popped out",
     // "a little dizzy", "too hot", "wheels in the air", "upside down", "grabbed"
-    fx: { loose: 'Hluti losnaði!', unplug: 'Vír kipptist úr!', dizzy: 'Smá svimi!', hot: 'Of heitt!', lifted: 'Hjól á lofti!', flipped: 'Á hvolfi!', grabbed: 'Gripinn!' },
+    fx: { loose: 'Hluti losnaði!', unplug: 'Vír kipptist úr!', dizzy: 'Smá svimi!', hot: 'Of heitt!', lifted: 'Hjól á lofti!', flipped: 'Á hvolfi!', grabbed: 'Gripinn!', flat: 'Loftlaust dekk!' },
     go: 'Af stað!',                                 // CHECK  after 3, 2, 1: "go!"
     won: 'Sigur!',                                  // CHECK  his robot won: "victory!"
     lost: 'Næstum!',                                // CHECK  the other robot won: "almost!"

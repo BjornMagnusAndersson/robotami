@@ -33,6 +33,12 @@
              it isn't coming on – and again
      dash    (boost slam) line it up from afar, back up a little
              (its tell), then boost and ram it
+     bonk    (the arm as a hammer, FIGHTS.md §2.4) a servo arm that
+             lifts – not a flipper plate – goes all the way up (its tell)
+             while it closes in, and once the other robot is under it
+             comes down hard on its top: a knock there loosens bolts,
+             pops a plug, makes a brain dizzy (src/arena/effects.js);
+             up again, and again, a few times
      hunt    (the cable hunt, FIGHTS.md §2: protect your cables) with a
              tool – a claw, a flipper, a spinner, a scoop – it picks
              the other robot's plug that faces it most (its eyes on
@@ -79,6 +85,9 @@ const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
 // a dash: from `near` to `far` units apart (middle to middle: touching is ≈ 5.5) it lines up this straight (cosine),
 // backs up for `rev` steps and rams for at most `ram`
 const DASH = { near: 7, far: 20, rev: 12, ram: 45, face: 0.97 };
+// a bonk: up (within `up` radians of straight up) and within `near` units (middle to middle), facing it at least `face`,
+// the arm comes down for `down` steps; at most `swings` blows, it gives up after `give` steps
+const BONK = { up: 0.1, near: 6.6, face: 0.85, down: 24, swings: 3, give: 360 };
 // a push's feint: started further than `far` units apart with the other robot facing it at least `faces`, it charges
 // straight at it until `near`, then swerves for `swerve` steps for a spot `wide` units beside it, and would rather come
 // from the side for `side` steps after (a flank)
@@ -202,6 +211,9 @@ function drag(m) {
 
 /** Robot sheet `s` can drive: it has driven wheels. @param {import('./read.js').Sheet} s */
 const drives = s => s.wheels > 0;
+
+/** Robot sheet `s`'s arm to bonk with: its first servo arm that lifts something and isn't a flipper plate, or undefined. @param {import('./read.js').Sheet} s */
+const hammer = s => s.arms.find(a => a.lifts && a.id !== 'flipper');
 
 /** Its first tool that still works to hunt a plug with (HUNTERS: the hardest hitter first), as it is now; or undefined. @param {Mind} m */
 const hunter = m => HUNTERS.map(kind => m.tool(kind)).find(t => t?.live);
@@ -434,6 +446,34 @@ export const TACTICS = [
       toward(m, at.x, at.z, 1);
       order.boost = 1;
       if (me.touch || tick - plan.go > DASH.ram) m.done = 'ok';
+    },
+  },
+  {
+    id: 'bonk', family: 'hit', needs: mine => drives(mine) && !!hammer(mine),
+    score: ({ c, me, mine, running, plan }) => (running === 'bonk' && plan.down !== undefined ? 2
+      : me.fx.lost.includes(hammer(mine).n) ? 0 : 0.7 + 0.4 * ramp(c.dist, 12, 6)),
+    /**
+     * The arm all the way up (the tell) while it comes on; once the other robot is near and in front of it, the arm
+     * comes down on it hard; up again and the next blow. Done when it has landed its blows (a tool hit noted), given up
+     * when none landed.
+     */
+    act(m) {
+      const { me, plan, tick, c } = m, arm = hammer(m.mine), j = me.arms[arm.index], at = ahead(m);
+      plan.start ??= tick; plan.swings ??= 0;
+      plan.busy = true;
+      if (me.hitAt > plan.start) plan.hit = true;
+      if (plan.down !== undefined) {                              // the blow: down on it, still pressing in
+        armTo(m, arm.index, j.floor);
+        toward(m, at.x, at.z, 0.5);
+        if (tick - plan.down >= BONK.down) { plan.down = undefined; plan.swings++; }
+        return;
+      }
+      if (plan.swings >= BONK.swings || tick - plan.start > BONK.give) { m.done = plan.hit ? 'ok' : 'miss'; return; }
+      armTo(m, arm.index, 0);
+      toward(m, at.x, at.z, c.dist > BONK.near ? 1 : 0.4);
+      if (j.at > BONK.up) return;
+      if (!plan.raised) { plan.raised = true; m.note({ kind: 'tell', what: 'raise' }); }
+      if (c.dist < BONK.near && c.myFace > BONK.face) { plan.down = tick; m.note({ kind: 'act', what: 'bonk' }); }
     },
   },
   {

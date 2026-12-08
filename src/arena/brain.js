@@ -34,7 +34,7 @@
               same now and then (its style's `backs`): it backs off and
               charges again instead of grinding
      resist   held in a claw: dig in, the wheels
-              pulling against it, the arm pumping – the heavier, the harder; a
+              pulling against it, the arm swinging – the heavier, the harder; a
               robot not heavier than the claw robot wriggles instead (below)
      wriggle  lifted, grabbed or tipping back nose to nose: back off
               hard, turning, swinging its arm, before it goes over
@@ -98,7 +98,7 @@ import { TACTICS, toward, wrap, skid, brake, armTo } from './tactics.js';
 /** @type {Record<string, Style>} */
 export const STYLES = {
   // his robot: as clever as Hannes can make it, the same in every fight (FIGHTS.md §3.5) – it uses what he built
-  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2, hunt: 1.3 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6, open: 0, backs: 0.6, feint: 0.35, flair: [] },
+  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2, hunt: 1.3, bonk: 1.3 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6, open: 0, backs: 0.6, feint: 0.35, flair: [] },
   // pushy (Frekja): loves to shove, charges straight, rides close to the edge, reacts a little slower – and seldom backs
   // off when it is losing a shove (it keeps on pushing)
   pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3, hunt: 0.6 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110, showy: 0.9, open: 0, backs: 0.4, feint: 0.2, flair: [] },
@@ -158,7 +158,7 @@ const RESIST = { from: 1.2, to: 1.5, pull: 0.2 };
 /** How far a robot held in a claw goes from wriggling free (0) to digging in (1): `ratio` = its weight ÷ the claw robot's. */
 export const digIn = ratio => span(ratio, RESIST.from, RESIST.to);
 const EDGE = { room: 1 };                           // the edge reflex brakes when the floor left is less than this plus the way it would slide
-const WRIGGLE = { up: 0.88, ticks: 28, pump: 8 };   // tipped this far (its up) against it, or lifted or grabbed: back off, turning, this many steps, the arm pumping
+const WRIGGLE = { up: 0.88, ticks: 28 };   // tipped this far (its up) against it, or lifted or grabbed: back off, turning, this many steps, the arm swinging
 // getting up: every arm swings all the way down, waits `hold` steps there, all the way up, waits, and so on – but goes
 // on pushing at an end as long as it still lifts the robot (its up grows by `rising` within `hold` steps), for at most
 // `most` steps. On its back (its up under `back`) only its first arm swings: a push on one side rolls it onto its side
@@ -258,7 +258,8 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   /** @type {{ fx: number, fz: number, mx: number, mz: number, ux: number, uz: number, won: boolean, lost: boolean } | null} */
   let contact = null;                                // the touch now: where both were as it began, the line between them, who has shoved whom back
   let apart = 0;                                     // steps since they last touched
-  const lifter = mine.arms.find(a => a.lifts);
+  // its lifting arm: a servo arm rather than a flipper plate (the flipper has its own tactic; the arm flexes, struggles, gets it up)
+  const lifter = mine.arms.find(a => a.lifts && a.id !== 'flipper') ?? mine.arms.find(a => a.lifts);
   /** True when its build can do flourish `f`: a honk needs a horn, a flex a lifting arm, the others driven wheels. */
   const can = f => (f === 'honk' ? mine.horns > 0 : f === 'flex' ? !!lifter : mine.wheels > 0);
   const flourish = [...style.flair, ...FLAIR_ELSE].find(can) ?? '';   // its own flourish ('': none – no wheels, horn or arm)
@@ -318,7 +319,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       /** @type {[string, number][]} */
       const options = [['circle', style.like.flank ?? 1]];
       if (byId.has('push')) options.push(['feint', style.like.push ?? 1]);
-      for (const id of ['flip', 'grab', 'spin', 'dash']) if (byId.has(id) && id !== tactic) options.push([id, (style.like[id] ?? 1) * 1.5]);
+      for (const id of ['flip', 'grab', 'spin', 'dash', 'bonk']) if (byId.has(id) && id !== tactic) options.push([id, (style.like[id] ?? 1) * 1.5]);
       let pick = rng.next() * options.reduce((sum, [, w]) => sum + w, 0);
       for (const [id, w] of options) { move = id; if ((pick -= w) < 0) break; }
     }
@@ -413,11 +414,17 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     order.servo = m.me.up < RIGHT.back ? lifter.index : -1; order.arm = way;
   }
 
-  /** Swing the first lifting arm up and down (wriggling free, showing off): up for `every` steps, down for as many. */
-  function pump(tick, every) {
+  let stroke = 1;                                    // the way its lifting arm swings now (1 up, −1 down)
+  /**
+   * Swing its lifting arm all the way up and all the way down (wriggling free, struggling in a claw, flexing): it turns
+   * at each end – a whole swing that does something (a flipper snaps, an arm bangs down), never a little twitch on the spot.
+   */
+  function swing() {
     if (!lifter) return;
+    const j = m.me.arms[lifter.index];
+    if (stroke > 0 ? j.at <= 0.02 : j.at >= Math.min(j.floor, j.span) - 0.02) stroke = -stroke;
     order.servo = lifter.index;
-    order.arm = Math.floor(tick / every) % 2 ? -1 : 1;
+    order.arm = stroke;
   }
 
   /**
@@ -434,7 +441,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   function swagger(t, still = false) {
     const beat = Math.floor(t / SHOW.beat) % 2;
     if (flourish === 'honk') { order.horn = 1 - beat; order.turn = beat ? 0.4 : -0.4; }
-    else if (flourish === 'flex') pump(t, SHOW.beat);
+    else if (flourish === 'flex') swing();
     else if (flourish === 'spin') order.turn = m.side;
     else if (flourish === 'rock' && !still) order.forward = rock(t, 0.45);
     else if (flourish) order.turn = Math.floor(t / (SHOW.beat * 1.5)) % 2 ? -0.35 : 0.35;
@@ -518,10 +525,10 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         toward(m, old.x, old.z, RESIST.pull);
         order.forward = dig * order.forward - (1 - dig);
         order.turn = dig * order.turn + (1 - dig) * m.side;
-        pump(tick, WRIGGLE.pump);
+        swing();
       } else if (tick < backUntil) {                                   // backwards in a tight arc, out of its way
         order.forward = -1; order.turn = m.side;
-        if (reflex === 'wriggle') pump(tick, WRIGGLE.pump);
+        if (reflex === 'wriggle') swing();
       } else if (then && rocks && m.c.dist > ROCK.near && m.c.closing < (tick < rockUntil ? ROCK.cut : ROCK.coming)) {
         // backed off to charge again: first "come on!" – rocking forwards and back, facing it – until it comes
         if (rockUntil < 0) { rockFrom = tick; rockUntil = tick + ROCK.ticks; note({ kind: 'show', what: 'comeon' }); }
@@ -587,13 +594,13 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
      * @param {Sight} me
      */
     faceOff(before, me) {
+      m.me = me;
       if (lifter && rest < 0) rest = me.arms[lifter.index].at;
       release();
       if (!flourish || before < -FACE.from) return order;
       if (before === -FACE.from) { stance = me.heading; note({ kind: 'show', what: 'faceoff', move: flourish }); }
       if (before < -FACE.square) swagger(before + FACE.from);
       else {
-        m.me = me;
         toward(m, me.x + Math.sin(stance), me.z + Math.cos(stance), 0);
         if (lifter && rest >= 0) armTo(m, lifter.index, rest);
       }
@@ -607,6 +614,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
      * @param {Sight} me
      */
     cheer(t, me) {
+      m.me = me;
       release();
       swagger(t, me.edge < SHOW.edge);
       return order;
