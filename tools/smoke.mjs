@@ -949,6 +949,46 @@ try {
   ok(await page.locator('#arPick').isVisible(), 'tap-tap: a tap on the crate tower picks it…');
   await page.mouse.click(towerNow[0] - 120, towerNow[1] + 30);
   ok(await fromSave(page, async () => JSON.stringify(await savedProp('tower')) !== towerWas, v => v), `…and a tap on the floor puts it there (${towerWas} → ${JSON.stringify(await savedProp('tower'))})`);
+  // the view slides under one finger without a jump – even when the finger sends several moves between two frames (a fast
+  // finger, a slow iPad: four bursts of six here) it slides once, by the finger's own way, and lets go where it was; a
+  // second finger put down on the floor turns nothing
+  const spotsNow = await Promise.all(['tower', 'crate-corner', 'crate-back', 'pins', 'dominoes', 'ball', 'jump'].map(spotOf));
+  const bare = await page.evaluate(spots => {
+    let best = [0, 0], most = 0;
+    for (let x = 160; x < innerWidth - 160; x += 40) for (let y = 200; y < innerHeight - 260; y += 40) {
+      const d = Math.min(...spots.map(([sx, sy]) => Math.hypot(sx - x, sy - y)));
+      if (d > most && document.elementFromPoint(x, y)?.tagName === 'CANVAS') { most = d; best = [x, y]; }
+    }
+    return best;
+  }, spotsNow);
+  const view0 = await spotOf('tower');
+  await page.evaluate(() => { const at = window.slid = { spots: [] }; const frame = () => { const s = getComputedStyle(document.querySelector('.ar-spot[data-prop="tower"]')); at.spots.push([parseFloat(s.left), parseFloat(s.top)]); at.id = requestAnimationFrame(frame); }; frame(); });
+  await page.mouse.move(...bare);
+  await page.mouse.down();
+  for (let burst = 1; burst <= 4; burst++) {
+    await page.evaluate(([x, y, k]) => { for (let i = 1; i <= 6; i++) window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: x + 40 * (k - 1 + i / 6), clientY: y, bubbles: true })); }, [...bare, burst]);
+    await page.waitForTimeout(40);
+  }
+  await page.waitForTimeout(300);
+  const view1 = await spotOf('tower');
+  const errorsBefore = page.errors.length;
+  await page.evaluate(([x, y]) => {
+    const canvas = document.elementFromPoint(x, y), at = { pointerId: 2, clientX: x, clientY: y, bubbles: true };
+    canvas.dispatchEvent(new PointerEvent('pointerdown', at));
+    window.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: x + 120, clientY: y + 60 }));
+    window.dispatchEvent(new PointerEvent('pointerup', at));
+  }, [bare[0] + 160, bare[1]]);
+  await page.waitForTimeout(300);
+  const view2 = await spotOf('tower');
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const view3 = await spotOf('tower');
+  const track = await page.evaluate(() => { cancelAnimationFrame(window.slid.id); return window.slid.spots; });
+  const worst = track.reduce((m, s, i) => (i ? Math.max(m, Math.hypot(s[0] - track[i - 1][0], s[1] - track[i - 1][1])) : m), 0);
+  ok(Math.abs(view1[0] - view0[0] - 160) < 40 && Math.abs(view1[1] - view0[1]) < 30 && worst < 80,
+    `a floor drag with many moves between frames slides the view by the finger's own way (160 px → ${Math.round(view1[0] - view0[0])}, ${Math.round(view1[1] - view0[1])}; the most a frame moved it: ${Math.round(worst)} px)`);
+  ok(Math.hypot(view2[0] - view1[0], view2[1] - view1[1]) < 6 && Math.hypot(view3[0] - view2[0], view3[1] - view2[1]) < 6 && page.errors.length === errorsBefore,
+    `a second finger on the floor turns nothing, and letting go keeps the view where it was (${Math.round(Math.hypot(view2[0] - view1[0], view2[1] - view1[1]))} px, ${Math.round(Math.hypot(view3[0] - view2[0], view3[1] - view2[1]))} px, ${page.errors.length - errorsBefore} errors)`);
   await page.click('#arDone');
   await page.waitForTimeout(800);
   ok(await page.locator('#arrange.on').count() === 0 && await page.locator('#drive [data-hold=up]').isVisible(), '✓ ends it: the drive buttons are back');
@@ -2977,8 +3017,8 @@ try {
   //     card opens by itself (no tap) and its one Flott ends the lesson – back to the map with a tick, and the save has
   //     it. The map: a tap on a station near the top shows its card with Byrja at the panel's foot, in sight without
   //     scrolling (the map doesn't move), on an iPad and a phone; it opens on the next lesson, chosen. S1 shows one tile
-  //     in the tray; S4 opens in the hall – the arm doesn't move, Hannes's line about it stays up a slow reader's while
-  //     (a tap on Hannes goes on at once) – then Víra with only the battery's and the servo's ports awake and the
+  //     in the tray; S4 opens in the hall – the arm doesn't move, Víra opens by itself with Hannes's line still up and
+  //     a ring filling on his chip for a slow reader's while (a tap on the chip goes on at once) – Víra with only the battery's and the servo's ports awake and the
   //     workshop's other buttons asleep; Hætta brings everything back – his game as it was, the save the same to the
   //     byte, every button awake. Chapter 0's tape: Hannes's flag drops onto the floor, the guess card low under it asks
   //     how many squares (three numbers, the truth among them); Hannes points at the flag, then only the arrows wake;
@@ -3114,13 +3154,25 @@ try {
     `S4 opens in the hall first: "${S4.steps.try}" – only the arm awake`);
   await hold(page, 'armDown', 1300);
   const stillAt = await leads(S4.steps.still).then(ok => ok && page.evaluate(() => performance.now()));
-  await page.waitForTimeout(3000);
-  ok(!!stillAt && await page.locator('#hannesText').textContent() === S4.steps.still && await page.locator('body[data-place="hall"]').count() === 1,
-    `the arm doesn't move: Hannes says "${S4.steps.still}" – still up 3 s later (a slow reader's time)`);
-  await page.click('#hannesOrb');
-  await page.locator('body[data-mode="wires"]').waitFor({ timeout: 8000 }).catch(() => {});
-  const goneIn = await page.evaluate(at => Math.round(performance.now() - at), stillAt);
-  ok(await leads(S4.steps.wire) && goneIn < 7000, `a tap on Hannes: read – Víra opens at once (${goneIn} ms after his line)`);
+  // the try is over: nothing more to see in the hall, so Víra opens at once (its unwired port blinks there) and Hannes's line
+  // stays up with a ring filling on his chip – the wait is seen, never dead
+  await page.locator('body[data-mode="wires"]').waitFor({ timeout: 15000 }).catch(() => {});
+  await page.locator('#hannes.waiting').waitFor({ timeout: 15000 }).catch(() => {});   // (the ring starts once Víra is really there)
+  const wentIn = await page.evaluate(at => Math.round(performance.now() - at), stillAt);
+  const ring = await page.evaluate(() => ({ on: document.getElementById('hannes').classList.contains('waiting'), ms: parseInt(document.getElementById('hannes').style.getPropertyValue('--wait')), shown: getComputedStyle(document.querySelector('#hannes .h-wait')).display !== 'none', text: document.getElementById('hannesText').textContent }));
+  ok(!!stillAt && wentIn < 8000 && ring.on && ring.shown && ring.text === S4.steps.still && ring.ms === Math.max(2000, S4.steps.still.split(/\s+/).length * 1000),
+    `the arm doesn't move: Hannes says "${S4.steps.still}", Víra opens at once (${wentIn} ms) and a ring fills on his chip for a slow reader's ${ring.ms} ms`);
+  // (timed inside the page, from the moment the tap arrived: a busy computer holds the tap itself up)
+  await page.evaluate(() => {
+    const at = /** @type {any} */ (window).tapped = {}, chip = document.getElementById('hannesChip');
+    chip.addEventListener('click', e => { at.click = e.timeStamp; at.ring = document.getElementById('hannes').classList.contains('waiting'); }, { capture: true });
+    new MutationObserver(() => { if (at.click !== undefined) at.said ??= performance.now(); }).observe(document.getElementById('hannesText'), { childList: true, characterData: true, subtree: true });
+  });
+  await page.evaluate(() => document.getElementById('hannesChip').click());   // (a tap, made at once: the page's own latency is all that counts)
+  const nextLine = await leads(S4.steps.wire);
+  const tap = await page.evaluate(() => /** @type {any} */ (window).tapped);
+  const goneIn = Math.round(tap.said - tap.click);
+  ok(nextLine && tap.ring && goneIn < 500 && await page.locator('#hannes.waiting').count() === 0, `a tap on his chip: read – the next line comes at once (${goneIn} ms after the tap, the ring was on), the ring is gone`);
   const awake = await page.locator('#wires .w-port:not(.asleep)').evaluateAll(els => els.map(el => `${el.dataset.n}${el.dataset.kind}`).sort());
   ok(JSON.stringify(awake) === '["3out","4in"]' && await asleep('#garageOpen') && await asleep('#buildOpen') && await asleep('#wish'),
     `S4: Víra opens on Hannes's robot with only the battery's and the servo's ports awake (${awake}); the garage, building and the wish sleep`);
@@ -4393,6 +4445,55 @@ try {
     ok(guardLines.includes(await said()), `the robot ran into the rim: Hannes says why (${await said()})`);
     ok(await reachPart('bowing', 30000) && await reachPart('over', 12000) && await page.locator('#theatreAgain').isVisible(), 'and the show ends well: they bow, the curtains close, the gold ▶ comes up');
     ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the guard: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
+  // 28j. the chooser is easy to find: every block of his row that has something to choose (a number, a line, where the
+  //      arm goes, open or close) wears a gold tab on its top edge – a turn, which has nothing to choose, none; the first
+  //      block with a number says "tap the block to change it" and the first arm or claw "tap the block to choose",
+  //      pointing at it, once; after he has chosen something himself (two squares, the arm up, the claw closed) they stay
+  //      quiet after a reload; and his program with the arm up and the claw closed plays on the theatre's stage
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    const seen = freshState();
+    seen.theatre.seen = true;                          // (he has seen Hannes's duet: his own row plays now)
+    await seed(page, url, { [KEY]: JSON.stringify(seen) });
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    const said = () => page.locator('#hannesText').textContent();
+    await page.click('#labBox [data-kind="forward"]');
+    ok(await said() === T.hannesSays.blockTip, `the first block with a number: Hannes says "${T.hannesSays.blockTip}"`);
+    await page.click('#labBox [data-kind="right"]');
+    await page.click('#labBox [data-kind="arm"]');
+    ok(await said() === T.hannesSays.partBlockTip, `the first arm block: "${T.hannesSays.partBlockTip}"`);
+    for (const kind of ['claw', 'wait']) await page.click(`#labBox [data-kind="${kind}"]`);
+    await page.waitForTimeout(700);                    // (the last block pops in: its size settles)
+    const tabs = await page.locator('#labRow .lb-block').evaluateAll(els => els.map(el => ({ kind: el.dataset.kind, tab: el.querySelector('.lb-pick')?.getBoundingClientRect().width ?? 0, block: el.getBoundingClientRect().width })));
+    ok(tabs.map(t => t.kind).join() === 'forward,right,arm,claw,wait' && tabs.filter(t => t.kind !== 'right').every(t => t.tab >= 24 && t.tab < t.block) && tabs.find(t => t.kind === 'right').tab === 0,
+      `the forward, arm, claw and wait blocks wear the tab, the turn doesn't (${tabs.map(t => `${t.kind} ${Math.round(t.tab)}`)})`);
+    await page.click('#labRow [data-kind="forward"]');
+    await page.click('#labChooser [data-squares="2"]');
+    await page.click('#labRow [data-kind="arm"]');
+    await page.click('#labChooser [data-to="up"]');
+    await page.click('#labRow [data-kind="claw"]');
+    await page.click('#labChooser [data-open="false"]');
+    const program = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).lab.programs.starter, KEY), p => p?.some(b => b.b === 'claw' && b.open === false));
+    ok(JSON.stringify(program.filter(b => b.b === 'arm' || b.b === 'claw')) === JSON.stringify([{ b: 'arm', to: 'up' }, { b: 'claw', open: false }]),
+      `the arm up and the claw closed, set in their choosers (${JSON.stringify(program.filter(b => b.b === 'arm' || b.b === 'claw'))})`);
+    const known = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).help.done, KEY), d => d?.blockTip && d?.partBlockTip === 2);
+    ok(known?.blockTip === 1 && known?.partBlockTip === 2, `the save counts that he chose himself (${JSON.stringify(known)})`);
+    await page.reload();
+    await waitReady(page);
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    await page.click('#labBox [data-kind="say"]');
+    ok(![T.hannesSays.blockTip, T.hannesSays.partBlockTip].includes(await said()), `after a reload, with a new block, Hannes keeps quiet about the choosers ("${await said()}")`);
+    await page.click('#labTheatre');
+    await settled(page, 'theatre');
+    ok(await reachShowPart(page, 'playing', 900) && await reachShowPart(page, 'over', 3000) && await page.locator('#theatreAgain').isVisible(), 'the show plays his row with the arm up and the claw closed to its end');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the choosers: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
     await page.context().close();
   }
 

@@ -115,6 +115,9 @@ export function kindOf(block) {
   }
 }
 
+/** True when a tap on a block of palette key `kind` in his row opens a chooser with something to choose (all but the turns). @param {string | null} kind */
+export const choosable = kind => kind !== null && kind !== 'left' && kind !== 'right';
+
 /** How many seconds a wait block waits (its beats are half seconds). */
 export const secondsOf = block => block.beats / BEATS;
 

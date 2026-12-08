@@ -215,6 +215,8 @@ export const T = {
     eggHintS: 'Ég sá staf glitra við bílskúrinn…',  // CHECK  "…by the garage…" (the garage shelf)
     // the lab (src/scenes/labrun.js): his program of blocks and his guess (the flag)
     labTip: 'Raðaðu kubbum og ýttu á ▶!',             // CHECK  "line up blocks and press ▶!" (the first times in the lab; points at the blocks)
+    blockTip: 'Ýttu á kubbinn til að breyta!',          // CHECK  "tap the block to change it!" (the first block with a number or a line in his row; points at it; not again once he has chosen something in a chooser)
+    partBlockTip: 'Ýttu á kubbinn til að velja!',       // CHECK  "tap the block to choose!" (the first arm, claw or pen block in his row: up or down, open or close; points at it)
     labEmpty: 'Dragðu fyrst kubb í röðina!',          // CHECK  "first drag a block into the row!" (▶ with an empty row)
     labStepTip: 'Nýr takki! Eitt skref í einu.',      // CHECK  "a new button! one step at a time" (the step button, once chapter 2 is won; points at it)
     labPick: 'Hvar stoppar hann? Pikkaðu á reit!',    // CHECK  "where will it stop? tap a square!" (he tapped the flag)

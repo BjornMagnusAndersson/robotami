@@ -95,8 +95,8 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
   /** @type {ReturnType<typeof createArrangement> | null} */
   let editing = null;
   let picked = '';                                     // the prop he picked (its id), '' none
-  /** @type {{ id: string, x: number, y: number, prop: boolean, dragging: boolean, pointer: number, grab: number[] | null, kind?: string } | null} */
-  let press = null;                                    // a finger down in the hall: on a prop (prop) or the floor (grab: the floor point it holds); or on a tray tile (kind: what it adds, id: the spare prop it would add)
+  /** @type {{ id: string, x: number, y: number, fx: number, fy: number, prop: boolean, dragging: boolean, pointer: number, grab: number[] | null, kind?: string } | null} */
+  let press = null;                                    // a finger down in the hall: on a prop (prop) or the floor (grab: the floor point it holds); or on a tray tile (kind: what it adds, id: the spare prop it would add); (fx, fy): where the finger is now
   let armed = '';                                      // the tray tile he tapped (its kind): the next squares he taps get one
   let wasFull = false;                                 // the hall was full at the last change (Hannes says so once, when it becomes so)
   /** @type {{ centre: number[], turn: number, square: number[] } | null} */
@@ -211,12 +211,16 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
   /** Move the prop he drags or picked (id) to the square [i, j]. */
   function moveTo(id, square) { answer(editing.move(id, square), id); }
 
-  /** Finger down in the hall: on a prop – a drag or a pick; on the floor – a tap, or a drag that slides the view. (The camera doesn't turn.) */
+  /**
+   * Finger down in the hall: on a prop – a drag or a pick; on the floor – a tap, or a drag that slides the view. The camera
+   * never turns here: every finger's press stops short of the camera control (a second finger would turn it).
+   */
   function down(e) {
-    if (!editing || e.target !== element || press) return;
-    const id = propUnder(e.clientX, e.clientY);
-    press = { id, x: e.clientX, y: e.clientY, prop: !!id, dragging: false, pointer: e.pointerId, grab: id ? null : floorAt(e.clientX, e.clientY) };
+    if (!editing || e.target !== element) return;
     e.stopImmediatePropagation();
+    if (press) return;
+    const id = propUnder(e.clientX, e.clientY);
+    press = { id, x: e.clientX, y: e.clientY, fx: e.clientX, fy: e.clientY, prop: !!id, dragging: false, pointer: e.pointerId, grab: id ? null : floorAt(e.clientX, e.clientY) };
     e.preventDefault();
     element.setPointerCapture(e.pointerId);
   }
@@ -228,17 +232,19 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     const kind = tile.dataset.kind, id = freeSpare(table, editing.props, kind);
     e.preventDefault();
     if (!id || !roomFor(kind)) { addAt(kind, [0, 0]); return; }       // (no room: it only shakes, the same way)
-    press = { id, kind, x: e.clientX, y: e.clientY, prop: true, dragging: false, pointer: e.pointerId, grab: null };
+    press = { id, kind, x: e.clientX, y: e.clientY, fx: e.clientX, fy: e.clientY, prop: true, dragging: false, pointer: e.pointerId, grab: null };
   }
 
   /**
    * The finger moves (once it has moved far enough): a prop under it floats above it and follows it; on the floor the
-   * hall slides along under it (the floor point it took stays under the finger).
+   * hall slides along under it (the floor point it took stays under the finger – once a frame, see slide).
    */
   function moved(e) {
     if (!press || e.pointerId !== press.pointer) return;
+    press.fx = e.clientX;
+    press.fy = e.clientY;
     if (!press.dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG) return;
-    if (!press.prop) { press.dragging = true; slide(e); return; }
+    if (!press.prop) { press.dragging = true; return; }
     if (!press.dragging) { press.dragging = true; picked = press.kind ? '' : press.id; bin.hidden = !!press.kind; armed = ''; play('blip'); }
     const at = floorAt(e.clientX, e.clientY - FLOAT), prop = press.kind ? { id: press.id, turn: 0 } : propOf(press.id);
     if (!at || !prop) return;
@@ -252,9 +258,13 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
   }
 
-  /** Slide the view so that the floor point the finger took (press.grab) is under it again, within VIEW.reach of the middle. */
-  function slide(e) {
-    const at = floorAt(e.clientX, e.clientY);
+  /**
+   * Slide the view so that the floor point the finger took (press.grab) is under it again, within VIEW.reach of the middle.
+   * Once a frame, from the camera as drawn: a finger can send several moves between two frames, and each would measure the
+   * floor with the camera before the first one's slide – and slide the view again by the whole way (it ran off).
+   */
+  function slide() {
+    const at = floorAt(press.fx, press.fy);
     if (!at || !press.grab) return;
     const { target } = orbit.controls, before = target.clone();
     target.x = Math.min(Math.max(target.x + press.grab[0] - at[0], -VIEW.reach), VIEW.reach);
@@ -442,6 +452,7 @@ ${table.map(e => `<i class="ar-spot" data-prop="${e.id}" aria-hidden="true"></i>
     frame(dt) {
       if (!editing) return;
       if (shaking && (shaking.t += dt) >= SHAKE.time) shaking = null;
+      if (press?.dragging && !press.prop) slide();
       overBinNow = bin.classList.contains('hot');
       drawToys();
       markFloor();

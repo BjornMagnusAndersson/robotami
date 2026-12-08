@@ -123,6 +123,17 @@ body[data-rest] #hannes :is(.h-turn, .h-bead, .h-ball, .h-scan > g, .h-calm, .h-
 #hannes .h-icon .thick { stroke-width: 4.6; }
 @keyframes h-in { from { opacity: 0; transform: translateX(-18px) scaleX(.9); } to { opacity: 1; transform: none; } }
 
+/* The wait ring: while a lesson holds on for him to read the line, a ring fills on the chip's end and the chip is a
+   button for "go on" (a tap ends the wait at once). The time is --wait, set from code (hannes.wait). */
+#hannes .h-wait { display: none; flex: none; width: 48px; height: 48px; margin-left: 4px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#hannes.waiting .h-wait { display: block; }
+#hannes .h-wait path { stroke: var(--gold); stroke-width: 5; }
+#hannes .h-track { stroke: var(--mood-soft); stroke-width: 5; }
+#hannes .h-run { stroke: var(--gold); stroke-width: 5; stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: 24px 24px; }
+#hannes.waiting .h-run { animation: h-wait var(--wait) linear forwards !important; }
+#hannes.waiting .h-chip { cursor: pointer; border-color: var(--gold); }
+@keyframes h-wait { to { stroke-dashoffset: 0; } }
+
 /* The callout line: from the chip's edge to a point on the screen, with a dot and a slow ring on the point. Its own
    layer over the workshop's panels (he points at tabs and tiles in them; his chip and orb stay under them), and under
    the grown-up's things (page.css) */

@@ -24,8 +24,9 @@
      screen, Víra or the test hall behind the wipe when it happens
      somewhere else. When Hannes has just said something to read (the
      hook, what happened) it stays up long enough for a slow reader
-     (by its words, at least READ.least) before the step's line – a
-     tap on Hannes means "read it" and goes on at once. A tap on
+     (by its words, at least READ.least) before the step's line, a ring
+     filling on his chip meanwhile – a tap on the chip or on Hannes
+     means "read it" and goes on at once. A tap on
      Hannes during a step says the step again – after the line to
      read that came with it, when there was one.
    - The guess card (one tap, two or three big pictures) comes at the
@@ -72,7 +73,11 @@ import { lull } from './asleep.js';
 import { byCount } from '../text/count.js';
 
 const W = T.lessons;
-const READ = { least: 4000, word: 1500, miss: 2500 };   // a line Hannes has just said (the hook, what happened) stays this long a word, at least, before the step's line – after a miss, which he saw happen, this long (he is already on his way)
+// A line Hannes has just said (the hook, what happened) holds the lesson this long before the step's line: a word a second
+// (a 2nd-grader reads aloud about 60–100 words a minute, Hasbrouck & Tindal 2017; Icelandic words are long, silent
+// reading is quicker), at least `least` – a ring on his chip shows the wait and a tap on the chip goes on at once. After
+// a miss, which he saw happen and is already on his way from, just `least`.
+const READ = { least: 2000, word: 1000 };
 const DONE_MS = 1400;                    // the done moment (the sound, Hannes's happy line) plays this long before the Hvers vegna card opens
 
 /** A button's inside: an icon and a word. */
@@ -345,16 +350,17 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     hannes.say(level, key, { ...options, loud: true, ...(level !== 'success' && { seconds: 0 }), ...(point !== undefined && { target: where(point) }) });
   }
 
-  /** How long line `key` stays up for a slow reader: READ.word a word, at least READ.least (ms) – after a miss just READ.miss. @param {string} key @param {boolean} missed */
-  const readMs = (key, missed) => (missed ? READ.miss : Math.max(READ.least, lineOf(key).split(/\s+/).filter(w => /\p{L}/u.test(w)).length * READ.word));
+  /** How long line `key` stays up for a slow reader: READ.word a word, at least READ.least (ms) – after a miss just READ.least. @param {string} key @param {boolean} missed */
+  const readMs = (key, missed) => (missed ? READ.least :Math.max(READ.least, lineOf(key).split(/\s+/).filter(w => /\p{L}/u.test(w)).length * READ.word));
 
-  /** Wait while he reads line `key` (readMs) – or until he taps Hannes (skip). @param {string} key @param {boolean} [missed] @returns {Promise<void>} */
+  /** Wait while he reads line `key` (readMs; a ring on Hannes's chip counts it down) – or until he taps Hannes or his chip (skip). @param {string} key @param {boolean} [missed] @returns {Promise<void>} */
   function reading(key, missed = false) {
     return new Promise(done => {
-      /** The wait is over: on. */
-      const end = () => { clearTimeout(timer); if (skip === end) skip = null; done(); };
-      const timer = window.setTimeout(end, readMs(key, missed));
+      /** The wait is over: the ring goes, on. */
+      const end = () => { clearTimeout(timer); if (skip === end) { skip = null; hannes.wait(0); } done(); };
+      const ms = readMs(key, missed), timer = window.setTimeout(end, ms);
       skip = end;
+      hannes.wait(ms, end);
     });
   }
 
@@ -488,8 +494,9 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   /**
    * A step opened (or its guess was made): when the page has done the steps before, it waits while he reads what
    * Hannes has just said (`read`: the hook, what happened – reading), goes to the step's place, then shows the guess
-   * card or says the step's line. A try that fell short (`back`) sends him to another place at once and he reads
-   * there: he saw it happen, so the wait in the hall would be dead time with his buttons asleep.
+   * card or says the step's line. When the step is somewhere else he goes there at once and reads there (a wait where
+   * he stands would be dead time with his buttons asleep; there the next screen shows what the line is about – the
+   * unwired port blinking in Víra), after a try that fell short (`back`) for only as long as the floor: he saw it happen.
    * @param {Lesson} lesson
    * @param {boolean} read
    * @param {boolean} back
@@ -500,12 +507,12 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     /** Still the same lesson, step and phase (he may have stopped, or the step be done already). */
     const still = () => !ending && session.lesson === lesson && lesson.step === step && lesson.phase === phase;
     line = line.then(async () => {
-      const leaving = back && (away(step.place) ? here() !== step.place : modes.now !== step.place);   // sent to another place
+      const leaving = away(step.place) ? here() !== step.place : modes.now !== step.place;   // the step is somewhere else
       if (toRead && !leaving) await reading(toRead.key);
       if (!still()) return;
       await reach(step.place);
       if (!still()) return;
-      if (toRead && leaving) await reading(toRead.key, true);
+      if (toRead && leaving) await reading(toRead.key, back);
       if (!still()) return;
       setsCard.hidden = !(step.card && phase === 'step');
       if (step.card && phase === 'step') showSets(lesson);

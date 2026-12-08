@@ -7,6 +7,8 @@
    - a block: its icon, and the number of a forward block (squares), a
      wait block (seconds) or a repeat (times); a say block shows its
      line's emoji.
+   - a block of his row that has something to choose (its number, its line, where the arm goes …) wears a small gold tab
+     on its top edge pointing up, to where the chooser opens: "tap me" (not in the strip that only shows a program).
    - a repeat (Aftur) is drawn round the blocks it holds: its head (the
      loop icon, its number and a dot for every time round – lit as the
      rounds go by), the blocks inside on an orange band, an empty one a
@@ -15,7 +17,7 @@
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
-import { EMOJI, kindOf, secondsOf, placeKey } from '../logic/program.js';
+import { EMOJI, kindOf, secondsOf, placeKey, choosable } from '../logic/program.js';
 
 const ICON = { forward: 'up', left: 'turnLeft', right: 'turnRight', say: 'say', wait: 'hourglass', repeat: 'repeat' };
 /** The arm block's icon by its place, and the claw block's by open (true) or closed. */
@@ -58,7 +60,7 @@ export function cellHtml(cell, { memory, long, tag = 'button' }) {
   if (cell.kind === 'end') return `<span class="lb-loopEnd" data-at="${key}"></span>`;
   const classes = ['lb-block', cell.kind === 'head' ? 'lb-head' : '', cell.kind === 'in' ? 'lb-in' : '',
     cell.n >= memory ? 'lb-over' : '', long && cell.n === memory - 1 ? 'lb-end' : ''].filter(Boolean).join(' ');
-  return `<${tag} class="${classes}" data-kind="${kindOf(cell.block)}" data-at="${key}"${tag === 'button' ? ' data-from="row"' : ''} role="listitem">${blockFace(cell.block)}</${tag}>`;
+  return `<${tag} class="${classes}" data-kind="${kindOf(cell.block)}" data-at="${key}"${tag === 'button' ? ' data-from="row"' : ''} role="listitem">${blockFace(cell.block)}${tag === 'button' && choosable(kindOf(cell.block)) ? '<i class="lb-pick"></i>' : ''}</${tag}>`;
 }
 
 /**
