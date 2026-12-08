@@ -383,6 +383,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       stareUntil = tick + LUCHA.stare.ticks;
       m.side = rng.chance(0.5) ? 1 : -1;
       note({ kind: 'show', what: 'stare' });
+      win(tick, 'parted');                                          // (a showy one may taunt once the stare-down is over)
     }
     if (!me.touch) {
       if (++apart > SHOVE.apart && contact) {                       // (the exchange is over: the one that shoved the other back won it)
