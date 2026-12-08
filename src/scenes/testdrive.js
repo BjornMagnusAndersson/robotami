@@ -106,6 +106,10 @@
    bin, lights it with sparkles and a chime (D-131: no numbers or
    score); Hannes cheers now and then (once in half a minute for
    each). A throw with an empty cup: Hannes points at the ball rack.
+   Ghost runs (src/sim/ghost.js, a lesson with `ghost`: Sanngjörn prófun): the robot's poses are kept for every run from the
+   step it was told to go, and the run before is drawn beside the next as a faint see-through copy (src/gfx/ghost.js) –
+   only a picture, the physics never sees it. A run counts once the robot has been seen lying still; they stay from
+   visit to visit of the lesson (a new robot: a new test drive), and go with the lesson.
    A row of glowing dots shows where the last ball flew, the throw
    before faintly beside it (src/scenes/range.js trail): they stay from
    visit to visit of one lesson, so a lesson can compare two throws.
