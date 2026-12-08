@@ -69,23 +69,26 @@ const KEYS = { forward: ['up', 'down'], turn: ['left', 'right'], arm: ['armUp', 
  * lines said, in order), done, refused (script actions the gate didn't let happen) }. his = his robot
  * (saved data; default the starter), state = a whole save to play in instead, band = the band it runs at, guess = the
  * choice he taps on the guess card (default the first) – or a function of the lesson that picks it (a flag's choices
- * are picked as it begins).
+ * are picked as it begins). probe: a watcher of the play (the lesson walk, tools/lesson-walk.mjs) – told each line
+ * Hannes says (said), each step opened (stepped), every physics step in the hall or lab (tick) and each thing the
+ * script does (action).
  */
-export function setUp(record, { his = starterRobot(), state = null, band = record.band, guess = null, slow = false } = {}) {
+export function setUp(record, { his = starterRobot(), state = null, band = record.band, guess = null, slow = false, probe = null } = {}) {
   allow.set(null);
   const game = { state: state ?? { ...freshState(), robots: [his] }, saves: 0, persist() { game.saves++; } };
   const shop = { showRobot: r => buildRobot(r, () => {}), assemble: () => null };
   const bench = createBench({ game, shop, calm: () => true });
   bench.show();
-  const out = { game, bench, said: [], pointed: [], steps: [], done: null, refused: [], record, hall: null, lab: null, slow };
+  const out = { game, bench, said: [], pointed: [], steps: [], done: null, refused: [], record, hall: null, lab: null, slow, probe };
   out.session = createSession({
     game, bench, today: () => '2026-12-04',
-    say: (level, key, options) => { out.said.push(key); out.pointed.push(options?.point ?? null); },
-    onStep: lesson => {
+    say: (level, key, options) => { out.said.push(key); out.pointed.push(options?.point ?? null); probe?.said(level, key, options); },
+    onStep: (lesson, read, back) => {
+      probe?.stepped(lesson, read, back);
       if (lesson.phase === 'guess') lesson.choose(typeof guess === 'function' ? guess(lesson) : guess ?? lesson.choices[0]);
       else { out.steps.push(lesson.step.say); lesson.tellStep(); }
     },
-    onDone: result => { out.done = result; },
+    onDone: result => { out.done = result; probe?.done(result); },
   });
   out.session.begin(record.id, band);
   out.lesson = out.session.lesson;
@@ -203,7 +206,9 @@ export async function hallVisit(setup) {
     for (const e of throwers.step(fling)) if (e.kind === 'release') { range.thrown(e.ball); throws.released++; }
     for (const hit of range.step()) lit.push([hit.kind, hit.i]);
     toys.step(++tick);
-    watch?.see(look.read(tick));
+    const seen = look.read(tick);
+    setup.probe?.tick({ place: 'hall', held: { forward, turn, arm, claw, tilt, drop }, running: runner.running, look: seen, bot });
+    watch?.see(seen);
     if (watch && watch.toys !== setOut) stage();
   }
   /** Where the robot's first fork hangs now (its body's middle) – its main body's middle without one. */
@@ -421,7 +426,9 @@ export async function labVisit(setup) {
     pens.pens.forEach((p, i) => { if (p.touching) out.ink[i].push({ x: p.point.x, z: p.point.z }); });
     crates.step(++tick);
     if (signal > 0 && --signal === 0) runner.start(out.ran);
-    watch?.see(sight.read(tick, runner.running, was && !runner.running, out.ran));
+    const seen = sight.read(tick, runner.running, was && !runner.running, out.ran);
+    setup.probe?.tick({ place: 'lab', held: {}, running: busy(), look: seen, bot });
+    watch?.see(seen);
   }
   /** The robot back on the start square, power full, the crates on their squares (🏠, and every lesson ▶). */
   function home() {
@@ -524,15 +531,18 @@ export async function play(setup, script = setup.lesson.record.solve) {
   const reach = async () => {
     const place = setup.session.lesson?.step?.place;
     if (setup.done) return;
+    const was = setup.lab ? 'lab' : setup.hall ? 'hall' : 'shop';
     if (place && place !== 'lab' && setup.lab) { setup.lab.leave(); setup.lab = null; }
     if (place === 'lab' && !setup.lab) setup.lab = await labVisit(setup);
     if (place === 'hall' && !setup.hall) setup.hall = await hallVisit(setup);
     if (place && place !== 'hall' && setup.hall) leave();
+    if (place && (setup.lab ? 'lab' : setup.hall ? 'hall' : 'shop') !== was) setup.probe?.place(place);
   };
   /** A change on the workbench, noted when the gate refused it. */
   const change = (what, robot) => { const was = bench.robot; bench.change(robot); if (bench.robot === was) setup.refused.push(what); };
   for (const [what, ...args] of script) {
     await reach();
+    setup.probe?.action(what, args);
     const robot = bench.robot, hall = setup.hall;
     if (LAB_ACTIONS.includes(what)) { if (!setup.lab?.act(what, ...args)) setup.refused.push(what); continue; }
     if (what === 'hall') {

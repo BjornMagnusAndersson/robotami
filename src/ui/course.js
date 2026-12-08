@@ -24,7 +24,7 @@
      screen, Víra or the test hall behind the wipe when it happens
      somewhere else. When Hannes has just said something to read (the
      hook, what happened) it stays up long enough for a slow reader
-     (by its words, at least READ.least) before the step's line, a ring
+     (by its words, src/learn/reading.js) before the step's line, a ring
      filling on his chip meanwhile – a tap on the chip or on Hannes
      means "read it" and goes on at once. A tap on
      Hannes during a step says the step again – after the line to
@@ -71,13 +71,9 @@ import { createNotebook, pageHtml } from './notebook.js';
 import { pointAt } from './hannes.js';
 import { lull } from './asleep.js';
 import { byCount } from '../text/count.js';
+import { readMs } from '../learn/reading.js';
 
 const W = T.lessons;
-// A line Hannes has just said (the hook, what happened) holds the lesson this long before the step's line: a word a second
-// (a 2nd-grader reads aloud about 60–100 words a minute, Hasbrouck & Tindal 2017; Icelandic words are long, silent
-// reading is quicker), at least `least` – a ring on his chip shows the wait and a tap on the chip goes on at once. After
-// a miss, which he saw happen and is already on his way from, just `least`.
-const READ = { least: 2000, word: 1000 };
 const DONE_MS = 1400;                    // the done moment (the sound, Hannes's happy line) plays this long before the Hvers vegna card opens
 
 /** A button's inside: an icon and a word. */
@@ -350,15 +346,12 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     hannes.say(level, key, { ...options, loud: true, ...(level !== 'success' && { seconds: 0 }), ...(point !== undefined && { target: where(point) }) });
   }
 
-  /** How long line `key` stays up for a slow reader: READ.word a word, at least READ.least (ms) – after a miss just READ.least. @param {string} key @param {boolean} missed */
-  const readMs = (key, missed) => (missed ? READ.least :Math.max(READ.least, lineOf(key).split(/\s+/).filter(w => /\p{L}/u.test(w)).length * READ.word));
-
   /** Wait while he reads line `key` (readMs; a ring on Hannes's chip counts it down) – or until he taps Hannes or his chip (skip). @param {string} key @param {boolean} [missed] @returns {Promise<void>} */
   function reading(key, missed = false) {
     return new Promise(done => {
       /** The wait is over: the ring goes, on. */
       const end = () => { clearTimeout(timer); if (skip === end) { skip = null; hannes.wait(0); } done(); };
-      const ms = readMs(key, missed), timer = window.setTimeout(end, ms);
+      const ms = readMs(lineOf(key), missed), timer = window.setTimeout(end, ms);
       skip = end;
       hannes.wait(ms, end);
     });
