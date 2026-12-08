@@ -1314,6 +1314,25 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the ending causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
+  // 11e. a round on points (the owner's fight test, 8 Dec: "says the other won with both in the middle"): fight 43 of his
+  //      starter robot (Bolti) against Flippi – round 1 goes the whole 30 s and neither falls out; at the bell the three
+  //      robot judges raise their paddles, all three blue (his robot knocked a part off Flippi), and Hannes says why
+  page = await newPage(browser, { date: QUIET_DAY });
+  await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...starterRobotData(), id: 'r-judge', name: 'Bolti' }], fights: { bouts: 43, won: 0, foe: 'flippi' } }) });
+  await start(page);
+  await page.click('#ringOpen');
+  await settled(page, 'ring');
+  await page.locator('#fight .f-judges').waitFor({ state: 'visible', timeout: 90000 }).catch(() => {});
+  const paddles = await page.locator('#fight').getAttribute('data-judges'), judgedBy = await page.locator('#fight .f-judges b').textContent();
+  ok(paddles === '000' && await page.locator('#fight .f-judge[data-w="0"] .f-paddle .icon').count() === 3 && await page.locator('#fight').getAttribute('data-rounds') === '0--',
+    `a round on points: the three judges raise their paddles for his robot (${paddles}) and its light comes on`);
+  const why = T.hannesSays.judgesKnock.replace('{name}', 'Bolti');
+  ok(judgedBy === why && await page.locator('#hannesText').textContent() === why, `the judges say why, and so does Hannes ("${judgedBy}")`);
+  await page.waitForTimeout(1500);
+  ok(await page.locator('#fight .f-judges').isVisible() && await page.locator('#fight').getAttribute('data-rest') !== '1', 'the judges have their moment before the corner break');
+  ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the judges cause no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+  await page.context().close();
+
   // 12. a game file that can't be downloaded is logged (here the stylesheet; the game itself still starts)
   page = await newPage(browser, { date: QUIET_DAY });
   await page.route('**/assets/app-*.css', route => route.abort());

@@ -94,7 +94,7 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 
 /* a round on points: the three robot judges raise their paddles one after the other, in the colour of the robot they pick */
 .f-judges {
-  position: absolute; inset: auto 0 calc(var(--low) + 120px); width: max-content; margin: 0 auto; display: grid; justify-items: center;
+  position: absolute; inset: auto 0 var(--low); width: max-content; margin: 0 auto; display: grid; justify-items: center;
   gap: 10px; padding: 16px 30px 18px; border-radius: 18px; background: var(--panel); border: 2px solid var(--gold);
   box-shadow: 0 0 40px rgba(255, 194, 71, .35);
 }

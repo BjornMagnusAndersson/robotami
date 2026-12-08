@@ -689,6 +689,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
 
   /** The banner after the bout (not after the winner photo: that said it), with "Aftur!" and the opponents' pictures beside it. */
   function banner(said = false) {
+    ui.judges(null);
     if (!said) ui.result(bout.result.winner === 0, bout.result.how);
     ui.foes(pictured, foe);
     ui.again(true);

@@ -155,9 +155,9 @@ export async function runFight(builts, styles, seed, report = () => {}, show = f
   return { result, rounds, seconds: rounds.reduce((sum, r) => sum + r.seconds, 0) };
 }
 
-const TELLS = { open: 'opens its claw wide', plate: 'lowers its flipper plate', rev: 'backs up, revving', steam: 'starts to steam' };
-const ACTS = { close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass', dash: 'BOOSTS and rams', sidestep: 'steps aside (olé!)', pinch: 'pinches at the plug', strike: 'strikes at the plug' };
-const FX_ON = { loose: 'rattles: a piece is coming loose', unplug: 'has a wire popped out', dizzy: 'is dizzy', hot: 'runs hot: wheels let go', lifted: 'has its wheels in the air', flipped: 'is on its side', grabbed: 'is GRABBED' };
+const TELLS = { open: 'opens its claw wide', plate: 'lowers its flipper plate', rev: 'backs up, revving', steam: 'starts to steam', raise: 'raises its arm high' };
+const ACTS = { close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass', dash: 'BOOSTS and rams', sidestep: 'steps aside (olé!)', pinch: 'pinches at the plug', strike: 'strikes at the plug', bonk: 'BONKS it with its arm' };
+const FX_ON = { loose: 'rattles: a piece is coming loose', unplug: 'has a wire popped out', dizzy: 'is dizzy', hot: 'runs hot: wheels let go', lifted: 'has its wheels in the air', flipped: 'is on its side', grabbed: 'is GRABBED', flat: 'has a FLAT tyre' };
 const SHOWS = { faceoff: 'swaggers in the face-off', taunt: 'taunts', comeon: 'rocks: "come on!"', feint: 'swerves: a feint', hunt: 'eyes a plug', pop: 'POPS the plug out', bow: 'bows', cheer: 'cheers' };
 const FX_OFF = { loose: 'loses a piece', dizzy: 'is clear-headed again', hot: 'has cooled down', lifted: 'is back on its wheels', flipped: 'is back up', grabbed: 'is free again' };
 
@@ -181,7 +181,7 @@ export function describe(e, names) {
     case 'beep': return `${t} (dance) beeps ${e.note}`;
     case 'crane': return `${t} (crane) ${e.what === 'hook' ? 'is hooked and lifted onto its wheels' : 'is set down'}`;
     case 'say': return `${t} Hannes: ${T.hannesSays[e.key] ?? e.key}`;
-    case 'won': return `${t} WINS (${e.how})`;
+    case 'won': return `${t} WINS (${e.how}${e.paddles ? `: the judges ${e.paddles.join('')} for ${e.why}` : ''})`;
     default: return `${t} ${JSON.stringify(e)}`;
   }
 }
