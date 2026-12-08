@@ -193,9 +193,10 @@ const SHOVE = { back: 2, apart: 20 };
 const BACK = { room: 3.5 };
 export const ROCK = { ticks: 36, near: 6.8, coming: 1, cut: 2 };
 // the lucha moments: playing to the crowd lasts `ticks` steps, the first `turn` of them turning to the fans, its chance
-// `chance` + `showy` × the style's showy (a show-off plays to the crowd almost always; only further than SHOW.edge from an edge); the stare-down after the referee parts
-// them lasts `ticks`, circling at `throttle`, then "come on!" and the charge; angry: it stands `look` steps (looking at
-// what it lost), backs up `back` steps and charges; its free arms strike for `blow` steps, then rise for as many
+// `chance` + `showy` × the style's showy (a show-off plays to the crowd almost always; only further than SHOW.edge from
+// an edge); the stare-down after the referee parts them lasts `ticks`, circling at `throttle`, then "come on!" and the
+// charge; angry: it stands `look` steps (looking at what it lost), backs up `back` steps and charges; its free arms
+// strike for `blow` steps, then rise for as many
 export const LUCHA = { blow: 24, crowd: { ticks: 40, turn: 14, chance: 0.2, showy: 0.8 }, stare: { ticks: 60, throttle: 0.55 }, angry: { look: 24, back: 24 } };
 
 /**
