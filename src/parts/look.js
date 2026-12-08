@@ -473,7 +473,10 @@ PARTS.add({
  */
 const MASK_EYES = { y: 0.68, w: 1.16, h: 0.44, scale: 1.3 };   // the eyes' picture: its middle's height on the face, its size (scaled up by `scale`)
 
-/** A mask's eyes of light, `y` out from its socket (facing +Y, the picture's top towards −Z). */
+/**
+ * A mask's eyes of light, `y` out from its socket (facing +Y, the picture's top towards −Z). Set just behind the front of
+ * a mask's plate, inside it: they show only through its eye holes, near the front (not down a deep tunnel).
+ */
 function maskEyes(look, y) {
   const face = at(box(MASK_EYES.w, MASK_EYES.h, 0.02, eyes(look.glow, MASK_EYES.w, MASK_EYES.h)), 0, y, -MASK_EYES.y, -QUARTER, 0, 0);
   face.scale.setScalar(MASK_EYES.scale);
@@ -494,7 +497,7 @@ const EYE_HOLES = [[0.38, MASK_EYES.y, 0.3], [-0.38, MASK_EYES.y, 0.3]];
  * metal knot on its side, where two tails hang down and flutter as the robot drives (the group named CAPE, like a
  * cape's cloth). Paint: main = the band and the tails; metal = the rims and the knot.
  */
-const BAND = mirrored([[0, 1.0], [0.45, 1.08], [1.0, 1.1], [1.42, 1.02], [1.48, 0.8], [1.32, 0.42], [0.85, 0.28], [0.35, 0.33], [0, 0.4]]);
+const BAND = mirrored([[0, 1.04], [0.45, 1.1], [1.0, 1.1], [1.42, 1.02], [1.48, 0.8], [1.32, 0.42], [0.85, 0.28], [0.35, 0.3], [0, 0.32]]);
 const TAIL = { length: 1.05, top: 0.26, hem: 0.34, thick: 0.07, tongues: 1, cut: 0.14 };
 const KNOT = [1.45, 0.2, 0.72];             // the knot: x, out, up
 
@@ -517,22 +520,25 @@ PARTS.add({
   build(look) {
     const paint = swinging(look.keys.main, TAIL.length);
     const tails = capeOf([at(drapeSheet(TAIL, paint), 0.14, 0, 0), at(drapeSheet(TAIL, paint), -0.14, 0, -0.06)], TAIL);
-    return bakePiece('mask-band', bandShapes, look).add(maskEyes(look, 0.045), at(tails, KNOT[0], KNOT[1] - 0.05, -KNOT[2] + 0.1, 0, Math.PI, 0));
+    return bakePiece('mask-band', bandShapes, look).add(maskEyes(look, 0.215), at(tails, KNOT[0], KNOT[1] - 0.05, -KNOT[2] + 0.1, 0, Math.PI, 0));
   },
 });
 
 /*
  * Glímugríma (a show-wrestler's mask): a big shield-shaped face plate over the whole face with a raised ridge from its
- * chin to its brow, bold brows over rimmed eye holes, a metal mouth grille, and on top a metal cog crest with a candy
- * gem in its middle – our own sign, no real wrestler's. Paint: main = the plate and the gem; metal = the cog and the
- * grille; stripe = the ridge, the brows and the eye rims (metal without stripes).
+ * chin to its crest, a bold flame-shaped patch round each eye hole sweeping up and out, a metal mouth grille, and on top
+ * a metal cog crest with a candy gem in its middle – our own sign, no real wrestler's. Paint: main = the plate and the
+ * gem; metal = the cog and the grille; stripe = the ridge and the eye flames (metal without stripes).
  */
 const HOOD = mirrored([[0, 1.12], [0.7, 1.1], [1.12, 0.98], [1.28, 0.66], [1.22, 0.24], [0.95, -0.1], [0.5, -0.3], [0, -0.34]]);
+
+// the flame round the right eye hole: [x, up] round it, from the inner corner over the top, out to its tip and back under
+const FLAME = [[0.04, 0.74], [0.12, 0.96], [0.34, 1.04], [0.62, 1.02], [0.86, 0.98], [1.06, 1.08], [0.98, 0.8], [0.8, 0.5], [0.52, 0.34], [0.24, 0.36], [0.08, 0.52]];
 
 /** The wrestler's mask's shapes: plate, grille, crest. */
 function hoodShapes(paint) {
   const g = new Group();
-  g.add(at(cutout(HOOD, EYE_HOLES, 0.22, paint.main, 0.08), 0, 0.05, 0));
+  g.add(at(cutout(HOOD, EYE_HOLES, 0.22, paint.main, 0.08), 0, 0.03, 0));
   g.add(at(roundBox(0.78, 0.08, 0.26, paint.metal, 0.04, 1), 0, 0.29, 0.02));           // mouth grille …
   for (const x of [-0.24, 0, 0.24]) g.add(at(box(0.08, 0.06, 0.2, rubber()), x, 0.33, 0.02));   // … and its slots
   g.add(at(cog(0.4, 0.14, 8, paint.metal), 0, 0.27, -1.22));                             // the crest
@@ -543,9 +549,10 @@ function hoodShapes(paint) {
 /** The wrestler's mask's trim, all in paint.main (its build gives the stripe colour, or the metal, as that): ridge, brows, eye rims. */
 function hoodTrim(paint) {
   const g = new Group();
-  g.add(at(roundBox(0.14, 0.12, 1.25, paint.main, 0.05, 1), 0, 0.28, -0.42));             // the ridge, chin to brow (between the eyes)
-  for (const s of [1, -1]) g.add(at(roundBox(0.62, 0.12, 0.16, paint.main, 0.05, 1), s * 0.42, 0.28, -1.03, 0, s * 0.28, 0));   // brows
-  for (const [x, up] of EYE_HOLES) g.add(at(ring(0.3, 0.05, paint.main, 12), x, 0.27, -up));
+  g.add(at(roundBox(0.14, 0.12, 1.4, paint.main, 0.05, 1), 0, 0.28, -0.5));               // the ridge, chin to crest (between the eyes)
+  for (const s of [1, -1]) {                                                             // the eye flames, the left one the right's mirror
+    g.add(at(cutout(FLAME.map(([x, up]) => [s * x, up]), [[s * EYE_HOLES[0][0], MASK_EYES.y, EYE_HOLES[0][2]]], 0.07, paint.main, 0.025), 0, 0.26, 0));
+  }
   return g;
 }
 
@@ -559,7 +566,7 @@ PARTS.add({
   /** The wrestler's mask's meshes (no moving pieces); its eyes are the mesh named 'eyeScreen'. */
   build(look) {
     const trim = bakePiece('mask-hood:trim', hoodTrim, { main: look.stripe ?? look.metal });
-    return bakePiece('mask-hood', hoodShapes, look).add(trim, maskEyes(look, 0.035));
+    return bakePiece('mask-hood', hoodShapes, look).add(trim, maskEyes(look, 0.205));
   },
 });
 
