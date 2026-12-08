@@ -3140,3 +3140,36 @@ test('Breitt eða mjótt?: a taller tower than the others in the chapter – tip
     assert.equal(run.done.result, 'wide');
   }
 });
+
+test("a program's run is one try: after ▶ it sleeps – a second ▶ from half way is refused – until \"start again\", which Hannes points at and which stays awake meanwhile", async () => {
+  const lesson = L('c1-heavy'), real = lesson.steps[0].done;
+  lesson.steps[0].done = { ...real, min: 99 };             // (a try that cannot count: nothing is ever enough, so the step stays open after the run)
+  try {
+    const s = setUp(lesson, { band: 1 });
+    await play(s, [['program']]);
+    assert.equal(allow.button('programs'), false, '▶ sleeps once the run has been made');
+    assert.equal(allow.button('reset'), true, 'start again is awake: the one way on');
+    assert.equal(s.hall.program(), false, 'a second ▶ from where the robot stands does nothing');
+    assert.equal(s.said.at(-1), s.lesson.key('steps.again'), 'Hannes says to start again');
+    assert.equal(s.pointed.at(-1), '#reset', '…pointing at it');
+    assert.ok(s.hall.reset());
+    assert.equal(allow.button('programs'), true, 'after start again the next try may run');
+    s.hall.leave();
+  } finally { lesson.steps[0].done = real; allow.set(null); }
+});
+
+test('every hall step that lets him run a program (▶) is covered by the one-try rule: ▶ is a program button, so after a run it sleeps in every such lesson', () => {
+  const steps = [...LESSONS.values()].flatMap(l => atBand(l, l.band).steps.filter(st => st.allow?.buttons?.includes('programs')).map(st => [l.id, st]));
+  assert.deepEqual([...new Set(steps.map(([id]) => id))].sort(), ['c1-heavy', 'c2-pins', 'c8-turn'], 'the three lessons with a ▶ in the hall: a new one must be added here, and keep its "start again"');
+  for (const [id, st] of steps) assert.equal(st.place, 'hall', `${id}: ▶ in a lesson is the hall's program row`);
+  const gate = createAllow();
+  gate.set({ buttons: ['programs'] });
+  assert.ok(gate.button('programs') && !gate.button('reset'));
+  gate.spend('programs');
+  assert.ok(!gate.button('programs') && gate.button('reset'), 'spent: asleep, and start again wakes');
+  gate.set({ buttons: ['programs'] });
+  assert.ok(gate.button('programs') && !gate.button('reset'), 'a new step (or start again) gives the try back');
+  const free = createAllow();
+  free.spend('programs');
+  assert.ok(free.button('programs'), 'free play is never touched');
+});

@@ -3357,6 +3357,20 @@ try {
   await page.click('#lessonBar [data-act="stop"]');
   await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1000);
+  // a program's run is one try (c1-heavy): the moment ▶ is tapped it sleeps (a second ▶ from half way is no try), and start again is awake
+  await page.click('#courseOpen');
+  await page.click('#course [data-lesson="c1-heavy"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  await page.click('#lessonGuess [data-choice="beach"]');
+  await leads(T.lessons['c1-heavy'].steps.light);
+  ok(!await asleep('#programGo'), `c1-heavy: ▶ is awake and Hannes points at it: "${T.lessons['c1-heavy'].steps.light}"`);
+  await page.click('#programGo');
+  ok(await page.waitForFunction(() => document.getElementById('programGo').classList.contains('asleep'), null, { timeout: 8000 }).then(() => true, () => false) && !await asleep('#reset'),
+    'c1-heavy: after ▶ the run is the try – ▶ sleeps at once, start again is awake');
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(1000);
   await page.click('#courseOpen');
   ok(await page.locator('#course [data-lesson="c1-fair"]').count() === 0, 'the fair test rests off the map until it is remade');
   const tower = T.lessons['c3-tip'];

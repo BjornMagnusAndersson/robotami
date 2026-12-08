@@ -263,7 +263,9 @@ export async function hallVisit(setup) {
     program() {
       if (!allow.button('programs') || !watch?.program) return false;
       runner.start(fit(watch.program, memoryOf(bench.robot)));
+      allow.spend('programs');                              // (a run is one try: ▶ sleeps until "start again", src/scenes/testdrive.js runProgram)
       for (let i = 0; i < 60 / STEP && runner.running && !setup.done; i++) step();
+      if (!setup.done) watch.programOver();
       for (let i = 0; i < 6 / STEP && !setup.done; i++) step();
       return true;
     },
