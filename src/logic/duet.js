@@ -5,7 +5,9 @@
    say, wait, Aftur, arm), nothing he could not build himself (D-177). It is
    played by the block runner (src/logic/run.js) like any row of his,
    on the lab's 9 × 9 grid (src/scenes/theatre.js), the two robots
-   starting on the marks left and right, facing the audience.
+   starting on the marks left and right, facing the audience. Each row comes in three acts
+   (src/sim/show.js): a robot starts the next act only when both have finished the one before,
+   so the high five begins with both standing face to face, whatever their speeds.
 
    The choreography, on paper (columns -4 … 4 from the middle, rows
    -4 … 4 from the middle, rows grow towards the audience; A starts
@@ -15,19 +17,21 @@
      2  roll        both forward 2 → (∓3,-1), side by side
      3  face        A turns to the right, B to the left: face to face, 6 squares apart
      4  step aside  A back one row (-2), B forward three (+2): four rows apart, so they pass with room to spare
-     5  cross       both forward 5: A → (2,-2) facing left, B → (-2,2) facing right – they have swapped sides
-     6  line up     A turns round (two quarter turns); B turns back, steps one row back and turns to face A: now they
-                    stand (2,-2) and (-2,1), facing, four squares apart – each robot's arm is on its left side, so the
-                    two arms are on one line
-     7  high five   both arms swing forward and meet in the middle (src/sim/show.js sees the touch: clink, stars, cheer)
-                    while each says a line, then both arms go back up. Robots whose arms don't line up (another build)
-                    say "Halló!" to each other in the same time instead and never touch
+     5  cross       A forward to column a, B forward to column b = a - n: they have swapped sides (n = 4: a = 2, b = -2)
+     6  line up     A turns round (two quarter turns); B turns back, steps back to row m rows in front of A's and turns
+                    to face A: now they stand n columns apart, facing, each robot's arm on the side that meets the
+                    other's (src/logic/highfive.js measures n and m from the two robots' hands; the ready robots:
+                    n = 4, m = 3, the hands on one line). End of act 1
+     7  high five   both arms swing half way forward and the hands meet (src/sim/show.js sees the touch: clink, stars, cheer)
+                    while each says a line, then both arms go back up. Robots that can't meet their hands
+                    say "Halló!" to each other in the same time instead and never touch. End of act 2
      8  party       a full spin each (Aftur 4 × a quarter turn), the other way round
-     9  back        side by side in row 1 (A forward 3, B waits), facing the audience
+     9  back        side by side in row 1 (A forward 3, B forward 3 - m), facing the audience
    No square is shared at any moment (the crossing rows are four apart, a robot is under three squares wide) and every
    robot stays a square or more from the rim; tools/test/duet.test.mjs plays it with real robots to prove it. The show's
    bow follows.
    --------------------------------------------------------------- */
+import { MOST_SQUARES } from './program.js';
 
 // short ways to write the blocks of the lab's box (src/logic/program.js PALETTE)
 const say = line => ({ b: 'say', line });                       // a speech bubble with one of the ready lines (SAY)
@@ -38,58 +42,54 @@ const arm = to => ({ b: 'arm', to });                           // the arm: up o
 const wait = seconds => ({ b: 'wait', beats: seconds * 2 });    // stand still (a beat is half a second)
 const spin = turn => ({ b: 'repeat', times: 4, body: [turn()] });   // Aftur 4 × a quarter turn: a whole spin
 
-/**
- * True when a robot is the ready robot (in any paint, with any battery): a short arm with a claw on a servo on the left ear of a
- * brain on the car with three wheels, and no other part. Two of them face to face, four squares apart and three rows out of line,
- * meet with their arms (duetRows).
- * @param {SavedRobot} robot
- */
-export function hasReadyArm(robot) {
-  /** The part of the robot with number n. */
-  const part = n => robot.parts.find(p => p.n === n);
-  /** True when part p is part `host` 's, on its socket, turned `turn` times. */
-  const sits = (p, host, socket, turn) => part(p?.on?.[0])?.part === host && p.on[1] === socket && p.turn === turn;
-  const servo = robot.parts.find(p => p.part === 'servo-disk');
-  const arm = robot.parts.find(p => p.part === 'arm-short' && p.on[0] === servo?.n && sits(p, 'servo-disk', 'horn', 0));
-  const claws = robot.parts.filter(p => p.on?.[0] === arm?.n);
-  return !!arm && sits(servo, 'brain', 'left', 3) && sits(part(servo.on[0]), 'chassis-car3', 'top', 0)
-    && claws.length === 1 && claws[0].part === 'claw' && claws[0].on[1] === 'end' && claws[0].turn === 1
-    && robot.parts.length === 6;                        // (chassis, brain, battery, servo, arm, claw: anything more may be in the way)
-}
+/** A drive of any number of squares, in the blocks the lab has (it drives 1 … MOST_SQUARES squares at a time): a long way is two blocks. */
+const drive = squares => (squares > MOST_SQUARES ? [forward(MOST_SQUARES), forward(squares - MOST_SQUARES)] : [forward(squares)]);
+
+/** How the ready robots stand for their high five (and every pair that greets instead): n columns apart, B m rows in front of A. */
+export const READY = { n: 4, m: 3 };
 
 /**
- * Hannes's duet as two programs for the block runner: [the robot on the left mark, the robot on the right mark]. Only blocks
- * from the lab's box (D-177): what he sees on the stage he can build himself.
- * highFive = both robots' arms meet (hasReadyArm for both): they swing their arms to meet and cheer; false = they greet each
- * other with a speech bubble each and a moment of quiet, in the same time, without touching.
- * @param {boolean} highFive
- * @returns {Block[][]}
+ * Hannes's duet as two programs for the block runner, each in three acts: [the robot on the left mark's acts, the robot
+ * on the right mark's] – the approach and lining up, the high five (or the greeting), the party and the way back. Only
+ * blocks from the lab's box (D-177): what he sees on the stage he can build himself.
+ * five = how the robots stand for a high five (their hands meet: src/logic/highfive.js plan): { n, m } = n columns apart,
+ * B m rows in front of A; null = they greet each other with a speech bubble each and a moment of quiet, in the same time,
+ * without touching, standing as the ready robots do.
+ * @param {{ n: number, m: number } | null} five
+ * @returns {Block[][][]}
  */
-export function duetRows(highFive) {
-  const meet = highFive ? [arm('middle'), say('yay'), arm('up')] : [say('hi'), wait(1)];
-  const meetB = highFive ? [arm('middle'), say('fun'), arm('up')] : meet;
+export function duetActs(five) {
+  const { n, m } = five ?? READY;
+  const a = Math.ceil(n / 2), b = a - n;                          // the columns they cross to
+  const meetA = five ? [arm('middle'), say('yay'), arm('up')] : [say('hi'), wait(1)];
+  const meetB = five ? [arm('middle'), say('fun'), arm('up')] : meetA;
   return [
     [
-      say('hi'),                                                   // 1 hello
-      forward(2),                                                  // 2 roll
-      left(),                                                      // 3 face
-      left(), forward(1), wait(1), right(),                        // 4 step aside (the wait keeps time with B's longer drive)
-      forward(5),                                                  // 5 cross
-      left(), wait(1), left(),                                     // 6 line up
-      ...meet,                                                     // 7 high five
-      spin(left),                                                  // 8 party: a spin
-      left(), forward(3),                                          // 9 back in row 1
+      [
+        say('hi'),                                                 // 1 hello
+        forward(2),                                                // 2 roll
+        left(),                                                    // 3 face
+        left(), forward(1), right(),                               // 4 step aside
+        ...drive(a + 3),                                           // 5 cross
+        left(), left(),                                            // 6 line up
+      ],
+      meetA,                                                       // 7 high five
+      [spin(left), left(), forward(3)],                            // 8 party: a spin; 9 back in row 1
     ],
     [
-      say('wow'),                                                  // 1 hello
-      forward(2),                                                  // 2 roll
-      right(),                                                     // 3 face
-      left(), forward(3), right(),                                 // 4 step aside
-      forward(5),                                                  // 5 cross
-      right(), forward(1), right(),                                // 6 line up
-      ...meetB,                                                    // 7 high five
-      spin(right),                                                 // 8 party: a spin the other way
-      right(), wait(2),                                            // 9 back in row 1 (A drives its three squares meanwhile)
+      [
+        say('wow'),                                                // 1 hello
+        forward(2),                                                // 2 roll
+        right(),                                                   // 3 face
+        left(), forward(3), right(),                               // 4 step aside
+        ...drive(3 - b),                                           // 5 cross
+        right(), forward(4 - m), right(),                          // 6 line up
+      ],
+      meetB,                                                       // 7 high five
+      [spin(right), right(), ...(m < 3 ? [forward(3 - m)] : [])],  // 8 party: a spin the other way; 9 back in row 1
     ],
   ];
 }
+
+/** The duet's acts as one row each (the way a child would build it in the lab): every robot's acts one after the other. @param {{ n: number, m: number } | null} five */
+export const duetRows = five => duetActs(five).map(acts => acts.flat());

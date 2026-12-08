@@ -168,7 +168,7 @@ function colliderDesc(RAPIER, c) {
 }
 
 /** How far a collider shape placed by matrix m reaches from its middle along the world's axis k (0 = x, 1 = y, 2 = z). */
-function reachAlong(c, m, k) {
+export function reachAlong(c, m, k) {
   const e = m.elements, along = Math.abs(e[4 + k]);         // how much the shape's own +Y points along that axis
   return c.type === 'box' ? (Math.abs(e[k]) * c.size[0] + along * c.size[1] + Math.abs(e[8 + k]) * c.size[2]) / 2
     : c.type === 'ball' ? c.r
