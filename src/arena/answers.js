@@ -61,14 +61,14 @@ export const ANSWERS = {
   // Krabbi's claw already counters weight and four wheels: it only answers armour (and it takes a stronger battery to beat that)
   krabbi: {
     armour: { adds: ['lod'], hint: 'bolt' },
-    flipper: { adds: ['lod'], hint: 'weight' },              // (his flipper build: 20–0 → 8–8)
+    flipper: { adds: ['lod'], hint: 'bolt' },                // (his flipper build: 20–0 → 8–8; the hint as for armour: the same Krabbi)
   },
   // Flippi keeps its flipper in front, where a Brynja would go: it answers with weight or a stronger battery
   flippi: {
     armour: { adds: ['pack'], hint: 'weight' },
     weight: { adds: ['lod'], hint: 'wheel' },
     wheels: { adds: ['pack'], hint: 'weight' },
-    flipper: { adds: ['lod'], hint: 'weight' },              // (flipper against flipper: his 19–1 → 13–19)
+    flipper: { adds: ['lod'], hint: 'wheel' },               // (flipper against flipper: his 19–1 → 13–19; the hint as for weight: the same Flippi)
   },
 };
 
