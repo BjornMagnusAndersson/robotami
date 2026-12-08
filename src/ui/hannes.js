@@ -147,7 +147,7 @@ export function createHannes({ game, calm, onSay = null }) {
   root.innerHTML = `
 <div class="h-who"><button id="hannesOrb" class="h-ball-button" aria-label="${T.hannes}">${ORB}</button>
 <button id="hannesName" class="h-tag"><span class="h-name">${nameWords(T.hannesMeaning)}</span></button></div>
-<button id="hannesChip" class="h-chip"><svg class="h-icon" viewBox="0 0 48 48" aria-hidden="true"></svg><span id="hannesText" role="status"></span></button>`;
+<button id="hannesChip" class="h-chip"><svg class="h-icon" viewBox="0 0 48 48" aria-hidden="true"></svg><span id="hannesText" role="status"></span><svg class="h-wait" viewBox="0 0 48 48" aria-hidden="true"><circle class="h-track" cx="24" cy="24" r="19"/><circle class="h-run" cx="24" cy="24" r="19" pathLength="100"/><path d="M19 15l10 9-10 9"/></svg></button>`;
   document.getElementById('stage').after(root);
   // his callout line is a layer of its own: it lies over the workshop's panels (he points at things in them), which
   // his chip and orb stay under
@@ -167,7 +167,9 @@ export function createHannes({ game, calm, onSay = null }) {
   let last = null;                                        // the last tip, problem or explanation (waking says it again)
   /** @type {Said | null} */
   let waiting = null;                                     // a problem that came while he rested (the orb glows)
-  let busy = () => false;                                 // true while he drives or a show plays (connect)
+  /** @type {(() => void) | null} */
+  let skipWait = null;                                    // ends the wait the chip's ring counts down (wait), while there is one
+  let busy = () => false;                                // true while he drives or a show plays (connect)
   /** @type {() => (Said | null)} */
   let explain = () => null;                               // what is on the screen now, explained (connect)
 
@@ -206,6 +208,7 @@ export function createHannes({ game, calm, onSay = null }) {
     diary.shown(key);                                     // on screen: he could read it (the learning report's hints)
     replay(chip, 'show');
     replay(orb, 'pulse');
+    if (skipWait) replay(root, 'waiting');                // (a line said again during a wait: the ring starts over with it)
     measureChip();
     aim = target;
     showLine(false);
@@ -259,9 +262,22 @@ export function createHannes({ game, calm, onSay = null }) {
     game.persist();
   }
 
+  /**
+   * A lesson holds on while he reads the line on the chip: a ring on the chip fills for `ms` and a tap on the chip goes on
+   * at once (`skip`). ms 0 puts the ring away.
+   * @param {number} ms
+   * @param {() => void} [skip]
+   */
+  function wait(ms, skip) {
+    skipWait = ms ? skip ?? null : null;
+    root.style.setProperty('--wait', `${ms}ms`);
+    if (ms) replay(root, 'waiting'); else root.classList.remove('waiting');
+  }
+
   /** Take the message (and its line) away; the orb stays and goes back to its calm blue. */
   function hide() {
     clearTimeout(hideTimer);
+    root.classList.remove('waiting');
     chip.classList.remove('show');
     orb.classList.remove('pulse');
     setMood('info');
@@ -370,12 +386,12 @@ export function createHannes({ game, calm, onSay = null }) {
   nameButton.setAttribute('aria-label', T.hannes);
   nameButton.addEventListener('click', toggleName);
   orbButton.addEventListener('click', tapFace);
-  chip.addEventListener('click', fold);
+  chip.addEventListener('click', () => (skipWait ? skipWait() : fold()));
   addEventListener('resize', measureChip);
   showRest();
 
   return /** @satisfies {Sealed} */ ({
-    say, tip, did, hide, update,
+    say, tip, did, hide, update, wait,
     /**
      * Tell Hannes about the game around him: busy() is true while he drives or a show plays (no unasked tips then);
      * explain() says what is on the screen now (when he wakes), or null.

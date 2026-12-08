@@ -2977,8 +2977,8 @@ try {
   //     card opens by itself (no tap) and its one Flott ends the lesson – back to the map with a tick, and the save has
   //     it. The map: a tap on a station near the top shows its card with Byrja at the panel's foot, in sight without
   //     scrolling (the map doesn't move), on an iPad and a phone; it opens on the next lesson, chosen. S1 shows one tile
-  //     in the tray; S4 opens in the hall – the arm doesn't move, Hannes's line about it stays up a slow reader's while
-  //     (a tap on Hannes goes on at once) – then Víra with only the battery's and the servo's ports awake and the
+  //     in the tray; S4 opens in the hall – the arm doesn't move, Víra opens by itself with Hannes's line still up and
+  //     a ring filling on his chip for a slow reader's while (a tap on the chip goes on at once) – Víra with only the battery's and the servo's ports awake and the
   //     workshop's other buttons asleep; Hætta brings everything back – his game as it was, the save the same to the
   //     byte, every button awake. Chapter 0's tape: Hannes's flag drops onto the floor, the guess card low under it asks
   //     how many squares (three numbers, the truth among them); Hannes points at the flag, then only the arrows wake;
@@ -3114,13 +3114,17 @@ try {
     `S4 opens in the hall first: "${S4.steps.try}" – only the arm awake`);
   await hold(page, 'armDown', 1300);
   const stillAt = await leads(S4.steps.still).then(ok => ok && page.evaluate(() => performance.now()));
-  await page.waitForTimeout(3000);
-  ok(!!stillAt && await page.locator('#hannesText').textContent() === S4.steps.still && await page.locator('body[data-place="hall"]').count() === 1,
-    `the arm doesn't move: Hannes says "${S4.steps.still}" – still up 3 s later (a slow reader's time)`);
-  await page.click('#hannesOrb');
+  // the try is over: nothing more to see in the hall, so Víra opens at once (its unwired port blinks there) and Hannes's line
+  // stays up with a ring filling on his chip – the wait is seen, never dead
   await page.locator('body[data-mode="wires"]').waitFor({ timeout: 8000 }).catch(() => {});
-  const goneIn = await page.evaluate(at => Math.round(performance.now() - at), stillAt);
-  ok(await leads(S4.steps.wire) && goneIn < 7000, `a tap on Hannes: read – Víra opens at once (${goneIn} ms after his line)`);
+  const wentIn = await page.evaluate(at => Math.round(performance.now() - at), stillAt);
+  const ring = await page.evaluate(() => ({ on: document.getElementById('hannes').classList.contains('waiting'), ms: parseInt(document.getElementById('hannes').style.getPropertyValue('--wait')), shown: getComputedStyle(document.querySelector('#hannes .h-wait')).display !== 'none', text: document.getElementById('hannesText').textContent }));
+  ok(!!stillAt && wentIn < 5000 && ring.on && ring.shown && ring.text === S4.steps.still && ring.ms === Math.max(2000, S4.steps.still.split(/s+/).length * 1000),
+    `the arm doesn't move: Hannes says "${S4.steps.still}", Víra opens at once (${wentIn} ms) and a ring fills on his chip for a slow reader's ${ring.ms} ms`);
+  const tappedAt = await page.evaluate(() => performance.now());
+  await page.click('#hannesChip');
+  const goneIn = await leads(S4.steps.wire).then(ok => ok && page.evaluate(at => Math.round(performance.now() - at), tappedAt));
+  ok(goneIn !== false && goneIn < 1500 && await page.locator('#hannes.waiting').count() === 0, `a tap on his chip: read – the next line comes at once (${goneIn} ms), the ring is gone`);
   const awake = await page.locator('#wires .w-port:not(.asleep)').evaluateAll(els => els.map(el => `${el.dataset.n}${el.dataset.kind}`).sort());
   ok(JSON.stringify(awake) === '["3out","4in"]' && await asleep('#garageOpen') && await asleep('#buildOpen') && await asleep('#wish'),
     `S4: Víra opens on Hannes's robot with only the battery's and the servo's ports awake (${awake}); the garage, building and the wish sleep`);

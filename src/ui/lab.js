@@ -87,12 +87,13 @@ const placeOf = key => (key.includes('.') ? /** @type {[number, number]} */ (key
  * called after every edit; onFull() when he tries to add a block to a full row; onClear(blocks) when Hreinsa sweeps his
  * row away (those blocks), onUndo(blocks) when ↶ brought it back; onRun(), onStop(), onHome(), onBack(), onTheatre(), onShelf() by
  * their buttons; onGuess(on) by a tap on the flag (start or stop choosing a square); onHover(x, y) while he drags the
- * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go; onStep() by the step button;
+ * flag (screen point; null, null when it is off the screen), onDrop(x, y) when he lets it go; onPick(kind) when he chose something in
+ * a block's chooser (kind: the block's palette key); onStep() by the step button;
  * offered(kind) = true when the box may show block `kind` at all (the arm, claw and pen blocks: only for a robot with that part).
  * Returns { show(on), stepper(on), running(mode), mark(square), guessing(on), load(blocks), block(at, next, round), pulse(), say(line),
  * placeBubble(point), remove() }.
  */
-export function createLabUI({ program, memory, calm, offered, onChange, onFull, onClear, onUndo, onRun, onStep, onStop, onHome, onBack, onTheatre, onShelf, onGuess, onHover, onDrop }) {
+export function createLabUI({ program, memory, calm, offered, onChange, onFull, onClear, onUndo, onPick, onRun, onStep, onStop, onHome, onBack, onTheatre, onShelf, onGuess, onHover, onDrop }) {
   const root = document.createElement('div');
   root.id = 'lab';
   root.dataset.run = 'idle';
@@ -335,6 +336,7 @@ export function createLabUI({ program, memory, calm, offered, onChange, onFull, 
     else if (b.dataset.to) edit(change(blocks, open, { to: b.dataset.to }));
     else if (b.dataset.open) edit(change(blocks, open, { open: b.dataset.open === 'true' }));
     else if (b.dataset.down) edit(change(blocks, open, { down: b.dataset.down === 'true' }));
+    if (b.dataset.bin === undefined) onPick(kindOf(blockAt(blocks, open)));
     closeChooser();
   });
 

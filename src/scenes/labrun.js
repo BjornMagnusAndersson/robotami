@@ -92,7 +92,7 @@ import { addToys } from '../sim/toys.js';
 import { labCrates, MOST_CRATES } from '../learn/stage.js';
 import { createLabLook } from '../learn/look.js';
 import { createRunner, SQUARE } from '../logic/run.js';
-import { plan, squareOf, verdict, memoryOf, setAside, takeBack, sizeOf, fit, SAY } from '../logic/program.js';
+import { plan, squareOf, verdict, memoryOf, setAside, takeBack, sizeOf, fit, kindOf, choosable, SAY } from '../logic/program.js';
 import { fill } from '../core/report.js';
 import { T } from '../text/is.js';
 import { createWires } from '../gfx/cable.js';
@@ -105,6 +105,8 @@ import { onGrid } from './lab.js';
 
 const HEAD = 3.4;                                    // the speech bubble's spot over the robot's middle (units)
 // what Hannes says after a run that didn't end on his flag, or without one (verdict in src/logic/program.js)
+// Hannes's tip about a block's chooser, by the block: the arm, claw and pen (a picture to choose) have their own, the others (a number, a line) share one
+const chooserTipOf = kind => (kind === 'arm' || kind === 'claw' || kind === 'pen' ? 'partBlockTip' : 'blockTip');
 const SAYS = { slid: 'labSlid', near: 'labNear', miss: 'labMiss', wall: 'labWall', drift: 'labDrift' };
 
 /**
@@ -264,8 +266,10 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     onChange(blocks) {
       state.blocks = blocks;
       if (runner.waiting) stop();
-      if (!lesson) onProgram(blocks);
+      if (!lesson) { onProgram(blocks); chooserTip(blocks); }
     },
+    /** He chose something in a block's chooser: he knows it now (Hannes stops telling, for that kind of block). */
+    onPick(kind) { if (!lesson) hannes.did(chooserTipOf(kind)); },
     /** He tried to add a block to a full row: Hannes says the brain remembers no more. */
     onFull: tooLong,
     /** Hreinsa sweeps his row away: a row on no card goes into the shelf's bin (nothing he made is lost; a lesson's row: nowhere). */
@@ -294,6 +298,19 @@ export async function createLabRun({ lab, physics, robotData, program, onProgram
     /** He drags the flag over screen point (x, y) (or let go off the screen: null): light the square under it. */
     onHover(x, y) { lab.hover(x === null ? null : lab.squareAt(x, y, camera)); lab.choosing(x !== null); },
   });
+
+  /**
+   * Hannes's first words about the chooser: once a block with something to choose lies in his row (the first of its kind
+   * of block), he says to tap it and points at it – once, and not again after he has chosen something himself.
+   * @param {Block[]} blocks
+   */
+  function chooserTip(blocks) {
+    for (const kind of blocks.flatMap(b => [b, ...(b.body ?? [])]).map(kindOf).filter(choosable)) {
+      /** Where the first block of this kind is in the row now (the row is drawn anew at every change). */
+      const target = out => { const el = document.querySelector(`#labRow [data-kind="${kind}"]`); return el ? pointAt(el)(out) : null; };
+      if (hannes.tip('tip', chooserTipOf(kind), { icon: 'blocks', target })) return;
+    }
+  }
 
   const shelf = createShelf({ store, row: () => state.blocks, load: ui.load, hannes });
 
