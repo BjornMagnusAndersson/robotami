@@ -258,8 +258,9 @@ import { lightAt } from '../sim/shade.js';
 import { AIR, createAir } from '../sim/bigair.js';
 import { worldProps, sameHall } from '../sim/arrange.js';
 import { createArranging } from '../ui/arrange.js';
-import { createGhosts, GHOST } from '../sim/ghost.js';
+import { createGhosts } from '../sim/ghost.js';
 import { createGhostDraw } from '../gfx/ghost.js';
+import { advance } from '../gfx/holo.js';
 
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);    // how a prize that is away is drawn: at no size
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
@@ -400,7 +401,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let builtWith = null;                                // the props the world was made with (null: the hall as built)
   let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, [], arranged.props);
   const main = built.bodies[0].node;
-  const ghostDraw = createGhostDraw(hall.scene, RA.report);   // the ghost of the run before, in a lesson that keeps them
+  const ghostDraw = createGhostDraw(hall.scene, RA.report, built);   // the ghost of the run before, in a lesson that keeps them: beside his robot
   const snapshot = () => bot.snapshot();                       // the robot's poses now (for the run a ghost keeps)
   const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
@@ -1664,17 +1665,18 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop);
   }
 
-  /** The ghost of the run before, drawn between its two steps for the time this run has been going – to the robot's left. @param {number} alpha */
+  /** The ghost of the run before, drawn between its two steps for the time this run has been going – to the robot's left, clear of it. @param {number} alpha */
   function drawGhost(alpha) {
     ghostDraw.set(ghosts.past);
-    const at = ghosts.at(), yaw = home().yaw;
-    if (at) ghostDraw.place(at, alpha, GHOST.side * Math.cos(yaw), -GHOST.side * Math.sin(yaw));
+    const at = ghosts.at();
+    if (at) ghostDraw.place(at, alpha, home().yaw);
   }
 
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings (while he arranges the hall: only that). */
   function frame(dt) {
     if (arranging.isOpen) { arranging.frame(dt); return; }
     const alpha = loop.advance(pace(dt));
+    advance(calm() ? 0 : dt);                          // bay time (src/gfx/holo.js): the ghost's light and the pens' ink glint move with it
     state.song?.follow(loop.tick - state.danceTick + alpha);
     bot.sync(alpha);
     rival?.bot.sync(alpha);
