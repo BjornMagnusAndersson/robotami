@@ -184,7 +184,7 @@ export const VINNUR = [
     solve: [...PLAY, ['tap', 'left'], ['tap', 'forward'], ['number', 2, 2], ['run']],
   },
   {
-    id: 'c10-share', chapter: 'vinnur', tracks: ['M', 'C'], kind: 'play', band: 1, areas: ['count'], minutes: 7, idea: 'division', icon: 'throw',
+    id: 'c10-share', chapter: 'vinnur', tracks: ['M', 'C'], kind: 'play', band: 1, areas: ['count'], minutes: 7, idea: 'divide', icon: 'throw',
     // six balls, two bins: 3 each
     stage: { robot: 'example:thrower', start: 'sharing', share: [0, 1], toys: heap(5) },
     predict: { choose: ['n2', 'n3', 'n4'], answer: 'n3', pictures: 'ball', result: 'answer' },

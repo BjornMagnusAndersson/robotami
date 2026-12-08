@@ -335,6 +335,16 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
       enter(first);
     },
 
+    /**
+     * His program in the hall has stopped (it ran to its end, or he stopped it): a run is one try, and ▶ sleeps until "start again"
+     * (src/scenes/testdrive.js runProgram) – so a try the step isn't done by yet needs Hannes to point at the way on, unless he has
+     * just said so (a spoilt try).
+     */
+    programOver() {
+      if (phase !== 'step' || check.done || spoiltTold || !steps[index].allow?.buttons?.includes('programs')) return;
+      tell('warning', 'steps.again', { icon: 'reset', point: '#reset' });
+    },
+
     /** One physics step in the hall or the lab: its look (src/learn/look.js); a spoilt try is told once. @param {HallLook | LabLook} look */
     see(look) {
       if (phase !== 'step') return;

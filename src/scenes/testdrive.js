@@ -459,7 +459,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const lookAtHall = () => createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
     planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm, rival: () => rival?.at ?? null, seesaw: () => balance.sim });   // (the props, the state and the buttons are made below; read only in steps)
   let look = lookAtHall();
-  /** @type {{ id: string, ghost: boolean, toys: LessonToy[], program: Block[] | null, letGo: { axis: 'fx' | 'fz', at: number } | null, see: (look: HallLook) => void, again: () => void } | null} */
+  /** @type {{ id: string, ghost: boolean, toys: LessonToy[], program: Block[] | null, letGo: { axis: 'fx' | 'fz', at: number } | null, see: (look: HallLook) => void, again: () => void, programOver: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
   let staged = [];
@@ -924,6 +924,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     const ran = fit(blocks, memory);
     runner.start(ran);
     state.program = true;
+    allow.spend('programs');                              // (in a lesson a run is one try: ▶ sleeps until "start again")
     shelf.running(blocks);
     warned.clear();
     diary.note('programRun', String(sizeOf(ran)));
@@ -939,6 +940,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.program = false;
     shelf.running(null);
     bubble.hide();
+    lesson?.programOver();
     if (done) feats.note('program');
   }
 

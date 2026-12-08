@@ -180,3 +180,14 @@ test('the words a parent reads never score, grade or compare', () => {
     if (!/^\d\d:\d\d {2}/.test(s) && s !== R.unseenText) assert.ok(!BANNED.test(s) && !/\{\w+\}/.test(s), s);   // (the raw notes in "Sýna allt" are plain on purpose)
   }
 });
+
+test('a month of finished lessons and no fix is not a quiet month: it names how many stations and the ideas; a lesson of an idea the page does not know says nothing', () => {
+  const book = { ...sampleBook(), days: [], weeks: [], ideas: {}, detail: [] };
+  const line = freshLine('2027-01-21');
+  line.min = { hall: 6 };
+  line.ep = [['measure', 'lesson', 'c0-tape', 1, '', '', ''], ['flight', 'lesson', 'c6-first', 1, '', '', ''], ['measure', 'lesson', 'c0-clock', 2, '', '', ''], ['nonsense', 'lesson', 'x', 1, '', '', '']];
+  book.days.push(line);
+  assert.deepEqual(monthView(book, '2027-01-21').summary, ['Hann kláraði 3 stöðvar í námskortinu og vann með hugmyndirnar: mæling og boginn á boltanum.']);
+  assert.ok(dayView(book, '2027-01-21').story.every(p => !p.includes('nonsense')), 'an unknown idea is left out, not a crash');
+  assert.ok(weekView(book, '2027-01-21').learned.length === 2, 'the week lists the two known ideas once each');
+});

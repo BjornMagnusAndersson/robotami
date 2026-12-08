@@ -14,6 +14,8 @@ import { starterRobot } from '../../src/parts/starter.js';
 import { readFileSync } from 'node:fs';
 import { PARTS } from '../../src/parts/registry.js';
 import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station, won, begun } from '../../src/learn/course.js';
+import { IDEAS } from '../../src/core/learn.js';
+import { readMs, READ } from '../../src/learn/reading.js';
 import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src/learn/progress.js';
 import { EXAMPLES, lessonRobot, toolSpot, canLift, flagSpot } from '../../src/learn/stage.js';
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
@@ -66,6 +68,7 @@ test('every lesson record is sound: its steps (place, gate, check, line), guess,
     assert.deepEqual(lessonProblems(l, T.lessons), [], l.id);
     assert.ok(l.band >= 1 && l.band <= 2, `${l.id}: written for band 1 or 2`);
     assert.ok(Array.isArray(l.solve) && l.solve.length, `${l.id} has a solve`);
+    assert.ok(Object.hasOwn(IDEAS, l.idea) && T.report.ideas[l.idea]?.lesson, `${l.id}: its idea ${l.idea} is one Námsferill knows and has words for (a finished lesson is told to the parents' report)`);
   }
   for (const c of CHAPTERS) assert.ok(T.lessons.chapters[c.id]?.name && words(T.lessons.chapters[c.id].intro) <= 7, c.id);
   const broken = { ...L('s1-part'), steps: [{ say: 'nope', place: 'garden', allow: { parts: ['no-part'], buttons: ['fly'], sockets: ['left'] }, done: { check: 'magic' } }], levels: {} };
@@ -90,6 +93,13 @@ test('every line Hannes says in a lesson is at most 7 words, and the why card is
   assert.equal(lineOf('lessons.s1-part.steps.off'), T.lessons['s1-part'].steps.off, 'Hannes finds a lesson\'s line by its path');
   assert.equal(setUp(L('s2-servo')).lesson.key('steps.test'), 'lessons.steps.test', 'a line every lesson says alike is shared');
   assert.equal(lineOf('hello'), T.hannesSays.hello);
+});
+
+test('the reading wait: a word a second, never under two seconds, a miss just the least – and a hook is never longer than seven seconds', () => {
+  assert.equal(readMs('Úps!'), READ.least);
+  assert.equal(readMs('Ég bjó til forrit fyrir vélmennið mitt.'), 7000);
+  assert.equal(readMs('Ég bjó til forrit fyrir vélmennið mitt.', true), READ.least);
+  for (const l of LESSONS.values()) assert.ok(readMs(lineOf(`lessons.${l.id}.hook`)) <= 7000, `${l.id}: the hook is read in a breath`);
 });
 
 test('bands: a lesson runs at its own band without math areas; its levels lay over the record band by band', () => {
@@ -417,6 +427,8 @@ test('Námsferill: a finished lesson makes its idea met and solved, with a sente
   assert.deepEqual(book.ideas.wire, ['2027-02-03', '2027-02-03', ''], 'met and solved – "known" waits for a later day');
   const view = dayView(book, '2027-02-03');
   assert.equal(view.story[0], 'Í námskortinu kláraði hann „Fyrsta snúran“ og „Hvert snýst servóið?“.');
+  assert.equal(view.story[1], 'Hugmyndirnar sem hann vann með: Vír ber rafmagn og Servó snýst um ás.', 'the page tells what the lessons were about, not only their names');
+  assert.equal(view.ask.q, T.report.ideas.axis.ask[0], "the question for the grown-up is about the last lesson's idea");
   assert.ok(!view.story.join(' ').match(/fann (hann|líka) út|\*\*/), 'no "figured out", no bold claim: it tells what the check saw');
   assert.equal(view.best, null, 'a lesson is not a fix of his own');
   assert.ok(weekView(book, '2027-02-03').learned.some(s => s.startsWith('Servó snýst um ás')), 'the week lists what the lessons were about');
@@ -3127,4 +3139,37 @@ test('Breitt eða mjótt?: a taller tower than the others in the chapter – tip
     assert.ok(narrow <= 10 && wide >= narrow + 2, `held ${hand.length} times: ${narrow} → ${wide}`);
     assert.equal(run.done.result, 'wide');
   }
+});
+
+test("a program's run is one try: after ▶ it sleeps – a second ▶ from half way is refused – until \"start again\", which Hannes points at and which stays awake meanwhile", async () => {
+  const lesson = L('c1-heavy'), real = lesson.steps[0].done;
+  lesson.steps[0].done = { ...real, min: 99 };             // (a try that cannot count: nothing is ever enough, so the step stays open after the run)
+  try {
+    const s = setUp(lesson, { band: 1 });
+    await play(s, [['program']]);
+    assert.equal(allow.button('programs'), false, '▶ sleeps once the run has been made');
+    assert.equal(allow.button('reset'), true, 'start again is awake: the one way on');
+    assert.equal(s.hall.program(), false, 'a second ▶ from where the robot stands does nothing');
+    assert.equal(s.said.at(-1), s.lesson.key('steps.again'), 'Hannes says to start again');
+    assert.equal(s.pointed.at(-1), '#reset', '…pointing at it');
+    assert.ok(s.hall.reset());
+    assert.equal(allow.button('programs'), true, 'after start again the next try may run');
+    s.hall.leave();
+  } finally { lesson.steps[0].done = real; allow.set(null); }
+});
+
+test('every hall step that lets him run a program (▶) is covered by the one-try rule: ▶ is a program button, so after a run it sleeps in every such lesson', () => {
+  const steps = [...LESSONS.values()].flatMap(l => atBand(l, l.band).steps.filter(st => st.allow?.buttons?.includes('programs')).map(st => [l.id, st]));
+  assert.deepEqual([...new Set(steps.map(([id]) => id))].sort(), ['c1-heavy', 'c2-pins', 'c8-turn'], 'the three lessons with a ▶ in the hall: a new one must be added here, and keep its "start again"');
+  for (const [id, st] of steps) assert.equal(st.place, 'hall', `${id}: ▶ in a lesson is the hall's program row`);
+  const gate = createAllow();
+  gate.set({ buttons: ['programs'] });
+  assert.ok(gate.button('programs') && !gate.button('reset'));
+  gate.spend('programs');
+  assert.ok(!gate.button('programs') && gate.button('reset'), 'spent: asleep, and start again wakes');
+  gate.set({ buttons: ['programs'] });
+  assert.ok(gate.button('programs') && !gate.button('reset'), 'a new step (or start again) gives the try back');
+  const free = createAllow();
+  free.spend('programs');
+  assert.ok(free.button('programs'), 'free play is never touched');
 });

@@ -898,7 +898,7 @@ export const T = {
       ask: 'Falla allir kubbarnir?',                 // CHECK  "do all the blocks fall?"
       choices: { n6: 'Allir', n3: 'Bara sumir' },    // CHECK  "all" · "only some"
       steps: {
-        down: 'Lækkaðu arminn – bara smá!',         // CHECK  "lower the arm – just a little!" (the claw at the dominoes' height: the drive creeps)
+        down: 'Lækkaðu arminn – hann ýtir kubbunum!', // CHECK  "lower the arm – it pushes the blocks!" (the claw at the dominoes' height: the drive creeps; says why the arm goes down)
         push: 'Keyrðu hægt á fyrsta kubbinn!',      // CHECK  "drive slowly at the first block!"
         near: 'Vélmennið ýtti of langt. Byrjum aftur!', // CHECK  "the robot pushed too far. let's start again!" (it reached a domino the chain hadn't)
       },
@@ -1493,7 +1493,7 @@ export const T = {
         again: 'Kastaðu aftur og berðu saman!',      // CHECK  "throw again and compare!"
       },
       done: 'Meiri kraftur – lengra kast!',          // CHECK  "more power – a longer throw!"
-      why: ['Meiri orka gerir boltann hraðari.', 'Stutt skot þolir sterkt rafmagn.'], // CHECK  "more energy makes the ball faster" · "a short shot can take strong power" (the Kastari is a ⚡1 part: a long drive on the pack runs hot – Orka's lesson)
+      why: ['Meiri orka gerir boltann hraðari.', 'Sterkari rafhlaða, lengra kast!'], // CHECK  "more energy makes the ball faster" · "a stronger battery, a longer throw!" (the 'long drive on the pack runs hot' is Orka's lesson, c9-hot – not said here)
       word: 'hraði',                                // CHECK  "speed"
     },
     'c6-aim': {
@@ -2077,6 +2077,7 @@ export const T = {
     moment: 'Hann lék sér í smástund.',             // CHECK  "he played for a little while" (under a minute)
     madeRobot: 'nýtt vélmenni',                     // CHECK  "a new robot" (in the "tried something new" list)
     lessonsDone: 'Í námskortinu kláraði hann {lessons}.', // CHECK  "on the course map he finished <the lessons>" (a lesson's check saw it done)
+    lessonIdeas: 'Hugmyndirnar sem hann vann með: {ideas}.', // CHECK  "the ideas he worked with: <the ideas' names>" (what the finished lessons were about – the page told only their titles)
     lessonTitle: '„{title}“',                       // CHECK  a lesson's name in that list
     // the day
     time: 'Tíminn í dag',                           // CHECK  "the time today"
@@ -2146,6 +2147,8 @@ export const T = {
     mostly: 'Hann hefur mest lært um **{ideas}**.', // CHECK  "he has learned most about …"
     oftener: 'Hann lagar núna oftar sjálfur það sem fer úrskeiðis.', // CHECK  "he now more often fixes what goes wrong himself" (only when the later weeks show it)
     tryOn: 'Hann prófar sig áfram – smíðar, keyrir, breytir, keyrir aftur.', // CHECK  "he works by trying – builds, drives, changes, drives again"
+    monthLessons: 'Hann kláraði {stations} í námskortinu og vann með hugmyndirnar: {ideas}.', // CHECK  "he finished <n stations> on the course map and worked with the ideas: …" (a month of lessons and no fix of his own)
+    stations: ['{n} stöð', '{n} stöðvar'],          // CHECK  "n stations" of the course map (1 stöð, 2 stöðvar, 21 stöð)
     quietMonth: 'Leikurinn sá ekkert sem hann fann út þennan mánuð. Rólegur tími segir ekkert um getu.', // CHECK  "the game saw nothing he figured out this month; a quiet time says nothing about ability"
     areasTitle: 'Svið – augnablik á viku',          // CHECK  "areas – moments a week"
     areaLines: {
@@ -2186,7 +2189,7 @@ export const T = {
       // the course's own ideas (a finished lesson: src/learn/lessons/)
       parts: { name: 'Hlutir smella á og af', about: 'smíði', lesson: 'hlutir smella á hringi og koma af aftur', then: '', ask: ['„Hvernig setur þú hlut á vélmennið?“', 'Ef hann sýnir þér hringina og örina til baka kann hann það.'] }, // CHECK
       axis: { name: 'Servó snýst um ás', about: 'smíði', lesson: 'servó snýst um ás eins og hurð á lömum', then: '', ask: ['„Af hverju fór armurinn upp en ekki bara í hring?“', 'Ef hann bendir á hvar armurinn situr á servóinu hefur hann skilið það.'] }, // CHECK
-      lifter: { name: 'Kló grípur þvert', about: 'smíði', lesson: 'servó, armur og kló saman lyfta hlutum', then: '', ask: ['„Hvernig tókst þú keiluna upp?“', 'Ef hann segir að klóin þurfi að grípa þvert hefur hann skilið það.'] }, // CHECK
+      lifter: { name: 'Armur og kló lyfta', about: 'smíði', lesson: 'servó, armur og kló saman lyfta hlutum', then: '', ask: ['„Hvernig tókst þú keiluna upp?“', 'Ef hann segir að klóin þurfi að grípa þvert hefur hann skilið það.'] }, // CHECK
       measure: { name: 'Mæling', about: 'mælingar', lesson: 'mæling er að telja jafnar einingar, reiti eða sekúndur', then: '', ask: ['„Hvernig veistu hvað þú keyrðir langt?“', 'Ef hann segir að hann hafi talið reitina hefur hann skilið það.'] }, // CHECK
       predict: { name: 'Spá fyrst, prófa svo', about: 'tilraunir', lesson: 'vísindafólk spáir fyrst og ber spána saman við það sem gerðist', then: '', ask: ['„Hvað spáðir þú – og hvað gerðist?“', 'Spyrjið hann hvort spáin hafi verið nálægt; óvænt útkoma er líka góð.'] }, // CHECK
       fairTest: { name: 'Sanngjörn prófun', about: 'tilraunir', lesson: 'ef tvennt breytist í einu veit enginn hvort þeirra skipti máli, svo breytum bara einu', then: '', ask: ['„Af hverju vann vélmennið hans Hannesar, þyngdin eða hraðinn?“', 'Ef hann segir að bara hraðinn hafi breyst í seinni prófuninni hefur hann skilið það.'] }, // CHECK
@@ -2203,6 +2206,8 @@ export const T = {
       loop: { name: 'Endurtekning', about: 'forritun', lesson: 'Aftur-kubburinn gerir sama verkið mörgum sinnum', then: '', ask: ['„Af hverju er forritið með Aftur styttra?“', 'Ef hann segir að Aftur geri sömu kubbana aftur hefur hann skilið það.'] }, // CHECK
       times: { name: 'Margföldun', about: 'stærðfræði', lesson: 'sama hoppið aftur og aftur er margföldun', then: '', ask: ['„Hvar lendir þú eftir þrjú hopp af tveimur?“', 'Ef hann telur 2, 4, 6 hefur hann skilið það.'] }, // CHECK
       perimeter: { name: 'Ummál', about: 'stærðfræði', lesson: 'leiðin hringinn í kringum form er allar hliðarnar lagðar saman', then: '', ask: ['„Hvað eru margir reitir hringinn um rétthyrninginn?“', 'Ef hann leggur saman allar fjórar hliðarnar hefur hann skilið það.'] }, // CHECK
+      flight: { name: 'Boginn á boltanum', about: 'eðlisfræði', lesson: 'bolti flýgur áfram og jörðin togar hann niður í boga', then: '', ask: ['„Af hverju flaug boltinn í boga?“', 'Ef hann segir að jörðin togi boltann niður hefur hann skilið það.'] }, // CHECK
+      throwPower: { name: 'Sterkari rafhlaða', about: 'rafmagn', lesson: 'sterkari rafhlaða kastar boltanum lengra', then: '', ask: ['„Hvor kastaði lengra – og af hverju?“', 'Ef hann bendir á sterkari rafhlöðuna hefur hann skilið það.'] }, // CHECK
       divide: { name: 'Deiling', about: 'stærðfræði', lesson: 'að skipta jafnt er deiling', then: '', ask: ['„Hvað fær hver karfa marga bolta?“', 'Ef hann segir hvað kemur í hverja körfu hefur hann skilið það.'] }, // CHECK
       lever: { name: 'Vegasalt og jafnvægi', about: 'eðlisfræði', lesson: 'vegasalt er í jafnvægi þegar kassar × sæti er jafnt báðum megin', then: '', ask: ['„Hve marga kassa þurfti á sæti 2?“', 'Ef hann segir að færri kassar langt frá miðjunni vegi jafnt og fleiri nær hefur hann skilið það.'] }, // CHECK
       pivot: { name: 'Snúningsmiðja', about: 'eðlisfræði', lesson: 'vélmenni snýst um miðjuna milli hjólanna', then: '', ask: ['„Af hverju teiknaði fremri penninn eyru?“', 'Ef hann bendir á miðjuna milli hjólanna hefur hann skilið það.'] }, // CHECK

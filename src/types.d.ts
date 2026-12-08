@@ -189,7 +189,7 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
  */
 type LessonWatch = {
   id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; seesaw: LessonSeesaw | null; finish: { seconds: number[]; pick: number } | null; line: number; rival: string; flag: number; program: Block[] | null; letGo: { axis: 'fx' | 'fz', at: number } | null; ghost: boolean;
-  see: (look: HallLook) => void; again: () => void; course: (line: any) => void; planted: (at: { x: number; z: number } | null) => void;
+  see: (look: HallLook) => void; again: () => void; programOver: () => void; course: (line: any) => void; planted: (at: { x: number; z: number } | null) => void;
 };
 
 /**
