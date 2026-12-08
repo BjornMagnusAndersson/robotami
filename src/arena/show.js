@@ -11,6 +11,9 @@
      annUp     … and gets up again by itself
      annClose  a robot hung over the edge – and came back
      annCrane  the referee's crane comes for a robot that can't get up
+     annLoose  a piece is knocked off a robot (a big moment)
+     annUnplug a robot's wire is knocked or pulled out
+     annFlat   a tyre goes flat
    At most one call every `gap` steps, so he doesn't chatter (a flip
    and the crane, the big moments, always get in). Counts steps only:
    the same bout gives the same calls.
@@ -49,6 +52,8 @@ export function createAnnouncer(note) {
         const e = events[k];
         if (e.kind === 'crane' && e.what === 'hook') say(tick, e.robot, 'annCrane', true);
         else if (e.kind === 'fx' && e.fx === 'flipped') say(tick, e.robot, e.on ? 'annFlip' : 'annUp', e.on);
+        else if (e.kind === 'fx' && e.fx === 'loose' && !e.on && e.parts) say(tick, e.robot, 'annLoose', true);
+        else if (e.kind === 'fx' && e.on && (e.fx === 'unplug' || e.fx === 'flat')) say(tick, e.robot, e.fx === 'unplug' ? 'annUnplug' : 'annFlat');
       }
       if (hard) say(tick, 0, 'annBang');
       sights.forEach((s, i) => {

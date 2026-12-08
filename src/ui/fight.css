@@ -92,6 +92,30 @@ body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
 .f-result.f-won .f-cup { display: block; }
 .f-result[hidden] { display: none; }
 
+/* a round on points: the three robot judges raise their paddles one after the other, in the colour of the robot they pick */
+.f-judges {
+  position: absolute; inset: auto 0 calc(var(--low) + 120px); width: max-content; margin: 0 auto; display: grid; justify-items: center;
+  gap: 10px; padding: 16px 30px 18px; border-radius: 18px; background: var(--panel); border: 2px solid var(--gold);
+  box-shadow: 0 0 40px rgba(255, 194, 71, .35);
+}
+.f-judges[hidden] { display: none; }
+.f-judges.in { animation: rise-in .4s ease both; }
+.f-judges b { font: 800 30px var(--read); color: var(--text); }
+.f-bench { display: flex; gap: 34px; }
+.f-judge { display: grid; justify-items: center; gap: 4px; color: var(--cyan-hi); }
+.f-judge > .icon { width: 64px; height: 64px; }
+.f-paddle {
+  display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; color: #fff;
+  background: var(--panel); transform: translateY(40px) scale(.4); opacity: 0;
+}
+.f-paddle .icon { width: 44px; height: 44px; }
+.f-judge[data-w="0"] .f-paddle { background: var(--blue-corner); box-shadow: 0 0 24px rgba(47, 140, 255, .9); }
+.f-judge[data-w="1"] .f-paddle { background: var(--red-corner); box-shadow: 0 0 24px rgba(255, 59, 59, .9); }
+.f-judges.in .f-paddle { animation: f-paddle .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+.f-judges.in .f-judge:nth-child(2) .f-paddle { animation-delay: .45s; }
+.f-judges.in .f-judge:nth-child(3) .f-paddle { animation-delay: .9s; }
+@keyframes f-paddle { to { transform: none; opacity: 1; } }
+
 /* another bout: big and gold where Prófa is in the workshop */
 #again { position: absolute; right: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: 14px; padding: 0 34px 0 24px; }
 #again[hidden] { display: none; }

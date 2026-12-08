@@ -20,6 +20,11 @@
    - little bubbles over a robot: "Haha!" when it taunts, "Úff!" when
      it hangs over the edge, "Jei!" when it cheers, "Takk!" when it
      bows (placed every frame over the robot by the fight);
+   - a round decided on points: the three robot judges raise their
+     paddles one after the other, each in the colour of the robot it
+     gives the round to, with the picture of what it judges on it
+     (pushing, tipping over, knocking things off), and one short line
+     why under them – he sees why that robot won;
    - after the bout a banner: a cup and "Sigur!" when his robot won,
      "Næstum!" when it didn't, and how it was decided under it;
    - the best moment again (src/gfx/replay.js): the picture gets black
@@ -43,17 +48,21 @@
    data-confetti (the confetti cannons fired so many times),
    data-replay (1 while the best moment plays again), data-photo (the
    opponent whose belt is in the photo, 'almost' after a lost bout) and
-   data-show (how much of the show the quality tier has room for:
+   data-judges (the judges' paddles on show: one character each, 0
+   his, 1 the other's; empty when none), data-show (how much of the show the quality tier has room for:
    0 low, 1 middle, 2 high).
    --------------------------------------------------------------- */
 import { T } from '../text/is.js';
 import { iconSvg } from './icons.js';
 
+/** What each of the three judges judges, as the picture on its paddle: pushing (Sókn), tipping and lifting (Stjórn), knocking things off (Brögð) – src/arena/bout.js judge(). */
+const JUDGED = ['right', 'lean', 'unplug'];
+
 /**
  * Build the ring's screen (hidden until the ring shows). onAgain() is called by "Aftur!", onBack() by the way back,
  * onPick(id) by an opponent's picture, onSkip() by a tap anywhere during the replay, the photo or the corner break. Returns { show(on),
  * plates(mine, foe, wins), title(side, card), big(text, kind), bubble(i, key), place(i, x, y), phase(name, winner),
- * rounds(winners, now), rest(on), restTime(share), swig(on), bell(), confetti(), level(n), result(won, how), foes(list, current),
+ * rounds(winners, now), rest(on), restTime(share), swig(on), bell(), confetti(), level(n), judges(paddles, line), result(won, how), foes(list, current),
  * again(on), replay(on), photo(belt), flash(), remove() }.
  * @param {{ onAgain: () => void, onBack: () => void, onPick: (id: string) => void, onSkip: () => void }} handlers
  */
@@ -75,13 +84,14 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
 <div class="f-rest" hidden role="img" aria-label="${T.fight.rest}">${iconSvg('hourglass')}</div>
 <div class="f-flash"></div>
 <button class="f-skip" aria-label="${T.fight.skip}" hidden></button>
+<div class="f-judges" hidden role="img" aria-label="${T.fight.judges}"><div class="f-bench">${JUDGED.map(icon => `<span class="f-judge"><span class="f-paddle">${iconSvg(icon)}</span>${iconSvg('robot')}</span>`).join('')}</div><b></b></div>
 <div class="f-result" hidden><span class="f-cup">${iconSvg('trophy')}</span><b></b><span class="f-how"></span></div>
 <div class="f-foes" role="group" aria-label="${T.fight.pick}" hidden></div>
 <button id="again" class="big" hidden>${iconSvg('reset')}<span>${T.fight.again}</span></button>
 <button id="ringBack" class="word">${iconSvg('shop')}<span>${T.drive.back}</span></button>`;
   document.getElementById('stage').after(root);
   const $ = sel => root.querySelector(sel);
-  const bigText = $('.f-big'), result = $('.f-result'), again = $('#again'), card = $('.f-title'), foes = $('.f-foes');
+  const bigText = $('.f-big'), result = $('.f-result'), judges = $('.f-judges'), again = $('#again'), card = $('.f-title'), foes = $('.f-foes');
   const bubbles = [...root.querySelectorAll('.f-bubble')];
   const replay = $('.f-replay'), photo = $('.f-photo'), flash = $('.f-flash'), skip = $('.f-skip'), rest = $('.f-rest');
   const lights = [...root.querySelectorAll('.f-rounds i')];
@@ -172,6 +182,20 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
     phase(name, winner = -1) {
       root.dataset.phase = name;
       if (winner >= 0) root.dataset.winner = String(winner); else delete root.dataset.winner;
+    },
+    /**
+     * The judges of a round decided on points: paddles = who each of the three gives it to (0 his robot, 1 the other; in
+     * the order of JUDGED), line = why, in words; null hides them.
+     * @param {number[] | null} paddles
+     * @param {string} [line]
+     */
+    judges(paddles, line = '') {
+      judges.hidden = !paddles;
+      root.dataset.judges = paddles ? paddles.join('') : '';
+      if (!paddles) return;
+      [...judges.querySelectorAll('.f-judge')].forEach((j, k) => { /** @type {HTMLElement} */ (j).dataset.w = String(paddles[k]); });
+      judges.querySelector('b').textContent = line;
+      repop(judges, 'in');
     },
     /** The banner after a bout: won = his robot won, how = 'out' | 'ko' | 'points'; null hides it. */
     result(won, how = '') {
