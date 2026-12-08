@@ -54,21 +54,21 @@ export const ANSWERS = {
     wheels: { adds: ['brynja'], hint: 'weight' },
     weight: { adds: ['lod'], hint: 'armour' },
     claw: { adds: ['lod'], hint: 'armour' },
-    // a flipper (the owner's four-wheeler with a flipper, an arm and a Lóð won 12 of 12): a wedge it can't get under and
-    // weight – he still wins 7 of 12 (a Brynja on four wheels too was 2 of 12: too much)
-    flipper: { adds: ['brynja', 'lod'], hint: 'weight' },
+    // a flipper (the owner's four-wheeler with a flipper, an arm and a Lóð won 19 of 20): a wedge it can't get under and a
+    // stronger battery – he still wins 8 of 16 (a Brynja and a Lóð: 13 of 16; a Brynja on four wheels: 0 of 16)
+    flipper: { adds: ['brynja', 'pack'], hint: 'weight' },
   },
   // Krabbi's claw already counters weight and four wheels: it only answers armour (and it takes a stronger battery to beat that)
   krabbi: {
     armour: { adds: ['lod'], hint: 'bolt' },
-    flipper: { adds: ['lod'], hint: 'weight' },              // (his flipper build: 16–0 → 7–5)
+    flipper: { adds: ['lod'], hint: 'weight' },              // (his flipper build: 20–0 → 8–8)
   },
   // Flippi keeps its flipper in front, where a Brynja would go: it answers with weight or a stronger battery
   flippi: {
     armour: { adds: ['pack'], hint: 'weight' },
     weight: { adds: ['lod'], hint: 'wheel' },
     wheels: { adds: ['pack'], hint: 'weight' },
-    flipper: { adds: ['lod', 'pack'], hint: 'weight' },      // (flipper against flipper: his 12–0 → 7–5)
+    flipper: { adds: ['lod'], hint: 'weight' },              // (flipper against flipper: his 19–1 → 13–19)
   },
 };
 

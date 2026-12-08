@@ -182,6 +182,7 @@ const SLOW = { speed: 0.3, time: 1.2 };             // a robot going over: the b
 const CALLS = { fightHello: 'boxing', annHello: 'boxing', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'boxing', annClinch: 'wheel', annPart: 'boxing', annLoose: 'gear', annUnplug: 'unplug', annFlat: 'wheel' };
 // the judges' line for what the winner did best (src/arena/bout.js judge(): why) and its icon
 const JUDGES = { push: ['judgesPush', 'right'], ctrl: ['judgesCtrl', 'lean'], knock: ['judgesKnock', 'unplug'], middle: ['judgesMiddle', 'boxing'] };
+const JUDGES_HOLD = 180;                            // steps the judges' paddles and line hold the show before what comes after a round
 const FLAT = 0.86;                                  // a wheel with a flat tyre is drawn this much of its size (squashed)
 const UP = new Vector3(0, 1, 0);
 const plug = new Vector3();                         // (where a plug a robot is after is, for its eyes)
@@ -595,7 +596,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     const r = bout.result;
     if (!r) return;
     if (state.decided < 0) decided(r);
-    const since = bout.tick - state.decided;
+    const since = bout.tick - state.decided - (r.judges ? JUDGES_HOLD : 0);   // (on points the judges have their moment first)
     if (!rounds.over) {                                  // (one round of the fight: on to the corner break)
       if (since === ROUND.rest) rest();
       return;
@@ -636,17 +637,13 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     state.decided = bout.tick;
     lights();
     bell();
-    if (r.judges) {                                      // (on points: the judges raise their paddles, and Hannes says why)
-      const [key, icon] = JUDGES[r.judges.why], line = T.hannesSays[key].replace('{name}', plate(r.winner).name);
-      ui.judges(r.judges.paddles, line);
-      hannes.say('info', line, { icon });
-    }
     if (!rounds.over) {
       replay.cut();                                      // (the best moment so far is kept, with what there is of it)
       ui.phase('round', r.winner);
       ring.fx.cheer(0.5);
       play(r.winner === 0 ? 'chime' : 'droop', 0.6);
       if (r.winner === 0) hannes.say('info', 'roundWin', { icon: 'star' });
+      judged(r);
       return;
     }
     ui.phase('over', r.winner);
@@ -658,6 +655,18 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       hannes.say('success', 'fightWin', { icon: 'trophy' });
     } else hannes.say('info', 'fightLose', { icon: 'smile' });
     persist();
+    judged(r);
+  }
+
+  /**
+   * A round decided on points (r.judges, src/arena/bout.js): the three judges raise their paddles and Hannes says why, in
+   * a few words – the last thing he says, so it is the line that stays (the show after it waits JUDGES_HOLD steps for it).
+   */
+  function judged(r) {
+    if (!r.judges) return;
+    const [key, icon] = JUDGES[r.judges.why], line = T.hannesSays[key].replace('{name}', plate(r.winner).name);
+    ui.judges(r.judges.paddles, line);
+    hannes.say('info', line, { icon });
   }
 
   const mid2 = new Vector3();
@@ -707,6 +716,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     show.moment = m;
     ring.fx.dizzy(0, null); ring.fx.dizzy(1, null);
     ui.big('');
+    ui.judges(null);
     pair().forEach((_, i) => ui.place(i, null, null));
     hum.set(0);
     if (kind === 'replay') {
