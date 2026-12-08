@@ -60,6 +60,7 @@ import { saveCard, setAside } from '../logic/program.js';
 import { buildRobot } from '../parts/build.js';
 import { robotFacts } from '../workshop/facts.js';
 import { createRng } from '../core/rng.js';
+import { step } from '../core/trail.js';
 
 /**
  * Make the lesson session. game: { state, persist() }; bench: the workbench; say(level, key, options): Hannes says a
@@ -89,6 +90,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
 
   /** The open step changed: its own robot comes (once, as it opens), the gate follows it, then the page. @param {boolean} read @param {boolean} back */
   function stepped(read, back) {
+    step(`lesson ${lesson.record.id} ${lesson.index + 1}`);
     const robot = lesson.step?.robot;
     if (robot && brought !== lesson.index && !(lesson.step.stays && lentOnce.has(lesson.index))) {
       bench.lend(EXAMPLES[robot.slice(8)]());

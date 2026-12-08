@@ -37,6 +37,7 @@
    --------------------------------------------------------------- */
 import { createLearner, freshMind, freshLine, dayOf, dayNumber } from './learn.js';
 import { plugsOf } from '../parts/drive.js';
+import { step } from './trail.js';
 
 const VERSION = 2;
 const FILE_MARK = 'robotami-diary';           // marks a saved diary file as ours
@@ -492,6 +493,7 @@ export function createDiary({ storage = null, key = '', now = () => new Date(), 
 
     /** A screen (a place: shop, hall; a workshop mode: build, paint, wires, garage) opens: its time starts. @param {string} screen */
     opened(screen) {
+      step(screen);
       if (!open.has(screen)) open.set(screen, { since: now().getTime(), spent: 0 });
       if (screen === 'hall') tell(l => l.hall());
     },

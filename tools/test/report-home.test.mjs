@@ -87,7 +87,7 @@ test('the package from the sample: every field, the days since the last send, th
   assert.deepEqual([pkg.version, pkg.build, pkg.home, pkg.today, pkg.since], ['0.9.9', 'abc123', 'robotami', '2027-01-24', '']);
   assert.equal(pkg.days.length, sampleBook().days.length, 'never sent before: every day line kept goes');
   const thu = pkg.days.find(d => d.day === '2027-01-21');
-  assert.deepEqual(Object.keys(thu), ['day', 'minutes', 'rooms', 'lesson', 'sessions', 'robotsMade', 'lessonsDone', 'lessonsLeft', 'programs', 'parts', 'stuck']);
+  assert.deepEqual(Object.keys(thu), ['day', 'minutes', 'rooms', 'lesson', 'sessions', 'robotsMade', 'lessonsDone', 'lessonsLeft', 'programs', 'parts', 'stuck', 'look']);
   assert.equal(thu.minutes, 15 + 16 + 4 + 3 + 2 + 2, 'the rooms\' minutes add up');
   assert.deepEqual(thu.lessonsDone, ['s2-servo']);
   assert.deepEqual(thu.lessonsLeft, ['c1-crash-2'], 'a lesson left, with the step it was on');
