@@ -452,6 +452,39 @@ async function holdTo(page, key, n) {
   await page.waitForTimeout(1200);
 }
 
+/** Slow every animation of the page 20 times (the wipe between places lasts seconds). Returns the function that sets them right again. */
+async function slowAnimations(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Animation.enable');
+  await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
+  return async () => { await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 }); await cdp.detach(); };
+}
+
+/**
+ * Run `go` (the tap that opens the hall) with every animation of the page slowed to a crawl, then press and hold the
+ * drive button `key` the moment the hall shows it awake (and Hannes says `line`, when one is given: a lesson's step) – while the wipe is still on its way out, as a quick child's
+ * finger is (the smoke test's other waits sit the wipe out, so none of them would see it eat a press). The button is held
+ * until `done(arg)` is true in the page (a new hall's first frames can take seconds on a slow chip; he holds until he sees
+ * it move; up to 15 s). Returns whether the wipe was still on the screen when the press was made (the check means
+ * nothing without it); the wipe then finishes.
+ */
+async function pressThroughWipe(page, go, key, done, arg, line = '') {
+  const normal = await slowAnimations(page);
+  await go();
+  const selector = `#drive [data-hold="${key}"]`;
+  await page.waitForFunction(([s, said]) => document.body.dataset.place === 'hall' && document.querySelector('#drive.on') && !document.querySelector(s)?.classList.contains('asleep')
+    && (!said || document.getElementById('hannesText').textContent === said), [selector, line], { timeout: 60000 });
+  const covered = await page.evaluate(() => !document.getElementById('veil').hidden);
+  const box = await page.locator(selector).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForFunction(done, arg, { timeout: 15000 }).catch(() => {});
+  await page.mouse.up();
+  await normal();
+  await settled(page, 'hall');
+  return covered;
+}
+
 /**
  * Hold a drive button until `selector` shows on the page – the tilt table held until the meter says it is up or the car
  * has tipped: a child holds until he sees it, whatever the speed of his iPad (it gives up after 25 s and lets go anyway) –
@@ -723,6 +756,24 @@ try {
   await settled(page, 'shop');
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `driving, the arm, the claw, the plugs and going back cause no errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+
+  // 5a2. the wipe never eats a touch: a plain "Prófa" and ⬆ pressed the moment the hall shows it, with the wipe still on
+  //      its way out (every animation slowed 20 times) – the robot drives at once, as it does for a child who is quick.
+  const wiped = await pressThroughWipe(page, () => page.click('#test'), 'up', () => Number(document.getElementById('odometer').dataset.squares) > 0);
+  ok(wiped, 'the press was made while the wipe was still on the screen');
+  ok(await squares(page) > 0, `⬆ pressed as soon as the hall shows it drives the robot, wipe or no wipe (${await squares(page)} squares)`);
+  // and the other way: back in the workshop the Námskort button answers a tap made while the wipe is still on its way out
+  // (the tap on "Prófa" itself waits for the wipe to end: going to another place is only done one at a time)
+  const normal = await slowAnimations(page);
+  const back = await page.locator('#back').boundingBox();
+  await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2);       // (by hand: a slowed button never counts as standing still)
+  await page.waitForFunction(() => document.body.dataset.place === 'shop' && !document.getElementById('veil').hidden && document.querySelector('#courseOpen')?.checkVisibility(), null, { timeout: 60000, polling: 100 });
+  const open = await page.locator('#courseOpen').boundingBox();
+  await page.mouse.click(open.x + open.width / 2, open.y + open.height / 2);
+  await normal();
+  ok(await page.locator('#course').isVisible(), 'a tap on Námskort made while the wipe is still leaving the hall opens the map');
+  await settled(page, 'shop');
+  await page.click('#course .panel-x');
 
   // 5b. Brautasmiðja (D-155, src/ui/arrange.js): the hall button with the crate over the squares opens it – the drive
   //     buttons step aside, the squares glow and Hannes says what to do. He drags the crate tower to a new square, drags
@@ -2840,6 +2891,15 @@ try {
   await page.click('#lessonBar [data-act="stop"]');
   await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1000);
+  // a lesson's first press, made the moment its button wakes while the wipe is still on its way out, is not eaten: the claw
+  // opens and the lesson goes on to its next line (then Hætta, and the lesson is started again the usual way below)
+  await page.click('#courseOpen');
+  await page.click('#course [data-lesson="s3-lift"]');
+  const lessonWiped = await pressThroughWipe(page, () => page.click('#lessonGo'), 'open', line => document.getElementById('hannesText').textContent === line, T.lessons['s3-lift'].steps.down, T.lessons['s3-lift'].hook);
+  ok(lessonWiped && await leads(T.lessons['s3-lift'].steps.down), `a lesson's first press, made while the wipe is still on the screen, reaches its button: "${T.lessons['s3-lift'].steps.down}"`);
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+  await settled(page, 'shop');
   const saveBefore = await saveText();
   await page.click('#courseOpen');
   await page.click('#course [data-lesson="s4-wire"]');

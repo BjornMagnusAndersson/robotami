@@ -767,6 +767,7 @@ function veil(cover, name = '') {
   const el = $('veil'), move = calm() ? FADE : WIPE;
   if (cover) el.querySelector('b').textContent = name;
   el.hidden = false;
+  el.toggleAttribute('data-leaving', !cover);          // (a wipe on its way out never takes a touch: the buttons under it are already his)
   for (const a of el.getAnimations()) a.cancel();
   return el.animate(cover ? move.in : move.out, { duration: cover ? 320 : 420, easing: cover ? 'ease-in' : 'ease-out', fill: 'forwards' })
     .finished.then(() => { el.hidden = !cover; });
