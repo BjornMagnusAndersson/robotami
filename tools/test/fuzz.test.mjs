@@ -52,7 +52,9 @@ const CABLES_PER_ROBOT = 0.4;
 // cars' wheels and guards on their sides, corners and tops; in play it hangs from its hinge. The drawing cart is lifted
 // where the 3-wheeler is; on its own sides wide parts reach into its mudguards, as on the 3-wheeler's – but not the
 // claw: its sides sit in front of the wheels – and in its pen well anything wider than the well reaches into the pods
-// on both sides of it. The Pennaarmur is made for the well: as built it fits, turned it reaches into a pod.)
+// on both sides of it. The Pennaarmur is made for the well: as built it fits, turned it reaches into a pod. The capes'
+// collars and the masks are wide, like the light bar: on the cars' sides and corners and in the pen well they reach into
+// a wheel, a mudguard or a pod – the eye mask only where its side knot does. A cape's cloth never counts: it drapes.)
 const BODIES = ['chassis-car3', 'chassis-car4', 'chassis-draw', 'chassis-plate', 'chassis-box'];
 const TOOLS = ['turntable', 'gripper', 'flipper', 'spinner', 'mower', 'lifter-fork'];
 const BIG = ['mover-wheel-big', 'mover-wheel-monster'];
@@ -61,25 +63,28 @@ const SIDE = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning',
 const CORNER3 = [...BODIES, ...BRAINS, ...BIG, 'mower', 'armour-wedge'], BACK3 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'servo-strong', 'mover-wheel', ...BIG, 'mover-wheel-free', ...TOOLS, 'armour-wedge', 'thrower', 'light-bar', 'horn'];
 const DRAW_SIDE = SIDE.filter(id => id !== 'claw');
 const WELL = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-solar', 'servo-disk', 'servo-strong', ...BIG, 'arm-long', 'arm-tentacle', ...TOOLS, 'armour-wedge', 'thrower', 'pen-arm', 'light-bar', 'horn'];
+const COSTUMES = ['cape', 'cape-short', 'mask-band', 'mask-hood', 'mask-visor'];
+/** The capes and masks but these. */
+const costumes = (...but) => COSTUMES.filter(id => !but.includes(id));
 const CORNER4 = [...BODIES, ...BRAINS, 'power-aa', 'power-pack', 'power-lightning', 'power-solar', ...BIG, ...TOOLS, 'armour-wedge', 'thrower', 'light-bar', 'horn'];
 const SPACED = {
   'chassis-car3.top': [...BODIES, 'lifter-fork'],
-  'chassis-car3.left': SIDE,
-  'chassis-car3.right': SIDE,
-  'chassis-car3.top-front-left': CORNER3,
-  'chassis-car3.top-front-right': CORNER3,
-  'chassis-car3.top-back-left': BACK3,
-  'chassis-car3.top-back-right': BACK3,
+  'chassis-car3.left': [...SIDE, ...costumes('mask-band')],
+  'chassis-car3.right': [...SIDE, ...COSTUMES],
+  'chassis-car3.top-front-left': [...CORNER3, ...costumes('cape', 'cape-short', 'mask-band')],
+  'chassis-car3.top-front-right': [...CORNER3, ...costumes('cape', 'cape-short')],
+  'chassis-car3.top-back-left': [...BACK3, ...COSTUMES],
+  'chassis-car3.top-back-right': [...BACK3, ...COSTUMES],
   'chassis-car4.top': [...BODIES, 'flipper', 'lifter-fork', 'thrower'],
   'chassis-car4.back': ['chassis-car4', 'chassis-draw', 'chassis-plate', 'chassis-box'],
-  'chassis-car4.top-front-left': CORNER4,
-  'chassis-car4.top-front-right': CORNER4,
-  'chassis-car4.top-back-left': CORNER4,
-  'chassis-car4.top-back-right': CORNER4,
+  'chassis-car4.top-front-left': [...CORNER4, ...COSTUMES],
+  'chassis-car4.top-front-right': [...CORNER4, ...COSTUMES],
+  'chassis-car4.top-back-left': [...CORNER4, ...COSTUMES],
+  'chassis-car4.top-back-right': [...CORNER4, ...COSTUMES],
   'chassis-draw.top': BODIES,
-  'chassis-draw.left': DRAW_SIDE,
-  'chassis-draw.right': DRAW_SIDE,
-  'chassis-draw.pen': WELL,
+  'chassis-draw.left': [...DRAW_SIDE, ...costumes('mask-band')],
+  'chassis-draw.right': [...DRAW_SIDE, ...COSTUMES],
+  'chassis-draw.pen': [...WELL, ...costumes('mask-band')],
   'brain.top': ['chassis-car3', 'chassis-car4', 'chassis-draw', 'chassis-box', ...BRAINS, 'power-pack', 'power-solar', ...BIG, 'mower', 'armour-wedge', 'thrower'],
 };
 
@@ -186,10 +191,10 @@ test('the checks catch a robot that breaks the rules', () => {
 test('a robot starts on the start pad, or on the nearest clear spot when it is too big for it (B-018)', () => {
   const spawn = { ...LAYOUT.spawn, pos: [LAYOUT.spawn.pos[0], 0.05, LAYOUT.spawn.pos[2]] };
   assert.deepEqual(clearSpot(buildRobot(starterRobot(), () => {}), spawn, LAYOUT.statics), spawn.pos, 'the starter robot: on the pad');
-  // case 2:38 is too big for the pad: there it would reach into something fixed (the fuzz draws from the whole catalogue:
+  // case 2:58 is too big for the pad: there it would reach into something fixed (the fuzz draws from the whole catalogue:
   // a new part draws other robots, so pick a new case then)
-  const wide = buildRobot(randomRobot('2:38').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
-  assert.notDeepEqual(spot, spawn.pos, "case 2:38 doesn't fit on the pad");
+  const wide = buildRobot(randomRobot('2:58').data, () => {}), spot = clearSpot(wide, spawn, LAYOUT.statics);
+  assert.notDeepEqual(spot, spawn.pos, "case 2:58 doesn't fit on the pad");
   assert.ok(Math.abs(spot[0]) <= LAYOUT.spawn.area && Math.abs(spot[2]) <= LAYOUT.spawn.area && spot[1] === spawn.pos[1], `inside the driving area (${spot})`);
   assert.ok(Math.hypot(spot[0] - spawn.pos[0], spot[2] - spawn.pos[2]) < 5, `and near the pad (${spot})`);
   assert.deepEqual(clearSpot(wide, { ...spawn, pos: spot }, LAYOUT.statics), spot, 'where it was put, it fits');

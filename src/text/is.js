@@ -553,6 +553,11 @@ export const T = {
     'eye-screen': 'Augu sem blikka og horfa í kring.', // CHECK  "eyes that blink and look around"
     'shoulder-spikes': 'Kringlóttir gaddar – flottir á öxlunum.', // CHECK  "round spikes – cool on the shoulders" (gift part)
     'plate-riveted': 'Brynja með hnoðum – ver vélmennið.', // CHECK  "armour with rivets – protects the robot" (gift part)
+    cape: 'Löng skikkja sem flaksast þegar ekið er.', // CHECK  "a long cape that flaps when you drive"
+    'cape-short': 'Stutt skikkja með háum kraga.',   // CHECK  "a short cape with a tall collar"
+    'mask-band': 'Gríma fyrir augun – með borðum.',   // CHECK  "a mask for the eyes – with ribbons"
+    'mask-hood': 'Gríma glímukappa – með tannhjóli.', // CHECK  "a wrestler's mask – with a cog"
+    'mask-visor': 'Svört gleraugu kappakstursmanns.', // CHECK  "a racer's black goggles"
   },
   // how to use a part where that is easy to get wrong, in at most 7 words (the info card's second line; Hannes says it
   // when asked about the part)
@@ -2320,6 +2325,11 @@ export const T = {
     'eye-screen': 'Augnaskjár',                     // CHECK  "eye screen"
     'shoulder-spikes': 'Axlagaddar',                // CHECK  "shoulder spikes": round toy spikes (gift part)
     'plate-riveted': 'Hnoðplata',                   // CHECK  "riveted plate": an armour plate (gift part)
+    cape: 'Skikkja',                                // CHECK  "cape"
+    'cape-short': 'Herðaslá',                       // CHECK  "shoulder cape"
+    'mask-band': 'Augngríma',                       // CHECK  "eye mask": a band across the eyes
+    'mask-hood': 'Glímugríma',                      // CHECK  "wrestling mask": a show-wrestler's face
+    'mask-visor': 'Skyggni',                        // CHECK  "visor": racer's goggles
   },
 };
 

@@ -225,7 +225,7 @@ test('a robot that lies on its side is set upright on its mark and Hannes says w
   const [, b] = stage.players, at = { x: 0, z: 0 }, side = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };
   while (stage.clock.part !== 'playing') stage.step();
   const here = b.bot.main.translation();
-  for (let n = 0; n < 90; n++) { b.bot.carry({ x: here.x, y: 1.5, z: here.z }, side, STEP); stage.step(); }   // (somebody tips it onto its side and holds it there)
+  for (let n = 0; n < 90; n++) { b.bot.carry({ x: here.x, y: 2.4, z: here.z }, side, STEP); stage.step(); }   // (somebody tips it onto its side and holds it there)
   while (stage.clock.part === 'playing') stage.step();
   b.bot.standing(at);
   const r = b.bot.main.rotation();

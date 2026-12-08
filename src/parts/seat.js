@@ -37,6 +37,7 @@ import { Box3, Group, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { lookOf, glow } from '../gfx/paint.js';
 import { at, roundCylinder, cylinder, bolts } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
+import { CAPE } from '../gfx/drape.js';
 
 export const OVERLAP = 0.205;        // a part may reach this far into its parent (units; 2 cm) before it gets a spacer
 const CLEAR = 0.05;                  // on its spacer, it reaches no further than this into its parent
@@ -69,7 +70,8 @@ const clouds = new Map();
 /**
  * The corner points of every separate shape of a part at rest (each mesh, each copy of an instanced mesh, each shape
  * glued into a baked piece), in the part's own space: a list of point lists. Built once per part, in its own paint
- * (stripes change no part's shape: they lie on its surface).
+ * (stripes change no part's shape: they lie on its surface). A cape's cloth is left out: it drapes round whatever it
+ * hangs over (src/gfx/drape.js), so it never lifts a part onto a spacer.
  * @param {PartDef} def
  * @returns {Vector3[][]}
  */
@@ -79,6 +81,7 @@ function shapesOf(def) {
   let root;
   try { root = def.build(lookOf(def.paint)); } catch { root = new Group(); }   // a broken part has no shapes (buildRobot reports it: RA-D01)
   root.updateMatrixWorld(true);
+  root.getObjectByName(CAPE)?.removeFromParent();
   root.traverse(o => {
     const mesh = /** @type {import('three/webgpu').InstancedMesh} */ (o);
     if (!mesh.isMesh) return;
